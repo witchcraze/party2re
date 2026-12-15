@@ -76,7 +76,7 @@ func newMockDepotRepo() *mockDepotRepo {
 func (m *mockDepotRepo) FindByCharacterID(_ context.Context, characterID string) (depot.Depot, error) {
 	d, ok := m.depots[characterID]
 	if !ok {
-		d, _ = depot.NewDepot(characterID)
+		d, _ = depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 		m.depots[characterID] = d
 	}
 	return d, nil

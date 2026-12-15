@@ -157,54 +157,6 @@ func SaveConsumptionResult(
 	}
 }
 
-// ConsumeDualSource locks Inventory and Depot in deterministic Rank 3 -> Rank 5 order,
-// consumes the requested item, and saves the modified storage container.
-func ConsumeDualSource( //lint:ignore production-deadcode tracked in #3415
-	ctx context.Context,
-	invRepo InventoryDeliveryRepository,
-	depotRepo DepotDeliveryRepository,
-	characterID string,
-	query ItemQuery,
-	priority SearchPriority,
-	quantity int,
-) (ConsumptionResult, error) {
-	if characterID == "" {
-		return ConsumptionResult{}, ErrInvalidCharacterID
-	}
-	if quantity <= 0 {
-		return ConsumptionResult{}, ErrInvalidQuantity
-	}
-
-	var inv coreinventory.Inventory
-	if invRepo != nil {
-		var err error
-		inv, err = invRepo.FindByCharacterIDForUpdate(ctx, characterID)
-		if err != nil {
-			return ConsumptionResult{}, fmt.Errorf("lock inventory: %w", err)
-		}
-	}
-
-	var dep Depot
-	if depotRepo != nil {
-		var err error
-		dep, err = depotRepo.FindByCharacterIDForUpdate(ctx, characterID)
-		if err != nil {
-			return ConsumptionResult{}, fmt.Errorf("lock depot: %w", err)
-		}
-	}
-
-	res, err := ConsumeItem(&inv, &dep, query, priority, quantity)
-	if err != nil {
-		return ConsumptionResult{}, err
-	}
-
-	if err := SaveConsumptionResult(ctx, invRepo, depotRepo, res, inv, dep); err != nil {
-		return ConsumptionResult{}, err
-	}
-
-	return res, nil
-}
-
 func findInInventory(inv *coreinventory.Inventory, query ItemQuery) (item.Instance, bool) {
 	if inv == nil {
 		return item.Instance{}, false

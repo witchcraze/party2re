@@ -49,31 +49,6 @@ type DepotDeliveryRepository interface {
 	Save(ctx context.Context, value Depot) error
 }
 
-// DeliverRewardItem delivers a single reward item for a character using the specified delivery policy.
-// It constructs an item instance from itemDefID and quantity, then delegates to DeliverRewardItems.
-func DeliverRewardItem( //lint:ignore production-deadcode tracked in #3415
-	ctx context.Context,
-	invRepo InventoryDeliveryRepository,
-	depotRepo DepotDeliveryRepository,
-	char corecharacter.Character,
-	itemDefID string,
-	quantity int,
-	policy DeliveryPolicy,
-) (DeliveryResult, error) {
-	inst, err := item.NewInstance(itemDefID, quantity)
-	if err != nil {
-		return DeliveryResult{}, err
-	}
-	results, err := DeliverRewardItems(ctx, invRepo, depotRepo, char, []item.Instance{inst}, policy)
-	if err != nil {
-		return DeliveryResult{}, err
-	}
-	if len(results) == 0 {
-		return DeliveryResult{}, errors.New("no delivery result returned")
-	}
-	return results[0], nil
-}
-
 // DeliverRewardItemInstance delivers a pre-constructed item instance for a character using the specified delivery policy.
 func DeliverRewardItemInstance(
 	ctx context.Context,

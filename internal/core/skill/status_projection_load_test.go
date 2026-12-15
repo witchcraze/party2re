@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func statusLoadRegistry(enemies, absorbers int) (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions, *corebattle.StatusContext) {
@@ -60,7 +60,7 @@ func BenchmarkStatusProjectionRegisteredSequentialLoad(b *testing.B) {
 				ids = []string{"gem_inflict_poison", "gem_inflict_sleep", "gem_guard_1"}
 			}
 			b.ReportAllocs()
-			rng := random.NewDeterministic(1)
+			rng := randomtest.NewDeterministic(1)
 			for b.Loop() {
 				_, err := d.InvocationAction(&s, &f, ids, rng)
 				if absorbers > 0 {

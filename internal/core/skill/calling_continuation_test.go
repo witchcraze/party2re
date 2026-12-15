@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestCallingRevivalProjectsNewlyReachableUnsupportedTail(t *testing.T) {
@@ -50,7 +50,7 @@ func TestCallingReloadRebuildsClosuresWithoutRepeatingIncarnation(t *testing.T) 
 			s.Actors[0].Jobs.OldJobID = fmt.Sprintf("job-%d", row.job)
 			d.RegisterCallingJobs(&c)
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "gem_call_summon"}}, random.NewDeterministic(9)); err != nil {
+			if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "gem_call_summon"}}, randomtest.NewDeterministic(9)); err != nil {
 				t.Fatal(err)
 			}
 			c.TargetContext = frame.TargetContext
@@ -75,10 +75,10 @@ func TestCallingReloadRebuildsClosuresWithoutRepeatingIncarnation(t *testing.T) 
 			rebuilt.RegisterCallingJobs(&context)
 			resumed := corebattle.CallbackContext{TargetContext: loaded.Target, Arguments: loaded.Arguments}
 			next := []corebattle.CallbackInvocation{{Kind: "gem_call_summon"}, {Kind: "gem_order_defend"}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, next, random.NewDeterministic(frozen.Seed)); err != nil {
+			if err := s.ApplyInvocations(&frame, d.Invocations, next, randomtest.NewDeterministic(frozen.Seed)); err != nil {
 				t.Fatal(err)
 			}
-			if err := loaded.State.ApplyInvocations(&resumed, rebuilt.Invocations, next, random.NewDeterministic(loaded.Seed)); err != nil {
+			if err := loaded.State.ApplyInvocations(&resumed, rebuilt.Invocations, next, randomtest.NewDeterministic(loaded.Seed)); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(frame.TargetContext, resumed.TargetContext) || len(s.Actors) != 3 || s.RosterSequence != 1 {

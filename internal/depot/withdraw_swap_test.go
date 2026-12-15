@@ -68,7 +68,7 @@ func newSwapFixture(t *testing.T, hand []item.Instance, slots map[item.Slot]stri
 		}
 	}
 	f.equip = &memoryEquipRepo{value: eq}
-	dep, _ := NewDepot(f.char.ID)
+	dep, _ := NewDepotWithCapacity(f.char.ID, 0, 0, 0)
 	dep.Items = stored
 	f.depots.depots[f.char.ID] = dep
 	f.service, err = NewService(f.depots, f.chars, f.invs, WithItemDefinitionProvider(catalog), WithEquipmentRepository(f.equip), WithRemittanceRepository(f.depots))

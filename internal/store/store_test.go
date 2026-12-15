@@ -244,13 +244,13 @@ func setupTestService(t *testing.T) (*store.Service, *mockStoreRepo, *mockCharRe
 		"itm_001": {ID: "itm_001", Name: "やくそう", Price: 10},
 	}}
 
-	c1, _ := corecharacter.New("Player1")
+	c1, _ := corecharacter.NewWithOptions("Player1", "job-01", "m", nil)
 	c1.ID = "c1"
 	_ = c1.DeductMoney(c1.Money)
 	_ = c1.AddMoney(100000)
 	charRepo.chars["c1"] = c1
 
-	c2, _ := corecharacter.New("Player2")
+	c2, _ := corecharacter.NewWithOptions("Player2", "job-01", "m", nil)
 	c2.ID = "c2"
 	_ = c2.DeductMoney(c2.Money)
 	_ = c2.AddMoney(100000)
@@ -1054,7 +1054,7 @@ func TestStoreService_ListingCollectionDiscovery(t *testing.T) {
 	}}
 	collector := &mockCollectionRecorder{catalog: catalog}
 
-	c1, _ := corecharacter.New("Seller")
+	c1, _ := corecharacter.NewWithOptions("Seller", "job-01", "m", nil)
 	c1.ID = "c1"
 	_ = c1.AddMoney(100000)
 	charRepo.chars["c1"] = c1

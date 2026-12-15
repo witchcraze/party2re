@@ -53,7 +53,7 @@ func TestHarvest_RefreshesDepotCapacityWithJobLevelAndOverDepot(t *testing.T) {
 	}
 
 	// Depot with ExDepot = 2 (+10) and stale capacity 5
-	existingDepot, _ := depot.NewDepot(charID)
+	existingDepot, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	existingDepot.ExDepot = 2
 	existingDepot.Capacity = 5
 	_ = depotRepo.Save(context.Background(), existingDepot)

@@ -24,7 +24,7 @@ func (s failingStorage) ListByCharacterID(context.Context, string) ([]blacksmith
 
 func TestObserve(t *testing.T) {
 	ctx := context.Background()
-	char, err := corecharacter.New("Observer")
+	char, err := corecharacter.NewWithOptions("Observer", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestObserve(t *testing.T) {
 
 func TestObserveSurfacesRequiredReadFailures(t *testing.T) {
 	ctx := context.Background()
-	char, err := corecharacter.New("Broken")
+	char, err := corecharacter.NewWithOptions("Broken", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

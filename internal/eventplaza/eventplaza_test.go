@@ -271,7 +271,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 	recorderMock := &mockCollectionRecorder{}
 
 	charID := id.New()
-	char, _ := corecharacter.New("Hero")
+	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	char.ID = charID
 	char.PlayerID = "player-1"
 	char.Money = 50000
@@ -382,7 +382,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 
 	// 7. Collection error propagation (inventory delivery)
 	emptyCharID := id.New()
-	emptyChar, _ := corecharacter.New("EmptHero")
+	emptyChar, _ := corecharacter.NewWithOptions("EmptHero", "job-01", "m", nil)
 	emptyChar.ID = emptyCharID
 	emptyChar.PlayerID = "player-empty"
 	emptyChar.Money = 50000
@@ -430,7 +430,7 @@ func TestPurchaseBazaarItem_AccessoryRecordsAsItem(t *testing.T) {
 	recorder := &mockCollectionRecorder{}
 
 	charID := id.New()
-	char, _ := corecharacter.New("Tier3Hero")
+	char, _ := corecharacter.NewWithOptions("Tier3Hero", "job-01", "m", nil)
 	char.ID = charID
 	char.PlayerID = "player-t3"
 	char.Money = 50000

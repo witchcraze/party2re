@@ -66,7 +66,7 @@ func (m *mockDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characte
 	defer m.mu.Unlock()
 	d, ok := m.depots[characterID]
 	if !ok {
-		d, _ = depot.NewDepot(characterID)
+		d, _ = depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 		m.depots[characterID] = d
 	}
 	return d, nil

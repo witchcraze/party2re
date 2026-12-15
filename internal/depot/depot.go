@@ -96,18 +96,6 @@ type Depot struct {
 	ItemDefs    item.DefinitionProvider `json:"-"`
 }
 
-func NewDepot(characterID string) (Depot, error) { //lint:ignore production-deadcode tracked in #3415
-	if characterID == "" {
-		return Depot{}, ErrInvalidCharacterID
-	}
-	return Depot{
-		CharacterID: characterID,
-		ExDepot:     0,
-		Capacity:    MinDepotCapacity,
-		Items:       []item.Instance{},
-	}, nil
-}
-
 func NewDepotWithCapacity(characterID string, jobLv, exDepot, overDepot int) (Depot, error) {
 	if characterID == "" {
 		return Depot{}, ErrInvalidCharacterID

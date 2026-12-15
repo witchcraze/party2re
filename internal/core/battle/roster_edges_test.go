@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestDismissalKeepsRequestOrderUntilSave(t *testing.T) {
@@ -84,14 +84,14 @@ func TestDuplicationRollsCurrentStatsRetainsBaseAndPreSpawnCount(t *testing.T) {
 	// A fallen present copy blocks recreation. Both present records still count.
 	copy.HP = 0
 	count := len(s.Actors)
-	if _, err := s.ApplyRoster(&c, "job-63-duplicate", "", random.NewDeterministic(1)); err != nil || len(s.Actors) != count {
+	if _, err := s.ApplyRoster(&c, "job-63-duplicate", "", randomtest.NewDeterministic(1)); err != nil || len(s.Actors) != count {
 		t.Fatal(err, len(s.Actors))
 	}
 	// Remove the original; the living copy can recreate its counterpart.
 	copy.HP = 1
 	s.actor(id).HP = 0
 	s.PruneRoster(&c.TargetContext)
-	if r, err := s.ApplyRoster(&c, "job-63-duplicate", "", random.NewDeterministic(1)); err != nil || s.actor(r.HelperID).RosterIdentity != callingIdentity(63) {
+	if r, err := s.ApplyRoster(&c, "job-63-duplicate", "", randomtest.NewDeterministic(1)); err != nil || s.actor(r.HelperID).RosterIdentity != callingIdentity(63) {
 		t.Fatal(r, err)
 	}
 }
@@ -186,7 +186,7 @@ func TestToolIdentitiesJobPayloadAndNoEffectPrerequisites(t *testing.T) {
 
 func TestHelperEncounterIdentityOnOverwrite(t *testing.T) {
 	s, c := rosterFixture()
-	rng := random.NewDeterministic(1)
+	rng := randomtest.NewDeterministic(1)
 	p := HelperPayload{Identity: "helper", Name: "Helper", Stats: [5]float64{10}}
 	id := s.putHelper(&c, p, rng).HelperID
 	if got := s.actor(id).EncounterIdentity; got != "" {

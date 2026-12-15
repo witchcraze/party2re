@@ -5,28 +5,7 @@ import (
 	"testing"
 )
 
-func TestNewDefinitionSeparatesDefinitionIdentityFromInstances(t *testing.T) {
-	definition, err := NewDefinition(" potion ", " Recovery Potion ", 30)
-	if err != nil {
-		t.Fatal(err)
-	}
-	instance, err := NewInstance(definition.ID, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if definition.ID != "potion" || definition.Name != "Recovery Potion" || definition.Price != 30 ||
-		instance.DefinitionID != definition.ID || instance.ID == "" || instance.Quantity != 2 {
-		t.Fatalf("definition = %#v, instance = %#v", definition, instance)
-	}
-}
-
 func TestItemRejectsInvalidValues(t *testing.T) {
-	if _, err := NewDefinition("", "Potion", 10); !errors.Is(err, ErrInvalidDefinition) {
-		t.Fatalf("NewDefinition() error = %v", err)
-	}
-	if _, err := NewDefinition("potion", "Potion", -1); !errors.Is(err, ErrInvalidDefinition) {
-		t.Fatalf("NewDefinition(negative price) error = %v", err)
-	}
 	if _, err := NewInstance("", 1); !errors.Is(err, ErrInvalidInstance) {
 		t.Fatalf("NewInstance() error = %v", err)
 	}
@@ -35,50 +14,28 @@ func TestItemRejectsInvalidValues(t *testing.T) {
 	}
 }
 
-func TestNewEquipmentDefinitionSetsSlotAndPrice(t *testing.T) {
-	def, err := NewEquipmentDefinition("sword-01", "Training Sword", 100, SlotMainHand)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if def.ID != "sword-01" || def.Name != "Training Sword" || def.Price != 100 || def.Slot != SlotMainHand {
-		t.Fatalf("NewEquipmentDefinition() = %#v", def)
-	}
-}
-
-func TestNewEquipmentDefinitionRejectsInvalidSlotAndPrice(t *testing.T) {
-	if _, err := NewEquipmentDefinition("sword", "Sword", 100, SlotNone); !errors.Is(err, ErrInvalidDefinition) {
-		t.Fatalf("NewEquipmentDefinition(SlotNone) error = %v", err)
-	}
-	if _, err := NewEquipmentDefinition("sword", "Sword", -1, SlotMainHand); !errors.Is(err, ErrInvalidDefinition) {
-		t.Fatalf("NewEquipmentDefinition(negative price) error = %v", err)
-	}
-	if _, err := NewEquipmentDefinition("sword", "Sword", 50, Slot("bad")); !errors.Is(err, ErrInvalidDefinition) {
-		t.Fatalf("NewEquipmentDefinition(bad slot) error = %v", err)
-	}
-}
-
 func TestDefinition_IsStackable(t *testing.T) {
-	consumable, _ := NewDefinition("item-001", "Herb", 30)
+	consumable := Definition{ID: "item-001", Name: "Herb", Price: 30}
 	if !consumable.IsStackable() {
 		t.Errorf("expected consumable to be stackable, got false")
 	}
 
-	weapon, _ := NewEquipmentDefinition("weapon-01", "Sword", 100, SlotMainHand)
+	weapon := Definition{ID: "weapon-01", Name: "Sword", Price: 100, Slot: SlotMainHand}
 	if weapon.IsStackable() {
 		t.Errorf("expected weapon to be non-stackable, got true")
 	}
 
-	shield, _ := NewEquipmentDefinition("shield-01", "Shield", 80, SlotOffHand)
+	shield := Definition{ID: "shield-01", Name: "Shield", Price: 80, Slot: SlotOffHand}
 	if shield.IsStackable() {
 		t.Errorf("expected shield to be non-stackable, got true")
 	}
 
-	armor, _ := NewEquipmentDefinition("armor-01", "Armor", 120, SlotBody)
+	armor := Definition{ID: "armor-01", Name: "Armor", Price: 120, Slot: SlotBody}
 	if armor.IsStackable() {
 		t.Errorf("expected armor to be non-stackable, got true")
 	}
 
-	accessory, _ := NewEquipmentDefinition("acc-01", "Ring", 200, SlotAccessory)
+	accessory := Definition{ID: "acc-01", Name: "Ring", Price: 200, Slot: SlotAccessory}
 	if accessory.IsStackable() {
 		t.Errorf("expected accessory to be non-stackable, got true")
 	}
@@ -109,8 +66,8 @@ func TestNewInstanceWithEnhancement_Invariants(t *testing.T) {
 }
 
 func TestDefinition_NewInstance_Invariants(t *testing.T) {
-	weapon, _ := NewEquipmentDefinition("weapon-01", "Sword", 100, SlotMainHand)
-	herb, _ := NewDefinition("item-001", "Herb", 30)
+	weapon := Definition{ID: "weapon-01", Name: "Sword", Price: 100, Slot: SlotMainHand}
+	herb := Definition{ID: "item-001", Name: "Herb", Price: 30}
 
 	// Consumable definition allows quantity > 1
 	herbInst, err := herb.NewInstance(5)
@@ -170,8 +127,8 @@ func TestInstance_CanStackWith(t *testing.T) {
 }
 
 func TestDefinition_ValidateInstance(t *testing.T) {
-	weapon, _ := NewEquipmentDefinition("weapon-01", "Sword", 100, SlotMainHand)
-	herb, _ := NewDefinition("item-001", "Herb", 30)
+	weapon := Definition{ID: "weapon-01", Name: "Sword", Price: 100, Slot: SlotMainHand}
+	herb := Definition{ID: "item-001", Name: "Herb", Price: 30}
 
 	validWeapon, _ := NewInstanceWithEnhancement("weapon-01", 1, 0)
 	invalidWeaponQty := Instance{ID: "w-2", DefinitionID: "weapon-01", Quantity: 2, EnhancementLevel: 0}

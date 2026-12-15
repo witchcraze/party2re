@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestRecoveryGemRejectsExcessSlotsBeforeEffects(t *testing.T) {
@@ -85,7 +85,7 @@ func TestRecoveryGemRepeatedSealFailuresRejectWholeSequence(t *testing.T) {
 		rng.done()
 		level := 99
 		c.RequesterLevel = &level
-		if _, err := s.ApplyRecoveryStatGems(tc.ids, &c, "self", random.NewDeterministic(1)); err != nil {
+		if _, err := s.ApplyRecoveryStatGems(tc.ids, &c, "self", randomtest.NewDeterministic(1)); err != nil {
 			t.Fatal("complete requester context should admit seal branches", tc, err)
 		}
 	}
@@ -111,7 +111,7 @@ func TestRecoveryGemPossibleResetFromMaximumTensionRejectsBeforeDraws(t *testing
 		rng.done()
 		level := 99
 		c.RequesterLevel = &level
-		if _, err := s.ApplyRecoveryStatGems(ids, &c, "enemy", random.NewDeterministic(1)); err != nil {
+		if _, err := s.ApplyRecoveryStatGems(ids, &c, "enemy", randomtest.NewDeterministic(1)); err != nil {
 			t.Fatal("complete requester context should admit reset branches", id, err)
 		}
 	}

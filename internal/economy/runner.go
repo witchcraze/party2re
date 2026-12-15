@@ -364,18 +364,3 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 
 	return result, nil
 }
-
-// Run executes a typed transaction callback and returns the result and transaction outcome.
-func Run[T any](ctx context.Context, s *Service, req TransactionRequest, fn func(tc *TxContext) (T, error)) (T, *TransactionResult, error) { //lint:ignore production-deadcode tracked in #3415
-	var val T
-	res, err := s.ExecuteTransaction(ctx, req, func(tc *TxContext) error {
-		var callbackErr error
-		val, callbackErr = fn(tc)
-		return callbackErr
-	})
-	if err != nil {
-		var zero T
-		return zero, nil, err
-	}
-	return val, res, nil
-}

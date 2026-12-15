@@ -340,7 +340,7 @@ func TestOneCharacterPerPlayer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := corecharacter.New("Second")
+	second, err := corecharacter.NewWithOptions("Second", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

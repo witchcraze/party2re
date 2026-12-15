@@ -31,7 +31,11 @@ func sparseIsolatedDB(t *testing.T, tables ...string) *sql.DB {
 			t.Skip("PARTY2_DB_DSN is not configured")
 		}
 		// Schema source for a dedicated DB; close it when discovery finishes.
-		source, err := OpenFromEnvironment()
+		dbCfg, err := ConfigFromEnvironment()
+		if err != nil {
+			t.Fatalf("ConfigFromEnvironment: %v", err)
+		}
+		source, err := OpenWithConfig(dbCfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +82,7 @@ func TestDepotRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	characterIDs := []string{"00000000000000000000000000000001", "00000000000000000000000000000002"}
 	expected := make([][]item.Instance, 2)
 	for worker, characterID := range characterIDs {
-		char, err := corecharacter.New(fmt.Sprintf("AdjChar%d", worker))
+		char, err := corecharacter.NewWithOptions(fmt.Sprintf("AdjChar%d", worker), "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

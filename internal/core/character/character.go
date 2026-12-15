@@ -136,21 +136,6 @@ func (cryptoRandomSource) Intn(max int) (int, error) {
 	return int(value.Int64()), nil
 }
 
-// New creates a new character. For tests and quick instantiation, jobID and gender can be omitted,
-// defaulting to authentic starter job 'job-01' and gender 'm'.
-// In production character creation, explicit starter job and gender selection are required.
-func New(name string, opts ...string) (Character, error) { //lint:ignore production-deadcode tracked in #3415
-	jobID := "job-01"
-	gender := "m"
-	if len(opts) >= 1 && opts[0] != "" {
-		jobID = opts[0]
-	}
-	if len(opts) >= 2 && opts[1] != "" {
-		gender = opts[1]
-	}
-	return NewWithOptions(name, jobID, gender, cryptoRandomSource{})
-}
-
 type CreationOptions struct {
 	JobID               string
 	Gender              string

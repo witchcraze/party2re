@@ -8,37 +8,6 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 )
 
-func TestCalculateDecayedPoints(t *testing.T) {
-	tests := []struct {
-		name     string
-		points   int64
-		factor   float64
-		expected int64
-	}{
-		{"100 GP with 0.8 factor", 100, 0.8, 80},
-		{"9 GP with 0.8 factor", 9, 0.8, 7},
-		{"1 GP with 0.8 factor", 1, 0.8, 0},
-		{"0 GP with 0.8 factor", 0, 0.8, 0},
-		{"10 GP with 0.8 factor", 10, 0.8, 8},
-		{"5 GP with 0.8 factor", 5, 0.8, 4},
-		{"1000 GP with 0.8 factor", 1000, 0.8, 800},
-		{"negative points should return 0", -50, 0.8, 0},
-		{"zero factor should return 0", 100, 0.0, 0},
-		{"negative factor should return 0", 100, -0.2, 0},
-		{"half factor (0.5)", 100, 0.5, 50},
-		{"half factor on odd (9, 0.5)", 9, 0.5, 4},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := guild.CalculateDecayedPoints(tc.points, tc.factor)
-			if got != tc.expected {
-				t.Errorf("CalculateDecayedPoints(%d, %f) = %d; want %d", tc.points, tc.factor, got, tc.expected)
-			}
-		})
-	}
-}
-
 func TestService_DecayGuildPoints(t *testing.T) {
 	ctx := context.Background()
 

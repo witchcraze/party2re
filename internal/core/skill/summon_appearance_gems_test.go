@@ -34,23 +34,22 @@ func summonAppearanceFixture() (corebattle.LifetimeState, corebattle.RosterConte
 func TestSummonAppearanceGemBindingsAndGates(t *testing.T) {
 	s, c, tc, d := summonAppearanceFixture()
 	d.RegisterSummonAppearanceGems(&c, &tc)
-	want := []SummonAppearanceGemEntry{{"gem_summon_sky", 82, 18}, {"gem-100-appearance", 100, 0}}
-	if !reflect.DeepEqual(SummonAppearanceGemEntries(), want) || len(d.Invocations.Entries) != 2 {
-		t.Fatal(SummonAppearanceGemEntries(), d.Invocations)
+	if len(d.Invocations.Entries) != 2 || !d.RosterSkills["gem_summon_sky"] {
+		t.Fatal(d.Invocations, d.RosterSkills)
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	for _, e := range want {
-		def := d.Invocations.Entries[e.ID]
+	for _, id := range []string{"gem_summon_sky", "gem-100-appearance"} {
+		def := d.Invocations.Entries[id]
 		if def.Validate == nil || def.Execute == nil {
-			t.Fatal(e, "missing binding")
+			t.Fatal(id, "missing binding")
 		}
-		if _, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t}); err != nil {
-			t.Fatal(e, err)
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); err != nil {
+			t.Fatal(id, err)
 		}
 		var empty BattleDefinitions
 		empty.RegisterSummonAppearanceGems(nil, nil)
-		if _, err := empty.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(e, err)
+		if _, err := empty.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal(id, err)
 		}
 	}
 	for _, id := range []string{"gem-101", "gem-102", "gem-104"} {

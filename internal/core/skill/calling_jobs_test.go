@@ -6,6 +6,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestCallingRegistrationPreservesCompleteTablesAndOtherOwners(t *testing.T) {
@@ -41,7 +42,7 @@ func TestCallingOrderedDismissThenAttackAndMissingProjection(t *testing.T) {
 	s, c, d := rosterRegistryFixture()
 	d.RegisterCallingJobs(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := d.Invocations.Entries["job-59-summon"].Execute(&s, &frame, random.NewDeterministic(1)); err != nil {
+	if err := d.Invocations.Entries["job-59-summon"].Execute(&s, &frame, randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	ids := []string{"job-59-dismiss", "job-59-attack"}
@@ -100,7 +101,7 @@ func TestCallingProjectedCopyDeathAndSpawnSelectCurrentEligibility(t *testing.T)
 			if err != nil || len(s.Actors) != 2 || s.Actors[0].HP != 50 || s.Actors[0].Jobs.OldJobID != "job-59" {
 				t.Fatal("admission changed caller", err, s)
 			}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1)); err != nil {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil {
 				t.Fatal(err)
 			}
 			switch change {

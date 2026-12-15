@@ -54,7 +54,7 @@ func TestCharacter_ApplySPExchange_Success(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			char, err := corecharacter.New("Hero")
+			char, err := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 			if err != nil {
 				t.Fatalf("failed to create character: %v", err)
 			}
@@ -80,7 +80,7 @@ func TestCharacter_ApplySPExchange_Success(t *testing.T) {
 }
 
 func TestCharacter_ApplySPExchange_Errors(t *testing.T) {
-	char, err := corecharacter.New("Hero")
+	char, err := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	if err != nil {
 		t.Fatalf("failed to create character: %v", err)
 	}

@@ -21,7 +21,7 @@ func (e dummyEvent) EventName() string {
 }
 
 func TestDispatcher_PublishSync(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	var executedCount int
 
 	d.SubscribeSync("test.event", func(ctx context.Context, evt event.Event) error {
@@ -53,7 +53,7 @@ func TestDispatcher_PublishSync(t *testing.T) {
 }
 
 func TestDispatcher_PublishSync_ErrorRollback(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	errCustom := errors.New("custom business failure")
 
 	d.SubscribeSync("test.fail", func(ctx context.Context, evt event.Event) error {
@@ -70,7 +70,7 @@ func TestDispatcher_PublishSync_ErrorRollback(t *testing.T) {
 }
 
 func TestDispatcher_PublishAsync(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	var executedCount int64
 
 	d.SubscribeAsync("async.event", func(ctx context.Context, evt event.Event) error {
@@ -91,7 +91,7 @@ func TestDispatcher_PublishAsync(t *testing.T) {
 }
 
 func TestDispatcher_NilHandlerIgnored(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	d.SubscribeSync("", nil)
 	d.SubscribeSync("foo", nil)
 	d.SubscribeAsync("", nil)
@@ -103,7 +103,7 @@ func TestDispatcher_NilHandlerIgnored(t *testing.T) {
 }
 
 func TestDispatcher_ConcurrentAccess(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	var count int64
 	d.SubscribeSync("concurrent", func(ctx context.Context, evt event.Event) error {
 		atomic.AddInt64(&count, 1)
@@ -126,7 +126,7 @@ func TestDispatcher_ConcurrentAccess(t *testing.T) {
 }
 
 func TestDispatcher_AsyncResilientExecution(t *testing.T) {
-	d := event.NewDispatcher()
+	d := &event.Dispatcher{}
 	var completed int64
 
 	d.SubscribeAsync("resilient", func(ctx context.Context, evt event.Event) error {

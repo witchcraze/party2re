@@ -14,13 +14,13 @@ func newSortFixture(t *testing.T, items []item.Instance, opts ...Option) (*Servi
 	t.Helper()
 	depotRepo := newMemoryDepotRepo()
 	charRepo := newMemoryCharRepo()
-	char, _ := corecharacter.New("Sorter")
+	char, _ := corecharacter.NewWithOptions("Sorter", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 	service, err := NewService(depotRepo, charRepo, newMemoryInvRepo(), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dep, _ := NewDepot(char.ID)
+	dep, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = len(items) + 1
 	dep.Items = append([]item.Instance(nil), items...)
 	if err := depotRepo.Save(context.Background(), dep); err != nil {

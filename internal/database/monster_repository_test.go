@@ -1019,7 +1019,11 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 
 	t.Run("cleanup errors reported", func(t *testing.T) {
 		// Intentionally closed before cleanup to verify error reporting.
-		brokenDB, err := OpenFromEnvironment()
+		dbCfg, err := ConfigFromEnvironment()
+		if err != nil {
+			t.Fatalf("ConfigFromEnvironment: %v", err)
+		}
+		brokenDB, err := OpenWithConfig(dbCfg)
 		if err != nil {
 			t.Fatalf("OpenFromEnvironment brokenDB: %v", err)
 		}

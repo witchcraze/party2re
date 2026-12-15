@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestRosterUsesAdapterSnapshotWithoutChangingPermanentJobs(t *testing.T) {
@@ -29,10 +29,10 @@ func TestRosterUsesAdapterSnapshotWithoutChangingPermanentJobs(t *testing.T) {
 	d := skill.BattleDefinitions{}
 	d.RegisterCallingJobs(&c)
 	for _, id := range []string{"job-59-summon", "job-59-merge"} {
-		if err := d.RosterAction(&s, &c, id, "", random.NewDeterministic(1)); err != nil {
+		if err := d.RosterAction(&s, &c, id, "", randomtest.NewDeterministic(1)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.ApplyRoster(&c, id, "", random.NewDeterministic(1)); err != nil {
+		if _, err := s.ApplyRoster(&c, id, "", randomtest.NewDeterministic(1)); err != nil {
 			t.Fatal(err)
 		}
 	}

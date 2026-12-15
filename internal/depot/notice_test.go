@@ -35,9 +35,9 @@ func (n *recordingNotifier) AddDeliveryFlag(_ context.Context, characterID, noti
 func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 	ctx := context.Background()
 	depots, chars, invs := newMemoryDepotRepo(), newMemoryCharRepo(), newMemoryInvRepo()
-	sender, _ := corecharacter.New("Sender")
+	sender, _ := corecharacter.NewWithOptions("Sender", "job-01", "m", nil)
 	sender.Money = 1000
-	recipient, _ := corecharacter.New("Recip")
+	recipient, _ := corecharacter.NewWithOptions("Recip", "job-01", "m", nil)
 	chars.characters[sender.ID], chars.characters[recipient.ID] = sender, recipient
 	inv, _ := coreinventory.New(sender.ID)
 	sword := item.Instance{ID: "sword", DefinitionID: "wea-01", Quantity: 1}

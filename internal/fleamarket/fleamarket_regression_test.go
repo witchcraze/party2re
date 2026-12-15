@@ -58,7 +58,7 @@ func newMarketFixture(t *testing.T) *marketFixture {
 	}
 	for _, id := range []string{"seller", "buyer"} {
 		f.chars.characters[id] = corecharacter.Character{ID: id, Name: id, Money: 1000}
-		dep, err := depot.NewDepot(id)
+		dep, err := depot.NewDepotWithCapacity(id, 0, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

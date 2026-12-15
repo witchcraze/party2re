@@ -47,7 +47,7 @@ func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(ctx context.Contex
 }
 
 func TestWishingWell_StatusOf(t *testing.T) {
-	char, _ := corecharacter.New("Warrior")
+	char, _ := corecharacter.NewWithOptions("Warrior", "job-01", "m", nil)
 	if !wishingwell.StatusOf(char).CanExchange {
 		t.Errorf("expected CanExchange to be true")
 	}
@@ -72,7 +72,7 @@ func TestWishingWell_StatusOf(t *testing.T) {
 
 func TestWishingWell_Exchange_Success(t *testing.T) {
 	repo := newMockCharacterRepo()
-	char, _ := corecharacter.New("Hero")
+	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	char.ID = "char-hero"
 	char.SP = 25
 	repo.chars[char.ID] = char
@@ -135,7 +135,7 @@ func TestWishingWell_Exchange_Success(t *testing.T) {
 
 func TestWishingWell_Exchange_Errors(t *testing.T) {
 	repo := newMockCharacterRepo()
-	char, _ := corecharacter.New("Hero")
+	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	char.ID = "char-hero"
 	char.SP = 10
 	repo.chars[char.ID] = char

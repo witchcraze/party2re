@@ -28,14 +28,6 @@ type Dispatcher struct {
 	wg            sync.WaitGroup
 }
 
-// NewDispatcher creates an initialized Dispatcher instance.
-func NewDispatcher() *Dispatcher { //lint:ignore production-deadcode tracked in #3415
-	return &Dispatcher{
-		syncHandlers:  make(map[string][]Handler),
-		asyncHandlers: make(map[string][]Handler),
-	}
-}
-
 // SubscribeSync registers a synchronous handler executed within the publisher's transaction context.
 // If any sync handler returns an error, transaction execution aborts and rolls back.
 func (d *Dispatcher) SubscribeSync(eventName string, handler Handler) {
@@ -44,6 +36,9 @@ func (d *Dispatcher) SubscribeSync(eventName string, handler Handler) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.syncHandlers == nil {
+		d.syncHandlers = make(map[string][]Handler)
+	}
 	d.syncHandlers[eventName] = append(d.syncHandlers[eventName], handler)
 }
 
@@ -54,6 +49,9 @@ func (d *Dispatcher) SubscribeAsync(eventName string, handler Handler) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.asyncHandlers == nil {
+		d.asyncHandlers = make(map[string][]Handler)
+	}
 	d.asyncHandlers[eventName] = append(d.asyncHandlers[eventName], handler)
 }
 

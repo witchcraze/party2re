@@ -57,7 +57,7 @@ func TestExperienceForNextLevelUsesCumulativeSquareThreshold(t *testing.T) {
 }
 
 func TestApplyExperienceLevelsUpAtThreshold(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestApplyExperienceLevelsUpAtThreshold(t *testing.T) {
 }
 
 func TestApplyExperienceCanGainMultipleLevels(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestApplyExperienceCanGainMultipleLevels(t *testing.T) {
 }
 
 func TestApplyExperienceRejectsInvalidAmountsAndLevels(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestApplyExperienceRejectsInvalidAmountsAndLevels(t *testing.T) {
 }
 
 func TestApplyExperienceStopsAtMaximumLevel(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,15 +128,12 @@ func TestApplyExperienceStopsAtMaximumLevel(t *testing.T) {
 }
 
 func TestApplyExperienceWithJobAppliesRandomGrowthAndDoesNotRestoreCurrentResources(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.Stats = character.Stats{MaxHP: 30, HP: 12, MaxMP: 8, MP: 3, Attack: 6, Defense: 6, Agility: 6}
-	definition, err := job.NewDefinition("vanguard", "Vanguard", 6, 1, 3, 5, 2, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 6, MPGrowth: 1, AttackGrowth: 3, DefenseGrowth: 5, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
 	random := &sequenceRandomSource{values: []int{6, 1, 3, 0, 2}}
 
 	result, err := ApplyExperienceWithJobFull(&value, 10, definition, random, ApplyExperienceOptions{})
@@ -153,15 +150,12 @@ func TestApplyExperienceWithJobAppliesRandomGrowthAndDoesNotRestoreCurrentResour
 }
 
 func TestApplyExperienceWithJobGivesHPMinimumGrowth(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.Stats = character.Stats{MaxHP: 30, HP: 30, MaxMP: 6, MP: 6, Attack: 6, Defense: 6, Agility: 6}
-	definition, err := job.NewDefinition("novice", "Novice", 0, 0, 0, 0, 0, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := job.Definition{ID: "novice", Name: "Novice", HPGrowth: 0, MPGrowth: 0, AttackGrowth: 0, DefenseGrowth: 0, AgilityGrowth: 0, CMPTier: 1, RequiredGender: ""}
 
 	result, err := ApplyExperienceWithJobFull(&value, 10, definition, &sequenceRandomSource{values: []int{0, 0, 0, 0, 0}}, ApplyExperienceOptions{})
 	if err != nil {
@@ -173,15 +167,12 @@ func TestApplyExperienceWithJobGivesHPMinimumGrowth(t *testing.T) {
 }
 
 func TestApplyExperienceWithJobAppliesGrowthForMultipleLevels(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.Stats = character.Stats{MaxHP: 30, HP: 30, MaxMP: 6, MP: 6, Attack: 6, Defense: 6, Agility: 6}
-	definition, err := job.NewDefinition("vanguard", "Vanguard", 1, 1, 1, 1, 1, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 1, MPGrowth: 1, AttackGrowth: 1, DefenseGrowth: 1, AgilityGrowth: 1, CMPTier: 1, RequiredGender: ""}
 	random := &sequenceRandomSource{values: []int{
 		1, 1, 1, 1, 1,
 		0, 0, 0, 0, 0,
@@ -202,14 +193,14 @@ func TestApplyExperienceWithJobAppliesGrowthForMultipleLevels(t *testing.T) {
 }
 
 func TestApplyExperienceWithJobRejectsInvalidGrowthAndRandomSource(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ApplyExperienceWithJobFull(&value, 10, job.Definition{ID: "broken", HPGrowth: -1}, &sequenceRandomSource{}, ApplyExperienceOptions{}); !errors.Is(err, ErrInvalidGrowth) {
 		t.Fatalf("invalid growth error = %v, want %v", err, ErrInvalidGrowth)
 	}
-	definition, _ := job.NewDefinition("novice", "Novice", 1, 1, 1, 1, 1, 1, "")
+	definition := job.Definition{ID: "novice", Name: "Novice", HPGrowth: 1, MPGrowth: 1, AttackGrowth: 1, DefenseGrowth: 1, AgilityGrowth: 1, CMPTier: 1, RequiredGender: ""}
 	if _, err := ApplyExperienceWithJobFull(&value, 10, definition, nil, ApplyExperienceOptions{}); !errors.Is(err, ErrInvalidGrowth) {
 		t.Fatalf("nil random error = %v, want %v", err, ErrInvalidGrowth)
 	}
@@ -225,14 +216,11 @@ func TestExperienceForNextLevelBoundary(t *testing.T) {
 }
 
 func TestApplyExperienceWithJobRandomError(t *testing.T) {
-	value, err := character.New("Alice")
+	value, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	definition, err := job.NewDefinition("vanguard", "Vanguard", 1, 1, 1, 1, 1, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := job.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 1, MPGrowth: 1, AttackGrowth: 1, DefenseGrowth: 1, AgilityGrowth: 1, CMPTier: 1, RequiredGender: ""}
 	errRandom := errRandomSource{}
 	if _, err := ApplyExperienceWithJobFull(&value, 10, definition, errRandom, ApplyExperienceOptions{}); err == nil {
 		t.Fatal("ApplyExperienceWithJobFull(errRandom) expected error, got nil")
@@ -250,7 +238,7 @@ func TestApplyExperienceWithJobNegativeGrowthFields(t *testing.T) {
 		{ID: "bad5", AgilityGrowth: -1},
 	}
 	for _, def := range definitions {
-		char, err := character.New("Alice")
+		char, err := character.NewWithOptions("Alice", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -261,7 +249,7 @@ func TestApplyExperienceWithJobNegativeGrowthFields(t *testing.T) {
 }
 
 func TestApplyExperience_OverLevel_GrowthTo150(t *testing.T) {
-	char, err := character.New("Legend")
+	char, err := character.NewWithOptions("Legend", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +296,7 @@ func TestApplyExperience_AfterJobChange_OverLevelReGrowth(t *testing.T) {
 	random := zeroRandomSource{}
 
 	t.Run("same job change preserves OverLevel and allows re-growth to 150", func(t *testing.T) {
-		char, err := character.New("RbrnLgd")
+		char, err := character.NewWithOptions("RbrnLgd", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -350,7 +338,7 @@ func TestApplyExperience_AfterJobChange_OverLevelReGrowth(t *testing.T) {
 	})
 
 	t.Run("different job change resets OverLevel and caps at Lv 99", func(t *testing.T) {
-		char, err := character.New("FrmrLgd")
+		char, err := character.NewWithOptions("FrmrLgd", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -393,7 +381,7 @@ func TestApplyExperience_AfterJobChange_OverLevelReGrowth(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestApplyExperienceIncrementsSPOnEachLevelUp(t *testing.T) {
-	char, err := character.New("Bob")
+	char, err := character.NewWithOptions("Bob", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,15 +399,14 @@ func TestApplyExperienceIncrementsSPOnEachLevelUp(t *testing.T) {
 }
 
 func TestApplyExperienceSPBasedSkillLearning(t *testing.T) {
-	char, err := character.New("Bob")
+	char, err := character.NewWithOptions("Bob", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Define a skill that is learned when SP == 2
-	fireball, err := skill.NewDefinition("fireball", "Fireball", nil, 2, 5,
-		corebattle.Effect{Kind: "damage", Power: 30})
-	if err != nil {
-		t.Fatal(err)
+	fireball := skill.Definition{
+		ID: "fireball", Name: "Fireball", RequiredSP: 2, MPCost: 5,
+		Effect: corebattle.Effect{Kind: "damage", Power: 30},
 	}
 	jobSkills := []skill.Definition{fireball}
 
@@ -441,7 +428,7 @@ func TestApplyExperienceSPBasedSkillLearning(t *testing.T) {
 }
 
 func TestApplyExperienceSkillOrbGivesExtraSPWithProbability(t *testing.T) {
-	char, err := character.New("Bob")
+	char, err := character.NewWithOptions("Bob", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,7 +450,7 @@ func TestApplyExperienceSkillOrbGivesExtraSPWithProbability(t *testing.T) {
 }
 
 func TestApplyExperienceSkillOrbNoExtraSPWhenRollFails(t *testing.T) {
-	char, err := character.New("Bob")
+	char, err := character.NewWithOptions("Bob", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -511,7 +498,7 @@ func TestGrowthValueNoCapWhenBelowOrEqualNine(t *testing.T) {
 }
 
 func TestApplyExperienceStatOrbsAddOneToMatchingGrowthRoll(t *testing.T) {
-	char, _ := character.New("OrbBear")
+	char, _ := character.NewWithOptions("OrbBear", "job-01", "m", nil)
 	char.Stats = character.Stats{}
 	def := job.Definition{ID: "orb-job"}
 	random := &sequenceRandomSource{values: []int{1, 0, 0, 0, 0}}
@@ -560,7 +547,7 @@ func TestApplyHappySeed(t *testing.T) {
 }
 
 func TestApplyExperience_Job49DynamicSPGrowth(t *testing.T) {
-	char, err := character.New("OnionKgt")
+	char, err := character.NewWithOptions("OnionKgt", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -614,7 +601,7 @@ func TestApplyExperienceJob49PreservesFractionalRequestStartSP(t *testing.T) {
 	onionDef := job.Definition{ID: "job-49", Name: "たまねぎ剣士"}
 
 	t.Run("fractional bound uses request-start SP 25 with float draw", func(t *testing.T) {
-		char, err := character.New("Onion25")
+		char, err := character.NewWithOptions("Onion25", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -638,7 +625,7 @@ func TestApplyExperienceJob49PreservesFractionalRequestStartSP(t *testing.T) {
 
 	t.Run("multi-level SP crossing 50 preserves request-start bound 49", func(t *testing.T) {
 		for _, hasSkillOrb := range []bool{false, true} {
-			char, err := character.New("Onion49")
+			char, err := character.NewWithOptions("Onion49", "job-01", "m", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -681,7 +668,7 @@ func TestApplyExperienceJob49PreservesFractionalRequestStartSP(t *testing.T) {
 
 	t.Run("matching stat orb and cap re-roll with job 49", func(t *testing.T) {
 		// Part A: SP=25 with Power Orb (Attack bound = 0.5 + 1 + 1 = 2.5, draw 0.8 -> Attack +2).
-		char, err := character.New("OnionOrb")
+		char, err := character.NewWithOptions("OnionOrb", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -701,7 +688,7 @@ func TestApplyExperienceJob49PreservesFractionalRequestStartSP(t *testing.T) {
 		}
 
 		// Part B: SP=450 (spGrowth=9.0) + Power Orb (Attack bound=11.0): 0.95 -> 10 (>9) -> re-roll 0.5 -> 5.
-		capChar, err := character.New("OnionCap")
+		capChar, err := character.NewWithOptions("OnionCap", "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

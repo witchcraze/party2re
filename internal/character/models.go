@@ -60,14 +60,6 @@ var ProfileFields = []string{
 	PersonalityBioKey, "like", "dislike", "like_food", "dislike_food", "goal", "login", "boast", "reference", "message",
 }
 
-// ValidateName verifies character name constraints.
-func ValidateName(name string) error { //lint:ignore production-deadcode tracked in #3415
-	if _, err := validation.ValidateCharacterName(name); err != nil {
-		return ErrInvalidName
-	}
-	return nil
-}
-
 // ValidateAuraEffect verifies that aura effect integer is between 0 and 8.
 func ValidateAuraEffect(effect int) error {
 	if effect < 0 || effect > 8 {

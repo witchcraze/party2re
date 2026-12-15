@@ -187,19 +187,10 @@ func TestConcurrencyStressShopStockDepletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	itemDefRepo, err := NewItemDefinitionRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	suffix := id.New()[:8]
 	itemDefID := "stress_item_" + suffix
 	itemPrice := 100
-	itemDef, err := coreitem.NewDefinition(itemDefID, "Limited Edition Stress Relic", itemPrice)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := itemDefRepo.Save(ctx, itemDef); err != nil {
+	if _, err := db.ExecContext(ctx, "INSERT INTO item_definitions (id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)", itemDefID, "Limited Edition Stress Relic"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -548,7 +539,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 	}
 	txProvider := NewTransactionProvider(db)
 
-	herbDef, _ := coreitem.NewDefinition("herb", "Medicinal Herb", 50)
+	herbDef := coreitem.Definition{ID: "herb", Name: "Medicinal Herb", Price: 50}
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herbDef})
 
 	fleaMarketSvc, err := fleamarket.NewService(
@@ -593,7 +584,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerDepot, err := depot.NewDepot(sellerChar.ID)
+	sellerDepot, err := depot.NewDepotWithCapacity(sellerChar.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -614,7 +605,7 @@ func TestConcurrencyStressFleaMarketPurchaseVsCancel(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Create empty depot for buyer
-		bDepot, err := depot.NewDepot(b.ID)
+		bDepot, err := depot.NewDepotWithCapacity(b.ID, 0, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -143,7 +143,7 @@ func TestTxRunnerLint_NoDirectDatabaseRunInTx(t *testing.T) {
 			buf.WriteString(fmt.Sprintf("%s:%d: %s\n", filepath.ToSlash(v.file), v.line, v.message))
 		}
 		buf.WriteString("\nAccording to .agents/rules/03-architecture.md §10:\n" +
-			"- Single-character currency/inventory operations MUST route through economy.TransactionRunner (ExecuteTransaction / economy.Run[T]).\n" +
+			"- Single-character currency/inventory operations MUST route through economy.TransactionRunner (ExecuteTransaction).\n" +
 			"- Peer-to-peer (P2P) and multi-aggregate operations MUST inject a TransactionProvider interface conforming to the deterministic lock hierarchy (Rank 0->8).\n" +
 			"- Direct coupling via raw database.RunInTx or raw db handles in feature packages is strictly prohibited.\n")
 		t.Errorf("%s", buf.String())

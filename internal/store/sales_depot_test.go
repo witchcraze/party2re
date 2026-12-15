@@ -53,12 +53,12 @@ func setupSalesDepotFixture(t *testing.T) *salesDepotTestFixture {
 		"wpn_001": {ID: "wpn_001", Name: "ひのきのぼう", Price: 100},
 	}}
 
-	c1, _ := corecharacter.New("Seller")
+	c1, _ := corecharacter.NewWithOptions("Seller", "job-01", "m", nil)
 	c1.ID = "c_seller"
 	_ = c1.AddMoney(100000)
 	charRepo.chars["c_seller"] = c1
 
-	c2, _ := corecharacter.New("Buyer")
+	c2, _ := corecharacter.NewWithOptions("Buyer", "job-01", "m", nil)
 	c2.ID = "c_buyer"
 	_ = c2.AddMoney(100000)
 	charRepo.chars["c_buyer"] = c2

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestNonlethalFinalStrikeThroughRegisteredAndDelegatedInvocation(t *testing.T) {
@@ -118,7 +118,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1)); err != nil || s.Actors[1].Status != "" || s.Actors[1].Tension != 5 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil || s.Actors[1].Status != "" || s.Actors[1].Tension != 5 {
 		t.Fatal(s, err)
 	}
 }

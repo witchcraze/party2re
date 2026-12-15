@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func rosterRegistryFixture() (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {
@@ -33,7 +33,7 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1)); err != nil {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.Actors) != 3 || s.Actors[2].RosterIdentity != "calling-59" || s.Actors[0].MP != 0 || s.Actors[0].Jobs.OldSP != 0 || len(frame.PartyIDs) != 2 {
@@ -42,7 +42,7 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 	// First non-command selection uses the native rain composition without
 	// charging listed MP/SP; helper stats and original actor remain separate.
 	s.Actors[0].Jobs.OldJobID = "job-62"
-	if _, err := s.ApplyRoster(&c, "job-62-summon", "", random.NewDeterministic(1)); err != nil {
+	if _, err := s.ApplyRoster(&c, "job-62-summon", "", randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	frame.TargetContext = c.TargetContext
@@ -51,7 +51,7 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(2)); err != nil || s.Actors[0].MP != 0 || s.Actors[0].HP <= 50 || s.Actors[1].HP >= 1000 || frame.ActorID != "self" {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(2)); err != nil || s.Actors[0].MP != 0 || s.Actors[0].HP <= 50 || s.Actors[1].HP >= 1000 || frame.ActorID != "self" {
 		t.Fatal(s, err)
 	}
 }
@@ -59,12 +59,12 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 func TestRosterIndirectUnsupportedRejectsBeforeAnyMutation(t *testing.T) {
 	s, c, d := rosterRegistryFixture()
 	d.RegisterCallingJobs(&c)
-	if _, err := s.ApplyRoster(&c, "job-59-summon", "", random.NewDeterministic(1)); err != nil {
+	if _, err := s.ApplyRoster(&c, "job-59-summon", "", randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	s.Actors[0].Jobs.OldJobID = "job-61"
 	s.Actors[1].HP = 999
-	if _, err := s.ApplyRoster(&c, "job-61-summon", "", random.NewDeterministic(1)); err != nil {
+	if _, err := s.ApplyRoster(&c, "job-61-summon", "", randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
@@ -94,14 +94,14 @@ func TestRosterInvocationConsumesOnlySourceUsedArgument(t *testing.T) {
 	d.RegisterCallingJobs(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "trailing"}}
 	def := d.Invocations.Entries["job-59-summon"]
-	if err := def.Execute(&s, &frame, random.NewDeterministic(1)); err != nil {
+	if err := def.Execute(&s, &frame, randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(frame.Arguments, []string{"enemy", "trailing"}) {
 		t.Fatal(frame.Arguments)
 	}
 	def = d.Invocations.Entries["job-59-attack"]
-	if err := def.Execute(&s, &frame, random.NewDeterministic(1)); err != nil {
+	if err := def.Execute(&s, &frame, randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(frame.Arguments, []string{"trailing"}) || frame.ActorID != "self" || c.ActorID != "self" {

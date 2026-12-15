@@ -60,30 +60,29 @@ type CostumeResetter interface {
 	ResetCostume(ctx context.Context, characterID string) error
 }
 
-// rawOracleItems maps legacy item No to name, base price, male icon, and female icon.
+// rawOracleItems maps legacy item No to name, base price, and icon.
 var rawOracleItems = map[int]struct {
-	name       string
-	price      int
-	maleIcon   string
-	femaleIcon string
+	name  string
+	price int
+	icon  string
 }{
-	44:  {name: "ピンクスカート", price: 300, maleIcon: "chr/001.gif", femaleIcon: "chr/001.gif"},
-	45:  {name: "タンクトップハンマー", price: 300, maleIcon: "chr/005.gif", femaleIcon: "chr/005.gif"},
-	46:  {name: "チョビヒゲタクシード", price: 300, maleIcon: "chr/012.gif", femaleIcon: "chr/007.gif"},
-	47:  {name: "ネコミミメイド", price: 300, maleIcon: "chr/004.gif", femaleIcon: "chr/004.gif"},
-	48:  {name: "ホビット", price: 300, maleIcon: "chr/014.gif", femaleIcon: "chr/014.gif"},
-	49:  {name: "ハナメガネ", price: 300, maleIcon: "chr/021.gif", femaleIcon: "chr/021.gif"},
-	50:  {name: "ぬいぐるみ", price: 300, maleIcon: "chr/023.gif", femaleIcon: "chr/023.gif"},
-	51:  {name: "冒険家の衣装", price: 300, maleIcon: "chr/003.gif", femaleIcon: "chr/003.gif"},
-	52:  {name: "騎士団の衣装", price: 300, maleIcon: "chr/015.gif", femaleIcon: "chr/015.gif"},
-	53:  {name: "老人の衣装", price: 300, maleIcon: "chr/013.gif", femaleIcon: "chr/013.gif"},
-	54:  {name: "精霊の衣装", price: 300, maleIcon: "chr/011.gif", femaleIcon: "chr/011.gif"},
-	55:  {name: "聖職者の衣装", price: 400, maleIcon: "chr/016.gif", femaleIcon: "chr/017.gif"},
-	56:  {name: "王族の衣装", price: 500, maleIcon: "chr/002.gif", femaleIcon: "chr/018.gif"},
-	138: {name: "タクシード", price: 500, maleIcon: "chr/027.gif", femaleIcon: "chr/027.gif"},
-	139: {name: "闇人の衣装", price: 600, maleIcon: "chr/025.gif", femaleIcon: "chr/025.gif"},
-	140: {name: "英雄の衣装", price: 700, maleIcon: "chr/034.gif", femaleIcon: "chr/028.gif"},
-	141: {name: "変身の巻物", price: 1500, maleIcon: "chr/001.gif", femaleIcon: "chr/001.gif"},
+	44:  {name: "ピンクスカート", price: 300, icon: "chr/001.gif"},
+	45:  {name: "タンクトップハンマー", price: 300, icon: "chr/005.gif"},
+	46:  {name: "チョビヒゲタクシード", price: 300, icon: "chr/012.gif"},
+	47:  {name: "ネコミミメイド", price: 300, icon: "chr/004.gif"},
+	48:  {name: "ホビット", price: 300, icon: "chr/014.gif"},
+	49:  {name: "ハナメガネ", price: 300, icon: "chr/021.gif"},
+	50:  {name: "ぬいぐるみ", price: 300, icon: "chr/023.gif"},
+	51:  {name: "冒険家の衣装", price: 300, icon: "chr/003.gif"},
+	52:  {name: "騎士団の衣装", price: 300, icon: "chr/015.gif"},
+	53:  {name: "老人の衣装", price: 300, icon: "chr/013.gif"},
+	54:  {name: "精霊の衣装", price: 300, icon: "chr/011.gif"},
+	55:  {name: "聖職者の衣装", price: 400, icon: "chr/016.gif"},
+	56:  {name: "王族の衣装", price: 500, icon: "chr/002.gif"},
+	138: {name: "タクシード", price: 500, icon: "chr/027.gif"},
+	139: {name: "闇人の衣装", price: 600, icon: "chr/025.gif"},
+	140: {name: "英雄の衣装", price: 700, icon: "chr/034.gif"},
+	141: {name: "変身の巻物", price: 1500, icon: "chr/001.gif"},
 }
 
 // AvailableCostumes returns the list of available costume items according to legacy goods.cgi gating rules:
@@ -118,25 +117,12 @@ func AvailableCostumes(jobLevel int) []OracleItem {
 				ItemNo:   no,
 				Name:     raw.name,
 				Price:    raw.price,
-				Icon:     raw.maleIcon,
+				Icon:     raw.icon,
 				Category: "costume",
 			})
 		}
 	}
 	return results
-}
-
-// CostumeIcon returns the authentic costume icon path for a given item No and gender.
-func CostumeIcon(itemNo int, gender string) string { //lint:ignore production-deadcode tracked in #3415
-	raw, ok := rawOracleItems[itemNo]
-	if !ok {
-		return "chr/001.gif"
-	}
-	g := strings.ToLower(strings.TrimSpace(gender))
-	if strings.HasPrefix(g, "f") {
-		return raw.femaleIcon
-	}
-	return raw.maleIcon
 }
 
 // GetOracleStatus retrieves the current status, catalog, wallpapers, and active costume.

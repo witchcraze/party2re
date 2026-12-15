@@ -164,7 +164,7 @@ func TestInitialCatalogExercisesMinimumLevelBoundaryForEveryJob(t *testing.T) {
 }
 
 func TestCatalogRejectsDuplicatesInvalidDefinitionsAndUnknownIDs(t *testing.T) {
-	definition, _ := NewDefinition("starter", "Starter", 0, 0, 0, 0, 0, 0, "")
+	definition := Definition{ID: "starter", Name: "Starter", HPGrowth: 0, MPGrowth: 0, AttackGrowth: 0, DefenseGrowth: 0, AgilityGrowth: 0, CMPTier: 0, RequiredGender: ""}
 	if _, err := NewCatalog([]Definition{definition, definition}); !errors.Is(err, ErrInvalidDefinition) {
 		t.Fatalf("duplicate error = %v, want %v", err, ErrInvalidDefinition)
 	}

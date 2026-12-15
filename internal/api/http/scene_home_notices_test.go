@@ -22,7 +22,12 @@ func (r *homeSceneRepository) ListDeliveryNoticesPage(_ context.Context, actor s
 			notices = append(notices, n)
 		}
 	}
-	return pagination.SlicePage(notices, limit, offset).Items, r.readErr
+	limit, offset = pagination.Normalize(limit, offset)
+	if offset >= len(notices) {
+		return []home.DeliveryNotice{}, r.readErr
+	}
+	end := min(offset+limit, len(notices))
+	return append([]home.DeliveryNotice(nil), notices[offset:end]...), r.readErr
 }
 
 func (f *homeSceneFixture) ListDeliveryNoticesPage(ctx context.Context, actor, player string, limit, offset int, cursor string) (pagination.CursorPage[home.DeliveryNotice], error) {

@@ -157,18 +157,9 @@ func (r *equipmentRepoStub) Save(_ context.Context, value coreequipment.Equipmen
 
 func newTestSetup(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *item.Catalog) {
 	t.Helper()
-	sword, err := item.NewEquipmentDefinition("weapon-01", "Bronze Sword", 100, item.SlotMainHand)
-	if err != nil {
-		t.Fatal(err)
-	}
-	potion, err := item.NewDefinition("item-001", "Herb", 30)
-	if err != nil {
-		t.Fatal(err)
-	}
-	oddItem, err := item.NewDefinition("odd_item", "Odd Item", 75)
-	if err != nil {
-		t.Fatal(err)
-	}
+	sword := item.Definition{ID: "weapon-01", Name: "Bronze Sword", Price: 100, Slot: item.SlotMainHand}
+	potion := item.Definition{ID: "item-001", Name: "Herb", Price: 30}
+	oddItem := item.Definition{ID: "odd_item", Name: "Odd Item", Price: 75}
 	catalog, err := item.NewCatalog([]item.Definition{sword, potion, oddItem})
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +179,7 @@ func newTestSetup(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRe
 
 func createTestCharacter(t *testing.T, charRepo *characterRepoStub, name string, money int) corecharacter.Character {
 	t.Helper()
-	c, err := corecharacter.New(name)
+	c, err := corecharacter.NewWithOptions(name, "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,14 +432,11 @@ func TestPurchase_IntegerOverflowProtection(t *testing.T) {
 	char := createTestCharacter(t, charRepo, "Hero", 100)
 
 	// The item shop's doubled retail price overflows.
-	hugeItem, err := item.NewDefinition("huge_item", "Huge Item", 5_000_000_000_000_000_000)
-	if err != nil {
-		t.Fatal(err)
-	}
+	hugeItem := item.Definition{ID: "huge_item", Name: "Huge Item", Price: 5_000_000_000_000_000_000}
 	catalog, _ := item.NewCatalog([]item.Definition{hugeItem})
 	service, _ := shop.NewService(charRepo, invRepo, catalog)
 
-	_, err = service.PurchaseInShop(context.Background(), char.ID, shop.ShopTypeItem, "huge_item")
+	_, err := service.PurchaseInShop(context.Background(), char.ID, shop.ShopTypeItem, "huge_item")
 	if !errors.Is(err, shop.ErrPriceOverflow) {
 		t.Errorf("Purchase with overflowing price returned %v, want %v", err, shop.ErrPriceOverflow)
 	}
@@ -459,10 +447,7 @@ func TestConcurrentPurchase_StrictAtomicBalance(t *testing.T) {
 	// 5 concurrent attempts to buy 1 item.
 	// Exactly 1 must succeed, 4 must fail with ErrInsufficientFunds.
 	// Final balance must be 50, inventory must have 1 item.
-	sword, err := item.NewEquipmentDefinition("weapon-01", "Bronze Sword", 100, item.SlotMainHand)
-	if err != nil {
-		t.Fatal(err)
-	}
+	sword := item.Definition{ID: "weapon-01", Name: "Bronze Sword", Price: 100, Slot: item.SlotMainHand}
 	catalog, _ := item.NewCatalog([]item.Definition{sword})
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
@@ -523,10 +508,7 @@ func TestConcurrentSell_StrictAtomicQuantity(t *testing.T) {
 	// 5 concurrent attempts to sell the same instance of quantity 1.
 	// Exactly 1 must succeed, 4 must fail.
 	// Final payout must be exactly 15, inventory must have 0 items.
-	potion, err := item.NewDefinition("item-001", "Herb", 30)
-	if err != nil {
-		t.Fatal(err)
-	}
+	potion := item.Definition{ID: "item-001", Name: "Herb", Price: 30}
 	catalog, _ := item.NewCatalog([]item.Definition{potion})
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
@@ -619,10 +601,7 @@ func TestService_Sell_LockHierarchy(t *testing.T) {
 	trackedCharRepo := &orderTrackingCharRepo{characterRepoStub: charRepo, lockOrder: &lockOrder}
 	trackedInvRepo := &orderTrackingInvRepo{inventoryRepoStub: invRepo, lockOrder: &lockOrder}
 
-	sword, err := item.NewEquipmentDefinition("weapon-01", "Bronze Sword", 100, item.SlotMainHand)
-	if err != nil {
-		t.Fatal(err)
-	}
+	sword := item.Definition{ID: "weapon-01", Name: "Bronze Sword", Price: 100, Slot: item.SlotMainHand}
 	cat, err := item.NewCatalog([]item.Definition{sword})
 	if err != nil {
 		t.Fatal(err)
@@ -653,7 +632,7 @@ func TestService_Sell_LockHierarchy(t *testing.T) {
 func TestService_Concurrent_Sell_And_Purchase(t *testing.T) {
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
-	potion, _ := item.NewDefinition("item-001", "Herb", 30)
+	potion := item.Definition{ID: "item-001", Name: "Herb", Price: 30}
 	catalog, _ := item.NewCatalog([]item.Definition{potion})
 	service, err := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(&mockTxProvider{}), shop.WithDepotRepository(newDepotRepoStub()))
 	if err != nil {
@@ -877,10 +856,7 @@ func TestService_PurchaseAndBatch_SingleReadAndLockOrder(t *testing.T) {
 	trackedInv := &orderTrackingInvRepo{inventoryRepoStub: invRepo, lockOrder: &lockOrder}
 	trackedDepot := &orderTrackingDepotRepo{depotRepoStub: depotRepo, lockOrder: &lockOrder}
 
-	potion, err := item.NewDefinition("item-001", "Herb", 30)
-	if err != nil {
-		t.Fatal(err)
-	}
+	potion := item.Definition{ID: "item-001", Name: "Herb", Price: 30}
 	cat, err := item.NewCatalog([]item.Definition{potion})
 	if err != nil {
 		t.Fatal(err)

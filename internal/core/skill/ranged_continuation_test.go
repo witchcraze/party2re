@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestRangedReloadedContinuation(t *testing.T) {
@@ -44,7 +45,7 @@ func TestRangedReloadedContinuation(t *testing.T) {
 					}
 					_, resumed, rebuilt := rangedFixture()
 					resumed.TargetContext, resumed.End, resumed.Cursor = loaded.Target, loaded.End, loaded.Cursor
-					rngs := []random.Generator{random.NewDeterministic(seed), random.NewDeterministic(seed)}
+					rngs := []random.Generator{randomtest.NewDeterministic(seed), randomtest.NewDeterministic(seed)}
 					for i, run := range []struct {
 						s *corebattle.LifetimeState
 						c *corebattle.RangedContext

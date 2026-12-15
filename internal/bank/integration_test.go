@@ -45,7 +45,7 @@ func TestBankIntegrationConcurrentDepositsAndWithdrawals(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	char1, err := corecharacter.New(id.New()[:8])
+	char1, err := corecharacter.NewWithOptions(id.New()[:8], "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

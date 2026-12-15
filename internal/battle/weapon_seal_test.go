@@ -13,8 +13,8 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
@@ -50,7 +50,7 @@ func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
 	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}, EnemyIDs: []string{"enemy"}}}, Defeat: acceptingDefeat(nil)}
 	var definitions skill.BattleDefinitions
 	definitions.RegisterWeaponSeals(&c)
-	rng := random.NewDeterministic(1440)
+	rng := randomtest.NewDeterministic(1440)
 	entry, err := definitions.WeaponSealAction(&reloaded, &c, "seal-7-breath", rng)
 	if err != nil || entry.MPCost != 40 {
 		t.Fatal(entry, err)

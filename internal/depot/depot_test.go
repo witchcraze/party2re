@@ -152,11 +152,11 @@ type memoryItemCatalog struct {
 
 func newMemoryItemCatalog() *memoryItemCatalog {
 	c := &memoryItemCatalog{items: make(map[string]item.Definition)}
-	defWeapon, _ := item.NewEquipmentDefinition("wea-01", "Iron Sword", 1000, item.SlotMainHand)
-	defShield, _ := item.NewEquipmentDefinition("arm-01", "Iron Shield", 800, item.SlotOffHand)
-	defPotion, _ := item.NewDefinition("item-001", "Herb", 100)
-	defHerb2, _ := item.NewDefinition("item-002", "Herb 2", 100)
-	defCanonicalWeapon, _ := item.NewEquipmentDefinition("weapon-01", "Canonical Sword", 1000, item.SlotMainHand)
+	defWeapon := item.Definition{ID: "wea-01", Name: "Iron Sword", Price: 1000, Slot: item.SlotMainHand}
+	defShield := item.Definition{ID: "arm-01", Name: "Iron Shield", Price: 800, Slot: item.SlotOffHand}
+	defPotion := item.Definition{ID: "item-001", Name: "Herb", Price: 100}
+	defHerb2 := item.Definition{ID: "item-002", Name: "Herb 2", Price: 100}
+	defCanonicalWeapon := item.Definition{ID: "weapon-01", Name: "Canonical Sword", Price: 1000, Slot: item.SlotMainHand}
 	c.items[defHerb2.ID] = defHerb2
 	c.items[defCanonicalWeapon.ID] = defCanonicalWeapon
 	c.items[defWeapon.ID] = defWeapon
@@ -231,7 +231,7 @@ func TestCalculateCapacity(t *testing.T) {
 }
 
 func TestDepot_RefreshCapacity(t *testing.T) {
-	d, err := NewDepot("char-1")
+	d, err := NewDepotWithCapacity("char-1", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -284,7 +284,7 @@ func TestExpansionCost(t *testing.T) {
 // TestDepot_AddItem_StackingAndCapacity verifies Issue #452 fix:
 // Stacking items merge even when at full capacity; non-stacking items are rejected.
 func TestDepot_AddItem_StackingAndCapacity(t *testing.T) {
-	dep, _ := NewDepot("char-1")
+	dep, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	dep.Capacity = 2
 
 	itemA, _ := item.NewInstance("item-001", 1)
@@ -318,7 +318,7 @@ func TestDepot_AddItem_StackingAndCapacity(t *testing.T) {
 }
 
 func TestDepot_AddItem_EnhancementLevels(t *testing.T) {
-	dep, _ := NewDepot("char-enh-test")
+	dep, _ := NewDepotWithCapacity("char-enh-test", 0, 0, 0)
 	dep.Capacity = 4
 
 	sword0, _ := item.NewInstanceWithEnhancement("sword-1", 1, 0)
@@ -390,7 +390,7 @@ func TestDepot_AddItem_EnhancementLevels(t *testing.T) {
 func TestDepot_AddItem_EquipmentNeverStacks(t *testing.T) {
 	catalog := newMemoryItemCatalog() // wea-01 (main-hand), arm-01 (off-hand), item-001 (consumable)
 
-	dep, _ := NewDepot("char-equip-stack-test")
+	dep, _ := NewDepotWithCapacity("char-equip-stack-test", 0, 0, 0)
 	dep.Capacity = 3
 	dep.SetItemDefinitionProvider(catalog)
 
@@ -433,7 +433,7 @@ func TestDepot_AddItem_EquipmentNeverStacks(t *testing.T) {
 	}
 
 	// 5. Test with default catalog fallback (without explicit ItemDefs provider set)
-	depDefault, _ := NewDepot("char-default-cat")
+	depDefault, _ := NewDepotWithCapacity("char-default-cat", 0, 0, 0)
 	depDefault.Capacity = 3
 
 	// "weapon-01" is in embedded default catalog (weapons.json)
@@ -476,7 +476,7 @@ func TestDepositAndWithdrawItem(t *testing.T) {
 	catalog := newMemoryItemCatalog()
 	collector := &memoryCollectionRecorder{}
 
-	char, _ := corecharacter.New("ItemColl")
+	char, _ := corecharacter.NewWithOptions("ItemColl", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	inv, _ := coreinventory.New(char.ID)
@@ -555,10 +555,10 @@ func TestWithdrawItem_PropagatesCollectionError(t *testing.T) {
 	colErr := errors.New("depot collection failure")
 	collector := &memoryCollectionRecorder{err: colErr}
 
-	char, _ := corecharacter.New("ItemColl")
+	char, _ := corecharacter.NewWithOptions("ItemColl", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
-	dep, _ := NewDepot(char.ID)
+	dep, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
 	potion, _ := item.NewInstance("item-001", 3)
 	_ = dep.AddItem(potion)
 	_ = depotRepo.Save(ctx, dep)
@@ -585,7 +585,7 @@ func TestDepositAndWithdrawItem_EnhancedEquipment(t *testing.T) {
 	invRepo := newMemoryInvRepo()
 	catalog := newMemoryItemCatalog()
 
-	char, _ := corecharacter.New("BsCust")
+	char, _ := corecharacter.NewWithOptions("BsCust", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	inv, _ := coreinventory.New(char.ID)
@@ -663,13 +663,13 @@ func TestSellItemAndBatch(t *testing.T) {
 	invRepo := newMemoryInvRepo()
 	catalog := newMemoryItemCatalog()
 
-	char, _ := corecharacter.New("Seller")
+	char, _ := corecharacter.NewWithOptions("Seller", "job-01", "m", nil)
 	char.Money = 100
 	charRepo.characters[char.ID] = char
 
 	service, _ := NewService(depotRepo, charRepo, invRepo, WithItemDefinitionProvider(catalog))
 
-	dep, _ := NewDepot(char.ID)
+	dep, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
 	sword, _ := item.NewInstance("wea-01", 1)     // Price 1000 -> 50% = 500
 	shield, _ := item.NewInstance("arm-01", 1)    // Price 800 -> 50% = 400
 	potions, _ := item.NewInstance("item-001", 2) // Price 100 -> 50% = 50 * 2 = 100
@@ -722,7 +722,7 @@ func TestExpand(t *testing.T) {
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
 
-	char, _ := corecharacter.New("Expander")
+	char, _ := corecharacter.NewWithOptions("Expander", "job-01", "m", nil)
 	char.Money = 500000 // 500k G
 	charRepo.characters[char.ID] = char
 
@@ -767,11 +767,11 @@ func TestSendMoneyAndItem(t *testing.T) {
 	invRepo := newMemoryInvRepo()
 	txProv := &memoryTxProvider{}
 
-	sender, _ := corecharacter.New("Sender")
+	sender, _ := corecharacter.NewWithOptions("Sender", "job-01", "m", nil)
 	sender.Money = 1000
 	charRepo.characters[sender.ID] = sender
 
-	recipient, _ := corecharacter.New("Recip")
+	recipient, _ := corecharacter.NewWithOptions("Recip", "job-01", "m", nil)
 	recipient.Money = 50
 	charRepo.characters[recipient.ID] = recipient
 
@@ -825,16 +825,16 @@ func TestSendToFullRecipientDepotIsRejected(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	charRepo := newMemoryCharRepo()
 	invRepo := newMemoryInvRepo()
-	sender, _ := corecharacter.New("Sender")
+	sender, _ := corecharacter.NewWithOptions("Sender", "job-01", "m", nil)
 	sender.Money = 1000
 	charRepo.characters[sender.ID] = sender
-	recipient, _ := corecharacter.New("Recip")
+	recipient, _ := corecharacter.NewWithOptions("Recip", "job-01", "m", nil)
 	charRepo.characters[recipient.ID] = recipient
 	inv, _ := coreinventory.New(sender.ID)
 	herb := item.Instance{ID: "herb", DefinitionID: "item-001", Quantity: 1}
 	_ = inv.Add(herb)
 	invRepo.inventories[sender.ID] = inv
-	full, _ := NewDepot(recipient.ID)
+	full, _ := NewDepotWithCapacity(recipient.ID, 0, 0, 0)
 	for i := 0; i < full.Capacity; i++ {
 		full.Items = append(full.Items, item.Instance{ID: "row-" + strconv.Itoa(i), DefinitionID: "item-00" + strconv.Itoa(i+1), Quantity: 1})
 	}
@@ -856,7 +856,7 @@ func TestSendToFullRecipientDepotIsRejected(t *testing.T) {
 }
 
 func TestDepot_ConsumeOne(t *testing.T) {
-	d, err := NewDepot("char-1")
+	d, err := NewDepotWithCapacity("char-1", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -898,7 +898,7 @@ func TestDepot_ConsumeOne(t *testing.T) {
 }
 
 func TestDepot_Consume_MultiQuantityAndPurge(t *testing.T) {
-	d, _ := NewDepot("char-consume-test")
+	d, _ := NewDepotWithCapacity("char-consume-test", 0, 0, 0)
 	d.Items = []item.Instance{
 		{ID: "herb-stack", DefinitionID: "item-001", Quantity: 10, EnhancementLevel: 0},
 		{ID: "sword-slot", DefinitionID: "wea-01", Quantity: 1, EnhancementLevel: 3},
@@ -1094,12 +1094,12 @@ func TestWithdrawItem_RecordsLegacyCollectionCategory(t *testing.T) {
 		{"char-weapon", "weapon-01", "weapon"},
 		{"char-armor", "armor-01", "armor"},
 	} {
-		char, _ := corecharacter.New(tc.charID)
+		char, _ := corecharacter.NewWithOptions(tc.charID, "job-01", "m", nil)
 		char.ID = tc.charID
 		charRepo.characters[tc.charID] = char
 		inv, _ := coreinventory.New(tc.charID)
 		invRepo.inventories[tc.charID] = inv
-		dep, _ := NewDepot(tc.charID)
+		dep, _ := NewDepotWithCapacity(tc.charID, 0, 0, 0)
 		inst, err := item.NewInstance(tc.itemID, 1)
 		if err != nil {
 			t.Fatalf("NewInstance(%s) failed: %v", tc.itemID, err)

@@ -8,8 +8,8 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 // A private row reaches only its sender and recipient; rows come newest first
@@ -39,7 +39,7 @@ func TestLoggedNarrationNamesFactsFromTheBattle(t *testing.T) {
 		{Participant: corebattle.Participant{ID: "n", Name: "スライム", TeamID: "b", HP: 100, MaxHP: 100, Gear: gear}, NPC: true, Tension: 1},
 	}}
 	c := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "p", PartyIDs: []string{"p"}, EnemyIDs: []string{"n"}}}}
-	if _, err := state.ApplyToolDamage(&c, "n", 50, true, true, random.NewDeterministic(1)); err != nil {
+	if _, err := state.ApplyToolDamage(&c, "n", 50, true, true, randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	got := loggedNarration(&state, nil, nil)
@@ -62,7 +62,7 @@ func TestLoggedNarrationKeepsTheRoomsNamesForDismissedHelpers(t *testing.T) {
 	}}
 	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "p", PartyIDs: []string{"p", "h"}, EnemyIDs: []string{"n"}}, RequesterLevel: &level}}, EnemyTeamID: "b"}
 	names := roomNames(&state)
-	if _, err := state.ApplyRoster(&c, "job-59-dismiss", "", random.NewDeterministic(1)); err != nil {
+	if _, err := state.ApplyRoster(&c, "job-59-dismiss", "", randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	if !state.Actors[1].NPC {
@@ -74,7 +74,7 @@ func TestLoggedNarrationKeepsTheRoomsNamesForDismissedHelpers(t *testing.T) {
 	}
 	state.Actors = slices.Delete(state.Actors, 1, 2)
 	c.PartyIDs = []string{"p"}
-	if _, err := state.ApplyRoster(&c, "job-59-summon", "", random.NewDeterministic(1)); err != nil {
+	if _, err := state.ApplyRoster(&c, "job-59-summon", "", randomtest.NewDeterministic(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got := loggedNarration(&state, names, nil); len(got) != 1 || got[0].Target == nil || got[0].Target.Name != "援護者" || got[0].Target.NPC {

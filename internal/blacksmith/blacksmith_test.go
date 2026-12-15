@@ -125,15 +125,15 @@ func (m *mockStorageRepo) Delete(ctx context.Context, characterID string, slot i
 
 func setupTestCatalog(t *testing.T) *item.Catalog {
 	t.Helper()
-	sword, _ := item.NewEquipmentDefinition("weapon-01", "ひのきの棒", 10, item.SlotMainHand)
-	flameSword, _ := item.NewEquipmentDefinition("weapon-36", "炎の剣", 22000, item.SlotMainHand)
-	iceSword, _ := item.NewEquipmentDefinition("weapon-50", "吹雪の剣", 24000, item.SlotMainHand)
-	iceBlade, _ := item.NewEquipmentDefinition("weapon-51", "氷の刃", 26000, item.SlotMainHand)
-	thunderSword, _ := item.NewEquipmentDefinition("weapon-68", "稲妻の剣", 28000, item.SlotMainHand)
-	godspeedSword, _ := item.NewEquipmentDefinition("weapon-29", "隼の剣", 21000, item.SlotMainHand)
-	voidAbacus, _ := item.NewEquipmentDefinition("weapon-35", "天上の聖剣", 30000, item.SlotMainHand)
-	reasonStaff, _ := item.NewEquipmentDefinition("weapon-34", "理力の杖", 17000, item.SlotMainHand)
-	armor, _ := item.NewEquipmentDefinition("armor-01", "皮の鎧", 150, item.SlotBody)
+	sword := item.Definition{ID: "weapon-01", Name: "ひのきの棒", Price: 10, Slot: item.SlotMainHand}
+	flameSword := item.Definition{ID: "weapon-36", Name: "炎の剣", Price: 22000, Slot: item.SlotMainHand}
+	iceSword := item.Definition{ID: "weapon-50", Name: "吹雪の剣", Price: 24000, Slot: item.SlotMainHand}
+	iceBlade := item.Definition{ID: "weapon-51", Name: "氷の刃", Price: 26000, Slot: item.SlotMainHand}
+	thunderSword := item.Definition{ID: "weapon-68", Name: "稲妻の剣", Price: 28000, Slot: item.SlotMainHand}
+	godspeedSword := item.Definition{ID: "weapon-29", Name: "隼の剣", Price: 21000, Slot: item.SlotMainHand}
+	voidAbacus := item.Definition{ID: "weapon-35", Name: "天上の聖剣", Price: 30000, Slot: item.SlotMainHand}
+	reasonStaff := item.Definition{ID: "weapon-34", Name: "理力の杖", Price: 17000, Slot: item.SlotMainHand}
+	armor := item.Definition{ID: "armor-01", Name: "皮の鎧", Price: 150, Slot: item.SlotBody}
 
 	catalog, err := item.NewCatalog([]item.Definition{
 		sword, flameSword, iceSword, iceBlade, thunderSword, godspeedSword, voidAbacus, reasonStaff, armor,
@@ -262,7 +262,7 @@ func TestValidateCustomName(t *testing.T) {
 }
 
 func TestCharacterCrystalOperations(t *testing.T) {
-	char, _ := corecharacter.New("CrysTest")
+	char, _ := corecharacter.NewWithOptions("CrysTest", "job-01", "m", nil)
 	if char.Crystal != 0 {
 		t.Fatalf("expected initial crystal 0, got %d", char.Crystal)
 	}
@@ -300,7 +300,7 @@ func TestCharacterCrystalOperations(t *testing.T) {
 
 func TestApplySeal(t *testing.T) {
 	catalog := setupTestCatalog(t)
-	char, _ := corecharacter.New("SealHero")
+	char, _ := corecharacter.NewWithOptions("SealHero", "job-01", "m", nil)
 	char.Crystal = 1000
 
 	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{char.ID: char}}
@@ -386,7 +386,7 @@ func TestApplySeal(t *testing.T) {
 
 func TestNameEquipment(t *testing.T) {
 	catalog := setupTestCatalog(t)
-	char, _ := corecharacter.New("NameHero")
+	char, _ := corecharacter.NewWithOptions("NameHero", "job-01", "m", nil)
 
 	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{char.ID: char}}
 	invRepo := &mockInvRepo{invs: make(map[string]coreinventory.Inventory)}
@@ -495,7 +495,7 @@ func TestNameEquipment(t *testing.T) {
 
 func TestStorageDepositAndWithdraw(t *testing.T) {
 	catalog := setupTestCatalog(t)
-	char, _ := corecharacter.New("StrgHero")
+	char, _ := corecharacter.NewWithOptions("StrgHero", "job-01", "m", nil)
 	char.Crystal = 2000
 
 	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{char.ID: char}}

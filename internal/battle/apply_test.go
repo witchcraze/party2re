@@ -161,7 +161,7 @@ func TestApplyPostBattleResult_MultiCharacter_FullDepot_LostDrops(t *testing.T) 
 	}
 	_ = invRepo.Save(ctx, inv2)
 
-	dep2, _ := depot.NewDepot("char-multi-2")
+	dep2, _ := depot.NewDepotWithCapacity("char-multi-2", 0, 0, 0)
 	dep2.Capacity = 2
 	_ = depotRepo.Save(ctx, dep2)
 

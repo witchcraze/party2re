@@ -2,8 +2,6 @@ package validation
 
 import (
 	"errors"
-	"fmt"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,7 +19,6 @@ var (
 	ErrProhibitedCharacter = errors.New("input contains prohibited characters")
 	ErrInternalWhitespace  = errors.New("input contains disallowed whitespace")
 	ErrWhitespace          = ErrInternalWhitespace
-	ErrInvalidStarterJob   = errors.New("starter job must be between 1 and 12 (job-01 to job-12)")
 	ErrInvalidGender       = errors.New("gender must be 'm' or 'f'")
 )
 
@@ -265,35 +262,6 @@ const LastMatchStage = 27
 // ValidMatchStage reports whether a PvP or GvG creator may choose stage (quest.cgi:543–548).
 func ValidMatchStage(stage, jobLevel int) bool {
 	return stage >= 0 && stage <= LastMatchStage && stage <= jobLevel+2
-}
-
-// ValidateStarterJob verifies and normalizes starter job ID.
-// Accepts numeric 1..12 or canonical job-01..job-12.
-func ValidateStarterJob(jobID string) (string, error) { //lint:ignore production-deadcode tracked in #3415
-	trimmed := strings.ToLower(strings.TrimSpace(jobID))
-	if trimmed == "" {
-		return "", ErrInvalidStarterJob
-	}
-
-	// Check if numeric 1..12
-	if num, err := strconv.Atoi(trimmed); err == nil {
-		if num >= 1 && num <= 12 {
-			return fmt.Sprintf("job-%02d", num), nil
-		}
-		return "", ErrInvalidStarterJob
-	}
-
-	// Check if canonical format "job-01" .. "job-12"
-	if strings.HasPrefix(trimmed, "job-") {
-		numStr := strings.TrimPrefix(trimmed, "job-")
-		if num, err := strconv.Atoi(numStr); err == nil {
-			if num >= 1 && num <= 12 && len(numStr) == 2 {
-				return trimmed, nil
-			}
-		}
-	}
-
-	return "", ErrInvalidStarterJob
 }
 
 // ValidateGender verifies and normalizes character gender.

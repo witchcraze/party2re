@@ -31,15 +31,15 @@ func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID,
 
 func setupParityTest(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRepoStub, *depotRepoStub, *mockHelperProvider, *mockCollectionRecorder) {
 	t.Helper()
-	w1, _ := item.NewEquipmentDefinition("weapon-01", "Club", 50, item.SlotMainHand)
-	w2, _ := item.NewEquipmentDefinition("weapon-02", "Copper Sword", 120, item.SlotMainHand)
-	w7, _ := item.NewEquipmentDefinition("weapon-07", "Rapier", 300, item.SlotMainHand)
-	a1, _ := item.NewEquipmentDefinition("armor-01", "Plain Clothes", 30, item.SlotBody)
-	i1, _ := item.NewDefinition("item-001", "Herb", 10)
-	i2, _ := item.NewDefinition("item-007", "Antidote", 15)
-	i3, _ := item.NewDefinition("item-008", "Moon Herb", 20)
-	i4, _ := item.NewDefinition("item-009", "Angel Bell", 30)
-	i5, _ := item.NewDefinition("item-127", "Memory Bell", 40)
+	w1 := item.Definition{ID: "weapon-01", Name: "Club", Price: 50, Slot: item.SlotMainHand}
+	w2 := item.Definition{ID: "weapon-02", Name: "Copper Sword", Price: 120, Slot: item.SlotMainHand}
+	w7 := item.Definition{ID: "weapon-07", Name: "Rapier", Price: 300, Slot: item.SlotMainHand}
+	a1 := item.Definition{ID: "armor-01", Name: "Plain Clothes", Price: 30, Slot: item.SlotBody}
+	i1 := item.Definition{ID: "item-001", Name: "Herb", Price: 10}
+	i2 := item.Definition{ID: "item-007", Name: "Antidote", Price: 15}
+	i3 := item.Definition{ID: "item-008", Name: "Moon Herb", Price: 20}
+	i4 := item.Definition{ID: "item-009", Name: "Angel Bell", Price: 30}
+	i5 := item.Definition{ID: "item-127", Name: "Memory Bell", Price: 40}
 
 	catalog, err := item.NewCatalog([]item.Definition{w1, w2, w7, a1, i1, i2, i3, i4, i5})
 	if err != nil {
@@ -188,7 +188,7 @@ func TestPurchase_DepotFullDeliversOverCapacity(t *testing.T) {
 	_ = invRepo.Save(context.Background(), inv)
 
 	// Create a depot and fill it to capacity (5)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	for i := 1; i <= 5; i++ {
 		inst, _ := item.NewInstance("dummy_item", 1)
 		inst.ID = "dummy-inst-" + string(rune('a'+i))
@@ -400,7 +400,7 @@ func TestBatchPurchase_DepotFullDeliversOverCapacity(t *testing.T) {
 	char := createTestCharacter(t, charRepo, "Hero", 2000)
 
 	// Depot filled with 4 items (capacity is 5)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	for i := 1; i <= 4; i++ {
 		inst, _ := item.NewInstance("dummy_item", 1)
 		inst.ID = "dummy-batch-" + string(rune('a'+i))

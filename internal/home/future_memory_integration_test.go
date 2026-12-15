@@ -101,7 +101,7 @@ func newFutureMemoryFixture(t *testing.T, name string, overFuture int, inventory
 		t.Fatal(err)
 	}
 
-	dp, err := depot.NewDepot(char.ID)
+	dp, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

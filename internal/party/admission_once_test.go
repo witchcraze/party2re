@@ -75,7 +75,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	quota := timer.NewOnceQuota(timerSvc)
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
-	leader, err := corecharacter.New("LeadChar")
+	leader, err := corecharacter.NewWithOptions("LeadChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	leader.Stats.HP = 500
 	leader.Stats.MaxHP = 500
 
-	member, err := corecharacter.New("MembChar")
+	member, err := corecharacter.NewWithOptions("MembChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestPartyCreation_DailyOnceLock_CreationFailureCompensated(t *testing.T) {
 	timerSvc := timertest.NewMemoryService()
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)))
 
-	leader, err := corecharacter.New("FailChar")
+	leader, err := corecharacter.NewWithOptions("FailChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(mockTimer)))
 
-	leader, err := corecharacter.New("StorLead")
+	leader, err := corecharacter.NewWithOptions("StorLead", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	quota := timer.NewOnceQuota(timerSvc)
 	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
-	char, err := corecharacter.New("Racer")
+	char, err := corecharacter.NewWithOptions("Racer", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +389,7 @@ func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testi
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t,
 		WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
 
-	leader, err := corecharacter.New("RollChar")
+	leader, err := corecharacter.NewWithOptions("RollChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +421,7 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	tx := &mockTransactionProvider{commitErr: commitErr}
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(tx))
 
-	leader, err := corecharacter.New("GoneChar")
+	leader, err := corecharacter.NewWithOptions("GoneChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

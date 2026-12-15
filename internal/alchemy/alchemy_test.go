@@ -219,14 +219,14 @@ func setupTestService(t *testing.T, simTime *time.Time) (*Service, *memoryCharRe
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	char.Money = 0 // Parity check: 0 gold required!
 	charRepo.characters[char.ID] = char
 
-	herb, _ := coreitem.NewDefinition("item-001", "Herb", 30)
-	bombStone, _ := coreitem.NewDefinition("item-042", "Bomb Stone", 100)
-	superHerb, _ := coreitem.NewDefinition("item-002", "Super Herb", 100)
-	dragonGrass, _ := coreitem.NewDefinition("item-041", "Dragon Grass", 250)
+	herb := coreitem.Definition{ID: "item-001", Name: "Herb", Price: 30}
+	bombStone := coreitem.Definition{ID: "item-042", Name: "Bomb Stone", Price: 100}
+	superHerb := coreitem.Definition{ID: "item-002", Name: "Super Herb", Price: 100}
+	dragonGrass := coreitem.Definition{ID: "item-041", Name: "Dragon Grass", Price: 250}
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herb, bombStone, superHerb, dragonGrass})
 
 	r1, _ := NewRecipe("rec-super-herb", "Synthesize Super Herb", "item-002", 1, []Ingredient{{"item-001", 2}})
@@ -259,7 +259,7 @@ func TestSynthesize_RequiresZeroGoldFeeAndConsumesFromDepot(t *testing.T) {
 	}
 
 	// Prepare Depot with materials
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 3)
 	_ = dep.AddItem(h1)
@@ -298,12 +298,12 @@ func TestSynthesize_ConsumesEveryGearInstanceBeforeStarting(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
-	herb, _ := coreitem.NewDefinition("item-001", "Herb", 30)
-	blade, _ := coreitem.NewEquipmentDefinition("weapon-06", "Blade", 100, coreitem.SlotMainHand)
-	product, _ := coreitem.NewDefinition("item-002", "Super Herb", 100)
+	herb := coreitem.Definition{ID: "item-001", Name: "Herb", Price: 30}
+	blade := coreitem.Definition{ID: "weapon-06", Name: "Blade", Price: 100, Slot: coreitem.SlotMainHand}
+	product := coreitem.Definition{ID: "item-002", Name: "Super Herb", Price: 100}
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herb, blade, product})
 	recipe, _ := NewRecipe("rec-blade-fusion", "Fuse Blades", "item-002", 1, []Ingredient{{"weapon-06", 2}})
 	recipeCatalog, _ := NewRecipeCatalog([]Recipe{recipe})
@@ -322,7 +322,7 @@ func TestSynthesize_ConsumesEveryGearInstanceBeforeStarting(t *testing.T) {
 	blade1, _ := coreitem.NewInstance("weapon-06", 1)
 	blade2, _ := coreitem.NewInstance("weapon-06", 1)
 	herbStack, _ := coreitem.NewInstance("item-001", 1)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = []coreitem.Instance{blade1, blade2, herbStack}
 	if err := depotRepo.Save(ctx, dep); err != nil {
 		t.Fatalf("Save depot failed: %v", err)
@@ -366,7 +366,7 @@ func TestSynthesize_ConsumesEveryGearInstanceForRealRecipes(t *testing.T) {
 			gear1, _ := coreitem.NewInstance(gearID, 1)
 			gear2, _ := coreitem.NewInstance(gearID, 1)
 			herbStack, _ := coreitem.NewInstance("item-001", 1)
-			dep, _ := depot.NewDepot(char.ID)
+			dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 			dep.Items = []coreitem.Instance{gear1, gear2, herbStack}
 			if err := depotRepo.Save(ctx, dep); err != nil {
 				t.Fatalf("Save depot failed: %v", err)
@@ -392,12 +392,12 @@ func newConsumptionTestService(t *testing.T, alchemyRepo Repository, depots Depo
 	now := time.Date(2026, 9, 12, 14, 0, 0, 0, timer.JST)
 	charRepo := newMemoryCharRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
-	herb, _ := coreitem.NewDefinition("item-001", "Herb", 30)
-	blade, _ := coreitem.NewEquipmentDefinition("weapon-06", "Blade", 100, coreitem.SlotMainHand)
-	product, _ := coreitem.NewDefinition("item-002", "Super Herb", 100)
+	herb := coreitem.Definition{ID: "item-001", Name: "Herb", Price: 30}
+	blade := coreitem.Definition{ID: "weapon-06", Name: "Blade", Price: 100, Slot: coreitem.SlotMainHand}
+	product := coreitem.Definition{ID: "item-002", Name: "Super Herb", Price: 100}
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herb, blade, product})
 	recipeCatalog, _ := NewRecipeCatalog(recipes)
 	svc, err := NewService(charRepo, depots, alchemyRepo, recipeCatalog, itemCatalog, WithNowFunc(func() time.Time {
@@ -426,7 +426,7 @@ func TestSynthesize_ConsumesMultiQuantityStacksInIngredientOrder(t *testing.T) {
 	herbSlot1, _ := coreitem.NewInstance("item-001", 1)
 	herbSlot2, _ := coreitem.NewInstance("item-001", 2)
 	bladeSingle, _ := coreitem.NewInstance("weapon-06", 1)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = []coreitem.Instance{bladeStack, herbSlot1, herbSlot2, bladeSingle}
 	if err := depotRepo.Save(ctx, dep); err != nil {
 		t.Fatalf("Save depot failed: %v", err)
@@ -458,7 +458,7 @@ func TestSynthesize_RejectsShortfallAcrossDuplicateIngredients(t *testing.T) {
 	}
 
 	blade, _ := coreitem.NewInstance("weapon-06", 3)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = []coreitem.Instance{blade}
 	if err := depotRepo.Save(ctx, dep); err != nil {
 		t.Fatalf("Save depot failed: %v", err)
@@ -506,7 +506,7 @@ func TestSynthesize_RollsBackWhenDepotSaveFails(t *testing.T) {
 	blade1, _ := coreitem.NewInstance("weapon-06", 1)
 	blade2, _ := coreitem.NewInstance("weapon-06", 1)
 	herbStack, _ := coreitem.NewInstance("item-001", 1)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = []coreitem.Instance{blade1, blade2, herbStack}
 	if err := depotRepo.memoryDepotRepo.Save(ctx, dep); err != nil {
 		t.Fatalf("Save depot failed: %v", err)
@@ -553,7 +553,7 @@ func TestSynthesize_FailsWhenRecipeNotLearned(t *testing.T) {
 		t.Fatalf("missing depot: got %v", err)
 	}
 
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 5)
 	_ = dep.AddItem(h1)
@@ -572,7 +572,7 @@ func TestSynthesize_FailsWhenSynthesisInProgress(t *testing.T) {
 	svc, _, depotRepo, _, char := setupTestService(t, &now)
 
 	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 10)
 	_ = dep.AddItem(h1)
@@ -596,7 +596,7 @@ func TestSynthesize_CompletesOnlyThroughSleep(t *testing.T) {
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
 
 	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 2)
 	_ = dep.AddItem(h1)
@@ -647,7 +647,7 @@ func TestSynthesize_HomeSleepHookCompletion(t *testing.T) {
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
 
 	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 2)
 	_ = dep.AddItem(h1)
@@ -687,7 +687,7 @@ func craftAll(t *testing.T, svc *Service, depotRepo *memoryDepotRepo, charID str
 	ctx := context.Background()
 	_ = svc.UnlockRecipe(ctx, charID, "rec-super-herb")
 	_ = svc.UnlockRecipe(ctx, charID, "rec-dragon-grass")
-	dep, _ := depot.NewDepot(charID)
+	dep, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	dep.Capacity = 10
 	h1, _ := coreitem.NewInstance("item-001", 10)
 	b1, _ := coreitem.NewInstance("item-042", 5)
@@ -874,7 +874,7 @@ func TestClaim_RefreshesStaleDepotCapacity(t *testing.T) {
 	charRepo.characters[char.ID] = *char
 
 	// Existing depot with capacity 1 and 1 item (full according to stale capacity)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 1
 	dItem, _ := coreitem.NewInstance("item-999", 1)
 	_ = dep.AddItem(dItem)
@@ -954,7 +954,7 @@ func TestClaim_FullDepotDeliversOverCapacity(t *testing.T) {
 	char.JobLevel = 1
 	charRepo.characters[char.ID] = *char
 
-	dep, err := depot.NewDepot(char.ID)
+	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

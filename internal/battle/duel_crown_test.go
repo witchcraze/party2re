@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestDuelCrownUsesReloadedAdapterFacts(t *testing.T) {
@@ -40,11 +40,11 @@ func TestDuelCrownUsesReloadedAdapterFacts(t *testing.T) {
 	d := skill.BattleDefinitions{}
 	d.RegisterDuelCrown(c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	ops, err := d.InvocationAction(&loaded, &frame, []string{"job-74-entry-2"}, random.NewDeterministic(74))
+	ops, err := d.InvocationAction(&loaded, &frame, []string{"job-74-entry-2"}, randomtest.NewDeterministic(74))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(74)); err != nil {
+	if err := loaded.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(74)); err != nil {
 		t.Fatal(err)
 	}
 	if loaded.Actors[0].Attack != 100 && loaded.Actors[0].Attack != 120 || c.DamageCalls != 4 || loaded.Actors[1].HP >= 1000 || loaded.Actors[0].MP != 80 || loaded.Actors[0].CMP != state.Actors[0].CMP {

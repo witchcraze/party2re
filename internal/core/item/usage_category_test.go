@@ -133,24 +133,6 @@ func TestUsageCategoryStringAndValidation(t *testing.T) {
 	}
 }
 
-func TestNewConsumableDefinition(t *testing.T) {
-	def, err := NewConsumableDefinition("item-herb", "薬草", 30, UsageCategoryCombatOnly)
-	if err != nil {
-		t.Fatalf("NewConsumableDefinition failed: %v", err)
-	}
-	if def.ID != "item-herb" || def.Name != "薬草" || def.Price != 30 || def.UsageCategory != UsageCategoryCombatOnly {
-		t.Errorf("unexpected def: %#v", def)
-	}
-	if !def.IsCombatOnly() || def.IsUsableAtHome() {
-		t.Errorf("predicate mismatch for combat only def: %#v", def)
-	}
-
-	// Rejects invalid usage category
-	if _, err := NewConsumableDefinition("item-bad", "Bad", 10, UsageCategory(99)); !errors.Is(err, ErrInvalidDefinition) {
-		t.Errorf("expected ErrInvalidDefinition for invalid category, got %v", err)
-	}
-}
-
 func TestNewCatalogRejectsInvalidUsageCategory(t *testing.T) {
 	badDef := Definition{
 		ID:            "bad-cat",
