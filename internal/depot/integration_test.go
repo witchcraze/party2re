@@ -157,10 +157,11 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &depotLegendInductor{err: errors.New("stack withdraw rollback")}
-	colSvc, err := collection.NewService(colRepo, 180, 1, collection.WithLegendInductor(inductor))
+	colSvc, err := collection.NewService(colRepo, 180, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	colSvc.SetLegendInductor(inductor)
 	svc, err := depot.NewService(depotRepo, charRepo, invRepo,
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
@@ -317,13 +318,11 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	txProvider := database.NewTransactionProvider(db)
 
 	inductor := &depotLegendInductor{err: errors.New("mandatory depot legend failure")}
-	colSvc, err := collection.NewService(colRepo, 180, 141,
-		collection.WithTotalWeapons(1),
-		collection.WithLegendInductor(inductor),
-	)
+	colSvc, err := collection.NewService(colRepo, 180, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	colSvc.SetLegendInductor(inductor)
 
 	depotService, err := depot.NewService(depotRepo, charRepo, invRepo,
 		depot.WithTransactionProvider(txProvider),
@@ -339,12 +338,12 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Setup depot with weapon-01
-	weaponInst, err := item.NewInstance("weapon-01", 1)
+	// Setup depot with item-001
+	itemInst, err := item.NewInstance("item-001", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	initialDepot, err := database.CreateTestDepot(ctx, db, char.ID, 0, []item.Instance{weaponInst})
+	initialDepot, err := database.CreateTestDepot(ctx, db, char.ID, 0, []item.Instance{itemInst})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,12 +352,12 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	}
 
 	// 1. Initial withdrawal fails due to legend induction failure
-	_, _, err = depotService.WithdrawItem(ctx, char.ID, weaponInst.ID)
+	_, _, err = depotService.WithdrawItem(ctx, char.ID, itemInst.ID)
 	if err == nil {
 		t.Fatal("expected WithdrawItem to fail when collection legend induction fails")
 	}
 
-	// 2. Assert full database rollback: depot still has weapon, inventory has 0 items, collection 0 items, milestone uncompleted
+	// 2. Assert full database rollback: depot still has item, inventory has 0 items, collection 0 items, milestone uncompleted
 	dep, err := depotRepo.FindByCharacterID(ctx, char.ID)
 	if err != nil || len(dep.Items) != 1 {
 		t.Errorf("depot item count = %d; want 1 (not withdrawn, rolled back)", len(dep.Items))
@@ -367,18 +366,18 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil || len(inv.Items) != 0 {
 		t.Errorf("inventory item count = %d; want 0 (not added, rolled back)", len(inv.Items))
 	}
-	colEntries, err := colRepo.GetItemCollection(ctx, char.ID, "weapon")
+	colEntries, err := colRepo.GetItemCollection(ctx, char.ID, "item")
 	if err != nil || len(colEntries) != 0 {
-		t.Errorf("collection weapon count = %d; want 0", len(colEntries))
+		t.Errorf("collection item count = %d; want 0", len(colEntries))
 	}
-	isCompleted, err := colRepo.IsCompleted(ctx, char.ID, "weapon")
+	isCompleted, err := colRepo.IsCompleted(ctx, char.ID, "item")
 	if err != nil || isCompleted {
-		t.Errorf("weapon milestone completed = %v; want false", isCompleted)
+		t.Errorf("item milestone completed = %v; want false", isCompleted)
 	}
 
 	// 3. Resolve failure and retry withdrawal
 	inductor.err = nil
-	_, _, err = depotService.WithdrawItem(ctx, char.ID, weaponInst.ID)
+	_, _, err = depotService.WithdrawItem(ctx, char.ID, itemInst.ID)
 	if err != nil {
 		t.Fatalf("expected WithdrawItem to succeed after resolving inductor failure: %v", err)
 	}
@@ -392,13 +391,13 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	if err != nil || len(inv.Items) != 1 {
 		t.Errorf("inventory item count = %d; want 1", len(inv.Items))
 	}
-	colEntries, err = colRepo.GetItemCollection(ctx, char.ID, "weapon")
+	colEntries, err = colRepo.GetItemCollection(ctx, char.ID, "item")
 	if err != nil || len(colEntries) != 1 {
-		t.Errorf("collection weapon count = %d; want 1", len(colEntries))
+		t.Errorf("collection item count = %d; want 1", len(colEntries))
 	}
-	isCompleted, err = colRepo.IsCompleted(ctx, char.ID, "weapon")
+	isCompleted, err = colRepo.IsCompleted(ctx, char.ID, "item")
 	if err != nil || !isCompleted {
-		t.Errorf("weapon milestone completed = %v; want true", isCompleted)
+		t.Errorf("item milestone completed = %v; want true", isCompleted)
 	}
 	if len(inductor.calls) != 1 {
 		t.Errorf("inductor calls = %d; want 1", len(inductor.calls))

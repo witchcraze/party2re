@@ -111,15 +111,12 @@ func setupBattleCollectionIntegration(
 	}
 	monSvc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
 
-	colOpts := []collection.Option{
-		collection.WithCharacterRepository(charRepo),
-	}
-	if inductor != nil {
-		colOpts = append(colOpts, collection.WithLegendInductor(inductor))
-	}
-	colSvc, err := collection.NewService(collectionRepo, totalMonsters, 100, colOpts...)
+	colSvc, err := collection.NewService(collectionRepo, totalMonsters, 100, collection.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatalf("NewCollectionService failed: %v", err)
+	}
+	if inductor != nil {
+		colSvc.SetLegendInductor(inductor)
 	}
 
 	battleSvc := battle.NewService(

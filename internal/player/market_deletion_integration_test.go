@@ -152,11 +152,11 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					}
 					tx := database.NewTransactionProvider(f.db)
 					flea, err := fleamarket.NewService(fleaRepo, f.chars, depots,
-						fleamarket.WithTransactionProvider(tx),
-						fleamarket.WithPaymentHolder(deletionFleaPayment{depots}))
+						fleamarket.WithTransactionProvider(tx))
 					if err != nil {
 						t.Fatal(err)
 					}
+					flea.SetPaymentHolder(deletionFleaPayment{depots})
 					storeRepo, err := database.NewStoreRepository(f.db)
 					if err != nil {
 						t.Fatal(err)

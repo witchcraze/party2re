@@ -127,10 +127,6 @@ func WithTransactionProvider(tp TransactionProvider) Option {
 	return func(s *Service) { s.txProvider = tp }
 }
 
-func WithClock(c Clock) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) { s.clock = c }
-}
-
 func NewService(repo Repository, opts ...Option) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("repository is required")

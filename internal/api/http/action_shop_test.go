@@ -239,10 +239,11 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 	_ = dep.AddItem(mat2)
 	depotStub := &shopDepotStub{dep: dep}
 
-	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithHelperProvider(f), shop.WithDepotRepository(depotStub))
+	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithDepotRepository(depotStub))
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetHelperProvider(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "shop_accessory"}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
 		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{

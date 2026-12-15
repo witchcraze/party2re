@@ -75,10 +75,11 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 		t.Fatal(err)
 	}
 	f := &shopSceneRepository{gatewayFixture: newGatewayFixture(t), catalog: catalog, inv: coreinventory.Inventory{CharacterID: "hero"}}
-	service, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithHelperProvider(f))
+	service, err := shop.NewService(f, f, shopSceneDefinitions{f})
 	if err != nil {
 		t.Fatal(err)
 	}
+	service.SetHelperProvider(f)
 	store := &gatewayNavigationStore{}
 	scenes := []playercontext.SceneDefinition{{ID: "town", Pageable: true}}
 	for _, kind := range []shop.ShopType{shop.ShopTypeWeapon, shop.ShopTypeArmor, shop.ShopTypeItem, shop.ShopTypeAccessory} {
