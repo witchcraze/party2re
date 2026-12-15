@@ -244,3 +244,26 @@ func TestCopyTransformationSyncsSpeciesID(t *testing.T) {
 		t.Fatalf("after copy: Icon=%q SpeciesID=%q, want mon/712.gif and monster-712", a.Icon, a.SpeciesID)
 	}
 }
+
+func TestTakeMonsterFormSyncsSpeciesID(t *testing.T) {
+	s, c := transformationFixture()
+	a := s.actor("self")
+	a.SpeciesID = "monster-001"
+	c.MonsterIcons[41] = "mon/042.gif"
+
+	r, err := s.ApplyTransformation(&c, "gem-100-appearance", "", &targetRNG{t: t, draws: []float64{41.5 / 108.0}})
+	if err != nil || !r.Applied {
+		t.Fatalf("ApplyTransformation = (%+v, %v), want applied", r, err)
+	}
+	if a.Icon != "mon/042.gif" || a.SpeciesID != "monster-042" {
+		t.Fatalf("after mon icon transform: Icon=%q SpeciesID=%q, want mon/042.gif and monster-042", a.Icon, a.SpeciesID)
+	}
+
+	r, err = s.ApplyTransformation(&c, "gem-100-appearance", "", &targetRNG{t: t, draws: []float64{0}})
+	if err != nil || !r.Applied {
+		t.Fatalf("ApplyTransformation fallback = (%+v, %v), want applied", r, err)
+	}
+	if a.Icon != "assets/images/placeholders/battle/monster-default.svg" || a.SpeciesID != "" {
+		t.Fatalf("after placeholder fallback: Icon=%q SpeciesID=%q, want placeholder and empty SpeciesID", a.Icon, a.SpeciesID)
+	}
+}

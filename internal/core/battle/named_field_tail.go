@@ -10,8 +10,8 @@ import (
 // GraveSnapshot is captured before each operation, not when the field starts.
 // Only the named helper is snapshotted; its current agility is intentional.
 type GraveSnapshot struct {
-	Name, Icon, TeamID string
-	Stats              [5]float64
+	Name, Icon, SpeciesID, TeamID string
+	Stats                         [5]float64
 }
 
 func (s *LifetimeState) SnapshotGrave() *GraveSnapshot {
@@ -19,7 +19,7 @@ func (s *LifetimeState) SnapshotGrave() *GraveSnapshot {
 	if a == nil {
 		return nil
 	}
-	return &GraveSnapshot{Name: a.Name, Icon: a.Icon, TeamID: a.TeamID, Stats: [5]float64{float64(a.MaxHP), float64(a.MaxMP), float64(a.BaseStats.Attack), float64(a.BaseStats.Defense), float64(a.Agility)}}
+	return &GraveSnapshot{Name: a.Name, Icon: a.Icon, SpeciesID: a.SpeciesID, TeamID: a.TeamID, Stats: [5]float64{float64(a.MaxHP), float64(a.MaxMP), float64(a.BaseStats.Attack), float64(a.BaseStats.Defense), float64(a.Agility)}}
 }
 
 // NamedFieldTail runs at the explicit source boundary before lifetime ticks.
@@ -74,7 +74,8 @@ func (s *LifetimeState) ApplyNamedFieldTail(c *NamedFieldContext, tail NamedFiel
 			if err != nil {
 				return err
 			}
-			s.actor(r.HelperID).Icon = g.Icon
+			recreated := s.actor(r.HelperID)
+			recreated.Icon, recreated.SpeciesID = g.Icon, g.SpeciesID
 			c.TargetContext = roster.TargetContext
 			s.Narrate(Narration{Kind: NarrateReappeared, Target: r.HelperID})
 		} else if a.HP <= 0 {

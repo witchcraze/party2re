@@ -171,7 +171,7 @@ func (s *LifetimeState) duplicateHelper(c *RosterContext, rng random.Generator) 
 		a := s.actor(r.HelperID)
 		a.HP, a.MP = min(saved.HP, a.MaxHP), min(saved.MP, a.MaxMP)
 		a.BaseStats, a.Temporary = saved.BaseStats, saved.Temporary
-		a.Icon = saved.Icon
+		a.Icon, a.SpeciesID = saved.Icon, saved.SpeciesID
 		s.Narrate(Narration{Kind: NarrateMultiplied, Actor: saved.ID, Target: a.ID})
 	}
 	effects, err := s.ApplyPartyHealing(&c.EffectContext, float64(count*100), CategoryUntyped, rng)

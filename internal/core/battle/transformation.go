@@ -1,6 +1,10 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"strings"
+
+	"github.com/witchcraze/party2re/internal/core/random"
+)
 
 // BattleJobs belongs to the run, independently of permanent job progression.
 type BattleJobs struct {
@@ -165,7 +169,20 @@ func (s *LifetimeState) recallJob(a *LifetimeActor, jobID string) bool {
 
 func (s *LifetimeState) takeMonsterForm(a *LifetimeActor, icon string) {
 	a.Icon = monsterAppearance(icon)
+	a.SpeciesID = speciesIDFromIcon(a.Icon)
 	s.Narrate(Narration{Kind: NarrateMonsterForm, Actor: a.ID})
+}
+
+func speciesIDFromIcon(icon string) string {
+	stem, ok := strings.CutPrefix(icon, "mon/")
+	if !ok {
+		return ""
+	}
+	stem, ok = strings.CutSuffix(stem, ".gif")
+	if !ok || stem == "" {
+		return ""
+	}
+	return "monster-" + stem
 }
 
 func monsterAppearance(icon string) string {

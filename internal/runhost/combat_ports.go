@@ -120,6 +120,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		},
 	}
 	resources := d
+	// shortcut: MonsterIcons stays zero-valued (monster-default.svg fallback) until the clean-room asset manifest (#140, #654, #729) supplies the 108 positions.
 	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon, RequesterGender: gender}
 	// The area hit continues from the transformation's bound call counts.
 	transform.AreaDamage = func(target corebattle.TargetContext, power float64, category corebattle.CallbackCategory, direct bool, rng random.Generator) error {

@@ -36,6 +36,7 @@ func TestNamedFieldGraveSnapshotRestoreAndRecreate(t *testing.T) {
 		helper := addRosterHelper(t, &s, &roster, 64)
 		h := s.actor(helper)
 		h.Agility = 17
+		h.Icon, h.SpeciesID = "mon/042.gif", "monster-042"
 		g := s.SnapshotGrave()
 		h.HP, h.MP, h.TeamID = 0, 2, "enemy"
 		h.RosterDetached = true
@@ -55,7 +56,7 @@ func TestNamedFieldGraveSnapshotRestoreAndRecreate(t *testing.T) {
 		}
 		rng.done()
 		newHelper := s.rosterIdentity(callingIdentity(64))
-		if newHelper.ID == helper || newHelper.Agility != 15 || newHelper.HP != int(g.Stats[0]*.9) || newHelper.MP != int(g.Stats[1]*.9) || newHelper.Icon != g.Icon {
+		if newHelper.ID == helper || newHelper.Agility != 15 || newHelper.HP != int(g.Stats[0]*.9) || newHelper.MP != int(g.Stats[1]*.9) || newHelper.Icon != g.Icon || newHelper.SpeciesID != g.SpeciesID {
 			t.Fatal(newHelper, g)
 		}
 		if n := s.TakeNarration(); len(n) == 0 || n[len(n)-1] != (Narration{Kind: NarrateReappeared, Target: newHelper.ID}) {
