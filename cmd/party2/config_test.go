@@ -146,12 +146,22 @@ func TestConfigFromEnv(t *testing.T) {
 	})
 
 	t.Run("PARTY2_PUBLIC_BASE_URL parsing", func(t *testing.T) {
-		for raw, want := range map[string]string{"": "", " https://game.example/ ": "https://game.example", "https://game.example/api": "https://game.example/api"} {
+		for raw, want := range map[string]string{
+			"":                         "",
+			"https://game.example/":    "https://game.example",
+			"https://game.example/api": "https://game.example/api",
+			"https://game.example/家":   "https://game.example/%E5%AE%B6",
+		} {
 			if got, err := parsePublicBaseURL(raw); err != nil || got != want {
 				t.Errorf("%q: %q, %v", raw, got, err)
 			}
 		}
-		for _, raw := range []string{"http://game.example", "game.example", "https://", "https://:443", "https://u:p@game.example", "https://game.example/?a=b", "https://game.example/#x", "javascript:alert(1)"} {
+		for _, raw := range []string{
+			"/", "http://game.example", "game.example", "https://", "https://:443", "https://u:p@game.example",
+			"https://game.example/?a=b", "https://game.example/#x", "javascript:alert(1)",
+			" https://game.example", "https://game.example/ ", "https://game.example/a b",
+			"https://game.example/a\u3000b", "https://game.example/a;b", "https://game.example/a,b",
+		} {
 			if got, err := parsePublicBaseURL(raw); err == nil {
 				t.Errorf("%q accepted as %q", raw, got)
 			}

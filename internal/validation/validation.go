@@ -25,6 +25,9 @@ var (
 	ErrInvalidGender       = errors.New("gender must be 'm' or 'f'")
 )
 
+// CSPDelimiters separate policies and directives in a Content-Security-Policy header.
+const CSPDelimiters = ",;"
+
 // Legacy prohibited-character sets. Each field's rule pairs one with its own
 // whitespace, length and error checks; features use these instead of their own sets.
 const (
