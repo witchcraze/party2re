@@ -480,17 +480,20 @@ func TestEmergencyRescue_ResumeAppliesOwedSleepDuringNewActivity(t *testing.T) {
 	if len(cleaner.clearedCharacters) != 1 {
 		t.Fatalf("resume during activity must not clear work again: %v", cleaner.clearedCharacters)
 	}
-	if chars.characters["char-1"].PendingWake {
-		t.Fatal("resume during activity must not set PendingWake")
+	if !chars.characters["char-1"].PendingWake {
+		t.Fatal("resume during activity must set PendingWake")
 	}
 
 	// Uncleared work with an activity is still rejected without change.
+	c := chars.characters["char-1"]
+	c.PendingWake = false
+	chars.characters["char-1"] = c
 	repo.records[0].AppliedAt = time.Time{}
 	cleaner.stuckCharacters["char-1"] = true
 	if _, err := svc.EmergencyRescue(ctx, "char-1", "again", now); !errors.Is(err, ErrActivityRemaining) {
 		t.Fatalf("uncleared work during activity = %v, want ErrActivityRemaining", err)
 	}
-	if len(cleaner.clearedCharacters) != 1 || !repo.records[0].AppliedAt.IsZero() {
-		t.Fatalf("rejected resume changed state: cleared=%v records=%+v", cleaner.clearedCharacters, repo.records)
+	if len(cleaner.clearedCharacters) != 1 || !repo.records[0].AppliedAt.IsZero() || chars.characters["char-1"].PendingWake {
+		t.Fatalf("rejected resume changed state: cleared=%v records=%+v pendingWake=%v", cleaner.clearedCharacters, repo.records, chars.characters["char-1"].PendingWake)
 	}
 }
