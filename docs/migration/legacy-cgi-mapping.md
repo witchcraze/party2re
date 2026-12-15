@@ -1,245 +1,148 @@
 # Legacy CGI to Go Navigation Catalog
 
-This catalog maps selected legacy CGI clusters to Go domains, transport sources, and design documents. Paths in the Legacy Script column are relative to the original Party2 root. It is a navigation inventory, not an exhaustive CGI coverage or behavioral-parity certificate.
+This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go packages and owning design/architecture/OpenAPI documents across **7 Domain Clusters (CL-01 to CL-07)**. It is a navigation index, not an exhaustive coverage or behavioral-parity certificate; closed Issues are history, not parity evidence.
 
-It is structured into **7 Domain Clusters (CL-01 to CL-07)** for navigation. CL-02 has five individually selectable audit units, **CL-02A to CL-02E**, scoped by actions and state transitions rather than whole CGI files. Closed remediation issues are history, not evidence that every behavior is equivalent.
+## 1. Critical Misnomer & File-Name Traps
 
----
-
-## 1. Critical Misnomer & Pitfall Warnings (取り違え厳禁)
-
-| Misnomer Trap | Authentic Legacy Specification | Go Implementation Guideline |
-|---|---|---|
-| **`farm.cgi` (Monster Ranch)** | **モンスター牧場 (@モンジィ)**: 仲間モンスター保管（50〜350匹、転職100回以上の恩恵含む）、自宅ペット連携、改名（8文字）、P2P譲渡、野生への解放。**作物・畑の要素は一切存在しない**。 | Dedicated to `internal/monster`. Fictional crop logic purged. |
-| **`plantation.cgi` (Seed Cultivation)** | **種菜園 (@ロータス)**: 6種の種（赤/青/黄/緑/銀/金）、14種の特殊肥料、枯れ率計算、翌朝タイマー、預かり所（depot）への収穫物直送。 | Dedicated to `internal/plantation`. |
-| **`reborn.cgi` / `altar.cgi` (No Rebirth)** | **復活の祭壇**: 6オーブ奉納・不死鳥復活・旅行アイテムの願い。レベル1リセットは存在しない。Lv99→150限界突破は別施設の天界 (`god.cgi`)。 | Purge fictional Rebirth system; restore OverLevel cap in celestial god facility (`god.cgi`). |
-| **`guild.cgi` (No Donation Leveling)** | **ギルド拠点**: ゴールド寄付によるギルドLv1〜10上げは存在しない。**活動による動的GP**、自由役職命名（6文字）、申請承認制、HEXカラー。 | Purge fictional donation levels; restore activity GP & custom roles. |
-| **`sleep.cgi` / `home.cgi` (No Paid Inn)** | **自宅での睡眠**: 有料の宿屋は存在しない。**自宅（または他人の家）で寝る**ことで無料全快・日次フラグリセット。 | Decommissioned separate inn package; integrated into `internal/home`. |
-| **`free.cgi` (Flea Market)** | **フリーマーケット**: 旧ファイル名は `fleamarket.cgi` ではなく `lib/free.cgi`。預かり所から直接出品・引出。 | Dedicated to `internal/fleamarket`. |
-| **`secret.cgi` (Secret Shop)** | **秘密の店**: 旧ファイル名は `lib/secret.cgi`。道具屋の`＠ひみつのみせ`からのみ、転職7回以上（`job_lv >= 7`）、原典8アイテム3倍価格、満杯時Depot転送、ぱふぱふ（会話のみ）。 | Owned by `internal/secretshop`. |
-| **`black_market.cgi` (Black Market)** | **闇市場**: ゴールド売買・相場変動・日次枠を全撤廃し、純粋なレアポイント生贄（手持ち/Depot）と24種景品Depot直送に回帰。 | Owned by `internal/blackmarket`. |
-
----
-
-## 2. Domain Cluster Audit Catalog (全7クラスタ詳細マッピング)
-
-### CL-01: Meta & Player Identity (基盤・アカウント・ナビゲーション)
-- **Cluster Summary**: プレイヤーアカウント、キャラクター生成・管理、認証トークン、緊急脱出、管理者機能、ナビゲーション
-- **Shared Dependencies**: `party2/lib/system.cgi` (ユーザーファイルI/O, セッション, アクセス制御, [更新連打ペナルティの設計判断](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure))
-- **Primary Domain Packages**: `internal/player/`, `internal/character/`, `internal/rescue/`, `internal/maintenance/`, `internal/id/`
-- **Key Testing / Linter Focus**: AST Auth Wrappers (`internal/architecture/auth_lint_test.go`), IP抽出, 不正トークン破棄
-
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `index.cgi`, `_side_menu.cgi` | メインポータル・ナビゲーション | Client Presentation | N/A | Planned | サーバー側ではなくフロントエンドUIで提供 |
-| `login.cgi` | 認証・セッション発行・日次処理 | `internal/player/` | [Reload-sleep policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure)<br/>[PAT contract](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication)<br/>[api/paths/auth.json](../api/paths/auth.json) | Approved reload-sleep departure (#1106); review against source | |
-| `new_entry.cgi` | アカウント・キャラクター新規登録 | `internal/player/`<br/>`internal/character/` | [Registration](../design/player-and-character.md#29-character-creation-and-joining-news)<br/>[api/paths/auth.json](../api/paths/auth.json) | [Registration capacity](../design/player-and-character.md#28-registration-population-limit--capacity-reconciliation-1105) | |
-| `player.cgi`, `player_old.cgi` | プレイヤーの軌跡 (Memory log & 4大コンプリート率) | `internal/character/` | [Trajectory](../design/player-and-character.md#214-trajectory-軌跡)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | ヘッダーは`write_memory`呼出時点の状態。ブログパーツと紹介リンクは下の行が所有 |
-| `my.cgi` → `run`; `player.cgi:41–43` | 外部キャラクターカードと埋込例 | `internal/api/http/`（`GET /share/characters/{id}`） | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards) / [delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | 公開URL＋OGPとブログ用iframeへ置換。 |
-| `my2.cgi` → `run`; `player.cgi:44–46` | 外部自宅カードと埋込例 | `internal/api/http/`（`GET /share/homes/{id}`） | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards) / [delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary)<br/>[api/paths/home.json](../api/paths/home.json) | Review against source | 公開URL＋OGPとブログ用iframeへ置換。 |
-| `profile.cgi`, `lib/profile.cgi` | 公開プロフィール表示・編集 | `internal/character/` | [design/player-and-character.md](../design/player-and-character.md#216-profile-avatar--image-departures)<br/>[design/home.md](../design/home.md)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `delete.cgi` | キャラクター/アカウント削除 | `internal/player/`<br/>`internal/character/` | [design/player-and-character.md](../design/player-and-character.md)<br/>[design/player-deletion.md](../design/player-deletion.md)<br/>[api/paths/player.json](../api/paths/player.json) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `rescue.cgi` | 救済・スタック復帰 | `internal/rescue/` | [Rescue契約](../design/rescue-and-helper.md#emergency-rescue) | Partial; recovery gaps remain | `run`の認証分岐 → owned Gateway認可、`refresh_player` → `rescue_request` / `EmergencyRescue`。旧request POST・penalty GETは廃止。reasonは既存Go入力。非scheduled活動とsleep/途中失敗の未解決差分は設計ownerを参照。 |
-| `admin.cgi`, `maintenance.cgi` | 管理者操作・メンテナンス制御 | `internal/maintenance/` | [design/admin.md](../design/admin.md)<br/>[api/paths/admin.json](../api/paths/admin.json)<br/>[api/paths/system.json](../api/paths/system.json) | Reconciling | メンテナンスモード切り替え、BAN、管理者による無ペナルティ強制復帰(`admin_refresh`)の追加 |
-| `link.cgi` | 外部リンク・コミュニティ | Client Presentation | N/A | Planned | 静的ナビゲーション・ワンクッション画面 |
-
-#### Registration dispatch and referral reconciliation
-
-`new_entry.cgi:19` dispatches on `mode`.
-
-| Legacy path | Go boundary / transport | Reconciliation |
+| Trap | Legacy reality | Go owner |
 | --- | --- | --- |
-| `admin_delete_user`, optional `is_add_bl` (`admin.cgi:92,100–116`) | `player.Service.BanPlayer`; POST `/admin/players/{id}/ban` | Account soft-ban replaces deletion (#200). Separate IP denial at BAN time is adopted, defaults off and remains planned. |
-| `mode=new_entry` → `check_black_list` (`new_entry.cgi:66–70,240–245`) | `player.Service.Register`; POST `/players` | IP-based registration denial is adopted but unimplemented; management/release is independent of account BAN. See the [IP policy and follow-up](../design/admin.md#33-optional-ip-registration-denial-planned). |
-| Default → `new_form` (`26–61`), optional `yid` (`33–39`) | Client form → POST `/players` | `referrer_character_id` replaces the hex-encoded name. |
-| `mode=new_entry` → `check_entry` → `check_registered` → `create_user` (`66–70,104–139,155–217`) | POST `/players` → `player.Service.Register` → `character.Service.CreateWithOptions` | [One account and one character](../design/player-and-character.md#29-character-creation-and-joining-news) commit with the referral. |
-| Registration directory (`130–131,155–159`) and Naming Hall `なまえ` → `namae` (`lib/name_change.cgi`) | POST `/players` → `Register`<br/>`name_change` → `ChangeName` | [Exact name uniqueness](../design/player-and-character.md#211-character-name-uniqueness) applies to both. |
-| `create_user` → `send_item` (`214–217`, `lib/system.cgi:818–835`) | `referralDeliveryAdapter.DeliverReferral` | [Referral delivery](../design/player-and-character.md#210-registration-referral-delivery) grants item-023 and a notice once if the referrer and depot exist. |
+| `farm.cgi` (Monster Ranch) | モンスター牧場 (@モンジィ)。作物・畑の要素は一切存在しない | `internal/monster/` |
+| `plantation.cgi` (Seed Cultivation) | 種菜園 (@ロータス) | `internal/plantation/` |
+| `reborn.cgi` / `altar.cgi` | 復活の祭壇。Lv1 転生は非存在（Lv99→150 限界突破は `god.cgi`） | `internal/altar/` |
+| `sleep.cgi` / `home.cgi` | 自宅での無料睡眠。有料の宿屋は非存在 | `internal/home/` |
+| `lib/free.cgi` | フリーマーケット（ファイル名は `fleamarket.cgi` ではない） | `internal/fleamarket/` |
+| `lib/secret.cgi` | 秘密の店（`lib/item.cgi` の `＠ひみつのみせ` からのみ遷移） | `internal/secretshop/` |
 
----
+## 2. Domain Cluster Catalog
 
-### CL-02: Living, Housing & Towns (生活・拠点・預かり所)
-- **Cluster Summary**: プレイヤーの生活拠点（自宅、睡眠）、手紙、町の探索、公園、預かり所（Depot）
-- **Shared Dependencies**: `party2/lib/_npc_action.cgi`, `party2/lib/system.cgi`, `party2/lib/_data.cgi` (Homeで使うアイテム効果)
-- **Primary Domain Packages**: `internal/home/`, `internal/depot/`, `internal/town/`, `internal/store/` (建設部分)
-- **Key Testing / Linter Focus**: 有料宿屋の排除、Depotの排他制御・保管上限、日次フラグリセット
+### CL-01: Meta & Player Identity
 
-`CL-02A`〜`CL-02E`を個別の監査対象として指定する。親の`CL-02`を指定した場合は全5単位を順に調べ、各単位の結果を共有した後、下記の連動確認を行う。一部の監査だけで親全体をCompliantと判定しない。
+- **Primary Domain Packages**: `internal/player/`, `internal/character/`, `internal/rescue/`, `internal/maintenance/`, `internal/id/`
 
-同じ`lib/home.cgi`が複数単位に登場するのは、表示・睡眠・アイテム使用で操作と状態変化が異なるため。以下は監査範囲と参照先であり、ゲーム仕様の正本や実装済み証明ではない。外部スキルの`references/clusters.json`は候補キャッシュとして、このmappingに照合する。
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `index.cgi`, `_side_menu.cgi` | メインポータル・ナビゲーション | Client Presentation | — | サーバー側ではなくフロントエンド UI で提供 |
+| `login.cgi` | 認証・セッション発行・日次処理 | `internal/player/` | [Reload-sleep policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure)<br/>[PAT contract](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication)<br/>[api/paths/auth.json](../api/paths/auth.json) | |
+| `new_entry.cgi` | アカウント・キャラクター新規登録 | `internal/player/`<br/>`internal/character/` | [Registration](../design/player-and-character.md#29-character-creation-and-joining-news)<br/>[Referral delivery](../design/player-and-character.md#210-registration-referral-delivery)<br/>[api/paths/auth.json](../api/paths/auth.json) | |
+| `player.cgi`, `player_old.cgi` | プレイヤーの軌跡 | `internal/character/` | [Trajectory](../design/player-and-character.md#214-trajectory-軌跡)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `my.cgi` | 外部キャラクターカード | `internal/api/http/` | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards)<br/>[Delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `my2.cgi` | 外部自宅カード | `internal/api/http/` | [Card decision](../design/player-and-character.md#213-external-character-and-home-cards)<br/>[Delivery](../architecture/client-agent-api.md#external-share-and-embed-boundary)<br/>[api/paths/home.json](../api/paths/home.json) | |
+| `profile.cgi`, `lib/profile.cgi` | 公開プロフィール表示・編集 | `internal/character/` | [design/player-and-character.md](../design/player-and-character.md#216-profile-avatar--image-departures)<br/>[design/home.md](../design/home.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `delete.cgi` | キャラクター/アカウント削除 | `internal/player/`<br/>`internal/character/` | [design/player-and-character.md](../design/player-and-character.md)<br/>[design/player-deletion.md](../design/player-deletion.md)<br/>[api/paths/player.json](../api/paths/player.json) | |
+| `rescue.cgi` | 救済・スタック復帰 | `internal/rescue/` | [Rescue契約](../design/rescue-and-helper.md#emergency-rescue) | |
+| `admin.cgi`, `maintenance.cgi` | 管理者操作・メンテナンス制御 | `internal/maintenance/`<br/>`internal/player/` | [design/admin.md](../design/admin.md)<br/>[api/paths/admin.json](../api/paths/admin.json)<br/>[api/paths/system.json](../api/paths/system.json) | |
+| `link.cgi` | 外部リンク・コミュニティ | Client Presentation | — | 静的ナビゲーション・ワンクッション画面 |
 
-#### CL-02A: Home & Mail
+### CL-02: Living, Housing & Towns
 
-- **Scope / Legacy**: `lib/home.cgi`の公開/本人表示、Home設定、`てがみをかく` / `てがみをよむ`、`からー`、`ことばをおしえる` / `ことばをわすれさせる`、ペット表示/会話、配送通知。共有`lib/system.cgi`の手紙・ログ処理まで追う。
-- **Go / HTTP**: `internal/home/service.go`、`internal/home/estate.go`の色設定、`internal/api/http/scene_home*.go`・`action_home.go` (Homeシーン・手紙・本人コマンド)、`internal/api/http/home.go` (匿名の公開表示)。
-- **Contracts**: [design/home.md](../design/home.md)、[api/paths/home.json](../api/paths/home.json) (匿名の公開表示)、[api/paths/character.json](../api/paths/character.json) (Gateway)。
-- **Boundary**: Homeからの図鑑・ジョブマスター・プロフィール・冒険記録・特技設定・画像設定は遷移先と対象identityを確認する。遷移先の全仕様はCL-01/04/06/07の担当範囲。壁紙等の表示はここ、使用による変更はCL-02E。
+- **Primary Domain Packages**: `internal/home/`, `internal/depot/`, `internal/town/`, `internal/store/`
+- **Audit units**:
+  - **CL-02A (Home & Mail)**: `lib/home.cgi`（表示・設定・手紙・ペット・配送通知）→ `internal/home/`, [design/home.md](../design/home.md), [api/paths/home.json](../api/paths/home.json)
+  - **CL-02B (Sleep & Recovery)**: `lib/home.cgi`（`ねる`）・`lib/sleep.cgi` → `internal/home/`, `internal/core/timer/`, [design/home.md](../design/home.md), [design/action-preconditions.md](../design/action-preconditions.md)
+  - **CL-02C (Depot & Transfers)**: `lib/depot.cgi` → `internal/depot/`, [design/depot.md](../design/depot.md), [design/items-and-equipment.md](../design/items-and-equipment.md)
+  - **CL-02D (Towns & Construction)**: `lib/town1.cgi`〜`town4.cgi`・`lib/_town.cgi` → `internal/town/`, `internal/home/`, `internal/store/`, [design/home.md](../design/home.md), [design/store.md](../design/store.md)
+  - **CL-02E (Home Item Use)**: `lib/home.cgi`（`つかう`）・`lib/_data.cgi` → `internal/home/`, [Home dispatch contract](../design/home.md#legacy-dispatch-and-consumption-contract), [design/blacksmith.md](../design/blacksmith.md)
 
-#### CL-02B: Sleep & Recovery
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/home.cgi` | 自宅拠点 (@自宅ペット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/home.json](../api/paths/home.json)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `lib/sleep.cgi` | 睡眠 (無料全快・日次リセット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/character.json](../api/paths/character.json) | 有料宿屋は非存在 |
+| `lib/park.cgi` | 交流広場 (@町娘) = town hub | `internal/api/http/` | [architecture/place-log.md](../architecture/place-log.md) | 10G 回復は非存在 |
+| `lib/depot.cgi` | 預かり所 (@ニキータ) | `internal/depot/` | [design/depot.md](../design/depot.md) | |
+| `lib/town1.cgi`..`town4.cgi`, `lib/_town.cgi` | 町1〜町4の探索・建設 | `internal/town/`<br/>`internal/home/`<br/>`internal/store/` | [design/home.md](../design/home.md)<br/>[design/store.md](../design/store.md) | |
 
-- **Scope / Legacy**: `lib/home.cgi`の`ねる`、`lib/sleep.cgi`、共有dispatchの睡眠中操作制限。睡眠時間、訪問先の前提、起床回復、各機能のreset/完了と長期不在・再試行を追う。
-- **Go / HTTP**: `internal/home/sleep.go`、`internal/core/timer/`、`internal/api/http/action_home.go`、`internal/api/http/auth_helper.go`、`cmd/party2/wire.go`の回復連動配線。
-- **Contracts**: [design/home.md](../design/home.md)、[design/action-preconditions.md](../design/action-preconditions.md)、[api/paths/character.json](../api/paths/character.json)。
-- **Boundary**: 満腹・祝福・錬金等は睡眠からの呼出し/失敗時整合を確認し、各機能全体の監査へ広げない。explicit Wakeとread-only GETの承認済み契約を維持する。
+### CL-03: Economy, Shops & Trading
 
-#### CL-02C: Depot & Transfers
+- **Primary Domain Packages**: `internal/shop/`, `internal/blacksmith/`, `internal/secretshop/`, `internal/blackmarket/`, `internal/gemstore/`, `internal/tavern/`, `internal/bank/`, `internal/fleamarket/`, `internal/store/`, `internal/depot/`, `internal/economy/`
 
-- **Scope / Legacy**: `lib/depot.cgi`の`うる` / `まとめてうる`、`あずける` / `ひきだす`、`せいとん`、`おくる` (品/金)、`かくちょう`。共有`lib/system.cgi`の配送・未受取送金を含む。
-- **Go / HTTP**: `internal/depot/`、`internal/database/depot_repository.go`、inventory/equipment保存境界、`internal/api/http/depot.go`。
-- **Contracts**: [design/depot.md](../design/depot.md)、[design/items-and-equipment.md](../design/items-and-equipment.md)。
-- **Boundary**: 他機能からのDepot直送は入庫/容量/失敗時の契約を確認する。売買・景品・生産など送信元機能の全仕様は各クラスタが所有する。HomeでのDepot品消費はCL-02E。
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/weapon.cgi` | 武器屋 (@ブッキー) | `internal/shop/` | [design/shops.md](../design/shops.md)<br/>[design/items-and-equipment.md](../design/items-and-equipment.md) | |
+| `lib/armor.cgi` | 防具屋 (@アマノ) | `internal/shop/` | [design/shops.md](../design/shops.md) | |
+| `lib/item.cgi` | 道具屋 (@アイテムコ) | `internal/shop/` | [design/shops.md](../design/shops.md) | |
+| `lib/accessory.cgi` | 装飾品屋 (@ミラ) | `internal/shop/` | [design/shops.md](../design/shops.md) | |
+| `lib/blacksmith.cgi` | 鍛冶屋 (@ブッキー) | `internal/blacksmith/` | [design/blacksmith.md](../design/blacksmith.md) | |
+| `lib/secret.cgi` | 秘密の店 (@ヒミツジ) | `internal/secretshop/` | [design/shops.md](../design/shops.md) | |
+| `lib/black_market.cgi` | 闇市場 (@闇商人) | `internal/blackmarket/` | [design/black-market.md](../design/black-market.md) | |
+| `lib/gem_store.cgi` | 宝石店 (@ジェマ) | `internal/gemstore/` | [design/gemstore.md](../design/gemstore.md) | |
+| `lib/store.cgi`, `lib/goods.cgi` | プレイヤーストア・オラクル屋 | `internal/store/`<br/>`internal/api/http/` | [design/store.md](../design/store.md) | |
+| `lib/bar.cgi` | ルイーダの酒場 (@ルイーダ) | `internal/tavern/`<br/>`internal/api/http/` | [design/tavern.md](../design/tavern.md) | |
+| `lib/bank.cgi` | ゴールド銀行 (@タクシード) | `internal/bank/` | [design/bank.md](../design/bank.md) | 架空の日次利息は非存在 |
+| `lib/auction.cgi` | オークション (@ワイルド) | `internal/depot/`<br/>`internal/character/` | [design/depot.md](../design/depot.md#5-mailing-items-and-money-おくる)<br/>[design/player-and-character.md](../design/player-and-character.md#215-player-inspection-しらべる) | 入札・競売システムは原典に非存在 |
+| `lib/free.cgi` | フリーマーケット | `internal/fleamarket/` | [design/fleamarket.md](../design/fleamarket.md) | |
 
-#### CL-02D: Towns & Construction
+### CL-04: Progression, Faith & Limits
 
-- **Scope / Legacy**: `lib/town1.cgi`〜`lib/town4.cgi`、`lib/_town.cgi`の`たてる` / `ちぇっく` / `みせ` / `はいる`。町の探索、住宅/商店の建設、容量、価格、所有期限、GP連動、所有者への遷移を確認する。
-- **Go / HTTP**: `internal/town/`、`internal/home/estate.go`の住宅建設/一覧、`internal/store/service.go`の商店建設、`internal/api/http/scene_store.go`・`action_store.go`（町シーンと住宅/商店コマンド）。
-- **Contracts**: [design/home.md](../design/home.md)、[design/store.md](../design/store.md)。
-- **Boundary**: 商店の建設・入店までが本単位で、出品/購入/内装販売はCL-03。私有Homeへの訪問・睡眠と有料の町住宅契約を同一条件にしない。
+- **Primary Domain Packages**: `internal/job/`, `internal/wishingwell/`, `internal/customskill/`, `internal/character/`, `internal/altar/`, `internal/chapel/`, `internal/god/`, `internal/medal/`, `internal/exile/`, `internal/core/progression/`
 
-#### CL-02E: Home Item Use
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/job_change.cgi` | 転職の神殿 (@神官) | `internal/job/`<br/>`internal/api/http/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | |
+| `lib/job_master.cgi` | 職業極め所 | `internal/job/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | |
+| `lib/sp_change.cgi` | 願いの泉 (@女神) | `internal/wishingwell/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `lib/custom_skill.cgi` | 特技設定 (@マニャ) | `internal/customskill/` | [design/home.md](../design/home.md#observation-visibility-and-navigation) | |
+| `lib/name_change.cgi` | 命名の館 (@命名師) | `internal/character/`<br/>`internal/api/http/` | [design/player-and-character.md](../design/player-and-character.md#211-character-name-uniqueness)<br/>[Passwords](../design/player-and-character.md#217-passwords) | |
+| `lib/custom_image.cgi`, `lib/upload_image.cgi` | 画像設定所 | `internal/character/` | [design/player-and-character.md](../design/player-and-character.md#216-profile-avatar--image-departures)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `lib/reborn.cgi` | 復活の祭壇 (@巫女) | `internal/altar/`<br/>`internal/core/progression/` | [design/altar-of-rebirth.md](../design/altar-of-rebirth.md)<br/>[design/progression.md](../design/progression.md)<br/>[api/paths/character.json](../api/paths/character.json) | Lv1 転生は非存在（限界突破は `god.cgi`） |
+| `lib/chapel.cgi` | 礼拝堂 (@シスター) | `internal/chapel/` | [design/chapel.md](../design/chapel.md) | |
+| `lib/god.cgi` | 天界 (@神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `lib/u_god.cgi` | 裏天界 (@裏神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
+| `lib/medal.cgi` | メダル伯爵の城 (@メダル伯爵) | `internal/medal/`<br/>`internal/api/http/` | [design/medal.md](../design/medal.md) | |
+| `lib/exile.cgi` | 荒らし追放騎士団 (@追放騎士) | `internal/exile/` | [design/exile.md](../design/exile.md) | |
 
-- **Scope / Legacy**: `lib/home.cgi`の`つかう`と到達する`lib/_data.cgi`の効果。手持ち/Depotの両source、装備inspect、usage category、効果・前提・乱数・消費順・容量不足/失敗時をアイテムごとに確認する。
-- **Go / HTTP**: `internal/home/item_listing.go`、`internal/home/item_usage.go`、`internal/home/recipe_usage.go`、`internal/home/costume_usage.go`、`internal/api/http/action_home.go`の`home_item_use`。
-- **Contracts**: [Home dispatch reconciliation](../design/home.md#legacy-dispatch-and-consumption-contract) (全56 usage2/4 callback・両source・消費順・満杯境界と実装owner)、[design/blacksmith.md](../design/blacksmith.md)。
-- **Remaining work**: 未対応dispatchはHomeの所有表から各実装Issueへ辿る。
-- **Boundary**: 名前がrecipe poolにあるだけで対応済みとは数えない。レシピ・衣装・祭壇等への呼出しは効果/消費の境界まで追い、CL-03/04/05の全機能監査と分ける。未確定callbackや稼働config不在を仕様推測で埋めない。
+### CL-05: Production, Cultivation & Monsters
 
-#### Cross-unit checks
-
-| Contract | Audit ownership / integration check |
-| --- | --- |
-| 品/金の送付 → Home通知 | CL-02Cの送付・commitとCL-02Aの通知生成/本人表示を一緒に確認する。 |
-| 睡眠 → 各更新APIのguard | CL-02Bが制限状態を所有し、CL-02Aの色設定、CL-02Dの建設、CL-02Eの使用入口まで確認する (#1117)。 |
-| Home設定 → 有料住宅契約 | CL-02Aの設定更新がCL-02Dの契約・期限を上書きしないことを確認する (#1115)。 |
-| 品の移動 → 装備/消費 | CL-02Cの所有移動・FK・交換とCL-02Eの使用/消費を区別し、同時操作・失敗時の品と装備状態を確認する (#1112)。 |
-| 商店建設 → 売買 | CL-02DからCL-03へstore identity・入店条件を引き継ぐ。建設監査だけで商店売買全体のparityを認定しない。 |
-
-The script-level pointers below remain navigation for the parent cluster. **Reconciling** means linked gaps or specifications remain; a closed historical fix does not certify its audit unit or CL-02 as a whole.
-
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/home.cgi` | 自宅拠点 (@自宅ペット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/home.json](../api/paths/home.json) (匿名の公開表示)<br/>[api/paths/character.json](../api/paths/character.json) | Reconciling | CL-02A/B/E。未解決の所有・更新・睡眠・使用差分は各監査単位および所有文書を参照。 |
-| `lib/sleep.cgi` | 睡眠 (無料全快・日次リセット) | `internal/home/` | [design/home.md](../design/home.md)<br/>[api/paths/character.json](../api/paths/character.json) | Reconciling | CL-02B (#1117〜#1119)。有料宿屋は非存在。時間/人数・起床義務・訪問条件の契約は CL-02B および [design/home.md](../design/home.md) 参照。 |
-| `lib/park.cgi` | 交流広場 (@町娘) = town hub | `internal/api/http/scene_town.go` (NPC文言)<br/>`internal/api/http/action_npc.go` | [architecture/place-log.md](../architecture/place-log.md) | Review against source | 発言/ささやきは共有place log、`はなす`/`しらべる`/`うらない`はNPC Gateway。10G回復は非存在。 |
-| `lib/depot.cgi` | 預かり所 (@ニキータ) | `internal/depot/` | [design/depot.md](../design/depot.md) | Reconciling | CL-02C。容量・拡張・売却・整頓・配送・引出しを操作ごとに監査する。 |
-| `lib/town1.cgi` .. `town4.cgi`, `lib/_town.cgi` | 町1〜町4の探索・建設 | `internal/home/` (住宅建設)<br/>`internal/town/`<br/>`internal/store/` (商店建設)<br/>Client Presentation | [design/home.md](../design/home.md)<br/>[design/store.md](../design/store.md) | Review against source | CL-02D。住宅・商店は町シーン内で一覧・建設する。 |
-
-
----
-
-### CL-03: Economy, Shops & Trading (商業・流通・装備強化)
-- **Cluster Summary**: 武器・防具・道具・装飾品・宝石店・闇市・秘密の店、鍛冶屋、酒場、銀行、オークション、フリーマーケット、個人商店
-- **Shared Dependencies**: `party2/lib/_data.cgi` (アイテム・装備マスタ定数), `party2/config.cgi`, `party2/lib/depot.cgi`
-- **Primary Domain Packages**: `internal/shop/`, `internal/blacksmith/`, `internal/secretshop/`, `internal/blackmarket/`, `internal/gemstore/`, `internal/tavern/`, `internal/bank/`, `internal/fleamarket/`, `internal/economy/`
-- **Key Testing / Linter Focus**: 売却価格50%、MasterCard10%割引、刻印晶による武器刻印、Depot直結入出庫、並行購入デッドロック防止
-
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/weapon.cgi` | 武器屋 (@ブッキー) | `internal/shop/` | [design/shops.md](../design/shops.md)<br/>[design/items-and-equipment.md](../design/items-and-equipment.md) | Review against source | 定価2倍販売・50%売却、ジョブレベル別カタログ拡張、手助けクエスト除外、Depot自動転送 |
-| `lib/armor.cgi` | 防具屋 (@アマノ) | `internal/shop/` | [design/shops.md](../design/shops.md) | Review against source | 定価2倍販売・50%売却、ジョブレベル別カタログ拡張、手助けクエスト除外、Depot自動転送 |
-| `lib/item.cgi` | 道具屋 (@アイテムコ) | `internal/shop/` | [design/shops.md](../design/shops.md) | Review against source | 定価2倍販売・50%売却、ジョブレベル別カタログ拡張、秘密の店ヒント |
-| `lib/accessory.cgi` | 装飾品屋 (@ミラ) | `internal/shop/` | [design/shops.md](../design/shops.md) | Review against source | カタログ・倍率・48レシピ・秘薬保証 |
-| `lib/blacksmith.cgi` | 鍛冶屋 (@ブッキー) | `internal/blacksmith/` | [design/blacksmith.md](../design/blacksmith.md) | Review against source | 武器刻印12種(刻印晶消費)、装備名付け(武器・防具/20文字/サニタイズ)、専用武器預かり所(3枠/名前重複禁止/装備中引出不可) |
-| `lib/secret.cgi` | 秘密の店 (@ヒミツジ) | `internal/secretshop/` | [design/shops.md](../design/shops.md) | Review against source | 道具屋の`＠ひみつのみせ`からのみ、転職7回以上(`job_lv >= 7`)、原典8種3倍価格、手持ち直接購入時の図鑑自動登録連携(`RecordItemDiscovered`)、満杯時Depot転送(`depot.FindOrCreate`)、ぱふぱふ会話のみ |
-| `lib/black_market.cgi` | 闇市場 (@闇商人) | `internal/blackmarket/` | [design/black-market.md](../design/black-market.md) | Review against source | `job_lv>=15` で入場、純粋レアポイント物々交換、手持ち/Depot生贄、24種景品Depot直送、原典台詞 |
-| `lib/gem_store.cgi` | 宝石店 (@ジェマ) | `internal/gemstore/` | [design/gemstore.md](../design/gemstore.md) | Review against source | 売却額は購入額(5倍)ではなく基本価格の50%。配送の受信上限は送信者の転職回数で判定 |
-| `lib/store.cgi`, `lib/goods.cgi` | プレイヤーストア・オラクル屋 | `internal/store/`<br/>`internal/api/http/oracle.go` | [design/store.md](../design/store.md) | Review against source | オラクル屋は `oracle` シーン。`かう`/`かべがみ`/`やみいちば` → `oracle_buy`/`oracle_wallpaper`/`oracle_blackmarket`。 店舗建設(50,000G/90日)、ゴールド・物々交換出品、壁紙50種（最大50,000G実控除）・看板(5,000G残高要・控除なし)・家具15種内装(1,000G残高要・控除なし)。詳細は [design/store.md](../design/store.md#customization-charges-1146) 参照。 |
-| `lib/bar.cgi` | ルイーダの酒場 (@ルイーダ) | `internal/tavern/`<br/>`internal/api/http/tavern.go` | [design/tavern.md](../design/tavern.md) | Review against source | `tavern` シーン。`ちゅうもん`/`でりばりー`は Gateway コマンド、`はなす`は `npc_talk`。参加者離脱時に出前を自動配達 |
-| `lib/bank.cgi` | ゴールド銀行 (@タクシード) | `internal/bank/` | [design/bank.md](../design/bank.md) | Review against source | 預金・引出、上限99兆G、所持金999,999G上限クランプ＆超過預金返還。架空の日次利息は非存在 |
-| `lib/auction.cgi` | オークション (@ワイルド) | `internal/depot/`<br/>`internal/character/` | [design/depot.md](../design/depot.md#5-mailing-items-and-money-おくる)<br/>[design/player-and-character.md](../design/player-and-character.md#215-player-inspection-しらべる) | Review against source | `auction` シーン。`＠おくる`は預かり所と同一ルーチンのため `depot_send_item`/`depot_send_money`、`＠しらべる`は共通 `player_inspect`。入札・競売システムは原典に非存在 |
-| `lib/free.cgi` | フリーマーケット | `internal/fleamarket/` | [design/fleamarket.md](../design/fleamarket.md) | Review against source | Depotから直接出品(サーバー上限120件・個人上限5+OverFlea)、購入品・キャンセル品はDepotへ即時格納 |
-
----
-
-### CL-04: Progression, Faith & Limits (成長・職業・限界突破・信仰)
-- **Cluster Summary**: 転職、職業極め、願いの泉（SP強化）、特技設定、改名、画像変更、転生の祭壇（限界突破）、礼拝堂、天界・裏天界、小さなメダル
-- **Shared Dependencies**: `party2/lib/_data.cgi` (職業・特技定義), `party2/lib/system.cgi`
-- **Primary Domain Packages**: `internal/job/`, `internal/wishingwell/`, `internal/customskill/`, `internal/altar/`, `internal/chapel/`, `internal/god/`, `internal/medal/`, `internal/core/progression/`
-- **Key Testing / Linter Focus**: 転生（Lv1リセット）の完全排除、Lv99→150限界突破、礼拝堂の単一祈願制約、SPステータス成長
-
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/job_change.cgi` | 転職の神殿 (@神官、clean-room名) | `internal/job/`<br/>`internal/api/http/action_job.go` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | Review against source | `job` シーン。`てんしょく` → `job_change`、`おもいだす` → `job_recall`（記憶中は `job_restore`）、`よびおこす` → `job_future_recall`、転職候補・記憶 → シーン観測。未来の記憶の保存は自宅での未来のカケラ使用 |
-| `lib/job_master.cgi` | 職業極め所 | `internal/job/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/sp_change.cgi` | 願いの泉 (@女神) | `internal/wishingwell/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | SPを消費して5大ステータス強化。OverLevel/JobMemoryガード |
-| `lib/custom_skill.cgi` | 特技設定 (@マニャ) | `internal/customskill/` | [design/home.md](../design/home.md#observation-visibility-and-navigation) | Review against source | 3宝玉スロット合成、GemBox消費・返還接続、転職後キャパシティガード解除、CMP計算式復元 |
-| `lib/name_change.cgi` | 命名の館 (@命名師、clean-room名) | `internal/character/`<br/>`internal/api/http/action_naming.go` | [design/player-and-character.md](../design/player-and-character.md#211-character-name-uniqueness) | Review against source | `naming_hall` シーン。`なまえ`/`ぱすわーど`/`せいてんかん` → `name_change`/`password_change`/`gender_change`（[パスワード](../design/player-and-character.md#217-passwords)） |
-| `lib/custom_image.cgi`, `lib/upload_image.cgi` | 画像設定所 | `internal/character/` | [design/player-and-character.md](../design/player-and-character.md#216-profile-avatar--image-departures)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/reborn.cgi` | 復活の祭壇 (@巫女) | `internal/altar/`<br/>`internal/core/progression/` | [design/altar-of-rebirth.md](../design/altar-of-rebirth.md)<br/>[design/progression.md](../design/progression.md)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | 不死鳥復活(6オーブ/30分、clean-room名)、4大旅行アイテムDepot直送。🚨 Lv1転生は架空として完全撤廃済。Lv99→150限界突破は天界(`god.cgi`)で実装 |
-| `lib/chapel.cgi` | 礼拝堂 (@シスター) | `internal/chapel/` | [design/chapel.md](../design/chapel.md) | Review against source | |
-| `lib/god.cgi` | 天界 (@神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | `＠ねがう` → `GrantWish` / `god_wish` (`POST /api/v1/characters/{id}/actions`)。能力値強化・上限解除/復帰の保存境界: [回帰テスト](../../internal/god/limits_test.go)。金メダル装飾の保存・読出し・願い消費の原子性: [回帰テスト](../../internal/god/guild_decoration_test.go)。その他の仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/u_god.cgi` | 裏天界 (@裏神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | Review against source | 5大保管庫拡張(牧場・預かり所+50/段、各最大5段階) |
-| `lib/medal.cgi` | メダル伯爵の城 (@メダル伯爵、clean-room名) | `internal/medal/`<br/>`internal/api/http/action_medal.go` | [design/medal.md](../design/medal.md) | Review against source | `medal` シーン。`こうかん` → `medal_claim`、景品一覧・所持枚数 → シーン観測。景品はDepotへ直送 |
-| `lib/exile.cgi` | 荒らし追放騎士団 (@追放騎士) | `internal/exile/` | [design/exile.md](../design/exile.md) | Review against source | `ついほう`/`さんせい`/`はんたい` → `exile_petition`/`exile_approve`/`exile_oppose`。原典の癖も再現し、改善案は #1972。 |
-
----
-
-### CL-05: Production, Cultivation & Monsters (生産・菜園・モンスター牧場)
-- **Cluster Summary**: 錬金堂（レシピ合成）、モンスター牧場（仲間預託・ペット連携）、種菜園（栽培・肥料）
-- **Shared Dependencies**: `party2/lib/_data.cgi`, `party2/lib/_alchemy_recipe.cgi`, `party2/lib/depot.cgi`
 - **Primary Domain Packages**: `internal/alchemy/`, `internal/monster/`, `internal/plantation/`
-- **Key Testing / Linter Focus**: 牧場から畑要素を全削除、錬金の翌朝タイマー・Depot直結、菜園の14種肥料・枯れ率計算
 
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/alchemy.cgi`, `lib/_alchemy_recipe.cgi` | 錬金堂 (@トロデ) | `internal/alchemy/` | [design/alchemy.md](../design/alchemy.md)<br/>[api/openapi.json](../api/openapi.json) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/farm.cgi` | モンスター牧場 (@モンジィ) | `internal/monster/`<br/>`internal/api/http/farm.go` | [design/monster.md](../design/monster.md) | Review against source | `farm` シーン。`つれてく`/`なづける`/`あずける`/`おくる`/`わかれる` → `farm_bring_home`/`farm_rename`/`farm_deposit`/`farm_send`/`farm_release`。捕獲は戦闘サービス内の効果でコマンドなし。 |
-| `lib/plantation.cgi` | 種菜園 (@ロータス) | `internal/plantation/`<br/>`internal/api/http/plantation.go` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller)<br/>[api/openapi.json](../api/openapi.json) | Review against source | `plantation` シーン。`たねをまく`/`ひりょう`/`しゅうかく` → `plantation_sow`/`plantation_fertilize`/`plantation_harvest`。 |
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/alchemy.cgi`, `lib/_alchemy_recipe.cgi` | 錬金堂 (@トロデ) | `internal/alchemy/` | [design/alchemy.md](../design/alchemy.md)<br/>[api/openapi.json](../api/openapi.json) | |
+| `lib/farm.cgi` | モンスター牧場 (@モンジィ) | `internal/monster/`<br/>`internal/api/http/` | [design/monster.md](../design/monster.md) | 作物・畑の要素は非存在 |
+| `lib/plantation.cgi` | 種菜園 (@ロータス) | `internal/plantation/`<br/>`internal/api/http/` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller)<br/>[api/openapi.json](../api/openapi.json) | |
 
----
+### CL-06: Combat, Adventure & Dungeons
 
-### CL-06: Combat, Adventure & Dungeons (冒険・ボス・戦闘・PVP/GVG・ダンジョン)
-- **Cluster Summary**: 冒険（ダンジョン10階層）、封印の魔王、コア戦闘・スキル発動エンジン、闘技場、ギルド戦、パーティ共闘、連戦チャレンジ、手助け
-- **Shared Dependencies**: `party2/lib/_battle.cgi`, `party2/lib/_skill.cgi`, `party2/lib/ActionCounter.pm`, `party2/lib/TurnEndProcessor.pm`, `party2/lib/_data.cgi`
-- **Data Dependencies**: `party2/stage/0..27.cgi`, `party2/stage/king1..99.cgi`, `party2/challenge/0..8.cgi`, `party2/map/*`
-- **Primary Domain Packages**: `internal/adventure/`, `internal/boss/`, `internal/core/battle/`, `internal/core/skill/`, `internal/pvp/`, `internal/gvg/`, `internal/dungeon/`, `internal/challenge/`, `internal/party/`, `internal/helperquest/`
-- **Key Testing / Linter Focus**: 逃走ペナルティ、10階層制覇、挑戦条件・調査・封印、実時間ベッティング、パーティ相乗効果（2p=+10%, 3p=+20%, 4p=+30%）
+- **Primary Domain Packages**: `internal/adventure/`, `internal/boss/`, `internal/core/battle/`, `internal/core/skill/`, `internal/pvp/`, `internal/gvg/`, `internal/dungeon/`, `internal/challenge/`, `internal/party/`, `internal/runhost/`, `internal/helperquest/`
 
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/vs_monster.cgi`, `lib/adventure.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 (Adventure) | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | Review against source | 通常ランは共有ランホスト上の明示action・対象・行動間隔・個別退出（Gateway `run_*`）。 |
-| `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 (Boss) | `internal/boss/` | [design/boss.md](../design/boss.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/vs_player.cgi` | 闘技場 (PvP Arena) | `internal/pvp/` | [design/pvp.md](../design/pvp.md) | Review against source | |
-| `lib/vs_guild.cgi` | ギルド戦 (GvG Arena) | `internal/gvg/` | [design/gvg.md](../design/gvg.md) | Review against source | 5勝ごとのトロフィー昇格（銅杯〜優勝杯）、ラウンドGP(+3)、参加GP(+4)、賞金精算準拠。非同期Eloは完全撤廃済 |
-| `lib/vs_dungeon.cgi`, `party2/dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/vs_challenge.cgi`, `party2/challenge.cgi` | 連戦チャレンジ | `internal/challenge/` | [design/challenge.md](../design/challenge.md)<br/>[api/paths/challenge.json](../api/paths/challenge.json) | Review against source | 原典9ステージ(0最弱逆襲..8真最強王者) |
-| `lib/quest.cgi`, `party2/party.cgi` | 冒険に出る・パーティ共闘クエスト | `internal/party/`<br/>`internal/api/http/scene_quest.go` | [architecture/transient-run-state.md](../architecture/transient-run-state.md#authority-and-ownership) | Review against source | 待機室・ラン・見学の操作区分は [client-agent-api.md](../architecture/client-agent-api.md#entry-and-continuation)。満員のPvP/GvG待機室の`けんがく`は未対応 (#3558)。原典 `_battle.cgi:1184–1278` の退出をlobby leaveや全員同時精算で代替しない。 |
-| `lib/helper.cgi` | 手助けクエスト (@ミモザ、clean-room名) | `internal/helperquest/`<br/>`internal/api/http/action_helper.go` | [design/rescue-and-helper.md](../design/rescue-and-helper.md) | Partial; zero bootstrap selected (#1226) | `helper` シーン。`みる` → シーン観測、`かいけつ` → `helper_complete`。自動bootstrapは0件（歴史上の初期運用件数は不明、#1226承認）。期限切れtarget完了・非target交換・販売除外は [Helper lifecycle契約](../design/rescue-and-helper.md#lifecycle-and-expiration) を参照。 |
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/vs_monster.cgi`, `lib/adventure.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | |
+| `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 | `internal/boss/` | [design/boss.md](../design/boss.md) | |
+| `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | |
+| `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | |
+| `lib/vs_player.cgi` | 闘技場 (PvP) | `internal/pvp/` | [design/pvp.md](../design/pvp.md) | |
+| `lib/vs_guild.cgi` | ギルド戦 (GvG) | `internal/gvg/` | [design/gvg.md](../design/gvg.md) | |
+| `lib/vs_dungeon.cgi`, `party2/dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | |
+| `lib/vs_challenge.cgi`, `party2/challenge.cgi` | 連戦チャレンジ | `internal/challenge/` | [design/challenge.md](../design/challenge.md)<br/>[api/paths/challenge.json](../api/paths/challenge.json) | |
+| `lib/quest.cgi`, `party2/party.cgi` | 冒険に出る・パーティ共闘 | `internal/party/`<br/>`internal/api/http/` | [architecture/transient-run-state.md](../architecture/transient-run-state.md#authority-and-ownership)<br/>[client-agent-api.md](../architecture/client-agent-api.md#entry-and-continuation) | 満員の PvP/GvG 待機室の `けんがく` は未対応 (#3558) |
+| `lib/helper.cgi` | 手助けクエスト (@ミモザ) | `internal/helperquest/`<br/>`internal/api/http/` | [design/rescue-and-helper.md](../design/rescue-and-helper.md) | |
 
----
+### CL-07: Social, Entertainment & Gambling
 
-### CL-07: Social, Entertainment & Gambling (ギルド・娯楽・カジノ・ランキング・図鑑)
-- **Cluster Summary**: ギルド（動的GP・役職）、写真館・コンテスト、イベント広場、宝くじ、福引、カジノ（スロット・ハイロー・インディアンポーカー・ドッペル）、図鑑、新聞、各種ランキング、リプレイ
-- **Shared Dependencies**: `party2/lib/_data.cgi`, `party2/lib/system.cgi`, `party2/lib/_casino.cgi`
 - **Primary Domain Packages**: `internal/guild/`, `internal/contest/`, `internal/eventplaza/`, `internal/lottery/`, `internal/casino/`, `internal/collection/`, `internal/notification/`, `internal/ranking/`, `internal/replay/`
-- **Key Testing / Linter Focus**: ギルド寄付レベル上げの排除、宝くじ20枚上限・キャリーオーバー、商人3倍価格、8人共有カジノ
 
-| Legacy Script | Authentic Role / Action | Go Domain Implementation | Design Doc & OpenAPI | Review boundary | Pitfalls / Parity Traps |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| `lib/guild.cgi`, `lib/join_guild.cgi`, `party2/guild_list.cgi` | ギルド協会 (@支配人)・ギルドの部屋・ギルド勢力 | `internal/guild/`<br/>`internal/api/http/action_guild.go` | [design/guild.md](../design/guild.md) | Review against source | `join_guild` シーン: `つくる`/`さんか`/`まーく`/`かべがみ`/`だったい`/`かいさん` → `guild_create`/`guild_apply`/`guild_mark`/`guild_wallpaper`/`guild_leave`/`guild_disband`、ギルド一覧・選択 → シーン観測。`guild` シーン（所属メンバーのみ）: `よびかける`/`からー`/`めっせーじ`/`あたえる` → `guild_callout`/`guild_color`/`guild_message`/`guild_assign`（役職`追放`で拒否・追放）、`めんばー` → シーン観測。公開ページ `guild_list.cgi` → 匿名 `GET /guilds`。 |
-| `lib/photo.cgi`, `party2/contest.cgi`, `party2/screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/scene_contest.go` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | Review against source | `contest` シーンで `contest_enter`/`contest_vote`/`contest_photo_delete` と個人アルバム観測、place log ありのシーンで `place_screenshot`。公開ページは `contest.cgi` 系と `GET /screenshots`。 |
-| `lib/event.cgi`, `lib/_win_vs_king.cgi` | イベント広場 (@旅の商人)・封印祝賀会 | `internal/eventplaza/`<br/>`internal/api/http/action_eventplaza.go` | [design/eventplaza.md](../design/eventplaza.md) | Review against source | `eventplaza` シーン。`かう` → `eventplaza_buy`、品揃え・来場者 → シーン観測。 |
-| `lib/takarakuzi.cgi` | 宝くじ (@クラゲ) | `internal/lottery/`<br/>`internal/api/http/lottery.go` | [design/lottery.md](../design/lottery.md) | Intentional draw departure approved (#1249); full parity not certified | `takarakuji` シーン。`かう` → `takarakuji_buy`、`しょうひん` → シーン観測。末尾参加枠除外を採用せず全枠抽選を明示承認（#1249承認）。抽選方式の意図的変更と原典根拠は [Design](../design/lottery.md#prize-lineup-and-winner-selection) が所有。倉庫満杯時は [design/depot.md](../design/depot.md#delivery-capacity-by-caller)。 |
-| `lib/lot.cgi` | 福引 (@フクスケ) | `internal/lottery/`<br/>`internal/api/http/lottery.go` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller) | Review against source | `lottery` シーン。`ふくびき` → `lottery_raffle`、`しょうひん` → シーン観測。 |
-| `lib/casino.cgi`, `party2/casino.cgi`, `lib/_casino.cgi` | カジノラウンジ | `internal/casino/` | [design/casino.md](../design/casino.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/casino_slot.cgi` | スロットマシン | `internal/casino/` | [design/casino.md](../design/casino.md) | Review against source | 5絵柄倍率、ギャンブラー200枚BET、Wish 5ボーナス、疲労度加算。 |
-| `lib/casino_highlow.cgi` | ハイローゲーム | `internal/casino/` | [design/casino.md](../design/casino.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/casino_indian.cgi` | インディアンポーカー | `internal/casino/` | [design/casino.md](../design/casino.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/casino_doppel.cgi` | ドッペルゲンガー | `internal/casino/` | [design/casino.md](../design/casino.md) | Review against source | 仕様・残差は所有 Design Doc と原典を照合する。 |
-| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi`, `party2/view_monster.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | Review against source | 戦闘・ボス討伐勝利時のモンスター図鑑記録（RecordMonsterDefeat）配線、初遭遇時ステータス・報酬スナップショット保存、100%コンプリート時通知・伝説トリガー確定境界と永続失敗回復。詳細は [design/collection.md](../design/collection.md) 参照。 |
-| `party2/news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | Review against source | 殿堂入り、イベント当選者、速報。 |
-| `party2/ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | Approved weekly timing departure (#1252); durable recurrence/recovery (#1314) | `ranking.cgi` 7ボード・人気職業・週間転職・殿堂入り6称号。仕様・意図的変更は所有 Design Doc 参照。 |
-| `party2/replay.cgi`; `party.cgi:20–27`; `lib/system.cgi:1499–1543` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/scene_replay.go` | [design/replay.md](../design/replay.md) | Review against source | `replay` シーンで本人の最新コピーを観測。公開リプレイは書き込み元が原典にない。 |
-
----
+| Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
+| :--- | :--- | :--- | :--- | :--- |
+| `lib/guild.cgi`, `lib/join_guild.cgi`, `party2/guild_list.cgi` | ギルド協会・ギルドの部屋・勢力 | `internal/guild/`<br/>`internal/api/http/` | [design/guild.md](../design/guild.md) | |
+| `lib/photo.cgi`, `party2/contest.cgi`, `party2/screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | |
+| `lib/event.cgi`, `lib/_win_vs_king.cgi` | イベント広場・封印祝賀会 | `internal/eventplaza/`<br/>`internal/api/http/` | [design/eventplaza.md](../design/eventplaza.md) | |
+| `lib/takarakuzi.cgi` | 宝くじ (@クラゲ) | `internal/lottery/`<br/>`internal/api/http/` | [design/lottery.md](../design/lottery.md)<br/>[design/depot.md](../design/depot.md#delivery-capacity-by-caller) | |
+| `lib/lot.cgi` | 福引 (@フクスケ) | `internal/lottery/`<br/>`internal/api/http/` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller) | |
+| `lib/casino.cgi`, `party2/casino.cgi`, `lib/_casino.cgi` | カジノラウンジ | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/casino_slot.cgi` | スロットマシン | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/casino_highlow.cgi` | ハイローゲーム | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/casino_indian.cgi` | インディアンポーカー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/casino_doppel.cgi` | ドッペルゲンガー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi`, `party2/view_monster.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | |
+| `party2/news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | |
+| `party2/ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | |
+| `party2/replay.cgi`, `party.cgi`, `lib/system.cgi` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/` | [design/replay.md](../design/replay.md) | |
 
 ## 3. Data & Master Files Catalog (`party2/stage/`, `challenge/`, `map/`)
 
-| Script / Directory | Contents | Target Implementation in Go | Migration Status |
-| :--- | :--- | :--- | :---: |
-| `party2/stage/0.cgi` .. `27.cgi` | 28の通常冒険ステージ構成・敵出現テーブル・宝テーブル | `internal/stagedata/` (敵・`@treasures`), `internal/adventure/data/stages.json` (名称・特性)<br/>[design/adventure.md](../design/adventure.md#stage-admission) | Compliant |
-| `party2/stage/king1.cgi` .. `king99.cgi` | 10体の封印魔王ステージ構成・耐性テーブル | `internal/boss/catalog.go`<br/>[design/boss.md](../design/boss.md) | Compliant |
-| `party2/challenge/0.cgi` .. `8.cgi` | 9段階の連戦チャレンジステージ構成 | `internal/challenge/data/challenge_tiers.json`<br/>[design/challenge.md](../design/challenge.md) | Compliant |
-| `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/catalog.go`, `internal/dungeon/native_map*.go`<br/>[native contract](../design/dungeon.md#native-map-contract) | Per map: [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
+| Script / Directory | Contents | Target Implementation in Go & Owning Docs |
+| :--- | :--- | :--- |
+| `party2/stage/0.cgi` .. `27.cgi` | 通常冒険ステージ・敵・宝テーブル | `internal/stagedata/`, `internal/adventure/data/stages.json`<br/>[design/adventure.md](../design/adventure.md#stage-admission) |
+| `party2/stage/king1.cgi` .. `king99.cgi` | 封印魔王ステージ・耐性テーブル | `internal/boss/catalog.go`<br/>[design/boss.md](../design/boss.md) |
+| `party2/challenge/0.cgi` .. `8.cgi` | 連戦チャレンジステージ | `internal/challenge/data/challenge_tiers.json`<br/>[design/challenge.md](../design/challenge.md) |
+| `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/catalog.go`, `internal/dungeon/native_map*.go`<br/>[native contract](../design/dungeon.md#native-map-contract), [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
