@@ -22,80 +22,20 @@ func NewParticipant(id string, hp, attack, defense int) (Participant, error) {
 	return p, nil
 }
 
-// MustNewParticipant creates a Participant or panics if invalid (useful in tests/constants).
-func MustNewParticipant(id string, hp, attack, defense int) Participant { //lint:ignore production-deadcode tracked in #3414
-	p, err := NewParticipant(id, hp, attack, defense)
-	if err != nil {
-		panic(err)
-	}
-	return p
-}
-
-// NewParticipantFromCharacter creates a Participant from Character stats.
-// If the character's HP is <= 0, it falls back to MaxHP if MaxHP > 0.
-func NewParticipantFromCharacter(char corecharacter.Character) Participant { //lint:ignore production-deadcode tracked in #3414
-	hp := char.Stats.HP
-	if hp <= 0 && char.Stats.MaxHP > 0 {
-		hp = char.Stats.MaxHP
-	}
-	return Participant{
-		ID:        char.ID,
-		Name:      char.Name,
-		HP:        hp,
-		MaxHP:     char.Stats.MaxHP,
-		MP:        char.Stats.MP,
-		MaxMP:     char.Stats.MaxMP,
-		Attack:    char.Stats.Attack,
-		Defense:   char.Stats.Defense,
-		Agility:   char.Stats.Agility,
-		BaseStats: BattleBaseStats{Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility},
-		OverLevel: char.OverLevel,
-	}
-}
-
-// NewParticipantFromCharacterWithHP creates a Participant from Character with a specific current HP override.
-func NewParticipantFromCharacterWithHP(char corecharacter.Character, currentHP int) Participant { //lint:ignore production-deadcode tracked in #3414
-	hp := currentHP
-	if hp <= 0 {
-		hp = char.Stats.HP
-		if hp <= 0 && char.Stats.MaxHP > 0 {
-			hp = char.Stats.MaxHP
-		}
-	}
-	return Participant{
-		ID:        char.ID,
-		Name:      char.Name,
-		HP:        hp,
-		MaxHP:     char.Stats.MaxHP,
-		MP:        char.Stats.MP,
-		MaxMP:     char.Stats.MaxMP,
-		Attack:    char.Stats.Attack,
-		Defense:   char.Stats.Defense,
-		Agility:   char.Stats.Agility,
-		BaseStats: BattleBaseStats{Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility},
-		OverLevel: char.OverLevel,
-	}
-}
-
 // ParticipantBuilder provides a fluent builder pattern for constructing Participants.
 type ParticipantBuilder struct {
 	id        string
 	name      string
-	teamID    string
 	hp        int
 	maxHP     int
 	mp        int
 	maxMP     int
-	cmp       int
-	maxCMP    int
 	attack    int
 	defense   int
 	agility   int
 	baseStats BattleBaseStats
 	overLevel bool
 	abilities []string
-	defending bool
-	status    string
 	items     []string
 }
 
@@ -130,23 +70,6 @@ func (b *ParticipantBuilder) WithName(name string) *ParticipantBuilder {
 	return b
 }
 
-// WithTeamID sets the team or faction identifier.
-func (b *ParticipantBuilder) WithTeamID(teamID string) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.teamID = strings.TrimSpace(teamID)
-	return b
-}
-
-// WithStats sets HP, Attack, and Defense values.
-func (b *ParticipantBuilder) WithStats(hp, attack, defense int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.hp = hp
-	if b.maxHP <= 0 {
-		b.maxHP = hp
-	}
-	b.attack = attack
-	b.defense = defense
-	return b
-}
-
 // WithAttack sets the Attack value.
 func (b *ParticipantBuilder) WithAttack(atk int) *ParticipantBuilder {
 	b.attack = atk
@@ -159,47 +82,15 @@ func (b *ParticipantBuilder) WithDefense(def int) *ParticipantBuilder {
 	return b
 }
 
-// WithCurrentHP overrides the HP attribute.
-func (b *ParticipantBuilder) WithCurrentHP(hp int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.hp = hp
-	return b
-}
-
 // WithAgility sets the Agility value.
 func (b *ParticipantBuilder) WithAgility(ag int) *ParticipantBuilder {
 	b.agility = ag
 	return b
 }
 
-// WithMP sets MP and MaxMP values.
-func (b *ParticipantBuilder) WithMP(mp, maxMP int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.mp = mp
-	b.maxMP = maxMP
-	return b
-}
-
-// WithCMP sets CMP and MaxCMP values.
-func (b *ParticipantBuilder) WithCMP(cmp, maxCMP int) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.cmp = cmp
-	b.maxCMP = maxCMP
-	return b
-}
-
 // WithAbilities sets passive combat abilities.
 func (b *ParticipantBuilder) WithAbilities(abilities ...string) *ParticipantBuilder {
 	b.abilities = append(b.abilities, abilities...)
-	return b
-}
-
-// WithDefending sets the initial defending stance.
-func (b *ParticipantBuilder) WithDefending(defending bool) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.defending = defending
-	return b
-}
-
-// WithStatus sets the initial status affliction.
-func (b *ParticipantBuilder) WithStatus(status string) *ParticipantBuilder { //lint:ignore production-deadcode tracked in #3414
-	b.status = status
 	return b
 }
 
@@ -218,26 +109,12 @@ func (b *ParticipantBuilder) Build() (Participant, error) {
 	if b.name != "" {
 		p.Name = b.name
 	}
-	p.TeamID = b.teamID
 	p.MaxHP = b.maxHP
 	p.MP = b.mp
 	p.MaxMP = b.maxMP
-	p.CMP = b.cmp
-	p.MaxCMP = b.maxCMP
 	p.Agility = b.agility
 	p.BaseStats, p.OverLevel = b.baseStats, b.overLevel
 	p.Abilities = b.abilities
-	p.Defending = b.defending
-	p.Status = b.status
 	p.ItemDefinitionIDs = b.items
 	return p, nil
-}
-
-// MustBuild returns the constructed Participant or panics if invalid.
-func (b *ParticipantBuilder) MustBuild() Participant { //lint:ignore production-deadcode tracked in #3414
-	p, err := b.Build()
-	if err != nil {
-		panic(err)
-	}
-	return p
 }

@@ -29,7 +29,10 @@ func (b *statefulMockBuilder) BuildParticipantWithState(ctx context.Context, id 
 	if err != nil {
 		return corebattle.Participant{}, err
 	}
-	p := corebattle.MustNewParticipant(c.ID, hp, c.Stats.Attack, c.Stats.Defense)
+	p, err := corebattle.NewParticipant(c.ID, hp, c.Stats.Attack, c.Stats.Defense)
+	if err != nil {
+		return corebattle.Participant{}, err
+	}
 	p.MaxHP = c.Stats.MaxHP
 	p.MaxMP = c.Stats.MaxMP
 	p.MP = c.Stats.MP

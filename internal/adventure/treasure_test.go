@@ -341,20 +341,20 @@ func TestCalculateTreasureCount_GamblerPendantProtection(t *testing.T) {
 
 func TestParticipantHasLuckyPendant(t *testing.T) {
 	// 1. Participant without gear
-	pNoGear := corebattle.MustNewParticipant("p1", 100, 10, 10)
+	pNoGear := corebattle.Participant{ID: "p1", HP: 100, Attack: 10, Defense: 10}
 	if adventure.ParticipantHasLuckyPendant(pNoGear) {
 		t.Errorf("ParticipantHasLuckyPendant with no gear = true, want false")
 	}
 
 	// 2. Participant with Lucky Pendant equipped in accessory slot
-	pEquipped := corebattle.MustNewParticipant("p2", 100, 10, 10)
+	pEquipped := corebattle.Participant{ID: "p2", HP: 100, Attack: 10, Defense: 10}
 	pEquipped.Gear = &corebattle.BattleGearStats{AccessoryID: adventure.ItemLuckyPendant}
 	if !adventure.ParticipantHasLuckyPendant(pEquipped) {
 		t.Errorf("ParticipantHasLuckyPendant with equipped accessory = false, want true")
 	}
 
 	// 3. Participant with Lucky Pendant only in inventory (unequipped)
-	pUnequipped := corebattle.MustNewParticipant("p3", 100, 10, 10)
+	pUnequipped := corebattle.Participant{ID: "p3", HP: 100, Attack: 10, Defense: 10}
 	pUnequipped.Gear = &corebattle.BattleGearStats{AccessoryID: "item-012"}
 	pUnequipped.ItemDefinitionIDs = []string{adventure.ItemLuckyPendant}
 	if adventure.ParticipantHasLuckyPendant(pUnequipped) {

@@ -47,7 +47,7 @@ func TestBuildParticipant_HeldStatReturnItemRaisesBattleMaximum(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			p, err := battle.BuildParticipantFromData(char, inv, coreequipment.Equipment{CharacterID: char.ID})
+			p, err := battle.BuildParticipantFromDataWithRNG(char, inv, coreequipment.Equipment{CharacterID: char.ID}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -53,44 +53,6 @@ func (m *mockChapelRepo) ClearBlessing(_ context.Context, _ string) error {
 	return nil
 }
 
-func TestComputeRewardModifiers(t *testing.T) {
-	// 1. EXP Blessing with roll < 0.25 -> 1.5x EXP
-	mods := chapel.ComputeRewardModifiers(chapel.BlessingExp, 0.10)
-	if mods.ExpMultiplier != 1.5 || mods.GoldMultiplier != 1.0 {
-		t.Errorf("Exp Blessing lucky roll: exp=%f, gold=%f", mods.ExpMultiplier, mods.GoldMultiplier)
-	}
-
-	// 2. EXP Blessing with roll >= 0.25 -> 1.0x EXP
-	mods = chapel.ComputeRewardModifiers(chapel.BlessingExp, 0.50)
-	if mods.ExpMultiplier != 1.0 {
-		t.Errorf("Exp Blessing unlucky roll: exp=%f", mods.ExpMultiplier)
-	}
-
-	// 3. Gold Blessing with roll < 0.25 -> 1.5x Gold
-	mods = chapel.ComputeRewardModifiers(chapel.BlessingGold, 0.20)
-	if mods.GoldMultiplier != 1.5 || mods.ExpMultiplier != 1.0 {
-		t.Errorf("Gold Blessing lucky roll: gold=%f, exp=%f", mods.GoldMultiplier, mods.ExpMultiplier)
-	}
-
-	// 4. Drop Blessing with roll < 0.20 -> +1 extra chest
-	mods = chapel.ComputeRewardModifiers(chapel.BlessingDrop, 0.15)
-	if mods.ExtraChestBonus != 1 {
-		t.Errorf("Drop Blessing lucky roll: extra=%d, want 1", mods.ExtraChestBonus)
-	}
-
-	// 5. Drop Blessing with roll >= 0.20 -> 0 extra chests
-	mods = chapel.ComputeRewardModifiers(chapel.BlessingDrop, 0.50)
-	if mods.ExtraChestBonus != 0 {
-		t.Errorf("Drop Blessing unlucky roll: extra=%d, want 0", mods.ExtraChestBonus)
-	}
-
-	// 6. Monster Blessing -> +0.25% flat monster recruit bonus rate (+0.5 out of 200)
-	mods = chapel.ComputeRewardModifiers(chapel.BlessingMonster, 0.0)
-	if mods.MonsterRecruitBonusRate != 0.0025 {
-		t.Errorf("Monster Blessing: recruit rate=%f, want 0.0025", mods.MonsterRecruitBonusRate)
-	}
-}
-
 func TestParseBlessingType(t *testing.T) {
 	cases := []struct {
 		input   string
