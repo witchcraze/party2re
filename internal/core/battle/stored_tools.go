@@ -89,6 +89,7 @@ func storedChild(c *JobAssetContext, definitionID, target string) (*CallbackCont
 		return nil, nil
 	}
 	child := *c.Frame
+	child.StoredTool = true
 	child.TargetContext, child.Arguments = c.TargetContext, []string{target}
 	return &child, []CallbackInvocation{{Kind: "entry", EntryID: entry}}
 }

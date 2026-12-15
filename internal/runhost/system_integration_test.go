@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -186,6 +187,7 @@ func (s lossyStore) FindRunReceipt(ctx context.Context, id, key string) (*runhos
 }
 
 type sysFixture struct {
+	runner              economy.TransactionRunner
 	db                  *sql.DB
 	chars               *database.CharacterRepository
 	clock               *sysClock
@@ -238,6 +240,7 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.runner = runner
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	room := sysRoom{capacity: capacity, retain: &f.retain}
 	f.cfg = runhost.Config[sysRun]{
@@ -324,6 +327,48 @@ func enemyHP(r *sysRun) int {
 		return a.HP
 	}
 	return -1
+}
+
+func TestSoloHeldCopyRejectsSelfTarget(t *testing.T) {
+	ctx := t.Context()
+	f := newSysFixture(t, 1)
+	jobs, err := job.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.restart(t)
+	c := f.character(t)
+	if _, err := f.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: c.ID, Grant: economy.ResourceGrant{ItemDefinitionID: "item-214", ItemQuantity: 1}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	slot := "test:" + id.New()
+	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12}, func(r *sysRun) { r.Round = 1 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, "join")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.clock.nanos.Add(int64(time.Minute))
+	cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "copy", Version: joined.Version, Action: "tool", TargetID: c.ID}
+	if _, err := f.svc.Command(ctx, cmd); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Errorf("held copy: %v", err)
+	}
+	if receipt, err := f.svc.GetRunReceipt(ctx, cmd); err != nil || receipt != nil {
+		t.Errorf("rejected command: receipt=%+v err=%v", receipt, err)
+	}
+	if got := f.version(t, runID); got != joined.Version {
+		t.Errorf("version = %d, want %d", got, joined.Version)
+	}
+	inv, err := f.cfg.Inventories.FindByCharacterID(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held, ok := inv.HeldTool(); !ok || held.DefinitionID != "item-214" {
+		t.Fatalf("held tool: %+v", held)
+	}
 }
 
 func TestSystemRunLifecycleIntegration(t *testing.T) {

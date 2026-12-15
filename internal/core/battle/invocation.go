@@ -25,6 +25,8 @@ type CallbackContext struct {
 	Status *StatusContext
 	Defeat *DefeatContext
 	Assets *JobAssets
+	// StoredTool marks a depot child. Assets.StoredItem also carries ordinary command targets.
+	StoredTool bool
 	// ArithmeticDivisor is shared by nested callbacks and the same command's
 	// NPC response; it is never saved.
 	ArithmeticDivisor int
