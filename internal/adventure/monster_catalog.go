@@ -15,31 +15,6 @@ var (
 
 type Monster = stagedata.Monster
 
-func NewMonster(id, name string, hp, mp, attack, defense, agility, expReward, goldReward int, dropItemIDs []string) (Monster, error) { //lint:ignore production-deadcode tracked in #3414
-	return NewMonsterWithCMP(id, name, hp, mp, attack, defense, agility, 0, expReward, goldReward, dropItemIDs)
-}
-
-func NewMonsterWithCMP(id, name string, hp, mp, attack, defense, agility, cmp, expReward, goldReward int, dropItemIDs []string) (Monster, error) { //lint:ignore production-deadcode tracked in #3414
-	id = strings.TrimSpace(id)
-	name = strings.TrimSpace(name)
-	if id == "" || name == "" || hp <= 0 || mp < 0 || attack < 0 || defense < 0 || agility < 0 || cmp < 0 || expReward < 0 || goldReward < 0 {
-		return Monster{}, ErrInvalidMonster
-	}
-	return Monster{
-		ID:               id,
-		Name:             name,
-		HP:               hp,
-		MP:               mp,
-		Attack:           attack,
-		Defense:          defense,
-		Agility:          agility,
-		CMP:              cmp,
-		ExperienceReward: expReward,
-		GoldReward:       goldReward,
-		DropItemIDs:      dropItemIDs,
-	}, nil
-}
-
 type MonsterCatalog struct {
 	monsters map[string]Monster
 }

@@ -7,62 +7,35 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 )
 
-func TestMonsterCreation(t *testing.T) {
-	m, err := adventure.NewMonster("m-1", "Slime", 10, 5, 6, 2, 4, 5, 4, []string{"item-001"})
-	if err != nil {
-		t.Fatalf("NewMonster() error = %v", err)
-	}
-	if m.ID != "m-1" || m.Name != "Slime" || m.HP != 10 || m.Attack != 6 || m.CMP != 0 {
-		t.Errorf("NewMonster() = %#v", m)
-	}
-
-	mWithCMP, err := adventure.NewMonsterWithCMP("m-cmp", "Mage Slime", 15, 10, 8, 3, 5, 20, 6, 5, nil)
-	if err != nil {
-		t.Fatalf("NewMonsterWithCMP() error = %v", err)
-	}
-	if mWithCMP.CMP != 20 {
-		t.Errorf("NewMonsterWithCMP() CMP = %d, want 20", mWithCMP.CMP)
-	}
-}
-
-func TestMonsterCreationValidation(t *testing.T) {
+func TestMonsterCatalogValidation(t *testing.T) {
 	tests := []struct {
-		name        string
-		id          string
-		monsterName string
-		hp          int
-		attack      int
-		defense     int
-		agility     int
-		cmp         int
-		expReward   int
-		goldReward  int
+		name    string
+		monster adventure.Monster
 	}{
-		{name: "empty id", id: "", monsterName: "Slime", hp: 10, attack: 1, defense: 1, agility: 1},
-		{name: "empty name", id: "m-1", monsterName: "", hp: 10, attack: 1, defense: 1, agility: 1},
-		{name: "zero hp", id: "m-1", monsterName: "Slime", hp: 0, attack: 1, defense: 1, agility: 1},
-		{name: "negative hp", id: "m-1", monsterName: "Slime", hp: -5, attack: 1, defense: 1, agility: 1},
-		{name: "negative attack", id: "m-1", monsterName: "Slime", hp: 10, attack: -1, defense: 1, agility: 1},
-		{name: "negative defense", id: "m-1", monsterName: "Slime", hp: 10, attack: 1, defense: -1, agility: 1},
-		{name: "negative agility", id: "m-1", monsterName: "Slime", hp: 10, attack: 1, defense: 1, agility: -1},
-		{name: "negative exp", id: "m-1", monsterName: "Slime", hp: 10, attack: 1, defense: 1, agility: 1, expReward: -1},
-		{name: "negative gold", id: "m-1", monsterName: "Slime", hp: 10, attack: 1, defense: 1, agility: 1, goldReward: -1},
-		{name: "negative cmp", id: "m-1", monsterName: "Slime", hp: 10, attack: 1, defense: 1, agility: 1, cmp: -1},
+		{name: "empty id", monster: adventure.Monster{ID: "", Name: "Slime", HP: 10, Attack: 1, Defense: 1, Agility: 1}},
+		{name: "empty name", monster: adventure.Monster{ID: "m-1", Name: "", HP: 10, Attack: 1, Defense: 1, Agility: 1}},
+		{name: "zero hp", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 0, Attack: 1, Defense: 1, Agility: 1}},
+		{name: "negative hp", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: -5, Attack: 1, Defense: 1, Agility: 1}},
+		{name: "negative attack", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: -1, Defense: 1, Agility: 1}},
+		{name: "negative defense", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: 1, Defense: -1, Agility: 1}},
+		{name: "negative agility", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: 1, Defense: 1, Agility: -1}},
+		{name: "negative exp", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: 1, Defense: 1, Agility: 1, ExperienceReward: -1}},
+		{name: "negative gold", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: 1, Defense: 1, Agility: 1, GoldReward: -1}},
+		{name: "negative cmp", monster: adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, Attack: 1, Defense: 1, Agility: 1, CMP: -1}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := adventure.NewMonsterWithCMP(tt.id, tt.monsterName, tt.hp, 0, tt.attack, tt.defense, tt.agility, tt.cmp, tt.expReward, tt.goldReward, nil)
-			if err == nil {
-				t.Errorf("NewMonsterWithCMP(%s) expected error, got nil", tt.name)
+			if _, err := adventure.NewMonsterCatalog([]adventure.Monster{tt.monster}); err == nil {
+				t.Errorf("NewMonsterCatalog(%s) expected error, got nil", tt.name)
 			}
 		})
 	}
 }
 
 func TestMonsterCatalogOperations(t *testing.T) {
-	m1, _ := adventure.NewMonster("m-1", "Slime", 10, 5, 6, 2, 4, 5, 4, nil)
-	m2, _ := adventure.NewMonster("m-2", "Goblin", 20, 0, 12, 5, 6, 12, 10, nil)
+	m1 := adventure.Monster{ID: "m-1", Name: "Slime", HP: 10, MP: 5, Attack: 6, Defense: 2, Agility: 4, ExperienceReward: 5, GoldReward: 4}
+	m2 := adventure.Monster{ID: "m-2", Name: "Goblin", HP: 20, Attack: 12, Defense: 5, Agility: 6, ExperienceReward: 12, GoldReward: 10}
 
 	cat, err := adventure.NewMonsterCatalog([]adventure.Monster{m1, m2})
 	if err != nil {

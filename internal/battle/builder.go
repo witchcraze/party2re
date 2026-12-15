@@ -86,15 +86,6 @@ func (s *Service) BuildParticipantWithCurrentHP(ctx context.Context, characterID
 	return p, nil
 }
 
-// BuildParticipantFromData constructs a Participant directly from domain structs.
-func BuildParticipantFromData( //lint:ignore production-deadcode tracked in #3414
-	char corecharacter.Character,
-	inv coreinventory.Inventory,
-	equip coreequipment.Equipment,
-) (corebattle.Participant, error) {
-	return BuildParticipantFromDataWithRNG(char, inv, equip, nil)
-}
-
 // BuildParticipantFromDataWithRNG constructs a Participant directly from domain structs with custom RNG.
 func BuildParticipantFromDataWithRNG(
 	char corecharacter.Character,

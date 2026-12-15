@@ -48,7 +48,7 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - Domain events use `internal/core/event.Dispatcher` two-phase dispatch ([`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md)).
 
 ## 11. Battle Adapter
-Combat features MUST build participants through `battle.ParticipantBuilder` (`internal/battle.Service`) or `battle.BuildParticipantFromData`, never `corebattle.NewParticipantFromCharacter*`/`FromCharacter`, which skip equipment, combat items, passives and orbs (`battle_adapter_lint_test.go`).
+Combat features MUST build participants through `battle.ParticipantBuilder` (`internal/battle.Service`) or `battle.BuildParticipantFromDataWithRNG`, never `corebattle.ParticipantBuilder.FromCharacter`, which skips equipment, combat items, passives and orbs (`battle_adapter_lint_test.go`).
 
 ## 12. Cancellation
 Production delays, retries and polling MUST honor `ctx.Done()` (`select` with `time.After`, timers, tickers); `time.Sleep` is banned (`sleep_lint_test.go`).

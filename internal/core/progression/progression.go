@@ -77,12 +77,6 @@ func ApplyHappySeed(value *character.Character) error {
 	return nil
 }
 
-// ApplyExperience awards cumulative experience and applies every earned level.
-func ApplyExperience(value *character.Character, amount int) (int, error) { //lint:ignore production-deadcode tracked in #3414
-	result, err := ApplyExperienceWithJob(value, amount, job.Definition{}, zeroRandomSource{}, false, nil)
-	return result.LevelsGained, err
-}
-
 // LevelUpResult holds the outcome of a level-up event.
 type LevelUpResult struct {
 	// LevelsGained is the number of levels gained.
@@ -102,35 +96,6 @@ type ApplyExperienceOptions struct {
 	JobSkills []skill.Definition
 	// StatOrbItems contains the stat orb item IDs currently carried by the character.
 	StatOrbItems map[string]bool
-}
-
-func ApplyExperienceWithProvider(value *character.Character, amount int, provider job.DefinitionProvider, random character.RandomSource) (int, error) { //lint:ignore production-deadcode tracked in #3414
-	if value == nil {
-		return 0, ErrNilCharacter
-	}
-	if provider == nil {
-		return 0, ErrInvalidGrowth
-	}
-	definition, err := provider.FindByID(value.JobID)
-	if err != nil {
-		return 0, err
-	}
-	result, err := ApplyExperienceWithJob(value, amount, definition, random, false, nil)
-	if err != nil {
-		return 0, err
-	}
-	return result.LevelsGained, nil
-}
-
-// ApplyExperienceWithJob awards experience and applies job growth for each
-// earned level. Current HP and MP are intentionally not restored.
-//
-// Deprecated: prefer ApplyExperienceWithJobFull for SP / skill-learning support.
-func ApplyExperienceWithJob(value *character.Character, amount int, definition job.Definition, random character.RandomSource, hasSkillOrb bool, jobSkills []skill.Definition) (LevelUpResult, error) { //lint:ignore production-deadcode tracked in #3414
-	return ApplyExperienceWithJobFull(value, amount, definition, random, ApplyExperienceOptions{
-		HasSkillOrb: hasSkillOrb,
-		JobSkills:   jobSkills,
-	})
 }
 
 // ApplyExperienceWithJobFull is the canonical implementation: awards experience,
@@ -346,10 +311,4 @@ func growthValue(max float64, roll growthRoll, statOrb bool) (int, error) {
 		value++ // ensure minimum 1
 	}
 	return value, nil
-}
-
-type zeroRandomSource struct{}
-
-func (zeroRandomSource) Intn(int) (int, error) { //lint:ignore production-deadcode tracked in #3414
-	return 0, nil
 }
