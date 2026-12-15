@@ -16,6 +16,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // actionCommand separates parameter decoding from execution so invalid requests
@@ -335,6 +336,10 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
+			}
+			if errors.Is(err, runhost.ErrBusy) && !errors.Is(err, runhost.ErrRecovery) {
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: runBusyCode, Message: "A character has unfinished run work."})
+				return
 			}
 			writeActionError(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.", req.Action, err)
 			return
