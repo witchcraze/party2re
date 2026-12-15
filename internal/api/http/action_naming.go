@@ -112,7 +112,10 @@ func namingCommands(characters CharacterService) Option {
 			}
 			keep, _ := ctx.Value(callerSessionKey{}).(string)
 			if err := h.players.ChangePassword(ctx, char.PlayerID, keep, p.CurrentPassword, p.NewPassword); err != nil {
-				return PasswordChangeResult{}, redactBearerError(err, keep, "password change failed (backend message redacted)")
+				if status, _ := passwordChangeRejection(err); status == 0 { // known rejections must stay matchable
+					err = redactBearerError(err, keep, "password change failed (backend message redacted)")
+				}
+				return PasswordChangeResult{}, err
 			}
 			// Legacy whispers ＠ぱすわーど>new password to the actor; the password itself is never stored.
 			return PasswordChangeResult{Message: passwordChangedReply, commandEcho: commandEcho{reply: passwordChangedReply, whisper: true}}, nil
