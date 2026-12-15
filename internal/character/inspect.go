@@ -108,9 +108,14 @@ func (s Inspector) equipped(equip coreequipment.Equipment, inv coreinventory.Inv
 	if !ok {
 		return nil
 	}
+	info := s.itemInfo(inst, customName)
+	return &info
+}
+
+func (s Inspector) itemInfo(inst coreitem.Instance, customName string) EquippedItemInfo {
 	name := inst.DefinitionID
 	if def, err := s.Items.FindByID(inst.DefinitionID); err == nil && def.Name != "" {
 		name = def.Name
 	}
-	return &EquippedItemInfo{InstanceID: inst.ID, DefinitionID: inst.DefinitionID, Name: name, CustomName: customName, EnhancementLevel: inst.EnhancementLevel}
+	return EquippedItemInfo{InstanceID: inst.ID, DefinitionID: inst.DefinitionID, Name: name, CustomName: customName, EnhancementLevel: inst.EnhancementLevel}
 }

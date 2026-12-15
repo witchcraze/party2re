@@ -22,6 +22,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
@@ -635,7 +636,8 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 
 	town := a.context(token, hero)
 	const startingGold = 200 // legacy new-character money
-	if town.Character.Gold != startingGold || town.Scene.LocationID != "town" || town.offers("bank_deposit") || town.offers("shop_purchase") {
+	if town.Character.Gold != startingGold || town.Scene.LocationID != "town" || town.offers("bank_deposit") || town.offers("shop_purchase") ||
+		town.Character.Held != (character.HeldItems{}) {
 		t.Fatalf("unexpected first observation: %+v", town)
 	}
 
@@ -705,6 +707,12 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 		if result.TotalCost != item.RetailPrice || result.TransferredToDepot != wantDepot || bought.Context.Character.Gold != gold ||
 			offer == nil || offer.ItemDefinitionID != item.ID {
 			t.Fatalf("purchase (depot=%t) lost price, destination or equipped item: %s %+v", wantDepot, bought.Result, bought.Context)
+		}
+		// The refreshed and GET headers show the first purchase in the weapon hand.
+		for _, c := range []scenarioContext{bought.Context, a.context(token, hero)} {
+			if h := c.Character.Held; h.Weapon == nil || h.Weapon.DefinitionID != item.ID || h.Weapon.Quantity != 1 || h.Armor != nil || h.Item != nil {
+				t.Fatalf("purchase (depot=%t) header hands: %+v", wantDepot, h)
+			}
 		}
 	}
 

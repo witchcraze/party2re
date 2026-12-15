@@ -31,6 +31,14 @@ type contextReaders struct {
 	noAvatar   bool
 	queryOwner string
 	avatarURL  string
+	held       character.HeldItems
+	heldErr    error
+	heldFor    []string
+}
+
+func (s *contextReaders) Held(ctx context.Context, char corecharacter.Character) (character.HeldItems, error) {
+	s.heldFor = append(s.heldFor, char.ID)
+	return s.held, s.heldErr
 }
 
 func (s *contextReaders) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -82,7 +90,7 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}
 	return newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers)),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers)), apihttp.WithHeldItems(readers),
 		apihttp.WithHome(&mockHomeService{}), apihttp.WithRescue(&mockRescueService{}),
 		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }})).Router()
 }
@@ -228,6 +236,7 @@ func TestPlayerContextHTTP_AuthAndFailures(t *testing.T) {
 	for _, tc := range []struct {
 		name, id, token string
 		err, profileErr error
+		heldErr         error
 		status          int
 		queryCalls      int
 	}{
@@ -237,9 +246,10 @@ func TestPlayerContextHTTP_AuthAndFailures(t *testing.T) {
 		{name: "missing", id: "missing", token: "session", status: 404},
 		{name: "read error", id: "hero", token: "session", err: errors.New("store unavailable"), status: 500, queryCalls: 1},
 		{name: "profile error", id: "hero", token: "session", profileErr: errors.New("profile unavailable"), status: 500, queryCalls: 1},
+		{name: "held error", id: "hero", token: "session", heldErr: errors.New("inventory unavailable"), status: 500, queryCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, err: tc.err}
+			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, err: tc.err, heldErr: tc.heldErr}
 			router := contextRouter(t, readers, timertest.NewMemoryService(), tc.profileErr)
 			r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/"+tc.id+"/context", nil)
 			if tc.token != "" {
@@ -252,6 +262,10 @@ func TestPlayerContextHTTP_AuthAndFailures(t *testing.T) {
 			}
 			if strings.Contains(w.Body.String(), "available_actions") {
 				t.Fatal("partial observation returned on failure")
+			}
+			// Other owners' hands are never read.
+			if tc.status != 500 && len(readers.heldFor) != 0 {
+				t.Fatalf("held read before authorization: %v", readers.heldFor)
 			}
 		})
 	}
@@ -280,6 +294,32 @@ func TestPlayerContextHTTP_TimerFailureAndChangedOwner(t *testing.T) {
 			contextRouter(t, readers, tc.timers, nil).ServeHTTP(w, r)
 			if w.Code != tc.status || strings.Contains(w.Body.String(), "available_actions") {
 				t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+			}
+		})
+	}
+}
+
+func TestPlayerContextHTTP_HeldHands(t *testing.T) {
+	sword := &character.HeldItem{EquippedItemInfo: character.EquippedItemInfo{InstanceID: "w", DefinitionID: "weapon-01", Name: "こんぼう", CustomName: "愛棒"}, Quantity: 1}
+	for name, held := range map[string]character.HeldItems{"empty": {}, "weapon": {Weapon: sword}} {
+		t.Run(name, func(t *testing.T) {
+			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, held: held}
+			router := contextRouter(t, readers, timertest.NewMemoryService(), nil)
+			if got := fetchContext(t, router); !reflect.DeepEqual(got.Character.Held, held) || !slices.Equal(readers.heldFor, []string{"hero"}) {
+				t.Fatalf("held=%+v reads=%v", got.Character.Held, readers.heldFor)
+			}
+			r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
+			r.Header.Set("Authorization", "Bearer session")
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, r)
+			// Empty hands stay present as null.
+			var raw struct {
+				Character struct {
+					Held map[string]json.RawMessage `json:"held"`
+				} `json:"character"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil || len(raw.Character.Held) != 3 || (held.Armor == nil && string(raw.Character.Held["armor"]) != "null") {
+				t.Fatalf("held shape: %s %v", w.Body.String(), err)
 			}
 		})
 	}

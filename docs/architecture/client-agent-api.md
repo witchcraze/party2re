@@ -15,8 +15,8 @@ also works for an agent with only a personal token. Follow the
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
 
-Use owned context for the status header, including the [planned carried items](https://github.com/witchcraze/party2re/issues/3733)
-(`party2/lib/system.cgi:538–554`). Manage these through shops and Depot.
+Use owned context for the status header; shops and the Depot change its
+carried hands.
 The quest scene already supplies creatable stages. Starting an Adventure
 opens a [run](#normal-run-commands-and-recovery) whose operations produce
 the results. Keep the last known outcome during [recovery](#outcome-responses).
@@ -25,15 +25,15 @@ the results. Keep the last known outcome during [recovery](#outcome-responses).
 
 ## 1. Query Pillar: `GET /api/v1/characters/{id}/context`
 
-The authenticated discovery endpoint verifies character ownership via the standard HTTP wrapper, calls the uncached `playercontext.Service.Query`, and enriches its facts with profile avatar and job catalog presentation. Its `PlayerContextResponse` DTO and reusable schema in [OpenAPI](../api/openapi.json) are also the required context contract for the command Gateway.
+The authenticated discovery endpoint verifies character ownership via the standard HTTP wrapper, calls the uncached `playercontext.Service.Query`, and enriches its facts with profile avatar, job catalog presentation and carried hands. Its `PlayerContextResponse` DTO and reusable schema in [OpenAPI](../api/openapi.json) are also the required context contract for the command Gateway.
 
 ### Invariants
 
 - **Entry eligibility**: catalog gating is action-specific. HP=0 excludes combat entries, but permits legacy noncombat town actions. Free prayer, crystal-funded sealing, and coin games do not require wallet gold. Exact prices, amounts, alternative currencies, items, and game state remain validated by the execution service.
 - **Unfinished work**: Pending/Processing entries remain visible and block applicable actions after ExecuteAt. `is_ready` denotes deadline arrival, never successful settlement. Refresh context with bounded retry delays for overdue work; do not infer completed mutations from a countdown.
 - **Sleep recovery**: active sleep exposes rescue; expired sleep with recovery pending exposes wake and rescue. The sleep observation remains until explicit wake recovery clears it, with `is_ready: true` and zero remaining seconds.
-- **Failure boundary**: session and ownership errors return 401/403 (missing characters return 404). Query errors and propagated profile-service errors return 500 without partial context. An unconfigured query service or selected-scene adapter returns 501 after authentication. Query rechecks the owned viewer before selection or facility reads; enrichment checks profile ownership again.
-- **Read consistency**: authorization, query facts, and profile reads are not a cross-store transaction. No observation/result cache is introduced; command execution must revalidate current state. Character facts come from the query snapshot, not the separate profile view's character projection.
+- **Failure boundary**: session and ownership errors return 401/403 (missing characters return 404). Query, profile and carried-hand read errors return 500 without partial context. An unconfigured query service or selected-scene adapter returns 501 after authentication. Query rechecks the owned viewer before selection or facility reads; enrichment checks profile ownership again.
+- **Read consistency**: authorization, query facts and enrichment reads are not a cross-store transaction. No observation/result cache is introduced; command execution must revalidate current state. Character facts come from the query snapshot, not the separate profile view's character projection.
 
 ### Public presence and message boundary
 
@@ -71,7 +71,7 @@ Shared navigation commands (`scene_enter`, `scene_select`, `scene_page`, `scene_
 
 #### Entry and continuation
 
-Availability (`playercontext.Query`) serves both discovery and execution: a location-bound command is eligible only in the scene/selection state registering it. Selected stores admit owner commands to the owner and visitor commands to everyone else. Selection-fixed inputs are offered as schema constants and rejected with `409 ACTION_UNAVAILABLE` on mismatch. Discovery may hide an eligible command whose observed facts would cause service rejection (e.g., no next page), without granting authorization; the owning service remains authoritative.
+Availability (`playercontext.Query`) serves both discovery and execution: a location-bound command is eligible only in the scene/selection state registering it. Selected stores admit owner commands to the owner and visitor commands to everyone else. Selection-fixed inputs are offered as schema constants, and a mismatch is rejected. Discovery may hide an eligible command whose observed facts would cause service rejection (e.g., no next page), without granting authorization; the owning service remains authoritative.
 
 Entry (`scene_enter`) carries a feature-owned effect only where legacy requires it: [Alchemy delivery](../design/alchemy.md#delivery-on-entry) and own [Adventure record unlocks](../design/adventure.md#records). A confined scene is entered only by its verified feature command (`run_spectate` checking permission/password without renewing room lifetime; sealing rooms stay watchable with 0 players) and left only via `scene_back` while its subject remains available.
 
@@ -91,13 +91,12 @@ An operation stays outside the owned-character Gateway only when it must not dep
 
 ## 2. Command Pillar: `POST /api/v1/characters/{id}/actions`
 
-The command outcome/recovery contract was approved in [#646](https://github.com/witchcraze/party2re/issues/646) on 2026-10-04. Service adapters preserve existing game rules and persistence while HTTP owns parameter decoding and response composition.
+Service adapters preserve existing game rules and persistence while HTTP owns parameter decoding and response composition.
 
 ### Input and execution boundary
 
-- **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs and results.
-- **Validation & dispatch**: invalid params return `400 INVALID_ACTION_PARAMS`; unknown actions return `404 ACTION_NOT_FOUND`; unconnected commands or unconfigured services return `501 ACTION_NOT_IMPLEMENTED` (all omit context). Successful responses echo `action` for JSON Schema result selection ([#2838](https://github.com/witchcraze/party2re/issues/2838)).
-- **Preflight & sleep**: Gateway rechecks [entry eligibility](#entry-and-continuation) (`409 ACTION_UNAVAILABLE` on mismatch/ineligibility), [action wait](place-log.md#action-wait) (`409 ACTION_WAIT` with `character.action_wait_ms`), and Sleep/CanWake (`rescue_request` bypasses ordinary entry and Sleep/CanWake gates without guaranteeing sleep removal; early Wake reaches the service for its known rejection without restoring vitality; expired sleep stays blocked until explicit Wake; awake Wake is entry-ineligible). Preflight read failures return `500 ACTION_PREFLIGHT_FAILED` without context.
+- **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
+- **Preflight & sleep**: Gateway rechecks [action wait](place-log.md#action-wait), [entry eligibility](#entry-and-continuation) and Sleep/CanWake (`rescue_request` bypasses ordinary entry and Sleep/CanWake gates without guaranteeing sleep removal; early Wake reaches the service for its known rejection without restoring vitality; expired sleep stays blocked until explicit Wake; awake Wake is entry-ineligible).
 - **Service boundary**: adapters call domain services directly and reuse HTTP result composition (never invoking REST handlers via internal HTTP or duplicating business rules). Services remain authoritative for prices, currencies, items, and state; callers send explicit observed IDs and targets.
 
 ### Normal-run commands and recovery

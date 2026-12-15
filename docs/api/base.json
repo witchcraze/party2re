@@ -908,6 +908,9 @@
             "type": "integer",
             "minimum": 0,
             "description": "Remaining legacy action wait in milliseconds (default 4 s after a successful command). While positive, every Gateway command except rescue, wake and place_say is rejected with 409 ACTION_WAIT."
+          },
+          "held": {
+            "$ref": "#/components/schemas/HeldItems"
           }
         },
         "required": [
@@ -926,7 +929,83 @@
           "tired",
           "is_dead",
           "is_sleeping",
-          "action_wait_ms"
+          "action_wait_ms",
+          "held"
+        ],
+        "additionalProperties": false
+      },
+      "HeldItems": {
+        "type": "object",
+        "description": "The owner's three carried hands from the legacy status header, by legacy hand kind rather than equipment slot: weapon, armor, and item (any tool, shield or accessory). Each hand is null when empty.",
+        "properties": {
+          "weapon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "armor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "weapon",
+          "armor",
+          "item"
+        ],
+        "additionalProperties": false
+      },
+      "HeldItem": {
+        "type": "object",
+        "properties": {
+          "instance_id": {
+            "type": "string"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Catalog name, or the definition ID when the catalog has none."
+          },
+          "custom_name": {
+            "type": "string",
+            "description": "Weapon/armor custom name shown instead of the catalog name when set."
+          },
+          "enhancement_level": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance_id",
+          "definition_id",
+          "name",
+          "enhancement_level",
+          "quantity"
         ],
         "additionalProperties": false
       },

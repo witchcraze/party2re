@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -25,6 +26,16 @@ func WithPlayerContext(service *playercontext.Service) Option {
 		h.registerNPC(service)
 		h.registerScenes(service)
 	}
+}
+
+// HeldItemsReader projects the owner's carried hands for the status header.
+type HeldItemsReader interface {
+	Held(ctx context.Context, char corecharacter.Character) (character.HeldItems, error)
+}
+
+// WithHeldItems connects the carried hands; without it every hand is empty.
+func WithHeldItems(reader HeldItemsReader) Option {
+	return func(h *Handler) { h.heldItems = reader }
 }
 
 // PlayerContextResponse is the shared observation DTO for GET /context and the
@@ -53,7 +64,8 @@ type CharacterSnapshot struct {
 	Icon       string `json:"icon"`
 	IconURL    string `json:"icon_url"`
 	// ActionWaitMS is the remaining legacy action wait for the client gauge.
-	ActionWaitMS int64 `json:"action_wait_ms"`
+	ActionWaitMS int64               `json:"action_wait_ms"`
+	Held         character.HeldItems `json:"held"`
 }
 
 type SceneSnapshot struct {
@@ -134,7 +146,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 
 // playerContextResponse enriches read facts with HTTP-owned presentation. It
 // performs no mutations and never treats an eligible entry as command approval.
-// Profile read errors are propagated to callers so GET /context yields 500 and
+// Profile and held-item read errors propagate so GET /context yields 500 and
 // command gateway refresh yields CONTEXT_REFRESH_FAILED instead of defaulting.
 func (h *Handler) playerContextResponse(ctx context.Context, result playercontext.Result, now time.Time) (PlayerContextResponse, error) {
 	s := result.Snapshot
@@ -157,6 +169,11 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		AvailableActions: make([]ContextAction, 0, len(result.AvailableActions)),
 	}
 	response.Character.JobName = h.jobName(c.JobID)
+	if h.heldItems != nil {
+		if response.Character.Held, err = h.heldItems.Held(ctx, c); err != nil {
+			return PlayerContextResponse{}, err
+		}
+	}
 	for _, action := range s.OngoingActions {
 		response.OngoingActions = append(response.OngoingActions, ongoingAction(action.ID, action.ActionType, "実行待ち", action.ExecuteAt, now))
 	}
