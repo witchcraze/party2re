@@ -87,7 +87,7 @@ func (s *LifetimeState) ApplyNamedFieldTail(c *NamedFieldContext, tail NamedFiel
 		}
 	}
 	if !tail.NPC && s.Fields.Exercises("library", tail.Before, tail.ResponseEnabled, tail.Suppressed) {
-		a := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
+		a := s.actor(s.randomMember(rng))
 		if a.HP > 0 {
 			amount := int(float64(a.MaxMP) * .03 * (.9 + rng.Float64()*.3))
 			a.MP = min(a.MaxMP, a.MP+amount)

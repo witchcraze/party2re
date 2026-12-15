@@ -112,9 +112,7 @@ type roomPorts struct {
 	// the stored-tool history it keeps (_battle.cgi:761 `return if $mes`).
 	selection bool
 	history   map[string]map[string]bool
-	// retainedOldEnemies and replacedNewEnemies hold the pre-replacement enemy
-	// view for pre-level-up tails while keeping the generated encounter to save.
-	retainedOldEnemies []string
+	// Restore the generated enemy order after pre-level-up tails.
 	replacedNewEnemies []string
 }
 
@@ -202,21 +200,22 @@ func (r *State) adoptCombatRoom(work *corebattle.LifetimeState, frame corebattle
 	}
 	projected.EnemyIDs = originalView
 	projected.PhantomTargetID, projected.PhantomEnemyIDs = "", nil
-	rooms.retainedOldEnemies = retainedOld
+	work.RetainedEnemyIDs = retainedOld
 	rooms.replacedNewEnemies = newEnemies
 	return projected, nil
 }
 
 func (rooms *roomPorts) finishEncounterReplacement(state *corebattle.LifetimeState, target *corebattle.TargetContext) {
-	if rooms == nil || (len(rooms.retainedOldEnemies) == 0 && len(rooms.replacedNewEnemies) == 0) {
+	if rooms == nil || (len(state.RetainedEnemyIDs) == 0 && len(rooms.replacedNewEnemies) == 0) {
 		return
 	}
 	state.Actors = slices.DeleteFunc(state.Actors, func(a corebattle.LifetimeActor) bool {
-		return slices.Contains(rooms.retainedOldEnemies, a.ID)
+		return slices.Contains(state.RetainedEnemyIDs, a.ID)
 	})
 	target.MemberOnlyIDs = slices.DeleteFunc(target.MemberOnlyIDs, func(id string) bool {
-		return slices.Contains(rooms.retainedOldEnemies, id) || slices.Contains(rooms.replacedNewEnemies, id)
+		return slices.Contains(state.RetainedEnemyIDs, id) || slices.Contains(rooms.replacedNewEnemies, id)
 	})
+	state.RetainedEnemyIDs = nil
 	target.EnemyIDs = slices.Clone(rooms.replacedNewEnemies)
 }
 
