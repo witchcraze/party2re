@@ -54,20 +54,14 @@ Presence and its message belong to a Character, identified by stable character
 ID. Multiple sessions and tokens count once. Presence measures recent recorded
 activity, independently of a live connection or a claim that the character can currently act.
 
-**Login form.** At or above the [server-published threshold](https://github.com/witchcraze/party2re/issues/3732)
-the browser replaces the form with a restriction notice (`index.cgi:30–44`,
-reference default 999 in `config.cgi_origin:49`). This is independent of
-registration capacity. As in `login.cgi`, authentication has no online-count gate.
+**Login form.** At or above `login_limit`, published with the count, the browser
+replaces the form with a restriction notice (`index.cgi`). The limit is `$max_login`'s
+reference default of 999, independent of registration capacity. As in `login.cgi`,
+authentication has no online-count gate.
 
-**Legacy evidence.** `login.cgi:20,25–30,106–109,126–138` validates a 60-character
-message, saves it on the character and prepends a public snapshot on game entry.
-`lib/system.cgi:29–46` appends another snapshot only when strictly more than
-`login_time * 60` seconds have passed since the previous sampled save; intervening
-saves refresh `ltime`, not this sampling clock. `get_login_member` (`1387–1417`)
-discards expired records and later duplicates, rewriting the log with only the
-first remaining record per name. `index.cgi:17–25` displays that list and count.
-The adopted window is **900 seconds**, using `config.cgi_origin:51–52`'s 15-minute
-reference default; the active legacy configuration remains unavailable.
+**Legacy evidence.** Despite its name, `$m{login_time}` in `write_user` is a sampling
+clock separate from the save clock `ltime`. The adopted window is **900 seconds**,
+`$login_time`'s 15-minute reference default; the active legacy configuration is unavailable.
 
 **Recording.** Every [gameplay save](player-deletion.md#gameplay-save-clock) advances
 the sampled clock as legacy does: equality does not refresh it. Game entry is such a save

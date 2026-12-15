@@ -18311,6 +18311,11 @@
             },
             "type": "array"
           },
+          "login_limit": {
+            "description": "When online_count is at or above this, clients show a login restriction notice instead of the login form. Login itself is not gated.",
+            "minimum": 1,
+            "type": "integer"
+          },
           "observed_at": {
             "format": "date-time",
             "type": "string"
@@ -18323,6 +18328,7 @@
         "required": [
           "observed_at",
           "online_count",
+          "login_limit",
           "characters"
         ],
         "type": "object"

@@ -143,7 +143,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 type stubPresence struct{ now time.Time }
 
 func (s stubPresence) Observe(context.Context) (character.PresenceObservation, error) {
-	return character.PresenceObservation{ObservedAt: s.now, OnlineCount: 1, Characters: []character.PresenceSnapshot{{CharacterID: "c1", Name: "Hero", Color: "#ffffff"}}}, nil
+	return character.PresenceObservation{ObservedAt: s.now, OnlineCount: 1, LoginLimit: character.LoginLimit, Characters: []character.PresenceSnapshot{{CharacterID: "c1", Name: "Hero", Color: "#ffffff"}}}, nil
 }
 
 func (stubPresence) Enter(context.Context, string, string, *string) error { return nil }

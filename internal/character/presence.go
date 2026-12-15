@@ -14,6 +14,9 @@ const (
 	MaxLoginMessageLength = 60
 	// PresenceWindowSeconds is the sampled presence window (legacy 15-minute reference default).
 	PresenceWindowSeconds = 900
+	// LoginLimit is the online count at which the login form gives way to a notice
+	// (legacy $max_login reference default). Independent of registration capacity.
+	LoginLimit = 999
 )
 
 var (
@@ -46,6 +49,7 @@ type PresenceSnapshot struct {
 type PresenceObservation struct {
 	ObservedAt  time.Time          `json:"observed_at"`
 	OnlineCount int                `json:"online_count"`
+	LoginLimit  int                `json:"login_limit"`
 	Characters  []PresenceSnapshot `json:"characters"`
 }
 
@@ -156,7 +160,7 @@ func (s *PresenceService) Observe(ctx context.Context) (PresenceObservation, err
 	if rows == nil {
 		rows = []PresenceSnapshot{}
 	}
-	return PresenceObservation{ObservedAt: now, OnlineCount: len(rows), Characters: rows}, nil
+	return PresenceObservation{ObservedAt: now, OnlineCount: len(rows), LoginLimit: LoginLimit, Characters: rows}, nil
 }
 
 // State returns the character's current saved message and sampled-save clock.

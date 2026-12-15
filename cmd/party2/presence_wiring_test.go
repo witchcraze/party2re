@@ -15,6 +15,7 @@ import (
 type presenceList struct {
 	ObservedAt  time.Time        `json:"observed_at"`
 	OnlineCount int              `json:"online_count"`
+	LoginLimit  int              `json:"login_limit"`
 	Characters  []map[string]any `json:"characters"`
 }
 
@@ -22,8 +23,8 @@ func (a *scenarioApp) presence() presenceList {
 	a.t.Helper()
 	var out presenceList
 	a.call("", http.MethodGet, "/api/v1/presence", "", http.StatusOK, &out)
-	if out.OnlineCount != len(out.Characters) {
-		a.t.Fatalf("count %d for %d rows", out.OnlineCount, len(out.Characters))
+	if out.OnlineCount != len(out.Characters) || out.LoginLimit != 999 {
+		a.t.Fatalf("count %d (limit %d) for %d rows", out.OnlineCount, out.LoginLimit, len(out.Characters))
 	}
 	return out
 }
