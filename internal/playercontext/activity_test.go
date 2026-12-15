@@ -164,6 +164,12 @@ func TestSleepPreemptsSingleLiveActivityAndRestoresOnWake(t *testing.T) {
 			leaveID:  "run_exit",
 		},
 		{
+			name:     "idle adventure",
+			activity: Activity{Kind: "adventure", ID: "run-1", Phase: "idle_due", Actions: []string{"run_operation", "run_exit", "run_recover"}},
+			contID:   "run_operation",
+			leaveID:  "run_exit",
+		},
+		{
 			name:     "gvg",
 			activity: Activity{Kind: "gvg", ID: "room-1", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}},
 			contID:   "gvg_start",
@@ -187,6 +193,9 @@ func TestSleepPreemptsSingleLiveActivityAndRestoresOnWake(t *testing.T) {
 				t.Fatalf("active sleep location = %q, want sleep", got)
 			}
 			actions := Evaluate(snapshot)
+			if tc.activity.Phase == "idle_due" && !slices.Contains(actions, "run_recover") {
+				t.Fatalf("missing idle recovery: %v", actions)
+			}
 			if slices.Contains(actions, tc.contID) || slices.Contains(actions, tc.leaveID) || slices.Contains(actions, "home_wake") {
 				t.Fatalf("sleeping actions leaked %v", actions)
 			}

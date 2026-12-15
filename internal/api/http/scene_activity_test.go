@@ -273,6 +273,28 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	}
 }
 
+func TestSleepPreemptsIdleRunExit(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.IdleDue = true
+	f.facts[0] = playercontext.RunActivity(f.runs.obs)
+	f.sleep = home.SleepStatus{Sleeping: true, RemainingSeconds: 60}
+	router := f.router()
+
+	// Cover sleep seen in the snapshot and sleep first detected at preflight.
+	for _, pending := range []bool{true, false} {
+		f.char.PendingWake = pending
+		status, got := f.post(router, "run_exit", `{"run_id":"run","version":3,"command_id":"leave"}`)
+		if status != 409 || len(f.runs.commands) != 0 {
+			t.Fatalf("exit with pending wake %t: %d %s", pending, status, got)
+		}
+		assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+	}
+	f.char.PendingWake = true
+	if status, got := f.post(router, "run_recover", `{"run_id":"run","version":3,"command_id":"recover"}`); status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "cleanup" {
+		t.Fatalf("idle recovery: %d %s", status, got)
+	}
+}
+
 func TestRunActorViewsRequiresNonEmptyTeamForAlliedFallen(t *testing.T) {
 	actors := []runhost.ObservedActor{
 		{ID: "hero", Name: "Hero", TeamID: "", HP: 100, MaxHP: 100},
