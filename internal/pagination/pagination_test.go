@@ -1,6 +1,7 @@
 package pagination_test
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -68,12 +69,12 @@ func TestNormalizeWithDefaults(t *testing.T) {
 }
 
 func TestNewParams(t *testing.T) {
-	p := pagination.NewParams(50, 100)
+	p := pagination.NewParamsWithDefaults(50, 100, pagination.DefaultLimit, pagination.MaxLimit)
 	if p.Limit != 50 || p.Offset != 100 {
 		t.Errorf("NewParams(50, 100) = %+v, want Limit: 50, Offset: 100", p)
 	}
 
-	pInvalid := pagination.NewParams(-1, -1)
+	pInvalid := pagination.NewParamsWithDefaults(-1, -1, pagination.DefaultLimit, pagination.MaxLimit)
 	if pInvalid.Limit != pagination.DefaultLimit || pInvalid.Offset != pagination.DefaultOffset {
 		t.Errorf("NewParams(-1, -1) = %+v, want default values", pInvalid)
 	}
@@ -97,7 +98,7 @@ func TestParse(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p := pagination.Parse(tt.limitStr, tt.offsetStr)
+			p := pagination.ParseWithDefaults(tt.limitStr, tt.offsetStr, pagination.DefaultLimit, pagination.MaxLimit)
 			if p.Limit != tt.wantLimit || p.Offset != tt.wantOffset {
 				t.Errorf("Parse(%q, %q) = %+v, want Limit: %d, Offset: %d",
 					tt.limitStr, tt.offsetStr, p, tt.wantLimit, tt.wantOffset)
@@ -165,92 +166,6 @@ func TestNewPage(t *testing.T) {
 	})
 }
 
-func TestSlicePage(t *testing.T) {
-	all := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
-
-	tests := []struct {
-		name       string
-		limit      int
-		offset     int
-		wantItems  []int
-		wantTotal  int
-		wantLimit  int
-		wantOffset int
-	}{
-		{
-			name:       "first page",
-			limit:      4,
-			offset:     0,
-			wantItems:  []int{1, 2, 3, 4},
-			wantTotal:  10,
-			wantLimit:  4,
-			wantOffset: 0,
-		},
-		{
-			name:       "middle page",
-			limit:      4,
-			offset:     4,
-			wantItems:  []int{5, 6, 7, 8},
-			wantTotal:  10,
-			wantLimit:  4,
-			wantOffset: 4,
-		},
-		{
-			name:       "partial last page",
-			limit:      4,
-			offset:     8,
-			wantItems:  []int{9, 10},
-			wantTotal:  10,
-			wantLimit:  4,
-			wantOffset: 8,
-		},
-		{
-			name:       "offset beyond total",
-			limit:      4,
-			offset:     20,
-			wantItems:  []int{},
-			wantTotal:  10,
-			wantLimit:  4,
-			wantOffset: 20,
-		},
-		{
-			name:       "empty input slice",
-			limit:      10,
-			offset:     0,
-			wantItems:  []int{},
-			wantTotal:  0,
-			wantLimit:  10,
-			wantOffset: 0,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			page := pagination.SlicePage(all, tt.limit, tt.offset)
-			if tt.name == "empty input slice" {
-				page = pagination.SlicePage([]int{}, tt.limit, tt.offset)
-			}
-			if page.Total != tt.wantTotal {
-				t.Errorf("Total = %d, want %d", page.Total, tt.wantTotal)
-			}
-			if page.Limit != tt.wantLimit {
-				t.Errorf("Limit = %d, want %d", page.Limit, tt.wantLimit)
-			}
-			if page.Offset != tt.wantOffset {
-				t.Errorf("Offset = %d, want %d", page.Offset, tt.wantOffset)
-			}
-			if len(page.Items) != len(tt.wantItems) {
-				t.Fatalf("Items len = %d, want %d", len(page.Items), len(tt.wantItems))
-			}
-			for i, v := range page.Items {
-				if v != tt.wantItems[i] {
-					t.Errorf("Items[%d] = %d, want %d", i, v, tt.wantItems[i])
-				}
-			}
-		})
-	}
-}
-
 func TestCursorEncodeDecode(t *testing.T) {
 	now := time.Date(2026, 9, 2, 20, 0, 0, 123456789, time.UTC)
 	id := "post-12345"
@@ -296,7 +211,7 @@ func TestCursorEncodeDecode(t *testing.T) {
 
 func TestIDCursorEncodeDecode(t *testing.T) {
 	id := "item-abc-123"
-	token := pagination.EncodeIDCursor(id)
+	token := base64.RawURLEncoding.EncodeToString([]byte(id))
 	if token == "" {
 		t.Fatal("expected non-empty token")
 	}
@@ -309,9 +224,6 @@ func TestIDCursorEncodeDecode(t *testing.T) {
 		t.Errorf("decoded ID %s != %s", decoded, id)
 	}
 
-	if empty := pagination.EncodeIDCursor(""); empty != "" {
-		t.Errorf("expected empty token, got %s", empty)
-	}
 	if dec, err := pagination.DecodeIDCursor(""); err != nil || dec != "" {
 		t.Errorf("DecodeIDCursor(\"\") error = %v, dec = %s", err, dec)
 	}
@@ -338,66 +250,6 @@ func TestNewCursorPage(t *testing.T) {
 	})
 }
 
-func TestSliceCursorPage(t *testing.T) {
-	type item struct {
-		ID   string
-		Name string
-	}
-	all := []item{
-		{"1", "One"},
-		{"2", "Two"},
-		{"3", "Three"},
-		{"4", "Four"},
-		{"5", "Five"},
-	}
-	getCursor := func(it item) string { return it.ID }
-
-	// First page (no cursor)
-	page1 := pagination.SliceCursorPage(all, 2, "", getCursor)
-	if len(page1.Items) != 2 || page1.Items[0].ID != "1" || page1.Items[1].ID != "2" {
-		t.Fatalf("page1 items mismatch: %+v", page1.Items)
-	}
-	if !page1.HasMore || page1.NextCursor != "2" || page1.PrevCursor != "" {
-		t.Errorf("page1 metadata mismatch: %+v", page1)
-	}
-
-	// Second page (cursor = "2")
-	page2 := pagination.SliceCursorPage(all, 2, "2", getCursor)
-	if len(page2.Items) != 2 || page2.Items[0].ID != "3" || page2.Items[1].ID != "4" {
-		t.Fatalf("page2 items mismatch: %+v", page2.Items)
-	}
-	if !page2.HasMore || page2.NextCursor != "4" || page2.PrevCursor != "2" {
-		t.Errorf("page2 metadata mismatch: %+v", page2)
-	}
-
-	// Third page (cursor = "4", last page)
-	page3 := pagination.SliceCursorPage(all, 2, "4", getCursor)
-	if len(page3.Items) != 1 || page3.Items[0].ID != "5" {
-		t.Fatalf("page3 items mismatch: %+v", page3.Items)
-	}
-	if page3.HasMore || page3.NextCursor != "" || page3.PrevCursor != "4" {
-		t.Errorf("page3 metadata mismatch: %+v", page3)
-	}
-
-	// Beyond last page (cursor = "5")
-	page4 := pagination.SliceCursorPage(all, 2, "5", getCursor)
-	if len(page4.Items) != 0 || page4.HasMore {
-		t.Errorf("page4 beyond end should be empty: %+v", page4)
-	}
-
-	// Non-existent cursor
-	pageBad := pagination.SliceCursorPage(all, 2, "non-existent", getCursor)
-	if len(pageBad.Items) != 0 || pageBad.HasMore {
-		t.Errorf("pageBad should be empty: %+v", pageBad)
-	}
-
-	// Empty list
-	pageEmpty := pagination.SliceCursorPage([]item{}, 2, "", getCursor)
-	if len(pageEmpty.Items) != 0 || pageEmpty.HasMore {
-		t.Errorf("pageEmpty should be empty: %+v", pageEmpty)
-	}
-}
-
 func TestDecodeCursorParts(t *testing.T) {
 	now := time.Date(2026, 9, 2, 20, 0, 0, 123456789, time.UTC)
 	id := "item-123"
@@ -410,7 +262,7 @@ func TestDecodeCursorParts(t *testing.T) {
 	}
 
 	// Single ID cursor fallback
-	idToken := pagination.EncodeIDCursor(id)
+	idToken := base64.RawURLEncoding.EncodeToString([]byte(id))
 	tDecID, idDecID := pagination.DecodeCursorParts(idToken)
 	if !tDecID.IsZero() || idDecID != id {
 		t.Errorf("DecodeCursorParts(idToken) = (%v, %s), want (zero, %s)", tDecID, idDecID, id)
@@ -492,49 +344,4 @@ func TestBuildCursorPage(t *testing.T) {
 			t.Errorf("expected empty page, got %+v", page)
 		}
 	})
-}
-
-func TestBuildCursorPageWithMapper(t *testing.T) {
-	type rawEntity struct {
-		ID        string
-		Value     int
-		Timestamp time.Time
-	}
-	type dto struct {
-		ID    string
-		Value int
-	}
-
-	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
-	t1 := time.Date(2026, 9, 1, 11, 0, 0, 0, time.UTC)
-
-	raw := []rawEntity{
-		{ID: "r1", Value: 100, Timestamp: t1},
-		{ID: "r2", Value: 200, Timestamp: t0},
-	}
-
-	mapper := func(r rawEntity) dto {
-		return dto{ID: r.ID, Value: r.Value * 2}
-	}
-	getCursor := func(r rawEntity) (time.Time, string) {
-		return r.Timestamp, r.ID
-	}
-
-	page := pagination.BuildCursorPageWithMapper(raw, 1, "req-token", mapper, getCursor)
-	if len(page.Items) != 1 {
-		t.Fatalf("expected 1 mapped item, got %d", len(page.Items))
-	}
-	if page.Items[0].Value != 200 {
-		t.Errorf("expected mapped value 200, got %d", page.Items[0].Value)
-	}
-	if !page.HasMore {
-		t.Errorf("expected hasMore to be true")
-	}
-	expectedNext := pagination.EncodeCursor(t1, "r1")
-	if page.NextCursor != expectedNext {
-		t.Errorf("expected NextCursor %q, got %q", expectedNext, page.NextCursor)
-	}
-	if page.PrevCursor != "req-token" {
-		t.Errorf("expected PrevCursor 'req-token', got %q", page.PrevCursor)
-	}
 }

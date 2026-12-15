@@ -58,18 +58,9 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	itemDefRepo, err := NewItemDefinitionRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// Define item definition for test
 	itemDefID := "test_tx_item_" + id.New()
-	itemDef, err := coreitem.NewDefinition(itemDefID, "Orchestration Test Item", 100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := itemDefRepo.Save(ctx, itemDef); err != nil {
+	if _, err := db.ExecContext(ctx, "INSERT INTO item_definitions (id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)", itemDefID, "Orchestration Test Item"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -80,7 +71,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		char, err := corecharacter.New("C1_" + suffix[len(suffix)-5:])
+		char, err := corecharacter.NewWithOptions("C1_"+suffix[len(suffix)-5:], "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +97,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			dep, err := depot.NewDepot(char.ID)
+			dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 			if err != nil {
 				return err
 			}
@@ -172,7 +163,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		char, err := corecharacter.New("C2_" + suffix[len(suffix)-5:])
+		char, err := corecharacter.NewWithOptions("C2_"+suffix[len(suffix)-5:], "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +187,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			dep, err := depot.NewDepot(char.ID)
+			dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 			if err != nil {
 				return err
 			}

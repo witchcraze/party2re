@@ -113,7 +113,7 @@ func TestSynthesizeGem_ItemMaterials(t *testing.T) {
 				t.Fatal(err)
 			}
 			mat, _ := coreitem.NewInstance(tc.item, 1)
-			dep, _ := depot.NewDepot(char.ID)
+			dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 			dep.Items = append(dep.Items, mat)
 			// The matching depot gem must survive: the Gem Box has priority.
 			spare, _ := coreitem.NewInstance(tc.gem, 1)

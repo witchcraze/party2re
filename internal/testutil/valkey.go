@@ -21,7 +21,7 @@ func OpenValkey(t testing.TB) valkeygo.Client {
 	if os.Getenv("PARTY2_VALKEY_ADDR") == "" {
 		t.Skip("PARTY2_VALKEY_ADDR is not configured")
 	}
-	client, err := valkey.NewClient()
+	client, err := valkey.NewClientWithConfig(valkey.ConfigFromEnvironment())
 	if err != nil {
 		t.Fatalf("open valkey client: %v", err)
 	}

@@ -11,10 +11,7 @@ func TestCharacterJobChangesAndRecordsHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, err := NewDefinition("vanguard", "Vanguard", 6, 1, 3, 5, 2, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	target := Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 6, MPGrowth: 1, AttackGrowth: 3, DefenseGrowth: 5, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
 	if err := state.ChangeTo(target, 20, "unspecified"); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +23,7 @@ func TestCharacterJobChangesAndRecordsHistory(t *testing.T) {
 
 func TestCharacterJobRejectsUnmetRequirements(t *testing.T) {
 	state, _ := NewCharacterJob("character-1", "starter")
-	target, _ := NewDefinition("advanced", "Advanced", 3, 3, 3, 3, 3, 3, "female")
+	target := Definition{ID: "advanced", Name: "Advanced", HPGrowth: 3, MPGrowth: 3, AttackGrowth: 3, DefenseGrowth: 3, AgilityGrowth: 3, CMPTier: 3, RequiredGender: "female"}
 	if err := state.ChangeTo(target, 9, "male"); !errors.Is(err, ErrJobUnavailable) {
 		t.Fatalf("ChangeTo() error = %v", err)
 	}
@@ -80,7 +77,7 @@ func TestIsCompletionJob(t *testing.T) {
 
 func TestCompletionJobCountAndSuppinUnlock(t *testing.T) {
 	state, _ := NewCharacterJob("character-1", "job-01")
-	suppinDef, _ := NewDefinition("job-73", "すっぴん", 5, 5, 4, 4, 4, 4, "")
+	suppinDef := Definition{ID: "job-73", Name: "すっぴん", HPGrowth: 5, MPGrowth: 5, AttackGrowth: 4, DefenseGrowth: 4, AgilityGrowth: 4, CMPTier: 4, RequiredGender: ""}
 
 	// Cannot change to job-73 without AllJobsMastered
 	if err := state.ChangeTo(suppinDef, 20, "male"); !errors.Is(err, ErrJobUnavailable) {

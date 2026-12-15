@@ -72,10 +72,7 @@ func TestInitialCatalogLoadsValidDefinitions(t *testing.T) {
 }
 
 func TestCatalogRejectsDuplicatesInvalidDefinitionsAndUnknownIDs(t *testing.T) {
-	valid, err := NewDefinition("potion", "Recovery Potion", 30)
-	if err != nil {
-		t.Fatal(err)
-	}
+	valid := Definition{ID: "potion", Name: "Recovery Potion", Price: 30}
 
 	if _, err := NewCatalog([]Definition{valid, valid}); !errors.Is(err, ErrInvalidDefinition) {
 		t.Fatalf("NewCatalog(duplicate) error = %v, want %v", err, ErrInvalidDefinition)
@@ -115,10 +112,7 @@ func TestCatalogRejectsDuplicatesInvalidDefinitionsAndUnknownIDs(t *testing.T) {
 }
 
 func TestDefinitionProviderInterface(t *testing.T) {
-	valid, err := NewDefinition("herb", "Herb", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
+	valid := Definition{ID: "herb", Name: "Herb", Price: 10}
 	catalog, err := NewCatalog([]Definition{valid})
 	if err != nil {
 		t.Fatal(err)

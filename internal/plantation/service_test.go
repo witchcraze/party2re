@@ -93,7 +93,7 @@ func newMockDepotRepo() *mockDepotRepo {
 func (m *mockDepotRepo) FindByCharacterID(_ context.Context, characterID string) (depot.Depot, error) {
 	d, ok := m.depots[characterID]
 	if !ok {
-		dep, _ := depot.NewDepot(characterID)
+		dep, _ := depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 		dep.Capacity = 50
 		return dep, nil
 	}
@@ -309,7 +309,7 @@ func TestGetStatusListsOnlyHeldItemFertilizers(t *testing.T) {
 	dung, _ := coreitem.NewInstance("item-130", 1)
 	_ = inv.Add(dung)
 	_ = invRepo.Save(ctx, inv)
-	dep, _ := depot.NewDepot("c1")
+	dep, _ := depot.NewDepotWithCapacity("c1", 0, 0, 0)
 	dep.Capacity = 50
 	nut, _ := coreitem.NewInstance("item-038", 1)
 	_ = dep.AddItem(nut)
@@ -410,7 +410,7 @@ func TestFertilize(t *testing.T) {
 		MaturesAt:   timer.NextMidnightJST(now),
 	}
 
-	dep, _ := depot.NewDepot(charID2)
+	dep, _ := depot.NewDepotWithCapacity(charID2, 0, 0, 0)
 	dep.Capacity = 50
 	magicPowder, _ := coreitem.NewInstance("item-081", 2)
 	_ = dep.AddItem(magicPowder)
@@ -478,7 +478,7 @@ func TestFertilize(t *testing.T) {
 		SownAt:      now,
 		MaturesAt:   timer.NextMidnightJST(now),
 	}
-	dep5, _ := depot.NewDepot(charID5)
+	dep5, _ := depot.NewDepotWithCapacity(charID5, 0, 0, 0)
 	dep5.Capacity = 50
 	cleanItem, _ := coreitem.NewInstance("item-037", 1) // 走鳥の野菜
 	_ = dep5.AddItem(cleanItem)
@@ -702,7 +702,7 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 	}
 
 	// Depot filled to capacity (5 slots for JobLevel 0)
-	dep, _ := depot.NewDepot(charID)
+	dep, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	for i := 1; i <= 5; i++ {
 		inst, _ := coreitem.NewInstance(fmt.Sprintf("armor-%02d", i), 1)
 		_ = dep.AddItem(inst)

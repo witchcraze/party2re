@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestSongDanceDrainUsesReloadedAdapterAttack(t *testing.T) {
@@ -40,11 +40,11 @@ func TestSongDanceDrainUsesReloadedAdapterAttack(t *testing.T) {
 	var d skill.BattleDefinitions
 	d.RegisterSongDanceDrain(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	ops, err := d.InvocationAction(&loaded, &f, []string{"job-20-entry-6"}, random.NewDeterministic(1460))
+	ops, err := d.InvocationAction(&loaded, &f, []string{"job-20-entry-6"}, randomtest.NewDeterministic(1460))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&f, d.Invocations, ops, random.NewDeterministic(1460)); err != nil {
+	if err := loaded.ApplyInvocations(&f, d.Invocations, ops, randomtest.NewDeterministic(1460)); err != nil {
 		t.Fatal(err)
 	}
 	// CurrentAT100×1.7 returns76..101 damage despite target HP1. Recovery

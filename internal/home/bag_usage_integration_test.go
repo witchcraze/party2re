@@ -61,7 +61,7 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 	if err != nil {
 		t.Fatal(err)
 	}
-	dp, err := depot.NewDepot(char.ID)
+	dp, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,7 +11,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -342,7 +342,7 @@ func TestHomeService(t *testing.T) {
 	}
 	repo := newMockHomeRepo(chars.chars)
 	fixedTime := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
-	rng := random.NewDeterministic(42)
+	rng := randomtest.NewDeterministic(42)
 	charUpdater := &mockCharUpdater{chars: chars.chars}
 	runner := &mockTransactionRunner{chars: chars.chars}
 

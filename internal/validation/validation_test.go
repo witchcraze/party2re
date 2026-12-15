@@ -497,45 +497,6 @@ func TestValidateCharacterRename(t *testing.T) {
 	}
 }
 
-func TestValidateStarterJob(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		wantJob string
-		wantErr error
-	}{
-		{name: "numeric 1", input: "1", wantJob: "job-01", wantErr: nil},
-		{name: "numeric 12", input: "12", wantJob: "job-12", wantErr: nil},
-		{name: "canonical job-01", input: "job-01", wantJob: "job-01", wantErr: nil},
-		{name: "canonical job-12", input: "job-12", wantJob: "job-12", wantErr: nil},
-		{name: "numeric 0 disallowed", input: "0", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "numeric 13 disallowed", input: "13", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "job-00 disallowed", input: "job-00", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "job-13 disallowed", input: "job-13", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "fictional starter disallowed", input: "starter", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "empty string disallowed", input: "", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "whitespace disallowed", input: "   ", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := validation.ValidateStarterJob(tc.input)
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("ValidateStarterJob(%q) error = %v; want %v", tc.input, err, tc.wantErr)
-				}
-			} else {
-				if err != nil {
-					t.Fatalf("ValidateStarterJob(%q) unexpected error = %v", tc.input, err)
-				}
-				if got != tc.wantJob {
-					t.Errorf("ValidateStarterJob(%q) = %q; want %q", tc.input, got, tc.wantJob)
-				}
-			}
-		})
-	}
-}
-
 func TestValidateGender(t *testing.T) {
 	tests := []struct {
 		name       string

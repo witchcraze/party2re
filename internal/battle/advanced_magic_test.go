@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestAdvancedMagicUsesReloadedAdapterFacts(t *testing.T) {
@@ -40,7 +40,7 @@ func TestAdvancedMagicUsesReloadedAdapterFacts(t *testing.T) {
 	var d skill.BattleDefinitions
 	d.RegisterAdvancedMagic(c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	rng := random.NewDeterministic(1461)
+	rng := randomtest.NewDeterministic(1461)
 	ops, err := d.InvocationAction(&loaded, &frame, []string{"job-15-entry-7"}, rng)
 	if err != nil {
 		t.Fatal(err)

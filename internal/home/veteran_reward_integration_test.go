@@ -72,7 +72,7 @@ func newVeteranFixture(t *testing.T, level, exp, gold int) veteranFixture {
 	if err := f.invRepo.Save(ctx, inv); err != nil {
 		t.Fatal(err)
 	}
-	dp, err := depot.NewDepot(char.ID)
+	dp, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 type testDetRNG struct{ gen random.Generator }
@@ -83,7 +84,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: random.NewDeterministic(1)}),
+		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
 	tavernCatalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
@@ -309,7 +310,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: random.NewDeterministic(1)}),
+		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
 
 	g1, c1, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGRec1_%s", id.New()[:8]), 500)
@@ -620,7 +621,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		battle.WithEquipmentRepository(equipRepo),
 		battle.WithTransactionRunner(econSvc),
 		battle.WithTransactionProvider(txProv),
-		battle.WithRandomSource(testDetRNG{gen: random.NewDeterministic(1)}),
+		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
 	tavernCatalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {

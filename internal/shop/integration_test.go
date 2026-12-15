@@ -131,7 +131,7 @@ func TestConcurrentShopPurchasesPreventOverdraft(t *testing.T) {
 	char.Money = 250
 	_ = charRepo.Update(ctx, char)
 
-	sword, _ := item.NewEquipmentDefinition("weapon-01", "Con Sword", 100, item.SlotMainHand)
+	sword := item.Definition{ID: "weapon-01", Name: "Con Sword", Price: 100, Slot: item.SlotMainHand}
 	catalog, _ := item.NewCatalog([]item.Definition{sword})
 
 	depotRepo, _ := database.NewDepotRepository(db)
@@ -191,7 +191,7 @@ func TestConcurrentShopSalesPreventDoubleSpending(t *testing.T) {
 	char.Money = 0
 	_ = charRepo.Update(ctx, char)
 
-	potion, _ := item.NewDefinition("con_potion", "Con Potion", 100) // sell price = 50
+	potion := item.Definition{ID: "con_potion", Name: "Con Potion", Price: 100} // sell price = 50
 	catalog, _ := item.NewCatalog([]item.Definition{potion})
 	shopService, _ := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(txProvider))
 

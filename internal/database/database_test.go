@@ -12,9 +12,13 @@ func TestOpenFromEnvironmentUsesConfiguredDSN(t *testing.T) {
 	t.Setenv("PARTY2_DB_DSN", dsn)
 
 	// Exercise the production constructor with a synthetic DSN, without connecting.
-	db, err := OpenFromEnvironment()
+	cfg, err := ConfigFromEnvironment()
 	if err != nil {
-		t.Fatalf("OpenFromEnvironment() error = %v", err)
+		t.Fatalf("ConfigFromEnvironment() error = %v", err)
+	}
+	db, err := OpenWithConfig(cfg)
+	if err != nil {
+		t.Fatalf("OpenWithConfig() error = %v", err)
 	}
 	defer db.Close()
 
@@ -168,24 +172,11 @@ func TestOpenWithConfig_MissingDSN(t *testing.T) {
 	}
 }
 
-func TestOpen_DefaultSettings(t *testing.T) {
-	db, err := Open("party2:party2@tcp(example:3306)/party2")
-	if err != nil {
-		t.Fatalf("Open() error = %v", err)
-	}
-	defer db.Close()
-
-	stats := db.Stats()
-	if stats.MaxOpenConnections != DefaultMaxOpenConns {
-		t.Errorf("stats.MaxOpenConnections = %d, want %d", stats.MaxOpenConnections, DefaultMaxOpenConns)
-	}
-}
-
 func TestConfiguredDatabaseIsReachable(t *testing.T) {
 	db := OpenTestDB(t)
 
-	if err := Ping(db); err != nil {
-		t.Fatalf("Ping() error = %v", err)
+	if err := PingContext(context.Background(), db); err != nil {
+		t.Fatalf("PingContext() error = %v", err)
 	}
 
 	var migration string
@@ -196,10 +187,6 @@ func TestConfiguredDatabaseIsReachable(t *testing.T) {
 
 func TestPing_NilDatabase(t *testing.T) {
 	t.Parallel()
-
-	if err := Ping(nil); err == nil {
-		t.Fatal("expected error when db is nil, got nil")
-	}
 
 	if err := PingContext(context.Background(), nil); err == nil {
 		t.Fatal("expected error when db is nil in PingContext, got nil")

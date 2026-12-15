@@ -304,7 +304,7 @@ func (f *bookFixture) stockItemWithID(t *testing.T, c corecharacter.Character, s
 	}
 	dp, err := f.depots.FindByCharacterID(ctx, c.ID)
 	if err != nil {
-		dp, _ = depot.NewDepot(c.ID)
+		dp, _ = depot.NewDepotWithCapacity(c.ID, 0, 0, 0)
 	}
 	if len(dp.Items) == 0 {
 		// Overfill the Depot: capacity never blocks Home dispatch.

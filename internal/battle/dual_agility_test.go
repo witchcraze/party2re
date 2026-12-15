@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestDualAgilityUsesReloadedAdapterActorAndGear(t *testing.T) {
@@ -40,11 +40,11 @@ func TestDualAgilityUsesReloadedAdapterActorAndGear(t *testing.T) {
 	var definitions skill.BattleDefinitions
 	definitions.RegisterDualAgility(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	ops, err := definitions.InvocationAction(&loaded, &frame, []string{"job-83-entry-5"}, random.NewDeterministic(17))
+	ops, err := definitions.InvocationAction(&loaded, &frame, []string{"job-83-entry-5"}, randomtest.NewDeterministic(17))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&frame, definitions.Invocations, ops, random.NewDeterministic(17)); err != nil || loaded.Actors[1].HP >= 1000 || c.DamageCalls != 1 {
+	if err := loaded.ApplyInvocations(&frame, definitions.Invocations, ops, randomtest.NewDeterministic(17)); err != nil || loaded.Actors[1].HP >= 1000 || c.DamageCalls != 1 {
 		t.Fatal(loaded, err)
 	}
 	if !reflect.DeepEqual(chars.characters[char.ID], char) {

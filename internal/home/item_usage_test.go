@@ -11,9 +11,9 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 type mockInventoryManager struct {
@@ -35,7 +35,7 @@ type mockDepotManager struct {
 func (m *mockDepotManager) FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error) {
 	dp, ok := m.depots[characterID]
 	if !ok {
-		return depot.NewDepot(characterID)
+		return depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 	}
 	return dp, nil
 }
@@ -170,7 +170,7 @@ func TestItemUsage(t *testing.T) {
 	}
 	seedHand(t, "char-1", "inst-seed1")
 
-	dp, _ := depot.NewDepot("char-1")
+	dp, _ := depot.NewDepotWithCapacity("char-1", 0, 0, 0)
 	dp.Items = append(dp.Items,
 		coreitem.Instance{ID: "inst-arm", DefinitionID: "item-arm", Quantity: 1},
 		coreitem.Instance{ID: "inst-seed2", DefinitionID: "item-seed2", Quantity: 1},
@@ -676,7 +676,7 @@ type transactionalMockDepotManager struct {
 func (m *transactionalMockDepotManager) FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error) {
 	dp, ok := m.depots[characterID]
 	if !ok {
-		return depot.NewDepot(characterID)
+		return depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 	}
 	return dp, nil
 }
@@ -733,7 +733,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 	_ = inv.Add(coreitem.Instance{ID: "inst-atk-seed", DefinitionID: "item-018", Quantity: 1})
 	invs := map[string]coreinventory.Inventory{charID: inv}
 
-	dp, _ := depot.NewDepot(charID)
+	dp, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	dp.Items = append(dp.Items, coreitem.Instance{ID: "inst-def-seed", DefinitionID: "item-019", Quantity: 1})
 	depots := map[string]depot.Depot{charID: dp}
 
@@ -750,7 +750,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 		WithDepotManager(depotMgr),
 		WithItemCatalog(cat),
 		WithTransactionRunner(runner),
-		WithRNG(random.NewDeterministic(1)),
+		WithRNG(randomtest.NewDeterministic(1)),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -863,7 +863,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 		}
 		chars := map[string]corecharacter.Character{charID: char}
 
-		dp, _ := depot.NewDepot(charID)
+		dp, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 		dp.Items = append(dp.Items, coreitem.Instance{ID: "inst-seed4", DefinitionID: "item-019", Quantity: 1})
 		depots := map[string]depot.Depot{charID: dp}
 
@@ -917,7 +917,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	}
 	chars := map[string]corecharacter.Character{charID: char}
 
-	dp, err := depot.NewDepot(charID)
+	dp, err := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	if err != nil {
 		t.Fatalf("NewDepot failed: %v", err)
 	}
@@ -1127,7 +1127,7 @@ func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
 	invMgr := &mockInventoryManager{invs: make(map[string]coreinventory.Inventory)}
 	depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
 
-	dp, _ := depot.NewDepot(charID)
+	dp, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	// Add authentic armors from party2/lib/_data.cgi:506-613
 	dp.Items = append(dp.Items,
 		coreitem.Instance{ID: "inst-cloth", DefinitionID: "armor-01", Quantity: 1},
@@ -1436,7 +1436,7 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 			chars := map[string]corecharacter.Character{charID: char}
 
 			inv, _ := coreinventory.New(charID)
-			dp, _ := depot.NewDepot(charID)
+			dp, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 
 			instID := "inst-seed-test"
 			if tc.source == "inventory" {

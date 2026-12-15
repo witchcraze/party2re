@@ -458,7 +458,7 @@ func TestRecipeScroll_DepotConsumption(t *testing.T) {
 	t.Parallel()
 	ctx, catalog, invMgr, depotMgr, chars, charReader, charUpdater, repo := setupRecipeTestEnvironment()
 
-	dp, _ := depot.NewDepot("char-hero")
+	dp, _ := depot.NewDepotWithCapacity("char-hero", 0, 0, 0)
 	dp.Items = append(dp.Items, coreitem.Instance{ID: "inst-depot-127", DefinitionID: "item-127", Quantity: 1})
 	depotMgr.depots["char-hero"] = dp
 

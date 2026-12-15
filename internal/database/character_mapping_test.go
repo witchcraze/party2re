@@ -165,7 +165,7 @@ func TestUpdateCharacter_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	char, err := corecharacter.New(player.ID[:corecharacter.MaxNameLength])
+	char, err := corecharacter.NewWithOptions(player.ID[:corecharacter.MaxNameLength], "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

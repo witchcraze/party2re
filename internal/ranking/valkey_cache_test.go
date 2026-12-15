@@ -417,7 +417,7 @@ func TestService_Singleflight_PreventsCacheStampede(t *testing.T) {
 
 func TestValkeySnapshotCache_RealOrNop(t *testing.T) {
 	// This probe also runs without an address and skips unreachable servers.
-	client, err := valkey.NewClient()
+	client, err := valkey.NewClientWithConfig(valkey.ConfigFromEnvironment())
 	if err != nil {
 		t.Skip("Valkey is not reachable")
 	}
@@ -559,7 +559,7 @@ func TestValkeySnapshotCache_RealOrNop(t *testing.T) {
 }
 
 func TestService_ValkeyPairConsistency_RealOrNop(t *testing.T) {
-	client, err := valkey.NewClient()
+	client, err := valkey.NewClientWithConfig(valkey.ConfigFromEnvironment())
 	if err != nil {
 		t.Skip("Valkey is not reachable")
 	}
@@ -827,7 +827,7 @@ func (h *hookRepairValkeyCache) SetPairIfUnchanged(ctx context.Context, pair ran
 }
 
 func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
-	client, err := valkey.NewClient()
+	client, err := valkey.NewClientWithConfig(valkey.ConfigFromEnvironment())
 	if err != nil {
 		t.Skip("Valkey is not reachable")
 	}

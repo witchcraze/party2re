@@ -66,7 +66,11 @@ func newScenarioApp(t *testing.T) *scenarioApp {
 }
 
 var scenarioBaseTables = sync.OnceValues(func() ([]string, error) {
-	source, err := database.OpenFromEnvironment()
+	dbCfg, err := database.ConfigFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	source, err := database.OpenWithConfig(dbCfg)
 	if err != nil {
 		return nil, err
 	}

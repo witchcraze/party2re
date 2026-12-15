@@ -48,7 +48,7 @@ func TestGod_UnderworldDepot_PreservesJobLevelCapacity(t *testing.T) {
 	charRepo.characters[char.ID] = char
 
 	// Existing depot with ExDepot = 2 (10 slots bonus), stale capacity 5
-	existingDepot, err := depot.NewDepot(char.ID)
+	existingDepot, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatalf("failed to create depot: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestGod_UnderworldDepot_PropagatesSaveError(t *testing.T) {
 	charRepo.characters[char.ID] = char
 
 	saveErr := errors.New("database disk full")
-	d, _ := depot.NewDepot(char.ID)
+	d, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	failingDepotRepo := &errDepotRepo{
 		Depot:   d,
 		saveErr: saveErr,
@@ -166,7 +166,7 @@ func TestGod_HeavenDepot_RefreshesCapacityWithJobLevel(t *testing.T) {
 	charRepo.characters[char.ID] = char
 
 	// Existing depot with stale capacity 5
-	existingDepot, _ := depot.NewDepot(char.ID)
+	existingDepot, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	existingDepot.Capacity = 5
 	_ = depotRepo.Save(ctx, existingDepot)
 

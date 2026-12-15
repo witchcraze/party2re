@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func addRosterHelper(t *testing.T, s *LifetimeState, c *RosterContext, job int) string {
@@ -169,7 +169,7 @@ func TestCallingEveryFirstNonCommandAndMissingHelper(t *testing.T) {
 				}
 				return
 			}
-			r, err := s.ApplyRoster(&c, entry.ID, "enemy", random.NewDeterministic(1339))
+			r, err := s.ApplyRoster(&c, entry.ID, "enemy", randomtest.NewDeterministic(1339))
 			if err != nil {
 				t.Fatal(entry, r, err)
 			}
@@ -236,11 +236,11 @@ func TestCommandRestorationThroughReloadAndError(t *testing.T) {
 	}
 	c2 := c
 	c2.Defeat = nativeDefeatContext(c2.TargetContext)
-	r1, err := s.ApplyRoster(&c, "job-59-attack", "enemy", random.NewDeterministic(9))
+	r1, err := s.ApplyRoster(&c, "job-59-attack", "enemy", randomtest.NewDeterministic(9))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r2, err := loaded.ApplyRoster(&c2, "job-59-attack", "enemy", random.NewDeterministic(9))
+	r2, err := loaded.ApplyRoster(&c2, "job-59-attack", "enemy", randomtest.NewDeterministic(9))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestCommandRestorationThroughReloadAndError(t *testing.T) {
 	failure := errors.New("defeat failed")
 	s.actor("enemy").HP = 1
 	c.Defeat = rejectingDefeat(c.TargetContext, failure)
-	if _, err := s.ApplyRoster(&c, "job-59-attack", "enemy", random.NewDeterministic(9)); !errors.Is(err, failure) || c.ActorID != "player" {
+	if _, err := s.ApplyRoster(&c, "job-59-attack", "enemy", randomtest.NewDeterministic(9)); !errors.Is(err, failure) || c.ActorID != "player" {
 		t.Fatal(err, c.ActorID)
 	}
 }

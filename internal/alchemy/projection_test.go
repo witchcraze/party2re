@@ -82,7 +82,7 @@ func TestSynthesize_FirstCraftHidesProductUntilClaim(t *testing.T) {
 	simTime := time.Date(2026, 9, 12, 20, 0, 0, 0, timer.JST)
 	svc, _, depotRepo, _, char := setupTestService(t, &simTime)
 	_ = svc.UnlockRecipe(ctx, char.ID, "rec-super-herb")
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 10
 	h, _ := coreitem.NewInstance("item-001", 4)
 	_ = dep.AddItem(h)

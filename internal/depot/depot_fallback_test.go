@@ -183,7 +183,7 @@ func TestGetDepot_Extended(t *testing.T) {
 	}
 
 	// 3. Depot found -> returns existing depot
-	existingDepot, _ := NewDepot("char-1")
+	existingDepot, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	existingDepot.ExDepot = 3
 	depotRepoFound := &stubDepotRepo{
 		findFn: func(ctx context.Context, characterID string) (Depot, error) {
@@ -232,7 +232,7 @@ func TestSellItem_ValidationAndExecutionErrors(t *testing.T) {
 	}
 
 	// Item not found in depot
-	depotEmpty, _ := NewDepot("char-1")
+	depotEmpty, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	depotRepoEmpty := &stubDepotRepo{
 		findForUpdateFn: func(ctx context.Context, characterID string) (Depot, error) {
 			return depotEmpty, nil
@@ -254,7 +254,7 @@ func TestExpand_ValidationAndExecutionErrors(t *testing.T) {
 	}
 
 	// Max expansions reached
-	depMax, _ := NewDepot("char-1")
+	depMax, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	depMax.ExDepot = MaxExDepot
 	depotRepoMax := &stubDepotRepo{
 		findForUpdateFn: func(ctx context.Context, characterID string) (Depot, error) {
@@ -267,14 +267,14 @@ func TestExpand_ValidationAndExecutionErrors(t *testing.T) {
 	}
 
 	// Insufficient funds
-	charPoor, _ := corecharacter.New("PoorHero")
+	charPoor, _ := corecharacter.NewWithOptions("PoorHero", "job-01", "m", nil)
 	charPoor.Money = 100 // Need 200,000
 	charRepoPoor := &stubCharRepo{
 		findFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
 			return charPoor, nil
 		},
 	}
-	depNormal, _ := NewDepot("char-1")
+	depNormal, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	depotRepoNormal := &stubDepotRepo{
 		findForUpdateFn: func(ctx context.Context, characterID string) (Depot, error) {
 			return depNormal, nil
@@ -399,7 +399,7 @@ func TestDepositItem_ValidationAndExecutionErrors(t *testing.T) {
 	}
 
 	// Depot is full
-	fullDepot, _ := NewDepot("char-1")
+	fullDepot, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	for i := 0; i < 5; i++ {
 		dummyItem, _ := item.NewInstance(fmt.Sprintf("dummy-%d", i), 1)
 		_ = fullDepot.AddItem(dummyItem)
@@ -469,7 +469,7 @@ func TestWithdrawItem_ValidationAndExecutionErrors(t *testing.T) {
 	ctx := context.Background()
 
 	potion, _ := item.NewInstance("item-001", 2)
-	depotWithItem, _ := NewDepot("char-1")
+	depotWithItem, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	_ = depotWithItem.AddItem(potion)
 
 	baseService := func(depotRepo Repository, invRepo InventoryRepository) *Service {
@@ -537,7 +537,7 @@ func TestWithdrawItem_ValidationAndExecutionErrors(t *testing.T) {
 	// DepotRepo.Save error
 	depotRepoSaveErr := &stubDepotRepo{
 		findFn: func(ctx context.Context, characterID string) (Depot, error) {
-			d, _ := NewDepot("char-1")
+			d, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 			p, _ := item.NewInstance("item-001", 2)
 			p.ID = potion.ID
 			_ = d.AddItem(p)
@@ -571,7 +571,7 @@ func TestTransactionPaths_SellItem(t *testing.T) {
 	ctx := context.Background()
 
 	potion, _ := item.NewInstance("potion", 2)
-	depotVal, _ := NewDepot("char-1")
+	depotVal, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	_ = depotVal.AddItem(potion)
 
 	// 1. Transaction runner error
@@ -611,7 +611,7 @@ func TestTransactionPaths_SellItem(t *testing.T) {
 func TestTransactionPaths_Expand(t *testing.T) {
 	ctx := context.Background()
 
-	depotVal, _ := NewDepot("char-1")
+	depotVal, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 
 	// 1. Transaction runner error
 	runnerErr := &stubTransactionRunner{
@@ -625,7 +625,7 @@ func TestTransactionPaths_Expand(t *testing.T) {
 	}
 
 	// 2. Max expansion reached
-	depMax, _ := NewDepot("char-1")
+	depMax, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	depMax.ExDepot = MaxExDepot
 	depotRepoMax := &stubDepotRepo{
 		findFn: func(ctx context.Context, characterID string) (Depot, error) {
@@ -638,7 +638,7 @@ func TestTransactionPaths_Expand(t *testing.T) {
 	}
 
 	// 3. Insufficient funds
-	charPoor, _ := corecharacter.New("Hero")
+	charPoor, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	charPoor.Money = 50
 	charRepoPoor := &stubCharRepo{
 		findFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -662,8 +662,8 @@ func TestTransactionPaths_DepositItem(t *testing.T) {
 	inv, _ := coreinventory.New("char-1")
 	_ = inv.Add(potion)
 
-	char, _ := corecharacter.New("Hero")
-	depotVal, _ := NewDepot("char-1")
+	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
+	depotVal, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 
 	charRepoOK := &stubCharRepo{
 		findFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -718,7 +718,7 @@ func TestTransactionPaths_DepositItem(t *testing.T) {
 	}
 
 	// 4. Depot full
-	fullDepot, _ := NewDepot("char-1")
+	fullDepot, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	for i := 0; i < 5; i++ {
 		dummy, _ := item.NewInstance(fmt.Sprintf("dummy-%d", i), 1)
 		_ = fullDepot.AddItem(dummy)
@@ -818,10 +818,10 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 	ctx := context.Background()
 
 	potion, _ := item.NewInstance("item-001", 2)
-	depotWithItem, _ := NewDepot("char-1")
+	depotWithItem, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	_ = depotWithItem.AddItem(potion)
 
-	char, _ := corecharacter.New("Hero")
+	char, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	emptyInv, _ := coreinventory.New("char-1")
 
 	charRepoOK := &stubCharRepo{
@@ -920,7 +920,7 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 	// 8. DepotRepo Save error
 	depotRepoSaveErr := &stubDepotRepo{
 		findFn: func(ctx context.Context, characterID string) (Depot, error) {
-			d, _ := NewDepot("char-1")
+			d, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 			p, _ := item.NewInstance("item-001", 2)
 			p.ID = potion.ID
 			_ = d.AddItem(p)
@@ -961,7 +961,7 @@ func TestTransactionPaths_WithdrawItem(t *testing.T) {
 	}
 
 	// 11. Happy path
-	freshDepot, _ := NewDepot("char-1")
+	freshDepot, _ := NewDepotWithCapacity("char-1", 0, 0, 0)
 	freshPotion, _ := item.NewInstance("item-001", 2)
 	freshPotion.ID = potion.ID
 	_ = freshDepot.AddItem(freshPotion)

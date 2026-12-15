@@ -36,26 +36,3 @@ func TestInventoryRepositoryPersistsAndLoadsInventory(t *testing.T) {
 		t.Fatalf("FindByCharacterID() = %#v, want %#v", got, inventory)
 	}
 }
-
-func TestItemDefinitionRepositoryPersistsAndLoadsDefinition(t *testing.T) {
-	db := OpenTestDB(t)
-
-	repository, err := NewItemDefinitionRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := item.NewDefinition("potion", "Recovery Potion", 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := repository.Save(context.Background(), want); err != nil {
-		t.Fatalf("Save() error = %v", err)
-	}
-	got, err := repository.FindByID(context.Background(), want.ID)
-	if err != nil {
-		t.Fatalf("FindByID() error = %v", err)
-	}
-	if got != want {
-		t.Fatalf("FindByID() = %#v, want %#v", got, want)
-	}
-}

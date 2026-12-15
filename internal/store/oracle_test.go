@@ -222,37 +222,6 @@ func TestAvailableCostumes_LegacyGatingParity(t *testing.T) {
 	}
 }
 
-func TestCostumeIcon_GenderParity(t *testing.T) {
-	tests := []struct {
-		itemNo   int
-		gender   string
-		wantIcon string
-	}{
-		{itemNo: 44, gender: "male", wantIcon: "chr/001.gif"},
-		{itemNo: 44, gender: "female", wantIcon: "chr/001.gif"},
-		// 46: チョビヒゲタクシード - male 012, female 007
-		{itemNo: 46, gender: "male", wantIcon: "chr/012.gif"},
-		{itemNo: 46, gender: "female", wantIcon: "chr/007.gif"},
-		{itemNo: 46, gender: "f", wantIcon: "chr/007.gif"},
-		// 55: 聖職者の衣装 - male 016, female 017
-		{itemNo: 55, gender: "male", wantIcon: "chr/016.gif"},
-		{itemNo: 55, gender: "female", wantIcon: "chr/017.gif"},
-		// 56: 王族の衣装 - male 002, female 018
-		{itemNo: 56, gender: "male", wantIcon: "chr/002.gif"},
-		{itemNo: 56, gender: "female", wantIcon: "chr/018.gif"},
-		// 140: 英雄の衣装 - male 034, female 028
-		{itemNo: 140, gender: "male", wantIcon: "chr/034.gif"},
-		{itemNo: 140, gender: "female", wantIcon: "chr/028.gif"},
-	}
-
-	for _, tt := range tests {
-		got := store.CostumeIcon(tt.itemNo, tt.gender)
-		if got != tt.wantIcon {
-			t.Errorf("CostumeIcon(%d, %q) = %q, want %q", tt.itemNo, tt.gender, got, tt.wantIcon)
-		}
-	}
-}
-
 func TestOracleService_GetOracleStatus(t *testing.T) {
 	ctx := context.Background()
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}

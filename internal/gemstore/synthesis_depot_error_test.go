@@ -212,7 +212,7 @@ func TestSynthesizeGem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 		charRepo.characters[char.ID] = char
 
 		baseDepotRepo := newMockDepotRepo()
-		dep, _ := depot.NewDepot(char.ID)
+		dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 		_ = dep.AddItem(coreitem.Instance{ID: "dep-mat-1", DefinitionID: "gem_atk_1", Quantity: 2})
 		baseDepotRepo.depots[char.ID] = dep
 
@@ -393,7 +393,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 		charRepo.characters[char.ID] = char
 
 		baseDepotRepo := newMockDepotRepo()
-		dep, _ := depot.NewDepot(char.ID)
+		dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 		_ = dep.AddItem(coreitem.Instance{ID: "depot-orb-1", DefinitionID: "unidentified_glowing_orb", Quantity: 1})
 		baseDepotRepo.depots[char.ID] = dep
 

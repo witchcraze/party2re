@@ -114,12 +114,6 @@ func validateRoomName(name string) (string, error) {
 	return normalized, nil
 }
 
-// ValidateRoomName validates a casino room name against legacy rules.
-func ValidateRoomName(name string) error { //lint:ignore production-deadcode tracked in #3415
-	_, err := validateRoomName(name)
-	return err
-}
-
 type Room struct {
 	ID                  string     `json:"id"`
 	Name                string     `json:"name"`

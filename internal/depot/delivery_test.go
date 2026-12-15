@@ -77,7 +77,11 @@ func TestDeliverRewardItem_EmptyInventory(t *testing.T) {
 	invRepo := &mockInvRepo{inv: inv}
 	depotRepo := &mockDepotRepo{findErr: depot.ErrNotFound}
 
-	res, err := depot.DeliverRewardItem(ctx, invRepo, depotRepo, char, "item-herb", 1, depot.PolicyDeliverOverCapacity)
+	inst, err := item.NewInstance("item-herb", 1)
+	if err != nil {
+		t.Fatalf("NewInstance: %v", err)
+	}
+	res, err := depot.DeliverRewardItemInstance(ctx, invRepo, depotRepo, char, inst, depot.PolicyDeliverOverCapacity)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -124,7 +128,11 @@ func TestDeliverRewardItem_FullInventory_DepotOverflow_WithRefreshedCapacity(t *
 
 	depotRepo := &mockDepotRepo{depot: existingDepot}
 
-	res, err := depot.DeliverRewardItem(ctx, invRepo, depotRepo, char, "item-potion", 1, depot.PolicyDeliverOverCapacity)
+	inst, err := item.NewInstance("item-potion", 1)
+	if err != nil {
+		t.Fatalf("NewInstance: %v", err)
+	}
+	res, err := depot.DeliverRewardItemInstance(ctx, invRepo, depotRepo, char, inst, depot.PolicyDeliverOverCapacity)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -166,7 +174,11 @@ func TestDeliverRewardItem_FullDepot_PolicyTreatOverflowAsLost(t *testing.T) {
 	}
 	depotRepo := &mockDepotRepo{depot: fullDepot}
 
-	res, err := depot.DeliverRewardItem(ctx, invRepo, depotRepo, char, "item-rare-gem", 1, depot.PolicyTreatOverflowAsLost)
+	inst, err := item.NewInstance("item-rare-gem", 1)
+	if err != nil {
+		t.Fatalf("NewInstance: %v", err)
+	}
+	res, err := depot.DeliverRewardItemInstance(ctx, invRepo, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -200,7 +212,11 @@ func TestDeliverRewardItem_FullDepot_PolicyDeliverOverCapacity(t *testing.T) {
 	}
 	depotRepo := &mockDepotRepo{depot: fullDepot}
 
-	res, err := depot.DeliverRewardItem(ctx, invRepo, depotRepo, char, "weapon-01", 1, depot.PolicyDeliverOverCapacity)
+	inst, err := item.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatalf("NewInstance: %v", err)
+	}
+	res, err := depot.DeliverRewardItemInstance(ctx, invRepo, depotRepo, char, inst, depot.PolicyDeliverOverCapacity)
 	if err != nil || res.DeliveredTo != depot.DeliveredToDepot {
 		t.Fatalf("NPC delivery must append above capacity: %+v, %v", res, err)
 	}
@@ -218,7 +234,11 @@ func TestDeliverRewardItem_FullDepot_TreasureLostEvenWithStack(t *testing.T) {
 	}
 	depotRepo := &mockDepotRepo{depot: fullDepot}
 
-	res, err := depot.DeliverRewardItem(ctx, nil, depotRepo, char, "item-001", 1, depot.PolicyTreatOverflowAsLost)
+	inst, err := item.NewInstance("item-001", 1)
+	if err != nil {
+		t.Fatalf("NewInstance: %v", err)
+	}
+	res, err := depot.DeliverRewardItemInstance(ctx, nil, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
 	if err != nil || res.DeliveredTo != depot.DeliveredToLost {
 		t.Fatalf("full-depot treasure is forfeited even with a stack: %+v, %v", res, err)
 	}

@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestCounterResetUsesReloadedAdapterBaselines(t *testing.T) {
@@ -41,11 +41,11 @@ func TestCounterResetUsesReloadedAdapterBaselines(t *testing.T) {
 	var definitions skill.BattleDefinitions
 	definitions.RegisterCounterReset(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	ops, err := definitions.InvocationAction(&loaded, &f, []string{"job-37-entry-7"}, random.NewDeterministic(17))
+	ops, err := definitions.InvocationAction(&loaded, &f, []string{"job-37-entry-7"}, randomtest.NewDeterministic(17))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&f, definitions.Invocations, ops, random.NewDeterministic(17)); err != nil {
+	if err := loaded.ApplyInvocations(&f, definitions.Invocations, ops, randomtest.NewDeterministic(17)); err != nil {
 		t.Fatal(err)
 	}
 	a = loaded.Actors[0]

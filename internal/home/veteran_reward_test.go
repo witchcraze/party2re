@@ -104,7 +104,7 @@ func newVeteranRewardService(t *testing.T, level, exp, gold int, rng float64) (*
 		t.Fatal(err)
 	}
 	invs := map[string]coreinventory.Inventory{"vet": inv}
-	dp, err := depot.NewDepot("vet")
+	dp, err := depot.NewDepotWithCapacity("vet", 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

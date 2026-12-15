@@ -16,13 +16,13 @@ func TestLearnRecipe_BaseIngredientOnly(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
-	itemA, _ := coreitem.NewDefinition("item-A", "BaseHerb", 10)
-	itemB, _ := coreitem.NewDefinition("item-B", "BombStone", 20)
-	itemC, _ := coreitem.NewDefinition("item-C", "ResultOne", 50)
-	itemD, _ := coreitem.NewDefinition("item-D", "ResultTwo", 60)
+	itemA := coreitem.Definition{ID: "item-A", Name: "BaseHerb", Price: 10}
+	itemB := coreitem.Definition{ID: "item-B", Name: "BombStone", Price: 20}
+	itemC := coreitem.Definition{ID: "item-C", Name: "ResultOne", Price: 50}
+	itemD := coreitem.Definition{ID: "item-D", Name: "ResultTwo", Price: 60}
 	items, _ := coreitem.NewCatalog([]coreitem.Definition{itemA, itemB, itemC, itemD})
 
 	// Recipe 1: Base is item-A, Secondary is item-B
@@ -58,7 +58,7 @@ func TestLearnRecipe_GodRecipeLeakagePrevented(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	recipes, err := InitialRecipeCatalog()
@@ -155,7 +155,7 @@ func TestLearnRecipe_BasicRecipePool(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	recipes, err := InitialRecipeCatalog()
@@ -249,7 +249,7 @@ func TestLearnRecipe_TwoStageRandomSelection(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("Alchem")
+	char, _ := corecharacter.NewWithOptions("Alchem", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	recipes, err := InitialRecipeCatalog()

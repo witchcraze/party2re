@@ -160,7 +160,7 @@ func TestRestoredRecipes_SynthesisAndLearn(t *testing.T) {
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
 
-	char, _ := corecharacter.New("TestAlch")
+	char, _ := corecharacter.NewWithOptions("TestAlch", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
 
 	now := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
@@ -195,7 +195,7 @@ func TestRestoredRecipes_SynthesisAndLearn(t *testing.T) {
 	}
 
 	// 3. Prepare Depot with ingredients for recipe-113 (item-131 + item-022) and recipe-114 (item-012 + item-134)
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Capacity = 20
 	pelt, _ := item.NewInstance("item-131", 1)
 	seed, _ := item.NewInstance("item-022", 1)

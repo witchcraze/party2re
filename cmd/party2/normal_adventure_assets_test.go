@@ -307,7 +307,11 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		granted, err = depot.DeliverRewardItem(txCtx, core.invRepo, econ.depotRepo, locked, "item-002", 1, depot.PolicyTreatOverflowAsLost)
+		inst, instErr := coreitem.NewInstance("item-002", 1)
+		if instErr != nil {
+			return instErr
+		}
+		granted, err = depot.DeliverRewardItemInstance(txCtx, core.invRepo, econ.depotRepo, locked, inst, depot.PolicyTreatOverflowAsLost)
 		return err
 	}); err != nil || granted.DeliveredTo != depot.DeliveredToInventory {
 		t.Fatal("passive item reward did not reach the hand", granted, err)

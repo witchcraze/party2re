@@ -12,6 +12,7 @@ import (
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestInvocationUsesAdapterRunJobsAndRealTransformationOwner(t *testing.T) {
@@ -26,7 +27,7 @@ func TestInvocationUsesAdapterRunJobsAndRealTransformationOwner(t *testing.T) {
 	a.TeamID = "party"
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{a}}
 	c := corebattle.CallbackContext{TargetContext: corebattle.TargetContext{ActorID: char.ID, PartyIDs: []string{char.ID}}}
-	rng := random.NewDeterministic(1357)
+	rng := randomtest.NewDeterministic(1357)
 	d := skill.BattleDefinitions{Invocations: corebattle.CallbackCatalog{
 		JobTables: map[int]corebattle.CallbackTable{}, Entries: map[string]corebattle.CallbackDefinition{
 			"current-job": {Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}},

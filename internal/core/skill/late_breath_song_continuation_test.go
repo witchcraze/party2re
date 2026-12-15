@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestLateSongReloadedContinuation(t *testing.T) {
@@ -56,7 +57,7 @@ func TestLateSongReloadedContinuation(t *testing.T) {
 					}
 					_, resumed, rebuilt := lateSongFixture()
 					resumed.TargetContext, resumed.BurnStrike = loaded.Target, loaded.Burn
-					rngs := []random.Generator{random.NewDeterministic(seed), random.NewDeterministic(seed)}
+					rngs := []random.Generator{randomtest.NewDeterministic(seed), randomtest.NewDeterministic(seed)}
 					for i, run := range []struct {
 						s *corebattle.LifetimeState
 						c *corebattle.LateBreathSongContext

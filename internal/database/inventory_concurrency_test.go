@@ -33,7 +33,7 @@ func TestInventoryRepositoryConcurrentAdjacentSaveNoDeadlock(t *testing.T) {
 	characterIDs := []string{"00000000000000000000000000000001", "00000000000000000000000000000002"}
 	expected := make([][]item.Instance, 2)
 	for worker, characterID := range characterIDs {
-		char, err := corecharacter.New(fmt.Sprintf("AdjInv%d", worker))
+		char, err := corecharacter.NewWithOptions(fmt.Sprintf("AdjInv%d", worker), "job-01", "m", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -166,7 +166,7 @@ func TestCharacterDeleteAndAdjacentInventorySaveNoDeadlock(t *testing.T) {
 	for round := 0; round < 10; round++ {
 		var survivorInv, survivorDepot, survivorGems []item.Instance
 		for worker, characterID := range characterIDs {
-			char, err := corecharacter.New(fmt.Sprintf("Del%d_%d", round, worker))
+			char, err := corecharacter.NewWithOptions(fmt.Sprintf("Del%d_%d", round, worker), "job-01", "m", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -232,34 +232,6 @@ func (d Definition) Category() string {
 	return d.Slot.Category()
 }
 
-func NewDefinition(id, name string, price int) (Definition, error) { //lint:ignore production-deadcode tracked in #3415
-	if strings.TrimSpace(id) == "" || strings.TrimSpace(name) == "" || price < 0 {
-		return Definition{}, ErrInvalidDefinition
-	}
-	return Definition{ID: strings.TrimSpace(id), Name: strings.TrimSpace(name), Price: price}, nil
-}
-
-func NewConsumableDefinition(id, name string, price int, category UsageCategory) (Definition, error) { //lint:ignore production-deadcode tracked in #3415
-	if !IsValidUsageCategory(category) {
-		return Definition{}, ErrInvalidDefinition
-	}
-	value, err := NewDefinition(id, name, price)
-	if err != nil {
-		return Definition{}, err
-	}
-	value.UsageCategory = category
-	return value, nil
-}
-
-func NewEquipmentDefinition(id, name string, price int, slot Slot) (Definition, error) { //lint:ignore production-deadcode tracked in #3415
-	value, err := NewDefinition(id, name, price)
-	if err != nil || slot == SlotNone || !IsValidSlot(slot) {
-		return Definition{}, ErrInvalidDefinition
-	}
-	value.Slot = slot
-	return value, nil
-}
-
 type Instance struct {
 	ID               string
 	DefinitionID     string

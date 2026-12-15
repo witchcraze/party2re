@@ -25,7 +25,11 @@ import (
 )
 
 var homeBaseTables = sync.OnceValues(func() ([]string, error) {
-	source, err := database.OpenFromEnvironment()
+	dbCfg, err := database.ConfigFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	source, err := database.OpenWithConfig(dbCfg)
 	if err != nil {
 		return nil, err
 	}
@@ -394,7 +398,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	initialDefense := reloadedChar.Stats.Defense
 	dp, err := depotRepo.FindByCharacterID(ctx, char.ID)
 	if err != nil {
-		dp, _ = depot.NewDepot(char.ID)
+		dp, _ = depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	}
 	dp.Items = append(dp.Items, coreitem.Instance{ID: depotSeedID, DefinitionID: "item-019", Quantity: 1})
 	if err := depotRepo.Save(ctx, dp); err != nil {
@@ -495,7 +499,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	}
 
 	// Prepare 15 depot seed items (item-019: 守りの種)
-	dp, _ := depot.NewDepot(char.ID)
+	dp, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	for i := 0; i < 15; i++ {
 		dp.Items = append(dp.Items, coreitem.Instance{
 			ID:           fmt.Sprintf("stress-depot-seed-%s-%d", char.ID[:8], i),

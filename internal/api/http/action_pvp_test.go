@@ -249,7 +249,7 @@ func TestPvPKickGateway(t *testing.T) {
 	ctx := context.Background()
 	gw := newGatewayFixture(t)
 	gw.char.Money = 100
-	peer, _ := corecharacter.New("Peer")
+	peer, _ := corecharacter.NewWithOptions("Peer", "job-01", "m", nil)
 	peer.ID = "peer"
 	peer.PlayerID = gw.char.PlayerID
 	peer.Money = 100
@@ -353,7 +353,7 @@ func TestPvPKickGateway(t *testing.T) {
 func TestPvPPlayerInspectGateway(t *testing.T) {
 	ctx := context.Background()
 	f := &pvpLeaveFixture{gatewayFixture: newGatewayFixture(t)}
-	peer, _ := corecharacter.New("Peer")
+	peer, _ := corecharacter.NewWithOptions("Peer", "job-01", "m", nil)
 	peer.ID = "peer"
 	peer.PlayerID = "peer-owner"
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100

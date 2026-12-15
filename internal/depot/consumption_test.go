@@ -10,26 +10,13 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 )
 
-type lockOrderRecorder struct {
-	calls []string
-}
-
 type mockConsumptionInvRepo struct {
-	inv      coreinventory.Inventory
-	findErr  error
 	saveErr  error
 	savedInv *coreinventory.Inventory
-	recorder *lockOrderRecorder
 }
 
 func (m *mockConsumptionInvRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
-	if m.recorder != nil {
-		m.recorder.calls = append(m.recorder.calls, "inventory:FindByCharacterIDForUpdate")
-	}
-	if m.findErr != nil {
-		return coreinventory.Inventory{}, m.findErr
-	}
-	return m.inv, nil
+	return coreinventory.Inventory{}, nil
 }
 
 func (m *mockConsumptionInvRepo) Save(ctx context.Context, inv coreinventory.Inventory) error {
@@ -41,21 +28,12 @@ func (m *mockConsumptionInvRepo) Save(ctx context.Context, inv coreinventory.Inv
 }
 
 type mockConsumptionDepotRepo struct {
-	dep      depot.Depot
-	findErr  error
 	saveErr  error
 	savedDep *depot.Depot
-	recorder *lockOrderRecorder
 }
 
 func (m *mockConsumptionDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error) {
-	if m.recorder != nil {
-		m.recorder.calls = append(m.recorder.calls, "depot:FindByCharacterIDForUpdate")
-	}
-	if m.findErr != nil {
-		return depot.Depot{}, m.findErr
-	}
-	return m.dep, nil
+	return depot.Depot{}, nil
 }
 
 func (m *mockConsumptionDepotRepo) Save(ctx context.Context, value depot.Depot) error {
@@ -76,7 +54,7 @@ func TestResolveItem(t *testing.T) {
 		CharacterID: charID,
 		Items:       []item.Instance{invItem},
 	}
-	dp, err := depot.NewDepot(charID)
+	dp, err := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	if err != nil {
 		t.Fatalf("NewDepot failed: %v", err)
 	}
@@ -204,7 +182,7 @@ func TestConsumeItem(t *testing.T) {
 	})
 
 	t.Run("consume full quantity from depot removes slot", func(t *testing.T) {
-		dp, _ := depot.NewDepot("c1")
+		dp, _ := depot.NewDepotWithCapacity("c1", 0, 0, 0)
 		dp.Items = []item.Instance{{ID: "d1", DefinitionID: "b", Quantity: 1}}
 		res, err := depot.ConsumeItem(nil, &dp, depot.QueryByDefinitionID("b"), depot.PriorityDepotFirst, 1)
 		if err != nil {
@@ -235,7 +213,7 @@ func TestSaveConsumptionResult(t *testing.T) {
 	depotRepo := &mockConsumptionDepotRepo{}
 
 	inv := coreinventory.Inventory{CharacterID: "c1"}
-	dp, _ := depot.NewDepot("c1")
+	dp, _ := depot.NewDepotWithCapacity("c1", 0, 0, 0)
 
 	t.Run("saves inventory when consumed from inventory", func(t *testing.T) {
 		res := depot.ConsumptionResult{Location: depot.LocationInventory}
@@ -264,91 +242,6 @@ func TestSaveConsumptionResult(t *testing.T) {
 		}
 		if invRepo.savedInv != nil {
 			t.Error("inventory should not be saved")
-		}
-	})
-}
-
-func TestConsumeDualSource(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("enforces Rank 3 inventory then Rank 5 depot lock order", func(t *testing.T) {
-		recorder := &lockOrderRecorder{}
-		invRepo := &mockConsumptionInvRepo{
-			inv: coreinventory.Inventory{
-				CharacterID: "char-1",
-				Items:       []item.Instance{{ID: "i1", DefinitionID: "fertilizer", Quantity: 1}},
-			},
-			recorder: recorder,
-		}
-		depotRepo := &mockConsumptionDepotRepo{
-			dep: depot.Depot{
-				CharacterID: "char-1",
-				Items:       []item.Instance{},
-			},
-			recorder: recorder,
-		}
-
-		res, err := depot.ConsumeDualSource(
-			ctx,
-			invRepo,
-			depotRepo,
-			"char-1",
-			depot.QueryByDefinitionID("fertilizer"),
-			depot.PriorityInventoryFirst,
-			1,
-		)
-		if err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-		if res.Location != depot.LocationInventory {
-			t.Errorf("expected LocationInventory, got %v", res.Location)
-		}
-
-		// Verify lock order Rank 3 -> Rank 5
-		expectedCalls := []string{
-			"inventory:FindByCharacterIDForUpdate",
-			"depot:FindByCharacterIDForUpdate",
-		}
-		if len(recorder.calls) != len(expectedCalls) {
-			t.Fatalf("expected calls %v, got %v", expectedCalls, recorder.calls)
-		}
-		for i := range expectedCalls {
-			if recorder.calls[i] != expectedCalls[i] {
-				t.Errorf("call %d: expected %s, got %s", i, expectedCalls[i], recorder.calls[i])
-			}
-		}
-
-		if invRepo.savedInv == nil {
-			t.Error("expected inventory to be saved")
-		}
-	})
-
-	t.Run("returns ErrItemNotFound if item missing in both", func(t *testing.T) {
-		invRepo := &mockConsumptionInvRepo{
-			inv: coreinventory.Inventory{CharacterID: "char-1"},
-		}
-		depotRepo := &mockConsumptionDepotRepo{
-			dep: depot.Depot{CharacterID: "char-1"},
-		}
-
-		_, err := depot.ConsumeDualSource(
-			ctx,
-			invRepo,
-			depotRepo,
-			"char-1",
-			depot.QueryByDefinitionID("missing"),
-			depot.PriorityInventoryFirst,
-			1,
-		)
-		if !errors.Is(err, depot.ErrItemNotFound) {
-			t.Errorf("expected ErrItemNotFound, got %v", err)
-		}
-	})
-
-	t.Run("returns ErrInvalidCharacterID for empty character", func(t *testing.T) {
-		_, err := depot.ConsumeDualSource(ctx, nil, nil, "", depot.QueryByDefinitionID("a"), depot.PriorityInventoryFirst, 1)
-		if !errors.Is(err, depot.ErrInvalidCharacterID) {
-			t.Errorf("expected ErrInvalidCharacterID, got %v", err)
 		}
 	})
 }

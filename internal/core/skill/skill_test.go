@@ -15,10 +15,9 @@ func TestSkillUseChecksConditionsConsumesMPAndReturnsBattleEffect(t *testing.T) 
 	}
 	value.SP = 1 // SP must meet RequiredSP threshold
 	value.Stats.MP = 5
-	definition, err := NewDefinition("power-strike", "Power Strike", []string{"job-01"}, 1, 3,
-		corebattle.Effect{Kind: "damage", Power: 10})
-	if err != nil {
-		t.Fatal(err)
+	definition := Definition{
+		ID: "power-strike", Name: "Power Strike", RequiredJobIDs: []string{"job-01"},
+		RequiredSP: 1, MPCost: 3, Effect: corebattle.Effect{Kind: "damage", Power: 10},
 	}
 
 	effect, err := definition.Use(UseRequest{Character: &value})
@@ -31,10 +30,12 @@ func TestSkillUseChecksConditionsConsumesMPAndReturnsBattleEffect(t *testing.T) 
 }
 
 func TestSkillRejectsUnavailableConditionsAndInsufficientMP(t *testing.T) {
-	value, _ := corecharacter.New("Alice")
+	value, _ := corecharacter.NewWithOptions("Alice", "job-01", "m", nil)
 	// RequiredSP = 5; character SP = 0 → ErrUnavailable (wrong job first)
-	definition, _ := NewDefinition("locked", "Locked Skill", []string{"vanguard"}, 5, 2,
-		corebattle.Effect{Kind: "damage", Power: 1})
+	definition := Definition{
+		ID: "locked", Name: "Locked Skill", RequiredJobIDs: []string{"vanguard"},
+		RequiredSP: 5, MPCost: 2, Effect: corebattle.Effect{Kind: "damage", Power: 1},
+	}
 	if err := definition.CanUse(UseRequest{Character: &value}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("wrong job/SP error = %v", err)
 	}
@@ -47,10 +48,12 @@ func TestSkillRejectsUnavailableConditionsAndInsufficientMP(t *testing.T) {
 }
 
 func TestSkillRequiresOwnedItemWhenConfigured(t *testing.T) {
-	value, _ := corecharacter.New("Alice")
+	value, _ := corecharacter.NewWithOptions("Alice", "job-01", "m", nil)
 	value.SP = 1 // meet RequiredSP = 1
-	definition, _ := NewDefinition("item-skill", "Item Skill", nil, 1, 0,
-		corebattle.Effect{Kind: "heal", Power: 5})
+	definition := Definition{
+		ID: "item-skill", Name: "Item Skill", RequiredSP: 1, MPCost: 0,
+		Effect: corebattle.Effect{Kind: "heal", Power: 5},
+	}
 	if err := definition.CanUse(UseRequest{
 		Character:      &value,
 		RequiredItemID: "focus-item",
@@ -60,33 +63,8 @@ func TestSkillRequiresOwnedItemWhenConfigured(t *testing.T) {
 	}
 }
 
-func TestNewDefinitionValidation(t *testing.T) {
-	tests := []struct {
-		id         string
-		name       string
-		requiredSP int
-		mpCost     int
-		effect     corebattle.Effect
-	}{
-		{id: "", name: "Name", requiredSP: 1, mpCost: 1, effect: corebattle.Effect{Kind: "heal", Power: 1}},
-		{id: "id", name: "", requiredSP: 1, mpCost: 1, effect: corebattle.Effect{Kind: "heal", Power: 1}},
-		{id: "id", name: "Name", requiredSP: 0, mpCost: 1, effect: corebattle.Effect{Kind: "heal", Power: 1}},
-		{id: "id", name: "Name", requiredSP: 1, mpCost: -1, effect: corebattle.Effect{Kind: "heal", Power: 1}},
-		{id: "id", name: "Name", requiredSP: 1, mpCost: 1, effect: corebattle.Effect{Kind: "", Power: 1}},
-		{id: "id", name: "Name", requiredSP: 1, mpCost: 1, effect: corebattle.Effect{Kind: "heal", Power: -1}},
-	}
-	for _, test := range tests {
-		if _, err := NewDefinition(test.id, test.name, nil, test.requiredSP, test.mpCost, test.effect); !errors.Is(err, ErrInvalidDefinition) {
-			t.Errorf("NewDefinition(%#v) error = %v, want %v", test, err, ErrInvalidDefinition)
-		}
-	}
-}
-
 func TestSkillCanUseAndUseNilCharacter(t *testing.T) {
-	definition, err := NewDefinition("heal", "Heal", nil, 1, 1, corebattle.Effect{Kind: "heal", Power: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := Definition{ID: "heal", Name: "Heal", RequiredSP: 1, MPCost: 1, Effect: corebattle.Effect{Kind: "heal", Power: 5}}
 	if err := definition.CanUse(UseRequest{Character: nil}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("CanUse(nil character) error = %v, want %v", err, ErrUnavailable)
 	}
@@ -96,16 +74,13 @@ func TestSkillCanUseAndUseNilCharacter(t *testing.T) {
 }
 
 func TestSkillUseInsufficientMPLeavesMPUnchanged(t *testing.T) {
-	value, err := corecharacter.New("Alice")
+	value, err := corecharacter.NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	value.SP = 1 // meet RequiredSP = 1
 	value.Stats.MP = 2
-	definition, err := NewDefinition("heavy-strike", "Heavy Strike", nil, 1, 5, corebattle.Effect{Kind: "damage", Power: 20})
-	if err != nil {
-		t.Fatal(err)
-	}
+	definition := Definition{ID: "heavy-strike", Name: "Heavy Strike", RequiredSP: 1, MPCost: 5, Effect: corebattle.Effect{Kind: "damage", Power: 20}}
 	if _, err := definition.Use(UseRequest{Character: &value}); !errors.Is(err, ErrInsufficientMP) {
 		t.Fatalf("Use(insufficient MP) error = %v, want %v", err, ErrInsufficientMP)
 	}

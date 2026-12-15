@@ -611,14 +611,8 @@ func setupOrbSettlementService(
 }
 
 func TestApplyPostBattleResult_ActiveItemOrbModifiers(t *testing.T) {
-	standardJob, err := job.NewDefinition("job-01", "見習い", 2, 2, 2, 2, 2, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	highHPJob, err := job.NewDefinition("job-high", "重戦士", 9, 2, 2, 2, 2, 1, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	standardJob := job.Definition{ID: "job-01", Name: "見習い", HPGrowth: 2, MPGrowth: 2, AttackGrowth: 2, DefenseGrowth: 2, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
+	highHPJob := job.Definition{ID: "job-high", Name: "重戦士", HPGrowth: 9, MPGrowth: 2, AttackGrowth: 2, DefenseGrowth: 2, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
 	jobs := mockJobProvider{
 		"job-01":   standardJob,
 		"job-high": highHPJob,

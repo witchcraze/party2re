@@ -118,8 +118,12 @@ func (r *homeSceneRepository) ListInboxLetters(ctx context.Context, actor string
 	if actor != "hero" {
 		r.fixture.t.Fatalf("mailbox read for target %s", actor)
 	}
-	page := pagination.SlicePage(r.letters, limit, offset)
-	return page.Items, page.Total, r.readErr
+	limit, offset = pagination.Normalize(limit, offset)
+	if offset >= len(r.letters) {
+		return []home.Letter{}, len(r.letters), r.readErr
+	}
+	end := min(offset+limit, len(r.letters))
+	return append([]home.Letter(nil), r.letters[offset:end]...), len(r.letters), r.readErr
 }
 func (r *homeSceneRepository) ListOutboxLetters(ctx context.Context, actor string, limit, offset int) ([]home.Letter, int, error) {
 	return r.ListInboxLetters(ctx, actor, limit, offset)

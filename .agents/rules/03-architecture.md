@@ -42,7 +42,7 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - Split large files into peer files by responsibility within the same package; add packages only for real layer boundaries.
 
 ## 10. Runtime Primitives
-- Single-character money/medal/inventory mutations MUST use `economy.TransactionRunner` (`ExecuteTransaction`, `economy.Run[T]`).
+- Single-character money/medal/inventory mutations MUST use `economy.TransactionRunner` (`ExecuteTransaction`).
 - P2P and multi-aggregate operations MUST take an injected `TransactionProvider` (`RunInTx(ctx, fn)`) and follow the lock order in `05-database-and-caching.md`.
 - Feature packages MUST NOT call raw `database.RunInTx` or hold `*sql.DB` (`tx_runner_lint_test.go`, `lock_hierarchy_lint_test.go`).
 - Domain events use `internal/core/event.Dispatcher` two-phase dispatch ([`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md)).
