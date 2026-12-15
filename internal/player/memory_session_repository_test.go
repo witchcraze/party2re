@@ -99,6 +99,17 @@ func (r *memorySessionRepository) DeleteByPlayerID(_ context.Context, playerID s
 	return nil
 }
 
+func (r *memorySessionRepository) RevokeOthers(_ context.Context, playerID, keepID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, sess := range r.memorySessions {
+		if sess.PlayerID == playerID && id != keepID {
+			delete(r.memorySessions, id)
+		}
+	}
+	return nil
+}
+
 func (r *memorySessionRepository) sessionCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()

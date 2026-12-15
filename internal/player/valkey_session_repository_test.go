@@ -502,3 +502,45 @@ func TestValkeySessionRepository_DeleteRetriesAfterConcurrentSave(t *testing.T) 
 		}
 	}
 }
+
+func TestValkeySessionRepository_RevokeOthersRealValkey(t *testing.T) {
+	client := testutil.OpenValkey(t)
+	ctx := context.Background()
+	repo := player.NewValkeySessionRepository(client,
+		player.WithSessionKeyPrefix("party2:test:session:"),
+		player.WithPlayerSessionsKeyPrefix("party2:test:player:sessions:"),
+	)
+	playerID, otherPlayerID := id.New(), id.New()
+	defer func() {
+		for _, owner := range []string{playerID, otherPlayerID} {
+			if err := repo.DeleteByPlayerID(ctx, owner); err != nil {
+				t.Errorf("cleanup DeleteByPlayerID %s: %v", owner, err)
+			}
+		}
+	}()
+	now := time.Now().UTC()
+	save := func(owner string) string {
+		sess := coreplayer.Session{ID: id.New(), PlayerID: owner, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+		if err := repo.Save(ctx, sess); err != nil {
+			t.Fatal(err)
+		}
+		return sess.ID
+	}
+	caller, other, foreign := save(playerID), save(playerID), save(otherPlayerID)
+
+	if err := repo.RevokeOthers(ctx, playerID, caller); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.FindByID(ctx, other); !errors.Is(err, coreplayer.ErrInvalidSession) {
+		t.Errorf("other session err = %v, want ErrInvalidSession", err)
+	}
+	for _, kept := range []string{caller, foreign} {
+		if _, err := repo.FindByID(ctx, kept); err != nil {
+			t.Errorf("session %s revoked: %v", kept, err)
+		}
+	}
+	members, err := client.Do(ctx, client.B().Zrange().Key("party2:test:player:sessions:"+playerID).Min("0").Max("-1").Build()).AsStrSlice()
+	if err != nil || len(members) != 1 || members[0] != caller {
+		t.Fatalf("index = %v, %v; want only the caller", members, err)
+	}
+}

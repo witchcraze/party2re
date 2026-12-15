@@ -258,3 +258,38 @@ func TestPlayerRepositoryCountActiveAndLock(t *testing.T) {
 		t.Fatalf("RunInTx with LockRegistrationForUpdate failed: %v", err)
 	}
 }
+
+func TestPlayerRepositoryUpdatePasswordHash(t *testing.T) {
+	db := OpenTestDB(t)
+	repository, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	p, err := coreplayer.New("pwtest_"+time.Now().Format("150405.000000"), "pass", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.Save(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := repository.Delete(ctx, p.ID); err != nil {
+			t.Errorf("cleanup Delete %s: %v", p.ID, err)
+		}
+	}()
+
+	if err := repository.UpdatePasswordHash(ctx, p.ID, "replaced-hash"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repository.FindByID(ctx, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PasswordHash != "replaced-hash" {
+		t.Fatalf("PasswordHash = %q", got.PasswordHash)
+	}
+	if err := repository.UpdatePasswordHash(ctx, "nonexistent-id", "x"); !errors.Is(err, ErrPlayerNotFound) {
+		t.Fatalf("unknown player err = %v, want ErrPlayerNotFound", err)
+	}
+}

@@ -7820,6 +7820,46 @@
               "properties": {
                 "action": {
                   "type": "string",
+                  "const": "password_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "current_password": {
+                      "type": "string",
+                      "description": "The current login password, compared verbatim."
+                    },
+                    "new_password": {
+                      "type": "string",
+                      "description": "At least 15 Unicode code points, at most 72 UTF-8 bytes and not the player name; kept verbatim."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "current_password",
+                    "new_password"
+                  ]
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
                   "const": "gender_change"
                 }
               },
@@ -11726,6 +11766,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/NamingResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "password_change"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/PasswordChangeResult"
                 }
               }
             }
@@ -21233,7 +21294,7 @@
       "NamingHallSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The Naming Hall: the actor's gender and the fees of name_change and gender_change. Observation never charges.",
+        "description": "The Naming Hall: the actor's gender and the fees of name_change and gender_change; password_change is free. Observation never charges.",
         "properties": {
           "parent": {
             "type": "string",
@@ -23260,6 +23321,19 @@
           "name",
           "gender",
           "gold",
+          "message"
+        ]
+      },
+      "PasswordChangeResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The Naming Hall's reply. The caller's session stays valid; the player's other login sessions end and API tokens survive.",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
           "message"
         ]
       },

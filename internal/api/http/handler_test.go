@@ -31,6 +31,7 @@ type stubPlayerService struct {
 	logoutFn         func(ctx context.Context, sessionID string) error
 	authenticateFn   func(ctx context.Context, sessionID string) (coreplayer.Player, error)
 	deleteAccountFn  func(ctx context.Context, playerID, password string) error
+	changePasswordFn func(ctx context.Context, playerID, keepSessionID, current, next string) error
 	createAPITokenFn func(ctx context.Context, playerID, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error)
 	listAPITokensFn  func(ctx context.Context, playerID string) ([]coreplayer.APIToken, error)
 	revokeAPITokenFn func(ctx context.Context, playerID, tokenID string) error
@@ -56,6 +57,12 @@ func (s *stubPlayerService) Authenticate(ctx context.Context, sessionID string) 
 func (s *stubPlayerService) DeleteAccount(ctx context.Context, playerID, password string) error {
 	if s.deleteAccountFn != nil {
 		return s.deleteAccountFn(ctx, playerID, password)
+	}
+	return nil
+}
+func (s *stubPlayerService) ChangePassword(ctx context.Context, playerID, keepSessionID, current, next string) error {
+	if s.changePasswordFn != nil {
+		return s.changePasswordFn(ctx, playerID, keepSessionID, current, next)
 	}
 	return nil
 }

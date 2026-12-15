@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"testing"
@@ -453,5 +454,60 @@ func TestValkeySessionRepository_PurgeKeepsCurrentSecond(t *testing.T) {
 	want := []string{"ZREMRANGEBYSCORE", playerKey, "-inf", "(42"}
 	if len(commands) != 1 || !slices.Equal(commands[0], want) {
 		t.Fatalf("purge commands = %v, want %v", commands, want)
+	}
+}
+
+func TestValkeySessionRepository_RevokeOthers_MockClient(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name, index, keep string
+		want              [][]string
+	}{
+		{"keeps the caller", "ZRANGE", "keep", [][]string{{"DEL", "party2:session:a", "party2:session:b"}, {"ZREM", "party2:player:sessions:p", "a", "b"}}},
+		{"keeps the caller in a legacy set index", "SMEMBERS", "keep", [][]string{{"DEL", "party2:session:a", "party2:session:b"}, {"SREM", "party2:player:sessions:p", "a", "b"}}},
+		{"an unindexed caller keeps nothing", "ZRANGE", "pat_token", [][]string{{"DEL", "party2:session:a", "party2:session:keep", "party2:session:b", "party2:player:sessions:p"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+				switch c := cmd.Commands()[0]; {
+				case c == "ZRANGE" && tc.index == "SMEMBERS":
+					return valkeytest.MakeErrorResult(errors.New("WRONGTYPE Operation against a key holding the wrong kind of value"))
+				case c == tc.index:
+					return valkeytest.MakeStringSliceResult([]string{"a", "keep", "b"})
+				case c == "EXEC":
+					return valkeytest.MakeIntSliceResult([]int64{2, 2})
+				default:
+					return valkeytest.MakeOKResult()
+				}
+			}))
+			if err := NewValkeySessionRepository(client).RevokeOthers(ctx, "p", tc.keep); err != nil {
+				t.Fatal(err)
+			}
+			var writes [][]string
+			for _, command := range client.RecordedCommandStrings() {
+				switch command[0] {
+				case "DEL", "ZREM", "SREM":
+					writes = append(writes, command)
+				}
+			}
+			if fmt.Sprint(writes) != fmt.Sprint(tc.want) {
+				t.Fatalf("writes = %v, want %v", writes, tc.want)
+			}
+		})
+	}
+
+	onlyCaller := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		if cmd.Commands()[0] == "ZRANGE" {
+			return valkeytest.MakeStringSliceResult([]string{"keep"})
+		}
+		return valkeytest.MakeOKResult()
+	}))
+	if err := NewValkeySessionRepository(onlyCaller).RevokeOthers(ctx, "p", "keep"); err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range onlyCaller.RecordedCommandStrings() {
+		if command[0] == "DEL" || command[0] == "ZREM" {
+			t.Fatalf("the caller's only session was touched: %v", command)
+		}
 	}
 }

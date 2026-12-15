@@ -54,6 +54,7 @@ type playerRepositoryStub struct {
 	countActiveErr error
 	activeCount    *int
 	lockErr        error
+	passwordErr    error
 	loginIP        string
 	loginAt        time.Time
 }
@@ -155,12 +156,23 @@ func (r *playerRepositoryStub) UpdateLastLogin(ctx context.Context, id string, i
 	return nil
 }
 
+func (r *playerRepositoryStub) UpdatePasswordHash(_ context.Context, id, hash string) error {
+	if r.passwordErr != nil {
+		return r.passwordErr
+	}
+	if r.value.ID == id {
+		r.value.PasswordHash = hash
+	}
+	return nil
+}
+
 type sessionRepositoryStub struct {
 	value         coreplayer.Session
 	saveErr       error
 	findErr       error
 	revokeErr     error
 	deleteByIDErr error
+	kept          []string // keepID of each RevokeOthers call
 }
 
 func (r *sessionRepositoryStub) Save(_ context.Context, s coreplayer.Session) error {
@@ -191,6 +203,11 @@ func (r *sessionRepositoryStub) DeleteByPlayerID(context.Context, string) error 
 	}
 	r.value = coreplayer.Session{}
 	return nil
+}
+
+func (r *sessionRepositoryStub) RevokeOthers(_ context.Context, _, keepID string) error {
+	r.kept = append(r.kept, keepID)
+	return r.revokeErr
 }
 
 func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
@@ -1316,4 +1333,79 @@ func TestService_ListPlayers(t *testing.T) {
 	if _, err := svc.ListPlayers(ctx, "addr"); !errors.Is(err, expectedErr) {
 		t.Fatalf("expected %v, got %v", expectedErr, err)
 	}
+}
+
+func TestChangePassword(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const next = "new-password-for-eve"
+	original := newPrehashedTestPlayer(t, "eve", time.Now())
+
+	t.Run("rejections change nothing", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name, current, next string
+			want                error
+		}{
+			{"wrong current password", "wrong-password-12", next, coreplayer.ErrAuthentication},
+			{"invalid new password", testPlayerPassword, "short", coreplayer.ErrInvalidPassword},
+		} {
+			players := &playerRepositoryStub{value: original}
+			sessions := &sessionRepositoryStub{}
+			service, err := NewService(players, sessions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := service.ChangePassword(ctx, original.ID, "caller", tc.current, tc.next); !errors.Is(err, tc.want) {
+				t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
+			}
+			if players.value.PasswordHash != original.PasswordHash || len(sessions.kept) != 0 {
+				t.Errorf("%s: hash changed=%v, revocations=%v", tc.name, players.value.PasswordHash != original.PasswordHash, sessions.kept)
+			}
+		}
+	})
+
+	t.Run("only the new password logs in and the caller's session is kept", func(t *testing.T) {
+		t.Parallel()
+		players := &playerRepositoryStub{value: original}
+		sessions := &sessionRepositoryStub{}
+		service, err := NewService(players, sessions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := service.ChangePassword(ctx, original.ID, "caller", testPlayerPassword, next); err != nil {
+			t.Fatal(err)
+		}
+		if len(sessions.kept) != 1 || sessions.kept[0] != "caller" {
+			t.Fatalf("RevokeOthers keep = %v, want [caller]", sessions.kept)
+		}
+		if _, err := service.Login(ctx, "eve", testPlayerPassword); !errors.Is(err, coreplayer.ErrAuthentication) {
+			t.Fatalf("old password login err = %v", err)
+		}
+		if _, err := service.Login(ctx, "eve", next); err != nil {
+			t.Fatalf("new password login: %v", err)
+		}
+	})
+
+	t.Run("storage failures are reported", func(t *testing.T) {
+		t.Parallel()
+		storeErr := errors.New("store down")
+		for _, tc := range []struct {
+			name     string
+			players  *playerRepositoryStub
+			sessions *sessionRepositoryStub
+		}{
+			{"lookup", &playerRepositoryStub{findByIDErr: storeErr}, &sessionRepositoryStub{}},
+			{"hash update", &playerRepositoryStub{value: original, passwordErr: storeErr}, &sessionRepositoryStub{}},
+			{"session revocation", &playerRepositoryStub{value: original}, &sessionRepositoryStub{revokeErr: storeErr}},
+		} {
+			service, err := NewService(tc.players, tc.sessions)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := service.ChangePassword(ctx, original.ID, "caller", testPlayerPassword, next); !errors.Is(err, storeErr) {
+				t.Errorf("%s: err = %v, want %v", tc.name, err, storeErr)
+			}
+		}
+	})
 }

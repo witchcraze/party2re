@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -210,6 +211,15 @@ func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, now tim
 
 // DeleteByPlayerID deletes all active sessions associated with the specified player from Valkey Master.
 func (r *ValkeySessionRepository) DeleteByPlayerID(ctx context.Context, playerID string) error {
+	return r.deleteSessions(ctx, playerID, "")
+}
+
+// RevokeOthers deletes every session of the player except keepID.
+func (r *ValkeySessionRepository) RevokeOthers(ctx context.Context, playerID, keepID string) error {
+	return r.deleteSessions(ctx, playerID, strings.TrimSpace(keepID))
+}
+
+func (r *ValkeySessionRepository) deleteSessions(ctx context.Context, playerID, keepID string) error {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
 		return nil
@@ -218,8 +228,10 @@ func (r *ValkeySessionRepository) DeleteByPlayerID(ctx context.Context, playerID
 	playerKey := r.playerSessionsKey(playerID)
 	err := r.updateSessionIndex(ctx, playerKey, func(client valkey.DedicatedClient) ([]valkey.Completed, error) {
 		b := client.B()
+		legacySet := false
 		members, err := client.Do(ctx, b.Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
 		if err != nil && strings.HasPrefix(err.Error(), "WRONGTYPE") {
+			legacySet = true
 			members, err = client.Do(ctx, b.Smembers().Key(playerKey).Build()).AsStrSlice()
 		}
 		if valkey.IsValkeyNil(err) {
@@ -228,16 +240,23 @@ func (r *ValkeySessionRepository) DeleteByPlayerID(ctx context.Context, playerID
 		if err != nil {
 			return nil, fmt.Errorf("read session index: %w", err)
 		}
-		if len(members) == 0 {
+		others := slices.DeleteFunc(slices.Clone(members), func(member string) bool { return member == keepID })
+		if len(others) == 0 {
 			return nil, nil
 		}
-		// Delete the index only in the same command that deletes its tokens.
-		keys := make([]string, 0, len(members)+1)
-		for _, member := range members {
+		keys := make([]string, 0, len(others)+1)
+		for _, member := range others {
 			keys = append(keys, r.sessionKey(member))
 		}
-		keys = append(keys, playerKey)
-		return []valkey.Completed{b.Del().Key(keys...).Build()}, nil
+		if len(others) == len(members) {
+			// Delete the index only in the same command that deletes its tokens.
+			return []valkey.Completed{b.Del().Key(append(keys, playerKey)...).Build()}, nil
+		}
+		unindex := b.Zrem().Key(playerKey).Member(others...).Build()
+		if legacySet {
+			unindex = b.Srem().Key(playerKey).Member(others...).Build()
+		}
+		return []valkey.Completed{b.Del().Key(keys...).Build(), unindex}, nil
 	})
 	if err != nil {
 		return fmt.Errorf("delete player sessions from valkey: %w", err)

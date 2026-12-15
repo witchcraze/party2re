@@ -7,11 +7,16 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
-const bcryptCost = 12
+const (
+	bcryptCost = 12
+	// minPasswordRunes is the registration minimum in Unicode code points.
+	minPasswordRunes = 15
+)
 
 var (
 	ErrInvalidPlayer            = errors.New("player is invalid")
@@ -84,6 +89,31 @@ func (p Player) Authenticate(password string) bool {
 	}
 	ok, err := VerifyPassword(password, p.PasswordHash)
 	return err == nil && ok
+}
+
+// CheckNewPassword applies the registration rules to a chosen password; HashPassword enforces bcrypt's byte limit.
+func CheckNewPassword(username, password string) error {
+	if password == username || utf8.RuneCountInString(password) < minPasswordRunes {
+		return ErrInvalidPassword
+	}
+	return nil
+}
+
+// ChangePassword replaces the password after verifying the current one.
+func (p *Player) ChangePassword(current, next string, now time.Time) error {
+	if !p.Authenticate(current) {
+		return ErrAuthentication
+	}
+	if err := CheckNewPassword(p.Username, next); err != nil {
+		return err
+	}
+	hash, err := HashPassword(next)
+	if err != nil {
+		return err
+	}
+	p.PasswordHash = hash
+	p.UpdatedAt = now.UTC()
+	return nil
 }
 
 func NewSession(playerID string, now time.Time, duration time.Duration) (Session, error) {
