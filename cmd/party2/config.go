@@ -149,7 +149,7 @@ func parsePublicBaseURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	// The preview URL must remain a single CSP source.
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		strings.ContainsAny(raw, "?#;,") || validation.ContainsWhitespace(raw) {
+		strings.ContainsAny(raw, "?#"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
 		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query, fragment, whitespace, semicolons or commas")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
