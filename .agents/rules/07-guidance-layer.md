@@ -5,7 +5,7 @@ description: Rules for the Guidance Layer (.arch/*.json): authority, module sele
 
 # Guidance Layer Rules
 
-Background, tiers and the current inventory: [`docs/architecture/guidance-layer.md`](../../docs/architecture/guidance-layer.md).
+Background, tiers and index layout: [`docs/architecture/guidance-layer.md`](../../docs/architecture/guidance-layer.md).
 
 ## 1. Authority
 - Production source determines what the implementation executes; tests and comments are evidence, not proof. Game rules follow `00-migration-constraints.md`.
