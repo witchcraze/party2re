@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"testing"
@@ -229,5 +230,72 @@ func TestCasinoRoomEntryLeavesTheLobbyMembers(t *testing.T) {
 	}
 	if !slices.Equal(members.refreshed, []placelog.Place{casinoLobbyPlace}) || !slices.Equal(members.left, []string{"hero"}) || len(members.byPlace[casinoLobbyPlace]) != 0 {
 		t.Fatalf("lobby members after entry: refreshed %+v left %+v rows %+v", members.refreshed, members.left, members.byPlace)
+	}
+}
+
+// A definite place-log append failure rejects with 500 EXECUTION_FAILED and
+// leaves the casino room's idle deadline and member LastActionAt unchanged.
+func TestCasinoRoomSpeechAppendFailurePreservesIdleDeadline(t *testing.T) {
+	f, log, _, router := casinoLogRouter(t)
+	f.room("mine", casino.GameTypeIndian, true)
+	old := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Second)
+	room, err := f.rooms.GetRoom(context.Background(), "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	members, err := f.rooms.ListMembers(context.Background(), "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	room.UpdatedAt = old
+	for i := range members {
+		members[i].LastActionAt = old
+	}
+	if err := f.rooms.UpdateRoomDetail(context.Background(), casino.RoomDetail{Room: *room, Members: members}); err != nil {
+		t.Fatal(err)
+	}
+
+	heroActionAt := func() time.Time {
+		t.Helper()
+		ms, err := f.rooms.ListMembers(context.Background(), "mine")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			if m.CharacterID == "hero" {
+				return m.LastActionAt
+			}
+		}
+		t.Fatal("hero member not found")
+		return time.Time{}
+	}
+
+	log.err = errors.New("placelog append failed")
+	if status, code := say(t, router, "hello"); status != http.StatusInternalServerError || code != "EXECUTION_FAILED" {
+		t.Fatalf("failed append: %d %s, want 500 EXECUTION_FAILED", status, code)
+	}
+	if len(log.byPlace[casinoRoomPlace("mine")]) != 0 {
+		t.Fatalf("failed append wrote rows: %+v", log.byPlace[casinoRoomPlace("mine")])
+	}
+	if got := roomUpdatedAt(t, f, "mine"); !got.Equal(old) {
+		t.Fatalf("failed append renewed room UpdatedAt: got %s want %s", got, old)
+	}
+	if got := heroActionAt(); !got.Equal(old) {
+		t.Fatalf("failed append renewed hero LastActionAt: got %s want %s", got, old)
+	}
+
+	log.err = nil
+	if status, code := say(t, router, "hello"); status != http.StatusOK {
+		t.Fatalf("recovered append: %d %s", status, code)
+	}
+	rows := log.byPlace[casinoRoomPlace("mine")]
+	if len(rows) != 1 || rows[0].Text != "hello" {
+		t.Fatalf("recovered rows: %+v", rows)
+	}
+	if got := roomUpdatedAt(t, f, "mine"); !got.After(old) {
+		t.Fatalf("successful append did not renew room UpdatedAt: %s", got)
+	}
+	if got := heroActionAt(); !got.After(old) {
+		t.Fatalf("successful append did not renew hero LastActionAt: %s", got)
 	}
 }

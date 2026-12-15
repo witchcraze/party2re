@@ -3,6 +3,7 @@ package casino
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -86,9 +87,13 @@ func (s *Service) GetCharacterRoomView(ctx context.Context, playerID, characterI
 	return view, err
 }
 
-// RenewRoom restarts an admitted member's room idle lifetime for a room log
-// write, since legacy measures idleness by the log's mtime (casino.cgi:124-129).
-func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) error {
+// RenewRoom validates room admission under the room lock, runs publish (when
+// provided) to append the room log, and then restarts the member's room idle
+// lifetime: legacy measures idleness by the log's mtime (casino.cgi:124-129).
+// A failed publish leaves UpdatedAt and LastActionAt unchanged; after a
+// committed publish, renewal retries once and falls back to a warning so
+// callers do not blindly resubmit the same chat row.
+func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
 	if s.roomRepo == nil {
 		return errors.New("room repository is required")
 	}
@@ -109,8 +114,29 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string) err
 		if index < 0 {
 			return ErrMemberNotFound
 		}
+		if publish != nil {
+			if err := publish(lockedCtx); err != nil {
+				return err
+			}
+		}
+		now = time.Now().UTC()
 		members[index].LastActionAt = now
 		room.UpdatedAt = now
-		return s.roomRepo.UpdateRoomDetail(lockedCtx, RoomDetail{Room: *room, Members: members})
+		detail := RoomDetail{Room: *room, Members: members}
+		err = s.roomRepo.UpdateRoomDetail(lockedCtx, detail)
+		if err == nil {
+			return nil
+		}
+		if publish == nil {
+			return err
+		}
+		if lockedCtx.Err() == nil {
+			err = s.roomRepo.UpdateRoomDetail(lockedCtx, detail)
+		}
+		if err != nil {
+			slog.WarnContext(lockedCtx, "casino room renewal failed after speech log append",
+				slog.String("room_id", roomID), slog.String("character_id", characterID), slog.String("error", err.Error()))
+		}
+		return nil
 	})
 }
