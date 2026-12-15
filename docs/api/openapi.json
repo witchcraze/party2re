@@ -12545,6 +12545,9 @@
           "gold": {
             "type": "integer"
           },
+          "held": {
+            "$ref": "#/components/schemas/HeldItems"
+          },
           "hp": {
             "type": "integer"
           },
@@ -12606,7 +12609,8 @@
           "tired",
           "is_dead",
           "is_sleeping",
-          "action_wait_ms"
+          "action_wait_ms",
+          "held"
         ],
         "type": "object"
       },
@@ -15140,6 +15144,81 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "HeldItem": {
+        "additionalProperties": false,
+        "properties": {
+          "custom_name": {
+            "description": "Weapon/armor custom name shown instead of the catalog name when set.",
+            "type": "string"
+          },
+          "definition_id": {
+            "type": "string"
+          },
+          "enhancement_level": {
+            "type": "integer"
+          },
+          "instance_id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Catalog name, or the definition ID when the catalog has none.",
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "instance_id",
+          "definition_id",
+          "name",
+          "enhancement_level",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "HeldItems": {
+        "additionalProperties": false,
+        "description": "The owner's three carried hands from the legacy status header, by legacy hand kind rather than equipment slot: weapon, armor, and item (any tool, shield or accessory). Each hand is null when empty.",
+        "properties": {
+          "armor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weapon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeldItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "weapon",
+          "armor",
+          "item"
         ],
         "type": "object"
       },

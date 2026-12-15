@@ -258,7 +258,7 @@ func newHTTPHandler(
 		host.(interface{ SetActionWait(runhost.ActionWait) }).SetActionWait(pc)
 	}
 	if soc.schedRepo != nil {
-		opts = append(opts, http.WithPlayerContext(pc))
+		opts = append(opts, http.WithPlayerContext(pc), http.WithHeldItems(inspector))
 	}
 	opts = append(opts,
 		http.WithActivity(core.activity),

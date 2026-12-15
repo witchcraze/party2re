@@ -12,6 +12,7 @@ import (
 // Handler holds all HTTP handlers for the game API.
 type Handler struct {
 	playerContext  *playercontext.Service
+	heldItems      HeldItemsReader
 	sceneAdapters  map[string]sceneAdapter
 	placeLog       PlaceLog
 	placeMembers   PlaceMembers
