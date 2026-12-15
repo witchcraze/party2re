@@ -232,10 +232,11 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 			}
 		}
 		damage := c.DamageContext
-		damage.Defeat = c.Death
+		restore := bindDamageDefeat(&damage, c.Death)
 		if _, err := s.ApplyAreaDamage(&damage, 300, CategoryBreath, true, rng); err != nil {
 			return err
 		}
+		restore()
 		c.DamageContext = damage
 		a := s.actor(c.ActorID)
 		if a.Jobs.JobID == "job-84" && a.Icon == c.RequesterIcon {

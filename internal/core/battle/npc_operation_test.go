@@ -34,12 +34,18 @@ func TestNPCResponseCureSkipsActionButReachesFieldAndItemTails(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	field := &NamedFieldContext{DamageContext: c.DamageContext}
+	field := &NamedFieldContext{DamageContext: c.DamageContext, Death: &DefeatContext{}}
+	want := TargetCursor{Source: "item159", ActorID: "enemy"}
+	c.Cursor = want
+	c.Defeat = &DefeatContext{}
 	if err := loaded.FinishNPCTails(&c, field, NamedFieldTail{Before: "burn"}, rng); err != nil {
 		t.Fatal(err)
 	}
 	if loaded.actor("self").HP != 28 || loaded.Fields.Current() != "burn" {
 		t.Fatal(loaded)
+	}
+	if field.Cursor != want || field.Death.Cursor != want || c.Cursor != want || c.Defeat.Cursor != want {
+		t.Fatal(field.Cursor, field.Death.Cursor, c.Cursor, c.Defeat.Cursor)
 	}
 	rng.done()
 }
@@ -207,5 +213,53 @@ func TestNPCLoadoutNegativeCostsRejectedAndClamped(t *testing.T) {
 	NPCChoice{Custom: true, ChargeCustom: true}.charge(&actor)
 	if actor.CMP != 10 {
 		t.Fatalf("charge with negative CustomCost mutated CMP: %d", actor.CMP)
+	}
+}
+
+func TestNPCOperationCarriesDefeatCursor(t *testing.T) {
+	for _, tc := range []struct {
+		curse  int
+		poison bool
+	}{{}, {curse: 1}, {poison: true}} {
+		s, c := equipmentTailFixture(true, 1)
+		a := s.actor("self")
+		a.Curse = tc.curse
+		if tc.poison {
+			a.Status = StatusPoison
+			a.Gear.AccessoryID = "item-159"
+			a.ItemDefinitionIDs = []string{"item-159"}
+		}
+		c.GuaranteedHit = true
+		enemy := s.actor("enemy")
+		enemy.HP = 1
+		enemy.Gear.AccessoryID = "item-159"
+		enemy.ItemDefinitionIDs = []string{"item-159"}
+		if tc.curse > 0 {
+			other := enemy.Clone()
+			other.ID, other.HP = "other", 9999
+			other.MaxHP = other.HP
+			s.Actors = append(s.Actors, other)
+			c.EnemyIDs = append(c.EnemyIDs, other.ID)
+		}
+		op := NPCOperation{Damage: c.DamageContext, Defeat: &DefeatContext{}}
+		op.Field.Death = op.Defeat
+		var frame *CallbackContext
+		var before TargetCursor
+		prepare := func(_ *LifetimeState, f *CallbackContext) (NPCActionPlan, error) {
+			frame, before = f, f.Damage.Cursor
+			return NPCActionPlan{Choices: []NPCChoice{{CallbackBinding: CallbackBinding{CallbackEntry: CallbackEntry{ID: "npc-normal-attack"}}}}}, nil
+		}
+		res, err := s.ApplyNPCOperation(op, nil, prepare, &playerOperationRNG{})
+		if err != nil || !res.NormalAction || s.actor("enemy").HP > 0 {
+			t.Fatalf("case=%+v result=%+v err=%v", tc, res, err)
+		}
+		want := TargetCursor{Source: "item159", ActorID: "enemy"}
+		final := want
+		if tc.poison {
+			final.ActorID = "self"
+		}
+		if (tc.curse > 0 && before != want) || frame.Damage.Cursor != want || frame.Defeat.Cursor != final || op.Defeat.Cursor != (TargetCursor{}) {
+			t.Fatalf("case=%+v before=%+v damage=%+v defeat=%+v caller=%+v", tc, before, frame.Damage.Cursor, frame.Defeat.Cursor, op.Defeat.Cursor)
+		}
 	}
 }
