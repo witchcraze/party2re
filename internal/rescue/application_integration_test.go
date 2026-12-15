@@ -224,8 +224,8 @@ func TestRescueIntegration_RevalidatesActivityAfterRecordCommit(t *testing.T) {
 			if len(activity.kinds) != 1 || activity.kinds[0] != "dungeon" {
 				t.Fatal("activity changed")
 			}
-			if after, err := f.chars.FindByID(ctx, f.char.ID); err != nil || after.PendingWake {
-				t.Fatalf("activity resume set PendingWake=%v err=%v", after.PendingWake, err)
+			if after, err := f.chars.FindByID(ctx, f.char.ID); err != nil || after.PendingWake != cleared {
+				t.Fatalf("PendingWake=%v, err=%v; want %v", after.PendingWake, err, cleared)
 			}
 		})
 	}

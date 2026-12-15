@@ -233,9 +233,7 @@ func (s *Service) applyPenalty(ctx context.Context, rec RescueRecord) error {
 		if err := s.timer.ExtendLockUntil(ctx, timer.CategorySleep, rec.CharacterID, latest.SleepUntil); err != nil {
 			return err
 		}
-		// Skip PendingWake when resuming during an active run/activity: the run guard
-		// rejects Wake's character write, so PendingWake would block both the run and Wake.
-		if activityErr == nil && !char.PendingWake {
+		if !char.PendingWake {
 			char.PendingWake = true
 			if err := s.characters.Update(ctx, char); err != nil {
 				return err
