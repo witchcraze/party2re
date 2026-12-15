@@ -285,7 +285,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
 			return
 		}
-		if !allowSleepRecovery(def, current.Snapshot) {
+		if !current.Snapshot.AllowsSleepRecovery(def, current.Snapshot.LocationID) {
 			message, err := h.sleepingCharacterMessage(r.Context(), char.ID)
 			if err != nil {
 				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current sleep state.", req.Action, err)
@@ -389,24 +389,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 		h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
-	})
-}
-
-// allowSleepRecovery allows exempt recovery/presence actions, genuine multi-activity
-// conflicts, and recovery of already-ended activities (recovery_pending / idle_due),
-// while blocking ordinary leaves of live activities during sleep (party.cgi:14).
-func allowSleepRecovery(def playercontext.ActionDefinition, s playercontext.Snapshot) bool {
-	if def.ActivityExempt {
-		return true
-	}
-	if !def.Recovery {
-		return false
-	}
-	if s.LocationID == "activity_conflict" {
-		return true
-	}
-	return slices.ContainsFunc(s.Activities, func(a playercontext.Activity) bool {
-		return a.Kind == def.ActivityKind && (a.Phase == "recovery_pending" || a.Phase == "idle_due")
 	})
 }
 
