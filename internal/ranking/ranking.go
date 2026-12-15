@@ -30,16 +30,17 @@ const (
 	MaxLimit     = 100
 )
 
-// CharacterRankingEntry represents a character's position and stats in a character-based leaderboard.
+// CharacterRankingEntry is one row of a character board, as the legacy pages print it.
 type CharacterRankingEntry struct {
-	Rank           int    `json:"rank"`
-	CharacterID    string `json:"character_id"`
-	CharacterName  string `json:"character_name"`
-	JobID          string `json:"job_id"`
-	Gender         string `json:"gender"`
-	Level          int    `json:"level"`
-	Score          int64  `json:"score"`
-	SecondaryScore int64  `json:"secondary_score,omitempty"`
+	Rank          int    `json:"rank"`
+	CharacterID   string `json:"character_id"`
+	CharacterName string `json:"character_name"`
+	GuildName     string `json:"guild_name"`
+	Color         string `json:"color"`
+	Icon          string `json:"icon"`
+	//lint:ignore presentation persisted player-authored login message; week_ranking.cgi prints none
+	Message string `json:"message,omitempty"`
+	Score   int64  `json:"score"`
 }
 
 // JobPopularityEntry represents the distribution and popularity of a job across characters.

@@ -842,12 +842,12 @@ func TestChangeJob_SameJobPreservesCostume(t *testing.T) {
 }
 
 type jobTrackerStub struct {
-	calledFor string
-	err       error
+	calledFor, jobID string
+	err              error
 }
 
-func (s *jobTrackerStub) RecordJobChange(ctx context.Context, characterID string) error {
-	s.calledFor = characterID
+func (s *jobTrackerStub) RecordJobChange(ctx context.Context, characterID, jobID string) error {
+	s.calledFor, s.jobID = characterID, jobID
 	return s.err
 }
 
@@ -879,8 +879,8 @@ func TestServiceChangeJobRecordsWeeklyJobChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if tracker.calledFor != "character-1" {
-		t.Fatalf("expected job tracker called for character-1, got %q", tracker.calledFor)
+	if tracker.calledFor != "character-1" || tracker.jobID != "job-01" {
+		t.Fatalf("expected job tracker called for character-1 changing to job-01, got %q %q", tracker.calledFor, tracker.jobID)
 	}
 }
 

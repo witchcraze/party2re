@@ -149,7 +149,7 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 			return err
 		}
 		if s.jobTracker != nil {
-			if err := s.jobTracker.RecordJobChange(tc.Context, characterID); err != nil {
+			if err := s.jobTracker.RecordJobChange(tc.Context, characterID, targetJobID); err != nil {
 				return err
 			}
 		}

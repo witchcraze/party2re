@@ -11,8 +11,11 @@ import (
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
-// IncrementJobChangeCount increments the active weekly job change count for a character.
-func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, characterID string) error {
+// IncrementJobChangeCount records a job change to jobID in the active week. Like
+// job_change.cgi's add_week_ranking_job_change, the first change of a week lists the
+// character with count 0 and no guild, color or icon; each later one adds 1 and
+// records them as they are after the change.
+func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, characterID, jobID string) error {
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		if err := r.ensureWeeklyJobChangeSnapshotRow(txCtx); err != nil {
 			return err
@@ -25,12 +28,21 @@ func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, charact
 			return err
 		}
 
+		var guildName, color, gender string
+		if err := ExecutorFromContext(txCtx, r.db).QueryRowContext(txCtx, `
+			SELECT COALESCE(g.name, ''), c.color, c.gender
+			FROM characters c
+			LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
+			LEFT JOIN guilds g ON gm.guild_id = g.id
+			WHERE c.id = ?
+		`, characterID).Scan(&guildName, &color, &gender); err != nil {
+			return err
+		}
 		query := `
-			INSERT INTO weekly_job_changes (character_id, change_count)
-			VALUES (?, 1)
-			ON DUPLICATE KEY UPDATE change_count = change_count + 1
+			INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, 0)
+			ON DUPLICATE KEY UPDATE change_count = change_count + 1, guild_name = ?, color = ?, icon = ?
 		`
-		_, err := ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID)
+		_, err := ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID, guildName, color, legacyJobIcon(jobID, gender))
 		return err
 	})
 }
@@ -44,8 +56,7 @@ func (r *RankingRepository) GetActiveWeeklyJobChangeRanking(ctx context.Context,
 	}
 
 	query := `
-		SELECT c.id, c.name, c.job_id, c.gender, c.level,
-		       wjc.change_count AS score, c.level AS secondary_score
+		SELECT c.id, c.name, wjc.guild_name, wjc.color, wjc.icon, wjc.change_count
 		FROM weekly_job_changes wjc
 		JOIN characters c ON wjc.character_id = c.id
 		ORDER BY wjc.change_count DESC, c.level DESC, c.id ASC
@@ -57,8 +68,15 @@ func (r *RankingRepository) GetActiveWeeklyJobChangeRanking(ctx context.Context,
 	}
 	defer rows.Close()
 
-	entries, err := scanCharacterRankingEntries(rows, offset)
-	if err != nil {
+	var entries []ranking.CharacterRankingEntry
+	for rows.Next() {
+		e := ranking.CharacterRankingEntry{Rank: offset + len(entries) + 1}
+		if err := rows.Scan(&e.CharacterID, &e.CharacterName, &e.GuildName, &e.Color, &e.Icon, &e.Score); err != nil {
+			return nil, 0, err
+		}
+		entries = append(entries, e)
+	}
+	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
 	return entries, total, nil

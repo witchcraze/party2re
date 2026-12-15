@@ -23,39 +23,42 @@ func NewRankingRepository(db *sql.DB) (*RankingRepository, error) {
 }
 
 func (r *RankingRepository) GetPvPVictoryRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "COALESCE(c.pvp_wins, 0)", "0", "")
+	return r.queryBoard(ctx, limit, "COALESCE(c.pvp_wins, 0)", "")
 }
 
 func (r *RankingRepository) GetMonsterKillsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "c.monster_kills", "c.level", "")
+	return r.queryBoard(ctx, limit, "c.monster_kills", "")
 }
 
 func (r *RankingRepository) GetMaoCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "c.mao_count", "c.level", "")
+	return r.queryBoard(ctx, limit, "c.mao_count", "")
 }
 
 func (r *RankingRepository) GetHeroCountRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "c.hero_count", "c.level", "")
+	return r.queryBoard(ctx, limit, "c.hero_count", "")
 }
 
 func (r *RankingRepository) GetHelperRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "c.help_count", "c.level", "")
+	return r.queryBoard(ctx, limit, "c.help_count", "")
 }
 
 func (r *RankingRepository) GetCasinoWinsRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "c.casino_wins", "c.level", "")
+	return r.queryBoard(ctx, limit, "c.casino_wins", "")
 }
 
 func (r *RankingRepository) GetAlchemyRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
-	return r.queryBoard(ctx, limit, "COALESCE(ca.total_crafts, 0)", "c.level",
+	return r.queryBoard(ctx, limit, "COALESCE(ca.total_crafts, 0)",
 		"LEFT JOIN character_alchemy ca ON c.id = ca.character_id")
 }
 
-// queryBoard accepts only repository-defined SQL fragments.
-func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, secondaryScore, extraJoin string) ([]ranking.CharacterRankingEntry, error) {
+// queryBoard accepts only repository-defined SQL fragments. Like login.cgi's
+// write_ranking, it reads each character's display values at publication.
+func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, extraJoin string) ([]ranking.CharacterRankingEntry, error) {
 	query := `
-		SELECT c.id, c.name, c.job_id, c.gender, c.level, ` + score + ` AS board_score, ` + secondaryScore + `
+		SELECT c.id, c.name, COALESCE(g.name, ''), c.color, c.job_id, c.gender, c.login_message, ` + score + ` AS board_score
 		FROM characters c
+		LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
+		LEFT JOIN guilds g ON gm.guild_id = g.id
 		` + extraJoin + `
 		ORDER BY board_score DESC, c.level DESC, c.id ASC
 		LIMIT ?
@@ -66,7 +69,18 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, se
 	}
 	defer rows.Close()
 
-	return scanCharacterRankingEntries(rows, 0)
+	var entries []ranking.CharacterRankingEntry
+	for rows.Next() {
+		var e ranking.CharacterRankingEntry
+		var jobID, gender string
+		if err := rows.Scan(&e.CharacterID, &e.CharacterName, &e.GuildName, &e.Color, &jobID, &gender, &e.Message, &e.Score); err != nil {
+			return nil, err
+		}
+		e.Icon = legacyJobIcon(jobID, gender)
+		e.Rank = len(entries) + 1
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
 }
 
 func (r *RankingRepository) GetJobPopularityRanking(ctx context.Context) ([]ranking.JobPopularityEntry, error) {
@@ -194,34 +208,4 @@ func (r *RankingRepository) GetAllSnapshots(ctx context.Context) (map[ranking.Ra
 		return nil, err
 	}
 	return result, nil
-}
-
-func scanCharacterRankingEntries(rows *sql.Rows, offset int) ([]ranking.CharacterRankingEntry, error) {
-	var entries []ranking.CharacterRankingEntry
-	idx := 0
-	for rows.Next() {
-		var e ranking.CharacterRankingEntry
-		var secondary sql.NullInt64
-		if err := rows.Scan(
-			&e.CharacterID,
-			&e.CharacterName,
-			&e.JobID,
-			&e.Gender,
-			&e.Level,
-			&e.Score,
-			&secondary,
-		); err != nil {
-			return nil, err
-		}
-		if secondary.Valid {
-			e.SecondaryScore = secondary.Int64
-		}
-		e.Rank = offset + idx + 1
-		idx++
-		entries = append(entries, e)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return entries, nil
 }

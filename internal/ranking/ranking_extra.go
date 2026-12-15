@@ -31,12 +31,12 @@ func (s *Service) GetWeeklyJobChangeRanking(ctx context.Context, limit, offset i
 	return s.getCharacterRankingPage(ctx, RankingTypeWeeklyJobChange, limit, offset)
 }
 
-// RecordJobChange increments the active weekly job change count for a character.
-func (s *Service) RecordJobChange(ctx context.Context, characterID string) error {
+// RecordJobChange records a character's change to jobID in the active week.
+func (s *Service) RecordJobChange(ctx context.Context, characterID, jobID string) error {
 	if characterID == "" {
 		return errors.New("character ID required")
 	}
-	return s.repo.IncrementJobChangeCount(ctx, characterID)
+	return s.repo.IncrementJobChangeCount(ctx, characterID, jobID)
 }
 
 // RotateWeeklyJobChangeRanking initializes or settles the durable weekly deadline and returns the next one.

@@ -72,7 +72,7 @@ func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
 	}
 
 	// 3. Active weekly job changes never leak before first Sunday rotation.
-	if err := repo.IncrementJobChangeCount(ctx, char.ID); err != nil {
+	if err := repo.IncrementJobChangeCount(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	var weeklyPage ranking.RankingPage[ranking.CharacterRankingEntry]

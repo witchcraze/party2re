@@ -51,6 +51,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	// Seed characters that outrank the fixture by score or level.
 
 	const numInterfering = 11
+	levels := map[string]int{}
 	for i := 0; i < numInterfering; i++ {
 		intCharName := fmt.Sprintf("x%02d%05d", i, time.Now().UnixNano()%100000)
 		intChar, err := corecharacter.NewWithOptions(intCharName, "job-01", "m", nil)
@@ -74,6 +75,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		intCharID := intChar.ID
+		levels[intCharID] = intChar.Level
 
 		// Seed interfering alchemy crafts ahead of fixture's 42 (crafts = 50)
 		_, err = db.ExecContext(ctx, "INSERT INTO character_alchemy (character_id, total_crafts) VALUES (?, ?)", intCharID, 50)
@@ -122,7 +124,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 				}
 				if i > 0 {
 					prev := top[i-1]
-					if prev.Score == e.Score && prev.Level == e.Level && prev.CharacterID > e.CharacterID {
+					if prev.Score == e.Score && levels[prev.CharacterID] == levels[e.CharacterID] && prev.CharacterID > e.CharacterID {
 						t.Fatalf("tied entries are out of ID order: %s, %s", prev.CharacterID, e.CharacterID)
 					}
 				}
@@ -135,18 +137,46 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 				t.Fatalf("got %d entries, want %d", len(all), numInterfering+1)
 			}
 			last := all[numInterfering]
-			if last.CharacterID != charID || last.Score != tc.score || last.Rank != numInterfering+1 || last.SecondaryScore != int64(c.Level) {
+			if last.CharacterID != charID || last.Score != tc.score || last.Rank != numInterfering+1 {
 				t.Fatalf("unexpected last entry: %+v", last)
 			}
 		})
 	}
 
-	// 3. Test Weekly Job Changes
-	if err := rankingRepo.IncrementJobChangeCount(ctx, charID); err != nil {
+	// 3. Weekly job changes (job_change.cgi add_week_ranking_job_change): the first
+	// change lists count 0 with no values; later ones count and take the current values.
+	weekly := func() ranking.CharacterRankingEntry {
+		t.Helper()
+		entries, _, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 1, numInterfering)
+		if err != nil || len(entries) != 1 || entries[0].CharacterID != charID || entries[0].Rank != numInterfering+1 {
+			t.Fatalf("unexpected weekly job change entry: %+v %v", entries, err)
+		}
+		return entries[0]
+	}
+	if err := rankingRepo.IncrementJobChangeCount(ctx, charID, "job-03"); err != nil {
 		t.Fatalf("IncrementJobChangeCount failed: %v", err)
 	}
-	if err := rankingRepo.IncrementJobChangeCount(ctx, charID); err != nil {
+	if e := weekly(); e != (ranking.CharacterRankingEntry{Rank: numInterfering + 1, CharacterID: charID, CharacterName: c.Name}) {
+		t.Fatalf("first change = %+v, want count 0 without guild, color or icon", e)
+	}
+	g, _, err := CreateTestGuildWithLeader(ctx, db, prefix+"wg", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO guild_members (guild_id, character_id, role, is_pending) VALUES (?, ?, 'member', FALSE)`, g.ID, charID); err != nil {
+		t.Fatal(err)
+	}
+	if err := rankingRepo.IncrementJobChangeCount(ctx, charID, "job-04"); err != nil {
 		t.Fatalf("second IncrementJobChangeCount failed: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE characters SET color = '#654321' WHERE id = ?`, charID); err != nil {
+		t.Fatal(err)
+	}
+	if e := weekly(); e.Score != 1 || e.GuildName != g.Name || e.Color != c.Color || e.Icon != "job/4_m.gif" || e.Message != "" {
+		t.Fatalf("second change = %+v, want count 1 with the values at that change", e)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE characters SET color = ? WHERE id = ?`, c.Color, charID); err != nil {
+		t.Fatal(err)
 	}
 
 	firstPageWJC, wjcTotal, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 10, 0)
@@ -160,14 +190,6 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 		if entry.CharacterID == charID {
 			t.Fatalf("expected fixture %s to be pushed past first page in weekly job changes", charID)
 		}
-	}
-
-	wjcEntries, _, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 1, numInterfering)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(wjcEntries) != 1 || wjcEntries[0].CharacterID != charID || wjcEntries[0].Score != 2 || wjcEntries[0].Rank != numInterfering+1 {
-		t.Fatalf("unexpected weekly job change entry: %+v", wjcEntries)
 	}
 
 	// Verify that a failed rotation restores the active counts.
@@ -193,7 +215,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(wjcRestored) != 1 || wjcRestored[0].CharacterID != charID || wjcRestored[0].Score != 2 {
+	if len(wjcRestored) != 1 || wjcRestored[0].CharacterID != charID || wjcRestored[0].Score != 1 {
 		t.Fatalf("fixture missing or changed after rollback: %+v", wjcRestored)
 	}
 

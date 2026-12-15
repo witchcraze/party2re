@@ -21,13 +21,13 @@ func TestService_WeeklyJobChange(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Record job changes
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
-	if err := svc.RecordJobChange(ctx, "char-2"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-2", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
 
@@ -128,7 +128,7 @@ func TestService_WeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot(t *
 	ctx := context.Background()
 
 	// 1. Initial rotation with 2 active entries
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{
@@ -182,7 +182,7 @@ func TestService_WeeklyJobChange_RollbackOnResetFailure(t *testing.T) {
 
 	ctx := context.Background()
 
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{
@@ -227,7 +227,7 @@ func TestService_WeeklyJobChange_RollbackOnSaveSnapshotFailure(t *testing.T) {
 
 	ctx := context.Background()
 
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{
@@ -261,7 +261,7 @@ func TestService_WeeklyJobChange_PrerequisiteReadFailurePreservesSnapshot(t *tes
 	ctx := context.Background()
 
 	// Initial rotation with 1 entry
-	if err := svc.RecordJobChange(ctx, "char-1"); err != nil {
+	if err := svc.RecordJobChange(ctx, "char-1", "job-01"); err != nil {
 		t.Fatalf("RecordJobChange failed: %v", err)
 	}
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{

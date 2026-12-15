@@ -13,7 +13,7 @@ import (
 )
 
 func TestRankingServiceIntegration(t *testing.T) {
-	db := database.CreateTestDatabase(t, "players", "characters", "character_alchemy", "job_popularity_stats", "ranking_snapshots", "legend_records")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_alchemy", "job_popularity_stats", "ranking_snapshots", "legend_records", "guilds", "guild_members")
 
 	ctx := context.Background()
 
@@ -238,10 +238,10 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := baseSvc.RecordJobChange(ctx, charA.ID); err != nil {
+	if err := baseSvc.RecordJobChange(ctx, charA.ID, "job-01"); err != nil {
 		t.Fatalf("RecordJobChange charA 1 failed: %v", err)
 	}
-	if err := baseSvc.RecordJobChange(ctx, charA.ID); err != nil {
+	if err := baseSvc.RecordJobChange(ctx, charA.ID, "job-01"); err != nil {
 		t.Fatalf("RecordJobChange charA 2 failed: %v", err)
 	}
 
@@ -283,7 +283,7 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 	// this call MUST wait on the row lock and not finish until rotation commits!
 	writerDone := make(chan error, 1)
 	go func() {
-		writerDone <- rotSvc.RecordJobChange(ctx, charB.ID)
+		writerDone <- rotSvc.RecordJobChange(ctx, charB.ID, "job-01")
 	}()
 
 	// Verify that writer is blocked while rotation transaction holds the lock
@@ -317,7 +317,7 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 	}
 
 	// 5. Verify Invariants:
-	// - Snapshot contains charA with count 2, and charB is NOT in snapshot.
+	// - Snapshot contains charA with count 1 (the first change of a week is uncounted), and charB is NOT in snapshot.
 	snap, err := rotSvc.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
 	if err != nil {
 		t.Fatalf("GetSnapshot failed: %v", err)
@@ -331,8 +331,8 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 	for _, entry := range snapEntries {
 		if entry.CharacterID == charA.ID {
 			foundCharA = true
-			if entry.Score != 2 {
-				t.Fatalf("expected charA score 2 in snapshot, got %d", entry.Score)
+			if entry.Score != 1 {
+				t.Fatalf("expected charA score 1 in snapshot, got %d", entry.Score)
 			}
 		}
 		if entry.CharacterID == charB.ID {
@@ -346,7 +346,7 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 		t.Fatal("charB should NOT be in previous-week snapshot")
 	}
 
-	// - Active weekly job changes contains charB with count 1, and charA has 0 rows (reset).
+	// - Active weekly job changes lists charB's first change with count 0, and charA has 0 rows (reset).
 	activeEntries, total, err := rankingRepo.GetActiveWeeklyJobChangeRanking(ctx, 10, 0)
 	if err != nil {
 		t.Fatalf("GetActiveWeeklyJobChangeRanking failed: %v", err)
@@ -354,7 +354,7 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 	if total != 1 || len(activeEntries) != 1 {
 		t.Fatalf("expected exactly 1 active weekly entry for charB in new week, got total=%d, entries=%d", total, len(activeEntries))
 	}
-	if activeEntries[0].CharacterID != charB.ID || activeEntries[0].Score != 1 {
+	if activeEntries[0].CharacterID != charB.ID || activeEntries[0].Score != 0 {
 		t.Fatalf("unexpected active entry in new week: %+v", activeEntries[0])
 	}
 }
@@ -382,7 +382,7 @@ func TestWeeklyJobChange_ConcurrentRace_RealDB(t *testing.T) {
 				return err
 			},
 			func() error {
-				return svc.RecordJobChange(ctx, char.ID)
+				return svc.RecordJobChange(ctx, char.ID, "job-01")
 			},
 		)
 
@@ -413,7 +413,7 @@ func TestWeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot_RealDB(t *t
 		t.Fatal(err)
 	}
 
-	if err := svc.RecordJobChange(ctx, char.ID); err != nil {
+	if err := svc.RecordJobChange(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -66,7 +66,7 @@ type CostumeResetter interface {
 
 // JobChangeTracker tracks job change events for weekly leaderboards (week_ranking.cgi).
 type JobChangeTracker interface {
-	RecordJobChange(ctx context.Context, characterID string) error
+	RecordJobChange(ctx context.Context, characterID, jobID string) error
 }
 
 // JobPopularityTracker records cumulative job popularity points from job changes (job_ranking.cgi).

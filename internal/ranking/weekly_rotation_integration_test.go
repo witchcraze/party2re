@@ -26,7 +26,7 @@ func weeklyIntegrationClock() time.Time {
 
 func weeklyRotationDB(t *testing.T) (*sql.DB, *database.RankingRepository) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "ranking_snapshots", "weekly_job_changes"}...)
+	db := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "ranking_snapshots", "weekly_job_changes", "guilds", "guild_members"}...)
 	repo, err := database.NewRankingRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestWeeklyRotation_DatabaseIsolation_RealDB(t *testing.T) {
 	now := weeklyIntegrationClock()
 	setWeeklyRotationDue(t, repoA, now)
 	setWeeklyRotationDue(t, repoB, now.AddDate(0, 0, 7))
-	if err := repoB.IncrementJobChangeCount(ctx, charB.ID); err != nil {
+	if err := repoB.IncrementJobChangeCount(ctx, charB.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	before, err := repoB.GetSnapshot(ctx, ranking.RankingTypeWeeklyJobChange)
@@ -75,14 +75,14 @@ func TestWeeklyRotation_DatabaseIsolation_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svcA.RecordJobChange(ctx, charA.ID); err != nil {
+	if err := svcA.RecordJobChange(ctx, charA.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	rotateErr, writeErr := database.RunRace2(func() error {
 		_, err := svcA.RotateWeeklyJobChangeRanking(ctx)
 		return err
 	}, func() error {
-		return repoB.IncrementJobChangeCount(ctx, charB.ID)
+		return repoB.IncrementJobChangeCount(ctx, charB.ID, "job-01")
 	})
 	if rotateErr != nil || writeErr != nil {
 		t.Fatalf("isolated rotation/write: %v / %v", rotateErr, writeErr)
@@ -96,7 +96,7 @@ func TestWeeklyRotation_DatabaseIsolation_RealDB(t *testing.T) {
 		t.Fatalf("rotation changed another database's deadline: %v / %v", due, err)
 	}
 	active, total, err := repoB.GetActiveWeeklyJobChangeRanking(ctx, 10, 0)
-	if err != nil || total != 1 || len(active) != 1 || active[0].CharacterID != charB.ID || active[0].Score != 2 {
+	if err != nil || total != 1 || len(active) != 1 || active[0].CharacterID != charB.ID || active[0].Score != 1 {
 		t.Fatalf("rotation lost another database's counters or concurrent write: %+v / %v", active, err)
 	}
 }
@@ -119,7 +119,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordJobChange(ctx, char.ID); err != nil {
+	if err := svc.RecordJobChange(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.RotateWeeklyJobChangeRanking(ctx); err != nil {
@@ -144,7 +144,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil || !afterRefresh.Equal(due) {
 		t.Fatalf("refresh changed durable deadline: %v / %v", afterRefresh, err)
 	}
-	if err := svc.RecordJobChange(ctx, char.ID); err != nil {
+	if err := svc.RecordJobChange(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	// New service/process, several missed weeks, then a reset failure after snapshot save.
@@ -176,7 +176,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil || !next.Equal(ranking.NextSundayMidnightJST(now)) {
 		t.Fatalf("recovery: %v / %v", next, err)
 	}
-	if err := fresh.RecordJobChange(ctx, char.ID); err != nil {
+	if err := fresh.RecordJobChange(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fresh.RotateWeeklyJobChangeRanking(ctx); err != nil {
@@ -186,7 +186,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(active) != 1 || active[0].CharacterID != char.ID || active[0].Score != 1 {
+	if len(active) != 1 || active[0].CharacterID != char.ID || active[0].Score != 0 {
 		t.Fatalf("replay consumed fresh writes: %+v", active)
 	}
 }
@@ -201,7 +201,7 @@ func TestWeeklyRotation_ConcurrentReconciliationConservesCounters_RealDB(t *test
 	}
 	now := weeklyIntegrationClock()
 	setWeeklyRotationDue(t, repo, now)
-	if err := repo.IncrementJobChangeCount(ctx, char.ID); err != nil {
+	if err := repo.IncrementJobChangeCount(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	cfg := testutil.GetStressConfig()
@@ -213,7 +213,7 @@ func TestWeeklyRotation_ConcurrentReconciliationConservesCounters_RealDB(t *test
 		}
 	}
 	res := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
-		if err := services[worker].RecordJobChange(ctx, char.ID); err != nil {
+		if err := services[worker].RecordJobChange(ctx, char.ID, "job-01"); err != nil {
 			return err
 		}
 		_, err := services[worker].RotateWeeklyJobChangeRanking(ctx)
@@ -234,15 +234,17 @@ func TestWeeklyRotation_ConcurrentReconciliationConservesCounters_RealDB(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	var counted int64
+	// Each week's row leaves its first change uncounted (job_change.cgi add_week_ranking_job_change).
+	var counted, weeks int64
 	for _, entries := range [][]ranking.CharacterRankingEntry{frozen, active} {
 		for _, entry := range entries {
 			if entry.CharacterID == char.ID {
 				counted += entry.Score
+				weeks++
 			}
 		}
 	}
-	if want := int64(1 + cfg.Workers*cfg.OpsPerWorker); counted != want {
+	if want := int64(1+cfg.Workers*cfg.OpsPerWorker) - weeks; counted != want {
 		t.Fatalf("counted %d job changes, want %d", counted, want)
 	}
 	due, err := repo.GetWeeklyRotationDue(ctx)
