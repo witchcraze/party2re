@@ -3,6 +3,7 @@ package player_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -108,5 +109,76 @@ func TestPlayerRegistration_ConcurrentStress_MariaDB(t *testing.T) {
  JOIN character_depots d ON d.character_id = c.id
  JOIN character_activity a ON a.character_id = c.id WHERE a.is_baseline = FALSE`).Scan(&complete); err != nil || complete != allowedSlots {
 		t.Fatalf("complete registrations = %d, want %d, err=%v", complete, allowedSlots, err)
+	}
+}
+
+func TestPlayerRegistration_SystemPrincipalExcludedFromLimit_MariaDB(t *testing.T) {
+	db, playerRepo := registrationIsolatedDB(t)
+
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, `INSERT INTO players (id, password_hash, created_at) VALUES ('system', 'system_hash', UTC_TIMESTAMP(6))`); err != nil {
+		t.Fatalf("seed system principal: %v", err)
+	}
+
+	count, err := playerRepo.CountActive(ctx)
+	if err != nil {
+		t.Fatalf("CountActive() failed: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("CountActive() with seeded system principal = %d, want 0", count)
+	}
+
+	txProvider := database.NewTransactionProvider(db)
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chars, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := player.NewService(
+		playerRepo,
+		&nopSessionRepo{},
+		player.WithTransactionProvider(txProvider),
+		player.WithMaxPlayers(1),
+		player.WithCharacterService(chars),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	opts := corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}
+	first, err := svc.Register(ctx, "alpha", "firstpass123456", opts)
+	if err != nil {
+		t.Fatalf("first registration failed with maxPlayers=1: %v", err)
+	}
+
+	count, err = playerRepo.CountActive(ctx)
+	if err != nil {
+		t.Fatalf("CountActive() after first registration failed: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("CountActive() after first registration = %d, want 1", count)
+	}
+
+	if _, err := svc.Register(ctx, "beta", "secondpass12345", opts); !errors.Is(err, coreplayer.ErrRegistrationLimitReached) {
+		t.Fatalf("second registration err = %v, want %v", err, coreplayer.ErrRegistrationLimitReached)
+	}
+
+	// Banning the first player frees the single slot without affecting the system principal.
+	banAt := time.Now().UTC().Truncate(time.Microsecond)
+	if err := playerRepo.UpdateBannedAt(ctx, first.ID, &banAt); err != nil {
+		t.Fatalf("UpdateBannedAt() failed: %v", err)
+	}
+	if _, err := svc.Register(ctx, "beta", "secondpass12345", opts); err != nil {
+		t.Fatalf("registration after banning first player failed: %v", err)
+	}
+	if _, err := svc.Register(ctx, "gamma", "thirdpass123456", opts); !errors.Is(err, coreplayer.ErrRegistrationLimitReached) {
+		t.Fatalf("third registration err = %v, want %v", err, coreplayer.ErrRegistrationLimitReached)
+	}
+
+	if _, err := playerRepo.FindByID(ctx, "system"); err != nil {
+		t.Fatalf("expected system principal to remain preserved: %v", err)
 	}
 }
