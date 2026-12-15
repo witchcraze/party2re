@@ -709,6 +709,13 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 		want         string
 	}{
 		{
+			name:         "challenge_unprotected",
+			action:       "challenge_start",
+			params:       `{"name":"SoloTrial","stage_id":"0","speed":3,"command_id":"k5"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SoloTrial", StageName: "試練の塔", Speed: 3},
+			want:         "＠チャレンジ>SoloTrial＠冒険場所>試練の塔＠参加人数>1人＠さくさく",
+		},
+		{
 			name:         "adventure_unprotected",
 			action:       "adventure_start",
 			params:       `{"name":"SoloParty","stage_id":"stage-00","speed":3,"command_id":"k1"}`,
@@ -764,6 +771,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 			)
 			h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 				WithNormalRuns(runs),
+				WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: runs}),
 				WithDungeon(dungeonQuotaStub{runs}),
 				WithParty(&partyLobbyStub{}),
 				WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),

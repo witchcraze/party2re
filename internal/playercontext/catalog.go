@@ -123,6 +123,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "run_spectate", Label: "けんがく", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	{
 		ID:             "challenge_start",
+		LegacyVerb:     "チャレンジ",
 		Label:          "チャレンジに挑戦する",
 		Category:       "adventure",
 		OperationID:    "executeCharacterAction",
