@@ -4,8 +4,7 @@
 > The inventory below preserves the reconstruction record at that revision, including
 > its then-open work and checklist. It is not maintained for subsequent Issue/PR
 > completions and is not a current coverage or parity certification.
-> See [open Issues](https://github.com/witchcraze/party2re/issues) for remaining work,
-> and [known differences](documentation-audit.md) for unresolved findings.
+> See [open Issues](https://github.com/witchcraze/party2re/issues) for remaining work and unresolved findings.
 
 > Temporary Version 1 reconstruction document.
 >

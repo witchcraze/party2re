@@ -12,7 +12,6 @@ During Version 1.0 reconstruction, the original Party2 project defines game beha
 | [`migration/feature-inventory.md`](migration/feature-inventory.md) | Frozen reconstruction snapshot at its stated date/revision | Historical evidence; consult open Issues for current gaps |
 | GitHub Issues, labels and milestones | Current gaps, limitations and planned work | Open ticket state and native dependencies |
 | GitHub PRs and Git history | Detailed change history | Merged PRs and commits |
-| [`migration/documentation-audit.md`](migration/documentation-audit.md) | Known differences and unresolved reconstruction findings | Linked specifications, legacy evidence and current source |
 | [`assets/`](assets/) | Original placeholder provenance and visual guidelines | Files and asset planning issues |
 | [`api/base.json`](api/base.json), [`api/paths/`](api/paths/) | Current transport specification sources | Registered routes and `make openapi-check` |
 | [`.arch/`](../.arch/) | Partial source navigation and transaction coordinates | Referenced symbols plus manual semantic review |

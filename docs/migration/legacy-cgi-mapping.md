@@ -2,7 +2,7 @@
 
 This catalog maps selected legacy CGI clusters to Go domains, transport sources, and design documents. Paths in the Legacy Script column are relative to the original Party2 root. It is a navigation inventory, not an exhaustive CGI coverage or behavioral-parity certificate.
 
-It is structured into **7 Domain Clusters (CL-01 to CL-07)** for navigation. CL-02 has five individually selectable audit units, **CL-02A to CL-02E**, scoped by actions and state transitions rather than whole CGI files. Closed remediation issues are history, not evidence that every behavior is equivalent; see [the documentation audit](documentation-audit.md).
+It is structured into **7 Domain Clusters (CL-01 to CL-07)** for navigation. CL-02 has five individually selectable audit units, **CL-02A to CL-02E**, scoped by actions and state transitions rather than whole CGI files. Closed remediation issues are history, not evidence that every behavior is equivalent.
 
 ---
 
