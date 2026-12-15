@@ -327,7 +327,9 @@ func TestGuildCommands(t *testing.T) {
 			f.outcome = tc.outcome
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			got := tavernResult[GuildResult](t, raw)
-			if status != 200 || !slices.Equal(f.calls, []string{tc.call}) || got.Message != tc.message || got.Outcome != tc.outcome {
+			// guild.cgi color/message append to the actor's row; no NPC speaks.
+			actorOnly := tc.action == "guild_color" || tc.action == "guild_message"
+			if status != 200 || !slices.Equal(f.calls, []string{tc.call}) || got.Message != tc.message || got.Outcome != tc.outcome || (got.NPCName == "") != actorOnly {
 				t.Fatalf("%d %v %+v", status, f.calls, got)
 			}
 			place := cmp.Or(map[string]placelog.Place{"join_guild": association}[tc.destination], room)

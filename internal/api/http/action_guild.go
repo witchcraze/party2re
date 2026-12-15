@@ -230,7 +230,9 @@ func WithGuild(g GuildService) Option {
 				// The change is the actor's own row; there is no NPC reply (guild.cgi color $com .=).
 				color := strings.TrimSpace(p.Color)
 				message := "ギルドカラーを" + strings.ToUpper(color) + "に変更しました"
-				return room(gd, message, commandEcho{target: color, outcome: message}), nil
+				result := room(gd, message, commandEcho{target: color, outcome: message})
+				result.NPCName = ""
+				return result, nil
 			})
 		})
 		guildCommand(h, "guild_message", func(ctx context.Context, _, actor string, p guildMessageRequest) (GuildResult, error) {
@@ -239,7 +241,10 @@ func WithGuild(g GuildService) Option {
 					return GuildResult{}, err
 				}
 				message := "ギルドメッセージを変更しました"
-				return room(gd, message, commandEcho{target: strings.TrimSpace(p.Message), outcome: message}), nil
+				// The change is the actor's own row; there is no NPC reply (guild.cgi message $com .=).
+				result := room(gd, message, commandEcho{target: strings.TrimSpace(p.Message), outcome: message})
+				result.NPCName = ""
+				return result, nil
 			})
 		})
 		guildCommand(h, "guild_assign", func(ctx context.Context, _, actor string, p guildAssignRequest) (GuildResult, error) {
