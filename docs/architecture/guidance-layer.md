@@ -25,7 +25,7 @@ meal reservations. There is no `internal/delivery` package. Adventure resolves
 immediately and delegates battle settlement rather than scheduling a claim.
 The versioned client context/action Gateway is registered; its contract is defined in [client-agent-api.md](client-agent-api.md).
 
-## Selection and existing inventory
+## Selection and index layout
 
 The mandatory [guidance rules](../../.agents/rules/07-guidance-layer.md) select
 modules by transaction depth, deterministic locks, shared/P2P state, and
@@ -35,32 +35,13 @@ Tier 1 modules (`tavern`, `guild`, `shop`, `blacksmith`, `adventure`,
 (Tier 2) get an index on demand when modified. Neither tier waives that
 selection rule. These tiers are documentation priorities, not SQL lock ranks.
 
-| Existing module index | Navigation purpose |
-|---|---|
-| [adventure](../../.arch/modules/adventure.json) | Crawl reward settlement and history persistence in a single transaction boundary |
-| [alchemy](../../.arch/modules/alchemy.json) | Synthesis and item storage |
-| [blackmarket](../../.arch/modules/blackmarket.json) | Dual-source consumption and rare points |
-| [blacksmith](../../.arch/modules/blacksmith.json) | Crystal seals and weapon storage |
-| [casino](../../.arch/modules/casino.json) | SQL wagers/wins and staged Valkey room publication under room coordination |
-| [depot](../../.arch/modules/depot.json) | Character/storage sales and ascending-character direct transfers |
-| [dungeon](../../.arch/modules/dungeon.json) | Run-ID settlement claim, in-run defeat credit receipts, character rewards and conditional live-run cleanup |
-| [fleamarket](../../.arch/modules/fleamarket.json) | Shared listing then characters and depot |
-| [gemstore](../../.arch/modules/gemstore.json) | Gem box and dual-source item operations |
-| [guild](../../.arch/modules/guild.json) | Membership and GP; no donation leveling |
-| [monster](../../.arch/modules/monster.json) | Ranch and P2P monster gift |
-| [plantation](../../.arch/modules/plantation.json) | Cultivation and depot delivery |
-| [runhost](../../.arch/modules/runhost.json) | Run lock, sorted roster locks and one command transaction for every room library |
-| [shop](../../.arch/modules/shop.json) | Character, inventory, and conditional depot delivery |
-| [store](../../.arch/modules/store.json) | Shared sale then ascending characters and depot |
-| [tavern](../../.arch/modules/tavern.json) | Meal, raffle tickets, status, and reservation |
+Current module indices live in [`.arch/modules/`](../../.arch/modules/).
 
 ## Shared-table reverse indices
 
-- [characters](../../.arch/shared_tables/characters.json)
-- [inventory_items](../../.arch/shared_tables/inventory_items.json)
-- [guilds](../../.arch/shared_tables/guilds.json)
+Shared-table reverse indices live in [`.arch/shared_tables/`](../../.arch/shared_tables/).
 
-Bank savings are covered by the characters index and [bank design](../design/bank.md); its redundant single-row module index was removed.
+Bank savings are covered by the `characters` index and [bank design](../design/bank.md); its redundant single-row module index was removed.
 
 These are partial caller inventories. Search the source for additional callers
 before changing a shared repository or table. A write to an already locked row
