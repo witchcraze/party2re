@@ -66,14 +66,14 @@ graph TD
 - [`admin.md`](admin.md) — Account bans and planned IP registration denial.
 
 ### 1. Account, Identity & Character Foundation
-- [`player-and-character.md`](player-and-character.md) — Account authentication, character identity, registration limits (999), wallet (999,999G), fatigue, naming hall, gender changes, and profile/image departures.
+- [`player-and-character.md`](player-and-character.md) — Account authentication, character identity, registration capacity, wallet bounds, fatigue, naming hall, gender changes, and profile/image departures.
 - [PAT authentication](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication) — token lifecycle and dual authentication.
 - [`player-deletion.md`](player-deletion.md) — Account deletion, asset cleanup, and maintenance lifecycle.
 - [`notifications.md`](notifications.md) — Global news (`news.cgi`) joining-news transaction boundary and trajectory separation.
 
 ### 2. Character Progression, Jobs & Skills
 - [`progression.md`](progression.md) — Level-up orb scope, Job-49 growth-bound pitfall, delayed OverLevel cap behavior, and rebirth elimination.
-- [`jobs-and-skills.md`](jobs-and-skills.md) — Job catalog, Level 20 job changes, job mastery, and skill activation mechanics.
+- [`jobs-and-skills.md`](jobs-and-skills.md) — Job catalog, job changes, job mastery, and skill activation mechanics.
 - [`items-and-equipment.md`](items-and-equipment.md) — Quest-entry item exceptions, hand-field mapping, and non-legacy equipment metadata.
 - [`god.md`](god.md) — Heaven and Underworld wish decisions and legacy pitfalls.
 
@@ -82,23 +82,23 @@ graph TD
 - [`adventure.md`](adventure.md) — Operation-driven normal runs, stage admission, treasure rooms, EX continuation and adventure records.
 - [`dungeon.md`](dungeon.md) — 2D grid tile matrix exploration, hazard traps, `@ちず` scouting jobs, and escape portals.
 - [`challenge.md`](challenge.md) — Treasure, the stage record as legacy `$win`, and individual exit.
-- [`boss.md`](boss.md) — 6-player king1–10 / 4-player king99 sealing battles, eligibility, Dejon banishment, and victory celebration crowds.
-- [`pvp.md`](pvp.md) — Colosseum real-time 2..8 player Bet & Split arena, 9 team colors, and multi-round combat resolution.
-- [`gvg.md`](gvg.md) — Guild vs Guild 2..8 player live matches, GP prize pools, target wins, and 7-tier championship medals.
+- [`boss.md`](boss.md) — King sealing battles, eligibility, Dejon banishment, and victory celebration crowds.
+- [`pvp.md`](pvp.md) — Colosseum real-time Bet & Split arena, team colors, and multi-round combat resolution.
+- [`gvg.md`](gvg.md) — Guild vs Guild live matches, GP prize pools, target wins, and championship medals.
 - [`replay.md`](replay.md) — Adventure scene capture, personal archive copies and who may read them.
 
 ### 4. Commerce, Storage & Economy
-- [`depot.md`](depot.md) — Central storage hub (up to 500 slots), tiered expansion, direct item delivery, dual-source consumption, and player `おくる` (also offered at the Auction venue).
+- [`depot.md`](depot.md) — Central storage hub, tiered expansion, direct item delivery, dual-source consumption, and player `おくる` (also offered at the Auction venue).
 - [`shops.md`](shops.md) — Helper quest exclusion pitfalls, batch repetition, synthesis probability equivalence, and Secret Shop rules.
-- [`store.md`](store.md) — Player boutique real-estate (50,000G in towns 1–4, 90-day cycle), 50 wallpapers, 15 furnitures, and depot barter/gold sales.
-- [`fleamarket.md`](fleamarket.md) — Player-to-player free market stalls (server-wide 120 listing ceiling, direct depot transfer).
-- [`bank.md`](bank.md) — Gold savings deposits and withdrawals with 999,999G wallet clamp.
+- [`store.md`](store.md) — Player boutique real-estate, decoration options, lease cycle, and depot barter/gold sales.
+- [`fleamarket.md`](fleamarket.md) — Player-to-player free market stalls, server-wide listing ceiling, and direct depot transfer.
+- [`bank.md`](bank.md) — Gold savings deposits, withdrawals, and wallet clamp behavior.
 - [`black-market.md`](black-market.md) — Oracle-only Black Market access and legacy departures.
 - [`gemstore.md`](gemstore.md) — Gem box capacity, sales tiers, synthesis and appraisal departures from legacy.
 - [`medal.md`](medal.md) — Medal castle: Small Medal exchange and clean-room names.
 
 ### 5. Living, Towns & Crafting
-- [`home.md`](home.md) — Private town estate construction (towns 1–4), companion phrase training, player mailbox (independent deletion), and free sleep recovery (`sleep.cgi`).
+- [`home.md`](home.md) — Private town estate construction, companion phrase training, player mailbox, and free sleep recovery (`sleep.cgi`).
 - [`tavern.md`](tavern.md) — Adventurer's Tavern clean-room naming.
 - [`alchemy.md`](alchemy.md) — Voluntary `home_sleep` completion timing, entry delivery, `comp_alc` award decision, and recipe-book odds pitfall.
 - [`blacksmith.md`](blacksmith.md) — Seal replacement/eligibility findings, `#2060` naming decision, and dedicated storage cleanup rules.
@@ -107,12 +107,12 @@ graph TD
 - [`altar-of-rebirth.md`](altar-of-rebirth.md) — Orb offering source, phoenix awakening and otherworld travel item wishes.
 
 ### 6. Social, Community & Gambling
-- [`guild.md`](guild.md) — Guild founding, dynamic GP, custom roles, hex colors, broadcast callouts, and 20-day inactivity auto-disbandment.
-- [`exile.md`](exile.md) — Player-run exile petitions (50+ job changes, 10-vote verdicts with 1-hour or 5-day sleep), reproduced with the original's quirks.
+- [`guild.md`](guild.md) — Guild founding, dynamic GP, custom roles, hex colors, broadcast callouts, and inactivity auto-disbandment.
+- [`exile.md`](exile.md) — Player-run exile petitions, eligibility, and vote verdicts, reproduced with the original's quirks.
 - [`eventplaza.md`](eventplaza.md) — How the plaza count attracts the traveling merchant, and the crowd after a king sealing.
-- [`casino.md`](casino.md) — Multi-player room lobby (2..8 players), Indian Poker, High & Low, Doppelganger, solo 3-reel slot machine, and 18 authentic prizes routed to depot.
+- [`casino.md`](casino.md) — Multi-player room lobby, Indian Poker, High & Low, Doppelganger, solo slot machine, and depot prize routing.
 - [`lottery.md`](lottery.md) — Takarakuji prize-lineup and winner-selection departures from legacy.
 - [`photo-contest.md`](photo-contest.md) — contest lifecycle rationale, prize decisions, and screenshot findings.
 - [`collection.md`](collection.md) — Illustrated monster encyclopedia and item discovery compendium with auto-record.
-- [`ranking.md`](ranking.md) — 9 competitive leaderboards (7 `ranking.cgi` boards, job popularity, weekly job changes) and 6 hall-of-fame categories with Valkey snapshot caching.
-- [`rescue-and-helper.md`](rescue-and-helper.md) — Emergency unstuck rescue with cooldown penalty, and 4-category helper quest board.
+- [`ranking.md`](ranking.md) — Competitive leaderboards, hall-of-fame categories, and Valkey snapshot caching.
+- [`rescue-and-helper.md`](rescue-and-helper.md) — Emergency unstuck rescue with cooldown penalty, and helper quest board.
