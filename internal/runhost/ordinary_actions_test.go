@@ -17,7 +17,7 @@ func ordinaryTestOperation(t *testing.T, r *State, ctx OperationContext, cmd Com
 	if err != nil {
 		return nil, err
 	}
-	parsed, err := ops.parse(cmd)
+	parsed, err := ops.parseTyped(cmd)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func TestOrdinaryFormationUsesMemberScanAndSurvivesReload(t *testing.T) {
 	r.LastActions = map[string]time.Time{"e": now}
 	rng := &fixedRNG{value: .5}
 
-	result, err := applyOrdinaryTestAction(t, r, ctx, Command{ActorID: "d", Input: "＠まえ"}, rng)
+	result, err := applyOrdinaryTestAction(t, r, ctx, Command{ActorID: "d", Action: "front"}, rng)
 	if err != nil || !result.Accepted || !result.ResponseReached || r.Battle.SkillBans["unrelated"] != 1 {
 		t.Fatalf("formation did not reach the ordinary tail: %+v %v", result, err)
 	}
@@ -118,7 +118,11 @@ func TestOrdinarySurvivalUsesSharedHealingAndLateCost(t *testing.T) {
 			if !tc.encounter {
 				r.Actor("c").HP = 0
 			}
-			cmd := Command{ActorID: "a", Input: "＠サバイバル>Bob"}
+			action := "between-encounter-survival"
+			if tc.encounter {
+				action = "job-78-entry-3"
+			}
+			cmd := Command{ActorID: "a", Action: action, TargetID: "b"}
 			parsed, err := r.parseOperation(cmd, ctx, nil)
 			if err != nil || parsed.First.Cost != tc.pay || (parsed.First.EntryID == "job-78-entry-3") != tc.encounter {
 				t.Fatalf("survival binding: %+v %v", parsed, err)
@@ -153,30 +157,18 @@ func TestOrdinarySurvivalUsesSharedHealingAndLateCost(t *testing.T) {
 	}
 }
 
-func TestOrdinarySeparatorIsHiddenButRunsTheTail(t *testing.T) {
+func TestOrdinarySeparatorIsHiddenAndUnselectable(t *testing.T) {
 	r, ctx := operationFixture()
 	a := r.Actor("a")
-	a.Jobs.OldJobID, a.Jobs.OldSP, a.CMPNeedCharge = "job-01", 1, 3
+	a.Jobs.OldJobID, a.Jobs.OldSP = "job-01", 1
 	a.Custom = &corebattle.CustomLoadout{Name: "br", Gems: [3]string{"missing"}}
-	a.Temporary = corebattle.TemporaryDefense
-	cmd := Command{ActorID: "a", Input: "＠br"}
+	cmd := Command{ActorID: "a", Action: "br"}
 	choices, err := r.DiscoverOperations(cmd, ctx, nil)
 	if err != nil || slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "br" || c.Action == "custom" }) {
 		t.Fatalf("separator is visible: %+v %v", choices, err)
 	}
-	comment, err := r.parseOperation(Command{ActorID: "a", Input: "＠unknown"}, ctx, nil)
-	if err != nil || comment.Kind != OperationComment {
-		t.Fatalf("unknown command: %+v %v", comment, err)
-	}
-	result, err := applyOrdinaryTestAction(t, r, ctx, cmd, &fixedRNG{value: .5})
-	if err != nil || !result.Accepted || !result.NormalAction || !result.ResponseReached || r.Actor("a").Temporary != "" || r.Actor("a").CMPCharge != 1 {
-		t.Fatalf("separator did not reach the ordinary tail: %+v %v", result, err)
-	}
-	a = r.Actor("a")
-	a.Abilities = []string{"cursed"}
-	comment, err = r.parseOperation(cmd, ctx, nil)
-	if err != nil || comment.Kind != OperationComment {
-		t.Fatalf("unlisted separator: %+v %v", comment, err)
+	if _, err := r.parseOperation(cmd, ctx, nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("separator selectable: %v", err)
 	}
 }
 

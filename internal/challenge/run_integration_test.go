@@ -658,7 +658,7 @@ func TestRunReturnWingConsumedOutsideAdventure(t *testing.T) {
 		t.Fatalf("expected tool choice for held item-083, got %+v", obs.Choices)
 	}
 	f.clock.add(3 * time.Second)
-	cmd := runhost.Command{PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: runID, ID: id.New(), Version: f.run(t, runID).Version, Input: "＠どうぐ"}
+	cmd := runhost.Command{PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: runID, ID: id.New(), Version: f.run(t, runID).Version, Action: "tool"}
 	if _, err := f.svc.Command(ctx, cmd); err != nil {
 		t.Fatalf("use item-083 in challenge: %v", err)
 	}

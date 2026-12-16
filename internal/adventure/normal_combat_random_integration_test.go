@@ -329,14 +329,14 @@ func TestRunCombatTool151ConsumesHeldInstanceOnce(t *testing.T) {
 // Without MP the command is rejected and logs nothing.
 func TestRunCombatJobInspectionReachesRoomLog(t *testing.T) {
 	for _, tc := range []struct {
-		job, name string
-		self      bool
-		mp        int
-		kind      corebattle.NarrationKind
+		job, action string
+		self        bool
+		mp          int
+		kind        corebattle.NarrationKind
 	}{
-		{"job-16", "ライブラ", false, 2, corebattle.NarrateInspectStats},
-		{"job-78", "トレハンのかん", true, 0, corebattle.NarrateInspectCharacter},
-		{"job-16", "ライブラ", false, 1, ""},
+		{"job-16", "job-16-entry-1", false, 2, corebattle.NarrateInspectStats},
+		{"job-78", "job-78-entry-1", true, 0, corebattle.NarrateInspectCharacter},
+		{"job-16", "job-16-entry-1", false, 1, ""},
 	} {
 		f := randomFixture(t)
 		foe := encounterEnemy("foe", 900)
@@ -348,7 +348,7 @@ func TestRunCombatJobInspectionReachesRoomLog(t *testing.T) {
 		if tc.self {
 			target = cmd.ActorID
 		}
-		inspect := combatCommand(cmd, "inspect", "", "", "＠"+tc.name+">"+target)
+		inspect := combatCommand(cmd, "inspect", tc.action, target, "")
 		if tc.job == "job-16" && tc.mp < 2 {
 			rejected(t, f, inspect)
 			continue

@@ -247,7 +247,7 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 	if err != nil {
 		t.Fatalf("parse enemy reward search failed: %v", err)
 	}
-	boxCmd, err := r.parseOperation(Command{ActorID: "a", Input: "＠トレハンのかん>普通の宝箱A"}, opCtx, nil)
+	boxCmd, err := r.parseOperation(Command{ActorID: "a", Action: "job-78-entry-1", TargetID: "box-1"}, opCtx, nil)
 	if err != nil {
 		t.Fatalf("parse box valuation failed: %v", err)
 	}

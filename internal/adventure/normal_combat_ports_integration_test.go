@@ -1,9 +1,7 @@
 package adventure_test
 
 import (
-	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -104,7 +102,7 @@ func TestRunCombatArithmeticSelector(t *testing.T) {
 	t.Run("reflect", func(t *testing.T) {
 		f := combatFixture(t, 1)
 		cmd := room(t, f)
-		r := accepted(t, f, combatCommand(cmd, "reflect", "", "", "＠ＭＰ４ ＠×リフレク"))
+		r := accepted(t, f, combatCommand(cmd, "reflect", "job-72-divisor-4", "", "＠ＭＰ４ ＠×リフレク"))
 		if runActorByID(r, "foe").Temporary != corebattle.TemporaryReflectMagic || runActorByID(r, "other").Temporary != "" || runActorByID(r, cmd.ActorID).MP != 36 {
 			t.Fatalf("foe=%q other=%q mp=%d", runActorByID(r, "foe").Temporary, runActorByID(r, "other").Temporary, runActorByID(r, cmd.ActorID).MP)
 		}
@@ -112,7 +110,7 @@ func TestRunCombatArithmeticSelector(t *testing.T) {
 	t.Run("no match", func(t *testing.T) {
 		f := combatFixture(t, 1)
 		cmd := room(t, f)
-		r := accepted(t, f, combatCommand(cmd, "miss", "", "", "＠ＭＰ４ ＠×なし"))
+		r := accepted(t, f, combatCommand(cmd, "miss", "job-72-divisor-4", "", "＠ＭＰ４ ＠×なし"))
 		if runActorByID(r, "foe").Temporary != "" || runActorByID(r, cmd.ActorID).MP != 36 {
 			t.Fatalf("foe=%q mp=%d", runActorByID(r, "foe").Temporary, runActorByID(r, cmd.ActorID).MP)
 		}
@@ -120,7 +118,7 @@ func TestRunCombatArithmeticSelector(t *testing.T) {
 	t.Run("custom last match", func(t *testing.T) {
 		f := combatFixture(t, 1)
 		saveCustom(t, f, "×ぎじ", [3]string{"gem_atk_1", "", ""}, 6)
-		rejected(t, f, combatCommand(room(t, f), "custom", "", "", "＠ＭＰ４ ＠×ぎじ"))
+		rejected(t, f, combatCommand(room(t, f), "custom", "job-72-divisor-4", "", "＠ＭＰ４ ＠×ぎじ"))
 	})
 }
 
@@ -181,7 +179,7 @@ func TestRunCombatArithmeticDivisorReachesSameCommandResponse(t *testing.T) {
 	}, foe)
 	// 273 = int(260×(0.9+0.3×.5)) on every member with MP%4 == 0: the actor
 	// after its 14 MP cost (36) and the foe (8).
-	r := accepted(t, f, combatCommand(cmd, "reflect", "", "", "＠ＭＰ４ ＠×リフレク"))
+	r := accepted(t, f, combatCommand(cmd, "reflect", "job-72-divisor-4", "", "＠ＭＰ４ ＠×リフレク"))
 	if a, foe := runActorByID(r, cmd.ActorID), runActorByID(r, "foe"); a.MP != 36 || a.HP != 227 || foe.HP != 627 {
 		t.Fatalf("carried: actor hp=%d mp=%d foe hp=%d", a.HP, a.MP, foe.HP)
 	}
@@ -230,13 +228,13 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct {
-		name, input, custom string
-		strike              bool
-		logged              runhost.LoggedOperation
+		name, target, followUp, followTarget, custom string
+		strike                                       bool
+		logged                                       runhost.LoggedOperation
 	}{
-		{"continues", "＠インヴァイトダーク&gt;＠あんこく foe", "", true, continued},
-		{"other text", "＠インヴァイトダーク&gt;foe", "", false, runhost.LoggedOperation{First: runhost.LoggedStep{Name: field.Name, Target: foe}}},
-		{"custom name", "＠インヴァイトダーク&gt;＠あんこく foe", "＠あんこく", false, continued},
+		{"continues", "", "job-22-entry-0", "foe", "", true, continued},
+		{"other text", "foe", "", "", "", false, runhost.LoggedOperation{First: runhost.LoggedStep{Name: field.Name, Target: foe}}},
+		{"custom follow-up", "", "custom", "foe", "＠あんこく", false, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "＠あんこく", Target: foe}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := combatFixture(t, 1)
@@ -244,8 +242,16 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 				saveCustom(t, f, tc.custom, [3]string{"gem_atk_1", "", ""}, 6)
 			}
 			cmd := room(t, f)
+			if tc.custom != "" {
+				editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
+					a := runActorByID(r, cmd.ActorID)
+					a.CMP, a.MaxCMP = 6, 6
+				})
+			}
 			hp := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID).HP
-			r := accepted(t, f, combatCommand(cmd, "dark", "", "", tc.input))
+			dark := combatCommand(cmd, "dark", "job-22-entry-5", tc.target, "")
+			dark.FollowUpAction, dark.FollowUpTargetID = tc.followUp, tc.followTarget
+			r := accepted(t, f, dark)
 			a, foe, other := runActorByID(r, cmd.ActorID), runActorByID(r, "foe"), runActorByID(r, "other")
 			wantHP := hp
 			if tc.strike {
@@ -264,54 +270,30 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 	}
 	t.Run("unaffordable", func(t *testing.T) {
 		f := combatFixture(t, 1)
-		rejected(t, f, combatCommand(room(t, f), "dark", "", "", "＠インヴァイトダーク&gt;＠あんこくけん foe"))
+		dark := combatCommand(room(t, f), "dark", "job-22-entry-5", "", "")
+		dark.FollowUpAction, dark.FollowUpTargetID = "job-22-entry-4", "foe"
+		rejected(t, f, dark)
 	})
-	// Under 開悟 the double pattern also runs an additional submission and hands
-	// the continuation the second command's name as its target (_battle.cgi:563–575).
-	t.Run("typed follow-up with additional submission matches legacy text", func(t *testing.T) {
-		outcome := func(typed bool) string {
-			f := combatFixture(t, 1)
-			cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
-				a.Jobs = corebattle.BattleJobs{JobID: "job-22", SP: 140}
-				a.MP, a.MaxMP, a.ItemDefinitionIDs, a.Extended = 39, 39, []string{"item-240"}, corebattle.ExtendedAdditional
-				// Each fixture rolls its own character; pin the stats the operation reads.
-				a.Attack, a.Defense, a.Agility = 7, 6, 8
-				a.BaseStats = corebattle.BattleBaseStats{Attack: 7, Defense: 6, Agility: 8}
-			}, runEnemy("foe", 900), runEnemy("other", 900))
-			if typed {
-				cmd = combatCommand(cmd, "dark", "job-22-entry-5", "", "")
-				cmd.FollowUpAction, cmd.SecondAction = "job-22-entry-0", "defend"
-			} else {
-				cmd = combatCommand(cmd, "dark", "", "", "＠インヴァイトダーク&gt;＠あんこく ＠ぼうぎょ")
-			}
-			r := accepted(t, f, cmd)
-			logged(t, r, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく"}, Second: &runhost.LoggedStep{Name: "ぼうぎょ"}})
-			followThrough(t, r, "あんこく")
-			a := *runActorByID(r, cmd.ActorID)
-			a.ID, a.Name = "", ""
-			got, err := json.Marshal([]any{r.Battle.Fields, a, runActorByID(r, "foe").HP, runActorByID(r, "other").HP})
-			if err != nil {
-				t.Fatal(err)
-			}
-			return string(got)
-		}
-		if typed, legacy := outcome(true), outcome(false); typed != legacy || !strings.Contains(typed, "darkness") {
-			t.Fatalf("typed %s\nlegacy %s", typed, legacy)
-		}
-	})
-	t.Run("typed follow-up", func(t *testing.T) {
+	// Under 開悟 an additional submission runs after the darkness continuation
+	// and hands the continuation the second action's ID as its target (_battle.cgi:563–575).
+	t.Run("typed follow-up with additional submission", func(t *testing.T) {
 		f := combatFixture(t, 1)
-		cmd := room(t, f)
+		cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
+			a.Jobs = corebattle.BattleJobs{JobID: "job-22", SP: 140}
+			a.MP, a.MaxMP, a.ItemDefinitionIDs, a.Extended = 39, 39, []string{"item-240"}, corebattle.ExtendedAdditional
+			a.Attack, a.Defense, a.Agility = 7, 6, 8
+			a.BaseStats = corebattle.BattleBaseStats{Attack: 7, Defense: 6, Agility: 8}
+		}, runEnemy("foe", 900), runEnemy("other", 900))
 		hp := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID).HP
 		cmd = combatCommand(cmd, "dark", "job-22-entry-5", "", "")
-		cmd.FollowUpAction, cmd.FollowUpTargetID = "job-22-entry-0", "foe"
+		cmd.FollowUpAction, cmd.SecondAction = "job-22-entry-0", "defend"
 		r := accepted(t, f, cmd)
-		a, foe, other := runActorByID(r, cmd.ActorID), runActorByID(r, "foe"), runActorByID(r, "other")
-		if r.Battle.Fields.Current() != "darkness" || foe.HP >= 900 || other.HP != 900 || a.MP != 32 || a.HP != hp-hp/2 {
-			t.Fatalf("field=%q foe=%d other=%d actor hp=%d/%d mp=%d", r.Battle.Fields.Current(), foe.HP, other.HP, a.HP, hp, a.MP)
-		}
-		logged(t, r, continued)
+		logged(t, r, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく"}, Second: &runhost.LoggedStep{Name: "ぼうぎょ"}})
 		followThrough(t, r, "あんこく")
+		a := runActorByID(r, cmd.ActorID)
+		if r.Battle.Fields.Current() != "darkness" || a.MP != 32 || a.HP != hp-hp/2 || a.Temporary != "" || (runActorByID(r, "foe").HP == 900 && runActorByID(r, "other").HP == 900) {
+			t.Fatalf("field=%q a=%+v foe=%d other=%d", r.Battle.Fields.Current(), a, runActorByID(r, "foe").HP, runActorByID(r, "other").HP)
+		}
 	})
 }
 
@@ -338,7 +320,9 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 	t.Run("continues and expires next command", func(t *testing.T) {
 		f := combatFixture(t, 1)
 		cmd := darknessRoom(t, f, nil)
-		r := accepted(t, f, combatCommand(cmd, "dark", "", "", "＠インヴァイトダーク&gt;＠めいやく foe"))
+		dark := combatCommand(cmd, "dark", "job-22-entry-5", "", "")
+		dark.FollowUpAction, dark.FollowUpTargetID = "job-22-entry-1", "foe"
+		r := accepted(t, f, dark)
 		a := runActorByID(r, cmd.ActorID)
 		if op := r.Log[0].Operation; op.First.Target != nil || !reflect.DeepEqual(op.FollowUp, &runhost.LoggedStep{Name: "めいやく", Target: &runhost.LoggedName{Name: "foe", NPC: true}}) {
 			t.Fatalf("actor row = %+v", op)
@@ -356,11 +340,11 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 	})
 
 	for _, tc := range []struct {
-		name, input string
-		existing    bool
+		name, target, followUp, followTarget string
+		existing                             bool
 	}{
-		{"field only", "＠インヴァイトダーク&gt;foe", false},
-		{"existing darkness", "＠インヴァイトダーク&gt;＠めいやく foe", true},
+		{"field only", "foe", "", "", false},
+		{"existing darkness", "", "job-22-entry-1", "foe", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := combatFixture(t, 1)
@@ -369,7 +353,9 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 					r.Battle.Fields = corebattle.LifetimeFields{Temporary: "darkness", Turns: 3}
 				}
 			})
-			r := accepted(t, f, combatCommand(cmd, "dark", "", "", tc.input))
+			dark := combatCommand(cmd, "dark", "job-22-entry-5", tc.target, "")
+			dark.FollowUpAction, dark.FollowUpTargetID = tc.followUp, tc.followTarget
+			r := accepted(t, f, dark)
 			a := runActorByID(r, cmd.ActorID)
 			if r.Battle.Fields.Current() != "darkness" || a.HP != 500 || a.MP != 32 || !r.LastActions["foe"].Equal(f.clock.Now()) {
 				t.Fatalf("%s: field=%q hp=%d mp=%d foeLast=%v", tc.name, r.Battle.Fields.Current(), a.HP, a.MP, r.LastActions["foe"])
@@ -400,7 +386,9 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 			r.LastActions[leader.ID] = f.clock.Now()
 		})
 		f.clock.add(3 * time.Second)
-		r := accepted(t, f, combatCommand(cmd, "dark", "", "", "＠インヴァイトダーク&gt;＠めいやく foe"))
+		dark := combatCommand(cmd, "dark", "job-22-entry-5", "", "")
+		dark.FollowUpAction, dark.FollowUpTargetID = "job-22-entry-1", "foe"
+		r := accepted(t, f, dark)
 		p0, p1 := runActorByID(r, leader.ID), runActorByID(r, ally.ID)
 		if p0.HP != 250 || p1.HP != 500 || p1.Temporary != "" || !r.LastActions["foe"].Equal(f.clock.Now()) {
 			t.Fatalf("one hit defense: p0.HP=%d p1.HP=%d p1.Temporary=%q foeLast=%v", p0.HP, p1.HP, p1.Temporary, r.LastActions["foe"])
