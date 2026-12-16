@@ -40,7 +40,7 @@ func (s *LifetimeState) releaseCurse(f *CallbackContext, rng random.Generator) e
 func (s *LifetimeState) absorbingPharaoh(c TargetContext) *LifetimeActor {
 	if hasAbility(s.actor(c.ActorID).Abilities, "specter") {
 		for _, id := range c.PartyIDs {
-			if a := s.actor(id); id != c.ActorID && a.HP > 0 && hasAbility(a.Abilities, "pharaoh") {
+			if a := s.actor(id); id != c.ActorID && hasAbility(a.Abilities, "pharaoh") {
 				return a
 			}
 		}

@@ -76,7 +76,6 @@ Paths are under `party2/lib/` unless prefixed `party2/`. This list keeps only be
 - **Request-lifetime `@enemys` (`_battle.cgi:486–493,935–938`, `_skill.cgi:894–900`):** `@enemys` keeps foes defeated during the request (so the last defeat can reach the late tail and job407 can use earlier-felled foes), and `mae`/front-back rebuilds include fallen opponents.
 - **Supplied NPC maxima & conditional stages (`_npc_action.cgi:611–613`, `party2/stage/26.cgi:16–28`, `vs_monster.cgi:141,151`):** Supplied NPC maxima survive initial stat rolls (current HP can start below MaxHP); stage26 checks room-marker files in spring→summer→autumn→winter order regardless of calendar date; despite its name, `createExBossField` also runs on ordinary stage24 floor 10.
 - **Duplicate NPC skill names (`_npc_action.cgi:182–224,313–322`):** Duplicate names retain their draw weight in `@npc_actions` while sharing the last eligible binding in `%npc_actions`.
-- **Pharaoh curse and specter tail (`_npc_action.cgi:116–137,471–491`):** Pending curse releases before incapacitation checks; specter absorption runs in the tail even after a skipped/incapacitated action.
 
 ### Entry-specific values, order and lifetime traps
 

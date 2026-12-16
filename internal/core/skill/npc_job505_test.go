@@ -147,10 +147,28 @@ func TestNPC505SpecterReloadAndAbsorption(t *testing.T) {
 		len(got.Defeats) != 1 || got.Defeats[0].TargetID != sp.ID {
 		t.Fatal(got, saved.Actors, err)
 	}
+	s.TakeNarration()
 	s.Actors[0].HP = 0
+	noDefeat := op
+	noDefeat.Defeat = nil
+	if _, err := ApplyNPCOperation(&s, noDefeat, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusSabaku || s.Actors[4].HP != 9 {
+		t.Fatal(err, s.Actors)
+	}
 	got, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
-	if err != nil || !got.NormalAction || s.Actors[4].HP != 9 || s.Actors[3].HP >= 1847 || s.HasNarration(battle.NarrateSpecterAbsorbed) {
-		t.Fatal(got, s.Actors, err)
+	a = s.Actors[0]
+	facts := s.TakeNarration()
+	if err != nil || !got.NormalAction || s.Actors[3].HP >= 1847 || a.HP != 0 || a.Status != "" || a.Attack != 100 ||
+		s.Actors[4].HP != 0 || s.Actors[4].Attack != 270 || len(got.Defeats) != 1 || got.Defeats[0].TargetID != sp.ID ||
+		!slices.ContainsFunc(facts, func(n battle.Narration) bool {
+			return n.Kind == battle.NarrateSpecterAbsorbed && n.Actor == sp.ID && n.Target == a.ID
+		}) ||
+		!slices.ContainsFunc(facts, func(n battle.Narration) bool {
+			return n.Kind == battle.NarrateStatUp && n.Target == sp.ID && n.Stat == battle.StatAttack && n.Amount == 270
+		}) ||
+		!slices.ContainsFunc(facts, func(n battle.Narration) bool {
+			return n.Kind == battle.NarrateHealed && n.Target == sp.ID && n.Stat == battle.StatHP && n.Amount == 630
+		}) {
+		t.Fatal(got, s.Actors, facts, err)
 	}
 }
 
