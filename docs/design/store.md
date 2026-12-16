@@ -8,16 +8,7 @@ Player stores (`store.cgi`) are boutiques built in the four towns, listing Depot
 
 ## Town scenes and commands
 
-**Decision (2026-11-11):** the user asked that the client experience follow the original. As in `_town.cgi`, stores are found, built and entered inside the town where they stand: each of `town1`..`town4` is a scene under the town hub, and selecting a store (`scene_select`, `target_kind:store`) is legacy `はいる`. A store from another town, or an expired one, is unavailable. The selected store offers the owner or visitor action set of `store.cgi:33–64`.
-
-| Legacy action | Replacement |
-| --- | --- |
-| `_town.cgi` `みせ` | `store_build` (town scene) |
-| `_town.cgi` `はいる` | `scene_select` on a town scene; `いどう` back is `scene_back` |
-| `みる` | store scene observation (listings in `list_sort` order) |
-| `しゅっぴん`, owner `こうかん`, `もどす` | `store_list_gold`, `store_list_barter`, `store_withdraw` |
-| `かう`, visitor `こうかん` | `store_buy`, `store_trade` |
-| `かんばん`, `かべがみ`, `いんてりあ`, `なづける`, `かたづけ` | `store_rename`, `store_wallpaper`, `store_interior_add`, `store_interior_rename`, `store_interior_clean` |
+**Decision (2026-11-11):** the user asked that the client experience follow the original. As in `_town.cgi`, stores are found, built (`みせ`, `store_build`) and entered inside the town where they stand: each of `town1`..`town4` is a scene under the town hub, and selecting a store (`scene_select`, `target_kind:store`) is legacy `はいる`, `いどう` back is `scene_back`, and `みる` is the store scene observation. A store from another town, or an expired one, is unavailable. The selected store offers the owner or visitor action set of `store.cgi:33–64`, and visitors act only on that store's listings (`store.cgi:25`).
 
 Commands name explicit Depot instances, listings and interiors instead of legacy item names or listing numbers. Legacy `なづける` renames every interior with the given name, because its stop flag `$f_end` is never set (`store.cgi:696`), so renaming the selected interior also renames every interior sharing its current name.
 

@@ -7257,6 +7257,10 @@
                 "params": {
                   "type": "object",
                   "properties": {
+                    "store_id": {
+                      "type": "string",
+                      "description": "The selected store; the scene binds it, and a listing of another store is rejected."
+                    },
                     "sale_id": {
                       "type": "string",
                       "description": "Gold listing from the observed store sales. Funds and self-purchase stay service-owned."
@@ -7264,6 +7268,7 @@
                   },
                   "additionalProperties": false,
                   "required": [
+                    "store_id",
                     "sale_id"
                   ]
                 }
@@ -7292,6 +7297,10 @@
                 "params": {
                   "type": "object",
                   "properties": {
+                    "store_id": {
+                      "type": "string",
+                      "description": "The selected store; the scene binds it, and a listing of another store is rejected."
+                    },
                     "sale_id": {
                       "type": "string",
                       "description": "Barter listing from the observed store sales."
@@ -7303,6 +7312,7 @@
                   },
                   "additionalProperties": false,
                   "required": [
+                    "store_id",
                     "sale_id",
                     "item_id"
                   ]

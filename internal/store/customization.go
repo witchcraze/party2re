@@ -171,16 +171,17 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 
 // RenameInterior renames the selected interior and every other interior that
 // shares its current name: legacy nazukeru never sets its stop flag $f_end
-// (store.cgi:696), so it renames all matches.
-func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) error {
+// (store.cgi:696), so it renames all matches. It returns the former name.
+func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) (string, error) {
 	cleanName = validation.StripLegacyText(cleanName)
 	if err := ValidateInteriorName(cleanName); err != nil {
-		return err
+		return "", err
 	}
 
 	now := s.nowFunc().UTC()
+	var oldName string
 
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
 		}
@@ -201,7 +202,7 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 		if i < 0 {
 			return ErrInteriorNotFound
 		}
-		oldName := interiors[i].Name
+		oldName = interiors[i].Name
 		for _, in := range interiors {
 			if in.Name == oldName {
 				if err := s.repo.UpdateInteriorName(txCtx, in.ID, cleanName); err != nil {
@@ -211,6 +212,10 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	return oldName, nil
 }
 
 // CleanInteriors clears all furniture from the store.

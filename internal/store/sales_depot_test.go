@@ -112,7 +112,7 @@ func TestBuyItem_WithUninitializedBuyerDepot(t *testing.T) {
 	}
 
 	// Buyer purchases item
-	if err := f.svc.BuyItem(ctx, "c_buyer", sale.ID); err != nil {
+	if _, err := f.svc.BuyItem(ctx, "c_buyer", sale.StoreID, sale.ID); err != nil {
 		t.Fatalf("BuyItem failed on uninitialized buyer depot: %v", err)
 	}
 
@@ -153,7 +153,7 @@ func TestCancelSale_WithUninitializedDepot(t *testing.T) {
 	delete(f.depotRepo.depots, "c_seller")
 
 	// Withdraw listing should succeed and re-create depot under lock
-	if err := f.svc.WithdrawListing(ctx, "c_seller", sale.ID); err != nil {
+	if _, err := f.svc.WithdrawListing(ctx, "c_seller", sale.ID); err != nil {
 		t.Fatalf("WithdrawListing failed on missing seller depot: %v", err)
 	}
 
@@ -206,7 +206,7 @@ func TestTradeItem_WithUninitializedDepot(t *testing.T) {
 	}
 
 	// Customer with uninitialized depot tries to trade
-	err = f.svc.TradeItem(ctx, "c_buyer", sale.ID, "customer-item-inst")
+	_, err = f.svc.TradeItem(ctx, "c_buyer", sale.StoreID, sale.ID, "customer-item-inst")
 	if err != store.ErrTradeItemMissing {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
 	}
