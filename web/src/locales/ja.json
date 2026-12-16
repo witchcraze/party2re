@@ -164,5 +164,14 @@
   "destination.join_guild": "ギルド",
   "destination.guild": "所属ギルド",
   "param.amount": "金額",
-  "play.unavailable": "選択した対象は利用できません"
+  "play.unavailable": "選択した対象は利用できません",
+  "play.collect": "送金を受け取る",
+  "play.depotCount": "倉庫：{count}/{capacity}個",
+  "error.SHOP_INSUFFICIENT_FUNDS": "お金が足りません",
+  "error.SHOP_ITEM_NOT_FOUND": "その品物は売っていません",
+  "error.SHOP_ITEM_NOT_IN_HAND": "この店は手に持っている品物しか買い取りません",
+  "error.SHOP_ITEM_UNAVAILABLE": "お手伝いの依頼中はその品物を買えません",
+  "error.DEPOT_FULL": "預かり所がいっぱいです",
+  "error.DEPOT_ITEM_NOT_FOUND": "その品物は預けられていません",
+  "error.DEPOT_HAND_CONFLICT": "持っている品物と入れ替えられません"
 }

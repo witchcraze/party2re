@@ -47,6 +47,18 @@ export async function call<T>(request: () => Promise<{ data?: T; error?: unknown
   }
 }
 
+export type Scene = Schemas["SceneSnapshot"];
+type Named<K, L> = Extract<Scene, { kind: K; location_id: L }>;
+// A kind's variant with location_id: string covers every location no variant names.
+type Unnamed<K> = Scene extends infer S ? (S extends { kind: K; location_id: infer I } ? (string extends I ? S : never) : never) : never;
+/** The published scene variant for a kind and location. */
+export type SceneAt<K extends Scene["kind"], L extends string> = [Named<K, L>] extends [never] ? Unnamed<K> : Named<K, L>;
+
+/** Narrows a scene to its published variant, so its data is typed. */
+export function sceneAt<K extends Scene["kind"], L extends string>(scene: Scene, kind: K, locations: readonly L[]): scene is SceneAt<K, L> {
+  return scene.kind === kind && (locations as readonly string[]).includes(scene.location_id);
+}
+
 export type ActionParams = Schemas["GatewayActionParams"];
 export type ActionResults = Schemas["GatewayActionResults"];
 export type ActionSuccess<A extends keyof ActionResults> = Omit<Schemas["CharacterActionSuccess"], "action" | "result"> & {

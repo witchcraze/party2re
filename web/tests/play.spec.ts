@@ -251,6 +251,21 @@ test.describe("English", () => {
     expect(count(calls, contextKey)).toBe(4);
   });
 
+  test("the end of the action wait is read by GET and its commands appear", async ({ page }) => {
+    await page.clock.install();
+    const waiting = town({ character: { action_wait_ms: 4000 }, available_actions: [say] });
+    const ready = { ...plaza, character: { ...plaza.character, action_wait_ms: 0 } };
+    const calls = await play(page, waiting, { [contextKey]: { status: 200, json: ready } });
+    await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
+    await page.clock.fastForward(3000);
+    expect(count(calls, contextKey)).toBe(0);
+    await page.clock.fastForward(2000);
+    await expect(page.getByRole("group", { name: "Go to" }).getByRole("button")).toHaveText(["Bank", "Home"]);
+    await page.clock.fastForward(60_000);
+    expect(count(calls, contextKey)).toBe(1);
+    expect(commands(calls)).toHaveLength(0);
+  });
+
   test("controls fit a narrow screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await play(page, town({ ...plaza, scene: { ...plaza.scene, place_log: [{ ...plaza.scene.place_log[0]!, text: "W".repeat(300) }] } }));
@@ -273,5 +288,142 @@ test.describe("Japanese", () => {
     await expect(page.getByRole("group", { name: "施設を選ぶ" }).getByRole("button")).toHaveText(["銀行", "自宅"]);
     await expect(page.locator("#status-list dt").first()).toHaveText("職業");
     await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで [1-3] 秒$/);
+  });
+});
+
+test.describe("Shops and Depot", () => {
+  test.use({ locale: "en-US" });
+
+  type Schemas = import("../src/api/schema.gen").components["schemas"];
+  const shopType = { shop_type: { type: "string", const: "weapon" } };
+  const purchase = offer("shop_purchase", "店でアイテム購入", { ...shopType, item_definition_id: { type: "string" } }, ["shop_type", "item_definition_id"], { shop_type: "weapon" });
+  const sell = offer("shop_sell", "店にアイテム売却", { ...shopType, item_instance_id: { type: "string" } }, ["shop_type", "item_instance_id"], { shop_type: "weapon" });
+  const deposit = offer("depot_deposit", "預かり所にアイテムを預ける", { item_id: { type: "string" } }, ["item_id"]);
+  const withdraw = offer("depot_withdraw", "預かり所からアイテムを引き出す", { item_id: { type: "string" } });
+  const club = { instance_id: "w-1", definition_id: "weapon-02", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 };
+  const herb = { instance_id: "i-1", definition_id: "item-001", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 3 };
+
+  function product(id: string, name: string, price: number, purchasable = true): Schemas["ShopProduct"] {
+    const params = { item_definition_id: id };
+    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable: purchasable };
+  }
+
+  function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120): Context {
+    const data: Schemas["ShopCatalogSceneData"] = {
+      parent: "town",
+      title: "武器屋",
+      shop_type: "weapon",
+      npc: { shop_type: "weapon", npc_name: "@武器屋" },
+      quantity: { minimum: 1, maximum: 9999 },
+      items,
+      page: { mode: "offset", offset: 0, limit: 20, next: null },
+      sale_offer: held.weapon ? { item_instance_id: held.weapon.instance_id, item_definition_id: held.weapon.definition_id, name: held.weapon.name, payout: 25 } : null,
+    };
+    return town({
+      character: { gold, held: { weapon: null, armor: null, item: null, ...held } },
+      scene: { location_id: "shop_weapon", kind: "facility", title: "武器屋", data },
+      available_actions: [purchase, sell, back],
+    });
+  }
+
+  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = []): Context {
+    const data: Schemas["DepotSceneData"] = {
+      parent: "town",
+      character_id: "char-1",
+      capacity: 5,
+      ex_depot: 0,
+      item_count: items.length,
+      items,
+      page: { mode: "offset", offset: 0, limit: 20, next: null },
+      next_expansion_cost: 200000,
+      pending_remittances: pending,
+    };
+    return town({
+      character: { held: { weapon: null, armor: null, item: null, ...held } },
+      scene: { location_id: "depot", kind: "facility", title: "預かり所", data },
+      available_actions: [deposit, withdraw, back],
+    });
+  }
+
+  const reply = (action: string, context: Context | null, status = 200, code?: string): Reply => ({
+    status,
+    json: code
+      ? { success: false, error: { code, message: "x" }, context, ...(context ? {} : { context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } }) }
+      : { success: true, action, result: {}, context, ...(context ? {} : { context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } }) },
+  });
+  const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
+
+  test("a listed product is bought into the empty hand and the shop then offers to buy it back", async ({ page }) => {
+    const before = shop([product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100, false)]);
+    const after = shop([product("weapon-02", "こんぼう", 50)], { weapon: club }, 70);
+    const calls = await play(page, before, { [actionKey]: [reply("shop_purchase", after), reply("shop_sell", before)] });
+    await expect(page.locator("#scene-title")).toHaveText("Weapon Shop");
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G"]); // a helper-requested product is not listed
+    await expect(page.getByRole("group", { name: "Sell" })).toHaveCount(0); // nothing in the shop's hand
+    await expect(page.locator("#actions input")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "こんぼう 50G" }).click();
+    await expect(page.locator("#status-list dd").nth(3)).toHaveText("70G");
+    await expect(page.locator("#status-list dd").nth(7)).toHaveText("こんぼう");
+    await page.getByRole("group", { name: "Sell" }).getByRole("button", { name: "こんぼう 25G" }).click();
+    await expect(page.locator("#status-list dd").nth(7)).toHaveText("None");
+    expect(commands(calls)).toEqual([
+      { action: "shop_purchase", params: { item_definition_id: "weapon-02", shop_type: "weapon" } },
+      { action: "shop_sell", params: { item_instance_id: "w-1", shop_type: "weapon" } },
+    ]);
+  });
+
+  test("a stale offer or missing gold keeps the rejection and charges once", async ({ page }) => {
+    const stale = shop([product("weapon-02", "こんぼう", 50)]);
+    const restocked = shop([product("weapon-04", "てつのやり", 80)]);
+    const calls = await play(page, stale, {
+      [actionKey]: [reply("shop_purchase", restocked, 404, "SHOP_ITEM_NOT_FOUND"), reply("shop_purchase", null, 400, "SHOP_INSUFFICIENT_FUNDS")],
+      [contextKey]: [{ status: 500, json: { error: "x" } }],
+    });
+    await page.getByRole("button", { name: "こんぼう 50G" }).click();
+    await expect(page.locator("#play-status")).toHaveText("That item is not sold here.");
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["てつのやり 80G"]);
+    // A rejection whose refresh failed is read by GET; the failed read keeps the rejection and the last scene.
+    await page.getByRole("button", { name: "てつのやり 80G" }).click();
+    await expect(page.locator("#play-status")).toContainText("You do not have enough gold.");
+    await expect(page.locator("#play-status")).toContainText("Could not load the game state.");
+    await expect(page.getByRole("button", { name: "てつのやり 80G" })).toBeEnabled();
+    expect(commands(calls)).toHaveLength(2);
+    expect(count(calls, contextKey)).toBe(1);
+  });
+
+  test("a carried item is stored and retrieved by its ID", async ({ page }) => {
+    const stored = { id: "w-1", definition_id: "weapon-02", name: "こんぼう", quantity: 1, enhancement_level: 0 };
+    const calls = await play(page, depot([], { weapon: club, item: herb }), {
+      [actionKey]: [reply("depot_deposit", depot([stored], { item: herb })), reply("depot_withdraw", depot([], { weapon: club, item: herb }))],
+    });
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5");
+    await expect(page.getByRole("group", { name: "Deposit" }).getByRole("button")).toHaveText(["こんぼう", "やくそう ×3"]);
+    await expect(page.getByRole("group", { name: "Withdraw" })).toHaveCount(0); // nothing stored
+    await expect(page.locator("#actions input")).toHaveCount(0);
+
+    await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
+    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5");
+    await expect(page.locator("#status-list dd").nth(7)).toHaveText("None");
+    await page.getByRole("group", { name: "Withdraw" }).getByRole("button", { name: "こんぼう" }).click();
+    await expect(page.locator("#status-list dd").nth(7)).toHaveText("こんぼう");
+    expect(commands(calls)).toEqual([
+      { action: "depot_deposit", params: { item_id: "w-1" } },
+      { action: "depot_withdraw", params: { item_id: "w-1" } },
+    ]);
+  });
+
+  test("a full Depot keeps the rejection, and held gold is collected without an item", async ({ page }) => {
+    const full = depot([1, 2, 3, 4, 5].map((n) => ({ id: `s-${n}`, definition_id: "item-001", name: "やくそう", quantity: 1, enhancement_level: 0 })), { weapon: club }, [{ amount: 300, source: "depot_transfer", sender_name: "Ann" }]);
+    const calls = await play(page, full, { [actionKey]: [reply("depot_deposit", full, 400, "DEPOT_FULL"), reply("depot_withdraw", full)] });
+    await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
+    await expect(page.locator("#play-status")).toHaveText("The Depot is full.");
+    await settled(page);
+    await page.getByRole("button", { name: "Collect held gold" }).click();
+    await expect(page.locator("#play-status")).toBeEmpty();
+    expect(commands(calls)).toEqual([
+      { action: "depot_deposit", params: { item_id: "w-1" } },
+      { action: "depot_withdraw", params: {} },
+    ]);
   });
 });

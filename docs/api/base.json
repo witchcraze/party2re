@@ -14999,6 +14999,10 @@
             "type": "string",
             "maxLength": 128
           },
+          "name": {
+            "type": "string",
+            "description": "Catalog name, or the definition ID when the catalog has none."
+          },
           "quantity": {
             "type": "integer",
             "minimum": 1
@@ -15011,6 +15015,7 @@
         "required": [
           "id",
           "definition_id",
+          "name",
           "quantity",
           "enhancement_level"
         ],

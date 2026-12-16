@@ -130,10 +130,22 @@ dd {
   margin: 0.5rem 0;
 }
 
-#actions [role="group"] {
+#actions [role="group"],
+#actions fieldset {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+#actions fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#actions p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 #actions form {
