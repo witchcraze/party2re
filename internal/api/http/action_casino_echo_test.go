@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ import (
 // lobby and keep the wait (lib/system.cgi:637-676).
 func TestCasinoLobbyCommandsEcho(t *testing.T) {
 	actor := func(text string) placelog.Entry {
-		return placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Text: text}
+		return placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#00ff00", Text: text}
 	}
 	bunny := func(text string) placelog.Entry {
 		return placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "@バニー", Color: npcColor, Text: text}
@@ -34,7 +35,7 @@ func TestCasinoLobbyCommandsEcho(t *testing.T) {
 			[]placelog.Entry{actor("＠インディアン>poker＠レート10＠参加人数>4人＠さくさく")}},
 		{"highlow", "casino_room_create", `{"name":"hl","game_type":"highlow","speed":28,"max_players":3,"rate":5,"allow_spectators":true}`,
 			[]placelog.Entry{actor("＠ハイロウ>hl＠レート5＠参加人数>3人＠じっくり")}},
-		{"join drops the password", "casino_room_join", `{"room_id":"room","password":"secret"}`, []placelog.Entry{actor("＠さんか>room")}},
+		{"join drops the password", "casino_room_join", `{"room_id":"room","password":"secret"}`, []placelog.Entry{actor("＠さんか>poker-room")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log, run := casinoEchoRouter(t)
@@ -45,7 +46,7 @@ func TestCasinoLobbyCommandsEcho(t *testing.T) {
 			}
 			for i, want := range tc.want {
 				got := log.rows[len(log.rows)-1-i]
-				got.OccurredAt, got.Color = want.OccurredAt, want.Color
+				got.OccurredAt = want.OccurredAt
 				want.Text = strings.ReplaceAll(want.Text, "{item}", prize.ItemName)
 				if got != want {
 					t.Fatalf("row %d = %+v, want %+v", i, got, want)
@@ -80,14 +81,22 @@ func TestCasinoLobbyPrivateOutcomesAppendNothing(t *testing.T) {
 	}
 }
 
-// casinoEchoRouter is the lobby with room "room", a place log and the legacy action wait.
+// casinoEchoRouter is the lobby with room "room" (named poker-room), a place log and the legacy action wait.
 func casinoEchoRouter(t *testing.T) (*fakePlaceLog, func(action, params string) (int, map[string]json.RawMessage)) {
 	t.Helper()
 	f := newCasinoSceneFixture(t)
 	var waits timer.Service = timertest.NewMemoryService()
 	f.waits = &waits
 	f.room("room", casino.GameTypeIndian, false)
-	f.char.Name = "Hero"
+	room, err := f.rooms.GetRoom(context.Background(), "room")
+	if err != nil {
+		t.Fatal(err)
+	}
+	room.Name = "poker-room" // distinct from the ID, which rows must not show
+	if err := f.rooms.UpdateRoom(context.Background(), *room); err != nil {
+		t.Fatal(err)
+	}
+	f.char.Name, f.char.Color = "Hero", "#00ff00"
 	f.reads.CasinoService = &casinoCounter{CasinoService: f.service, spin: casino.SpinResult{Reels: [3]casino.SlotSymbol{casino.SymbolCherry, casino.SymbolNote, casino.SymbolSeven}}} // exchanges and slots need the economy
 	log := &fakePlaceLog{}
 	router := f.router(WithPlaceLog(log))
