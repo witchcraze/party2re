@@ -17,10 +17,12 @@ or URLs: reloading signs out, and ending play drops the revealed token. Follow t
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
 
-Use owned context for the status header.
-The quest scene already supplies creatable stages. Starting an Adventure
-opens a [run](#normal-run-commands-and-recovery) whose operations produce
-the results. Keep the last known outcome during [recovery](#outcome-responses).
+Owned context drives the status header, scene, log and controls. The browser
+offers only the context's commands, builds their inputs from `params_schema`,
+sends `params_template` unchanged and adds no availability rules of its own.
+It follows the [outcome table](#outcome-responses) and
+[unfinished-work](#invariants) reads by GET, and never wakes a character
+automatically.
 
 ---
 

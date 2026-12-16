@@ -2,6 +2,7 @@ import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
 import { playerText, type PresenceState } from "./presence";
+import { closePlay, initPlay, openPlay, renderPlay } from "./play";
 import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
 
 type Character = components["schemas"]["CharacterResponse"];
@@ -38,8 +39,12 @@ function show(next: View, ...keys: string[]): void {
     if (next.kind !== "login") byId<HTMLFormElement>("login-form").reset();
     if (next.kind !== "register") byId<HTMLFormElement>("register-form").reset();
   }
-  if (next.kind === "playing") openTokens();
-  else closeTokens(); // leaving play drops any revealed token secret
+  if (next.kind === "playing") {
+    openTokens();
+    openPlay(next.character.id, next.context);
+  } else closeTokens(); // leaving play drops any revealed token secret
+  // A pending logout keeps the newest observation in case the logout fails.
+  if (next.kind !== "playing" && next.kind !== "busy") closePlay();
   render();
 }
 
@@ -121,6 +126,7 @@ export function initAccount(onRender: () => void, onSignedOut: () => Promise<voi
   render = onRender;
   refreshPresence = onSignedOut;
   initTokens(() => render(), () => signOut("account.sessionEnded"));
+  initPlay(() => render(), () => signOut("account.sessionEnded"));
   byId<HTMLFormElement>("login-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget as HTMLFormElement);
@@ -178,6 +184,7 @@ export function renderAccount(language: Language, presence: PresenceState): void
   }
   if (view.kind === "playing") {
     byId("playing-name").replaceChildren(playerText(view.character.name));
+    renderPlay(language);
     renderTokens(language);
   }
 }

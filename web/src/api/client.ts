@@ -26,8 +26,8 @@ function errorCode(body: unknown): string | undefined {
   return typeof code === "string" ? code : errorCode(error);
 }
 
-/** A failed request names a dictionary key; status is absent when no response arrived. */
-export type Failure = { ok: false; key: string; status?: number };
+/** A failed request names a dictionary key; status and body are absent when no response arrived. */
+export type Failure = { ok: false; key: string; status?: number; body?: unknown };
 
 /** A 5xx other than maintenance, or no response at all, leaves a mutation's outcome unknown. */
 export function outcomeUnknown(failure: Failure): boolean {
@@ -41,7 +41,7 @@ export async function call<T>(request: () => Promise<{ data?: T; error?: unknown
     if (response.ok) return { ok: true, data: data as T };
     // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
     const code = errorCode(error);
-    return { ok: false, key: code ? `error.${code}` : `error.http.${response.status}`, status: response.status };
+    return { ok: false, key: code ? `error.${code}` : `error.http.${response.status}`, status: response.status, body: error };
   } catch (err) {
     return { ok: false, key: err instanceof TypeError ? "error.network" : "error.unknown" };
   }

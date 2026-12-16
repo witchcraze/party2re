@@ -1,0 +1,277 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+import { count, login, signedIn, stubApi, town, type Context, type Handlers, type Reply } from "./support";
+
+type Action = Context["available_actions"][number];
+
+function offer(action: string, label: string, properties: Record<string, unknown> = {}, required: string[] = [], template?: Record<string, unknown>): Action {
+  return {
+    action,
+    label,
+    category: "navigation",
+    style: "secondary",
+    required_params: required,
+    params_schema: { type: "object", additionalProperties: false, properties, required },
+    ...(template && { params_template: template }),
+  };
+}
+
+const enter = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank", "home"] } }, ["destination"]);
+const say = offer("place_say", "発言する", { text: { type: "string", minLength: 1 } }, ["text"]);
+const back = offer("scene_back", "戻る");
+const wake = offer("home_wake", "起きる");
+const rescue = offer("rescue_request", "救助", { reason: { type: "string" } }, ["reason"]);
+const markup = `<img src=x onerror="window.pwned=1">`;
+
+const plaza = town({
+  character: {
+    action_wait_ms: 3000,
+    held: {
+      weapon: { instance_id: "w", definition_id: "wea-1", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 },
+      armor: { instance_id: "a", definition_id: "arm-1", name: "ぬののふく", custom_name: "My<b>Coat</b>", enhancement_level: 0, quantity: 1 },
+      item: null,
+    },
+  },
+  scene: {
+    members: [
+      { kind: "npc", name: "@ガイド", color: "#ffff00", icon_url: "", aura_effect: 0 },
+      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
+    ],
+    place_log: [
+      { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: markup, color: "red;background:url(javascript:1)", text: markup, private: false },
+      { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ないしょ", color: "#ff0000", text: "こんにちは", private: true },
+    ],
+  },
+  available_actions: [enter, say],
+});
+
+const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon_url: "" }, data: {} }, available_actions: [back] });
+
+const actionKey = "POST /api/v1/characters/char-1/actions";
+const contextKey = "GET /api/v1/characters/char-1/context";
+const entered = (context: Context): Reply => ({ status: 200, json: { success: true, action: "presence_enter", result: {}, context } });
+const commands = (calls: Request[]) =>
+  calls
+    .filter((r) => r.url().endsWith("/actions"))
+    .map((r) => r.postDataJSON() as { action: string; params: unknown })
+    .filter((body) => body.action !== "presence_enter");
+
+/** Signs in and enters with the given observation; later replies follow it in order. */
+async function play(page: Page, context: Context, handlers: Handlers = {}): Promise<Request[]> {
+  const later = handlers[actionKey];
+  const calls = await stubApi(page, { ...signedIn, ...handlers, [actionKey]: [entered(context), ...(later ? [later].flat() : [])] });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  return calls;
+}
+
+test.describe("English", () => {
+  test.use({ locale: "en-US" });
+
+  test("shows the owned header, an inert log and the offered destinations", async ({ page }) => {
+    await play(page, plaza);
+    await expect(page.locator("#status-list dd")).toHaveText(["Mage Lv3", "7 / 11 ", "12 / 12 ", "120G", "18", "16", "9", "こんぼう", "My<b>Coat</b>", "None"]);
+    await expect(page.locator("#scene-title")).toHaveText("Plaza");
+    await expect(page.locator("#members li")).toHaveText(["@ガイド", markup]);
+    await expect(page.locator("#members li").first()).toHaveAttribute("style", "color: rgb(255, 255, 0);");
+    await expect(page.locator("#members li").nth(1)).not.toHaveAttribute("style");
+    await expect(page.locator("#members img")).toHaveCount(0);
+    await expect(page.locator("#timers li").first()).toHaveText(/^Next action in [1-3]s\.$/);
+
+    const log = page.locator("#place-log li");
+    await expect(log.nth(0).locator("bdi")).toHaveText([markup, markup]);
+    await expect(log.nth(0).locator("bdi").first()).not.toHaveAttribute("style");
+    await expect(log.nth(1)).toHaveClass("whisper");
+    await expect(page.locator("#place-log img")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+
+    const destinations = page.getByRole("group", { name: "Go to" });
+    await expect(destinations.getByRole("button")).toHaveText(["Bank", "Home"]);
+  });
+
+  test("a destination is entered by keyboard and the response's context replaces the scene", async ({ page }) => {
+    const calls = await play(page, plaza, { [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: bank } } });
+    const target = page.getByRole("button", { name: "Bank" });
+    for (let i = 0; i < 40 && !(await target.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#scene-title")).toHaveText("Bank");
+    await expect(page.locator("#scene-dialogue")).toHaveText("銀行員：いらっしゃい");
+    await expect(page.locator("#place-log-section")).toBeHidden();
+    expect(commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "bank" } }]);
+    expect(count(calls, contextKey)).toBe(0);
+  });
+
+  test("speech sends the typed text and keeps templates verbatim", async ({ page }) => {
+    const sleep = offer("home_sleep", "休む", { target_home_id: { type: "string", const: "char-1" } }, [], { target_home_id: "char-1" });
+    const calls = await play(page, town({ available_actions: [say, sleep] }), { [actionKey]: { status: 200, json: { success: true, action: "place_say", result: {}, context: town({ available_actions: [say, sleep] }) } } });
+    await page.getByLabel("Text").fill(markup);
+    await page.getByRole("button", { name: "Say" }).click();
+    await expect(page.getByLabel("Text")).toHaveValue("");
+    await page.getByRole("button", { name: "Rest" }).click();
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "place_say", params: { text: markup } },
+      { action: "home_sleep", params: { target_home_id: "char-1" } },
+    ]);
+  });
+
+  test("templated commands keep optional inputs unless their schema rules them out", async ({ page }) => {
+    const join = offer("party_join", "参加", { party_id: { type: "string", const: "p1" }, password: { type: "string" } }, ["party_id"], { party_id: "p1" });
+    const use = offer("home_item_use", "つかう", { instance_id: { type: "string" }, source: { type: "string", enum: ["inventory", "depot"] } }, ["instance_id"]);
+    const page2 = offer("scene_page", "ページを選ぶ", { destination: { type: "string", const: "town" }, offset: { type: "integer", const: 20 }, limit: { type: "integer", const: 20 }, cursor: { type: "string" } }, ["destination"], { destination: "town", offset: 20, limit: 20 });
+    page2.params_schema.oneOf = [{ not: { required: ["cursor"] }, required: ["offset"] }, { not: { required: ["offset"] }, required: ["cursor"] }];
+    const nowhere = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: [] } }, ["destination"]);
+    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家" }, available_actions: [join, use, page2, nowhere] });
+    const ok = (action: string): Reply => ({ status: 200, json: { success: true, action, result: {}, context: home } });
+    const calls = await play(page, home, { [actionKey]: [ok("party_join"), ok("party_join"), ok("home_item_use"), ok("scene_page")] });
+
+    await expect(page.locator("#scene-title")).toHaveText("ゆうしゃの家"); // a selected Home keeps its owner's title
+    await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
+    await expect(page.locator("#actions input[name=cursor]")).toHaveCount(0);
+    // A click disables the controls at once; enabled again means the response rebuilt the scene.
+    const submit = async (name: string) => {
+      await page.getByRole("button", { name }).click();
+      await expect(page.locator("#play-reload")).toBeEnabled();
+    };
+    await submit("参加");
+    await page.locator("#actions input[name=password]").fill("secret");
+    await submit("参加");
+    await expect(page.locator("#actions select[name=source]")).toHaveValue("");
+    await page.locator("#actions input[name=instance_id]").fill("item-1");
+    await submit("つかう");
+    await submit("Next page");
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "party_join", params: { party_id: "p1" } },
+      { action: "party_join", params: { party_id: "p1", password: "secret" } },
+      { action: "home_item_use", params: { instance_id: "item-1" } },
+      { action: "scene_page", params: { destination: "town", offset: 20, limit: 20 } },
+    ]);
+  });
+
+  test("a rejection shows its reason with the refreshed context", async ({ page }) => {
+    const calls = await play(page, plaza, {
+      [actionKey]: { status: 409, json: { success: false, error: { code: "ACTION_WAIT", message: "wait" }, context: plaza } },
+    });
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#play-status")).toHaveText("You cannot act yet.");
+    expect(count(calls, contextKey)).toBe(0);
+  });
+
+  test("an untranslated rejection falls back to the server's message, and a missing context is read by GET", async ({ page }) => {
+    const calls = await play(page, plaza, {
+      [actionKey]: { status: 400, json: { success: false, error: { code: "BANK_CLOSED", message: "The bank is closed." }, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } },
+      [contextKey]: { status: 200, json: bank },
+    });
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Bank");
+    await expect(page.locator("#play-status")).toHaveText("The bank is closed.");
+    expect(count(calls, contextKey)).toBe(1);
+  });
+
+  const unknown: [string, Reply][] = [
+    ["server error", { status: 500, json: { success: false, error: { code: "EXECUTION_FAILED", message: "x" } } }],
+    ["lost response", "abort"],
+  ];
+  for (const [name, reply] of unknown) {
+    test(`an unknown outcome (${name}) is checked by GET and never resent`, async ({ page }) => {
+      const calls = await play(page, plaza, { [actionKey]: reply, [contextKey]: [{ status: 500, json: { error: "x" } }, { status: 200, json: bank }] });
+      await page.getByRole("button", { name: "Bank" }).click();
+      await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");
+      await expect(page.locator("#play-status")).toContainText("Could not load the game state.");
+      await page.getByRole("button", { name: "Reload" }).click();
+      await expect(page.locator("#scene-title")).toHaveText("Bank");
+      expect(commands(calls)).toHaveLength(1);
+      expect(count(calls, contextKey)).toBe(2);
+    });
+  }
+
+  test("a success whose refresh failed is completed by GET only", async ({ page }) => {
+    const calls = await play(page, plaza, {
+      [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } },
+      [contextKey]: { status: 200, json: bank },
+    });
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Bank");
+    await expect(page.locator("#play-status")).toBeEmpty();
+    expect(commands(calls)).toHaveLength(1);
+  });
+
+  test("an unavailable selection offers only its safe choices", async ({ page }) => {
+    const unavailable = town({ scene: { kind: "selection_unavailable", location_id: "shop_weapon", title: "選択した対象は利用できません", dialogue: "戻って対象を選び直してください。", data: { parent: "town" } }, available_actions: [back] });
+    const calls = await play(page, unavailable, { [actionKey]: { status: 200, json: { success: true, action: "scene_back", result: {}, context: plaza } } });
+    await expect(page.locator("#scene-title")).toHaveText("The selected target is not available.");
+    await expect(page.locator("#actions button")).toHaveText(["Back"]);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Plaza");
+    expect(commands(calls)).toEqual([{ action: "scene_back", params: {} }]);
+  });
+
+  test("sleep keeps its timer, reads by GET at the deadline and wakes only on request", async ({ page }) => {
+    await page.clock.install();
+    const timer = { id: "sleep", action_type: "home_sleep", label: "睡眠", execute_at: "2026-12-16T00:00:00Z" };
+    const asleep = town({ character: { is_sleeping: true }, scene: { location_id: "sleep", kind: "activity", data: { activities: [] } }, ongoing_actions: [{ ...timer, remaining_seconds: 3, is_ready: false }], available_actions: [rescue] });
+    const due = { ...asleep, ongoing_actions: [{ ...timer, remaining_seconds: 0, is_ready: true }], available_actions: [wake, rescue] };
+    const calls = await play(page, asleep, {
+      [contextKey]: { status: 200, json: due },
+      [actionKey]: [
+        { status: 200, json: { success: true, action: "rescue_request", result: {}, context: asleep } },
+        { status: 200, json: { success: true, action: "home_wake", result: {}, context: plaza } },
+      ],
+    });
+    await expect(page.locator("#timers li").nth(1)).toHaveText("睡眠: 3s left.");
+    await page.getByLabel("Reason").fill("たすけて");
+    await page.getByRole("button", { name: "Call for rescue" }).click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "rescue_request", params: { reason: "たすけて" } }]);
+
+    await page.clock.fastForward(5000);
+    await expect(page.getByRole("button", { name: "Wake up" })).toBeVisible(); // the deadline's GET offers Wake
+    await expect(page.locator("#timers li").nth(1)).toHaveText("睡眠: time is up.");
+    expect(count(calls, contextKey)).toBe(1);
+    await page.clock.fastForward(120_000);
+    expect(count(calls, contextKey)).toBe(1); // ready sleep waits for the player, never an automatic wake
+    expect(commands(calls)).toHaveLength(1);
+
+    await page.getByRole("button", { name: "Wake up" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Plaza");
+    expect(commands(calls)[1]).toEqual({ action: "home_wake", params: {} });
+  });
+
+  test("overdue work stays visible and is re-read a bounded number of times", async ({ page }) => {
+    await page.clock.install();
+    const overdue = town({ ongoing_actions: [{ id: "job-1", action_type: "training", label: "修行", execute_at: "2026-12-16T00:00:00Z", remaining_seconds: 0, is_ready: true }] });
+    const calls = await play(page, overdue, { [contextKey]: { status: 200, json: overdue } });
+    await expect(page.locator("#timers li").nth(1)).toHaveText("修行: time is up.");
+    for (let i = 1; i <= 4; i++) {
+      await page.clock.fastForward(60_000);
+      await expect.poll(() => count(calls, contextKey)).toBe(i);
+      await expect(page.locator("#play-reload")).toBeEnabled(); // the next retry is scheduled once the response is handled
+    }
+    await page.clock.fastForward(600_000);
+    await expect(page.locator("#timers li").nth(1)).toHaveText("修行: time is up.");
+    expect(count(calls, contextKey)).toBe(4);
+  });
+
+  test("controls fit a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await play(page, town({ ...plaza, scene: { ...plaza.scene, place_log: [{ ...plaza.scene.place_log[0]!, text: "W".repeat(300) }] } }));
+    await expect(page.getByRole("button", { name: "Bank" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+});
+
+test.describe("Japanese", () => {
+  test.use({ locale: "ja-JP" });
+
+  test("controls, destinations and timers are in Japanese", async ({ page }) => {
+    await stubApi(page, { ...signedIn, [actionKey]: entered(plaza) });
+    await page.goto("/");
+    const form = page.locator("#login-form");
+    await form.getByLabel("プレイヤー").fill("ゆうしゃ");
+    await form.getByLabel("パスワード").fill("correct horse battery");
+    await page.getByRole("button", { name: "＠ログイン" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("交流広場");
+    await expect(page.getByRole("group", { name: "施設を選ぶ" }).getByRole("button")).toHaveText(["銀行", "自宅"]);
+    await expect(page.locator("#status-list dt").first()).toHaveText("職業");
+    await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで [1-3] 秒$/);
+  });
+});
