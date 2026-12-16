@@ -110,7 +110,7 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 			}
 		}
 		p.finishCurse(&projected)
-		if len(projected.EnemyIDs) > 0 && p.actor(a.ID).HP > 0 {
+		if len(projected.EnemyIDs) > 0 {
 			if _, _, _, err := p.prepareNPCResponse(&op.Field, &projected, prepare, rng); err != nil {
 				return NPCOperationResult{}, err
 			}
@@ -123,7 +123,7 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 		}
 	}
 	var result NPCOperationResult
-	if len(frame.EnemyIDs) > 0 && work.actor(a.ID).HP > 0 {
+	if len(frame.EnemyIDs) > 0 {
 		var err error
 		result, err = work.applyNPCResponse(&op.Field, &frame, prepare, rng)
 		if err != nil {
