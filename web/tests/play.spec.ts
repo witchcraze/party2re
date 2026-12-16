@@ -128,16 +128,18 @@ test.describe("English", () => {
     await expect(page.locator("#scene-title")).toHaveText("ゆうしゃの家"); // a selected Home keeps its owner's title
     await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
     await expect(page.locator("#actions input[name=cursor]")).toHaveCount(0);
-    await page.getByRole("button", { name: "参加" }).click();
-    await expect.poll(() => commands(calls)).toHaveLength(1);
+    // A click disables the controls at once; enabled again means the response rebuilt the scene.
+    const submit = async (name: string) => {
+      await page.getByRole("button", { name }).click();
+      await expect(page.locator("#play-reload")).toBeEnabled();
+    };
+    await submit("参加");
     await page.locator("#actions input[name=password]").fill("secret");
-    await page.getByRole("button", { name: "参加" }).click();
-    await expect.poll(() => commands(calls)).toHaveLength(2);
+    await submit("参加");
     await expect(page.locator("#actions select[name=source]")).toHaveValue("");
     await page.locator("#actions input[name=instance_id]").fill("item-1");
-    await page.getByRole("button", { name: "つかう" }).click();
-    await expect.poll(() => commands(calls)).toHaveLength(3);
-    await page.getByRole("button", { name: "Next page" }).click();
+    await submit("つかう");
+    await submit("Next page");
     await expect.poll(() => commands(calls)).toEqual([
       { action: "party_join", params: { party_id: "p1" } },
       { action: "party_join", params: { party_id: "p1", password: "secret" } },
@@ -242,6 +244,7 @@ test.describe("English", () => {
     for (let i = 1; i <= 4; i++) {
       await page.clock.fastForward(60_000);
       await expect.poll(() => count(calls, contextKey)).toBe(i);
+      await expect(page.locator("#play-reload")).toBeEnabled(); // the next retry is scheduled once the response is handled
     }
     await page.clock.fastForward(600_000);
     await expect(page.locator("#timers li").nth(1)).toHaveText("修行: time is up.");

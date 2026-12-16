@@ -249,7 +249,7 @@ function control(action: Action): HTMLElement | undefined {
   const required = new Set(action.params_schema.required);
   // A oneOf branch the template satisfies rules out the inputs it forbids, such as scene_page's cursor beside a templated offset.
   const branches = (action.params_schema.oneOf ?? []) as Branch[];
-  const excluded = new Set(branches.filter((b) => b.required?.every((name) => name in template)).flatMap((b) => b.not?.required ?? []));
+  const excluded = new Set(branches.filter((b) => b.required?.length && b.required.every((name) => name in template)).flatMap((b) => b.not?.required ?? []));
   const free = Object.keys(properties).filter((name) => !(name in template) && !("const" in properties[name]!) && !excluded.has(name));
   const only = free.length === 1 ? properties[free[0]!]! : undefined;
 
