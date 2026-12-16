@@ -346,6 +346,24 @@ test("a failed copy selects the token for a manual copy", async ({ page }) => {
   expect(await page.locator("#token-secret").evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, secret.length]);
 });
 
+test("a copy that finishes after the token is dismissed reports nothing", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { finishCopy?: () => void };
+    const writeText = () => new Promise<void>((_, reject) => (w.finishCopy = () => reject(new Error("denied"))));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+  });
+  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } } });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "agent");
+  await page.getByRole("button", { name: "Copy" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => (window as unknown as { finishCopy: () => void }).finishCopy());
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0))); // let the copy settle
+  await expect(page.locator("#token-status")).toHaveText("");
+  await expect(page.locator("#token-secret")).not.toBeFocused();
+});
+
 test("a lost creation response is recovered by listing, never by creating again", async ({ page }) => {
   const calls = await stubApi(page, {
     ...signedIn,

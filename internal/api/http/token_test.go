@@ -109,6 +109,20 @@ func TestTokenEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("POST /player/tokens - past expiration returns 400", func(t *testing.T) {
+		body := `{"name":"cli","expires_at":"2000-01-01T00:00:00Z"}`
+		req := httptest.NewRequest(http.MethodPost, "/player/tokens", bytes.NewBufferString(body))
+		req.Header.Set("Authorization", "Bearer valid-session")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"invalid_token_expiration"`) {
+			t.Fatalf("expected 400 invalid_token_expiration, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("POST /player/tokens - unauthorized returns 401", func(t *testing.T) {
 		body := `{"name":"cli"}`
 		req := httptest.NewRequest(http.MethodPost, "/player/tokens", bytes.NewBufferString(body))

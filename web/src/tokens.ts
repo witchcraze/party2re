@@ -64,15 +64,16 @@ async function revoke(id: string): Promise<void> {
 }
 
 async function copy(): Promise<void> {
-  if (!secret) return;
+  const target = secret;
+  if (!target) return;
   const current = epoch;
   let copied = true;
   try {
-    await navigator.clipboard.writeText(secret);
+    await navigator.clipboard.writeText(target);
   } catch {
     copied = false;
   }
-  if (current !== epoch) return;
+  if (current !== epoch || secret !== target) return; // the view closed or the reveal was dismissed meanwhile
   notice = [copied ? "tokens.copied" : "tokens.copyFailed"];
   render();
   if (!copied) byId<HTMLInputElement>("token-secret").select(); // ready for a manual copy
