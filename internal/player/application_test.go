@@ -1062,6 +1062,14 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected error for empty token name, got nil")
 		}
+		// REST callers strip legacy text at the service boundary (rule 06 §6).
+		if _, _, err := svc.CreateAPIToken(ctx, "p1", "\r\n", nil); !errors.Is(err, coreplayer.ErrInvalidAPITokenName) {
+			t.Fatalf("stripped-empty name: got %v, want ErrInvalidAPITokenName", err)
+		}
+		token, _, err := svc.CreateAPIToken(ctx, "p1", " agent\r\n1 ", nil)
+		if err != nil || token.Name != "agent1" {
+			t.Fatalf("stripped name: got %q, %v; want agent1", token.Name, err)
+		}
 	})
 
 	t.Run("CreateAPIToken repository save error", func(t *testing.T) {

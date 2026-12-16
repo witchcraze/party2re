@@ -29,6 +29,11 @@ function errorCode(body: unknown): string | undefined {
 /** A failed request names a dictionary key; status is absent when no response arrived. */
 export type Failure = { ok: false; key: string; status?: number };
 
+/** A 5xx other than maintenance, or no response at all, leaves a mutation's outcome unknown. */
+export function outcomeUnknown(failure: Failure): boolean {
+  return failure.status === undefined || (failure.status >= 500 && failure.key !== "error.MAINTENANCE_MODE");
+}
+
 /** Runs one request, turning every failure (including network errors and unreadable bodies) into a Failure. */
 export async function call<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure> {
   try {

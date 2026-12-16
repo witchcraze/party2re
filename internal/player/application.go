@@ -311,7 +311,7 @@ func (s *Service) CreateAPIToken(ctx context.Context, playerID string, name stri
 	if s.apiTokens == nil {
 		return coreplayer.APIToken{}, "", errors.New("api token repository not configured")
 	}
-	token, plaintext, err := coreplayer.NewAPIToken(playerID, name, expiresAt, s.now())
+	token, plaintext, err := coreplayer.NewAPIToken(playerID, validation.StripLegacyText(name), expiresAt, s.now())
 	if err != nil {
 		s.logger.Warn(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("reason", err.Error()))
 		return coreplayer.APIToken{}, "", err

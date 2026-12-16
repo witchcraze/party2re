@@ -1,7 +1,8 @@
-import { api, call, runAction, setSession, type Failure } from "./api/client";
+import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
 import { playerText, type PresenceState } from "./presence";
+import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
 
 type Character = components["schemas"]["CharacterResponse"];
 type Context = components["schemas"]["PlayerContextResponse"];
@@ -37,6 +38,8 @@ function show(next: View, ...keys: string[]): void {
     if (next.kind !== "login") byId<HTMLFormElement>("login-form").reset();
     if (next.kind !== "register") byId<HTMLFormElement>("register-form").reset();
   }
+  if (next.kind === "playing") openTokens();
+  else closeTokens(); // leaving play drops any revealed token secret
   render();
 }
 
@@ -45,11 +48,6 @@ function signOut(...keys: string[]): void {
   setSession(undefined);
   show({ kind: "login" }, ...keys);
   void refreshPresence();
-}
-
-/** A 5xx other than maintenance, or no response at all, leaves a mutation's outcome unknown. */
-function outcomeUnknown(failure: Failure): boolean {
-  return failure.status === undefined || (failure.status >= 500 && failure.key !== "error.MAINTENANCE_MODE");
 }
 
 /** A 401 after sign-in means the session ended; anything else resumes with a GET-only retry. */
@@ -122,6 +120,7 @@ async function register(form: HTMLFormElement): Promise<void> {
 export function initAccount(onRender: () => void, onSignedOut: () => Promise<void>): void {
   render = onRender;
   refreshPresence = onSignedOut;
+  initTokens(() => render(), () => signOut("account.sessionEnded"));
   byId<HTMLFormElement>("login-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget as HTMLFormElement);
@@ -177,5 +176,8 @@ export function renderAccount(language: Language, presence: PresenceState): void
       byId(`registered-${stat}`).textContent = String(stats[stat]);
     }
   }
-  if (view.kind === "playing") byId("playing-name").replaceChildren(playerText(view.character.name));
+  if (view.kind === "playing") {
+    byId("playing-name").replaceChildren(playerText(view.character.name));
+    renderTokens(language);
+  }
 }

@@ -75,6 +75,24 @@
         <h2 id="playing-heading" data-i18n="playing.heading"></h2>
         <p id="playing-name"></p>
         <button type="button" id="logout" data-i18n="playing.logout"></button>
+        <section id="tokens" aria-labelledby="tokens-heading">
+          <h3 id="tokens-heading" data-i18n="tokens.heading"></h3>
+          <p data-i18n="tokens.intro"></p>
+          <p id="token-status" role="status"></p>
+          <div id="token-created" hidden>
+            <label><span data-i18n="tokens.secret"></span><input id="token-secret" readonly autocomplete="off" spellcheck="false"></label>
+            <p data-i18n="tokens.once"></p>
+            <button type="button" id="token-copy" data-i18n="tokens.copy"></button>
+            <button type="button" id="token-done" data-i18n="tokens.done"></button>
+          </div>
+          <form id="token-form">
+            <label><span data-i18n="tokens.name"></span><input name="name" required maxlength="64" autocomplete="off"></label>
+            <button type="submit" id="token-create" data-i18n="tokens.create"></button>
+          </form>
+          <ul id="token-list"></ul>
+          <p id="token-empty" hidden data-i18n="tokens.empty"></p>
+          <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
+        </section>
       </section>
       <section id="online" aria-labelledby="online-heading">
         <h2 id="online-heading" data-i18n="online.heading"></h2>
