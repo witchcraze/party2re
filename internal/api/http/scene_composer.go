@@ -82,7 +82,7 @@ var facilities = func() map[string]facility {
 
 // FacilityIDs lists the registered facility destinations; the composition
 // root checks them against its scene definitions.
-func FacilityIDs() []string { //lint:ignore production-deadcode tracked in #3417
+func FacilityIDs() []string { //lint:ignore production-deadcode facility registry inspection seam for cross-package wiring test (cmd/party2)
 	ids := make([]string, 0, len(facilities))
 	for id := range facilities {
 		ids = append(ids, id)

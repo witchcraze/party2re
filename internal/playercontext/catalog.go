@@ -478,13 +478,6 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "presence_refresh", Label: "更新", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{}, WaitExempt: WaitReload, ActivityExempt: true, GlobalSupport: true},
 }, casinoCatalog...), exileCatalog...), continuationCatalog...)
 
-// AllActions returns a slice copy of the canonical default action catalog.
-func AllActions() []ActionDefinition { //lint:ignore production-deadcode tracked in #3417
-	actions := make([]ActionDefinition, len(DefaultCatalog))
-	copy(actions, DefaultCatalog)
-	return actions
-}
-
 // GetAction retrieves an ActionDefinition by its unique ID.
 func GetAction(id string) (ActionDefinition, bool) {
 	for _, act := range DefaultCatalog {

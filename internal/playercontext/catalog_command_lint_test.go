@@ -181,7 +181,7 @@ func TestCatalog_GatewayRetirementIndependent(t *testing.T) {
 			t.Fatalf("former REST operation %s still exists", id)
 		}
 	}
-	for _, act := range playercontext.AllActions() {
+	for _, act := range playercontext.DefaultCatalog {
 		if errs := verifyActionDrift(act, ops, spec); len(errs) != 0 {
 			t.Errorf("retirement broke %s: %v", act.ID, errs)
 		}

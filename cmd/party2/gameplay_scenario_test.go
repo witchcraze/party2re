@@ -294,7 +294,7 @@ func (a *scenarioApp) callWithHeaders(token, method, path, body string, headers 
 	if w.Code != wantStatus {
 		a.t.Fatalf("%s %s %s: want status %d, got %d: %s", method, path, body, wantStatus, w.Code, w.Body.String())
 	}
-	openapitest.AssertGatewayResponse(a.t, apihttp.OpenAPISpec(), r, w, body)
+	openapitest.AssertGatewayResponse(a.t, readOpenAPISpec(a.t), r, w, body)
 	if out != nil {
 		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
 			a.t.Fatalf("%s %s: %v: %s", method, path, err, w.Body.String())

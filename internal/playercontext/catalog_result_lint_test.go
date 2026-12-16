@@ -32,7 +32,7 @@ func verifyGatewayResults(spec *openAPISpec) []string {
 		}
 	}
 	gateway := make(map[string]bool)
-	for _, act := range playercontext.AllActions() {
+	for _, act := range playercontext.DefaultCatalog {
 		if act.OperationID != "executeCharacterAction" {
 			continue
 		}
