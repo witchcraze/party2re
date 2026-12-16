@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -13,6 +14,7 @@ import (
 type DepotSceneItem struct {
 	ID               string `json:"id"`
 	DefinitionID     string `json:"definition_id"`
+	Name             string `json:"name"`
 	Quantity         int    `json:"quantity"`
 	EnhancementLevel int    `json:"enhancement_level"`
 }
@@ -55,9 +57,17 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	start := min(n.Offset, len(dep.Items))
 	end := min(start+limit, len(dep.Items))
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		return nil, err
+	}
 	items := make([]DepotSceneItem, 0, end-start)
 	for _, it := range dep.Items[start:end] {
-		items = append(items, DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel})
+		name := it.DefinitionID // as the carried hands name an unknown definition
+		if def, err := catalog.FindByID(it.DefinitionID); err == nil {
+			name = def.Name
+		}
+		items = append(items, DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Name: name, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel})
 	}
 	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
 	if end < len(dep.Items) {

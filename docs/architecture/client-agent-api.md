@@ -20,8 +20,10 @@ for the public list, login notice and safe text and image rendering.
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
 sends `params_template` unchanged and adds no availability rules of its own.
-It follows the [outcome table](#outcome-responses) and
-[unfinished-work](#invariants) reads by GET, and never wakes a character
+Where the scene lists the eligible IDs, such as shop offers and Depot rows, a
+command is one choice per listed ID instead of a typed input. It follows the
+[outcome table](#outcome-responses), reads by GET when the action wait or
+[unfinished work](#invariants) comes due, and never wakes a character
 automatically.
 
 ---

@@ -1,4 +1,4 @@
-import { api, call, outcomeUnknown, type Failure } from "./api/client";
+import { api, call, outcomeUnknown, sceneAt, type Failure, type Scene } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
 import { characterItem, playerText } from "./presence";
@@ -41,11 +41,13 @@ function accept(next: Context): void {
   schedule();
 }
 
-/** Reads by GET at the next deadline, then retries overdue work a bounded number of times. Sleep waits for an explicit Wake. */
+/** Reads by GET at the next deadline or the action wait's end, then retries overdue work a bounded number of times. Sleep waits for an explicit Wake. */
 function schedule(): void {
   clearTimeout(poll);
   const work = context!.ongoing_actions;
   const delays = work.filter((a) => !a.is_ready).map((a) => a.remaining_seconds + 1);
+  // The action wait hides gated commands; its end is read like any deadline.
+  if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
   if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
   else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
   if (delays.length) poll = setTimeout(() => void (busy || reload()), Math.min(...delays) * 1000);
@@ -276,6 +278,46 @@ function control(action: Action): HTMLElement | undefined {
   return form;
 }
 
+const shops = ["shop_weapon", "shop_armor", "shop_item", "shop_accessory"] as const;
+
+/** One button per observed entry, as the original lists each item by name; the offered template still wins. */
+function choices(id: string, entries: [text: string, params: Record<string, unknown>][]): HTMLElement | undefined {
+  const action = context!.available_actions.find((a) => a.action === id);
+  if (!action || entries.length === 0) return undefined;
+  const group = element("fieldset");
+  group.append(element("legend", translate(language, `action.${id}`, action.label)));
+  group.append(...entries.map(([text, params]) => button(text, () => void execute(id, { ...params, ...action.params_template }))));
+  return group;
+}
+
+/** Shop and Depot commands bound to the scene's offers and stored items; their typed-input forms are replaced. */
+function boundControls(scene: Scene, held: Context["character"]["held"]): { nodes: (HTMLElement | undefined)[]; bound: string[] } {
+  const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
+  if (sceneAt(scene, "facility", shops) || sceneAt(scene, "subject", shops)) {
+    const offer = scene.data.sale_offer;
+    const sale = choices("shop_sell", offer ? [[`${offer.name} ${offer.payout}G`, { item_instance_id: offer.item_instance_id }]] : []);
+    if (!("items" in scene.data)) return { nodes: [sale], bound: ["shop_sell"] }; // a selected product's purchase is templated
+    const products = scene.data.items.filter((p) => p.purchasable);
+    return { nodes: [choices("shop_purchase", products.map((p) => [`${p.name} ${p.retail_price}G`, p.purchase_params])), sale], bound: ["shop_purchase", "shop_sell"] };
+  }
+  if (sceneAt(scene, "facility", ["depot"])) {
+    const { data } = scene;
+    const hands = (["weapon", "armor", "item"] as const).flatMap((hand) => held[hand] ?? []);
+    const stored: [string, Record<string, unknown>][] = data.items.map((item) => [named(item.name, item.quantity), { item_id: item.id }]);
+    // Held gold is collected before any item, as the original's ＠ひきだす does.
+    if (data.pending_remittances.length) stored.unshift([t(language, "play.collect"), {}]);
+    return {
+      nodes: [
+        element("p", t(language, "play.depotCount", { count: data.item_count, capacity: data.capacity })),
+        choices("depot_deposit", hands.map((h) => [named(h.custom_name || h.name, h.quantity), { item_id: h.instance_id }])),
+        choices("depot_withdraw", stored),
+      ],
+      bound: ["depot_deposit", "depot_withdraw"],
+    };
+  }
+  return { nodes: [], bound: [] };
+}
+
 function renderScene(scene: Context["scene"]): void {
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
@@ -287,8 +329,9 @@ function renderScene(scene: Context["scene"]): void {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), "：");
     dialogue.append(playerText(scene.dialogue));
   }
-  const controls = context!.available_actions.map(control).filter((node) => node !== undefined);
-  byId("actions").replaceChildren(...controls);
+  const { nodes, bound } = boundControls(scene, context!.character.held);
+  const controls = context!.available_actions.filter((a) => !bound.includes(a.action)).map(control);
+  byId("actions").replaceChildren(...[...nodes, ...controls].filter((node) => node !== undefined));
   byId("members").replaceChildren(...scene.members.map(memberItem));
   byId("place-log").replaceChildren(...scene.place_log.map(logEntry));
   byId("place-log-section").hidden = scene.place_log.length === 0;

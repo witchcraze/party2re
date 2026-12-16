@@ -1,5 +1,5 @@
 // Type probes for the generated Gateway bindings; checked by `npm run typecheck`, never executed.
-import { runAction, type ActionSuccess } from "../src/api/client";
+import { runAction, sceneAt, type ActionSuccess, type Scene } from "../src/api/client";
 import type { components } from "../src/api/schema.gen";
 import type en from "../src/locales/en.json";
 import type ja from "../src/locales/ja.json";
@@ -33,3 +33,30 @@ export async function probes(id: string): Promise<void> {
 // Every published destination has a name in both dictionaries.
 type Destination = components["schemas"]["SceneDestination"]["enter_params"]["destination"];
 export const destinationsNamed: `destination.${Destination}` extends keyof typeof en & keyof typeof ja ? true : never = true;
+
+// Scene data follows the published kind and location_id branches.
+export function sceneProbes(scene: Scene): void {
+  if (sceneAt(scene, "facility", ["bank"])) {
+    const bank: components["schemas"]["BankSceneData"] = scene.data;
+    // @ts-expect-error a location's data is not another's
+    const depot: components["schemas"]["DepotSceneData"] = scene.data;
+    void [bank, depot];
+  }
+  if (sceneAt(scene, "subject", ["quest"])) {
+    const quest: components["schemas"]["QuestSelectedSceneData"] = scene.data;
+    void quest;
+  }
+  // A kind-only branch covers locations no branch names.
+  if (sceneAt(scene, "activity", ["sleep"])) {
+    const activity: components["schemas"]["ActivitySceneData"] = scene.data;
+    void activity;
+  }
+  // A mix of named and unnamed locations keeps both variants.
+  if (sceneAt(scene, "activity", ["casino", "sleep"])) {
+    // @ts-expect-error the location may be sleep
+    const casino: "casino" = scene.location_id;
+    void casino;
+  }
+  // @ts-expect-error a facility location's data does not belong to its subject scene
+  if (sceneAt(scene, "subject", ["bank"])) void (scene.data satisfies components["schemas"]["BankSceneData"]);
+}

@@ -21,7 +21,10 @@ export const hero: Character = {
 };
 
 /** A town observation; tests override what they exercise. */
-export function town(overrides: { character?: Partial<Context["character"]>; scene?: Partial<Context["scene"]> } & Partial<Omit<Context, "character" | "scene">> = {}): Context {
+// Fixtures give only the scene data a test reads.
+type SceneOverrides = Omit<Partial<Context["scene"]>, "data"> & { data?: unknown };
+
+export function town(overrides: { character?: Partial<Context["character"]>; scene?: SceneOverrides } & Partial<Omit<Context, "character" | "scene">> = {}): Context {
   const { character, scene, ...rest } = overrides;
   return {
     character: {
@@ -59,7 +62,7 @@ export function town(overrides: { character?: Partial<Context["character"]>; sce
       place_log: [],
       members: [],
       ...scene,
-    },
+    } as Context["scene"],
     ongoing_actions: [],
     available_actions: [],
     ...rest,

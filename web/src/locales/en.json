@@ -177,5 +177,19 @@
   "destination.join_guild": "Guilds",
   "destination.guild": "My Guild",
   "param.amount": "Amount",
-  "play.unavailable": "The selected target is not available."
+  "play.unavailable": "The selected target is not available.",
+  "play.collect": "Collect held gold",
+  "play.depotCount": "Stored: {count} / {capacity}",
+  "action.shop_purchase": "Buy",
+  "action.shop_sell": "Sell",
+  "action.depot_deposit": "Deposit",
+  "action.depot_withdraw": "Withdraw",
+  "error.SHOP_INSUFFICIENT_FUNDS": "You do not have enough gold.",
+  "error.SHOP_ITEM_NOT_FOUND": "That item is not sold here.",
+  "error.SHOP_ITEM_NOT_IN_HAND": "This shop buys only the item in its hand.",
+  "error.SHOP_ITEM_UNAVAILABLE": "That item cannot be bought during a helper request.",
+  "error.DEPOT_FULL": "The Depot is full.",
+  "error.DEPOT_ITEM_NOT_FOUND": "That item is not stored.",
+  "error.DEPOT_HAND_CONFLICT": "The held item cannot be swapped.",
+  "error.SHOP_ITEM_NOT_OWNED": "You no longer have that item."
 }
