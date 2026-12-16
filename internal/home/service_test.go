@@ -426,14 +426,14 @@ func TestHomeService(t *testing.T) {
 	})
 
 	t.Run("set character color", func(t *testing.T) {
-		if err := service.SetCharacterColor(ctx, "char-1", "#123456"); err != nil {
+		if _, err := service.SetCharacterColor(ctx, "char-1", "#123456"); err != nil {
 			t.Fatalf("SetCharacterColor failed: %v", err)
 		}
 		if chars.chars["char-1"].Color != "#123456" {
 			t.Errorf("expected color #123456, got %s", chars.chars["char-1"].Color)
 		}
 
-		if err := service.SetCharacterColor(ctx, "char-1", "invalid"); err == nil {
+		if _, err := service.SetCharacterColor(ctx, "char-1", "invalid"); err == nil {
 			t.Errorf("expected error for invalid color")
 		}
 	})
@@ -590,8 +590,8 @@ func TestHomeService(t *testing.T) {
 
 		// Teach phrase
 		p1, err := service.TeachCompanionPhrase(ctx, "char-1", "クエッ！")
-		if err != nil {
-			t.Fatalf("TeachCompanionPhrase failed: %v", err)
+		if err != nil || p1.Resident != "ポチ" {
+			t.Fatalf("TeachCompanionPhrase = %+v, %v", p1, err)
 		}
 
 		// The owner's view lists the phrases.
@@ -607,9 +607,12 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Forget phrase
-		err = service.ForgetCompanionPhrase(ctx, p1.ID, "char-1")
-		if err != nil {
-			t.Fatalf("ForgetCompanionPhrase failed: %v", err)
+		forgotten, err := service.ForgetCompanionPhrase(ctx, p1.ID, "char-1")
+		if err != nil || forgotten.Phrase != "クエッ！" {
+			t.Fatalf("ForgetCompanionPhrase = %+v, %v", forgotten, err)
+		}
+		if _, err := service.ForgetCompanionPhrase(ctx, p1.ID, "char-1"); !errors.Is(err, ErrPhraseNotFound) {
+			t.Fatalf("forgetting twice: %v", err)
 		}
 
 		if view, _ = service.GetHomeView(ctx, "char-1", "char-1", "player-1"); len(view.Private.Phrases) != 0 {
@@ -657,7 +660,9 @@ func TestHomeService(t *testing.T) {
 		if cp.Phrase != expectedPhrase {
 			t.Errorf("expected decode_pt/NFC normalized phrase %q, got %q", expectedPhrase, cp.Phrase)
 		}
-		_ = service.ForgetCompanionPhrase(ctx, cp.ID, "char-1")
+		if _, err := service.ForgetCompanionPhrase(ctx, cp.ID, "char-1"); err != nil {
+			t.Fatalf("cleanup: %v", err)
+		}
 	})
 
 	t.Run("Heaven Wish companion support in home view, talking, teaching", func(t *testing.T) {

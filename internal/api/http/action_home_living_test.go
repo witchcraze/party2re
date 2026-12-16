@@ -16,18 +16,21 @@ func (f *homeSceneFixture) record(call string) error {
 	f.living = append(f.living, call)
 	return f.livingErr
 }
-func (f *homeSceneFixture) SetCharacterColor(_ context.Context, actor, color string) error {
-	return f.record("color " + actor + " " + color)
+func (f *homeSceneFixture) SetCharacterColor(_ context.Context, actor, color string) (string, error) {
+	return color, f.record("color " + actor + " " + color)
 }
 func (f *homeSceneFixture) UseHomeItem(_ context.Context, actor, instance, source string) (*home.UseHomeItemResult, error) {
+	if f.itemResult != nil {
+		return f.itemResult, f.record("use " + actor + " " + instance + "/" + source)
+	}
 	return &home.UseHomeItemResult{Action: "consumed", ItemName: "小さなメダル", Kind: 3, Consumed: true,
 		Outcome: &home.HomeItemOutcome{Effect: home.HomeItemEffectSmallMedal}, Character: &f.char}, f.record("use " + actor + " " + instance + "/" + source)
 }
-func (f *homeSceneFixture) TeachCompanionPhrase(_ context.Context, actor, phrase string) (home.CompanionPhrase, error) {
-	return home.CompanionPhrase{ID: "p1", Phrase: phrase}, f.record("teach " + actor + " " + phrase)
+func (f *homeSceneFixture) TeachCompanionPhrase(_ context.Context, actor, phrase string) (home.TaughtPhrase, error) {
+	return home.TaughtPhrase{CompanionPhrase: home.CompanionPhrase{ID: "p1", Phrase: phrase}, Resident: "ポチ"}, f.record("teach " + actor + " " + phrase)
 }
-func (f *homeSceneFixture) ForgetCompanionPhrase(_ context.Context, phraseID, actor string) error {
-	return f.record("forget " + actor + " " + phraseID)
+func (f *homeSceneFixture) ForgetCompanionPhrase(_ context.Context, phraseID, actor string) (home.CompanionPhrase, error) {
+	return home.CompanionPhrase{ID: phraseID, Phrase: "クエッ"}, f.record("forget " + actor + " " + phraseID)
 }
 func (f *homeSceneFixture) ClearDeliveryNotices(_ context.Context, actor string, ids []string) error {
 	return f.record("ack " + actor + " " + strings.Join(ids, ","))

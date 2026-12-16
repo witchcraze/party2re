@@ -41,7 +41,7 @@ func TestHomeItemUseMessage(t *testing.T) {
 		{"armor inspection", &home.UseHomeItemResult{Action: "inspect", ItemName: "布の服", Kind: 2, Inspection: &home.HomeItemInspection{Power: 3, Price: 20}, Character: hero},
 			"防具名：布の服 / 強さ：3 / 重さ：0 / 価格：20G"},
 		{"held or Depot category-2 use is announced", consumed("命の木の実", home.HomeItemOutcome{Effect: home.HomeItemEffectStatGain, Stat: home.HomeStatMaxHP, Amount: 3}),
-			"命の木の実をつかった！HeroのHPが 3 あがった！"},
+			"命の木の実をつかった！HeroのＨＰが 3 あがった！"},
 		{"zero over-level gain", consumed("力の種", home.HomeItemOutcome{Effect: home.HomeItemEffectStatGain, Stat: home.HomeStatAttack}),
 			"力の種をつかった！Heroの攻撃力が 0 あがった！"},
 		{"no-stat item keeps only the announcement", consumed("命のブレスレット", home.HomeItemOutcome{Effect: home.HomeItemEffectNone}),
@@ -82,7 +82,7 @@ func TestHomeItemUseMessage(t *testing.T) {
 			Outcome: outcome(home.HomeItemOutcome{Effect: home.HomeItemEffectFutureMemoryFull}), Character: hero},
 			"これ以上職業を覚えられない"},
 		{"seal removed", consumed("水晶の原石", home.HomeItemOutcome{Effect: home.HomeItemEffectSealRemoved, Amount: 25}),
-			"水晶の原石をつかった！武器に施された刻印が剥がれ落ちた！刻印晶を 25 個回収した！"},
+			"水晶の原石をつかった！武器の刻印が消えていき、刻印晶が散らばった！ Heroは25の刻印晶を手に入れた！"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

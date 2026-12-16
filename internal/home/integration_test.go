@@ -136,7 +136,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 
 	// 2. Character color
 
-	if err := svc.SetCharacterColor(ctx, char1.ID, "#123456"); err != nil {
+	if _, err := svc.SetCharacterColor(ctx, char1.ID, "#123456"); err != nil {
 		t.Fatalf("SetCharacterColor failed: %v", err)
 	}
 
@@ -167,8 +167,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 		t.Errorf("expected 'いらっしゃい！' from 'ポチ', got %+v, err=%v", talk, err)
 	}
 
-	err = svc.ForgetCompanionPhrase(ctx, phrase.ID, char1.ID)
-	if err != nil {
+	if _, err = svc.ForgetCompanionPhrase(ctx, phrase.ID, char1.ID); err != nil {
 		t.Fatalf("ForgetCompanionPhrase failed: %v", err)
 	}
 

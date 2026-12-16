@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -306,20 +307,20 @@ func (s *Service) DeleteLetter(ctx context.Context, letterID, characterID string
 }
 
 // TeachCompanionPhrase teaches a new greeting phrase to the home companion.
-func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase string) (CompanionPhrase, error) {
+func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase string) (TaughtPhrase, error) {
 	if err := ValidatePhrase(phrase); err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 
 	if s.petReader == nil {
-		return CompanionPhrase{}, ErrNoPetsAtHome
+		return TaughtPhrase{}, ErrNoPetsAtHome
 	}
 	pets, err := s.petReader.ListHomePets(ctx, characterID)
 	if err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 	if len(pets) == 0 {
-		return CompanionPhrase{}, ErrNoPetsAtHome
+		return TaughtPhrase{}, ErrNoPetsAtHome
 	}
 
 	now := s.nowFunc().UTC()
@@ -331,15 +332,27 @@ func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase 
 	}
 
 	if err := s.repo.AddCompanionPhrase(ctx, cp, s.phraseLimit); err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 
-	return cp, nil
+	// Legacy answers with a random resident repeating the phrase (lib/home.cgi:459–461).
+	return TaughtPhrase{CompanionPhrase: cp, Resident: pets[s.randomInt(len(pets))].DisplayName()}, nil
 }
 
-// ForgetCompanionPhrase removes a taught phrase.
-func (s *Service) ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) error {
-	return s.repo.DeleteCompanionPhrase(ctx, phraseID, characterID)
+// ForgetCompanionPhrase removes a taught phrase and returns it.
+func (s *Service) ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) (CompanionPhrase, error) {
+	phrases, err := s.repo.ListCompanionPhrases(ctx, characterID)
+	if err != nil {
+		return CompanionPhrase{}, err
+	}
+	i := slices.IndexFunc(phrases, func(p CompanionPhrase) bool { return p.ID == phraseID })
+	if i < 0 {
+		return CompanionPhrase{}, ErrPhraseNotFound
+	}
+	if err := s.repo.DeleteCompanionPhrase(ctx, phraseID, characterID); err != nil {
+		return CompanionPhrase{}, err
+	}
+	return phrases[i], nil
 }
 
 func (s *Service) randomInt(max int) int {
