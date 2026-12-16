@@ -83,42 +83,17 @@ page (install a browser once with `npx playwright install chromium`).
 
 Environment reset/disposal is described in [development-environment.md](development-environment.md#database-initialization-and-migration).
 
-`make test-stress` runs the full Go suite with `PARTY2_STRESS_ENABLED=1`, so
-adaptive concurrency tests are included regardless of package or test name.
-The existing harness raises its default load from 15 workers × 10 operations
-to 50 × 20; ordinary test runs keep the smaller configuration. This command
-waits for local MariaDB/Valkey and applies migrations, then supplies the same
-local DB, admin DB and cache defaults as `make test-integration`. Connection
-environment overrides are preserved; the admin account must permit dedicated
-database creation/deletion. There is no shared-database fallback.
+`make test-stress` runs [`scripts/stress_test.sh`](../../scripts/stress_test.sh) with `PARTY2_STRESS_ENABLED=1`, raising the concurrency load defined in [`internal/testutil.GetStressConfig`](../../internal/testutil/testutil.go) across the full Go suite (including ordinary tests). It starts local MariaDB/Valkey, applies migrations, preserves connection environment overrides (the admin account must permit dedicated database creation/deletion, with no shared-database fallback), and fails on setup errors, test failures, or an empty/all-skipped selection (checked by [`scripts/stresscheck`](../../scripts/stresscheck/main.go)).
 
-For a focused deep run, pass standard Go test arguments directly to the script,
-including the package selector (omitting all arguments defaults to `./...`):
+For a focused deep run, pass standard Go test arguments directly to the script (omitting all arguments defaults to `./...`):
 
 ```sh
 ./scripts/stress_test.sh -run 'TestRunPairedKaishiAppliesOnce|TestActionPublication_ConcurrentWagers' ./internal/gvg ./internal/casino
 ```
 
-Setup or test failure returns nonzero, preserving the Go test exit code. The
-entrypoint reads Go's JSON events and requires a passing test without observed
-child events, in a package that Go has not reported as having no tests to run.
-This excludes the parent-only empty runs reported by Go and observed parents
-whose children all skip. It does not independently prove that every requested
-subtest or regex alternative exists. With `-json`, stdout contains only Go test
-JSON Lines; setup, migration and progress messages go to stderr. Normal runs
-and `-json=false` retain human-readable stdout. Use
-`go test -list '<pattern>' ./...` separately to inspect selection without running
-tests. Full deep runs include ordinary tests as well; elapsed time depends on
-the selected suite and local services.
+Because empty-selection detection does not verify that every requested subtest or regex alternative matched, use `go test -list '<pattern>' ./...` to inspect selection separately. With `-json`, stdout contains only Go test JSON Lines and setup, migration, and progress messages go to stderr; normal runs and `-json=false` keep human-readable stdout.
 
-Test connections use the application's normal DB pool defaults (25 open and
-25 idle connections per pool). The worker count is independent of the connection
-count: 50 workers can queue for a 25-connection pool. Tests that need a different
-pool size may configure it explicitly; for environment-configured pools, use
-`PARTY2_DB_MAX_OPEN_CONNS` and `PARTY2_DB_MAX_IDLE_CONNS`. The stress entrypoint
-preserves these settings. Account for all concurrently running packages and
-pools against the server's total connection limit (500 in both Compose files) when
-increasing them.
+Test connections use the pool defaults in [`internal/database/database.go`](../../internal/database/database.go); worker count is independent of pool size, so workers can queue for connections. Override environment-configured pools with `PARTY2_DB_MAX_OPEN_CONNS` and `PARTY2_DB_MAX_IDLE_CONNS` (preserved by `scripts/stress_test.sh`), accounting for all concurrently running packages and pools against the MariaDB connection limit in [`compose.yaml`](../../compose.yaml) and [`compose.test.yaml`](../../compose.test.yaml).
 
 For local resource pressure, `GOFLAGS=-p=2 make check` limits concurrent package
 builds and test binaries using Go's standard flag. It preserves each concurrency
@@ -127,9 +102,7 @@ The package deadline and its overrides are described under [execution budgets](#
 
 ## 4. Container Roles
 
-- **`Dockerfile.dev` & `compose.yaml`**: Development and integration test environment. Spawns MariaDB and Valkey alongside Go test runner with bind-mounted source and BuildKit cache mounts.
-- **`compose.test.yaml`**: Test stack, a separate `party2re-test` Compose project whose MariaDB (`127.0.0.1:3307`) and Valkey (`127.0.0.1:6380`) keep their data on tmpfs, so a stop discards it and the development volumes are never touched. `make check`, `make check-changed` and CI use it; the first two start it on demand and leave it running until `make down`. `PARTY2_TEST_DB_PORT` and `PARTY2_TEST_VALKEY_PORT` change the local host ports. When the stack cannot start locally (for example occupied ports or no tmpfs support), `make check` and `make check-changed` warn and test against the development services instead. `make test-integration`, `make test-docker`, `make test-stress` and `make bench` keep using the development services.
-- **[`Dockerfile`](../../Dockerfile)** builds the statically linked production binary and packages it in a distroless runtime image.
+[`compose.test.yaml`](../../compose.test.yaml) runs the separate `party2re-test` test stack on tmpfs, so stopping it discards test data without touching the development volumes in [`compose.yaml`](../../compose.yaml). `make check`, `make check-changed`, and CI use this stack; the first two start it on demand and leave it running until `make down`. Override its local host ports with `PARTY2_TEST_DB_PORT` and `PARTY2_TEST_VALKEY_PORT`. When the test stack cannot start locally (for example occupied ports or missing tmpfs support), `make check` and `make check-changed` warn and fall back to the development services in [`compose.yaml`](../../compose.yaml). `make test-integration`, `make test-docker`, `make test-stress`, and `make bench` keep using the development services.
 
 ---
 
