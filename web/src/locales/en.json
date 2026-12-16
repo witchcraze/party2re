@@ -176,5 +176,6 @@
   "destination.eventplaza": "Event Plaza",
   "destination.join_guild": "Guilds",
   "destination.guild": "My Guild",
-  "param.amount": "Amount"
+  "param.amount": "Amount",
+  "play.unavailable": "The selected target is not available."
 }

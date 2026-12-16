@@ -6,6 +6,7 @@ import { characterItem, playerText } from "./presence";
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
 type Action = Schemas["ContextAction"];
+type Branch = { required?: string[]; not?: { required?: string[] } };
 type Property = { type?: string; enum?: unknown[]; const?: unknown; minimum?: number; maximum?: number; maxLength?: number };
 type Notice = { key: string; fallback?: string };
 
@@ -204,6 +205,7 @@ function input(name: string, property: Property, required: boolean): HTMLElement
   let field: HTMLInputElement | HTMLSelectElement;
   if (property.enum) {
     field = element("select");
+    if (!required) field.append(element("option", "")); // an optional choice can stay unset
     field.append(...property.enum.map((value) => Object.assign(element("option", valueLabel(name, value)), { value: String(value) })));
   } else if (property.type === "string" || property.type === "integer" || property.type === "number") {
     field = element("input");
@@ -245,14 +247,15 @@ function control(action: Action): HTMLElement | undefined {
   const properties = action.params_schema.properties as Record<string, Property>;
   const template = action.params_template ?? {};
   const required = new Set(action.params_schema.required);
-  // Required lists the complete command, so a selected (templated) command drops its optional inputs.
-  const free = Object.keys(properties).filter(
-    (name) => !(name in template) && !("const" in properties[name]!) && (required.has(name) || !action.params_template),
-  );
+  // A oneOf branch the template satisfies rules out the inputs it forbids, such as scene_page's cursor beside a templated offset.
+  const branches = (action.params_schema.oneOf ?? []) as Branch[];
+  const excluded = new Set(branches.filter((b) => b.required?.every((name) => name in template)).flatMap((b) => b.not?.required ?? []));
+  const free = Object.keys(properties).filter((name) => !(name in template) && !("const" in properties[name]!) && !excluded.has(name));
   const only = free.length === 1 ? properties[free[0]!]! : undefined;
 
   if (free.length === 0) return button(label, () => void execute(action.action, { ...template }));
   if (only?.enum && required.has(free[0]!)) {
+    if (only.enum.length === 0) return undefined;
     // One button per value, as the original lists each destination.
     const group = element("div");
     group.role = "group";
@@ -274,7 +277,10 @@ function control(action: Action): HTMLElement | undefined {
 }
 
 function renderScene(scene: Context["scene"]): void {
-  byId("scene-title").textContent = translate(language, `destination.${scene.location_id}`, scene.title);
+  // Only a facility's default title is translated; a selected Home, room or store keeps its own.
+  const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
+  const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
+  byId("scene-title").replaceChildren(generic ? translate(language, key, scene.title) : playerText(scene.title));
   const dialogue = byId("scene-dialogue");
   dialogue.replaceChildren();
   if (scene.dialogue) {

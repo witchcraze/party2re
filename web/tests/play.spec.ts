@@ -115,6 +115,37 @@ test.describe("English", () => {
     ]);
   });
 
+  test("templated commands keep optional inputs unless their schema rules them out", async ({ page }) => {
+    const join = offer("party_join", "参加", { party_id: { type: "string", const: "p1" }, password: { type: "string" } }, ["party_id"], { party_id: "p1" });
+    const use = offer("home_item_use", "つかう", { instance_id: { type: "string" }, source: { type: "string", enum: ["inventory", "depot"] } }, ["instance_id"]);
+    const page2 = offer("scene_page", "ページを選ぶ", { destination: { type: "string", const: "town" }, offset: { type: "integer", const: 20 }, limit: { type: "integer", const: 20 }, cursor: { type: "string" } }, ["destination"], { destination: "town", offset: 20, limit: 20 });
+    page2.params_schema.oneOf = [{ not: { required: ["cursor"] }, required: ["offset"] }, { not: { required: ["offset"] }, required: ["cursor"] }];
+    const nowhere = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: [] } }, ["destination"]);
+    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家" }, available_actions: [join, use, page2, nowhere] });
+    const ok = (action: string): Reply => ({ status: 200, json: { success: true, action, result: {}, context: home } });
+    const calls = await play(page, home, { [actionKey]: [ok("party_join"), ok("party_join"), ok("home_item_use"), ok("scene_page")] });
+
+    await expect(page.locator("#scene-title")).toHaveText("ゆうしゃの家"); // a selected Home keeps its owner's title
+    await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
+    await expect(page.locator("#actions input[name=cursor]")).toHaveCount(0);
+    await page.getByRole("button", { name: "参加" }).click();
+    await expect.poll(() => commands(calls)).toHaveLength(1);
+    await page.locator("#actions input[name=password]").fill("secret");
+    await page.getByRole("button", { name: "参加" }).click();
+    await expect.poll(() => commands(calls)).toHaveLength(2);
+    await expect(page.locator("#actions select[name=source]")).toHaveValue("");
+    await page.locator("#actions input[name=instance_id]").fill("item-1");
+    await page.getByRole("button", { name: "つかう" }).click();
+    await expect.poll(() => commands(calls)).toHaveLength(3);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "party_join", params: { party_id: "p1" } },
+      { action: "party_join", params: { party_id: "p1", password: "secret" } },
+      { action: "home_item_use", params: { instance_id: "item-1" } },
+      { action: "scene_page", params: { destination: "town", offset: 20, limit: 20 } },
+    ]);
+  });
+
   test("a rejection shows its reason with the refreshed context", async ({ page }) => {
     const calls = await play(page, plaza, {
       [actionKey]: { status: 409, json: { success: false, error: { code: "ACTION_WAIT", message: "wait" }, context: plaza } },
@@ -166,6 +197,7 @@ test.describe("English", () => {
   test("an unavailable selection offers only its safe choices", async ({ page }) => {
     const unavailable = town({ scene: { kind: "selection_unavailable", location_id: "shop_weapon", title: "選択した対象は利用できません", dialogue: "戻って対象を選び直してください。", data: { parent: "town" } }, available_actions: [back] });
     const calls = await play(page, unavailable, { [actionKey]: { status: 200, json: { success: true, action: "scene_back", result: {}, context: plaza } } });
+    await expect(page.locator("#scene-title")).toHaveText("The selected target is not available.");
     await expect(page.locator("#actions button")).toHaveText(["Back"]);
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Plaza");

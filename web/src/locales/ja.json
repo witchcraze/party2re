@@ -163,5 +163,6 @@
   "destination.eventplaza": "イベント広場",
   "destination.join_guild": "ギルド",
   "destination.guild": "所属ギルド",
-  "param.amount": "金額"
+  "param.amount": "金額",
+  "play.unavailable": "選択した対象は利用できません"
 }
