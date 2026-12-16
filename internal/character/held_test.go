@@ -87,9 +87,11 @@ func TestNewStatusHeader_AdjustsStoredStatsByCarriedWeaponAndArmor(t *testing.T)
 		"variable weapon": {held: character.HeldItems{Weapon: hand("weapon-5")}, wantAt: 37, wantDf: 20, wantAg: 5, wantBounds: []int{15}},
 		// ガイアの剣 rolls rand(at*1.2) from the stored attack; the item hand is ignored.
 		"stat-scaled weapon": {held: character.HeldItems{Weapon: hand("weapon-33"), Item: hand("item-150")}, wantAt: 37, wantDf: 20, wantAg: 0, wantBounds: []int{36}},
+		// 竜神の剣 shows only its table roll; the battle-only level revision (+75 at Lv50) is excluded.
+		"revised weapon": {held: character.HeldItems{Weapon: hand("weapon-69")}, wantAt: 37, wantDf: 20, wantAg: 0, wantBounds: []int{36}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			char := corecharacter.Character{Stats: stats}
+			char := corecharacter.Character{Level: 50, Stats: stats}
 			if tc.agility != 0 {
 				char.Stats.Agility = tc.agility
 			}
