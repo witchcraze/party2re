@@ -220,7 +220,11 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	if c := ctx.Fields; c != nil {
 		c.Discovered, c.CustomName = discovered, ""
 		if a.Custom != nil {
-			c.CustomName = a.Custom.Name
+			if cn, ok := strings.CutPrefix(a.Custom.Name, "＠"); ok {
+				c.CustomName = "＠" + skill.OperationNameKey(cn)
+			} else {
+				c.CustomName = a.Custom.Name
+			}
 		}
 	}
 	return ops, nil

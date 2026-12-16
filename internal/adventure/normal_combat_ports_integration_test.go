@@ -203,8 +203,8 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 			a.MP, a.MaxMP, a.ItemDefinitionIDs = 39, 39, []string{"item-240"}
 		}, runEnemy("foe", 900), runEnemy("other", 900))
 	}
-	// The actor row records the submission alike for typed and legacy text,
-	// whether or not the continuation runs (system.cgi:660–677).
+	// The actor row records the submission whether or not the continuation
+	// runs (system.cgi:660–677).
 	foe := &runhost.LoggedName{Name: "foe", NPC: true}
 	field := runhost.LoggedStep{Name: "インヴァイトダーク"}
 	continued := runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "あんこく", Target: foe}}
@@ -234,7 +234,7 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 	}{
 		{"continues", "", "job-22-entry-0", "foe", "", true, continued},
 		{"other text", "foe", "", "", "", false, runhost.LoggedOperation{First: runhost.LoggedStep{Name: field.Name, Target: foe}}},
-		{"custom follow-up", "", "custom", "foe", "＠あんこく", false, runhost.LoggedOperation{First: field, FollowUp: &runhost.LoggedStep{Name: "＠あんこく", Target: foe}}},
+		{"custom name", "", "job-22-entry-0", "foe", "＠あんこく", false, continued},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := combatFixture(t, 1)
@@ -242,12 +242,6 @@ func TestRunCombatDarknessContinuation(t *testing.T) {
 				saveCustom(t, f, tc.custom, [3]string{"gem_atk_1", "", ""}, 6)
 			}
 			cmd := room(t, f)
-			if tc.custom != "" {
-				editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-					a := runActorByID(r, cmd.ActorID)
-					a.CMP, a.MaxCMP = 6, 6
-				})
-			}
 			hp := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID).HP
 			dark := combatCommand(cmd, "dark", "job-22-entry-5", tc.target, "")
 			dark.FollowUpAction, dark.FollowUpTargetID = tc.followUp, tc.followTarget

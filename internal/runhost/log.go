@@ -333,8 +333,7 @@ func (r *State) loggedStep(name, target, input string) LoggedStep {
 	return LoggedStep{Name: name, Target: r.loggedName(target), Input: r.loggedName(input)}
 }
 
-// loggedOperation is a parsed combat submission's actor-row facts, alike for
-// typed and legacy text submissions.
+// loggedOperation is a parsed combat submission's actor-row facts.
 func (r *State) loggedOperation(p parsedOperation) *LoggedOperation {
 	op := &LoggedOperation{First: r.loggedStep(p.First.Name, p.First.TargetID, p.First.Input)}
 	if p.FollowUp != "" {
