@@ -8,7 +8,6 @@ import (
 	"math/big"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -90,7 +89,6 @@ type TransactionProvider interface {
 type BuyResult struct {
 	Character    corecharacter.Character `json:"character"`
 	GemBox       GemBox                  `json:"gem_box"`
-	Inventory    coreinventory.Inventory `json:"inventory,omitempty"`
 	Gem          Gem                     `json:"gem"`
 	Cost         int                     `json:"cost"`
 	ItemInstance coreitem.Instance       `json:"item_instance"`
@@ -100,7 +98,6 @@ type BuyResult struct {
 type SellResult struct {
 	Character corecharacter.Character `json:"character"`
 	GemBox    GemBox                  `json:"gem_box"`
-	Inventory coreinventory.Inventory `json:"inventory,omitempty"`
 	Gem       Gem                     `json:"gem"`
 	Payout    int                     `json:"payout"`
 }

@@ -168,6 +168,15 @@ func TestGemStoreGatewayOutcomes(t *testing.T) {
 						case "gemstore_buy", "gemstore_sell", "gemstore_synthesize", "gemstore_appraise":
 							assertGatewayResultCharacter(t, got["result"], f.char)
 						}
+						if input.action == "gemstore_buy" || input.action == "gemstore_sell" {
+							var fields map[string]json.RawMessage
+							if err := json.Unmarshal(got["result"], &fields); err != nil {
+								t.Fatal(err)
+							}
+							if _, hasInventory := fields["inventory"]; hasInventory {
+								t.Fatalf("%s result unexpectedly included inventory: %s", input.action, got["result"])
+							}
+						}
 						var result struct {
 							Payout      int
 							Cost        int
