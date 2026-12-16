@@ -36,9 +36,9 @@ type contextReaders struct {
 	heldFor    []string
 }
 
-func (s *contextReaders) Held(ctx context.Context, char corecharacter.Character) (character.HeldItems, error) {
+func (s *contextReaders) StatusHeader(ctx context.Context, char corecharacter.Character) (character.StatusHeader, error) {
 	s.heldFor = append(s.heldFor, char.ID)
-	return s.held, s.heldErr
+	return character.StatusHeader{Held: s.held, Attack: 11, Defense: 12, Agility: 13}, s.heldErr
 }
 
 func (s *contextReaders) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -90,7 +90,7 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}
 	return newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers)), apihttp.WithHeldItems(readers),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers)), apihttp.WithStatusHeader(readers),
 		apihttp.WithHome(&mockHomeService{}), apihttp.WithRescue(&mockRescueService{}),
 		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }})).Router()
 }
@@ -299,14 +299,15 @@ func TestPlayerContextHTTP_TimerFailureAndChangedOwner(t *testing.T) {
 	}
 }
 
-func TestPlayerContextHTTP_HeldHands(t *testing.T) {
+func TestPlayerContextHTTP_StatusHeader(t *testing.T) {
 	sword := &character.HeldItem{EquippedItemInfo: character.EquippedItemInfo{InstanceID: "w", DefinitionID: "weapon-01", Name: "こんぼう", CustomName: "愛棒"}, Quantity: 1}
 	for name, held := range map[string]character.HeldItems{"empty": {}, "weapon": {Weapon: sword}} {
 		t.Run(name, func(t *testing.T) {
 			readers := &contextReaders{char: corecharacter.Character{ID: "hero", PlayerID: "player-1"}, held: held}
 			router := contextRouter(t, readers, timertest.NewMemoryService(), nil)
-			if got := fetchContext(t, router); !reflect.DeepEqual(got.Character.Held, held) || !slices.Equal(readers.heldFor, []string{"hero"}) {
-				t.Fatalf("held=%+v reads=%v", got.Character.Held, readers.heldFor)
+			if got := fetchContext(t, router); !reflect.DeepEqual(got.Character.Held, held) || !slices.Equal(readers.heldFor, []string{"hero"}) ||
+				got.Character.Attack != 11 || got.Character.Defense != 12 || got.Character.Agility != 13 {
+				t.Fatalf("character=%+v reads=%v", got.Character, readers.heldFor)
 			}
 			r := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
 			r.Header.Set("Authorization", "Bearer session")
