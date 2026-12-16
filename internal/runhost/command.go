@@ -2,6 +2,7 @@ package runhost
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -85,11 +86,19 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			return s.cfg.Store.SaveRunReceipt(ctx, result)
 		}
 		var ids []string
+		var deleted map[string]bool
 		var requester corecharacter.Character
 		var legacyRewardSources map[string]corecharacter.Character
 		ctx = commandContext(ctx, r.ID)
 		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
+			if errors.Is(err, corecharacter.ErrNotFound) && id != cmd.ActorID {
+				if deleted == nil {
+					deleted = make(map[string]bool)
+				}
+				deleted[id] = true
+				return nil // a deleted member is skipped (system.cgi regist_you_data)
+			}
 			if err != nil {
 				return err
 			}
@@ -181,6 +190,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 					return err
 				}
 				request.RecipientRewards[cmd.ActorID] = Reward(due)
+			}
+			for id := range deleted {
+				delete(effects.Consumed, id)
 			}
 			if err := s.resolveConsumed(ctx, r, cmd.ActorID, effects.Consumed); err != nil {
 				return err
@@ -274,6 +286,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			// claim or a rejoin changes the row, never this snapshot.
 			if r.Recipients[id].Disposition == DispositionRemoved && !slices.Contains(left, id) {
 				continue
+			}
+			if deleted[id] {
+				continue
+			}
+			if !slices.Contains(ids, id) {
+				if _, err := s.cfg.Characters.FindByID(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+					continue // a deleted watcher or departed recipient is skipped (system.cgi regist_you_data)
+				} else if err != nil {
+					return err
+				}
 			}
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
 				return err
