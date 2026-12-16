@@ -28,10 +28,12 @@ import (
 )
 
 type activityFixtures struct {
-	party  party.Party
-	member party.Member
-	casino *casino.RoomView
-	err    error
+	party      party.Party
+	member     party.Member
+	waiting    *runhost.WaitingRoom
+	waitingErr error
+	casino     *casino.RoomView
+	err        error
 }
 
 func (f *activityFixtures) GetActiveParty(context.Context, string) (party.Party, party.Member, error) {
@@ -42,6 +44,13 @@ func (f *activityFixtures) GetActiveParty(context.Context, string) (party.Party,
 		return party.Party{}, party.Member{}, party.ErrNotFound
 	}
 	return f.party, f.member, nil
+}
+
+func (f *activityFixtures) WaitingRoom(context.Context, string) (*runhost.WaitingRoom, error) {
+	if f.waitingErr != nil {
+		return nil, f.waitingErr
+	}
+	return f.waiting, nil
 }
 func (f *activityFixtures) GetCharacterRoomView(_ context.Context, owner, actor string) (*casino.RoomView, error) {
 	if owner != "owner" || actor != "hero" {
@@ -165,7 +174,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 		}
 	}
 	*f.casino = before
-	for _, stage := range []string{"party", "pvp", "gvg", "casino"} {
+	for _, stage := range []string{"party", "party-waiting", "pvp", "gvg", "casino"} {
 		t.Run(stage+" failure", func(t *testing.T) {
 			f2, pv2, gv2 := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
 			r2 := contextActivityReaders{party: f2, pvp: pv2, gvg: gv2, casino: f2}
@@ -173,6 +182,9 @@ func TestFeatureActivityComposition(t *testing.T) {
 			switch stage {
 			case "party":
 				f2.err = failure
+			case "party-waiting":
+				f2.party, f2.member = party.Party{ID: "party", Status: party.StatusRecruiting}, party.Member{PartyID: "party", CharacterID: "hero"}
+				f2.waitingErr = failure
 			case "pvp":
 				pv2.err = failure
 			case "gvg":
@@ -266,7 +278,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(30), MaxHP: new(40), HPPercent: 75},
 		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: new(10), MaxHP: new(10), HPPercent: 100, Leader: true},
 	}, SelfVitality: &apihttp.RunVitalityView{HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP}}
-	for _, kind := range []string{"pvp", "gvg"} {
+	for _, kind := range []string{"party-normal", "party-challenge", "party-dungeon", "pvp", "gvg"} {
 		t.Run(kind, func(t *testing.T) {
 			f, pv, gv := &activityFixtures{}, &pvpActivityFixture{}, &gvgActivityFixture{}
 			readers := contextActivityReaders{party: f, pvp: pv, gvg: gv, casino: f}
@@ -276,7 +288,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			observe := func() (string, apihttp.ActivitySceneData) {
+			observe := func() (string, string, apihttp.ActivitySceneData) {
 				t.Helper()
 				req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
 				req.Header.Set("Authorization", "Bearer session")
@@ -284,19 +296,59 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				h.Router().ServeHTTP(rec, req)
 				var resp struct {
 					Scene struct {
-						Data apihttp.ActivitySceneData `json:"data"`
+						Title string                    `json:"title"`
+						Data  apihttp.ActivitySceneData `json:"data"`
 					} `json:"scene"`
 				}
 				if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || rec.Code != http.StatusOK {
 					t.Fatalf("context: %d %v %s", rec.Code, err, rec.Body)
 				}
-				return rec.Body.String(), resp.Scene.Data
+				return rec.Body.String(), resp.Scene.Title, resp.Scene.Data
 			}
 
-			if body, data := observe(); data.PvP != nil || data.GvG != nil || strings.Contains(body, "secretwar") {
+			if body, _, data := observe(); data.Party != nil || data.PvP != nil || data.GvG != nil || strings.Contains(body, "secretwar") {
 				t.Fatalf("non-member sees a room: %s", body)
 			}
+			wantView := want
+			wantTitle := "secretwar(2先勝) 0回戦目"
 			switch kind {
+			case "party-normal", "party-challenge", "party-dungeon":
+				var partyKind string
+				var header party.WaitingRoomHeader
+				switch kind {
+				case "party-normal":
+					header = party.WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}
+					wantTitle = "はじまりの森 0階"
+				case "party-challenge":
+					partyKind = party.KindChallenge
+					header = party.WaitingRoomHeader{Kind: party.KindChallenge, StageName: "怒羊牧場"}
+					wantTitle = "怒羊牧場 Lv.0"
+				case "party-dungeon":
+					partyKind = party.KindDungeon
+					header = party.WaitingRoomHeader{Kind: party.KindDungeon, StageName: "地下迷路", RoundLimit: 20}
+					wantTitle = "地下迷路 限界ターン 0/20"
+				}
+				f.party = party.Party{ID: "room", Name: "secretwar", Kind: partyKind, Status: party.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"}
+				f.member = party.Member{PartyID: "room", CharacterID: "hero"}
+				f.waiting = &runhost.WaitingRoom{
+					Spectation: runhost.Spectation{
+						Name: "secretwar",
+						Actors: []runhost.ObservedActor{
+							{ID: "hero", Name: "Hero", TeamID: "allies", HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP},
+							{ID: "peer", Name: "Peer", TeamID: "allies", HP: 10, MaxHP: 10, Leader: true},
+						},
+						Room: header,
+					},
+					PasswordHash: "verifier",
+				}
+				wantView = apihttp.MatchRoomView{
+					RoomName: "secretwar",
+					Actors: []apihttp.RunActorView{
+						{ID: "hero", Name: "Hero", TeamID: "allies", HP: new(30), MaxHP: new(40), HPPercent: 75},
+						{ID: "peer", Name: "Peer", TeamID: "allies", HP: new(10), MaxHP: new(10), HPPercent: 100, Leader: true},
+					},
+					SelfVitality: &apihttp.RunVitalityView{HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP},
+				}
 			case "pvp":
 				pv.room = pvp.RoomDetail{
 					Room: pvp.ColosseumRoom{ID: "room", Name: "secretwar", TargetWins: 2, Status: pvp.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"},
@@ -314,13 +366,16 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 					},
 				}
 			}
-			body, data := observe()
-			got := data.PvP
-			if kind == "gvg" {
+			body, title, data := observe()
+			got := data.Party
+			switch kind {
+			case "pvp":
+				got = data.PvP
+			case "gvg":
 				got = data.GvG
 			}
-			if got == nil || !reflect.DeepEqual(*got, want) || strings.Contains(body, "verifier") {
-				t.Fatalf("member's room: %s", body)
+			if got == nil || !reflect.DeepEqual(*got, wantView) || title != wantTitle || strings.Contains(body, "verifier") {
+				t.Fatalf("member's room: title=%q want=%q body=%s", title, wantTitle, body)
 			}
 		})
 	}

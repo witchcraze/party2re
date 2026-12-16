@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -117,6 +119,44 @@ func TestWaitingRoomScene(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("party", func(t *testing.T) {
+		for _, tc := range []struct {
+			name      string
+			header    any
+			wantTitle string
+		}{
+			{"adventure", party.WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}, "はじまりの森 0階"},
+			{"challenge", party.WaitingRoomHeader{Kind: party.KindChallenge, StageName: "怒羊牧場"}, "怒羊牧場 Lv.0"},
+			{"dungeon", party.WaitingRoomHeader{Kind: party.KindDungeon, StageName: "落穴の塔１階", RoundLimit: 30}, "落穴の塔１階 限界ターン 0/30"},
+			{"fallback", nil, activitySceneTitles["party"]},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				f := newGatewayFixture(t)
+				room := &playercontext.MatchRoom{Name: "lobby", Room: tc.header, Actors: []runhost.ObservedActor{
+					{ID: "hero", Name: "Hero", TeamID: "allies", HP: 999, MaxHP: 1000, MP: new(0), MaxMP: new(6)},
+					{ID: "peer", Name: "Peer", TeamID: "allies", HP: 1000, MaxHP: 1000, Leader: true},
+					{ID: "fallen", Name: "Fallen", TeamID: "allies", HP: 0, MaxHP: 1000},
+				}}
+				facts := []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
+				timers := timertest.NewMemoryService()
+				pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+				router := f.router("rescue_request", timers, WithPlayerContext(pc))
+
+				status, observed := navigationGET(t, router)
+				data := decodeSceneData[ActivitySceneData](t, observed)
+				want := &MatchRoomView{RoomName: "lobby", Actors: []RunActorView{
+					{ID: "hero", Name: "Hero", TeamID: "allies", HP: new(999), HPPercent: 99},
+					{ID: "peer", Name: "Peer", TeamID: "allies", HPPercent: 100, Leader: true},
+					{ID: "fallen", Name: "Fallen", TeamID: "allies", HP: new(0), HPPercent: 0},
+				}, SelfVitality: &RunVitalityView{HP: 999, MaxHP: 1000, MP: new(0), MaxMP: new(6)}}
+				rawParty, _ := json.Marshal(data.Party)
+				if status != 200 || observed.Scene.Title != tc.wantTitle || !reflect.DeepEqual(data.Party, want) || strings.Contains(string(rawParty), `"target_wins"`) {
+					t.Fatalf("party waiting room: %d %q %s %+v", status, observed.Scene.Title, rawParty, data)
+				}
+			})
+		}
+	})
 }
 
 func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {

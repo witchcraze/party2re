@@ -41,12 +41,38 @@ func TestFloor_FloorNumberDefaultAndOverride(t *testing.T) {
 }
 
 func TestDungeon_FloorNameFallback(t *testing.T) {
-	d := Dungeon{Name: "元の迷宮"}
+	d := Dungeon{Name: "元の迷宮", RoundLimit: 25}
 	if got := d.floorName(Floor{}); got != "元の迷宮" {
 		t.Fatalf("default floor name = %q, want 元の迷宮", got)
 	}
 	if got := d.floorName(Floor{Name: "秘密の部屋"}); got != "秘密の部屋" {
 		t.Fatalf("override floor name = %q, want 秘密の部屋", got)
+	}
+	if name, limit := d.InitialFloorHeader(); name != "元の迷宮" || limit != 25 {
+		t.Fatalf("empty Variants header = (%q, %d), want (元の迷宮, 25)", name, limit)
+	}
+	for _, tc := range []struct {
+		id    string
+		name  string
+		limit int
+	}{
+		{NativeMap0ID, "地下迷路", 20},
+		{NativeMap2ID, "落穴の塔１階", 30},
+		{NativeMap10ID, "封刃の魔塔１階", 30},
+	} {
+		var found *Dungeon
+		for _, m := range DefaultDungeonCatalog() {
+			if m.ID == tc.id {
+				found = &m
+				break
+			}
+		}
+		if found == nil {
+			t.Fatalf("missing %s in DefaultDungeonCatalog", tc.id)
+		}
+		if name, limit := found.InitialFloorHeader(); name != tc.name || limit != tc.limit {
+			t.Fatalf("%s InitialFloorHeader() = (%q, %d), want (%q, %d)", tc.id, name, limit, tc.name, tc.limit)
+		}
 	}
 }
 

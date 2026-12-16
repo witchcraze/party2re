@@ -1147,3 +1147,69 @@ func TestPartyPasswordVerifierContract(t *testing.T) {
 		t.Fatalf("JoinParty(legacy, empty) = %v, want ErrInvalidPassword", err)
 	}
 }
+
+func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
+	ctx := context.Background()
+	t.Run("adventure header, MP vitality, and frozen lobby", func(t *testing.T) {
+		svc, repo, charRepo, _ := setupTestService(t, WithLifetimeActorBuilder(&stubLifetimePartyBuilder{
+			actors: map[string]battle.LifetimeActor{
+				"lead": {Participant: battle.Participant{ID: "lead", Name: "Lead", HP: 40, MaxHP: 120, MP: 15, MaxMP: 30}},
+			},
+		}))
+		charRepo.chars["lead"] = corecharacter.Character{ID: "lead", Name: "Lead", Level: 5, Stats: corecharacter.Stats{HP: 40, MaxHP: 50, MP: 15, MaxMP: 30}}
+		charRepo.chars["peer"] = corecharacter.Character{ID: "peer", Name: "Peer", Level: 5, Stats: corecharacter.Stats{HP: 20, MaxHP: 50}}
+
+		created, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Adv", StageID: "forest", Speed: 3, Password: "pw", AllowSpectators: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.JoinParty(ctx, created.Party.ID, "peer", "pw"); err != nil {
+			t.Fatal(err)
+		}
+
+		room, err := svc.WaitingRoom(ctx, created.Party.ID)
+		if err != nil || room == nil {
+			t.Fatalf("WaitingRoom = %+v, %v", room, err)
+		}
+		if room.Room != (WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}) {
+			t.Fatalf("header = %+v", room.Room)
+		}
+		if len(room.Actors) != 2 || room.Actors[0].MP == nil || *room.Actors[0].MP != 15 || room.Actors[0].MaxMP == nil || *room.Actors[0].MaxMP != 30 {
+			t.Fatalf("lead actor MP = %+v", room.Actors)
+		}
+		if room.Actors[1].MP == nil || *room.Actors[1].MP != 0 || room.Actors[1].MaxMP == nil || *room.Actors[1].MaxMP != 0 {
+			t.Fatalf("peer zero BattleActor MP = %+v", room.Actors[1])
+		}
+		raw, err := json.Marshal(room.Spectation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(raw), "password") || strings.Contains(string(raw), created.Party.PasswordHash) {
+			t.Fatalf("Spectation exposed verifier: %s", raw)
+		}
+
+		// Idle-frozen lobby returns (nil, nil) (#3877).
+		frozen := repo.parties[created.Party.ID]
+		frozen.sleepUntil = time.Now().Add(time.Minute).UnixMilli()
+		repo.parties[created.Party.ID] = frozen
+		if room, err := svc.WaitingRoom(ctx, created.Party.ID); err != nil || room != nil {
+			t.Fatalf("frozen WaitingRoom = (%+v, %v), want (nil, nil)", room, err)
+		}
+	})
+
+	t.Run("challenge header", func(t *testing.T) {
+		svc, _, charRepo, _ := setupTestService(t, WithChallengeStages(&fakeChallengeStages{}))
+		charRepo.chars["lead"] = corecharacter.Character{ID: "lead", Name: "Lead", Level: 5, Stats: corecharacter.Stats{HP: 100, MaxHP: 200}}
+		created, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		room, err := svc.WaitingRoom(ctx, created.Party.ID)
+		if err != nil || room == nil || room.Room != (WaitingRoomHeader{Kind: KindChallenge, StageName: "試練の塔"}) {
+			t.Fatalf("challenge WaitingRoom = %+v, %v", room, err)
+		}
+		if len(room.Actors) != 1 || room.Actors[0].MP != nil || room.Actors[0].MaxMP != nil {
+			t.Fatalf("member without BattleActor should omit MP: %+v", room.Actors)
+		}
+	})
+}

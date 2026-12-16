@@ -16,11 +16,11 @@ type fakeDungeonStages struct {
 	calls []string
 }
 
-func (f *fakeDungeonStages) DungeonStageName(id string) (string, error) {
+func (f *fakeDungeonStages) FindDungeonStage(id string) (DungeonStage, error) {
 	if id != "native-map-3" {
-		return "", ErrStageNotFound
+		return DungeonStage{}, ErrStageNotFound
 	}
-	return "幻影の迷宮", nil
+	return DungeonStage{Name: "幻影の迷宮", InitialFloorName: "幻影の迷宮１階", InitialRoundLimit: 30}, nil
 }
 
 func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Character) (bool, error) {
@@ -28,7 +28,7 @@ func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Charac
 	if f.gate != nil {
 		return false, f.gate
 	}
-	_, err := f.DungeonStageName(id)
+	_, err := f.FindDungeonStage(id)
 	return f.once, err
 }
 
@@ -60,6 +60,9 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 	}
 	if summary, err := svc.GetPartySummary(ctx, p.ID); err != nil || summary.Kind != KindDungeon || summary.StageName != "幻影の迷宮" {
 		t.Fatalf("summary = %+v, %v", summary, err)
+	}
+	if room, err := svc.WaitingRoom(ctx, p.ID); err != nil || room == nil || room.Room != (WaitingRoomHeader{Kind: KindDungeon, StageName: "幻影の迷宮１階", RoundLimit: 30}) {
+		t.Fatalf("WaitingRoom dungeon header = %+v, %v", room, err)
 	}
 	stages.gate = errStageGate // a joiner is never gated by the map
 	if _, err := svc.JoinParty(ctx, p.ID, "ally", ""); err != nil {
