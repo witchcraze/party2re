@@ -32,9 +32,10 @@ export function isSignedIn(): boolean {
 function show(next: View, ...keys: string[]): void {
   view = next;
   notice = keys;
-  if (next.kind === "playing" || next.kind === "registered") {
-    byId<HTMLFormElement>("login-form").reset();
-    byId<HTMLFormElement>("register-form").reset();
+  // A form keeps its fields (password included) only while it is the current view.
+  if (next.kind !== "busy") {
+    if (next.kind !== "login") byId<HTMLFormElement>("login-form").reset();
+    if (next.kind !== "register") byId<HTMLFormElement>("register-form").reset();
   }
   render();
 }
