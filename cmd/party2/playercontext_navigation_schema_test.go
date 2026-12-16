@@ -2,11 +2,26 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"slices"
+	"sync"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 )
+
+var embeddedOpenAPISpec = sync.OnceValues(func() ([]byte, error) {
+	return os.ReadFile("../../internal/api/http/openapi.json")
+})
+
+func readOpenAPISpec(t *testing.T) []byte {
+	t.Helper()
+	data, err := embeddedOpenAPISpec()
+	if err != nil {
+		t.Fatalf("read embedded OpenAPI spec: %v", err)
+	}
+	return data
+}
 
 func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
@@ -45,7 +60,7 @@ func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 		t.Errorf("HTTP facility registrations and scene definitions disagree: facilities=%v scenes=%v", facilities, destinations)
 	}
 	var spec map[string]any
-	if err := json.Unmarshal(apihttp.OpenAPISpec(), &spec); err != nil {
+	if err := json.Unmarshal(readOpenAPISpec(t), &spec); err != nil {
 		t.Fatal(err)
 	}
 	checked := 0
