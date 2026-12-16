@@ -19,7 +19,64 @@
       </div>
     </header>
     <main>
-      <section aria-labelledby="online-heading">
+      <p id="account-status" role="status"></p>
+      <form id="login-form" hidden>
+        <h2 data-i18n="login.heading"></h2>
+        <label><span data-i18n="field.name"></span><input id="login-username" name="username" required autocomplete="username"></label>
+        <label><span data-i18n="field.password"></span><input name="password" type="password" required autocomplete="current-password"></label>
+        <label><span data-i18n="field.message"></span><input name="login_message" autocomplete="off"></label>
+        <button type="submit" data-i18n="login.submit"></button>
+      </form>
+      <p id="login-restricted" hidden></p>
+      <button type="button" id="show-register" hidden data-i18n="register.open"></button>
+      <form id="register-form" hidden>
+        <h2 data-i18n="register.heading"></h2>
+        <label><span data-i18n="field.name"></span> <small data-i18n="register.nameHint"></small><input id="register-username" name="username" required autocomplete="username"></label>
+        <label><span data-i18n="field.password"></span> <small data-i18n="register.passwordHint"></small><input name="password" type="password" required autocomplete="new-password"></label>
+        <label><span data-i18n="field.job"></span><select name="job_id">
+            <option value="job-01" data-i18n="job.job-01"></option>
+            <option value="job-02" data-i18n="job.job-02"></option>
+            <option value="job-03" data-i18n="job.job-03"></option>
+            <option value="job-04" data-i18n="job.job-04"></option>
+            <option value="job-05" data-i18n="job.job-05"></option>
+            <option value="job-06" data-i18n="job.job-06"></option>
+            <option value="job-07" data-i18n="job.job-07"></option>
+            <option value="job-08" data-i18n="job.job-08"></option>
+            <option value="job-09" data-i18n="job.job-09"></option>
+            <option value="job-10" data-i18n="job.job-10"></option>
+            <option value="job-11" data-i18n="job.job-11"></option>
+            <option value="job-12" data-i18n="job.job-12"></option>
+          </select></label>
+        <fieldset>
+          <legend data-i18n="field.gender"></legend>
+          <label><input type="radio" name="gender" value="m" checked><span data-i18n="gender.m"></span></label>
+          <label><input type="radio" name="gender" value="f"><span data-i18n="gender.f"></span></label>
+        </fieldset>
+        <button type="submit" data-i18n="register.submit"></button>
+        <button type="button" id="show-login" data-i18n="register.back"></button>
+      </form>
+      <section id="registered" hidden aria-labelledby="registered-heading">
+        <h2 id="registered-heading" data-i18n="registered.heading"></h2>
+        <p data-i18n="registered.remember"></p>
+        <dl>
+          <dt data-i18n="field.name"></dt><dd id="registered-name"></dd>
+          <dt data-i18n="field.gender"></dt><dd id="registered-gender"></dd>
+          <dt data-i18n="field.job"></dt><dd id="registered-job"></dd>
+        <dt data-i18n="stat.hp"></dt><dd id="registered-hp"></dd>
+        <dt data-i18n="stat.mp"></dt><dd id="registered-mp"></dd>
+        <dt data-i18n="stat.attack"></dt><dd id="registered-attack"></dd>
+        <dt data-i18n="stat.defense"></dt><dd id="registered-defense"></dd>
+        <dt data-i18n="stat.agility"></dt><dd id="registered-agility"></dd>
+        </dl>
+        <button type="button" id="play" data-i18n="registered.play"></button>
+      </section>
+      <button type="button" id="retry" hidden data-i18n="account.retry"></button>
+      <section id="playing" hidden aria-labelledby="playing-heading">
+        <h2 id="playing-heading" data-i18n="playing.heading"></h2>
+        <p id="playing-name"></p>
+        <button type="button" id="logout" data-i18n="playing.logout"></button>
+      </section>
+      <section id="online" aria-labelledby="online-heading">
         <h2 id="online-heading" data-i18n="online.heading"></h2>
         <p id="online-status" role="status"></p>
         <ul id="online-list"></ul>

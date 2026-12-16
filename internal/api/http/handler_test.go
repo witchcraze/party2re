@@ -326,30 +326,19 @@ func TestHandleRegisterPlayer_Success(t *testing.T) {
 	}
 }
 
-func TestHandleRegisterPlayer_ServiceError(t *testing.T) {
-	ps := &stubPlayerService{
-		registerFn: func(_ context.Context, username, password string, _ corecharacter.CreationOptions) (coreplayer.Player, error) {
-			return coreplayer.Player{}, corecharacter.ErrInvalidName
-		},
-	}
-	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
-
-	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"secret"}`)
-	h.Router().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnprocessableEntity)
-	}
-}
-
-func TestHandleRegisterPlayer_Conflicts(t *testing.T) {
+func TestHandleRegisterPlayer_CodedRejections(t *testing.T) {
 	for _, tc := range []struct {
-		err           error
-		code, message string
+		err    error
+		status int
+		code   string
 	}{
-		{coreplayer.ErrRegistrationLimitReached, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません"},
-		{character.ErrNameAlreadyTaken, "name_taken", "その名前はすでに登録されています"},
+		{coreplayer.ErrRegistrationLimitReached, http.StatusConflict, "registration_limit_reached"},
+		{character.ErrNameAlreadyTaken, http.StatusConflict, "name_taken"},
+		{corecharacter.ErrInvalidName, http.StatusUnprocessableEntity, "invalid_name"},
+		{coreplayer.ErrInvalidPassword, http.StatusUnprocessableEntity, "invalid_password"},
+		{coreplayer.ErrPasswordTooLong, http.StatusUnprocessableEntity, "password_too_long"},
+		{corecharacter.ErrInvalidGender, http.StatusUnprocessableEntity, "invalid_gender"},
+		{corecharacter.ErrInvalidStarterJob, http.StatusUnprocessableEntity, "invalid_starter_job"},
 	} {
 		ps := &stubPlayerService{registerFn: func(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
 			return coreplayer.Player{}, tc.err
@@ -359,7 +348,7 @@ func TestHandleRegisterPlayer_Conflicts(t *testing.T) {
 		h.Router().ServeHTTP(rec, jsonRequest(t, http.MethodPost, "/players", "{}"))
 		var resp apihttp.StructuredErrorResponse
 		decodeResponseBody(t, rec.Body.Bytes(), &resp)
-		if rec.Code != http.StatusConflict || resp.Error.Code != tc.code || resp.Error.Message != tc.message {
+		if rec.Code != tc.status || resp.Error.Code != tc.code || resp.Error.Message == "" {
 			t.Errorf("%v: status=%d body=%s", tc.err, rec.Code, rec.Body)
 		}
 	}

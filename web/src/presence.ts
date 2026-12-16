@@ -14,7 +14,7 @@ const avatarURL = /^https:\/\/i\.imgur\.com\/[A-Za-z0-9]{5,10}\.gif$/;
 const color = /^#[0-9A-Fa-f]{6}$/;
 
 /** Player text goes through textContent inside <bdi> so markup is inert and bidi input stays isolated. */
-function playerText(text: string): HTMLElement {
+export function playerText(text: string): HTMLElement {
   const element = document.createElement("bdi");
   element.textContent = text;
   return element;

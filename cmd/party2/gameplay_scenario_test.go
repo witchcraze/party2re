@@ -23,7 +23,6 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -584,18 +583,15 @@ func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 			body := fmt.Sprintf(`{"username":%q,"password":"scenario-pass-1","job_id":%q,"gender":%q}`, name, job, gender)
 			a.call("", http.MethodPost, "/players", body, status, out)
 		}
-		for _, tc := range []struct {
-			job, gender string
-			want        error
-		}{
-			{"job-13", "m", corecharacter.ErrInvalidStarterJob},
-			{"job-01", "x", corecharacter.ErrInvalidGender},
-			{"job-13", "x", corecharacter.ErrInvalidGender},
+		for _, tc := range []struct{ job, gender, want string }{
+			{"job-13", "m", "invalid_starter_job"},
+			{"job-01", "x", "invalid_gender"},
+			{"job-13", "x", "invalid_gender"},
 		} {
-			var response struct{ Error string }
+			var response apihttp.StructuredErrorResponse
 			register(tc.job, tc.gender, http.StatusUnprocessableEntity, &response)
-			if response.Error != tc.want.Error() {
-				t.Fatalf("%s: got %q, want %v", name, response.Error, tc.want)
+			if response.Error.Code != tc.want {
+				t.Fatalf("%s: got %q, want %s", name, response.Error.Code, tc.want)
 			}
 		}
 		var response apihttp.StructuredErrorResponse

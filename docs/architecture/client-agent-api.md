@@ -11,8 +11,8 @@ Keep player text verbatim and fall back to source labels for untranslated conten
 
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
 keeps one login form with an optional message. One submission authenticates,
-resolves the caller's character and explicitly enters play. The owned lookup
-also works for an agent with only a personal token. Follow the
+resolves the caller's character and explicitly enters play. The session token
+stays in page memory, never in storage, so reloading signs out. Follow the
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
 

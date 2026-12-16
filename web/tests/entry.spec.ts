@@ -41,7 +41,7 @@ test.describe("language", () => {
     await stubPresence(page, 200, observation([character({})]));
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText("ログイン中のプレイヤー");
+    await expect(page.locator("#online-heading")).toHaveText("ログイン中のプレイヤー");
     await expect(page.locator("#online-count")).toHaveText("ログイン中 1 人");
 
     const english = page.getByRole("button", { name: "English" });
@@ -55,7 +55,7 @@ test.describe("language", () => {
     await expect(page.locator("#online-count")).toHaveText("1 online");
 
     await page.reload();
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText("Players online");
+    await expect(page.locator("#online-heading")).toHaveText("Players online");
   });
 });
 
@@ -65,7 +65,7 @@ for (const [locale, expected] of [["en-US", "Players online"], ["fr-FR", "Player
     test("selects the matching dictionary or English", async ({ page }) => {
       await stubPresence(page, 200, observation([]));
       await page.goto("/");
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(expected);
+      await expect(page.locator("#online-heading")).toHaveText(expected);
     });
   });
 }
