@@ -356,6 +356,102 @@ func TestRunHostCommand_CombatAndStockLevelSkipDeletedMemberAndWatcher(t *testin
 	})
 }
 
+type cmdFixedRNG struct{ v float64 }
+
+func (r cmdFixedRNG) Float64() float64 { return r.v }
+func (r cmdFixedRNG) Intn(n int) int   { return min(n-1, int(r.v*float64(n))) }
+func (r cmdFixedRNG) IntN(n int) int   { return r.Intn(n) }
+
+func TestRunHostCommand_CombatSkipsDeletedMemberHeldRevivalConsumption(t *testing.T) {
+	ctx := t.Context()
+	f := newSysFixture(t, 6)
+	jobs, err := job.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.cfg.RNG = cmdFixedRNG{v: 0.4}
+	f.restart(t)
+
+	store, err := database.NewRunRepository[sysRun](f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	slot := "test:" + id.New()
+	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12}, func(r *sysRun) {
+		r.Round = 1
+		r.Enemies = []string{"boss"}
+		r.Battle.Actors = append(r.Battle.Actors, corebattle.LifetimeActor{
+			Participant: corebattle.Participant{
+				ID: "boss", Name: "@Boss", TeamID: "enemies",
+				HP: 900000, MaxHP: 900000, Attack: 5000, Defense: 900000, Agility: 1,
+				Gear: &corebattle.BattleGearStats{},
+			},
+			NPC: true, Hit: 95, Tension: 1,
+		})
+	})
+	if err != nil || runID == "" {
+		t.Fatal(runID, err)
+	}
+
+	deletedPeer, actor := f.character(t), f.character(t)
+	// Join deletedPeer first so Intn(2) with v=0.4 selects deletedPeer as the NPC target.
+	for _, c := range []corecharacter.Character{deletedPeer, actor} {
+		if _, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, "join-"+c.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := store.WithRunForUpdate(ctx, runID, false, func(txCtx context.Context) error {
+		run, err := store.FindRun(txCtx, runID)
+		if err != nil || run == nil {
+			return err
+		}
+		v := run.Version
+		run.Version++
+		peer := run.Actor(deletedPeer.ID)
+		peer.HP = 1
+		peer.SetHeldTool("item-193")
+		return store.SaveRun(txCtx, *run, v)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.chars.Delete(ctx, deletedPeer.ID); err != nil {
+		t.Fatalf("delete peer: %v", err)
+	}
+
+	f.clock.nanos.Add(int64(15 * time.Second))
+	beforeVersion := f.version(t, runID)
+	receipt, err := f.svc.Command(ctx, runhost.Command{
+		PlayerID: actor.PlayerID,
+		ActorID:  actor.ID,
+		RunID:    runID,
+		ID:       "atk-revive-" + id.New(),
+		Version:  beforeVersion,
+		Action:   "attack",
+		TargetID: "boss",
+	})
+	if err != nil {
+		t.Fatalf("attack Command with deleted peer held revival failed: %v", err)
+	}
+	if receipt.Version != beforeVersion+1 {
+		t.Fatalf("receipt version = %d, want %d", receipt.Version, beforeVersion+1)
+	}
+
+	after := f.room(t, slot)
+	if after == nil {
+		t.Fatal("run missing after attack")
+	}
+	peerAfter := after.Actor(deletedPeer.ID)
+	if peerAfter == nil || peerAfter.HP <= 0 {
+		t.Fatalf("deleted peer did not revive via item-193: %+v", peerAfter)
+	}
+	if peerAfter.HeldToolID != nil && *peerAfter.HeldToolID != "" {
+		t.Fatalf("deleted peer held tool not consumed: %q", *peerAfter.HeldToolID)
+	}
+}
+
 func TestRunHostCommand_BanishSkipsDeletedMember(t *testing.T) {
 	ctx := t.Context()
 	f := newSysFixture(t, 6)
