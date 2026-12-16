@@ -41,7 +41,7 @@ Verification is scoped by change type:
 | TDD iteration | `go test -count=1 ./<package> -run '<test>'` |
 | Change ready | `go test -count=1 ./<package>` for affected packages |
 | Optional check of dependents | `make check-changed` |
-| Push | The pre-push hook checks formatting, `go vet` and OpenAPI synchronization, then runs `make check-changed` |
+| Push | The [pre-push hook](../../.githooks/pre-push) checks formatting, `go vet` and OpenAPI synchronization, then runs [`make check-changed`](#21-testing-only-what-a-change-can-affect) |
 | Ready to merge | CI passes on the PR head: full suite on shards and the smoke image |
 | Optional full local run | `make check` (roughly 6–15 minutes), for example after migration or shared test-infrastructure changes |
 | Clean database verification needed | `make check-clean` resets the database and forces full verification |
@@ -52,7 +52,7 @@ Verification is scoped by change type:
 
 ### 2.1 Testing Only What a Change Can Affect
 
-`make check-changed` tests the packages a change can affect. The pre-push hook runs it after its formatting, `go vet` and OpenAPI checks. It does not replace CI: it skips the smoke image build and the tests it cannot select, and it records no verified tree.
+`make check-changed` tests the packages a change can affect; unlike `make check`, it skips the smoke image build and records no verified tree.
 
 Changes are the difference from the merge base with the local `origin/main` ref, which is not fetched, plus staged, unstaged and untracked files. They select packages as follows:
 
@@ -65,7 +65,7 @@ Changes are the difference from the merge base with the local `origin/main` ref,
 
 The full suite also runs when `origin/main`, the merge base or package data is unavailable. `internal/architecture` and `internal/core` run on every invocation because they read source across packages. A new test with that behavior belongs in `internal/architecture`; one placed elsewhere must be added to [`scripts/check_changed.sh`](../../scripts/check_changed.sh).
 
-The target always starts healthy services and applies migrations through `scripts/migrate.sh`, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Literal matching cannot see a test that computes a path without naming its directory or file; CI's full suite remains the guarantee.
+The target always starts healthy services and applies migrations through `scripts/migrate.sh`, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Because literal matching cannot see a test that computes a path without naming its directory or file, `make check-changed` does not replace CI's full suite.
 
 ---
 
