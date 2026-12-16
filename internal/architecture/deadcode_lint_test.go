@@ -27,7 +27,7 @@ func verifyZeroWhitelist(whitelist map[string]string) error {
 }
 
 type methodTarget struct {
-	Key      string // e.g. "casino.Service.PlayIndianPokerRound"
+	Key      string // e.g. "item.ItemRepository.FindByID"
 	Pkg      string
 	Type     string
 	Method   string
@@ -36,7 +36,7 @@ type methodTarget struct {
 }
 
 // collectTargetMethods inspects internal/ production code and returns exported methods
-// on Service structs and Repository interfaces.
+// on Repository / Repo interfaces.
 func collectTargetMethods(repoRoot string) ([]methodTarget, error) {
 	internalDir := filepath.Join(repoRoot, "internal")
 	fset := token.NewFileSet()
@@ -67,68 +67,39 @@ func collectTargetMethods(repoRoot string) ([]methodTarget, error) {
 		pkgName := node.Name.Name
 
 		for _, decl := range node.Decls {
-			switch d := decl.(type) {
-			case *ast.FuncDecl:
-				// Methods on *Service or Service
-				if d.Recv == nil || len(d.Recv.List) == 0 || !d.Name.IsExported() {
+			d, ok := decl.(*ast.GenDecl)
+			if !ok || d.Tok != token.TYPE {
+				continue
+			}
+			// Exported methods on Repository / Repo interfaces
+			for _, spec := range d.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
 					continue
 				}
-				var recvName string
-				switch t := d.Recv.List[0].Type.(type) {
-				case *ast.StarExpr:
-					if id, ok := t.X.(*ast.Ident); ok {
-						recvName = id.Name
-					}
-				case *ast.Ident:
-					recvName = t.Name
+				typeName := ts.Name.Name
+				if !strings.HasSuffix(typeName, "Repository") && !strings.HasSuffix(typeName, "Repo") && typeName != "Repository" {
+					continue
 				}
-				if recvName == "Service" {
-					pos := fset.Position(d.Pos())
-					key := fmt.Sprintf("%s.%s.%s", pkgName, recvName, d.Name.Name)
+				iface, ok := ts.Type.(*ast.InterfaceType)
+				if !ok {
+					continue
+				}
+				for _, field := range iface.Methods.List {
+					if len(field.Names) == 0 || !field.Names[0].IsExported() {
+						continue
+					}
+					mName := field.Names[0].Name
+					pos := fset.Position(field.Pos())
+					key := fmt.Sprintf("%s.%s.%s", pkgName, typeName, mName)
 					targets = append(targets, methodTarget{
 						Key:      key,
 						Pkg:      pkgName,
-						Type:     recvName,
-						Method:   d.Name.Name,
+						Type:     typeName,
+						Method:   mName,
 						FilePath: path,
 						Line:     pos.Line,
 					})
-				}
-
-			case *ast.GenDecl:
-				// Exported methods on Repository interfaces
-				if d.Tok != token.TYPE {
-					continue
-				}
-				for _, spec := range d.Specs {
-					ts, ok := spec.(*ast.TypeSpec)
-					if !ok {
-						continue
-					}
-					typeName := ts.Name.Name
-					if !strings.HasSuffix(typeName, "Repository") && !strings.HasSuffix(typeName, "Repo") && typeName != "Repository" {
-						continue
-					}
-					iface, ok := ts.Type.(*ast.InterfaceType)
-					if !ok {
-						continue
-					}
-					for _, field := range iface.Methods.List {
-						if len(field.Names) == 0 || !field.Names[0].IsExported() {
-							continue
-						}
-						mName := field.Names[0].Name
-						pos := fset.Position(field.Pos())
-						key := fmt.Sprintf("%s.%s.%s", pkgName, typeName, mName)
-						targets = append(targets, methodTarget{
-							Key:      key,
-							Pkg:      pkgName,
-							Type:     typeName,
-							Method:   mName,
-							FilePath: path,
-							Line:     pos.Line,
-						})
-					}
 				}
 			}
 		}
@@ -261,7 +232,7 @@ func TestDeadCodeZeroWhitelistRatchet(t *testing.T) {
 
 func TestDeadCodeZeroWhitelistRatchetRejectsAdditions(t *testing.T) {
 	mockWhitelist := map[string]string{
-		"sample.Service.LegacyMethod": "prohibited bypass entry",
+		"sample.ItemRepository.LegacyMethod": "prohibited bypass entry",
 	}
 	if err := verifyZeroWhitelist(mockWhitelist); err == nil {
 		t.Fatal("expected verifyZeroWhitelist to return error for non-empty whitelist, got nil")
@@ -269,35 +240,7 @@ func TestDeadCodeZeroWhitelistRatchetRejectsAdditions(t *testing.T) {
 }
 
 func TestDeadCodeDetectorDetectsOrphan(t *testing.T) {
-	// Synthetic unit test validating that hasCaller correctly distinguishes between
-	// orphaned methods and called methods for Service structs.
-	target := methodTarget{
-		Key:      "sample.Service.DoAction",
-		Pkg:      "sample",
-		Type:     "Service",
-		Method:   "DoAction",
-		FilePath: "sample.go",
-		Line:     10,
-	}
-
-	// Case 1: Only the declaration exists
-	declOnlyFiles := map[string][]byte{
-		"sample.go": []byte("package sample\n\nfunc (s *Service) DoAction() {}\n"),
-	}
-	if hasCaller(target, declOnlyFiles) {
-		t.Error("expected hasCaller to return false when only declaration exists")
-	}
-
-	// Case 2: A caller exists in another file
-	withCallerFiles := map[string][]byte{
-		"sample.go": []byte("package sample\n\nfunc (s *Service) DoAction() {}\n"),
-		"main.go":   []byte("package main\n\nfunc run(s *Service) { s.DoAction() }\n"),
-	}
-	if !hasCaller(target, withCallerFiles) {
-		t.Error("expected hasCaller to return true when caller exists")
-	}
-
-	// Case 3: Repository interface method with no callers
+	// Case 1: Repository interface method with no callers
 	repoTarget := methodTarget{
 		Key:      "sample.ItemRepository.FindByID",
 		Pkg:      "sample",
@@ -313,7 +256,7 @@ func TestDeadCodeDetectorDetectsOrphan(t *testing.T) {
 		t.Error("expected hasCaller to return false when only interface method declaration exists")
 	}
 
-	// Case 4: Repository interface method with caller
+	// Case 2: Repository interface method with caller
 	repoWithCallerFiles := map[string][]byte{
 		"sample_repo.go": []byte("package sample\n\ntype ItemRepository interface {\n\tFindByID(id string) error\n}\n"),
 		"service.go":     []byte("package sample\n\nfunc (s *Service) Get(r ItemRepository, id string) { r.FindByID(id) }\n"),
@@ -340,32 +283,31 @@ func TestDeadCodeRepoWalkExcludesIgnoredDirs(t *testing.T) {
 		}
 	}
 
-	serviceSrc := `package sample
+	repoSrc := `package sample
 
 type Service struct{}
 
-func (s *Service) CalledInCmd() {}
-func (s *Service) CalledInScript() {}
-func (s *Service) CalledInTest() {}
-func (s *Service) CacheHidden() {}
-func (s *Service) RealOrphan() {}
+// Concrete Service methods are checked by production_deadcode_lint_test.go, not here.
+func (s *Service) IgnoredServiceMethod() {}
 
 type ItemRepository interface {
-	CalledRepoMethod() error
-	RealOrphanRepoMethod() error
+	CalledInCmd() error
+	CalledInScript() error
+	CalledInTest() error
+	CacheHidden() error
+	RealOrphan() error
 }
 `
-	if err := os.WriteFile(filepath.Join(tmpDir, "internal", "sample", "service.go"), []byte(serviceSrc), 0644); err != nil {
-		t.Fatalf("failed to write service.go: %v", err)
+	if err := os.WriteFile(filepath.Join(tmpDir, "internal", "sample", "repo.go"), []byte(repoSrc), 0644); err != nil {
+		t.Fatalf("failed to write repo.go: %v", err)
 	}
 
 	cmdSrc := `package main
 
 import "sample"
 
-func run(s *sample.Service, r sample.ItemRepository) {
-	s.CalledInCmd()
-	_ = r.CalledRepoMethod()
+func run(r sample.ItemRepository) {
+	_ = r.CalledInCmd()
 }
 `
 	if err := os.WriteFile(filepath.Join(tmpDir, "cmd", "app", "main.go"), []byte(cmdSrc), 0644); err != nil {
@@ -376,8 +318,8 @@ func run(s *sample.Service, r sample.ItemRepository) {
 
 import "sample"
 
-func runScript(s *sample.Service) {
-	s.CalledInScript()
+func runScript(r sample.ItemRepository) {
+	_ = r.CalledInScript()
 }
 `
 	if err := os.WriteFile(filepath.Join(tmpDir, "scripts", "worker.go"), []byte(scriptSrc), 0644); err != nil {
@@ -392,12 +334,12 @@ import (
 )
 
 func TestSample(t *testing.T) {
-	var s sample.Service
-	s.CalledInTest()
+	var r sample.ItemRepository
+	_ = r.CalledInTest()
 }
 `
-	if err := os.WriteFile(filepath.Join(tmpDir, "internal", "sample", "service_test.go"), []byte(testSrc), 0644); err != nil {
-		t.Fatalf("failed to write service_test.go: %v", err)
+	if err := os.WriteFile(filepath.Join(tmpDir, "internal", "sample", "repo_test.go"), []byte(testSrc), 0644); err != nil {
+		t.Fatalf("failed to write repo_test.go: %v", err)
 	}
 
 	// Ignored directory contents:
@@ -406,8 +348,8 @@ func TestSample(t *testing.T) {
 
 import "sample"
 
-func cached(s *sample.Service) {
-	s.CacheHidden()
+func cached(r sample.ItemRepository) {
+	_ = r.CacheHidden()
 }
 `
 	if err := os.WriteFile(filepath.Join(tmpDir, ".cache", "probe.go"), []byte(cacheSrc), 0644); err != nil {
@@ -426,8 +368,8 @@ func cached(s *sample.Service) {
 	if err != nil {
 		t.Fatalf("collectTargetMethods failed: %v", err)
 	}
-	if len(targets) != 7 {
-		t.Fatalf("expected 7 target methods, got %d", len(targets))
+	if len(targets) != 5 {
+		t.Fatalf("expected 5 target methods, got %d", len(targets))
 	}
 
 	repoFiles, err := collectRepoFiles(tmpDir)
@@ -451,8 +393,8 @@ func cached(s *sample.Service) {
 		orphanSet[o] = true
 	}
 
-	// Must detect RealOrphan, CacheHidden, RealOrphanRepoMethod
-	for _, expected := range []string{"RealOrphan", "CacheHidden", "RealOrphanRepoMethod"} {
+	// Must detect RealOrphan and CacheHidden
+	for _, expected := range []string{"RealOrphan", "CacheHidden"} {
 		found := false
 		for o := range orphanSet {
 			if strings.Contains(o, expected) {
@@ -465,8 +407,8 @@ func cached(s *sample.Service) {
 		}
 	}
 
-	// Must NOT detect CalledInCmd, CalledInScript, CalledInTest, CalledRepoMethod
-	for _, notExpected := range []string{"CalledInCmd", "CalledInScript", "CalledInTest", "CalledRepoMethod"} {
+	// Must NOT detect CalledInCmd, CalledInScript, CalledInTest, IgnoredServiceMethod
+	for _, notExpected := range []string{"CalledInCmd", "CalledInScript", "CalledInTest", "IgnoredServiceMethod"} {
 		for o := range orphanSet {
 			if strings.Contains(o, notExpected) {
 				t.Errorf("expected %s to have a caller, but detected as orphan: %s", notExpected, o)
