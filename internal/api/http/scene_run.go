@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -167,6 +168,20 @@ func runTitle(room any, round int) string {
 	case dungeon.RoomObservation:
 		if room.FloorName != "" { // vs_dungeon.cgi:27
 			return fmt.Sprintf("%s 限界ターン %d/%d", room.FloorName, room.Round, room.RoundLimit)
+		}
+	case party.WaitingRoomHeader:
+		if room.StageName == "" {
+			return ""
+		}
+		switch room.Kind {
+		case party.KindChallenge:
+			return fmt.Sprintf("%s Lv.%d", room.StageName, round)
+		case party.KindDungeon:
+			if room.RoundLimit > 0 {
+				return fmt.Sprintf("%s 限界ターン %d/%d", room.StageName, round, room.RoundLimit)
+			}
+		default:
+			return fmt.Sprintf("%s %d階", room.StageName, round)
 		}
 	}
 	return ""

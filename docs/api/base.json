@@ -14496,6 +14496,9 @@
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
           },
+          "party": {
+            "$ref": "#/components/schemas/MatchRoomView"
+          },
           "pvp": {
             "$ref": "#/components/schemas/MatchRoomView"
           },
@@ -14510,7 +14513,7 @@
       "MatchRoomView": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The member's PvP or GvG waiting room (round 0). Actors show what the match's run shows; team_id is the team or guild color, empty until a PvP member chooses one.",
+        "description": "The member's waiting Party, PvP or GvG room (round 0). Actors show what the room's run shows; target_wins is present for PvP and GvG; team_id is \"allies\" for Party or the team/guild color (empty until a PvP member chooses one).",
         "properties": {
           "room_name": {
             "type": "string"
@@ -14531,7 +14534,6 @@
         },
         "required": [
           "room_name",
-          "target_wins",
           "actors"
         ]
       },

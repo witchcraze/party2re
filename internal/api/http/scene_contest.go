@@ -198,7 +198,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 				}
 			}
 			members, err = h.roomMembers(ctx, players)
-		} else if room := cmp.Or(data.PvP, data.GvG); room != nil {
+		} else if room := cmp.Or(data.Party, data.PvP, data.GvG); room != nil {
 			members, err = h.roomMembers(ctx, room.Actors)
 		} else if lobby, ok := waitingRoom(current); ok {
 			members, err = h.partyLobbyMembers(ctx, lobby.ID)

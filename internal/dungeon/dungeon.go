@@ -130,6 +130,15 @@ func (d Dungeon) floorName(f Floor) string {
 	return d.Name
 }
 
+// InitialFloorHeader returns the round-0 floor display name and turn limit
+// (vs_dungeon.cgi:24–27). Every initial variant of a dungeon shares them.
+func (d Dungeon) InitialFloorHeader() (floorName string, roundLimit int) {
+	if len(d.Variants) > 0 {
+		return d.floorName(d.Variants[0]), d.limitOf(d.Variants[0])
+	}
+	return d.Name, d.RoundLimit
+}
+
 // decodeMapState decodes a map-owned JSON state, returning the zero value when raw is empty.
 func decodeMapState[T any](raw json.RawMessage, name string) (T, error) {
 	var st T

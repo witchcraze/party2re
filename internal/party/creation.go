@@ -38,11 +38,11 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		maxMembers, req.NeedJoin = cs.MaxMembers, cs.NeedJoin
 	case KindDungeon:
 		// The form chooses the map, cap and join condition (quest.cgi:532–541).
-		name, err := s.dungeonStageName(req.StageID)
+		st, err := s.findDungeonStage(req.StageID)
 		if err != nil {
 			return PartyDetail{}, err
 		}
-		stage = LobbyStage{ID: req.StageID, Name: name}
+		stage = LobbyStage{ID: req.StageID, Name: st.Name}
 	default:
 		return PartyDetail{}, ErrStageNotFound
 	}

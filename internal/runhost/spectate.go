@@ -184,9 +184,9 @@ func (find WaitingRooms) AdmitSpectator(ctx context.Context, roomID, password st
 	return admitSpectator(room.AllowSpectators, room.PasswordHash, password)
 }
 
-func (find WaitingRooms) SpectateRoom(ctx context.Context, _, roomID string) (*Spectation, error) {
+func (find WaitingRooms) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
 	room, err := find(ctx, roomID)
-	if err != nil || room == nil || !room.AllowSpectators {
+	if err != nil || room == nil || !room.AllowSpectators || (spectator != "" && slices.ContainsFunc(room.Actors, func(a ObservedActor) bool { return a.ID == spectator })) {
 		return nil, err
 	}
 	return &room.Spectation, nil

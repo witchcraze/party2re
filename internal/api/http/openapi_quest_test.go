@@ -46,6 +46,10 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		"join result": {"RunJoinResult", gamehttp.RunJoinResult{RunID: "r", CommandID: "c", Version: 2, Round: 1}},
 		"run row":     {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "r", Name: "Q", Speed: 3, StageID: "1", Round: 1, LeaderName: "L", MemberNames: []string{"L"}, MaxMembers: 1, AllowSpectators: true, HasPassword: true}, Kind: "normal", StageName: "S"}},
 		"pvp run row": {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "p", Name: "D", Speed: 3, StageID: "0", Round: 2, LeaderName: "L", MemberNames: []string{"L", "M"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}, Kind: "pvp"}},
+		"waiting party": {"ActivitySceneData", gamehttp.ActivitySceneData{
+			Activities: []playercontext.Activity{{Kind: "party", ID: "p", Role: "member", Phase: "recruiting", Actions: []string{}}},
+			Party:      &gamehttp.MatchRoomView{RoomName: "Q", Actors: []gamehttp.RunActorView{{ID: "a", Name: "A", TeamID: "allies"}}},
+		}},
 	} {
 		raw, err := json.Marshal(tc.value)
 		if err != nil {
