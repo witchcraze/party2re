@@ -92,7 +92,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 		if !exists {
 			candidate := ops.byKey[key]
 			choice = candidate.OperationChoice
-			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input, false)
+			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
 			choice.Gated = err != nil
 			if candidate.heldTool == jobRecallItem {
 				// A bare selection can ask for the private prompt even with no history.
@@ -101,7 +101,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 					if def.ID == "starter" || !selectsRecallJob(ops.actor, []string{def.ID}) {
 						continue
 					}
-					if _, err := ops.bind(candidate, "", def.ID, false); err == nil {
+					if _, err := ops.bind(candidate, "", def.ID); err == nil {
 						choice.RecallJobs = append(choice.RecallJobs, def)
 					}
 				}
@@ -220,7 +220,11 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 	if c := ctx.Fields; c != nil {
 		c.Discovered, c.CustomName = discovered, ""
 		if a.Custom != nil {
-			c.CustomName = a.Custom.Name
+			if cn, ok := strings.CutPrefix(a.Custom.Name, "＠"); ok {
+				c.CustomName = "＠" + skill.OperationNameKey(cn)
+			} else {
+				c.CustomName = a.Custom.Name
+			}
 		}
 	}
 	return ops, nil

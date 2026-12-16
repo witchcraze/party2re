@@ -57,7 +57,6 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	}{
 		{Command{ActorID: "a", Action: "tool", Input: "騎士"}, "job-03"},
 		{Command{ActorID: "a", Action: "tool", Input: "job-03"}, "job-03"},
-		{Command{ActorID: "a", Input: "＠どうぐ>騎士"}, "job-03"},
 		{Command{ActorID: "a", Action: "tool", Input: "starter"}, "starter"},
 		{Command{ActorID: "a", Action: "tool", Input: "----"}, "starter"},
 	} {
@@ -93,7 +92,7 @@ func TestHeldJobRecallOperation(t *testing.T) {
 		t.Fatalf("choices: %+v, %v", choices, err)
 	}
 	a.JobHistory = nil
-	err = trySelection(Command{ActorID: "a", Input: "＠どうぐ"})
+	err = trySelection(Command{ActorID: "a", Action: "tool"})
 	var selection *JobRecallSelectionError
 	if !errors.As(err, &selection) || selection.HasHistory || selection.ActorName != "Alice" {
 		t.Fatalf("empty history: %+v, %v", selection, err)
@@ -283,12 +282,11 @@ func TestParseNormalOperationTargetsAndDispatch(t *testing.T) {
 		{"wrong side remains supplied", "defend", "c", "", OperationBattle, "job-0-entry-4", "c", nil},
 		{"stale", "defend", "previous-enemy", "", "", "", "", ErrConflict},
 		{"foreign", "job-1-entry-2", "foreign", "", "", "", "", ErrConflict},
-		{"plain text", "", "", "a comment", OperationComment, "", "", nil},
-		{"unknown text command", "comment", "", "＠no-such-skill>foreign", OperationComment, "", "", nil},
+		{"empty action rejected", "", "", "a comment", "", "", "", ErrUnavailable},
+		{"comment action rejected", "comment", "", "＠no-such-skill>foreign", "", "", "", ErrUnavailable},
 		{"unknown typed command", "no-such-skill", "", "", "", "", "", ErrUnavailable},
-		{"whisper outside the encounter", "", "", "＠ささやき&gt;Carol", OperationWhisper, "whisper", "Carol", nil},
-		{"screenshot", "", "", "＠すくしょ", OperationScreenshot, "screenshot", "", nil},
-		{"legacy name and wrong-side alias", "", "", "text ＠ぼうぎょ　>Enemy", OperationBattle, "job-0-entry-4", "c", nil},
+		{"whisper outside the encounter", "whisper", "Carol", "", OperationWhisper, "whisper", "Carol", nil},
+		{"screenshot", "screenshot", "", "", OperationScreenshot, "screenshot", "", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := r.parseOperation(Command{ActorID: "a", Action: tc.action, TargetID: tc.target, Input: tc.input}, ctx, nil)
@@ -307,26 +305,15 @@ func TestParseNormalOperationDuplicateAndSecondCost(t *testing.T) {
 	a := r.Actor("a")
 	a.Jobs = corebattle.BattleJobs{JobID: "job-17", SP: 40, OldJobID: "job-33", OldSP: 30}
 	a.ItemDefinitionIDs, a.Extended = []string{"item-249"}, corebattle.ExtendedAdditional
-	cmd := Command{ActorID: "a", Input: "＠マジックバリア　＠フバーハ>Bob"}
+	cmd := Command{ActorID: "a", Action: "job-33-entry-0", SecondAction: "job-33-entry-2", SecondTargetID: "b"}
 	got, err := r.parseOperation(cmd, ctx, nil)
 	if err != nil || got.First.EntryID != "job-33-entry-0" || got.First.Cost != 12 || !got.First.Whitelisted ||
 		got.Second == nil || got.Second.EntryID != "job-33-entry-2" || got.Second.Cost != 7 || got.Second.TargetID != "b" || !got.Second.Whitelisted {
 		t.Fatalf("got %+v, second=%+v, err=%v", got, got.Second, err)
 	}
-	cmd.Action, cmd.Input = "job-17-entry-2", ""
-	if _, err := r.parseOperation(cmd, ctx, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := r.parseOperation(Command{ActorID: "a", Action: "job-17-entry-2"}, ctx, nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("overwritten older entry still selectable: %v", err)
 	}
-	cmd.Action, cmd.Input = "", "＠マジックバリア ＠フバーハ>stale"
-	if _, err := r.parseOperation(cmd, ctx, nil); !errors.Is(err, ErrConflict) {
-		t.Fatalf("stale second target not rejected: %v", err)
-	}
-	a.Extended = ""
-	if got, err := r.parseOperation(cmd, ctx, nil); err != nil || got.Second != nil {
-		t.Fatalf("second parsed without additional submission: %+v %v", got, err)
-	}
-	a.Extended = corebattle.ExtendedAdditional
-	cmd.Input = "＠マジックバリア　＠フバーハ>Bob"
 	secondDef := ctx.Definitions.Invocations.Entries["job-33-entry-2"]
 	secondDef.Validate = func(*corebattle.LifetimeState, *corebattle.CallbackContext) error {
 		return errors.New("entry state validator should not run for second parse")
@@ -390,6 +377,9 @@ func TestParseTypedDarknessFollowUp(t *testing.T) {
 	}
 	if fields.NameKey("あんこく") != key {
 		t.Fatal("follow-up key mapping replaced submitted-name keys")
+	}
+	if !slices.Contains(fields.Discovered, corebattle.CallbackEntry{ID: "job-22-entry-0", Name: key}) {
+		t.Fatalf("discovered %+v", fields.Discovered)
 	}
 	for name, edit := range map[string]func(*Command){
 		"unknown target":          func(c *Command) { c.FollowUpTargetID = "nobody" },
@@ -588,16 +578,10 @@ func TestParseNormalOperationTreasureChestTargets(t *testing.T) {
 		wantErr error
 	}{
 		{"typed unopened ID", Command{ActorID: "a", Action: "chest", TargetID: "box-1"}, "box-1", nil},
-		{"legacy unopened name", Command{ActorID: "a", Input: "＠しらべる>普通の宝箱A"}, "box-1", nil},
-		{"legacy unopened @name", Command{ActorID: "a", Input: "＠しらべる>@普通の宝箱A"}, "box-1", nil},
 		{"typed empty target", Command{ActorID: "a", Action: "chest", TargetID: ""}, "", ErrNoUnopenedTreasure},
-		{"legacy empty target", Command{ActorID: "a", Input: "＠しらべる"}, "", ErrNoUnopenedTreasure},
 		{"typed foreign target", Command{ActorID: "a", Action: "chest", TargetID: "foreign"}, "", ErrNoUnopenedTreasure},
-		{"legacy foreign target", Command{ActorID: "a", Input: "＠しらべる>foreign"}, "", ErrNoUnopenedTreasure},
 		{"typed opened target", Command{ActorID: "a", Action: "chest", TargetID: "box-2"}, "", ErrNoUnopenedTreasure},
-		{"legacy opened target", Command{ActorID: "a", Input: "＠しらべる>青い宝箱B"}, "", ErrNoUnopenedTreasure},
 		{"typed defeated target", Command{ActorID: "a", Action: "chest", TargetID: "box-3"}, "", ErrNoUnopenedTreasure},
-		{"legacy defeated target", Command{ActorID: "a", Input: "＠しらべる>黒い宝箱C"}, "", ErrNoUnopenedTreasure},
 		{"typed display name rejected", Command{ActorID: "a", Action: "chest", TargetID: "普通の宝箱A"}, "", ErrNoUnopenedTreasure},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -656,14 +640,12 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 		wantErr                                            error
 	}{
 		{"valuation by box ID", "job-78-entry-1", "box-1", "", "job-78-entry-1", "box-1", nil},
-		{"valuation by legacy box name", "", "", "＠トレハンのかん>普通の宝箱A", "job-78-entry-1", "box-1", nil},
 		{"reward search by item ID", "job-78-entry-1", "item-001", "", "job-78-entry-1", "item-001", nil},
-		{"reward search by legacy item name", "", "", "＠トレハンのかん>薬草", "job-78-entry-1", "item-001", nil},
 		{"valuation rejects opened box", "job-78-entry-1", "box-2", "", "", "", ErrConflict},
 		{"valuation rejects unknown ID", "job-78-entry-1", "foreign", "", "", "", ErrConflict},
-		{"content inspection by legacy box name", "", "", "＠とうぞくのはな>普通の宝箱A", "job-81-entry-1", "box-1", nil},
+		{"content inspection by box ID", "job-81-entry-1", "box-1", "", "job-81-entry-1", "box-1", nil},
 		{"tool151 inspection", "tool", "", "", "tool-151", "", nil},
-		{"job78.6 by legacy box name", "", "", "＠トレハンのいじ>普通の宝箱A", "job-78-entry-6", "box-1", nil},
+		{"job78.6 by box ID", "job-78-entry-6", "box-1", "", "job-78-entry-6", "box-1", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := r.parseOperation(Command{ActorID: "a", Action: tc.action, TargetID: tc.target, Input: tc.input}, ctx, chestRoom)
@@ -677,18 +659,13 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 	}
 }
 
-func TestNormalStockLevelBindsTypedAndLegacySelection(t *testing.T) {
+func TestNormalStockLevelBindsTypedSelection(t *testing.T) {
 	r, ctx := operationFixture()
 	r.Actor("c").HP = 0
 	ctx.Requester = &corecharacter.Character{Level: 1, Experience: 10}
-	for _, cmd := range []Command{
-		{ActorID: "a", Action: StockLevelAction},
-		{ActorID: "a", Input: "＠すとっく"},
-	} {
-		got, err := r.parseOperation(cmd, ctx, nil)
-		if err != nil || got.Kind != OperationBattle || got.First.EntryID != StockLevelAction || got.First.Cost != 0 || got.Second != nil {
-			t.Fatalf("stock selection: %+v, %v", got, err)
-		}
+	got, err := r.parseOperation(Command{ActorID: "a", Action: StockLevelAction}, ctx, nil)
+	if err != nil || got.Kind != OperationBattle || got.First.EntryID != StockLevelAction || got.First.Cost != 0 || got.Second != nil {
+		t.Fatalf("stock selection: %+v, %v", got, err)
 	}
 	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
 	if err != nil || !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == StockLevelAction && !c.Gated }) {
@@ -706,31 +683,6 @@ func TestNormalOperationSourceKeysCoverRegisteredTablePositions(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-// _battle.cgi:563,596–598: job22's darkness keeps its raw `>` text and `$3`
-// as continuation facts instead of resolving the `>` text as a participant.
-func TestParseNormalOperationKeepsDarknessContinuationText(t *testing.T) {
-	r, ctx := operationFixture()
-	a := r.Actor("a")
-	a.Jobs, a.ItemDefinitionIDs = corebattle.BattleJobs{JobID: "job-22", SP: 140}, []string{"item-240"}
-	fields := &corebattle.NamedFieldContext{DamageContext: *ctx.Callback.Damage, NameKey: skill.OperationNameKey, EntryKey: func(id string) string { return skill.EntrySourceKey(id, false) }}
-	ctx.Definitions.RegisterRecoilDarkState(&corebattle.RecoilDarkStateContext{DamageContext: *ctx.Callback.Damage})
-	ctx.Definitions.RegisterNamedFields(fields)
-	ctx.Fields = fields
-	for _, tc := range []struct{ input, command, target string }{
-		{"＠インヴァイトダーク&gt;＠あんこく \t&gt;Enemy ", "＠あんこく", "c"},
-		{"＠インヴァイトダーク　>＠あんこく nobody", "＠あんこく", "nobody"},
-		{"＠インヴァイトダーク Enemy", "", "c"},
-	} {
-		got, err := r.parseOperation(Command{ActorID: "a", Input: tc.input}, ctx, nil)
-		if err != nil || got.First.EntryID != "job-22-entry-5" || got.First.TargetID != tc.command || fields.SubmittedCommand != tc.command || fields.SubmittedTarget != tc.target {
-			t.Fatalf("%q: %+v %+v %v", tc.input, got.First, fields, err)
-		}
-	}
-	if !slices.Contains(fields.Discovered, corebattle.CallbackEntry{ID: "job-22-entry-0", Name: skill.OperationNameKey("あんこく")}) {
-		t.Fatalf("discovered %+v", fields.Discovered)
 	}
 }
 
@@ -784,11 +736,6 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			wantEntry: "job-50-entry-7", wantInput: "b", wantArgs: []string{"", "b"},
 		},
 		{
-			name:      "job50 legacy raw target",
-			cmd:       Command{ActorID: "a", Input: "＠アイテムアラカルト>item-001"},
-			wantEntry: "job-50-entry-7", wantTarget: "item-001", wantArgs: []string{"item-001"},
-		},
-		{
 			name:      "job86.0 typed target",
 			cmd:       Command{ActorID: "a", Action: "job-86-entry-0", TargetID: "item-170"},
 			wantEntry: "job-86-entry-0", wantTarget: "item-170", wantArgs: []string{"item-170"},
@@ -804,11 +751,6 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			wantErr: ErrConflict,
 		},
 		{
-			name:      "job86.0 legacy raw target",
-			cmd:       Command{ActorID: "a", Input: "＠ナコト>item-170"},
-			wantEntry: "job-86-entry-0", wantTarget: "item-170", wantArgs: []string{"item-170"},
-		},
-		{
 			name:      "job86.3 typed input omits empty target from args",
 			cmd:       Command{ActorID: "a", Action: "job-86-entry-3", Input: "item-170"},
 			wantEntry: "job-86-entry-3", wantInput: "item-170", wantArgs: []string{"item-170"},
@@ -817,11 +759,6 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			name:    "job86.3 typed rejects both target and input",
 			cmd:     Command{ActorID: "a", Action: "job-86-entry-3", TargetID: "item-170", Input: "item-171"},
 			wantErr: ErrConflict,
-		},
-		{
-			name:      "job86.3 legacy raw target",
-			cmd:       Command{ActorID: "a", Input: "＠ネクノ>item-170"},
-			wantEntry: "job-86-entry-3", wantTarget: "item-170", wantArgs: []string{"item-170"},
 		},
 		{
 			name:      "job86.5 typed resolves target and input participants",
@@ -839,16 +776,6 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			wantErr: ErrConflict,
 		},
 		{
-			name:      "job86.5 legacy resolves participant target",
-			cmd:       Command{ActorID: "a", Input: "＠ネレス>Bob"},
-			wantEntry: "job-86-entry-5", wantTarget: "b", wantArgs: []string{"b"},
-		},
-		{
-			name:    "job86.5 legacy rejects unknown target",
-			cmd:     Command{ActorID: "a", Input: "＠ネレス>unknown"},
-			wantErr: ErrConflict,
-		},
-		{
 			name:      "selector held tool typed input",
 			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
 			cmd:       Command{ActorID: "a", Action: "tool", Input: "5"},
@@ -861,21 +788,15 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			wantErr: ErrConflict,
 		},
 		{
-			name:      "selector held tool legacy moves target to input",
+			name:      "selector held tool typed empty input",
 			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
-			cmd:       Command{ActorID: "a", Input: "＠どうぐ>5"},
-			wantEntry: "tool-83", wantInput: "5", wantArgs: []string{"5"},
-		},
-		{
-			name:      "selector held tool legacy empty target",
-			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-083") },
-			cmd:       Command{ActorID: "a", Input: "＠どうぐ"},
+			cmd:       Command{ActorID: "a", Action: "tool"},
 			wantEntry: "tool-83",
 		},
 		{
-			name:      "non-selector held tool legacy resolves participant target",
+			name:      "non-selector held tool typed resolves participant target",
 			change:    func(_ *State, a *corebattle.LifetimeActor) { a.HeldToolID = new("item-001") },
-			cmd:       Command{ActorID: "a", Input: "＠どうぐ>Bob"},
+			cmd:       Command{ActorID: "a", Action: "tool", TargetID: "b"},
 			wantEntry: "tool-1", wantTarget: "b", wantArgs: []string{"b"},
 		},
 	} {

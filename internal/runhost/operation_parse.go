@@ -1,7 +1,6 @@
 package runhost
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
@@ -18,8 +17,7 @@ type parsedOperation struct {
 	First  parsedAction
 	Second *parsedAction
 	// FollowUp and FollowUpTarget are the submitted continuation as the log
-	// shows it: a typed follow-up's label, or the `＠name` of legacy `>` text,
-	// and its target.
+	// shows it: a typed follow-up's label and its target.
 	FollowUp, FollowUpTarget string
 }
 
@@ -31,78 +29,15 @@ type parsedAction struct {
 	Custom     bool
 }
 
-const legacyOperationPattern = "＠(.+?)(?:(?:[ 　])?(?:&gt;|>)(.+?)[ 　]|[ 　])"
-
-var (
-	// The trailing group is `$3` (_battle.cgi:563), the darkness continuation target.
-	legacyOperation       = regexp.MustCompile(legacyOperationPattern + "(.*)")
-	legacyDoubleOperation = regexp.MustCompile(legacyOperationPattern + legacyOperationPattern)
-)
-
-// parseOperation binds a typed selection or legacy free text against the
-// same ordered choices. It preserves omitted and wrong-side targets for the
-// callback helpers. Neither parsing nor admission executes a callback.
+// parseOperation binds a typed selection against the ordered choices. It
+// preserves omitted and wrong-side targets for the callback helpers. Neither
+// parsing nor admission executes a callback.
 func (r *State) parseOperation(cmd Command, ctx OperationContext, room []Choice) (parsedOperation, error) {
 	ops, err := r.operations(cmd, ctx, room)
 	if err != nil {
 		return parsedOperation{}, err
 	}
-	return ops.parse(cmd)
-}
-
-func (ops *operations) parse(cmd Command) (parsedOperation, error) {
-	if cmd.Action != "" && cmd.Action != "comment" {
-		return ops.parseTyped(cmd)
-	}
-
-	input := cmd.Input + " "
-	matches := legacyOperation.FindStringSubmatch(input)
-	if ops.actor != nil && ops.actor.Extended == corebattle.ExtendedAdditional {
-		if double := legacyDoubleOperation.FindStringSubmatch(input); double != nil {
-			matches = double
-		}
-	}
-	comment := parsedOperation{Kind: OperationComment, First: parsedAction{Action: "comment", Input: cmd.Input}}
-	if len(matches) == 0 {
-		return comment, nil
-	}
-	c, ok := ops.byKey[skill.OperationNameKey(matches[1])]
-	if !ok || ops.banned(c) {
-		return comment, nil
-	}
-	if f := ops.ctx.Fields; f != nil {
-		f.SubmittedCommand, f.SubmittedTarget = matches[2], ops.continuationTarget(matches[3])
-	}
-	first, err := ops.bind(c, matches[2], "", true)
-	if err != nil {
-		return parsedOperation{}, err
-	}
-	result := parsedOperation{Kind: c.Kind, First: first}
-	// `＠name` text in the `>` slot is a continuation whose target is `$3`;
-	// the double pattern's `$3` is the second command instead (_battle.cgi:563).
-	if name, ok := strings.CutPrefix(matches[2], "＠"); ok {
-		result.FollowUp = name
-		if len(matches) == 4 {
-			result.FollowUpTarget = ops.continuationTarget(matches[3])
-		}
-	}
-	if c.Kind == OperationBattle && len(matches) == 5 {
-		secondKey := skill.OperationNameKey(matches[3])
-		second, listed := ops.byKey[secondKey]
-		if listed && second.Kind == OperationBattle {
-			if err := ops.addSecond(&result, second, matches[4], true); err != nil {
-				return parsedOperation{}, err
-			}
-		} else if skill.IsSecondOperationKey(secondKey) {
-			if first.Whitelisted {
-				return parsedOperation{}, ErrUnavailable
-			}
-			// The extended counter still sees a whitelisted name without an
-			// eligible second callback (_battle.cgi:1084–1089).
-			result.Second = &parsedAction{Name: matches[3], PlayerAction: corebattle.PlayerAction{Whitelisted: true}}
-		}
-	}
-	return result, nil
+	return ops.parseTyped(cmd)
 }
 
 // parseTyped binds a typed selection: the first step, the darkness field's
@@ -134,7 +69,7 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 	if !ok || c.Kind != OperationBattle || second.Kind != OperationBattle || ops.actor == nil || ops.actor.Extended != corebattle.ExtendedAdditional {
 		return parsedOperation{}, ErrUnavailable
 	}
-	return result, ops.addSecond(&result, second, cmd.SecondTargetID, false)
+	return result, ops.addSecond(&result, second, cmd.SecondTargetID)
 }
 
 // followUp freezes the darkness continuation before the field is admitted
@@ -156,7 +91,7 @@ func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 			return "", ErrConflict
 		}
 		target = cmd.SecondAction
-	} else if target != "" && ops.participantID(target, false) == "" {
+	} else if target != "" && ops.participantID(target) == "" {
 		return "", ErrConflict
 	}
 	key, names := follow.key, f.NameKey
@@ -192,8 +127,8 @@ func (ops *operations) typed(action string) (candidate, bool) {
 
 // addSecond binds an additional battle submission. Two whitelisted names
 // certify the second's reachable closure before any execution.
-func (ops *operations) addSecond(result *parsedOperation, second candidate, target string, legacy bool) error {
-	action, err := ops.parseEntry(second, target, "", legacy)
+func (ops *operations) addSecond(result *parsedOperation, second candidate, target string) error {
+	action, err := ops.parseEntry(second, target, "")
 	if err != nil {
 		return err
 	}
@@ -214,15 +149,15 @@ func (ops *operations) addSecond(result *parsedOperation, second candidate, targ
 }
 
 func (o *operations) parseFirst(c candidate, target, input string) (parsedOperation, error) {
-	first, err := o.bind(c, target, input, false)
+	first, err := o.bind(c, target, input)
 	if err != nil {
 		return parsedOperation{}, err
 	}
 	return parsedOperation{Kind: c.Kind, First: first}, nil
 }
 
-func (o *operations) bind(c candidate, target, input string, legacy bool) (parsedAction, error) {
-	action, err := o.parseEntry(c, target, input, legacy)
+func (o *operations) bind(c candidate, target, input string) (parsedAction, error) {
+	action, err := o.parseEntry(c, target, input)
 	if err != nil {
 		return parsedAction{}, err
 	}
@@ -276,7 +211,7 @@ func (o *operations) bind(c candidate, target, input string, legacy bool) (parse
 		return parsedAction{}, err
 	}
 	switch action.EntryID {
-	case "front", "back", "between-encounter-survival", "br", "job-66-revive":
+	case "front", "back", "between-encounter-survival", "job-66-revive":
 		bindOrdinaryPlayerAction(&action, frame, o.ctx.Definitions.Invocations)
 	}
 	return action, nil
@@ -346,7 +281,7 @@ func entryTargetRules(c candidate, entry string) entryTargetRule {
 	return entryTargetRule{target: targetRaw}
 }
 
-func (o *operations) parseEntry(c candidate, target, input string, legacy bool) (parsedAction, error) {
+func (o *operations) parseEntry(c candidate, target, input string) (parsedAction, error) {
 	entry := c.binding.Invocation.EntryID
 	if entry == "" {
 		entry = c.Action
@@ -355,21 +290,17 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 		entry = "custom"
 	}
 	rule := entryTargetRules(c, entry)
-	if rule.heldSelectorTool {
-		if legacy {
-			input, target = target, ""
-		} else if target != "" {
-			return parsedAction{}, ErrConflict
-		}
+	if rule.heldSelectorTool && target != "" {
+		return parsedAction{}, ErrConflict
 	}
 	switch rule.target {
 	case targetChest:
-		target = o.chestTargetID(target, legacy)
+		target = o.chestTargetID(target)
 	case targetParticipant, targetParticipantOrItem:
 		if target != "" {
-			resolved := o.participantID(target, legacy)
+			resolved := o.participantID(target)
 			if resolved == "" && rule.target == targetParticipantOrItem {
-				resolved = o.catalogItemID(target, legacy)
+				resolved = o.catalogItemID(target)
 			}
 			if resolved == "" {
 				return parsedAction{}, ErrConflict
@@ -378,7 +309,7 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 		}
 	}
 	if input != "" && (rule.input == inputParticipant || rule.input == inputParticipantUnlessSelectorTool && !toolSelector(target)) {
-		input = o.participantID(input, legacy)
+		input = o.participantID(input)
 		if input == "" {
 			return parsedAction{}, ErrConflict
 		}
@@ -416,66 +347,31 @@ func (o *operations) parseEntry(c candidate, target, input string, legacy bool) 
 	}, nil
 }
 
-func (o *operations) participantID(target string, legacy bool) string {
+func (o *operations) participantID(target string) string {
 	if findActor(o.state.Actors, target) != nil {
 		return target
-	}
-	if legacy {
-		for _, a := range o.state.Actors {
-			if a.Name == target || (a.NPC && "@"+a.Name == target) {
-				return a.ID
-			}
-		}
 	}
 	return ""
 }
 
-// continuationTarget trims Perl `\s` and one leading `>` from `$3`
-// (_skill.cgi:2217–2218); a name naming no participant stays for the
-// callback's random fallback.
-func (o *operations) continuationTarget(rest string) string {
-	rest = strings.Trim(rest, " \t\n\v\f\r")
-	for _, gt := range []string{"&gt;", ">"} {
-		if t, ok := strings.CutPrefix(rest, gt); ok && t != "" {
-			rest = t
-			break
-		}
-	}
-	if id := o.participantID(rest, true); id != "" {
-		return id
-	}
-	return rest
-}
-
-func (o *operations) chestTargetID(target string, legacy bool) string {
+func (o *operations) chestTargetID(target string) string {
 	if target == "" {
 		return ""
 	}
 	for _, box := range o.run.Boxes {
-		if !box.IsUnopened() {
-			continue
-		}
-		if box.ID == target {
-			return box.ID
-		}
-		if legacy && (box.Name == target || "@"+box.Name == target) {
+		if box.IsUnopened() && box.ID == target {
 			return box.ID
 		}
 	}
 	return ""
 }
 
-func (o *operations) catalogItemID(target string, legacy bool) string {
+func (o *operations) catalogItemID(target string) string {
 	catalog, err := item.DefaultCatalog()
 	if err != nil {
 		return ""
 	}
-	var def item.Definition
-	if legacy {
-		def, err = catalog.FindByName(target)
-	} else {
-		def, err = catalog.FindByID(target)
-	}
+	def, err := catalog.FindByID(target)
 	if err != nil {
 		return ""
 	}

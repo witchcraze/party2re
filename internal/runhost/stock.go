@@ -21,7 +21,7 @@ func (s *Service[R, P]) stockLevel(ctx context.Context, run *R, cmd Command, req
 	if err != nil {
 		return err
 	}
-	parsed, err := ops.parse(cmd)
+	parsed, err := ops.parseTyped(cmd)
 	if err != nil {
 		return err
 	}

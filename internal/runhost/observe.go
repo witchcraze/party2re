@@ -243,7 +243,7 @@ func (r *State) chestAdmitted(actor string, ctx OperationContext, room []Choice)
 		if !b.IsUnopened() {
 			continue
 		}
-		if _, err := ops.bind(c, b.ID, "", false); err == nil {
+		if _, err := ops.bind(c, b.ID, ""); err == nil {
 			return true, nil
 		}
 	}
@@ -265,7 +265,7 @@ func (r *State) toolAdmitted(actor string, ctx OperationContext, room []Choice, 
 		return false, nil
 	}
 	for _, input := range probeInputs[c.heldTool] {
-		if _, err := ops.bind(c, "", input, false); err == nil {
+		if _, err := ops.bind(c, "", input); err == nil {
 			return true, nil
 		}
 	}

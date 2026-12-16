@@ -134,10 +134,8 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	op := su.playerOperation(s.responds(run))
 	op.First = parsed.First.PlayerAction
 	if second := parsed.Second; second != nil {
-		if second.EntryID != "" {
-			bindRunAction(second, callback, defs)
-			reportFieldSuppression(&second.PlayerAction, contexts.Fields, rooms)
-		}
+		bindRunAction(second, callback, defs)
+		reportFieldSuppression(&second.PlayerAction, contexts.Fields, rooms)
 		op.Second = &second.PlayerAction
 	}
 	released := 0

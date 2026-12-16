@@ -103,14 +103,14 @@ func TestRunCombatCustomGemDamageReachesCrownTail(t *testing.T) {
 }
 
 // #2613: a damaging job callback counts its hits for the tail too (here
-// job-33-entry-1's area magic, submitted by its source name).
+// job-33-entry-1's area magic).
 func TestRunCombatJobCallbackDamageReachesCrownTail(t *testing.T) {
 	f := combatFixture(t, 1)
 	cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
 		a.Jobs = corebattle.BattleJobs{JobID: "job-33", SP: 160}
 		a.MP, a.MaxMP, a.Extended, a.ExtendedTurns = 50, 50, corebattle.ExtendedCrown, 2
 	}, runEnemy("foe", 900))
-	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "wave", "", "", "＠イオラ")); err != nil {
+	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "wave", "job-33-entry-1", "", "")); err != nil {
 		t.Fatal(err)
 	}
 	r := readStockRoom(t, f, cmd.RunID)
