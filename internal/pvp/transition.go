@@ -216,8 +216,14 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		if err != nil || !latest.Pending {
 			return err
 		}
-		_, err = s.publishTransition(lockedCtx, latest)
-		return err
+		published, err := s.publishTransition(lockedCtx, latest)
+		if err != nil {
+			return err
+		}
+		if published.Kind == "leave" {
+			s.notifyRecoveredLeave(lockedCtx, published)
+		}
+		return nil
 	})
 }
 

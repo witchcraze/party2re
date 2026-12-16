@@ -47,6 +47,16 @@ type failingRoomRepo struct {
 	failDeleteRoom bool
 	failDeleteChar bool
 	failSaveRoom   bool
+	beforeLock     func()
+}
+
+func (r *failingRoomRepo) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	if r.beforeLock != nil {
+		fnBefore := r.beforeLock
+		r.beforeLock = nil
+		fnBefore()
+	}
+	return r.RoomRepository.WithRoomLock(ctx, roomID, fn)
 }
 
 func (r *failingRoomRepo) SaveRoom(ctx context.Context, room pvp.ColosseumRoom, members []pvp.RoomMember) error {
@@ -521,6 +531,53 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		}
 		if decoded.Leave == nil || *decoded.Leave != *orig.Leave {
 			t.Fatalf("decoded Leave = %+v, want %+v", decoded.Leave, orig.Leave)
+		}
+	})
+
+	t.Run("RecoverCharacterDeparture notifies when pending kick is replaced by pending leave before lock", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		waits := &recordingActionWait{err: errors.New("wait down")}
+		svc.SetActionWait(waits)
+
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
+
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+
+		rooms.beforeLock = func() {
+			waits.err = nil
+			if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err != nil {
+				t.Errorf("concurrent KickMember completion failed: %v", err)
+			}
+			rooms.failSaveRoom = true
+			if _, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); err == nil {
+				t.Error("expected concurrent LeaveRoom SaveRoom failure")
+			}
+			rooms.failSaveRoom = false
+		}
+
+		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
+			t.Fatalf("RecoverCharacterDeparture: %v", err)
+		}
+		want := []pvp.RecoveredLeave{{
+			RoomID:     room.Room.ID,
+			RoomName:   "Arena",
+			ActorID:    "c1",
+			ActorName:  "Alice",
+			ActorColor: "#FF3333",
+			NewLeader:  "Carol",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		detail, err := rooms.GetRoom(ctx, room.Room.ID)
+		if err != nil || len(detail.Members) != 1 || detail.Room.LeaderCharacterID != "c3" {
+			t.Fatalf("unexpected room after recovery: %+v err=%v", detail, err)
 		}
 	})
 }
