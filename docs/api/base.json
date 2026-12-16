@@ -895,6 +895,18 @@
           "gold": {
             "type": "integer"
           },
+          "attack": {
+            "type": "integer",
+            "description": "Stored attack plus the carried weapon hand's table attack, as the status header shows. Variable gear is rolled per observation for display only."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored defense plus the carried armor hand's table defense, rolled like attack."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored agility minus the carried weapon and armor hands' table weights, floored at 0, rolled like attack."
+          },
           "tired": {
             "type": "integer"
           },
@@ -926,6 +938,9 @@
           "mp",
           "max_mp",
           "gold",
+          "attack",
+          "defense",
+          "agility",
           "tired",
           "is_dead",
           "is_sleeping",

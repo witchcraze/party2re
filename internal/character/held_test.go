@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/character"
@@ -52,6 +53,65 @@ func TestHeld_PreservesReadFailure(t *testing.T) {
 	storage := errors.New("storage down")
 	f := &inspectFakes{invErr: storage}
 	if _, err := newInspector(f).Held(context.Background(), corecharacter.Character{ID: "char-2"}); !errors.Is(err, storage) {
+		t.Fatalf("got %v, want storage error", err)
+	}
+}
+
+// rollRNG returns roll and records each requested bound.
+type rollRNG struct {
+	roll   int
+	bounds []int
+}
+
+func (r *rollRNG) Intn(n int) (int, error) {
+	r.bounds = append(r.bounds, n)
+	return min(r.roll, n-1), nil
+}
+
+func TestNewStatusHeader_AdjustsStoredStatsByCarriedWeaponAndArmor(t *testing.T) {
+	hand := func(def string) *character.HeldItem {
+		return &character.HeldItem{EquippedItemInfo: character.EquippedItemInfo{DefinitionID: def}}
+	}
+	stats := corecharacter.Stats{Attack: 30, Defense: 20, Agility: 10}
+	for name, tc := range map[string]struct {
+		held                   character.HeldItems
+		agility                int
+		wantAt, wantDf, wantAg int
+		wantBounds             []int
+	}{
+		"empty hands": {wantAt: 30, wantDf: 20, wantAg: 10},
+		// 竹の槍 (+4, weight 2) and 皮の鎧 (+12, weight 4).
+		"fixed gear":    {held: character.HeldItems{Weapon: hand("weapon-2"), Armor: hand("armor-4")}, wantAt: 34, wantDf: 32, wantAg: 4},
+		"agility floor": {held: character.HeldItems{Weapon: hand("weapon-2"), Armor: hand("armor-4")}, agility: 3, wantAt: 34, wantDf: 32, wantAg: 0},
+		// いばらのむち attacks for rand(15) with weight 5.
+		"variable weapon": {held: character.HeldItems{Weapon: hand("weapon-5")}, wantAt: 37, wantDf: 20, wantAg: 5, wantBounds: []int{15}},
+		// ガイアの剣 rolls rand(at*1.2) from the stored attack; the item hand is ignored.
+		"stat-scaled weapon": {held: character.HeldItems{Weapon: hand("weapon-33"), Item: hand("item-150")}, wantAt: 37, wantDf: 20, wantAg: 0, wantBounds: []int{36}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			char := corecharacter.Character{Stats: stats}
+			if tc.agility != 0 {
+				char.Stats.Agility = tc.agility
+			}
+			rng := &rollRNG{roll: 7}
+			got := character.NewStatusHeader(char, tc.held, rng)
+			if got.Held != tc.held || got.Attack != tc.wantAt || got.Defense != tc.wantDf || got.Agility != tc.wantAg || !slices.Equal(rng.bounds, tc.wantBounds) {
+				t.Fatalf("got %+v bounds %v, want at=%d df=%d ag=%d bounds %v", got, rng.bounds, tc.wantAt, tc.wantDf, tc.wantAg, tc.wantBounds)
+			}
+		})
+	}
+}
+
+func TestStatusHeader_ReadsHandsOnceAndPreservesReadFailure(t *testing.T) {
+	f := &inspectFakes{equips: map[string]coreequipment.Equipment{}, invs: map[string]coreinventory.Inventory{}}
+	bob := corecharacter.Character{ID: "char-2", Stats: corecharacter.Stats{Attack: 30, Defense: 20, Agility: 10}}
+	equipBob(t, f, []coreitem.Instance{{ID: "w", DefinitionID: "weapon-2", Quantity: 1}}, nil)
+	got, err := character.Inspector{Inventory: inspectInventory{f}, Items: inspectItems{}, RNG: &rollRNG{}}.StatusHeader(context.Background(), bob)
+	if err != nil || got.Held.Weapon == nil || got.Attack != 34 || got.Agility != 8 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	storage := errors.New("storage down")
+	if _, err := newInspector(&inspectFakes{invErr: storage}).StatusHeader(context.Background(), bob); !errors.Is(err, storage) {
 		t.Fatalf("got %v, want storage error", err)
 	}
 }

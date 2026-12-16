@@ -221,7 +221,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}
+	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: productionRandomSource{}}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
@@ -262,7 +262,7 @@ func newHTTPHandler(
 		host.(interface{ SetActionWait(runhost.ActionWait) }).SetActionWait(pc)
 	}
 	if soc.schedRepo != nil {
-		opts = append(opts, http.WithPlayerContext(pc), http.WithHeldItems(inspector))
+		opts = append(opts, http.WithPlayerContext(pc), http.WithStatusHeader(inspector))
 	}
 	opts = append(opts,
 		http.WithActivity(core.activity),

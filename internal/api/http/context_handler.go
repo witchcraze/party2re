@@ -28,14 +28,14 @@ func WithPlayerContext(service *playercontext.Service) Option {
 	}
 }
 
-// HeldItemsReader projects the owner's carried hands for the status header.
-type HeldItemsReader interface {
-	Held(ctx context.Context, char corecharacter.Character) (character.HeldItems, error)
+// StatusHeaderReader projects the owner's status header.
+type StatusHeaderReader interface {
+	StatusHeader(ctx context.Context, char corecharacter.Character) (character.StatusHeader, error)
 }
 
-// WithHeldItems connects the carried hands; without it every hand is empty.
-func WithHeldItems(reader HeldItemsReader) Option {
-	return func(h *Handler) { h.heldItems = reader }
+// WithStatusHeader connects the status header; without it every hand is empty.
+func WithStatusHeader(reader StatusHeaderReader) Option {
+	return func(h *Handler) { h.statusHeader = reader }
 }
 
 // PlayerContextResponse is the shared observation DTO for GET /context and the
@@ -48,16 +48,20 @@ type PlayerContextResponse struct {
 }
 
 type CharacterSnapshot struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	JobID      string `json:"job_id"`
-	JobName    string `json:"job_name"`
-	Level      int    `json:"level"`
-	HP         int    `json:"hp"`
-	MaxHP      int    `json:"max_hp"`
-	MP         int    `json:"mp"`
-	MaxMP      int    `json:"max_mp"`
-	Gold       int    `json:"gold"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	JobID   string `json:"job_id"`
+	JobName string `json:"job_name"`
+	Level   int    `json:"level"`
+	HP      int    `json:"hp"`
+	MaxHP   int    `json:"max_hp"`
+	MP      int    `json:"mp"`
+	MaxMP   int    `json:"max_mp"`
+	Gold    int    `json:"gold"`
+	// Attack, Defense and Agility are the status header's hand-adjusted values.
+	Attack     int    `json:"attack"`
+	Defense    int    `json:"defense"`
+	Agility    int    `json:"agility"`
 	Tired      int    `json:"tired"`
 	IsDead     bool   `json:"is_dead"`
 	IsSleeping bool   `json:"is_sleeping"`
@@ -146,7 +150,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 
 // playerContextResponse enriches read facts with HTTP-owned presentation. It
 // performs no mutations and never treats an eligible entry as command approval.
-// Profile and held-item read errors propagate so GET /context yields 500 and
+// Profile and status-header read errors propagate so GET /context yields 500 and
 // command gateway refresh yields CONTEXT_REFRESH_FAILED instead of defaulting.
 func (h *Handler) playerContextResponse(ctx context.Context, result playercontext.Result, now time.Time) (PlayerContextResponse, error) {
 	s := result.Snapshot
@@ -169,11 +173,13 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		AvailableActions: make([]ContextAction, 0, len(result.AvailableActions)),
 	}
 	response.Character.JobName = h.jobName(c.JobID)
-	if h.heldItems != nil {
-		if response.Character.Held, err = h.heldItems.Held(ctx, c); err != nil {
+	header := character.NewStatusHeader(c, character.HeldItems{}, nil)
+	if h.statusHeader != nil {
+		if header, err = h.statusHeader.StatusHeader(ctx, c); err != nil {
 			return PlayerContextResponse{}, err
 		}
 	}
+	response.Character.Held, response.Character.Attack, response.Character.Defense, response.Character.Agility = header.Held, header.Attack, header.Defense, header.Agility
 	for _, action := range s.OngoingActions {
 		response.OngoingActions = append(response.OngoingActions, ongoingAction(action.ID, action.ActionType, "実行待ち", action.ExecuteAt, now))
 	}
