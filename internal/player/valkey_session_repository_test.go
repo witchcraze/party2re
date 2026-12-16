@@ -98,8 +98,8 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
 	ctx := context.Background()
-	testSessionPrefix := "party2:test:session:"
-	testPlayerPrefix := "party2:test:player:sessions:"
+	testSessionPrefix := "party2:test:session:" + id.New() + ":"
+	testPlayerPrefix := "party2:test:player:sessions:" + id.New() + ":"
 
 	repo := player.NewValkeySessionRepository(client,
 		player.WithSessionKeyPrefix(testSessionPrefix),
@@ -120,11 +120,11 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 		ExpiresAt: now.Add(7 * 24 * time.Hour),
 	}
 
-	defer func() {
+	t.Cleanup(func() {
 		if err := repo.DeleteByPlayerID(ctx, "vk-player-1"); err != nil {
 			t.Errorf("cleanup DeleteByPlayerID vk-player-1: %v", err)
 		}
-	}()
+	})
 
 	// 1. Save sessions
 	if err := repo.Save(ctx, sess1); err != nil {
@@ -166,11 +166,11 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 	if err := client.Do(ctx, client.B().Set().Key(rawTokenKey).Value("raw-player-id").ExSeconds(60).Build()).Error(); err != nil {
 		t.Fatalf("set raw token failed: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if err := client.Do(ctx, client.B().Del().Key(rawTokenKey).Build()).Error(); err != nil {
 			t.Errorf("cleanup DEL %s: %v", rawTokenKey, err)
 		}
-	}()
+	})
 
 	rawSess, err := repo.FindByID(ctx, "raw-token")
 	if err != nil {
@@ -265,8 +265,8 @@ func TestValkeySessionRepository_ZSet_TrackingAndLazyPurge(t *testing.T) {
 	client := testutil.OpenValkey(t)
 
 	ctx := context.Background()
-	testSessionPrefix := "party2:test:session:"
-	testPlayerPrefix := "party2:test:player:sessions:"
+	testSessionPrefix := "party2:test:session:" + id.New() + ":"
+	testPlayerPrefix := "party2:test:player:sessions:" + id.New() + ":"
 	playerID := "p-zset-test"
 	playerKey := testPlayerPrefix + playerID
 
@@ -275,11 +275,11 @@ func TestValkeySessionRepository_ZSet_TrackingAndLazyPurge(t *testing.T) {
 		player.WithPlayerSessionsKeyPrefix(testPlayerPrefix),
 	)
 
-	defer func() {
+	t.Cleanup(func() {
 		if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
 			t.Errorf("cleanup DeleteByPlayerID %s: %v", playerID, err)
 		}
-	}()
+	})
 
 	now := time.Now().UTC()
 	activeSess := coreplayer.Session{
