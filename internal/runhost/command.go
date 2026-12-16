@@ -10,6 +10,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/id"
 )
 
 // StockLevelAction applies saved-EXP stock levels as an operation (system.cgi:49–67).
@@ -29,6 +30,10 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	var runName string
 	var committed func(context.Context)
 	var left []string
+	var kickAttempt string
+	if cmd.Action == "kick" {
+		kickAttempt = id.New()
+	}
 	err := s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, false, func(ctx context.Context) error {
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
 		if err != nil {
@@ -277,7 +282,11 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick, KickApplied: kick != nil}
+		savedKickAttempt := ""
+		if kick != nil {
+			savedKickAttempt = kickAttempt
+		}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick, KickAttempt: savedKickAttempt}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {
@@ -288,6 +297,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	}
 	result, err = s.resolveReceipt(ctx, cmd, result, err)
 	if err == nil {
+		if kickAttempt != "" && result.Kick != nil && result.KickAttempt == kickAttempt {
+			result.KickApplied = true
+		}
 		s.publishReplay(ctx, &result)
 	}
 	if err == nil && cmd.Action == "cleanup" {

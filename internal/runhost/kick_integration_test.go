@@ -116,3 +116,63 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 		t.Fatalf("replay = %+v waits=%v", replayed, wait.waits)
 	}
 }
+
+func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
+	f := newSysFixture(t, 6)
+	ctx := context.Background()
+	wait := &waitRecorder{waits: map[string]time.Time{}}
+	f.svc.SetActionWait(wait)
+	slot := "test:" + id.New()
+	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := f.character(t), f.character(t)
+	for _, c := range []corecharacter.Character{a, b} {
+		if _, err := f.svc.Join(ctx, c.PlayerID, c.ID, runID, id.New()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.stage(t, runID, "$.leader_id", a.ID)
+	f.stage(t, runID, "$.round", 0)
+
+	cmd := runhost.Command{
+		PlayerID: a.PlayerID,
+		ActorID:  a.ID,
+		RunID:    runID,
+		ID:       id.New(),
+		Version:  f.version(t, runID),
+		Action:   "kick",
+		TargetID: b.ID,
+	}
+
+	// Lost commit acknowledgement on the committing call preserves KickApplied once.
+	f.lose.Store(true)
+	got, err := f.svc.Command(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantKick := runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}
+	if got.Kick == nil || !got.KickApplied || *got.Kick != wantKick {
+		t.Fatalf("lost-ack kick = %+v applied=%v, want %+v applied=true", got.Kick, got.KickApplied, wantKick)
+	}
+
+	// Ordinary idempotent retry suppresses duplicate private notice delivery.
+	replayed, err := f.svc.Command(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed.Kick == nil || *replayed.Kick != wantKick || replayed.KickApplied {
+		t.Fatalf("retry kick = %+v applied=%v, want applied=false", replayed.Kick, replayed.KickApplied)
+	}
+
+	// A lost acknowledgement on a retry also suppresses duplicate delivery.
+	f.lose.Store(true)
+	replayedLostAck, err := f.svc.Command(ctx, cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayedLostAck.Kick == nil || *replayedLostAck.Kick != wantKick || replayedLostAck.KickApplied {
+		t.Fatalf("lost-ack retry kick = %+v applied=%v, want applied=false", replayedLostAck.Kick, replayedLostAck.KickApplied)
+	}
+}
