@@ -48,7 +48,8 @@ function liftSceneConditions(doc) {
     const kinds = values(cond.if?.properties?.kind);
     const locations = values(cond.if?.properties?.location_id) ?? values(cond.then?.properties?.location_id);
     const thenKeys = Object.keys(cond.then ?? {}).filter((key) => !["properties", "required", "not"].includes(key));
-    if (!kinds || keys.some((key) => key !== "kind" && key !== "location_id") || thenKeys.length || cond.else) {
+    const unreadLocation = keys.includes("location_id") && !values(cond.if.properties.location_id);
+    if (!kinds || unreadLocation || keys.some((key) => key !== "kind" && key !== "location_id") || thenKeys.length || cond.else) {
       throw new Error(`SceneSnapshot: unsupported allOf condition ${JSON.stringify(cond).slice(0, 200)}`);
     }
     return { kinds, locations, properties: cond.then.properties ?? {}, required: cond.then.required ?? [] };

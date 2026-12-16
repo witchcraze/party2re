@@ -51,6 +51,12 @@ export function sceneProbes(scene: Scene): void {
     const activity: components["schemas"]["ActivitySceneData"] = scene.data;
     void activity;
   }
+  // A mix of named and unnamed locations keeps both variants.
+  if (sceneAt(scene, "activity", ["casino", "sleep"])) {
+    // @ts-expect-error the location may be sleep
+    const casino: "casino" = scene.location_id;
+    void casino;
+  }
   // @ts-expect-error a facility location's data does not belong to its subject scene
   if (sceneAt(scene, "subject", ["bank"])) void (scene.data satisfies components["schemas"]["BankSceneData"]);
 }

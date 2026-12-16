@@ -190,5 +190,6 @@
   "error.SHOP_ITEM_UNAVAILABLE": "That item cannot be bought during a helper request.",
   "error.DEPOT_FULL": "The Depot is full.",
   "error.DEPOT_ITEM_NOT_FOUND": "That item is not stored.",
-  "error.DEPOT_HAND_CONFLICT": "The held item cannot be swapped."
+  "error.DEPOT_HAND_CONFLICT": "The held item cannot be swapped.",
+  "error.SHOP_ITEM_NOT_OWNED": "You no longer have that item."
 }
