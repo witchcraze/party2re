@@ -6,10 +6,10 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 
 | Trap | Legacy reality | Go owner |
 | --- | --- | --- |
-| `farm.cgi` (Monster Ranch) | モンスター牧場 (@モンジィ)。作物・畑の要素は一切存在しない | `internal/monster/` |
-| `plantation.cgi` (Seed Cultivation) | 種菜園 (@ロータス) | `internal/plantation/` |
-| `reborn.cgi` / `altar.cgi` | 復活の祭壇。Lv1 転生は非存在（Lv99→150 限界突破は `god.cgi`） | `internal/altar/` |
-| `sleep.cgi` / `home.cgi` | 自宅での無料睡眠。有料の宿屋は非存在 | `internal/home/` |
+| `lib/farm.cgi` (Monster Ranch) | モンスター牧場 (@モンジィ)。作物・畑の要素は一切存在しない | `internal/monster/` |
+| `lib/plantation.cgi` (Seed Cultivation) | 種菜園 (@ロータス) | `internal/plantation/` |
+| `lib/reborn.cgi` | 復活の祭壇。Lv1 転生は非存在（Lv99→150 限界突破は `lib/god.cgi`） | `internal/altar/` |
+| `lib/sleep.cgi` / `lib/home.cgi` | 自宅での無料睡眠。有料の宿屋は非存在 | `internal/home/` |
 | `lib/free.cgi` | フリーマーケット（ファイル名は `fleamarket.cgi` ではない） | `internal/fleamarket/` |
 | `lib/secret.cgi` | 秘密の店（`lib/item.cgi` の `＠ひみつのみせ` からのみ遷移） | `internal/secretshop/` |
 
@@ -83,7 +83,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `lib/custom_skill.cgi` | 特技設定 (@マニャ) | `internal/customskill/` | [design/home.md](../design/home.md#observation-visibility-and-navigation) | |
 | `lib/name_change.cgi` | 命名の館 (@命名師) | `internal/character/`<br/>`internal/api/http/` | [design/player-and-character.md](../design/player-and-character.md#211-character-name-uniqueness)<br/>[Passwords](../design/player-and-character.md#217-passwords) | |
 | `lib/custom_image.cgi`, `lib/upload_image.cgi` | 画像設定所 | `internal/character/` | [design/player-and-character.md](../design/player-and-character.md#216-profile-avatar--image-departures)<br/>[api/paths/character.json](../api/paths/character.json) | |
-| `lib/reborn.cgi` | 復活の祭壇 (@巫女) | `internal/altar/`<br/>`internal/core/progression/` | [design/altar-of-rebirth.md](../design/altar-of-rebirth.md)<br/>[design/progression.md](../design/progression.md)<br/>[api/paths/character.json](../api/paths/character.json) | Lv1 転生は非存在（限界突破は `god.cgi`） |
+| `lib/reborn.cgi` | 復活の祭壇 (@巫女) | `internal/altar/`<br/>`internal/core/progression/` | [design/altar-of-rebirth.md](../design/altar-of-rebirth.md)<br/>[design/progression.md](../design/progression.md)<br/>[api/paths/character.json](../api/paths/character.json) | Lv1 転生は非存在（限界突破は `lib/god.cgi`） |
 | `lib/chapel.cgi` | 礼拝堂 (@シスター) | `internal/chapel/` | [design/chapel.md](../design/chapel.md) | |
 | `lib/god.cgi` | 天界 (@神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
 | `lib/u_god.cgi` | 裏天界 (@裏神) | `internal/god/` | [design/god.md](../design/god.md)<br/>[api/paths/character.json](../api/paths/character.json) | |
@@ -106,15 +106,15 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 
 | Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
 | :--- | :--- | :--- | :--- | :--- |
-| `lib/vs_monster.cgi`, `lib/adventure.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | |
+| `lib/vs_monster.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | |
 | `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 | `internal/boss/` | [design/boss.md](../design/boss.md) | |
 | `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | |
 | `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | |
 | `lib/vs_player.cgi` | 闘技場 (PvP) | `internal/pvp/` | [design/pvp.md](../design/pvp.md) | |
 | `lib/vs_guild.cgi` | ギルド戦 (GvG) | `internal/gvg/` | [design/gvg.md](../design/gvg.md) | |
-| `lib/vs_dungeon.cgi`, `party2/dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | |
-| `lib/vs_challenge.cgi`, `party2/challenge.cgi` | 連戦チャレンジ | `internal/challenge/` | [design/challenge.md](../design/challenge.md)<br/>[api/paths/challenge.json](../api/paths/challenge.json) | |
-| `lib/quest.cgi`, `party2/party.cgi` | 冒険に出る・パーティ共闘 | `internal/party/`<br/>`internal/api/http/` | [architecture/transient-run-state.md](../architecture/transient-run-state.md#authority-and-ownership)<br/>[client-agent-api.md](../architecture/client-agent-api.md#entry-and-continuation) | 満員の PvP/GvG 待機室の `けんがく` は未対応 (#3558) |
+| `lib/vs_dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | |
+| `lib/vs_challenge.cgi`, `challenge.cgi` | 連戦チャレンジ | `internal/challenge/` | [design/challenge.md](../design/challenge.md)<br/>[api/paths/challenge.json](../api/paths/challenge.json) | |
+| `lib/quest.cgi`, `party.cgi` | 冒険に出る・パーティ共闘 | `internal/party/`<br/>`internal/api/http/` | [architecture/transient-run-state.md](../architecture/transient-run-state.md#authority-and-ownership)<br/>[client-agent-api.md](../architecture/client-agent-api.md#entry-and-continuation) | |
 | `lib/helper.cgi` | 手助けクエスト (@ミモザ) | `internal/helperquest/`<br/>`internal/api/http/` | [design/rescue-and-helper.md](../design/rescue-and-helper.md) | |
 
 ### CL-07: Social, Entertainment & Gambling
@@ -123,20 +123,20 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 
 | Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
 | :--- | :--- | :--- | :--- | :--- |
-| `lib/guild.cgi`, `lib/join_guild.cgi`, `party2/guild_list.cgi` | ギルド協会・ギルドの部屋・勢力 | `internal/guild/`<br/>`internal/api/http/` | [design/guild.md](../design/guild.md) | |
-| `lib/photo.cgi`, `party2/contest.cgi`, `party2/screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | |
+| `lib/guild.cgi`, `lib/join_guild.cgi`, `guild_list.cgi` | ギルド協会・ギルドの部屋・勢力 | `internal/guild/`<br/>`internal/api/http/` | [design/guild.md](../design/guild.md) | |
+| `lib/photo.cgi`, `contest.cgi`, `screen_shot.cgi` | 写真館・コンテスト | `internal/contest/`<br/>`internal/api/http/` | [design/photo-contest.md](../design/photo-contest.md)<br/>[api/paths/contest.json](../api/paths/contest.json) | |
 | `lib/event.cgi`, `lib/_win_vs_king.cgi` | イベント広場・封印祝賀会 | `internal/eventplaza/`<br/>`internal/api/http/` | [design/eventplaza.md](../design/eventplaza.md) | |
 | `lib/takarakuzi.cgi` | 宝くじ (@クラゲ) | `internal/lottery/`<br/>`internal/api/http/` | [design/lottery.md](../design/lottery.md)<br/>[design/depot.md](../design/depot.md#delivery-capacity-by-caller) | |
 | `lib/lot.cgi` | 福引 (@フクスケ) | `internal/lottery/`<br/>`internal/api/http/` | [design/depot.md](../design/depot.md#delivery-capacity-by-caller) | |
-| `lib/casino.cgi`, `party2/casino.cgi`, `lib/_casino.cgi` | カジノラウンジ | `internal/casino/` | [design/casino.md](../design/casino.md) | |
+| `lib/casino.cgi`, `casino.cgi`, `lib/_casino.cgi` | カジノラウンジ | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_slot.cgi` | スロットマシン | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_highlow.cgi` | ハイローゲーム | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_indian.cgi` | インディアンポーカー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_doppel.cgi` | ドッペルゲンガー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
-| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi`, `party2/view_monster.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | |
-| `party2/news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | |
-| `party2/ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | |
-| `party2/replay.cgi`, `party.cgi`, `lib/system.cgi` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/` | [design/replay.md](../design/replay.md) | |
+| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi`, `view_monster.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | |
+| `news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | |
+| `ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | |
+| `replay.cgi`, `party.cgi`, `lib/system.cgi` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/` | [design/replay.md](../design/replay.md) | |
 
 ## 3. Data & Master Files Catalog (`party2/stage/`, `challenge/`, `map/`)
 
