@@ -20,7 +20,8 @@ export function playerText(text: string): HTMLElement {
   return element;
 }
 
-function entry(character: Character): HTMLLIElement {
+/** A list item in the character's colour with its avatar, each only when it matches the contract. */
+export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
   const item = document.createElement("li");
   if (color.test(character.color)) item.style.color = character.color;
   if (avatarURL.test(character.icon_url)) {
@@ -32,6 +33,11 @@ function entry(character: Character): HTMLLIElement {
     icon.referrerPolicy = "no-referrer";
     item.append(icon);
   }
+  return item;
+}
+
+function entry(character: Character): HTMLLIElement {
+  const item = characterItem(character);
   const name = playerText(character.name);
   name.className = "name";
   item.append(name);

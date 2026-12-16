@@ -43,18 +43,26 @@ button[aria-pressed="true"] {
   outline-offset: 2px;
 }
 
-#online-list {
+#online-list,
+#members {
   list-style: none;
   padding: 0;
 }
 
-#online-list li {
+#online-list li,
+#members li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0;
   overflow-wrap: anywhere;
+}
+
+#members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
 }
 
 #online-list bdi {
@@ -113,4 +121,46 @@ dd {
 /* Layout rules above set display, which would otherwise override the hidden attribute. */
 [hidden] {
   display: none !important;
+}
+
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+#actions [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#actions form {
+  grid-auto-flow: row;
+  align-items: end;
+}
+
+#timers,
+#place-log {
+  padding: 0;
+  list-style: none;
+}
+
+#place-log li {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #3a3a46;
+  overflow-wrap: anywhere;
+}
+
+#place-log time {
+  font-size: 0.75rem;
+}
+
+.whisper {
+  color: #b8b8ff;
+}
+
+meter {
+  vertical-align: middle;
 }

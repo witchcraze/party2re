@@ -1,6 +1,8 @@
 // Type probes for the generated Gateway bindings; checked by `npm run typecheck`, never executed.
 import { runAction, type ActionSuccess } from "../src/api/client";
 import type { components } from "../src/api/schema.gen";
+import type en from "../src/locales/en.json";
+import type ja from "../src/locales/ja.json";
 
 export async function probes(id: string): Promise<void> {
   // Conditional params are enforced per ActionID.
@@ -27,3 +29,7 @@ export async function probes(id: string): Promise<void> {
     void [inspection, known, screenshot];
   }
 }
+
+// Every published destination has a name in both dictionaries.
+type Destination = components["schemas"]["SceneDestination"]["enter_params"]["destination"];
+export const destinationsNamed: `destination.${Destination}` extends keyof typeof en & keyof typeof ja ? true : never = true;
