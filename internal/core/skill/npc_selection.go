@@ -77,9 +77,6 @@ func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebat
 	if err != nil {
 		return corebattle.NPCActionPlan{}, err
 	}
-	if a.HP <= 0 {
-		return corebattle.NPCActionPlan{}, corebattle.ErrInvalidParticipant
-	}
 	if err := a.ValidateOrdinaryNPC(); err != nil {
 		return corebattle.NPCActionPlan{}, err
 	}
