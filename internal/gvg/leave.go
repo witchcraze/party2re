@@ -10,6 +10,19 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
+// SetRecoveredLeaveHook registers a callback invoked once when recovery publishes
+// a waiting-room leave that left members in the room.
+func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
+	s.onRecoveredLeave = hook
+}
+
+func (s *Service) notifyRecoveredLeave(ctx context.Context, left *RecoveredLeave) {
+	if s.onRecoveredLeave == nil || left == nil {
+		return
+	}
+	s.onRecoveredLeave(ctx, *left)
+}
+
 // LeaveRoom is the round-0 lobby's @にげる (_battle.cgi:1184-1247,1330-1375): it
 // transfers leadership to the first remaining member and disbands only when empty.
 // SQL exit side-effects commit under the run host's handoff boundary, so a committed
@@ -93,15 +106,18 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 				// Another write published this exit and the character joined again.
 				return nil
 			}
-			leader := current.Room.LeaderCharacterID
-			if err := s.publishDeparture(ctx, &current, member); err != nil {
+			left, err := s.publishDeparture(ctx, &current, member)
+			if err != nil {
+				if left != nil {
+					// SaveRoom already removed the member; emit the rows once because
+					// the retry will only clean up the stale character-room mapping.
+					s.notifyRecoveredLeave(ctx, left)
+				}
 				return err
 			}
-			if len(current.Members) > 0 {
-				result.RoomName = current.Room.Name
-				if current.Room.LeaderCharacterID != leader {
-					result.NewLeader = current.Room.LeaderName
-				}
+			if left != nil {
+				result.RoomName = left.RoomName
+				result.NewLeader = left.NewLeader
 			}
 			return nil
 		})
@@ -158,7 +174,11 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 				return "", err
 			}
 		}
-		if err := s.publishDeparture(ctx, detail, member); err != nil {
+		left, err := s.publishDeparture(ctx, detail, member)
+		if left != nil {
+			s.notifyRecoveredLeave(ctx, left)
+		}
+		if err != nil {
 			return "", err
 		}
 	}
@@ -184,20 +204,35 @@ func (s *Service) dropMovedMembers(ctx context.Context, detail *RoomDetail) erro
 	return nil
 }
 
-func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) error {
+func (s *Service) publishDeparture(ctx context.Context, detail *RoomDetail, departing GvGMember) (*RecoveredLeave, error) {
 	charID, roomID := departing.CharacterID, detail.Room.ID
 	isLeader := departing.IsLeader || detail.Room.LeaderCharacterID == charID
+	var left *RecoveredLeave
 	if removeMemberAndTransferLeader(detail, charID, isLeader) {
+		now := s.now()
 		// Legacy _battle.cgi:1238 & system.cgi:1357 deduct 2 GP with no floor.
 		detail.Room.PrizePool -= LeavePrizeGP
-		detail.Room.UpdatedAt = time.Now().UTC()
+		detail.Room.UpdatedAt = now
 		if err := s.repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
-			return err
+			return nil, err
+		}
+		newLeader := ""
+		if isLeader {
+			newLeader = detail.Room.LeaderName
+		}
+		left = &RecoveredLeave{
+			RoomID:     roomID,
+			RoomName:   detail.Room.Name,
+			ActorID:    departing.CharacterID,
+			ActorName:  departing.CharacterName,
+			ActorColor: departing.characterColor,
+			NewLeader:  newLeader,
+			OccurredAt: now,
 		}
 	} else if err := s.repo.DeleteRoom(ctx, roomID); err != nil {
-		return err
+		return nil, err
 	}
-	return s.repo.DeleteCharacterRoom(ctx, charID, roomID)
+	return left, s.repo.DeleteCharacterRoom(ctx, charID, roomID)
 }
 
 func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomID string, notPendingErr error) error {

@@ -70,6 +70,7 @@ type Service struct {
 	timers             TimerService
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
+	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
 }
@@ -89,6 +90,12 @@ func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 // SetActionWait configures the kick wait writer after service construction.
 func (s *Service) SetActionWait(writer ActionWaitWriter) {
 	s.actionWait = writer
+}
+
+// SetRecoveredLeaveHook registers a callback invoked once when recovery publishes
+// a waiting-room leave that left members in the room.
+func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
+	s.onRecoveredLeave = hook
 }
 
 func NewService(

@@ -122,5 +122,6 @@ func NewHandler(
 	h.registerSpeech()
 	h.registerPresenceRefresh()
 	h.registerScreenshot()
+	h.wireRecoveredLeaveHooks()
 	return h, nil
 }
