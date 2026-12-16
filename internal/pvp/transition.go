@@ -25,6 +25,7 @@ type Transition struct {
 	LastActivityAt time.Time
 	PenaltyUntil   time.Time
 	PenaltyUntils  map[string]time.Time `json:"PenaltyUntils,omitempty"`
+	Leave          *RecoveredLeave      `json:"Leave,omitempty"`
 	Pending        bool
 }
 
@@ -215,8 +216,14 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		if err != nil || !latest.Pending {
 			return err
 		}
-		_, err = s.publishTransition(lockedCtx, latest)
-		return err
+		published, err := s.publishTransition(lockedCtx, latest)
+		if err != nil {
+			return err
+		}
+		if published.Kind == "leave" {
+			s.notifyRecoveredLeave(lockedCtx, published)
+		}
+		return nil
 	})
 }
 
@@ -260,6 +267,9 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 			t = published
 			t.Pending = false
 			recovered = t
+			if t.Kind == "leave" {
+				s.notifyRecoveredLeave(lockedCtx, t)
+			}
 		}
 		if t.Version > 0 && t.Detail.Room.Status != StatusDisbanded && (characterID == "" || hasRoomMember(t.Detail.Members, characterID)) && s.isInactive(t.LastActivityAt, s.now()) {
 			if _, roomErr := s.repo.GetRoom(lockedCtx, roomID); roomErr != nil && !errors.Is(roomErr, ErrRoomNotFound) {

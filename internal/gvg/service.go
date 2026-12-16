@@ -105,6 +105,7 @@ type Service struct {
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
+	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
 	activity           ActivityReader
 	clock              func() time.Time

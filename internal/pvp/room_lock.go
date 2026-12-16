@@ -40,6 +40,10 @@ type recoveredPendingContextKey struct{}
 
 // withRoomLock executes fn inside an exclusive room lock if a room repository is configured.
 func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
+	return s.withRoomLockFor(ctx, roomID, "", fn)
+}
+
+func (s *Service) withRoomLockFor(ctx context.Context, roomID, leaveActorID string, fn func(ctx context.Context) error) error {
 	return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		t, err := s.transitions.FindTransition(lockedCtx, roomID)
 		if err != nil {
@@ -54,6 +58,9 @@ func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx c
 			t = published
 			t.Pending = false
 			recoveredPending = true
+			if t.Kind == "leave" && t.ActorID != leaveActorID {
+				s.notifyRecoveredLeave(lockedCtx, t)
+			}
 		}
 		lockedCtx = context.WithValue(lockedCtx, transitionVersionKey{}, t.Version)
 		lockedCtx = context.WithValue(lockedCtx, lastTransitionContextKey{}, t)

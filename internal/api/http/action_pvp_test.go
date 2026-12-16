@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -685,5 +686,132 @@ func TestPvPEntryRejectionTexts(t *testing.T) {
 		if status, detail := pvpEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
 			t.Errorf("%v: %d %+v", tc.err, status, detail)
 		}
+	}
+}
+
+type failingSavePvPRoomRepo struct {
+	pvp.RoomRepository
+	failSave atomic.Bool
+}
+
+func (r *failingSavePvPRoomRepo) SaveRoom(ctx context.Context, room pvp.ColosseumRoom, members []pvp.RoomMember) error {
+	if r.failSave.Load() {
+		return errors.New("injected valkey save failure")
+	}
+	return r.RoomRepository.SaveRoom(ctx, room, members)
+}
+
+func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		recoverByOwn bool
+	}{
+		{name: "recovered by own retry", recoverByOwn: true},
+		{name: "recovered by another command", recoverByOwn: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			gw := newGatewayFixture(t)
+			gw.char.Name, gw.char.PlayerID, gw.char.Color, gw.char.Money = "Hero", "p-hero", "#FF3333", 100
+			peer := corecharacter.Character{ID: "peer", PlayerID: "p-peer", Name: "Peer", Color: "#33CCFF", Money: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+
+			store := &pvpKickLogStore{
+				pvpKickWaitStore: &pvpKickWaitStore{
+					gatewayFixture: gw,
+					Service:        timertest.NewMemoryService(),
+					chars:          map[string]corecharacter.Character{"hero": gw.char, "peer": peer},
+					waits:          make(map[string]time.Time),
+				},
+			}
+			rooms := &failingSavePvPRoomRepo{RoomRepository: pvptest.NewMemoryRoomRepository()}
+			svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
+			pc := playercontext.NewService(store, store, store,
+				playercontext.WithActionWait(store, playercontext.DefaultActionWait),
+				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
+					detail, err := svc.GetCharacterRoom(ctx, actor)
+					if err != nil || detail.Room.Status == pvp.StatusDisbanded {
+						return nil, nil
+					}
+					return []playercontext.Activity{{Kind: "pvp", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
+				}),
+			)
+			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
+			if err != nil {
+				t.Fatal(err)
+			}
+			router := h.Router()
+
+			room, err := svc.CreateRoom(ctx, "hero", pvp.CreateRoomRequest{Name: "Arena", Bet: 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.JoinRoom(ctx, "peer", room.Room.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+
+			rooms.failSave.Store(true)
+			if status, _ := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil); status != http.StatusInternalServerError {
+				t.Fatalf("expected 500 on SaveRoom failure, got %d", status)
+			}
+			rooms.failSave.Store(false)
+			if len(placeLog.byPlace) != 0 {
+				t.Fatalf("failed pvp_leave logged prematurely: %+v", placeLog.byPlace)
+			}
+
+			if tc.recoverByOwn {
+				if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil); status != http.StatusOK {
+					t.Fatalf("pvp_leave retry failed: %d %s", status, raw)
+				}
+			} else {
+				if status, raw := gatewayRequest(t, router, "peer", "p-peer", "application/json", `{"action":"pvp_team","params":{"room_id":"`+room.Room.ID+`","team_color":"#FF3333"}}`, nil); status != http.StatusOK {
+					t.Fatalf("pvp_team recovery failed: %d %s", status, raw)
+				}
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/peer/context", nil)
+			req.Header.Set("Authorization", "Bearer p-peer")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET context(peer): %d %s", rec.Code, rec.Body.String())
+			}
+			var out PlayerContextResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			got := out.Scene.PlaceLog
+			for i := range got {
+				got[i].OccurredAt = time.Time{}
+			}
+			want := []PlaceLogEntry{
+				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ArenaのリーダーがPeerになりました"},
+				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠にげる"},
+			}
+			if !tc.recoverByOwn {
+				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Peer", Color: "#33CCFF", Text: "＠ぱーてぃー>レッド レッドパーティーに入りました！"}}, want...)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("scene.place_log = %+v, want %+v", got, want)
+			}
+			// Further retries add nothing.
+			writesBefore := placeLog.writes
+			res, err := svc.LeaveRoom(ctx, "hero", room.Room.ID)
+			wantErr := error(nil)
+			if !tc.recoverByOwn {
+				wantErr = pvp.ErrCharacterNotInRoom
+			}
+			if !errors.Is(err, wantErr) || res != (pvp.LeaveResult{}) {
+				t.Fatalf("repeated pvp LeaveRoom = %+v, %v; want %v", res, err, wantErr)
+			}
+			if placeLog.writes != writesBefore {
+				t.Fatalf("repeated retry wrote extra place_log rows: %d -> %d", writesBefore, placeLog.writes)
+			}
+		})
 	}
 }

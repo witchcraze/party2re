@@ -2,6 +2,7 @@ package pvp_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -46,6 +47,16 @@ type failingRoomRepo struct {
 	failDeleteRoom bool
 	failDeleteChar bool
 	failSaveRoom   bool
+	beforeLock     func()
+}
+
+func (r *failingRoomRepo) WithRoomLock(ctx context.Context, roomID string, fn func(context.Context) error) error {
+	if r.beforeLock != nil {
+		fnBefore := r.beforeLock
+		r.beforeLock = nil
+		fnBefore()
+	}
+	return r.RoomRepository.WithRoomLock(ctx, roomID, fn)
 }
 
 func (r *failingRoomRepo) SaveRoom(ctx context.Context, room pvp.ColosseumRoom, members []pvp.RoomMember) error {
@@ -351,3 +362,222 @@ func (stubTimerService) ExtendLockUntil(context.Context, string, string, time.Ti
 	return nil
 }
 func (stubTimerService) IsLocked(context.Context, string, string) (bool, error) { return false, nil }
+
+func TestPvPLeaveRecoveryReporting(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	newHarness := func(now time.Time) (*pvp.Service, *failingRoomRepo, *mockCharRepo, *[]pvp.RecoveredLeave) {
+		charRepo := newMockCharRepo()
+		rooms := &failingRoomRepo{RoomRepository: newMemoryRoomRepository()}
+		svc, err := pvp.NewService(
+			rooms, charRepo,
+			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
+			pvp.WithPostBattleSettler(&recordingSettler{}),
+			pvp.WithClock(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var recovered []pvp.RecoveredLeave
+		svc.SetRecoveredLeaveHook(func(_ context.Context, left pvp.RecoveredLeave) {
+			recovered = append(recovered, left)
+		})
+		for id, pair := range map[string][2]string{
+			"c1": {"Alice", "#FF3333"},
+			"c2": {"Bob", "#33CCFF"},
+			"c3": {"Carol", "#33FF33"},
+		} {
+			c := createTestCharacter(id, pair[0], 500)
+			c.Color = pair[1]
+			charRepo.add(c)
+		}
+		return svc, rooms, charRepo, &recovered
+	}
+
+	t.Run("own retry after SaveRoom failure returns LeaveResult once without invoking hook", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+
+		rooms.failSaveRoom = true
+		if _, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		rooms.failSaveRoom = false
+
+		res, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
+		if err != nil || res != (pvp.LeaveResult{RoomName: "Arena", NewLeader: "Bob"}) {
+			t.Fatalf("own retry = %+v, %v; want RoomName=Arena NewLeader=Bob", res, err)
+		}
+		if len(*recovered) != 0 {
+			t.Fatalf("own retry must not invoke recovered hook: %+v", *recovered)
+		}
+		res2, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
+		if err != nil || res2 != (pvp.LeaveResult{}) || len(*recovered) != 0 {
+			t.Fatalf("second retry = %+v, %v, recovered=%+v", res2, err, *recovered)
+		}
+	})
+
+	t.Run("another command recovery invokes hook once with leaver facts", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
+
+		rooms.failSaveRoom = true
+		if _, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		rooms.failSaveRoom = false
+
+		// c2 leaves while c3 stays; only c2's leave is in c2's LeaveResult, while c1's is reported via hook.
+		res, err := svc.LeaveRoom(ctx, "c2", room.Room.ID)
+		if err != nil || res != (pvp.LeaveResult{RefundedBet: 50, RoomName: "Arena", NewLeader: "Carol"}) {
+			t.Fatalf("c2 LeaveRoom = %+v, %v", res, err)
+		}
+		want := []pvp.RecoveredLeave{{
+			RoomID:     room.Room.ID,
+			RoomName:   "Arena",
+			ActorID:    "c1",
+			ActorName:  "Alice",
+			ActorColor: "#FF3333",
+			NewLeader:  "Bob",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+
+		// Original leaver retry and further SelectTeam add nothing.
+		if retryRes, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) || retryRes != (pvp.LeaveResult{}) {
+			t.Fatalf("c1 retry = %+v, %v; want ErrCharacterNotInRoom", retryRes, err)
+		}
+		if _, err := svc.SelectTeam(ctx, "c3", room.Room.ID, pvp.ColorRed); err != nil {
+			t.Fatalf("c3 SelectTeam: %v", err)
+		}
+		if len(*recovered) != 1 {
+			t.Fatalf("hook called more than once: %+v", *recovered)
+		}
+	})
+
+	t.Run("non-leader leave recovered by SelectTeam omits NewLeader", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+
+		rooms.failSaveRoom = true
+		if _, err := svc.LeaveRoom(ctx, "c2", room.Room.ID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		rooms.failSaveRoom = false
+
+		if _, err := svc.SelectTeam(ctx, "c1", room.Room.ID, pvp.ColorRed); err != nil {
+			t.Fatalf("SelectTeam: %v", err)
+		}
+		want := []pvp.RecoveredLeave{{
+			RoomID:     room.Room.ID,
+			RoomName:   "Arena",
+			ActorID:    "c2",
+			ActorName:  "Bob",
+			ActorColor: "#33CCFF",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		if retryRes, err := svc.LeaveRoom(ctx, "c2", room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) || retryRes != (pvp.LeaveResult{}) || len(*recovered) != 1 {
+			t.Fatalf("c2 retry after SelectTeam = %+v, %v, recovered=%+v", retryRes, err, *recovered)
+		}
+	})
+
+	t.Run("last-member disband recovery reports nothing", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Solo", Bet: 50, MaxMembers: 4})
+
+		rooms.failDeleteRoom = true
+		if _, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); err == nil {
+			t.Fatal("expected DeleteRoom failure")
+		}
+		rooms.failDeleteRoom = false
+
+		res, err := svc.LeaveRoom(ctx, "c1", room.Room.ID)
+		if err != nil || res != (pvp.LeaveResult{}) || len(*recovered) != 0 {
+			t.Fatalf("disband retry = %+v, %v, recovered=%+v", res, err, *recovered)
+		}
+	})
+
+	t.Run("Transition JSON round-trip preserves Leave", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		orig := pvp.Transition{
+			Version: 2,
+			Kind:    "leave",
+			ActorID: "c1",
+			Leave: &pvp.RecoveredLeave{
+				RoomID: "r1", RoomName: "Arena", ActorID: "c1", ActorName: "Alice", ActorColor: "#FF3333", NewLeader: "Bob", OccurredAt: now,
+			},
+		}
+		raw, err := json.Marshal(orig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded pvp.Transition
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if decoded.Leave == nil || *decoded.Leave != *orig.Leave {
+			t.Fatalf("decoded Leave = %+v, want %+v", decoded.Leave, orig.Leave)
+		}
+	})
+
+	t.Run("RecoverCharacterDeparture notifies when pending kick is replaced by pending leave before lock", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, recovered := newHarness(now)
+		waits := &recordingActionWait{err: errors.New("wait down")}
+		svc.SetActionWait(waits)
+
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
+
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+
+		rooms.beforeLock = func() {
+			waits.err = nil
+			if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err != nil {
+				t.Errorf("concurrent KickMember completion failed: %v", err)
+			}
+			rooms.failSaveRoom = true
+			if _, err := svc.LeaveRoom(ctx, "c1", room.Room.ID); err == nil {
+				t.Error("expected concurrent LeaveRoom SaveRoom failure")
+			}
+			rooms.failSaveRoom = false
+		}
+
+		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
+			t.Fatalf("RecoverCharacterDeparture: %v", err)
+		}
+		want := []pvp.RecoveredLeave{{
+			RoomID:     room.Room.ID,
+			RoomName:   "Arena",
+			ActorID:    "c1",
+			ActorName:  "Alice",
+			ActorColor: "#FF3333",
+			NewLeader:  "Carol",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		detail, err := rooms.GetRoom(ctx, room.Room.ID)
+		if err != nil || len(detail.Members) != 1 || detail.Room.LeaderCharacterID != "c3" {
+			t.Fatalf("unexpected room after recovery: %+v err=%v", detail, err)
+		}
+	})
+}
