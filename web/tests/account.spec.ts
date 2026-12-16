@@ -276,4 +276,5 @@ test("an unknown registration outcome sends the player to log in instead of rese
   await expect(page.locator("#account-status")).toHaveText("Could not confirm the registration. Log in to check. Cannot reach the server.");
   await expect(page.locator("#login-username")).toHaveValue("ゆうしゃ");
   expect(count(calls, "POST /players")).toBe(1);
+  await expect(page.locator("#register-form input[type=password]")).toHaveValue(""); // a left form keeps no password
 });
