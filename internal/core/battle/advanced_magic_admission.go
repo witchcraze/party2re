@@ -29,7 +29,7 @@ func (s *LifetimeState) ValidateAdvancedMagic(c *AdvancedMagicContext, id string
 		for _, candidate := range p.partyTargetCandidates(child.TargetContext, e, nil) {
 			next := p.callbackCopy()
 			next.actor(candidate.TargetID).Temporary = TemporaryNullAttack
-			if err := next.validateTimePartyHealing(&TimeMixedMagicContext{DamageContext: child.DamageContext}, 300, rng); err != nil {
+			if err := next.ValidatePartyHealing(&child.EffectContext, 300, CategoryMagic, rng); err != nil {
 				return err
 			}
 		}

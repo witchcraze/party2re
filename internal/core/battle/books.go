@@ -263,15 +263,10 @@ func (s *LifetimeState) ValidateBook(c *BookContext, id string, rng random.Gener
 	case b.stat != "":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), power, CategoryMagic), b.stat, rng)
 	case b.party:
-		for _, target := range child.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(target, power, CategoryMagic), rng); err != nil {
-				return err
-			}
-		}
+		return p.ValidatePartyHealing(&child.EffectContext, power, CategoryMagic, rng)
 	default:
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
 	}
-	return nil
 }
 
 // ApplyBook executes the intrinsic body; ordinary costs and book assets remain
