@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,8 +104,8 @@ func TestTokenEndpoints(t *testing.T) {
 
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 Bad Request, got %d: %s", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"invalid_token_name"`) {
+			t.Fatalf("expected 400 invalid_token_name, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 

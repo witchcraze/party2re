@@ -12,7 +12,8 @@ Keep player text verbatim and fall back to source labels for untranslated conten
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
 keeps one login form with an optional message. One submission authenticates,
 resolves the caller's character and explicitly enters play. The session token
-stays in page memory, never in storage, so reloading signs out. Follow the
+and a newly created personal access token stay in page memory, never in storage
+or URLs: reloading signs out, and ending play drops the revealed token. Follow the
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
 

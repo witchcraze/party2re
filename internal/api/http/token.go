@@ -50,11 +50,14 @@ func (h *Handler) handleCreateAPIToken(w http.ResponseWriter, r *http.Request) {
 
 	token, plaintext, err := h.players.CreateAPIToken(r.Context(), player.ID, req.Name, req.ExpiresAt)
 	if err != nil {
-		if errors.Is(err, coreplayer.ErrInvalidAPITokenName) || errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration) {
-			writeError(w, http.StatusBadRequest, err)
-			return
+		switch {
+		case errors.Is(err, coreplayer.ErrInvalidAPITokenName):
+			writeAppError(w, http.StatusBadRequest, "invalid_token_name", "トークン名は1〜64バイトで指定してください")
+		case errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration):
+			writeAppError(w, http.StatusBadRequest, "invalid_token_expiration", "有効期限は未来の日時を指定してください")
+		default:
+			writeError(w, http.StatusInternalServerError, err)
 		}
-		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 

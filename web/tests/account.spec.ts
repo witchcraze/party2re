@@ -40,6 +40,8 @@ async function stubApi(page: Page, handlers: Handlers): Promise<Request[]> {
   await page.route("**/players", handle);
   await page.route("**/players/**", handle);
   await page.route("**/sessions", handle);
+  await page.route("**/player/tokens", handle);
+  await page.route("**/player/tokens/**", handle);
   return calls;
 }
 
@@ -54,6 +56,7 @@ const signedIn: Handlers = {
   "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_enter", result: {}, context } },
   "GET /api/v1/characters/char-1/context": { status: 200, json: context },
   "DELETE /sessions": { status: 204 },
+  "GET /player/tokens": { status: 200, json: { tokens: [] } },
 };
 
 const count = (calls: Request[], key: string) => calls.filter((r) => `${r.method()} ${new URL(r.url()).pathname}` === key).length;
@@ -277,4 +280,144 @@ test("an unknown registration outcome sends the player to log in instead of rese
   await expect(page.locator("#login-username")).toHaveValue("ゆうしゃ");
   expect(count(calls, "POST /players")).toBe(1);
   await expect(page.locator("#register-form input[type=password]")).toHaveValue(""); // a left form keeps no password
+});
+
+const secret = "p2_sk_0123456789abcdef";
+const agentToken = { id: "tok-1", name: "<b>agent</b>", created_at: "2026-12-16T00:00:00Z", last_used_at: null };
+
+async function createToken(page: Page, name: string): Promise<void> {
+  await page.getByLabel("Token name").fill(name);
+  await page.getByRole("button", { name: "Create token" }).click();
+}
+
+test("a created token is revealed once, copied only on request, and cleared on leaving", async ({ page, context: browser }) => {
+  await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const logs: string[] = [];
+  page.on("console", (message) => logs.push(message.text()));
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "GET /player/tokens": [{ status: 200, json: { tokens: [] } }, { status: 200, json: { tokens: [agentToken] } }],
+    "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } },
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#token-empty")).toBeVisible();
+  expect(count(calls, "POST /player/tokens")).toBe(0); // entering lists but never creates
+
+  await createToken(page, "<b>agent</b>");
+  await expect(page.locator("#token-secret")).toHaveValue(secret);
+  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  expect(calls.find((r) => r.method() === "POST" && r.url().endsWith("/player/tokens"))!.postDataJSON()).toEqual({ name: "<b>agent</b>" });
+  expect(await page.evaluate(() => navigator.clipboard.readText())).not.toBe(secret);
+
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.locator("#token-status")).toHaveText("Copied.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
+
+  expect(page.url()).not.toContain(secret);
+  const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
+  expect(stored).not.toContain(secret);
+  expect(logs.join("\n")).not.toContain(secret);
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("#token-created")).toBeHidden();
+  await expect(page.locator("#token-secret")).toHaveValue("");
+
+  await createToken(page, "again");
+  await expect(page.locator("#token-secret")).toHaveValue(secret);
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.locator("#token-secret")).toHaveValue(""); // leaving drops the secret
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await expect(page.locator("#token-created")).toBeHidden();
+});
+
+test("a failed copy selects the token for a manual copy", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
+  });
+  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } } });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "agent");
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.locator("#token-status")).toHaveText("Could not copy. Select the token and copy it yourself.");
+  await expect(page.locator("#token-secret")).toBeFocused();
+  expect(await page.locator("#token-secret").evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, secret.length]);
+});
+
+test("a lost creation response is recovered by listing, never by creating again", async ({ page }) => {
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "GET /player/tokens": [{ status: 200, json: { tokens: [] } }, { status: 200, json: { tokens: [agentToken] } }],
+    "POST /player/tokens": "abort",
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "agent");
+  await expect(page.locator("#token-status")).toHaveText(
+    "Could not confirm whether the token was created. Revoke any listed token you did not receive. Cannot reach the server.",
+  );
+  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await expect(page.locator("#token-created")).toBeHidden();
+  expect(count(calls, "POST /player/tokens")).toBe(1);
+});
+
+test("an invalid name stays on the form with its reason", async ({ page }) => {
+  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 400, json: { error: { code: "invalid_token_name", message: "x" } } } });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "agent");
+  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 bytes.");
+  await expect(page.getByLabel("Token name")).toHaveValue("agent");
+});
+
+test("revocation refreshes the list; a failure stays visible and a lost response is settled by listing", async ({ page }) => {
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "GET /player/tokens": [
+      { status: 200, json: { tokens: [agentToken] } },
+      { status: 200, json: { tokens: [agentToken] } },
+      { status: 200, json: { tokens: [agentToken] } },
+      { status: 200, json: { tokens: [] } },
+    ],
+    "DELETE /player/tokens/tok-1": [{ status: 500, json: { error: "internal server error" } }, "abort", { status: 404, json: { error: "api token not found" } }],
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  const revoke = page.getByRole("button", { name: "Revoke <b>agent</b>" });
+
+  await revoke.click();
+  await expect(page.locator("#token-status")).toHaveText("Could not revoke the token. Please reload in a moment.");
+  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+
+  await revoke.click();
+  await expect(page.locator("#token-status")).toHaveText("Could not revoke the token. Cannot reach the server.");
+
+  await revoke.click(); // already gone after the lost response
+  await expect(page.locator("#token-empty")).toBeVisible();
+  await expect(page.locator("#token-status")).toHaveText("");
+  expect(count(calls, "DELETE /player/tokens/tok-1")).toBe(3);
+  expect(count(calls, "POST /player/tokens")).toBe(0);
+});
+
+test("an ended session while managing tokens signs out", async ({ page }) => {
+  await stubApi(page, { ...signedIn, "GET /player/tokens": { status: 401, json: { error: "invalid session" } } });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("a failed list keeps a refresh that reads by GET", async ({ page }) => {
+  await stubApi(page, {
+    ...signedIn,
+    "GET /player/tokens": [{ status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, { status: 200, json: { tokens: [agentToken] } }],
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.locator("#token-status")).toHaveText("Could not load the tokens. The game is under maintenance.");
+  await page.getByRole("button", { name: "Refresh tokens" }).click();
+  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await expect(page.locator("#token-status")).toHaveText("");
 });
