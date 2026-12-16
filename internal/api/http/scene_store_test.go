@@ -281,7 +281,8 @@ func TestSelectedStoreIsItsOwnPlace(t *testing.T) {
 	service := newStoreSceneService()
 	service.interiors = []store.Interior{{ID: "i1", Name: "001"}, {ID: "i2", Name: "机"}}
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "peer"}}, WithPlaceLog(log))
+	placeMembers := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
+	_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "peer"}}, WithPlaceLog(log), WithPlaceMembers(placeMembers))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"store_buy","params":{"store_id":"peer","sale_id":"s"}}`, nil)
 	storePlace := placelog.Place{Kind: "store", ID: "peer"}
 	rows := log.byPlace[storePlace]
@@ -290,13 +291,15 @@ func TestSelectedStoreIsItsOwnPlace(t *testing.T) {
 	}
 	status, observation := navigationGET(t, router)
 	members := observation.Scene.Members
-	if status != 200 || len(observation.Scene.PlaceLog) != 2 || len(members) < 2 ||
-		members[0] != (PlaceMember{Kind: "npc", Name: "001", Color: npcColor}) || members[1] != (PlaceMember{Kind: "npc", Name: "机", Color: npcColor}) {
+	// The command refreshed the visitor into the store, listed after its interiors.
+	if status != 200 || len(observation.Scene.PlaceLog) != 2 || len(members) != 3 ||
+		members[0] != (PlaceMember{Kind: "npc", Name: "001", Color: npcColor}) || members[1] != (PlaceMember{Kind: "npc", Name: "机", Color: npcColor}) || members[2].Kind == "npc" {
 		t.Fatalf("store observation: %d %+v", status, observation.Scene)
 	}
 
-	_, router = storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"}, WithPlaceLog(log))
-	if status, observation := navigationGET(t, router); status != 200 || len(observation.Scene.PlaceLog) != 0 || log.places[len(log.places)-1] != (placelog.Place{Kind: placelog.KindFacility, ID: "town1"}) {
+	_, router = storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"}, WithPlaceLog(log), WithPlaceMembers(placeMembers))
+	if status, observation := navigationGET(t, router); status != 200 || len(observation.Scene.PlaceLog) != 0 || len(observation.Scene.Members) != 0 ||
+		log.places[len(log.places)-1] != (placelog.Place{Kind: placelog.KindFacility, ID: "town1"}) {
 		t.Fatalf("district shares the store log: %d %+v", status, observation.Scene)
 	}
 }

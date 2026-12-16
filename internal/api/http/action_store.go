@@ -205,7 +205,7 @@ func WithStore(service StoreService) Option {
 			if err != nil {
 				return storeInteriorResult{}, err
 			}
-			return storeInteriorResult{interior, commandEcho{target: p.FurnitureID, reply: fmt.Sprintf("インテリア %s を置きました", interior.FurnitureID)}}, nil
+			return storeInteriorResult{interior, commandEcho{target: interior.FurnitureID, reply: fmt.Sprintf("インテリア %s を置きました", interior.FurnitureID)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_rename", func(ctx context.Context, actor string, p storeInteriorRenameRequest) (storeInteriorRenameResult, error) {
 			old, err := service.RenameInterior(ctx, actor, p.InteriorID, p.Name)
