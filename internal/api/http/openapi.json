@@ -14183,9 +14183,6 @@
           "gem_box": {
             "$ref": "#/components/schemas/GemStoreGemBox"
           },
-          "inventory": {
-            "$ref": "#/components/schemas/InventoryInventory"
-          },
           "item_instance": {
             "$ref": "#/components/schemas/ItemInstance"
           },
@@ -14196,7 +14193,6 @@
         "required": [
           "character",
           "gem_box",
-          "inventory",
           "gem",
           "cost",
           "item_instance",
@@ -14346,9 +14342,6 @@
           "gem_box": {
             "$ref": "#/components/schemas/GemStoreGemBox"
           },
-          "inventory": {
-            "$ref": "#/components/schemas/InventoryInventory"
-          },
           "message": {
             "type": "string"
           },
@@ -14359,7 +14352,6 @@
         "required": [
           "character",
           "gem_box",
-          "inventory",
           "gem",
           "payout",
           "message"
@@ -16321,28 +16313,6 @@
           "definition_id",
           "name",
           "enhancement_level"
-        ],
-        "type": "object"
-      },
-      "InventoryInventory": {
-        "additionalProperties": false,
-        "properties": {
-          "CharacterID": {
-            "type": "string"
-          },
-          "Items": {
-            "items": {
-              "$ref": "#/components/schemas/ItemInstance"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "CharacterID",
-          "Items"
         ],
         "type": "object"
       },
