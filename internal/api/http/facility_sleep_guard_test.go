@@ -120,8 +120,8 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"store_list_gold", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_gold","params":{"item_id":"inst-1","price":1000}}`},
 		{"store_list_barter", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_barter","params":{"item_id":"inst-1","wish_item_name":"やくそう"}}`},
 		{"store_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_withdraw","params":{"sale_id":"sale-1"}}`},
-		{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"sale_id":"sale-1"}}`},
-		{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"sale_id":"sale-1","item_id":"inst-barter"}}`},
+		{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
+		{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1","item_id":"inst-barter"}}`},
 		{"store_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_rename","params":{"store_name":"新看板"}}`},
 		{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"farm"}}`},
 		{"store_interior_add", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_add","params":{"furniture_id":"001"}}`},
@@ -271,13 +271,21 @@ func (noopStoreService) ListGoldItem(context.Context, string, string, int) (*sto
 func (noopStoreService) ListBarterItem(context.Context, string, string, string) (*store.Sale, error) {
 	return &store.Sale{}, nil
 }
-func (noopStoreService) WithdrawListing(context.Context, string, string) error        { return nil }
-func (noopStoreService) BuyItem(context.Context, string, string) error                { return nil }
-func (noopStoreService) TradeItem(context.Context, string, string, string) error      { return nil }
-func (noopStoreService) ChangeStoreName(context.Context, string, string) error        { return nil }
-func (noopStoreService) ChangeWallpaper(context.Context, string, string) error        { return nil }
-func (noopStoreService) RenameInterior(context.Context, string, string, string) error { return nil }
-func (noopStoreService) CleanInteriors(context.Context, string) error                 { return nil }
+func (noopStoreService) WithdrawListing(context.Context, string, string) (*store.Sale, error) {
+	return &store.Sale{}, nil
+}
+func (noopStoreService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
+	return &store.Sale{}, nil
+}
+func (noopStoreService) TradeItem(context.Context, string, string, string, string) (*store.Sale, error) {
+	return &store.Sale{}, nil
+}
+func (noopStoreService) ChangeStoreName(context.Context, string, string) error { return nil }
+func (noopStoreService) ChangeWallpaper(context.Context, string, string) error { return nil }
+func (noopStoreService) RenameInterior(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
+func (noopStoreService) CleanInteriors(context.Context, string) error { return nil }
 func (noopStoreService) AddInterior(context.Context, string, string) (*store.Interior, error) {
 	return &store.Interior{}, nil
 }

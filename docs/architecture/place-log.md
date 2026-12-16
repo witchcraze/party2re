@@ -10,7 +10,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 ### Place log
 
 - **Storage**
-  - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and observed owner ID for all reads and writes, including visitors.
+  - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and the observed owner's ID (a store's lasting store ID) for all reads and writes, including visitors.
   - Each place has one Valkey Master list ([keyspace](valkey-keyspace.md)), atomically prepended and trimmed to the configured cap with idle TTL refreshed on every append ([settings](../development/environment-variables.md)). Private rows count toward the cap.
 - **Accepted departure: durability**
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.

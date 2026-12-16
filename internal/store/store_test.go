@@ -415,7 +415,7 @@ func TestStoreNames_LegacyValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RenameInterior(ctx, "c1", interior.ID, "Ka\u0301\r\n机"); err != nil {
+	if _, err := svc.RenameInterior(ctx, "c1", interior.ID, "Ka\u0301\r\n机"); err != nil {
 		t.Fatalf("RenameInterior stripped failed: %v", err)
 	}
 	interiors, err := repo.GetInteriorsByStoreID(ctx, st.ID)
@@ -489,9 +489,9 @@ func TestStore_ExpiredStoreRejectsVisitorsAndOwner(t *testing.T) {
 	st.ExpiresAt = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	_ = repo.SaveStore(ctx, st)
 	for name, err := range map[string]error{
-		"buy":      svc.BuyItem(ctx, "c2", gold.ID),
-		"trade":    svc.TradeItem(ctx, "c2", barter.ID, "herb"),
-		"withdraw": svc.WithdrawListing(ctx, "c1", gold.ID),
+		"buy":      errOnly(svc.BuyItem(ctx, "c2", gold.StoreID, gold.ID)),
+		"trade":    errOnly(svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID, "herb")),
+		"withdraw": errOnly(svc.WithdrawListing(ctx, "c1", gold.ID)),
 	} {
 		if !errors.Is(err, store.ErrStoreExpired) {
 			t.Errorf("%s err = %v, want ErrStoreExpired", name, err)
@@ -568,10 +568,19 @@ func TestStoreSalesAndTrading(t *testing.T) {
 		t.Fatalf("item not removed from depot properly: %+v", dep1.Items)
 	}
 
+	// A listing of another store is not on the visited store's list
+	// (store.cgi:454); the later balance checks prove nothing was charged.
+	if _, err := svc.BuyItem(ctx, "c2", "other-store", sale.ID); !errors.Is(err, store.ErrListingNotFound) {
+		t.Fatalf("cross-store BuyItem err = %v, want ErrListingNotFound", err)
+	}
+
 	// c2 buys the item
-	err = svc.BuyItem(ctx, "c2", sale.ID)
+	sold, err := svc.BuyItem(ctx, "c2", sale.StoreID, sale.ID)
 	if err != nil {
 		t.Fatalf("BuyItem failed: %v", err)
+	}
+	if sold.ItemName != "ひのきのぼう" || sold.SlotNumber != sale.SlotNumber {
+		t.Errorf("BuyItem lost the sold listing: %+v", sold)
 	}
 
 	c1, _ := charRepo.FindByID(ctx, "c1")
@@ -598,7 +607,7 @@ func TestStoreSalesAndTrading(t *testing.T) {
 	}
 
 	// c2 tries to barter without herb in depot
-	err = svc.TradeItem(ctx, "c2", barterSale.ID, "inst_missing")
+	_, err = svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID, "inst_missing")
 	if err != store.ErrTradeItemMissing {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
 	}
@@ -607,10 +616,17 @@ func TestStoreSalesAndTrading(t *testing.T) {
 	dep2.Items = append(dep2.Items, coreitem.Instance{ID: "c2_herb", DefinitionID: "itm_001", Quantity: 1})
 	_ = depotRepo.Save(ctx, dep2)
 
+	if _, err := svc.TradeItem(ctx, "c2", "other-store", barterSale.ID, "c2_herb"); !errors.Is(err, store.ErrListingNotFound) {
+		t.Fatalf("cross-store TradeItem err = %v, want ErrListingNotFound", err)
+	}
+
 	// Perform barter trade
-	err = svc.TradeItem(ctx, "c2", barterSale.ID, "c2_herb")
+	traded, err := svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID, "c2_herb")
 	if err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
+	}
+	if traded.WishItemName != "やくそう" || traded.ID != barterSale.ID {
+		t.Errorf("TradeItem lost the traded listing: %+v", traded)
 	}
 
 	// Verify items swapped
@@ -651,9 +667,9 @@ func TestWithdrawListing(t *testing.T) {
 		t.Fatalf("ListGoldItem failed: %v", err)
 	}
 
-	err = svc.WithdrawListing(ctx, "c1", sale.ID)
-	if err != nil {
-		t.Fatalf("WithdrawListing failed: %v", err)
+	withdrawn, err := svc.WithdrawListing(ctx, "c1", sale.ID)
+	if err != nil || withdrawn.ID != sale.ID || withdrawn.ItemName != sale.ItemName {
+		t.Fatalf("WithdrawListing = %+v, %v", withdrawn, err)
 	}
 
 	dep, _ = depotRepo.FindByCharacterID(ctx, "c1")
@@ -701,10 +717,10 @@ func TestStoreCustomization(t *testing.T) {
 		t.Errorf("expected 47500 gold, got %d", c1.Money)
 	}
 
-	// RenameInterior
-	err = svc.RenameInterior(ctx, "c1", interior.ID, "かっこいい机")
-	if err != nil {
-		t.Fatalf("RenameInterior failed: %v", err)
+	// RenameInterior reports the former name for the place echo.
+	old, err := svc.RenameInterior(ctx, "c1", interior.ID, "かっこいい机")
+	if err != nil || old != "001" {
+		t.Fatalf("RenameInterior = %q, %v", old, err)
 	}
 
 	// CleanInteriors
@@ -835,7 +851,7 @@ func TestStoreService_BuyItem_HighJobLevel_ExceedsInitialCapacity(t *testing.T) 
 	}
 	_ = depotRepo.Save(ctx, dep2)
 
-	err = svc.BuyItem(ctx, "c2", sale.ID)
+	_, err = svc.BuyItem(ctx, "c2", sale.StoreID, sale.ID)
 	if err != nil {
 		t.Fatalf("BuyItem failed for high JobLevel character with >5 depot items: %v", err)
 	}
@@ -878,7 +894,7 @@ func TestStoreService_BuyItem_Stackable_WhenDepotAtCapacity(t *testing.T) {
 	_ = depotRepo.Save(ctx, dep2)
 
 	// BuyItem should succeed because itm_001 merges into existing slot without requiring a new slot
-	err = svc.BuyItem(ctx, "c2", sale.ID)
+	_, err = svc.BuyItem(ctx, "c2", sale.StoreID, sale.ID)
 	if err != nil {
 		t.Fatalf("BuyItem failed for stackable item when depot slots equal capacity: %v", err)
 	}
@@ -932,7 +948,7 @@ func TestStoreService_WithdrawListing_HighJobLevel_ExceedsInitialCapacity(t *tes
 	}
 	_ = depotRepo.Save(ctx, currentDep1)
 
-	err = svc.WithdrawListing(ctx, "c1", sale.ID)
+	_, err = svc.WithdrawListing(ctx, "c1", sale.ID)
 	if err != nil {
 		t.Fatalf("WithdrawListing failed for high JobLevel character with >5 depot items: %v", err)
 	}
@@ -993,7 +1009,7 @@ func TestStoreService_TradeItem_HighJobLevel_ExceedsInitialCapacity(t *testing.T
 	}
 	_ = depotRepo.Save(ctx, dep2)
 
-	err = svc.TradeItem(ctx, "c2", sale.ID, "c2_herb")
+	_, err = svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID, "c2_herb")
 	if err != nil {
 		t.Fatalf("TradeItem failed for high JobLevel characters with >5 depot items: %v", err)
 	}
@@ -1028,10 +1044,10 @@ func TestStoreService_BuyAndTradeDoNotRecordCollection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListBarterItem failed: %v", err)
 	}
-	if err := svc.BuyItem(ctx, "c2", sale.ID); err != nil {
+	if _, err := svc.BuyItem(ctx, "c2", sale.StoreID, sale.ID); err != nil {
 		t.Fatalf("BuyItem failed: %v", err)
 	}
-	if err := svc.TradeItem(ctx, "c2", barter.ID, "c2_herb"); err != nil {
+	if _, err := svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID, "c2_herb"); err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
 	if len(collector.calls) != 0 {
@@ -1260,7 +1276,7 @@ func TestRenameInteriorRenamesEverySameNamedInterior(t *testing.T) {
 		}
 		ids = append(ids, in.ID)
 	}
-	if err := svc.RenameInterior(ctx, "c1", ids[0], "かっこいい机"); err != nil {
+	if _, err := svc.RenameInterior(ctx, "c1", ids[0], "かっこいい机"); err != nil {
 		t.Fatal(err)
 	}
 	st, _ := storeRepo.GetStoreByCharacterID(ctx, "c1")
@@ -1295,10 +1311,10 @@ func TestListBarterItemAcceptsEmptyWish(t *testing.T) {
 	if err != nil || sale.WishItemName != "" {
 		t.Fatalf("empty wish: %+v %v", sale, err)
 	}
-	if err := svc.TradeItem(ctx, "c2", sale.ID, "c2_herb"); !errors.Is(err, store.ErrTradeItemMissing) {
+	if _, err := svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID, "c2_herb"); !errors.Is(err, store.ErrTradeItemMissing) {
 		t.Fatalf("trade against an empty wish: %v", err)
 	}
-	if err := svc.WithdrawListing(ctx, "c1", sale.ID); err != nil {
+	if _, err := svc.WithdrawListing(ctx, "c1", sale.ID); err != nil {
 		t.Fatalf("withdraw: %v", err)
 	}
 }
@@ -1331,3 +1347,6 @@ func TestStore_ExactExpiryBoundary(t *testing.T) {
 		t.Fatalf("rebuilt store = %+v", rebuilt)
 	}
 }
+
+// errOnly keeps the error of a store command whose result the test ignores.
+func errOnly[T any](_ T, err error) error { return err }

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/town"
@@ -75,13 +76,28 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 func townDistrictFacility(name string) facility {
 	return facility{title: name, commands: []string{"house_build", "store_build"}, subjectCommands: storeVisitorCommands, ownedSubjectCommands: storeOwnerCommands,
 		bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
-			return map[string]map[string]any{"house_build": {"town_id": n.Destination}, "store_build": {"town_id": n.Destination}}
+			return map[string]map[string]any{"house_build": {"town_id": n.Destination}, "store_build": {"town_id": n.Destination},
+				"store_buy": {"store_id": n.Subject.ID}, "store_trade": {"store_id": n.Subject.ID}}
+		},
+		// A store keeps its own log and members, keyed by its owner's lasting
+		// store (store.cgi:1,18,26); the district keeps the town's (town1.cgi:11).
+		place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {
+			if n := r.Navigation; n != nil && n.Selection.Subject != (playercontext.Subject{}) {
+				return placelog.Place{Kind: "store", ID: n.Selection.Subject.ID}, nil
+			}
+			return placelog.Place{Kind: placelog.KindFacility, ID: r.Snapshot.LocationID}, nil
 		},
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-			if data, ok := data.(StoreSceneData); ok {
-				return scenePresentation{title: &data.Details.Store.StoreName}
+			d, ok := data.(StoreSceneData)
+			if !ok {
+				return scenePresentation{}
 			}
-			return scenePresentation{}
+			// Placed interiors are the store's NPC members (store.cgi:649-653).
+			p := scenePresentation{title: &d.Details.Store.StoreName}
+			for _, in := range d.Details.Interiors {
+				p.members = append(p.members, PlaceMember{Kind: "npc", Name: in.Name, Color: npcColor})
+			}
+			return p
 		},
 		read: (*Handler).townDistrictSceneData, placeLog: true}
 }

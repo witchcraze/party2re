@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -18,13 +20,13 @@ type StoreService interface {
 	GetTownStores(ctx context.Context, townID string) ([]store.Store, error)
 	ListGoldItem(ctx context.Context, characterID, depotItemInstanceID string, price int) (*store.Sale, error)
 	ListBarterItem(ctx context.Context, characterID, depotItemInstanceID, wishItemName string) (*store.Sale, error)
-	WithdrawListing(ctx context.Context, characterID, saleID string) error
-	BuyItem(ctx context.Context, buyerCharacterID, saleID string) error
-	TradeItem(ctx context.Context, buyerCharacterID, saleID, customerDepotItemInstanceID string) error
+	WithdrawListing(ctx context.Context, characterID, saleID string) (*store.Sale, error)
+	BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*store.Sale, error)
+	TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID, customerDepotItemInstanceID string) (*store.Sale, error)
 	ChangeStoreName(ctx context.Context, characterID, newName string) error
 	ChangeWallpaper(ctx context.Context, characterID, wallpaper string) error
 	AddInterior(ctx context.Context, characterID, furnitureID string) (*store.Interior, error)
-	RenameInterior(ctx context.Context, characterID, interiorID, newName string) error
+	RenameInterior(ctx context.Context, characterID, interiorID, newName string) (string, error)
 	CleanInteriors(ctx context.Context, characterID string) error
 }
 
@@ -52,9 +54,16 @@ type storeSaleRequest struct {
 	SaleID string `json:"sale_id"`
 }
 
+// storeBuyRequest names a listing of the selected store, which the scene binds.
+type storeBuyRequest struct {
+	StoreID string `json:"store_id"`
+	SaleID  string `json:"sale_id"`
+}
+
 type storeTradeRequest struct {
-	SaleID string `json:"sale_id"`
-	ItemID string `json:"item_id"`
+	StoreID string `json:"store_id"`
+	SaleID  string `json:"sale_id"`
+	ItemID  string `json:"item_id"`
 }
 
 type storeRenameRequest struct {
@@ -74,8 +83,42 @@ type storeInteriorRenameRequest struct {
 	Name       string `json:"name"`
 }
 
+// Store results carry the legacy place echo of store.cgi's $npc_com; the
+// actor row shows the displayed sale number as legacy commands typed it.
 type storeSaleResult struct {
 	SaleID string `json:"sale_id"`
+	commandEcho
+}
+
+type storeListingResult struct {
+	*store.Sale
+	commandEcho
+}
+
+type storeInteriorResult struct {
+	*store.Interior
+	commandEcho
+}
+
+type storeRenameResult struct {
+	storeRenameRequest
+	commandEcho
+}
+
+type storeWallpaperResult struct {
+	storeWallpaperRequest
+	commandEcho
+}
+
+type storeInteriorRenameResult struct {
+	storeInteriorRenameRequest
+	commandEcho
+}
+
+type storeCleanResult struct{ commandEcho }
+
+func storeSaleEcho(sale *store.Sale, reply string) storeSaleResult {
+	return storeSaleResult{sale.ID, commandEcho{target: strconv.Itoa(sale.SlotNumber), reply: reply}}
 }
 
 // WithStore configures the town store observations and the eleven store commands.
@@ -87,7 +130,7 @@ func WithStore(service StoreService) Option {
 			withActionCommand[storeListGoldRequest]("store_list_gold", nil, nil)(h)
 			withActionCommand[storeListBarterRequest]("store_list_barter", nil, nil)(h)
 			withActionCommand[storeSaleRequest]("store_withdraw", nil, nil)(h)
-			withActionCommand[storeSaleRequest]("store_buy", nil, nil)(h)
+			withActionCommand[storeBuyRequest]("store_buy", nil, nil)(h)
 			withActionCommand[storeTradeRequest]("store_trade", nil, nil)(h)
 			withActionCommand[storeRenameRequest]("store_rename", nil, nil)(h)
 			withActionCommand[storeWallpaperRequest]("store_wallpaper", nil, nil)(h)
@@ -108,35 +151,71 @@ func WithStore(service StoreService) Option {
 					result.OwnerName, expires.Month(), expires.Day(), expires.Hour()),
 			}, nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_list_gold", func(ctx context.Context, actor string, p storeListGoldRequest) (any, error) {
-			return service.ListGoldItem(ctx, actor, p.ItemID, p.Price)
+		withEchoCommand("store_list_gold", func(ctx context.Context, actor string, p storeListGoldRequest) (storeListingResult, error) {
+			sale, err := service.ListGoldItem(ctx, actor, p.ItemID, p.Price)
+			if err != nil {
+				return storeListingResult{}, err
+			}
+			return storeListingResult{sale, commandEcho{target: fmt.Sprintf("%s＠ねだん>%d", sale.ItemName, sale.Price),
+				reply: fmt.Sprintf("%sを%d Gで出品します", sale.ItemName, sale.Price)}}, nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_list_barter", func(ctx context.Context, actor string, p storeListBarterRequest) (any, error) {
-			return service.ListBarterItem(ctx, actor, p.ItemID, p.WishItemName)
+		withEchoCommand("store_list_barter", func(ctx context.Context, actor string, p storeListBarterRequest) (storeListingResult, error) {
+			sale, err := service.ListBarterItem(ctx, actor, p.ItemID, p.WishItemName)
+			if err != nil {
+				return storeListingResult{}, err
+			}
+			target := sale.ItemName
+			if sale.WishItemName != "" {
+				target += "＠きぼう>" + sale.WishItemName
+			}
+			return storeListingResult{sale, commandEcho{target: target, reply: fmt.Sprintf("%sを%sと交換で出品します", sale.ItemName, sale.WishItemName)}}, nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_withdraw", func(ctx context.Context, actor string, p storeSaleRequest) (any, error) {
-			return storeSaleResult{p.SaleID}, service.WithdrawListing(ctx, actor, p.SaleID)
+		withEchoCommand("store_withdraw", func(ctx context.Context, actor string, p storeSaleRequest) (storeSaleResult, error) {
+			sale, err := service.WithdrawListing(ctx, actor, p.SaleID)
+			if err != nil {
+				return storeSaleResult{}, err
+			}
+			return storeSaleEcho(sale, sale.ItemName+"を預り所に戻しました"), nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_buy", func(ctx context.Context, actor string, p storeSaleRequest) (any, error) {
-			return storeSaleResult{p.SaleID}, service.BuyItem(ctx, actor, p.SaleID)
+		withEchoCommand("store_buy", func(ctx context.Context, actor string, p storeBuyRequest) (storeSaleResult, error) {
+			sale, err := service.BuyItem(ctx, actor, p.StoreID, p.SaleID)
+			if err != nil {
+				return storeSaleResult{}, err
+			}
+			return storeSaleEcho(sale, sale.ItemName+"を買いました"), nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_trade", func(ctx context.Context, actor string, p storeTradeRequest) (any, error) {
-			return storeSaleResult{p.SaleID}, service.TradeItem(ctx, actor, p.SaleID, p.ItemID)
+		withEchoCommand("store_trade", func(ctx context.Context, actor string, p storeTradeRequest) (storeSaleResult, error) {
+			sale, err := service.TradeItem(ctx, actor, p.StoreID, p.SaleID, p.ItemID)
+			if err != nil {
+				return storeSaleResult{}, err
+			}
+			return storeSaleEcho(sale, fmt.Sprintf("%s と %sを交換しました", sale.ItemName, sale.WishItemName)), nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_rename", func(ctx context.Context, actor string, p storeRenameRequest) (any, error) {
-			return p, service.ChangeStoreName(ctx, actor, p.StoreName)
+		withEchoCommand("store_rename", func(ctx context.Context, actor string, p storeRenameRequest) (storeRenameResult, error) {
+			return storeRenameResult{p, commandEcho{target: p.StoreName, reply: fmt.Sprintf("店名を %s に変更しました", p.StoreName)}},
+				service.ChangeStoreName(ctx, actor, p.StoreName)
 		}, storeActionRejection)(h)
-		withActionCommand("store_wallpaper", func(ctx context.Context, actor string, p storeWallpaperRequest) (any, error) {
-			return p, service.ChangeWallpaper(ctx, actor, p.Wallpaper)
+		withEchoCommand("store_wallpaper", func(ctx context.Context, actor string, p storeWallpaperRequest) (storeWallpaperResult, error) {
+			base := strings.TrimSuffix(strings.TrimSpace(p.Wallpaper), ".gif")
+			return storeWallpaperResult{p, commandEcho{target: base, reply: fmt.Sprintf("の店の壁紙を %s に、張り替えました", base), actorFirst: true}},
+				service.ChangeWallpaper(ctx, actor, p.Wallpaper)
 		}, storeActionRejection)(h)
-		withActionCommand("store_interior_add", func(ctx context.Context, actor string, p storeInteriorAddRequest) (any, error) {
-			return service.AddInterior(ctx, actor, p.FurnitureID)
+		withEchoCommand("store_interior_add", func(ctx context.Context, actor string, p storeInteriorAddRequest) (storeInteriorResult, error) {
+			interior, err := service.AddInterior(ctx, actor, p.FurnitureID)
+			if err != nil {
+				return storeInteriorResult{}, err
+			}
+			return storeInteriorResult{interior, commandEcho{target: interior.FurnitureID, reply: fmt.Sprintf("インテリア %s を置きました", interior.FurnitureID)}}, nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_interior_rename", func(ctx context.Context, actor string, p storeInteriorRenameRequest) (any, error) {
-			return p, service.RenameInterior(ctx, actor, p.InteriorID, p.Name)
+		withEchoCommand("store_interior_rename", func(ctx context.Context, actor string, p storeInteriorRenameRequest) (storeInteriorRenameResult, error) {
+			old, err := service.RenameInterior(ctx, actor, p.InteriorID, p.Name)
+			if err != nil {
+				return storeInteriorRenameResult{}, err
+			}
+			return storeInteriorRenameResult{p, commandEcho{target: old + "＠なまえ>" + p.Name, reply: fmt.Sprintf("%sを%sと名づけました", old, p.Name)}}, nil
 		}, storeActionRejection)(h)
-		withActionCommand("store_interior_clean", func(ctx context.Context, actor string, _ struct{}) (any, error) {
-			return struct{}{}, service.CleanInteriors(ctx, actor)
+		withEchoCommand("store_interior_clean", func(ctx context.Context, actor string, _ struct{}) (storeCleanResult, error) {
+			return storeCleanResult{commandEcho{reply: "インテリアを片付けました"}}, service.CleanInteriors(ctx, actor)
 		}, storeActionRejection)(h)
 	}
 }

@@ -174,8 +174,10 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 					_, err := econ.fleamarket.CreateListing(ctx, actor.ID, "missing", 10, time.Now())
 					return err
 				}},
-				{"store-buy", func() error { return econ.store.BuyItem(ctx, actor.ID, sale.ID) }},
-				{"store-trade", func() error { return econ.store.TradeItem(ctx, actor.ID, barter.ID, "missing") }},
+				{"store-buy", func() error { return errOnly(econ.store.BuyItem(ctx, actor.ID, sale.StoreID, sale.ID)) }},
+				{"store-trade", func() error {
+					return errOnly(econ.store.TradeItem(ctx, actor.ID, barter.StoreID, barter.ID, "missing"))
+				}},
 				{"store-list", func() error { _, err := econ.store.ListGoldItem(ctx, actor.ID, "missing", 10); return err }},
 				{"gem-buy", func() error { _, err := econ.gemStore.BuyGem(ctx, actor.ID, "gem_atk_1"); return err }},
 				{"gem-send", func() error { _, err := econ.gemStore.SendGem(ctx, actor.ID, peer.ID, "gem_atk_1"); return err }},

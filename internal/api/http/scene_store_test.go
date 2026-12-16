@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -18,6 +19,7 @@ type storeSceneService struct {
 	StoreService
 	stores                     map[string]store.Store
 	houses                     []home.TownHouse
+	interiors                  []store.Interior
 	townErr, getErr, housesErr error
 	reads, mutations           int
 }
@@ -64,15 +66,15 @@ func (s *storeSceneService) GetStore(_ context.Context, id string) (*store.Store
 	if !ok {
 		return nil, store.ErrStoreNotFound
 	}
-	return &store.StoreDetails{Store: st, OwnerName: "Owner", Sales: []store.Sale{}, Interiors: []store.Interior{}, MaxSales: 10}, nil
+	return &store.StoreDetails{Store: st, OwnerName: "Owner", Sales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: 10}, nil
 }
 
-func (s *storeSceneService) BuyItem(context.Context, string, string) error {
+func (s *storeSceneService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
 	s.mutations++
-	return nil
+	return &store.Sale{}, nil
 }
 
-func storeSceneRouter(t *testing.T, service *storeSceneService, selection playercontext.Selection) (*gatewayNavigationStore, http.Handler) {
+func storeSceneRouter(t *testing.T, service *storeSceneService, selection playercontext.Selection, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	f := newGatewayFixture(t)
 	nav := &gatewayNavigationStore{selection: selection}
@@ -85,7 +87,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 			}})
 	}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(nav, scenes...))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithStore(service), WithHome(districtHomes{f, service}))
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,8 +199,10 @@ func TestStoreCommandsFollowTheSelectedStoreOwnership(t *testing.T) {
 		status      int
 	}{
 		{"peer", `{"action":"store_rename","params":{"store_name":"x"}}`, 409},
-		{"peer", `{"action":"store_buy","params":{"sale_id":"s"}}`, 200},
-		{"mine", `{"action":"store_buy","params":{"sale_id":"s"}}`, 409},
+		{"peer", `{"action":"store_buy","params":{"store_id":"peer","sale_id":"s"}}`, 200},
+		{"mine", `{"action":"store_buy","params":{"store_id":"mine","sale_id":"s"}}`, 409},
+		// Visitors act on the selected store's listings only (store.cgi:25,454,527).
+		{"peer", `{"action":"store_buy","params":{"store_id":"mine","sale_id":"s"}}`, 409},
 	} {
 		service := newStoreSceneService()
 		_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: tc.store}})
@@ -268,5 +272,34 @@ func TestStoreSceneUnavailableAndRequiredReads(t *testing.T) {
 				t.Fatalf("%d %+v", status, observation.Scene)
 			}
 		})
+	}
+}
+
+// Each store is its own place (store.cgi:18,26), apart from its town district
+// (town1.cgi:11); its placed interiors are NPC members (store.cgi:649-653).
+func TestSelectedStoreIsItsOwnPlace(t *testing.T) {
+	service := newStoreSceneService()
+	service.interiors = []store.Interior{{ID: "i1", Name: "001"}, {ID: "i2", Name: "机"}}
+	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+	placeMembers := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
+	_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "peer"}}, WithPlaceLog(log), WithPlaceMembers(placeMembers))
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"store_buy","params":{"store_id":"peer","sale_id":"s"}}`, nil)
+	storePlace := placelog.Place{Kind: "store", ID: "peer"}
+	rows := log.byPlace[storePlace]
+	if status != 200 || len(log.byPlace) != 1 || len(rows) != 2 || rows[0].Name != "＠" || rows[1].Text != "＠かう>0" {
+		t.Fatalf("store echo: %d %s %+v", status, raw, log.byPlace)
+	}
+	status, observation := navigationGET(t, router)
+	members := observation.Scene.Members
+	// The command refreshed the visitor into the store, listed after its interiors.
+	if status != 200 || len(observation.Scene.PlaceLog) != 2 || len(members) != 3 ||
+		members[0] != (PlaceMember{Kind: "npc", Name: "001", Color: npcColor}) || members[1] != (PlaceMember{Kind: "npc", Name: "机", Color: npcColor}) || members[2].Kind == "npc" {
+		t.Fatalf("store observation: %d %+v", status, observation.Scene)
+	}
+
+	_, router = storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"}, WithPlaceLog(log), WithPlaceMembers(placeMembers))
+	if status, observation := navigationGET(t, router); status != 200 || len(observation.Scene.PlaceLog) != 0 || len(observation.Scene.Members) != 0 ||
+		log.places[len(log.places)-1] != (placelog.Place{Kind: placelog.KindFacility, ID: "town1"}) {
+		t.Fatalf("district shares the store log: %d %+v", status, observation.Scene)
 	}
 }

@@ -209,7 +209,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						if err = waitMarketDeletion(ctx, r.discovered); err != nil {
 							return err
 						}
-						var listingID string
+						var listingID, storeID string
 						if market == "flea" {
 							listing, createErr := flea.CreateListing(ctx, seller.ID, item.ID, 100, time.Now())
 							listingID, err = listing.ID, createErr
@@ -221,7 +221,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 								sale, err = shop.ListBarterItem(ctx, seller.ID, item.ID, wish.DefinitionID)
 							}
 							if err == nil {
-								listingID = sale.ID
+								listingID, storeID = sale.ID, sale.StoreID
 							}
 						}
 						if err != nil {
@@ -245,9 +245,9 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 								return err
 							}
 							if market == "gold" {
-								return shop.BuyItem(txCtx, buyer.ID, listingID)
+								return errOnly(shop.BuyItem(txCtx, buyer.ID, storeID, listingID))
 							}
-							return shop.TradeItem(txCtx, buyer.ID, listingID, wish.ID)
+							return errOnly(shop.TradeItem(txCtx, buyer.ID, storeID, listingID, wish.ID))
 						})
 						if err != nil {
 							return err
@@ -339,3 +339,6 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 		}
 	}
 }
+
+// errOnly keeps the error of a store command whose result the test ignores.
+func errOnly[T any](_ T, err error) error { return err }
