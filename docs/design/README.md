@@ -61,7 +61,7 @@ graph TD
 ## Canonical Design Document Sitemap
 
 ### Client boundary and scheduling
-- [`action-preconditions.md`](action-preconditions.md) — Current catalog snapshot, availability gates, and known legacy differences.
+- [`action-preconditions.md`](action-preconditions.md) — Gate decisions and legacy HP, sleep and action-wait findings.
 - [Scheduling](../architecture/valkey-keyspace.md#scheduled-work-lifecycle) — unfinished work and terminal recovery.
 - [`admin.md`](admin.md) — Account bans and planned IP registration denial.
 

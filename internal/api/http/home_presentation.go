@@ -11,6 +11,7 @@ import (
 type homeSleepResponse struct {
 	home.SleepResult
 	Message string `json:"message"`
+	commandEcho
 }
 
 type wakeResponse struct {
@@ -23,10 +24,12 @@ type homeItemUseResponse struct {
 	*home.UseHomeItemResult
 	Character *characterResponse `json:"character,omitempty"`
 	Message   string             `json:"message"`
+	commandEcho
 }
 
 func newHomeSleepResponse(r home.SleepResult) homeSleepResponse {
-	return homeSleepResponse{SleepResult: r, Message: r.CharacterName + "はベッドにもぐりこんだ！"}
+	msg := r.CharacterName + "はベッドにもぐりこんだ！"
+	return homeSleepResponse{SleepResult: r, Message: msg, commandEcho: commandEcho{outcome: msg}}
 }
 
 func newWakeResponse(r home.WakeResult) wakeResponse {
@@ -50,7 +53,10 @@ func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
 	if r.Character != nil {
 		response.Character = new(toCharacterResponse(*r.Character))
 	}
-	var msg string
+	var msg, actor string
+	if response.Character != nil {
+		actor = response.Character.Name
+	}
 	switch {
 	case r.Inspection != nil:
 		label := "武器名"
@@ -59,21 +65,42 @@ func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
 		}
 		msg = fmt.Sprintf("%s：%s / 強さ：%d / 重さ：%d / 価格：%dG", label, r.ItemName, r.Inspection.Power, r.Inspection.Weight, r.Inspection.Price)
 	case r.Outcome != nil:
-		var actor string
-		if response.Character != nil {
-			actor = response.Character.Name
-		}
 		msg = homeItemEffectText(actor, r.ItemName, *r.Outcome)
 		if r.Action == "consumed" && !r.Deferred {
 			msg = r.ItemName + "をつかった！" + msg
 		}
 	}
 	response.Message = msg
+	response.commandEcho = homeItemEcho(r, actor)
 	return response
 }
 
+// homeItemEcho is ＠つかう's log row. Callbacks append to $com after the use
+// announcement, a few answer as $npc_com, recipes assign $com and no-effect
+// replies are a private $mes (lib/home.cgi:286–291,322–371; lib/_data.cgi).
+func homeItemEcho(r *home.UseHomeItemResult, actor string) commandEcho {
+	if r.Action != "consumed" || r.Outcome == nil {
+		return commandEcho{} // an inspection, a rollback or the kept item237
+	}
+	used := ""
+	if !r.Deferred {
+		used = r.ItemName + "をつかった！"
+	}
+	text := homeItemEffectText(actor, r.ItemName, *r.Outcome)
+	switch r.Outcome.Effect {
+	case home.HomeItemEffectNoEffect, home.HomeItemEffectOrbAlreadyOffered, home.HomeItemEffectFutureMemoryFull, home.HomeItemEffectNoSealedBox:
+		return commandEcho{} // a committed Depot category-4 no-effect still sets $mes
+	case home.HomeItemEffectRecipeLearned, home.HomeItemEffectRecipeExhausted:
+		return commandEcho{row: text}
+	case home.HomeItemEffectRewardItems, home.HomeItemEffectSealedBoxOpened, home.HomeItemEffectFutureMemory:
+		return commandEcho{target: r.ItemName, outcome: used, reply: text}
+	default:
+		return commandEcho{target: r.ItemName, outcome: used + text}
+	}
+}
+
 var homeStatLabels = map[string]string{
-	home.HomeStatMaxHP: "HP", home.HomeStatMaxMP: "MP", home.HomeStatAttack: "攻撃力",
+	home.HomeStatMaxHP: "ＨＰ", home.HomeStatMaxMP: "ＭＰ", home.HomeStatAttack: "攻撃力",
 	home.HomeStatDefense: "守備力", home.HomeStatAgility: "素早さ", home.HomeStatSP: "SP",
 }
 
@@ -99,7 +126,7 @@ func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 	case home.HomeItemEffectSmallMedal:
 		return "メダル伯爵にメダルを１枚献上しました"
 	case home.HomeItemEffectSealRemoved:
-		return fmt.Sprintf("武器に施された刻印が剥がれ落ちた！刻印晶を %d 個回収した！", o.Amount)
+		return fmt.Sprintf("武器の刻印が消えていき、刻印晶が散らばった！ %sは%dの刻印晶を手に入れた！", actor, o.Amount)
 	case home.HomeItemEffectFutureMemory:
 		return "未来のカケラに記憶が写った！"
 	case home.HomeItemEffectFutureMemoryFull:

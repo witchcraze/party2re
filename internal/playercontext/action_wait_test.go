@@ -84,6 +84,11 @@ func TestCatalogWaitDispositions(t *testing.T) {
 			if def.WaitExempt != WaitReload {
 				t.Errorf("%s: a page reload carries no ＠ action", def.ID)
 			}
+		case def.ID == "home_letter_send" || def.ID == "home_letter_read" || def.ID == "home_letter_delete":
+			// Go-only home_letter_delete belongs to the same private mailbox.
+			if def.WaitExempt != WaitPrivate {
+				t.Errorf("%s: tegami answers with a private $mes (home.cgi:386,416)", def.ID)
+			}
 		case def.ID == "home_notice_ack":
 			if def.WaitExempt != WaitReload {
 				t.Errorf("%s: legacy clears notices while rendering the own home (home.cgi:49-68)", def.ID)

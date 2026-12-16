@@ -47,7 +47,9 @@ func (m *mockHomeService) ListTownHouses(context.Context, string) ([]home.TownHo
 	return []home.TownHouse{}, nil
 }
 
-func (m *mockHomeService) SetCharacterColor(context.Context, string, string) error { return nil }
+func (m *mockHomeService) SetCharacterColor(_ context.Context, _, color string) (string, error) {
+	return color, nil
+}
 
 func (m *mockHomeService) UseHomeItem(context.Context, string, string, string) (*home.UseHomeItemResult, error) {
 	return &home.UseHomeItemResult{}, nil
@@ -77,11 +79,13 @@ func (m *mockHomeService) ListOutboxByCursor(context.Context, string, int, strin
 
 func (m *mockHomeService) DeleteLetter(context.Context, string, string) error { return nil }
 
-func (m *mockHomeService) TeachCompanionPhrase(context.Context, string, string) (home.CompanionPhrase, error) {
-	return home.CompanionPhrase{}, nil
+func (m *mockHomeService) TeachCompanionPhrase(context.Context, string, string) (home.TaughtPhrase, error) {
+	return home.TaughtPhrase{}, nil
 }
 
-func (m *mockHomeService) ForgetCompanionPhrase(context.Context, string, string) error { return nil }
+func (m *mockHomeService) ForgetCompanionPhrase(context.Context, string, string) (home.CompanionPhrase, error) {
+	return home.CompanionPhrase{}, nil
+}
 
 func (m *mockHomeService) TalkToCompanion(context.Context, string) (home.CompanionTalkResult, error) {
 	return home.CompanionTalkResult{}, nil

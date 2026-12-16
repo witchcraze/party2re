@@ -25,6 +25,7 @@ type homeSceneFixture struct {
 	repo        *homeSceneRepository
 	living      []string // owner-command calls as "action actor arg"
 	livingErr   error
+	itemResult  *home.UseHomeItemResult             // home_item_use's result; nil means a used small medal
 	talk        map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
 	pets        map[string][]home.HomePet
 	// Profile and adventure record sources by character; fail names the
@@ -165,6 +166,11 @@ func (f *homeSceneFixture) ListHomePets(_ context.Context, owner string) ([]home
 }
 
 func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatewayNavigationStore, http.Handler) {
+	return homeSceneRouterWith(t, false, options...)
+}
+
+// homeSceneRouterWith also enforces the legacy action wait when wait is set.
+func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeSceneFixture, *gatewayNavigationStore, http.Handler) {
 	f := &homeSceneFixture{homeGatewayFixture: newHomeGatewayFixture(t)}
 	f.expectedContext = nil
 	f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}, letters: []home.Letter{
@@ -177,7 +183,7 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 	}
 	f.viewService.SetHomePetReader(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
-	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, playercontext.WithNavigation(store,
+	contextOptions := []func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"},
 		playercontext.SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
 			_, err := f.viewService.GetHomeView(ctx, target, "", "")
@@ -199,7 +205,11 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 			f.imageUnlockReads++
 			return f.imageUnlocks.Image, f.imageUnlockErr
 		}},
-	))
+	)}
+	if wait {
+		contextOptions = append(contextOptions, playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
+	}
+	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
 	h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithAdventureRecord(f), WithPlayerContext(service)}, options...)...)
 	if err != nil {
 		t.Fatal(err)
