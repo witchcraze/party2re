@@ -126,7 +126,7 @@ func (w *Worker) isReconcilerInFlight(actionType string) bool {
 }
 
 // ProcessAction executes the processing lifecycle for a single scheduled action.
-func (w *Worker) ProcessAction(ctx context.Context, action core_scheduling.ScheduledAction) { //lint:ignore production-deadcode tracked in #3418
+func (w *Worker) ProcessAction(ctx context.Context, action core_scheduling.ScheduledAction) { //lint:ignore production-deadcode deterministic single-action dispatch seam for cross-package integration and wiring tests (cmd/party2, internal/contest, internal/guild, internal/lottery, internal/ranking)
 	w.processAction(ctx, action)
 }
 
