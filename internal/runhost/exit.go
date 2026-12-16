@@ -218,6 +218,9 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 	}
 	for _, id := range gone {
 		c, err := s.cfg.Characters.FindByID(ctx, id)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue // a deleted member is skipped (system.cgi regist_you_data)
+		}
 		if err != nil {
 			return nil, err
 		}
