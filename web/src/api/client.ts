@@ -6,6 +6,42 @@ type Schemas = components["schemas"];
 /** Same-origin bindings for every published operation. */
 export const api = createClient<paths>();
 
+// The session secret lives only in this module: never in storage, logs or the DOM, so a reload signs out.
+let session: string | undefined;
+
+export function setSession(token: string | undefined): void {
+  session = token;
+}
+
+api.use({
+  onRequest({ request }) {
+    if (session) request.headers.set("Authorization", `Bearer ${session}`);
+  },
+});
+
+/** An error code from a flat (`{code}`) or structured (`{error: {code}}`) error body. */
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const { code, error } = body as { code?: unknown; error?: unknown };
+  return typeof code === "string" ? code : errorCode(error);
+}
+
+/** A failed request names a dictionary key; status is absent when no response arrived. */
+export type Failure = { ok: false; key: string; status?: number };
+
+/** Runs one request, turning every failure (including network errors and unreadable bodies) into a Failure. */
+export async function call<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure> {
+  try {
+    const { data, error, response } = await request();
+    if (response.ok) return { ok: true, data: data as T };
+    // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
+    const code = errorCode(error);
+    return { ok: false, key: code ? `error.${code}` : `error.http.${response.status}`, status: response.status };
+  } catch (err) {
+    return { ok: false, key: err instanceof TypeError ? "error.network" : "error.unknown" };
+  }
+}
+
 export type ActionParams = Schemas["GatewayActionParams"];
 export type ActionResults = Schemas["GatewayActionResults"];
 export type ActionSuccess<A extends keyof ActionResults> = Omit<Schemas["CharacterActionSuccess"], "action" | "result"> & {

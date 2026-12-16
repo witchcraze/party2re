@@ -73,3 +73,44 @@ button[aria-pressed="true"] {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+form,
+fieldset {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+}
+
+input:not([type="radio"]),
+select {
+  font: inherit;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Layout rules above set display, which would otherwise override the hidden attribute. */
+[hidden] {
+  display: none !important;
+}

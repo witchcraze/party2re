@@ -27539,7 +27539,7 @@
                 }
               }
             },
-            "description": "Registration capacity reached or name taken.",
+            "description": "Registration capacity reached (`registration_limit_reached`) or name taken (`name_taken`).",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -27557,8 +27557,34 @@
             "description": "Unsupported Media Type"
           },
           "422": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unprocessable Content"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ActionErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Invalid field: `invalid_name`, `invalid_password`, `password_too_long`, `invalid_gender` or `invalid_starter_job`.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimitExceeded"
