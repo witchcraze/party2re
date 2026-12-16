@@ -60,7 +60,8 @@ Changes are the difference from the merge base with the local `origin/main` ref,
 | --- | --- |
 | Go file in a package | That package and every package whose code or tests depend on it, directly or transitively |
 | Other file at or below a package directory, including `go:embed` inputs and `testdata/` | Every package in an ancestor directory and their dependents, plus packages naming the file in a string literal |
-| File in `.agents/`, `.arch/`, `.github/`, `.githooks/`, `assets/` or `docs/`, or a root `*.md` file | Packages whose Go source has a string literal naming that directory or file, and their dependents |
+| Root `*.md` or `docs/**/*.md` file | Packages whose Go source has a string literal naming that file, and their dependents |
+| Other file in `.agents/`, `.arch/`, `.github/`, `.githooks/`, `assets/` or `docs/` | Packages whose Go source has a string literal naming that directory or file, and their dependents |
 | Anything else, including `go.mod`, `go.sum`, `migrations/`, `compose.yaml`, `Makefile`, Dockerfiles and the selection logic | Full suite, with the reason printed |
 
 The full suite also runs when `origin/main`, the merge base or package data is unavailable. `internal/architecture` and `internal/core` run on every invocation because they read source across packages. A new test with that behavior belongs in `internal/architecture`; one placed elsewhere must be added to [`scripts/check_changed.sh`](../../scripts/check_changed.sh).
