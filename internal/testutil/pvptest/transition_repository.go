@@ -1,6 +1,7 @@
 package pvptest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -84,10 +85,13 @@ func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t pvp
 	return nil
 }
 
-func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff time.Time, limit int) ([]string, error) {
+func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff time.Time, after pvp.OverdueCursor, limit int) ([]pvp.OverdueCursor, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var due []pvp.Transition
+	var due []pvp.OverdueCursor
 	seen := make(map[string]bool)
 	for _, roomID := range r.claims {
 		if seen[roomID] {
@@ -104,15 +108,17 @@ func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff 
 			t.LastActivityAt = t.Detail.Room.CreatedAt
 		}
 		if t.Pending || (!t.LastActivityAt.IsZero() && t.LastActivityAt.Before(cutoff)) {
-			due = append(due, t)
+			c := pvp.OverdueCursor{RoomID: roomID, LastActivityAt: t.LastActivityAt.UTC()}
+			if after.RoomID != "" && cmp.Or(c.LastActivityAt.Compare(after.LastActivityAt.UTC()), cmp.Compare(c.RoomID, after.RoomID)) <= 0 {
+				continue
+			}
+			due = append(due, c)
 		}
 	}
-	slices.SortFunc(due, func(a, b pvp.Transition) int { return a.LastActivityAt.Compare(b.LastActivityAt) })
-	ids := make([]string, 0, min(len(due), limit))
-	for _, t := range due[:min(len(due), limit)] {
-		ids = append(ids, t.Detail.Room.ID)
-	}
-	return ids, nil
+	slices.SortFunc(due, func(a, b pvp.OverdueCursor) int {
+		return cmp.Or(a.LastActivityAt.Compare(b.LastActivityAt), cmp.Compare(a.RoomID, b.RoomID))
+	})
+	return due[:min(len(due), limit)], nil
 }
 
 func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) error {

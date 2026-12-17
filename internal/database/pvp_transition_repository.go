@@ -61,23 +61,43 @@ func (r *PvPTransitionRepository) FindCharacterClaim(ctx context.Context, charac
 
 // ListOverdueRooms also returns pending rooms so failed publication converges. It drives from claims, which only live rooms and unacknowledged departures hold,
 // so the scan stays bounded by participants rather than retained disbanded rows.
-func (r *PvPTransitionRepository) ListOverdueRooms(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `SELECT t.room_id FROM pvp_room_transitions t
-		WHERE (t.last_activity_at < ? OR t.pending) AND t.room_id IN (SELECT room_id FROM pvp_character_claims)
-		ORDER BY t.last_activity_at, t.room_id LIMIT ?`, cutoff.UTC(), limit)
+func (r *PvPTransitionRepository) ListOverdueRooms(ctx context.Context, cutoff time.Time, after pvp.OverdueCursor, limit int) ([]pvp.OverdueCursor, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	query := `SELECT t.room_id, t.last_activity_at FROM pvp_room_transitions t
+		WHERE (t.last_activity_at < ? OR t.pending) AND t.room_id IN (SELECT room_id FROM pvp_character_claims)`
+	args := []any{cutoff.UTC()}
+	if after.RoomID != "" {
+		if after.LastActivityAt.IsZero() {
+			query += ` AND ((t.last_activity_at IS NULL AND t.room_id > ?) OR t.last_activity_at IS NOT NULL)`
+			args = append(args, after.RoomID)
+		} else {
+			query += ` AND (t.last_activity_at, t.room_id) > (?, ?)`
+			args = append(args, after.LastActivityAt.UTC(), after.RoomID)
+		}
+	}
+	query += ` ORDER BY t.last_activity_at, t.room_id LIMIT ?`
+	args = append(args, limit)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var ids []string
+	var out []pvp.OverdueCursor
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var roomID string
+		var lastActivity sql.NullTime
+		if err := rows.Scan(&roomID, &lastActivity); err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		var at time.Time
+		if lastActivity.Valid {
+			at = lastActivity.Time.UTC()
+		}
+		out = append(out, pvp.OverdueCursor{RoomID: roomID, LastActivityAt: at})
 	}
-	return ids, rows.Err()
+	return out, rows.Err()
 }
 
 // CommitTransition commits the financial mutation, unique participation and recovery state.
