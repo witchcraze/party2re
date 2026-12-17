@@ -96,7 +96,7 @@
   "tokens.listFailed": "Could not load the tokens.",
   "tokens.createUnknown": "Could not confirm whether the token was created. Revoke any listed token you did not receive.",
   "tokens.revokeFailed": "Could not revoke the token.",
-  "error.invalid_token_name": "Token names are 1 to 64 bytes.",
+  "error.invalid_token_name": "Token names are 1 to 64 characters without control or invisible characters.",
   "stat.gold": "Gold",
   "held.weapon": "Weapon",
   "held.armor": "Armor",

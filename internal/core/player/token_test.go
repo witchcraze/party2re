@@ -69,6 +69,14 @@ func TestNewAPIToken(t *testing.T) {
 		}
 	})
 
+	t.Run("names of the maximum length in characters are accepted in any script", func(t *testing.T) {
+		for _, name := range []string{strings.Repeat("a", coreplayer.MaxAPITokenNameLen), strings.Repeat("あ", coreplayer.MaxAPITokenNameLen)} {
+			if token, _, err := coreplayer.NewAPIToken("player1", name, nil, now); err != nil || token.Name != name {
+				t.Fatalf("NewAPIToken(%q) = %q, %v; want the name unchanged", name, token.Name, err)
+			}
+		}
+	})
+
 	t.Run("validation errors", func(t *testing.T) {
 		past := now.Add(-1 * time.Hour)
 
@@ -82,6 +90,8 @@ func TestNewAPIToken(t *testing.T) {
 			{"empty playerID", "", "Key", nil, coreplayer.ErrInvalidPlayer},
 			{"empty name", "player1", "", nil, coreplayer.ErrInvalidAPITokenName},
 			{"whitespace name", "player1", "   ", nil, coreplayer.ErrInvalidAPITokenName},
+			{"ASCII name one over the limit", "player1", strings.Repeat("a", coreplayer.MaxAPITokenNameLen+1), nil, coreplayer.ErrInvalidAPITokenName},
+			{"Japanese name one over the limit", "player1", strings.Repeat("あ", coreplayer.MaxAPITokenNameLen+1), nil, coreplayer.ErrInvalidAPITokenName},
 			{"past expiration", "player1", "Key", &past, coreplayer.ErrInvalidAPITokenExpiration},
 		}
 
