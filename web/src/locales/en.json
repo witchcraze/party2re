@@ -389,5 +389,6 @@
   "target_kind.room": "Room",
   "target_kind.store": "Store",
   "target_kind.party": "Party",
-  "param.custom_name": "Name"
+  "param.custom_name": "Name",
+  "play.gear": "Strength {power} Weight {weight}"
 }

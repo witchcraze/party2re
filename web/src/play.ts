@@ -424,7 +424,9 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     const offer = scene.data.sale_offer;
     const sale = choices("shop_sell", offer ? [[`${offer.name} ${offer.payout}G`, { item_instance_id: offer.item_instance_id }]] : []);
     if (!("items" in scene.data)) return { nodes: [sale], bound: ["shop_sell"] }; // a selected product's purchase is templated
-    const listing = (p: Schemas["ShopProduct"]) => `${p.name} ${p.retail_price}G`;
+    // The weapon and armor shops' tables add 強さ and 重さ (weapon.cgi:81, armor.cgi:79); an omitted value is 0.
+    const gear = scene.data.shop_type === "weapon" || scene.data.shop_type === "armor";
+    const listing = (p: Schemas["ShopProduct"]) => `${p.name} ${p.retail_price}G` + (gear ? ` ${t(language, "play.gear", { power: p.power ?? 0, weight: p.weight ?? 0 })}` : "");
     const products = scene.data.items.filter((p) => p.purchasable);
     const batch = scene.data.items.filter((p) => p.batch_purchasable).map((p): [string, string] => [listing(p), p.purchase_params.item_definition_id]);
     return {

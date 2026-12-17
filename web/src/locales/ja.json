@@ -345,5 +345,6 @@
   "target_kind.room": "部屋",
   "target_kind.store": "店",
   "target_kind.party": "パーティー",
-  "param.custom_name": "名前"
+  "param.custom_name": "名前",
+  "play.gear": "強さ {power} 重さ {weight}"
 }
