@@ -202,5 +202,22 @@
   "speed.18": "まったり",
   "speed.25": "じっくり",
   "error.RUN_COOLDOWN": "まだ行動することはできません",
-  "error.RUN_CONFLICT": "部屋の状況が変わりました。最新の状態を確認してください。"
+  "error.RUN_CONFLICT": "部屋の状況が変わりました。最新の状態を確認してください。",
+  "param.max_members": "参加人数",
+  "param.need_join": "参加条件",
+  "need_join.joblv_3_u": "初心者",
+  "need_join.joblv_3_o": "中級者以上",
+  "need_join.joblv_10_o": "上級者以上",
+  "need_join.hp_100_u": "ＨＰ100未満",
+  "need_join.hp_100_o": "ＨＰ100以上",
+  "need_join.hp_200_u": "ＨＰ200未満",
+  "need_join.hp_200_o": "ＨＰ200以上",
+  "need_join.hp_300_u": "ＨＰ300未満",
+  "need_join.hp_300_o": "ＨＰ300以上",
+  "need_join.hp_400_u": "ＨＰ400未満",
+  "need_join.hp_400_o": "ＨＰ400以上",
+  "play.refresh": "更新",
+  "play.refreshOff": "なし",
+  "play.seconds": "{seconds}秒",
+  "play.refreshIn": "更新まで {seconds} 秒"
 }
