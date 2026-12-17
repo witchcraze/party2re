@@ -57,6 +57,9 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 	}
 	logRows := make([]runhost.LogRow, len(rows))
 	for i, e := range rows {
+		if e.SpeakerKind == placelog.SpeakerNPC && e.Name == "＠" {
+			e.Name = ""
+		}
 		logRows[i] = runhost.LogRow{Entry: e}
 	}
 	title := detail.Party.StageID
