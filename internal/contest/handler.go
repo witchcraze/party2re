@@ -70,7 +70,7 @@ func NewContestSettlementHandler(service *Service, opts ...SettlementOption) *Co
 }
 
 // Reconcile reconciles the recurring contest settlement schedule, reading the round from SQL
-// only when none is cached or the cached one has ended.
+// when none is cached, the cached round has ended, or its reservation is missing.
 func (h *ContestSettlementHandler) Reconcile(ctx context.Context) error {
 	if h.service == nil {
 		return nil
