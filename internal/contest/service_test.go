@@ -1895,3 +1895,98 @@ func TestSettleContest_UsesExpectedStatusForExistingRoundTransitions(t *testing.
 		}
 	})
 }
+
+func TestReconcileSettlementSchedule_CachedMissingReservationReloadsSQL(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	end1 := now.Add(time.Hour)
+	end2 := now.Add(2 * time.Hour)
+
+	baseRepo := newMockContestRepo()
+	baseRepo.rounds[1] = contest.ContestRound{
+		Round:     1,
+		Status:    contest.StatusActive,
+		StartTime: now.Add(-time.Hour),
+		EndTime:   end1,
+	}
+	repo := &countingContestRepo{mockContestRepo: baseRepo}
+	sched := &mockScheduler{}
+
+	svc, err := contest.NewService(
+		newMockCharRepo(),
+		repo,
+		contest.WithServiceScheduler(sched),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := contest.NewContestSettlementHandler(svc)
+
+	// Warm the cache for round 1 (ending at end1).
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("initial Reconcile failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 1 {
+		t.Fatalf("initial sqlReadCalls = %d, want 1", got)
+	}
+	if len(sched.scheduledActions) != 1 || !strings.HasPrefix(sched.scheduledActions[0].ID, contest.SettlementActionID(1, end1)+":") {
+		t.Fatalf("initial scheduled actions = %+v, want round 1", sched.scheduledActions)
+	}
+
+	// A matching StateProcessing reservation also keeps SQL skipped without requeuing.
+	sched.scheduledActions = nil
+	sched.pendingActions = []core_scheduling.ScheduledAction{{
+		ID:         contest.SettlementActionID(1, end1) + ":processing",
+		ActionType: contest.ActionTypeContestSettlement,
+		ActorID:    contest.ContestSettlementActorID,
+		ExecuteAt:  end1,
+		State:      core_scheduling.StateProcessing,
+	}}
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("processing steady-state Reconcile failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 1 {
+		t.Fatalf("processing steady-state hit SQL: sqlReadCalls = %d, want 1", got)
+	}
+	if len(sched.scheduledActions) != 0 || len(sched.requeued) != 0 {
+		t.Fatalf("processing steady-state mutated queue: scheduled=%+v requeued=%+v", sched.scheduledActions, sched.requeued)
+	}
+
+	// Simulate an external peer settling round 1 early and advancing SQL to round 2
+	// while round 1's Valkey reservation is finalized/removed before end1 passes.
+	baseRepo.rounds[1] = contest.ContestRound{
+		Round:     1,
+		Status:    contest.StatusSettled,
+		StartTime: now.Add(-time.Hour),
+		EndTime:   end1,
+	}
+	baseRepo.rounds[2] = contest.ContestRound{
+		Round:     2,
+		Status:    contest.StatusActive,
+		StartTime: now,
+		EndTime:   end2,
+	}
+	sched.pendingActions = nil
+
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("reload Reconcile failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("reload sqlReadCalls = %d, want 2", got)
+	}
+	if len(sched.scheduledActions) != 1 {
+		t.Fatalf("expected 1 scheduled action after reload, got %+v", sched.scheduledActions)
+	}
+	if got := sched.scheduledActions[0]; !strings.HasPrefix(got.ID, contest.SettlementActionID(2, end2)+":") || !got.ExecuteAt.Equal(end2) {
+		t.Fatalf("scheduled action = %+v, want round 2 ending at %v", got, end2)
+	}
+
+	// Subsequent steady-state tick uses the refreshed round 2 cache without hitting SQL.
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("post-reload steady-state Reconcile failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("post-reload steady-state hit SQL: sqlReadCalls = %d, want 2", got)
+	}
+}
