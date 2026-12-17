@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -17,7 +18,8 @@ var (
 )
 
 const (
-	APITokenPrefix     = "p2_sk_"
+	APITokenPrefix = "p2_sk_"
+	// MaxAPITokenNameLen counts characters (code points), so every script gets the same length.
 	MaxAPITokenNameLen = 64
 )
 
@@ -53,7 +55,7 @@ func NewAPIToken(playerID string, name string, expiresAt *time.Time, now time.Ti
 	}
 
 	name = strings.TrimSpace(name)
-	if name == "" || len(name) > MaxAPITokenNameLen {
+	if name == "" || utf8.RuneCountInString(name) > MaxAPITokenNameLen {
 		return APIToken{}, "", ErrInvalidAPITokenName
 	}
 

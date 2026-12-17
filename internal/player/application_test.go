@@ -1070,6 +1070,11 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 		if err != nil || token.Name != "agent1" {
 			t.Fatalf("stripped name: got %q, %v; want agent1", token.Name, err)
 		}
+		for _, name := range []string{"bot\x00name", "bot\x1bname", "bot\u200bname", "bot\u202ename"} {
+			if _, _, err := svc.CreateAPIToken(ctx, "p1", name, nil); !errors.Is(err, coreplayer.ErrInvalidAPITokenName) {
+				t.Fatalf("unsafe name %q: got %v, want ErrInvalidAPITokenName", name, err)
+			}
+		}
 	})
 
 	t.Run("CreateAPIToken repository save error", func(t *testing.T) {

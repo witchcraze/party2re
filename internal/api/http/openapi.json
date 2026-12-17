@@ -27369,7 +27369,8 @@
                     ]
                   },
                   "name": {
-                    "description": "Descriptive name for the API token",
+                    "description": "Descriptive name for the API token, counted in characters after trimming; control, zero-width and bidi-override characters are rejected",
+                    "maxLength": 64,
                     "type": "string"
                   }
                 },

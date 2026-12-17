@@ -96,7 +96,7 @@
   "tokens.listFailed": "トークン一覧を読み込めませんでした。",
   "tokens.createUnknown": "トークンが作成されたか確認できませんでした。受け取っていないトークンが一覧にあれば無効にしてください。",
   "tokens.revokeFailed": "トークンを無効にできませんでした。",
-  "error.invalid_token_name": "トークン名は1〜64バイトで入力してください。",
+  "error.invalid_token_name": "トークン名は1〜64文字で、制御文字や見えない文字は使えません。",
   "stat.gold": "所持金",
   "held.weapon": "武器",
   "held.armor": "防具",

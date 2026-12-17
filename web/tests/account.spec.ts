@@ -318,8 +318,23 @@ test("an invalid name stays on the form with its reason", async ({ page }) => {
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await createToken(page, "agent");
-  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 bytes.");
+  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
   await expect(page.getByLabel("Token name")).toHaveValue("agent");
+});
+
+test("a name over 64 characters is refused before sending, counted like the server", async ({ page }) => {
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "GET /player/tokens": { status: 200, json: { tokens: [] } },
+    "POST /player/tokens": { status: 201, json: { ...agentToken, token: "p2_sk_x" } },
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "😀".repeat(65));
+  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
+  expect(count(calls, "POST /player/tokens")).toBe(0);
+  await createToken(page, ` ${"😀".repeat(64)} `); // 128 UTF-16 units, but 64 characters once trimmed
+  await expect.poll(() => count(calls, "POST /player/tokens")).toBe(1);
 });
 
 test("revocation refreshes the list; a failure stays visible and a lost response is settled by listing", async ({ page }) => {

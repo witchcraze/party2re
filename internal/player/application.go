@@ -3,6 +3,7 @@ package player
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -311,7 +312,14 @@ func (s *Service) CreateAPIToken(ctx context.Context, playerID string, name stri
 	if s.apiTokens == nil {
 		return coreplayer.APIToken{}, "", errors.New("api token repository not configured")
 	}
-	token, plaintext, err := coreplayer.NewAPIToken(playerID, validation.StripLegacyText(name), expiresAt, s.now())
+	// REST names skip the gateway's text checks, so they are applied here.
+	clean, err := validation.ValidateSingleLine(name, coreplayer.MaxAPITokenNameLen)
+	if err != nil {
+		err = fmt.Errorf("%w: %w", coreplayer.ErrInvalidAPITokenName, err)
+		s.logger.Warn(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("reason", err.Error()))
+		return coreplayer.APIToken{}, "", err
+	}
+	token, plaintext, err := coreplayer.NewAPIToken(playerID, clean, expiresAt, s.now())
 	if err != nil {
 		s.logger.Warn(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("reason", err.Error()))
 		return coreplayer.APIToken{}, "", err

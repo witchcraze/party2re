@@ -5,6 +5,8 @@ import { playerText } from "./presence";
 
 type Token = paths["/player/tokens"]["get"]["responses"][200]["content"]["application/json"]["tokens"][number];
 
+const maxNameLength = 64; // the server's MaxAPITokenNameLen, counted in code points after its trim and NFC
+
 let open = false;
 let epoch = 0; // bumped on close, so a response for a left view changes nothing
 let busy = false;
@@ -43,6 +45,10 @@ async function reload(...keys: string[]): Promise<void> {
 
 async function create(form: HTMLFormElement): Promise<void> {
   const name = String(new FormData(form).get("name"));
+  if ([...name.trim().normalize("NFC")].length > maxNameLength) {
+    notice = ["error.invalid_token_name"];
+    return render();
+  }
   const result = await run(() => api.POST("/player/tokens", { body: { name } }));
   if (!result) return;
   if (result.ok) {

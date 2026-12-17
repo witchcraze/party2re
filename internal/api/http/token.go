@@ -52,7 +52,7 @@ func (h *Handler) handleCreateAPIToken(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrInvalidAPITokenName):
-			writeAppError(w, http.StatusBadRequest, "invalid_token_name", "トークン名は1〜64バイトで指定してください")
+			writeAppError(w, http.StatusBadRequest, "invalid_token_name", "トークン名は1〜64文字で、制御文字や見えない文字は使えません")
 		case errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration):
 			writeAppError(w, http.StatusBadRequest, "invalid_token_expiration", "有効期限は未来の日時を指定してください")
 		default:
