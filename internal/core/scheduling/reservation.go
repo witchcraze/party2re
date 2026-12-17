@@ -21,6 +21,7 @@ type Reservation struct {
 	ActorID    string
 	// IDPrefix starts the ID of a new reservation; a nonce completes it.
 	IDPrefix  string
+	Params    map[string]string
 	ExecuteAt time.Time
 }
 
@@ -59,7 +60,7 @@ func Reserve(ctx context.Context, s Scheduler, now time.Time, r Reservation) err
 		return nil
 	}
 	// Discovery and enqueue are not atomic: a fresh nonce prevents overwriting a concurrent Processing payload.
-	if err := s.ScheduleWithID(ctx, r.IDPrefix+":"+id.New(), r.ActionType, r.ActorID, nil, r.ExecuteAt); err != nil {
+	if err := s.ScheduleWithID(ctx, r.IDPrefix+":"+id.New(), r.ActionType, r.ActorID, r.Params, r.ExecuteAt); err != nil {
 		return fmt.Errorf("enqueue %s: %w", r.ActionType, err)
 	}
 	return nil

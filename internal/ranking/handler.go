@@ -9,7 +9,6 @@ import (
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
-	"github.com/witchcraze/party2re/internal/id"
 )
 
 const (
@@ -88,12 +87,7 @@ func (h *RefreshHandler) Reconcile(ctx context.Context) error {
 	boundary := currentDailyBoundaryJST(now)
 	next := timer.NextMidnightJST(now).UTC()
 
-	hasPendingNext, err := hasPendingRankingSchedule(ctx, h.scheduler, dailyRefreshActorID, RankingActionTypeRefresh, next)
-	if err != nil {
-		return fmt.Errorf("discover daily ranking refresh reservation: %w", err)
-	}
-
-	if h.verifiedBoundary.Before(boundary) || !hasPendingNext {
+	if h.verifiedBoundary.Before(boundary) {
 		snapshots, err := h.service.GetAllSnapshots(ctx)
 		if err != nil {
 			return fmt.Errorf("read ranking snapshots for daily reconciliation: %w", err)
@@ -106,41 +100,16 @@ func (h *RefreshHandler) Reconcile(ctx context.Context) error {
 		h.verifiedBoundary = boundary
 	}
 
-	if hasPendingNext {
-		return nil
-	}
-	return h.scheduleDailyRefresh(ctx, next)
-}
-
-func hasPendingRankingSchedule(ctx context.Context, scheduler core_scheduling.Scheduler, actorID, actionType string, next time.Time) (bool, error) {
-	if scheduler == nil {
-		return false, nil
-	}
-	actions, err := scheduler.FindPendingByActorID(ctx, actorID)
-	if err != nil {
-		return false, err
-	}
-	for _, action := range actions {
-		if action.ActionType == actionType && action.ExecuteAt.Equal(next) && action.State == core_scheduling.StatePending {
-			if err := scheduler.RequeuePending(ctx, action); err != nil {
-				return false, err
-			}
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func (h *RefreshHandler) scheduleDailyRefresh(ctx context.Context, next time.Time) error {
 	if h.scheduler == nil {
 		return nil
 	}
-	actionID := DailyRefreshActionID(next) + ":" + id.New()
-	params := map[string]string{"ranking_type": "all"}
-	if err := h.scheduler.ScheduleWithID(ctx, actionID, RankingActionTypeRefresh, dailyRefreshActorID, params, next); err != nil {
-		return fmt.Errorf("enqueue daily ranking refresh: %w", err)
-	}
-	return nil
+	return core_scheduling.Reserve(ctx, h.scheduler, now, core_scheduling.Reservation{
+		ActionType: RankingActionTypeRefresh,
+		ActorID:    dailyRefreshActorID,
+		IDPrefix:   DailyRefreshActionID(next),
+		Params:     map[string]string{"ranking_type": "all"},
+		ExecuteAt:  next,
+	})
 }
 
 func dailySnapshotsNeedRefresh(snapshots map[RankingType]RankingSnapshot, boundary time.Time) bool {
@@ -194,17 +163,10 @@ func (h *RotateWeeklyHandler) Reconcile(ctx context.Context) error {
 	if h.scheduler == nil {
 		return nil
 	}
-	hasPending, err := hasPendingRankingSchedule(ctx, h.scheduler, weeklyRotateActorID, RankingActionTypeRotateWeekly, next)
-	if err != nil {
-		return fmt.Errorf("discover weekly rotation reservation after SQL reconciliation: %w", err)
-	}
-	if hasPending {
-		return nil
-	}
-	// Discovery and enqueue are not atomic: a fresh ID cannot overwrite another worker's Processing payload.
-	actionID := WeeklyRotateActionID(next) + ":" + id.New()
-	if err := h.scheduler.ScheduleWithID(ctx, actionID, RankingActionTypeRotateWeekly, weeklyRotateActorID, nil, next); err != nil {
-		return fmt.Errorf("enqueue weekly rotation after SQL reconciliation: %w", err)
-	}
-	return nil
+	return core_scheduling.Reserve(ctx, h.scheduler, now, core_scheduling.Reservation{
+		ActionType: RankingActionTypeRotateWeekly,
+		ActorID:    weeklyRotateActorID,
+		IDPrefix:   WeeklyRotateActionID(next),
+		ExecuteAt:  next,
+	})
 }
