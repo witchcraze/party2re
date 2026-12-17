@@ -28,7 +28,7 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 			case "symbolic-conversion":
 				s.Actors[0].Extended, c.Command = corebattle.ExtendedMagicSword, "attack"
 			case "missing-reset":
-				c.EquipmentReset = nil
+				c.Defeat = nil
 			case "fallen-reset":
 				s.Actors[2].Gear = nil
 			case "item110":
@@ -54,13 +54,13 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 					c.EnemyIDs = append(c.EnemyIDs, "other")
 				}
 			}
-			c.Arguments = []string{"enemy", "tail"}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), c.Arguments...)}
+			args := []string{"enemy", "tail"}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
-			gear, args, party := s.Actors[1].Gear, c.Arguments, f.PartyIDs
+			gear, party := s.Actors[1].Gear, f.PartyIDs
 			id := fmt.Sprintf("npc-job-98-position-%d", row.pos)
 			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
@@ -68,14 +68,11 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
-			if err := s.ApplyNPCJob98(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
 			after, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) || gear != s.Actors[1].Gear || !reflect.DeepEqual([]string(args), []string(c.Arguments)) || !reflect.DeepEqual(f.Arguments, []string(c.Arguments)) || !reflect.DeepEqual(party, c.PartyIDs) || c.EquipmentReset != nil && c.EquipmentReset.Cursor != (corebattle.TargetCursor{}) {
+			if string(before) != string(after) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) || gear != s.Actors[1].Gear || !reflect.DeepEqual(f.Arguments, args) || !reflect.DeepEqual(party, c.PartyIDs) || c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{}) {
 				t.Fatal(s, c, f)
 			}
 		})
@@ -84,7 +81,7 @@ func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
 
 func TestNPC98RegistrationWholePoolAndUnsupportedDescendants(t *testing.T) {
 	s, c, d := npc98Fixture()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[98].Variants[0]) != 11 {
 		t.Fatal(d)
 	}
@@ -104,17 +101,18 @@ func TestNPC98RegistrationWholePoolAndUnsupportedDescendants(t *testing.T) {
 	// ordinary NPC name-to-last-binding remains the selector owner's contract.
 	for _, pos := range []int{0, 5} {
 		s, c, d := npc98Fixture()
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, &npcJobRNG{t: t, draws: []float64{(float64(pos) + .5) / 11, 0}}); err != nil || s.Actors[1].HP != 1 || s.Actors[0].MP != 80 {
 			t.Fatal(err, s)
 		}
 	}
-	c.EquipmentReset = nil
+	c.Defeat, f.Defeat = nil, nil
 	// A draw that could have selected any other entry cannot hide missing p1.
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	c.EquipmentReset = &corebattle.EquipmentResetContext{}
+	c.Defeat = &corebattle.DefeatContext{}
+	f.Defeat = c.Defeat
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-98-position-4"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Tension != 1 || s.Actors[0].Temporary != "" {
 		t.Fatal(err, s)
 	}
@@ -130,7 +128,9 @@ func TestNPC98NoEnemiesAndDamageNullification(t *testing.T) {
 		s, c, d := npc98Fixture()
 		s.Actors[1].TeamID = "party"
 		c.PartyIDs, c.EnemyIDs = append(c.PartyIDs, "enemy"), nil
-		c.Defeat = nil
+		if pos != 1 {
+			c.Defeat = nil
+		}
 		var draws []float64
 		switch pos {
 		case 6:

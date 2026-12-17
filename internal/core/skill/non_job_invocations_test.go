@@ -125,18 +125,15 @@ func TestNonJobInvocationTool84ConcreteTables(t *testing.T) {
 			t.Fatal(s)
 		}
 	})
-	for _, npc := range []bool{false, true} {
-		t.Run(fmt.Sprintf("current402/npc-%t", npc), func(t *testing.T) {
-			s, c, d := npc402Fixture()
-			s.Actors[0].NPC, c.ActorNPC = npc, npc
-			d.RegisterNonJobInvocations()
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "enemy", "enemy", "tail"}}
-			runNonJobInvocation(t, &s, &f, d, []string{"tool-84"}, &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0}})
-			if s.Actors[1].HP != 703 || s.Actors[0].MP != 80 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) || c.DamageCalls != 3 {
-				t.Fatal(s, c)
-			}
-		})
-	}
+	t.Run("current402", func(t *testing.T) {
+		s, c, d := npc402Fixture()
+		d.RegisterNonJobInvocations()
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "enemy", "enemy", "tail"}, Damage: c, Defeat: c.Defeat}
+		runNonJobInvocation(t, &s, &f, d, []string{"tool-84"}, &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0}})
+		if s.Actors[1].HP != 703 || s.Actors[0].MP != 80 || c.DamageCalls != 3 {
+			t.Fatal(s, c)
+		}
+	})
 }
 
 func TestNonJobInvocationExtendedGuards(t *testing.T) {

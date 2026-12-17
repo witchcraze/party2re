@@ -10,50 +10,28 @@ import (
 // RegisterNPCCallbacks adds the ordinary NPC-only tables to the shared job and
 // gem definitions. Supply fresh shared contexts for this NPC response.
 func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, frame *corebattle.CallbackContext) {
-	damage, death := *frame.Damage, frame.Defeat
-	var reset *corebattle.EquipmentResetContext
-	if death != nil {
-		reset = &death.EquipmentResetContext
-	}
 	if shared.Roster != nil {
 		roster := *shared.Roster
-		roster.DamageContext, roster.Death = damage, death
+		roster.DamageContext, roster.Death = *frame.Damage, frame.Defeat
 		forwardEffectDamage(&roster.EffectContext, frame)
 		shared.Roster = &roster
 	}
 	d.RegisterPlayerCallbacks(shared, len(frame.PartyIDs))
 	d.RegisterNPCJobs(shared.Roster)
-	npcStatus := &corebattle.NPCStatusContext{DamageContext: damage, Death: death}
-	npc97 := &corebattle.NPCJob97Context{DamageContext: damage, EquipmentReset: reset}
-	npc98 := &corebattle.NPCJob98Context{DamageContext: damage, EquipmentReset: reset}
-	npc402 := &corebattle.NPCJob402Context{DamageContext: damage, Death: death}
-	npc405 := &corebattle.NPCJob405Context{DamageContext: damage, Death: death}
-	npcOrdered := &corebattle.NPCOrderedResetContext{DamageContext: damage, EquipmentReset: reset}
-	for _, dst := range []*corebattle.EffectContext{
-		&npcStatus.EffectContext,
-		&npc97.EffectContext,
-		&npc98.EffectContext,
-		&npc402.EffectContext,
-		&npc405.EffectContext,
-		&npcOrdered.EffectContext,
-	} {
-		forwardEffectDamage(dst, frame)
-	}
-	d.RegisterNPCStatus(npcStatus)
-	d.RegisterNPCJob97(npc97)
-	d.RegisterNPCJob98(npc98)
-	d.RegisterNPCJob402(npc402)
-	d.RegisterNPCJob405(npc405)
 	d.RegisterNPCJob407(shared.Roster)
 	// Job96's クールジョーク is job8's body under the same source name.
 	puppet := corebattle.NPCJobEntries(96)
 	d.Invocations.JobTables[96] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{puppet}}
 	d.Invocations.Entries[puppet[0].ID], d.Invocations.Entries[puppet[1].ID] = corebattle.NPCJob96Puppet, d.Invocations.Entries["job-8-entry-8"]
 	for job, definition := range map[int]func(string) corebattle.CallbackDefinition{
+		88: corebattle.NPCStatusDefinition, 90: corebattle.NPCStatusDefinition, 91: corebattle.NPCStatusDefinition,
+		92: corebattle.NPCStatusDefinition, 93: corebattle.NPCStatusDefinition, 94: corebattle.NPCStatusDefinition,
+		97: corebattle.NPCJob97Definition, 98: corebattle.NPCJob98Definition,
 		100: func(id string) corebattle.CallbackDefinition {
 			return corebattle.NPCJob100Definition(id, shared.RequesterKills)
 		},
-		400: corebattle.NPCJob400Definition, 406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
+		400: corebattle.NPCJob400Definition, 402: corebattle.NPCJob402Definition, 403: corebattle.NPCJob403Definition,
+		406: corebattle.NPCJob406Definition, 408: corebattle.NPCJob408Definition,
 		444: corebattle.NPCJob444Definition,
 		501: corebattle.NPCJob501Definition, 502: corebattle.NPCJob502Definition, 504: corebattle.NPCJob504Definition,
 		505: func(id string) corebattle.CallbackDefinition {
@@ -74,6 +52,9 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 		definition func(string, *corebattle.RosterContext) corebattle.CallbackDefinition
 	}{
 		404: {corebattle.NPCJob404Variants(), corebattle.NPCJob404Variant, corebattle.NPCJob404Definition},
+		405: {corebattle.NPCJob405Variants(), corebattle.NPCJob405Variant, func(id string, _ *corebattle.RosterContext) corebattle.CallbackDefinition {
+			return corebattle.NPCJob405Definition(id)
+		}},
 		503: {corebattle.NPCJob503Variants(), corebattle.NPCJob503Variant, corebattle.NPCJob503Definition},
 	} {
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: table.variants[:], Select: table.selected}
@@ -81,7 +62,6 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 			d.Invocations.Entries[entry.ID] = table.definition(entry.ID, shared.Roster)
 		}
 	}
-	d.RegisterNPCOrderedReset(npcOrdered)
 	d.RegisterGemCallbacks(shared, frame.Damage)
 }
 

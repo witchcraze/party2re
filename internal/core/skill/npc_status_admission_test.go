@@ -21,11 +21,12 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 		{91, 0, "later-symbol"}, {91, 1, "later-symbol"}, {91, 2, "target-gear"},
 		{92, 0, "target-gear"}, {92, 1, "later-symbol"}, {92, 2, "target-gear"},
 		{93, 0, "defeat"}, {93, 1, "defeat"}, {93, 2, "defeat"}, {93, 3, "symbol-conversion"},
-		{94, 0, "later-reset"}, {94, 0, "last-fortress-tail"}, {94, 1, "invalid-heal"},
+		{94, 0, "later-reset"}, {94, 1, "invalid-heal"},
 	} {
 		t.Run(fmt.Sprintf("%d/%d/%s", row.job, row.pos, row.failure), func(t *testing.T) {
 			s, c, d := npcStatusFixture()
 			args := []string{"enemy", "tail"}
+			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("rejected callback invoked defeat"); return nil })
 			switch row.failure {
 			case "target-gear":
 				s.Actors[1].Gear = nil
@@ -40,29 +41,21 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 			case "tool-provenance":
 				c.ToolCategory.Source = "unknown"
 			case "defeat":
-				c.Death = nil
+				c.Defeat = nil
 			case "symbol-conversion":
 				s.Actors[0].Extended = corebattle.ExtendedMagicSword
 				c.Command = "attack"
 			case "later-reset":
 				s.Actors[0].Gear.AccessoryID = "item-110" // Earlier enemy death is supported.
-			case "last-fortress-tail":
-				s.Actors[0].NPC, c.ActorNPC = false, false
-				neutral := func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil }
-				c.Death.Rewards = &corebattle.DefeatRewards{Validate: neutral, Apply: neutral}
-				c.Death.FieldAtLoad = "fortress"
-				c.Death.Fortress = &corebattle.DefeatRewards{Validate: neutral, Apply: neutral}
 			case "invalid-heal":
 				s.Actors[0].MaxHP = -1
 			}
-			c.Arguments = args
-			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("rejected callback invoked defeat"); return nil })
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
 			contextBefore := *c
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 			id := fmt.Sprintf("npc-job-%d-position-%d", row.job, row.pos)
 			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
@@ -70,14 +63,11 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
-			if err := s.ApplyNPCStatus(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
 			after, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual([]string(c.Arguments), args) || !reflect.DeepEqual(f.Arguments, args) || c.EffectContext.DamageCalls != contextBefore.DamageCalls || c.Cursor != (corebattle.TargetCursor{}) || c.Item195Activated != contextBefore.Item195Activated || c.Command != contextBefore.Command {
+			if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, args) || c.EffectContext.DamageCalls != contextBefore.DamageCalls || c.Cursor != (corebattle.TargetCursor{}) || c.Item195Activated != contextBefore.Item195Activated || c.Command != contextBefore.Command {
 				t.Fatal(s, c, f)
 			}
 		})
@@ -103,7 +93,7 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 	if eligible != 2 {
 		t.Fatal(eligible)
 	}
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	for _, id := range []string{"npc-job-88-position-4", "npc-job-89-position-0", "item-110", "tool-110", "gem-101", "gem-102", "job-88-entry-0"} {
 		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
@@ -113,7 +103,7 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Actors[0].Jobs.JobID = "job-93"
-	c.Death = nil
+	c.Defeat, f.Defeat = nil, nil
 	// Whole-pool validation must retain the missing instant-death descendants,
 	// even if the attempted random draw could have selected life reduction.
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {

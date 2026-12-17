@@ -32,7 +32,7 @@ func TestNPCStatusAdapterArmedFactsAndRequesterResetAfterReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.TeamID, a.Attack = "party", 100
+	a.TeamID, a.Attack, a.NPC = "party", 100, true
 	rng := &resetTableRNG{t: t}
 	seals, err := battle.BuildWeaponSealTable(a.Participant, rng)
 	if err != nil {
@@ -48,10 +48,11 @@ func TestNPCStatusAdapterArmedFactsAndRequesterResetAfterReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	level := 10
-	c := corebattle.NPCStatusContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "player", PartyIDs: []string{"player"}, EnemyIDs: []string{"npc"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: acceptingDefeat(func() { t.Fatal("nonlethal claw must not defeat") })}, Death: &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}}
+	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "player", PartyIDs: []string{"player"}, EnemyIDs: []string{"npc"}}, ActorNPC: true, RequesterLevel: &level}, GuaranteedHit: true}
+	defeat := acceptingDefeat(func() { t.Fatal("nonlethal claw must not defeat") })
+	f := corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage, Defeat: defeat, Arguments: []string{"npc"}}
 	var d skill.BattleDefinitions
-	d.RegisterNPCStatus(&c)
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"npc"}}
+	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &f)
 	// Adapter weapon identity selects AT×0.8, not the unarmed AT×1.5 branch.
 	if err := loaded.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-88-position-1"}}, rng); err != nil {
 		t.Fatal(err)
@@ -62,6 +63,7 @@ func TestNPCStatusAdapterArmedFactsAndRequesterResetAfterReload(t *testing.T) {
 	// Current HP>999 makes the enemy death helper immune. Only self reset runs;
 	// weapon69's adjustment uses requester10, not recipient level150.
 	loaded.Actors[1].HP = 1000
+	f.Defeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}
 	if err := loaded.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-94-position-0"}}, rng); err != nil {
 		t.Fatal(err)
 	}

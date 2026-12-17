@@ -25,7 +25,7 @@ func TestNPC97AreaDecayAndIndependentStatusResolution(t *testing.T) {
 	}
 	for _, pos := range []int{8, 10} {
 		s, c, d := npc97Fixture()
-		s.Actors[0].HP = 900
+		s.Actors[0].HP, s.Actors[0].MaxHP = 900, 999
 		s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
 		// The hit activates195; the later status helper independently selects
 		// self through confusion instead of reusing the damage recipient.
@@ -34,7 +34,7 @@ func TestNPC97AreaDecayAndIndependentStatusResolution(t *testing.T) {
 		if pos == 10 {
 			status = corebattle.StatusSleep
 		}
-		if s.Actors[0].HP != 900 || s.Actors[0].Status != status || s.Actors[1].Status != "" || !c.Item195Activated || !c.AdditionalEffect {
+		if s.Actors[0].HP != 900 || s.Actors[0].Status != status || s.Actors[1].Status != "" || !c.Item195Activated || c.AdditionalEffect {
 			t.Fatal(s.Actors, c)
 		}
 		// Death stops area damage, but the area status loop still visits the

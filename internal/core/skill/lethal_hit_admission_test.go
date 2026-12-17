@@ -21,25 +21,26 @@ func lethalHitSnapshot(t *testing.T, s corebattle.LifetimeState) string {
 }
 
 func TestNPC98AreaBreathRejectsLethalDefeatBeforeMutation(t *testing.T) {
-	failure := errors.New("rewards rejected")
-	s, c, _ := npc98Fixture()
+	s, c, d := npc98Fixture()
 	s.Actors[1].HP = 1
-	c.Defeat = rejectingDefeat(c.TargetContext, failure)
+	c.Defeat = nil
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
 	before := lethalHitSnapshot(t, s)
-	if err := s.ValidateNPCJob98(c, "npc-job-98-position-8", noArithmeticDraws{t}); !errors.Is(err, failure) {
+	if _, err := d.InvocationAction(&s, &f, []string{"npc-job-98-position-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	if err := s.ApplyNPCJob98(c, "npc-job-98-position-8", noArithmeticDraws{t}); !errors.Is(err, failure) {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-98-position-8"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if lethalHitSnapshot(t, s) != before || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
 		t.Fatal(s, c)
 	}
 	// The same breath cannot kill a full-HP enemy, so no defeat owner is needed.
-	s, c, _ = npc98Fixture()
+	s, c, d = npc98Fixture()
 	c.Defeat = nil
+	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
 	before = lethalHitSnapshot(t, s)
-	if err := s.ValidateNPCJob98(c, "npc-job-98-position-8", noArithmeticDraws{t}); err != nil {
+	if _, err := d.InvocationAction(&s, &f, []string{"npc-job-98-position-8"}, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
 	if lethalHitSnapshot(t, s) != before || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
@@ -49,7 +50,6 @@ func TestNPC98AreaBreathRejectsLethalDefeatBeforeMutation(t *testing.T) {
 
 // Six 250 magic hits: one cannot kill a 1000 HP enemy, their sum can.
 func TestNPC98RepeatedHitsCarryCumulativeDamageToDefeat(t *testing.T) {
-	failure := errors.New("rewards rejected")
 	single := corebattle.TargetEffect{TargetID: "enemy", Category: corebattle.CategoryMagic, Payload: corebattle.CallbackPayload{Number: 250}, Arguments: []string{"1"}}
 	for _, row := range []struct {
 		name   string
@@ -57,15 +57,16 @@ func TestNPC98RepeatedHitsCarryCumulativeDamageToDefeat(t *testing.T) {
 		reject bool
 	}{{"cumulative-defeat", 1000, true}, {"survives-all", 100000, false}} {
 		t.Run(row.name, func(t *testing.T) {
-			s, c, _ := npc98Fixture()
+			s, c, d := npc98Fixture()
 			s.Actors[1].HP = row.hp
-			c.Defeat = rejectingDefeat(c.TargetContext, failure)
-			if err := s.ValidateDamage(&c.DamageContext, single, noArithmeticDraws{t}); err != nil {
+			c.Defeat = nil
+			if err := s.ValidateDamage(c, single, noArithmeticDraws{t}); err != nil {
 				t.Fatal("a single hit is nonlethal:", err)
 			}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
 			before := lethalHitSnapshot(t, s)
-			err := s.ValidateNPCJob98(c, "npc-job-98-position-9", noArithmeticDraws{t})
-			if row.reject != errors.Is(err, failure) || !row.reject && err != nil {
+			_, err := d.InvocationAction(&s, &f, []string{"npc-job-98-position-9"}, noArithmeticDraws{t})
+			if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || !row.reject && err != nil {
 				t.Fatal(err)
 			}
 			if lethalHitSnapshot(t, s) != before || c.DamageCalls != 0 {
@@ -76,22 +77,19 @@ func TestNPC98RepeatedHitsCarryCumulativeDamageToDefeat(t *testing.T) {
 }
 
 func TestNPC97StrikeRejectsLethalDefeatBeforeMutation(t *testing.T) {
-	failure := errors.New("rewards rejected")
 	for _, lethal := range []bool{true, false} {
-		s, c, _ := npc97Fixture()
-		c.Arguments = []string{"enemy"}
+		s, c, d := npc97Fixture()
 		if lethal {
 			s.Actors[1].HP = 1
-			c.Defeat = rejectingDefeat(c.TargetContext, failure)
-		} else {
-			c.Defeat = nil
 		}
+		c.Defeat = nil
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c}
 		before := lethalHitSnapshot(t, s)
-		err := s.ValidateNPCJob97(c, "npc-job-97-position-5", noArithmeticDraws{t})
-		if lethal != errors.Is(err, failure) || !lethal && err != nil {
+		_, err := d.InvocationAction(&s, &f, []string{"npc-job-97-position-5"}, noArithmeticDraws{t})
+		if lethal != errors.Is(err, corebattle.ErrUnsupportedEffect) || !lethal && err != nil {
 			t.Fatal(lethal, err)
 		}
-		if lethalHitSnapshot(t, s) != before || c.DamageCalls != 0 || len(c.Arguments) != 1 {
+		if lethalHitSnapshot(t, s) != before || c.DamageCalls != 0 || len(f.Arguments) != 1 {
 			t.Fatal(lethal, s, c)
 		}
 	}

@@ -125,7 +125,7 @@ func TestNonJobInvocationCallingNoEffectAndHiddenLaterChild(t *testing.T) {
 	}
 	s, c, d := npc402Fixture()
 	d.RegisterNonJobInvocations()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 	delete(d.Invocations.Entries, "npc-job-402-position-5")
 	if _, err := d.InvocationAction(&s, &f, []string{"tool-84"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
@@ -139,9 +139,9 @@ func TestNonJobInvocationDirectNPCStartsWithoutArguments(t *testing.T) {
 	s, c, d := npc402Fixture()
 	s.Actors[0].NPC, c.ActorNPC = true, true
 	d.RegisterNonJobInvocations()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	runNonJobInvocation(t, &s, &f, d, []string{"tool-84"}, callingZeroDraw{})
-	if s.Actors[1].HP != 703 || len(c.Arguments) != 0 || f.ActorID != "self" || c.DamageCalls != 3 {
+	if s.Actors[1].HP != 703 || f.ActorID != "self" || c.DamageCalls != 3 {
 		t.Fatal(s, c, f)
 	}
 }
