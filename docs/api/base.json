@@ -3775,7 +3775,8 @@
                     "max_members": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 4
+                      "maximum": 4,
+                      "default": 4
                     },
                     "need_join": {
                       "type": "string",
@@ -5240,13 +5241,15 @@
                     "max_members": {
                       "type": "integer",
                       "minimum": 2,
-                      "maximum": 8
+                      "maximum": 8,
+                      "default": 8
                     },
                     "target_wins": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3,
-                      "description": "Round wins needed to take the match."
+                      "description": "Round wins needed to take the match.",
+                      "default": 1
                     },
                     "need_join": {
                       "type": "string",
@@ -5268,7 +5271,8 @@
                     "bet": {
                       "type": "integer",
                       "minimum": 10,
-                      "description": "Gold every member pays into the prize pool."
+                      "description": "Gold every member pays into the prize pool.",
+                      "default": 10
                     }
                   },
                   "required": [
@@ -5768,13 +5772,15 @@
                     "max_members": {
                       "type": "integer",
                       "minimum": 2,
-                      "maximum": 8
+                      "maximum": 8,
+                      "default": 8
                     },
                     "target_wins": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3,
-                      "description": "Round wins needed to take the match."
+                      "description": "Round wins needed to take the match.",
+                      "default": 1
                     },
                     "need_join": {
                       "type": "string",

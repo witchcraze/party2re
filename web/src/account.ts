@@ -2,7 +2,7 @@ import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language } from "./i18n";
 import { playerText, type PresenceState } from "./presence";
-import { closePlay, initPlay, openPlay, renderPlay } from "./play";
+import { closePlay, holdPlay, initPlay, openPlay, renderPlay } from "./play";
 import { closeTokens, initTokens, openTokens, renderTokens } from "./tokens";
 
 type Character = components["schemas"]["CharacterResponse"];
@@ -101,8 +101,11 @@ async function loadContext(character: Character): Promise<void> {
 async function logout(): Promise<void> {
   const previous = view;
   show({ kind: "busy" });
+  holdPlay(true);
   const result = await call(() => api.DELETE("/sessions"));
+  if (view.kind !== "busy") return; // the session already ended meanwhile, signing out
   if (result.ok || result.status === 401) return signOut();
+  holdPlay(false);
   show(previous, "account.logoutFailed", result.key);
 }
 
@@ -164,6 +167,7 @@ export function renderAccount(language: Language, presence: PresenceState): void
   // The server publishes the threshold but never gates login, so an unknown count keeps the form.
   const restricted = presence.kind === "loaded" && presence.observation.online_count >= presence.observation.login_limit;
   byId("login-form").hidden = view.kind !== "login" || presence.kind === "loading" || restricted;
+  if (view.kind === "login" && restricted) byId<HTMLFormElement>("login-form").reset(); // a hidden form keeps no password
   const restriction = byId("login-restricted");
   restriction.hidden = view.kind !== "login" || !restricted;
   if (presence.kind === "loaded") restriction.textContent = t(language, "login.restricted", { limit: presence.observation.login_limit });
