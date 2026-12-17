@@ -1990,3 +1990,72 @@ func TestReconcileSettlementSchedule_CachedMissingReservationReloadsSQL(t *testi
 		t.Fatalf("post-reload steady-state hit SQL: sqlReadCalls = %d, want 2", got)
 	}
 }
+
+func TestReconcileSettlementSchedule_CachedFastPathRequeuesOverdueAndDefersCacheOnError(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	end1 := now.Add(time.Hour)
+	overdueTime := now.Add(-10 * time.Minute)
+
+	baseRepo := newMockContestRepo()
+	baseRepo.rounds[1] = contest.ContestRound{
+		Round:     1,
+		Status:    contest.StatusActive,
+		StartTime: now.Add(-time.Hour),
+		EndTime:   end1,
+	}
+	repo := &countingContestRepo{mockContestRepo: baseRepo}
+	sched := &mockScheduler{scheduleErr: errors.New("valkey write failed")}
+
+	svc, err := contest.NewService(
+		newMockCharRepo(),
+		repo,
+		contest.WithServiceScheduler(sched),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := contest.NewContestSettlementHandler(svc)
+
+	// Failed Reserve must not populate the cache.
+	if err := handler.Reconcile(ctx); !errors.Is(err, contest.ErrScheduleFailed) {
+		t.Fatalf("expected ErrScheduleFailed, got %v", err)
+	}
+	sched.scheduleErr = nil
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("retry Reconcile failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("retry sqlReadCalls = %d, want 2 (cache must not be set on failed Reserve)", got)
+	}
+
+	// Steady-state fast path requeues overdue Pending settlement actions while skipping SQL.
+	overdue := core_scheduling.ScheduledAction{
+		ID:         contest.SettlementActionID(1, overdueTime) + ":overdue",
+		ActionType: contest.ActionTypeContestSettlement,
+		ActorID:    contest.ContestSettlementActorID,
+		ExecuteAt:  overdueTime,
+		State:      core_scheduling.StatePending,
+	}
+	current := core_scheduling.ScheduledAction{
+		ID:         contest.SettlementActionID(1, end1) + ":processing",
+		ActionType: contest.ActionTypeContestSettlement,
+		ActorID:    contest.ContestSettlementActorID,
+		ExecuteAt:  end1,
+		State:      core_scheduling.StateProcessing,
+	}
+	sched.scheduledActions = nil
+	sched.requeued = nil
+	sched.pendingActions = []core_scheduling.ScheduledAction{current, overdue}
+
+	if err := handler.Reconcile(ctx); err != nil {
+		t.Fatalf("steady-state Reconcile with overdue action failed: %v", err)
+	}
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("steady-state hit SQL: sqlReadCalls = %d, want 2", got)
+	}
+	if len(sched.requeued) != 1 || sched.requeued[0].ID != overdue.ID {
+		t.Fatalf("requeued = %+v, want [%s]", sched.requeued, overdue.ID)
+	}
+}
