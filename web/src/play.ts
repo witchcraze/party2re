@@ -1,18 +1,23 @@
 import { api, call, outcomeUnknown, sceneAt, type Failure, type Scene } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { t, translate, type Language } from "./i18n";
+import { t, translate, type Language, type MessageKey } from "./i18n";
 import { characterItem, playerText } from "./presence";
 
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
 type Action = Schemas["ContextAction"];
 type Branch = { required?: string[]; not?: { required?: string[] } };
-type Property = { type?: string; enum?: unknown[]; const?: unknown; minimum?: number; maximum?: number; maxLength?: number };
+type Property = { type?: string; enum?: unknown[]; const?: unknown; default?: unknown; minimum?: number; maximum?: number; maxLength?: number };
 type Notice = { key: string; fallback?: string };
+type Receipt = Schemas["RunReceipt"];
 
 // GET-only retries for work past its deadline; afterwards the manual Reload remains.
 const overdueDelays = [5, 10, 30, 60];
 const color = /^#[0-9A-Fa-f]{6}$/;
+// The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
+const fieldOrder = ["name", "stage_id", "speed", "operation", "target_id", "input"];
+// One command identity per submission; the browser never resends one.
+const mint = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 let characterId: string | undefined;
 let context: Context | undefined;
@@ -24,6 +29,9 @@ let overdueAttempt = 0;
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
 let drawn: { context: Context; language: Language } | undefined;
+let receipt: Receipt | undefined; // the last run command's own result
+let names = new Map<string, string>(); // scene-listed IDs → display names
+let listed: Record<string, Record<string, string[]>> = {}; // action → input → the scene's IDs that replace a typed input
 let language: Language = "en";
 let render = (): void => {};
 let sessionEnded = (): void => {};
@@ -87,6 +95,8 @@ async function execute(action: string, params: Record<string, unknown>): Promise
     }),
   );
   if (!result) return;
+  const data = result.ok ? (result.data.result as Partial<Receipt> | undefined) : undefined;
+  receipt = data?.run_id ? (data as Receipt) : undefined;
   if (result.ok) {
     if (result.data.context) {
       accept(result.data.context);
@@ -116,7 +126,7 @@ export function closePlay(): void {
   epoch++;
   clearTimeout(poll);
   clearInterval(tick);
-  characterId = context = drawn = undefined;
+  characterId = context = drawn = receipt = undefined;
   busy = false;
   notice = [];
   overdueAttempt = 0;
@@ -133,7 +143,10 @@ const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - 
 
 function renderTimers(): void {
   if (!context) return;
-  const wait = left(context.character.action_wait_ms / 1000);
+  const run = sceneAt(context.scene, "activity", ["adventure"]) ? context.scene.data.run : undefined;
+  // A run paces its members by its own interval, measured on the server clock.
+  const pacing = run ? (Date.parse(run.ready_at) - Date.parse(run.server_time)) / 1000 : 0;
+  const wait = left(Math.max(context.character.action_wait_ms / 1000, pacing));
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
   for (const work of context.ongoing_actions) {
     const label = translate(language, `ongoing.${work.action_type}`, work.label);
@@ -192,7 +205,7 @@ function logEntry(entry: Context["scene"]["place_log"][number]): HTMLLIElement {
 }
 
 function valueLabel(name: string, value: unknown): string {
-  return translate(language, `${name}.${String(value)}`, String(value));
+  return names.get(String(value)) ?? translate(language, `${name}.${String(value)}`, String(value));
 }
 
 function button(text: string, onClick?: () => void): HTMLButtonElement {
@@ -221,7 +234,7 @@ function input(name: string, property: Property, required: boolean): HTMLElement
     }
     field.autocomplete = "off";
   } else if (property.type === "boolean") {
-    field = Object.assign(element("input"), { type: "checkbox" });
+    field = Object.assign(element("input"), { type: "checkbox", checked: property.default === true });
   } else {
     return undefined;
   }
@@ -246,23 +259,30 @@ function readParams(form: HTMLFormElement, properties: Record<string, Property>)
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
   const label = translate(language, `action.${action.action}`, action.label);
-  const properties = action.params_schema.properties as Record<string, Property>;
+  const properties = { ...(action.params_schema.properties as Record<string, Property>) };
+  for (const [name, values] of Object.entries(listed[action.action] ?? {})) properties[name] = { type: "string", enum: values };
   const template = action.params_template ?? {};
+  const submit = (params: Record<string, unknown>) =>
+    void execute(action.action, { ...params, ...template, ...("command_id" in properties && { command_id: mint() }) });
   const required = new Set(action.params_schema.required);
   // A oneOf branch the template satisfies rules out the inputs it forbids, such as scene_page's cursor beside a templated offset.
   const branches = (action.params_schema.oneOf ?? []) as Branch[];
   const excluded = new Set(branches.filter((b) => b.required?.length && b.required.every((name) => name in template)).flatMap((b) => b.not?.required ?? []));
-  const free = Object.keys(properties).filter((name) => !(name in template) && !("const" in properties[name]!) && !excluded.has(name));
+  const rank = (name: string) => (fieldOrder.includes(name) ? fieldOrder.indexOf(name) : fieldOrder.length);
+  const free = Object.keys(properties)
+    .filter((name) => name !== "command_id" && !(name in template) && !("const" in properties[name]!) && !excluded.has(name))
+    .sort((a, b) => rank(a) - rank(b));
+  // Nothing to choose from: the command has no valid input now.
+  if (free.some((name) => required.has(name) && properties[name]!.enum?.length === 0)) return undefined;
   const only = free.length === 1 ? properties[free[0]!]! : undefined;
 
-  if (free.length === 0) return button(label, () => void execute(action.action, { ...template }));
+  if (free.length === 0) return button(label, () => submit({}));
   if (only?.enum && required.has(free[0]!)) {
-    if (only.enum.length === 0) return undefined;
     // One button per value, as the original lists each destination.
     const group = element("div");
     group.role = "group";
     group.setAttribute("aria-label", label);
-    group.append(...only.enum.map((value) => button(valueLabel(free[0]!, value), () => void execute(action.action, { ...template, [free[0]!]: value }))));
+    group.append(...only.enum.map((value) => button(valueLabel(free[0]!, value), () => submit({ [free[0]!]: value }))));
     return group;
   }
   const fields = free.map((name) => input(name, properties[name]!, required.has(name)));
@@ -273,7 +293,7 @@ function control(action: Action): HTMLElement | undefined {
   form.append(...fields.filter((field) => field !== undefined), button(label));
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    void execute(action.action, { ...readParams(form, properties), ...template });
+    submit(readParams(form, properties));
   });
   return form;
 }
@@ -318,6 +338,55 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
   return { nodes: [], bound: [] };
 }
 
+/** Names the scene's listed IDs: quest stages replace つくる's typed stage, and a run's operations, actors and boxes label its offered choices. */
+function bindChoices(scene: Scene): Schemas["RunSceneData"] | undefined {
+  names = new Map();
+  listed = {};
+  if (sceneAt(scene, "facility", ["quest"])) {
+    for (const stage of scene.data.stages) names.set(stage.id, stage.name);
+    listed = { adventure_start: { stage_id: scene.data.stages.map((stage) => stage.id) } };
+  }
+  const run = sceneAt(scene, "activity", ["adventure"]) ? scene.data.run : undefined;
+  for (const entry of [...(run?.operations ?? []).map((o) => ({ id: o.operation, name: o.name })), ...(run?.actors ?? []), ...(run?.boxes ?? [])]) names.set(entry.id, entry.name);
+  return run;
+}
+
+/** The encounter roster: foes and boxes apart from the party, each actor with its shown HP. */
+function renderRoster(run: Schemas["RunSceneData"] | undefined): void {
+  const actor = (a: Schemas["RunActorView"]) => {
+    const item = element("li");
+    item.append(playerText(a.name), ` ${t(language, "play.hp", { hp: a.hp ?? "???", max: a.max_hp ?? "???" })}`);
+    return item;
+  };
+  const box = (b: Schemas["RunBoxView"]) => {
+    const item = element("li");
+    item.append(playerText(b.name));
+    if (b.item_name) item.append("：", playerText(b.item_name));
+    return item;
+  };
+  const foes = byId("foes");
+  foes.setAttribute("aria-label", t(language, "play.foes"));
+  foes.replaceChildren(...(run ? [...run.actors.filter((a) => a.enemy).map(actor), ...run.boxes.map(box)] : []));
+  foes.hidden = foes.childElementCount === 0;
+  if (run) byId("members").replaceChildren(...run.actors.filter((a) => !a.enemy).map(actor));
+}
+
+/** The last run command's own result; the room log narrates the encounter itself. */
+function renderReceipt(): void {
+  const lines: string[] = [];
+  const r = receipt;
+  if (r?.blocked_by_status) lines.push(t(language, "play.blocked", { status: r.blocked_by_status }));
+  if (r?.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
+  for (const tame of r?.monster_tames ?? []) lines.push(tame.message);
+  if (r?.disposition === "exit") {
+    const { experience, gold, crystals } = r.recipient.applied;
+    lines.push(t(language, "play.escaped"), t(language, "play.earned", { experience, gold, crystals }));
+  }
+  if (r?.delivery_notice) lines.push(r.delivery_notice);
+  if (r?.replay) lines.push(t(language, `play.replay.${r.replay}`));
+  byId("play-result").replaceChildren(...lines.map((line) => element("li", line)));
+}
+
 function renderScene(scene: Context["scene"]): void {
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
@@ -329,10 +398,12 @@ function renderScene(scene: Context["scene"]): void {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), "：");
     dialogue.append(playerText(scene.dialogue));
   }
+  const run = bindChoices(scene);
   const { nodes, bound } = boundControls(scene, context!.character.held);
   const controls = context!.available_actions.filter((a) => !bound.includes(a.action)).map(control);
   byId("actions").replaceChildren(...[...nodes, ...controls].filter((node) => node !== undefined));
   byId("members").replaceChildren(...scene.members.map(memberItem));
+  renderRoster(run);
   byId("place-log").replaceChildren(...scene.place_log.map(logEntry));
   byId("place-log-section").hidden = scene.place_log.length === 0;
 }
@@ -350,6 +421,7 @@ export function renderPlay(current: Language): void {
     renderStatus(context.character);
     renderScene(context.scene);
   }
+  renderReceipt();
   for (const node of byId("actions").querySelectorAll("button")) node.disabled = busy;
   renderTimers();
 }

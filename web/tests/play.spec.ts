@@ -427,3 +427,178 @@ test.describe("Shops and Depot", () => {
     ]);
   });
 });
+
+test.describe("Adventure", () => {
+  test.use({ locale: "en-US" });
+  type Schemas = import("../src/api/schema.gen").components["schemas"];
+
+  const identity = { type: "string", minLength: 1, maxLength: 128 };
+  const start = offer(
+    "adventure_start",
+    "冒険に出る",
+    { allow_spectators: { type: "boolean", default: true }, command_id: identity, name: { type: "string" }, password: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] }, stage_id: { type: "string" } },
+    ["name", "stage_id", "speed", "command_id"],
+  );
+  const stages = [
+    { id: "stage-00", name: "はじまりの森" },
+    { id: "stage-01", name: "ゆうれいの城" },
+  ];
+  const quest = (list = stages) =>
+    town({
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: list, challenge_stages: [{ id: "c-1", name: "試練" }] } },
+      available_actions: [start, back],
+    });
+
+  const hero = { id: "char-1", name: "ゆうしゃ", team_id: "", hp: 11, max_hp: 11, hp_percent: 100, npc: false, enemy: false, leader: true };
+  const slime = { id: "m-1", name: "@スライム", team_id: "", hp_percent: 40, npc: true, enemy: true, leader: false };
+  const chest = { id: "box-1", name: "@普通の宝箱A", defeated: true };
+
+  /** A solo run at a version; operations and boxes decide which run commands are offered. */
+  function run(version: number, operations: [string, string][], boxes: Schemas["RunBoxView"][] = [], actors: Schemas["RunActorView"][] = [hero]): Context {
+    const pinned = { run_id: { type: "string", const: "run-1" }, version: { type: "integer", const: version } };
+    const template = { run_id: "run-1", version };
+    const ids = operations.map(([id]) => id);
+    const targets = [...actors.map((a) => a.id), ...boxes.filter((b) => !b.item_name).map((b) => b.id)];
+    const choice = (enumerated: string[]) => ({ type: "string", enum: enumerated });
+    const actions = [
+      offer(
+        "run_operation",
+        "行動する",
+        { ...pinned, command_id: identity, operation: choice(ids), second_operation: choice(ids), follow_up_operation: choice(ids), target_id: choice(targets), second_target_id: choice(targets), follow_up_target_id: choice(targets), input: { type: "string" } },
+        ["run_id", "version", "command_id", "operation"],
+        template,
+      ),
+      ...(boxes.some((b) => !b.item_name) ? [offer("run_chest", "宝箱をしらべる", { ...pinned, command_id: identity, box_id: choice(boxes.filter((b) => !b.item_name).map((b) => b.id)) }, ["run_id", "version", "command_id", "box_id"], template)] : []),
+      offer("run_exit", "にげる", { ...pinned, command_id: identity }, ["run_id", "version", "command_id"], template),
+    ];
+    const data: Schemas["ActivitySceneData"] = {
+      activities: [{ kind: "adventure", id: "run-1", role: "actor", phase: "active", round: 1, revision: version, actions: actions.map((a) => a.action) }],
+      run: {
+        run_id: "run-1",
+        version,
+        round: 1,
+        speed: 3,
+        leader_id: "char-1",
+        actors,
+        boxes,
+        operations: operations.map(([operation, name]) => ({ operation, name, kind: "battle", mp_cost: 0, submittable: true })),
+        recipient: { pending: { experience: 0, gold: 0, crystals: 0 }, conditional: { experience: 0, gold: 0, crystals: 0 }, applied: { experience: 0, gold: 0, crystals: 0 }, inspected: 0 },
+        ready_at: "2026-12-16T00:00:00Z",
+        idle_at: "2026-12-16T00:10:00Z",
+        server_time: "2026-12-16T00:00:00Z",
+      },
+    };
+    return town({
+      scene: { location_id: "adventure", kind: "activity", title: "はじまりの森 1階", data, place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "npc", name: "", color: "", text: "ゆうしゃは はじまりの森 の奥へと進みました…", private: false }] },
+      available_actions: actions,
+    });
+  }
+
+  const receipt = (version: number, extra: Partial<Schemas["RunReceipt"]> = {}): Schemas["RunReceipt"] => ({
+    command_id: "echo",
+    run_id: "run-1",
+    round: 1,
+    version,
+    disposition: "",
+    monster_tames: null,
+    recipient: { pending: { experience: 0, gold: 0, crystals: 0 }, conditional: { experience: 0, gold: 0, crystals: 0 }, applied: { experience: 0, gold: 0, crystals: 0 }, inspected: 0 },
+    ...extra,
+  });
+  const ok = (action: string, result: unknown, context: Context): Reply => ({ status: 200, json: { success: true, action, result, context } });
+  const ids = (calls: Request[]) => commands(calls).map((c) => (c.params as { command_id?: string }).command_id);
+  const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
+
+  test("つくる offers only the listed stages and starts a solo run with a minted identity", async ({ page }) => {
+    const floor0 = run(0, [["advance", "すすむ"]]);
+    const calls = await play(page, quest(), { [actionKey]: ok("adventure_start", receipt(0, { round: 0 }), floor0) });
+    await expect(page.getByLabel("Destination").locator("option")).toHaveText(["はじまりの森", "ゆうれいの城"]);
+    await expect(page.getByLabel("Pace").locator("option")).toHaveText(["Brisk", "Relaxed", "Leisurely"]);
+    await expect(page.getByLabel("Allow spectators")).toBeChecked();
+    await expect(page.locator("#actions [name=command_id]")).toHaveCount(0);
+
+    await page.getByLabel("Party name").fill("たんけん");
+    await page.getByLabel("Destination").selectOption({ label: "ゆうれいの城" });
+    await page.getByLabel("Pace").selectOption({ label: "Relaxed" });
+    await page.getByRole("button", { name: "冒険に出る" }).click();
+
+    await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
+    await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 11/11"]);
+    await expect(page.locator("#foes")).toBeHidden();
+    await expect(page.locator("#actions select[name=operation]").locator("option")).toHaveText(["すすむ"]);
+    await expect(page.locator("#place-log li")).toContainText(["奥へと進みました"]);
+    const [body] = commands(calls);
+    expect(body).toEqual({ action: "adventure_start", params: { name: "たんけん", stage_id: "stage-01", speed: 18, allow_spectators: true, command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } });
+  });
+
+  test("without a creatable stage つくる is not offered", async ({ page }) => {
+    await play(page, quest([]));
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "冒険に出る" })).toHaveCount(0);
+  });
+
+  test("a resumed run is fought, its chest opened and left, each with its own receipt", async ({ page }) => {
+    const fight = run(3, [["attack", "こうげき"], ["advance", "すすむ"]], [], [hero, slime]);
+    (fight.scene.data as Schemas["ActivitySceneData"]).run!.ready_at = "2026-12-16T00:00:03Z"; // the run's own pacing
+    const looted = run(4, [["advance", "すすむ"]], [chest]);
+    const opened = run(5, [["advance", "すすむ"]], [{ ...chest, item_name: "やくそう", opened_by: "ゆうしゃ" }]);
+    const box = { id: "box-1", name: "@普通の宝箱A", item_name: "やくそう", delivered_to: "inventory" as const };
+    const exit = receipt(6, { disposition: "exit", replay: "saved", recipient: { ...receipt(6).recipient, applied: { experience: 25, gold: 21, crystals: 0 } } });
+    // Entering play reads the run, as after a reload and a new login.
+    const calls = await play(page, fight, {
+      [actionKey]: [ok("run_operation", receipt(4), looted), ok("run_chest", receipt(5, { box }), opened), ok("run_exit", exit, quest())],
+    });
+    await expect(page.locator("#foes li")).toHaveText(["@スライム HP ???/???"]);
+    await expect(page.locator("#timers li").first()).toHaveText(/^Next action in [1-3]s\.$/);
+    await expect(page.locator("#foes")).toHaveAttribute("aria-label", "Foes");
+    await expect(page.locator("#actions select[name=target_id]").locator("option")).toHaveText(["", "ゆうしゃ", "@スライム"]);
+
+    await page.locator("#actions select[name=operation]").selectOption({ label: "こうげき" });
+    await page.locator("#actions select[name=target_id]").selectOption({ label: "@スライム" });
+    await page.getByRole("button", { name: "行動する" }).click();
+    await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A"]);
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+
+    await page.getByRole("group", { name: "宝箱をしらべる" }).getByRole("button", { name: "@普通の宝箱A" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["@普通の宝箱A: obtained やくそう."]);
+    await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A：やくそう"]);
+
+    await page.getByRole("button", { name: "にげる" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
+    await expect(page.locator("#play-result li")).toHaveText(["You fled from the battle.", "Total experience: 25  Total gold: 21G  Total crystals: 0", "The Replay was saved."]);
+    await expect(page.locator("#foes")).toBeHidden();
+
+    const pinned = { run_id: "run-1", command_id: expect.any(String) };
+    expect(commands(calls)).toEqual([
+      { action: "run_operation", params: { ...pinned, version: 3, operation: "attack", target_id: "m-1" } },
+      { action: "run_chest", params: { ...pinned, version: 4, box_id: "box-1" } },
+      { action: "run_exit", params: { ...pinned, version: 5 } },
+    ]);
+    expect(new Set(ids(calls)).size).toBe(3);
+  });
+
+  test("a stale version is refreshed and an unknown outcome is read without resending", async ({ page }) => {
+    const advance: [string, string][] = [["advance", "すすむ"]];
+    const calls = await play(page, run(3, advance), {
+      [actionKey]: [
+        { status: 409, json: { success: false, error: { code: "RUN_CONFLICT", message: "x" }, context: run(4, advance) } },
+        { status: 500, json: { success: false, error: { code: "EXECUTION_FAILED", message: "x" } } },
+        ok("run_operation", receipt(6), run(6, advance)),
+      ],
+      [contextKey]: { status: 200, json: run(5, advance) },
+    });
+    const send = async () => {
+      await page.getByRole("button", { name: "行動する" }).click();
+      await settled(page);
+    };
+    await send();
+    await expect(page.locator("#play-status")).toHaveText("The room has changed. Check the latest state and try again.");
+    await send();
+    await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");
+    expect(count(calls, contextKey)).toBe(1);
+    await send();
+    await expect(page.locator("#play-status")).toBeEmpty();
+    // Each submission carries the version it observed and its own identity; nothing was resent.
+    expect(commands(calls).map((c) => (c.params as { version: number }).version)).toEqual([3, 4, 5]);
+    expect(new Set(ids(calls)).size).toBe(3);
+  });
+});
