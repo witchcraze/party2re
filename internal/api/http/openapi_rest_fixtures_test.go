@@ -132,6 +132,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),
 		gamehttp.WithPresence(stubPresence{now}),
+		gamehttp.WithRegistration(stubPopulation{}, 30),
 		gamehttp.WithRanking(restContractRankings(now)),
 	)
 	if err != nil {
@@ -139,6 +140,11 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 	}
 	return h.Router()
 }
+
+// stubPopulation has a limit and enabled deletion so the nullable fields carry values.
+type stubPopulation struct{}
+
+func (stubPopulation) Population(context.Context) (int, int, error) { return 12, 999, nil }
 
 type stubPresence struct{ now time.Time }
 

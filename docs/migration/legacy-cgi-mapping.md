@@ -21,7 +21,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 
 | Legacy Script | Role | Go Domain | Owning Docs & OpenAPI | Trap (not in docs/code) |
 | :--- | :--- | :--- | :--- | :--- |
-| `index.cgi`, `_side_menu.cgi` | メインポータル・ナビゲーション | Client Presentation | — | サーバー側ではなくフロントエンド UI で提供 |
+| `index.cgi`, `_side_menu.cgi` | メインポータル・ナビゲーション | `web/`<br/>`internal/character/`<br/>`internal/player/` | [Public presence](../design/player-and-character.md#212-public-presence-and-login-message)<br/>[api/paths/system.json](../api/paths/system.json)<br/>[api/paths/contest.json](../api/paths/contest.json) | 画面は `web/` の入口ページ、表示内容は公開 API から取得 |
 | `login.cgi` | 認証・セッション発行・日次処理 | `internal/player/` | [Reload-sleep policy](../design/player-and-character.md#27-request-throttling-and-reload-sleep-penalty-reconciliation-approved-departure)<br/>[PAT contract](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication)<br/>[api/paths/auth.json](../api/paths/auth.json) | |
 | `new_entry.cgi` | アカウント・キャラクター新規登録 | `internal/player/`<br/>`internal/character/` | [Registration](../design/player-and-character.md#29-character-creation-and-joining-news)<br/>[Referral delivery](../design/player-and-character.md#210-registration-referral-delivery)<br/>[api/paths/auth.json](../api/paths/auth.json) | |
 | `player.cgi`, `player_old.cgi` | プレイヤーの軌跡 | `internal/character/` | [Trajectory](../design/player-and-character.md#214-trajectory-軌跡)<br/>[api/paths/character.json](../api/paths/character.json) | |

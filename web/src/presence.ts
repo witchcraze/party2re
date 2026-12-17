@@ -36,6 +36,18 @@ export function characterItem(character: { color: string; icon_url: string }): H
   return item;
 }
 
+/** A log line: the speaker in their colour when valid, the text, and the local time. Log text is data even when it looks like markup. */
+export function logLine(entry: { name: string; color: string; text: string; occurred_at: string }, language: Language): HTMLLIElement {
+  const item = document.createElement("li");
+  const name = playerText(entry.name);
+  if (color.test(entry.color)) name.style.color = entry.color;
+  const time = document.createElement("time");
+  time.dateTime = entry.occurred_at;
+  time.textContent = new Date(entry.occurred_at).toLocaleString(language);
+  item.append(name, "：", playerText(entry.text), " ", time);
+  return item;
+}
+
 function entry(character: Character): HTMLLIElement {
   const item = characterItem(character);
   const name = playerText(character.name);

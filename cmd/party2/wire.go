@@ -267,6 +267,7 @@ func newHTTPHandler(
 	opts = append(opts,
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
+		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),
 		http.WithHelper(misc.helper),
 		http.WithRescue(misc.rescue),
 		http.WithExile(soc.exile),

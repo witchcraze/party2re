@@ -22,7 +22,7 @@ const maxMessageLength = 60; // login.cgi's $max_login_message, counted in code 
 let view: View = { kind: "login" };
 let notice: string[] = [];
 let render = (): void => {};
-let refreshPresence = async (): Promise<void> => {};
+let refreshTop = async (): Promise<void> => {};
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -48,11 +48,11 @@ function show(next: View, ...keys: string[]): void {
   render();
 }
 
-/** Drops the secret and returns to the top page, whose online list may have changed meanwhile. */
+/** Drops the secret and returns to the top page, whose public reads may have changed meanwhile. */
 function signOut(...keys: string[]): void {
   setSession(undefined);
   show({ kind: "login" }, ...keys);
-  void refreshPresence();
+  void refreshTop();
 }
 
 /** A 401 after sign-in means the session ended; anything else resumes with a GET-only retry. */
@@ -124,7 +124,7 @@ async function register(form: HTMLFormElement): Promise<void> {
 
 export function initAccount(onRender: () => void, onSignedOut: () => Promise<void>): void {
   render = onRender;
-  refreshPresence = onSignedOut;
+  refreshTop = onSignedOut;
   initTokens(() => render(), () => signOut("account.sessionEnded"));
   initPlay(() => render(), () => signOut("account.sessionEnded"));
   byId<HTMLFormElement>("login-form").addEventListener("submit", (event) => {

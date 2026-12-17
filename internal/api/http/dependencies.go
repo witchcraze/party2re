@@ -23,6 +23,8 @@ type Handler struct {
 	characters     CharacterService
 	activity       ActivityRecorder
 	presence       PresenceService
+	population     RegistrationPopulation
+	retentionDays  int64
 	shareCards     ShareCardReader
 	webClient      fs.FS
 	publicBaseURL  string

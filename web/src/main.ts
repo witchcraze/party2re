@@ -2,6 +2,7 @@ import "./style.css";
 import { initAccount, isSignedIn, renderAccount } from "./account";
 import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
+import { initNotice, refreshNotice, renderNotice } from "./notice";
 import { renderPresence, type PresenceState } from "./presence";
 
 let language = initialLanguage();
@@ -18,6 +19,7 @@ function render(): void {
   }
   document.getElementById("online")!.hidden = isSignedIn();
   renderPresence(presence, language);
+  renderNotice(language);
   renderAccount(language, presence);
 }
 
@@ -37,5 +39,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-languag
   });
 }
 
-initAccount(render, refreshPresence);
-await refreshPresence();
+/** The top page's public reads, again on each return to it. */
+async function refreshTop(): Promise<void> {
+  await Promise.all([refreshPresence(), refreshNotice()]);
+}
+
+initNotice(render);
+initAccount(render, refreshTop);
+await refreshTop();
