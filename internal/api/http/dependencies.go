@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/netip"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -23,6 +24,8 @@ type Handler struct {
 	characters     CharacterService
 	activity       ActivityRecorder
 	presence       PresenceService
+	population     RegistrationPopulation
+	retention      time.Duration
 	shareCards     ShareCardReader
 	webClient      fs.FS
 	publicBaseURL  string

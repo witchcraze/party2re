@@ -152,3 +152,98 @@ test.describe("untrusted text and URLs", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 });
+
+type Screenshot = components["schemas"]["ScreenshotFeedEntry"];
+type Registration = components["schemas"]["RegistrationStatus"];
+
+function screenshot(id: string, title: string, overrides: Partial<Screenshot["capture"]> = {}): Screenshot {
+  return {
+    id,
+    created_at: "2026-12-15T00:00:00Z",
+    capture: {
+      title,
+      members: [{ kind: "character", name: "アリス", color: "#ff0000", icon_url: "", aura_effect: 0 }],
+      logs: [{ occurred_at: "2026-12-15T00:00:00Z", speaker_kind: "character", name: "アリス", color: "#ff0000", text: "こんにちは" }],
+      ...overrides,
+    },
+  };
+}
+
+async function stubNotice(page: Page, registration: Registration | number, shots: Screenshot[] | number): Promise<void> {
+  await page.route("**/api/v1/registration", (route) =>
+    route.fulfill(typeof registration === "number" ? { status: registration, json: { error: "x" } } : { json: registration }),
+  );
+  await page.route("**/screenshots?*", (route) => {
+    if (typeof shots === "number") return route.fulfill({ status: shots, json: { error: "x" } });
+    const query = new URL(route.request().url()).searchParams;
+    const offset = Number(query.get("offset")), limit = Number(query.get("limit"));
+    return route.fulfill({ json: { items: shots.slice(offset, offset + limit), total: shots.length, limit, offset } });
+  });
+}
+
+const enabled: Registration = { registered_count: 12, registration_limit: 999, inactivity_retention: { days: 30, beginner_days: 7 } };
+
+test.describe("entry notice", () => {
+  test.use({ locale: "ja-JP" });
+
+  test("shows capacity, retention and the latest screenshot, and lists the rest in both languages", async ({ page }) => {
+    await stubPresence(page, 200, observation([]));
+    await stubNotice(page, enabled, [screenshot("s1", "新しい"), screenshot("s2", "古い")]);
+    await page.goto("/");
+    await expect(page.locator("#retention")).toHaveText("プレイヤー保存期間 30日（転職0回 Lv2以下の場合は7日）");
+    await expect(page.locator("#population")).toHaveText("定員 12 / 999人");
+    const shots = page.locator("#screenshot-feed > li");
+    await expect(shots).toHaveCount(1);
+    await expect(shots.first()).toContainText("【新しい】");
+    await expect(shots.first().locator(".screenshot-log li")).toContainText("アリス：こんにちは");
+
+    await page.getByRole("button", { name: "最近のスクリーンショット" }).click();
+    await expect(shots).toHaveCount(2);
+    await expect(page.locator("#screenshots-more")).toBeHidden();
+
+    await page.getByRole("button", { name: "English" }).click();
+    await expect(page.locator("#retention")).toHaveText("Players are kept for 30 days (7 days for a character at level 2 or below that never changed job).");
+    await expect(page.locator("#population")).toHaveText("Capacity 12 / 999");
+  });
+
+  test("with deletion disabled no period is shown, and an unlimited count has no limit", async ({ page }) => {
+    await stubPresence(page, 200, observation([]));
+    await stubNotice(page, { registered_count: 3, registration_limit: null, inactivity_retention: null }, []);
+    await page.goto("/");
+    await expect(page.locator("#population")).toHaveText("登録者 3人");
+    await expect(page.locator("#retention")).toBeHidden();
+    await expect(page.locator("#screenshots-status")).toHaveText("スクリーンショットはまだありません。");
+    await expect(page.locator("#screenshots-status")).not.toHaveClass(/error/);
+    await expect(page.locator("#screenshots-more")).toBeHidden();
+  });
+
+  test("failed reads are shown distinctly and keep the online list", async ({ page }) => {
+    await stubPresence(page, 200, observation([character({})]));
+    await stubNotice(page, 500, 500);
+    await page.goto("/");
+    await expect(page.locator("#online-list li")).toHaveCount(1);
+    await expect(page.locator("#population")).toHaveText("定員を読み込めませんでした。 しばらくしてから再読み込みしてください。");
+    await expect(page.locator("#screenshots-status")).toHaveText("スクリーンショットを読み込めませんでした。 しばらくしてから再読み込みしてください。");
+    await expect(page.locator("#screenshots-status")).toHaveClass(/error/);
+    await expect(page.locator("#retention")).toBeHidden();
+    await expect(page.locator("#screenshots-more")).toBeVisible();
+  });
+
+  test("player text in a screenshot stays inert", async ({ page }) => {
+    const dialogs = await watchExecution(page);
+    const markup = `<img src=x onerror="window.pwned=1">`;
+    await stubPresence(page, 200, observation([]));
+    await stubNotice(page, enabled, [
+      screenshot("s1", markup, {
+        members: [{ kind: "character", name: markup, color: "red;background:url(javascript:window.pwned=1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 }],
+        logs: [{ occurred_at: "2026-12-15T00:00:00Z", speaker_kind: "character", name: markup, color: "x", text: markup }],
+      }),
+    ]);
+    await page.goto("/");
+    const shot = page.locator("#screenshot-feed > li");
+    await expect(shot.locator("bdi")).toHaveText([markup, markup, markup, markup]);
+    await expect(shot.locator("img")).toHaveCount(0);
+    await expect(shot.locator("[style]")).toHaveCount(0);
+    await expectNothingExecuted(page, dialogs);
+  });
+});

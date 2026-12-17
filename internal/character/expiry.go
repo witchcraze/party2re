@@ -18,8 +18,8 @@ const (
 	ActionTypeInactivityExpiry = "character_inactivity_expiry"
 
 	inactivityExpiryActorID = "character:inactivity_expiry"
-	// beginnerRetention is the shorter period of a character that never got started (login.cgi:215-218).
-	beginnerRetention = 7 * 24 * time.Hour
+	// BeginnerRetention is the shorter period of a character that never got started (login.cgi:215-218).
+	BeginnerRetention = 7 * 24 * time.Hour
 )
 
 var errStillActive = errors.New("character is no longer expired")
@@ -40,7 +40,7 @@ type RetentionEvidence struct {
 func (e RetentionEvidence) expired(now int64, retention time.Duration) bool {
 	idle := now - e.LastSave
 	return e.valid(now) && (idle > seconds(retention) ||
-		e.JobLevel <= 0 && e.Level <= 2 && idle > seconds(beginnerRetention))
+		e.JobLevel <= 0 && e.Level <= 2 && idle > seconds(BeginnerRetention))
 }
 
 func (e RetentionEvidence) valid(now int64) bool { return e.LastSave > 0 && e.LastSave <= now }
@@ -123,7 +123,7 @@ func (x *InactivityExpiry) Handle(ctx context.Context, _ corescheduling.Schedule
 		}
 		rollout = max(rollout, e.LastSave)
 	}
-	if grace := max(x.retention, beginnerRetention); rollout > 0 && now-rollout <= seconds(grace) {
+	if grace := max(x.retention, BeginnerRetention); rollout > 0 && now-rollout <= seconds(grace) {
 		x.logger.Info(ctx, "Inactivity deletion waits for the rollout grace period",
 			slog.Time("until", time.Unix(rollout, 0).UTC().Add(grace)))
 		return nil

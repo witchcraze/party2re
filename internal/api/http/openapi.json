@@ -19396,6 +19396,58 @@
         },
         "type": "object"
       },
+      "RegistrationStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "inactivity_retention": {
+            "description": "Null when inactivity deletion is disabled, so nothing is deleted.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "beginner_days": {
+                    "description": "Shorter period of a character that never changed job and is at level 2 or below.",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "days": {
+                    "description": "Days without a gameplay save before an account is deleted.",
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "days",
+                  "beginner_days"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "registered_count": {
+            "description": "Accounts counted against the registration limit.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "registration_limit": {
+            "description": "Registration limit; null when registration is unlimited.",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "registered_count",
+          "registration_limit",
+          "inactivity_retention"
+        ],
+        "type": "object"
+      },
       "ReplayScene": {
         "additionalProperties": false,
         "properties": {
@@ -25330,6 +25382,54 @@
         },
         "security": [],
         "summary": "List characters recently active in the game",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/registration": {
+      "get": {
+        "description": "Public entry-page notice (legacy index.cgi capacity and retention lines). Exposes no per-player data.",
+        "operationId": "getRegistration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationStatus"
+                }
+              }
+            },
+            "description": "Registration population and inactivity retention",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [],
+        "summary": "Read registration capacity and inactivity retention",
         "tags": [
           "System"
         ]

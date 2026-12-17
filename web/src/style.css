@@ -44,13 +44,16 @@ button[aria-pressed="true"] {
 }
 
 #online-list,
-#members {
+#members,
+#screenshot-feed,
+.screenshot-members {
   list-style: none;
   padding: 0;
 }
 
 #online-list li,
-#members li {
+#members li,
+.screenshot-members li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -59,7 +62,8 @@ button[aria-pressed="true"] {
   overflow-wrap: anywhere;
 }
 
-#members {
+#members,
+.screenshot-members {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1rem;
@@ -154,18 +158,21 @@ dd {
 }
 
 #timers,
-#place-log {
+#place-log,
+.screenshot-log {
   padding: 0;
   list-style: none;
 }
 
-#place-log li {
+#place-log li,
+.screenshot-log li {
   padding: 0.25rem 0;
   border-bottom: 1px solid #3a3a46;
   overflow-wrap: anywhere;
 }
 
-#place-log time {
+#place-log time,
+.screenshot-log time {
   font-size: 0.75rem;
 }
 

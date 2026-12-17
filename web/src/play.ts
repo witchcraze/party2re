@@ -1,7 +1,7 @@
 import { api, call, outcomeUnknown, sceneAt, type Failure, type Scene } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language, type MessageKey } from "./i18n";
-import { characterItem, playerText } from "./presence";
+import { characterItem, logLine, playerText } from "./presence";
 
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
@@ -15,7 +15,6 @@ type Receipt = Schemas["RunReceipt"];
 // The original's 更新 choices in seconds; 0 is なし, its default.
 const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
 const overdueDelays = [5, 10, 30, 60];
-const color = /^#[0-9A-Fa-f]{6}$/;
 // The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
 const fieldOrder = ["name", "stage_id", "speed", "operation", "target_id", "input"];
 // One command identity per submission; the browser never resends one.
@@ -219,14 +218,8 @@ function memberItem(member: Context["scene"]["members"][number]): HTMLLIElement 
 }
 
 function logEntry(entry: Context["scene"]["place_log"][number]): HTMLLIElement {
-  const item = element("li");
+  const item = logLine(entry, language);
   if (entry.private) item.className = "whisper";
-  const name = playerText(entry.name);
-  if (color.test(entry.color)) name.style.color = entry.color;
-  const time = element("time", new Date(entry.occurred_at).toLocaleString(language));
-  time.dateTime = entry.occurred_at;
-  // Log text is data even when it looks like markup.
-  item.append(name, "：", playerText(entry.text), " ", time);
   return item;
 }
 

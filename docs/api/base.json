@@ -24287,6 +24287,58 @@
           "aura_effect",
           "login_message"
         ]
+      },
+      "RegistrationStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "registered_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Accounts counted against the registration limit."
+          },
+          "registration_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Registration limit; null when registration is unlimited."
+          },
+          "inactivity_retention": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Days without a gameplay save before an account is deleted."
+                  },
+                  "beginner_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Shorter period of a character that never changed job and is at level 2 or below."
+                  }
+                },
+                "required": [
+                  "days",
+                  "beginner_days"
+                ]
+              }
+            ],
+            "description": "Null when inactivity deletion is disabled, so nothing is deleted."
+          }
+        },
+        "required": [
+          "registered_count",
+          "registration_limit",
+          "inactivity_retention"
+        ]
       }
     },
     "securitySchemes": {
