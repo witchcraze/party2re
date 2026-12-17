@@ -287,23 +287,41 @@ func TestWeeklyRotation_PreservesUncertainProcessing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uncertain := corescheduling.ScheduledAction{ID: ranking.WeeklyRotateActionID(due), ActionType: ranking.RankingActionTypeRotateWeekly, ExecuteAt: due, State: corescheduling.StateProcessing}
+	uncertain := corescheduling.ScheduledAction{ID: ranking.WeeklyRotateActionID(due) + ":proc", ActionType: ranking.RankingActionTypeRotateWeekly, ActorID: "ranking:weekly", ExecuteAt: due, State: corescheduling.StateProcessing}
 	scheduler := &weeklyScheduler{actions: []corescheduling.ScheduledAction{uncertain}}
 	handler := ranking.NewRotateWeeklyHandler(svc, scheduler)
-	if err := handler.Reconcile(context.Background()); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := handler.Reconcile(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(scheduler.actions) != 2 || !reflect.DeepEqual(scheduler.actions[0], uncertain) || scheduler.actions[1].ID == uncertain.ID || repo.activeWeeklyJobChanges["new-week"] != 1 {
-		t.Fatal("reconciliation replaced uncertain metadata or consumed future counters")
+	if scheduler.writes != 0 || len(scheduler.actions) != 1 || !reflect.DeepEqual(scheduler.actions[0], uncertain) || repo.activeWeeklyJobChanges["new-week"] != 1 {
+		t.Fatalf("reconciliation modified or duplicated uncertain Processing action or consumed counters: writes=%d actions=%+v active=%v", scheduler.writes, scheduler.actions, repo.activeWeeklyJobChanges)
 	}
 	if len(scheduler.requeued) != 0 {
 		t.Fatalf("expected 0 RequeuePending calls for Processing action, got %+v", scheduler.requeued)
 	}
-	if err := handler.Reconcile(context.Background()); err != nil {
-		t.Fatal(err)
+
+	// Processing suppresses RequeuePending/enqueue regardless of Pending order at the same boundary.
+	pendingSameBoundary := corescheduling.ScheduledAction{
+		ID:         ranking.WeeklyRotateActionID(due) + ":pend",
+		ActionType: ranking.RankingActionTypeRotateWeekly,
+		ActorID:    "ranking:weekly",
+		ExecuteAt:  due,
+		State:      corescheduling.StatePending,
 	}
-	if scheduler.writes != 1 || len(scheduler.requeued) != 1 || scheduler.requeued[0].ID != scheduler.actions[1].ID {
-		t.Fatalf("reconciliation did not preserve/requeue the recovered Pending reservation: writes=%d requeued=%+v", scheduler.writes, scheduler.requeued)
+	for _, actions := range [][]corescheduling.ScheduledAction{
+		{pendingSameBoundary, uncertain},
+		{uncertain, pendingSameBoundary},
+	} {
+		mixedSched := &weeklyScheduler{actions: actions}
+		mixedHandler := ranking.NewRotateWeeklyHandler(svc, mixedSched)
+		if err := mixedHandler.Reconcile(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if mixedSched.writes != 0 || len(mixedSched.requeued) != 0 || len(mixedSched.actions) != 2 {
+			t.Fatalf("reconciliation modified or duplicated mixed Processing/Pending actions: writes=%d requeued=%+v actions=%+v", mixedSched.writes, mixedSched.requeued, mixedSched.actions)
+		}
 	}
 }
 
