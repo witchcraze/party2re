@@ -219,5 +219,9 @@
   "speed.18": "Relaxed",
   "speed.25": "Leisurely",
   "error.RUN_COOLDOWN": "You cannot act yet.",
-  "error.RUN_CONFLICT": "The room has changed. Check the latest state and try again."
+  "error.RUN_CONFLICT": "The room has changed. Check the latest state and try again.",
+  "action.adventure_start": "Set out",
+  "action.run_operation": "Act",
+  "action.run_chest": "Search a chest",
+  "action.run_exit": "Flee"
 }

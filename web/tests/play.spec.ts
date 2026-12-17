@@ -483,6 +483,7 @@ test.describe("Adventure", () => {
         boxes,
         operations: operations.map(([operation, name]) => ({ operation, name, kind: "battle", mp_cost: 0, submittable: true })),
         recipient: { pending: { experience: 0, gold: 0, crystals: 0 }, conditional: { experience: 0, gold: 0, crystals: 0 }, applied: { experience: 0, gold: 0, crystals: 0 }, inspected: 0 },
+        self_vitality: { hp: 4, max_hp: 11, mp: 9, max_mp: 12 },
         ready_at: "2026-12-16T00:00:00Z",
         idle_at: "2026-12-16T00:10:00Z",
         server_time: "2026-12-16T00:00:00Z",
@@ -519,7 +520,7 @@ test.describe("Adventure", () => {
     await page.getByLabel("Party name").fill("たんけん");
     await page.getByLabel("Destination").selectOption({ label: "ゆうれいの城" });
     await page.getByLabel("Pace").selectOption({ label: "Relaxed" });
-    await page.getByRole("button", { name: "冒険に出る" }).click();
+    await page.getByRole("button", { name: "Set out" }).click();
 
     await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 11/11"]);
@@ -533,7 +534,7 @@ test.describe("Adventure", () => {
   test("without a creatable stage つくる is not offered", async ({ page }) => {
     await play(page, quest([]));
     await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "冒険に出る" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Set out" })).toHaveCount(0);
   });
 
   test("a resumed run is fought, its chest opened and left, each with its own receipt", async ({ page }) => {
@@ -548,24 +549,28 @@ test.describe("Adventure", () => {
       [actionKey]: [ok("run_operation", receipt(4), looted), ok("run_chest", receipt(5, { box }), opened), ok("run_exit", exit, quest())],
     });
     await expect(page.locator("#foes li")).toHaveText(["@スライム HP ???/???"]);
+    // The header follows the run's vitality, not the character's pre-run 7/11 HP and 12 MP.
+    await expect(page.locator("#status-list dd").nth(1)).toHaveText("4 / 11 ");
+    await expect(page.locator("#status-list dd").nth(2)).toHaveText("9 / 12 ");
     await expect(page.locator("#timers li").first()).toHaveText(/^Next action in [1-3]s\.$/);
     await expect(page.locator("#foes")).toHaveAttribute("aria-label", "Foes");
     await expect(page.locator("#actions select[name=target_id]").locator("option")).toHaveText(["", "ゆうしゃ", "@スライム"]);
 
     await page.locator("#actions select[name=operation]").selectOption({ label: "こうげき" });
     await page.locator("#actions select[name=target_id]").selectOption({ label: "@スライム" });
-    await page.getByRole("button", { name: "行動する" }).click();
+    await page.getByRole("button", { name: "Act" }).click();
     await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A"]);
     await expect(page.locator("#play-result li")).toHaveCount(0);
 
-    await page.getByRole("group", { name: "宝箱をしらべる" }).getByRole("button", { name: "@普通の宝箱A" }).click();
+    await page.getByRole("group", { name: "Search a chest" }).getByRole("button", { name: "@普通の宝箱A" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["@普通の宝箱A: obtained やくそう."]);
     await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A：やくそう"]);
 
-    await page.getByRole("button", { name: "にげる" }).click();
+    await page.getByRole("button", { name: "Flee" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
     await expect(page.locator("#play-result li")).toHaveText(["You fled from the battle.", "Total experience: 25  Total gold: 21G  Total crystals: 0", "The Replay was saved."]);
     await expect(page.locator("#foes")).toBeHidden();
+    await expect(page.locator("#status-list dd").nth(1)).toHaveText("7 / 11 "); // back to the character's own HP
 
     const pinned = { run_id: "run-1", command_id: expect.any(String) };
     expect(commands(calls)).toEqual([
@@ -587,7 +592,7 @@ test.describe("Adventure", () => {
       [contextKey]: { status: 200, json: run(5, advance) },
     });
     const send = async () => {
-      await page.getByRole("button", { name: "行動する" }).click();
+      await page.getByRole("button", { name: "Act" }).click();
       await settled(page);
     };
     await send();

@@ -138,12 +138,15 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   byId("play-reload").addEventListener("click", () => void reload());
 }
 
+/** The owned run observation, when the scene is one. */
+const runOf = (scene: Scene) => (sceneAt(scene, "activity", ["adventure"]) ? scene.data.run : undefined);
+
 /** Seconds left on a countdown observed at receivedAt. */
 const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - receivedAt) / 1000));
 
 function renderTimers(): void {
   if (!context) return;
-  const run = sceneAt(context.scene, "activity", ["adventure"]) ? context.scene.data.run : undefined;
+  const run = runOf(context.scene);
   // A run paces its members by its own interval, measured on the server clock.
   const pacing = run ? (Date.parse(run.ready_at) - Date.parse(run.server_time)) / 1000 : 0;
   const wait = left(Math.max(context.character.action_wait_ms / 1000, pacing));
@@ -346,7 +349,7 @@ function bindChoices(scene: Scene): Schemas["RunSceneData"] | undefined {
     for (const stage of scene.data.stages) names.set(stage.id, stage.name);
     listed = { adventure_start: { stage_id: scene.data.stages.map((stage) => stage.id) } };
   }
-  const run = sceneAt(scene, "activity", ["adventure"]) ? scene.data.run : undefined;
+  const run = runOf(scene);
   for (const entry of [...(run?.operations ?? []).map((o) => ({ id: o.operation, name: o.name })), ...(run?.actors ?? []), ...(run?.boxes ?? [])]) names.set(entry.id, entry.name);
   return run;
 }
@@ -418,7 +421,8 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== context || drawn.language !== language) {
     drawn = { context, language };
-    renderStatus(context.character);
+    // In a run the header shows the run's own vitality; the character's is written back on exit.
+    renderStatus({ ...context.character, ...runOf(context.scene)?.self_vitality });
     renderScene(context.scene);
   }
   renderReceipt();
