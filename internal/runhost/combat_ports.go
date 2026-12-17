@@ -37,33 +37,46 @@ func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.W
 	}
 }
 
-func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, dst *corebattle.EffectContext) {
+func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, damage *corebattle.DamageContext, dst *corebattle.EffectContext) {
 	if dst == nil {
 		return
 	}
+	if damage == nil {
+		damage = &p.damage
+	}
 	dst.Damage = func(target corebattle.TargetContext, hit corebattle.TargetEffect, rng random.Generator) error {
-		dmg := p.damage
+		dmg := *damage
 		if dmg.Defeat == nil {
 			dmg.Defeat = p.defeat
+		}
+		var defeatCursor corebattle.TargetCursor
+		if dmg.Defeat != nil {
+			defeatCursor = dmg.Defeat.Cursor
 		}
 		dmg.EffectContext, dmg.TargetContext = *dst, target
 		_, err := state.ApplyDamage(&dmg, hit, rng)
 		*dst = dmg.EffectContext
 		if err == nil {
-			if p.damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
+			if damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
 				debit := *dmg.End.DarknessDebit
-				p.damage.End.DarknessDebit = &debit
+				damage.End.DarknessDebit = &debit
 			}
 			if dmg.Cursor != (corebattle.TargetCursor{}) {
-				p.damage.Cursor = dmg.Cursor
+				damage.Cursor = dmg.Cursor
+			}
+			if dmg.Defeat != nil && dmg.Defeat.Cursor != defeatCursor && dmg.Defeat.Cursor != (corebattle.TargetCursor{}) {
+				damage.Cursor = dmg.Defeat.Cursor
 			}
 		}
 		return err
 	}
 }
 
-func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent) skill.PlayerCallbackContexts {
-	d := p.damage
+func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent, damage *corebattle.DamageContext) skill.PlayerCallbackContexts {
+	if damage == nil {
+		damage = &p.damage
+	}
+	d := *damage
 	actor := findActor(state.Actors, d.ActorID)
 	held := ""
 	// The requester's own appearance ($m{icon}), not the actor's current form;
@@ -182,7 +195,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: d, OrdinaryToolInput: corebattle.OrdinaryToolInput{Inspection: inspection}, EquipmentReset: reset, Death: p.defeat},
 	}
 	for _, dst := range []*corebattle.EffectContext{
-		&p.damage.EffectContext,
+		&damage.EffectContext,
 		&cb.BaseGuard.EffectContext,
 		&cb.Martial.EffectContext,
 		&cb.BasicMagic.EffectContext,
@@ -215,7 +228,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		&cb.Books.EffectContext,
 		&cb.Tools.EffectContext,
 	} {
-		p.bindEffectDamage(state, dst)
+		p.bindEffectDamage(state, damage, dst)
 	}
 	return cb
 }
@@ -276,27 +289,34 @@ func reportFieldSuppression(action *corebattle.PlayerAction, field *corebattle.N
 	}
 }
 
-// runFacts executes on a fresh damage copy and reports the frame's final
-// counters and any side arrays a roster callback rebuilt.
+// runFacts executes against the frame's shared DamageContext (restoring it on
+// return) so EffectContext.Damage and ApplyDamage share first-hit DarknessDebit
+// and Cursor state, then reports the final counters and any rebuilt side arrays.
 func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackContext) error) (corebattle.PlayerActionFacts, error) {
 	work := frame
 	var base corebattle.DamageContext
 	if frame.Damage != nil {
 		base = *frame.Damage
+		if base.End.DarknessDebit != nil {
+			debit := *base.End.DarknessDebit
+			base.End.DarknessDebit = &debit
+		}
 		defer func() {
-			frame.Damage.End, frame.Damage.Cursor = base.End, base.Cursor
+			*frame.Damage = base
 		}()
+	} else {
+		damage := base
+		work.Damage = &damage
 	}
-	damage := base
-	work.Damage = &damage
 	if err := apply(&work); err != nil {
 		return corebattle.PlayerActionFacts{}, err
 	}
+	var damage corebattle.DamageContext
 	// Status callbacks replace the frame's Damage; later callbacks count there.
 	if work.Damage != nil {
 		damage = *work.Damage
 	}
-	if frame.Damage != nil {
+	if frame.Damage != nil && work.Damage != frame.Damage {
 		if damage.End.DarknessDebit == nil && frame.Damage.End.DarknessDebit != nil {
 			damage.End.DarknessDebit = frame.Damage.End.DarknessDebit
 		}

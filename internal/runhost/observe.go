@@ -88,7 +88,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
 	su.ports.damage.Defeat = su.ports.defeat
-	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection)
+	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection, &su.ports.damage)
 	su.contexts.Tools.RequesterMaxHP = &requester.Stats.MaxHP
 	su.rooms = bindRoomPorts(r, su.room, &su.state, frame, &su.reset, &su.contexts, &su.ports, assets)
 	var base skill.BattleDefinitions

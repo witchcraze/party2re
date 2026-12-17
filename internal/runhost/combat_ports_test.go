@@ -10,6 +10,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
 
@@ -95,7 +96,7 @@ func venomRunPortsFixture(t *testing.T, enemyGear *corebattle.BattleGearStats) (
 	seals := corebattle.WeaponSealTable{}
 	requester := corecharacter.Character{ID: "player", Level: level}
 	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
-	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil)
+	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil, &ports.damage)
 	var defs skill.BattleDefinitions
 	defs.RegisterCallingJobs(callbacks.Roster)
 	frame := corebattle.CallbackContext{TargetContext: target, Damage: &callbacks.Roster.DamageContext}
@@ -366,7 +367,7 @@ func effectDamageRunPortsFixture(t *testing.T, jobID string, items []string) (*c
 	requester := corecharacter.Character{ID: "player", Level: level, Gender: "m"}
 	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
 	ports.damage.Defeat = ports.defeat
-	callbacks := ports.callbacks(RoomCombat{}, state, &requester, nil)
+	callbacks := ports.callbacks(RoomCombat{}, state, &requester, nil, &ports.damage)
 	ports.damage.GuaranteedHit = true
 	var defs skill.BattleDefinitions
 	defs.RegisterPlayerCallbacks(callbacks, len(target.PartyIDs))
@@ -574,7 +575,7 @@ func TestRunPortsJobAssetsItem201ThroughBindRoomPorts(t *testing.T) {
 	ports := newRunPorts(target, &level, &seals, "", nil, false, &fixedRNG{value: .5})
 	ports.damage.Defeat = ports.defeat
 	ports.damage.GuaranteedHit = true
-	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil)
+	callbacks := ports.callbacks(RoomCombat{}, &state, &requester, nil, &ports.damage)
 	reset := ports.defeat.EquipmentResetContext
 	assets := &corebattle.JobAssets{RequesterID: "player", HeldToolID: new("item-201")}
 	runState := &State{Round: 1}
@@ -782,4 +783,202 @@ func TestRunHostNPCIdleTailSpecterPharaohItem201(t *testing.T) {
 	if player.HP >= player.MaxHP {
 		t.Fatalf("expected item-201 damage on player during Pharaoh agility buff, got HP=%d/%d", player.HP, player.MaxHP)
 	}
+}
+
+func TestRunHostNPCResponseEffectDamageDarknessAndCursor(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	run := &testRun{State: State{
+		ID:        "run-npc-effect-damage-darkness-cursor",
+		Kind:      "normal",
+		Round:     1,
+		Admission: Admission{Name: "冒険", Speed: 10},
+		LeaderID:  "player",
+		Roster:    []string{"player", "ally"},
+		Enemies:   []string{"boss"},
+		LastActions: map[string]time.Time{
+			"player": now.Add(-20 * time.Second),
+			"ally":   now.Add(-20 * time.Second),
+			"boss":   now.Add(-20 * time.Second),
+		},
+		Recipients: map[string]Recipient{
+			"player": {PlayerID: "owner"},
+			"ally":   {PlayerID: "owner-2"},
+		},
+		Battle: corebattle.LifetimeState{
+			Fields: corebattle.LifetimeFields{Default: "darkness"},
+			Actors: []corebattle.LifetimeActor{
+				{
+					Participant: corebattle.Participant{
+						ID: "player", Name: "Alice", TeamID: "party",
+						HP: 10, MaxHP: 500, Attack: 50, Defense: 20, Agility: 50,
+						BaseStats:         corebattle.BattleBaseStats{Attack: 50, Defense: 20, Agility: 50},
+						Gear:              &corebattle.BattleGearStats{AccessoryID: "item-159"},
+						ItemDefinitionIDs: []string{"item-159"},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-1"},
+					Hit:  95, Tension: 1,
+				},
+				{
+					Participant: corebattle.Participant{
+						ID: "ally", Name: "Bob", TeamID: "party",
+						HP: 500, MaxHP: 500, Attack: 50, Defense: 20, Agility: 50,
+						BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 20, Agility: 50},
+						Gear:      &corebattle.BattleGearStats{},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-1"},
+					Hit:  95, Tension: 1,
+				},
+				{
+					Participant: corebattle.Participant{
+						ID: "boss", Name: "BoostBoss", TeamID: "enemy",
+						HP: 1000, MaxHP: 1000, MP: 200, MaxMP: 200, Attack: 80, Defense: 50, Agility: 100,
+						BaseStats:         corebattle.BattleBaseStats{Attack: 80, Defense: 50, Agility: 100},
+						Gear:              &corebattle.BattleGearStats{AccessoryID: "item-201"},
+						ItemDefinitionIDs: []string{"item-201"},
+					},
+					Jobs: corebattle.BattleJobs{JobID: "job-402"},
+					NPC:  true, Hit: 100, Tension: 1,
+				},
+			},
+		},
+	}}
+
+	var observedDebit *int
+	var observedCursor corebattle.TargetCursor
+	room := cursorCombatRoom{combat: RoomCombat{
+		NPCSkills: []corebattle.CallbackBinding{{
+			CallbackEntry: corebattle.CallbackEntry{ID: "probe-npc-effect-damage"},
+			Invocation:    corebattle.CallbackInvocation{Kind: "entry", EntryID: "probe-npc-effect-damage"},
+		}},
+		NPCEntries: map[string]corebattle.CallbackDefinition{
+			"probe-npc-effect-damage": {
+				Validate: func(_ *corebattle.LifetimeState, _ *corebattle.CallbackContext) error { return nil },
+				Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
+					if f.Damage == nil || f.Damage.Damage == nil {
+						t.Fatalf("expected bound EffectContext.Damage on NPC frame")
+					}
+					hit := corebattle.TargetEffect{
+						TargetID:  "player",
+						Category:  corebattle.CategoryBreath,
+						Payload:   corebattle.CallbackPayload{Number: 100},
+						Arguments: []string{"1"},
+					}
+					if err := f.Damage.Damage(f.TargetContext, hit, rng); err != nil {
+						return err
+					}
+					if f.Damage.End.DarknessDebit != nil {
+						v := *f.Damage.End.DarknessDebit
+						observedDebit = &v
+					}
+					observedCursor = f.Damage.Cursor
+					return nil
+				},
+			},
+		},
+	}}
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+		Common: Common{
+			Jobs:  cursorJobProvider{},
+			Clock: fixedClock{now: now},
+			RNG:   &fixedRNG{value: 0.0},
+		},
+		Kind:       "normal",
+		Room:       room,
+		CombatRoom: room,
+	}}
+	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
+	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
+
+	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	if err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if fx.Responder != "BoostBoss" {
+		t.Fatalf("expected BoostBoss NPC response, got responder=%q", fx.Responder)
+	}
+	if observedDebit == nil || *observedDebit != 45 {
+		t.Fatalf("expected f.Damage.End.DarknessDebit = 45 (50%% of 90), got %+v", observedDebit)
+	}
+	wantCursor := corebattle.TargetCursor{Source: "item159", ActorID: "player"}
+	if observedCursor != wantCursor {
+		t.Fatalf("f.Damage.Cursor = %+v, want %+v", observedCursor, wantCursor)
+	}
+	boss := run.Actor("boss")
+	// Player hit boss first (attack 50 direct=false -> ~13 dmg), then boss takes 45 darkness recoil.
+	if boss.HP > boss.MaxHP-45 {
+		t.Fatalf("expected boss darkness HP recoil >= 45, got HP=%d/%d", boss.HP, boss.MaxHP)
+	}
+}
+
+func TestRunPortsMultiSlotDarknessDebitFirstHitPrecedence(t *testing.T) {
+	t.Run("slot1 EffectContext.Damage beats slot2 ApplyDamage", func(t *testing.T) {
+		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
+		state.Fields.Default = "darkness"
+		// Player Attack=120 -> job-300-strike (CategoryPhysical in darkness 1.3x) deals int(156*0.9)=140 -> DarknessDebit=70.
+		// Slot 2 ApplyDamage with power 400 direct -> int(400*0.9)=360 -> DarknessDebit=180.
+		rng := &queuedFloatRNG{t: t, floats: []float64{0.0, 0.0}}
+
+		facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+			if err := state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-300-strike"}}, rng); err != nil {
+				return err
+			}
+			_, err := state.ApplyDamage(work.Damage, corebattle.TargetEffect{
+				TargetID:  "enemy",
+				Category:  corebattle.CategoryBreath,
+				Payload:   corebattle.CallbackPayload{Number: 400},
+				Arguments: []string{"1"},
+			}, rng)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("multi-slot runFacts failed: %v", err)
+		}
+		rng.done()
+
+		if facts.End.DarknessDebit == nil || *facts.End.DarknessDebit != 70 {
+			var got any = nil
+			if facts.End.DarknessDebit != nil {
+				got = *facts.End.DarknessDebit
+			}
+			t.Fatalf("facts.End.DarknessDebit = %v, want 70 (slot 1 first hit)", got)
+		}
+		if frame.Damage.End.DarknessDebit != nil {
+			t.Fatalf("expected runFacts to restore frame.Damage.End.DarknessDebit, got %+v", frame.Damage.End.DarknessDebit)
+		}
+	})
+
+	t.Run("slot1 ApplyDamage beats slot2 EffectContext.Damage", func(t *testing.T) {
+		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
+		state.Fields.Default = "darkness"
+		// Slot 1 ApplyDamage with power 400 direct -> int(400*0.9)=360 -> DarknessDebit=180.
+		// Slot 2 job-300-strike deals 140 -> DarknessDebit=70.
+		rng := &queuedFloatRNG{t: t, floats: []float64{0.0, 0.0}}
+
+		facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+			if _, err := state.ApplyDamage(work.Damage, corebattle.TargetEffect{
+				TargetID:  "enemy",
+				Category:  corebattle.CategoryBreath,
+				Payload:   corebattle.CallbackPayload{Number: 400},
+				Arguments: []string{"1"},
+			}, rng); err != nil {
+				return err
+			}
+			return state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-300-strike"}}, rng)
+		})
+		if err != nil {
+			t.Fatalf("multi-slot runFacts failed: %v", err)
+		}
+		rng.done()
+
+		if facts.End.DarknessDebit == nil || *facts.End.DarknessDebit != 180 {
+			var got any = nil
+			if facts.End.DarknessDebit != nil {
+				got = *facts.End.DarknessDebit
+			}
+			t.Fatalf("facts.End.DarknessDebit = %v, want 180 (slot 1 first hit)", got)
+		}
+		if frame.Damage.End.DarknessDebit != nil {
+			t.Fatalf("expected runFacts to restore frame.Damage.End.DarknessDebit, got %+v", frame.Damage.End.DarknessDebit)
+		}
+	})
 }

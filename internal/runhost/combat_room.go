@@ -237,7 +237,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 			travel = &stored
 		}
 		rooms.assets = &corebattle.JobAssetContext{DamageContext: p.damage, DefeatContext: p.defeat, Roster: contexts.Roster, Travel: travel}
-		p.bindEffectDamage(work, &rooms.assets.EffectContext)
+		p.bindEffectDamage(work, &p.damage, &rooms.assets.EffectContext)
 		contexts.JobAssets = rooms.assets
 	}
 	jobRoom := &corebattle.JobRoomContext{ActorID: frame.ActorID, NormalStage: room.NormalStage, Floor: r.Round, Cursor: reset.Cursor}
@@ -257,7 +257,7 @@ func bindRoomPorts(r *State, room RoomCombat, work *corebattle.LifetimeState, fr
 		}
 	}
 	rooms.encounters = &corebattle.JobEncounterContext{DamageContext: p.damage, DefeatContext: p.defeat, Room: jobRoom}
-	p.bindEffectDamage(work, &rooms.encounters.EffectContext)
+	p.bindEffectDamage(work, &p.damage, &rooms.encounters.EffectContext)
 	contexts.JobEncounters = rooms.encounters
 	return rooms
 }
