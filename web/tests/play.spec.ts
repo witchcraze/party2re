@@ -299,6 +299,33 @@ test.describe("English", () => {
     expect(count(calls, contextKey)).toBe(2);
   });
 
+  test("a failed refresh waits a full interval, and ending play turns refreshing off", async ({ page }) => {
+    await page.clock.install();
+    const calm = town();
+    const calls = await play(page, calm, { [contextKey]: [{ status: 500, json: {} }, "abort", { status: 200, json: calm }] });
+    await page.getByLabel("Auto refresh").selectOption("10");
+    await page.clock.fastForward(11_000);
+    await expect.poll(() => count(calls, contextKey)).toBe(1);
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.clock.fastForward(5_000);
+    expect(count(calls, contextKey)).toBe(1); // no retry each second after a 500
+    await page.clock.fastForward(6_000);
+    await expect.poll(() => count(calls, contextKey)).toBe(2);
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.clock.fastForward(5_000);
+    expect(count(calls, contextKey)).toBe(2); // nor after a lost response
+
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
+    await page.clock.fastForward(60_000);
+    expect(count(calls, contextKey)).toBe(2);
+    await login(page, "ゆうしゃ", "");
+    await expect(page.getByLabel("Auto refresh")).toHaveValue("0");
+    await expect(page.locator("#timers li")).toHaveCount(1); // no refresh countdown
+    await page.clock.fastForward(60_000);
+    expect(count(calls, contextKey)).toBe(2);
+  });
+
   test("controls fit a narrow screen", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await play(page, town({ ...plaza, scene: { ...plaza.scene, place_log: [{ ...plaza.scene.place_log[0]!, text: "W".repeat(300) }] } }));

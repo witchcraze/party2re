@@ -127,7 +127,10 @@ export function openPlay(id: string, initial: Context): void {
   characterId = id;
   accept(initial);
   tick = setInterval(() => {
-    if (refreshEvery > 0 && !busy && Date.now() >= refreshAt) void reload();
+    if (refreshEvery > 0 && !busy && Date.now() >= refreshAt) {
+      refreshAt = Date.now() + refreshEvery * 1000; // a failed read also waits a full interval
+      void reload();
+    }
     renderTimers();
   }, 1000);
 }
