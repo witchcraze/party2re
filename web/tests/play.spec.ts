@@ -46,6 +46,9 @@ const plaza = town({
 
 const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon_url: "" }, data: {} }, available_actions: [back] });
 
+/** The quest list with nothing listed; tests override the rows they exercise. */
+const questList = { stages: [], challenge_stages: [], dungeon_stages: [], match_stages: [], parties: [], runs: [], sealing_rooms: [], arenas: [], guild_battles: [] };
+
 const actionKey = "POST /api/v1/characters/char-1/actions";
 const contextKey = "GET /api/v1/characters/char-1/context";
 const entered = (context: Context): Reply => ({ status: 200, json: { success: true, action: "presence_enter", result: {}, context } });
@@ -599,7 +602,7 @@ test.describe("Adventure", () => {
   ];
   const quest = (list = stages) =>
     town({
-      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: list, challenge_stages: [{ id: "c-1", name: "試練" }], parties: [] } },
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, stages: list, challenge_stages: [{ id: "c-1", name: "試練" }] } },
       available_actions: [start, back],
     });
 
@@ -801,7 +804,7 @@ test.describe("Party", () => {
   const quest = (me = leader, parties: unknown[] = []) =>
     town({
       character: as(me),
-      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: [{ id: "stage-00", name: "はじまりの森" }, { id: "stage-01", name: "ゆうれいの城" }], parties } },
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, stages: [{ id: "stage-00", name: "はじまりの森" }, { id: "stage-01", name: "ゆうれいの城" }], parties } },
       available_actions: [create, select, back],
     });
   const selected = town({ character: as(ally), scene: { location_id: "quest", kind: "subject", title: "たんけん", data: { party: row, join_params: template } }, available_actions: [join, back] });
@@ -907,4 +910,110 @@ test.describe("Party", () => {
     expect(commands(calls).map((c) => c.action)).toEqual(["party_start"]);
     expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(1);
   });
+});
+
+test.describe("Rooms", () => {
+  test.use({ locale: "en-US" });
+  type Schemas = import("../src/api/schema.gen").components["schemas"];
+
+  const room = { type: "string" };
+  const challenge = offer("challenge_create", "チャレンジをつくる", { name: { type: "string" }, stage_id: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] } }, ["name", "stage_id", "speed"]);
+  const dungeon = offer("dungeon_create", "ダンジョンをつくる", { name: { type: "string" }, stage_id: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] }, max_members: { type: "integer", default: 4 } }, ["name", "stage_id", "speed", "max_members"]);
+  const arena = offer("pvp_create", "闘技場をつくる", { name: { type: "string" }, bet: { type: "integer", minimum: 10 }, stage: { type: "integer", minimum: 0, maximum: 27 } }, ["name", "bet"]);
+  const pvpJoin = offer("pvp_join", "闘技場にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
+  const gvgJoin = offer("gvg_join", "ギルド戦にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
+  const spectate = offer("run_spectate", "けんがく", { room_id: room, password: { type: "string" } }, ["room_id"]);
+  const sealing = offer("sealing_join", "封印戦にさんかする", { run_id: room, command_id: { type: "string", minLength: 1 } }, ["run_id", "command_id"]);
+  const quest = (data: Partial<Schemas["QuestSceneData"]>, actions: Action[] = [pvpJoin, gvgJoin, spectate, sealing, back]) =>
+    town({ scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, ...data } }, available_actions: actions });
+  const ok = (action: string, context: Context): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
+
+  const matchRow = { leader_character_id: "c-9", leader_name: "あるじ", speed: 3, stage: 0, prize_pool: 0, target_wins: 1, status: "recruiting", round: 0, created_at: "2026-12-16T00:00:00Z", has_password: false, allow_spectators: true };
+  const openArena = { ...matchRow, id: "pvp-1", name: "あそび", bet: 100, current_members: 1, max_members: 2, member_names: ["あるじ"], has_password: true };
+  const fullArena = { ...matchRow, id: "pvp-2", name: "まんいん", bet: 50, current_members: 2, max_members: 2, member_names: ["あるじ", "きゃく"] };
+  const guildBattle = { ...matchRow, id: "gvg-1", name: "せんそう", current_members: 1, max_members: 4, member_names: ["あるじ"] };
+  const runRow = { round: 2, speed: 3, leader_name: "あるじ", max_members: 4, has_password: false, allow_spectators: true };
+  const watchable = { ...runRow, kind: "challenge" as const, room_id: "lobby-9", name: "しれん", stage_id: "0", stage_name: "最弱逆襲", member_names: ["あるじ", "なかま"] };
+  const closed = { ...watchable, room_id: "lobby-8", name: "ひみつ", allow_spectators: false };
+  const seal = { ...runRow, room_id: "seal-1", name: "封印の間", stage_id: "s-1", leader_name: "@魔王", member_names: [], join_params: { run_id: "seal-1" } };
+  const fullParty = {
+    id: "party-7", name: "ふかく", stage_id: "d-2", stage_name: "地下迷宮", speed: 3, status: "recruiting", max_members: 2, current_members: 2, kind: "dungeon" as const,
+    has_password: true, allow_spectators: true, leader_character_id: "c-9", leader_name: "あるじ", member_names: ["あるじ", "なかま"], created_at: "2026-12-16T00:00:00Z", select_params: { target_kind: "party", target_id: "party-7" },
+  };
+  const rooms = quest({ parties: [fullParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
+
+  test("each creation form selects from its own listed stages", async ({ page }) => {
+    const list = quest({ stages: [{ id: "0", name: "はじまりの森" }], challenge_stages: [{ id: "0", name: "最弱逆襲" }, { id: "1", name: "怒羊牧場" }], dungeon_stages: [{ id: "0", name: "地下迷宮" }], match_stages: [{ stage: 0, name: "草原" }, { stage: 3, name: "火山" }] }, [challenge, dungeon, arena]);
+    const calls = await play(page, list, { [actionKey]: ok("pvp_create", list) });
+    const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
+    await expect(form("Open a challenge").locator("select[name=stage_id] option")).toHaveText(["最弱逆襲", "怒羊牧場"]);
+    await expect(form("Open a dungeon party").locator("select[name=stage_id] option")).toHaveText(["地下迷宮"]);
+    await expect(form("Open an arena").locator("select[name=stage] option")).toHaveText(["草原", "火山"]); // the original's select has no blank
+    await expect(page.locator("#actions input[name=stage_id], #actions input[name=stage]")).toHaveCount(0);
+
+    await form("Open an arena").getByLabel("Party name").fill("とうぎ");
+    await form("Open an arena").getByLabel("Arena").selectOption({ label: "火山" });
+    await form("Open an arena").getByLabel("Bet").fill("100");
+    await page.getByRole("button", { name: "Open an arena" }).click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "pvp_create", params: { name: "とうぎ", stage: 3, bet: 100 } }]);
+  });
+
+  test("listed rooms are joined or watched by their rows, a locked room with its password", async ({ page }) => {
+    const calls = await play(page, rooms, { [actionKey]: [ok("pvp_join", rooms), ok("gvg_join", rooms), ok("run_spectate", rooms), ok("sealing_join", rooms)] });
+    await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
+    const group = (name: string) => page.getByRole("group", { name });
+    await expect(group("Join an arena").getByRole("button")).toHaveText(["あそび Bet 100G 【1/2】 あるじ"]);
+    await expect(group("Join a guild battle").getByRole("button")).toHaveText(["せんそう 【1/4】 あるじ"]);
+    await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 【0/4】"]);
+    // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
+    await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 【2/2】 あるじ / なかま", "まんいん Bet 50G 【2/2】 あるじ / きゃく", "しれん 最弱逆襲 【2/4】 あるじ / なかま"]);
+    await expect(page.locator("#actions li")).toHaveText(["ひみつ 最弱逆襲 【2/4】 あるじ / なかま (no visitors)"]);
+
+    const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
+    await group("Join an arena").getByLabel("Password for あそび").fill("secret");
+    await group("Join an arena").getByRole("button").click();
+    await settle();
+    await group("Join a guild battle").getByRole("button").click();
+    await settle();
+    await group("Watch").getByRole("button", { name: /しれん/ }).click();
+    await settle();
+    await group("Watch").getByLabel("Password for ふかく").fill("door");
+    await group("Watch").getByRole("button", { name: /ふかく/ }).click();
+    await settle();
+    await group("Join a sealing battle").getByRole("button").click();
+    await settle();
+    expect(commands(calls)).toEqual([
+      { action: "pvp_join", params: { room_id: "pvp-1", password: "secret" } },
+      { action: "gvg_join", params: { room_id: "gvg-1" } },
+      { action: "run_spectate", params: { room_id: "lobby-9" } },
+      { action: "run_spectate", params: { room_id: "party-7", password: "door" } },
+      { action: "sealing_join", params: { run_id: "seal-1", command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } },
+    ]);
+  });
+
+  test("a stale row keeps the rejection with the refreshed list", async ({ page }) => {
+    const gone = quest({ runs: [closed] });
+    const calls = await play(page, rooms, { [actionKey]: { status: 422, json: { success: false, error: { code: "SPECTATE_NOT_ALLOWED", message: "x" }, context: gone } } });
+    await page.getByRole("group", { name: "Watch" }).getByRole("button", { name: /しれん/ }).click();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(page.getByRole("group", { name: "Watch" })).toHaveCount(0);
+    expect(commands(calls)).toEqual([{ action: "run_spectate", params: { room_id: "lobby-9" } }]);
+  });
+
+  for (const kind of ["pvp", "gvg"] as const) {
+    test(`a ${kind} waiting room shows its roster and removes only another member`, async ({ page }) => {
+      const leader = { id: "char-1", name: "ゆうしゃ", team_id: "red", hp: 7, max_hp: 11, hp_percent: 63, npc: false, enemy: false, leader: true };
+      const guest = { ...leader, id: "char-2", name: "なかま", hp: 9, max_hp: 9, leader: false };
+      const kick = offer(`${kind}_kick`, "部屋のメンバーを外す", { room_id: { type: "string", const: "room-1" }, target_character_id: room }, ["room_id", "target_character_id"], { room_id: "room-1" });
+      const data: Schemas["ActivitySceneData"] = {
+        activities: [{ kind, id: "room-1", role: "leader", phase: "recruiting", round: 0, actions: [kick.action] }],
+        [kind]: { room_name: "あそび", target_wins: 1, actors: [leader, guest] },
+      };
+      const lobby = town({ scene: { location_id: kind, kind: "activity", title: "あそび", data }, available_actions: [kick] });
+      const calls = await play(page, lobby, { [actionKey]: ok(kick.action, lobby) });
+      await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
+      await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
+      await expect.poll(() => commands(calls)).toEqual([{ action: kick.action, params: { room_id: "room-1", target_character_id: "char-2" } }]);
+    });
+  }
 });
