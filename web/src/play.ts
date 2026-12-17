@@ -427,7 +427,7 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     const guild = (r: (typeof data.guild_battles)[number]) => roomText(r, "", r.current_members);
     const started = (r: (typeof data.runs)[number]) => roomText(r, bet(r.bet) || r.stage_name);
     const sealed = (r: (typeof data.sealing_rooms)[number]) => roomText(r, "");
-    // A full waiting room allowing visitors, and a started one, offer ＠けんがく; a waiting room with space offers ＠さんか.
+    // A full waiting room allowing visitors, and a started one, offer ＠けんがく; only a waiting room with space offers ＠さんか.
     const watched = [
       ...data.parties.filter((p) => full(p) && p.allow_spectators).map((p) => roomEntry(p, party(p), { room_id: p.id })),
       ...data.arenas.filter((r) => full(r) && r.allow_spectators).map((r) => roomEntry(r, arena(r), { room_id: r.id })),
@@ -437,6 +437,7 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     ];
     // The original still lists a room closed to visitors, marked 見学×.
     const closed = [
+      ...data.parties.filter((p) => full(p) && !p.allow_spectators).map(party),
       ...data.arenas.filter((r) => full(r) && !r.allow_spectators).map(arena),
       ...data.guild_battles.filter((r) => full(r) && !r.allow_spectators).map(guild),
       ...data.runs.filter((r) => !r.allow_spectators).map(started),
@@ -447,7 +448,7 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     // Each waiting lobby is selected by its row, as the original's list offers ＠さんか per party; joining follows on the selected lobby.
     return {
       nodes: [
-        choices("scene_select", data.parties.map((p) => [party(p), p.select_params])),
+        choices("scene_select", data.parties.filter((p) => !full(p)).map((p) => [party(p), p.select_params])),
         choices("pvp_join", data.arenas.filter((r) => !full(r)).map((r) => roomEntry(r, arena(r), { room_id: r.id }))),
         choices("gvg_join", data.guild_battles.filter((r) => !full(r)).map((r) => roomEntry(r, guild(r), { room_id: r.id }))),
         choices("sealing_join", data.sealing_rooms.flatMap((r) => (r.join_params ? [[sealed(r), r.join_params] satisfies Entry] : []))),

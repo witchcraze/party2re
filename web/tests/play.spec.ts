@@ -924,7 +924,8 @@ test.describe("Rooms", () => {
   const gvgJoin = offer("gvg_join", "ギルド戦にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const spectate = offer("run_spectate", "けんがく", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const sealing = offer("sealing_join", "封印戦にさんかする", { run_id: room, command_id: { type: "string", minLength: 1 } }, ["run_id", "command_id"]);
-  const quest = (data: Partial<Schemas["QuestSceneData"]>, actions: Action[] = [pvpJoin, gvgJoin, spectate, sealing, back]) =>
+  const select = offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: room }, ["target_kind", "target_id"]);
+  const quest = (data: Partial<Schemas["QuestSceneData"]>, actions: Action[] = [select, pvpJoin, gvgJoin, spectate, sealing, back]) =>
     town({ scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { ...questList, ...data } }, available_actions: actions });
   const ok = (action: string, context: Context): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
 
@@ -940,7 +941,9 @@ test.describe("Rooms", () => {
     id: "party-7", name: "ふかく", stage_id: "d-2", stage_name: "地下迷宮", speed: 3, status: "recruiting", max_members: 2, current_members: 2, kind: "dungeon" as const,
     has_password: true, allow_spectators: true, leader_character_id: "c-9", leader_name: "あるじ", member_names: ["あるじ", "なかま"], created_at: "2026-12-16T00:00:00Z", select_params: { target_kind: "party", target_id: "party-7" },
   };
-  const rooms = quest({ parties: [fullParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
+  const openParty = { ...fullParty, id: "party-6", name: "あき", current_members: 1, member_names: ["あるじ"], has_password: false, select_params: { target_kind: "party", target_id: "party-6" } };
+  const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, select_params: { target_kind: "party", target_id: "party-5" } };
+  const rooms = quest({ parties: [openParty, fullParty, privateParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
 
   test("each creation form selects from its own listed stages", async ({ page }) => {
     const list = quest({ stages: [{ id: "0", name: "はじまりの森" }], challenge_stages: [{ id: "0", name: "最弱逆襲" }, { id: "1", name: "怒羊牧場" }], dungeon_stages: [{ id: "0", name: "地下迷宮" }], match_stages: [{ stage: 0, name: "草原" }, { stage: 3, name: "火山" }] }, [challenge, dungeon, arena]);
@@ -967,7 +970,9 @@ test.describe("Rooms", () => {
     await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 【0/4】"]);
     // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
     await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 【2/2】 あるじ / なかま", "まんいん Bet 50G 【2/2】 あるじ / きゃく", "しれん 最弱逆襲 【2/4】 あるじ / なかま"]);
-    await expect(page.locator("#actions li")).toHaveText(["ひみつ 最弱逆襲 【2/4】 あるじ / なかま (no visitors)"]);
+    // A full lobby is never chosen for ＠さんか: it is watched or, closed to visitors, only listed.
+    await expect(group("Choose").getByRole("button")).toHaveText(["あき 地下迷宮 【1/2】 あるじ"]);
+    await expect(page.locator("#actions li")).toHaveText(["うちわ 地下迷宮 【2/2】 あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 【2/4】 あるじ / なかま (no visitors)"]);
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
     await group("Join an arena").getByLabel("Password for あそび").fill("secret");
