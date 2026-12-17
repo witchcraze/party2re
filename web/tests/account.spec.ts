@@ -163,6 +163,34 @@ test("a session that ends during a pending logout stays signed out when the logo
   expect(count(calls, "GET /player/tokens")).toBe(tokens);
 });
 
+test("a deadline read that came due during a failed logout runs once the play view returns", async ({ page }) => {
+  await page.clock.install();
+  const waiting = town({ character: { action_wait_ms: 3000 } });
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_enter", result: {}, context: waiting } },
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  let failLogout!: () => void;
+  const failed = new Promise<void>((resolve) => (failLogout = resolve));
+  await page.route("**/sessions", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await failed;
+    await route.fulfill({ status: 500, json: { error: "x" } });
+  });
+  const logout = page.waitForRequest((r) => r.method() === "DELETE");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await logout;
+  await page.clock.fastForward(5_000); // the action wait ends while the logout is pending
+  expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(0);
+
+  failLogout();
+  await expect(page.locator("#account-status")).toContainText("Could not log out.");
+  await expect.poll(() => count(calls, "GET /api/v1/characters/char-1/context")).toBe(1);
+});
+
 test("a login form hidden by the restriction keeps no typed password", async ({ page }) => {
   await stubApi(page, {
     ...signedIn,

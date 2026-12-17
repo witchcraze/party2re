@@ -105,8 +105,8 @@ async function logout(): Promise<void> {
   const result = await call(() => api.DELETE("/sessions"));
   if (view.kind !== "busy") return; // the session already ended meanwhile, signing out
   if (result.ok || result.status === 401) return signOut();
-  holdPlay(false);
   show(previous, "account.logoutFailed", result.key);
+  holdPlay(false);
 }
 
 async function register(form: HTMLFormElement): Promise<void> {

@@ -194,7 +194,7 @@
   "play.earned": "合計取得経験値：{experience}　合計取得ゴールド：{gold} G　合計取得刻印晶：{crystals}",
   "play.replay.saved": "リプレイを保存しました",
   "play.replay.pending": "リプレイはまだ保存されていません",
-  "param.name": "パーティー名",
+  "param.name": "名前",
   "param.stage_id": "冒険場所",
   "param.speed": "進行速度",
   "param.password": "合言葉",
@@ -346,5 +346,11 @@
   "target_kind.store": "店",
   "target_kind.party": "パーティー",
   "param.custom_name": "名前",
-  "play.gear": "強さ {power} 重さ {weight}"
+  "play.gear": "強さ {power} 重さ {weight}",
+  "param.adventure_start.name": "パーティー名",
+  "param.party_create.name": "パーティー名",
+  "param.dungeon_create.name": "パーティー名",
+  "param.dungeon_start.name": "パーティー名",
+  "param.casino_room_create.name": "部屋名",
+  "param.guild_create.name": "ギルド名"
 }

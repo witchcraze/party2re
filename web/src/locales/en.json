@@ -211,7 +211,7 @@
   "play.earned": "Total experience: {experience}  Total gold: {gold}G  Total crystals: {crystals}",
   "play.replay.saved": "The Replay was saved.",
   "play.replay.pending": "The Replay is not saved yet.",
-  "param.name": "Party name",
+  "param.name": "Name",
   "param.stage_id": "Destination",
   "param.speed": "Pace",
   "param.password": "Password",
@@ -390,5 +390,11 @@
   "target_kind.store": "Store",
   "target_kind.party": "Party",
   "param.custom_name": "Name",
-  "play.gear": "Strength {power} Weight {weight}"
+  "play.gear": "Strength {power} Weight {weight}",
+  "param.adventure_start.name": "Party name",
+  "param.party_create.name": "Party name",
+  "param.dungeon_create.name": "Party name",
+  "param.dungeon_start.name": "Party name",
+  "param.casino_room_create.name": "Room name",
+  "param.guild_create.name": "Guild name"
 }

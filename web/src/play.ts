@@ -37,6 +37,7 @@ let receivedAt = 0; // when context arrived; countdowns run from here
 let epoch = 0; // bumped on close, so a response for a left view changes nothing
 let busy = false;
 let held = false; // the account is signing out; background reads wait
+let missed = false; // a deadline read came due while held
 let notice: Notice[] = [];
 let overdueAttempt = 0;
 let refreshEvery = 0; // the chosen 更新 interval in seconds
@@ -75,7 +76,11 @@ function schedule(): void {
   if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
   if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
   else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
-  if (delays.length) poll = setTimeout(() => void (busy || held || reload()), Math.min(...delays) * 1000);
+  if (delays.length)
+    poll = setTimeout(() => {
+      if (held) missed = true;
+      else if (!busy) void reload();
+    }, Math.min(...delays) * 1000);
 }
 
 /** Runs one request for the open view; undefined means the view closed or the session ended. */
@@ -149,6 +154,11 @@ export function openPlay(id: string, initial: Context): void {
 /** Holds background reads while a logout is pending; a failed logout resumes them. */
 export function holdPlay(hold: boolean): void {
   held = hold;
+  // A failed logout returns to the same play view, which does not reschedule, so a read missed meanwhile runs now.
+  if (!hold && missed && !busy && context) {
+    missed = false;
+    void reload();
+  }
 }
 
 export function closePlay(): void {
@@ -156,7 +166,7 @@ export function closePlay(): void {
   clearTimeout(poll);
   clearInterval(tick);
   characterId = context = drawn = receipt = invited = undefined;
-  busy = held = false;
+  busy = held = missed = false;
   notice = [];
   overdueAttempt = 0;
   refreshEvery = 0;

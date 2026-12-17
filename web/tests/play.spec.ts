@@ -950,6 +950,15 @@ test.describe("Rooms", () => {
   const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, select_params: { target_kind: "party", target_id: "party-5" } };
   const rooms = quest({ parties: [openParty, fullParty, privateParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
 
+  test("a name input is labelled by its form, generically outside the quest and guild forms", async ({ page }) => {
+    const named = (action: string) => offer(action, action, { name: { type: "string" } }, ["name"]);
+    await play(page, quest({}, [named("guild_create"), named("casino_room_create"), named("name_change")]));
+    const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
+    await expect(form("guild_create").locator("label")).toHaveText("Guild name");
+    await expect(form("casino_room_create").locator("label")).toHaveText("Room name");
+    await expect(form("name_change").locator("label")).toHaveText("Name");
+  });
+
   test("each creation form selects from its own listed stages under the original's field names and defaults", async ({ page }) => {
     const list = quest({ stages: [{ id: "0", name: "はじまりの森" }], challenge_stages: [{ id: "0", name: "最弱逆襲" }, { id: "1", name: "怒羊牧場" }], dungeon_stages: [{ id: "0", name: "地下迷宮" }], match_stages: [{ stage: 0, name: "草原" }, { stage: 3, name: "火山" }] }, [challenge, dungeon, arena]);
     const calls = await play(page, list, { [actionKey]: ok("pvp_create", list) });
