@@ -258,8 +258,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		for _, a := range work.Actors {
 			inspection[a.ID] = corebattle.InspectionContent{Empty: true}
 		}
-		callbacks := p.callbacks(room, work, requester, inspection)
-		p.bindEffectDamage(work, &f.Damage.EffectContext)
+		callbacks := p.callbacks(room, work, requester, inspection, f.Damage)
 		// Selection keys job-84-entry-2 by this flag; its line must match.
 		burn = callbacks.LateBreathSong != nil && callbacks.LateBreathSong.BurnStrike
 		callbacks.RequesterKills = requester.MonsterKills
@@ -270,11 +269,11 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 		}
 		callbacks.JobEncounters = s.npcEncounters(r, work, f, room.NormalStage)
 		if callbacks.JobEncounters != nil {
-			p.bindEffectDamage(work, &callbacks.JobEncounters.EffectContext)
+			p.bindEffectDamage(work, f.Damage, &callbacks.JobEncounters.EffectContext)
 		}
 		if f.Assets != nil {
-			callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: p.damage, DefeatContext: p.defeat, Roster: callbacks.Roster}
-			p.bindEffectDamage(work, &callbacks.JobAssets.EffectContext)
+			callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: *f.Damage, DefeatContext: p.defeat, Roster: callbacks.Roster}
+			p.bindEffectDamage(work, f.Damage, &callbacks.JobAssets.EffectContext)
 		}
 		d.RegisterNPCCallbacks(callbacks, f)
 		maps.Copy(d.Invocations.Entries, room.NPCEntries)
