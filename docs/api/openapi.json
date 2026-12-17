@@ -13548,6 +13548,18 @@
             "description": "Catalog name, or the definition ID when the catalog has none.",
             "type": "string"
           },
+          "payout": {
+            "description": "Gold depot_sell pays for the row at observation time, or null when the row cannot be valued.",
+            "oneOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quantity": {
             "minimum": 1,
             "type": "integer"
@@ -13558,7 +13570,8 @@
           "definition_id",
           "name",
           "quantity",
-          "enhancement_level"
+          "enhancement_level",
+          "payout"
         ],
         "type": "object"
       },

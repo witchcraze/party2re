@@ -17,6 +17,8 @@ type DepotSceneItem struct {
 	Name             string `json:"name"`
 	Quantity         int    `json:"quantity"`
 	EnhancementLevel int    `json:"enhancement_level"`
+	// Payout is what depot_sell pays for the row; null when the row cannot be valued.
+	Payout *int `json:"payout"`
 }
 
 type DepotSceneData struct {
@@ -63,11 +65,14 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	items := make([]DepotSceneItem, 0, end-start)
 	for _, it := range dep.Items[start:end] {
-		name := it.DefinitionID // as the carried hands name an unknown definition
-		if def, err := catalog.FindByID(it.DefinitionID); err == nil {
-			name = def.Name
+		row := DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Name: it.DefinitionID, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel}
+		if def, err := catalog.FindByID(it.DefinitionID); err == nil { // else named by ID, as the carried hands name an unknown definition
+			row.Name = def.Name
+			if payout, err := depot.SalePayout(def, it.Quantity); err == nil {
+				row.Payout = &payout
+			}
 		}
-		items = append(items, DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Name: name, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel})
+		items = append(items, row)
 	}
 	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
 	if end < len(dep.Items) {

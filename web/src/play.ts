@@ -321,6 +321,8 @@ function control(action: Action): HTMLElement | undefined {
 }
 
 const shops = ["shop_weapon", "shop_armor", "shop_item", "shop_accessory"] as const;
+const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
+const carried = (held: Context["character"]["held"]) => (["weapon", "armor", "item"] as const).flatMap((hand) => held[hand] ?? []);
 
 /** One button per observed entry, as the original lists each item by name; the offered template still wins. */
 function choices(id: string, entries: [text: string, params: Record<string, unknown>][]): HTMLElement | undefined {
@@ -332,15 +334,60 @@ function choices(id: string, entries: [text: string, params: Record<string, unkn
   return group;
 }
 
+/** Checked entries sent at once, as the original's まとめて lists collect names; bounds add a quantity per line. */
+function checklist(
+  id: string,
+  entries: [text: string, value: string][],
+  params: (lines: { value: string; quantity: number }[]) => Record<string, unknown>,
+  bounds?: { minimum: number; maximum: number },
+): HTMLElement | undefined {
+  const action = context!.available_actions.find((a) => a.action === id);
+  if (!action || entries.length === 0) return undefined;
+  const label = translate(language, `action.${id}`, action.label);
+  const group = element("fieldset");
+  group.append(element("legend", label));
+  const lines = entries.map(([text, value]) => {
+    const box = Object.assign(element("input"), { type: "checkbox" });
+    const name = element("label");
+    name.append(box, text);
+    const row = element("div");
+    row.append(name);
+    group.append(row);
+    if (!bounds) return { value, box };
+    const count = Object.assign(element("input"), { type: "number", step: "1", min: String(bounds.minimum), max: String(bounds.maximum), value: String(bounds.minimum), required: true, disabled: true });
+    count.setAttribute("aria-label", t(language, "play.quantityOf", { item: text }));
+    box.addEventListener("change", () => (count.disabled = !box.checked)); // an unchecked line is neither sent nor validated
+    row.append(count);
+    return { value, box, count };
+  });
+  const form = element("form");
+  form.className = "action";
+  form.append(group, button(label));
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const chosen = lines.filter((line) => line.box.checked).map((line) => ({ value: line.value, quantity: Number(line.count?.value ?? 1) }));
+    if (chosen.length) void execute(id, { ...params(chosen), ...action.params_template }); // nothing checked: the original only lists again
+  });
+  return form;
+}
+
 /** Shop and Depot commands bound to the scene's offers and stored items; their typed-input forms are replaced. */
 function boundControls(scene: Scene, held: Context["character"]["held"]): { nodes: (HTMLElement | undefined)[]; bound: string[] } {
-  const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
   if (sceneAt(scene, "facility", shops) || sceneAt(scene, "subject", shops)) {
     const offer = scene.data.sale_offer;
     const sale = choices("shop_sell", offer ? [[`${offer.name} ${offer.payout}G`, { item_instance_id: offer.item_instance_id }]] : []);
     if (!("items" in scene.data)) return { nodes: [sale], bound: ["shop_sell"] }; // a selected product's purchase is templated
+    const listing = (p: Schemas["ShopProduct"]) => `${p.name} ${p.retail_price}G`;
     const products = scene.data.items.filter((p) => p.purchasable);
-    return { nodes: [choices("shop_purchase", products.map((p) => [`${p.name} ${p.retail_price}G`, p.purchase_params])), sale], bound: ["shop_purchase", "shop_sell"] };
+    const batch = scene.data.items.filter((p) => p.batch_purchasable).map((p): [string, string] => [listing(p), p.purchase_params.item_definition_id]);
+    return {
+      nodes: [
+        choices("shop_purchase", products.map((p) => [listing(p), p.purchase_params])),
+        checklist("shop_batch_purchase", batch, (lines) => ({ items: lines.map(({ value, quantity }) => ({ item_definition_id: value, quantity })) }), scene.data.quantity),
+        sale,
+      ],
+      bound: ["shop_purchase", "shop_batch_purchase", "shop_sell"],
+    };
   }
   if (sceneAt(scene, "facility", ["quest"])) {
     // Each waiting lobby is selected by its row, as the original's list offers ＠さんか per party; joining follows on the selected lobby.
@@ -352,17 +399,22 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
   }
   if (sceneAt(scene, "facility", ["depot"])) {
     const { data } = scene;
-    const hands = (["weapon", "armor", "item"] as const).flatMap((hand) => held[hand] ?? []);
     const stored: [string, Record<string, unknown>][] = data.items.map((item) => [named(item.name, item.quantity), { item_id: item.id }]);
     // Held gold is collected before any item, as the original's ＠ひきだす does.
     if (data.pending_remittances.length) stored.unshift([t(language, "play.collect"), {}]);
+    // ＠うる and ＠まとめてうる list each row with its price.
+    const priced = data.items.map((item): [string, string] => [`${named(item.name, item.quantity)}${item.payout === null ? "" : ` ${item.payout}G`}`, item.id]);
+    let count = t(language, "play.depotCount", { count: data.item_count, capacity: data.capacity });
+    if (data.ex_depot > 0) count += ` / ${t(language, "play.depotExpanded", { count: data.ex_depot })}`;
     return {
       nodes: [
-        element("p", t(language, "play.depotCount", { count: data.item_count, capacity: data.capacity })),
-        choices("depot_deposit", hands.map((h) => [named(h.custom_name || h.name, h.quantity), { item_id: h.instance_id }])),
+        element("p", count),
+        choices("depot_deposit", carried(held).map((h) => [named(h.custom_name || h.name, h.quantity), { item_id: h.instance_id }])),
         choices("depot_withdraw", stored),
+        choices("depot_sell", priced.map(([text, item_id]) => [text, { item_id }])),
+        checklist("depot_sell_batch", priced, (lines) => ({ item_ids: lines.map((line) => line.value) })),
       ],
-      bound: ["depot_deposit", "depot_withdraw"],
+      bound: ["depot_deposit", "depot_withdraw", "depot_sell", "depot_sell_batch"],
     };
   }
   return { nodes: [], bound: [] };
@@ -370,7 +422,7 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
 
 type Room = { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][] };
 
-/** Names the scene's listed IDs: quest stages replace つくる's and ＠パーティー's typed stage, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
+/** Names the scene's listed IDs: quest stages replace つくる's and ＠パーティー's typed stage, the carried hands are ＠おくる's choices, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
 function bindChoices(scene: Scene): Room | undefined {
   names = new Map();
   listed = {};
@@ -378,6 +430,12 @@ function bindChoices(scene: Scene): Room | undefined {
     for (const stage of scene.data.stages) names.set(stage.id, stage.name);
     const stage_id = scene.data.stages.map((stage) => stage.id);
     listed = { adventure_start: { stage_id }, party_create: { stage_id } };
+  }
+  // ＠おくる lists the carried hands at the Depot and the auction house; the recipient stays typed.
+  if (sceneAt(scene, "facility", ["depot", "auction"])) {
+    const hands = carried(context!.character.held);
+    for (const h of hands) names.set(h.instance_id, named(h.custom_name || h.name, h.quantity));
+    listed = { depot_send_item: { item_id: hands.map((h) => h.instance_id) } };
   }
   const lobby = sceneAt(scene, "activity", ["party"]) ? scene.data.party : undefined;
   if (lobby) listed = { party_kick: { target_character_id: lobby.actors.filter((a) => a.id !== context!.character.id).map((a) => a.id) } };

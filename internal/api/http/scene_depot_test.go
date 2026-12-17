@@ -120,6 +120,10 @@ func TestDepotSceneOwnedFactsAndReadOnlyNavigation(t *testing.T) {
 			if names := []string{data.Items[0].Name, data.Items[1].Name, data.Items[2].Name}; names[0] != "ヒノキの棒" || names[1] != "薬草の根っこ" || names[2] != "no-such-definition" {
 				t.Fatalf("names: %q", names)
 			}
+			// Each row's payout is what selling it pays (half the unit price per unit); an unknown definition has none.
+			if data.Items[0].Payout == nil || *data.Items[0].Payout != 5 || data.Items[1].Payout == nil || *data.Items[1].Payout != 1000 || data.Items[2].Payout != nil {
+				t.Fatalf("payouts: %v %v %v", data.Items[0].Payout, data.Items[1].Payout, data.Items[2].Payout)
+			}
 			if want := []remittanceResponse{{Amount: 300, Source: "depot_transfer", SenderName: "Ann"}}; !reflect.DeepEqual(data.PendingRemittances, want) {
 				t.Fatalf("held gold: %+v", data.PendingRemittances)
 			}

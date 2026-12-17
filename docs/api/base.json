@@ -15012,6 +15012,18 @@
           "enhancement_level": {
             "type": "integer",
             "minimum": 0
+          },
+          "payout": {
+            "description": "Gold depot_sell pays for the row at observation time, or null when the row cannot be valued.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15019,7 +15031,8 @@
           "definition_id",
           "name",
           "quantity",
-          "enhancement_level"
+          "enhancement_level",
+          "payout"
         ],
         "description": "Owned storage instance facts; quantity is not the number of occupied depot slots."
       },

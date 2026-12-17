@@ -325,6 +325,17 @@ func (s *Service) SellItem(ctx context.Context, characterID string, itemInstance
 	return s.SellItems(ctx, characterID, []string{itemInstanceID})
 }
 
+// SalePayout is the gold a stored stack sells for: half the unit price, per unit (depot.cgi uru).
+func SalePayout(def item.Definition, quantity int) (int, error) {
+	if def.Price < 0 {
+		return 0, ErrInvalidAmount
+	}
+	if quantity <= 0 {
+		return 0, ErrInvalidQuantity
+	}
+	return economy.SafeMultiply(def.Price/2, quantity)
+}
+
 // SellItems sells multiple items from the depot in an atomic batch.
 // Transaction: ExecuteTransaction.
 // Lock Order: characters(2) -> character_depots/depot_items(5).
@@ -362,13 +373,7 @@ func (s *Service) SellItems(ctx context.Context, characterID string, itemInstanc
 					if err != nil {
 						return fmt.Errorf("value depot item %s: %w", existing.DefinitionID, err)
 					}
-					if def.Price < 0 {
-						return ErrInvalidAmount
-					}
-					if existing.Quantity <= 0 {
-						return ErrInvalidQuantity
-					}
-					price, err := economy.SafeMultiply(def.Price/2, existing.Quantity)
+					price, err := SalePayout(def, existing.Quantity)
 					if err != nil {
 						return err
 					}

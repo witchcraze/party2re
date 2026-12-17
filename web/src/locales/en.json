@@ -255,5 +255,13 @@
   "play.refresh": "Auto refresh",
   "play.refreshOff": "Off",
   "play.seconds": "{seconds}s",
-  "play.refreshIn": "Refresh in {seconds}s."
+  "play.refreshIn": "Refresh in {seconds}s.",
+  "play.depotExpanded": "Expanded {count} times",
+  "play.quantityOf": "Quantity of {item}",
+  "action.depot_sell": "Sell",
+  "action.depot_sell_batch": "Sell several",
+  "action.depot_send_item": "Send",
+  "action.shop_batch_purchase": "Buy several",
+  "param.item_id": "Item",
+  "param.recipient_character_id": "To"
 }

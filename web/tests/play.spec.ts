@@ -360,15 +360,20 @@ test.describe("Shops and Depot", () => {
   const sell = offer("shop_sell", "店にアイテム売却", { ...shopType, item_instance_id: { type: "string" } }, ["shop_type", "item_instance_id"], { shop_type: "weapon" });
   const deposit = offer("depot_deposit", "預かり所にアイテムを預ける", { item_id: { type: "string" } }, ["item_id"]);
   const withdraw = offer("depot_withdraw", "預かり所からアイテムを引き出す", { item_id: { type: "string" } });
+  const sellStored = offer("depot_sell", "預かり所のアイテムを売る", { item_id: { type: "string" } }, ["item_id"]);
+  const sellBatch = offer("depot_sell_batch", "預かり所のアイテムをまとめて売る", { item_ids: { type: "array", items: { type: "string" } } }, ["item_ids"]);
+  const send = offer("depot_send_item", "相手の預かり所へアイテムを送る", { item_id: { type: "string" }, recipient_character_id: { type: "string" } }, ["item_id", "recipient_character_id"]);
+  const lines = { type: "array", minItems: 1, items: { type: "object", properties: { item_definition_id: { type: "string" }, quantity: { type: "integer" } } } };
+  const buyBatch = offer("shop_batch_purchase", "まとめてかう", { ...shopType, items: lines }, ["shop_type", "items"], { shop_type: "weapon" });
   const club = { instance_id: "w-1", definition_id: "weapon-02", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 };
   const herb = { instance_id: "i-1", definition_id: "item-001", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 3 };
 
-  function product(id: string, name: string, price: number, purchasable = true): Schemas["ShopProduct"] {
+  function product(id: string, name: string, price: number, purchasable = true, batch_purchasable = purchasable): Schemas["ShopProduct"] {
     const params = { item_definition_id: id };
-    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable: purchasable };
+    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable };
   }
 
-  function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120): Context {
+  function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120, more: Action[] = []): Context {
     const data: Schemas["ShopCatalogSceneData"] = {
       parent: "town",
       title: "武器屋",
@@ -382,16 +387,16 @@ test.describe("Shops and Depot", () => {
     return town({
       character: { gold, held: { weapon: null, armor: null, item: null, ...held } },
       scene: { location_id: "shop_weapon", kind: "facility", title: "武器屋", data },
-      available_actions: [purchase, sell, back],
+      available_actions: [purchase, sell, ...more, back],
     });
   }
 
-  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = []): Context {
+  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; actions?: Action[] } = {}): Context {
     const data: Schemas["DepotSceneData"] = {
       parent: "town",
       character_id: "char-1",
       capacity: 5,
-      ex_depot: 0,
+      ex_depot: more.ex_depot ?? 0,
       item_count: items.length,
       items,
       page: { mode: "offset", offset: 0, limit: 20, next: null },
@@ -401,7 +406,7 @@ test.describe("Shops and Depot", () => {
     return town({
       character: { held: { weapon: null, armor: null, item: null, ...held } },
       scene: { location_id: "depot", kind: "facility", title: "預かり所", data },
-      available_actions: [deposit, withdraw, back],
+      available_actions: [deposit, withdraw, ...(more.actions ?? []), back],
     });
   }
 
@@ -453,7 +458,7 @@ test.describe("Shops and Depot", () => {
   });
 
   test("a carried item is stored and retrieved by its ID", async ({ page }) => {
-    const stored = { id: "w-1", definition_id: "weapon-02", name: "こんぼう", quantity: 1, enhancement_level: 0 };
+    const stored = { id: "w-1", definition_id: "weapon-02", name: "こんぼう", quantity: 1, enhancement_level: 0, payout: 25 };
     const calls = await play(page, depot([], { weapon: club, item: herb }), {
       [actionKey]: [reply("depot_deposit", depot([stored], { item: herb })), reply("depot_withdraw", depot([], { weapon: club, item: herb }))],
     });
@@ -474,7 +479,7 @@ test.describe("Shops and Depot", () => {
   });
 
   test("a full Depot keeps the rejection, and held gold is collected without an item", async ({ page }) => {
-    const full = depot([1, 2, 3, 4, 5].map((n) => ({ id: `s-${n}`, definition_id: "item-001", name: "やくそう", quantity: 1, enhancement_level: 0 })), { weapon: club }, [{ amount: 300, source: "depot_transfer", sender_name: "Ann" }]);
+    const full = depot([1, 2, 3, 4, 5].map((n) => ({ id: `s-${n}`, definition_id: "item-001", name: "やくそう", quantity: 1, enhancement_level: 0, payout: 4 })), { weapon: club }, [{ amount: 300, source: "depot_transfer", sender_name: "Ann" }]);
     const calls = await play(page, full, { [actionKey]: [reply("depot_deposit", full, 400, "DEPOT_FULL"), reply("depot_withdraw", full)] });
     await page.getByRole("group", { name: "Deposit" }).getByRole("button", { name: "こんぼう" }).click();
     await expect(page.locator("#play-status")).toHaveText("The Depot is full.");
@@ -484,6 +489,95 @@ test.describe("Shops and Depot", () => {
     expect(commands(calls)).toEqual([
       { action: "depot_deposit", params: { item_id: "w-1" } },
       { action: "depot_withdraw", params: {} },
+    ]);
+  });
+
+  test("stored rows are sold one at a time or together, with their payouts", async ({ page }) => {
+    const rows = [
+      { id: "s-1", definition_id: "weapon-02", name: "こんぼう", quantity: 1, enhancement_level: 0, payout: 25 },
+      { id: "s-2", definition_id: "item-001", name: "やくそう", quantity: 3, enhancement_level: 0, payout: 12 },
+      { id: "s-3", definition_id: "lost", name: "lost", quantity: 1, enhancement_level: 0, payout: null },
+    ];
+    const actions = [sellStored, sellBatch];
+    const after = depot([rows[2]!], {}, [], { actions });
+    const calls = await play(page, depot(rows, {}, [], { actions }), { [actionKey]: [reply("depot_sell", depot(rows.slice(1), {}, [], { actions })), reply("depot_sell_batch", after)] });
+    const one = page.getByRole("group", { name: "Sell", exact: true });
+    await expect(one.getByRole("button")).toHaveText(["こんぼう 25G", "やくそう ×3 12G", "lost"]); // a row without a value is listed by name alone
+    await one.getByRole("button", { name: "こんぼう 25G" }).click();
+    await expect(page.locator("#actions p")).toHaveText("Stored: 2 / 5");
+
+    const batch = page.getByRole("group", { name: "Sell several" });
+    await expect(batch.getByRole("checkbox")).toHaveCount(2);
+    await page.getByRole("button", { name: "Sell several" }).click(); // nothing checked sends nothing
+    await batch.getByLabel("やくそう ×3 12G").check();
+    await batch.getByLabel("lost").check();
+    await page.getByRole("button", { name: "Sell several" }).click();
+    await expect(page.locator("#actions p")).toHaveText("Stored: 1 / 5");
+    expect(commands(calls)).toEqual([
+      { action: "depot_sell", params: { item_id: "s-1" } },
+      { action: "depot_sell_batch", params: { item_ids: ["s-2", "s-3"] } },
+    ]);
+  });
+
+  test("an empty Depot lists nothing to sell and a rejected batch is not resent", async ({ page }) => {
+    const actions = [sellStored, sellBatch];
+    const row = { id: "s-1", definition_id: "weapon-02", name: "こんぼう", quantity: 1, enhancement_level: 0, payout: 25 };
+    const calls = await play(page, depot([row], {}, [], { actions }), {
+      [actionKey]: [reply("depot_sell_batch", null, 404, "DEPOT_ITEM_NOT_FOUND")],
+      [contextKey]: [{ status: 200, json: depot([], {}, [], { actions }) }],
+    });
+    await page.getByRole("group", { name: "Sell several" }).getByLabel("こんぼう 25G").check();
+    await page.getByRole("button", { name: "Sell several" }).click();
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5");
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(page.getByRole("group", { name: "Sell", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "Sell several" })).toHaveCount(0);
+    expect(commands(calls)).toHaveLength(1);
+    expect(count(calls, contextKey)).toBe(1);
+  });
+
+  test("a carried item is sent to a typed recipient, and the header counts expansions", async ({ page }) => {
+    const before = depot([], { weapon: club, item: herb }, [], { ex_depot: 2, actions: [send] });
+    const calls = await play(page, before, { [actionKey]: [reply("depot_send_item", depot([], { item: herb }, [], { actions: [send] }))] });
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5 / Expanded 2 times");
+    const form = page.locator("form.action", { has: page.getByRole("button", { name: "Send" }) });
+    await expect(form.getByLabel("Item").locator("option")).toHaveText(["こんぼう", "やくそう ×3"]);
+    await form.getByLabel("Item").selectOption({ label: "やくそう ×3" });
+    await form.getByLabel("To").fill("char-2");
+    await form.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5"); // no expansion, no count
+    await expect(form.getByLabel("Item").locator("option")).toHaveText(["やくそう ×3"]);
+    expect(commands(calls)).toEqual([{ action: "depot_send_item", params: { item_id: "i-1", recipient_character_id: "char-2" } }]);
+  });
+
+  test("with empty hands there is nothing to send", async ({ page }) => {
+    await play(page, depot([], {}, [], { actions: [send] }));
+    await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0);
+    await expect(page.locator("#actions input")).toHaveCount(0);
+  });
+
+  test("batch-listed products are bought together, each in its own quantity", async ({ page }) => {
+    const catalog = [product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100), product("weapon-04", "てつのやり", 80, true, false)];
+    const calls = await play(page, shop(catalog, {}, 500, [buyBatch]), { [actionKey]: [reply("shop_batch_purchase", shop(catalog, {}, 300, [buyBatch]))] });
+    const batch = page.getByRole("group", { name: "Buy several" });
+    await expect(batch.getByRole("checkbox")).toHaveCount(2); // a product the batch listing filters out is not offered
+    await expect(batch.getByLabel("Quantity of こんぼう 50G")).toBeDisabled();
+    await batch.getByRole("checkbox", { name: "こんぼう 50G" }).check();
+    await batch.getByLabel("Quantity of こんぼう 50G").fill("2");
+    await batch.getByRole("checkbox", { name: "どうのつるぎ 100G" }).check();
+    await page.getByRole("button", { name: "Buy several" }).click();
+    await expect(page.locator("#status-list dd").nth(3)).toHaveText("300G");
+    expect(commands(calls)).toEqual([
+      {
+        action: "shop_batch_purchase",
+        params: {
+          items: [
+            { item_definition_id: "weapon-02", quantity: 2 },
+            { item_definition_id: "weapon-03", quantity: 1 },
+          ],
+          shop_type: "weapon",
+        },
+      },
     ]);
   });
 });
