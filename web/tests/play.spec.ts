@@ -371,9 +371,9 @@ test.describe("Shops and Depot", () => {
   const club = { instance_id: "w-1", definition_id: "weapon-02", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 };
   const herb = { instance_id: "i-1", definition_id: "item-001", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 3 };
 
-  function product(id: string, name: string, price: number, purchasable = true, batch_purchasable = purchasable): Schemas["ShopProduct"] {
+  function product(id: string, name: string, price: number, purchasable = true, batch_purchasable = purchasable, power?: number, weight?: number): Schemas["ShopProduct"] {
     const params = { item_definition_id: id };
-    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable };
+    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable, power, weight };
   }
 
   function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120, more: Action[] = []): Context {
@@ -422,11 +422,11 @@ test.describe("Shops and Depot", () => {
   const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
 
   test("a listed product is bought into the empty hand and the shop then offers to buy it back", async ({ page }) => {
-    const before = shop([product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100, false)]);
+    const before = shop([product("weapon-02", "こんぼう", 50, true, true, 8, 6), product("weapon-03", "どうのつるぎ", 100, false)]);
     const after = shop([product("weapon-02", "こんぼう", 50)], { weapon: club }, 70);
     const calls = await play(page, before, { [actionKey]: [reply("shop_purchase", after), reply("shop_sell", before)] });
     await expect(page.locator("#scene-title")).toHaveText("Weapon Shop");
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G"]); // a helper-requested product is not listed
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]); // a helper-requested product is not listed
     await expect(page.getByRole("group", { name: "Sell" })).toHaveCount(0); // nothing in the shop's hand
     await expect(page.locator("#actions input")).toHaveCount(0);
 
@@ -450,7 +450,7 @@ test.describe("Shops and Depot", () => {
     });
     await page.getByRole("button", { name: "こんぼう 50G" }).click();
     await expect(page.locator("#play-status")).toHaveText("That item is not sold here.");
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["てつのやり 80G"]);
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["てつのやり 80G Strength 0 Weight 0"]); // an omitted value is 0
     // A rejection whose refresh failed is read by GET; the failed read keeps the rejection and the last scene.
     await page.getByRole("button", { name: "てつのやり 80G" }).click();
     await expect(page.locator("#play-status")).toContainText("You do not have enough gold.");
@@ -919,7 +919,12 @@ test.describe("Rooms", () => {
   const room = { type: "string" };
   const challenge = offer("challenge_create", "チャレンジをつくる", { name: { type: "string" }, stage_id: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] } }, ["name", "stage_id", "speed"]);
   const dungeon = offer("dungeon_create", "ダンジョンをつくる", { name: { type: "string" }, stage_id: { type: "string" }, speed: { type: "integer", enum: [3, 18, 25] }, max_members: { type: "integer", default: 4 } }, ["name", "stage_id", "speed", "max_members"]);
-  const arena = offer("pvp_create", "闘技場をつくる", { name: { type: "string" }, bet: { type: "integer", minimum: 10 }, stage: { type: "integer", minimum: 0, maximum: 27 } }, ["name", "bet"]);
+  const arena = offer(
+    "pvp_create",
+    "闘技場をつくる",
+    { name: { type: "string" }, bet: { type: "integer", minimum: 10, default: 10 }, stage: { type: "integer", minimum: 0, maximum: 27 }, max_members: { type: "integer", minimum: 2, maximum: 8, default: 8 }, target_wins: { type: "integer", minimum: 1, maximum: 3, default: 1 } },
+    ["name", "bet"],
+  );
   const pvpJoin = offer("pvp_join", "闘技場にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const gvgJoin = offer("gvg_join", "ギルド戦にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
   const spectate = offer("run_spectate", "けんがく", { room_id: room, password: { type: "string" } }, ["room_id"]);
@@ -945,7 +950,16 @@ test.describe("Rooms", () => {
   const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, select_params: { target_kind: "party", target_id: "party-5" } };
   const rooms = quest({ parties: [openParty, fullParty, privateParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
 
-  test("each creation form selects from its own listed stages", async ({ page }) => {
+  test("a name input is labelled by its form, generically outside the quest and guild forms", async ({ page }) => {
+    const named = (action: string) => offer(action, action, { name: { type: "string" } }, ["name"]);
+    await play(page, quest({}, [named("guild_create"), named("casino_room_create"), named("name_change")]));
+    const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
+    await expect(form("guild_create").locator("label")).toHaveText("Guild name");
+    await expect(form("casino_room_create").locator("label")).toHaveText("Room name");
+    await expect(form("name_change").locator("label")).toHaveText("Name");
+  });
+
+  test("each creation form selects from its own listed stages under the original's field names and defaults", async ({ page }) => {
     const list = quest({ stages: [{ id: "0", name: "はじまりの森" }], challenge_stages: [{ id: "0", name: "最弱逆襲" }, { id: "1", name: "怒羊牧場" }], dungeon_stages: [{ id: "0", name: "地下迷宮" }], match_stages: [{ stage: 0, name: "草原" }, { stage: 3, name: "火山" }] }, [challenge, dungeon, arena]);
     const calls = await play(page, list, { [actionKey]: ok("pvp_create", list) });
     const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
@@ -954,11 +968,17 @@ test.describe("Rooms", () => {
     await expect(form("Open an arena").locator("select[name=stage] option")).toHaveText(["草原", "火山"]); // the original's select has no blank
     await expect(page.locator("#actions input[name=stage_id], #actions input[name=stage]")).toHaveCount(0);
 
-    await form("Open an arena").getByLabel("Party name").fill("とうぎ");
-    await form("Open an arena").getByLabel("Arena").selectOption({ label: "火山" });
-    await form("Open an arena").getByLabel("Bet").fill("100");
+    await expect(form("Open a challenge").getByLabel("Challenge name")).toBeVisible();
+    await expect(form("Open a dungeon party").getByLabel("Party name")).toBeVisible();
+    await expect(form("Open a dungeon party").getByLabel("Members")).toHaveValue("4");
+    await expect(form("Open an arena").getByLabel("Bet")).toHaveValue("10");
+    await expect(form("Open an arena").getByLabel("Members")).toHaveValue("8");
+    await expect(form("Open an arena").getByLabel("Wins needed")).toHaveValue("1");
+
+    await form("Open an arena").getByLabel("Arena name").fill("とうぎ");
+    await form("Open an arena").locator("select[name=stage]").selectOption({ label: "火山" });
     await page.getByRole("button", { name: "Open an arena" }).click();
-    await expect.poll(() => commands(calls)).toEqual([{ action: "pvp_create", params: { name: "とうぎ", stage: 3, bet: 100 } }]);
+    await expect.poll(() => commands(calls)).toEqual([{ action: "pvp_create", params: { name: "とうぎ", stage: 3, bet: 10, max_members: 8, target_wins: 1 } }]);
   });
 
   test("listed rooms are joined or watched by their rows, a locked room with its password", async ({ page }) => {
@@ -1021,4 +1041,30 @@ test.describe("Rooms", () => {
       await expect.poll(() => commands(calls)).toEqual([{ action: kick.action, params: { room_id: "room-1", target_character_id: "char-2" } }]);
     });
   }
+});
+
+test.describe("Town district", () => {
+  test.use({ locale: "en-US" });
+
+  test("＠たてる and ＠みせ choose a listed house style and keep the templated town", async ({ page }) => {
+    const style = { house_style: { type: "string" }, town_id: { type: "string" } };
+    const build = offer("house_build", "たてる", style, ["house_style", "town_id"], { town_id: "town1" });
+    const store = offer("store_build", "みせ", style, ["house_style", "town_id"], { town_id: "town1" });
+    const terms = { price: 500, cycle_days: 5 };
+    const district = town({
+      scene: {
+        location_id: "town1",
+        kind: "facility",
+        title: "メケメケ村",
+        data: { parent: "town", houses: [], stores: [], town: { id: "town1", name: "メケメケ村", max_houses: 10, house_styles: ["001", "002"], ...terms }, store_terms: { max_stores: 5, house_styles: ["003"], ...terms } },
+      },
+      available_actions: [build, store],
+    });
+    const calls = await play(page, district, { [actionKey]: { status: 200, json: { success: true, action: "house_build", result: {}, context: district } } });
+    await expect(page.locator("#actions input")).toHaveCount(0);
+    await expect(page.getByRole("group", { name: "たてる" }).getByRole("button")).toHaveText(["001", "002"]);
+    await expect(page.getByRole("group", { name: "みせ" }).getByRole("button")).toHaveText(["003"]);
+    await page.getByRole("group", { name: "たてる" }).getByRole("button", { name: "002" }).click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
+  });
 });

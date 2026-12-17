@@ -12,6 +12,16 @@ type Options = Map<string, string>; // a listed value → its display name
 type Notice = { key: string; fallback?: string };
 type Receipt = Schemas["RunReceipt"];
 
+// Every command input and word-valued choice has a dictionary label (en is held to ja's keys), so the
+// type check fails before a raw schema name reaches a form. command_id is minted; run_id and version are templated.
+type InputNames<P> = P extends unknown ? (string extends keyof P ? never : Exclude<keyof P, "command_id" | "run_id" | "version"> & string) : never;
+type ChoiceKeys<P> = P extends unknown
+  ? { [K in InputNames<P>]: NonNullable<P[K]> extends infer V ? (V extends string ? (string extends V ? never : `${K}.${V}`) : never) : never }[InputNames<P>]
+  : never;
+type ActionInputs = NonNullable<Schemas["GatewayActionParams"][keyof Schemas["GatewayActionParams"]]>;
+type Labelled<K extends MessageKey> = K;
+export type InputLabels = Labelled<`param.${InputNames<ActionInputs>}` | ChoiceKeys<ActionInputs>>;
+
 // GET-only retries for work past its deadline; afterwards the manual Reload remains.
 // The original's 更新 choices in seconds; 0 is なし, its default.
 const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
@@ -26,6 +36,8 @@ let context: Context | undefined;
 let receivedAt = 0; // when context arrived; countdowns run from here
 let epoch = 0; // bumped on close, so a response for a left view changes nothing
 let busy = false;
+let held = false; // the account is signing out; background reads wait
+let missed = false; // a deadline read came due while held
 let notice: Notice[] = [];
 let overdueAttempt = 0;
 let refreshEvery = 0; // the chosen 更新 interval in seconds
@@ -64,7 +76,11 @@ function schedule(): void {
   if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
   if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
   else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
-  if (delays.length) poll = setTimeout(() => void (busy || reload()), Math.min(...delays) * 1000);
+  if (delays.length)
+    poll = setTimeout(() => {
+      if (held) missed = true;
+      else if (!busy) void reload();
+    }, Math.min(...delays) * 1000);
 }
 
 /** Runs one request for the open view; undefined means the view closed or the session ended. */
@@ -127,7 +143,7 @@ export function openPlay(id: string, initial: Context): void {
   characterId = id;
   accept(initial);
   tick = setInterval(() => {
-    if (refreshEvery > 0 && !busy && Date.now() >= refreshAt) {
+    if (refreshEvery > 0 && !busy && !held && Date.now() >= refreshAt) {
       refreshAt = Date.now() + refreshEvery * 1000; // a failed read also waits a full interval
       void reload();
     }
@@ -135,12 +151,22 @@ export function openPlay(id: string, initial: Context): void {
   }, 1000);
 }
 
+/** Holds background reads while a logout is pending; a failed logout resumes them. */
+export function holdPlay(hold: boolean): void {
+  held = hold;
+  // A failed logout returns to the same play view, which does not reschedule, so a read missed meanwhile runs now.
+  if (!hold && missed && !busy && context) {
+    missed = false;
+    void reload();
+  }
+}
+
 export function closePlay(): void {
   epoch++;
   clearTimeout(poll);
   clearInterval(tick);
   characterId = context = drawn = receipt = invited = undefined;
-  busy = false;
+  busy = held = missed = false;
   notice = [];
   overdueAttempt = 0;
   refreshEvery = 0;
@@ -236,7 +262,7 @@ function button(text: string, onClick?: () => void): HTMLButtonElement {
   return node;
 }
 
-function input(name: string, property: Property, required: boolean): HTMLElement | undefined {
+function input(action: string, name: string, property: Property, required: boolean): HTMLElement | undefined {
   let field: HTMLInputElement | HTMLSelectElement;
   if (property.enum) {
     field = element("select");
@@ -262,7 +288,8 @@ function input(name: string, property: Property, required: boolean): HTMLElement
   field.name = name;
   field.required = required && property.type !== "boolean";
   const label = element("label");
-  label.append(element("span", translate(language, `param.${name}`, name)), field);
+  // A form may name a shared input its own way, as the original's ＠チャレンジ and ＠闘技場 forms do.
+  label.append(element("span", translate(language, `param.${action}.${name}`, translate(language, `param.${name}`, name))), field);
   return label;
 }
 
@@ -310,7 +337,7 @@ function control(action: Action): HTMLElement | undefined {
     group.append(...only.enum.map((value) => button(valueLabel(free[0]!, only, value), () => submit({ [free[0]!]: value }))));
     return group;
   }
-  const fields = free.map((name) => input(name, properties[name]!, required.has(name)));
+  const fields = free.map((name) => input(action.action, name, properties[name]!, required.has(name)));
   // A required input the browser cannot render is left to the feature's own view.
   if (fields.some((field, i) => !field && required.has(free[i]!))) return undefined;
   const form = element("form");
@@ -324,6 +351,7 @@ function control(action: Action): HTMLElement | undefined {
 }
 
 const shops = ["shop_weapon", "shop_armor", "shop_item", "shop_accessory"] as const;
+const towns = ["town1", "town2", "town3", "town4"] as const;
 const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
 const carried = (held: Context["character"]["held"]) => (["weapon", "armor", "item"] as const).flatMap((hand) => held[hand] ?? []);
 
@@ -406,7 +434,9 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     const offer = scene.data.sale_offer;
     const sale = choices("shop_sell", offer ? [[`${offer.name} ${offer.payout}G`, { item_instance_id: offer.item_instance_id }]] : []);
     if (!("items" in scene.data)) return { nodes: [sale], bound: ["shop_sell"] }; // a selected product's purchase is templated
-    const listing = (p: Schemas["ShopProduct"]) => `${p.name} ${p.retail_price}G`;
+    // The weapon and armor shops' tables add 強さ and 重さ (weapon.cgi:81, armor.cgi:79); an omitted value is 0.
+    const gear = scene.data.shop_type === "weapon" || scene.data.shop_type === "armor";
+    const listing = (p: Schemas["ShopProduct"]) => `${p.name} ${p.retail_price}G` + (gear ? ` ${t(language, "play.gear", { power: p.power ?? 0, weight: p.weight ?? 0 })}` : "");
     const products = scene.data.items.filter((p) => p.purchasable);
     const batch = scene.data.items.filter((p) => p.batch_purchasable).map((p): [string, string] => [listing(p), p.purchase_params.item_definition_id]);
     return {
@@ -486,7 +516,7 @@ type Room = { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][]
 const options = <T>(rows: T[], value: (row: T) => string | number, label: (row: T) => string): Options => new Map(rows.map((row) => [String(value(row)), label(row)]));
 const byName = (stages: { id: string; name: string }[]) => options(stages, (s) => s.id, (s) => s.name);
 
-/** Binds the scene's listed values: each quest form's stages replace its typed stage, the carried hands are ＠おくる's choices, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
+/** Binds the scene's listed values: each quest form's stages replace its typed stage, the carried hands are ＠おくる's choices, a town's house styles are ＠たてる and ＠みせ's choices, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
 function bindChoices(scene: Scene): Room | undefined {
   names = new Map();
   listed = {};
@@ -508,6 +538,11 @@ function bindChoices(scene: Scene): Room | undefined {
   // ＠おくる lists the carried hands at the Depot and the auction house; the recipient stays typed.
   if (sceneAt(scene, "facility", ["depot", "auction"])) {
     listed = { depot_send_item: { item_id: options(carried(context!.character.held), (h) => h.instance_id, (h) => named(h.custom_name || h.name, h.quantity)) } };
+  }
+  // ＠たてる and ＠みせ choose among the town's listed house styles (_town.cgi:46–80).
+  if (sceneAt(scene, "facility", towns)) {
+    const style = (styles: string[]) => ({ house_style: options(styles, (s) => s, (s) => s) });
+    listed = { house_build: style(scene.data.town.house_styles), store_build: style(scene.data.store_terms.house_styles) };
   }
   const lobby = sceneAt(scene, "activity", ["party", "pvp", "gvg"]) ? (scene.data.party ?? scene.data.pvp ?? scene.data.gvg) : undefined;
   if (lobby) {

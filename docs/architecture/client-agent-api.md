@@ -6,7 +6,8 @@ The browser and agents use the same Gateway. The server embeds the static TypeSc
 client from [`web/`](../../web/package.json) and serves it same-origin at `/`. Its types
 and HTTP bindings are generated from [OpenAPI](../api/openapi.json) at build time, never
 copied. Use Japanese and English dictionaries for controls,
-error codes and known IDs. Start with the browser locale and allow switching.
+error codes and known IDs; the [type check](../../web/src/play.ts) requires a label for every
+command input and word-valued choice. Start with the browser locale and allow switching.
 Keep player text verbatim and fall back to source labels for untranslated content.
 
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)

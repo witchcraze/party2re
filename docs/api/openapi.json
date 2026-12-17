@@ -2940,6 +2940,7 @@
                       "type": "boolean"
                     },
                     "max_members": {
+                      "default": 4,
                       "maximum": 4,
                       "minimum": 1,
                       "type": "integer"
@@ -4393,11 +4394,13 @@
                       "type": "boolean"
                     },
                     "bet": {
+                      "default": 10,
                       "description": "Gold every member pays into the prize pool.",
                       "minimum": 10,
                       "type": "integer"
                     },
                     "max_members": {
+                      "default": 8,
                       "maximum": 8,
                       "minimum": 2,
                       "type": "integer"
@@ -4444,6 +4447,7 @@
                       "type": "integer"
                     },
                     "target_wins": {
+                      "default": 1,
                       "description": "Round wins needed to take the match.",
                       "maximum": 3,
                       "minimum": 1,
@@ -4921,6 +4925,7 @@
                       "type": "boolean"
                     },
                     "max_members": {
+                      "default": 8,
                       "maximum": 8,
                       "minimum": 2,
                       "type": "integer"
@@ -4967,6 +4972,7 @@
                       "type": "integer"
                     },
                     "target_wins": {
+                      "default": 1,
                       "description": "Round wins needed to take the match.",
                       "maximum": 3,
                       "minimum": 1,
