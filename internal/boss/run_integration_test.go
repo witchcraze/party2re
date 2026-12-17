@@ -598,6 +598,98 @@ func TestSealingRoomDejonRemovesFallenPlayers(t *testing.T) {
 	}
 }
 
+func TestSealingRoomDejonBanishesFallenNPCs(t *testing.T) {
+	// The NPC draws its last choice, デジョン, from こうげき and デジョン.
+	f := newSealFixture(t, fixedRNG{v: 0.99},
+		boss.BossMonster{Name: "王", HP: 900000, Defense: 900000, Attack: 1, Agility: 1},
+		boss.BossMonster{Name: "従者", HP: 1, Attack: 1, Agility: 1})
+	runID := f.open(t)
+	a, b := f.hero(t), f.hero(t)
+	f.join(t, a, runID)
+	f.join(t, b, runID)
+	leader := f.room(t).Leader
+	minion := f.room(t).Enemies[1]
+	f.editRun(t, runID, func(r *boss.Run) {
+		r.Actor(minion).HP = 0
+		r.Actor(a.ID).HP = 0
+		r.Battle.Actors = append(r.Battle.Actors,
+			corebattle.LifetimeActor{
+				Participant:    corebattle.Participant{ID: "summoned-1", Name: "援護者", TeamID: r.Actor(b.ID).TeamID, HP: 0, MaxHP: 100, Gear: &corebattle.BattleGearStats{}},
+				RosterIdentity: "calling-59", Tension: 1,
+			},
+			corebattle.LifetimeActor{
+				Participant: corebattle.Participant{ID: "summoned-2", Name: "召喚獣", TeamID: r.Actor(leader).TeamID, HP: 0, MaxHP: 100, Gear: &corebattle.BattleGearStats{}},
+				NPC:         true, RosterIdentity: "calling-60", Tension: 1,
+			},
+		)
+	})
+	if _, err := f.command(b, runID, "attack", leader); err != nil {
+		t.Fatal(err)
+	}
+	r := f.room(t)
+	if r.Actor(minion) != nil || r.Actor(a.ID) != nil || r.Actor("summoned-1") != nil || r.Actor("summoned-2") != nil {
+		t.Fatalf("fallen actors not removed after dejon: actors=%+v", r.Battle.Actors)
+	}
+	if !slices.Equal(r.Roster, []string{b.ID}) || !slices.Equal(r.Enemies, []string{leader}) {
+		t.Fatalf("dejon: roster=%v enemies=%v, want [%s] / [%s]", r.Roster, r.Enemies, b.ID, leader)
+	}
+	if _, hasHelper := r.Recipients["summoned-1"]; hasHelper {
+		t.Fatalf("player helper unexpectedly added to recipients: %+v", r.Recipients["summoned-1"])
+	}
+	if _, hasNPCHelper := r.Recipients["summoned-2"]; hasNPCHelper {
+		t.Fatalf("NPC helper unexpectedly added to recipients: %+v", r.Recipients["summoned-2"])
+	}
+	if _, hasMinion := r.Recipients[minion]; hasMinion {
+		t.Fatalf("enemy unexpectedly added to recipients: %+v", r.Recipients[minion])
+	}
+	if r.Recipients[a.ID].Disposition != runhost.DispositionRemoved {
+		t.Fatalf("banished player disposition = %q, want %q", r.Recipients[a.ID].Disposition, runhost.DispositionRemoved)
+	}
+	if got := f.character(t, a.ID).Tired; got != a.Tired+50 {
+		t.Fatalf("banished player tired = %d, want %d", got, a.Tired+50)
+	}
+	if got := f.character(t, b.ID).Tired; got != b.Tired+20 {
+		t.Fatalf("surviving player tired = %d, want %d", got, b.Tired+20)
+	}
+	wantOp := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "空間追放"}}
+	wantNarration := []runhost.LoggedNarration{
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: "従者", NPC: true}},
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: a.Name}},
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: "援護者"}},
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: "召喚獣", NPC: true}},
+	}
+	if len(r.Log) == 0 {
+		t.Fatal("dejon: empty battle log")
+	}
+	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp || !reflect.DeepEqual(npc.Narration, wantNarration) {
+		t.Fatalf("dejon NPC log row = %+v (op=%+v narration=%+v), want speaker=%q name=%q op=%+v narration=%+v", npc, npc.Operation, npc.Narration, placelog.SpeakerNPC, "王", wantOp, wantNarration)
+	}
+
+	// Second phase: NPC-only banishment with zero fallen players.
+	f.editRun(t, runID, func(r *boss.Run) {
+		r.Battle.Actors = append(r.Battle.Actors, corebattle.LifetimeActor{
+			Participant: corebattle.Participant{ID: "summoned-3", Name: "身代わり", TeamID: r.Actor(b.ID).TeamID, HP: 0, MaxHP: 100, Gear: &corebattle.BattleGearStats{}},
+			NPC:         true, RosterIdentity: "dummy", Tension: 1,
+		})
+	})
+	if _, err := f.command(b, runID, "attack", leader); err != nil {
+		t.Fatal(err)
+	}
+	r = f.room(t)
+	if r.Actor("summoned-3") != nil || !slices.Equal(r.Roster, []string{b.ID}) {
+		t.Fatalf("NPC-only dejon: actor=%+v roster=%v", r.Actor("summoned-3"), r.Roster)
+	}
+	if got := f.character(t, b.ID).Tired; got != b.Tired+20 {
+		t.Fatalf("surviving player tired after NPC-only dejon = %d, want %d", got, b.Tired+20)
+	}
+	wantNPCOnlyNarration := []runhost.LoggedNarration{
+		{Kind: corebattle.NarrateBanished, Target: &runhost.LoggedName{Name: "身代わり", NPC: true}},
+	}
+	if npc := r.Log[len(r.Log)-1]; npc.SpeakerKind != placelog.SpeakerNPC || npc.Name != "王" || npc.Operation == nil || *npc.Operation != wantOp || !reflect.DeepEqual(npc.Narration, wantNPCOnlyNarration) {
+		t.Fatalf("NPC-only dejon log row = %+v (op=%+v narration=%+v), want narration=%+v", npc, npc.Operation, npc.Narration, wantNPCOnlyNarration)
+	}
+}
+
 // ＠ふういん reads the Chapel blessing set through runhost.Common:
 // the treasure blessing adds a chest on a 1/5 roll (_npc_action.cgi:501).
 func TestSealingRoomTreasureBlessing(t *testing.T) {
