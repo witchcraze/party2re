@@ -26,7 +26,7 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
 			case "missing-reset":
-				c.EquipmentReset = nil
+				c.Defeat = nil
 			case "fallen-reset":
 				s.Actors[2].Gear = nil
 			case "item110":
@@ -43,8 +43,8 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 			case "symbolic-conversion":
 				s.Actors[0].Extended, c.Command = corebattle.ExtendedMagicSword, "attack"
 			}
-			c.Arguments = []string{"enemy", "tail"}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), c.Arguments...)}
+			args := []string{"enemy", "tail"}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
@@ -58,14 +58,11 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
-			if err := s.ApplyNPCJob97(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
 			after, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual([]string(c.Arguments), []string(contextBefore.Arguments)) || !reflect.DeepEqual(f.Arguments, []string(contextBefore.Arguments)) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.AdditionalEffect || c.Cursor != contextBefore.Cursor || gear != s.Actors[0].Gear || c.EquipmentReset != nil && c.EquipmentReset.Cursor != (corebattle.TargetCursor{}) {
+			if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, args) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.AdditionalEffect || c.Cursor != contextBefore.Cursor || gear != s.Actors[0].Gear || c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{}) {
 				t.Fatal(s, c, f)
 			}
 		})
@@ -74,7 +71,7 @@ func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
 
 func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	s, c, d := npc97Fixture()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[97].Variants[0]) != 11 {
 		t.Fatal(d)
 	}
@@ -95,12 +92,13 @@ func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 		t.Fatal(err, s)
 	}
 	s, c, d = npc97Fixture()
-	c.EquipmentReset = nil
-	f = corebattle.CallbackContext{TargetContext: c.TargetContext}
+	c.Defeat = nil
+	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: nil}
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	c.EquipmentReset = &corebattle.EquipmentResetContext{}
+	c.Defeat = &corebattle.DefeatContext{}
+	f.Defeat = c.Defeat
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-6"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 1 {
 		t.Fatal(err, s)
 	}
@@ -108,7 +106,10 @@ func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	for pos := range 11 {
 		s, c, d := npc97Fixture()
 		s.Actors[1].TeamID = "party"
-		c.PartyIDs, c.EnemyIDs, c.Defeat = append(c.PartyIDs, "enemy"), nil, nil
+		c.PartyIDs, c.EnemyIDs = append(c.PartyIDs, "enemy"), nil
+		if pos != 2 {
+			c.Defeat = nil
+		}
 		var draws []float64
 		if pos == 0 || pos == 1 {
 			draws = []float64{0}

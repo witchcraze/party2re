@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -8,19 +9,18 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func npc97Fixture() (corebattle.LifetimeState, *corebattle.NPCJob97Context, BattleDefinitions) {
-	s, base, _ := npcOrderedFixture()
+func npc97Fixture() (corebattle.LifetimeState, *corebattle.DamageContext, BattleDefinitions) {
+	s, c, _ := npcOrderedFixture()
 	s.Actors[0].Jobs.JobID = "job-97"
 	s.Actors[1].MaxHP = 999
-	c := &corebattle.NPCJob97Context{DamageContext: base.DamageContext, EquipmentReset: base.EquipmentReset}
 	var d BattleDefinitions
-	d.RegisterNPCJob97(c)
+	registerNPCJobForTest(&d, 97, corebattle.NPCJob97Definition)
 	return s, c, d
 }
 
-func executeNPC97(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCJob97Context, d BattleDefinitions, pos int, args []string, draws ...float64) {
+func executeNPC97(t *testing.T, s *corebattle.LifetimeState, c *corebattle.DamageContext, d BattleDefinitions, pos int, args []string, draws ...float64) {
 	t.Helper()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
 	ops, err := d.InvocationAction(s, &f, []string{fmt.Sprintf("npc-job-97-position-%d", pos)}, noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func executeNPC97(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCJo
 		t.Fatal(err)
 	}
 	if rng.used != len(draws) || !reflect.DeepEqual(f.Arguments, args) {
-		t.Fatal(rng.used, draws, f.Arguments, c.Arguments)
+		t.Fatal(rng.used, draws, f.Arguments)
 	}
 }
 
@@ -53,27 +53,27 @@ func TestNPC97AllPositionsAndRoles(t *testing.T) {
 		{42, 1000, 1000, 100, 80, 0, 0, 0, nil},
 		{66, 766, 1000, 100, 80, 1, 1, 1, []float64{0, 0}},
 	} {
-		for _, npc := range []bool{false, true} {
-			t.Run(fmt.Sprintf("position-%d/npc-%t", pos, npc), func(t *testing.T) {
-				s, c, d := npc97Fixture()
-				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				entries := d.Invocations.JobTables[97].Variants[0]
-				entry := entries[pos]
-				if len(entries) != 11 || entry.ID != fmt.Sprintf("npc-job-97-position-%d", pos) || entry.Name == "" || entry.RequiredSP != 0 || entry.MPCost != row.mp || entry.Extended {
-					t.Fatal(entries)
-				}
-				executeNPC97(t, &s, c, d, pos, []string{"enemy", "tail"}, row.draws...)
-				if s.Actors[1].HP != row.enemyHP || s.Actors[0].HP != row.selfHP || s.Actors[0].Attack != row.attack || s.Actors[0].Defense != row.defense || c.DamageCalls != row.damage || c.AreaDamageCalls != row.area || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
-					t.Fatal(s.Actors, c)
-				}
-				wantArgs := []string{"enemy", "tail"}
-				if pos == 5 || pos == 9 {
-					wantArgs = wantArgs[1:]
-				}
-				if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || (pos == 4 || pos == 6) && s.Actors[0].Temporary != corebattle.TemporaryDouble || pos == 6 && (s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 8 && s.Actors[1].Status != corebattle.StatusParalyze || pos == 9 && s.Actors[1].Status != corebattle.StatusDeadlyPoison || pos == 10 && s.Actors[1].Status != corebattle.StatusSleep {
-					t.Fatal(s.Actors, c)
-				}
-			})
-		}
+		t.Run(fmt.Sprintf("position-%d", pos), func(t *testing.T) {
+			s, c, d := npc97Fixture()
+			entries := d.Invocations.JobTables[97].Variants[0]
+			entry := entries[pos]
+			if len(entries) != 11 || entry.ID != fmt.Sprintf("npc-job-97-position-%d", pos) || entry.Name == "" || entry.RequiredSP != 0 || entry.MPCost != row.mp || entry.Extended {
+				t.Fatal(entries)
+			}
+			executeNPC97(t, &s, c, d, pos, []string{"enemy", "tail"}, row.draws...)
+			if s.Actors[1].HP != row.enemyHP || s.Actors[0].HP != row.selfHP || s.Actors[0].Attack != row.attack || s.Actors[0].Defense != row.defense || c.DamageCalls != row.damage || c.AreaDamageCalls != row.area || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
+				t.Fatal(s.Actors, c)
+			}
+			if (pos == 4 || pos == 6) && s.Actors[0].Temporary != corebattle.TemporaryDouble || pos == 6 && (s.Actors[0].Tension != 3 || c.TensionCalls != 2) || pos == 8 && s.Actors[1].Status != corebattle.StatusParalyze || pos == 9 && s.Actors[1].Status != corebattle.StatusDeadlyPoison || pos == 10 && s.Actors[1].Status != corebattle.StatusSleep {
+				t.Fatal(s.Actors, c)
+			}
+			// Non-NPC actors are rejected by npcBody.
+			s, c, d = npc97Fixture()
+			s.Actors[0].NPC, c.ActorNPC = false, false
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}, Damage: c, Defeat: c.Defeat}
+			if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(err)
+			}
+		})
 	}
 }

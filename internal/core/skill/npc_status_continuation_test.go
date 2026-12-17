@@ -11,7 +11,6 @@ import (
 func TestNPCStatusFrozenReloadAndCompletedCallback(t *testing.T) {
 	s, c, d := npcStatusFixture()
 	c.Command, c.Custom = "frozen-npc-status", true
-	s.Actors[0].NPC, c.ActorNPC = true, true
 	s.Actors[0].Jobs.JobID = "job-90"
 	s.Actors[0].ItemDefinitionIDs = []string{"item-249"} // No player cost modifier here.
 	executeNPCStatus(t, &s, c, d, 90, 0, []string{"enemy", "tail"}, 0, 0)
@@ -19,11 +18,10 @@ func TestNPCStatusFrozenReloadAndCompletedCallback(t *testing.T) {
 		State       corebattle.LifetimeState
 		Target      corebattle.TargetContext
 		Entries     []corebattle.CallbackEntry
-		Arguments   []string
 		Completed   bool
 		DamageCalls int
 	}
-	frozen := checkpoint{State: s, Target: c.TargetContext, Entries: d.Invocations.JobTables[90].Variants[0], Arguments: c.Arguments, Completed: true, DamageCalls: c.DamageCalls}
+	frozen := checkpoint{State: s, Target: c.TargetContext, Entries: d.Invocations.JobTables[90].Variants[0], Completed: true, DamageCalls: c.DamageCalls}
 	data, err := json.Marshal(frozen)
 	if err != nil {
 		t.Fatal(err)
@@ -32,12 +30,12 @@ func TestNPCStatusFrozenReloadAndCompletedCallback(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	if !loaded.Completed || loaded.State.Actors[1].HP != 751 || loaded.State.Actors[1].Status != corebattle.StatusDeadlyPoison || loaded.State.Actors[0].MP != 80 || loaded.DamageCalls != 1 || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(90)) || !reflect.DeepEqual(loaded.Arguments, []string{"tail"}) {
+	if !loaded.Completed || loaded.State.Actors[1].HP != 751 || loaded.State.Actors[1].Status != corebattle.StatusDeadlyPoison || loaded.State.Actors[0].MP != 80 || loaded.DamageCalls != 1 || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(90)) {
 		t.Fatal(loaded)
 	}
-	resumed := &corebattle.NPCStatusContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true}}, Death: &corebattle.DefeatContext{}}
+	resumed := &corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true}, Defeat: &corebattle.DefeatContext{}}
 	var rebuilt BattleDefinitions
-	rebuilt.RegisterNPCStatus(resumed)
+	registerNPCStatusForTest(&rebuilt)
 	// A completed receipt resumes after the callback. Rebuilding the ports and
 	// inspecting the saved facts performs no callback or effect replay.
 	unchanged, err := json.Marshal(loaded)

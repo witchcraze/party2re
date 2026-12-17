@@ -41,7 +41,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 			if row.name == "missing-damage" {
 				c.Defeat = nil
 			}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}, Damage: c, Defeat: c.Defeat}
 			args, party, gear := f.Arguments, f.PartyIDs, s.Actors[1].Gear
 			before, err := json.Marshal(s)
 			if err != nil {
@@ -58,7 +58,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || c.DamageCalls != 0 || c.EquipmentReset.Cursor != (corebattle.TargetCursor{}) || gear != s.Actors[1].Gear || gear.ArmorDefense != 0 || !reflect.DeepEqual(args, []string{"enemy", "tail"}) || !reflect.DeepEqual(party, []string{"self", "fallen"}) {
+			if string(before) != string(after) || c.DamageCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) || (c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{})) || gear != s.Actors[1].Gear || gear.ArmorDefense != 0 || !reflect.DeepEqual(args, []string{"enemy", "tail"}) || !reflect.DeepEqual(party, []string{"self", "fallen"}) {
 				t.Fatal(s, c, f)
 			}
 		})
@@ -67,7 +67,7 @@ func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
 
 func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	s, c, d := npcOrderedFixture()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 	if len(d.Invocations.Entries) != 4 || len(d.Invocations.JobTables[403].Variants[0]) != 4 {
 		t.Fatal(d)
 	}
@@ -85,7 +85,7 @@ func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	}
 	// All four original positions remain in the pool even if the selected
 	// draw would have avoided the missing reset descendant.
-	c.EquipmentReset = nil
+	c.Defeat, f.Defeat = nil, nil
 	if _, err := d.InvocationAction(&s, &f, []string{"current-job"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
@@ -105,7 +105,9 @@ func TestNPCOrderedNoEnemyAndDeadCaster(t *testing.T) {
 		s.Actors[1].TeamID = "party"
 		c.PartyIDs = append(c.PartyIDs, "enemy")
 		c.EnemyIDs = nil
-		c.Defeat = nil
+		if pos != 3 {
+			c.Defeat = nil
+		}
 		executeNPCOrdered(t, &s, c, d, pos, nil)
 		if c.DamageCalls != 0 || s.Actors[0].MP != 80 || s.Actors[1].HP != 1000 {
 			t.Fatal(pos, s, c)

@@ -37,12 +37,12 @@ func TestNPC402BlessingUsesAdapterEquipmentAndRequesterLevel(t *testing.T) {
 		NPC:         true, Tension: 1, Jobs: corebattle.BattleJobs{JobID: "job-402"},
 	}}}
 	level := 10 // The requester differs from the affected player's level150.
-	c := corebattle.NPCJob402Context{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{
+	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{
 		TargetContext: corebattle.TargetContext{ActorID: "npc", PartyIDs: []string{"npc", "player"}}, ActorNPC: true, RequesterLevel: &level,
-	}}}
+	}}
+	f := corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage}
 	var d skill.BattleDefinitions
-	d.RegisterNPCJob402(&c)
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &f)
 	rng := &resetTableRNG{t: t}
 	ops, err := d.InvocationAction(&s, &f, []string{"npc-job-402-position-1"}, rng)
 	if err != nil {

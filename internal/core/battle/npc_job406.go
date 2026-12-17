@@ -6,19 +6,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// NPCJob406Definition binds the stage23 EX boss body to the response's damage
-// and defeat ports (_skill.cgi:8247–8283).
-func NPCJob406Definition(id string) CallbackDefinition {
-	return CallbackDefinition{
-		Validate: func(s *LifetimeState, f *CallbackContext) error {
-			return s.validateNPC406(f, id, random.Default())
-		},
-		Execute: func(s *LifetimeState, f *CallbackContext, rng random.Generator) error {
-			return s.applyNPC406(f, id, rng)
-		},
-	}
-}
-
 const npc406Snowman = "assets/images/placeholders/battle/snowman.svg#"
 
 func npc406Pick(target string) TargetEffect {
@@ -50,132 +37,121 @@ func npc406Spread(s *LifetimeState, id string) float64 {
 	return 1
 }
 
-func (s *LifetimeState) validateNPC406(f *CallbackContext, id string, rng random.Generator) error {
-	if f == nil || f.Damage == nil || !f.Damage.ActorNPC {
-		return ErrUnsupportedEffect
-	}
-	if err := s.validateTargetContext(f.TargetContext, rng); err != nil {
-		return err
-	}
-	a := s.actor(f.ActorID)
-	if !a.NPC {
-		return ErrUnsupportedEffect
-	}
-	damage := *f.Damage
-	damage.TargetContext = f.TargetContext
-	seal := func(p *LifetimeState, c DamageContext, target string, chance float64) error {
-		return withStatus(&c.EffectContext, f.Defeat, func(sc *StatusContext) error {
-			return p.ValidateStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
-		})
-	}
-	switch id {
-	case "npc-job-406-position-0":
-		targets, err := s.controlTargets(&damage, npc406Pick(npcFrameTarget(f)), false)
-		if err != nil {
-			return err
-		}
-		for _, target := range targets {
-			if err := seal(s, damage, target, 100); err != nil {
-				return err
-			}
-			if err := s.ValidateStatDown(&damage.EffectContext, controlEffect(target, .2, CategoryPhysical), StatAgility, rng); err != nil {
-				return err
-			}
-		}
-	case "npc-job-406-position-1":
-		p := s.callbackCopy()
-		damage.Defeat = f.Defeat
-		return p.admitAreaDamage(&damage, dualAgilityEffect("", float64(a.Defense), CategoryPhysical, false), rng)
-	case "npc-job-406-position-2":
-		damage.AdditionalEffect = true
-		p := s.callbackCopy()
-		damage.Defeat = f.Defeat
-		for range 6 {
-			if p.actor(f.ActorID).HP <= 0 {
-				return nil
-			}
-			targets, err := p.controlTargets(&damage, npc406Pick(""), false)
-			if err != nil {
-				return err
-			}
-			spread := 0.0
-			for _, target := range targets {
-				spread = max(spread, npc406Spread(&p, target))
-			}
-			// An unspecified hit covers every pick's re-resolution.
-			if err := p.admitDamageHit(&damage, dualAgilityEffect("", 5, CategoryPhysical, true), 5+spread, rng); err != nil {
-				return err
-			}
-			for _, target := range targets {
-				if err := seal(&p, damage, target, 15); err != nil {
-					return err
-				}
-			}
-		}
-	default:
-		return ErrUnsupportedEffect
-	}
-	return nil
+func validateNPC406Seal(p *LifetimeState, c *DamageContext, target string, chance float64, rng random.Generator) error {
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		return p.ValidateStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
+	})
 }
 
-func (s *LifetimeState) applyNPC406(f *CallbackContext, id string, rng random.Generator) error {
-	damage, restore := s.ownNPCDamage(f)
-	defer restore()
-	seal := func(target string, chance float64) error {
-		return withStatus(&damage.EffectContext, f.Defeat, func(sc *StatusContext) error {
-			_, err := s.ApplyStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
-			return err
-		})
-	}
+func applyNPC406Seal(s *LifetimeState, c *DamageContext, target string, chance float64, rng random.Generator) error {
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+		_, err := s.ApplyStatus(sc, controlSymbol(target, StatusDofuu, CategoryPhysical), chance, false, false, rng)
+		return err
+	})
+}
+
+// NPCJob406Definition binds the stage23 EX boss body to the response's damage
+// and defeat ports (_skill.cgi:8247–8283).
+func NPCJob406Definition(id string) CallbackDefinition {
 	switch id {
 	case "npc-job-406-position-0":
-		target, err := s.npcPick(damage, npc406Pick(npcFrameTarget(f)), rng)
-		if err != nil {
-			return err
-		}
-		s.Narrate(Narration{Kind: NarrateSnowfall, Target: target})
-		if rng.Float64()*10 >= 7 {
-			s.Narrate(Narration{Kind: NarrateDodged, Target: target})
-			return nil
-		}
-		if err := seal(target, 100); err != nil {
-			return err
-		}
-		if _, err := s.ApplyStatDown(&damage.EffectContext, controlEffect(target, .2, CategoryPhysical), StatAgility, rng); err != nil {
-			return err
-		}
-		form := 3
-		if rng.Float64()*2 < 1 {
-			form = 1
-		} else if rng.Float64()*2 < 1 {
-			form = 2
-		}
-		// The form is written even when the seal or slow had no effect.
-		if t := s.actor(target); t != nil {
-			t.Icon = npc406Snowman + strconv.Itoa(form)
-		}
-		s.Narrate(Narration{Kind: NarrateSnowman, Target: target})
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				targets, err := p.controlTargets(c, npc406Pick(target), false)
+				if err != nil {
+					return err
+				}
+				for _, t := range targets {
+					if err := validateNPC406Seal(p, c, t, 100, rng); err != nil {
+						return err
+					}
+					if err := p.ValidateStatDown(&c.EffectContext, controlEffect(t, .2, CategoryPhysical), StatAgility, rng); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				pick, err := s.npcPick(c, npc406Pick(target), rng)
+				if err != nil {
+					return err
+				}
+				s.Narrate(Narration{Kind: NarrateSnowfall, Target: pick})
+				if rng.Float64()*10 >= 7 {
+					s.Narrate(Narration{Kind: NarrateDodged, Target: pick})
+					return nil
+				}
+				if err := applyNPC406Seal(s, c, pick, 100, rng); err != nil {
+					return err
+				}
+				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(pick, .2, CategoryPhysical), StatAgility, rng); err != nil {
+					return err
+				}
+				form := 3
+				if rng.Float64()*2 < 1 {
+					form = 1
+				} else if rng.Float64()*2 < 1 {
+					form = 2
+				}
+				// The form is written even when the seal or slow had no effect.
+				if t := s.actor(pick); t != nil {
+					t.Icon = npc406Snowman + strconv.Itoa(form)
+				}
+				s.Narrate(Narration{Kind: NarrateSnowman, Target: pick})
+				return nil
+			})
 	case "npc-job-406-position-1":
-		_, err := s.ApplyAreaDamage(damage, float64(s.actor(f.ActorID).Defense), CategoryPhysical, false, rng)
-		return err
+		return npcArea(func(a *LifetimeActor) TargetEffect {
+			return dualAgilityEffect("", float64(a.Defense), CategoryPhysical, false)
+		})
 	case "npc-job-406-position-2":
-		damage.AdditionalEffect = true
-		hits := int(rng.Float64()*4 + 3)
-		for range hits {
-			if s.actor(f.ActorID).HP <= 0 {
-				break
-			}
-			target, err := s.npcPick(damage, npc406Pick(""), rng)
-			if err != nil {
-				return err
-			}
-			if _, err := s.ApplyDamage(damage, dualAgilityEffect(target, 5+rng.Float64()*npc406Spread(s, target), CategoryPhysical, true), rng); err != nil {
-				return err
-			}
-			if err := seal(target, 15); err != nil {
-				return err
-			}
-		}
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				c.AdditionalEffect = true
+				for range 6 {
+					if p.actor(c.ActorID).HP <= 0 {
+						return nil
+					}
+					targets, err := p.controlTargets(c, npc406Pick(""), false)
+					if err != nil {
+						return err
+					}
+					spread := 0.0
+					for _, t := range targets {
+						spread = max(spread, npc406Spread(p, t))
+					}
+					// An unspecified hit covers every pick's re-resolution.
+					if err := p.admitDamageHit(c, dualAgilityEffect("", 5, CategoryPhysical, true), 5+spread, rng); err != nil {
+						return err
+					}
+					for _, t := range targets {
+						if err := validateNPC406Seal(p, c, t, 15, rng); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			},
+			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				c.AdditionalEffect = true
+				hits := int(rng.Float64()*4 + 3)
+				for range hits {
+					if s.actor(c.ActorID).HP <= 0 {
+						break
+					}
+					pick, err := s.npcPick(c, npc406Pick(""), rng)
+					if err != nil {
+						return err
+					}
+					if _, err := s.ApplyDamage(c, dualAgilityEffect(pick, 5+rng.Float64()*npc406Spread(s, pick), CategoryPhysical, true), rng); err != nil {
+						return err
+					}
+					if err := applyNPC406Seal(s, c, pick, 15, rng); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
 	}
-	return nil
+	return CallbackDefinition{}
 }

@@ -1,33 +1,33 @@
 package skill
 
 import (
+	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func npc402Fixture() (corebattle.LifetimeState, *corebattle.NPCJob402Context, BattleDefinitions) {
-	s, base, _ := npcOrderedFixture()
+func npc402Fixture() (corebattle.LifetimeState, *corebattle.DamageContext, BattleDefinitions) {
+	s, c, _ := npcOrderedFixture()
 	s.Actors[0].Jobs.JobID = "job-402"
 	s.Actors[1].Defense = 30
 	s.Actors[1].CMP, s.Actors[1].MaxCMP = 100, 100
 	s.Actors[1].CMPCharge, s.Actors[1].CMPNeedCharge = 4, 3
-	c := &corebattle.NPCJob402Context{DamageContext: base.DamageContext, Death: &corebattle.DefeatContext{
+	c.Defeat = &corebattle.DefeatContext{
 		Rewards: &corebattle.DefeatRewards{
 			Validate: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
 			Apply:    func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
 		},
-	}}
+	}
 	var d BattleDefinitions
-	d.RegisterNPCJob402(c)
+	registerNPCJobForTest(&d, 402, corebattle.NPCJob402Definition)
 	return s, c, d
 }
 
-func executeNPC402(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCJob402Context, d BattleDefinitions, pos int, args []string, draws ...float64) {
+func executeNPC402(t *testing.T, s *corebattle.LifetimeState, c *corebattle.DamageContext, d BattleDefinitions, pos int, args []string, draws ...float64) {
 	t.Helper()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
 	ops, err := d.InvocationAction(s, &f, []string{fmt.Sprintf("npc-job-402-position-%d", pos)}, noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
@@ -42,38 +42,42 @@ func executeNPC402(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCJ
 // SP/MP eligibility and post-callback charges remain the selector's contract.
 func TestNPC402AllPositionsAndRoles(t *testing.T) {
 	for pos, row := range []struct {
-		sp, mp, hp, calls, shifts int
-		draws                     []float64
+		sp, mp, hp, calls int
+		draws             []float64
 	}{
-		{0, 71, 703, 3, 3, []float64{0, 0, 0}},
-		{0, 78, 1000, 0, 0, nil},
-		{0, 64, 912, 2, 2, []float64{0, 0, 0, .9}},
-		{100, 50, 982, 2, 1, []float64{0, 0}},
-		{100, 55, 974, 1, 1, []float64{0}},
-		{100, 80, 949, 1, 1, []float64{0}},
+		{0, 71, 703, 3, []float64{0, 0, 0}},
+		{0, 78, 1000, 0, nil},
+		{0, 64, 912, 2, []float64{0, 0, 0, .9}},
+		{100, 50, 982, 2, []float64{0, 0}},
+		{100, 55, 974, 1, []float64{0}},
+		{100, 80, 949, 1, []float64{0}},
 	} {
-		for _, npc := range []bool{false, true} {
-			t.Run(fmt.Sprintf("position-%d/npc-%t", pos, npc), func(t *testing.T) {
-				s, c, d := npc402Fixture()
-				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				entries := d.Invocations.JobTables[402].Variants[0]
-				e := entries[pos]
-				if len(entries) != 6 || e.ID != fmt.Sprintf("npc-job-402-position-%d", pos) || e.RequiredSP != row.sp || e.MPCost != row.mp || e.Extended {
-					t.Fatal(entries)
-				}
-				args := []string{"enemy", "enemy", "enemy", "tail"}
-				executeNPC402(t, &s, c, d, pos, args, row.draws...)
-				if s.Actors[1].HP != row.hp || c.DamageCalls != row.calls || !reflect.DeepEqual([]string(c.Arguments), args[row.shifts:]) || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
-					t.Fatal(s.Actors, c)
-				}
-				if pos == 1 && (s.Actors[0].Attack != 200 || s.Actors[0].Defense != 160 || s.Actors[0].Agility != 80 || s.Actors[0].Status != corebattle.StatusDofuu) {
-					t.Fatal(s.Actors, c)
-				}
-				if pos == 5 && (s.Actors[1].CMP != 80 || s.Actors[1].CMPCharge != 0 || s.Actors[1].CMPNeedCharge != 6) {
-					t.Fatal(s.Actors[1])
-				}
-			})
-		}
+		t.Run(fmt.Sprintf("position-%d", pos), func(t *testing.T) {
+			s, c, d := npc402Fixture()
+			entries := d.Invocations.JobTables[402].Variants[0]
+			e := entries[pos]
+			if len(entries) != 6 || e.ID != fmt.Sprintf("npc-job-402-position-%d", pos) || e.RequiredSP != row.sp || e.MPCost != row.mp || e.Extended {
+				t.Fatal(entries)
+			}
+			args := []string{"enemy", "enemy", "enemy", "tail"}
+			executeNPC402(t, &s, c, d, pos, args, row.draws...)
+			if s.Actors[1].HP != row.hp || c.DamageCalls != row.calls || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
+				t.Fatal(s.Actors, c)
+			}
+			if pos == 1 && (s.Actors[0].Attack != 200 || s.Actors[0].Defense != 160 || s.Actors[0].Agility != 80 || s.Actors[0].Status != corebattle.StatusDofuu) {
+				t.Fatal(s.Actors, c)
+			}
+			if pos == 5 && (s.Actors[1].CMP != 80 || s.Actors[1].CMPCharge != 0 || s.Actors[1].CMPNeedCharge != 6) {
+				t.Fatal(s.Actors[1])
+			}
+			// Non-NPC actors are rejected by npcBody.
+			s, c, d = npc402Fixture()
+			s.Actors[0].NPC, c.ActorNPC = false, false
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
+			if _, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
@@ -84,7 +88,7 @@ func TestNPC402TripleShiftsAndContinuesAfterCasterDeath(t *testing.T) {
 	s.Actors = append(s.Actors, other)
 	c.EnemyIDs = append(c.EnemyIDs, "other")
 	executeNPC402(t, &s, c, d, 0, []string{"enemy", "other", "enemy", "tail"}, 0, 0, 0)
-	if s.Actors[1].HP != 802 || s.Actors[3].HP != 901 || !reflect.DeepEqual([]string(c.Arguments), []string{"tail"}) {
+	if s.Actors[1].HP != 802 || s.Actors[3].HP != 901 {
 		t.Fatal(s, c)
 	}
 	s, c, d = npc402Fixture()
@@ -221,7 +225,6 @@ func TestNPC402SharedManaFallenThresholdAndChargeTail(t *testing.T) {
 func TestNPC402NPCAbsentArgumentsAndBlessingNoEffectTail(t *testing.T) {
 	for pos, count := range []int{6, 0, 6, 3, 2, 2} {
 		s, c, d := npc402Fixture()
-		s.Actors[0].NPC, c.ActorNPC = true, true
 		executeNPC402(t, &s, c, d, pos, nil, make([]float64, count)...)
 	}
 	s, c, d := npc402Fixture()

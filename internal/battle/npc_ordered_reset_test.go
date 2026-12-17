@@ -52,13 +52,14 @@ func TestNPCOrderedResetUsesReloadedAdapterGearAndRequester(t *testing.T) {
 		t.Fatal(err)
 	}
 	level := 10 // Requester facts are independent of the NPC and target levels.
-	c := corebattle.NPCOrderedResetContext{DamageContext: corebattle.DamageContext{
+	defeat := acceptingDefeat(func() { t.Fatal("unexpected defeat") })
+	defeat.EquipmentResetContext = corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}
+	damage := corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "npc", PartyIDs: []string{"npc"}, EnemyIDs: []string{"player"}}, ActorNPC: true, RequesterLevel: &level},
-		Defeat:        acceptingDefeat(func() { t.Fatal("unexpected defeat") }),
-	}, EquipmentReset: &corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}
+	}
+	f := corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage, Defeat: defeat}
 	var d skill.BattleDefinitions
-	d.RegisterNPCOrderedReset(&c)
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &f)
 	ops, err := d.InvocationAction(&loaded, &f, []string{"npc-job-403-position-3"}, rng)
 	if err != nil || rng.draws != 1 {
 		t.Fatal(err, rng.draws)

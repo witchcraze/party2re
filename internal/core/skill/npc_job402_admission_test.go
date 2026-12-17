@@ -36,35 +36,33 @@ func TestNPC402AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 			case "agility-hook":
 				s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
 			case "physical-descendant":
-				s.Actors[1].Temporary, c.Death = corebattle.TemporaryNullMagic, nil
+				s.Actors[1].Temporary, c.Defeat = corebattle.TemporaryNullMagic, nil
 				s.Actors[1].HP = 1
 			case "lethal-reset":
 				s.Actors[1].HP = 1
-				c.Death = nil
+				c.Defeat = nil
 			case "cleared-defense":
 				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
 			case "shared-mana":
 				s.Actors[2].MP, s.Actors[1].HP = 5, 1
-				c.Death = nil
+				c.Defeat = nil
 			case "item110-reset":
 				s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 1, "item-110"
 			case "later-lethal":
 				s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 150, "item-110"
 			}
-			c.Arguments = append([]string(nil), args...)
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
 			}
-			gear, arguments, party := *s.Actors[0].Gear, c.Arguments, c.PartyIDs
+			gear, party := *s.Actors[0].Gear, c.PartyIDs
 			id := fmt.Sprintf("npc-job-402-position-%d", row.pos)
 			for _, validate := range []func() error{
 				func() error { _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); return err },
 				func() error {
 					return s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t})
 				},
-				func() error { return s.ApplyNPCJob402(c, id, noArithmeticDraws{t}) },
 			} {
 				if err := validate(); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
@@ -74,7 +72,7 @@ func TestNPC402AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(gear, *s.Actors[0].Gear) || !reflect.DeepEqual([]string(arguments), []string(c.Arguments)) || !reflect.DeepEqual(party, c.PartyIDs) || c.DamageCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) {
+			if string(before) != string(after) || !reflect.DeepEqual(gear, *s.Actors[0].Gear) || !reflect.DeepEqual(args, f.Arguments) || !reflect.DeepEqual(party, c.PartyIDs) || c.DamageCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) {
 				t.Fatal(s, c)
 			}
 		})
@@ -85,8 +83,8 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 	for pos := range 6 {
 		s, c, d := npc402Fixture()
 		s.Actors[2].MP = 5
-		c.Arguments = []string{"enemy", "enemy", "enemy"}
-		c.Death.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
+		args := []string{"enemy", "enemy", "enemy"}
+		c.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 			t.Fatal("admission executed reward")
 			return nil
 		}
@@ -94,8 +92,7 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		args := c.Arguments
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: c.Arguments}
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 		if _, err := d.InvocationAction(&s, &f, []string{fmt.Sprintf("npc-job-402-position-%d", pos)}, noArithmeticDraws{t}); err != nil {
 			t.Fatal(pos, err)
 		}
@@ -103,12 +100,12 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(before) != string(after) || !reflect.DeepEqual([]string(args), []string(c.Arguments)) || c.DamageCalls != 0 {
+		if string(before) != string(after) || !reflect.DeepEqual(args, f.Arguments) || c.DamageCalls != 0 {
 			t.Fatal(s, c)
 		}
 		// Complete empty-enemy contexts do not need a defeat/reset port.
 		s.Actors[1].TeamID = "party"
-		c.PartyIDs, c.EnemyIDs, c.Death = append(c.PartyIDs, "enemy"), nil, nil
+		c.PartyIDs, c.EnemyIDs, c.Defeat = append(c.PartyIDs, "enemy"), nil, nil
 		var draws []float64
 		if pos == 2 {
 			draws = []float64{0, 0}
@@ -120,7 +117,7 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 	}
 	// Three hits stay nonlethal here; an unreachable defeat port is unnecessary.
 	s, c, d := npc402Fixture()
-	c.Death = nil
+	c.Defeat = nil
 	executeNPC402(t, &s, c, d, 0, []string{"enemy", "enemy", "enemy"}, 0, 0, 0)
 	if s.Actors[1].HP != 703 {
 		t.Fatal(s)
@@ -129,7 +126,7 @@ func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
 
 func TestNPC402WholePoolRegistrationAndUnknownDescendants(t *testing.T) {
 	s, c, d := npc402Fixture()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	if len(d.Invocations.Entries) != 6 {
 		t.Fatal(d)
 	}
@@ -153,6 +150,7 @@ func TestNPC402WholePoolRegistrationAndUnknownDescendants(t *testing.T) {
 	// A missing descendant rejects the entire pool, regardless of selected index.
 	s, c, d = npc402Fixture()
 	s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
+	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}

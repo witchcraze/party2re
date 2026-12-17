@@ -10,19 +10,33 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func npc405Fixture() (corebattle.LifetimeState, *corebattle.NPCJob405Context, BattleDefinitions) {
-	s, base, _ := npcOrderedFixture()
+func registerNPC405ForTest(d *BattleDefinitions) {
+	if d.Invocations.Entries == nil {
+		d.Invocations.Entries = map[string]corebattle.CallbackDefinition{}
+	}
+	if d.Invocations.JobTables == nil {
+		d.Invocations.JobTables = map[int]corebattle.CallbackTable{}
+	}
+	variants := corebattle.NPCJob405Variants()
+	d.Invocations.JobTables[405] = corebattle.CallbackTable{Variants: variants[:], Select: corebattle.NPCJob405Variant}
+	for _, entry := range slices.Concat(variants[:]...) {
+		d.Invocations.Entries[entry.ID] = corebattle.NPCJob405Definition(entry.ID)
+	}
+}
+
+func npc405Fixture() (corebattle.LifetimeState, *corebattle.DamageContext, BattleDefinitions) {
+	s, c, _ := npcOrderedFixture()
 	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-405", SP: 1000, OldJobID: "job-405"}
 	s.Actors[1].Defense = 30
 	s.Actors[1].CMP, s.Actors[1].MaxCMP = 100, 100
-	c := &corebattle.NPCJob405Context{DamageContext: base.DamageContext, Death: &corebattle.DefeatContext{
+	c.Defeat = &corebattle.DefeatContext{
 		Rewards: &corebattle.DefeatRewards{
 			Validate: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
 			Apply:    func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil },
 		},
-	}}
+	}
 	var d BattleDefinitions
-	d.RegisterNPCJob405(c)
+	registerNPC405ForTest(&d)
 	return s, c, d
 }
 
@@ -37,7 +51,7 @@ func TestNPC405SourceNameVariants(t *testing.T) {
 	} {
 		s, c, d := npc405Fixture()
 		s.Actors[0].HP, s.Actors[0].MaxHP = row.hp, 1000
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 		bindings, err := s.CallbackBindings(&f, d.Invocations, 405)
 		if err != nil {
 			t.Fatal(err)
@@ -53,8 +67,8 @@ func TestNPC405SourceNameVariants(t *testing.T) {
 }
 
 func TestNPC405CustomSourceNameShadowsWeightedSlots(t *testing.T) {
-	s, c, f, d := npcSelectionFixture()
-	d.RegisterNPCJob405(&corebattle.NPCJob405Context{DamageContext: c.DamageContext})
+	s, _, f, d := npcSelectionFixture()
+	registerNPC405ForTest(&d)
 	d.RegisterDefenseGems()
 	a := &s.Actors[0]
 	a.Jobs = corebattle.BattleJobs{JobID: "job-405", OldJobID: "job-405"}
@@ -83,9 +97,9 @@ func TestNPC405CustomSourceNameShadowsWeightedSlots(t *testing.T) {
 }
 
 // executeNPC405 resolves id through the HP-selected table, as discovery does.
-func executeNPC405(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCJob405Context, d BattleDefinitions, id string, args []string, draws ...float64) {
+func executeNPC405(t *testing.T, s *corebattle.LifetimeState, c *corebattle.DamageContext, d BattleDefinitions, id string, args []string, draws ...float64) {
 	t.Helper()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
 	bindings, err := s.CallbackBindings(&f, d.Invocations, 405)
 	if err != nil {
 		t.Fatal(err)
@@ -144,8 +158,8 @@ func TestNPC405PositionVectors(t *testing.T) {
 			}
 			executeNPC405(t, &s, c, d, row.id, row.args, row.draws...)
 			e := s.Actors[1]
-			if e.HP != row.enemyHP || e.Status != row.enemyStatus || c.DamageCalls != row.calls || c.AreaDamageCalls != row.areas || len(c.Arguments) != 0 {
-				t.Fatal(e, c.DamageCalls, c.AreaDamageCalls, c.Arguments)
+			if e.HP != row.enemyHP || e.Status != row.enemyStatus || c.DamageCalls != row.calls || c.AreaDamageCalls != row.areas {
+				t.Fatal(e, c.DamageCalls, c.AreaDamageCalls)
 			}
 			switch row.id {
 			case "npc-job-405-position-4", "npc-job-405-position-4-wounded":
@@ -234,10 +248,9 @@ func TestNPC405ChoicesFilterByResourcesAndHP(t *testing.T) {
 		{500, 90, []string{"npc-normal-attack", "npc-job-405-position-0-wounded", "npc-job-405-position-1", "npc-job-405-position-2", "npc-job-405-position-3", "npc-job-405-position-4-wounded", "npc-job-405-position-5-wounded"}},
 	} {
 		s, c, d := npc405Fixture()
-		s.Actors[0].NPC, c.ActorNPC = true, true
 		s.Actors[0].Jobs.OldJobID = "job-405" // OldSP 0 re-adds only SP0 names.
 		s.Actors[0].HP, s.Actors[0].MP = row.hp, row.mp
-		plan, err := d.npcChoicePool(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: &c.DamageContext}, NPCDefaultSeed())
+		plan, err := d.npcChoicePool(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}, NPCDefaultSeed())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -287,11 +300,10 @@ func TestNPC405AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 			case "sacrifice":
 				s.Actors[2].HP, c.ToolCategory.Source = 100, "unknown"
 			default:
-				s.Actors[1].HP, c.Death = 1, nil
+				s.Actors[1].HP, c.Defeat = 1, nil
 			}
 			s.Actors[0].HP = row.selfHP
-			c.Arguments = append([]string(nil), args...)
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
 			before, err := json.Marshal(s)
 			if err != nil {
 				t.Fatal(err)
@@ -301,7 +313,9 @@ func TestNPC405AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 					_, err := d.InvocationAction(&s, &f, []string{row.id}, noArithmeticDraws{t})
 					return err
 				},
-				func() error { return s.ApplyNPCJob405(c, row.id, noArithmeticDraws{t}) },
+				func() error {
+					return s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: row.id}}, noArithmeticDraws{t})
+				},
 			} {
 				if err := validate(); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
@@ -311,7 +325,7 @@ func TestNPC405AdmissionRejectsBeforeAnyMutation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || c.DamageCalls != 0 {
+			if string(before) != string(after) || !reflect.DeepEqual(args, f.Arguments) || c.DamageCalls != 0 {
 				t.Fatal(s, c)
 			}
 		})
@@ -331,14 +345,16 @@ func TestNPC405ReloadedActorChoosesAndActsIdentically(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	resumed := &corebattle.NPCJob405Context{DamageContext: corebattle.DamageContext{
-		EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}, GuaranteedHit: true,
-	}, Death: &corebattle.DefeatContext{Rewards: c.Death.Rewards}}
+	resumed := &corebattle.DamageContext{
+		EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext, ActorNPC: true},
+		GuaranteedHit: true,
+		Defeat:        &corebattle.DefeatContext{Rewards: c.Defeat.Rewards},
+	}
 	var rebuilt BattleDefinitions
-	rebuilt.RegisterNPCJob405(resumed)
+	registerNPC405ForTest(&rebuilt)
 	for _, run := range []struct {
 		s *corebattle.LifetimeState
-		c *corebattle.NPCJob405Context
+		c *corebattle.DamageContext
 		d BattleDefinitions
 	}{{&s, c, d}, {&loaded, resumed, rebuilt}} {
 		executeNPC405(t, run.s, run.c, run.d, "npc-job-405-position-4-wounded", nil, .5, 0)
@@ -355,21 +371,21 @@ func TestNPC405AdmissionCoversReachableDefeat(t *testing.T) {
 		"npc-job-405-position-4-wounded", "npc-job-405-position-5", "npc-job-405-position-5-wounded"}
 	for _, mode := range []string{"no-port", "reward-rejects"} {
 		for _, id := range ids {
-			s, c, _ := npc405Fixture()
+			s, c, d := npc405Fixture()
 			s.Actors[0].HP, s.Actors[1].HP, s.Actors[2].HP = 1000, 1, 100
 			if id == "npc-job-405-position-4-wounded" || id == "npc-job-405-position-5-wounded" {
 				s.Actors[0].HP = 500
 			}
 			if mode == "no-port" {
-				c.Death = nil
+				c.Defeat = nil
 			} else {
-				c.Death.Rewards.Validate = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
+				c.Defeat.Rewards.AdjustRowEXP = func(*corebattle.LifetimeActor, *corebattle.LifetimeActor, int) error {
 					return corebattle.ErrUnsupportedEffect
 				}
 			}
-			c.Arguments = []string{"enemy"}
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 			before, _ := json.Marshal(s)
-			if err := s.ApplyNPCJob405(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(mode, id, err)
 			}
 			if after, _ := json.Marshal(s); string(after) != string(before) {
@@ -378,7 +394,7 @@ func TestNPC405AdmissionCoversReachableDefeat(t *testing.T) {
 		}
 	}
 	s, c, d := npc405Fixture()
-	s.Actors[0].HP, c.Death = 500, nil
+	s.Actors[0].HP, c.Defeat = 500, nil
 	executeNPC405(t, &s, c, d, "npc-job-405-position-4-wounded", nil, .5, 0)
 	if s.Actors[1].HP != 415 {
 		t.Fatal(s.Actors[1])
@@ -401,8 +417,9 @@ func TestNPC405ChainCarryWithItem149(t *testing.T) {
 		c.EnemyIDs = append(c.EnemyIDs, "enemy2")
 		s.Actors[0].HP, s.Actors[0].Tension, s.Actors[0].ItemDefinitionIDs = 500, 5, []string{"item-149"}
 		s.Actors[1].HP, s.Actors[3].HP = row.hp, row.hp
-		c.Death = nil
-		err := s.ValidateNPCJob405(c, "npc-job-405-position-5-wounded", noArithmeticDraws{t})
+		c.Defeat = nil
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
+		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-5-wounded"}, noArithmeticDraws{t})
 		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
 			t.Fatal(row.hp, err)
 		}
@@ -424,9 +441,10 @@ func TestNPC405AdmissionSeesCumulativeDamage(t *testing.T) {
 		hp     int
 		reject bool
 	}{{300, true}, {600, false}} {
-		s, c, _ := npc405Fixture()
-		s.Actors[1].HP, c.Death = row.hp, nil
-		err := s.ValidateNPCJob405(c, "npc-job-405-position-0", noArithmeticDraws{t})
+		s, c, d := npc405Fixture()
+		s.Actors[1].HP, c.Defeat = row.hp, nil
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
+		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-0"}, noArithmeticDraws{t})
 		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
 			t.Fatal(row.hp, err)
 		}
@@ -441,7 +459,7 @@ func TestNPC405RenewalAdmitsCumulativeSacrifice(t *testing.T) {
 		hp     int
 		reject bool
 	}{{450, true}, {500, false}} {
-		s, c, _ := npc405Fixture()
+		s, c, d := npc405Fixture()
 		ally := s.Actors[2]
 		ally.ID = "ally2"
 		s.Actors = append(s.Actors, ally)
@@ -450,10 +468,11 @@ func TestNPC405RenewalAdmitsCumulativeSacrifice(t *testing.T) {
 		// Purification resets each hit's target, so keep the reset port and
 		// reject only the defeat.
 		s.Actors[1].HP = row.hp
-		c.Death.Rewards.Validate = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
+		c.Defeat.Rewards.AdjustRowEXP = func(*corebattle.LifetimeActor, *corebattle.LifetimeActor, int) error {
 			return corebattle.ErrUnsupportedEffect
 		}
-		err := s.ValidateNPCJob405(c, "npc-job-405-position-3", noArithmeticDraws{t})
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
+		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-3"}, noArithmeticDraws{t})
 		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
 			t.Fatal(row.hp, err)
 		}
@@ -487,7 +506,7 @@ func TestNPC405AdmissionCarriesItem239HitCount(t *testing.T) {
 		{"chain-survives", "npc-job-405-position-5-wounded", [2]int{1400, 1400}, false},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s, c, _ := npc405Fixture()
+			s, c, d := npc405Fixture()
 			other := s.Actors[1]
 			other.ID = "enemy2"
 			s.Actors = append(s.Actors, other)
@@ -495,8 +514,9 @@ func TestNPC405AdmissionCarriesItem239HitCount(t *testing.T) {
 			s.Actors[0].HP, s.Actors[0].ItemDefinitionIDs = 500, []string{"item-239"}
 			s.Actors[1].HP, s.Actors[3].HP = row.hp[0], row.hp[1]
 			s.Actors[1].Defense, s.Actors[3].Defense = 0, 0
-			c.Death = nil
-			err := s.ValidateNPCJob405(c, row.id, noArithmeticDraws{t})
+			c.Defeat = nil
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
+			_, err := d.InvocationAction(&s, &f, []string{row.id}, noArithmeticDraws{t})
 			if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
 				t.Fatal(err)
 			}
@@ -510,7 +530,7 @@ func TestNPC405AdmissionCarriesItem239HitCount(t *testing.T) {
 	c.EnemyIDs = append(c.EnemyIDs, "enemy2")
 	s.Actors[0].HP, s.Actors[0].ItemDefinitionIDs = 500, []string{"item-239"}
 	s.Actors[1].HP, s.Actors[3].HP, s.Actors[1].Defense, s.Actors[3].Defense = 2000, 1200, 0, 0
-	c.Death = nil
+	c.Defeat = nil
 	executeNPC405(t, &s, c, d, "npc-job-405-position-4-wounded", nil, .999, .999, .999, .999)
 	if s.Actors[1].HP != 2000-958 || s.Actors[3].HP != 50 || c.DamageCalls != 2 {
 		t.Fatal(s.Actors[1].HP, s.Actors[3].HP, c.DamageCalls)

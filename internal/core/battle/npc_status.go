@@ -2,101 +2,191 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// NPCStatusContext supplies intrinsic job88/90–94 bodies. Selection, listed
-// charges and durable callback deduplication remain with the ordinary consumer.
-// Damage's Reset/Defeat ports retain their complete-admission contract.
-type NPCStatusContext struct {
-	DamageContext
-	Death *DefeatContext
-	Arguments
-}
-
-// ApplyNPCStatus admits the full body before arguments, random draws or writes.
-// Accepted no-effect helpers still retain each source body's explicit tails.
-func (s *LifetimeState) ApplyNPCStatus(c *NPCStatusContext, id string, rng random.Generator) error {
-	if err := s.ValidateNPCStatus(c, id, rng); err != nil {
-		return err
+// NPCStatusDefinition binds intrinsic job88/90–94 bodies (_skill.cgi:7043–7178).
+func NPCStatusDefinition(id string) CallbackDefinition {
+	statusBody := func(symbol string, category CallbackCategory, chance float64, area, death bool) CallbackDefinition {
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+					if area {
+						return p.ValidateAreaStatus(sc, controlSymbol("", symbol, category), chance, false, death, rng)
+					}
+					return p.ValidateStatus(sc, controlSymbol(target, symbol, category), chance, false, death, rng)
+				})
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				if area {
+					target = ""
+				}
+				return s.npcStatus(c, controlSymbol(target, symbol, category), chance, area, death, rng)
+			})
 	}
-	defer s.ownTargetResources(&c.EffectContext)()
-	a := s.actor(c.ActorID)
 	switch id {
 	case "npc-job-88-position-0":
-		return s.npcStatus(c, controlSymbol("", StatusDofuu, CategoryPhysical), 60, true, false, rng)
+		return statusBody(StatusDofuu, CategoryPhysical, 60, true, false)
 	case "npc-job-88-position-1":
-		coefficient := 1.5
-		if a.Gear.WeaponID != "" {
-			coefficient = .8
-		}
-		_, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), float64(a.Attack)*coefficient, CategoryPhysical, true), rng)
-		return err
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				a := p.actor(c.ActorID)
+				if a.Gear == nil {
+					return ErrUnsupportedEffect
+				}
+				coefficient := 1.5
+				if a.Gear.WeaponID != "" {
+					coefficient = .8
+				}
+				return p.ValidateDamage(c, dualAgilityEffect(target, float64(a.Attack)*coefficient, CategoryPhysical, true), rng)
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				a := s.actor(c.ActorID)
+				coefficient := 1.5
+				if a.Gear.WeaponID != "" {
+					coefficient = .8
+				}
+				_, err := s.ApplyDamage(c, dualAgilityEffect(target, float64(a.Attack)*coefficient, CategoryPhysical, true), rng)
+				return err
+			})
 	case "npc-job-88-position-2":
-		r, err := s.ResolvePartyTarget(c.TargetContext, controlSymbol(c.shift(), "grooming", CategoryUntyped), rng)
-		if err == nil {
-			c.targetResources(r)
-		}
-		return err // The source reads the resolved weapon but writes nothing.
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				return p.validatePartyTarget(c.TargetContext, controlSymbol(target, "grooming", CategoryUntyped), rng)
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				r, err := s.ResolvePartyTarget(c.TargetContext, controlSymbol(target, "grooming", CategoryUntyped), rng)
+				if err == nil {
+					c.targetResources(r)
+				}
+				return err // The source reads the resolved weapon but writes nothing.
+			})
 	case "npc-job-88-position-3":
-		return nil // Only unused locals are computed by the original body.
+		return npcBody(
+			func(*LifetimeState, *DamageContext, string, random.Generator) error { return nil },
+			func(*LifetimeState, *DamageContext, string, random.Generator) error {
+				return nil // Only unused locals are computed by the original body.
+			})
 	case "npc-job-90-position-0", "npc-job-90-position-1", "npc-job-91-position-0", "npc-job-91-position-1", "npc-job-92-position-1":
-		power, category, direct, status, chance := npcStatusStrike(id, a.Attack)
-		c.AdditionalEffect = true
-		hit, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect(c.shift(), power, category, direct), rng)
-		if err != nil || !hit.Returned || hit.TargetID == "" || s.actor(hit.TargetID).HP <= 0 {
-			return err
-		}
-		return s.npcStatus(c, controlSymbol(hit.TargetID, status, category), chance, false, false, rng)
-	case "npc-job-90-position-2":
-		return s.npcStatus(c, controlSymbol("", StatusDeadlyPoison, CategoryBreath), 60, true, false, rng)
-	case "npc-job-91-position-2":
-		return s.npcStatus(c, controlSymbol("", StatusParalyze, CategoryBreath), 35, true, false, rng)
-	case "npc-job-92-position-0":
-		return s.npcStatus(c, controlSymbol(c.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
-	case "npc-job-92-position-2":
-		return s.npcStatus(c, controlSymbol("", StatusSleep, CategoryBreath), 35, true, false, rng)
-	case "npc-job-93-position-0":
-		return s.npcStatus(c, controlSymbol(c.shift(), "death", CategoryMagic), 20, false, true, rng)
-	case "npc-job-93-position-1":
-		return s.npcStatus(c, controlSymbol("", "death", CategoryMagic), 20, true, true, rng)
-	case "npc-job-93-position-2":
-		return s.npcStatus(c, controlSymbol("", "death", CategoryDance), 17, true, true, rng)
-	case "npc-job-93-position-3":
-		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "life-reduction", CategoryMagic), rng)
-		if err != nil {
-			return err
-		}
-		c.targetResources(r)
-		if r.Resolved {
-			t := s.actor(r.TargetID)
-			switch {
-			case t.MaxHP > 999 || t.BaseStats.Defense > 999:
-				s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
-			case rng.Float64() < .5:
-				if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(r.TargetID, .75, CategoryMagic), StatHP, rng); err != nil {
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				power, category, direct, symbol, chance := npcStatusStrike(id, p.actor(c.ActorID).Attack)
+				c.AdditionalEffect = true
+				return p.validateNPCStatusStrike(c, dualAgilityEffect(target, power, category, direct), symbol, chance, rng)
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				power, category, direct, status, chance := npcStatusStrike(id, s.actor(c.ActorID).Attack)
+				c.AdditionalEffect = true
+				hit, err := s.ApplyDamage(c, dualAgilityEffect(target, power, category, direct), rng)
+				if err != nil || !hit.Returned || hit.TargetID == "" || s.actor(hit.TargetID).HP <= 0 {
 					return err
 				}
-				s.actor(r.TargetID).Status = StatusDeadlyPoison
-			default:
-				s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
-			}
-		}
+				return s.npcStatus(c, controlSymbol(hit.TargetID, status, category), chance, false, false, rng)
+			})
+	case "npc-job-90-position-2":
+		return statusBody(StatusDeadlyPoison, CategoryBreath, 60, true, false)
+	case "npc-job-91-position-2":
+		return statusBody(StatusParalyze, CategoryBreath, 35, true, false)
+	case "npc-job-92-position-0":
+		return statusBody(StatusSleep, CategoryMagic, 65, false, false)
+	case "npc-job-92-position-2":
+		return statusBody(StatusSleep, CategoryBreath, 35, true, false)
+	case "npc-job-93-position-0":
+		return statusBody("death", CategoryMagic, 20, false, true)
+	case "npc-job-93-position-1":
+		return statusBody("death", CategoryMagic, 20, true, true)
+	case "npc-job-93-position-2":
+		return statusBody("death", CategoryDance, 17, true, true)
+	case "npc-job-93-position-3":
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				targets, err := p.controlTargets(c, controlSymbol(target, "life-reduction", CategoryMagic), false)
+				if err != nil {
+					return err
+				}
+				for _, t := range targets {
+					if t != "" && p.actor(t).MaxHP <= 999 && p.actor(t).BaseStats.Defense <= 999 {
+						if err := p.ValidateStatDown(&c.EffectContext, controlEffect(t, .75, CategoryMagic), StatHP, rng); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			},
+			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+				pick, err := s.npcPick(c, controlSymbol(target, "life-reduction", CategoryMagic), rng)
+				if err != nil || pick == "" {
+					return err
+				}
+				t := s.actor(pick)
+				switch {
+				case t.MaxHP > 999 || t.BaseStats.Defense > 999:
+					s.Narrate(Narration{Kind: NarrateResisted, Target: t.ID})
+				case rng.Float64() < .5:
+					if _, err := s.ApplyStatDown(&c.EffectContext, controlEffect(pick, .75, CategoryMagic), StatHP, rng); err != nil {
+						return err
+					}
+					s.actor(pick).Status = StatusDeadlyPoison
+				default:
+					s.Narrate(Narration{Kind: NarrateDodged, Target: t.ID})
+				}
+				return nil
+			})
 	case "npc-job-94-position-0":
-		s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
-		if err := s.npcStatus(c, controlSymbol("", "death", CategoryUntyped), 60, true, true, rng); err != nil {
-			return err
-		}
-		// Defeat sees the living actor so automatic revival may prevent sacrifice.
-		c.Death.TargetContext = c.TargetContext
-		if _, err := s.ApplyDefeat(c.Death, c.ActorID, rng); err != nil {
-			return err
-		}
-		s.actor(c.ActorID).MP = 1
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				if c.Defeat == nil {
+					return ErrUnsupportedEffect
+				}
+				e := controlSymbol("", "death", CategoryUntyped)
+				var states []LifetimeState
+				err := withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
+					var err error
+					states, err = p.projectAreaDeath(sc, e, 60, false, true, rng)
+					return err
+				})
+				if err != nil {
+					return err
+				}
+				defeat := *c.Defeat
+				defeat.TargetContext = c.TargetContext
+				for _, state := range states {
+					if err := state.ValidateDefeat(&defeat, c.ActorID, rng); err != nil {
+						return err
+					}
+				}
+				return nil
+			},
+			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
+				if err := s.npcStatus(c, controlSymbol("", "death", CategoryUntyped), 60, true, true, rng); err != nil {
+					return err
+				}
+				// Defeat sees the living actor so automatic revival may prevent sacrifice.
+				c.Defeat.TargetContext = c.TargetContext
+				if _, err := s.ApplyDefeat(c.Defeat, c.ActorID, rng); err != nil {
+					return err
+				}
+				s.actor(c.ActorID).MP = 1
+				return nil
+			})
 	case "npc-job-94-position-1":
-		a.Status = StatusSleep
-		s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: a.ID})
-		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(a.MaxHP)*.5, CategoryUntyped), rng)
-		return err
+		return npcBody(
+			func(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				a := p.actor(c.ActorID)
+				a.Status = StatusSleep
+				e := controlEffect(c.ActorID, float64(a.MaxHP)*.5, CategoryUntyped)
+				if err := p.validateRecovery(&c.EffectContext, e, rng); err != nil {
+					return err
+				}
+				return p.validatePartyTarget(c.TargetContext, e, rng)
+			},
+			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
+				a := s.actor(c.ActorID)
+				a.Status = StatusSleep
+				s.Narrate(Narration{Kind: NarrateFellAsleep, Actor: a.ID})
+				_, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(a.MaxHP)*.5, CategoryUntyped), rng)
+				return err
+			})
 	}
-	return nil
+	return CallbackDefinition{}
 }
 
 func npcStatusStrike(id string, attack int) (float64, CallbackCategory, bool, string, float64) {
@@ -114,8 +204,8 @@ func npcStatusStrike(id string, attack int) (float64, CallbackCategory, bool, st
 	}
 }
 
-func (s *LifetimeState) npcStatus(c *NPCStatusContext, e TargetEffect, chance float64, area, death bool, rng random.Generator) error {
-	return withStatus(&c.EffectContext, c.Death, func(sc *StatusContext) error {
+func (s *LifetimeState) npcStatus(c *DamageContext, e TargetEffect, chance float64, area, death bool, rng random.Generator) error {
+	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
 		if area {
 			_, err := s.ApplyAreaStatus(sc, e, chance, false, death, rng)
 			return err
@@ -123,4 +213,42 @@ func (s *LifetimeState) npcStatus(c *NPCStatusContext, e TargetEffect, chance fl
 		_, err := s.ApplyStatus(sc, e, chance, false, death, rng)
 		return err
 	})
+}
+
+func (s *LifetimeState) validateNPCStatusStrike(c *DamageContext, e TargetEffect, symbol string, chance float64, rng random.Generator) error {
+	if err := s.ValidateDamage(c, e, rng); err != nil {
+		return err
+	}
+	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
+	if err != nil {
+		return err
+	}
+	if len(c.EnemyIDs) == 0 {
+		return nil
+	}
+	for _, candidate := range s.damageCandidates(c, converted) {
+		p, child := s.callbackCopy(), *c
+		a, t := p.actor(c.ActorID), p.actor(candidate.TargetID)
+		if t.HP <= 0 {
+			t = a
+		}
+		if candidate.Payload.Number == 0 || t.Temporary == TemporaryOneHitDefense || !damageHasPower(a, t, candidate) {
+			continue
+		}
+		// A returned living hit can cross current-HP immunity. Keep the original
+		// MaxHP/baseDF for NPC immunity and the returned recipient for the next helper.
+		t.HP = 1
+		if a.categorySealed(converted.Category) {
+			a.Status = ""
+		}
+		child.DamageCalls++
+		child.Item185Activated = child.Item185Activated || hasItem(t.ItemDefinitionIDs, "item-185")
+		child.Item195Activated = child.Item195Activated || hasItem(t.ItemDefinitionIDs, "item-195")
+		if err := withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
+			return p.ValidateStatus(sc, controlSymbol(t.ID, symbol, e.Category), chance, false, false, rng)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }

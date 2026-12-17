@@ -36,16 +36,24 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 				func() int { return c.DamageCalls }
 		}},
 		{"npc-job-97-position-0", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
-			c := NPCJob97Context{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateNPCJob97(&c, "npc-job-97-position-0", r) },
-				func(r random.Generator) error { return s.ApplyNPCJob97(&c, "npc-job-97-position-0", r) },
-				func() int { return c.DamageCalls }
+			s.actor(d.ActorID).NPC, d.ActorNPC = true, true
+			def := NPCJob97Definition("npc-job-97-position-0")
+			f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-0": def}}
+			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-0"}}
+			return func(r random.Generator) error { return def.Validate(s, &f) },
+				func(r random.Generator) error { return s.ApplyInvocations(&f, cat, op, r) },
+				func() int { return d.DamageCalls }
 		}},
 		{"npc-job-97-position-1", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
-			c := NPCJob97Context{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateNPCJob97(&c, "npc-job-97-position-1", r) },
-				func(r random.Generator) error { return s.ApplyNPCJob97(&c, "npc-job-97-position-1", r) },
-				func() int { return c.DamageCalls }
+			s.actor(d.ActorID).NPC, d.ActorNPC = true, true
+			def := NPCJob97Definition("npc-job-97-position-1")
+			f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-1": def}}
+			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-1"}}
+			return func(r random.Generator) error { return def.Validate(s, &f) },
+				func(r random.Generator) error { return s.ApplyInvocations(&f, cat, op, r) },
+				func() int { return d.DamageCalls }
 		}},
 		{"job-4-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := MartialContext{DamageContext: d}
@@ -124,16 +132,22 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 			denied := errors.New("defeat reward refused")
 			d.Defeat = rejectingDefeat(d.TargetContext, denied)
 			validate, apply, calls := tc.setup(&s, d)
+			wantErr := denied
+			if s.actor("self").NPC {
+				s.actor("enemy").Gear = &BattleGearStats{AccessoryID: "item-110"}
+				wantErr = ErrUnsupportedEffect
+			}
 			before := reloadLifetime(t, s)
 			rng := &targetRNG{t: t}
-			if err := validate(rng); !errors.Is(err, denied) {
-				t.Fatalf("validation = %v, want %v", err, denied)
+			if err := validate(rng); !errors.Is(err, wantErr) {
+				t.Fatalf("validation = %v, want %v", err, wantErr)
 			}
-			if err := apply(rng); !errors.Is(err, denied) || calls() != 0 || !reflect.DeepEqual(s, before) {
+			if err := apply(rng); !errors.Is(err, wantErr) || calls() != 0 || !reflect.DeepEqual(s, before) {
 				t.Fatalf("rejected execution = %v, calls = %d, state = %+v", err, calls(), s)
 			}
 			rng.done()
 
+			s.actor("enemy").Gear = &BattleGearStats{}
 			admitDamage(&d)
 			_, apply, calls = tc.setup(&s, d)
 			if err := apply(fixedFloatRNG{0}); err != nil || s.actor("self").HP <= 0 || s.actor("enemy").HP != 0 || calls() < 2 {
@@ -243,28 +257,38 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 			}
 		}},
 		{"npc-job-97-position-0", StatAttack, true, func() hooks {
+			def := NPCJob97Definition("npc-job-97-position-0")
+			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-0": def}}
+			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-0"}}
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := NPCJob97Context{DamageContext: d}
-					return s.ValidateNPCJob97(&c, "npc-job-97-position-0", r)
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					return def.Validate(s, &f)
 				},
 				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := NPCJob97Context{DamageContext: d}
-					err := s.ApplyNPCJob97(&c, "npc-job-97-position-0", r)
-					return c.DamageCalls, err
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					err := s.ApplyInvocations(&f, cat, op, r)
+					return d.DamageCalls, err
 				},
 			}
 		}},
 		{"npc-job-97-position-1", StatAttack, true, func() hooks {
+			def := NPCJob97Definition("npc-job-97-position-1")
+			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-1": def}}
+			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-1"}}
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := NPCJob97Context{DamageContext: d}
-					return s.ValidateNPCJob97(&c, "npc-job-97-position-1", r)
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					return def.Validate(s, &f)
 				},
 				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := NPCJob97Context{DamageContext: d}
-					err := s.ApplyNPCJob97(&c, "npc-job-97-position-1", r)
-					return c.DamageCalls, err
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					err := s.ApplyInvocations(&f, cat, op, r)
+					return d.DamageCalls, err
 				},
 			}
 		}},
@@ -344,15 +368,20 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 		{"npc-job-97-position-0", TemporaryReflectAttack, true, statEntries[3].make},
 		{"npc-job-97-position-1", TemporaryReflectAttack, true, statEntries[4].make},
 		{"npc-job-98-position-9", TemporaryReflectMagic, true, func() hooks {
+			def := NPCJob98Definition("npc-job-98-position-9")
+			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-98-position-9": def}}
+			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-98-position-9"}}
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := NPCJob98Context{DamageContext: d}
-					return s.ValidateNPCJob98(&c, "npc-job-98-position-9", r)
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					return def.Validate(s, &f)
 				},
 				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := NPCJob98Context{DamageContext: d}
-					err := s.ApplyNPCJob98(&c, "npc-job-98-position-9", r)
-					return c.DamageCalls, err
+					d.ActorNPC = true
+					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
+					err := s.ApplyInvocations(&f, cat, op, r)
+					return d.DamageCalls, err
 				},
 			}
 		}},
@@ -428,6 +457,7 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 
 			// Fallen actor at entry admits and executes zero hits.
 			s, d = damageFixture()
+			s.actor("self").NPC = tc.npc
 			s.actor("self").HP = 0
 			d.GuaranteedHit = true
 			d.Defeat = rejectingDefeat(d.TargetContext, denied)

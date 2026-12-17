@@ -24,7 +24,35 @@ func assertAtomicAfterUnknown(t *testing.T, s *corebattle.LifetimeState, f *core
 		t.Fatal("unknown predecessor rejected at admission", ids, err)
 	}
 	snapshot := func() string {
-		raw, err := json.Marshal([]any{s, f.TargetContext, f.Arguments, f.ArithmeticDivisor, f.Damage, f.Status, f.Defeat, f.Assets})
+		var damage any
+		if f.Damage != nil {
+			damage = struct {
+				Target                                  corebattle.TargetContext
+				DamageCalls, AreaDamageCalls            int
+				HealCalls, PartyHealCalls, TensionCalls int
+				Item185, Bow, Additional, ActorNPC      bool
+				RequesterLevel                          *int
+				End                                     corebattle.EndProcessing
+				GuaranteedHit, Ordered                  bool
+				Cursor                                  corebattle.TargetCursor
+				ToolCategory                            corebattle.ToolCategoryContext
+			}{
+				f.Damage.TargetContext, f.Damage.DamageCalls, f.Damage.AreaDamageCalls,
+				f.Damage.HealCalls, f.Damage.PartyHealCalls, f.Damage.TensionCalls,
+				f.Damage.Item185Activated, f.Damage.BowEffect, f.Damage.AdditionalEffect, f.Damage.ActorNPC,
+				f.Damage.RequesterLevel, f.Damage.End, f.Damage.GuaranteedHit, f.Damage.Ordered,
+				f.Damage.Cursor, f.Damage.ToolCategory,
+			}
+		}
+		var defeat any
+		if f.Defeat != nil {
+			defeat = struct {
+				Target      corebattle.TargetContext
+				Reset       corebattle.EquipmentResetContext
+				FieldAtLoad string
+			}{f.Defeat.TargetContext, f.Defeat.EquipmentResetContext, f.Defeat.FieldAtLoad}
+		}
+		raw, err := json.Marshal([]any{s, f.TargetContext, f.Arguments, f.ArithmeticDivisor, damage, f.Status, defeat, f.Assets})
 		if err != nil {
 			t.Fatal(err)
 		}
