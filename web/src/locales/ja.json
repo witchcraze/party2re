@@ -227,5 +227,9 @@
   "play.refresh": "更新",
   "play.refreshOff": "なし",
   "play.seconds": "{seconds}秒",
-  "play.refreshIn": "更新まで {seconds} 秒"
+  "play.refreshIn": "更新まで {seconds} 秒",
+  "play.depotExpanded": "拡張 {count}回",
+  "play.quantityOf": "{item}の個数",
+  "param.item_id": "アイテム",
+  "param.recipient_character_id": "相手"
 }

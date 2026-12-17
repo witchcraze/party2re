@@ -20,8 +20,8 @@ for the public list, login notice and safe text and image rendering.
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
 sends `params_template` unchanged and adds no availability rules of its own.
-Where the scene lists the eligible IDs, such as quest stages, shop offers and
-Depot rows, a command is one choice per listed ID instead of a typed input.
+Where the context lists the eligible IDs, a command chooses among them, several
+at once for a batch command, instead of taking a typed ID.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
