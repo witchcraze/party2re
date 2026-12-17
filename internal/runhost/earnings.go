@@ -181,18 +181,23 @@ func growRequester(b *corebattle.LifetimeState, kind corebattle.NarrationKind, r
 	return growth, nil
 }
 
-// narrateLearned names the battle job's skills whose SP the requester's own SP
-// reached exactly, which an orb's extra SP can skip (_battle.cgi:347–353).
+// narrateLearned names the battle job's non-extended skills whose SP the
+// requester's own SP reached exactly, which an orb's extra SP can skip.
+// Legacy compares `$skills[$i][0] eq $m{sp}` without stripping `ex_`, so
+// extended skills never match even with an extension item (_battle.cgi:347–353).
 func (su *combatSetup) narrateLearned(b *corebattle.LifetimeState, requester *corecharacter.Character) {
 	a := findActor(b.Actors, requester.ID)
-	entries, err := jobEntries(su.defs, b, &su.callback, a, a.Jobs.JobID, false)
+	entries, err := su.defs.PlayerCallbackTable(b, &su.callback, a.Jobs.JobID)
 	if err != nil {
 		return // A job without a callback table teaches nothing.
 	}
 	burn := a.LateBreathSongBurn(b.Fields.Current(), requester.Gender)
 	for _, entry := range entries {
+		if entry.Extended || entry.ID == "job-73-gear-current" || entry.ID == "job-73-gear-previous" {
+			continue
+		}
 		if entry.RequiredSP == requester.SP {
-			b.Narrate(corebattle.Narration{Kind: corebattle.NarrateSkillLearned, Actor: a.ID, Name: cmp.Or(skill.BindingLabel(entry, burn), entry.ID)})
+			b.Narrate(corebattle.Narration{Kind: corebattle.NarrateSkillLearned, Actor: a.ID, Name: cmp.Or(skill.BindingLabel(entry.CallbackBinding, burn), entry.ID)})
 		}
 	}
 }
