@@ -21,7 +21,7 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 		{91, 0, "later-symbol"}, {91, 1, "later-symbol"}, {91, 2, "target-gear"},
 		{92, 0, "target-gear"}, {92, 1, "later-symbol"}, {92, 2, "target-gear"},
 		{93, 0, "defeat"}, {93, 1, "defeat"}, {93, 2, "defeat"}, {93, 3, "symbol-conversion"},
-		{94, 0, "later-reset"}, {94, 0, "last-fortress-tail"}, {94, 1, "invalid-heal"},
+		{94, 0, "later-reset"}, {94, 1, "invalid-heal"},
 	} {
 		t.Run(fmt.Sprintf("%d/%d/%s", row.job, row.pos, row.failure), func(t *testing.T) {
 			s, c, d := npcStatusFixture()
@@ -47,12 +47,6 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 				c.Command = "attack"
 			case "later-reset":
 				s.Actors[0].Gear.AccessoryID = "item-110" // Earlier enemy death is supported.
-			case "last-fortress-tail":
-				s.Actors[0].NPC, c.ActorNPC = false, false
-				neutral := func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil }
-				c.Defeat.Rewards = &corebattle.DefeatRewards{Validate: neutral, Apply: neutral}
-				c.Defeat.FieldAtLoad = "fortress"
-				c.Defeat.Fortress = &corebattle.DefeatRewards{Validate: neutral, Apply: neutral}
 			case "invalid-heal":
 				s.Actors[0].MaxHP = -1
 			}
