@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -31,10 +30,10 @@ func TestGetRegistration(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		population fakePopulation
-		retention  time.Duration
+		retention  int64
 		want       string
 	}{
-		{"deletion enabled", fakePopulation{registered: 12, limit: 999}, 30 * 24 * time.Hour,
+		{"deletion enabled", fakePopulation{registered: 12, limit: 999}, 30,
 			`{"registered_count":12,"registration_limit":999,"inactivity_retention":{"days":30,"beginner_days":7}}`},
 		{"deletion disabled and unlimited", fakePopulation{registered: 3}, 0,
 			`{"registered_count":3,"registration_limit":null,"inactivity_retention":null}`},

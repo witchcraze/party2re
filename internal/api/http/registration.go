@@ -14,12 +14,12 @@ type RegistrationPopulation interface {
 	Population(ctx context.Context) (registered, limit int, err error)
 }
 
-// WithRegistration serves the entry page's capacity and retention notice. A zero
-// retention means inactivity deletion is disabled.
-func WithRegistration(population RegistrationPopulation, retention time.Duration) Option {
+// WithRegistration serves the entry page's capacity and retention notice. Zero
+// retention days mean inactivity deletion is disabled.
+func WithRegistration(population RegistrationPopulation, retentionDays int64) Option {
 	return func(h *Handler) {
 		h.population = population
-		h.retention = retention
+		h.retentionDays = retentionDays
 	}
 }
 
@@ -49,9 +49,8 @@ func (h *Handler) handleGetRegistration(w http.ResponseWriter, r *http.Request) 
 	if limit > 0 {
 		resp.RegistrationLimit = &limit
 	}
-	if h.retention > 0 {
-		const day = 24 * time.Hour
-		resp.InactivityRetention = &inactivityRetention{Days: int64(h.retention / day), BeginnerDays: int64(character.BeginnerRetention / day)}
+	if h.retentionDays > 0 {
+		resp.InactivityRetention = &inactivityRetention{Days: h.retentionDays, BeginnerDays: int64(character.BeginnerRetention / (24 * time.Hour))}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, resp)

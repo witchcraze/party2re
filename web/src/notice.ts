@@ -10,19 +10,27 @@ type Screenshot = components["schemas"]["ScreenshotFeedEntry"];
 let registration: { kind: "loading" } | { kind: "loaded"; data: Registration } | { kind: "failed"; errorKey: string } = { kind: "loading" };
 let screenshots: Screenshot[] = [];
 let total = 0;
+let next = 0; // feed position of the next page; new screenshots shift it, so it can differ from the count shown
 let feed: { kind: "loading" } | { kind: "idle" } | { kind: "failed"; errorKey: string } = { kind: "loading" };
 let onChange = (): void => {};
 
 const failure = (language: Language, key: MessageKey, errorKey: string) =>
   `${t(language, key)} ${translate(language, errorKey, t(language, "error.unknown"))}`;
 
+let generation = 0; // a refresh discards reads started before it
+
 async function loadScreenshots(limit: number): Promise<void> {
+  const current = generation;
   feed = { kind: "loading" };
   onChange();
-  const result = await call(() => api.GET("/screenshots", { params: { query: { limit, offset: screenshots.length } } }));
+  const result = await call(() => api.GET("/screenshots", { params: { query: { limit, offset: next } } }));
+  if (current !== generation) return;
   if (result.ok) {
-    screenshots = [...screenshots, ...result.data.items];
+    // Screenshots taken since the last page shift the feed, so an entry can arrive twice.
+    const seen = new Set(screenshots.map((shot) => shot.id));
+    screenshots = [...screenshots, ...result.data.items.filter((shot) => !seen.has(shot.id))];
     total = result.data.total;
+    next = result.data.offset + result.data.items.length;
     feed = { kind: "idle" };
   } else {
     feed = { kind: "failed", errorKey: result.key };
@@ -30,12 +38,21 @@ async function loadScreenshots(limit: number): Promise<void> {
   onChange();
 }
 
-/** Reads the notice and the latest screenshot; the list button loads the rest a page at a time. */
-export async function initNotice(render: () => void): Promise<void> {
+export function initNotice(render: () => void): void {
   onChange = render;
   document.getElementById("screenshots-more")!.addEventListener("click", () => void loadScreenshots(20));
+}
+
+/** Rereads the notice and the latest screenshot; the list button loads the rest a page at a time. */
+export async function refreshNotice(): Promise<void> {
+  const current = ++generation;
+  registration = { kind: "loading" };
+  screenshots = [];
+  total = 0;
+  next = 0;
   await Promise.all([
     call(() => api.GET("/api/v1/registration")).then((result) => {
+      if (current !== generation) return;
       registration = result.ok ? { kind: "loaded", data: result.data } : { kind: "failed", errorKey: result.key };
       onChange();
     }),
@@ -87,7 +104,6 @@ export function renderNotice(language: Language): void {
     : "";
   document.getElementById("screenshot-feed")!.replaceChildren(...screenshots.map((shot) => screenshotItem(shot, language)));
   const more = document.getElementById("screenshots-more") as HTMLButtonElement;
-  more.hidden = feed.kind === "idle" && screenshots.length >= total;
+  more.hidden = feed.kind === "idle" && next >= total;
   more.disabled = feed.kind === "loading";
-  more.textContent = t(language, screenshots.length > 1 ? "screenshots.more" : "screenshots.list");
 }

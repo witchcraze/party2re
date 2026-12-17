@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
+import { login, signedIn, stubApi } from "./support";
 
 type Character = components["schemas"]["PresenceCharacter"];
 
@@ -197,7 +198,8 @@ test.describe("entry notice", () => {
     await expect(shots.first()).toContainText("【新しい】");
     await expect(shots.first().locator(".screenshot-log li")).toContainText("アリス：こんにちは");
 
-    await page.getByRole("button", { name: "最近のスクリーンショット" }).click();
+    await expect(page.getByRole("heading", { name: "最近のスクリーンショット" })).toBeVisible();
+    await page.getByRole("button", { name: "さらに表示" }).click();
     await expect(shots).toHaveCount(2);
     await expect(page.locator("#screenshots-more")).toBeHidden();
 
@@ -245,5 +247,44 @@ test.describe("entry notice", () => {
     await expect(shot.locator("img")).toHaveCount(0);
     await expect(shot.locator("[style]")).toHaveCount(0);
     await expectNothingExecuted(page, dialogs);
+  });
+});
+
+test.describe("entry notice freshness", () => {
+  test.use({ locale: "en-US" });
+
+  test("a screenshot taken between pages is listed once and the list still ends", async ({ page }) => {
+    await stubPresence(page, 200, observation([]));
+    await page.route("**/api/v1/registration", (route) => route.fulfill({ json: enabled }));
+    // s2 is taken after the first page, shifting s1 into the second page.
+    const pages = [
+      { items: [screenshot("s1", "one")], total: 2, limit: 1, offset: 0 },
+      { items: [screenshot("s1", "one"), screenshot("s0", "zero")], total: 3, limit: 20, offset: 1 },
+    ];
+    await page.route("**/screenshots?*", (route) => route.fulfill({ json: pages.shift() }));
+    await page.goto("/");
+    await expect(page.locator("#screenshot-feed > li")).toHaveCount(1);
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(page.locator("#screenshot-feed > li")).toHaveText([/【one】/, /【zero】/]);
+    await expect(page.locator("#screenshots-more")).toBeHidden();
+  });
+
+  test("returning to the top page by signing out reads the notice again", async ({ page }) => {
+    await stubApi(page, {
+      ...signedIn,
+      "GET /api/v1/registration": [{ status: 500, json: { error: "boom" } }, { status: 200, json: enabled }],
+    });
+    const pages = [[screenshot("s1", "old")], [screenshot("s2", "new"), screenshot("s1", "old")]];
+    await page.route("**/screenshots?*", (route) => {
+      const items = pages.length > 1 ? pages.shift()! : pages[0]!;
+      return route.fulfill({ json: { items: items.slice(0, 1), total: items.length, limit: 1, offset: 0 } });
+    });
+    await page.goto("/");
+    await expect(page.locator("#population")).toHaveClass(/error/);
+    await login(page, "ゆうしゃ", "");
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.locator("#population")).toHaveText("Capacity 12 / 999");
+    await expect(page.locator("#population")).not.toHaveClass(/error/);
+    await expect(page.locator("#screenshot-feed > li")).toHaveText([/【new】/]);
   });
 });

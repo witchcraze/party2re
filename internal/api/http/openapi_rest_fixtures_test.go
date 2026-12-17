@@ -132,7 +132,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		gamehttp.WithHome(&mockHomeService{}),
 		gamehttp.WithNotification(&mockNotificationService{}),
 		gamehttp.WithPresence(stubPresence{now}),
-		gamehttp.WithRegistration(stubPopulation{}, 30*24*time.Hour),
+		gamehttp.WithRegistration(stubPopulation{}, 30),
 		gamehttp.WithRanking(restContractRankings(now)),
 	)
 	if err != nil {
