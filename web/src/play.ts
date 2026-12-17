@@ -7,7 +7,8 @@ type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
 type Action = Schemas["ContextAction"];
 type Branch = { required?: string[]; not?: { required?: string[] } };
-type Property = { type?: string; enum?: unknown[]; const?: unknown; default?: unknown; minimum?: number; maximum?: number; maxLength?: number };
+type Property = { type?: string; enum?: unknown[]; const?: unknown; default?: unknown; minimum?: number; maximum?: number; maxLength?: number; labels?: Options };
+type Options = Map<string, string>; // a listed value → its display name
 type Notice = { key: string; fallback?: string };
 type Receipt = Schemas["RunReceipt"];
 
@@ -16,7 +17,7 @@ type Receipt = Schemas["RunReceipt"];
 const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
 const overdueDelays = [5, 10, 30, 60];
 // The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
-const fieldOrder = ["name", "stage_id", "speed", "operation", "target_id", "input"];
+const fieldOrder = ["name", "stage_id", "stage", "speed", "operation", "target_id", "input"];
 // One command identity per submission; the browser never resends one.
 const mint = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -34,8 +35,8 @@ let tick: ReturnType<typeof setInterval> | undefined;
 let drawn: { context: Context; language: Language } | undefined;
 let receipt: Receipt | undefined; // the last run command's own result
 let invited: Extract<Schemas["InviteResult"], { candidates: unknown }> | undefined; // an invitation without a recipient lists who is present
-let names = new Map<string, string>(); // scene-listed IDs → display names
-let listed: Record<string, Record<string, string[]>> = {}; // action → input → the scene's IDs that replace a typed input
+let names: Options = new Map(); // a run's operation, actor and box IDs → display names
+let listed: Record<string, Record<string, Options>> = {}; // action → input → the scene's values that replace a typed input
 let language: Language = "en";
 let render = (): void => {};
 let sessionEnded = (): void => {};
@@ -223,8 +224,8 @@ function logEntry(entry: Context["scene"]["place_log"][number]): HTMLLIElement {
   return item;
 }
 
-function valueLabel(name: string, value: unknown): string {
-  return names.get(String(value)) ?? translate(language, `${name}.${String(value)}`, String(value));
+function valueLabel(name: string, property: Property, value: unknown): string {
+  return property.labels?.get(String(value)) ?? names.get(String(value)) ?? translate(language, `${name}.${String(value)}`, String(value));
 }
 
 function button(text: string, onClick?: () => void): HTMLButtonElement {
@@ -240,7 +241,7 @@ function input(name: string, property: Property, required: boolean): HTMLElement
   if (property.enum) {
     field = element("select");
     if (!required) field.append(element("option", "")); // an optional choice can stay unset
-    field.append(...property.enum.map((value) => Object.assign(element("option", valueLabel(name, value)), { value: String(value) })));
+    field.append(...property.enum.map((value) => Object.assign(element("option", valueLabel(name, property, value)), { value: String(value) })));
   } else if (property.type === "string" || property.type === "integer" || property.type === "number") {
     field = element("input");
     if (property.type === "string") {
@@ -280,13 +281,15 @@ function readParams(form: HTMLFormElement, properties: Record<string, Property>)
 function control(action: Action): HTMLElement | undefined {
   const label = translate(language, `action.${action.action}`, action.label);
   const properties = { ...(action.params_schema.properties as Record<string, Property>) };
-  for (const [name, values] of Object.entries(listed[action.action] ?? {})) properties[name] = { type: "string", enum: values };
+  const bindings = listed[action.action] ?? {};
+  // A listed input keeps its schema type and, as the original's selects do, offers no blank.
+  for (const [name, labels] of Object.entries(bindings)) properties[name] = { ...properties[name], enum: [...labels.keys()], labels };
   const template = action.params_template ?? {};
   // A schema constant is sent even when the template omits it; the template still wins.
   const consts = Object.fromEntries(Object.entries(properties).flatMap(([name, p]) => ("const" in p ? [[name, p.const]] : [])));
   const submit = (params: Record<string, unknown>) =>
     void execute(action.action, { ...consts, ...params, ...template, ...("command_id" in properties && { command_id: mint() }) });
-  const required = new Set(action.params_schema.required);
+  const required = new Set([...action.params_schema.required, ...Object.keys(bindings)]);
   // A oneOf branch the template satisfies rules out the inputs it forbids, such as scene_page's cursor beside a templated offset.
   const branches = (action.params_schema.oneOf ?? []) as Branch[];
   const excluded = new Set(branches.filter((b) => b.required?.length && b.required.every((name) => name in template)).flatMap((b) => b.not?.required ?? []));
@@ -304,7 +307,7 @@ function control(action: Action): HTMLElement | undefined {
     const group = element("div");
     group.role = "group";
     group.setAttribute("aria-label", label);
-    group.append(...only.enum.map((value) => button(valueLabel(free[0]!, value), () => submit({ [free[0]!]: value }))));
+    group.append(...only.enum.map((value) => button(valueLabel(free[0]!, only, value), () => submit({ [free[0]!]: value }))));
     return group;
   }
   const fields = free.map((name) => input(name, properties[name]!, required.has(name)));
@@ -324,15 +327,41 @@ const shops = ["shop_weapon", "shop_armor", "shop_item", "shop_accessory"] as co
 const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
 const carried = (held: Context["character"]["held"]) => (["weapon", "armor", "item"] as const).flatMap((hand) => held[hand] ?? []);
 
-/** One button per observed entry, as the original lists each item by name; the offered template still wins. */
-function choices(id: string, entries: [text: string, params: Record<string, unknown>][]): HTMLElement | undefined {
+type Entry = [text: string, params: Record<string, unknown>, locked?: string];
+
+/** One button per observed entry, as the original lists each item by name; a locked room's entry also asks its password. The offered template still wins. */
+function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   const action = context!.available_actions.find((a) => a.action === id);
   if (!action || entries.length === 0) return undefined;
   const group = element("fieldset");
   group.append(element("legend", translate(language, `action.${id}`, action.label)));
-  group.append(...entries.map(([text, params]) => button(text, () => void execute(id, { ...params, ...action.params_template }))));
+  const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
+  group.append(
+    ...entries.map(([text, params, locked]) => {
+      if (locked === undefined) return button(text, () => send(params));
+      // The original prefills ＠あいことば> after a locked room's name.
+      const password = Object.assign(element("input"), { required: true, autocomplete: "off" });
+      password.setAttribute("aria-label", t(language, "play.passwordOf", { room: locked }));
+      const form = element("form");
+      form.className = "action";
+      form.append(button(text), password);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        send({ ...params, password: password.value });
+      });
+      return form;
+    }),
+  );
   return group;
 }
+
+type Row = { name: string; need_join?: string; member_names: string[]; max_members: number; has_password: boolean };
+
+/** A quest-list row as the original prints it: name, place, 【members/capacity】, join condition and the members. */
+function roomText(row: Row, place: string, members = row.member_names.length): string {
+  return [row.name, place, `【${members}/${row.max_members}】`, row.need_join && translate(language, `need_join.${row.need_join}`, row.need_join), row.member_names.join(" / ")].filter(Boolean).join(" ");
+}
+const roomEntry = (row: Row, text: string, params: Record<string, unknown>): Entry => (row.has_password ? [text, params, row.name] : [text, params]);
 
 /** Checked entries sent at once, as the original's まとめて lists collect names; bounds add a quantity per line. */
 function checklist(
@@ -390,12 +419,44 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
     };
   }
   if (sceneAt(scene, "facility", ["quest"])) {
+    const { data } = scene;
+    const full = (room: { current_members: number; max_members: number }) => room.current_members >= room.max_members;
+    const bet = (amount?: number) => (amount === undefined ? "" : t(language, "play.bet", { bet: amount }));
+    const party = (p: (typeof data.parties)[number]) => roomText(p, p.stage_name, p.current_members);
+    const arena = (r: (typeof data.arenas)[number]) => roomText(r, bet(r.bet), r.current_members);
+    const guild = (r: (typeof data.guild_battles)[number]) => roomText(r, "", r.current_members);
+    const started = (r: (typeof data.runs)[number]) => roomText(r, bet(r.bet) || r.stage_name);
+    const sealed = (r: (typeof data.sealing_rooms)[number]) => roomText(r, "");
+    // A full waiting room allowing visitors, and a started one, offer ＠けんがく; only a waiting room with space offers ＠さんか.
+    const watched = [
+      ...data.parties.filter((p) => full(p) && p.allow_spectators).map((p) => roomEntry(p, party(p), { room_id: p.id })),
+      ...data.arenas.filter((r) => full(r) && r.allow_spectators).map((r) => roomEntry(r, arena(r), { room_id: r.id })),
+      ...data.guild_battles.filter((r) => full(r) && r.allow_spectators).map((r) => roomEntry(r, guild(r), { room_id: r.id })),
+      ...data.runs.filter((r) => r.allow_spectators).map((r) => roomEntry(r, started(r), { room_id: r.room_id })),
+      ...data.sealing_rooms.flatMap((r) => (r.spectate_params ? [roomEntry(r, sealed(r), r.spectate_params)] : [])),
+    ];
+    // The original still lists a room closed to visitors, marked 見学×.
+    const closed = [
+      ...data.parties.filter((p) => full(p) && !p.allow_spectators).map(party),
+      ...data.arenas.filter((r) => full(r) && !r.allow_spectators).map(arena),
+      ...data.guild_battles.filter((r) => full(r) && !r.allow_spectators).map(guild),
+      ...data.runs.filter((r) => !r.allow_spectators).map(started),
+      ...data.sealing_rooms.filter((r) => !r.join_params && !r.spectate_params).map(sealed),
+    ];
+    const closedList = element("ul");
+    closedList.append(...closed.map((text) => element("li", `${text} ${t(language, "play.closed")}`)));
     // Each waiting lobby is selected by its row, as the original's list offers ＠さんか per party; joining follows on the selected lobby.
-    const rows: [string, Record<string, unknown>][] = scene.data.parties.map((p) => [
-      [p.name, p.stage_name, `【${p.current_members}/${p.max_members}】`, p.need_join && translate(language, `need_join.${p.need_join}`, p.need_join), p.member_names.join(" / ")].filter(Boolean).join(" "),
-      p.select_params,
-    ]);
-    return { nodes: [choices("scene_select", rows)], bound: ["scene_select"] };
+    return {
+      nodes: [
+        choices("scene_select", data.parties.filter((p) => !full(p)).map((p) => [party(p), p.select_params])),
+        choices("pvp_join", data.arenas.filter((r) => !full(r)).map((r) => roomEntry(r, arena(r), { room_id: r.id }))),
+        choices("gvg_join", data.guild_battles.filter((r) => !full(r)).map((r) => roomEntry(r, guild(r), { room_id: r.id }))),
+        choices("sealing_join", data.sealing_rooms.flatMap((r) => (r.join_params ? [[sealed(r), r.join_params] satisfies Entry] : []))),
+        choices("run_spectate", watched),
+        closed.length ? closedList : undefined,
+      ],
+      bound: ["scene_select", "pvp_join", "gvg_join", "sealing_join", "run_spectate"],
+    };
   }
   if (sceneAt(scene, "facility", ["depot"])) {
     const { data } = scene;
@@ -422,25 +483,39 @@ function boundControls(scene: Scene, held: Context["character"]["held"]): { node
 
 type Room = { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][] };
 
-/** Names the scene's listed IDs: quest stages replace つくる's and ＠パーティー's typed stage, the carried hands are ＠おくる's choices, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
+const options = <T>(rows: T[], value: (row: T) => string | number, label: (row: T) => string): Options => new Map(rows.map((row) => [String(value(row)), label(row)]));
+const byName = (stages: { id: string; name: string }[]) => options(stages, (s) => s.id, (s) => s.name);
+
+/** Binds the scene's listed values: each quest form's stages replace its typed stage, the carried hands are ＠おくる's choices, a lobby's other members are きっく's choices, and a run's operations, actors and boxes label its offered choices. */
 function bindChoices(scene: Scene): Room | undefined {
   names = new Map();
   listed = {};
   if (sceneAt(scene, "facility", ["quest"])) {
-    for (const stage of scene.data.stages) names.set(stage.id, stage.name);
-    const stage_id = scene.data.stages.map((stage) => stage.id);
-    listed = { adventure_start: { stage_id }, party_create: { stage_id } };
+    const { data } = scene;
+    const [stage_id, challenge, dungeon] = [byName(data.stages), byName(data.challenge_stages), byName(data.dungeon_stages)];
+    const stage = options(data.match_stages, (s) => s.stage, (s) => s.name);
+    listed = {
+      adventure_start: { stage_id },
+      party_create: { stage_id },
+      challenge_create: { stage_id: challenge },
+      challenge_start: { stage_id: challenge },
+      dungeon_create: { stage_id: dungeon },
+      dungeon_start: { stage_id: dungeon },
+      pvp_create: { stage },
+      gvg_create: { stage },
+    };
   }
   // ＠おくる lists the carried hands at the Depot and the auction house; the recipient stays typed.
   if (sceneAt(scene, "facility", ["depot", "auction"])) {
-    const hands = carried(context!.character.held);
-    for (const h of hands) names.set(h.instance_id, named(h.custom_name || h.name, h.quantity));
-    listed = { depot_send_item: { item_id: hands.map((h) => h.instance_id) } };
+    listed = { depot_send_item: { item_id: options(carried(context!.character.held), (h) => h.instance_id, (h) => named(h.custom_name || h.name, h.quantity)) } };
   }
-  const lobby = sceneAt(scene, "activity", ["party"]) ? scene.data.party : undefined;
-  if (lobby) listed = { party_kick: { target_character_id: lobby.actors.filter((a) => a.id !== context!.character.id).map((a) => a.id) } };
+  const lobby = sceneAt(scene, "activity", ["party", "pvp", "gvg"]) ? (scene.data.party ?? scene.data.pvp ?? scene.data.gvg) : undefined;
+  if (lobby) {
+    const target_character_id = options(lobby.actors.filter((a) => a.id !== context!.character.id), (a) => a.id, (a) => a.name);
+    listed = { party_kick: { target_character_id }, pvp_kick: { target_character_id }, gvg_kick: { target_character_id } };
+  }
   const run = runOf(scene);
-  for (const entry of [...(run?.operations ?? []).map((o) => ({ id: o.operation, name: o.name })), ...(run ?? lobby)?.actors ?? [], ...(run?.boxes ?? [])]) names.set(entry.id, entry.name);
+  for (const entry of [...(run?.operations ?? []).map((o) => ({ id: o.operation, name: o.name })), ...(run?.actors ?? []), ...(run?.boxes ?? [])]) names.set(entry.id, entry.name);
   return run ?? lobby;
 }
 
