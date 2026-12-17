@@ -20,16 +20,26 @@ type ownedSweepStore struct {
 	owned map[string]bool
 }
 
-func (s ownedSweepStore) ListOverdueRooms(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
-	ids, err := s.TransitionRepository.ListOverdueRooms(ctx, cutoff, 1000)
-	if err != nil {
-		return nil, err
-	}
-	var owned []string
-	for _, id := range ids {
-		if s.owned[id] && len(owned) < limit {
-			owned = append(owned, id)
+func (s ownedSweepStore) ListOverdueRooms(ctx context.Context, cutoff time.Time, after pvp.OverdueCursor, limit int) ([]pvp.OverdueCursor, error) {
+	var owned []pvp.OverdueCursor
+	cursor := after
+	for len(owned) < limit {
+		page, err := s.TransitionRepository.ListOverdueRooms(ctx, cutoff, cursor, 1000)
+		if err != nil {
+			return nil, err
 		}
+		for _, item := range page {
+			if s.owned[item.RoomID] {
+				owned = append(owned, item)
+				if len(owned) == limit {
+					return owned, nil
+				}
+			}
+		}
+		if len(page) < 1000 {
+			break
+		}
+		cursor = page[len(page)-1]
 	}
 	return owned, nil
 }

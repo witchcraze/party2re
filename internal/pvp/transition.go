@@ -36,6 +36,12 @@ func (t Transition) penaltyUntilFor(characterID string) time.Time {
 	return t.PenaltyUntil
 }
 
+// OverdueCursor positions ListOverdueRooms after a previously scanned room.
+type OverdueCursor struct {
+	LastActivityAt time.Time
+	RoomID         string
+}
+
 // TransitionRepository commits a unique room version with its asset mutation.
 // Removed membership claims remain reserved until publication is acknowledged.
 type TransitionRepository interface {
@@ -43,8 +49,8 @@ type TransitionRepository interface {
 	FindCharacterClaim(context.Context, string) (string, error)
 	CommitTransition(context.Context, Transition, func(context.Context) error) error
 	AcknowledgeTransition(context.Context, string, int) error
-	// ListOverdueRooms returns up to limit claimed rooms that are pending or whose activity predates cutoff, oldest first.
-	ListOverdueRooms(ctx context.Context, cutoff time.Time, limit int) ([]string, error)
+	// ListOverdueRooms returns up to limit claimed rooms after cursor that are pending or whose activity predates cutoff, ordered by (last_activity_at, room_id).
+	ListOverdueRooms(ctx context.Context, cutoff time.Time, after OverdueCursor, limit int) ([]OverdueCursor, error)
 }
 
 // IsActivityTransitionKind reports whether kind is a room-activity writer subject to inactivity guards.
