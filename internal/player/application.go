@@ -383,6 +383,9 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 	if playerID == "" {
 		return errors.New("player ID is required")
 	}
+	if strings.EqualFold(playerID, "system") {
+		return coreplayer.ErrPlayerNotFound
+	}
 
 	p, err := s.players.FindByID(ctx, playerID)
 	if err != nil {
@@ -406,6 +409,9 @@ func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm fu
 }
 
 func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
+	if strings.EqualFold(strings.TrimSpace(playerID), "system") {
+		return coreplayer.ErrPlayerNotFound
+	}
 	var characterID string
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// Rank 1 before characters, as BanPlayer does, so a concurrent ban serializes instead of deadlocking.
@@ -443,6 +449,9 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
 		return errors.New("player ID is required")
+	}
+	if strings.EqualFold(playerID, "system") {
+		return coreplayer.ErrPlayerNotFound
 	}
 
 	p, err := s.players.FindByID(ctx, playerID)

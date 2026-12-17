@@ -106,7 +106,7 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 		orderBy = "last_ip ASC, username ASC" // legacy admin.cgi default is addr
 	}
 
-	query := fmt.Sprintf(`SELECT %s FROM players ORDER BY %s`, playerSelectColumns, orderBy)
+	query := fmt.Sprintf(`SELECT %s FROM players WHERE id <> 'system' ORDER BY %s`, playerSelectColumns, orderBy)
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
@@ -182,14 +182,8 @@ func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
 	}
 
 	for _, q := range queries {
-		if strings.Count(q, "?") == 2 {
-			if _, err := exec.ExecContext(ctx, q, id, id); err != nil {
-				return err
-			}
-		} else {
-			if _, err := exec.ExecContext(ctx, q, id); err != nil {
-				return err
-			}
+		if _, err := exec.ExecContext(ctx, q, id); err != nil {
+			return err
 		}
 	}
 

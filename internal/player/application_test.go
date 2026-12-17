@@ -1477,3 +1477,55 @@ func TestAccountPlaceCleanup(t *testing.T) {
 		})
 	}
 }
+
+func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for _, targetID := range []string{"system", " system ", "SYSTEM"} {
+		t.Run(targetID, func(t *testing.T) {
+			t.Parallel()
+			players := &playerRepositoryStub{value: coreplayer.Player{ID: "system"}}
+			sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: "system"}}
+			tokens := newAPITokenRepositoryStub()
+			tokens.tokens["t1"] = coreplayer.APIToken{ID: "t1", PlayerID: "system"}
+			chars := &charServiceStub{char: &corecharacter.Character{ID: "c1"}}
+			guildCleaner := &guildMembershipCleanerStub{}
+			tx := &txProviderStub{}
+			confirmCalled := false
+
+			svc, err := NewService(players, sessions,
+				WithAPITokenRepository(tokens),
+				WithCharacterService(chars),
+				WithGuildCleaner(guildCleaner),
+				WithTransactionProvider(tx),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if err := svc.DeleteAccount(ctx, targetID, ""); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("DeleteAccount(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+			if err := svc.BanPlayer(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("BanPlayer(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+			if err := svc.ExpireAccount(ctx, targetID, func(context.Context, string) error {
+				confirmCalled = true
+				return nil
+			}); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("ExpireAccount(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+
+			if players.value.ID != "system" || players.value.BannedAt != nil {
+				t.Fatalf("system player was mutated or deleted: %+v", players.value)
+			}
+			if sessions.value.ID == "" || len(tokens.tokens) != 1 {
+				t.Fatalf("sessions or tokens were cleared: session=%+v tokens=%d", sessions.value, len(tokens.tokens))
+			}
+			if len(chars.deleted) != 0 || len(guildCleaner.removed) != 0 || confirmCalled || tx.called {
+				t.Fatalf("unexpected side effects: deletedChars=%v removedGuilds=%v confirmCalled=%t txCalled=%t",
+					chars.deleted, guildCleaner.removed, confirmCalled, tx.called)
+			}
+		})
+	}
+}
