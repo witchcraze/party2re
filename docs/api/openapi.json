@@ -2734,6 +2734,8 @@
                       "type": "boolean"
                     },
                     "max_members": {
+                      "default": 4,
+                      "description": "参加人数 (quest.cgi:287–293); the form preselects the maximum.",
                       "maximum": 4,
                       "minimum": 1,
                       "type": "integer"

@@ -116,14 +116,16 @@ test.describe("English", () => {
   });
 
   test("templated commands keep optional inputs unless their schema rules them out", async ({ page }) => {
-    const join = offer("party_join", "参加", { party_id: { type: "string", const: "p1" }, password: { type: "string" } }, ["party_id"], { party_id: "p1" });
+    // Schema constants are sent even without a template, with an input or none.
+    const join = offer("party_join", "参加", { party_id: { type: "string", const: "p1" }, password: { type: "string" } }, ["party_id"]);
+    const leave = offer("party_leave", "離れる", { party_id: { type: "string", const: "p1" } }, ["party_id"]);
     const use = offer("home_item_use", "つかう", { instance_id: { type: "string" }, source: { type: "string", enum: ["inventory", "depot"] } }, ["instance_id"]);
     const page2 = offer("scene_page", "ページを選ぶ", { destination: { type: "string", const: "town" }, offset: { type: "integer", const: 20 }, limit: { type: "integer", const: 20 }, cursor: { type: "string" } }, ["destination"], { destination: "town", offset: 20, limit: 20 });
     page2.params_schema.oneOf = [{ not: { required: ["cursor"] }, required: ["offset"] }, { not: { required: ["offset"] }, required: ["cursor"] }];
     const nowhere = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: [] } }, ["destination"]);
-    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家" }, available_actions: [join, use, page2, nowhere] });
+    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家" }, available_actions: [join, leave, use, page2, nowhere] });
     const ok = (action: string): Reply => ({ status: 200, json: { success: true, action, result: {}, context: home } });
-    const calls = await play(page, home, { [actionKey]: [ok("party_join"), ok("party_join"), ok("home_item_use"), ok("scene_page")] });
+    const calls = await play(page, home, { [actionKey]: [ok("party_join"), ok("party_join"), ok("party_leave"), ok("home_item_use"), ok("scene_page")] });
 
     await expect(page.locator("#scene-title")).toHaveText("ゆうしゃの家"); // a selected Home keeps its owner's title
     await expect(page.getByRole("group", { name: "Go to" })).toHaveCount(0);
@@ -133,9 +135,10 @@ test.describe("English", () => {
       await page.getByRole("button", { name }).click();
       await expect(page.locator("#play-reload")).toBeEnabled();
     };
-    await submit("参加");
+    await submit("Join");
     await page.locator("#actions input[name=password]").fill("secret");
-    await submit("参加");
+    await submit("Join");
+    await submit("Leave the party");
     await expect(page.locator("#actions select[name=source]")).toHaveValue("");
     await page.locator("#actions input[name=instance_id]").fill("item-1");
     await submit("つかう");
@@ -143,6 +146,7 @@ test.describe("English", () => {
     await expect.poll(() => commands(calls)).toEqual([
       { action: "party_join", params: { party_id: "p1" } },
       { action: "party_join", params: { party_id: "p1", password: "secret" } },
+      { action: "party_leave", params: { party_id: "p1" } },
       { action: "home_item_use", params: { instance_id: "item-1" } },
       { action: "scene_page", params: { destination: "town", offset: 20, limit: 20 } },
     ]);
@@ -264,6 +268,35 @@ test.describe("English", () => {
     await page.clock.fastForward(60_000);
     expect(count(calls, contextKey)).toBe(1);
     expect(commands(calls)).toHaveLength(0);
+  });
+
+  test("the chosen refresh interval reads by GET only, restarting with each context and pausing for a pending command", async ({ page }) => {
+    await page.clock.install();
+    const calm = town({ available_actions: [say] });
+    const calls = await play(page, calm, { [contextKey]: { status: 200, json: calm }, [actionKey]: { status: 200, json: { success: true, action: "place_say", result: {}, context: calm } } });
+    const refresh = page.getByLabel("Auto refresh");
+    await expect(refresh.locator("option")).toHaveText(["Off", "10s", "15s", "20s", "30s", "60s", "90s"]);
+    await page.clock.fastForward(120_000);
+    expect(count(calls, contextKey)).toBe(0); // Off is the original's default
+    await refresh.selectOption("10");
+    await expect(page.locator("#timers li").last()).toHaveText("Refresh in 10s.");
+    await page.clock.fastForward(11_000);
+    await expect.poll(() => count(calls, contextKey)).toBe(1);
+    await page.clock.fastForward(6_000);
+    const speak = async () => {
+      await page.getByLabel("Text").fill("やあ");
+      await page.getByRole("button", { name: "Say" }).click();
+    };
+    await speak();
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.clock.fastForward(6_000);
+    expect(count(calls, contextKey)).toBe(1); // the command's context restarted the countdown
+    await page.clock.fastForward(5_000);
+    await expect.poll(() => count(calls, contextKey)).toBe(2);
+    await page.route("**/actions", () => {}); // a command left pending
+    await speak();
+    await page.clock.fastForward(30_000);
+    expect(count(calls, contextKey)).toBe(2);
   });
 
   test("controls fit a narrow screen", async ({ page }) => {
@@ -445,7 +478,7 @@ test.describe("Adventure", () => {
   ];
   const quest = (list = stages) =>
     town({
-      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: list, challenge_stages: [{ id: "c-1", name: "試練" }] } },
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: list, challenge_stages: [{ id: "c-1", name: "試練" }], parties: [] } },
       available_actions: [start, back],
     });
 
@@ -605,5 +638,152 @@ test.describe("Adventure", () => {
     // Each submission carries the version it observed and its own identity; nothing was resent.
     expect(commands(calls).map((c) => (c.params as { version: number }).version)).toEqual([3, 4, 5]);
     expect(new Set(ids(calls)).size).toBe(3);
+  });
+});
+
+test.describe("Party", () => {
+  test.use({ locale: "en-US" });
+  type Schemas = import("../src/api/schema.gen").components["schemas"];
+
+  const leader = { id: "char-1", name: "ゆうしゃ", team_id: "allies", hp: 7, max_hp: 11, hp_percent: 63, npc: false, enemy: false, leader: true };
+  const ally = { id: "char-2", name: "なかま", team_id: "allies", hp: 9, max_hp: 9, hp_percent: 100, npc: false, enemy: false, leader: false };
+  const pinned = { party_id: { type: "string", const: "party-1" } };
+  const template = { party_id: "party-1" };
+  const create = offer(
+    "party_create",
+    "パーティーを作る",
+    {
+      allow_spectators: { type: "boolean", default: true },
+      max_members: { type: "integer", minimum: 1, maximum: 4, default: 4 },
+      name: { type: "string" },
+      need_join: { type: "string", enum: ["joblv_3_u", "hp_100_o"] },
+      password: { type: "string" },
+      speed: { type: "integer", enum: [3, 18, 25] },
+      stage_id: { type: "string" },
+    },
+    ["name", "stage_id", "speed", "max_members"],
+  );
+  const select = offer("scene_select", "選ぶ", { target_kind: { type: "string", enum: ["party"] }, target_id: { type: "string" } }, ["target_kind", "target_id"]);
+  const join = offer("party_join", "参加する", { ...pinned, password: { type: "string" } }, ["party_id"], template);
+  const start = offer("party_start", "冒険を始める", pinned, ["party_id"], template);
+  const leave = offer("party_leave", "パーティーを離れる", pinned, ["party_id"], template);
+  const invite = offer("party_invite", "冒険者をさそう", { ...pinned, recipient_name: { type: "string" }, text: { type: "string" } }, ["party_id"], template);
+  const kick = offer("party_kick", "パーティーのメンバーを外す", { ...pinned, target_character_id: { type: "string" } }, ["party_id", "target_character_id"], template);
+  const act = offer("run_operation", "行動する", { run_id: { type: "string", const: "run-1" }, version: { type: "integer", const: 0 }, command_id: { type: "string" }, operation: { type: "string", enum: ["advance"] } }, ["run_id", "version", "command_id", "operation"], { run_id: "run-1", version: 0 });
+
+  const row = {
+    id: "party-1", name: "たんけん", stage_id: "stage-00", stage_name: "はじまりの森", speed: 3, status: "recruiting", max_members: 4, current_members: 1, need_join: "joblv_3_u",
+    has_password: false, allow_spectators: true, leader_character_id: "char-1", leader_name: "ゆうしゃ", member_names: ["ゆうしゃ"], created_at: "2026-12-16T00:00:00Z",
+    select_params: { target_kind: "party", target_id: "party-1" },
+  };
+  const as = (me: { id: string; name: string }) => ({ id: me.id, name: me.name });
+  const quest = (me = leader, parties: unknown[] = []) =>
+    town({
+      character: as(me),
+      scene: { location_id: "quest", kind: "facility", title: "冒険中のパーティー", data: { stages: [{ id: "stage-00", name: "はじまりの森" }, { id: "stage-01", name: "ゆうれいの城" }], parties } },
+      available_actions: [create, select, back],
+    });
+  const selected = town({ character: as(ally), scene: { location_id: "quest", kind: "subject", title: "たんけん", data: { party: row, join_params: template } }, available_actions: [join, back] });
+  /** The waiting lobby as the viewer sees it: only the leader is offered start and きっく. */
+  const lobby = (me: typeof leader, actors: (typeof leader)[]) => {
+    const actions = me.leader ? [leave, invite, start, kick] : [leave, invite];
+    const data: Schemas["ActivitySceneData"] = {
+      activities: [{ kind: "party", id: "party-1", role: me.leader ? "leader" : "member", phase: "recruiting", round: 0, actions: actions.map((a) => a.action) }],
+      party: { room_name: "たんけん", actors },
+    };
+    return town({ character: as(me), scene: { location_id: "party", kind: "activity", title: "たんけん", data }, available_actions: actions });
+  };
+  const run = (me: typeof leader): Context => {
+    const data: Schemas["ActivitySceneData"] = {
+      activities: [{ kind: "adventure", id: "run-1", role: me.leader ? "actor" : "member", phase: "active", round: 1, revision: 0, actions: ["run_operation"] }],
+      run: {
+        run_id: "run-1", version: 0, round: 1, speed: 3, leader_id: "char-1", actors: [leader, ally], boxes: [],
+        operations: [{ operation: "advance", name: "すすむ", kind: "battle", mp_cost: 0, submittable: true }],
+        recipient: { pending: { experience: 0, gold: 0, crystals: 0 }, conditional: { experience: 0, gold: 0, crystals: 0 }, applied: { experience: 0, gold: 0, crystals: 0 }, inspected: 0 },
+        ready_at: "2026-12-16T00:00:00Z", idle_at: "2026-12-16T00:10:00Z", server_time: "2026-12-16T00:00:00Z",
+      },
+    };
+    return town({ character: as(me), scene: { location_id: "adventure", kind: "activity", title: "はじまりの森 1階", data }, available_actions: [act] });
+  };
+  const ok = (action: string, result: unknown, context: Context): Reply => ({ status: 200, json: { success: true, action, result, context } });
+  const rejected = (code: string, context: Context): Reply => ({ status: 422, json: { success: false, error: { code, message: "x" }, context } });
+
+  /** Signs in as the given character with its own stubs, as a second browser would. */
+  async function enter(page: Page, me: typeof leader, context: Context, actions: Reply[], gets: Reply[] = [{ status: 200, json: context }]): Promise<Request[]> {
+    const path = `/api/v1/characters/${me.id}`;
+    const calls = await stubApi(page, {
+      ...signedIn,
+      "GET /players/me/character": { status: 200, json: { ...hero, ...as(me) } },
+      [`POST ${path}/actions`]: [entered(context), ...actions],
+      [`GET ${path}/context`]: gets,
+    });
+    await page.goto("/");
+    await login(page, me.name, "");
+    await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+    return calls;
+  }
+  const hero = { id: "", player_id: "player-1", name: "", job_id: "job-06", gender: "f", level: 1, experience: 0, money: 0, sp: 0, stats: { hp: 11, max_hp: 11, mp: 12, max_mp: 12, attack: 13, defense: 14, agility: 15 } };
+
+  test("two players form, join and start one Adventure, each acting only as themselves", async ({ browser }) => {
+    const pageOf = async () => (await browser.newContext({ locale: "en-US" })).newPage();
+    const [first, second] = [await pageOf(), await pageOf()];
+    const leaderCalls = await enter(first, leader, quest(), [ok("party_create", {}, lobby(leader, [leader])), ok("party_start", {}, run(leader))], [{ status: 200, json: lobby(leader, [leader, ally]) }]);
+    await expect(first.getByLabel("Destination").locator("option")).toHaveText(["はじまりの森", "ゆうれいの城"]);
+    await expect(first.getByLabel("Members")).toHaveValue("4"); // the original preselects the most members
+    await expect(first.getByLabel("Join condition").locator("option")).toHaveText(["", "Beginners", "HP 100 or more"]);
+    await first.getByLabel("Party name").fill("たんけん");
+    await first.getByLabel("Pace").selectOption({ label: "Brisk" });
+    await first.getByRole("button", { name: "Form a party" }).click();
+    await expect(first.locator("#scene-title")).toHaveText("たんけん");
+    await expect(first.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);
+    await expect(first.getByRole("group", { name: "Remove a member" })).toHaveCount(0); // nobody else to remove
+
+    const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
+    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん はじまりの森 【1/4】 Beginners ゆうしゃ" }).click();
+    await second.getByRole("button", { name: "Join" }).click();
+    await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
+    await expect(second.getByRole("button", { name: "Start the adventure" })).toHaveCount(0);
+    await expect(second.getByRole("group", { name: "Remove a member" })).toHaveCount(0);
+
+    // The leader sees the new member by GET, may remove only them, and starts.
+    await first.locator("#play-reload").click();
+    await expect(first.getByRole("group", { name: "Remove a member" }).getByRole("button")).toHaveText(["なかま"]);
+    await first.getByRole("button", { name: "Start the adventure" }).click();
+    await expect(first.locator("#scene-title")).toHaveText("はじまりの森 1階");
+
+    // The member's waiting view moves into the same run by GET only.
+    await second.locator("#play-reload").click();
+    await expect(second.locator("#scene-title")).toHaveText("はじまりの森 1階");
+    await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
+    await second.getByRole("group", { name: "Act" }).getByRole("button", { name: "すすむ" }).click();
+    await expect(second.locator("#play-reload")).toBeEnabled();
+
+    expect(commands(leaderCalls)).toEqual([
+      { action: "party_create", params: { name: "たんけん", stage_id: "stage-00", speed: 3, max_members: 4, allow_spectators: true } },
+      { action: "party_start", params: template },
+    ]);
+    expect(commands(memberCalls).map((c) => c.action)).toEqual(["scene_select", "party_join", "run_operation"]);
+    expect(commands(memberCalls)[0]!.params).toEqual(row.select_params);
+    // Every command the member sends acts as the member.
+    expect(memberCalls.filter((r) => r.url().endsWith("/actions")).every((r) => new URL(r.url()).pathname === "/api/v1/characters/char-2/actions")).toBe(true);
+  });
+
+  test("a stale lobby keeps the rejection with the refreshed room, and invitations list their candidates", async ({ page }) => {
+    const candidates = { message: "誰をさそいますか？", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon_url: "", aura_effect: 0 }] };
+    await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
+    await page.getByRole("button", { name: "Invite" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["誰をさそいますか？", "たびびと"]);
+    await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);
+  });
+
+  test("a lost start response is read by GET and never resent", async ({ page }) => {
+    const calls = await enter(page, leader, lobby(leader, [leader, ally]), ["abort"], [{ status: 200, json: run(leader) }]);
+    await page.getByRole("button", { name: "Start the adventure" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("はじまりの森 1階");
+    await expect(page.locator("#play-status")).toContainText("Could not confirm the result of the command.");
+    expect(commands(calls).map((c) => c.action)).toEqual(["party_start"]);
+    expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(1);
   });
 });

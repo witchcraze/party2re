@@ -26,8 +26,8 @@ Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
 [outcome table](#outcome-responses), reads by GET when the action wait or
-[unfinished work](#invariants) comes due, and never wakes a character
-automatically.
+[unfinished work](#invariants) comes due or at the original's optional refresh
+interval, and never wakes a character automatically.
 
 ---
 
