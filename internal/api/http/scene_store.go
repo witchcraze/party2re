@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -110,6 +111,9 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 	owned := make([]TownStore, 0, len(stores))
 	for _, st := range stores {
 		owner, err := h.characters.Get(ctx, st.CharacterID)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue // deleted since the list was read, and the store with them
+		}
 		if err != nil {
 			return nil, err
 		}

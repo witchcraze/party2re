@@ -2,6 +2,7 @@ import type { Scene } from "../api/client";
 import type { Language } from "../i18n";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
+import * as places from "./places";
 import { questBoard } from "./quest";
 import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
 import { run } from "./run";
@@ -18,7 +19,7 @@ export type SceneView<S = Scene> = {
   /** The scene's own facts, below its commands. */
   details?(scene: S, language: Language): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
-  rowDetail?(row: unknown, priceField: string | undefined, language: Language): string | undefined;
+  rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
   /** Who is here with their HP, in place of the scene's members. */
   roster?(scene: S, language: Language): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
@@ -45,7 +46,7 @@ const views: SceneViews = {
   "facility/blacksmith": facilities.blacksmith,
   "facility/casino": controlsOnly,
   "facility/chapel": facilities.chapel,
-  "facility/contest": controlsOnly,
+  "facility/contest": places.contest,
   "facility/depot": depot,
   "facility/eventplaza": controlsOnly,
   "facility/exile": facilities.exile,
@@ -53,7 +54,7 @@ const views: SceneViews = {
   "facility/fleamarket": facilities.fleaMarket,
   "facility/gemstore": facilities.gemStore,
   "facility/god": facilities.god,
-  "facility/guild": controlsOnly,
+  "facility/guild": places.guildRoom,
   "facility/helper": facilities.helper,
   "facility/home": controlsOnly,
   "facility/home_adventure_record": adventureRecord,
@@ -67,7 +68,7 @@ const views: SceneViews = {
   "facility/home_outbox": controlsOnly,
   "facility/home_profile": profile,
   "facility/job": facilities.jobTemple,
-  "facility/join_guild": controlsOnly,
+  "facility/join_guild": places.guildAssociation,
   "facility/lottery": facilities.lottery,
   "facility/medal": facilities.medal,
   "facility/naming_hall": controlsOnly,
@@ -82,10 +83,10 @@ const views: SceneViews = {
   "facility/shop_weapon": gearShop,
   "facility/takarakuji": facilities.takarakuji,
   "facility/tavern": facilities.tavern,
-  "facility/town1": controlsOnly,
-  "facility/town2": controlsOnly,
-  "facility/town3": controlsOnly,
-  "facility/town4": controlsOnly,
+  "facility/town1": places.town,
+  "facility/town2": places.town,
+  "facility/town3": places.town,
+  "facility/town4": places.town,
   "facility/u_god": facilities.god,
   "facility/wishingwell": facilities.wishingWell,
   "selection_unavailable/*": controlsOnly,
@@ -97,7 +98,7 @@ const views: SceneViews = {
   "subject/home_job_master": jobMaster,
   "subject/home_monster_book": monsterBook,
   "subject/home_profile": profile,
-  "subject/join_guild": controlsOnly,
+  "subject/join_guild": places.guildAssociation,
   "subject/quest": controlsOnly,
   "subject/secretshop": controlsOnly,
   "subject/shop_accessory": controlsOnly,
@@ -105,10 +106,10 @@ const views: SceneViews = {
   "subject/shop_item": controlsOnly,
   "subject/shop_weapon": controlsOnly,
   "subject/spectate": controlsOnly,
-  "subject/town1": controlsOnly,
-  "subject/town2": controlsOnly,
-  "subject/town3": controlsOnly,
-  "subject/town4": controlsOnly,
+  "subject/town1": places.store,
+  "subject/town2": places.store,
+  "subject/town3": places.store,
+  "subject/town4": places.store,
   "town/town": controlsOnly,
 };
 

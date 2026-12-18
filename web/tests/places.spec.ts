@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { actionKey, commands, offer, play, town } from "./support";
+import { expect, test, type Page } from "@playwright/test";
+import type { components } from "../src/api/schema.gen";
+import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply } from "./support";
 
 test.describe("Town district", () => {
   test.use({ locale: "en-US" });
@@ -24,5 +25,172 @@ test.describe("Town district", () => {
     await expect(page.getByRole("group", { name: "みせ" }).getByRole("button")).toHaveText(["003"]);
     await page.getByRole("group", { name: "たてる" }).getByRole("button", { name: "002" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
+  });
+});
+
+test.describe("Guilds, contest and stores", () => {
+  type Schemas = components["schemas"];
+  const id = { type: "string" };
+  const at = "2026-12-16T12:00:00Z";
+  const page_ = { mode: "offset", offset: 0, limit: 20, next: null } as const;
+  const scene = (kind: "facility" | "subject", location_id: string, data: unknown, ...available_actions: Action[]) =>
+    town({ scene: { location_id, kind, title: location_id, data, ...(kind === "subject" && { subject: { target_kind: "x", target_id: "x" } }) } as never, available_actions });
+  const ok = (action: string, context: Context): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
+  const rows = (page: Page, nth = 0) => page.locator("#scene-details table").nth(nth).locator("tr").evaluateAll((lines) => lines.map((line) => [...line.children].map((cell) => cell.textContent)));
+  const inert = async (page: Page) => expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+
+  const guild: Schemas["Guild"] = { id: "g1", name: markup, color: "#33CCFF", leader_character_id: "char-1", points: 70, notice: "今夜<b>集合</b>", bgimg: "", mark: "0", last_active_at: at, created_at: at, updated_at: at };
+  const boss: Schemas["GuildMemberView"] = { character_id: "char-1", name: "ゆうしゃ", title: "ギルマス", role: "leader", pending: false };
+  const applicant: Schemas["GuildMemberView"] = { character_id: "char-2", name: "しんじん", title: "参加申請中", role: "member", pending: true };
+  const view: Schemas["GuildView"] = { guild, members: [boss, applicant], decorations: [] };
+  const association: Schemas["GuildAssociationSceneData"] = { parent: "town", affiliation: null, guilds: [guild], page: page_, marks: [], wallpapers: [] };
+  const room: Schemas["GuildRoomSceneData"] = { parent: "town", view, is_leader: true, assignable: [applicant], color_samples: [] };
+  const assign = offer("guild_assign", "あたえる", { member_id: id, title: id }, ["member_id", "title"]);
+
+  const capture = (title: string): Schemas["ScreenshotCapture"] => ({
+    title,
+    members: [
+      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
+      { kind: "character", name: "モデル", color: "#ff0000", icon_url: "https://i.imgur.com/AbCdE12.gif", aura_effect: 0 },
+    ],
+    logs: [{ occurred_at: at, speaker_kind: "character", name: markup, color: "#ff0000", text: markup }],
+  });
+  const photo = (id: string): Schemas["ContestPhoto"] => ({ id, character_id: "char-1", capture: capture("交流広場"), created_at: at, updated_at: at });
+  const round: Schemas["ContestContestRound"] = { round: 3, status: "active", start_time: at, end_time: "2026-12-20T09:05:00Z", created_at: at, updated_at: at };
+  const hall: Schemas["ContestSceneData"] = {
+    parent: "town", active_round: round, preparing_round: null, entry_count: 1, min_entries: 5, is_postponed: true, active_entries: [{ id: "e1", title: "ゆうやけ", capture: capture("海") }], photos: [photo("p2"), photo("p1")],
+  };
+
+  const shop: Schemas["Store"] = { id: "s1", character_id: "char-2", town_id: "town1", store_name: "ねこや", house_style: "001", wallpaper: "", expires_at: "2026-12-20T09:05:00Z", created_at: at, updated_at: at };
+  const sale = (slot_number: number, item_name: string, terms: Partial<Schemas["StoreSale"]>): Schemas["StoreSale"] => ({
+    id: `sale-${slot_number}`, store_id: "s1", character_id: "char-2", slot_number, item_definition_id: "x", item_name, quantity: 1, enhancement_level: 0, sale_type: "gold", price: 0, wish_item_name: "", created_at: at, ...terms,
+  });
+  const inside = (is_owner: boolean, empty = false): Schemas["StoreSceneData"] => ({
+    parent: "town1", is_owner, depot_items: [], wallpapers: [], furniture: [],
+    details: { store: shop, owner_name: markup, interiors: [], max_sales: 10, gold_sales: empty ? [] : [sale(1, "やくそう", { price: 15 })], barter_sales: empty ? [] : [sale(2, "こんぼう", { sale_type: "barter", wish_item_name: "せいすい" })] },
+  });
+  const selectSale = { sale_id: id };
+  const buy = offer("store_buy", "かう", { ...selectSale, store_id: id }, ["sale_id", "store_id"], { store_id: "s1" });
+  const trade = offer("store_trade", "こうかん", { ...selectSale, store_id: id }, ["sale_id", "store_id"], { store_id: "s1" });
+
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+
+  test("a guild is chosen from the list, then applied to with its roster in view", async ({ page }) => {
+    const select = offer("scene_select", "えらぶ", { target_kind: id, target_id: id }, ["target_kind", "target_id"], { target_kind: "guild" });
+    const apply = offer("guild_apply", "さんか", { guild_id: id }, ["guild_id"], { guild_id: "g1" });
+    const selected = scene("subject", "join_guild", { ...association, guilds: [], selected: view }, apply);
+    const calls = await play(page, scene("facility", "join_guild", association, select), { [actionKey]: [ok("scene_select", selected), ok("guild_apply", selected)] });
+    expect(await rows(page)).toEqual([["Name", "Points", "Message"], [markup, "70", "今夜<b>集合</b>"]]);
+    await page.locator("#actions button", { hasText: "onerror" }).click();
+    await expect(page.locator("#scene-details h4")).toHaveText(markup);
+    await expect(page.locator("#scene-details h4 bdi")).toHaveCSS("color", "rgb(51, 204, 255)");
+    expect(await rows(page)).toEqual([["Name", "Role"], ["ゆうしゃ", "ギルマス"], ["しんじん", "Applied to join"]]);
+    await page.getByRole("button", { name: "さんか" }).click();
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "scene_select", params: { target_kind: "guild", target_id: "g1" } },
+      { action: "guild_apply", params: { guild_id: "g1" } },
+    ]);
+    await expect(page.locator("#scene-details img, #actions img")).toHaveCount(0);
+    await inert(page);
+  });
+
+  test("the guild master admits an applicant from the room", async ({ page }) => {
+    const there = scene("facility", "guild", room, assign);
+    const calls = await play(page, there, { [actionKey]: ok("guild_assign", there) });
+    await expect(page.locator("#scene-details p")).toHaveText(["70 points", "今夜<b>集合</b>"]);
+    await expect(page.locator("#actions p")).toContainText("追放");
+    await expect(page.locator("#actions option")).toHaveText(["しんじん 参加申請中"]);
+    await page.getByLabel("Role").fill("見習い");
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "guild_assign", params: { member_id: "char-2", title: "見習い" } }]);
+  });
+
+  test("a member sees the roster without the master's controls, and the association names the guild", async ({ page }) => {
+    const member = scene("facility", "guild", { ...room, is_leader: false, assignable: [], view: { ...view, guild: { ...guild, notice: "" } } });
+    const lobby = scene("facility", "join_guild", { ...association, guilds: [], affiliation: { guild, role: "member", title: "隊長" } });
+    await play(page, member, { [contextKey]: { status: 200, json: lobby } });
+    await expect(page.locator("#scene-details p")).toHaveText(["70 points"]);
+    expect(await rows(page)).toHaveLength(3);
+    await expect(page.locator("#actions p")).toHaveCount(0);
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#actions p")).toHaveText(`Guild: ${markup}`);
+    expect(await rows(page)).toEqual([["Name", "Points", "Message"], ["None yet."]]);
+    await inert(page);
+  });
+
+  test("contest works and own photos are shown as taken, and chosen by name and number", async ({ page }) => {
+    await page.route("https://i.imgur.com/**", (route) => route.abort());
+    const vote = offer("contest_vote", "とうひょう", { entry_id: id, comment: id }, ["entry_id"]);
+    const enter = offer("contest_enter", "えんとりー", { photo_id: id, title: id }, ["photo_id", "title"]);
+    const there = scene("facility", "contest", hall, vote, enter);
+    const calls = await play(page, there, { [actionKey]: ok("contest_vote", there) });
+    await expect(page.locator("#actions p")).toHaveText("Photo contest no. 3, voting until 12/20, 09:05 AM / Postponed until there are enough entries");
+    await expect(page.locator("#scene-details h5")).toHaveText(["Entry no. 1: ゆうやけ", "no. 1", "no. 2"]);
+    await expect(page.locator("#scene-details .screenshots li p")).toHaveText(["[海]", "[交流広場]", "[交流広場]"]);
+    await expect(page.locator("#scene-details img")).toHaveCount(3); // only the avatars the contract allows
+    await expect(page.locator("#scene-details .screenshot-log").first()).toContainText(markup);
+    await expect(page.locator("#actions select[name=photo_id] option")).toHaveText(["交流広場 no. 1", "交流広場 no. 2"]);
+
+    await page.locator("#actions select[name=entry_id]").selectOption({ label: "ゆうやけ" });
+    await page.locator("#actions form button").first().click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "contest_vote", params: { entry_id: "e1" } }]);
+    await inert(page);
+  });
+
+  test("an empty contest says so and asks for nothing", async ({ page }) => {
+    const vote = offer("contest_vote", "とうひょう", { entry_id: id }, ["entry_id"]);
+    await play(page, scene("facility", "contest", { ...hall, active_round: null, active_entries: null, photos: [], entry_count: 0, is_postponed: false }, vote));
+    await expect(page.locator("#scene-details p")).toHaveText(["None yet.", "No screenshots yet."]);
+    await expect(page.locator("#actions").locator("p, button")).toHaveCount(0);
+  });
+
+  test("a town lists its houses and stores with owners and lease ends", async ({ page }) => {
+    const terms = { price: 5000, cycle_days: 30, house_styles: [] };
+    const district: Schemas["TownDistrictSceneData"] = {
+      parent: "town", town: { id: "town1", name: "メケメケ村", max_houses: 10, ...terms }, store_terms: { max_stores: 5, ...terms, price: 9000 },
+      houses: [{ character_id: "char-2", owner_name: "となり", town_id: "town1", house_style: "001", expires_at: at }], stores: [{ ...shop, owner_name: markup }],
+    };
+    await play(page, scene("facility", "town1", district), { [contextKey]: { status: 200, json: scene("facility", "town1", { ...district, houses: [], stores: [] }) } });
+    await expect(page.locator("#actions p")).toHaveText(["House: 5000G / up to 10 here / owned for 30 days", "Store: 9000G / up to 5 here / owned for 30 days"]);
+    expect(await rows(page)).toEqual([["Owner", "Owned until"], ["となり", "12/16, 12:00 PM"]]);
+    expect(await rows(page, 1)).toEqual([["Name", "Owner", "Owned until"], ["ねこや", markup, "12/20, 09:05 AM"]]);
+    await inert(page);
+    await page.locator("#play-reload").click();
+    await expect(page.getByText("None yet.")).toHaveCount(2);
+  });
+
+  test("a visitor buys or exchanges by what the store lists", async ({ page }) => {
+    const there = scene("subject", "town1", inside(false), buy, trade);
+    const calls = await play(page, there, { [actionKey]: [ok("store_buy", there), ok("store_trade", there)] });
+    await expect(page.locator("#actions p")).toHaveText([`Owner: ${markup} / until 12/20, 09:05 AM`]);
+    expect(await rows(page)).toEqual([["No.", "Item", "Price", "Listed"], ["1", "やくそう", "15G", "12/16/2026"]]);
+    expect(await rows(page, 1)).toEqual([["No.", "Offered", "Wanted", "Listed"], ["2", "こんぼう", "せいすい", "12/16/2026"]]);
+    await page.getByRole("button", { name: "やくそう 15G No.1" }).click();
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.getByRole("button", { name: "こんぼう for せいすい No.2" }).click();
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "store_buy", params: { store_id: "s1", sale_id: "sale-1" } },
+      { action: "store_trade", params: { store_id: "s1", sale_id: "sale-2" } },
+    ]);
+    await inert(page);
+  });
+
+  test("the owner sees how much is listed, and an empty store offers nothing to buy", async ({ page }) => {
+    const withdraw = offer("store_withdraw", "もどす", selectSale, ["sale_id"]);
+    await play(page, scene("subject", "town1", inside(true), withdraw), { [contextKey]: { status: 200, json: scene("subject", "town1", inside(false, true), buy, trade) } });
+    await expect(page.locator("#actions p").nth(1)).toHaveText("Listed: 2/10");
+    await expect(page.locator("#actions button")).toHaveText(["やくそう 15G No.1", "こんぼう for せいすい No.2"]);
+    await page.locator("#play-reload").click();
+    await expect(page.getByText("None yet.")).toHaveCount(2);
+    await expect(page.locator("#actions button")).toHaveCount(0);
+  });
+
+  test("the Japanese view keeps the original's marks", async ({ page }) => {
+    await play(page, scene("facility", "contest", hall), { [contextKey]: { status: 200, json: scene("subject", "town1", inside(false), trade) } });
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票終了日 12/20 09:05】 / 投稿作品が集まっていないため開催延期中です");
+    await expect(page.locator("#scene-details h5")).toHaveText(["作品No.1『ゆうやけ』", "1枚目", "2枚目"]);
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#actions button")).toHaveText(["こんぼう 求：せいすい No.2"]);
   });
 });

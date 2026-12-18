@@ -134,6 +134,7 @@ func TestTownDistrictObservesHousesStoresAndBuildTerms(t *testing.T) {
 	peer := service.stores["peer"]
 	peer.CharacterID = "other" // the character the fixture names
 	service.stores["peer"] = peer
+	service.stores["gone"] = store.Store{ID: "gone", CharacterID: "missing", TownID: "town1"} // its owner was just deleted
 	nav, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[TownDistrictSceneData](t, observation)

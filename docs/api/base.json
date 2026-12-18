@@ -8134,8 +8134,7 @@
                           "list": "/scene/data/details/barter_sales",
                           "value": "id",
                           "label": [
-                            "item_name",
-                            "wish_item_name"
+                            "item_name"
                           ]
                         }
                       ],

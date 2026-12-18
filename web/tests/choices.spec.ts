@@ -150,7 +150,7 @@ test.describe("Listed choices", () => {
 
   test("a row without a name shows its value beside the price", async ({ page }) => {
     const paper = offer("guild_wallpaper", "かべがみ", { wallpaper: text }, ["wallpaper"]);
-    await play(page, at("guild", { wallpapers: [{ wallpaper: "farm", price: 5000 }] }, paper));
+    await play(page, at("join_guild", { affiliation: null, guilds: [], wallpapers: [{ wallpaper: "farm", price: 5000 }] }, paper));
     await expect(page.locator("#actions button")).toHaveText(["farm 5000G"]);
   });
 

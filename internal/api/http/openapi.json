@@ -7315,8 +7315,7 @@
                       "x-source": [
                         {
                           "label": [
-                            "item_name",
-                            "wish_item_name"
+                            "item_name"
                           ],
                           "list": "/scene/data/details/barter_sales",
                           "value": "id"
