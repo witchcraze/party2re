@@ -40,9 +40,12 @@ func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
 	if id != f.g.ID {
 		return guild.Detail{}, guild.ErrGuildNotFound
 	}
-	members := []guild.Member{{CharacterID: "boss", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader}, {CharacterID: "applicant", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true}}
+	members := []guild.Member{
+		{CharacterID: "boss", CharacterName: "ボス", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader},
+		{CharacterID: "applicant", CharacterName: "申請者", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true},
+	}
 	if f.member {
-		members = append(members, guild.Member{CharacterID: "hero", Role: f.role, Title: "隊長"})
+		members = append(members, guild.Member{CharacterID: "hero", CharacterName: f.char.Name, Role: f.role, Title: "隊長"})
 	}
 	return guild.Detail{Guild: f.g, Members: members, Decorations: f.decorations}, nil
 }
@@ -202,12 +205,15 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 }
 
 func TestGuildAssociationSelectedGuildBindsApply(t *testing.T) {
-	_, store, _, router := newGuildFixture(t, "join_guild", false, "")
+	f, store, _, router := newGuildFixture(t, "join_guild", false, "")
 	store.selection.Subject = playercontext.Subject{Kind: "guild", ID: "g1"}
 	_, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildAssociationSceneData](t, observation)
-	if data.Selected == nil || len(data.Selected.Members) != 2 || !data.Selected.Members[1].Pending || len(data.Selected.Decorations) != 1 {
+	if data.Selected == nil || len(data.Selected.Members) != 2 || data.Selected.Members[0].Name != "ボス" || data.Selected.Members[1].Name != "申請者" || !data.Selected.Members[1].Pending || len(data.Selected.Decorations) != 1 {
 		t.Fatalf("selected: %+v", data.Selected)
+	}
+	if f.characterCalls != 1 { // authorizeCharacter only; no per-member Get
+		t.Fatalf("guild view made %d character Gets, want 1 (auth only)", f.characterCalls)
 	}
 	i := slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "guild_apply" })
 	if i < 0 || observation.AvailableActions[i].ParamsTemplate["guild_id"] != "g1" {
@@ -224,8 +230,11 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "order.svg"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildRoomSceneData](t, observation)
-	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.IsLeader || len(data.Assignable) != 0 || len(data.ColorSamples) != 0 {
+	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.View.Members[0].Name != "ボス" || data.View.Members[2].Name != "勇者" || data.IsLeader || len(data.Assignable) != 0 || len(data.ColorSamples) != 0 {
 		t.Fatalf("room: %d %+v", status, data)
+	}
+	if f.characterCalls != 1 { // authorizeCharacter only; no per-member Get
+		t.Fatalf("guild room made %d character Gets, want 1 (auth only)", f.characterCalls)
 	}
 	if len(data.View.Decorations) != 2 || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
 		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == "order.svg"
@@ -298,7 +307,7 @@ func TestGuildRoomTalkShowsMessageOrRoster(t *testing.T) {
 	}
 	f.g.Notice = ""
 	_, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk","params":{}}`, nil)
-	if r := npcResult(t, raw); r.Dialogue != "勇者＠ギルマス,勇者＠参加申請中,勇者＠隊長" {
+	if r := npcResult(t, raw); r.Dialogue != "ボス＠ギルマス,申請者＠参加申請中,勇者＠隊長" {
 		t.Fatalf("roster talk %+v", r)
 	}
 }

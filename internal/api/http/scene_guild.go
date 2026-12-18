@@ -93,7 +93,7 @@ var wallpaperChoices = func() []WallpaperChoice {
 	return out
 }()
 
-// guildView reads a guild with its member names; every read is required.
+// guildView reads a guild with its roster and decorations.
 func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, error) {
 	detail, err := h.guild.Get(ctx, guildID)
 	if err != nil {
@@ -104,11 +104,7 @@ func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, err
 		view.Decorations = []guild.Decoration{}
 	}
 	for _, m := range detail.Members {
-		char, err := h.characters.Get(ctx, m.CharacterID)
-		if err != nil {
-			return GuildView{}, err
-		}
-		view.Members = append(view.Members, GuildMemberView{CharacterID: m.CharacterID, Name: char.Name, Title: m.Title, Role: m.Role, Pending: m.IsPending})
+		view.Members = append(view.Members, GuildMemberView{CharacterID: m.CharacterID, Name: m.CharacterName, Title: m.Title, Role: m.Role, Pending: m.IsPending})
 	}
 	return view, nil
 }

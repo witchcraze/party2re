@@ -97,21 +97,23 @@ func (r *StoreRepository) CountActiveTownStores(ctx context.Context, townID stri
 	return count, nil
 }
 
-func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]store.Store, error) {
+func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]store.TownStore, error) {
+	// character_stores uses utf8mb4_unicode_ci (migration 067), whereas characters uses the default utf8mb4 collation.
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, character_id, town_id, store_name, house_style, wallpaper, expires_at, created_at, updated_at
-		FROM character_stores
-		WHERE town_id = ? AND expires_at > ?
-		ORDER BY created_at ASC
+		SELECT s.id, s.character_id, s.town_id, s.store_name, s.house_style, s.wallpaper, s.expires_at, s.created_at, s.updated_at, c.name
+		FROM character_stores s
+		JOIN characters c ON c.id = CONVERT(s.character_id USING utf8mb4)
+		WHERE s.town_id = ? AND s.expires_at > ?
+		ORDER BY s.created_at ASC
 	`, townID, now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var stores []store.Store
+	var stores []store.TownStore
 	for rows.Next() {
-		var s store.Store
+		var s store.TownStore
 		if err := rows.Scan(
 			&s.ID,
 			&s.CharacterID,
@@ -122,6 +124,7 @@ func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID str
 			&s.ExpiresAt,
 			&s.CreatedAt,
 			&s.UpdatedAt,
+			&s.OwnerName,
 		); err != nil {
 			return nil, err
 		}
@@ -131,7 +134,7 @@ func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID str
 		return nil, err
 	}
 	if stores == nil {
-		stores = []store.Store{}
+		stores = []store.TownStore{}
 	}
 	return stores, nil
 }

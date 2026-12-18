@@ -169,12 +169,13 @@ type Guild struct {
 }
 
 type Member struct {
-	GuildID     string    `json:"guild_id"`
-	CharacterID string    `json:"character_id"`
-	Role        Role      `json:"role"`
-	Title       string    `json:"title"`
-	IsPending   bool      `json:"is_pending"`
-	JoinedAt    time.Time `json:"joined_at"`
+	GuildID       string    `json:"guild_id"`
+	CharacterID   string    `json:"character_id"`
+	CharacterName string    `json:"character_name,omitempty"`
+	Role          Role      `json:"role"`
+	Title         string    `json:"title"`
+	IsPending     bool      `json:"is_pending"`
+	JoinedAt      time.Time `json:"joined_at"`
 }
 
 // ListingMember is an active member shown on the public guild list.

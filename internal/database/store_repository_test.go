@@ -2,9 +2,11 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 )
 
@@ -75,8 +77,18 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListActiveStoresInTown() error = %v", err)
 	}
-	if len(list) < 1 {
-		t.Fatalf("expected at least 1 active store in town")
+	foundInList := false
+	for _, row := range list {
+		if row.ID == st.ID {
+			if row.OwnerName != char.Name {
+				t.Fatalf("ListActiveStoresInTown() owner_name = %q, want %q", row.OwnerName, char.Name)
+			}
+			foundInList = true
+			break
+		}
+	}
+	if !foundInList {
+		t.Fatalf("expected active store %s in town list", st.ID)
 	}
 
 	// Test Sale CRUD
@@ -145,5 +157,92 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	// Test UpdateHomeWallpaper
 	if err := storeRepo.UpdateHomeWallpaper(ctx, char.ID, "goods.gif"); err != nil {
 		t.Fatalf("UpdateHomeWallpaper() error = %v", err)
+	}
+}
+
+func TestStoreRepositoryListActiveStoresInTownReturnsOwnerNames(t *testing.T) {
+	db := OpenTestDB(t)
+
+	ctx := context.Background()
+	storeRepo, err := NewStoreRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstOwner, err := CreateTestCharacter(ctx, db, "OwnerA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondOwner, err := CreateTestCharacter(ctx, db, "OwnerB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expiredOwner, err := CreateTestCharacter(ctx, db, "OwnerExp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTownOwner, err := CreateTestCharacter(ctx, db, "OwnerOth")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	townID := fmt.Sprintf("town_r_%d", time.Now().UnixNano()%100000000)
+	otherTownID := townID + "_o"
+	missingCharID := "missing_" + id.New()[:16]
+
+	fixtures := []store.Store{
+		{ID: "st_" + firstOwner.ID, CharacterID: firstOwner.ID, TownID: townID, StoreName: "第一店舗", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + secondOwner.ID, CharacterID: secondOwner.ID, TownID: townID, StoreName: "第二店舗", HouseStyle: "002", Wallpaper: "none", ExpiresAt: now.Add(2 * time.Hour), CreatedAt: now.Add(time.Second), UpdatedAt: now},
+		{ID: "st_" + expiredOwner.ID, CharacterID: expiredOwner.ID, TownID: townID, StoreName: "期限切れ店", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(-time.Second), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + otherTownOwner.ID, CharacterID: otherTownOwner.ID, TownID: otherTownID, StoreName: "他町の店", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+		{ID: "st_" + missingCharID, CharacterID: missingCharID, TownID: townID, StoreName: "孤児店舗", HouseStyle: "001", Wallpaper: "none", ExpiresAt: now.Add(time.Hour), CreatedAt: now, UpdatedAt: now},
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, st := range fixtures {
+			if err := storeRepo.DeleteStore(cleanupCtx, st.ID); err != nil {
+				t.Errorf("cleanup DeleteStore %s: %v", st.ID, err)
+			}
+		}
+		for _, c := range []struct{ id, playerID string }{
+			{firstOwner.ID, firstOwner.PlayerID},
+			{secondOwner.ID, secondOwner.PlayerID},
+			{expiredOwner.ID, expiredOwner.PlayerID},
+			{otherTownOwner.ID, otherTownOwner.PlayerID},
+		} {
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM character_depots WHERE character_id = ?", c.id); err != nil {
+				t.Errorf("cleanup character_depots %s: %v", c.id, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM characters WHERE id = ?", c.id); err != nil {
+				t.Errorf("cleanup character %s: %v", c.id, err)
+			}
+			if c.playerID != "" {
+				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", c.playerID); err != nil {
+					t.Errorf("cleanup player %s: %v", c.playerID, err)
+				}
+			}
+		}
+	})
+
+	for _, st := range fixtures {
+		if err := storeRepo.SaveStore(ctx, st); err != nil {
+			t.Fatalf("SaveStore(%s) error = %v", st.ID, err)
+		}
+	}
+
+	got, err := storeRepo.ListActiveStoresInTown(ctx, townID, now)
+	if err != nil {
+		t.Fatalf("ListActiveStoresInTown() error = %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len(got) = %d, want 2: %+v", len(got), got)
+	}
+	if got[0].ID != fixtures[0].ID || got[0].OwnerName != firstOwner.Name || got[0].StoreName != "第一店舗" {
+		t.Errorf("got[0] = %+v, want id=%s owner=%q", got[0], fixtures[0].ID, firstOwner.Name)
+	}
+	if got[1].ID != fixtures[1].ID || got[1].OwnerName != secondOwner.Name || got[1].StoreName != "第二店舗" {
+		t.Errorf("got[1] = %+v, want id=%s owner=%q", got[1], fixtures[1].ID, secondOwner.Name)
 	}
 }

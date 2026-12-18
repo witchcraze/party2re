@@ -17,7 +17,7 @@ import (
 type StoreService interface {
 	BuildStore(ctx context.Context, characterID, townID, houseStyle string) (*store.StoreCheckResult, error)
 	GetStore(ctx context.Context, storeID string) (*store.StoreDetails, error)
-	GetTownStores(ctx context.Context, townID string) ([]store.Store, error)
+	GetTownStores(ctx context.Context, townID string) ([]store.TownStore, error)
 	ListGoldItem(ctx context.Context, characterID, depotItemInstanceID string, price int) (*store.Sale, error)
 	ListBarterItem(ctx context.Context, characterID, depotItemInstanceID, wishItemName string) (*store.Sale, error)
 	WithdrawListing(ctx context.Context, characterID, saleID string) (*store.Sale, error)
