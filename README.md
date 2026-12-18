@@ -166,7 +166,7 @@ services:
     restart: unless-stopped
 
   mariadb:
-    image: mariadb:latest
+    image: mariadb:12.3
     environment:
       MARIADB_DATABASE: party2
       MARIADB_USER: party2
@@ -182,7 +182,7 @@ services:
       - ./migrations:/docker-entrypoint-initdb.d:ro  # リポジトリの migrations/ をコピー
 
   valkey:
-    image: valkey/valkey:alpine
+    image: valkey/valkey:9-alpine
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
     volumes:
       - valkey-data:/data
