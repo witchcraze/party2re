@@ -181,6 +181,8 @@ test("a deadline read that came due during a failed logout runs once the play vi
   await page.getByRole("button", { name: "Log out" }).click();
   await logout;
   await page.clock.fastForward(11_000); // the action wait and a refresh interval end while the logout is pending
+  await page.waitForTimeout(1000); // DIAGNOSTIC
+  console.log("DIAG context reads", count(calls, "GET /api/v1/characters/char-1/context"), await page.evaluate(() => Date.now()));
   expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(0);
 
   failLogout();
