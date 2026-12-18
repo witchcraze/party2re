@@ -80,6 +80,7 @@ func NewNormalRunService(cfg NormalRunConfig) (*NormalRunService, error) {
 		CombatRoom:    room,
 		Unsealed:      cfg.Unsealed,
 		ObserveRoom:   func(r *NormalRun, _ string) any { return StageObservation{StageName: r.Stage.Name} },
+		BattleSummary: true,
 		Scenes:        cfg.Scenes,
 		SceneView:     sceneView,
 	})

@@ -1511,3 +1511,60 @@ func TestRunGatewayDiscoveryCommandIDSchema(t *testing.T) {
 		}
 	}
 }
+
+func TestRunReceiptBattleSummary(t *testing.T) {
+	withSummary := toRunReceipt(runhost.Receipt{
+		Command:     runhost.Command{RunID: "run-1", ID: "exit-1", ActorID: "hero"},
+		Version:     6,
+		Round:       2,
+		Disposition: "exit",
+		BattleSummary: &runhost.BattleSummary{
+			TotalDamage:      140,
+			MaxDamage:        90,
+			KOCount:          2,
+			DefeatedMonsters: []string{"@スライム", "@ゴブリン"},
+			Experience:       55,
+			Gold:             35,
+			Crystals:         1,
+			DurationSeconds:  75,
+		},
+	})
+	raw, err := json.Marshal(withSummary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	bs, ok := decoded["battle_summary"].(map[string]any)
+	if !ok {
+		t.Fatalf("missing battle_summary in JSON: %s", raw)
+	}
+	if bs["total_damage"] != float64(140) || bs["max_damage"] != float64(90) || bs["ko_count"] != float64(2) ||
+		bs["experience"] != float64(55) || bs["gold"] != float64(35) || bs["crystals"] != float64(1) || bs["duration_seconds"] != float64(75) {
+		t.Fatalf("unexpected battle_summary JSON: %+v", bs)
+	}
+	monsters, _ := bs["defeated_monsters"].([]any)
+	if len(monsters) != 2 || monsters[0] != "@スライム" || monsters[1] != "@ゴブリン" {
+		t.Fatalf("unexpected defeated_monsters: %+v", bs["defeated_monsters"])
+	}
+
+	withoutSummary := toRunReceipt(runhost.Receipt{
+		Command:     runhost.Command{RunID: "run-1", ID: "exit-2", ActorID: "spectator"},
+		Version:     7,
+		Round:       2,
+		Disposition: "exit",
+	})
+	rawWithout, err := json.Marshal(withoutSummary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decodedWithout map[string]any
+	if err := json.Unmarshal(rawWithout, &decodedWithout); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := decodedWithout["battle_summary"]; present {
+		t.Fatalf("nil BattleSummary must be omitted from JSON: %s", rawWithout)
+	}
+}

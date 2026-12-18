@@ -93,18 +93,32 @@ type partyStartParams struct {
 // RunReceiptResponse is the executing actor's committed result, including
 // after its exit; it never carries other members' ledgers.
 type RunReceiptResponse struct {
-	RunID           string                `json:"run_id"`
-	CommandID       string                `json:"command_id"`
-	Version         int                   `json:"version"`
-	Round           int                   `json:"round"`
-	Disposition     string                `json:"disposition"`
-	Box             *runhost.TreasureBox  `json:"box,omitempty"`
-	Recipient       RunRecipientResponse  `json:"recipient"`
-	Tames           []monsterTameResponse `json:"monster_tames"`
-	BlockedByStatus string                `json:"blocked_by_status,omitempty"`
-	DeliveryNotice  string                `json:"delivery_notice,omitempty"`
+	RunID           string                    `json:"run_id"`
+	CommandID       string                    `json:"command_id"`
+	Version         int                       `json:"version"`
+	Round           int                       `json:"round"`
+	Disposition     string                    `json:"disposition"`
+	Box             *runhost.TreasureBox      `json:"box,omitempty"`
+	Recipient       RunRecipientResponse      `json:"recipient"`
+	Tames           []monsterTameResponse     `json:"monster_tames"`
+	BlockedByStatus string                    `json:"blocked_by_status,omitempty"`
+	DeliveryNotice  string                    `json:"delivery_notice,omitempty"`
+	BattleSummary   *RunBattleSummaryResponse `json:"battle_summary,omitempty"`
 	// Replay is whether the personal Replay an exit copied is readable yet.
 	Replay string `json:"replay,omitempty"`
+}
+
+// RunBattleSummaryResponse is the exiting member's legacy battle result summary
+// for adventure, dungeon and challenge runs.
+type RunBattleSummaryResponse struct {
+	TotalDamage      int      `json:"total_damage"`
+	MaxDamage        int      `json:"max_damage"`
+	KOCount          int      `json:"ko_count"`
+	DefeatedMonsters []string `json:"defeated_monsters"`
+	Experience       int      `json:"experience"`
+	Gold             int      `json:"gold"`
+	Crystals         int      `json:"crystals"`
+	DurationSeconds  int      `json:"duration_seconds"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -337,6 +351,22 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	}
 	if r.Delivery != nil {
 		out.DeliveryNotice = deliveryNoticeText(r.Delivery.ItemName, r.Delivery.Paid)
+	}
+	if r.BattleSummary != nil {
+		monsters := slices.Clone(r.BattleSummary.DefeatedMonsters)
+		if monsters == nil {
+			monsters = []string{}
+		}
+		out.BattleSummary = &RunBattleSummaryResponse{
+			TotalDamage:      r.BattleSummary.TotalDamage,
+			MaxDamage:        r.BattleSummary.MaxDamage,
+			KOCount:          r.BattleSummary.KOCount,
+			DefeatedMonsters: monsters,
+			Experience:       r.BattleSummary.Experience,
+			Gold:             r.BattleSummary.Gold,
+			Crystals:         r.BattleSummary.Crystals,
+			DurationSeconds:  r.BattleSummary.DurationSeconds,
+		}
 	}
 	if r.ReplayCopy != "" {
 		if r.ReplayPending {

@@ -131,6 +131,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var tames []battle.MonsterTameResult
 		var blockedByStatus string
 		var delivery *DeliveryOutcome
+		var summary *BattleSummary
 		var kick *KickNotice
 		kicked := ""
 		exited := false
@@ -179,6 +180,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			if err := r.RecordEarnings(effects.Earnings, s.cfg.Room.Conditional(run)); err != nil {
 				return err
+			}
+			if s.cfg.BattleSummary {
+				if err := r.recordBattle(effects); err != nil {
+					return err
+				}
+				if !s.cfg.Room.Conditional(run) {
+					if err := r.recordBattleEarnings(effects.Earnings); err != nil {
+						return err
+					}
+				}
 			}
 			var retained []RetainedEarnings
 			if releaseStock {
@@ -245,6 +256,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 						return err
 					}
 				}
+				if s.cfg.BattleSummary {
+					summary = r.exitBattleSummary(cmd.ActorID, now)
+				}
 				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
@@ -308,7 +322,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if kick != nil {
 			savedKickAttempt = kickAttempt
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick, KickAttempt: savedKickAttempt}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, BattleSummary: summary, ReplayCopy: replayCopy, Kick: kick, KickAttempt: savedKickAttempt}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {

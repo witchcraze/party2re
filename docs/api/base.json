@@ -24345,6 +24345,10 @@
             "type": "string",
             "description": "Formatted standing Tavern delivery notice rendered on participant exit; omitted when no standing delivery was settled."
           },
+          "battle_summary": {
+            "$ref": "#/components/schemas/RunBattleSummary",
+            "description": "Legacy battle result summary for the exiting member on adventure, dungeon, and challenge exits; omitted for other commands, spectators, and PvP, GvG, or sealing rooms."
+          },
           "replay": {
             "type": "string",
             "enum": [
@@ -24362,6 +24366,50 @@
           "disposition",
           "recipient",
           "monster_tames"
+        ]
+      },
+      "RunBattleSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Legacy battle result summary recorded for one member of an adventure, dungeon, or challenge run and returned on exit.",
+        "properties": {
+          "total_damage": {
+            "type": "integer"
+          },
+          "max_damage": {
+            "type": "integer"
+          },
+          "ko_count": {
+            "type": "integer"
+          },
+          "defeated_monsters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "experience": {
+            "type": "integer"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "crystals": {
+            "type": "integer"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_damage",
+          "max_damage",
+          "ko_count",
+          "defeated_monsters",
+          "experience",
+          "gold",
+          "crystals",
+          "duration_seconds"
         ]
       },
       "PartyLobby": {
