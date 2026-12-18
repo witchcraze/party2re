@@ -64,6 +64,9 @@ func (f *homeSceneFixture) GetProfile(ctx context.Context, id string) (character
 	}
 	view, err := f.homeGatewayFixture.GetProfile(ctx, id)
 	view.Profile.BioData = f.bios[id]
+	if id == "other" {
+		view.Character.Name = "Other"
+	}
 	return view, err
 }
 

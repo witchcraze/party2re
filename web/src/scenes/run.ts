@@ -26,7 +26,7 @@ export const run: SceneView<Activity> = {
     const box = (b: Schemas["RunBoxView"]) => {
       const item = element("li");
       item.append(playerText(b.name));
-      if (b.item_name) item.append("：", playerText(b.item_name));
+      if (b.item_name) item.append(t(language, "mark.colon"), playerText(b.item_name));
       return item;
     };
     return {

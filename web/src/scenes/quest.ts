@@ -5,9 +5,9 @@ import type { Entry, SceneView } from "./index";
 
 type Row = { name: string; need_join?: string; member_names: string[]; max_members: number; has_password: boolean };
 
-/** A quest-list row as the original prints it: name, place, 【members/capacity】, join condition and the members. */
+/** A quest-list row as the original prints it: name, place, members/capacity, join condition and the members. */
 function roomText(language: Language, row: Row, place: string, members = row.member_names.length): string {
-  return [row.name, place, `【${members}/${row.max_members}】`, row.need_join && translate(language, `need_join.${row.need_join}`, row.need_join), row.member_names.join(" / ")].filter(Boolean).join(" ");
+  return [row.name, place, t(language, "play.roomMembers", { members, max: row.max_members }), row.need_join && translate(language, `need_join.${row.need_join}`, row.need_join), row.member_names.join(" / ")].filter(Boolean).join(" ");
 }
 const roomEntry = (row: Row, text: string, params: Record<string, unknown>): Entry => (row.has_password ? [text, params, row.name] : [text, params]);
 

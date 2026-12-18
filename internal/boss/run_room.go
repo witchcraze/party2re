@@ -205,7 +205,8 @@ func (room sealingRoom) Combat(ctx context.Context, r *Run, actor string, _ *cor
 	}
 	return runhost.RoomCombat{
 		JobRoom: jobRoom,
-		Habitat: func() string { return stage.Name },
+		// The monster book names every sealing room's habitat 封印戦 (_add_monster_book.cgi).
+		Habitat: func() string { return "封印戦" },
 		Summons: func() runhost.Summons { return runhost.Summons{EnemyPool: pool} },
 		Scale: func(e runhost.Earnings) runhost.Earnings {
 			if unsealedAt != nil {

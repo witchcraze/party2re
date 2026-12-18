@@ -40,23 +40,26 @@ type HomeCollectionEntry struct {
 }
 
 type HomeCollectionSceneData struct {
-	Parent  string            `json:"parent"`
-	OwnerID string            `json:"owner_id"`
-	Weapons CollectionSection `json:"weapons"`
-	Armors  CollectionSection `json:"armors"`
-	Items   CollectionSection `json:"items"`
+	Parent    string            `json:"parent"`
+	OwnerID   string            `json:"owner_id"`
+	OwnerName string            `json:"owner_name"`
+	Weapons   CollectionSection `json:"weapons"`
+	Armors    CollectionSection `json:"armors"`
+	Items     CollectionSection `json:"items"`
 }
 
 type HomeMonsterBookSceneData struct {
-	Parent   string                        `json:"parent"`
-	OwnerID  string                        `json:"owner_id"`
-	Entries  []collection.MonsterBookEntry `json:"entries"`
-	Progress collection.CompletionProgress `json:"progress"`
+	Parent    string                        `json:"parent"`
+	OwnerID   string                        `json:"owner_id"`
+	OwnerName string                        `json:"owner_name"`
+	Entries   []collection.MonsterBookEntry `json:"entries"`
+	Progress  collection.CompletionProgress `json:"progress"`
 }
 
 type HomeJobMasterSceneData struct {
-	Parent  string                     `json:"parent"`
-	Mastery jobapp.CharacterJobMastery `json:"mastery"`
+	Parent    string                     `json:"parent"`
+	OwnerName string                     `json:"owner_name"`
+	Mastery   jobapp.CharacterJobMastery `json:"mastery"`
 }
 
 type HomeCustomSkillSceneData struct {
@@ -75,12 +78,25 @@ type CustomSkillGem struct {
 	MPCost       int    `json:"mp_cost"`
 }
 
+// homeRecordOwner is whose records the scene shows; legacy heads each page with the name.
+func (h *Handler) homeRecordOwner(ctx context.Context, r playercontext.Result) (id, name string, err error) {
+	id = homeOwner(r.Navigation, r.Snapshot.Character.ID)
+	if id == r.Snapshot.Character.ID {
+		return id, r.Snapshot.Character.Name, nil
+	}
+	owner, err := h.characters.Get(ctx, id)
+	return id, owner.Name, err
+}
+
 func (h *Handler) homeCollectionSceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	if h.collections == nil || h.collections.catalog == nil {
 		return nil, errSceneNotConfigured
 	}
-	owner := homeOwner(r.Navigation, r.Snapshot.Character.ID)
-	data := HomeCollectionSceneData{Parent: "home", OwnerID: owner}
+	owner, name, err := h.homeRecordOwner(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	data := HomeCollectionSceneData{Parent: "home", OwnerID: owner, OwnerName: name}
 	for _, section := range []struct {
 		into  *CollectionSection
 		read  func(context.Context, string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error)
@@ -120,26 +136,33 @@ func (h *Handler) homeMonsterBookSceneData(ctx context.Context, r playercontext.
 	if h.collections == nil {
 		return nil, errSceneNotConfigured
 	}
-	owner := homeOwner(r.Navigation, r.Snapshot.Character.ID)
+	owner, name, err := h.homeRecordOwner(ctx, r)
+	if err != nil {
+		return nil, err
+	}
 	entries, progress, err := h.collections.GetMonsterBook(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
-	return HomeMonsterBookSceneData{Parent: "home", OwnerID: owner, Entries: append([]collection.MonsterBookEntry{}, entries...), Progress: progress}, nil
+	return HomeMonsterBookSceneData{Parent: "home", OwnerID: owner, OwnerName: name, Entries: append([]collection.MonsterBookEntry{}, entries...), Progress: progress}, nil
 }
 
 func (h *Handler) homeJobMasterSceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	if h.jobs == nil {
 		return nil, errSceneNotConfigured
 	}
-	mastery, err := h.jobs.GetJobMastery(ctx, homeOwner(r.Navigation, r.Snapshot.Character.ID))
+	owner, name, err := h.homeRecordOwner(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	mastery, err := h.jobs.GetJobMastery(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
 	if mastery.Jobs == nil {
 		mastery.Jobs = []jobapp.JobProgress{}
 	}
-	return HomeJobMasterSceneData{Parent: "home", Mastery: mastery}, nil
+	return HomeJobMasterSceneData{Parent: "home", OwnerName: name, Mastery: mastery}, nil
 }
 
 // homeCustomSkillSceneData always observes the actor, as custom_skill_set does.

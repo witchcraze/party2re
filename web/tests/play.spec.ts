@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import spec from "../../docs/api/openapi.json" with { type: "json" };
+import type { components } from "../src/api/schema.gen";
 import { count, login, signedIn, stubApi, town, type Context, type Handlers, type Reply } from "./support";
 
 type Action = Context["available_actions"][number];
@@ -111,7 +112,7 @@ test.describe("English", () => {
     await expect(target).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator("#scene-title")).toHaveText("Bank");
-    await expect(page.locator("#scene-dialogue")).toHaveText("銀行員：いらっしゃい");
+    await expect(page.locator("#scene-dialogue")).toHaveText("銀行員: いらっしゃい");
     await expect(page.locator("#place-log-section")).toBeHidden();
     expect(commands(calls)).toEqual([{ action: "scene_enter", params: { destination: "bank" } }]);
     expect(count(calls, contextKey)).toBe(0);
@@ -738,7 +739,7 @@ test.describe("Adventure", () => {
 
     await page.getByRole("group", { name: "Search a chest" }).getByRole("button", { name: "@普通の宝箱A" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["@普通の宝箱A: obtained やくそう."]);
-    await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A：やくそう"]);
+    await expect(page.locator("#foes li")).toHaveText(["@普通の宝箱A: やくそう"]);
 
     await page.getByRole("button", { name: "Flee" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
@@ -893,7 +894,7 @@ test.describe("Party", () => {
     await expect(first.getByRole("group", { name: "Remove a member" })).toHaveCount(0); // nobody else to remove
 
     const memberCalls = await enter(second, ally, quest(ally, [row]), [ok("scene_select", {}, selected), ok("party_join", {}, lobby(ally, [leader, ally]))], [{ status: 200, json: run(ally) }]);
-    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん はじまりの森 【1/4】 Beginners ゆうしゃ" }).click();
+    await second.getByRole("group", { name: "Choose" }).getByRole("button", { name: "たんけん はじまりの森 [1/4] Beginners ゆうしゃ" }).click();
     await second.getByRole("button", { name: "Join" }).click();
     await expect(second.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11", "なかま HP 9/9"]);
     await expect(second.getByRole("button", { name: "Start the adventure" })).toHaveCount(0);
@@ -1016,14 +1017,14 @@ test.describe("Rooms", () => {
     const calls = await play(page, rooms, { [actionKey]: [ok("pvp_join", rooms), ok("gvg_join", rooms), ok("run_spectate", rooms), ok("sealing_join", rooms)] });
     await expect(page.locator("#actions [name=room_id], #actions [name=run_id]")).toHaveCount(0);
     const group = (name: string) => page.getByRole("group", { name });
-    await expect(group("Join an arena").getByRole("button")).toHaveText(["あそび Bet 100G 【1/2】 あるじ"]);
-    await expect(group("Join a guild battle").getByRole("button")).toHaveText(["せんそう 【1/4】 あるじ"]);
-    await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 【0/4】"]);
+    await expect(group("Join an arena").getByRole("button")).toHaveText(["あそび Bet 100G [1/2] あるじ"]);
+    await expect(group("Join a guild battle").getByRole("button")).toHaveText(["せんそう [1/4] あるじ"]);
+    await expect(group("Join a sealing battle").getByRole("button")).toHaveText(["封印の間 [0/4]"]);
     // A full room allowing visitors and a started run are watched; a run closed to visitors is only listed, as 見学×.
-    await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 【2/2】 あるじ / なかま", "まんいん Bet 50G 【2/2】 あるじ / きゃく", "しれん 最弱逆襲 【2/4】 あるじ / なかま"]);
+    await expect(group("Watch").getByRole("button")).toHaveText(["ふかく 地下迷宮 [2/2] あるじ / なかま", "まんいん Bet 50G [2/2] あるじ / きゃく", "しれん 最弱逆襲 [2/4] あるじ / なかま"]);
     // A full lobby is never chosen for ＠さんか: it is watched or, closed to visitors, only listed.
-    await expect(group("Choose").getByRole("button")).toHaveText(["あき 地下迷宮 【1/2】 あるじ"]);
-    await expect(page.locator("#actions li")).toHaveText(["うちわ 地下迷宮 【2/2】 あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 【2/4】 あるじ / なかま (no visitors)"]);
+    await expect(group("Choose").getByRole("button")).toHaveText(["あき 地下迷宮 [1/2] あるじ"]);
+    await expect(page.locator("#actions li")).toHaveText(["うちわ 地下迷宮 [2/2] あるじ / なかま (no visitors)", "ひみつ 最弱逆襲 [2/4] あるじ / なかま (no visitors)"]);
 
     const settle = () => expect(page.locator("#play-reload")).toBeEnabled();
     await group("Join an arena").getByLabel("Password for あそび").fill("secret");
@@ -1281,5 +1282,134 @@ test.describe("Listed choices", () => {
     await page.getByRole("button", { name: "Log out" }).click();
     await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
     await expect(page.locator("#actions input")).toHaveCount(0);
+  });
+});
+
+test.describe("Home records", () => {
+  type Schemas = components["schemas"];
+  const visited = { target_kind: "home", target_id: "char-2" };
+  const record = (location_id: string, data: unknown, subject?: typeof visited) =>
+    town({ scene: { location_id, kind: subject ? "subject" : "facility", subject, title: location_id, data } as never, available_actions: [back] });
+  const progress = (completion_percentage: number) => ({ discovered_count: 1, total_catalog_count: 3, completion_percentage, is_completed: false });
+  const item = (item_name: string, stats: object = {}) => ({ character_id: "char-2", item_id: item_name, item_name, category: "weapon", discovered_at: "2026-12-16T12:00:00Z", ...stats });
+  const monster = (icon: string, monster_name: string) => ({
+    character_id: "char-2", monster_id: icon, monster_name, habitat: "封印戦", defeated_count: 4, first_defeated_at: "2026-12-16T12:00:00Z", last_defeated_at: "2026-12-18T12:00:00Z",
+    icon, strong: 900, hp: 10, mp: 20, attack: 30, defense: 40, agility: 50, exp_reward: 60, gold_reward: 70,
+  });
+  const home = { parent: "home", owner_name: markup, owner_id: "char-2" } as const;
+  const profile: Schemas["HomeProfileSceneData"] = { ...home, fields: [{ key: "hobby", label: "趣味", value: markup }, { key: "age", label: "年齢", value: "" }, { key: "later", label: "あたらしい項目", value: "x" }] };
+  const collection: Schemas["HomeCollectionSceneData"] = {
+    ...home,
+    weapons: { entries: [item("こんぼう", { power: 4, weight: 2, price: 30 }), item("むかしの剣")], progress: progress(66.67) },
+    armors: { entries: [], progress: progress(0) },
+    items: { entries: [item("やくそう", { price: 8 })], progress: progress(33.3) },
+  };
+  const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("mon/110.gif", "あと"), monster("mon/007.gif", "さき")], progress: progress(1.11) };
+  const job = (job_id: string, job_name: string, status: "unlearned" | "learning" | "mastered", current_sp: number) => ({ job_id, job_name, status, current_sp, master_sp: 100 });
+  const jobs: Schemas["HomeJobMasterSceneData"] = {
+    parent: "home",
+    owner_name: markup,
+    mastery: { character_id: "char-2", mastery_percentage: 17, mastered_count: 1, learning_count: 1, unlearned_count: 1, all_jobs_mastered: false, jobs: [job("job-01", "戦士", "mastered", 120), job("job-06", "魔法使い", "learning", 30), job("job-99", "あたらしい職", "unlearned", 0)] },
+  };
+  const clears: Schemas["HomeAdventureRecordSceneData"] = { ...home, stages: [{ stage_id: "stage-01", stage_name: "平原", clear_count: 3 }, { stage_id: "stage-26", stage_name: "四季のダンジョン", season: "spring", seasonal_sub_id: 1, clear_count: 2 }], total_clears: 5 };
+
+  const rows = (page: Page, nth = 0) => page.locator("#scene-details table").nth(nth).locator("tr").evaluateAll((lines) => lines.map((line) => [...line.children].map((cell) => cell.textContent)));
+  const inert = async (page: Page) => {
+    await expect(page.locator("#scene-details img")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+  };
+
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+
+  test.describe("English", () => {
+    for (const [place, subject] of [["own", undefined], ["visited", visited]] as const) {
+      test(`a profile in the ${place} home shows its written lines as text`, async ({ page }) => {
+        await play(page, record("home_profile", profile, subject));
+        await expect(page.locator("#scene-details h4")).toHaveText(`${markup}'s Profile`);
+        await expect(page.locator("#scene-details dt")).toHaveText(["Hobbies", "あたらしい項目"]);
+        await expect(page.locator("#scene-details dd")).toHaveText([markup, "x"]);
+        await inert(page);
+      });
+    }
+
+    test("an item collection lists what each kind shows, unknown catalog facts left blank", async ({ page }) => {
+      await play(page, record("home_collection", collection, visited));
+      await expect(page.locator("#scene-details h4")).toHaveText(`${markup}'s Item Collection`);
+      await expect(page.locator("#scene-details caption")).toHaveText(["Weapons (66% complete)", "Armor (0% complete)", "Items (33% complete)"]);
+      expect(await rows(page)).toEqual([["Name", "Strength", "Weight", "Price"], ["こんぼう", "4", "2", "30G"], ["むかしの剣", "", "", ""]]);
+      expect(await rows(page, 1)).toEqual([["Name", "Strength", "Weight", "Price"], ["Nothing recorded yet."]]);
+      expect(await rows(page, 2)).toEqual([["Name", "Price"], ["やくそう", "8G"]]);
+      await inert(page);
+    });
+
+    test("a monster book is listed by number", async ({ page }) => {
+      await play(page, record("home_monster_book", book, visited));
+      await expect(page.locator("#scene-details caption")).toHaveText("(1% complete)");
+      expect(await rows(page)).toEqual([
+        ["No.", "Name", "Habitat", "Strength", "HP", "MP", "Attack", "Defense", "Agility", "EXP", "Gold", "Registered"],
+        ["7", "さき", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
+        ["110", "あと", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
+      ]);
+    });
+
+    test("a job master record shows the SP of mastered jobs only", async ({ page }) => {
+      await play(page, record("home_job_master", jobs, visited));
+      await expect(page.locator("#scene-details caption")).toHaveText("Mastery (17%)");
+      expect(await rows(page)).toEqual([["Job", "Status"], ["Warrior", "★SP120"], ["Mage", "Learning"], ["あたらしい職", "Not learned"]]);
+      await inert(page);
+    });
+
+    test("an adventure record names seasons and totals the clears", async ({ page }) => {
+      await play(page, record("home_adventure_record", clears, visited));
+      expect(await rows(page)).toEqual([["Destination", "Clears"], ["平原", "3"], ["四季のダンジョン Spring", "2"], ["Total", "5"]]);
+    });
+
+    test("leaving a record clears it", async ({ page }) => {
+      await play(page, record("home_profile", profile), { [actionKey]: { status: 200, json: { success: true, action: "scene_back", result: {}, context: plaza } } });
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page.locator("#scene-details")).toBeEmpty();
+    });
+  });
+
+  test.describe("Japanese", () => {
+    const playInJapanese = async (page: Page, context: Context, handlers?: Handlers) => {
+      await play(page, context, handlers);
+      await page.getByRole("button", { name: "日本語" }).click();
+    };
+
+    test("an empty record says so", async ({ page }) => {
+      const none = { entries: [], progress: progress(0) };
+      const empty: [string, unknown, number][] = [
+        ["home_profile", { ...profile, fields: [{ key: "age", label: "年齢", value: "" }] }, 1],
+        ["home_collection", { ...home, weapons: none, armors: none, items: none }, 3],
+        ["home_monster_book", { ...book, entries: [] }, 1],
+        ["home_job_master", { ...jobs, mastery: { ...jobs.mastery, jobs: [] } }, 1],
+        ["home_adventure_record", { ...clears, stages: [], total_clears: 0 }, 1],
+      ];
+      const [first, ...later] = empty.map(([place, data]) => record(place, data));
+      await playInJapanese(page, first!, { [contextKey]: later.map((json) => ({ status: 200, json })) });
+      for (const [i, [, , sections]] of empty.entries()) {
+        if (i > 0) await page.locator("#play-reload").click();
+        await expect(page.locator("#scene-details h4")).toHaveText(markup + ["のプロフィール", "のアイテム図鑑", "のモンスターブック", "のジョブマスター", "の冒険の記録"][i]);
+        await expect(page.getByText("記録はまだありません。")).toHaveCount(sections);
+      }
+    });
+
+    test("a season and a status use the original's words", async ({ page }) => {
+      await playInJapanese(page, record("home_adventure_record", clears), { [contextKey]: { status: 200, json: record("home_job_master", jobs) } });
+      expect(await rows(page)).toEqual([["冒険場所", "クリア回数"], ["平原", "3 回"], ["四季のダンジョン 春", "2 回"], ["合計", "5 回"]]);
+      await page.locator("#play-reload").click();
+      await expect(page.locator("#scene-details caption")).toHaveText("ジョブマスター率《17％》");
+      expect(await rows(page)).toEqual([["職業", "状態"], ["戦士", "★SP120"], ["魔法使い", "修得中"], ["あたらしい職", "未修得"]]);
+    });
+
+    // The original's marks stay in the Japanese view.
+    test("a speaker and a room row keep the original's marks", async ({ page }) => {
+      const room = { run_id: "r", room_id: "r", name: "せんそう", need_join: "", member_names: ["あるじ"], current_members: 1, max_members: 4, has_password: false, allow_spectators: true, id: "g1" };
+      const join = offer("gvg_join", "ギルド戦", { room_id: { type: "string" } }, ["room_id"]);
+      await playInJapanese(page, town({ scene: { location_id: "quest", kind: "facility", title: "q", dialogue: "ようこそ", speaker: { name: "店員", icon_url: "" }, data: { ...questList, guild_battles: [room] } }, available_actions: [join] }));
+      await expect(page.locator("#scene-dialogue")).toHaveText("店員：ようこそ");
+      await expect(page.getByRole("button", { name: "せんそう 【1/4】 あるじ" })).toBeVisible();
+    });
   });
 });

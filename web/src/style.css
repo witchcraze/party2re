@@ -157,6 +157,32 @@ dd {
   align-items: end;
 }
 
+.scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: start;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #3a3a46;
+  text-align: start;
+}
+
+.number {
+  text-align: end;
+}
+
 #timers,
 #place-log,
 .screenshot-log {

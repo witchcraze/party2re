@@ -82,11 +82,11 @@ func homeDestinationIDs(t *testing.T, response PlayerContextResponse) []string {
 func TestHomeRecordScenesObserveTheHomeOwner(t *testing.T) {
 	stub, store, act, get := homeRecordRouter(t)
 	for _, tc := range []struct {
-		name, owner  string
-		destinations []string
+		name, owner, ownerName string
+		destinations           []string
 	}{
-		{"owner", "hero", []string{"home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record", "home_inbox", "home_outbox", "home_notices", "home_custom_skill"}},
-		{"visitor", "other", []string{"home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"}},
+		{"owner", "hero", "Hero", []string{"home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record", "home_inbox", "home_outbox", "home_notices", "home_custom_skill"}},
+		{"visitor", "other", "Other", []string{"home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store.selection = playercontext.Selection{Destination: "home"}
@@ -112,6 +112,11 @@ func TestHomeRecordScenesObserveTheHomeOwner(t *testing.T) {
 				status, response := get()
 				if status != 200 || response.Scene.Kind == "selection_unavailable" || !slices.Equal(stub.reads, want) || store.writes != writes || hasHomeAction(response, "scene_select") {
 					t.Fatalf("%s: %d reads=%v %+v", scene, status, stub.reads, response.Scene)
+				}
+				if name := decodeSceneData[struct {
+					OwnerName string `json:"owner_name"`
+				}](t, response).OwnerName; name != tc.ownerName {
+					t.Fatalf("%s owner name = %q, want %q", scene, name, tc.ownerName)
 				}
 				if status, raw := act("scene_back", `{}`); status != 200 || store.selection != home {
 					t.Fatalf("back from %s: %d %s %+v", scene, status, raw, store.selection)

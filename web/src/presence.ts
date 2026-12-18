@@ -20,6 +20,12 @@ export function playerText(text: string): HTMLElement {
   return element;
 }
 
+/** A phrase's parts with player text in place of its {name}. */
+export function phraseWith(phrase: string, text: string): (string | HTMLElement)[] {
+  const [before = "", after = ""] = phrase.split("{name}");
+  return [before, playerText(text), after];
+}
+
 /** A list item in the character's colour with its avatar, each only when it matches the contract. */
 export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
   const item = document.createElement("li");
@@ -44,7 +50,7 @@ export function logLine(entry: { name: string; color: string; text: string; occu
   const time = document.createElement("time");
   time.dateTime = entry.occurred_at;
   time.textContent = new Date(entry.occurred_at).toLocaleString(language);
-  item.append(name, "：", playerText(entry.text), " ", time);
+  item.append(name, t(language, "mark.colon"), playerText(entry.text), " ", time);
   return item;
 }
 
