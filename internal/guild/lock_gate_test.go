@@ -97,10 +97,10 @@ func guildConnectionID(t *testing.T, ctx context.Context, db *sql.DB) int64 {
 	return thread
 }
 
-// awaitGuildLockWait returns once the contender thread is inside a locking read.
-// Callers hold every row that read can take, so this observes the real MariaDB
-// wait. PROCESSLIST is used because MariaDB omits primary-key waits from
-// INNODB_LOCK_WAITS; done reports a contender that finished without waiting.
+// awaitGuildLockWait returns once the contender thread has spent at least 100 ms
+// in a character row lock, which an unblocked primary-key read never does; the
+// caller holds that row. PROCESSLIST is used because MariaDB omits primary-key
+// waits from INNODB_LOCK_WAITS; done reports a contender that finished without waiting.
 func awaitGuildLockWait(ctx context.Context, db *sql.DB, threads <-chan int64, done <-chan error) error {
 	var thread int64
 	select {
@@ -117,10 +117,11 @@ func awaitGuildLockWait(ctx context.Context, db *sql.DB, threads <-chan int64, d
 	defer ticker.Stop()
 	for {
 		var info sql.NullString
-		if err := db.QueryRowContext(ctx, `SELECT INFO FROM information_schema.PROCESSLIST WHERE ID = ?`, thread).Scan(&info); err != nil {
+		var elapsedMS float64
+		if err := db.QueryRowContext(ctx, `SELECT INFO, TIME_MS FROM information_schema.PROCESSLIST WHERE ID = ?`, thread).Scan(&info, &elapsedMS); err != nil {
 			return fmt.Errorf("read contender %d state: %w", thread, err)
 		}
-		if strings.Contains(info.String, "FOR UPDATE") {
+		if strings.Contains(info.String, "FROM characters") && strings.Contains(info.String, "FOR UPDATE") && elapsedMS >= 100 {
 			return nil
 		}
 		select {
