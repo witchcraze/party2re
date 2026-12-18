@@ -1,7 +1,10 @@
-import { api, call, outcomeUnknown, sceneAt, type Failure, type Scene } from "./api/client";
+import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { byId, element, named } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
 import { characterItem, logLine, playerText } from "./presence";
+import { viewOf, type Entry } from "./scenes";
+import { resultLines } from "./scenes/run";
 
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
@@ -29,7 +32,6 @@ type Input = { name: string; property: Property; required: boolean; choices?: Ch
 /** A drawn input and how to read it; a value read as undefined is omitted. */
 type Field = { node: HTMLElement; read: () => unknown };
 type Notice = { key: string; fallback?: string };
-type Receipt = Schemas["RunReceipt"];
 
 // Every command input and word-valued choice has a dictionary label (en is held to ja's keys), so the
 // type check fails before a raw schema name reaches a form. command_id is minted; run_id and version are templated.
@@ -66,18 +68,10 @@ let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
 let drawn: { context: Context; language: Language } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
-let receipt: Receipt | undefined; // the last run command's own result
-let invited: Extract<Schemas["InviteResult"], { candidates: unknown }> | undefined; // an invitation without a recipient lists who is present
+let outcome: unknown; // the last command's own result
 let language: Language = "en";
 let render = (): void => {};
 let sessionEnded = (): void => {};
-
-const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) => {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
 
 function accept(next: Context): void {
   context = next;
@@ -145,9 +139,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
     }),
   );
   if (!result) return;
-  const data = result.ok ? (result.data.result as Partial<Receipt & Schemas["InviteResult"]> | undefined) : undefined;
-  receipt = data?.run_id ? (data as Receipt) : undefined;
-  invited = data && "candidates" in data ? (data as typeof invited) : undefined;
+  outcome = result.ok ? result.data.result : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     if (result.data.context) {
@@ -198,7 +190,7 @@ export function closePlay(): void {
   epoch++;
   clearTimeout(poll);
   clearInterval(tick);
-  characterId = context = drawn = offered = receipt = invited = undefined;
+  characterId = context = drawn = offered = outcome = undefined;
   busy = held = missed = ended = false;
   notice = [];
   overdueAttempt = 0;
@@ -220,18 +212,12 @@ export function initPlay(onRender: () => void, onSessionEnded: () => void): void
   });
 }
 
-/** The owned run observation, when the scene is one. */
-const runOf = (scene: Scene) => (sceneAt(scene, "activity", ["adventure"]) ? scene.data.run : undefined);
-
 /** Seconds left on a countdown observed at receivedAt. */
 const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - receivedAt) / 1000));
 
 function renderTimers(): void {
   if (!context) return;
-  const run = runOf(context.scene);
-  // A run paces its members by its own interval, measured on the server clock.
-  const pacing = run ? (Date.parse(run.ready_at) - Date.parse(run.server_time)) / 1000 : 0;
-  const wait = left(Math.max(context.character.action_wait_ms / 1000, pacing));
+  const wait = left(Math.max(context.character.action_wait_ms / 1000, viewOf(context.scene).wait?.(context.scene) ?? 0));
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
   for (const work of context.ongoing_actions) {
     const label = translate(language, `ongoing.${work.action_type}`, work.label);
@@ -295,16 +281,15 @@ function at(root: unknown, path: string): unknown[] {
     .filter((n) => n !== undefined && n !== null);
 }
 
-/** A listed row as the original prints it: its names (a nameless one its value), how many, its price and a weapon or armor shop's 強さ and 重さ. */
+/** A listed row as the original prints it: its names (a nameless one its value), how many, its price and what the scene adds. */
 function rowText(row: unknown, { label = [], price }: List, value: string): string {
-  const { custom_name, quantity, power, weight } = row as { custom_name?: string; quantity?: number; power?: number; weight?: number };
+  const { custom_name, quantity } = row as { custom_name?: string; quantity?: number };
   const amount = price && (at(row, price.field)[0] as number | undefined);
   const names = label.flatMap((field) => (field === "name" && custom_name ? [custom_name] : at(row, field))).filter((name) => name !== "");
   return [
     named(names.join(" ") || value, quantity ?? 1),
     price && amount !== undefined && t(language, `unit.${price.unit}`, { price: amount }),
-    // The weapon and armor shops' tables add 強さ and 重さ (weapon.cgi:81, armor.cgi:79); an omitted value is 0.
-    price?.field === "retail_price" && ["shop_weapon", "shop_armor"].includes(context!.scene.location_id) && t(language, "play.gear", { power: power ?? 0, weight: weight ?? 0 }),
+    viewOf(context!.scene).rowDetail?.(row, price?.field, language),
   ]
     .filter(Boolean)
     .join(" ");
@@ -495,10 +480,6 @@ function control(action: Action): HTMLElement | undefined {
   return form;
 }
 
-const named = (name: string, quantity: number) => (quantity > 1 ? `${name} ×${quantity}` : name);
-
-type Entry = [text: string, params: Record<string, unknown>, locked?: string];
-
 /** One button per observed entry, as the original lists each item by name; a locked room's entry also asks its password. The offered template still wins. */
 function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   const action = context!.available_actions.find((a) => a.action === id);
@@ -523,114 +504,8 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   );
 }
 
-type Row = { name: string; need_join?: string; member_names: string[]; max_members: number; has_password: boolean };
-
-/** A quest-list row as the original prints it: name, place, 【members/capacity】, join condition and the members. */
-function roomText(row: Row, place: string, members = row.member_names.length): string {
-  return [row.name, place, `【${members}/${row.max_members}】`, row.need_join && translate(language, `need_join.${row.need_join}`, row.need_join), row.member_names.join(" / ")].filter(Boolean).join(" ");
-}
-const roomEntry = (row: Row, text: string, params: Record<string, unknown>): Entry => (row.has_password ? [text, params, row.name] : [text, params]);
-
-/** Commands whose rows say more than one listed value: the quest board's rooms and the Depot's held gold. */
-function boundControls(scene: Scene): { nodes: (HTMLElement | undefined)[]; bound: string[] } {
-  if (sceneAt(scene, "facility", ["quest"])) {
-    const { data } = scene;
-    const full = (room: { current_members: number; max_members: number }) => room.current_members >= room.max_members;
-    const bet = (amount?: number) => (amount === undefined ? "" : t(language, "play.bet", { bet: amount }));
-    const party = (p: (typeof data.parties)[number]) => roomText(p, p.stage_name, p.current_members);
-    const arena = (r: (typeof data.arenas)[number]) => roomText(r, bet(r.bet), r.current_members);
-    const guild = (r: (typeof data.guild_battles)[number]) => roomText(r, "", r.current_members);
-    const started = (r: (typeof data.runs)[number]) => roomText(r, bet(r.bet) || r.stage_name);
-    const sealed = (r: (typeof data.sealing_rooms)[number]) => roomText(r, "");
-    // A full waiting room allowing visitors, and a started one, offer ＠けんがく; only a waiting room with space offers ＠さんか.
-    const watched = [
-      ...data.parties.filter((p) => full(p) && p.allow_spectators).map((p) => roomEntry(p, party(p), { room_id: p.id })),
-      ...data.arenas.filter((r) => full(r) && r.allow_spectators).map((r) => roomEntry(r, arena(r), { room_id: r.id })),
-      ...data.guild_battles.filter((r) => full(r) && r.allow_spectators).map((r) => roomEntry(r, guild(r), { room_id: r.id })),
-      ...data.runs.filter((r) => r.allow_spectators).map((r) => roomEntry(r, started(r), { room_id: r.room_id })),
-      ...data.sealing_rooms.flatMap((r) => (r.spectate_params ? [roomEntry(r, sealed(r), r.spectate_params)] : [])),
-    ];
-    // The original still lists a room closed to visitors, marked 見学×.
-    const closed = [
-      ...data.parties.filter((p) => full(p) && !p.allow_spectators).map(party),
-      ...data.arenas.filter((r) => full(r) && !r.allow_spectators).map(arena),
-      ...data.guild_battles.filter((r) => full(r) && !r.allow_spectators).map(guild),
-      ...data.runs.filter((r) => !r.allow_spectators).map(started),
-      ...data.sealing_rooms.filter((r) => !r.join_params && !r.spectate_params).map(sealed),
-    ];
-    const closedList = element("ul");
-    closedList.append(...closed.map((text) => element("li", `${text} ${t(language, "play.closed")}`)));
-    // Each waiting lobby is selected by its row, as the original's list offers ＠さんか per party; joining follows on the selected lobby.
-    return {
-      nodes: [
-        choices("scene_select", data.parties.filter((p) => !full(p)).map((p) => [party(p), p.select_params])),
-        choices("pvp_join", data.arenas.filter((r) => !full(r)).map((r) => roomEntry(r, arena(r), { room_id: r.id }))),
-        choices("gvg_join", data.guild_battles.filter((r) => !full(r)).map((r) => roomEntry(r, guild(r), { room_id: r.id }))),
-        choices("sealing_join", data.sealing_rooms.flatMap((r) => (r.join_params ? [[sealed(r), r.join_params] satisfies Entry] : []))),
-        choices("run_spectate", watched),
-        closed.length ? closedList : undefined,
-      ],
-      bound: ["scene_select", "pvp_join", "gvg_join", "sealing_join", "run_spectate"],
-    };
-  }
-  if (sceneAt(scene, "facility", ["depot"])) {
-    const { data } = scene;
-    const stored: Entry[] = data.items.map((item) => [named(item.name, item.quantity), { item_id: item.id }]);
-    // Held gold is collected before any item, as the original's ＠ひきだす does.
-    if (data.pending_remittances.length) stored.unshift([t(language, "play.collect"), {}]);
-    let count = t(language, "play.depotCount", { count: data.item_count, capacity: data.capacity });
-    if (data.ex_depot > 0) count += ` / ${t(language, "play.depotExpanded", { count: data.ex_depot })}`;
-    return { nodes: [element("p", count), choices("depot_withdraw", stored)], bound: ["depot_withdraw"] };
-  }
-  return { nodes: [], bound: [] };
-}
-
-type Room = { actors: Schemas["RunActorView"][]; boxes?: Schemas["RunBoxView"][] };
-
-/** The encounter or lobby roster: foes and boxes apart from the party, each actor with its shown HP. */
-function renderRoster(room: Room | undefined): void {
-  const actor = (a: Schemas["RunActorView"]) => {
-    const item = element("li");
-    item.append(playerText(a.name), ` ${t(language, "play.hp", { hp: a.hp ?? "???", max: a.max_hp ?? "???" })}`);
-    return item;
-  };
-  const box = (b: Schemas["RunBoxView"]) => {
-    const item = element("li");
-    item.append(playerText(b.name));
-    if (b.item_name) item.append("：", playerText(b.item_name));
-    return item;
-  };
-  const foes = byId("foes");
-  foes.setAttribute("aria-label", t(language, "play.foes"));
-  foes.replaceChildren(...(room ? [...room.actors.filter((a) => a.enemy).map(actor), ...(room.boxes ?? []).map(box)] : []));
-  foes.hidden = foes.childElementCount === 0;
-  if (room) byId("members").replaceChildren(...room.actors.filter((a) => !a.enemy).map(actor));
-}
-
-/** The last run command's own result; the room log narrates the encounter itself. */
-function renderReceipt(): void {
-  const lines: (string | HTMLElement)[] = [];
-  const r = receipt;
-  if (r?.blocked_by_status) lines.push(t(language, "play.blocked", { status: translate(language, `status.${r.blocked_by_status}`, r.blocked_by_status) }));
-  if (r?.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
-  for (const tame of r?.monster_tames ?? []) lines.push(tame.message);
-  if (r?.disposition === "exit") {
-    const { experience, gold, crystals } = r.recipient.applied;
-    lines.push(t(language, "play.escaped"), t(language, "play.earned", { experience, gold, crystals }));
-  }
-  if (r?.delivery_notice) lines.push(r.delivery_notice);
-  if (r?.replay) lines.push(t(language, `play.replay.${r.replay}`));
-  if (invited) lines.push(invited.message, ...invited.candidates.map((c) => playerText(c.name)));
-  byId("play-result").replaceChildren(
-    ...lines.map((line) => {
-      const item = element("li");
-      item.append(line);
-      return item;
-    }),
-  );
-}
-
 function renderScene(scene: Context["scene"]): void {
+  const view = viewOf(scene);
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
   const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
   const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
@@ -645,13 +520,16 @@ function renderScene(scene: Context["scene"]): void {
   const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions]);
   if (offers !== offered) {
     offered = offers;
-    const { nodes, bound } = boundControls(scene);
-    const controls = context!.available_actions.filter((a) => !bound.includes(a.action)).map(control);
-    byId("actions").replaceChildren(...[...nodes, ...controls].filter((node) => node !== undefined));
+    const own = view.controls?.(scene, { language, choices }) ?? [];
+    const controls = context!.available_actions.filter((a) => !view.bound?.includes(a.action)).map(control);
+    byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
   }
-  byId("members").replaceChildren(...scene.members.map(memberItem));
-  const lobby = sceneAt(scene, "activity", ["party", "pvp", "gvg"]) ? (scene.data.party ?? scene.data.pvp ?? scene.data.gvg) : undefined;
-  renderRoster(runOf(scene) ?? lobby);
+  const roster = view.roster?.(scene, language);
+  byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
+  const foes = byId("foes");
+  foes.setAttribute("aria-label", t(language, "play.foes"));
+  foes.replaceChildren(...(roster?.foes ?? []));
+  foes.hidden = foes.childElementCount === 0;
   byId("place-log").replaceChildren(...scene.place_log.map(logEntry));
   byId("place-log-section").hidden = scene.place_log.length === 0;
 }
@@ -667,11 +545,16 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== context || drawn.language !== language) {
     drawn = { context, language };
-    // In a run the header shows the run's own vitality; the character's is written back on exit.
-    renderStatus({ ...context.character, ...runOf(context.scene)?.self_vitality });
+    renderStatus({ ...context.character, ...viewOf(context.scene).vitality?.(context.scene) });
     renderScene(context.scene);
   }
-  renderReceipt();
+  byId("play-result").replaceChildren(
+    ...resultLines(outcome, language).map((line) => {
+      const item = element("li");
+      item.append(line);
+      return item;
+    }),
+  );
   for (const node of byId("actions").querySelectorAll("button")) node.disabled = busy;
   renderTimers();
 }

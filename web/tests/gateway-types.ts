@@ -3,6 +3,7 @@ import { runAction, sceneAt, type ActionSuccess, type Scene } from "../src/api/c
 import type { components } from "../src/api/schema.gen";
 import type en from "../src/locales/en.json";
 import type ja from "../src/locales/ja.json";
+import type { SceneViews } from "../src/scenes";
 
 export async function probes(id: string): Promise<void> {
   // Conditional params are enforced per ActionID.
@@ -60,3 +61,9 @@ export function sceneProbes(scene: Scene): void {
   // @ts-expect-error a facility location's data does not belong to its subject scene
   if (sceneAt(scene, "subject", ["bank"])) void (scene.data satisfies components["schemas"]["BankSceneData"]);
 }
+
+// Every published scene needs an entry in the view registry.
+// @ts-expect-error a scene left out fails
+export const missingView: SceneViews = {} as Omit<SceneViews, "facility/bank">;
+// A destination OpenAPI does not name would fall to "facility/*" unnoticed; the Auction venue has no data of its own.
+export const destinationsViewed: `facility/${Exclude<Destination, "town" | "auction">}` extends keyof SceneViews ? true : never = true;

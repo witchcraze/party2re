@@ -1,5 +1,6 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { paths } from "./api/schema.gen";
+import { byId } from "./dom";
 import { t, translate, type Language } from "./i18n";
 import { playerText } from "./presence";
 
@@ -16,8 +17,6 @@ let secret: string | undefined;
 let notice: string[] = [];
 let render = (): void => {};
 let sessionEnded = (): void => {};
-
-const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** Runs one request for the open view; undefined means the view closed or the session ended. */
 async function run<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure | undefined> {

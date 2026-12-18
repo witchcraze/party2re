@@ -404,6 +404,13 @@ test.describe("Shops and Depot", () => {
     });
   }
 
+  test("only a priced product shows its strength and weight", async ({ page }) => {
+    const choose = offer("scene_select", "対象を選ぶ", { target_kind: { type: "string" }, target_id: { type: "string" } }, ["target_kind", "target_id"], { target_kind: "item" });
+    await play(page, shop([product("weapon-02", "こんぼう", 50, 8, 6)], {}, 120, [choose]));
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]);
+    await expect(page.getByRole("group", { name: "Choose" }).getByRole("button")).toHaveText(["こんぼう"]);
+  });
+
   function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; actions?: Action[] } = {}): Context {
     const data: Schemas["DepotSceneData"] = {
       parent: "town",

@@ -124,12 +124,10 @@ test("an expired session during lookup returns to the form", async ({ page }) =>
 });
 
 test("a session that ends during a pending logout stays signed out when the logout then fails", async ({ page }) => {
-  await page.clock.install();
   const calls = await stubApi(page, signedIn);
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
-  await page.getByLabel("Auto refresh").selectOption("10");
   let endSession!: () => void;
   let failLogout!: () => void;
   const ended = new Promise<void>((resolve) => (endSession = resolve));
@@ -148,10 +146,6 @@ test("a session that ends during a pending logout stays signed out when the logo
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
   await page.getByRole("button", { name: "Log out" }).click();
   await logout;
-  const reads = calls.length;
-  await page.clock.fastForward(30_000);
-  expect(calls.length).toBe(reads); // no background read starts while the logout is pending
-
   const ending = page.waitForResponse((r) => r.url().endsWith("/context"));
   endSession();
   await ending;
@@ -174,6 +168,7 @@ test("a deadline read that came due during a failed logout runs once the play vi
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  await page.getByLabel("Auto refresh").selectOption("10");
   let failLogout!: () => void;
   const failed = new Promise<void>((resolve) => (failLogout = resolve));
   await page.route("**/sessions", async (route) => {
@@ -184,7 +179,8 @@ test("a deadline read that came due during a failed logout runs once the play vi
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
   await page.getByRole("button", { name: "Log out" }).click();
   await logout;
-  await page.clock.fastForward(5_000); // the action wait ends while the logout is pending
+  await page.clock.fastForward(15_000); // the action wait and the refresh interval end while the logout is pending
+  await expect(page.locator("#timers")).toContainText("Refresh in 0s."); // due, and not restarted by a read
   expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(0);
 
   failLogout();
