@@ -1,5 +1,6 @@
 import { api, call, outcomeUnknown, runAction, setSession, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { byId } from "./dom";
 import { t, translate, type Language } from "./i18n";
 import { playerText, type PresenceState } from "./presence";
 import { closePlay, holdPlay, initPlay, openPlay, renderPlay } from "./play";
@@ -23,8 +24,6 @@ let view: View = { kind: "login" };
 let notice: string[] = [];
 let render = (): void => {};
 let refreshTop = async (): Promise<void> => {};
-
-const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 /** The original's game pages replace the top page and its online list. */
 export function isSignedIn(): boolean {

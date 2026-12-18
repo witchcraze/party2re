@@ -42,8 +42,8 @@ usable:
 - A test over the schemas alone rejects an input without a source, an input the browser
   cannot render, and a declared list missing from a scene that offers the command. It needs
   no game state, so a command offered only under rare conditions is checked like any other.
-- The browser type check is to require a view for every scene, as it does a label for every
-  input ([#3992](https://github.com/witchcraze/party2re/issues/3992)).
+- The browser type check requires a view, or an explicit "controls only", for every scene
+  OpenAPI names, as it does a label for every input.
 - One browser run against a real server is to cover the wiring that mocked browser tests
   assume ([#4052](https://github.com/witchcraze/party2re/issues/4052)).
 
