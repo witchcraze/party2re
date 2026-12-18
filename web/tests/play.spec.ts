@@ -1492,7 +1492,8 @@ test.describe("Town facilities", () => {
   const integer = { type: "integer" };
   type Shown = { facts?: string; buttons?: string[]; tables?: string[][] };
   const places: [string, Context, Shown][] = [
-    ["bank", facility("bank", bankData, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 5000G", buttons: ["5000G", "1000G", "10000G", "50000G", "100000G", "500000G", "bank_withdraw"] }],
+    ["bank", facility("bank", bankData, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 5000G", buttons: ["5000G", "1000G", "bank_withdraw"] }],
+    ["empty bank account", facility("bank", { ...bankData, deposit: 0 }, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 0G", buttons: ["bank_withdraw"] }],
     ["blacksmith", facility("blacksmith", smith, pick("blacksmith_seal", "seal_id", integer), pick("blacksmith_withdraw", "slot", integer)), { facts: "90 crystals / Seal: 爪", buttons: ["爪 50 crystals 攻撃力+10", "どうのつるぎ"] }],
     ["altar", facility("altar", altarData), { facts: "Orbs: Silver Red" }],
     ["wishing well", facility("wishingwell", well), { facts: "SP 7 / Attack 11 Defense 12 Agility 13 (without gear)" }],
@@ -1549,6 +1550,13 @@ test.describe("Town facilities", () => {
       if (i > 0) await page.locator("#play-reload").click();
       await expect(page.locator("#actions p")).toHaveText(facts);
     }
+  });
+
+  test("the prize list names the raffle it belongs to", async ({ page }) => {
+    await play(page, facility("lottery", raffle), { [contextKey]: { status: 200, json: facility("lottery", { ...raffle, special: true, cost: 300 }) } });
+    await expect(page.locator("#scene-details caption")).toHaveText("Raffle prizes");
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#scene-details caption")).toHaveText("Special raffle prizes");
   });
 
   test("the Japanese view keeps the original's marks", async ({ page }) => {

@@ -15,10 +15,10 @@ type Stats = { attack: number; defense: number; agility: number };
 const stats = (s: Stats, language: Language) => (["attack", "defense", "agility"] as const).map((k) => `${t(language, `stat.${k}`)} ${s[k]}`).join(" ");
 const storedStats = (s: Stats, language: Language) => t(language, "fact.stored", { stats: stats(s, language) });
 
-/** Both forms also list fixed amounts, led by all the gold there is to move (bank.cgi azukeru, hikidasu). */
+/** Both forms also list fixed amounts, led by all the gold there is to move (bank.cgi azukeru, hikidasu). A press sends at once, so only amounts there are to move. */
 export const bank: SceneView<Facility<"bank">> = {
   controls({ data }, { language, choices }) {
-    const amounts = (all: number) => [...new Set([all, 1000, 5000, 10000, 50000, 100000, 500000])].map((amount): [string, { amount: number }] => [t(language, "unit.gold", { price: amount }), { amount }]);
+    const amounts = (all: number) => [...new Set([all, 1000, 5000, 10000, 50000, 100000, 500000])].filter((amount) => amount > 0 && amount <= all).map((amount): [string, { amount: number }] => [t(language, "unit.gold", { price: amount }), { amount }]);
     return [...facts(t(language, "fact.deposit", { gold: data.deposit })), choices("bank_deposit", amounts(data.money)), choices("bank_withdraw", amounts(data.deposit))];
   },
 };
@@ -48,7 +48,7 @@ export const god: SceneView<Facility<"god" | "u_god">> = {
 
 export const lottery: SceneView<Facility<"lottery">> = {
   controls: ({ data }, { language }) => facts(t(language, "fact.coupons", { count: data.tickets, cost: data.cost })),
-  details: ({ data }, language) => [table(t(language, "fact.prizes"), ["record.rank", "record.ball", "record.prize"], data.prizes.map((p) => [p.rank, p.color_name, p.name]), language)],
+  details: ({ data }, language) => [table(t(language, data.special ? "fact.specialPrizes" : "fact.prizes"), ["record.rank", "record.ball", "record.prize"], data.prizes.map((p) => [p.rank, p.color_name, p.name]), language)],
 };
 
 export const takarakuji: SceneView<Facility<"takarakuji">> = {
