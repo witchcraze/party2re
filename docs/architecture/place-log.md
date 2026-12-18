@@ -11,7 +11,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - **Storage**
   - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and the observed owner's ID (a store's lasting store ID) for all reads and writes, including visitors.
-  - The [keyspace](valkey-keyspace.md) owns the list's shape, cap and expiry. Private rows count toward the cap.
+  - The [keyspace](valkey-keyspace.md) owns the list's shape, cap and expiry; one atomic append applies both. Private rows count toward the cap.
 - **Accepted departure: durability**
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**

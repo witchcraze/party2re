@@ -182,6 +182,17 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 				(data.Affiliation != nil) != tc.member {
 				t.Fatalf("scene: %d %+v", status, data)
 			}
+			// The commands accept every value the scene offers.
+			for _, w := range data.Wallpapers {
+				if _, price, err := guild.LookupWallpaperPrice(w.Wallpaper); err != nil || price != w.Price {
+					t.Fatalf("offered wallpaper %+v: %d %v", w, price, err)
+				}
+			}
+			for _, mark := range data.Marks {
+				if err := guild.ValidateMark(mark); err != nil {
+					t.Fatalf("offered mark %q: %v", mark, err)
+				}
+			}
 			assertOffers(t, observation, tc.offers)
 			if store.writes != 0 || f.executions != 0 || len(f.presences) != 0 {
 				t.Fatalf("GET mutated: %d %d %v", store.writes, f.executions, f.presences)
