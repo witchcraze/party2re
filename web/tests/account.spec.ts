@@ -185,7 +185,7 @@ test("automatic refresh reads nothing while a logout is pending and resumes once
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
   await page.getByRole("button", { name: "Log out" }).click();
   await logout;
-  await page.clock.fastForward(30_000); // three refresh intervals, with no read in flight
+  await page.clock.fastForward(30_000); // the refresh interval passes, with no read in flight
   expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(0);
 
   failLogout();
