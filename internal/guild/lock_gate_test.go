@@ -3,6 +3,9 @@ package guild_test
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -81,6 +84,53 @@ func awaitGuildSignal(ctx context.Context, ch <-chan struct{}) error {
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// guildConnectionID returns the MariaDB thread running ctx's transaction, or 0
+// after reporting the error, so hooks without an error result can publish it.
+func guildConnectionID(t *testing.T, ctx context.Context, db *sql.DB) int64 {
+	var thread int64
+	if err := database.ExecutorFromContext(ctx, db).QueryRowContext(ctx, "SELECT CONNECTION_ID()").Scan(&thread); err != nil {
+		t.Errorf("contender connection id: %v", err)
+	}
+	return thread
+}
+
+// awaitGuildLockWait returns once the contender thread has spent at least 100 ms
+// in a character row lock, which an unblocked primary-key read never does; the
+// caller holds that row. PROCESSLIST is used because MariaDB omits primary-key
+// waits from INNODB_LOCK_WAITS; done reports a contender that finished without waiting.
+func awaitGuildLockWait(ctx context.Context, db *sql.DB, threads <-chan int64, done <-chan error) error {
+	var thread int64
+	select {
+	case thread = <-threads:
+	case err := <-done:
+		return fmt.Errorf("contender finished before locking: %v", err)
+	case <-ctx.Done():
+		return fmt.Errorf("contender never reached its lock: %w", ctx.Err())
+	}
+	if thread == 0 {
+		return errors.New("contender connection id unavailable")
+	}
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		var info sql.NullString
+		var elapsedMS float64
+		if err := db.QueryRowContext(ctx, `SELECT INFO, TIME_MS FROM information_schema.PROCESSLIST WHERE ID = ?`, thread).Scan(&info, &elapsedMS); err != nil {
+			return fmt.Errorf("read contender %d state: %w", thread, err)
+		}
+		if strings.Contains(info.String, "FROM characters") && strings.Contains(info.String, "FOR UPDATE") && elapsedMS >= 100 {
+			return nil
+		}
+		select {
+		case err := <-done:
+			return fmt.Errorf("contender finished without waiting for the held lock: %v", err)
+		case <-ctx.Done():
+			return fmt.Errorf("contender %d never waited for the held lock: %w", thread, ctx.Err())
+		case <-ticker.C:
+		}
 	}
 }
 
