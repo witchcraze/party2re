@@ -374,7 +374,7 @@ test.describe("Shops and Depot", () => {
   const withdraw = offer("depot_withdraw", "預かり所からアイテムを引き出す", { item_id: { type: "string" } });
   const sellStored = offer("depot_sell", "預かり所のアイテムを売る", { item_id: { type: "string" } }, ["item_id"]);
   const sellBatch = offer("depot_sell_batch", "預かり所のアイテムをまとめて売る", { item_ids: { type: "array", items: { type: "string" } } }, ["item_ids"]);
-  const send = offer("depot_send_item", "相手の預かり所へアイテムを送る", { item_id: { type: "string" }, recipient_character_id: { type: "string" } }, ["item_id", "recipient_character_id"]);
+  const send = offer("depot_send_item", "相手の預かり所へアイテムを送る", { item_id: { type: "string" }, recipient_name: { type: "string" } }, ["item_id", "recipient_name"]);
   const lines = { type: "array", minItems: 1, items: { type: "object", properties: { item_definition_id: { type: "string" }, quantity: { type: "integer" } } } };
   const buyBatch = offer("shop_batch_purchase", "まとめてかう", { ...shopType, items: lines }, ["shop_type", "items"], { shop_type: "weapon" });
   const club = { instance_id: "w-1", definition_id: "weapon-02", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 };
@@ -556,11 +556,11 @@ test.describe("Shops and Depot", () => {
     const form = page.locator("form.action", { has: page.getByRole("button", { name: "Send" }) });
     await expect(form.getByLabel("Item").locator("option")).toHaveText(["こんぼう", "やくそう ×3"]);
     await form.getByLabel("Item").selectOption({ label: "やくそう ×3" });
-    await form.getByLabel("To").fill("char-2");
+    await form.getByLabel("To").fill("なかま");
     await form.getByRole("button", { name: "Send" }).click();
     await expect(page.locator("#actions p")).toHaveText("Stored: 0 / 5"); // no expansion, no count
     await expect(form.getByLabel("Item").locator("option")).toHaveText(["やくそう ×3"]);
-    expect(commands(calls)).toEqual([{ action: "depot_send_item", params: { item_id: "i-1", recipient_character_id: "char-2" } }]);
+    expect(commands(calls)).toEqual([{ action: "depot_send_item", params: { item_id: "i-1", recipient_name: "なかま" } }]);
   });
 
   test("with empty hands there is nothing to send", async ({ page }) => {
@@ -1109,6 +1109,28 @@ test.describe("Listed choices", () => {
     await page.getByLabel("おわり").check();
     await page.locator("#actions form button").click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "home_notice_ack", params: { notice_ids: ["n-1", "n-3"] } }]);
+  });
+
+  test("each gem slot takes one of the listed gems, and an unset slot is omitted", async ({ page }) => {
+    const set = offer("custom_skill_set", "カスタムスキル", { name: text, comment: text, gem1: text, gem2: text, gem3: text }, ["name"]);
+    const gems = [{ definition_id: "gem_atk_1", name: "攻撃の宝珠Ⅰ", quantity: 2, slot_cost: 1, mp_cost: 4 }];
+    const skill = at("home_custom_skill", { custom_skill: null, gems }, set);
+    const calls = await play(page, skill, { [actionKey]: ok(skill) });
+    await page.locator("#actions input[name=name]").fill("ひっさつ");
+    for (const slot of ["Gem 1", "Gem 2"]) await page.getByLabel(slot).selectOption({ label: "攻撃の宝珠Ⅰ ×2" });
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "custom_skill_set", params: { name: "ひっさつ", gem1: "gem_atk_1", gem2: "gem_atk_1" } }]);
+  });
+
+  test("a stored item is listed for a typed price", async ({ page }) => {
+    const list = offer("fleamarket_list", "しゅっぴん", { item_id: text, price: { type: "integer" } }, ["item_id", "price"]);
+    const market = at("fleamarket", { depot_items: [{ id: "i-1", name: "やくそう", quantity: 3, payout: 5 }, { id: "i-2", name: "こんぼう", quantity: 1, payout: 25 }] }, list);
+    const calls = await play(page, market, { [actionKey]: ok(market) });
+    await expect(page.locator("#actions option")).toHaveText(["やくそう ×3", "こんぼう"]);
+    await page.getByLabel("Item").selectOption({ label: "こんぼう" });
+    await page.locator("#actions input[name=price]").fill("300");
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "fleamarket_list", params: { item_id: "i-2", price: 300 } }]);
   });
 
   test("an empty list hides a command that needs it and drops an optional input", async ({ page }) => {

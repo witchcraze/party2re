@@ -12,7 +12,7 @@ func TestGameplayScenario_TwoAccountTransfers(t *testing.T) {
 	// The market's server-wide listing ceiling must not depend on unrelated tests.
 	a := newIsolatedScenarioApp(t)
 	senderToken, sender := a.register()
-	recipientToken, recipient := a.register()
+	_, recipientName, recipientToken, recipient := a.registerAccount(true)
 	tokens := [2]string{senderToken, recipientToken}
 	heroes := [2]string{sender, recipient}
 
@@ -151,11 +151,11 @@ func TestGameplayScenario_TwoAccountTransfers(t *testing.T) {
 	act(0, d[0], "depot_withdraw", map[string]any{"item_id": itemID})
 	want[0].hand, want[0].stored = 1, 0
 	d = check("item withdrawn for sending")
-	act(0, d[0], "depot_send_item", map[string]any{"item_id": itemID, "recipient_character_id": recipient})
+	act(0, d[0], "depot_send_item", map[string]any{"item_id": itemID, "recipient_name": recipientName})
 	want[0].hand, want[1].stored = 0, 1
 	d = check("item sent once")
 
-	act(0, d[0], "depot_send_money", map[string]any{"amount": remittance, "recipient_character_id": recipient})
+	act(0, d[0], "depot_send_money", map[string]any{"amount": remittance, "recipient_name": recipientName})
 	want[0].gold -= remittance
 	want[1].held = remittance
 	d = check("money held for recipient")

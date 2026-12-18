@@ -247,7 +247,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 							if market == "gold" {
 								return errOnly(shop.BuyItem(txCtx, buyer.ID, storeID, listingID))
 							}
-							return errOnly(shop.TradeItem(txCtx, buyer.ID, storeID, listingID, wish.ID))
+							return errOnly(shop.TradeItem(txCtx, buyer.ID, storeID, listingID))
 						})
 						if err != nil {
 							return err

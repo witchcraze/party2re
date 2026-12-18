@@ -77,8 +77,8 @@ type gemStoreBuyRequest struct {
 }
 
 type gemStoreSendRequest struct {
-	RecipientCharacterID string `json:"recipient_character_id"`
-	ItemID               string `json:"item_id"`
+	RecipientName string `json:"recipient_name"`
+	ItemID        string `json:"item_id"`
 }
 
 type gemStoreSynthesizeRequest struct {
@@ -128,7 +128,11 @@ func WithGemStore(service GemStoreService) Option {
 				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 		withEchoCommand("gemstore_send", func(ctx context.Context, actor string, p gemStoreSendRequest) (gemStoreSendResponse, error) {
-			res, err := service.SendGem(ctx, actor, p.RecipientCharacterID, p.ItemID)
+			recipient, err := h.recipientByName(ctx, p.RecipientName)
+			if err != nil {
+				return gemStoreSendResponse{}, err
+			}
+			res, err := service.SendGem(ctx, actor, recipient.ID, p.ItemID)
 			if err != nil {
 				return gemStoreSendResponse{}, err
 			}
@@ -174,7 +178,10 @@ func WithGemStore(service GemStoreService) Option {
 }
 
 func gemStoreActionRejection(err error) (int, ErrorDetail) {
+	var missing recipientNotFoundError
 	switch {
+	case errors.As(err, &missing):
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "さんという人はいないみたいです"}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, gemstore.ErrGemNotFound):

@@ -18,6 +18,8 @@ type GemStoreSceneData struct {
 	GemBox  OwnedGemBox       `json:"gem_box"`
 	Catalog []gemstore.Gem    `json:"catalog"`
 	Recipes []gemstore.Recipe `json:"recipes"`
+	// DepotItems are what ＠かんてい takes: any stored item (gem_store.cgi:337–400).
+	DepotItems []DepotSceneItem `json:"depot_items"`
 }
 
 // OwnedGemBox is the actor's gem box with each gem's display name and sale price.
@@ -61,13 +63,17 @@ func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result)
 	if err != nil {
 		return nil, err
 	}
+	items, err := h.storedItems(ctx, char.ID)
+	if err != nil {
+		return nil, err
+	}
 	onSale := append([]gemstore.Gem{}, h.gemstore.GetCatalog(char.JobLevel)...)
 	for i, gem := range onSale {
 		onSale[i].Price = gem.ShopPrice()
 	}
 	return GemStoreSceneData{Parent: "town", GemBox: owned,
 		Catalog: onSale,
-		Recipes: append([]gemstore.Recipe{}, h.gemstore.GetRecipes()...)}, nil
+		Recipes: append([]gemstore.Recipe{}, h.gemstore.GetRecipes()...), DepotItems: items}, nil
 }
 
 var gemStoreFacility = facility{

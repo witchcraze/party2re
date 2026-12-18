@@ -3883,20 +3883,48 @@
               "properties": {
                 "params": {
                   "additionalProperties": false,
+                  "description": "Each gem input fills one gem slot with a listed gem; an omitted or empty one leaves it empty. Together they take at most three slots by slot_cost. The chosen gems leave the gem box and the previous skill's gems return to it.",
                   "properties": {
                     "comment": {
                       "description": "Optional line spoken when the skill is used.",
                       "type": "string",
                       "x-source": "player"
                     },
-                    "gems": {
-                      "description": "Gem IDs for the three slots; an empty string leaves a slot unused. The chosen gems leave the gem box and the previous skill's gems return to it.",
-                      "items": {
-                        "type": "string"
-                      },
-                      "maxItems": 3,
-                      "minItems": 3,
-                      "type": "array"
+                    "gem1": {
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/gems",
+                          "value": "definition_id"
+                        }
+                      ]
+                    },
+                    "gem2": {
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/gems",
+                          "value": "definition_id"
+                        }
+                      ]
+                    },
+                    "gem3": {
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/gems",
+                          "value": "definition_id"
+                        }
+                      ]
                     },
                     "name": {
                       "description": "Skill name; validated by the custom skill service.",
@@ -6125,13 +6153,15 @@
                         }
                       ]
                     },
-                    "recipient_character_id": {
-                      "type": "string"
+                    "recipient_name": {
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [
                     "item_id",
-                    "recipient_character_id"
+                    "recipient_name"
                   ],
                   "type": "object"
                 }
@@ -6168,13 +6198,15 @@
                       "type": "integer",
                       "x-source": "player"
                     },
-                    "recipient_character_id": {
-                      "type": "string"
+                    "recipient_name": {
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [
                     "amount",
-                    "recipient_character_id"
+                    "recipient_name"
                   ],
                   "type": "object"
                 }
@@ -6810,7 +6842,16 @@
                   "properties": {
                     "item_id": {
                       "description": "Owned depot instance or definition ID. A definition ID selects its first stored instance. One unit is listed; ownership stays service-owned.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/depot_items",
+                          "value": "id"
+                        }
+                      ]
                     },
                     "price": {
                       "description": "Listing price in gold. The 1 to 999999 range stays service-owned.",
@@ -7042,7 +7083,16 @@
                   "properties": {
                     "item_id": {
                       "description": "Owned Depot instance ID. One unit is listed.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/depot_items",
+                          "value": "id"
+                        }
+                      ]
                     },
                     "price": {
                       "description": "Price in gold. The 1 to 999999 range and the listing limit stay service-owned.",
@@ -7086,7 +7136,16 @@
                   "properties": {
                     "item_id": {
                       "description": "Owned Depot instance ID. One unit is listed.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/depot_items",
+                          "value": "id"
+                        }
+                      ]
                     },
                     "wish_item_name": {
                       "description": "Exact name of an existing weapon, armor or item wanted in exchange. An empty name lists a barter that no visitor can complete, as legacy allows.",
@@ -7234,11 +7293,8 @@
                 "params": {
                   "additionalProperties": false,
                   "properties": {
-                    "item_id": {
-                      "description": "Owned Depot instance whose item name matches the listing's wish_item_name.",
-                      "type": "string"
-                    },
                     "sale_id": {
+                      "description": "The first stored item named by the listing's wish_item_name is exchanged; owning one stays service-owned.",
                       "type": "string",
                       "x-source": [
                         {
@@ -7259,8 +7315,7 @@
                   },
                   "required": [
                     "store_id",
-                    "sale_id",
-                    "item_id"
+                    "sale_id"
                   ],
                   "type": "object"
                 }
@@ -7327,7 +7382,17 @@
                   "properties": {
                     "wallpaper": {
                       "description": "Wallpaper key; its price is deducted.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/wallpapers",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
+                          "value": "wallpaper"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -7362,7 +7427,17 @@
                   "properties": {
                     "furniture_id": {
                       "description": "Furniture ID. Requires a 1,000 G balance without deduction; at most five pieces.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/furniture",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
+                          "value": "furniture_id"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -7579,13 +7654,14 @@
                         }
                       ]
                     },
-                    "recipient_character_id": {
-                      "description": "Explicit recipient character ID; self-transfer, existence and recipient gem-box capacity stay service-owned.",
-                      "type": "string"
+                    "recipient_name": {
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer. The recipient's gem-box capacity stays service-owned.",
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [
-                    "recipient_character_id",
+                    "recipient_name",
                     "item_id"
                   ],
                   "type": "object"
@@ -7661,7 +7737,16 @@
                   "properties": {
                     "item_id": {
                       "description": "Owned depot item instance ID, definition ID or name; hand-slot inventory items are not appraised. An unidentified orb loses one unit and its identified gem enters the gem box; other items are only named.",
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/depot_items",
+                          "value": "id"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -14498,6 +14583,36 @@
         ],
         "type": "object"
       },
+      "CustomSkillGem": {
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string"
+          },
+          "mp_cost": {
+            "description": "CMP the gem adds to the skill's cost.",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "slot_cost": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition_id",
+          "name",
+          "quantity",
+          "slot_cost",
+          "mp_cost"
+        ],
+        "type": "object"
+      },
       "DeletePlayerRequest": {
         "properties": {
           "password": {
@@ -15265,8 +15380,15 @@
       },
       "FleaMarketSceneData": {
         "additionalProperties": false,
-        "description": "Active market listings in legacy order, plus the actor's own active listings. Observation never lists, purchases or cancels. Listing candidates come from the depot scene.",
+        "description": "Active market listings in legacy order, plus the actor's own active listings. Observation never lists, purchases or cancels.",
         "properties": {
+          "depot_items": {
+            "description": "Every stored item the actor can list; empty while the actor or the market is at its listing limit.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
+            },
+            "type": "array"
+          },
           "listing_count": {
             "description": "Total active listings before paging.",
             "minimum": 0,
@@ -15300,7 +15422,8 @@
           "listings",
           "listing_count",
           "owned_listings",
-          "page"
+          "page",
+          "depot_items"
         ],
         "type": "object"
       },
@@ -15473,12 +15596,19 @@
       },
       "GemStoreSceneData": {
         "additionalProperties": false,
-        "description": "Owned gem box plus the gem catalog for the actor's job level and every synthesis recipe; NPC dialogue comes from npc_talk/npc_inspect. Observation never buys, sends, synthesizes or appraises. Appraisal candidates come from the depot scene.",
+        "description": "Owned gem box plus the gem catalog for the actor's job level and every synthesis recipe; NPC dialogue comes from npc_talk/npc_inspect. Observation never buys, sends, synthesizes or appraises.",
         "properties": {
           "catalog": {
             "description": "Gems purchasable at the actor's job level; price is what a purchase charges.",
             "items": {
               "$ref": "#/components/schemas/GemStoreGem"
+            },
+            "type": "array"
+          },
+          "depot_items": {
+            "description": "Every stored item; any of them can be appraised.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
             },
             "type": "array"
           },
@@ -15501,7 +15631,8 @@
           "parent",
           "gem_box",
           "catalog",
-          "recipes"
+          "recipes",
+          "depot_items"
         ],
         "type": "object"
       },
@@ -15820,7 +15951,7 @@
           },
           "wallpapers": {
             "items": {
-              "$ref": "#/components/schemas/GuildWallpaper"
+              "$ref": "#/components/schemas/WallpaperChoice"
             },
             "type": "array"
           }
@@ -16086,22 +16217,6 @@
           "guild",
           "members",
           "decorations"
-        ],
-        "type": "object"
-      },
-      "GuildWallpaper": {
-        "additionalProperties": false,
-        "properties": {
-          "price": {
-            "type": "integer"
-          },
-          "wallpaper": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "wallpaper",
-          "price"
         ],
         "type": "object"
       },
@@ -16750,13 +16865,21 @@
               }
             ]
           },
+          "gems": {
+            "description": "Gems the skill can take: the gem box and the set skill's gems, which return to it first.",
+            "items": {
+              "$ref": "#/components/schemas/CustomSkillGem"
+            },
+            "type": "array"
+          },
           "parent": {
             "const": "home"
           }
         },
         "required": [
           "parent",
-          "custom_skill"
+          "custom_skill",
+          "gems"
         ],
         "type": "object"
       },
@@ -24941,6 +25064,23 @@
         ],
         "type": "object"
       },
+      "StoreFurniture": {
+        "additionalProperties": false,
+        "properties": {
+          "furniture_id": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Gold balance required to place it; not deducted.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "furniture_id",
+          "price"
+        ],
+        "type": "object"
+      },
       "StoreInterior": {
         "additionalProperties": false,
         "properties": {
@@ -25111,10 +25251,24 @@
       },
       "StoreSceneData": {
         "additionalProperties": false,
-        "description": "Selected store with listings in legacy order. is_owner selects the owner or visitor commands.",
+        "description": "Selected store with listings in legacy order. is_owner selects the owner or visitor commands. The owner's choices are empty for a visitor.",
         "properties": {
+          "depot_items": {
+            "description": "Every stored item the owner can list; empty at the listing limit.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
+            },
+            "type": "array"
+          },
           "details": {
             "$ref": "#/components/schemas/StoreDetails"
+          },
+          "furniture": {
+            "description": "The furniture catalog.",
+            "items": {
+              "$ref": "#/components/schemas/StoreFurniture"
+            },
+            "type": "array"
           },
           "is_owner": {
             "type": "boolean"
@@ -25127,12 +25281,22 @@
               "town4"
             ],
             "type": "string"
+          },
+          "wallpapers": {
+            "description": "The wallpaper catalog, cheapest first.",
+            "items": {
+              "$ref": "#/components/schemas/WallpaperChoice"
+            },
+            "type": "array"
           }
         },
         "required": [
           "parent",
           "details",
-          "is_owner"
+          "is_owner",
+          "depot_items",
+          "wallpapers",
+          "furniture"
         ],
         "type": "object"
       },
@@ -25600,6 +25764,22 @@
         },
         "required": [
           "unread_count"
+        ],
+        "type": "object"
+      },
+      "WallpaperChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "price": {
+            "type": "integer"
+          },
+          "wallpaper": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wallpaper",
+          "price"
         ],
         "type": "object"
       },

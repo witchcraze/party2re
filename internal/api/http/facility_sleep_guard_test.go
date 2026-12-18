@@ -107,8 +107,8 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"depot_sell_batch", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sell_batch","params":{"item_ids":["item-1"]}}`},
 		{"depot_sort", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sort"}`},
 		{"depot_expand", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_expand"}`},
-		{"depot_send_money", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_money","params":{"recipient_character_id":"char-2","amount":100}}`},
-		{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_character_id":"char-2","item_id":"item-1"}}`},
+		{"depot_send_money", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_money","params":{"recipient_name":"Bob","amount":100}}`},
+		{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_name":"Bob","item_id":"item-1"}}`},
 		// Contest / Screenshot
 		{"place_screenshot", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"place_screenshot"}`},
 		// Guild
@@ -121,7 +121,7 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 		{"store_list_barter", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_barter","params":{"item_id":"inst-1","wish_item_name":"やくそう"}}`},
 		{"store_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_withdraw","params":{"sale_id":"sale-1"}}`},
 		{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
-		{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1","item_id":"inst-barter"}}`},
+		{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
 		{"store_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_rename","params":{"store_name":"新看板"}}`},
 		{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"farm"}}`},
 		{"store_interior_add", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_add","params":{"furniture_id":"001"}}`},
@@ -277,7 +277,7 @@ func (noopStoreService) WithdrawListing(context.Context, string, string) (*store
 func (noopStoreService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
 	return &store.Sale{}, nil
 }
-func (noopStoreService) TradeItem(context.Context, string, string, string, string) (*store.Sale, error) {
+func (noopStoreService) TradeItem(context.Context, string, string, string) (*store.Sale, error) {
 	return &store.Sale{}, nil
 }
 func (noopStoreService) ChangeStoreName(context.Context, string, string) error { return nil }

@@ -50,7 +50,7 @@ func TestGemStoreCommandsEcho(t *testing.T) {
 	for _, tc := range []echoCase{
 		{"gemstore_buy", `{"gem_id":"gem_atk_1"}`, "＠かう>攻撃の天珠Ⅰ", "攻撃の天珠Ⅰ を Heroさんの宝石箱に入れておきました"},
 		{"gemstore_sell", `{"item_id":"owned-gem"}`, "＠うる>攻撃の天珠Ⅰ", "攻撃の天珠Ⅰ の代金250 Gです"},
-		{"gemstore_send", `{"recipient_character_id":"friend","item_id":"owned-gem"}`, "＠おくる>攻撃の天珠Ⅰ＠あいて>Friend", "攻撃の天珠Ⅰ をFriendさんに送りました"},
+		{"gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`, "＠おくる>攻撃の天珠Ⅰ＠あいて>Friend", "攻撃の天珠Ⅰ をFriendさんに送りました"},
 		{"gemstore_synthesize", `{"recipe_id":"recipe-1"}`, "＠かこう>攻撃の天珠Ⅰ×天馬のたづな", "攻撃の天珠Ⅱ が完成しました。宝石箱に入れておきました"},
 		{"gemstore_appraise", `{"item_id":"orb"}`, "＠かんてい>宝珠", "これは… 攻撃の天珠Ⅰですね。Heroさんの宝石箱に入れておきました"},
 		{"gemstore_sort", `{}`, "＠せいとん", "お預かりしている宝石をせいとんしました"},

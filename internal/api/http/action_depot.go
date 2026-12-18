@@ -73,22 +73,35 @@ func WithDepot(service DepotService) Option {
 			return res, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_send_item", func(ctx context.Context, actorID string, params sendItemRequest) (sendItemResponse, error) {
-			recipientID, itemID := strings.TrimSpace(params.RecipientCharacterID), strings.TrimSpace(params.ItemID)
-			value, err := service.SendItem(ctx, actorID, recipientID, itemID)
+			recipient, err := h.recipientByName(ctx, params.RecipientName)
+			if err != nil {
+				return sendItemResponse{}, err
+			}
+			itemID := strings.TrimSpace(params.ItemID)
+			value, err := service.SendItem(ctx, actorID, recipient.ID, itemID)
+			if errors.Is(err, depot.ErrRecipientNotFound) {
+				err = recipientNotFoundError{name: recipient.Name}
+			}
 			if err != nil {
 				return sendItemResponse{}, err
 			}
 			echo := commandEcho{target: value.ItemName + "＠あいて>" + value.RecipientName, reply: value.ItemName + "を" + value.RecipientName + "に送りました"}
-			return sendItemResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipientID, ItemID: itemID, commandEcho: echo}, nil
+			return sendItemResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, ItemID: itemID, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_send_money", func(ctx context.Context, actorID string, params sendMoneyRequest) (sendMoneyResponse, error) {
-			recipientID := strings.TrimSpace(params.RecipientCharacterID)
-			value, err := service.SendMoney(ctx, actorID, recipientID, params.Amount)
+			recipient, err := h.recipientByName(ctx, params.RecipientName)
+			if err != nil {
+				return sendMoneyResponse{}, err
+			}
+			value, err := service.SendMoney(ctx, actorID, recipient.ID, params.Amount)
+			if errors.Is(err, depot.ErrRecipientNotFound) {
+				err = recipientNotFoundError{name: recipient.Name}
+			}
 			if err != nil {
 				return sendMoneyResponse{}, err
 			}
 			echo := commandEcho{target: fmt.Sprintf("%dG＠あいて>%s", params.Amount, value.RecipientName), reply: fmt.Sprintf("%d Gを %s に送りました", params.Amount, value.RecipientName)}
-			return sendMoneyResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipientID, Amount: params.Amount, commandEcho: echo}, nil
+			return sendMoneyResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, Amount: params.Amount, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_sort", func(ctx context.Context, actorID string, _ struct{}) (depotEchoResponse, error) {
 			value, err := service.SortItems(ctx, actorID)
@@ -146,13 +159,14 @@ func batchSaleEcho(sales []depot.Sale, earned int) commandEcho {
 }
 
 func depotActionRejection(err error) (int, ErrorDetail) {
+	var missing recipientNotFoundError
 	switch {
+	case errors.As(err, &missing):
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "というプレイヤーは存在しません"}
 	case errors.Is(err, depot.ErrRecipientDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_RECIPIENT_FULL", Message: "Recipient depot is full."}
 	case errors.Is(err, depot.ErrSelfTransferNotAllowed):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_SELF_TRANSFER", Message: "Cannot send an item to yourself."}
-	case errors.Is(err, depot.ErrRecipientNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "DEPOT_RECIPIENT_NOT_FOUND", Message: "Recipient character not found."}
 	case errors.Is(err, depot.ErrDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_FULL", Message: "Depot is full."}
 	case errors.Is(err, depot.ErrInventoryFull):

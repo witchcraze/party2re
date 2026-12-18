@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -114,11 +115,11 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID
 	return &sold, nil
 }
 
-// TradeItem exchanges an item from the customer's depot with a barter-listed
-// item of the visited store and returns the traded listing.
+// TradeItem exchanges the first item in the customer's Depot that the barter
+// listing wishes for, as legacy check_depot does, and returns the traded listing.
 // Transaction: RunInTx
 // Lock Order: store_sales(0) -> characters(2, ascending) -> depots(5, ascending)
-func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID, customerDepotItemInstanceID string) (*Sale, error) {
+func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*Sale, error) {
 	var traded Sale
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0: shared sale lock
@@ -175,31 +176,19 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 			buyerDepot, sellerDepot = &dep2, &dep1
 		}
 
-		// Find desired item in buyer depot
-		bIdx := -1
-		for i, it := range buyerDepot.Items {
-			if it.ID == customerDepotItemInstanceID {
-				bIdx = i
-				break
+		wished := slices.IndexFunc(buyerDepot.Items, func(it coreitem.Instance) bool {
+			name := it.DefinitionID
+			if s.itemCatalog != nil {
+				if def, err := s.itemCatalog.FindByID(it.DefinitionID); err == nil {
+					name = def.Name
+				}
 			}
-		}
-		if bIdx == -1 {
+			return name == sale.WishItemName
+		})
+		if wished < 0 {
 			return ErrTradeItemMissing
 		}
-
-		tradedInst := buyerDepot.Items[bIdx]
-		matchedName := tradedInst.DefinitionID
-		if s.itemCatalog != nil {
-			if def, err := s.itemCatalog.FindByID(tradedInst.DefinitionID); err == nil {
-				matchedName = def.Name
-			}
-		}
-		if matchedName != sale.WishItemName {
-			return ErrTradeItemMissing
-		}
-
-		// Remove 1 from buyer depot
-		tradedItem, err := buyerDepot.ConsumeOne(customerDepotItemInstanceID)
+		tradedItem, err := buyerDepot.ConsumeOne(buyerDepot.Items[wished].ID)
 		if err != nil {
 			return ErrTradeItemMissing
 		}

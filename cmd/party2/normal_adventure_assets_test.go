@@ -176,7 +176,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				}},
 				{"store-buy", func() error { return errOnly(econ.store.BuyItem(ctx, actor.ID, sale.StoreID, sale.ID)) }},
 				{"store-trade", func() error {
-					return errOnly(econ.store.TradeItem(ctx, actor.ID, barter.StoreID, barter.ID, "missing"))
+					return errOnly(econ.store.TradeItem(ctx, actor.ID, barter.StoreID, barter.ID))
 				}},
 				{"store-list", func() error { _, err := econ.store.ListGoldItem(ctx, actor.ID, "missing", 10); return err }},
 				{"gem-buy", func() error { _, err := econ.gemStore.BuyGem(ctx, actor.ID, "gem_atk_1"); return err }},

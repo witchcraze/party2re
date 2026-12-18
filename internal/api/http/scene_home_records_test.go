@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/customskill"
+	"github.com/witchcraze/party2re/internal/gemstore"
 	jobapp "github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -62,7 +63,8 @@ func homeRecordRouter(t *testing.T) (*homeRecordStub, *gatewayNavigationStore, f
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, store, router := homeSceneRouter(t, WithCollection(stub, catalog), WithJob(stub), WithCustomSkill(stub))
+	_, store, router := homeSceneRouter(t, WithCollection(stub, catalog), WithJob(stub), WithCustomSkill(stub), WithGemStore(&gemStoreSceneService{box: gemstore.GemBox{Items: []item.Instance{
+		{ID: "g1", DefinitionID: "gem_atk_1"}, {ID: "g2", DefinitionID: "gem_atk_1"}, {ID: "g3", DefinitionID: "gem_atk_2"}}}}))
 	act := func(action, params string) (int, map[string]json.RawMessage) {
 		return gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"`+action+`","params":`+params+`}`, nil)
 	}
@@ -226,7 +228,14 @@ func TestCustomSkillSetInTheOwnedCustomSkillScene(t *testing.T) {
 	if status != 200 || !hasHomeAction(response, "custom_skill_set") || !slices.Equal(stub.reads, []string{"custom hero"}) {
 		t.Fatalf("observation: %d %v %+v", status, stub.reads, response.AvailableActions)
 	}
-	for _, params := range []string{`{"name":"x","gem1":"g"}`, `{"comment":"c"}`} {
+	// The set skill's gems return to the box before the next choice.
+	stub.skill = &customskill.CustomSkill{CharacterID: "hero", Name: "ひっさつ", Gems: [3]string{"gem_atk_2", "", "gem_sky_atk_1"}}
+	_, response = get()
+	if gems := decodeSceneData[HomeCustomSkillSceneData](t, response).Gems; !slices.Equal(gems, []CustomSkillGem{
+		{"gem_atk_1", "攻撃の宝珠Ⅰ", 2, 1, 4}, {"gem_atk_2", "攻撃の宝珠Ⅱ", 2, 1, 10}, {"gem_sky_atk_1", "攻撃の天珠Ⅰ", 1, 2, 29}}) {
+		t.Fatalf("gem choices: %+v", gems)
+	}
+	for _, params := range []string{`{"name":"x","gems":["g"]}`, `{"comment":"c"}`} {
 		if status, raw := act("custom_skill_set", params); status != 400 || len(stub.sets) != 0 {
 			t.Fatalf("schema accepted %s: %d %s", params, status, raw)
 		}
@@ -234,11 +243,11 @@ func TestCustomSkillSetInTheOwnedCustomSkillScene(t *testing.T) {
 	if status, raw := act("custom_skill_set", `{"name":""}`); status != 400 || !json.Valid(raw["error"]) || len(stub.sets) != 0 {
 		t.Fatalf("invalid name: %d %s", status, raw)
 	}
-	status, raw := act("custom_skill_set", `{"name":"ひっさつ","comment":"くらえ","gems":["gem-1","",""]}`)
+	status, raw := act("custom_skill_set", `{"name":"ひっさつ","comment":"くらえ","gem1":"gem-1"}`)
 	if status != 200 || !slices.Equal(stub.sets, []string{"hero ひっさつ くらえ gem-1"}) {
 		t.Fatalf("set: %d %s %v", status, raw, stub.sets)
 	}
-	status, raw = act("custom_skill_set", `{"name":"必\n殺","comment":"a\r\nb\u0301","gems":["gem-1","",""]}`)
+	status, raw = act("custom_skill_set", `{"name":"必\n殺","comment":"a\r\nb\u0301","gem1":"gem-1"}`)
 	if status != 200 || !slices.Equal(stub.sets, []string{"hero ひっさつ くらえ gem-1", "hero 必殺 ab gem-1"}) {
 		t.Fatalf("decode_pt set: %d %s %v", status, raw, stub.sets)
 	}

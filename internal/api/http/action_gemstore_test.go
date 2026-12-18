@@ -25,7 +25,7 @@ import (
 var gemStoreInputs = []struct{ action, params string }{
 	{"gemstore_buy", `{"gem_id":"gem_atk_1"}`},
 	{"gemstore_sell", `{"item_id":"owned-gem"}`},
-	{"gemstore_send", `{"recipient_character_id":"friend","item_id":"owned-gem"}`},
+	{"gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`},
 	{"gemstore_synthesize", `{"recipe_id":"recipe-1"}`},
 	{"gemstore_appraise", `{"item_id":"orb"}`},
 	{"gemstore_sort", `{}`},
@@ -35,7 +35,7 @@ var gemStoreInputs = []struct{ action, params string }{
 var gemStoreRequiredFields = map[string][]string{
 	"gemstore_buy":        {"gem_id"},
 	"gemstore_sell":       {"item_id"},
-	"gemstore_send":       {"recipient_character_id", "item_id"},
+	"gemstore_send":       {"recipient_name", "item_id"},
 	"gemstore_synthesize": {"recipe_id"},
 	"gemstore_appraise":   {"item_id"},
 }
@@ -90,12 +90,23 @@ func (f *gemStoreGatewayFixture) router(t *testing.T, timers timer.Service, opti
 	t.Helper()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
-	opts := []Option{WithGemStore(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
+	opts := []Option{WithGemStore(f), WithCharacterNames(fakeCharacterNames{"Friend": "friend"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return h.Router()
+}
+
+// An unknown name is rejected before the service with the keeper's own line (gem_store.cgi:225-228).
+func TestGemStoreSendRejectsAnUnknownRecipientName(t *testing.T) {
+	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
+		saleGatewayBody("gemstore_send", `{"recipient_name":"Nobody","item_id":"owned-gem"}`), nil)
+	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyさんという人はいないみたいです") {
+		t.Fatalf("%d %s", status, got["error"])
+	}
+	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
 }
 
 func TestGemStoreGatewayInputs(t *testing.T) {

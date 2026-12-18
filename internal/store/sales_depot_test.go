@@ -206,7 +206,7 @@ func TestTradeItem_WithUninitializedDepot(t *testing.T) {
 	}
 
 	// Customer with uninitialized depot tries to trade
-	_, err = f.svc.TradeItem(ctx, "c_buyer", sale.StoreID, sale.ID, "customer-item-inst")
+	_, err = f.svc.TradeItem(ctx, "c_buyer", sale.StoreID, sale.ID)
 	if err != store.ErrTradeItemMissing {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
 	}

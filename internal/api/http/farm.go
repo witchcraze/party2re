@@ -9,7 +9,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // MonsterService is the Monster Grandpa (farm.cgi) surface used by its scene and commands.
@@ -96,20 +95,11 @@ func WithMonster(service MonsterService) Option {
 		}, farmRejection)(h)
 		// Legacy addresses a gift by the recipient's name (okuru).
 		withEchoCommand("farm_send", func(ctx context.Context, actor string, p farmSendRequest) (FarmResult, error) {
-			if h.characterNames == nil {
-				return FarmResult{}, errSceneNotConfigured
-			}
-			name, err := validation.ValidateCharacterName(p.RecipientName)
-			if err != nil {
-				return FarmResult{}, recipientNotFoundError{name: p.RecipientName}
-			}
-			recipient, err := h.characterNames.FindByName(ctx, name)
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return FarmResult{}, recipientNotFoundError{name: name}
-			}
+			recipient, err := h.recipientByName(ctx, p.RecipientName)
 			if err != nil {
 				return FarmResult{}, err
 			}
+			name := recipient.Name
 			inst, err := service.SendMonster(ctx, actor, recipient.ID, p.InstanceID)
 			if errors.Is(err, monster.ErrRecipientNotFound) {
 				return FarmResult{}, recipientNotFoundError{name: name}

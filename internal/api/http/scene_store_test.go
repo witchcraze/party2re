@@ -20,6 +20,7 @@ type storeSceneService struct {
 	stores                     map[string]store.Store
 	houses                     []home.TownHouse
 	interiors                  []store.Interior
+	sales                      []store.Sale
 	townErr, getErr, housesErr error
 	reads, mutations           int
 }
@@ -66,7 +67,7 @@ func (s *storeSceneService) GetStore(_ context.Context, id string) (*store.Store
 	if !ok {
 		return nil, store.ErrStoreNotFound
 	}
-	return &store.StoreDetails{Store: st, OwnerName: "Owner", GoldSales: []store.Sale{}, BarterSales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: 10}, nil
+	return &store.StoreDetails{Store: st, OwnerName: "Owner", GoldSales: append([]store.Sale{}, s.sales...), BarterSales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: store.BaseMaxListings}, nil
 }
 
 func (s *storeSceneService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
@@ -87,7 +88,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 			}})
 	}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(nav, scenes...))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithHome(districtHomes{f, service})}, options...)...)
+	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +187,34 @@ func TestStoreSceneOwnerAndVisitorCommands(t *testing.T) {
 			}
 			if service.mutations != 0 {
 				t.Fatal("GET mutated")
+			}
+		})
+	}
+}
+
+// The owner chooses from the Depot, the wallpapers and the furniture; legacy
+// lists the Depot only below the listing limit (store.cgi:91-93).
+func TestStoreSceneOwnerChoices(t *testing.T) {
+	for name, tc := range map[string]struct {
+		store                        string
+		sales                        int
+		items, wallpapers, furniture int
+	}{
+		"owner":   {"mine", store.BaseMaxListings - 1, 25, len(store.WallpaperPrices), len(store.ValidFurnitures)},
+		"limit":   {"mine", store.BaseMaxListings, 0, len(store.WallpaperPrices), len(store.ValidFurnitures)},
+		"visitor": {"peer", 0, 0, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			service := newStoreSceneService()
+			service.sales = make([]store.Sale, tc.sales)
+			_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: tc.store}})
+			status, observation := navigationGET(t, router)
+			data := decodeSceneData[StoreSceneData](t, observation)
+			if status != 200 || data.DepotItems == nil || len(data.DepotItems) != tc.items || len(data.Wallpapers) != tc.wallpapers || len(data.Furniture) != tc.furniture {
+				t.Fatalf("%d items=%d wallpapers=%d furniture=%d", status, len(data.DepotItems), len(data.Wallpapers), len(data.Furniture))
+			}
+			if name == "owner" && (data.Wallpapers[0] != WallpaperChoice{"none", 0} || data.Furniture[0] != StoreFurniture{"001", store.InteriorPrice}) {
+				t.Fatalf("first choices: %+v %+v", data.Wallpapers[0], data.Furniture[0])
 			}
 		})
 	}

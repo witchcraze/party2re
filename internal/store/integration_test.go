@@ -268,7 +268,7 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 		t.Fatalf("remittances = %+v", remittances)
 	}
 
-	if _, err := svc.TradeItem(ctx, buyer.ID, barterSale.StoreID, barterSale.ID, herb.ID); err != nil {
+	if _, err := svc.TradeItem(ctx, buyer.ID, barterSale.StoreID, barterSale.ID); err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
 
