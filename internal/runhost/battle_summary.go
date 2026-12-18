@@ -10,11 +10,12 @@ import (
 // BattleRecord accumulates one member's combat totals inside a summary-enabled
 // run (legacy record.cgi for types 1–3).
 type BattleRecord struct {
-	TotalDamage      int      `json:"total_damage"`
-	MaxDamage        int      `json:"max_damage"`
-	KOCount          int      `json:"ko_count"`
-	DefeatedMonsters []string `json:"defeated_monsters,omitempty"`
-	Earned           Earnings `json:"earned"`
+	TotalDamage      int       `json:"total_damage"`
+	MaxDamage        int       `json:"max_damage"`
+	KOCount          int       `json:"ko_count"`
+	DefeatedMonsters []string  `json:"defeated_monsters,omitempty"`
+	Earned           Earnings  `json:"earned"`
+	StartedAt        time.Time `json:"started_at,omitempty"`
 }
 
 // BattleSummary is the exiting member's legacy battle result summary
@@ -112,6 +113,21 @@ func (r *State) recordBattleEarnings(earned map[string]Earnings) error {
 	return nil
 }
 
+func (r *State) seedBattleStartTimes(joinedAt map[string]time.Time) {
+	for _, id := range r.Roster {
+		t := joinedAt[id]
+		if t.IsZero() {
+			continue
+		}
+		if r.Records == nil {
+			r.Records = make(map[string]BattleRecord, len(r.Roster))
+		}
+		rec := r.Records[id]
+		rec.StartedAt = t.UTC()
+		r.Records[id] = rec
+	}
+}
+
 func (r *State) exitBattleSummary(actor string, now time.Time) *BattleSummary {
 	rec := r.Records[actor]
 	delete(r.Records, actor)
@@ -119,7 +135,14 @@ func (r *State) exitBattleSummary(actor string, now time.Time) *BattleSummary {
 	if monsters == nil {
 		monsters = []string{}
 	}
-	duration := max(0, int(now.Sub(r.StartedAt)/time.Second))
+	started := rec.StartedAt
+	if started.IsZero() {
+		started = r.StartedAt
+	}
+	duration := 0
+	if !started.IsZero() {
+		duration = max(0, int(now.Sub(started)/time.Second))
+	}
 	return &BattleSummary{
 		TotalDamage:      rec.TotalDamage,
 		MaxDamage:        rec.MaxDamage,

@@ -102,6 +102,7 @@ type Admission struct {
 	PartyID      string                     `json:"party_id"`
 	ActorID      string                     `json:"actor_id"`
 	CharacterIDs []string                   `json:"character_ids"`
+	JoinedAt     map[string]time.Time       `json:"joined_at,omitempty"`
 	Actors       []corebattle.LifetimeActor `json:"actors,omitempty"`
 	StageID      string                     `json:"stage_id"`
 	StageName    string                     `json:"-"`

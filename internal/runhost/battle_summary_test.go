@@ -325,3 +325,40 @@ func TestBattleSummaryDisabledAndConditionalModes(t *testing.T) {
 		t.Fatalf("try mode must not record conditional earnings into battle summary: %+v", exitTry.BattleSummary)
 	}
 }
+
+func TestBattleSummaryZeroCombatAndPerMemberStartTime(t *testing.T) {
+	ctx := context.Background()
+	svc, store, clock := newSummaryFixture(t, true, false, runhost.Earnings{})
+
+	// Set Alice's per-member StartedAt earlier (as from lobby join), and clear State.StartedAt for Bob's fallback check.
+	r := store.runs["run-1"]
+	r.Records = map[string]runhost.BattleRecord{
+		"alice": {StartedAt: clock.now.Add(-40 * time.Second)},
+	}
+	r.StartedAt = time.Time{}
+	store.runs["run-1"] = r
+
+	// Immediate zero-combat exit for Alice uses her per-member StartedAt (40s) and non-nil empty DefeatedMonsters.
+	aliceExit, err := svc.Command(ctx, runhost.Command{PlayerID: "p-alice", ActorID: "alice", RunID: "run-1", ID: "c-zero-alice", Version: 1, Action: "exit"})
+	if err != nil {
+		t.Fatalf("alice immediate exit: %v", err)
+	}
+	if aliceExit.BattleSummary == nil {
+		t.Fatalf("missing battle summary")
+	}
+	if aliceExit.BattleSummary.DurationSeconds != 40 {
+		t.Fatalf("alice duration = %d, want 40", aliceExit.BattleSummary.DurationSeconds)
+	}
+	if aliceExit.BattleSummary.DefeatedMonsters == nil || len(aliceExit.BattleSummary.DefeatedMonsters) != 0 {
+		t.Fatalf("expected non-nil empty DefeatedMonsters, got %#v", aliceExit.BattleSummary.DefeatedMonsters)
+	}
+
+	// Bob has no per-member StartedAt and State.StartedAt is zero: duration is safely 0 (not ~63B seconds).
+	bobExit, err := svc.Command(ctx, runhost.Command{PlayerID: "p-bob", ActorID: "bob", RunID: "run-1", ID: "c-zero-bob", Version: aliceExit.Version, Action: "exit"})
+	if err != nil {
+		t.Fatalf("bob immediate exit: %v", err)
+	}
+	if bobExit.BattleSummary == nil || bobExit.BattleSummary.DurationSeconds != 0 {
+		t.Fatalf("bob zero StartedAt duration = %+v, want 0", bobExit.BattleSummary)
+	}
+}
