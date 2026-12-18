@@ -522,7 +522,7 @@ func TestRunHostExitTavernProductionHook(t *testing.T) {
 		if receipt.Delivery == nil || receipt.Delivery.ItemName != "完熟トマトジュース" || !receipt.Delivery.Paid {
 			t.Fatalf("pvp run delivery=%+v", receipt.Delivery)
 		}
-		// 500 - 50 (bet) - 20 (order) - 100 (delivery) = 330G; StartTeamRound restores HP to 100, delivery heals MP 10 + 80 = 90.
+		// 500 - 50 (bet) - 20 (order) - 100 (delivery) = 330G; the round start at かいし restores HP to 100, delivery heals MP 10 + 80 = 90.
 		assertDeliveryState(t, c2.ID, 330, 100, 90, 2, true)
 	})
 }

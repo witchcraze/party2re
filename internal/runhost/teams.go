@@ -48,8 +48,8 @@ type TeamMatch struct {
 }
 
 // TeamKaishi is a team room's later かいし (vs_player.cgi:94–183,
-// vs_guild.cgi:60–152), which writes the room's own line. Its checks run in
-// legacy order; a fallen member may call it (_battle.cgi:659–662).
+// vs_guild.cgi:60–152); it sets NPCComment ($npc_com) as both rooms do. Its
+// checks run in legacy order; a fallen member may call it (_battle.cgi:659–662).
 func (s *Service[R, P]) TeamKaishi(ctx context.Context, r *State, actor string, m TeamMatch) (Effects, error) {
 	fx, err := s.teamKaishi(ctx, r, actor, m)
 	fx.NPCComment = true
