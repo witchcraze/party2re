@@ -59,12 +59,25 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	start := min(n.Offset, len(dep.Items))
 	end := min(start+limit, len(dep.Items))
+	items, err := depotSceneItems(dep.Items[start:end])
+	if err != nil {
+		return nil, err
+	}
+	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
+	if end < len(dep.Items) {
+		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
+	}
+	return DepotSceneData{Parent: "town", CharacterID: dep.CharacterID, Capacity: dep.Capacity, ExDepot: dep.ExDepot,
+		NextExpansionCost: nextCost, ItemCount: len(dep.Items), Items: items, Page: page, PendingRemittances: toRemittanceResponses(pending)}, nil
+}
+
+func depotSceneItems(stored []coreitem.Instance) ([]DepotSceneItem, error) {
 	catalog, err := coreitem.DefaultCatalog()
 	if err != nil {
 		return nil, err
 	}
-	items := make([]DepotSceneItem, 0, end-start)
-	for _, it := range dep.Items[start:end] {
+	items := make([]DepotSceneItem, 0, len(stored))
+	for _, it := range stored {
 		row := DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Name: it.DefinitionID, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel}
 		if def, err := catalog.FindByID(it.DefinitionID); err == nil { // else named by ID, as the carried hands name an unknown definition
 			row.Name = def.Name
@@ -74,12 +87,20 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 		}
 		items = append(items, row)
 	}
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(dep.Items) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
+	return items, nil
+}
+
+// storedItems lists the whole Depot for a command that picks from it; its
+// capacity bounds the list, so it is not paged.
+func (h *Handler) storedItems(ctx context.Context, characterID string) ([]DepotSceneItem, error) {
+	if h.depot == nil {
+		return nil, errSceneNotConfigured
 	}
-	return DepotSceneData{Parent: "town", CharacterID: dep.CharacterID, Capacity: dep.Capacity, ExDepot: dep.ExDepot,
-		NextExpansionCost: nextCost, ItemCount: len(dep.Items), Items: items, Page: page, PendingRemittances: toRemittanceResponses(pending)}, nil
+	dep, err := h.depot.GetDepot(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	return depotSceneItems(dep.Items)
 }
 
 var depotFacility = facility{

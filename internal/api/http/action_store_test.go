@@ -28,7 +28,7 @@ var storeInputs = []struct{ action, params, args string }{
 	{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "inst-1"}, // legacy accepts an empty wish
 	{"store_withdraw", `{"sale_id":"sale-1"}`, "sale-1"},
 	{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
-	{"store_trade", `{"store_id":"store-1","sale_id":"sale-1","item_id":"inst-2"}`, "store-1 sale-1 inst-2"},
+	{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
 	{"store_rename", `{"store_name":"新看板"}`, "新看板"},
 	{"store_wallpaper", `{"wallpaper":"farm"}`, "farm"},
 	{"store_interior_add", `{"furniture_id":"001"}`, "001"},
@@ -116,8 +116,8 @@ func (f *storeGatewayFixture) BuyItem(ctx context.Context, actor, storeID, sale 
 	return f.sold(ctx, actor, storeID, sale)
 }
 
-func (f *storeGatewayFixture) TradeItem(ctx context.Context, actor, storeID, sale, item string) (*store.Sale, error) {
-	return f.sold(ctx, actor, storeID, sale, item)
+func (f *storeGatewayFixture) TradeItem(ctx context.Context, actor, storeID, sale string) (*store.Sale, error) {
+	return f.sold(ctx, actor, storeID, sale)
 }
 
 func (f *storeGatewayFixture) ChangeStoreName(ctx context.Context, actor, name string) error {
@@ -350,7 +350,7 @@ func TestStoreCommandsEcho(t *testing.T) {
 		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣をと交換で出品します"},
 		{"store_withdraw", `{"sale_id":"sale-1"}`, "＠もどす>3", "はやぶさの剣を預り所に戻しました"},
 		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を買いました"},
-		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1","item_id":"inst-2"}`, "＠こうかん>3", "はやぶさの剣 と やくそうを交換しました"},
+		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣 と やくそうを交換しました"},
 		{"store_rename", `{"store_name":"新看板"}`, "＠かんばん>新看板", "店名を 新看板 に変更しました"},
 		{"store_wallpaper", `{"wallpaper":"farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を farm に、張り替えました"},
 		{"store_interior_add", `{"furniture_id":"001"}`, "＠いんてりあ>001", "インテリア 001 を置きました"},

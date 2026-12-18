@@ -16,6 +16,23 @@ func (s *Service) GetCustomSkill(ctx context.Context, characterID string) (*Cust
 	return s.repo.FindCustomSkill(ctx, characterID)
 }
 
+// ChoosableGems lists the definition IDs SetCustomSkill accepts next, one per
+// gem: the gem box and the set skill's gems, which return to it first.
+func ChoosableGems(box gemstore.GemBox, set *CustomSkill) []string {
+	var ids []string
+	for _, gem := range box.Items {
+		ids = append(ids, gem.DefinitionID)
+	}
+	if set != nil {
+		for _, id := range set.Gems {
+			if id != "" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
 func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment string, gems [3]string) (*CustomSkill, error) {
 	if strings.TrimSpace(characterID) == "" {
 		return nil, ErrCharacterNotFound

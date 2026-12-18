@@ -22,7 +22,7 @@ type StoreService interface {
 	ListBarterItem(ctx context.Context, characterID, depotItemInstanceID, wishItemName string) (*store.Sale, error)
 	WithdrawListing(ctx context.Context, characterID, saleID string) (*store.Sale, error)
 	BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*store.Sale, error)
-	TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID, customerDepotItemInstanceID string) (*store.Sale, error)
+	TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*store.Sale, error)
 	ChangeStoreName(ctx context.Context, characterID, newName string) error
 	ChangeWallpaper(ctx context.Context, characterID, wallpaper string) error
 	AddInterior(ctx context.Context, characterID, furnitureID string) (*store.Interior, error)
@@ -55,16 +55,10 @@ type storeSaleRequest struct {
 	SaleID string `json:"sale_id"`
 }
 
-// storeBuyRequest names a listing of the selected store, which the scene binds.
-type storeBuyRequest struct {
+// storeVisitRequest names a listing of the selected store, which the scene binds.
+type storeVisitRequest struct {
 	StoreID string `json:"store_id"`
 	SaleID  string `json:"sale_id"`
-}
-
-type storeTradeRequest struct {
-	StoreID string `json:"store_id"`
-	SaleID  string `json:"sale_id"`
-	ItemID  string `json:"item_id"`
 }
 
 type storeRenameRequest struct {
@@ -131,8 +125,8 @@ func WithStore(service StoreService) Option {
 			withEchoCommand[storeListGoldRequest, storeListingResult]("store_list_gold", nil, nil)(h)
 			withEchoCommand[storeListBarterRequest, storeListingResult]("store_list_barter", nil, nil)(h)
 			withEchoCommand[storeSaleRequest, storeSaleResult]("store_withdraw", nil, nil)(h)
-			withEchoCommand[storeBuyRequest, storeSaleResult]("store_buy", nil, nil)(h)
-			withEchoCommand[storeTradeRequest, storeSaleResult]("store_trade", nil, nil)(h)
+			withEchoCommand[storeVisitRequest, storeSaleResult]("store_buy", nil, nil)(h)
+			withEchoCommand[storeVisitRequest, storeSaleResult]("store_trade", nil, nil)(h)
 			withEchoCommand[storeRenameRequest, storeRenameResult]("store_rename", nil, nil)(h)
 			withEchoCommand[storeWallpaperRequest, storeWallpaperResult]("store_wallpaper", nil, nil)(h)
 			withEchoCommand[storeInteriorAddRequest, storeInteriorResult]("store_interior_add", nil, nil)(h)
@@ -174,15 +168,15 @@ func WithStore(service StoreService) Option {
 			}
 			return storeSaleEcho(sale, sale.ItemName+"を預り所に戻しました"), nil
 		}, storeActionRejection)(h)
-		withEchoCommand("store_buy", func(ctx context.Context, actor string, p storeBuyRequest) (storeSaleResult, error) {
+		withEchoCommand("store_buy", func(ctx context.Context, actor string, p storeVisitRequest) (storeSaleResult, error) {
 			sale, err := service.BuyItem(ctx, actor, p.StoreID, p.SaleID)
 			if err != nil {
 				return storeSaleResult{}, err
 			}
 			return storeSaleEcho(sale, sale.ItemName+"を買いました"), nil
 		}, storeActionRejection)(h)
-		withEchoCommand("store_trade", func(ctx context.Context, actor string, p storeTradeRequest) (storeSaleResult, error) {
-			sale, err := service.TradeItem(ctx, actor, p.StoreID, p.SaleID, p.ItemID)
+		withEchoCommand("store_trade", func(ctx context.Context, actor string, p storeVisitRequest) (storeSaleResult, error) {
+			sale, err := service.TradeItem(ctx, actor, p.StoreID, p.SaleID)
 			if err != nil {
 				return storeSaleResult{}, err
 			}

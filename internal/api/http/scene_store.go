@@ -3,6 +3,8 @@ package http
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -35,7 +37,29 @@ type StoreSceneData struct {
 	Parent  string             `json:"parent"`
 	Details store.StoreDetails `json:"details"`
 	IsOwner bool               `json:"is_owner"`
+	// The owner's choices, empty for a visitor. DepotItems is also empty at the
+	// listing limit, when legacy only says so (store.cgi:91–93,206–207).
+	DepotItems []DepotSceneItem  `json:"depot_items"`
+	Wallpapers []WallpaperChoice `json:"wallpapers"`
+	Furniture  []StoreFurniture  `json:"furniture"`
 }
+
+// StoreFurniture is one ＠いんてりあ choice with the balance it requires.
+type StoreFurniture struct {
+	FurnitureID string `json:"furniture_id"`
+	Price       int    `json:"price"`
+}
+
+var (
+	storeWallpapers = wallpaperChoices(store.WallpaperPrices)
+	storeFurniture  = func() []StoreFurniture {
+		out := make([]StoreFurniture, 0, len(store.ValidFurnitures))
+		for _, id := range slices.Sorted(maps.Keys(store.ValidFurnitures)) {
+			out = append(out, StoreFurniture{FurnitureID: id, Price: store.InteriorPrice})
+		}
+		return out
+	}()
+)
 
 var (
 	storeOwnerCommands   = []string{"store_list_gold", "store_list_barter", "store_withdraw", "store_rename", "store_wallpaper", "store_interior_add", "store_interior_rename", "store_interior_clean"}
@@ -55,7 +79,16 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 		if err != nil {
 			return nil, err
 		}
-		return StoreSceneData{Parent: n.Destination, Details: *details, IsOwner: details.Store.CharacterID == r.Snapshot.Character.ID}, nil
+		data := StoreSceneData{Parent: n.Destination, Details: *details, IsOwner: details.Store.CharacterID == r.Snapshot.Character.ID,
+			DepotItems: []DepotSceneItem{}, Wallpapers: []WallpaperChoice{}, Furniture: []StoreFurniture{}}
+		if !data.IsOwner {
+			return data, nil
+		}
+		data.Wallpapers, data.Furniture = storeWallpapers, storeFurniture
+		if len(details.GoldSales)+len(details.BarterSales) < details.MaxSales {
+			data.DepotItems, err = h.storedItems(ctx, r.Snapshot.Character.ID)
+		}
+		return data, err
 	}
 	t, ok := town.GetTown(n.Destination)
 	if !ok {

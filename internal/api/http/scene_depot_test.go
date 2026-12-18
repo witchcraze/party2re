@@ -359,3 +359,26 @@ func TestDepotWordsNameTheSpeakersCapacity(t *testing.T) {
 		t.Fatalf("words %q: %v", words, err)
 	}
 }
+
+// storedDepot is the Depot another scene lists for its commands.
+type storedDepot struct {
+	DepotService
+	items []item.Instance
+	err   error
+}
+
+func (d storedDepot) GetDepot(_ context.Context, actor string) (depot.Depot, error) {
+	if actor != "hero" {
+		return depot.Depot{}, errors.New("wrong Depot owner")
+	}
+	return depot.Depot{CharacterID: actor, Items: d.items}, d.err
+}
+
+// storedRows are more rows than a Depot scene page shows.
+func storedRows() []item.Instance {
+	rows := make([]item.Instance, 25)
+	for i := range rows {
+		rows[i] = item.Instance{ID: fmt.Sprintf("i%d", i), DefinitionID: "item-001", Quantity: 1}
+	}
+	return rows
+}

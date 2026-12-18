@@ -63,7 +63,7 @@ func TestCatalog_GemStoreSendGatewayContract(t *testing.T) {
 	if !slices.Contains(then.Required, "params") || params.Type != "object" || string(params.AdditionalProperties) != "false" || len(params.Properties) != 2 || len(params.Required) != 2 {
 		t.Fatalf("incorrect params: %+v / %+v", then, params)
 	}
-	for _, name := range []string{"recipient_character_id", "item_id"} {
+	for _, name := range []string{"recipient_name", "item_id"} {
 		if params.Properties[name].Type != "string" || !slices.Contains(params.Required, name) {
 			t.Fatalf("incorrect %s schema: %+v", name, params)
 		}
@@ -188,24 +188,24 @@ func TestCatalog_GatewayRetirementIndependent(t *testing.T) {
 
 func TestCatalog_DepotSendGatewayContract(t *testing.T) {
 	act, ok := playercontext.GetAction("depot_send_item")
-	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"item_id", "recipient_character_id"}) {
+	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"item_id", "recipient_name"}) {
 		t.Fatalf("send not bound to explicit Gateway inputs: %+v", act)
 	}
 	then, params := gatewayContract(t, loadOpenAPISpec(t), act.ID)
-	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 || params.Properties["item_id"].Type != "string" || params.Properties["recipient_character_id"].Type != "string" {
+	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 || params.Properties["item_id"].Type != "string" || params.Properties["recipient_name"].Type != "string" {
 		t.Fatalf("incorrect send contract: %+v / %+v", then, params)
 	}
 }
 
 func TestCatalog_DepotSendMoneyGatewayContract(t *testing.T) {
 	act, ok := playercontext.GetAction("depot_send_money")
-	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_character_id"}) || !act.RequiredGates.Has(playercontext.GateCurrencyCheck) {
+	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_name"}) || !act.RequiredGates.Has(playercontext.GateCurrencyCheck) {
 		t.Fatalf("remittance not bound to explicit Gateway inputs: %+v", act)
 	}
 	then, params := gatewayContract(t, loadOpenAPISpec(t), act.ID)
 	amount := params.Properties["amount"]
 	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 ||
-		amount.Type != "integer" || amount.Format != "int64" || amount.Minimum.String() != "-9223372036854775808" || amount.Maximum.String() != "9223372036854775807" || params.Properties["recipient_character_id"].Type != "string" {
+		amount.Type != "integer" || amount.Format != "int64" || amount.Minimum.String() != "-9223372036854775808" || amount.Maximum.String() != "9223372036854775807" || params.Properties["recipient_name"].Type != "string" {
 		t.Fatalf("incorrect remittance contract: %+v / %+v", then, params)
 	}
 }

@@ -8,7 +8,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type sleepRequest struct {
@@ -160,17 +159,7 @@ func WithHome(service HomeService) Option {
 		}, homeActionRejection)(h)
 		// Legacy addresses a letter by the recipient's name (send_letter).
 		withActionCommand("home_letter_send", func(ctx context.Context, actor string, p homeLetterSendRequest) (any, error) {
-			if h.characterNames == nil {
-				return nil, errSceneNotConfigured
-			}
-			name, err := validation.ValidateCharacterName(p.RecipientName)
-			if err != nil {
-				return nil, recipientNotFoundError{name: p.RecipientName}
-			}
-			recipient, err := h.characterNames.FindByName(ctx, name)
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return nil, recipientNotFoundError{name: name}
-			}
+			recipient, err := h.recipientByName(ctx, p.RecipientName)
 			if err != nil {
 				return nil, err
 			}

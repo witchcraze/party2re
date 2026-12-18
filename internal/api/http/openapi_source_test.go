@@ -16,19 +16,8 @@ import (
 // unsourcedInputs still have no source a player can use. Entries are only
 // removed, by the Issue named; a new input declares its x-source instead.
 var unsourcedInputs = map[string]int{
-	"depot_send_item.recipient_character_id":  4007,
-	"depot_send_money.recipient_character_id": 4007,
-	"gemstore_send.recipient_character_id":    4007,
-	"custom_skill_set.gems":                   4042,
-	"fleamarket_list.item_id":                 4042,
-	"gemstore_appraise.item_id":               4042,
-	"store_interior_add.furniture_id":         4042,
-	"store_list_barter.item_id":               4042,
-	"store_list_gold.item_id":                 4042,
-	"store_trade.item_id":                     4042,
-	"store_wallpaper.wallpaper":               4042,
-	"home_profile_update.bio_data":            4044,
-	"player_inspect.target_character_id":      4111,
+	"home_profile_update.bio_data":       4044,
+	"player_inspect.target_character_id": 4111,
 }
 
 // offer is one scene observation listing a command, with the inputs it templates.

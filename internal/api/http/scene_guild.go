@@ -36,8 +36,8 @@ type GuildAffiliation struct {
 	Title string      `json:"title"`
 }
 
-// GuildWallpaper is one ＠かべがみ choice.
-type GuildWallpaper struct {
+// WallpaperChoice is one ＠かべがみ choice of a guild or store.
+type WallpaperChoice struct {
 	Wallpaper string `json:"wallpaper"`
 	Price     int    `json:"price"`
 }
@@ -51,7 +51,7 @@ type GuildAssociationSceneData struct {
 	Page        ScenePage         `json:"page"`
 	Selected    *GuildView        `json:"selected,omitempty"`
 	Marks       []string          `json:"marks"`
-	Wallpapers  []GuildWallpaper  `json:"wallpapers"`
+	Wallpapers  []WallpaperChoice `json:"wallpapers"`
 }
 
 // GuildRoomSceneData is the actor's own guild room (guild.cgi).
@@ -77,18 +77,20 @@ var guildMarks = func() []string {
 	return marks
 }()
 
-// guildWallpapers lists the ＠かべがみ catalog cheapest first by the base names the
-// command takes, as legacy does (join_guild.cgi:103–106).
-var guildWallpapers = func() []GuildWallpaper {
-	out := make([]GuildWallpaper, 0, len(guild.WallpaperPrices))
-	for name, price := range guild.WallpaperPrices {
-		out = append(out, GuildWallpaper{Wallpaper: strings.TrimSuffix(name, ".gif"), Price: price})
+var guildWallpapers = wallpaperChoices(guild.WallpaperPrices)
+
+// wallpaperChoices lists a ＠かべがみ catalog cheapest first by the base names the
+// command takes, as legacy does (join_guild.cgi:103–106, store.cgi:598–617).
+func wallpaperChoices(prices map[string]int) []WallpaperChoice {
+	out := make([]WallpaperChoice, 0, len(prices))
+	for name, price := range prices {
+		out = append(out, WallpaperChoice{Wallpaper: strings.TrimSuffix(name, ".gif"), Price: price})
 	}
-	slices.SortFunc(out, func(a, b GuildWallpaper) int {
+	slices.SortFunc(out, func(a, b WallpaperChoice) int {
 		return cmp.Or(cmp.Compare(a.Price, b.Price), strings.Compare(a.Wallpaper, b.Wallpaper))
 	})
 	return out
-}()
+}
 
 // guildView reads a guild with its member names; every read is required.
 func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, error) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -490,7 +491,7 @@ func TestStore_ExpiredStoreRejectsVisitorsAndOwner(t *testing.T) {
 	_ = repo.SaveStore(ctx, st)
 	for name, err := range map[string]error{
 		"buy":      errOnly(svc.BuyItem(ctx, "c2", gold.StoreID, gold.ID)),
-		"trade":    errOnly(svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID, "herb")),
+		"trade":    errOnly(svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID)),
 		"withdraw": errOnly(svc.WithdrawListing(ctx, "c1", gold.ID)),
 	} {
 		if !errors.Is(err, store.ErrStoreExpired) {
@@ -607,21 +608,21 @@ func TestStoreSalesAndTrading(t *testing.T) {
 	}
 
 	// c2 tries to barter without herb in depot
-	_, err = svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID, "inst_missing")
+	_, err = svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID)
 	if err != store.ErrTradeItemMissing {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
 	}
 
 	// Add herb to c2 depot
-	dep2.Items = append(dep2.Items, coreitem.Instance{ID: "c2_herb", DefinitionID: "itm_001", Quantity: 1})
+	dep2.Items = append(dep2.Items, coreitem.Instance{ID: "c2_herb", DefinitionID: "itm_001", Quantity: 1, EnhancementLevel: 1}, coreitem.Instance{ID: "c2_herb2", DefinitionID: "itm_001", Quantity: 1})
 	_ = depotRepo.Save(ctx, dep2)
 
-	if _, err := svc.TradeItem(ctx, "c2", "other-store", barterSale.ID, "c2_herb"); !errors.Is(err, store.ErrListingNotFound) {
+	if _, err := svc.TradeItem(ctx, "c2", "other-store", barterSale.ID); !errors.Is(err, store.ErrListingNotFound) {
 		t.Fatalf("cross-store TradeItem err = %v, want ErrListingNotFound", err)
 	}
 
 	// Perform barter trade
-	traded, err := svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID, "c2_herb")
+	traded, err := svc.TradeItem(ctx, "c2", barterSale.StoreID, barterSale.ID)
 	if err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
@@ -650,6 +651,11 @@ func TestStoreSalesAndTrading(t *testing.T) {
 	}
 	if !foundSword {
 		t.Errorf("buyer c2 should have received sword in depot")
+	}
+	// Legacy check_depot takes the first stored match (store.cgi:836-862).
+	herbs := slices.DeleteFunc(slices.Clone(dep2.Items), func(it coreitem.Instance) bool { return it.DefinitionID != "itm_001" })
+	if len(herbs) != 1 || herbs[0].ID != "c2_herb2" {
+		t.Errorf("traded another herb than the first: %+v", herbs)
 	}
 }
 
@@ -1015,7 +1021,7 @@ func TestStoreService_TradeItem_HighJobLevel_ExceedsInitialCapacity(t *testing.T
 	}
 	_ = depotRepo.Save(ctx, dep2)
 
-	_, err = svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID, "c2_herb")
+	_, err = svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID)
 	if err != nil {
 		t.Fatalf("TradeItem failed for high JobLevel characters with >5 depot items: %v", err)
 	}
@@ -1053,7 +1059,7 @@ func TestStoreService_BuyAndTradeDoNotRecordCollection(t *testing.T) {
 	if _, err := svc.BuyItem(ctx, "c2", sale.StoreID, sale.ID); err != nil {
 		t.Fatalf("BuyItem failed: %v", err)
 	}
-	if _, err := svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID, "c2_herb"); err != nil {
+	if _, err := svc.TradeItem(ctx, "c2", barter.StoreID, barter.ID); err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
 	if len(collector.calls) != 0 {
@@ -1318,7 +1324,7 @@ func TestListBarterItemAcceptsEmptyWish(t *testing.T) {
 	if err != nil || sale.WishItemName != "" {
 		t.Fatalf("empty wish: %+v %v", sale, err)
 	}
-	if _, err := svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID, "c2_herb"); !errors.Is(err, store.ErrTradeItemMissing) {
+	if _, err := svc.TradeItem(ctx, "c2", sale.StoreID, sale.ID); !errors.Is(err, store.ErrTradeItemMissing) {
 		t.Fatalf("trade against an empty wish: %v", err)
 	}
 	if _, err := svc.WithdrawListing(ctx, "c1", sale.ID); err != nil {

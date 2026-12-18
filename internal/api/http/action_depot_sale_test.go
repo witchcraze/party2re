@@ -75,7 +75,7 @@ func depotSaleRouter(t *testing.T) (*depotSaleFixture, *gatewayNavigationStore, 
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,8 +103,8 @@ func TestDepotItemGatewayInputs(t *testing.T) {
 			invalid = append(invalid, `{"item_ids":"one"}`, `{"item_ids":1}`, `{"item_ids":[1]}`, `{"item_ids":[null]}`, `{"item_ids":["one",null]}`, `{"item_id":"one"}`)
 		}
 		if action == "depot_send_item" {
-			valid = `{"item_id":"one","recipient_character_id":"recipient"}`
-			invalid = append(invalid, `{"item_id":"one"}`, `{"recipient_character_id":"recipient"}`, `{"item_id":null,"recipient_character_id":"recipient"}`, `{"item_id":1,"recipient_character_id":"recipient"}`, `{"item_id":"one","recipient_character_id":null}`, `{"item_id":"one","recipient_character_id":1}`)
+			valid = `{"item_id":"one","recipient_name":"Bob"}`
+			invalid = append(invalid, `{"item_id":"one"}`, `{"recipient_name":"Bob"}`, `{"item_id":null,"recipient_name":"Bob"}`, `{"item_id":1,"recipient_name":"Bob"}`, `{"item_id":"one","recipient_name":null}`, `{"item_id":"one","recipient_name":1}`)
 		}
 		for _, field := range []string{`"character_id":"other"`, `"player_id":"other"`, `"price":0`, `"quantity":1`, `"extra":null`} {
 			invalid = append(invalid, strings.TrimSuffix(valid, "}")+","+field+"}")
@@ -134,7 +134,7 @@ func TestDepotItemGatewayOutcomeRecovery(t *testing.T) {
 						params, wantIDs = `{"item_ids":["two","one"]}`, []string{"two", "one"}
 					}
 					if action == "depot_send_item" {
-						params = `{"item_id":" one ","recipient_character_id":" recipient "}`
+						params = `{"item_id":" one ","recipient_name":"Bob"}`
 					}
 					wantStatus := 200
 					if rejected {
@@ -200,7 +200,7 @@ func TestDepotItemGatewayErrors(t *testing.T) {
 			params = `{"item_ids":[]}`
 		}
 		if action == "depot_send_item" {
-			params = `{"item_id":"","recipient_character_id":""}`
+			params = `{"item_id":"","recipient_name":"Bob"}`
 		}
 		for _, tc := range []struct {
 			err    error
@@ -208,12 +208,15 @@ func TestDepotItemGatewayErrors(t *testing.T) {
 			code   string
 		}{
 			{depot.ErrDepotFull, 400, "DEPOT_FULL"}, {depot.ErrInventoryFull, 400, "DEPOT_HAND_CONFLICT"},
-			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"}, {depot.ErrRecipientNotFound, 404, "DEPOT_RECIPIENT_NOT_FOUND"},
+			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"}, {depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
 			{depot.ErrInvalidCharacterID, 400, "DEPOT_INVALID_CHARACTER_ID"}, {depot.ErrInvalidItemInstanceID, 400, "DEPOT_INVALID_ITEM_INSTANCE_ID"},
 			{depot.ErrEmptyItemList, 400, "DEPOT_EMPTY_ITEM_LIST"}, {depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"}, {depot.ErrInvalidQuantity, 400, "DEPOT_INVALID_QUANTITY"},
 			{depot.ErrItemNotFound, 404, "DEPOT_ITEM_NOT_FOUND"}, {depot.ErrNotFound, 404, "DEPOT_NOT_FOUND"}, {corecharacter.ErrNotFound, 404, "CHARACTER_NOT_FOUND"},
 			{errors.New("private catalog/repository failure"), 500, "EXECUTION_FAILED"}, {economy.ErrGoldOverflow, 500, "EXECUTION_FAILED"}, {context.Canceled, 500, "EXECUTION_FAILED"},
 		} {
+			if tc.code == "RECIPIENT_NOT_FOUND" && action != "depot_send_item" {
+				continue
+			}
 			t.Run(action+tc.code, func(t *testing.T) {
 				f, _, _, router := depotSaleRouter(t)
 				f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
@@ -243,8 +246,8 @@ func TestDepotItemGatewayGuardsAndDiscovery(t *testing.T) {
 		}
 		fields := []string{field}
 		if action == "depot_send_item" {
-			params = `{"item_id":"one","recipient_character_id":"recipient"}`
-			fields = append(fields, "recipient_character_id")
+			params = `{"item_id":"one","recipient_name":"Bob"}`
+			fields = append(fields, "recipient_name")
 		}
 		for _, tc := range []struct {
 			name, path, token string
@@ -312,7 +315,7 @@ func TestDepotItemGatewayGuardsAndDiscovery(t *testing.T) {
 			if !slices.Equal(a.RequiredParams, required) || !slices.Equal(schema.Required, required) || len(schema.Properties) != len(fields) || schema.AdditionalProperties || schema.Properties[field].Type != kind || len(a.ParamsTemplate) != 0 || (kind == "array" && schema.Properties[field].Items.Type != "string") {
 				t.Fatalf("incorrect sale params: %+v %s", a, a.ParamsSchema)
 			}
-			if action == "depot_send_item" && schema.Properties["recipient_character_id"].Type != "string" {
+			if action == "depot_send_item" && schema.Properties["recipient_name"].Type != "string" {
 				t.Fatalf("recipient must be a string: %s", a.ParamsSchema)
 			}
 			if f.executions != 0 || store.writes != 0 {

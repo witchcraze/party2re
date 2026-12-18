@@ -74,7 +74,7 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 
 func (f storeDeliveryFixture) claim(ctx context.Context) error {
 	if f.sale.SaleType == store.SaleTypeBarter {
-		return errOnly(f.econ.store.TradeItem(ctx, f.recipient.ID, f.sale.StoreID, f.sale.ID, f.herbID))
+		return errOnly(f.econ.store.TradeItem(ctx, f.recipient.ID, f.sale.StoreID, f.sale.ID))
 	}
 	return errOnly(f.econ.store.BuyItem(ctx, f.recipient.ID, f.sale.StoreID, f.sale.ID))
 }

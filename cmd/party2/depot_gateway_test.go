@@ -57,7 +57,7 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	h, err := apihttp.NewHandler(depotGatewayPlayer{owner: f.sender.PlayerID}, chars,
-		&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithDepot(f.econ.depot), apihttp.WithPlayerContext(pc))
+		&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithDepot(f.econ.depot), apihttp.WithPlayerContext(pc), apihttp.WithCharacterNames(f.core.charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 func (f depotEquipmentFixture) gatewayMove(router http.Handler, send bool) *httptest.ResponseRecorder {
 	action, params := "depot_deposit", `{"item_id":"`+f.instance.ID+`"}`
 	if send {
-		action, params = "depot_send_item", `{"item_id":"`+f.instance.ID+`","recipient_character_id":"`+f.recipient.ID+`"}`
+		action, params = "depot_send_item", `{"item_id":"`+f.instance.ID+`","recipient_name":"`+f.recipient.Name+`"}`
 	}
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/characters/"+f.sender.ID+"/actions", strings.NewReader(`{"action":"`+action+`","params":`+params+`}`))
 	r.Header.Set("Authorization", "Bearer session")
@@ -145,7 +145,7 @@ func TestWireDepotGatewayMovementConcurrency_Integration(t *testing.T) {
 }
 
 func (f depotEquipmentFixture) gatewaySendMoney(router http.Handler, amount int) *httptest.ResponseRecorder {
-	body := fmt.Sprintf(`{"action":"depot_send_money","params":{"amount":%d,"recipient_character_id":"%s"}}`, amount, f.recipient.ID)
+	body := fmt.Sprintf(`{"action":"depot_send_money","params":{"amount":%d,"recipient_name":"%s"}}`, amount, f.recipient.Name)
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/characters/"+f.sender.ID+"/actions", strings.NewReader(body))
 	r.Header.Set("Authorization", "Bearer session")
 	r.Header.Set("Content-Type", "application/json")

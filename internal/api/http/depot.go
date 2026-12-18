@@ -34,13 +34,13 @@ type sellDepotItemRequest struct {
 }
 
 type sendMoneyRequest struct {
-	RecipientCharacterID string `json:"recipient_character_id"`
-	Amount               int    `json:"amount"`
+	RecipientName string `json:"recipient_name"`
+	Amount        int    `json:"amount"`
 }
 
 type sendItemRequest struct {
-	RecipientCharacterID string `json:"recipient_character_id"`
-	ItemID               string `json:"item_id"`
+	RecipientName string `json:"recipient_name"`
+	ItemID        string `json:"item_id"`
 }
 
 type depotResponse struct {
