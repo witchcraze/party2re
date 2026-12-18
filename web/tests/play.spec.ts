@@ -1269,5 +1269,10 @@ test.describe("Listed choices", () => {
     await field.fill("#123456");
     await field.press("Enter");
     await expect.poll(() => commands(calls)).toEqual([{ action: "home_color", params: { color: "#123456" } }]);
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.locator("#actions input[type=password]").first().fill("typed but never sent");
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
+    await expect(page.locator("#actions input")).toHaveCount(0);
   });
 });

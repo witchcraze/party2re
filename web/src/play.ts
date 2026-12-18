@@ -204,6 +204,7 @@ export function closePlay(): void {
   overdueAttempt = 0;
   refreshEvery = 0;
   byId<HTMLSelectElement>("play-refresh").value = "0";
+  byId("actions").replaceChildren(); // a left view keeps no typed password
 }
 
 export function initPlay(onRender: () => void, onSessionEnded: () => void): void {
