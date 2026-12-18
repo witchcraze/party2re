@@ -206,7 +206,7 @@ func TestHomeFutureMemory_Integration_BothSourcesAndOverFutureBoundary(t *testin
 				[]string{"fm-inv-1"}, []string{"fm-dep-1"})
 			ctx := context.Background()
 
-			res, err := f.svc.UseHomeItem(ctx, f.char.ID, f.id("fm-dep-1"), "depot")
+			res, err := f.svc.UseHomeItem(ctx, f.char.ID, f.id("fm-dep-1"))
 			if err != nil {
 				t.Fatalf("depot save: %v", err)
 			}
@@ -238,7 +238,7 @@ func TestHomeFutureMemory_Integration_BothSourcesAndOverFutureBoundary(t *testin
 			// OverFuture=1 allows a second snapshot. Refill the hand after that use.
 			fragmentID := f.id("fm-inv-1")
 			if tc.overFuture == 1 {
-				if _, err := f.svc.UseHomeItem(ctx, f.char.ID, fragmentID, "inventory"); err != nil {
+				if _, err := f.svc.UseHomeItem(ctx, f.char.ID, fragmentID); err != nil {
 					t.Fatalf("inventory save within OverFuture: %v", err)
 				}
 				fragment, err := coreitem.NewInstance("item-207", 1)
@@ -250,7 +250,7 @@ func TestHomeFutureMemory_Integration_BothSourcesAndOverFutureBoundary(t *testin
 				}
 				fragmentID = fragment.ID
 			}
-			if res, err := f.svc.UseHomeItem(ctx, f.char.ID, fragmentID, "inventory"); !futureMemoryFull(res, err) {
+			if res, err := f.svc.UseHomeItem(ctx, f.char.ID, fragmentID); !futureMemoryFull(res, err) {
 				t.Fatalf("want slot rejection, got %+v %v", res, err)
 			}
 			if !f.owns(t, "inventory", fragmentID) {
@@ -276,7 +276,7 @@ func TestHomeFutureMemory_Integration_RejectsActiveJobMemory(t *testing.T) {
 					t.Fatal(err)
 				}
 				id := f.id(map[string]string{"inventory": "jm-inv", "depot": "jm-dep"}[source])
-				if res, err := f.svc.UseHomeItem(ctx, c.ID, id, source); !futureMemoryFull(res, err) {
+				if res, err := f.svc.UseHomeItem(ctx, c.ID, id); !futureMemoryFull(res, err) {
 					t.Fatalf("want rejection, got %+v %v", res, err)
 				}
 				if !f.owns(t, source, id) || len(f.memories(t)) != 0 {
@@ -294,9 +294,9 @@ func TestHomeFutureMemory_Integration_ConcurrentLastSlot(t *testing.T) {
 	defer cancel()
 
 	var saved, rejected int32
-	uses := [][2]string{{"cc-inv", "inventory"}, {"cc-dep", "depot"}}
+	uses := []string{"cc-inv", "cc-dep"}
 	res := testutil.RunConcurrentStressTest(t, testutil.ConcurrencyStressConfig{Workers: 2, OpsPerWorker: 1}, func(w, _ int) error {
-		res, err := f.svc.UseHomeItem(ctx, f.char.ID, f.id(uses[w][0]), uses[w][1])
+		res, err := f.svc.UseHomeItem(ctx, f.char.ID, f.id(uses[w]))
 		switch {
 		case futureMemoryFull(res, err):
 			atomic.AddInt32(&rejected, 1)
@@ -336,7 +336,7 @@ func TestHomeFutureMemory_Integration_FailureRollsBackAndRetrySucceeds(t *testin
 			id := f.id(map[string]string{"inventory": "rb-inv", "depot": "rb-dep"}[source])
 
 			f.svc.SetFutureMemorySaver(failingFutureMemorySaver{inner: f.jobSvc})
-			if _, err := f.svc.UseHomeItem(ctx, f.char.ID, id, source); err == nil {
+			if _, err := f.svc.UseHomeItem(ctx, f.char.ID, id); err == nil {
 				t.Fatal("expected injected failure")
 			}
 			if !f.owns(t, source, id) || len(f.memories(t)) != 0 {
@@ -347,7 +347,7 @@ func TestHomeFutureMemory_Integration_FailureRollsBackAndRetrySucceeds(t *testin
 			}
 
 			f.svc.SetFutureMemorySaver(f.jobSvc)
-			if _, err := f.svc.UseHomeItem(ctx, f.char.ID, id, source); err != nil {
+			if _, err := f.svc.UseHomeItem(ctx, f.char.ID, id); err != nil {
 				t.Fatalf("retry: %v", err)
 			}
 			if f.owns(t, source, id) || len(f.memories(t)) != 1 {

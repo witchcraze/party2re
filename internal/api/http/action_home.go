@@ -26,7 +26,6 @@ type homeColorRequest struct {
 
 type homeItemUseRequest struct {
 	InstanceID string `json:"instance_id"`
-	Source     string `json:"source"`
 }
 
 type homePhraseTeachRequest struct {
@@ -133,7 +132,7 @@ func WithHome(service HomeService) Option {
 			return HomeColorResult{color, commandEcho{target: color, outcome: "カラーを" + color + "に変更しました", color: color}}, nil
 		}, homeActionRejection)(h)
 		withEchoCommand("home_item_use", func(ctx context.Context, actor string, p homeItemUseRequest) (homeItemUseResponse, error) {
-			value, err := service.UseHomeItem(ctx, actor, p.InstanceID, p.Source)
+			value, err := service.UseHomeItem(ctx, actor, p.InstanceID)
 			if err != nil {
 				return homeItemUseResponse{}, err
 			}

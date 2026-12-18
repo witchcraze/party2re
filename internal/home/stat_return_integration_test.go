@@ -57,7 +57,7 @@ func TestHomeStatReturnItems_Integration_ConsumeWithoutStatGain(t *testing.T) {
 				t.Run(def+"/"+source+"/"+name, func(t *testing.T) {
 					f := newBagFixture(t, "StatReturn", def, source, 0)
 					want := f.setStats(t, s)
-					res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, source)
+					res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -77,7 +77,7 @@ func TestHomeStatReturnItems_Integration_SaveFailureKeepsItem(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "StatReturnFail", "item-114", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
-		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {
+		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}
 	if _, left := f.state(t); left != 1 {

@@ -134,7 +134,7 @@ func TestGameplayScenario_JobTemple(t *testing.T) {
 		t.Fatalf("home items: %+v", homeView.Private.Items)
 	}
 	shardItem := homeView.Private.Items[i]
-	a.offered(token, hero, home, "home_item_use", map[string]any{"instance_id": shardItem.InstanceID, "source": shardItem.Source}, http.StatusOK)
+	a.offered(token, hero, home, "home_item_use", map[string]any{"instance_id": shardItem.InstanceID}, http.StatusOK)
 	if s := load(); s.futures != 1 || s.job != saved.job || s.level != saved.level || s.maxHP != saved.maxHP {
 		t.Fatalf("after saving the future memory: %+v; before %+v", s, saved)
 	}

@@ -336,7 +336,7 @@ func TestGameplayScenario_AltarOfRebirth(t *testing.T) {
 	}
 	for _, it := range view.Private.Items {
 		a.elapseActionWait(hero)
-		a.offered(token, hero, a.context(token, hero), "home_item_use", map[string]any{"instance_id": it.InstanceID, "source": it.Source}, http.StatusOK)
+		a.offered(token, hero, a.context(token, hero), "home_item_use", map[string]any{"instance_id": it.InstanceID}, http.StatusOK)
 	}
 
 	type altarData struct {

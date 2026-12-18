@@ -368,7 +368,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resInv, err := svc.UseHomeItem(ctx, char.ID, invSeedID, "inventory")
+	resInv, err := svc.UseHomeItem(ctx, char.ID, invSeedID)
 	if err != nil {
 		t.Fatalf("UseHomeItem inventory failed: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resDepot, err := svc.UseHomeItem(ctx, char.ID, depotSeedID, "depot")
+	resDepot, err := svc.UseHomeItem(ctx, char.ID, depotSeedID)
 	if err != nil {
 		t.Fatalf("UseHomeItem depot failed: %v", err)
 	}
@@ -532,7 +532,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 			source = "depot"
 		}
 
-		res, err := svc.UseHomeItem(ctx, char.ID, itemID, source)
+		res, err := svc.UseHomeItem(ctx, char.ID, itemID)
 		if err != nil {
 			if errors.Is(err, home.ErrItemNotFound) {
 				return nil

@@ -50,7 +50,7 @@ func TestHomeOrb_Integration_OffersEachOrbFromEitherSource(t *testing.T) {
 			t.Run(def+"/"+source, func(t *testing.T) {
 				// A Depot over capacity must not block the offering.
 				f := newBagFixture(t, "Orb", def, source, 1)
-				res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, source)
+				res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -69,7 +69,7 @@ func TestHomeOrb_Integration_DuplicateKeepsItem(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "OrbDup", "item-061", "depot", 0)
 	f.setOrb(t, "sr")
-	res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, "depot")
+	res, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestHomeOrb_Integration_AddsAfterAwakening(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "OrbG", "item-065", "inventory", 0)
 	f.setOrb(t, "G")
-	if _, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID, "inventory"); err != nil {
+	if _, err := f.newSvc(nil, 0).UseHomeItem(context.Background(), f.charID, f.bagID); err != nil {
 		t.Fatal(err)
 	}
 	if _, left := f.state(t); left != 0 || f.orb(t) != "Gp" {
@@ -95,7 +95,7 @@ func TestHomeOrb_Integration_SaveFailureKeepsItemAndOrbs(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "OrbFail", "item-060", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
-		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {
+		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}
 	if _, left := f.state(t); left != 1 || f.orb(t) != "" {
@@ -115,7 +115,7 @@ func TestHomeOrb_Integration_ConcurrentUseOffersOnce(t *testing.T) {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					res, err := svc.UseHomeItem(context.Background(), f.charID, f.bagID, source)
+					res, err := svc.UseHomeItem(context.Background(), f.charID, f.bagID)
 					consumed[i] = err == nil && res.Consumed
 				}()
 			}

@@ -162,7 +162,7 @@ func TestHomeRewardBag_Integration_SourcesAndCapacity(t *testing.T) {
 				t.Run(tc.bagDef+"/"+source+"/"+[]string{"below", "at", "above"}[delta+1], func(t *testing.T) {
 					f := newBagFixture(t, "BagCap", tc.bagDef, source, delta)
 					before, _ := f.state(t)
-					res, err := f.newSvc(nil, tc.roll).UseHomeItem(context.Background(), f.charID, f.bagID, source)
+					res, err := f.newSvc(nil, tc.roll).UseHomeItem(context.Background(), f.charID, f.bagID)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -209,7 +209,7 @@ func TestHomeRewardBag_Integration_FailureRollsBack(t *testing.T) {
 			f := newBagFixture(t, "BagFail", "item-199", source, 0)
 			before, _ := f.state(t)
 			failing := failAfterDelivery{&testDepotManagerAdapter{repo: f.depotRepo}}
-			if _, err := f.newSvc(failing, 3).UseHomeItem(context.Background(), f.charID, f.bagID, source); err == nil {
+			if _, err := f.newSvc(failing, 3).UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 				t.Fatal("expected injected failure")
 			}
 			after, bags := f.state(t)
@@ -230,7 +230,7 @@ func TestHomeRewardBag_Integration_ConcurrentDoubleUse(t *testing.T) {
 			defer cancel()
 			var used, missing int32
 			res := testutil.RunConcurrentStressTest(t, testutil.ConcurrencyStressConfig{Workers: 2, OpsPerWorker: 1}, func(_, _ int) error {
-				_, err := svc.UseHomeItem(ctx, f.charID, f.bagID, source)
+				_, err := svc.UseHomeItem(ctx, f.charID, f.bagID)
 				switch {
 				case err == nil:
 					atomic.AddInt32(&used, 1)

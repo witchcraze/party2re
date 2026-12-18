@@ -66,7 +66,7 @@ func (s *storeSceneService) GetStore(_ context.Context, id string) (*store.Store
 	if !ok {
 		return nil, store.ErrStoreNotFound
 	}
-	return &store.StoreDetails{Store: st, OwnerName: "Owner", Sales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: 10}, nil
+	return &store.StoreDetails{Store: st, OwnerName: "Owner", GoldSales: []store.Sale{}, BarterSales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: 10}, nil
 }
 
 func (s *storeSceneService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
@@ -170,7 +170,7 @@ func TestStoreSceneOwnerAndVisitorCommands(t *testing.T) {
 			status, observation := navigationGET(t, router)
 			data := decodeSceneData[StoreSceneData](t, observation)
 			if status != 200 || observation.Scene.Kind != "subject" || observation.Scene.Title != service.stores[tc.store].StoreName ||
-				data.Parent != "town1" || data.IsOwner != (tc.store == "mine") || data.Details.Sales == nil {
+				data.Parent != "town1" || data.IsOwner != (tc.store == "mine") || data.Details.GoldSales == nil || data.Details.BarterSales == nil {
 				t.Fatalf("store: %d %+v %+v", status, observation.Scene, data)
 			}
 			names := actionNames(observation.AvailableActions)

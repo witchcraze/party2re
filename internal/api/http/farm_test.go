@@ -69,7 +69,7 @@ func (f *farmFixture) router(t *testing.T, destination string, options ...Option
 
 func newFarmFixture(t *testing.T) *farmFixture {
 	f := &farmFixture{gatewayFixture: newGatewayFixture(t), summary: monster.MonsterBoxSummary{BoxCount: 1, BoxCapacity: 50, HomeCount: 1, HomeCapacity: 50,
-		Monsters: []monster.MonsterInstance{{ID: "m1", CustomName: "スラりん", Location: monster.LocationBox}, {ID: "m2", CustomName: "ドラきち", Location: monster.LocationHome}}}}
+		BoxMonsters: []monster.MonsterInstance{{ID: "m1", CustomName: "スラりん", Location: monster.LocationBox}}, HomeMonsters: []monster.MonsterInstance{{ID: "m2", CustomName: "ドラきち", Location: monster.LocationHome}}}}
 	f.char.Name = "勇者"
 	return f
 }
@@ -79,7 +79,7 @@ func TestFarmSceneObservesBoxAndHome(t *testing.T) {
 	store, router := f.router(t, "farm", WithPlaceLog(&fakePlaceLog{}))
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[FarmSceneData](t, observation)
-	if status != 200 || observation.Scene.Title != "モンスターじいさん" || data.Parent != "town" || data.BoxCapacity != 50 || len(data.Monsters) != 2 {
+	if status != 200 || observation.Scene.Title != "モンスターじいさん" || data.Parent != "town" || data.BoxCapacity != 50 || len(data.BoxMonsters) != 1 || len(data.HomeMonsters) != 1 {
 		t.Fatalf("farm: %d %+v", status, data)
 	}
 	if len(observation.Scene.Members) == 0 || observation.Scene.Members[0].Name != "@モンジィ" {

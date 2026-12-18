@@ -270,7 +270,7 @@ func TestHomeRecipeLearnerProductionWiring(t *testing.T) {
 	if _, err := database.CreateTestInventoryWithItems(ctx, f.db, f.char.ID, []item.Instance{scroll}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.soc.home.UseHomeItem(ctx, f.char.ID, scroll.ID, "inventory"); err != nil {
+	if _, err := f.soc.home.UseHomeItem(ctx, f.char.ID, scroll.ID); err != nil {
 		t.Fatal(err)
 	}
 	compendium, err := f.econ.alchemy.GetCompendium(ctx, f.char.ID)

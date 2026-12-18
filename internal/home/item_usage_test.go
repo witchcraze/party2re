@@ -210,7 +210,7 @@ func TestItemUsage(t *testing.T) {
 	})
 
 	t.Run("inspect weapon and armor includes weight", func(t *testing.T) {
-		resWea, err := svc.UseHomeItem(ctx, "char-1", "inst-wea", "inventory")
+		resWea, err := svc.UseHomeItem(ctx, "char-1", "inst-wea")
 		if err != nil {
 			t.Fatalf("UseHomeItem weapon failed: %v", err)
 		}
@@ -221,7 +221,7 @@ func TestItemUsage(t *testing.T) {
 			t.Errorf("weapon inspect lost its inspection facts: %+v", resWea)
 		}
 
-		resArm, err := svc.UseHomeItem(ctx, "char-1", "inst-arm", "depot")
+		resArm, err := svc.UseHomeItem(ctx, "char-1", "inst-arm")
 		if err != nil {
 			t.Fatalf("UseHomeItem armor failed: %v", err)
 		}
@@ -239,7 +239,7 @@ func TestItemUsage(t *testing.T) {
 			oldHP := chars["char-1"].Stats.HP
 			oldMP := chars["char-1"].Stats.MP
 			seedHand(t, "char-1", instID)
-			res, err := svc.UseHomeItem(ctx, "char-1", instID, "inventory")
+			res, err := svc.UseHomeItem(ctx, "char-1", instID)
 			if !errors.Is(err, ErrCannotUseHere) {
 				t.Fatalf("expected ErrCannotUseHere for instance %s, got res=%+v, err=%v", instID, res, err)
 			}
@@ -253,7 +253,7 @@ func TestItemUsage(t *testing.T) {
 		oldMaxHP := chars["char-1"].Stats.MaxHP
 		oldHP := chars["char-1"].Stats.HP
 		seedHand(t, "char-1", "inst-seed1")
-		resSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed1", "inventory")
+		resSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed1")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed failed: %v", err)
 		}
@@ -270,7 +270,7 @@ func TestItemUsage(t *testing.T) {
 		// Consume 不思議な木の実 from depot
 		oldMaxMP := chars["char-1"].Stats.MaxMP
 		oldMP := chars["char-1"].Stats.MP
-		resMPSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed2", "depot")
+		resMPSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed2")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed2 failed: %v", err)
 		}
@@ -285,7 +285,7 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// Consume small medal from depot
-		resMedal, err := svc.UseHomeItem(ctx, "char-1", "inst-medal", "depot")
+		resMedal, err := svc.UseHomeItem(ctx, "char-1", "inst-medal")
 		if err != nil {
 			t.Fatalf("UseHomeItem medal failed: %v", err)
 		}
@@ -300,7 +300,7 @@ func TestItemUsage(t *testing.T) {
 	t.Run("consume 幸せの種 sets exp to level * level * 10", func(t *testing.T) {
 		// Hero is level 5, level * level * 10 = 250
 		seedHand(t, "char-1", "inst-happy")
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-happy", "inventory")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-happy")
 		if err != nil {
 			t.Fatalf("UseHomeItem 幸せの種 failed: %v", err)
 		}
@@ -320,7 +320,7 @@ func TestItemUsage(t *testing.T) {
 			t.Fatal("expected non-zero fatigue before using fight item")
 		}
 		seedHand(t, "char-1", "inst-fight")
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-fight", "inventory")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-fight")
 		if err != nil {
 			t.Fatalf("UseHomeItem ファイト一発 failed: %v", err)
 		}
@@ -339,7 +339,7 @@ func TestItemUsage(t *testing.T) {
 		charHero.Tired = 75
 		chars["char-1"] = charHero
 		seedHand(t, "char-1", "inst-fight2")
-		res2, err := svc.UseHomeItem(ctx, "char-1", "inst-fight2", "inventory")
+		res2, err := svc.UseHomeItem(ctx, "char-1", "inst-fight2")
 		if err != nil {
 			t.Fatalf("UseHomeItem 気合の霊薬 failed: %v", err)
 		}
@@ -356,7 +356,7 @@ func TestItemUsage(t *testing.T) {
 
 		// 命の木の実
 		seedHand(t, "char-over", "inst-over-seed1")
-		resHP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed1", "inventory")
+		resHP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed1")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed1 failed: %v", err)
 		}
@@ -369,7 +369,7 @@ func TestItemUsage(t *testing.T) {
 
 		// 不思議な木の実
 		seedHand(t, "char-over", "inst-over-seed2")
-		resMP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed2", "inventory")
+		resMP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed2")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed2 failed: %v", err)
 		}
@@ -382,7 +382,7 @@ func TestItemUsage(t *testing.T) {
 
 		// 力の種
 		seedHand(t, "char-over", "inst-over-seed3")
-		resAtk, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed3", "inventory")
+		resAtk, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed3")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed3 failed: %v", err)
 		}
@@ -395,7 +395,7 @@ func TestItemUsage(t *testing.T) {
 
 		// 守りの種
 		seedHand(t, "char-over", "inst-over-seed4")
-		resDef, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed4", "inventory")
+		resDef, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed4")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed4 failed: %v", err)
 		}
@@ -408,7 +408,7 @@ func TestItemUsage(t *testing.T) {
 
 		// 素早さの種
 		seedHand(t, "char-over", "inst-over-seed5")
-		resAgi, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed5", "inventory")
+		resAgi, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed5")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed5 failed: %v", err)
 		}
@@ -422,7 +422,7 @@ func TestItemUsage(t *testing.T) {
 		// スキルの種 is NOT clamped by OverLevel
 		oldSP := chars["char-over"].SP
 		seedHand(t, "char-over", "inst-over-seed6")
-		resSP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed6", "inventory")
+		resSP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed6")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed6 failed: %v", err)
 		}
@@ -448,7 +448,7 @@ func TestItemUsage(t *testing.T) {
 		for _, itemCase := range combatInstances {
 			t.Run(itemCase.name, func(t *testing.T) {
 				seedHand(t, "char-1", itemCase.instID)
-				res, err := svc.UseHomeItem(ctx, "char-1", itemCase.instID, "inventory")
+				res, err := svc.UseHomeItem(ctx, "char-1", itemCase.instID)
 				if err != (ItemRefusal{ItemName: itemCase.name, CombatOnly: true}) || !errors.Is(err, ErrCannotUseHere) {
 					t.Fatalf("expected held combat-only refusal, got res=%+v, err=%v", res, err)
 				}
@@ -460,7 +460,7 @@ func TestItemUsage(t *testing.T) {
 		dp := depotMgr.depots["char-1"]
 		dp.Items = append(dp.Items, coreitem.Instance{ID: "inst-depot-herb", DefinitionID: "item-herb", Quantity: 1})
 		depotMgr.depots["char-1"] = dp
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-depot-herb", "depot")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-depot-herb")
 		if err != (ItemRefusal{ItemName: "薬草"}) {
 			t.Fatalf("expected generic refusal, got res=%+v, err=%v", res, err)
 		}
@@ -468,7 +468,7 @@ func TestItemUsage(t *testing.T) {
 
 	t.Run("cannot use non-usable item in home", func(t *testing.T) {
 		seedHand(t, "char-1", "inst-other")
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-other", "inventory")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-other")
 		if err != (ItemRefusal{ItemName: "爆弾岩の破片"}) {
 			t.Fatalf("expected generic refusal, got res=%+v, err=%v", res, err)
 		}
@@ -523,7 +523,7 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 						t.Fatalf("NewService failed: %v", err)
 					}
 
-					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID, "inventory")
+					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID)
 					if err != (ItemRefusal{ItemName: def.Name, CombatOnly: true}) {
 						t.Fatalf("[%s] expected held combat-only refusal, got res=%+v, err=%v", def.ID, res, err)
 					}
@@ -557,7 +557,7 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 						t.Fatalf("NewService failed: %v", err)
 					}
 
-					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID, "inventory")
+					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID)
 					if err != nil {
 						t.Fatalf("[%s] unexpected error inspecting equipment: %v", def.ID, err)
 					}
@@ -757,7 +757,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 	}
 
 	// 1. Consume from inventory
-	resInv, err := svc.UseHomeItem(ctx, charID, "inst-atk-seed", "inventory")
+	resInv, err := svc.UseHomeItem(ctx, charID, "inst-atk-seed")
 	if err != nil {
 		t.Fatalf("UseHomeItem inventory failed: %v", err)
 	}
@@ -776,7 +776,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 	}
 
 	// 2. Consume from depot
-	resDepot, err := svc.UseHomeItem(ctx, charID, "inst-def-seed", "depot")
+	resDepot, err := svc.UseHomeItem(ctx, charID, "inst-def-seed")
 	if err != nil {
 		t.Fatalf("UseHomeItem depot failed: %v", err)
 	}
@@ -835,7 +835,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		res, err := svc.UseHomeItem(ctx, charID, "inst-seed3", "inventory")
+		res, err := svc.UseHomeItem(ctx, charID, "inst-seed3")
 		if err == nil {
 			t.Fatalf("expected error on commit failure, got nil result: %+v", res)
 		}
@@ -886,7 +886,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		res, err := svc.UseHomeItem(ctx, charID, "inst-seed4", "depot")
+		res, err := svc.UseHomeItem(ctx, charID, "inst-seed4")
 		if err == nil {
 			t.Fatalf("expected error on callback failure, got nil result: %+v", res)
 		}
@@ -946,7 +946,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	}
 
 	// First use: Quantity 3 -> 2
-	res1, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack", "depot")
+	res1, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack")
 	if err != nil {
 		t.Fatalf("UseHomeItem 1 failed: %v", err)
 	}
@@ -965,7 +965,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	}
 
 	// Second use: Quantity 2 -> 1
-	res2, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack", "depot")
+	res2, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack")
 	if err != nil {
 		t.Fatalf("UseHomeItem 2 failed: %v", err)
 	}
@@ -978,7 +978,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	}
 
 	// Third use: Quantity 1 -> 0 (slot removed)
-	res3, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack", "depot")
+	res3, err := svc.UseHomeItem(ctx, charID, "inst-seed-stack")
 	if err != nil {
 		t.Fatalf("UseHomeItem 3 failed: %v", err)
 	}
@@ -991,7 +991,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	}
 
 	// Fourth use: should fail with ErrItemNotFound
-	_, err = svc.UseHomeItem(ctx, charID, "inst-seed-stack", "depot")
+	_, err = svc.UseHomeItem(ctx, charID, "inst-seed-stack")
 	if !errors.Is(err, ErrItemNotFound) {
 		t.Errorf("expected ErrItemNotFound, got %v", err)
 	}
@@ -1054,7 +1054,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 	}
 
 	// Case 1: WeaponSeal == 1 -> refund 25, WeaponSeal reset to 0
-	res1, err := svc.UseHomeItem(ctx, "char-seal1", "inst-char-seal1", "inventory")
+	res1, err := svc.UseHomeItem(ctx, "char-seal1", "inst-char-seal1")
 	if err != nil {
 		t.Fatalf("UseHomeItem for char-seal1 failed: %v", err)
 	}
@@ -1072,7 +1072,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 	}
 
 	// Case 2: WeaponSeal == 3 -> refund 2500, clamped to 999999
-	res2, err := svc.UseHomeItem(ctx, "char-seal3", "inst-char-seal3", "inventory")
+	res2, err := svc.UseHomeItem(ctx, "char-seal3", "inst-char-seal3")
 	if err != nil {
 		t.Fatalf("UseHomeItem for char-seal3 failed: %v", err)
 	}
@@ -1087,7 +1087,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 	}
 
 	// Case 3: WeaponSeal == 0 -> nothing happened message, item NOT consumed
-	res3, err := svc.UseHomeItem(ctx, "char-noseal", "inst-char-noseal", "inventory")
+	res3, err := svc.UseHomeItem(ctx, "char-noseal", "inst-char-noseal")
 	if err != nil {
 		t.Fatalf("UseHomeItem for char-noseal failed: %v", err)
 	}
@@ -1192,7 +1192,7 @@ func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
 				t.Fatal(err)
 			}
 			invMgr.invs[charID] = inv
-			res, err := svc.UseHomeItem(ctx, charID, tt.instID, "inventory")
+			res, err := svc.UseHomeItem(ctx, charID, tt.instID)
 			if err != nil {
 				t.Fatalf("UseHomeItem failed: %v", err)
 			}
@@ -1238,7 +1238,7 @@ func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
 
 	for _, tt := range armorTests {
 		t.Run("armor_"+tt.instID, func(t *testing.T) {
-			res, err := svc.UseHomeItem(ctx, charID, tt.instID, "depot")
+			res, err := svc.UseHomeItem(ctx, charID, tt.instID)
 			if err != nil {
 				t.Fatalf("UseHomeItem failed: %v", err)
 			}
@@ -1469,7 +1469,7 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 				t.Fatalf("NewService failed: %v", err)
 			}
 
-			res, err := svc.UseHomeItem(ctx, charID, instID, tc.source)
+			res, err := svc.UseHomeItem(ctx, charID, instID)
 			if err != nil {
 				t.Fatalf("UseHomeItem failed: %v", err)
 			}
@@ -1532,7 +1532,7 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 		return svc
 	}
 
-	if _, err := newSvc().UseHomeItem(context.Background(), "c", "seed", "inventory"); !errors.Is(err, ErrTransactionRunnerRequired) {
+	if _, err := newSvc().UseHomeItem(context.Background(), "c", "seed"); !errors.Is(err, ErrTransactionRunnerRequired) {
 		t.Fatalf("want ErrTransactionRunnerRequired, got %v", err)
 	}
 	if got := invs["c"]; len(got.Items) != 1 || chars["c"].SP != 0 {
@@ -1545,7 +1545,7 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 	}
 	invs["c"] = inv
 	runner := &mockTransactionRunner{chars: chars, invs: invs}
-	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x", "inventory"); !errors.Is(err, ErrCannotUseHere) || runner.calls != 0 {
+	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, ErrCannotUseHere) || runner.calls != 0 {
 		t.Fatalf("want rejection before the runner, got %v (calls=%d)", err, runner.calls)
 	}
 }

@@ -37,8 +37,11 @@ func (e *InsufficientMaterialsError) Error() string {
 
 func (e *InsufficientMaterialsError) Unwrap() error { return ErrInsufficientMaterials }
 
-// ShopPriceMultiplier is the shop price multiplier applied to base gem price (legacy standard: 5x).
-const ShopPriceMultiplier = 5
+// ShopPrice is what buying the gem costs (gem_store.cgi:140).
+func (g Gem) ShopPrice() int { return g.Price * 5 }
+
+// SalePrice is what selling the gem pays (gem_store.cgi:184).
+func (g Gem) SalePrice() int { return g.Price / 2 }
 
 // RandomSource provides random integer generation for orb appraisals and RNG mechanics.
 type RandomSource interface {

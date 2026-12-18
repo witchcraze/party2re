@@ -437,8 +437,8 @@ func TestMonsterService_TameAndSummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSummary after second tame failed: %v", err)
 	}
-	if summary.BoxCount != 2 || len(summary.Monsters) != 2 {
-		t.Errorf("expected 2 monsters in box, got %d (list len %d)", summary.BoxCount, len(summary.Monsters))
+	if summary.BoxCount != 2 || len(summary.BoxMonsters) != 2 || len(summary.HomeMonsters) != 0 {
+		t.Errorf("expected 2 monsters in box, got %d (list len %d)", summary.BoxCount, len(summary.BoxMonsters))
 	}
 }
 
@@ -591,7 +591,7 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSummary for Bob failed: %v", err)
 	}
-	if bobSummary.BoxCount != 1 || len(bobSummary.Monsters) != 1 || bobSummary.Monsters[0].CharacterID != "c2" {
+	if bobSummary.BoxCount != 1 || len(bobSummary.BoxMonsters) != 1 || bobSummary.BoxMonsters[0].CharacterID != "c2" {
 		t.Errorf("unexpected Bob summary: %+v", bobSummary)
 	}
 
@@ -784,15 +784,15 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 		CreatedAt:   createdAt,
 	}
 
-	// 1. GetSummary reflects God companions in HomeCount and Monsters
+	// 1. GetSummary reflects God companions in HomeCount and HomeMonsters
 	summaryAll, err := svc.GetSummary(ctx, "c1")
 	if err != nil {
 		t.Fatalf("GetSummary all failed: %v", err)
 	}
-	if summaryAll.HomeCount != 2 || summaryAll.BoxCount != 0 || len(summaryAll.Monsters) != 2 {
+	if summaryAll.HomeCount != 2 || summaryAll.BoxCount != 0 || len(summaryAll.BoxMonsters) != 0 || len(summaryAll.HomeMonsters) != 2 {
 		t.Fatalf("unexpected GetSummary all: %+v", summaryAll)
 	}
-	for _, m := range summaryAll.Monsters {
+	for _, m := range summaryAll.HomeMonsters {
 		if m.Location != monster.LocationHome {
 			t.Fatalf("companion listed outside the home: %+v", m)
 		}
@@ -893,10 +893,8 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 			t.Fatalf("GetSummary(%s): %v", charID, err)
 		}
 		var ids []string
-		for _, m := range summary.Monsters {
-			if m.Location == monster.LocationBox {
-				ids = append(ids, m.ID)
-			}
+		for _, m := range summary.BoxMonsters {
+			ids = append(ids, m.ID)
 		}
 		return ids
 	}

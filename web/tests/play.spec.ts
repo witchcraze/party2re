@@ -1,7 +1,19 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import spec from "../../docs/api/openapi.json" with { type: "json" };
 import { count, login, signedIn, stubApi, town, type Context, type Handlers, type Reply } from "./support";
 
 type Action = Context["available_actions"][number];
+
+type Declared = { "x-source"?: unknown; items?: { properties?: Record<string, Declared> } };
+type Command = { if: { properties: { action: { const: string } } }; then: { properties: { params?: { properties?: Record<string, Declared> } } } };
+const declared = new Map((spec.components.schemas.CharacterActionRequest.allOf as unknown as Command[]).map((c) => [c.if.properties.action.const, c.then.properties.params?.properties ?? {}]));
+
+/** The input with the source the published schema declares for it. */
+function withSource(property: object, source?: Declared): object {
+  const line = (property as Declared).items?.properties;
+  const items = line && { items: { ...(property as { items: object }).items, properties: Object.fromEntries(Object.entries(line).map(([name, p]) => [name, withSource(p, source?.items?.properties?.[name])])) } };
+  return { ...(source?.["x-source"] !== undefined && { "x-source": source["x-source"] }), ...property, ...items };
+}
 
 function offer(action: string, label: string, properties: Record<string, unknown> = {}, required: string[] = [], template?: Record<string, unknown>): Action {
   return {
@@ -10,7 +22,7 @@ function offer(action: string, label: string, properties: Record<string, unknown
     category: "navigation",
     style: "secondary",
     required_params: required,
-    params_schema: { type: "object", additionalProperties: false, properties, required },
+    params_schema: { type: "object", additionalProperties: false, properties: Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, withSource(p as object, declared.get(action)?.[name])])), required },
     ...(template && { params_template: template }),
   };
 }
@@ -118,15 +130,14 @@ test.describe("English", () => {
     ]);
   });
 
-  test("templated commands keep optional inputs unless their schema rules them out", async ({ page }) => {
+  test("templated commands keep optional inputs but never ask for one only a template gives", async ({ page }) => {
     // Schema constants are sent even without a template, with an input or none.
     const join = offer("party_join", "参加", { party_id: { type: "string", const: "p1" }, password: { type: "string" } }, ["party_id"]);
     const leave = offer("party_leave", "離れる", { party_id: { type: "string", const: "p1" } }, ["party_id"]);
-    const use = offer("home_item_use", "つかう", { instance_id: { type: "string" }, source: { type: "string", enum: ["inventory", "depot"] } }, ["instance_id"]);
+    const use = offer("home_item_use", "つかう", { instance_id: { type: "string" } }, ["instance_id"]);
     const page2 = offer("scene_page", "ページを選ぶ", { destination: { type: "string", const: "town" }, offset: { type: "integer", const: 20 }, limit: { type: "integer", const: 20 }, cursor: { type: "string" } }, ["destination"], { destination: "town", offset: 20, limit: 20 });
-    page2.params_schema.oneOf = [{ not: { required: ["cursor"] }, required: ["offset"] }, { not: { required: ["offset"] }, required: ["cursor"] }];
     const nowhere = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: [] } }, ["destination"]);
-    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家" }, available_actions: [join, leave, use, page2, nowhere] });
+    const home = town({ scene: { location_id: "home", kind: "facility", title: "ゆうしゃの家", data: { view: { private: { items: [{ instance_id: "item-1", name: "やくそう", quantity: 3 }] } } } }, available_actions: [join, leave, use, page2, nowhere] });
     const ok = (action: string): Reply => ({ status: 200, json: { success: true, action, result: {}, context: home } });
     const calls = await play(page, home, { [actionKey]: [ok("party_join"), ok("party_join"), ok("party_leave"), ok("home_item_use"), ok("scene_page")] });
 
@@ -142,9 +153,7 @@ test.describe("English", () => {
     await page.locator("#actions input[name=password]").fill("secret");
     await submit("Join");
     await submit("Leave the party");
-    await expect(page.locator("#actions select[name=source]")).toHaveValue("");
-    await page.locator("#actions input[name=instance_id]").fill("item-1");
-    await submit("つかう");
+    await submit("やくそう ×3");
     await submit("Next page");
     await expect.poll(() => commands(calls)).toEqual([
       { action: "party_join", params: { party_id: "p1" } },
@@ -371,12 +380,12 @@ test.describe("Shops and Depot", () => {
   const club = { instance_id: "w-1", definition_id: "weapon-02", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 };
   const herb = { instance_id: "i-1", definition_id: "item-001", name: "やくそう", custom_name: "", enhancement_level: 0, quantity: 3 };
 
-  function product(id: string, name: string, price: number, purchasable = true, batch_purchasable = purchasable, power?: number, weight?: number): Schemas["ShopProduct"] {
+  function product(id: string, name: string, price: number, power?: number, weight?: number): Schemas["ShopProduct"] {
     const params = { item_definition_id: id };
-    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, purchasable, batch_purchasable, power, weight };
+    return { id, name, base_price: price, retail_price: price, select_params: { target_kind: "item", target_id: id }, purchase_params: params, power, weight };
   }
 
-  function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120, more: Action[] = []): Context {
+  function shop(items: Schemas["ShopProduct"][], held: Partial<Context["character"]["held"]> = {}, gold = 120, more: Action[] = [], batch_items = items): Context {
     const data: Schemas["ShopCatalogSceneData"] = {
       parent: "town",
       title: "武器屋",
@@ -384,6 +393,7 @@ test.describe("Shops and Depot", () => {
       npc: { shop_type: "weapon", npc_name: "@武器屋" },
       quantity: { minimum: 1, maximum: 9999 },
       items,
+      batch_items,
       page: { mode: "offset", offset: 0, limit: 20, next: null },
       sale_offer: held.weapon ? { item_instance_id: held.weapon.instance_id, item_definition_id: held.weapon.definition_id, name: held.weapon.name, payout: 25 } : null,
     };
@@ -422,11 +432,11 @@ test.describe("Shops and Depot", () => {
   const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
 
   test("a listed product is bought into the empty hand and the shop then offers to buy it back", async ({ page }) => {
-    const before = shop([product("weapon-02", "こんぼう", 50, true, true, 8, 6), product("weapon-03", "どうのつるぎ", 100, false)]);
+    const before = shop([product("weapon-02", "こんぼう", 50, 8, 6)]);
     const after = shop([product("weapon-02", "こんぼう", 50)], { weapon: club }, 70);
     const calls = await play(page, before, { [actionKey]: [reply("shop_purchase", after), reply("shop_sell", before)] });
     await expect(page.locator("#scene-title")).toHaveText("Weapon Shop");
-    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]); // a helper-requested product is not listed
+    await expect(page.getByRole("group", { name: "Buy" }).getByRole("button")).toHaveText(["こんぼう 50G Strength 8 Weight 6"]);
     await expect(page.getByRole("group", { name: "Sell" })).toHaveCount(0); // nothing in the shop's hand
     await expect(page.locator("#actions input")).toHaveCount(0);
 
@@ -560,8 +570,8 @@ test.describe("Shops and Depot", () => {
   });
 
   test("batch-listed products are bought together, each in its own quantity", async ({ page }) => {
-    const catalog = [product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100), product("weapon-04", "てつのやり", 80, true, false)];
-    const calls = await play(page, shop(catalog, {}, 500, [buyBatch]), { [actionKey]: [reply("shop_batch_purchase", shop(catalog, {}, 300, [buyBatch]))] });
+    const catalog = [product("weapon-02", "こんぼう", 50), product("weapon-03", "どうのつるぎ", 100), product("weapon-04", "てつのやり", 80)];
+    const calls = await play(page, shop(catalog, {}, 500, [buyBatch], catalog.slice(0, 2)), { [actionKey]: [reply("shop_batch_purchase", shop(catalog, {}, 300, [buyBatch], catalog.slice(0, 2)))] });
     const batch = page.getByRole("group", { name: "Buy several" });
     await expect(batch.getByRole("checkbox")).toHaveCount(2); // a product the batch listing filters out is not offered
     await expect(batch.getByLabel("Quantity of こんぼう 50G")).toBeDisabled();
@@ -813,7 +823,7 @@ test.describe("Party", () => {
     const actions = me.leader ? [leave, invite, start, kick] : [leave, invite];
     const data: Schemas["ActivitySceneData"] = {
       activities: [{ kind: "party", id: "party-1", role: me.leader ? "leader" : "member", phase: "recruiting", round: 0, actions: actions.map((a) => a.action) }],
-      party: { room_name: "たんけん", actors },
+      party: { room_name: "たんけん", actors, kick_targets: actors.filter((a) => a.id !== me.id).map((a) => ({ character_id: a.id, name: a.name })) },
     };
     return town({ character: as(me), scene: { location_id: "party", kind: "activity", title: "たんけん", data }, available_actions: actions });
   };
@@ -922,7 +932,7 @@ test.describe("Rooms", () => {
   const arena = offer(
     "pvp_create",
     "闘技場をつくる",
-    { name: { type: "string" }, bet: { type: "integer", minimum: 10, default: 10 }, stage: { type: "integer", minimum: 0, maximum: 27 }, max_members: { type: "integer", minimum: 2, maximum: 8, default: 8 }, target_wins: { type: "integer", minimum: 1, maximum: 3, default: 1 } },
+    { name: { type: "string" }, bet: { type: "integer", minimum: 10, default: 10 }, stage: { type: "integer", minimum: 0, maximum: 27, default: 0 }, max_members: { type: "integer", minimum: 2, maximum: 8, default: 8 }, target_wins: { type: "integer", minimum: 1, maximum: 3, default: 1 } },
     ["name", "bet"],
   );
   const pvpJoin = offer("pvp_join", "闘技場にさんかする", { room_id: room, password: { type: "string" } }, ["room_id"]);
@@ -1032,7 +1042,7 @@ test.describe("Rooms", () => {
       const kick = offer(`${kind}_kick`, "部屋のメンバーを外す", { room_id: { type: "string", const: "room-1" }, target_character_id: room }, ["room_id", "target_character_id"], { room_id: "room-1" });
       const data: Schemas["ActivitySceneData"] = {
         activities: [{ kind, id: "room-1", role: "leader", phase: "recruiting", round: 0, actions: [kick.action] }],
-        [kind]: { room_name: "あそび", target_wins: 1, actors: [leader, guest] },
+        [kind]: { room_name: "あそび", target_wins: 1, actors: [leader, guest], kick_targets: [{ character_id: guest.id, name: guest.name }] },
       };
       const lobby = town({ scene: { location_id: kind, kind: "activity", title: "あそび", data }, available_actions: [kick] });
       const calls = await play(page, lobby, { [actionKey]: ok(kick.action, lobby) });
@@ -1066,5 +1076,86 @@ test.describe("Town district", () => {
     await expect(page.getByRole("group", { name: "みせ" }).getByRole("button")).toHaveText(["003"]);
     await page.getByRole("group", { name: "たてる" }).getByRole("button", { name: "002" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
+  });
+});
+
+test.describe("Listed choices", () => {
+  test.use({ locale: "en-US" });
+
+  const text = { type: "string" };
+  const at = (location_id: string, data: unknown, ...actions: Action[]) => town({ scene: { location_id, kind: "facility", title: location_id, data }, available_actions: actions });
+  const ok = (context: Context): Reply => ({ status: 200, json: { success: true, action: "", result: {}, context } });
+
+  test("one input takes the rows of several lists, and integer values keep their type", async ({ page }) => {
+    const trade = offer("blackmarket_trade", "こうかん", { prize_id: text }, ["prize_id"]);
+    const seal = offer("blacksmith_seal", "きざむ", { seal_id: { type: "integer" } }, ["seal_id"]);
+    const market = at("blackmarket", { prizes: [{ id: "p-1", name: "ふくびき券", cost: 5 }], u_prizes: [{ id: "u-1", name: markup, cost: 9 }], available_seals: [{ id: 7, name: "会心", crystal_cost: 30 }] }, trade, seal);
+    const calls = await play(page, market, { [actionKey]: ok(market) });
+    await expect(page.getByRole("group", { name: "こうかん" }).getByRole("button")).toHaveText(["ふくびき券 5 pt", `${markup} 9 pt`]);
+    await page.getByRole("button", { name: markup }).click();
+    await expect(page.locator("#play-reload")).toBeEnabled();
+    await page.getByRole("button", { name: "会心 30 crystals" }).click();
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "blackmarket_trade", params: { prize_id: "u-1" } },
+      { action: "blacksmith_seal", params: { seal_id: 7 } },
+    ]);
+  });
+
+  test("a batch of listed values is checked and sent together", async ({ page }) => {
+    const acknowledge = offer("home_notice_ack", "確認する", { notice_ids: { type: "array", items: text } }, ["notice_ids"]);
+    const notices = at("home_notices", { notices: [{ id: "n-1", message: "はじめ" }, { id: "n-2", message: "つぎ" }, { id: "n-3", message: "おわり" }] }, acknowledge);
+    const calls = await play(page, notices, { [actionKey]: ok(notices) });
+    await page.getByLabel("はじめ").check();
+    await page.getByLabel("おわり").check();
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "home_notice_ack", params: { notice_ids: ["n-1", "n-3"] } }]);
+  });
+
+  test("an empty list hides a command that needs it and drops an optional input", async ({ page }) => {
+    const sow = offer("plantation_sow", "まく", { seed_id: text }, ["seed_id"]);
+    const complete = offer("helper_complete", "わたす", { quest_id: text });
+    const calls = await play(page, at("plantation", { seeds: [], quests: [] }, sow, complete, back), { [actionKey]: ok(bank) });
+    await expect(page.locator("#actions select, #actions input")).toHaveCount(0);
+    await expect(page.locator("#actions button")).toHaveCount(2); // no sowing
+    await page.locator("#actions button").first().click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "helper_complete", params: {} }]);
+  });
+
+  test("a narrowed list keeps the rows the server accepts, labelled by its scene", async ({ page }) => {
+    const kick = offer("casino_room_action", "行動", { room_id: { type: "string", const: "r-1" }, action: text }, ["room_id", "action"], { room_id: "r-1" });
+    const bet = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
+    await play(page, at("casino", { casino: { controls: { actions: ["call", "fold"] } }, menu: { slot_bet_rates: [1, 10, 100] } }, kick, bet));
+    await expect(page.locator("#actions button")).toHaveText(["Continue", "Fold", "1", "10"]);
+  });
+
+  test("a row without a name shows its value beside the price", async ({ page }) => {
+    const paper = offer("guild_wallpaper", "かべがみ", { wallpaper: text }, ["wallpaper"]);
+    await play(page, at("guild", { wallpapers: [{ wallpaper: "farm", price: 5000 }] }, paper));
+    await expect(page.locator("#actions button")).toHaveText(["farm 5000G"]);
+  });
+
+  test("an operation's text is typed, with the jobs to recall as samples", async ({ page }) => {
+    const act = offer("run_operation", "行動する", { operation: { type: "string", enum: ["ＭＰ５"] }, input: text }, ["operation"]);
+    const run = (recall_jobs?: unknown[]) => at("adventure", { run: { operations: [{ operation: "ＭＰ５", name: "ＭＰ５", recall_jobs }] } }, act);
+    const calls = await play(page, run(), { [actionKey]: ok(run([{ job_id: "job-06", name: "魔法使い" }])) });
+    const field = page.locator("#actions input[name=input]");
+    await field.fill("＠×フレア");
+    await field.press("Enter");
+    await expect(page.locator("#actions datalist option")).toHaveAttribute("value", "job-06");
+    expect(commands(calls)).toEqual([{ action: "run_operation", params: { operation: "ＭＰ５", input: "＠×フレア" } }]);
+  });
+
+  test("a colour is typed or taken from the samples, and passwords are masked", async ({ page }) => {
+    const color = offer("home_color", "カラー", { color: text }, ["color"]);
+    const password = { type: "string", format: "password" };
+    const change = offer("password_change", "パスワード変更", { current_password: password, new_password: password }, ["current_password", "new_password"]);
+    const home = at("home", { color_samples: [{ color: "#FF3333", name: "赤" }] }, color, change);
+    const calls = await play(page, home, { [actionKey]: ok(home) });
+    await expect(page.locator("#actions input[type=password]")).toHaveCount(2);
+    const field = page.locator("#actions input[name=color]");
+    await expect(page.locator(`datalist#${await field.getAttribute("list")} option`)).toHaveAttribute("value", "#FF3333");
+    await field.fill("#123456");
+    await field.press("Enter");
+    await expect.poll(() => commands(calls)).toEqual([{ action: "home_color", params: { color: "#123456" } }]);
   });
 });

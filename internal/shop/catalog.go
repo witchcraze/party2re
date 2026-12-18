@@ -36,8 +36,8 @@ type CatalogItem struct {
 	Weight int `json:"weight,omitempty"`
 	// Purchasable and BatchPurchasable report the single and batch listings that
 	// contain the item; legacy filters them by different helper requests.
-	Purchasable      bool `json:"purchasable"`
-	BatchPurchasable bool `json:"batch_purchasable"`
+	Purchasable      bool `json:"-"`
+	BatchPurchasable bool `json:"-"`
 }
 
 type ShopCatalog struct {

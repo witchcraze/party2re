@@ -51,7 +51,7 @@ func (m *mockHomeService) SetCharacterColor(_ context.Context, _, color string) 
 	return color, nil
 }
 
-func (m *mockHomeService) UseHomeItem(context.Context, string, string, string) (*home.UseHomeItemResult, error) {
+func (m *mockHomeService) UseHomeItem(context.Context, string, string) (*home.UseHomeItemResult, error) {
 	return &home.UseHomeItemResult{}, nil
 }
 

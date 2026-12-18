@@ -21,8 +21,6 @@ for the public list, login notice and safe text and image rendering.
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
 sends `params_template` unchanged and adds no availability rules of its own.
-Where the context lists the eligible IDs, a command chooses among them, several
-at once for a batch command, instead of taking a typed ID.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
@@ -31,21 +29,21 @@ repeat. It follows the
 interval, and never wakes a character automatically.
 
 **Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
-every command input will declare its source**, in an OpenAPI extension on the input: the
-server's `params_template`, the player's own words and amounts, or lists in the same
-context with their value and label fields. Until
-[#4040](https://github.com/witchcraze/party2re/issues/4040) introduces it, only code on
-one side knows the source. From then on the browser builds every choice from the
-declaration instead of binding scenes one by one, and the server lists only eligible rows
-so the browser filters nothing. Three checks are to guarantee that every feature is usable:
+every command input declares its source** in `x-source`, unless its schema already limits
+it to fixed values: `template` (only `params_template` gives it), `player` (the player's
+own words and amounts), or published lists. A list names its path in the context (`*` is
+every child), the row field sent as `value` (a row without one is the value) and the
+fields that name and price it. `player` beside lists makes their rows samples. The server lists only
+eligible rows, so a client filters nothing. Three checks guarantee that every feature is
+usable:
 
 - A test over the schemas alone rejects an input without a source, an input the browser
   cannot render, and a declared list missing from a scene that offers the command. It needs
   no game state, so a command offered only under rare conditions is checked like any other.
-- The browser type check requires a view for every scene, as it does a label for every
+- The browser type check is to require a view for every scene, as it does a label for every
   input ([#3992](https://github.com/witchcraze/party2re/issues/3992)).
-- One browser run against a real server covers the wiring that mocked browser tests assume
-  ([#4052](https://github.com/witchcraze/party2re/issues/4052)).
+- One browser run against a real server is to cover the wiring that mocked browser tests
+  assume ([#4052](https://github.com/witchcraze/party2re/issues/4052)).
 
 Rejected: real-server runs for every feature need fixtures for every condition and still
 miss what nobody thought to open; choices resolved by the server per request need code per

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	gamehttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -48,7 +49,7 @@ func TestOpenAPIQuestSceneLobbyRows(t *testing.T) {
 		"pvp run row": {"QuestRun", gamehttp.QuestRun{QuestRoom: runhost.QuestRoom{RoomID: "p", Name: "D", Speed: 3, StageID: "0", Round: 2, LeaderName: "L", MemberNames: []string{"L", "M"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}, Kind: "pvp"}},
 		"waiting party": {"ActivitySceneData", gamehttp.ActivitySceneData{
 			Activities: []playercontext.Activity{{Kind: "party", ID: "p", Role: "member", Phase: "recruiting", Actions: []string{}}},
-			Party:      &gamehttp.MatchRoomView{RoomName: "Q", Actors: []gamehttp.RunActorView{{ID: "a", Name: "A", TeamID: "allies"}}},
+			Party:      &gamehttp.MatchRoomView{RoomName: "Q", Actors: []gamehttp.RunActorView{{ID: "a", Name: "A", TeamID: "allies"}}, KickTargets: []casino.KickTarget{}},
 		}},
 	} {
 		raw, err := json.Marshal(tc.value)

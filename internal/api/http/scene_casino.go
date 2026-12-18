@@ -151,7 +151,7 @@ func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.R
 	}
 	if !slices.Contains(result.AvailableActions, "casino_room_start") {
 		controls.CanStart = false
-		controls.KickTargets = []string{}
+		controls.KickTargets = []casino.KickTarget{}
 	}
 	if !slices.Contains(result.AvailableActions, "casino_room_action") {
 		controls.Actions = []string{}

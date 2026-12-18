@@ -34,7 +34,7 @@ func TestHomeGodReins_Integration_EntersRealmFromEitherSource(t *testing.T) {
 				// A Depot over capacity must not block entry.
 				f := newBagFixture(t, "Reins", tc.def, source, 1)
 				svc := f.newSvc(nil, 0)
-				res, err := svc.UseHomeItem(context.Background(), f.charID, f.bagID, source)
+				res, err := svc.UseHomeItem(context.Background(), f.charID, f.bagID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -63,7 +63,7 @@ func TestHomeGodReins_Integration_AlreadyAdmittedKeepsReins(t *testing.T) {
 	if err := repo.Update(ctx, c); err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.newSvc(nil, 0).UseHomeItem(ctx, f.charID, f.bagID, "inventory")
+	res, err := f.newSvc(nil, 0).UseHomeItem(ctx, f.charID, f.bagID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestHomeGodReins_Integration_SaveFailureKeepsReinsAndVisit(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "ReinsFail", "item-059", "depot", 0)
 	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
-		UseHomeItem(context.Background(), f.charID, f.bagID, "depot"); err == nil {
+		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}
 	if _, left := f.state(t); left != 1 || f.godVisit(t) != "" {

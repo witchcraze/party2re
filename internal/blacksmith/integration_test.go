@@ -180,7 +180,7 @@ func TestBlacksmithIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if observed.Weapon == nil || observed.Weapon.Name != "DragonSlayer" || observed.WeaponSealID != 2 || len(observed.Deposits) != 0 || len(observed.AvailableSealIDs) == 0 {
+	if observed.Weapon == nil || observed.Weapon.Name != "DragonSlayer" || observed.WeaponSealID != 2 || len(observed.Deposits) != 0 || len(observed.AvailableSeals) == 0 {
 		t.Errorf("observation = %+v", observed)
 	}
 }

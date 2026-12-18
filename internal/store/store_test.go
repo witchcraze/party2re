@@ -527,7 +527,7 @@ func TestGetStore_LegacySaleOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, sale := range details.Sales {
+	for _, sale := range append(details.GoldSales, details.BarterSales...) {
 		got = append(got, sale.ID)
 	}
 	if want := []string{"stick", "sword-dear", "sword-cheap", "item", "barter"}; fmt.Sprint(got) != fmt.Sprint(want) {

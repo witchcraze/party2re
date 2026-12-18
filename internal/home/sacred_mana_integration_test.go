@@ -24,7 +24,7 @@ func TestSacredMana_CreditsSPAndConsumes(t *testing.T) {
 			t.Fatal(err)
 		}
 		id := f.stockItem(t, c, tc.source, sacredManaDefinition)
-		res, err := f.svc.UseHomeItem(ctx, c.ID, id, tc.source)
+		res, err := f.svc.UseHomeItem(ctx, c.ID, id)
 		if err != nil || !res.Consumed || f.held(t, c, tc.source, id) {
 			t.Fatalf("%+v: want one consumed, got %+v %v", tc, res, err)
 		}
@@ -38,7 +38,7 @@ func TestSacredMana_CreditsSPAndConsumes(t *testing.T) {
 	for _, source := range []string{"inventory", "depot"} {
 		c := f.character(t, "f")
 		id := f.stockItem(t, c, source, sacredManaDefinition)
-		if _, err := f.svc.UseHomeItem(ctx, c.ID, id, source); !errors.Is(err, errInjectedBook) {
+		if _, err := f.svc.UseHomeItem(ctx, c.ID, id); !errors.Is(err, errInjectedBook) {
 			t.Fatalf("%s: want injected failure, got %v", source, err)
 		}
 		got, err := f.charRepo.FindByID(ctx, c.ID)

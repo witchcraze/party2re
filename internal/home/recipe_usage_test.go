@@ -155,7 +155,7 @@ func TestRecipeScroll_BasicRecipe_Learn(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127", "inventory")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127")
 	if err != nil {
 		t.Fatalf("UseHomeItem failed: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestRecipeScroll_AdvancedRecipe_Learn(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-128", "inventory")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-128")
 	if err != nil {
 		t.Fatalf("UseHomeItem failed: %v", err)
 	}
@@ -253,7 +253,7 @@ func TestRecipeScroll_GodRecipe_Learn(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-129", "inventory")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-129")
 	if err != nil {
 		t.Fatalf("UseHomeItem failed: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127", "inventory")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127")
 	if err != nil {
 		t.Fatalf("expected nil error on exhausted pool, got: %v", err)
 	}
@@ -338,7 +338,7 @@ func TestRecipeScroll_LearnerUnavailable(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	_, err = svc.UseHomeItem(ctx, "char-hero", "inst-127", "inventory")
+	_, err = svc.UseHomeItem(ctx, "char-hero", "inst-127")
 	if !errors.Is(err, ErrRecipeLearnerUnavailable) {
 		t.Fatalf("expected ErrRecipeLearnerUnavailable, got: %v", err)
 	}
@@ -377,7 +377,7 @@ func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	_, err = svc.UseHomeItem(ctx, "char-hero", "inst-127", "inventory")
+	_, err = svc.UseHomeItem(ctx, "char-hero", "inst-127")
 	if !errors.Is(err, learnerErr) {
 		t.Fatalf("expected %v, got %v", learnerErr, err)
 	}
@@ -422,7 +422,7 @@ func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127", "inventory")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-127")
 	if err != nil {
 		t.Fatalf("UseHomeItem failed: %v", err)
 	}
@@ -442,7 +442,7 @@ func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
 	runner.invs["char-hero"] = &inv2
 
 	learner.err = ErrNoRecipesToLearn
-	res2, err := svc.UseHomeItem(ctx, "char-hero", "inst-127-2", "inventory")
+	res2, err := svc.UseHomeItem(ctx, "char-hero", "inst-127-2")
 	if err != nil {
 		t.Fatalf("UseHomeItem failed: %v", err)
 	}
@@ -480,7 +480,7 @@ func TestRecipeScroll_DepotConsumption(t *testing.T) {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-depot-127", "depot")
+	res, err := svc.UseHomeItem(ctx, "char-hero", "inst-depot-127")
 	if err != nil {
 		t.Fatalf("UseHomeItem from depot failed: %v", err)
 	}
