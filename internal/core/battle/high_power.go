@@ -63,6 +63,9 @@ func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {
 func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator) error {
 	child := *c.EquipmentReset
 	child.TargetContext = c.TargetContext
+	if c.Cursor != (TargetCursor{}) {
+		child.Cursor = c.Cursor
+	}
 	for _, member := range s.Actors {
 		tension := s.actor(member.ID).Tension
 		if err := s.ApplyEquipmentReset(&child, member.ID, rng); err != nil {

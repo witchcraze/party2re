@@ -982,3 +982,84 @@ func TestRunPortsMultiSlotDarknessDebitFirstHitPrecedence(t *testing.T) {
 		}
 	})
 }
+
+func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
+	t.Run("StatusInvocation -> EffectContext.Damage -> ApplyDamage keeps first-hit DarknessDebit", func(t *testing.T) {
+		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
+		state.Fields.Default = "darkness"
+		state.Actors[0].Status = corebattle.StatusPoison
+		// Slot 1: gem_cure_poison (StatusInvocation, cures party poison, no RNG)
+		// Slot 2: job-300-strike (EffectContext.Damage, Attack=120 * 1.3 * 0.9 = 140 -> DarknessDebit=70)
+		// Slot 3: ApplyDamage (power 400 direct * 0.9 = 360 -> would be 180 if first-hit were lost)
+		rng := &queuedFloatRNG{t: t, floats: []float64{0.0, 0.0}}
+
+		facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+			if err := state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{
+				{Kind: "entry", EntryID: "gem_cure_poison"},
+				{Kind: "entry", EntryID: "job-300-strike"},
+			}, rng); err != nil {
+				return err
+			}
+			_, err := state.ApplyDamage(work.Damage, corebattle.TargetEffect{
+				TargetID:  "enemy",
+				Category:  corebattle.CategoryBreath,
+				Payload:   corebattle.CallbackPayload{Number: 400},
+				Arguments: []string{"1"},
+			}, rng)
+			return err
+		})
+		if err != nil {
+			t.Fatalf("multi-slot runFacts failed: %v", err)
+		}
+		rng.done()
+
+		if facts.End.DarknessDebit == nil || *facts.End.DarknessDebit != 70 {
+			var got any = nil
+			if facts.End.DarknessDebit != nil {
+				got = *facts.End.DarknessDebit
+			}
+			t.Fatalf("facts.End.DarknessDebit = %v, want 70 (slot 2 first hit)", got)
+		}
+		if frame.Damage.End.DarknessDebit != nil {
+			t.Fatalf("expected runFacts to restore frame.Damage.End.DarknessDebit, got %+v", frame.Damage.End.DarknessDebit)
+		}
+	})
+
+	t.Run("post-status EffectContext.Damage item-159 cursor overrides earlier status cursor", func(t *testing.T) {
+		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
+		var fx Effects
+		frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+		player := findActor(state.Actors, "player")
+		enemy := findActor(state.Actors, "enemy")
+		player.Gear.AccessoryID = "item-159"
+		player.ItemDefinitionIDs = []string{"item-159"}
+		enemy.HP = 1
+		enemy.Gear.AccessoryID = "item-159"
+		enemy.ItemDefinitionIDs = []string{"item-159"}
+		// Place enemy before player so slot 1 (job-35-entry-1) ends with cursor=player,
+		// then slot 2 (job-300-strike) defeats enemy and updates cursor=enemy.
+		state.Actors[0], state.Actors[1] = state.Actors[1], state.Actors[0]
+		rng := &queuedFloatRNG{t: t, floats: []float64{
+			0.5, 0.5, 0.5, // enemy reset item-159
+			0.5, 0.5, 0.5, // player reset item-159 (cursor -> player)
+			0.0,           // job-300-strike damage variance
+			0.5, 0.5, 0.5, // enemy defeat reset item-159 (cursor -> enemy)
+		}}
+
+		facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+			return state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{
+				{Kind: "entry", EntryID: "job-35-entry-1"},
+				{Kind: "entry", EntryID: "job-300-strike"},
+			}, rng)
+		})
+		if err != nil {
+			t.Fatalf("multi-slot runFacts failed: %v", err)
+		}
+		rng.done()
+
+		want := corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+		if facts.Cursor != want {
+			t.Fatalf("facts.Cursor = %+v, want %+v", facts.Cursor, want)
+		}
+	})
+}
