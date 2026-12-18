@@ -208,7 +208,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 		waits := &recordingKickWait{}
 		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }))
 		svc.SetActionWait(waits)
-		repo.parties["p"] = Party{ID: "p", Name: "Active", LeaderCharacterID: "leader", Status: StatusInProgress}
+		repo.parties["p"] = Party{ID: "p", Name: "Active", LeaderCharacterID: "leader", Status: "in_progress"}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
 			"member": {PartyID: "p", CharacterID: "member", CharacterName: "Member"},

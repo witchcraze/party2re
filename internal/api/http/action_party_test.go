@@ -691,16 +691,6 @@ func (r *memoryPartyRepo) ListParties(_ context.Context, status string, limit, o
 	return list, len(list), nil
 }
 
-func (r *memoryPartyRepo) UpdateParty(_ context.Context, p party.Party) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, ok := r.parties[p.ID]; !ok {
-		return party.ErrNotFound
-	}
-	r.parties[p.ID] = p
-	return nil
-}
-
 func (r *memoryPartyRepo) DeleteParty(_ context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

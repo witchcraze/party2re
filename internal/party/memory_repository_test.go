@@ -147,20 +147,6 @@ func (r *MemoryRepository) ListParties(_ context.Context, status string, limit, 
 	return activeList[offset:end], total, nil
 }
 
-func (r *MemoryRepository) UpdateParty(_ context.Context, p Party) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	exp, ok := r.memLobbyExp[p.ID]
-	if !ok || !r.clock().Before(exp) {
-		return ErrNotFound
-	}
-	if r.memLobbies[p.ID].sleepUntil != 0 {
-		return ErrPartyNotRecruiting
-	}
-	r.touchLocked(p, true)
-	return nil
-}
-
 func (r *MemoryRepository) DeleteParty(_ context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

@@ -21,7 +21,6 @@ const (
 	KickActionWait = 60 * time.Second
 
 	StatusRecruiting = "recruiting"
-	StatusInProgress = "in_progress"
 )
 
 // KickResult carries the lobby and leader names needed for the quest notice.
@@ -209,7 +208,6 @@ type Repository interface {
 	GetParty(ctx context.Context, id string) (Party, error)
 	GetPartyForUpdate(ctx context.Context, id string) (Party, error)
 	ListParties(ctx context.Context, status string, limit, offset int) ([]PartySummary, int, error)
-	UpdateParty(ctx context.Context, p Party) error
 	DeleteParty(ctx context.Context, id string) error
 
 	AddMember(ctx context.Context, m Member) error

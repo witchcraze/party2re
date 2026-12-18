@@ -166,8 +166,6 @@ elseif op == 'remove' then
     if redis.call('GET', key) == id then
         removedKey = key
     end
-elseif op == 'update' then
-    state.party = cjson.decode(value)
 elseif op == 'renew' then
     -- Talk keeps a waiting room alive: its members' and, when visitors are allowed, spectators'.
     if state.party.status ~= 'recruiting' then

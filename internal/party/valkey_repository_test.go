@@ -938,32 +938,16 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 		t.Fatalf("PasswordHash lost after LeaveParty: got %q, want %q (err=%v)", gotParty.PasswordHash, wantHash, err)
 	}
 
-	// 7. UpdateParty via update_party.lua preserves PasswordHash and HasPassword
-	gotParty.Status = party.StatusInProgress
-	if err := repo.UpdateParty(ctx, gotParty); err != nil {
-		t.Fatalf("UpdateParty(in_progress) failed: %v", err)
-	}
-	gotParty.Status, gotParty.Kind = party.StatusRecruiting, party.KindChallenge
-	if err := repo.UpdateParty(ctx, gotParty); err != nil {
-		t.Fatalf("UpdateParty(recruiting) failed: %v", err)
-	}
-	gotParty, err = repo.GetParty(ctx, createdPartyID)
-	if err != nil || gotParty.PasswordHash != wantHash || gotParty.Kind != party.KindChallenge {
-		t.Fatalf("PasswordHash or kind lost after UpdateParty: got %q/%q, want %q (err=%v)", gotParty.PasswordHash, gotParty.Kind, wantHash, err)
-	}
+	// 7. The preserved hash still gates a rejoin after LeaveParty
 	page, err = svc.ListParties(ctx, party.StatusRecruiting, 10, 0)
-	if err != nil || len(page.Items) != 1 || !page.Items[0].HasPassword || page.Items[0].Kind != party.KindChallenge {
-		t.Fatalf("expected HasPassword=true after UpdateParty, got %+v (err=%v)", page.Items, err)
-	}
-	gotParty.Kind = ""
-	if err := repo.UpdateParty(ctx, gotParty); err != nil {
-		t.Fatalf("UpdateParty(kind) failed: %v", err)
+	if err != nil || len(page.Items) != 1 || !page.Items[0].HasPassword {
+		t.Fatalf("expected HasPassword=true after LeaveParty, got %+v (err=%v)", page.Items, err)
 	}
 	if _, err := svc.JoinParty(ctx, createdPartyID, memberID, "wrong"); !errors.Is(err, party.ErrInvalidPassword) {
-		t.Fatalf("expected ErrInvalidPassword after UpdateParty, got %v", err)
+		t.Fatalf("expected ErrInvalidPassword after LeaveParty, got %v", err)
 	}
 	if _, err := svc.JoinParty(ctx, createdPartyID, memberID, "secret"); err != nil {
-		t.Fatalf("expected JoinParty with valid password to succeed after UpdateParty, got %v", err)
+		t.Fatalf("expected JoinParty with valid password to succeed after LeaveParty, got %v", err)
 	}
 }
 
