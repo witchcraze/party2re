@@ -750,11 +750,15 @@ test.describe("Adventure", () => {
 
   test("the status that blocked an action is named in the chosen language", async ({ page }) => {
     const advance: [string, string][] = [["advance", "すすむ"]];
-    await play(page, run(3, advance), { [actionKey]: ok("run_operation", receipt(4, { blocked_by_status: "paralyze" }), run(4, advance)) });
+    await play(page, run(3, advance), {
+      [actionKey]: [ok("run_operation", receipt(4, { blocked_by_status: "paralyze" }), run(4, advance)), ok("run_operation", receipt(5, { blocked_by_status: "petrify" }), run(5, advance))],
+    });
     await page.getByRole("button", { name: "Act" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["Could not act because of paralysis."]);
     await page.getByRole("button", { name: "日本語" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["麻痺のため行動できなかった"]);
+    await page.getByRole("button", { name: "行動する" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["petrifyのため行動できなかった"]); // an unlisted status keeps its id
   });
 
   test("a stale version is refreshed and an unknown outcome is read without resending", async ({ page }) => {
