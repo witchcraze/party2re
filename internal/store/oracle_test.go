@@ -990,9 +990,10 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			store.WithHomeWallpaperRepository(wallpaperRepo),
 		)
 
-		_, err := svc.BuyHomeWallpaper(ctx, "char-1", "invalid_key")
-		if !errors.Is(err, store.ErrInvalidWallpaper) {
-			t.Errorf("expected ErrInvalidWallpaper, got: %v", err)
+		for _, name := range []string{"invalid_key", "farm.gif", " farm "} {
+			if _, err := svc.BuyHomeWallpaper(ctx, "char-1", name); !errors.Is(err, store.ErrInvalidWallpaper) {
+				t.Errorf("%q: expected ErrInvalidWallpaper, got: %v", name, err)
+			}
 		}
 		char, _ = charRepo.FindByID(ctx, "char-1")
 		if char.Money != 50000 {

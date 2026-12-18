@@ -3237,10 +3237,15 @@
                       "type": "string"
                     }
                   },
-                  "required": [],
+                  "required": [
+                    "target_home_id"
+                  ],
                   "type": "object"
                 }
               },
+              "required": [
+                "params"
+              ],
               "type": "object"
             }
           },

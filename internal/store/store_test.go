@@ -809,6 +809,12 @@ func TestStoreCustomization_ZeroCostAndBoundary(t *testing.T) {
 		}
 	}
 
+	for _, name := range []string{"014.gif", " 014 "} {
+		if _, err := svc.AddInterior(ctx, "c1", name); !errors.Is(err, store.ErrInvalidInterior) {
+			t.Errorf("%q: expected ErrInvalidInterior, got %v", name, err)
+		}
+	}
+
 	// 6th placement exceeds MaxInteriorCount (5)
 	_, err = svc.AddInterior(ctx, "c1", "014")
 	if err != store.ErrMaxInteriorsReached {
@@ -1244,9 +1250,10 @@ func TestStoreService_ChangeWallpaper_RestoredChoices(t *testing.T) {
 		char.Money = 50000
 		_ = charRepo.Save(ctx, char)
 
-		err := svc.ChangeWallpaper(ctx, "c1", "invalid_key")
-		if !errors.Is(err, store.ErrInvalidWallpaper) {
-			t.Errorf("expected ErrInvalidWallpaper, got: %v", err)
+		for _, name := range []string{"invalid_key", "farm.gif", " farm "} {
+			if err := svc.ChangeWallpaper(ctx, "c1", name); !errors.Is(err, store.ErrInvalidWallpaper) {
+				t.Errorf("%q: expected ErrInvalidWallpaper, got: %v", name, err)
+			}
 		}
 		char, _ = charRepo.FindByID(ctx, "c1")
 		if char.Money != 50000 {

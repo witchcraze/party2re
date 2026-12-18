@@ -86,5 +86,5 @@ func IsValidHouseStyle(townID, houseStyle string) bool {
 	if !ok {
 		return false
 	}
-	return slices.Contains(t.HouseStyles, strings.TrimSpace(houseStyle))
+	return slices.Contains(t.HouseStyles, houseStyle)
 }

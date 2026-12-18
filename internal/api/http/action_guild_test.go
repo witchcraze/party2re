@@ -182,6 +182,17 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 				(data.Affiliation != nil) != tc.member {
 				t.Fatalf("scene: %d %+v", status, data)
 			}
+			// The commands accept every value the scene offers.
+			for _, w := range data.Wallpapers {
+				if _, price, err := guild.LookupWallpaperPrice(w.Wallpaper); err != nil || price != w.Price {
+					t.Fatalf("offered wallpaper %+v: %d %v", w, price, err)
+				}
+			}
+			for _, mark := range data.Marks {
+				if err := guild.ValidateMark(mark); err != nil {
+					t.Fatalf("offered mark %q: %v", mark, err)
+				}
+			}
 			assertOffers(t, observation, tc.offers)
 			if store.writes != 0 || f.executions != 0 || len(f.presences) != 0 {
 				t.Fatalf("GET mutated: %d %d %v", store.writes, f.executions, f.presences)
@@ -310,7 +321,7 @@ func TestGuildCommands(t *testing.T) {
 		log                         []string // join_guild.cgi / guild.cgi $com and $npc_com
 	}{
 		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のギルドマークを 12 に変更しました", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のギルドマークを 12 に変更しました"}},
-		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm.gif"}`, guild.RoleLeader, "", "wallpaper g1 farm.gif", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
+		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
 		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾から脱退しました", []string{"勇者: ＠だったい", "@支配人: 銀の盾から脱退しました"}},
 		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾を解散させました", []string{"勇者: ＠かいさん", "@支配人: 銀の盾を解散させました"}},
 		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾のメンバー全員に手紙を送りました", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾のメンバー全員に手紙を送りました"}},

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -37,6 +37,7 @@ type storeBuildRequest struct {
 
 type storeBuildResult struct {
 	store.StoreCheckResult
+	commandEcho
 	Message string `json:"message"`
 }
 
@@ -126,30 +127,26 @@ func WithStore(service StoreService) Option {
 	return func(h *Handler) {
 		h.stores = service
 		if service == nil {
-			withActionCommand[storeBuildRequest]("store_build", nil, nil)(h)
-			withActionCommand[storeListGoldRequest]("store_list_gold", nil, nil)(h)
-			withActionCommand[storeListBarterRequest]("store_list_barter", nil, nil)(h)
-			withActionCommand[storeSaleRequest]("store_withdraw", nil, nil)(h)
-			withActionCommand[storeBuyRequest]("store_buy", nil, nil)(h)
-			withActionCommand[storeTradeRequest]("store_trade", nil, nil)(h)
-			withActionCommand[storeRenameRequest]("store_rename", nil, nil)(h)
-			withActionCommand[storeWallpaperRequest]("store_wallpaper", nil, nil)(h)
-			withActionCommand[storeInteriorAddRequest]("store_interior_add", nil, nil)(h)
-			withActionCommand[storeInteriorRenameRequest]("store_interior_rename", nil, nil)(h)
-			withActionCommand[struct{}]("store_interior_clean", nil, nil)(h)
+			withEchoCommand[storeBuildRequest, storeBuildResult]("store_build", nil, nil)(h)
+			withEchoCommand[storeListGoldRequest, storeListingResult]("store_list_gold", nil, nil)(h)
+			withEchoCommand[storeListBarterRequest, storeListingResult]("store_list_barter", nil, nil)(h)
+			withEchoCommand[storeSaleRequest, storeSaleResult]("store_withdraw", nil, nil)(h)
+			withEchoCommand[storeBuyRequest, storeSaleResult]("store_buy", nil, nil)(h)
+			withEchoCommand[storeTradeRequest, storeSaleResult]("store_trade", nil, nil)(h)
+			withEchoCommand[storeRenameRequest, storeRenameResult]("store_rename", nil, nil)(h)
+			withEchoCommand[storeWallpaperRequest, storeWallpaperResult]("store_wallpaper", nil, nil)(h)
+			withEchoCommand[storeInteriorAddRequest, storeInteriorResult]("store_interior_add", nil, nil)(h)
+			withEchoCommand[storeInteriorRenameRequest, storeInteriorRenameResult]("store_interior_rename", nil, nil)(h)
+			withEchoCommand[struct{}, storeCleanResult]("store_interior_clean", nil, nil)(h)
 			return
 		}
-		withActionCommand("store_build", func(ctx context.Context, actor string, p storeBuildRequest) (any, error) {
+		withEchoCommand("store_build", func(ctx context.Context, actor string, p storeBuildRequest) (storeBuildResult, error) {
 			result, err := service.BuildStore(ctx, actor, p.TownID, p.HouseStyle)
 			if err != nil {
-				return nil, err
+				return storeBuildResult{}, err
 			}
-			expires := result.ExpiresAt.In(timer.JST)
-			return storeBuildResult{
-				StoreCheckResult: *result,
-				Message: fmt.Sprintf("%s の店を建てました！店の所有期間は %d月%d日%d時 までです",
-					result.OwnerName, expires.Month(), expires.Day(), expires.Hour()),
-			}, nil
+			message := result.OwnerName + " の店を建てました！店の所有期間は " + leaseEnd(result.ExpiresAt) + " までです"
+			return storeBuildResult{*result, commandEcho{target: p.HouseStyle, reply: message}, message}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_list_gold", func(ctx context.Context, actor string, p storeListGoldRequest) (storeListingResult, error) {
 			sale, err := service.ListGoldItem(ctx, actor, p.ItemID, p.Price)
@@ -196,8 +193,7 @@ func WithStore(service StoreService) Option {
 				service.ChangeStoreName(ctx, actor, p.StoreName)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_wallpaper", func(ctx context.Context, actor string, p storeWallpaperRequest) (storeWallpaperResult, error) {
-			base := strings.TrimSuffix(strings.TrimSpace(p.Wallpaper), ".gif")
-			return storeWallpaperResult{p, commandEcho{target: base, reply: fmt.Sprintf("の店の壁紙を %s に、張り替えました", base), actorFirst: true}},
+			return storeWallpaperResult{p, commandEcho{target: p.Wallpaper, reply: fmt.Sprintf("の店の壁紙を %s に、張り替えました", p.Wallpaper), actorFirst: true}},
 				service.ChangeWallpaper(ctx, actor, p.Wallpaper)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_add", func(ctx context.Context, actor string, p storeInteriorAddRequest) (storeInteriorResult, error) {
@@ -218,6 +214,12 @@ func WithStore(service StoreService) Option {
 			return storeCleanResult{commandEcho{reply: "インテリアを片付けました"}}, service.CleanInteriors(ctx, actor)
 		}, storeActionRejection)(h)
 	}
+}
+
+// leaseEnd is the legacy "%d月%d日%d時" of a house or store lease (lib/_town.cgi:72–73,120–121).
+func leaseEnd(at time.Time) string {
+	at = at.In(timer.JST)
+	return fmt.Sprintf("%d月%d日%d時", at.Month(), at.Day(), at.Hour())
 }
 
 func storeActionRejection(err error) (int, ErrorDetail) {

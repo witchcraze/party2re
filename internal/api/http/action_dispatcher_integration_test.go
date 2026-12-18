@@ -189,7 +189,7 @@ func TestActionGatewayCommandLoop(t *testing.T) {
 			f.afterExecute = nil
 			assertLoopRecovery(t, f.getContext(), false, false)
 
-			got = f.command("home_sleep", "", http.StatusOK)
+			got = f.command("home_sleep", `{"target_home_id":"`+f.char.ID+`"}`, http.StatusOK)
 			var sleep home.SleepResult
 			if err := json.Unmarshal(got["result"], &sleep); err != nil {
 				t.Fatal(err)

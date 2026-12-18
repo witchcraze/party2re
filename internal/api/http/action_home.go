@@ -37,6 +37,11 @@ type homePhraseForgetRequest struct {
 	PhraseID string `json:"phrase_id"`
 }
 
+type houseBuildResult struct {
+	*home.TownHouse
+	commandEcho
+}
+
 type homeNoticeAckRequest struct {
 	NoticeIDs []string `json:"notice_ids"`
 }
@@ -86,7 +91,7 @@ func WithHome(service HomeService) Option {
 		if service == nil {
 			withEchoCommand[sleepRequest, homeSleepResponse]("home_sleep", nil, nil)(h)
 			withActionCommand[struct{}]("home_wake", nil, nil)(h)
-			withActionCommand[houseBuildRequest]("house_build", nil, nil)(h)
+			withEchoCommand[houseBuildRequest, houseBuildResult]("house_build", nil, nil)(h)
 			withEchoCommand[homeColorRequest, HomeColorResult]("home_color", nil, nil)(h)
 			withEchoCommand[homeItemUseRequest, homeItemUseResponse]("home_item_use", nil, nil)(h)
 			withEchoCommand[homePhraseTeachRequest, homePhraseTaught]("home_phrase_teach", nil, nil)(h)
@@ -111,8 +116,13 @@ func WithHome(service HomeService) Option {
 			}
 			return newWakeResponse(value), nil
 		}, homeActionRejection)(h)
-		withActionCommand("house_build", func(ctx context.Context, actor string, p houseBuildRequest) (any, error) {
-			return service.BuildHouse(ctx, actor, p.TownID, p.HouseStyle)
+		withEchoCommand("house_build", func(ctx context.Context, actor string, p houseBuildRequest) (houseBuildResult, error) {
+			built, err := service.BuildHouse(ctx, actor, p.TownID, p.HouseStyle)
+			if err != nil {
+				return houseBuildResult{}, err
+			}
+			return houseBuildResult{built, commandEcho{target: p.HouseStyle,
+				reply: built.OwnerName + " の家を建てました！家の所有期間は " + leaseEnd(built.ExpiresAt) + " までです"}}, nil
 		}, homeActionRejection)(h)
 		// Legacy rows are written after the action, in the colour it just set (lib/home.cgi:205–206).
 		withEchoCommand("home_color", func(ctx context.Context, actor string, p homeColorRequest) (HomeColorResult, error) {
@@ -136,7 +146,6 @@ func WithHome(service HomeService) Option {
 			}
 			return homePhraseTaught{taught.CompanionPhrase, commandEcho{target: taught.Phrase, speaker: taught.Resident, reply: taught.Phrase}}, nil
 		}, homeActionRejection)(h)
-		// Legacy names no speaker for the forget reply (lib/home.cgi:482–494).
 		withEchoCommand("home_phrase_forget", func(ctx context.Context, actor string, p homePhraseForgetRequest) (HomeForgetResult, error) {
 			forgotten, err := service.ForgetCompanionPhrase(ctx, p.PhraseID, actor)
 			if err != nil {

@@ -43,7 +43,7 @@ func (d districtHomes) ListTownHouses(_ context.Context, townID string) ([]home.
 
 func (d districtHomes) BuildHouse(_ context.Context, actor, townID, style string) (*home.TownHouse, error) {
 	d.s.mutations++
-	return &home.TownHouse{CharacterID: actor, TownID: townID, HouseStyle: style}, nil
+	return &home.TownHouse{CharacterID: actor, OwnerName: "Hero", TownID: townID, HouseStyle: style, ExpiresAt: time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC)}, nil
 }
 
 func (s *storeSceneService) GetTownStores(_ context.Context, townID string) ([]store.Store, error) {
@@ -226,10 +226,19 @@ func TestHouseBuildIsBoundToTheObservedTown(t *testing.T) {
 		{`{"action":"house_build","params":{"town_id":"town2","house_style":"005"}}`, false},
 	} {
 		service := newStoreSceneService()
-		_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"})
+		log := &fakePlaceLog{}
+		_, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"}, WithPlaceLog(log))
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
 		if (status == 200) != tc.ok || (service.mutations == 1) != tc.ok {
 			t.Fatalf("%s: %d %s (mutations %d)", tc.body, status, raw, service.mutations)
+		}
+		if !tc.ok {
+			continue
+		}
+		assertEcho(t, log, status, raw, echoCase{action: "house_build", actor: "＠たてる>001", reply: "Hero の家を建てました！家の所有期間は 1月1日1時 までです"})
+		// A town has no facility NPC, so legacy's default name speaks.
+		if log.rows[0].Name != "＠" || log.places[0].ID != "town1" {
+			t.Fatalf("speaker %q at %+v", log.rows[0].Name, log.places[0])
 		}
 	}
 }

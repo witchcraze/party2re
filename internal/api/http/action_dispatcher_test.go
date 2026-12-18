@@ -632,6 +632,9 @@ func TestActionGatewayNoInputAndRecoveryExceptions(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				if action == "home_sleep" {
+					params = `,"params":{"target_home_id":"hero"}`
+				}
 				if action == "rescue_request" {
 					params = `,"params":{"reason":"stuck"}`
 					if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {

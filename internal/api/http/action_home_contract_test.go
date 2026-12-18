@@ -25,7 +25,7 @@ func TestHomeGatewayInvalidParamsAndOwnership(t *testing.T) {
 	for _, action := range []string{"home_sleep", "home_wake"} {
 		params := []string{`null`, `[]`, `1`, `"home"`, `{"character_id":"other"}`, `{"player_id":"other"}`, `{"unknown":1}`}
 		if action == "home_sleep" {
-			params = append(params, `{"target_home_id":1}`, `{"target_home_id":true}`, `{"target_home_id":[]}`)
+			params = append(params, `{}`, `{"target_home_id":1}`, `{"target_home_id":true}`, `{"target_home_id":[]}`)
 		} else {
 			params = append(params, `{"target_home_id":"other"}`)
 		}

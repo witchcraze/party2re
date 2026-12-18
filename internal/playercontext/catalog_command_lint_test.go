@@ -92,7 +92,7 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"chapel_pray", "blessing", "string", true},
 		{"exile_approve", "target_name", "string", true},
 		{"exile_oppose", "target_name", "string", true},
-		{"home_sleep", "target_home_id", "string", false},
+		{"home_sleep", "target_home_id", "string", true},
 		{"home_wake", "", "", false},
 		{"home_color", "color", "string", true},
 		{"home_phrase_teach", "phrase", "string", true},

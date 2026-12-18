@@ -179,7 +179,7 @@ func TestHomeSleepIsBoundToTheObservedHome(t *testing.T) {
 		t.Fatalf("status: %d", status)
 	}
 	action := observed.AvailableActions[slices.IndexFunc(observed.AvailableActions, func(a ContextAction) bool { return a.Action == "home_sleep" })]
-	if action.ParamsTemplate["target_home_id"] != "hero" || len(action.RequiredParams) != 0 {
+	if action.ParamsTemplate["target_home_id"] != "hero" || !slices.Equal(action.RequiredParams, []string{"target_home_id"}) {
 		t.Fatalf("full Home contract: %+v", action)
 	}
 	for _, selection := range []playercontext.Selection{{Destination: "home"}, {Destination: "town"}} {

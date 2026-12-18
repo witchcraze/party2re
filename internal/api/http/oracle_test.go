@@ -109,16 +109,18 @@ func TestOracleTownListOmitsTheBlackMarket(t *testing.T) {
 }
 
 func TestOraclePurchaseReplies(t *testing.T) {
-	for _, tc := range []struct{ action, params, deliveredTo, want string }{
-		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "ネコミミメイドだな。ほい、どうぞ"},
-		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "ネコミミメイドは勇者の預かり所に送っておいたよん"},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "勇者の家の壁紙を goods に、張り替えておいたよん"},
+	for _, tc := range []struct{ action, params, deliveredTo, actor, want string }{
+		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだな。ほい、どうぞ"},
+		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "＠かう>ネコミミメイド", "ネコミミメイドは勇者の預かり所に送っておいたよん"},
+		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "＠かべがみ>goods", "勇者の家の壁紙を goods に、張り替えておいたよん"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			f := newOracleFixture(t)
 			f.deliveredTo = tc.deliveredTo
-			_, router := f.router(t, "oracle")
+			log := &fakePlaceLog{}
+			_, router := f.router(t, "oracle", WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+			assertEcho(t, log, status, raw, echoCase{action: tc.action, actor: tc.actor, reply: tc.want})
 			got := tavernResult[struct{ Message string }](t, raw)
 			if status != 200 || got.Message != tc.want {
 				t.Fatalf("%s: %d %q", tc.action, status, got.Message)

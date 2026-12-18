@@ -77,11 +77,12 @@ var guildMarks = func() []string {
 	return marks
 }()
 
-// guildWallpapers lists the ＠かべがみ catalog cheapest first, as legacy sorts it.
+// guildWallpapers lists the ＠かべがみ catalog cheapest first by the base names the
+// command takes, as legacy does (join_guild.cgi:103–106).
 var guildWallpapers = func() []GuildWallpaper {
 	out := make([]GuildWallpaper, 0, len(guild.WallpaperPrices))
 	for name, price := range guild.WallpaperPrices {
-		out = append(out, GuildWallpaper{Wallpaper: name, Price: price})
+		out = append(out, GuildWallpaper{Wallpaper: strings.TrimSuffix(name, ".gif"), Price: price})
 	}
 	slices.SortFunc(out, func(a, b GuildWallpaper) int {
 		return cmp.Or(cmp.Compare(a.Price, b.Price), strings.Compare(a.Wallpaper, b.Wallpaper))

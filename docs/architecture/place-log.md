@@ -11,7 +11,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - **Storage**
   - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and the observed owner's ID (a store's lasting store ID) for all reads and writes, including visitors.
-  - Each place has one Valkey Master list ([keyspace](valkey-keyspace.md)), atomically prepended and trimmed to the configured cap with idle TTL refreshed on every append ([settings](../development/environment-variables.md)). Private rows count toward the cap.
+  - The [keyspace](valkey-keyspace.md) owns the list's shape, cap and expiry; one atomic append applies both. Private rows count toward the cap.
 - **Accepted departure: durability**
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**
@@ -58,7 +58,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - `presence_refresh` stands in for the legacy page reload; GET never refreshes.
 - **Leave & observation**
   - Successful `scene_enter`, `scene_back`, place-changing `scene_select` and logout remove the actor. Account deletion, inactivity expiry and bans remove visitors after commit. Failed removals are logged and entries expire.
-  - Scenes with a place log expose `scene.members` (facility NPCs or observed home residents first, then characters in arrival order, without character IDs); store failure fails observation.
+  - Scenes with a place log expose `scene.members` (facility NPCs, observed home residents or placed Store interiors first, then characters in arrival order, without character IDs); store failure fails observation.
 
 ### Casino rooms
 
@@ -72,7 +72,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 
 A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
 
-- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Comments and whispers check admission first, append the log row, and then renew the room under the [room activity contract](../design/adventure.md#room-activity-contract); a failed append leaves the idle deadline unchanged, a committed append whose renewal or acknowledgement fails finishes with a bounded outcome after one retry so callers need not blindly resubmit, and screenshots never renew.
+- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Speech checks admission first, appends the log row, and then renews the room under the [room activity contract](../design/adventure.md#room-activity-contract); a failed append leaves the idle deadline unchanged, a committed append whose renewal or acknowledgement fails finishes with a bounded outcome after one retry so callers need not blindly resubmit.
 - **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file, merging any recovered pre-start GvG kicks that finished without a waiting-room echo in waiting-room order before the first `かいし`. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms
