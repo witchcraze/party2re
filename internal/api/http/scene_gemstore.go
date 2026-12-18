@@ -39,12 +39,12 @@ func ownedGemBox(box gemstore.GemBox) (OwnedGemBox, error) {
 	if err != nil {
 		return OwnedGemBox{}, err
 	}
-	view := OwnedGemBox{Capacity: box.Capacity, Items: make([]OwnedGem, 0, len(box.Items))}
+	gems := make([]OwnedGem, 0, len(box.Items))
 	for _, inst := range box.Items {
 		gem, _ := catalog.FindGemByID(inst.DefinitionID)
-		view.Items = append(view.Items, OwnedGem{ID: inst.ID, DefinitionID: inst.DefinitionID, Name: cmp.Or(gem.Name, inst.DefinitionID)})
+		gems = append(gems, OwnedGem{ID: inst.ID, DefinitionID: inst.DefinitionID, Name: cmp.Or(gem.Name, inst.DefinitionID)})
 	}
-	return view, nil
+	return OwnedGemBox{Capacity: box.Capacity, Items: gems}, nil
 }
 
 func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result) (any, error) {

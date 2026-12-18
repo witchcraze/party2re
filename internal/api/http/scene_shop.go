@@ -107,16 +107,16 @@ func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (an
 	if end < len(products) {
 		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
 	}
-	data := ShopCatalogSceneData{ShopSceneInfo: info, Items: []ShopProduct{}, BatchItems: []ShopProduct{}, Page: page}
+	single, batch := []ShopProduct{}, []ShopProduct{}
 	for _, p := range products[start:end] {
 		if p.Purchasable {
-			data.Items = append(data.Items, p)
+			single = append(single, p)
 		}
 		if p.BatchPurchasable {
-			data.BatchItems = append(data.BatchItems, p)
+			batch = append(batch, p)
 		}
 	}
-	return data, nil
+	return ShopCatalogSceneData{ShopSceneInfo: info, Items: single, BatchItems: batch, Page: page}, nil
 }
 
 // shopSaleOffer offers ＠うる only for the observed sale candidate.
