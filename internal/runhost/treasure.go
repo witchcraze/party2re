@@ -268,12 +268,13 @@ func (r *State) ReconcileCombat(state corebattle.LifetimeState, frame corebattle
 	next.Actors = actors
 	r.Battle = next
 
+	// Keep request-fallen enemies until PruneFallenNPCs so RecordNPCResponse rotates the original head (_npc_action.cgi:150).
 	enemies := make([]string, 0, len(frame.EnemyIDs))
 	for _, id := range frame.EnemyIDs {
 		if _, isBox := boxIndex[id]; isBox {
 			continue
 		}
-		if a := r.Actor(id); a != nil && a.HP > 0 {
+		if r.Actor(id) != nil {
 			enemies = append(enemies, id)
 		}
 	}
