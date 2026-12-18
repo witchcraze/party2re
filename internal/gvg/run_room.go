@@ -4,23 +4,15 @@ import (
 	"context"
 	"encoding/json"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // matchRoom is the GvG room library (vs_guild.cgi) the run host consults
 // inside its command transaction.
-type matchRoom struct{ s *RunService }
-
-// Prepare drops the season and mode the vs_guild lobby never sets.
-func (matchRoom) Prepare(a *runhost.Admission) error {
-	a.Season, a.Mode = "", ""
-	return nil
+type matchRoom struct {
+	runhost.TeamRoom[Run]
+	s *RunService
 }
-
-// AdmitMember is a no-op: members passed the join checks in the lobby and
-// the first かいし checks none again.
-func (matchRoom) AdmitMember(context.Context, *Run, string) error { return nil }
 
 // Open adopts the lobby facts frozen in the admission: target wins, pool,
 // guild colors and guild.cgi. Then it runs the leader's first かいし. Unlike
@@ -43,69 +35,25 @@ func (room matchRoom) Open(ctx context.Context, r *Run) (func(context.Context) e
 	return nil, room.s.OpenTeamMatch(ctx, &r.State)
 }
 
-func (matchRoom) Actions() []string { return []string{"start"} }
-
+// Act is a later かいし; each round won short of the target earns the
+// winning guild RoundWinGP.
 func (room matchRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (runhost.Effects, error) {
-	fx, err := room.s.kaishi(ctx, r, cmd.ActorID)
-	fx.NPCComment = true
-	return fx, err
+	return room.s.TeamKaishi(ctx, &r.State, cmd.ActorID, runhost.TeamMatch{
+		Paid: r.Paid, Wins: r.Wins, TargetWins: r.TargetWins,
+		Finished: ErrMatchFinished, Undecided: ErrNotDecided,
+		RoundLimit: func(round int) error { return RoundLimitError{Round: round} },
+		Name:       func(color string) string { return r.Guilds[color].Name },
+		RoundWin: func(color string) runhost.Effects {
+			return room.s.award(map[string]int{r.Guilds[color].ID: RoundWinGP}, "")
+		},
+		MatchWin: func(color string) runhost.Effects { return room.s.giveBet(r, color) },
+	})
 }
 
 // Exit is nigeru's GvG part. The pool stays: only a lobby departure before
 // round 1 subtracts from it (_battle.cgi:1236–1239).
 func (room matchRoom) Exit(r *Run, actor string) (runhost.Earnings, int, error) {
 	return r.DefaultExit(actor, room.s.cfg.RNG)
-}
-
-func (matchRoom) Conditional(*Run) bool { return false }
-
-// Choices is add_battle_action's かいし (vs_guild.cgi:31–39): しらべる stays in
-// the round-0 lobby, and a fallen member may still call かいし (_battle.cgi:654–662).
-func (matchRoom) Choices(*Run, string) []runhost.Choice {
-	return []runhost.Choice{{Action: "start", Source: runhost.KaishiLabel, Fallen: true}}
-}
-
-// Responds is false: vs_guild disables npc_turn (vs_guild.cgi:238).
-func (matchRoom) Responds(*Run) bool { return false }
-
-// Combat sets legacy $win, which every GvG room has.
-func (matchRoom) Combat(context.Context, *Run, string, *corebattle.EquipmentResetContext, bool) (runhost.RoomCombat, error) {
-	return runhost.RoomCombat{Win: true}, nil
-}
-
-// kaishi is a later かいし (vs_guild.cgi:60–152). Its checks run in legacy
-// order; a fallen member may call it (_battle.cgi:659–662).
-func (s *RunService) kaishi(ctx context.Context, r *Run, actor string) (runhost.Effects, error) {
-	if r.Paid {
-		return runhost.Effects{}, ErrMatchFinished
-	}
-	// Checked before the tally, so round 11 is played but never counted.
-	if r.Round > 10 {
-		return runhost.Effects{}, RoundLimitError{Round: r.Round}
-	}
-	var effects runhost.Effects
-	result := &runhost.RoundResult{Round: r.Round}
-	alive := r.LivingTeams()
-	switch len(alive) {
-	case 0:
-		result.Draw = true
-	case 1:
-		color := alive[0]
-		r.Wins[color]++
-		if r.Wins[color] >= r.TargetWins {
-			return s.giveBet(r, color), nil
-		}
-		result.Tally = runhost.Tally(r.Wins, func(color string) string { return r.Guilds[color].Name })
-		effects = s.award(map[string]int{r.Guilds[color].ID: RoundWinGP}, "")
-	default:
-		return runhost.Effects{}, ErrNotDecided
-	}
-	if err := s.StartTeamRound(ctx, &r.State, actor); err != nil {
-		return runhost.Effects{}, err
-	}
-	result.Started = r.Round
-	effects.Round = result
-	return effects, nil
 }
 
 // giveBet adds the whole pool, which can be negative, to the winning guild,

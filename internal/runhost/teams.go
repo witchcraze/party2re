@@ -17,9 +17,9 @@ func (r *State) InRoom() []corebattle.LifetimeActor {
 	return slices.DeleteFunc(slices.Clone(r.Battle.Actors), func(a corebattle.LifetimeActor) bool { return a.Banished || a.RosterDetached })
 }
 
-// LivingTeams lists, in room order, the colors with a living member in the
+// livingTeams lists, in room order, the colors with a living member in the
 // room: the survivors a team room's later かいし judges.
-func (r *State) LivingTeams() []string {
+func (r *State) livingTeams() []string {
 	var colors []string
 	for _, a := range r.InRoom() {
 		if a.HP > 0 && !slices.Contains(colors, a.TeamID) {
@@ -29,16 +29,69 @@ func (r *State) LivingTeams() []string {
 	return colors
 }
 
-// StartTeamRound is a team room's round start at かいし (vs_player.cgi:165–182,
-// vs_guild.cgi:135–152): reset every status, clear the field, group the room
-// by color in a random color order and restore HP but not MP. The waits it
-// gives other members only drive their countdown display, never the action gate.
-func (s *Service[R, P]) StartTeamRound(ctx context.Context, r *State, actor string) error {
+// TeamMatch is a team room's match state and the mode's own rules for a later
+// かいし. Wins is updated in place; the errors stay mode-owned.
+type TeamMatch struct {
+	Paid       bool
+	Wins       map[string]int
+	TargetWins int
+	// Finished and Undecided are the mode's errors for a paid match and for
+	// more than one standing team; RoundLimit is its error past round 10.
+	Finished, Undecided error
+	RoundLimit          func(round int) error
+	// Name labels a color in the tally.
+	Name func(color string) string
+	// RoundWin is a won round's effect short of the target; nil for none.
+	RoundWin func(color string) Effects
+	// MatchWin pays the match to the color that reached the target.
+	MatchWin func(color string) Effects
+}
+
+// TeamKaishi is a team room's later かいし (vs_player.cgi:94–183,
+// vs_guild.cgi:60–152); it sets NPCComment ($npc_com) as both rooms do. Its
+// checks run in legacy order; a fallen member may call it (_battle.cgi:659–662).
+func (s *Service[R, P]) TeamKaishi(ctx context.Context, r *State, actor string, m TeamMatch) (Effects, error) {
+	fx, err := s.teamKaishi(ctx, r, actor, m)
+	fx.NPCComment = true
+	return fx, err
+}
+
+func (s *Service[R, P]) teamKaishi(ctx context.Context, r *State, actor string, m TeamMatch) (Effects, error) {
+	if m.Paid {
+		return Effects{}, m.Finished
+	}
+	// Checked before the tally, so round 11 is played but never counted.
+	if r.Round > 10 {
+		return Effects{}, m.RoundLimit(r.Round)
+	}
+	var fx Effects
+	result := &RoundResult{Round: r.Round}
+	switch alive := r.livingTeams(); len(alive) {
+	case 0:
+		result.Draw = true
+	case 1:
+		color := alive[0]
+		m.Wins[color]++
+		if m.Wins[color] >= m.TargetWins {
+			return m.MatchWin(color), nil
+		}
+		result.Tally = Tally(m.Wins, m.Name)
+		if m.RoundWin != nil {
+			fx = m.RoundWin(color)
+		}
+	default:
+		return Effects{}, m.Undecided
+	}
 	requester, err := s.cfg.Characters.FindByID(ctx, actor)
 	if err != nil {
-		return err
+		return Effects{}, err
 	}
-	return s.startTeamRound(r, requester)
+	if err := s.startTeamRound(r, requester); err != nil {
+		return Effects{}, err
+	}
+	result.Started = r.Round
+	fx.Round = result
+	return fx, nil
 }
 
 // OpenTeamMatch is the leader's first かいし, run when the round-0 lobby is
@@ -58,6 +111,10 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 	return nil
 }
 
+// startTeamRound is a team room's round start at かいし (vs_player.cgi:165–182,
+// vs_guild.cgi:135–152): reset every status, clear the field, group the room
+// by color in a random color order and restore HP but not MP. The waits it
+// gives other members only drive their countdown display, never the action gate.
 func (s *Service[R, P]) startTeamRound(r *State, requester corecharacter.Character) error {
 	reset, err := r.ResetContext(requester.ID, &requester.Level)
 	if err != nil {
@@ -91,4 +148,37 @@ func shuffleTeams(r *State, intn func(int) int) {
 	}
 	slices.SortStableFunc(r.Battle.Actors, func(a, b corebattle.LifetimeActor) int { return rank[a.TeamID] - rank[b.TeamID] })
 	slices.SortStableFunc(r.Roster, func(a, b string) int { return rank[r.Actor(a).TeamID] - rank[r.Actor(b).TeamID] })
+}
+
+// TeamRoom holds the room hooks vs_player and vs_guild share. A team mode
+// embeds it and supplies Open, Act and Exit.
+type TeamRoom[R any] struct{}
+
+// Prepare drops the season and mode a team lobby never sets.
+func (TeamRoom[R]) Prepare(a *Admission) error {
+	a.Season, a.Mode = "", ""
+	return nil
+}
+
+// AdmitMember is a no-op: members passed the join checks in the lobby and
+// the first かいし checks none again.
+func (TeamRoom[R]) AdmitMember(context.Context, *R, string) error { return nil }
+
+func (TeamRoom[R]) Actions() []string { return []string{"start"} }
+
+func (TeamRoom[R]) Conditional(*R) bool { return false }
+
+// Choices is add_battle_action's かいし, offered in every round
+// (vs_player.cgi:40–41, vs_guild.cgi:31–39): the round-0 entries stay in the
+// lobby, and a fallen member may still call かいし (_battle.cgi:654–662).
+func (TeamRoom[R]) Choices(*R, string) []Choice {
+	return []Choice{{Action: "start", Source: KaishiLabel, Fallen: true}}
+}
+
+// Responds is false: team rooms disable npc_turn (vs_player.cgi:219, vs_guild.cgi:238).
+func (TeamRoom[R]) Responds(*R) bool { return false }
+
+// Combat sets legacy $win, which every team room has.
+func (TeamRoom[R]) Combat(context.Context, *R, string, *corebattle.EquipmentResetContext, bool) (RoomCombat, error) {
+	return RoomCombat{Win: true}, nil
 }
