@@ -72,6 +72,7 @@ type Service struct {
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
+	onRecoveredKick    func(context.Context, RecoveredKick)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
 	sweepAfter         atomic.Pointer[OverdueCursor]
@@ -98,6 +99,12 @@ func (s *Service) SetActionWait(writer ActionWaitWriter) {
 // a waiting-room leave that left members in the room.
 func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
 	s.onRecoveredLeave = hook
+}
+
+// SetRecoveredKickHook registers a callback invoked once when recovery publishes
+// a waiting-room kick outside the leader's own KickMember retry.
+func (s *Service) SetRecoveredKickHook(hook func(context.Context, RecoveredKick)) {
+	s.onRecoveredKick = hook
 }
 
 func NewService(

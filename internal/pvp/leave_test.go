@@ -581,3 +581,196 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		}
 	})
 }
+
+func TestPvPKickRecoveryReporting(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	newHarness := func(initial time.Time) (*pvp.Service, *failingRoomRepo, *recordingActionWait, *time.Time, *[]pvp.RecoveredKick) {
+		now := initial
+		charRepo := newMockCharRepo()
+		rooms := &failingRoomRepo{RoomRepository: newMemoryRoomRepository()}
+		waits := &recordingActionWait{}
+		svc, err := pvp.NewService(
+			rooms, charRepo,
+			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
+			pvp.WithTimerService(stubTimerService{}),
+			pvp.WithClock(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.SetActionWait(waits)
+		var recovered []pvp.RecoveredKick
+		svc.SetRecoveredKickHook(func(_ context.Context, kicked pvp.RecoveredKick) {
+			recovered = append(recovered, kicked)
+		})
+		for id, pair := range map[string][2]string{
+			"c1": {"Alice", "#FF3333"},
+			"c2": {"Bob", "#33CCFF"},
+			"c3": {"Carol", "#33FF33"},
+		} {
+			c := createTestCharacter(id, pair[0], 500)
+			c.Color = pair[1]
+			charRepo.add(c)
+		}
+		return svc, rooms, waits, &now, &recovered
+	}
+
+	t.Run("own retry after wait failure returns KickResult once without invoking hook", func(t *testing.T) {
+		start := time.Unix(1_700_000_000, 0).UTC()
+		svc, _, waits, _, recovered := newHarness(start)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+
+		waits.err = errors.New("wait store down")
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+		waits.err = nil
+
+		res, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2")
+		if err != nil || res != (pvp.KickResult{RoomName: "Arena", LeaderName: "Alice", TargetName: "Bob"}) {
+			t.Fatalf("own retry = %+v, %v", res, err)
+		}
+		if len(*recovered) != 0 {
+			t.Fatalf("own retry must not invoke recovered kick hook: %+v", *recovered)
+		}
+		if res2, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); !errors.Is(err, pvp.ErrCharacterNotInRoom) || res2 != (pvp.KickResult{}) || len(*recovered) != 0 {
+			t.Fatalf("second retry = %+v, %v, recovered=%+v", res2, err, *recovered)
+		}
+	})
+
+	t.Run("RecoverCharacterDeparture invokes hook once with leader color and names", func(t *testing.T) {
+		start := time.Unix(1_700_000_000, 0).UTC()
+		svc, _, waits, _, recovered := newHarness(start)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+
+		waits.err = errors.New("wait store down")
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+		waits.err = nil
+
+		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
+			t.Fatalf("RecoverCharacterDeparture: %v", err)
+		}
+		want := []pvp.RecoveredKick{{
+			RoomID:      room.Room.ID,
+			RoomName:    "Arena",
+			LeaderID:    "c1",
+			LeaderName:  "Alice",
+			LeaderColor: "#FF3333",
+			TargetID:    "c2",
+			TargetName:  "Bob",
+			OccurredAt:  start,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); !errors.Is(err, pvp.ErrCharacterNotInRoom) || len(*recovered) != 1 {
+			t.Fatalf("leader retry after recovery = %v, recovered=%+v", err, *recovered)
+		}
+	})
+
+	t.Run("another room command recovery invokes hook once", func(t *testing.T) {
+		start := time.Unix(1_700_000_000, 0).UTC()
+		svc, rooms, _, _, recovered := newHarness(start)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
+
+		rooms.failSaveRoom = true
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember SaveRoom failure")
+		}
+		rooms.failSaveRoom = false
+
+		if _, err := svc.SelectTeam(ctx, "c3", room.Room.ID, pvp.ColorRed); err != nil {
+			t.Fatalf("SelectTeam: %v", err)
+		}
+		want := []pvp.RecoveredKick{{
+			RoomID:      room.Room.ID,
+			RoomName:    "Arena",
+			LeaderID:    "c1",
+			LeaderName:  "Alice",
+			LeaderColor: "#FF3333",
+			TargetID:    "c2",
+			TargetName:  "Bob",
+			OccurredAt:  start,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); !errors.Is(err, pvp.ErrCharacterNotInRoom) || len(*recovered) != 1 {
+			t.Fatalf("leader retry after SelectTeam = %v, recovered=%+v", err, *recovered)
+		}
+	})
+
+	t.Run("kicking a different target recovers prior pending kick via hook", func(t *testing.T) {
+		start := time.Unix(1_700_000_000, 0).UTC()
+		svc, _, waits, _, recovered := newHarness(start)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+		_, _ = svc.JoinRoom(ctx, "c3", room.Room.ID, "")
+
+		waits.err = errors.New("wait store down")
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+		waits.err = nil
+
+		res, err := svc.KickMember(ctx, room.Room.ID, "c1", "c3")
+		if err != nil || res.TargetName != "Carol" {
+			t.Fatalf("KickMember(c3) = %+v, %v", res, err)
+		}
+		if len(*recovered) != 1 || (*recovered)[0].TargetID != "c2" {
+			t.Fatalf("recovered = %+v, want single recovered kick for c2", *recovered)
+		}
+	})
+
+	t.Run("timed-out pending kick does not invoke hook", func(t *testing.T) {
+		start := time.Unix(1_700_000_000, 0).UTC()
+		svc, _, waits, now, recovered := newHarness(start)
+		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
+		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
+
+		waits.err = errors.New("wait store down")
+		if _, err := svc.KickMember(ctx, room.Room.ID, "c1", "c2"); err == nil {
+			t.Fatal("expected KickMember wait failure")
+		}
+		waits.err = nil
+
+		*now = start.Add(pvp.InactivityTimeout + time.Second)
+		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
+			t.Fatalf("RecoverCharacterDeparture after timeout: %v", err)
+		}
+		if len(*recovered) != 0 {
+			t.Fatalf("timed-out kick must not invoke hook: %+v", *recovered)
+		}
+	})
+
+	t.Run("Transition JSON round-trip preserves Kick", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		orig := pvp.Transition{
+			Version: 2,
+			Kind:    "kick",
+			ActorID: "c1",
+			Kick: &pvp.RecoveredKick{
+				RoomID: "r1", RoomName: "Arena", LeaderID: "c1", LeaderName: "Alice", LeaderColor: "#FF3333", TargetID: "c2", TargetName: "Bob", OccurredAt: now,
+			},
+		}
+		raw, err := json.Marshal(orig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded pvp.Transition
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		if decoded.Kick == nil || *decoded.Kick != *orig.Kick {
+			t.Fatalf("decoded Kick = %+v, want %+v", decoded.Kick, orig.Kick)
+		}
+	})
+}
