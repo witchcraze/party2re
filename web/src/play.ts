@@ -513,7 +513,7 @@ function renderScene(scene: Context["scene"]): void {
   const dialogue = byId("scene-dialogue");
   dialogue.replaceChildren();
   if (scene.dialogue) {
-    if (scene.speaker) dialogue.append(playerText(scene.speaker.name), "：");
+    if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(language, "mark.colon"));
     dialogue.append(playerText(scene.dialogue));
   }
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
@@ -524,6 +524,7 @@ function renderScene(scene: Context["scene"]): void {
     const controls = context!.available_actions.filter((a) => !view.bound?.includes(a.action)).map(control);
     byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
   }
+  byId("scene-details").replaceChildren(...(view.details?.(scene, language) ?? []));
   const roster = view.roster?.(scene, language);
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
   const foes = byId("foes");

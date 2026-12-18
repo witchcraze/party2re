@@ -38,6 +38,16 @@ type sealTamer struct{}
 
 func (sealTamer) TameMonster(context.Context, string, string, string) error { return nil }
 
+// defeatRecorder keeps the monster book records of a room's defeats.
+type defeatRecorder struct {
+	records []battle.DefeatedMonsterRecord
+}
+
+func (d *defeatRecorder) RecordMonsterDefeat(_ context.Context, _ string, record battle.DefeatedMonsterRecord) error {
+	d.records = append(d.records, record)
+	return nil
+}
+
 func (sealPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
 
 // sealUnsealClock is a fixed unseal timestamp.
@@ -169,6 +179,7 @@ type sealFixture struct {
 	owned    map[string]bool
 	banquet  atomic.Int32
 	news     atomic.Int32
+	defeats  defeatRecorder
 	stage    boss.BossStage
 	cfg      boss.RunConfig
 	svc      *boss.RunService
@@ -230,6 +241,7 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	}
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(f.invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
 	adapter.SetMonsterTamer(sealTamer{})
+	adapter.SetMonsterDefeatRecorder(&f.defeats)
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
 	f.cfg = boss.RunConfig{
@@ -518,6 +530,18 @@ func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
 	}
 	if err := f.svc.AdmitSpectator(ctx, runID, ""); !errors.Is(err, runhost.ErrNotFound) {
 		t.Fatalf("admission to a disposed room: %v", err)
+	}
+}
+
+// _add_monster_book.cgi prints 封印戦 for every king stage, never the room's name.
+func TestSealingRoomCaptureHabitat(t *testing.T) {
+	f := newSealFixture(t, fixedRNG{v: .004}) // wins the 1/200 capture roll; 0 would never hit
+	runID := f.open(t)
+	hero := f.hero(t)
+	f.join(t, hero, runID)
+	f.defeat(t, hero, runID, f.room(t).Enemies[0])
+	if len(f.defeats.records) != 1 || f.defeats.records[0].Habitat != "封印戦" {
+		t.Fatalf("monster book records = %+v", f.defeats.records)
 	}
 }
 

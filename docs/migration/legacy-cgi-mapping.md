@@ -31,7 +31,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `delete.cgi` | キャラクター/アカウント削除 | `internal/player/`<br/>`internal/character/` | [design/player-and-character.md](../design/player-and-character.md)<br/>[design/player-deletion.md](../design/player-deletion.md)<br/>[api/paths/player.json](../api/paths/player.json) | |
 | `rescue.cgi` | 救済・スタック復帰 | `internal/rescue/` | [Rescue契約](../design/rescue-and-helper.md#emergency-rescue) | |
 | `admin.cgi`, `maintenance.cgi` | 管理者操作・メンテナンス制御 | `internal/maintenance/`<br/>`internal/player/` | [design/admin.md](../design/admin.md)<br/>[api/paths/admin.json](../api/paths/admin.json)<br/>[api/paths/system.json](../api/paths/system.json) | |
-| `link.cgi` | 外部リンク・コミュニティ | Client Presentation | — | 静的ナビゲーション・ワンクッション画面 |
+| `link.cgi` | プロフィール内URLの確認ページ | Client Presentation | — | 呼び出し元は `lib/profile.cgi` のみ。リンク集ではない |
 
 ### CL-02: Living, Housing & Towns
 
@@ -133,7 +133,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `lib/casino_highlow.cgi` | ハイローゲーム | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_indian.cgi` | インディアンポーカー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_doppel.cgi` | ドッペルゲンガー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
-| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi`, `view_monster.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | |
+| `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | `view_monster.cgi` は管理者用のステージ敵一覧で、図鑑ではない |
 | `news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | |
 | `ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | |
 | `replay.cgi`, `party.cgi`, `lib/system.cgi` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/` | [design/replay.md](../design/replay.md) | |

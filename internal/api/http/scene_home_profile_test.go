@@ -27,9 +27,9 @@ func homeProfileRouter(t *testing.T) (*homeSceneFixture, *gatewayNavigationStore
 
 func TestHomeProfileObservesTheOwnerAndOnlyTheOwnerEdits(t *testing.T) {
 	for _, tc := range []struct {
-		name, owner string
-		editable    bool
-	}{{"owner", "hero", true}, {"visitor", "other", false}} {
+		name, owner, ownerName string
+		editable               bool
+	}{{"owner", "hero", "Hero", true}, {"visitor", "other", "Other", false}} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, store, act, get := homeProfileRouter(t)
 			if tc.owner != "hero" {
@@ -42,7 +42,7 @@ func TestHomeProfileObservesTheOwnerAndOnlyTheOwnerEdits(t *testing.T) {
 			f.profileReads = nil
 			status, response := get()
 			data := decodeSceneData[HomeProfileSceneData](t, response)
-			if status != 200 || data.OwnerID != tc.owner || !slices.Contains(f.profileReads, tc.owner) || len(data.Fields) != len(character.ProfileFields) {
+			if status != 200 || data.OwnerID != tc.owner || data.OwnerName != tc.ownerName || !slices.Contains(f.profileReads, tc.owner) || len(data.Fields) != len(character.ProfileFields) {
 				t.Fatalf("%d reads=%v %+v", status, f.profileReads, data)
 			}
 			for i, field := range data.Fields {
@@ -102,7 +102,7 @@ func TestHomeAdventureRecordObservesTheOwnersClears(t *testing.T) {
 	status, response := get()
 	data := decodeSceneData[HomeAdventureRecordSceneData](t, response)
 	want := []HomeAdventureRecordStage{{StageID: "stage-01", StageName: "平原", ClearCount: 3}, {StageID: "stage-26", StageName: "四季", Season: "spring", SeasonalSubID: 1, ClearCount: 2}}
-	if status != 200 || data.OwnerID != "other" || !slices.Equal(data.Stages, want) || data.TotalClears != 5 || store.writes != writes || len(f.profileWrites) != 0 {
+	if status != 200 || data.OwnerID != "other" || data.OwnerName != "Other" || !slices.Equal(data.Stages, want) || data.TotalClears != 5 || store.writes != writes || len(f.profileWrites) != 0 {
 		t.Fatalf("%d %+v", status, data)
 	}
 	if status, raw := act("scene_back", `{}`); status != 200 || store.selection != (playercontext.Selection{Destination: "home", Subject: playercontext.Subject{Kind: "home", ID: "other"}}) {

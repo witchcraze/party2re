@@ -22394,6 +22394,9 @@
           "parent": {
             "const": "home"
           },
+          "owner_name": {
+            "type": "string"
+          },
           "owner_id": {
             "type": "string"
           },
@@ -22409,6 +22412,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "weapons",
           "armors",
@@ -22422,6 +22426,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -22438,6 +22445,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "entries",
           "progress"
@@ -22451,12 +22459,16 @@
           "parent": {
             "const": "home"
           },
+          "owner_name": {
+            "type": "string"
+          },
           "mastery": {
             "$ref": "#/components/schemas/CharacterJobMastery"
           }
         },
         "required": [
           "parent",
+          "owner_name",
           "mastery"
         ]
       },
@@ -22467,6 +22479,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -22497,6 +22512,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "fields"
         ]
@@ -22508,6 +22524,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -22547,6 +22566,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "stages",
           "total_clears"

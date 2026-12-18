@@ -2,6 +2,7 @@ import type { Scene } from "../api/client";
 import type { Language } from "../i18n";
 import { depot } from "./depot";
 import { questBoard } from "./quest";
+import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
 import { run } from "./run";
 import { gearShop } from "./shop";
 
@@ -13,6 +14,8 @@ export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
   controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
+  /** The scene's own facts, below its commands. */
+  details?(scene: S, language: Language): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
   rowDetail?(row: unknown, priceField: string | undefined, language: Language): string | undefined;
   /** Who is here with their HP, in place of the scene's members. */
@@ -52,16 +55,16 @@ const views: SceneViews = {
   "facility/guild": controlsOnly,
   "facility/helper": controlsOnly,
   "facility/home": controlsOnly,
-  "facility/home_adventure_record": controlsOnly,
-  "facility/home_collection": controlsOnly,
+  "facility/home_adventure_record": adventureRecord,
+  "facility/home_collection": collection,
   "facility/home_custom_skill": controlsOnly,
   "facility/home_image": controlsOnly,
   "facility/home_inbox": controlsOnly,
-  "facility/home_job_master": controlsOnly,
-  "facility/home_monster_book": controlsOnly,
+  "facility/home_job_master": jobMaster,
+  "facility/home_monster_book": monsterBook,
   "facility/home_notices": controlsOnly,
   "facility/home_outbox": controlsOnly,
-  "facility/home_profile": controlsOnly,
+  "facility/home_profile": profile,
   "facility/job": controlsOnly,
   "facility/join_guild": controlsOnly,
   "facility/lottery": controlsOnly,
@@ -88,11 +91,11 @@ const views: SceneViews = {
   "subject/*": controlsOnly,
   "subject/casino": controlsOnly,
   "subject/home": controlsOnly,
-  "subject/home_adventure_record": controlsOnly,
-  "subject/home_collection": controlsOnly,
-  "subject/home_job_master": controlsOnly,
-  "subject/home_monster_book": controlsOnly,
-  "subject/home_profile": controlsOnly,
+  "subject/home_adventure_record": adventureRecord,
+  "subject/home_collection": collection,
+  "subject/home_job_master": jobMaster,
+  "subject/home_monster_book": monsterBook,
+  "subject/home_profile": profile,
   "subject/join_guild": controlsOnly,
   "subject/quest": controlsOnly,
   "subject/secretshop": controlsOnly,

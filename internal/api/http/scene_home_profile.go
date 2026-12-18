@@ -48,8 +48,9 @@ type HomeProfileField struct {
 }
 
 type HomeProfileSceneData struct {
-	Parent  string `json:"parent"`
-	OwnerID string `json:"owner_id"`
+	Parent    string `json:"parent"`
+	OwnerID   string `json:"owner_id"`
+	OwnerName string `json:"owner_name"`
 	// Fields lists every legacy profile field in form order, empty ones included.
 	Fields []HomeProfileField `json:"fields"`
 }
@@ -63,8 +64,9 @@ type HomeAdventureRecordStage struct {
 }
 
 type HomeAdventureRecordSceneData struct {
-	Parent  string `json:"parent"`
-	OwnerID string `json:"owner_id"`
+	Parent    string `json:"parent"`
+	OwnerID   string `json:"owner_id"`
+	OwnerName string `json:"owner_name"`
 	// Stages are the cleared stages, as legacy records only clears.
 	Stages      []HomeAdventureRecordStage `json:"stages"`
 	TotalClears int                        `json:"total_clears"`
@@ -76,7 +78,7 @@ func (h *Handler) homeProfileSceneData(ctx context.Context, r playercontext.Resu
 	if err != nil {
 		return nil, err
 	}
-	data := HomeProfileSceneData{Parent: "home", OwnerID: owner, Fields: make([]HomeProfileField, 0, len(character.ProfileFields))}
+	data := HomeProfileSceneData{Parent: "home", OwnerID: owner, OwnerName: view.Character.Name, Fields: make([]HomeProfileField, 0, len(character.ProfileFields))}
 	for _, key := range character.ProfileFields {
 		data.Fields = append(data.Fields, HomeProfileField{Key: key, Label: homeProfileLabels[key], Value: view.Profile.BioData[key]})
 	}
@@ -84,12 +86,15 @@ func (h *Handler) homeProfileSceneData(ctx context.Context, r playercontext.Resu
 }
 
 func (h *Handler) homeAdventureRecordSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	owner := homeOwner(r.Navigation, r.Snapshot.Character.ID)
+	owner, name, err := h.homeRecordOwner(ctx, r)
+	if err != nil {
+		return nil, err
+	}
 	chronicle, err := h.adventures.GetChronicle(ctx, owner)
 	if err != nil {
 		return nil, err
 	}
-	data := HomeAdventureRecordSceneData{Parent: "home", OwnerID: owner, Stages: []HomeAdventureRecordStage{}}
+	data := HomeAdventureRecordSceneData{Parent: "home", OwnerID: owner, OwnerName: name, Stages: []HomeAdventureRecordStage{}}
 	for _, s := range chronicle.Stages {
 		if s.ClearCount > 0 {
 			data.Stages = append(data.Stages, HomeAdventureRecordStage{StageID: s.StageID, StageName: s.StageName, SeasonalSubID: s.SeasonalSubID, Season: s.Season, ClearCount: s.ClearCount})

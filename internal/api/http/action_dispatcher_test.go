@@ -96,7 +96,7 @@ func (f *gatewayFixture) Get(ctx context.Context, id string) (corecharacter.Char
 		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	if id == "other" {
-		return corecharacter.Character{ID: id, PlayerID: "other"}, nil
+		return corecharacter.Character{ID: id, PlayerID: "other", Name: "Other"}, nil
 	}
 	return f.char, nil
 }

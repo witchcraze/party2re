@@ -265,7 +265,8 @@ test.describe("entry notice freshness", () => {
     await page.goto("/");
     await expect(page.locator("#screenshot-feed > li")).toHaveCount(1);
     await page.getByRole("button", { name: "Show more" }).click();
-    await expect(page.locator("#screenshot-feed > li")).toHaveText([/【one】/, /【zero】/]);
+    await expect(page.locator("#screenshot-feed > li")).toHaveText([/\[one\]/, /\[zero\]/]);
+    await expect(page.locator(".screenshot-log li").first()).toContainText("アリス: こんにちは");
     await expect(page.locator("#screenshots-more")).toBeHidden();
   });
 
@@ -285,6 +286,6 @@ test.describe("entry notice freshness", () => {
     await page.getByRole("button", { name: "Log out" }).click();
     await expect(page.locator("#population")).toHaveText("Capacity 12 / 999");
     await expect(page.locator("#population")).not.toHaveClass(/error/);
-    await expect(page.locator("#screenshot-feed > li")).toHaveText([/【new】/]);
+    await expect(page.locator("#screenshot-feed > li")).toHaveText([/\[new\]/]);
   });
 });
