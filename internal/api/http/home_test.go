@@ -79,7 +79,7 @@ func (m *mockHomeService) ListOutboxByCursor(context.Context, string, int, strin
 
 func (m *mockHomeService) DeleteLetter(context.Context, string, string) error { return nil }
 
-func (m *mockHomeService) TeachCompanionPhrase(context.Context, string, string) (home.TaughtPhrase, error) {
+func (m *mockHomeService) TeachCompanionPhrase(context.Context, string, string, int) (home.TaughtPhrase, error) {
 	return home.TaughtPhrase{}, nil
 }
 
@@ -87,7 +87,7 @@ func (m *mockHomeService) ForgetCompanionPhrase(context.Context, string, string)
 	return home.CompanionPhrase{}, nil
 }
 
-func (m *mockHomeService) TalkToCompanion(context.Context, string) (home.CompanionTalkResult, error) {
+func (m *mockHomeService) TalkToCompanion(context.Context, string, int) (home.CompanionTalkResult, error) {
 	return home.CompanionTalkResult{}, nil
 }
 

@@ -33,9 +33,9 @@ type HomeMailboxService interface {
 
 // HomeCompanionService defines companion pet dialogue and phrase operations.
 type HomeCompanionService interface {
-	TeachCompanionPhrase(ctx context.Context, characterID, phrase string) (home.TaughtPhrase, error)
+	TeachCompanionPhrase(ctx context.Context, characterID, phrase string, presentCharacters int) (home.TaughtPhrase, error)
 	ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) (home.CompanionPhrase, error)
-	TalkToCompanion(ctx context.Context, characterID string) (home.CompanionTalkResult, error)
+	TalkToCompanion(ctx context.Context, characterID string, presentCharacters int) (home.CompanionTalkResult, error)
 }
 
 // HomeLivingService defines resting, waking, and delivery notice operations.

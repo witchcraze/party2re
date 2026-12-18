@@ -21,13 +21,15 @@ import (
 
 type homeSceneFixture struct {
 	*homeGatewayFixture
-	viewService *home.Service
-	repo        *homeSceneRepository
-	living      []string // owner-command calls as "action actor arg"
-	livingErr   error
-	itemResult  *home.UseHomeItemResult             // home_item_use's result; nil means a used small medal
-	talk        map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
-	pets        map[string][]home.HomePet
+	viewService     *home.Service
+	repo            *homeSceneRepository
+	living          []string // owner-command calls as "action actor arg"
+	livingErr       error
+	itemResult      *home.UseHomeItemResult             // home_item_use's result; nil means a used small medal
+	talk            map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
+	talkCharacters  []int
+	teachCharacters []int
+	pets            map[string][]home.HomePet
 	// Profile and adventure record sources by character; fail names the
 	// character whose reads fail.
 	bios              map[string]map[string]string
