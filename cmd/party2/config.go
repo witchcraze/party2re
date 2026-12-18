@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/database"
@@ -147,10 +148,12 @@ func parsePublicBaseURL(raw string) (string, error) {
 		return "", nil
 	}
 	u, err := url.Parse(raw)
-	// The preview URL must remain a single CSP source.
+	// The preview URL must remain a single CSP host-source.
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		strings.HasSuffix(u.Host, ":") ||
+		strings.ContainsFunc(u.Host, func(r rune) bool { return r == '*' || r > unicode.MaxASCII }) ||
 		strings.ContainsAny(raw, "?#"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
-		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query, fragment, whitespace, semicolons or commas")
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host and without empty port, credentials, query, fragment, whitespace, semicolons or commas")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }
