@@ -144,13 +144,17 @@ test("a session that ends during a pending logout stays signed out when the logo
     await failed;
     await route.fulfill({ status: 500, json: { error: "x" } });
   });
+  let contextReads = 0; // counted here, since the stalled route above answers reads before the stubs see them
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/v1/characters/char-1/context")) contextReads++;
+  });
   await page.locator("#play-reload").click(); // a read already in flight
   const logout = page.waitForRequest((r) => r.method() === "DELETE");
   await page.getByRole("button", { name: "Log out" }).click();
   await logout;
-  const reads = calls.length;
+  const reads = contextReads;
   await page.clock.fastForward(30_000);
-  expect(calls.length).toBe(reads); // no background read starts while the logout is pending
+  expect(contextReads).toBe(reads); // no second read starts while the logout is pending and a read is in flight
 
   const ending = page.waitForResponse((r) => r.url().endsWith("/context"));
   endSession();
@@ -162,6 +166,32 @@ test("a session that ends during a pending logout stays signed out when the logo
   await expect(page.getByRole("heading", { name: "Playing" })).toBeHidden();
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
   expect(count(calls, "GET /player/tokens")).toBe(tokens);
+});
+
+test("automatic refresh reads nothing while a logout is pending and resumes once it fails", async ({ page }) => {
+  await page.clock.install();
+  const calls = await stubApi(page, signedIn);
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  await page.getByLabel("Auto refresh").selectOption("10");
+  let failLogout!: () => void;
+  const failed = new Promise<void>((resolve) => (failLogout = resolve));
+  await page.route("**/sessions", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await failed;
+    await route.fulfill({ status: 500, json: { error: "x" } });
+  });
+  const logout = page.waitForRequest((r) => r.method() === "DELETE");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await logout;
+  await page.clock.fastForward(30_000); // three refresh intervals, with no read in flight
+  expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(0);
+
+  failLogout();
+  await expect(page.locator("#account-status")).toContainText("Could not log out.");
+  await page.clock.fastForward(1_000);
+  await expect.poll(() => count(calls, "GET /api/v1/characters/char-1/context")).toBe(1);
 });
 
 test("a deadline read that came due during a failed logout runs once the play view returns", async ({ page }) => {
