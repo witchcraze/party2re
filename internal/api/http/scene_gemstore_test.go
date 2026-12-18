@@ -79,6 +79,11 @@ func TestGemStoreSceneObservesOwnedFactsWithoutWrites(t *testing.T) {
 		len(data.Catalog) != 1 || len(data.Recipes) != 56 || service.catalogLevel != 30 {
 		t.Fatalf("lost facts: %+v (catalog level %d)", data, service.catalogLevel)
 	}
+	// The list states what a purchase charges and a sale pays, as the original prints them.
+	owned, _ := catalog.FindGemByID("gem_atk_1")
+	if data.Catalog[0].Price != 300 || data.GemBox.Items[0].Payout != owned.Price/2 || data.GemBox.Items[0].Name != owned.Name {
+		t.Fatalf("gem prices: %+v %+v", data.Catalog, data.GemBox)
+	}
 	items, err := coreitem.DefaultCatalog()
 	if err != nil {
 		t.Fatal(err)

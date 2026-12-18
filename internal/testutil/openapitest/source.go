@@ -7,7 +7,7 @@ import (
 )
 
 // SceneSource reports why the scene of one kind and location does not publish a
-// declared x-source list whose rows give the input's value and label. The spec
+// declared x-source list whose rows give the input's value, label and price. The spec
 // is the decoded OpenAPI document.
 func SceneSource(spec map[string]any, kind, location string, list, input map[string]any) error {
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -31,6 +31,12 @@ func SceneSource(spec map[string]any, kind, location string, list, input map[str
 		field := w.items(w.at(rows, label.(string)))
 		if types := w.types(field); len(types) != 1 || types[0] != "string" && types[0] != "integer" {
 			return fmt.Errorf("%s/%s list %s: label %q does not resolve", kind, location, path, label)
+		}
+	}
+	if price, ok := list["price"].(map[string]any); ok {
+		field, _ := price["field"].(string)
+		if !slices.Equal(w.types(w.at(rows, field)), []string{"integer"}) {
+			return fmt.Errorf("%s/%s list %s: price %q is not an integer", kind, location, path, field)
 		}
 	}
 	return nil

@@ -1089,12 +1089,12 @@ test.describe("Listed choices", () => {
   test("one input takes the rows of several lists, and integer values keep their type", async ({ page }) => {
     const trade = offer("blackmarket_trade", "こうかん", { prize_id: text }, ["prize_id"]);
     const seal = offer("blacksmith_seal", "きざむ", { seal_id: { type: "integer" } }, ["seal_id"]);
-    const market = at("blackmarket", { prizes: [{ id: "p-1", name: "ふくびき券" }], u_prizes: [{ id: "u-1", name: markup }], available_seals: [{ id: 7, name: "会心" }] }, trade, seal);
+    const market = at("blackmarket", { prizes: [{ id: "p-1", name: "ふくびき券", cost: 5 }], u_prizes: [{ id: "u-1", name: markup, cost: 9 }], available_seals: [{ id: 7, name: "会心", crystal_cost: 30 }] }, trade, seal);
     const calls = await play(page, market, { [actionKey]: ok(market) });
-    await expect(page.getByRole("group", { name: "こうかん" }).getByRole("button")).toHaveText(["ふくびき券", markup]);
+    await expect(page.getByRole("group", { name: "こうかん" }).getByRole("button")).toHaveText(["ふくびき券 5 pt", `${markup} 9 pt`]);
     await page.getByRole("button", { name: markup }).click();
     await expect(page.locator("#play-reload")).toBeEnabled();
-    await page.getByRole("button", { name: "会心" }).click();
+    await page.getByRole("button", { name: "会心 30 crystals" }).click();
     await expect.poll(() => commands(calls)).toEqual([
       { action: "blackmarket_trade", params: { prize_id: "u-1" } },
       { action: "blacksmith_seal", params: { seal_id: 7 } },
@@ -1126,6 +1126,23 @@ test.describe("Listed choices", () => {
     const bet = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
     await play(page, at("casino", { casino: { controls: { actions: ["call", "fold"] } }, menu: { slot_bet_rates: [1, 10, 100] } }, kick, bet));
     await expect(page.locator("#actions button")).toHaveText(["Continue", "Fold", "1", "10"]);
+  });
+
+  test("a row without a name shows its value beside the price", async ({ page }) => {
+    const paper = offer("guild_wallpaper", "かべがみ", { wallpaper: text }, ["wallpaper"]);
+    await play(page, at("guild", { wallpapers: [{ wallpaper: "farm", price: 5000 }] }, paper));
+    await expect(page.locator("#actions button")).toHaveText(["farm 5000G"]);
+  });
+
+  test("an operation's text is typed, with the jobs to recall as samples", async ({ page }) => {
+    const act = offer("run_operation", "行動する", { operation: { type: "string", enum: ["ＭＰ５"] }, input: text }, ["operation"]);
+    const run = (recall_jobs?: unknown[]) => at("adventure", { run: { operations: [{ operation: "ＭＰ５", name: "ＭＰ５", recall_jobs }] } }, act);
+    const calls = await play(page, run(), { [actionKey]: ok(run([{ job_id: "job-06", name: "魔法使い" }])) });
+    const field = page.locator("#actions input[name=input]");
+    await field.fill("＠×フレア");
+    await field.press("Enter");
+    await expect(page.locator("#actions datalist option")).toHaveAttribute("value", "job-06");
+    expect(commands(calls)).toEqual([{ action: "run_operation", params: { operation: "ＭＰ５", input: "＠×フレア" } }]);
   });
 
   test("a colour is typed or taken from the samples, and passwords are masked", async ({ page }) => {

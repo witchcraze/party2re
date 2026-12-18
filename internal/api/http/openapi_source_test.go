@@ -107,6 +107,7 @@ func TestInputSourceRejectsWrongDeclarations(t *testing.T) {
 		"value absent":            {temple, `{"type":"string","x-source":[{"list":"/scene/data/jobs","value":"id"}]}`, `value "id"`},
 		"value of another type":   {temple, `{"type":"integer","x-source":[{"list":"/scene/data/jobs","value":"job_id"}]}`, `value "job_id"`},
 		"label absent":            {temple, `{"type":"string","x-source":[{"list":"/scene/data/jobs","value":"job_id","label":["title"]}]}`, `label "title"`},
+		"price absent":            {temple, `{"type":"string","x-source":[{"list":"/scene/data/jobs","value":"job_id","price":{"field":"price","unit":"gold"}}]}`, `price "price"`},
 		"template never bound":    {temple, `{"type":"string","x-source":"template"}`, "does not template"},
 		"typed object":            {temple, `{"type":"object","x-source":"player"}`, "cannot render"},
 		"typed array":             {temple, `{"type":"array","items":{"type":"string"},"x-source":"player"}`, "cannot render"},

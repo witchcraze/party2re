@@ -20,7 +20,7 @@ type GemStoreSceneData struct {
 	Recipes []gemstore.Recipe `json:"recipes"`
 }
 
-// OwnedGemBox is the actor's gem box with each gem's display name.
+// OwnedGemBox is the actor's gem box with each gem's display name and sale price.
 type OwnedGemBox struct {
 	Capacity int        `json:"capacity"`
 	Items    []OwnedGem `json:"items"`
@@ -30,6 +30,7 @@ type OwnedGem struct {
 	ID           string `json:"id"`
 	DefinitionID string `json:"definition_id"`
 	Name         string `json:"name"`
+	Payout       int    `json:"payout"`
 }
 
 var gemCatalog = sync.OnceValues(gemstore.DefaultCatalog)
@@ -42,7 +43,7 @@ func ownedGemBox(box gemstore.GemBox) (OwnedGemBox, error) {
 	gems := make([]OwnedGem, 0, len(box.Items))
 	for _, inst := range box.Items {
 		gem, _ := catalog.FindGemByID(inst.DefinitionID)
-		gems = append(gems, OwnedGem{ID: inst.ID, DefinitionID: inst.DefinitionID, Name: cmp.Or(gem.Name, inst.DefinitionID)})
+		gems = append(gems, OwnedGem{ID: inst.ID, DefinitionID: inst.DefinitionID, Name: cmp.Or(gem.Name, inst.DefinitionID), Payout: gem.SalePrice()})
 	}
 	return OwnedGemBox{Capacity: box.Capacity, Items: gems}, nil
 }
@@ -60,8 +61,12 @@ func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result)
 	if err != nil {
 		return nil, err
 	}
+	onSale := append([]gemstore.Gem{}, h.gemstore.GetCatalog(char.JobLevel)...)
+	for i, gem := range onSale {
+		onSale[i].Price = gem.ShopPrice()
+	}
 	return GemStoreSceneData{Parent: "town", GemBox: owned,
-		Catalog: append([]gemstore.Gem{}, h.gemstore.GetCatalog(char.JobLevel)...),
+		Catalog: onSale,
 		Recipes: append([]gemstore.Recipe{}, h.gemstore.GetRecipes()...)}, nil
 }
 

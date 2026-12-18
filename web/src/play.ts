@@ -6,8 +6,8 @@ import { characterItem, logLine, playerText } from "./presence";
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
 type Action = Schemas["ContextAction"];
-/** A published list to choose from: its path in the context, then the value and label fields of a row. */
-type List = { list: string; value?: string; label?: string[] };
+/** A published list to choose from: its path in the context, then the value, label and price fields of a row. */
+type List = { list: string; value?: string; label?: string[]; price?: { field: string; unit: "gold" | "coin" | "medal" | "point" | "crystal" } };
 type Property = {
   type?: string;
   format?: string;
@@ -276,16 +276,16 @@ function at(root: unknown, path: string): unknown[] {
     .filter((n) => n !== undefined && n !== null);
 }
 
-/** A listed row as the original prints it: its names, how many, its price and a weapon or armor shop's 強さ and 重さ. */
-function rowText(row: unknown, label: string[]): string {
-  const { custom_name, quantity, retail_price, payout, power, weight } = row as { custom_name?: string; quantity?: number; retail_price?: number; payout?: number | null; power?: number; weight?: number };
-  const price = retail_price ?? payout ?? undefined;
+/** A listed row as the original prints it: its names (a nameless one its value), how many, its price and a weapon or armor shop's 強さ and 重さ. */
+function rowText(row: unknown, { label = [], price }: List, value: string): string {
+  const { custom_name, quantity, power, weight } = row as { custom_name?: string; quantity?: number; power?: number; weight?: number };
+  const amount = price && (at(row, price.field)[0] as number | undefined);
   const names = label.flatMap((field) => (field === "name" && custom_name ? [custom_name] : at(row, field))).filter((name) => name !== "");
   return [
-    named(names.join(" "), quantity ?? 1),
-    price !== undefined && `${price}G`,
+    named(names.join(" ") || value, quantity ?? 1),
+    price && amount !== undefined && t(language, `unit.${price.unit}`, { price: amount }),
     // The weapon and armor shops' tables add 強さ and 重さ (weapon.cgi:81, armor.cgi:79); an omitted value is 0.
-    retail_price !== undefined && ["shop_weapon", "shop_armor"].includes(context!.scene.location_id) && t(language, "play.gear", { power: power ?? 0, weight: weight ?? 0 }),
+    price?.field === "retail_price" && ["shop_weapon", "shop_armor"].includes(context!.scene.location_id) && t(language, "play.gear", { power: power ?? 0, weight: weight ?? 0 }),
   ]
     .filter(Boolean)
     .join(" ");
@@ -306,7 +306,7 @@ function choicesOf(name: string, property: Property): Choice[] | undefined {
     for (const row of at(context, list.list)) {
       const value = list.value ? at(row, list.value)[0] : row;
       if (value === undefined || rows.has(value) || (property.enum && !property.enum.includes(value))) continue;
-      rows.set(value, (list.label && rowText(row, list.label)) || word(value));
+      rows.set(value, rowText(row, list, word(value)));
     }
   }
   return [...rows].map(([value, text]) => ({ value, text }));

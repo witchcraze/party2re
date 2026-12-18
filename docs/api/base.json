@@ -3297,7 +3297,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -5230,7 +5234,7 @@
                     },
                     "input": {
                       "type": "string",
-                      "description": "The operation's argument text. For the held recall tool, supply an offered job_id or display name. Omit input to ask for the private selection prompt.",
+                      "description": "The operation's argument text, such as 算術士's second spell or the target of アイテムアラカルト's tool. For the held recall tool, an offered job_id or display name; omitted, it asks for the private selection prompt.",
                       "x-source": [
                         {
                           "list": "/scene/data/run/operations/*/recall_jobs",
@@ -5238,7 +5242,8 @@
                           "label": [
                             "name"
                           ]
-                        }
+                        },
+                        "player"
                       ]
                     },
                     "second_operation": {
@@ -6576,7 +6581,11 @@
                           "value": "cost_coins",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "cost_coins",
+                            "unit": "coin"
+                          }
                         }
                       ]
                     },
@@ -7098,7 +7107,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -7145,7 +7158,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -7270,7 +7287,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "crystal_cost",
+                            "unit": "crystal"
+                          }
                         }
                       ]
                     }
@@ -7550,14 +7571,22 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          }
                         },
                         {
                           "list": "/scene/data/u_prizes",
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          }
                         }
                       ]
                     }
@@ -7645,7 +7674,11 @@
                           "value": "id",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -7689,7 +7722,11 @@
                           "value": "id",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -7910,7 +7947,11 @@
                           "value": "id",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         },
                         {
                           "list": "/scene/data/details/barter_sales",
@@ -7966,7 +8007,11 @@
                           "value": "id",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -8247,7 +8292,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -8284,14 +8333,18 @@
                   "properties": {
                     "gem_id": {
                       "type": "string",
-                      "description": "Gem definition ID or name. Job level, funds (catalog price x5) and gem-box capacity stay service-owned.",
+                      "description": "Gem definition ID or name. Job level, funds and gem-box capacity stay service-owned.",
                       "x-source": [
                         {
                           "list": "/scene/data/catalog",
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -8648,7 +8701,11 @@
                           "value": "item_id",
                           "label": [
                             "item_name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "medal"
+                          }
                         }
                       ]
                     }
@@ -8809,7 +8866,11 @@
                           "value": "item_id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -9170,7 +9231,11 @@
                       "x-source": [
                         {
                           "list": "/scene/data/wallpapers",
-                          "value": "wallpaper"
+                          "value": "wallpaper",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -9680,7 +9745,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "retail_price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -9735,7 +9804,11 @@
                           "value": "item_instance_id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -9796,7 +9869,11 @@
                                 "value": "id",
                                 "label": [
                                   "name"
-                                ]
+                                ],
+                                "price": {
+                                  "field": "retail_price",
+                                  "unit": "gold"
+                                }
                               }
                             ]
                           },
@@ -9897,7 +9974,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -9940,7 +10021,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -10060,7 +10145,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -10105,7 +10194,11 @@
                           "value": "id",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -10406,7 +10499,11 @@
                           "value": "item_no",
                           "label": [
                             "name"
-                          ]
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -10447,7 +10544,11 @@
                       "x-source": [
                         {
                           "list": "/scene/data/available_wallpapers",
-                          "value": "name"
+                          "value": "name",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
                         }
                       ]
                     }
@@ -20819,7 +20920,7 @@
           },
           "catalog": {
             "type": "array",
-            "description": "Gems purchasable at the actor's job level. price is the base price; a purchase charges five times it.",
+            "description": "Gems purchasable at the actor's job level; price is what a purchase charges.",
             "items": {
               "$ref": "#/components/schemas/GemStoreGem"
             }
@@ -25459,12 +25560,17 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "payout": {
+                  "type": "integer",
+                  "description": "Gold gemstore_sell pays."
                 }
               },
               "required": [
                 "id",
                 "definition_id",
-                "name"
+                "name",
+                "payout"
               ]
             }
           }

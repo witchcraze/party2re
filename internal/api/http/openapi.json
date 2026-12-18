@@ -2484,6 +2484,10 @@
                             "name"
                           ],
                           "list": "/scene/data/items",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -4404,7 +4408,7 @@
                       ]
                     },
                     "input": {
-                      "description": "The operation's argument text. For the held recall tool, supply an offered job_id or display name. Omit input to ask for the private selection prompt.",
+                      "description": "The operation's argument text, such as 算術士's second spell or the target of アイテムアラカルト's tool. For the held recall tool, an offered job_id or display name; omitted, it asks for the private selection prompt.",
                       "type": "string",
                       "x-source": [
                         {
@@ -4413,7 +4417,8 @@
                           ],
                           "list": "/scene/data/run/operations/*/recall_jobs",
                           "value": "job_id"
-                        }
+                        },
+                        "player"
                       ]
                     },
                     "operation": {
@@ -5762,6 +5767,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/menu/prizes",
+                          "price": {
+                            "field": "cost_coins",
+                            "unit": "coin"
+                          },
                           "value": "cost_coins"
                         }
                       ]
@@ -6286,6 +6295,10 @@
                             "name"
                           ],
                           "list": "/scene/data/items",
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -6333,6 +6346,10 @@
                             "name"
                           ],
                           "list": "/scene/data/items",
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -6457,6 +6474,10 @@
                             "name"
                           ],
                           "list": "/scene/data/available_seals",
+                          "price": {
+                            "field": "crystal_cost",
+                            "unit": "crystal"
+                          },
                           "value": "id"
                         }
                       ]
@@ -6737,6 +6758,10 @@
                             "name"
                           ],
                           "list": "/scene/data/prizes",
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          },
                           "value": "id"
                         },
                         {
@@ -6744,6 +6769,10 @@
                             "name"
                           ],
                           "list": "/scene/data/u_prizes",
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          },
                           "value": "id"
                         }
                       ]
@@ -6832,6 +6861,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/listings",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -6876,6 +6909,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/owned_listings",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -7097,6 +7134,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/details/gold_sales",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         },
                         {
@@ -7148,6 +7189,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/details/gold_sales",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -7434,6 +7479,10 @@
                             "name"
                           ],
                           "list": "/scene/data/gem_box/items",
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -7470,7 +7519,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "gem_id": {
-                      "description": "Gem definition ID or name. Job level, funds (catalog price x5) and gem-box capacity stay service-owned.",
+                      "description": "Gem definition ID or name. Job level, funds and gem-box capacity stay service-owned.",
                       "type": "string",
                       "x-source": [
                         {
@@ -7478,6 +7527,10 @@
                             "name"
                           ],
                           "list": "/scene/data/catalog",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -7835,6 +7888,10 @@
                             "item_name"
                           ],
                           "list": "/scene/data/rewards",
+                          "price": {
+                            "field": "cost",
+                            "unit": "medal"
+                          },
                           "value": "item_id"
                         }
                       ]
@@ -7996,6 +8053,10 @@
                             "name"
                           ],
                           "list": "/scene/data/goods",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "item_id"
                         }
                       ]
@@ -8357,6 +8418,10 @@
                       "x-source": [
                         {
                           "list": "/scene/data/wallpapers",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "wallpaper"
                         }
                       ]
@@ -8857,6 +8922,10 @@
                             "name"
                           ],
                           "list": "/scene/data/items",
+                          "price": {
+                            "field": "retail_price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -8912,6 +8981,10 @@
                             "name"
                           ],
                           "list": "/scene/data/sale_offer",
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          },
                           "value": "item_instance_id"
                         }
                       ]
@@ -8971,6 +9044,10 @@
                                   "name"
                                 ],
                                 "list": "/scene/data/batch_items",
+                                "price": {
+                                  "field": "retail_price",
+                                  "unit": "gold"
+                                },
                                 "value": "id"
                               }
                             ]
@@ -9084,6 +9161,10 @@
                             "name"
                           ],
                           "list": "/scene/data/menu",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -9127,6 +9208,10 @@
                             "name"
                           ],
                           "list": "/scene/data/menu",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -9247,6 +9332,10 @@
                             "name"
                           ],
                           "list": "/scene/data/seeds",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -9292,6 +9381,10 @@
                             "name"
                           ],
                           "list": "/scene/data/fertilizers",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "id"
                         }
                       ]
@@ -9593,6 +9686,10 @@
                             "name"
                           ],
                           "list": "/scene/data/available_costumes",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "item_no"
                         }
                       ]
@@ -9634,6 +9731,10 @@
                       "x-source": [
                         {
                           "list": "/scene/data/available_wallpapers",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          },
                           "value": "name"
                         }
                       ]
@@ -15375,7 +15476,7 @@
         "description": "Owned gem box plus the gem catalog for the actor's job level and every synthesis recipe; NPC dialogue comes from npc_talk/npc_inspect. Observation never buys, sends, synthesizes or appraises. Appraisal candidates come from the depot scene.",
         "properties": {
           "catalog": {
-            "description": "Gems purchasable at the actor's job level. price is the base price; a purchase charges five times it.",
+            "description": "Gems purchasable at the actor's job level; price is what a purchase charges.",
             "items": {
               "$ref": "#/components/schemas/GemStoreGem"
             },
@@ -18507,12 +18608,17 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "payout": {
+                  "description": "Gold gemstore_sell pays.",
+                  "type": "integer"
                 }
               },
               "required": [
                 "id",
                 "definition_id",
-                "name"
+                "name",
+                "payout"
               ],
               "type": "object"
             },

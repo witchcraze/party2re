@@ -33,7 +33,7 @@ every command input declares its source** in `x-source`, unless its schema alrea
 it to fixed values: `template` (only `params_template` gives it), `player` (the player's
 own words and amounts), or published lists. A list names its path in the context (`*` is
 every child), the row field sent as `value` (a row without one is the value) and the
-fields that name it. `player` beside lists makes their rows samples. The server lists only
+fields that name and price it. `player` beside lists makes their rows samples. The server lists only
 eligible rows, so a client filters nothing. Three checks guarantee that every feature is
 usable:
 
