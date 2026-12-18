@@ -167,10 +167,11 @@ func (r *GuildRepository) GetGuild(ctx context.Context, guildID string) (guild.G
 	}
 
 	rows, err := executor.QueryContext(ctx, `
-		SELECT guild_id, character_id, role, title, is_pending, joined_at
-		FROM guild_members
-		WHERE guild_id = ?
-		ORDER BY joined_at ASC, character_id ASC
+		SELECT gm.guild_id, gm.character_id, c.name, gm.role, gm.title, gm.is_pending, gm.joined_at
+		FROM guild_members gm
+		JOIN characters c ON c.id = gm.character_id
+		WHERE gm.guild_id = ?
+		ORDER BY gm.joined_at ASC, gm.character_id ASC
 	`, guildID)
 	if err != nil {
 		return guild.Guild{}, nil, err
@@ -181,7 +182,7 @@ func (r *GuildRepository) GetGuild(ctx context.Context, guildID string) (guild.G
 	for rows.Next() {
 		var m guild.Member
 		var roleStr string
-		if err := rows.Scan(&m.GuildID, &m.CharacterID, &roleStr, &m.Title, &m.IsPending, &m.JoinedAt); err != nil {
+		if err := rows.Scan(&m.GuildID, &m.CharacterID, &m.CharacterName, &roleStr, &m.Title, &m.IsPending, &m.JoinedAt); err != nil {
 			return guild.Guild{}, nil, err
 		}
 		m.Role = guild.Role(roleStr)

@@ -71,6 +71,13 @@ func (s Store) IsActive(now time.Time) bool {
 	return now.Before(s.ExpiresAt)
 }
 
+// TownStore is an active store in a town with its owner's name, whom a renamed
+// store's signboard no longer gives.
+type TownStore struct {
+	Store
+	OwnerName string `json:"owner_name"`
+}
+
 type Sale struct {
 	ID               string    `json:"id"`
 	StoreID          string    `json:"store_id"`

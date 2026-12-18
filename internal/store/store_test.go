@@ -70,11 +70,11 @@ func (m *mockStoreRepo) CountActiveTownStores(ctx context.Context, townID string
 	return count, nil
 }
 
-func (m *mockStoreRepo) ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]store.Store, error) {
-	var list []store.Store
+func (m *mockStoreRepo) ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]store.TownStore, error) {
+	var list []store.TownStore
 	for _, s := range m.stores {
 		if s.TownID == townID && s.IsActive(now) {
-			list = append(list, s)
+			list = append(list, store.TownStore{Store: s})
 		}
 	}
 	return list, nil

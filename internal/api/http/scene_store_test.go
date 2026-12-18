@@ -18,12 +18,13 @@ import (
 
 type storeSceneService struct {
 	StoreService
-	stores                     map[string]store.Store
+	stores                     map[string]store.TownStore
 	houses                     []home.TownHouse
 	interiors                  []store.Interior
 	sales                      []store.Sale
 	townErr, getErr, housesErr error
 	reads, mutations           int
+	chars                      *gatewayFixture
 }
 
 // districtHomes adds the town house surface to the gateway fixture's Home service.
@@ -48,9 +49,9 @@ func (d districtHomes) BuildHouse(_ context.Context, actor, townID, style string
 	return &home.TownHouse{CharacterID: actor, OwnerName: "Hero", TownID: townID, HouseStyle: style, ExpiresAt: time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC)}, nil
 }
 
-func (s *storeSceneService) GetTownStores(_ context.Context, townID string) ([]store.Store, error) {
+func (s *storeSceneService) GetTownStores(_ context.Context, townID string) ([]store.TownStore, error) {
 	s.reads++
-	var rows []store.Store
+	var rows []store.TownStore
 	for _, st := range s.stores {
 		if st.TownID == townID {
 			rows = append(rows, st)
@@ -68,7 +69,7 @@ func (s *storeSceneService) GetStore(_ context.Context, id string) (*store.Store
 	if !ok {
 		return nil, store.ErrStoreNotFound
 	}
-	return &store.StoreDetails{Store: st, OwnerName: "Owner", GoldSales: append([]store.Sale{}, s.sales...), BarterSales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: store.BaseMaxListings}, nil
+	return &store.StoreDetails{Store: st.Store, OwnerName: "Owner", GoldSales: append([]store.Sale{}, s.sales...), BarterSales: []store.Sale{}, Interiors: append([]store.Interior{}, s.interiors...), MaxSales: store.BaseMaxListings}, nil
 }
 
 func (s *storeSceneService) BuyItem(context.Context, string, string, string) (*store.Sale, error) {
@@ -79,6 +80,7 @@ func (s *storeSceneService) BuyItem(context.Context, string, string, string) (*s
 func storeSceneRouter(t *testing.T, service *storeSceneService, selection playercontext.Selection, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	f := newGatewayFixture(t)
+	service.chars = f
 	nav := &gatewayNavigationStore{selection: selection}
 	scenes := []playercontext.SceneDefinition{{ID: "town", Pageable: true}}
 	for _, id := range []string{"town1", "town2", "town3", "town4"} {
@@ -106,10 +108,10 @@ func actionNames(actions []ContextAction) []string {
 
 func newStoreSceneService() *storeSceneService {
 	exp := time.Now().Add(time.Hour)
-	return &storeSceneService{stores: map[string]store.Store{
-		"mine":  {ID: "mine", CharacterID: "hero", TownID: "town1", StoreName: "@Heroの店@", ExpiresAt: exp},
-		"peer":  {ID: "peer", CharacterID: "peer", TownID: "town1", StoreName: "@Peerの店@", ExpiresAt: exp},
-		"other": {ID: "other", CharacterID: "peer2", TownID: "town2", StoreName: "@Peer2の店@", ExpiresAt: exp},
+	return &storeSceneService{stores: map[string]store.TownStore{
+		"mine":  {Store: store.Store{ID: "mine", CharacterID: "hero", TownID: "town1", StoreName: "@Heroの店@", ExpiresAt: exp}, OwnerName: "Hero"},
+		"peer":  {Store: store.Store{ID: "peer", CharacterID: "peer", TownID: "town1", StoreName: "@Peerの店@", ExpiresAt: exp}, OwnerName: "Peer"},
+		"other": {Store: store.Store{ID: "other", CharacterID: "peer2", TownID: "town2", StoreName: "@Peer2の店@", ExpiresAt: exp}, OwnerName: "Peer2"},
 	}, houses: []home.TownHouse{
 		{CharacterID: "peer", OwnerName: "Peer", TownID: "town1", HouseStyle: "002", ExpiresAt: exp},
 		{CharacterID: "peer2", OwnerName: "Peer2", TownID: "town2", HouseStyle: "005", ExpiresAt: exp},
@@ -132,9 +134,9 @@ func TestTownHubListsLegacyTowns(t *testing.T) {
 func TestTownDistrictObservesHousesStoresAndBuildTerms(t *testing.T) {
 	service := newStoreSceneService()
 	peer := service.stores["peer"]
-	peer.CharacterID = "other" // the character the fixture names
+	peer.CharacterID = "other"
+	peer.OwnerName = "Other"
 	service.stores["peer"] = peer
-	service.stores["gone"] = store.Store{ID: "gone", CharacterID: "missing", TownID: "town1"} // its owner was just deleted
 	nav, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[TownDistrictSceneData](t, observation)
@@ -142,8 +144,11 @@ func TestTownDistrictObservesHousesStoresAndBuildTerms(t *testing.T) {
 		len(data.Stores) != 2 || len(data.Houses) != 1 || data.Houses[0].CharacterID != "peer" || data.Houses[0].OwnerName != "Peer" || data.Town.ID != "town1" || data.StoreTerms.Price != store.StorePrice || len(data.StoreTerms.HouseStyles) != 4 {
 		t.Fatalf("district: %d %+v %+v", status, observation.Scene, data)
 	}
-	if !slices.ContainsFunc(data.Stores, func(st TownStore) bool { return st.ID == "peer" && st.OwnerName == "Other" }) {
+	if !slices.ContainsFunc(data.Stores, func(st store.TownStore) bool { return st.ID == "peer" && st.OwnerName == "Other" }) {
 		t.Fatalf("store owners: %+v", data.Stores)
+	}
+	if service.chars.characterCalls != 1 { // authorizeCharacter only; no per-store Get
+		t.Fatalf("town district made %d character Gets, want 1 (auth only)", service.chars.characterCalls)
 	}
 	names := actionNames(observation.AvailableActions)
 	for _, want := range []string{"house_build", "store_build", "scene_select", "scene_back"} {

@@ -528,3 +528,84 @@ func TestGuildRepository_GetGuildForUpdate(t *testing.T) {
 		t.Fatalf("expected ErrGuildNotFound, got %v", err)
 	}
 }
+
+func TestGuildRepository_GetGuildReturnsMemberNames(t *testing.T) {
+	db := OpenTestDB(t)
+
+	guildRepo, err := NewGuildRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	guildName := fmt.Sprintf("NamesG_%08x", time.Now().UnixNano()%0xFFFFFFFF)
+	gCreated, leaderChar, err := CreateTestGuildWithLeader(ctx, db, guildName, 10000)
+	if err != nil {
+		t.Fatalf("CreateTestGuildWithLeader failed: %v", err)
+	}
+	activeChar, err := CreateTestCharacter(ctx, db, "ActMem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pendingChar, err := CreateTestCharacter(ctx, db, "PendMem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := guildRepo.DisbandGuild(cleanupCtx, gCreated.ID); err != nil && !errors.Is(err, guild.ErrGuildNotFound) {
+			t.Errorf("cleanup DisbandGuild %s: %v", gCreated.ID, err)
+		}
+		for _, c := range []struct{ id, playerID string }{
+			{leaderChar.ID, leaderChar.PlayerID},
+			{activeChar.ID, activeChar.PlayerID},
+			{pendingChar.ID, pendingChar.PlayerID},
+		} {
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM character_depots WHERE character_id = ?", c.id); err != nil {
+				t.Errorf("cleanup character_depots %s: %v", c.id, err)
+			}
+			if _, err := db.ExecContext(cleanupCtx, "DELETE FROM characters WHERE id = ?", c.id); err != nil {
+				t.Errorf("cleanup character %s: %v", c.id, err)
+			}
+			if c.playerID != "" {
+				if _, err := db.ExecContext(cleanupCtx, "DELETE FROM players WHERE id = ?", c.playerID); err != nil {
+					t.Errorf("cleanup player %s: %v", c.playerID, err)
+				}
+			}
+		}
+	})
+
+	base := gCreated.CreatedAt.Add(time.Second)
+	if _, err := guildRepo.AddMember(ctx, guild.Member{
+		GuildID: gCreated.ID, CharacterID: activeChar.ID, Role: guild.RoleMember, Title: "副長", JoinedAt: base,
+	}); err != nil {
+		t.Fatalf("AddMember active: %v", err)
+	}
+	if _, err := guildRepo.AddMember(ctx, guild.Member{
+		GuildID: gCreated.ID, CharacterID: pendingChar.ID, Role: guild.RoleMember, IsPending: true, JoinedAt: base.Add(time.Second),
+	}); err != nil {
+		t.Fatalf("AddMember pending: %v", err)
+	}
+
+	_, members, err := guildRepo.GetGuild(ctx, gCreated.ID)
+	if err != nil {
+		t.Fatalf("GetGuild failed: %v", err)
+	}
+	if len(members) != 3 {
+		t.Fatalf("len(members) = %d, want 3: %+v", len(members), members)
+	}
+	want := []struct {
+		id, name string
+		pending  bool
+	}{
+		{leaderChar.ID, leaderChar.Name, false},
+		{activeChar.ID, activeChar.Name, false},
+		{pendingChar.ID, pendingChar.Name, true},
+	}
+	for i, w := range want {
+		if members[i].CharacterID != w.id || members[i].CharacterName != w.name || members[i].IsPending != w.pending {
+			t.Errorf("member[%d] = %+v, want id=%s name=%q pending=%v", i, members[i], w.id, w.name, w.pending)
+		}
+	}
+}

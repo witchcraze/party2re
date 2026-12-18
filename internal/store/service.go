@@ -300,8 +300,8 @@ func (s *Service) GetStore(ctx context.Context, storeID string) (*StoreDetails, 
 	return details, nil
 }
 
-// GetTownStores lists all active stores in the specified town.
-func (s *Service) GetTownStores(ctx context.Context, townID string) ([]Store, error) {
+// GetTownStores lists all active stores in the specified town with their owners' names.
+func (s *Service) GetTownStores(ctx context.Context, townID string) ([]TownStore, error) {
 	now := s.nowFunc().UTC()
 	return s.repo.ListActiveStoresInTown(ctx, townID, now)
 }
