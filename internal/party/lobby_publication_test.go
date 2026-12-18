@@ -108,12 +108,11 @@ func TestLiveLobbyRenewalKeepsAllLookups(t *testing.T) {
 	if expiry(lobbyKey) != expiry(actorKey("ally")) {
 		t.Fatal("handover did not renew the remaining mapping")
 	}
-	handover.Speed = 18
-	if err := repo.UpdateParty(ctx, handover); err != nil {
+	if err := repo.RenewLobby(ctx, handover.ID, "ally", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if expiry(lobbyKey) != expiry(actorKey("ally")) {
-		t.Fatal("configuration change did not renew the remaining mapping")
+		t.Fatal("talk renewal did not renew the remaining mapping")
 	}
 
 	// A later lobby owns the mapping while the old roster still refers to it.

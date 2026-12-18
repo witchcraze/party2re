@@ -230,7 +230,7 @@ func TestActivityRoleAndPhaseControls(t *testing.T) {
 		{"challenge-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "challenge_party_start", "party_kick"}},
 		{"dungeon-room", party.StatusRecruiting, "leader", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot", "dungeon_party_start", "party_kick"}},
 		{"dungeon-room", party.StatusRecruiting, "member", 0, []string{"party_leave", "party_invite", "place_say", "place_whisper", "place_screenshot"}},
-		{"party", party.StatusInProgress, "member", 0, []string{"party_leave"}},
+		{"party", "in_progress", "member", 0, []string{"party_leave"}},
 		{"pvp", pvp.StatusRecruiting, "leader", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "place_say", "place_whisper", "place_screenshot", "pvp_kick"}},
 		{"pvp", pvp.StatusRecruiting, "member", 0, []string{"pvp_leave", "pvp_team", "player_inspect", "pvp_invite", "pvp_start", "place_say", "place_whisper", "place_screenshot"}},
 		{"gvg", gvg.StatusRecruiting, "leader", 0, []string{"gvg_leave", "player_inspect", "gvg_invite", "gvg_start", "place_say", "place_whisper", "place_screenshot", "gvg_kick"}},

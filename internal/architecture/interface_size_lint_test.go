@@ -17,9 +17,7 @@ import (
 // Each entry records the exact baseline direct method count as of Issue #439.
 // If any whitelisted interface grows larger than its baseline, the test fails.
 // When an interface is refactored to <= 10 direct methods, it MUST be removed from this list.
-var whitelistedLegacyInterfaceLimits = map[string]int{
-	"party.Repository": 13, // 13 direct methods (14 including embedded AdventureLogRepository)
-}
+var whitelistedLegacyInterfaceLimits = map[string]int{}
 
 const maxDirectInterfaceMethods = 10
 

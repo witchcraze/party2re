@@ -55,7 +55,7 @@ func TestSweepIdleRetriesWithFixedDeadline(t *testing.T) {
 	if err := service.SweepIdle(ctx); err != nil || len(sleep.deadlines) != 0 {
 		t.Fatalf("at idle boundary: locks=%v err=%v", sleep.deadlines, err)
 	}
-	if err := repo.UpdateParty(ctx, active); err != nil {
+	if err := repo.RenewLobby(ctx, active.ID, active.LeaderCharacterID, now); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Second)

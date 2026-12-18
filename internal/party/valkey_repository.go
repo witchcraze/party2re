@@ -211,15 +211,6 @@ func (r *ValkeyRepository) ListParties(ctx context.Context, status string, limit
 	return summaries[offset:end], total, nil
 }
 
-// UpdateParty updates party metadata in Valkey Master.
-func (r *ValkeyRepository) UpdateParty(ctx context.Context, p Party) error {
-	data, err := json.Marshal(newStoredParty(p))
-	if err != nil {
-		return err
-	}
-	return mapLuaError(r.mutateLobby(ctx, "update", p.ID, string(data), r.clock()).Error())
-}
-
 // DeleteParty disbands/deletes a party lobby and purges its members from Valkey Master.
 func (r *ValkeyRepository) DeleteParty(ctx context.Context, id string) error {
 	return mapLuaError(r.mutateLobby(ctx, "delete", id, "", r.clock()).Error())
