@@ -599,9 +599,19 @@ func TestMembersCleanupFailurePropagates(t *testing.T) {
 						return valkeytest.MakeNilResult()
 					}
 					return valkeytest.MakeStringResult(ptr)
+				case "DELIFEQ":
+					clearCalls++
+					if failClearOnce {
+						failClearOnce = false
+						return valkeytest.MakeErrorResult(errBoom)
+					}
+					if len(args) == 3 && ptr == args[2] {
+						ptr = ""
+						return valkeytest.MakeIntResult(1)
+					}
+					return valkeytest.MakeIntResult(0)
 				case "EVALSHA", "EVAL":
-					switch {
-					case len(args) == 9 && args[2] == "4":
+					if len(args) == 9 && args[2] == "4" {
 						removeCalls++
 						if failRemoveOnce {
 							failRemoveOnce = false
@@ -609,17 +619,6 @@ func TestMembersCleanupFailurePropagates(t *testing.T) {
 						}
 						present = false
 						return valkeytest.MakeIntResult(1)
-					case len(args) == 5 && args[2] == "1":
-						clearCalls++
-						if failClearOnce {
-							failClearOnce = false
-							return valkeytest.MakeErrorResult(errBoom)
-						}
-						if ptr == args[4] {
-							ptr = ""
-							return valkeytest.MakeIntResult(1)
-						}
-						return valkeytest.MakeIntResult(0)
 					}
 				}
 				return valkeytest.MakeErrorResult(fmt.Errorf("unexpected command %v", args))
@@ -912,20 +911,20 @@ func (c *leaveScriptInterceptor) Do(ctx context.Context, cmd valkey.Completed) v
 				return valkeytest.MakeErrorResult(err)
 			}
 		}
-		if len(args) == 5 && args[2] == "1" {
-			if c.gateClearKey != "" && args[3] == c.gateClearKey {
-				c.clearGateOnce.Do(func() {
-					close(c.clearArrived)
-					<-c.clearRelease
-				})
-			}
-			c.mu.Lock()
-			err := c.failClearErr
-			c.failClearErr = nil
-			c.mu.Unlock()
-			if err != nil {
-				return valkeytest.MakeErrorResult(err)
-			}
+	}
+	if len(args) == 3 && args[0] == "DELIFEQ" {
+		if c.gateClearKey != "" && args[1] == c.gateClearKey {
+			c.clearGateOnce.Do(func() {
+				close(c.clearArrived)
+				<-c.clearRelease
+			})
+		}
+		c.mu.Lock()
+		err := c.failClearErr
+		c.failClearErr = nil
+		c.mu.Unlock()
+		if err != nil {
+			return valkeytest.MakeErrorResult(err)
 		}
 	}
 	return c.Client.Do(ctx, cmd)

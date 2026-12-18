@@ -15,11 +15,6 @@ var releaseWithClaimLua string
 
 var releaseWithClaimScript = valkey.NewLuaScript(releaseWithClaimLua)
 
-//go:embed lua/restore_if_current.lua
-var restoreIfCurrentLua string
-
-var restoreIfCurrentScript = valkey.NewLuaScript(restoreIfCurrentLua)
-
 const (
 	valkeyCostumeKeyPrefix = "party2:costume:active:"
 )
@@ -121,15 +116,17 @@ func (r *ValkeyCostumeRepository) RestoreActiveCostume(ctx context.Context, appl
 	if characterID == "" {
 		return false, errors.New("character id cannot be empty")
 	}
+	key := valkeyCostumeKeyPrefix + characterID
+	appliedEmpty := applied == (ActiveCostume{CharacterID: applied.CharacterID})
 	var appliedRaw string
-	if applied != (ActiveCostume{CharacterID: applied.CharacterID}) {
+	if !appliedEmpty {
 		raw, err := json.Marshal(applied)
 		if err != nil {
 			return false, err
 		}
 		appliedRaw = string(raw)
 	}
-	previousRaw := ""
+	var previousRaw string
 	if previous != nil {
 		raw, err := json.Marshal(previous)
 		if err != nil {
@@ -137,11 +134,31 @@ func (r *ValkeyCostumeRepository) RestoreActiveCostume(ctx context.Context, appl
 		}
 		previousRaw = string(raw)
 	}
-	res := restoreIfCurrentScript.Exec(ctx, r.client, []string{valkeyCostumeKeyPrefix + characterID},
-		[]string{appliedRaw, previousRaw})
-	if err := res.Error(); err != nil {
-		return false, err
+
+	switch {
+	case appliedEmpty && previous == nil:
+		count, err := r.client.Do(ctx, r.client.B().Exists().Key(key).Build()).AsInt64()
+		if err != nil {
+			return false, err
+		}
+		return count == 0, nil
+	case appliedEmpty:
+		err := r.client.Do(ctx, r.client.B().Set().Key(key).Value(previousRaw).Nx().Build()).Error()
+		if valkey.IsValkeyNil(err) {
+			return false, nil
+		}
+		return err == nil, err
+	case previous == nil:
+		n, err := r.client.Do(ctx, r.client.B().Delifeq().Key(key).Value(appliedRaw).Build()).AsInt64()
+		if err != nil {
+			return false, err
+		}
+		return n == 1, nil
+	default:
+		err := r.client.Do(ctx, r.client.B().Set().Key(key).Value(previousRaw).Ifeq(appliedRaw).Build()).Error()
+		if valkey.IsValkeyNil(err) {
+			return false, nil
+		}
+		return err == nil, err
 	}
-	n, err := res.AsInt64()
-	return n == 1, err
 }

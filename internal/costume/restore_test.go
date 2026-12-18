@@ -86,6 +86,17 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 	if got := get(); got == nil || got.ItemNo != newer.ItemNo {
 		t.Fatalf("newer overwritten by reset undo: %+v", got)
 	}
+
+	// Undoing a reset with nil previous succeeds only while absent.
+	if ok, err := repo.RestoreActiveCostume(ctx, cleared, nil); err != nil || ok {
+		t.Fatalf("restore cleared/nil over newer: %v %v", ok, err)
+	}
+	if err := repo.ClearActiveCostume(ctx, char); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := repo.RestoreActiveCostume(ctx, cleared, nil); err != nil || !ok || get() != nil {
+		t.Fatalf("restore cleared/nil while absent: %v %v", ok, err)
+	}
 }
 
 func TestMemoryCostumeRepository_RestoreActiveCostume(t *testing.T) {

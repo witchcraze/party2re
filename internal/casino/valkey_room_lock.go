@@ -2,7 +2,6 @@ package casino
 
 import (
 	"context"
-	_ "embed"
 	"errors"
 	"sync/atomic"
 	"time"
@@ -23,12 +22,6 @@ const (
 	// DefaultRoomLockTimeout is the fallback wait to acquire a room lock when the caller context has no deadline.
 	DefaultRoomLockTimeout = 5 * time.Second
 )
-
-//go:embed lua/release_room_lock.lua
-var releaseRoomLockLua string
-
-// releaseRoomLockScript releases the room lock atomically only if the caller owns the token.
-var releaseRoomLockScript = valkey.NewLuaScript(releaseRoomLockLua)
 
 // roomLockObserver is an optional test hook to measure wait and hold timings.
 var roomLockObserver atomic.Pointer[func(waitDur, holdDur time.Duration, acquired bool, err error)]
@@ -109,7 +102,7 @@ func (v *ValkeyRoomRepository) withLockKey(ctx context.Context, lockKey string, 
 	defer func() {
 		relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_ = releaseRoomLockScript.Exec(relCtx, v.client, []string{lockKey}, []string{token})
+		_ = v.client.Do(relCtx, v.client.B().Delifeq().Key(lockKey).Value(token).Build())
 	}()
 
 	return fn(ctx)
