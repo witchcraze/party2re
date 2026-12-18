@@ -7505,8 +7505,7 @@
                           "list": "/scene/data/compendium/entries",
                           "value": "recipe_id",
                           "label": [
-                            "ingredient_names",
-                            "result_item_name"
+                            "ingredient_names"
                           ]
                         }
                       ]
@@ -10075,7 +10074,7 @@
                           "list": "/scene/data/menu",
                           "value": "id",
                           "label": [
-                            "name"
+                            "order_name"
                           ],
                           "price": {
                             "field": "price",
@@ -21755,8 +21754,23 @@
       "WishingWellSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Whether the actor may offer SP; SP and stats are in the character context. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
+        "description": "Whether the actor may offer SP, with its SP and stored stats. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
         "properties": {
+          "sp": {
+            "type": "integer"
+          },
+          "attack": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
           "parent": {
             "type": "string",
             "const": "town"
@@ -21775,6 +21789,10 @@
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "job_memory_active",
           "over_level",
           "can_exchange"
@@ -22873,8 +22891,26 @@
       "JobTempleSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The job temple: the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
+        "description": "The job temple: the actor's SP, stored stats and previous job, the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
         "properties": {
+          "sp": {
+            "type": "integer"
+          },
+          "attack": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "previous_job": {
+            "$ref": "#/components/schemas/PreviousJob"
+          },
           "parent": {
             "type": "string",
             "const": "town"
@@ -22915,6 +22951,10 @@
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "jobs",
           "recall_jobs",
           "future_memories"
@@ -23132,6 +23172,27 @@
         "required": [
           "job_id",
           "name"
+        ]
+      },
+      "PreviousJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The job held before the current one, absent when none, with the SP kept in it.",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "sp"
         ]
       },
       "JobFutureMemory": {

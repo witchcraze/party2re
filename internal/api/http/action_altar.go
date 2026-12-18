@@ -39,11 +39,24 @@ type AltarSceneData struct {
 	altar.AltarStatus
 }
 
-// WishingWellSceneData is the actor's exchange eligibility; SP and stats are
-// already in the character context.
+// StoredStats are the character's own values as the sp_change.cgi and
+// job_change.cgi headers print them; the character context's include held gear.
+type StoredStats struct {
+	SP      int `json:"sp"`
+	Attack  int `json:"attack"`
+	Defense int `json:"defense"`
+	Agility int `json:"agility"`
+}
+
+func storedStats(char corecharacter.Character) StoredStats {
+	return StoredStats{SP: char.SP, Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility}
+}
+
+// WishingWellSceneData is the actor's exchange eligibility and what it spends and raises.
 type WishingWellSceneData struct {
 	Parent string `json:"parent"`
 	wishingwell.WishingWellStatus
+	StoredStats
 }
 
 // AltarPrayResult, AltarWishResult and WishingWellExchangeResult add the
@@ -148,7 +161,8 @@ func (h *Handler) altarSceneData(ctx context.Context, r playercontext.Result) (a
 }
 
 func (h *Handler) wishingWellSceneData(_ context.Context, r playercontext.Result) (any, error) {
-	return WishingWellSceneData{Parent: "town", WishingWellStatus: wishingwell.StatusOf(r.Snapshot.Character)}, nil
+	char := r.Snapshot.Character
+	return WishingWellSceneData{Parent: "town", WishingWellStatus: wishingwell.StatusOf(char), StoredStats: storedStats(char)}, nil
 }
 
 func altarActionRejection(err error) (int, ErrorDetail) {
