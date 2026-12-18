@@ -344,3 +344,29 @@ func TestValidatePartyHealing(t *testing.T) {
 		t.Fatalf("nil state error = %v, want ErrInvalidRequest", err)
 	}
 }
+
+func TestToolRecoveryTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
+	s, c := recoveryFixture()
+	s.actor("enemy").Temporary = TemporaryCover
+	s.actor("dead_enemy").Temporary = TemporaryCovering
+	s.RetainedEnemyIDs = []string{"dead_enemy"}
+	before := s.callbackCopy()
+
+	rng := &targetRNG{t: t}
+	if _, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		t.Fatalf("expected retained covering enemy to be ignored by tool recovery pre-check, got err=%v", err)
+	}
+	rng.done()
+
+	// If an active covering enemy follows the retained one, tool recovery redirects to it.
+	active := LifetimeActor{Participant: Participant{ID: "enemy2", TeamID: "enemy", HP: 100, MaxHP: 1000}, Temporary: TemporaryCovering}
+	s.Actors = append(s.Actors, active)
+	c.MemberOnlyIDs = []string{"enemy2"}
+
+	rng = &targetRNG{t: t, draws: []float64{0}}
+	r, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng)
+	if err != nil || !r.Returned || r.TargetID != "enemy2" || r.Amount != 0 {
+		t.Fatalf("expected tool recovery to redirect to active covering enemy, got err=%v r=%+v", err, r)
+	}
+	rng.done()
+}
