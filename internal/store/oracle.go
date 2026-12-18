@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 var (
@@ -156,7 +157,7 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 
 	// Collect wallpapers sorted by price
 	var wallpapers []WallpaperInfo
-	for name, price := range WallpaperPrices {
+	for name, price := range wallpaper.Prices {
 		wallpapers = append(wallpapers, WallpaperInfo{
 			Name:  name,
 			Price: price,
@@ -340,8 +341,8 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 }
 
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.
-func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, wallpaper string) (*HomeWallpaperResult, error) {
-	price, ok := WallpaperPrices[wallpaper]
+func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name string) (*HomeWallpaperResult, error) {
+	price, ok := wallpaper.Prices[name]
 	if !ok {
 		return nil, ErrInvalidWallpaper
 	}
@@ -369,7 +370,7 @@ func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, wall
 			}
 		}
 
-		savedWallpaper := wallpaper + ".gif"
+		savedWallpaper := name + ".gif"
 		if s.homeWallpaperRepo != nil {
 			if err := s.homeWallpaperRepo.UpdateHomeWallpaper(txCtx, characterID, savedWallpaper); err != nil {
 				return err

@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 type storeSceneService struct {
@@ -200,8 +201,8 @@ func TestStoreSceneOwnerChoices(t *testing.T) {
 		sales                        int
 		items, wallpapers, furniture int
 	}{
-		"owner":   {"mine", store.BaseMaxListings - 1, 25, len(store.WallpaperPrices), len(store.ValidFurnitures)},
-		"limit":   {"mine", store.BaseMaxListings, 0, len(store.WallpaperPrices), len(store.ValidFurnitures)},
+		"owner":   {"mine", store.BaseMaxListings - 1, 25, len(wallpaper.Prices), len(store.ValidFurnitures)},
+		"limit":   {"mine", store.BaseMaxListings, 0, len(wallpaper.Prices), len(store.ValidFurnitures)},
 		"visitor": {"peer", 0, 0, 0, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
