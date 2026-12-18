@@ -60,9 +60,22 @@ func TestWebClient(t *testing.T) {
 		t.Errorf("maintenance still guards the API: status = %d, want 503", rec.Code)
 	}
 
-	unbuilt := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithWebClient(fstest.MapFS{}))
-	if rec := serve(t, unbuilt, "/"); rec.Code != http.StatusNotFound {
-		t.Errorf("unbuilt client: status = %d, want 404", rec.Code)
+	for _, tc := range []struct {
+		name string
+		opts []apihttp.Option
+	}{
+		{"nil webClient", nil},
+		{"missing index.html", []apihttp.Option{apihttp.WithWebClient(fstest.MapFS{})}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			unbuilt := newTestHandler(t, &stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, tc.opts...)
+			rec := serve(t, unbuilt, "/")
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want 404", rec.Code)
+			}
+			if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'" {
+				t.Errorf("Content-Security-Policy = %q, want %q", got, "default-src 'none'")
+			}
+		})
 	}
 }

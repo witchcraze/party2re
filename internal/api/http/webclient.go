@@ -18,7 +18,11 @@ func WithWebClient(fsys fs.FS) Option {
 }
 
 func (h *Handler) handleWebIndex(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Security-Policy", webClientPageCSP)
+	if h.webClient != nil {
+		if info, err := fs.Stat(h.webClient, "index.html"); err == nil && !info.IsDir() {
+			w.Header().Set("Content-Security-Policy", webClientPageCSP)
+		}
+	}
 	h.serveWebClient(w, r, "index.html")
 }
 
