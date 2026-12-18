@@ -1,7 +1,7 @@
 import { api, call } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { t, translate, type Language, type MessageKey } from "./i18n";
-import { characterItem, logLine, phraseWith, playerText } from "./presence";
+import { screenshot } from "./presence";
 
 type Registration = components["schemas"]["RegistrationStatus"];
 type Screenshot = components["schemas"]["ScreenshotFeedEntry"];
@@ -62,19 +62,7 @@ export async function refreshNotice(): Promise<void> {
 
 function screenshotItem(shot: Screenshot, language: Language): HTMLLIElement {
   const item = document.createElement("li");
-  const title = document.createElement("p");
-  title.append(...phraseWith(t(language, "screenshots.title"), shot.capture.title));
-  const members = document.createElement("ul");
-  members.className = "screenshot-members";
-  members.append(...shot.capture.members.map((member) => {
-    const entry = characterItem(member);
-    entry.append(playerText(member.name));
-    return entry;
-  }));
-  const logs = document.createElement("ul");
-  logs.className = "screenshot-log";
-  logs.append(...shot.capture.logs.map((log) => logLine(log, language)));
-  item.append(title, members, logs);
+  item.append(...screenshot(shot.capture, language));
   return item;
 }
 

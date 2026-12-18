@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -20,8 +21,14 @@ type TownDistrictSceneData struct {
 	Parent     string           `json:"parent"`
 	Town       town.Town        `json:"town"`
 	Houses     []home.TownHouse `json:"houses"`
-	Stores     []store.Store    `json:"stores"`
+	Stores     []TownStore      `json:"stores"`
 	StoreTerms StoreBuildTerms  `json:"store_terms"`
+}
+
+// TownStore names the owner, whom a renamed store's signboard no longer gives.
+type TownStore struct {
+	store.Store
+	OwnerName string `json:"owner_name"`
 }
 
 type StoreBuildTerms struct {
@@ -101,7 +108,18 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 	if err != nil {
 		return nil, err
 	}
-	return TownDistrictSceneData{Parent: "town", Town: t, Houses: append([]home.TownHouse{}, houses...), Stores: append([]store.Store{}, stores...),
+	owned := make([]TownStore, 0, len(stores))
+	for _, st := range stores {
+		owner, err := h.characters.Get(ctx, st.CharacterID)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue // deleted since the list was read, and the store with them
+		}
+		if err != nil {
+			return nil, err
+		}
+		owned = append(owned, TownStore{st, owner.Name})
+	}
+	return TownDistrictSceneData{Parent: "town", Town: t, Houses: append([]home.TownHouse{}, houses...), Stores: owned,
 		StoreTerms: StoreBuildTerms{Price: store.StorePrice, CycleDays: store.StoreCycleDays, MaxStores: store.MaxTownStores, HouseStyles: t.HouseStyles}}, nil
 }
 

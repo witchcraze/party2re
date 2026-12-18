@@ -1,5 +1,6 @@
 // Shared API stubs and fixtures for browser tests.
-import type { Page, Request, Route } from "@playwright/test";
+import { expect, type Page, type Request, type Route } from "@playwright/test";
+import spec from "../../docs/api/openapi.json" with { type: "json" };
 import type { components } from "../src/api/schema.gen";
 
 type Character = components["schemas"]["CharacterResponse"];
@@ -121,4 +122,80 @@ export async function login(page: Page, username: string, message: string): Prom
   await form.getByLabel("Password").fill("correct horse battery");
   await form.getByLabel("Message").fill(message);
   await page.getByRole("button", { name: "@Log in" }).click();
+}
+
+export type Action = Context["available_actions"][number];
+
+type Declared = { "x-source"?: unknown; "x-current"?: string; items?: { properties?: Record<string, Declared> } };
+type Command = { if: { properties: { action: { const: string } } }; then: { properties: { params?: { properties?: Record<string, Declared> } } } };
+const declared = new Map((spec.components.schemas.CharacterActionRequest.allOf as unknown as Command[]).map((c) => [c.if.properties.action.const, c.then.properties.params?.properties ?? {}]));
+
+/** The input with the source and current value the published schema declares for it. */
+function withSource(property: object, source?: Declared): object {
+  const line = (property as Declared).items?.properties;
+  const items = line && { items: { ...(property as { items: object }).items, properties: Object.fromEntries(Object.entries(line).map(([name, p]) => [name, withSource(p, source?.items?.properties?.[name])])) } };
+  return { ...(source?.["x-source"] !== undefined && { "x-source": source["x-source"] }), ...(source?.["x-current"] && { "x-current": source["x-current"] }), ...property, ...items };
+}
+
+export function offer(action: string, label: string, properties: Record<string, unknown> = {}, required: string[] = [], template?: Record<string, unknown>): Action {
+  return {
+    action,
+    label,
+    category: "navigation",
+    style: "secondary",
+    required_params: required,
+    params_schema: { type: "object", additionalProperties: false, properties: Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, withSource(p as object, declared.get(action)?.[name])])), required },
+    ...(template && { params_template: template }),
+  };
+}
+
+export const enter = offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank", "home"] } }, ["destination"]);
+export const say = offer("place_say", "発言する", { text: { type: "string", minLength: 1 } }, ["text"]);
+export const back = offer("scene_back", "戻る");
+export const markup = `<img src=x onerror="window.pwned=1">`;
+
+export const plaza = town({
+  character: {
+    action_wait_ms: 3000,
+    held: {
+      weapon: { instance_id: "w", definition_id: "wea-1", name: "こんぼう", custom_name: "", enhancement_level: 0, quantity: 1 },
+      armor: { instance_id: "a", definition_id: "arm-1", name: "ぬののふく", custom_name: "My<b>Coat</b>", enhancement_level: 0, quantity: 1 },
+      item: null,
+    },
+  },
+  scene: {
+    members: [
+      { kind: "npc", name: "@ガイド", color: "#ffff00", icon_url: "", aura_effect: 0 },
+      { kind: "character", name: markup, color: "red;background:url(javascript:1)", icon_url: "javascript:window.pwned=1", aura_effect: 0 },
+    ],
+    place_log: [
+      { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: markup, color: "red;background:url(javascript:1)", text: markup, private: false },
+      { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ないしょ", color: "#ff0000", text: "こんにちは", private: true },
+    ],
+  },
+  available_actions: [enter, say],
+});
+
+export const bank = town({ scene: { location_id: "bank", kind: "facility", title: "銀行", dialogue: "いらっしゃい", speaker: { name: "銀行員", icon_url: "" }, data: {} }, available_actions: [back] });
+
+/** The quest list with nothing listed; tests override the rows they exercise. */
+export const questList = { stages: [], challenge_stages: [], dungeon_stages: [], match_stages: [], parties: [], runs: [], sealing_rooms: [], arenas: [], guild_battles: [] };
+
+export const actionKey = "POST /api/v1/characters/char-1/actions";
+export const contextKey = "GET /api/v1/characters/char-1/context";
+export const entered = (context: Context): Reply => ({ status: 200, json: { success: true, action: "presence_enter", result: {}, context } });
+export const commands = (calls: Request[]) =>
+  calls
+    .filter((r) => r.url().endsWith("/actions"))
+    .map((r) => r.postDataJSON() as { action: string; params: unknown })
+    .filter((body) => body.action !== "presence_enter");
+
+/** Signs in and enters with the given observation; later replies follow it in order. */
+export async function play(page: Page, context: Context, handlers: Handlers = {}): Promise<Request[]> {
+  const later = handlers[actionKey];
+  const calls = await stubApi(page, { ...signedIn, ...handlers, [actionKey]: [entered(context), ...(later ? [later].flat() : [])] });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  return calls;
 }

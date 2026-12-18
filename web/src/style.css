@@ -46,6 +46,7 @@ button[aria-pressed="true"] {
 #online-list,
 #members,
 #screenshot-feed,
+.screenshots,
 .screenshot-members {
   list-style: none;
   padding: 0;

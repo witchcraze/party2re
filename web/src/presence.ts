@@ -26,6 +26,13 @@ export function phraseWith(phrase: string, text: string): (string | HTMLElement)
   return [before, playerText(text), after];
 }
 
+/** A name in its colour when that matches the contract. */
+export function coloredName(name: string, shade: string): HTMLElement {
+  const element = playerText(name);
+  if (color.test(shade)) element.style.color = shade;
+  return element;
+}
+
 /** A list item in the character's colour with its avatar, each only when it matches the contract. */
 export function characterItem(character: { color: string; icon_url: string }): HTMLLIElement {
   const item = document.createElement("li");
@@ -45,13 +52,28 @@ export function characterItem(character: { color: string; icon_url: string }): H
 /** A log line: the speaker in their colour when valid, the text, and the local time. Log text is data even when it looks like markup. */
 export function logLine(entry: { name: string; color: string; text: string; occurred_at: string }, language: Language): HTMLLIElement {
   const item = document.createElement("li");
-  const name = playerText(entry.name);
-  if (color.test(entry.color)) name.style.color = entry.color;
   const time = document.createElement("time");
   time.dateTime = entry.occurred_at;
   time.textContent = new Date(entry.occurred_at).toLocaleString(language);
-  item.append(name, t(language, "mark.colon"), playerText(entry.text), " ", time);
+  item.append(coloredName(entry.name, entry.color), t(language, "mark.colon"), playerText(entry.text), " ", time);
   return item;
+}
+
+/** A screenshot as it was taken: its title, who was there and the last log lines. */
+export function screenshot(capture: components["schemas"]["ScreenshotCapture"], language: Language): HTMLElement[] {
+  const title = document.createElement("p");
+  title.append(...phraseWith(t(language, "screenshots.title"), capture.title));
+  const members = document.createElement("ul");
+  members.className = "screenshot-members";
+  members.append(...capture.members.map((member) => {
+    const item = characterItem(member);
+    item.append(playerText(member.name));
+    return item;
+  }));
+  const logs = document.createElement("ul");
+  logs.className = "screenshot-log";
+  logs.append(...capture.logs.map((log) => logLine(log, language)));
+  return [title, members, logs];
 }
 
 function entry(character: Character): HTMLLIElement {

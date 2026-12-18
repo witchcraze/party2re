@@ -60,6 +60,8 @@ type GuildRoomSceneData struct {
 	Parent   string    `json:"parent"`
 	View     GuildView `json:"view"`
 	IsLeader bool      `json:"is_leader"`
+	// Assignable are the ＠あたえる choices: the roster without its master (guild.cgi:ataeru), offered to the guild master.
+	Assignable []GuildMemberView `json:"assignable"`
 	// ColorSamples are the ＠からー sample palette, offered to the guild master.
 	ColorSamples []HomeColorSample `json:"color_samples"`
 }
@@ -177,9 +179,10 @@ func (h *Handler) guildRoomSceneData(ctx context.Context, r playercontext.Result
 	if err != nil {
 		return nil, err
 	}
-	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: view.Guild.LeaderCharacterID == actor, ColorSamples: []HomeColorSample{}}
+	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: view.Guild.LeaderCharacterID == actor, Assignable: []GuildMemberView{}, ColorSamples: []HomeColorSample{}}
 	if data.IsLeader {
 		data.ColorSamples = guildColorSamples
+		data.Assignable = slices.DeleteFunc(slices.Clone(view.Members), func(m GuildMemberView) bool { return m.CharacterID == actor })
 	}
 	return data, nil
 }

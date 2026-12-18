@@ -9,8 +9,9 @@ type Schemas = components["schemas"];
 type Facility<L extends string> = SceneAt<"facility", L>;
 
 /** The facts the original's header prints, above the commands. */
-const facts = (...lines: (string | false | undefined)[]) => [element("p", lines.filter(Boolean).join(" / "))];
-const day = (at: string, language: Language) => new Date(at).toLocaleDateString(language);
+export const facts = (...lines: (string | false | undefined)[]) => [element("p", lines.filter(Boolean).join(" / "))];
+export const day = (at: string, language: Language) => new Date(at).toLocaleDateString(language);
+export const deadline = (at: string, language: Language) => new Date(at).toLocaleString(language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 type Stats = { attack: number; defense: number; agility: number };
 const stats = (s: Stats, language: Language) => (["attack", "defense", "agility"] as const).map((k) => `${t(language, `stat.${k}`)} ${s[k]}`).join(" ");
 const storedStats = (s: Stats, language: Language) => t(language, "fact.stored", { stats: stats(s, language) });
@@ -81,8 +82,7 @@ export const medal: SceneView<Facility<"medal">> = {
 export const helper: SceneView<Facility<"helper">> = {
   rowDetail(row, _price, language) {
     const q = row as Schemas["HelperQuest"];
-    const limit = new Date(q.expires_at).toLocaleString(language, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    return [q.is_guild && t(language, "fact.guildOnly"), t(language, "fact.quest", { target: q.target_name, count: q.required_count, reward: q.reward_name, limit })].filter(Boolean).join(" ");
+    return [q.is_guild && t(language, "fact.guildOnly"), t(language, "fact.quest", { target: q.target_name, count: q.required_count, reward: q.reward_name, limit: deadline(q.expires_at, language) })].filter(Boolean).join(" ");
   },
 };
 
