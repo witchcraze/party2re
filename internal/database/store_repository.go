@@ -98,11 +98,12 @@ func (r *StoreRepository) CountActiveTownStores(ctx context.Context, townID stri
 }
 
 func (r *StoreRepository) ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]store.TownStore, error) {
-	// character_stores uses utf8mb4_unicode_ci (migration 067), whereas characters uses the default utf8mb4 collation.
+	// character_stores uses utf8mb4_unicode_ci (migration 067), whereas characters inherits the DB collation at creation time.
+	// CAST(... AS BINARY) avoids Error 1267 across any characters collation while preserving PRIMARY eq_ref lookup.
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
 		SELECT s.id, s.character_id, s.town_id, s.store_name, s.house_style, s.wallpaper, s.expires_at, s.created_at, s.updated_at, c.name
 		FROM character_stores s
-		JOIN characters c ON c.id = CONVERT(s.character_id USING utf8mb4)
+		JOIN characters c ON c.id = CAST(s.character_id AS BINARY)
 		WHERE s.town_id = ? AND s.expires_at > ?
 		ORDER BY s.created_at ASC
 	`, townID, now)
