@@ -45,7 +45,8 @@ async function reload(...keys: string[]): Promise<void> {
 
 async function create(form: HTMLFormElement): Promise<void> {
   const name = String(new FormData(form).get("name"));
-  if ([...name.trim().normalize("NFC")].length > maxNameLength) {
+  const length = [...name.trim().normalize("NFC")].length;
+  if (length === 0 || length > maxNameLength) {
     notice = ["error.invalid_token_name"];
     return render();
   }

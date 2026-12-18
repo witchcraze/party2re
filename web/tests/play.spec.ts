@@ -748,6 +748,15 @@ test.describe("Adventure", () => {
     expect(new Set(ids(calls)).size).toBe(3);
   });
 
+  test("the status that blocked an action is named in the chosen language", async ({ page }) => {
+    const advance: [string, string][] = [["advance", "すすむ"]];
+    await play(page, run(3, advance), { [actionKey]: ok("run_operation", receipt(4, { blocked_by_status: "paralyze" }), run(4, advance)) });
+    await page.getByRole("button", { name: "Act" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["Could not act because of paralysis."]);
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["麻痺のため行動できなかった"]);
+  });
+
   test("a stale version is refreshed and an unknown outcome is read without resending", async ({ page }) => {
     const advance: [string, string][] = [["advance", "すすむ"]];
     const calls = await play(page, run(3, advance), {
@@ -907,6 +916,7 @@ test.describe("Party", () => {
     await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
     await page.getByRole("button", { name: "Invite" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["誰をさそいますか？", "たびびと"]);
+    await expect(page.locator("#play-result li bdi")).toHaveText(["たびびと"]); // a player name stays isolated
     await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
     await expect(page.locator("#play-status")).not.toBeEmpty();
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 7/11"]);

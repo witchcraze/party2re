@@ -152,8 +152,11 @@ test("a session that ends during a pending logout stays signed out when the logo
   await page.clock.fastForward(30_000);
   expect(calls.length).toBe(reads); // no background read starts while the logout is pending
 
+  const ending = page.waitForResponse((r) => r.url().endsWith("/context"));
   endSession();
-  await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");
+  await ending;
+  // The pending logout may have ended the session itself, so its own result decides what is reported.
+  await expect(page.locator("#account-status")).toHaveText("Connecting…");
   const tokens = count(calls, "GET /player/tokens");
   failLogout();
   await page.waitForResponse((r) => r.request().method() === "DELETE");
@@ -189,6 +192,75 @@ test("a deadline read that came due during a failed logout runs once the play vi
   failLogout();
   await expect(page.locator("#account-status")).toContainText("Could not log out.");
   await expect.poll(() => count(calls, "GET /api/v1/characters/char-1/context")).toBe(1);
+});
+
+test("a play read ended by the pending logout itself does not report an expired login", async ({ page }) => {
+  const calls = await stubApi(page, signedIn);
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  let revoke!: () => void;
+  const revoked = new Promise<void>((resolve) => (revoke = resolve));
+  // The server revokes the session before the in-flight read is answered, and answers the logout last.
+  await page.route("**/api/v1/characters/char-1/context", async (route) => {
+    await revoked;
+    await route.fulfill({ status: 401, json: { error: "session is invalid" } });
+  });
+  let answered!: () => void;
+  const read = new Promise<void>((resolve) => (answered = resolve));
+  await page.route("**/sessions", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    revoke();
+    await read;
+    await route.fulfill({ status: 204 });
+  });
+  page.on("response", (r) => {
+    if (r.url().endsWith("/context")) answered();
+  });
+  await page.locator("#play-reload").click(); // a read already in flight
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
+  await expect(page.locator("#account-status")).toBeEmpty();
+  expect(count(calls, "DELETE /sessions")).toBe(1);
+});
+
+test("a deadline read missed during a failed logout runs once a still-pending play read fails", async ({ page }) => {
+  await page.clock.install();
+  const waiting = town({ character: { action_wait_ms: 3000 } });
+  const calls = await stubApi(page, {
+    ...signedIn,
+    "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_enter", result: {}, context: waiting } },
+  });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  let failRead!: () => void;
+  const readFailed = new Promise<void>((resolve) => (failRead = resolve));
+  let stalled = true;
+  await page.route("**/api/v1/characters/char-1/context", async (route) => {
+    if (!stalled) return route.fallback();
+    stalled = false;
+    await readFailed;
+    await route.fulfill({ status: 500, json: { error: "x" } });
+  });
+  let failLogout!: () => void;
+  const logoutFailed = new Promise<void>((resolve) => (failLogout = resolve));
+  await page.route("**/sessions", async (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    await logoutFailed;
+    await route.fulfill({ status: 500, json: { error: "x" } });
+  });
+  await page.locator("#play-reload").click(); // a read already in flight
+  const logout = page.waitForRequest((r) => r.method() === "DELETE");
+  await page.getByRole("button", { name: "Log out" }).click();
+  await logout;
+  await page.clock.fastForward(5_000); // the action wait ends while the logout is pending
+  failLogout();
+  await expect(page.locator("#account-status")).toContainText("Could not log out.");
+  expect(count(calls, "GET /api/v1/characters/char-1/context")).toBe(1); // the first read is still in flight
+
+  failRead();
+  await expect.poll(() => count(calls, "GET /api/v1/characters/char-1/context")).toBe(2);
 });
 
 test("a login form hidden by the restriction keeps no typed password", async ({ page }) => {
@@ -401,6 +473,15 @@ test("an invalid name stays on the form with its reason", async ({ page }) => {
   await createToken(page, "agent");
   await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
   await expect(page.getByLabel("Token name")).toHaveValue("agent");
+});
+
+test("a blank name is refused before sending", async ({ page }) => {
+  const calls = await stubApi(page, signedIn);
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await createToken(page, "   "); // passes the field's required check, but trims to nothing like the server
+  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
+  expect(count(calls, "POST /player/tokens")).toBe(0);
 });
 
 test("a name over 64 characters is refused before sending, counted like the server", async ({ page }) => {
