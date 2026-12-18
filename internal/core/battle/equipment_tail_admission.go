@@ -51,35 +51,29 @@ func (s *LifetimeState) projectEquipment206Healing(c *EquipmentTailContext, rng 
 	if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
 		return nil, err
 	}
+	selection := c.TargetContext
+	selection.Item195Activated = false // Activation already has its own branch.
 	var states []LifetimeState
-	for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, nil) {
-		p := s.callbackCopy()
-		// Untyped206 has no numeric MP debit/absorption category; item195 can
-		// still activate confusion while the explicit self target is retained.
-		actorStates := []LifetimeState{p}
-		if c.Item195Activated && p.actor(c.ActorID).Status == "" {
-			q := p.callbackCopy()
-			q.actor(c.ActorID).Status = StatusConfusion
-			actorStates = append(actorStates, q)
-		}
-		for _, state := range actorStates {
-			t := state.actor(candidate.TargetID)
-			power := state.healingBasePower(&c.EffectContext, candidate)
+	for _, state := range s.tensionConfusionBranches(c.EffectContext) {
+		for _, candidate := range state.partyTargetCandidates(selection, e, nil) {
+			p := state.callbackCopy()
+			t := p.actor(candidate.TargetID)
+			power := p.healingBasePower(&c.EffectContext, candidate)
 			modified := candidate
 			modified.Payload.Number = power
-			power = state.finalEffectPower(&c.EffectContext, state.initialEffectPower(&c.EffectContext, modified, ModifierHPHealing))
+			power = p.finalEffectPower(&c.EffectContext, p.initialEffectPower(&c.EffectContext, modified, ModifierHPHealing))
 			if t.Status == StatusVirulentPoison {
 				power = float64(int(power * .1))
 			}
 			if t.HP <= 0 || candidate.Payload.Number == 0 || power == 0 {
-				states = appendDefeatState(states, state)
+				states = appendDefeatState(states, p)
 				continue
 			}
 			if t.Temporary == TemporaryRage {
 				t.Temporary = ""
 			}
 			for _, draw := range []float64{0, math.Nextafter(1, 0)} {
-				q := state.callbackCopy()
+				q := p.callbackCopy()
 				amount := int(power * (.9 + draw*.3)) //206 temporarily fixes tension1.
 				q.actor(t.ID).HP = min(t.MaxHP, t.HP+amount)
 				if hasItem(q.actor(c.ActorID).ItemDefinitionIDs, "item-256") && c.PartyHealCalls == 0 && c.DamageCalls == 0 {
@@ -98,43 +92,48 @@ func (s *LifetimeState) projectEquipment206Healing(c *EquipmentTailContext, rng 
 	return states, nil
 }
 
-func (s *LifetimeState) validateEquipment208(c *EquipmentTailContext, rng random.Generator) error {
+func (s *LifetimeState) projectEquipment208Cures(c *EquipmentTailContext, rng random.Generator) ([]LifetimeState, error) {
 	states := []LifetimeState{s.callbackCopy()}
-	count := len(c.PartyIDs)
-	if count >= 3 {
-		for _, id := range c.PartyIDs {
-			var next []LifetimeState
-			for _, state := range states {
-				t := state.actor(id)
-				if !hasItem(t.ItemDefinitionIDs, "item-208") || t.Status == "" {
-					next = appendDefeatState(next, state)
-					continue
-				}
-				e := controlSymbol(id, t.Status, CategoryUntyped)
-				if err := state.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-					return err
-				}
-				// A prior cure can enable item195 on this or the next helper.
-				actorStates := []LifetimeState{state}
-				if c.Item195Activated && state.actor(c.ActorID).Status == "" {
-					p := state.callbackCopy()
-					p.actor(c.ActorID).Status = StatusConfusion
-					actorStates = append(actorStates, p)
-				}
-				for _, ready := range actorStates {
-					for _, candidate := range ready.partyTargetCandidates(c.TargetContext, e, nil) {
-						p := ready.callbackCopy()
-						target := p.actor(candidate.TargetID)
-						if target.HP > 0 && (target.Status == candidate.Payload.Symbol || candidate.Payload.Symbol == StatusDeadlyPoison && (target.Status == StatusPoison || target.Status == StatusVirulentPoison)) {
-							target.Status = ""
-						}
-						next = appendDefeatState(next, p)
+	if len(c.PartyIDs) < 3 {
+		return states, nil
+	}
+	selection := c.TargetContext
+	selection.Item195Activated = false // Activation already has its own branch.
+	for _, id := range c.PartyIDs {
+		var next []LifetimeState
+		for _, state := range states {
+			t := state.actor(id)
+			if !hasItem(t.ItemDefinitionIDs, "item-208") || t.Status == "" {
+				next = appendDefeatState(next, state)
+				continue
+			}
+			e := controlSymbol(id, t.Status, CategoryUntyped)
+			if err := state.validatePartyTarget(c.TargetContext, e, rng); err != nil {
+				return nil, err
+			}
+			// A prior cure can enable item195 on this or the next helper.
+			for _, ready := range state.tensionConfusionBranches(c.EffectContext) {
+				for _, candidate := range ready.partyTargetCandidates(selection, e, nil) {
+					p := ready.callbackCopy()
+					target := p.actor(candidate.TargetID)
+					if target.HP > 0 && (target.Status == candidate.Payload.Symbol || candidate.Payload.Symbol == StatusDeadlyPoison && (target.Status == StatusPoison || target.Status == StatusVirulentPoison)) {
+						target.Status = ""
 					}
+					next = appendDefeatState(next, p)
 				}
 			}
-			states = next
 		}
+		states = next
 	}
+	return states, nil
+}
+
+func (s *LifetimeState) validateEquipment208(c *EquipmentTailContext, rng random.Generator) error {
+	states, err := s.projectEquipment208Cures(c, rng)
+	if err != nil {
+		return err
+	}
+	count := len(c.PartyIDs)
 	var continuations []damageContinuation
 	var finished []damageContinuation
 	for _, state := range states {

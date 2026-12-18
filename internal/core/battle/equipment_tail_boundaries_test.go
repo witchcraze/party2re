@@ -285,3 +285,132 @@ func TestEquipmentTail208LaterItem110DefeatRejectsBeforeCure(t *testing.T) {
 		t.Fatal(err, s, c)
 	}
 }
+
+func TestEquipmentTail206Item195HealingTargetConsistencyAndDamageActivation(t *testing.T) {
+	s, c := equipmentTailFixture(false, 1)
+	c.Snapshot.Item206, c.Item195Activated = true, true
+	s.actor("self").Tension, s.actor("self").Status, s.actor("self").Temporary = 1, "", TemporaryRage
+	s.actor("enemy").HP = 100
+	before, context := s.callbackCopy(), c
+	noDraw := &targetRNG{t: t}
+
+	states, err := s.projectEquipment206Healing(&c, noDraw)
+	if err != nil || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
+		t.Fatal(states, err, s, c)
+	}
+	noDraw.done()
+
+	type pair struct {
+		status StatusEffect
+		self   int
+		enemy  int
+		rage   TemporaryEffect
+	}
+	got := make(map[pair]bool, len(states))
+	var unconfused LifetimeState
+	for _, state := range states {
+		a, enemy := state.actor("self"), state.actor("enemy")
+		if a.Status == "" {
+			if enemy.HP != 100 {
+				t.Fatalf("unconfused projection healed enemy: self=%+v enemy=%+v", a, enemy)
+			}
+			unconfused = state
+		}
+		got[pair{a.Status, a.HP, enemy.HP, a.Temporary}] = true
+	}
+	want := map[pair]bool{
+		{"", 370, 100, ""}:                         true,
+		{"", 460, 100, ""}:                         true,
+		{StatusConfusion, 370, 100, ""}:            true,
+		{StatusConfusion, 460, 100, ""}:            true,
+		{StatusConfusion, 100, 370, TemporaryRage}: true,
+		{StatusConfusion, 100, 460, TemporaryRage}: true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("projected states = %#v, want %#v", got, want)
+	}
+
+	// Unconfused healing still preserves item-195 confusion activation during damage.
+	unconfused.actor("enemy").HP = 1000
+	power := float64(unconfused.actor("self").Attack)
+	damageStates, err := unconfused.projectCallbackDamage(&c.DamageContext, c.Defeat, dualAgilityEffect("", power, CategoryUntyped, true), power, false, noDraw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noDraw.done()
+	var sawUnconfusedEnemy, sawConfusedSelf bool
+	for _, state := range damageStates {
+		a, enemy := state.State.actor("self"), state.State.actor("enemy")
+		if a.Status == "" && enemy.HP < 1000 {
+			sawUnconfusedEnemy = true
+		}
+		if a.Status == StatusConfusion && a.HP < unconfused.actor("self").HP {
+			sawConfusedSelf = true
+		}
+	}
+	if !sawUnconfusedEnemy || !sawConfusedSelf {
+		t.Fatalf("expected both unconfused enemy hit and damage-time confused self hit: %#v", damageStates)
+	}
+
+	// Pure admission leaves caller state, context and RNG untouched.
+	s.actor("self").HP, s.actor("enemy").HP = 300, 1000
+	before, context = s.callbackCopy(), c
+	if err := s.ValidateEquipmentTail(&c, "item-206-operation-tail", noDraw); err != nil || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
+		t.Fatal(err, s, c)
+	}
+	noDraw.done()
+
+	// Execution path where item-195 skips healing (0.5 >= 1/3) and first activates during damage (0 < 1/5).
+	rng := &targetRNG{t: t, draws: []float64{.5, 0, 0, 0, 0, 0}}
+	if err := s.ApplyEquipmentTail(&c, "item-206-operation-tail", rng); err != nil {
+		t.Fatal(err)
+	}
+	rng.done()
+	if s.actor("self").Status != StatusConfusion || s.actor("self").HP != 480 || s.actor("enemy").HP != 1000 || c.HealCalls != 1 || c.DamageCalls != 1 {
+		t.Fatal(s.actor("self"), s.actor("enemy"), c)
+	}
+}
+
+func TestEquipmentTail208Item195CureTargetConsistency(t *testing.T) {
+	s, c := equipmentTailFixture(false, 3)
+	c.Item195Activated = true
+	s.actor("self").ItemDefinitionIDs, s.actor("self").Status = []string{"item-208"}, ""
+	s.actor("ally-1").ItemDefinitionIDs, s.actor("ally-1").Status = []string{"item-208"}, StatusSleep
+	s.actor("enemy").Status = StatusSleep
+	before, context := s.callbackCopy(), c
+	noDraw := &targetRNG{t: t}
+
+	states, err := s.projectEquipment208Cures(&c, noDraw)
+	if err != nil || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
+		t.Fatal(states, err, s, c)
+	}
+	noDraw.done()
+
+	type tuple struct {
+		self  StatusEffect
+		ally1 StatusEffect
+		enemy StatusEffect
+	}
+	got := make(map[tuple]bool, len(states))
+	for _, state := range states {
+		a, ally1, enemy := state.actor("self"), state.actor("ally-1"), state.actor("enemy")
+		if a.Status == "" && (ally1.Status != "" || enemy.Status != StatusSleep) {
+			t.Fatalf("unconfused item-208 cure picked confused target: self=%+v ally1=%+v enemy=%+v", a, ally1, enemy)
+		}
+		got[tuple{a.Status, ally1.Status, enemy.Status}] = true
+	}
+	want := map[tuple]bool{
+		{"", "", StatusSleep}:                       true,
+		{StatusConfusion, "", StatusSleep}:          true,
+		{StatusConfusion, StatusSleep, ""}:          true,
+		{StatusConfusion, StatusSleep, StatusSleep}: true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("projected cure states = %#v, want %#v", got, want)
+	}
+
+	if err := s.ValidateEquipmentTail(&c, "item-208-combat-tail", noDraw); err != nil || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
+		t.Fatal(err, s, c)
+	}
+	noDraw.done()
+}
