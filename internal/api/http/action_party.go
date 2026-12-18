@@ -120,6 +120,13 @@ func (h *Handler) wireRecoveredLeaveHooks() {
 			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
 		})
 	}
+	if hook, ok := h.pvp.(interface {
+		SetRecoveredKickHook(func(context.Context, pvp.RecoveredKick))
+	}); ok {
+		hook.SetRecoveredKickHook(func(ctx context.Context, kicked pvp.RecoveredKick) {
+			h.appendRecoveredKick(ctx, kicked.RoomID, kicked.RoomName, kicked.LeaderID, kicked.LeaderName, kicked.LeaderColor, kicked.TargetID, kicked.TargetName, kicked.OccurredAt)
+		})
+	}
 	if hook, ok := h.gvg.(interface {
 		SetRecoveredLeaveHook(func(context.Context, gvg.RecoveredLeave))
 	}); ok {
@@ -157,6 +164,33 @@ func (h *Handler) appendRecoveredLeave(ctx context.Context, roomID, roomName, ac
 	place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
 	if err := h.placeLog.Append(ctx, place, rows...); err != nil {
 		slog.WarnContext(ctx, "recovered leave place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
+	}
+}
+
+func (h *Handler) appendRecoveredKick(ctx context.Context, roomID, roomName, leaderID, leaderName, leaderColor, targetID, targetName string, occurredAt time.Time) {
+	if h.placeLog == nil || roomID == "" {
+		return
+	}
+	now := occurredAt.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if targetName != "" {
+		place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
+		row := placelog.Entry{
+			OccurredAt:         now,
+			SpeakerKind:        placelog.SpeakerCharacter,
+			SpeakerCharacterID: leaderID,
+			Name:               leaderName,
+			Color:              leaderColor,
+			Text:               legacyVerb("pvp_kick") + ">" + targetName + " " + kickEcho(targetName).Message,
+		}
+		if err := h.placeLog.Append(ctx, place, row); err != nil {
+			slog.WarnContext(ctx, "recovered kick place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
+		}
+	}
+	if targetID != "" {
+		h.appendKickPlaceLog(ctx, questLobbyPlace, roomName, leaderName, targetID)
 	}
 }
 

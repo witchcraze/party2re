@@ -13,7 +13,7 @@ import (
 // The result carries the standing Tavern delivery settled by this call; replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID string) (LeaveResult, error) {
 	var result LeaveResult
-	err := s.withRoomLockFor(ctx, roomID, characterID, func(lockedCtx context.Context) error {
+	err := s.withRoomLockFor(ctx, roomID, "leave", characterID, "", func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
 		if recoveredPendingFromContext(lockedCtx) && last.Kind == "leave" && last.ActorID == characterID {
 			result = leaveResultFromTransition(last)
@@ -140,10 +140,18 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 		return KickResult{}, ErrCannotKickSelf
 	}
 	var result KickResult
-	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
+	err := s.withRoomLockFor(ctx, roomID, "kick", leaderID, targetID, func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
 		if recoveredPendingFromContext(lockedCtx) && last.Kind == "kick" && last.ActorID == leaderID && slices.Contains(last.RemovedIDs, targetID) {
-			// The published roster no longer lists the target, so read the name from the character.
+			if last.Kick != nil {
+				result = KickResult{
+					RoomName:   last.Kick.RoomName,
+					LeaderName: last.Kick.LeaderName,
+					TargetName: last.Kick.TargetName,
+				}
+				return nil
+			}
+			// Fallback for persisted transitions written before Kick metadata existed.
 			target, err := s.characters.FindByID(lockedCtx, targetID)
 			if err != nil {
 				return err
@@ -166,6 +174,10 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 		if !found {
 			return ErrCharacterNotInRoom
 		}
+		leader, err := s.characters.FindByID(lockedCtx, leaderID)
+		if err != nil {
+			return err
+		}
 
 		res := kickResultFromDetail(detail, leaderID)
 		res.TargetName = target.CharacterName
@@ -180,6 +192,16 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 			RemovedIDs:     []string{targetID},
 			LastActivityAt: now,
 			PenaltyUntil:   now.Add(KickActionWait),
+			Kick: &RecoveredKick{
+				RoomID:      roomID,
+				RoomName:    res.RoomName,
+				LeaderID:    leaderID,
+				LeaderName:  res.LeaderName,
+				LeaderColor: leader.Color,
+				TargetID:    targetID,
+				TargetName:  res.TargetName,
+				OccurredAt:  now,
+			},
 		}); err != nil {
 			return err
 		}
@@ -287,6 +309,13 @@ func (s *Service) notifyRecoveredLeave(ctx context.Context, t Transition) {
 		return
 	}
 	s.onRecoveredLeave(ctx, *t.Leave)
+}
+
+func (s *Service) notifyRecoveredKick(ctx context.Context, t Transition) {
+	if s.onRecoveredKick == nil || t.Kick == nil {
+		return
+	}
+	s.onRecoveredKick(ctx, *t.Kick)
 }
 
 func hasRoomMember(members []RoomMember, characterID string) bool {

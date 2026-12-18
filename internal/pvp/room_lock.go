@@ -2,6 +2,7 @@ package pvp
 
 import (
 	"context"
+	"slices"
 )
 
 // roomLockContextKey tracks acquired room locks in context for reentrancy.
@@ -40,10 +41,10 @@ type recoveredPendingContextKey struct{}
 
 // withRoomLock executes fn inside an exclusive room lock if a room repository is configured.
 func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
-	return s.withRoomLockFor(ctx, roomID, "", fn)
+	return s.withRoomLockFor(ctx, roomID, "", "", "", fn)
 }
 
-func (s *Service) withRoomLockFor(ctx context.Context, roomID, leaveActorID string, fn func(ctx context.Context) error) error {
+func (s *Service) withRoomLockFor(ctx context.Context, roomID, skipKind, skipActorID, skipTargetID string, fn func(ctx context.Context) error) error {
 	return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		t, err := s.transitions.FindTransition(lockedCtx, roomID)
 		if err != nil {
@@ -58,8 +59,11 @@ func (s *Service) withRoomLockFor(ctx context.Context, roomID, leaveActorID stri
 			t = published
 			t.Pending = false
 			recoveredPending = true
-			if t.Kind == "leave" && t.ActorID != leaveActorID {
+			if t.Kind == "leave" && !(skipKind == "leave" && t.ActorID == skipActorID) {
 				s.notifyRecoveredLeave(lockedCtx, t)
+			}
+			if t.Kind == "kick" && !(skipKind == "kick" && t.ActorID == skipActorID && slices.Contains(t.RemovedIDs, skipTargetID)) {
+				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}
 		lockedCtx = context.WithValue(lockedCtx, transitionVersionKey{}, t.Version)
