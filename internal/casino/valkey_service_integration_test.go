@@ -57,9 +57,11 @@ func newInMemoryValkeyClient() valkey.Client {
 			delete(zsets, args[1])
 			return valkeytest.MakeOKResult()
 		case "DELIFEQ":
-			if len(args) == 3 && strings[args[1]] == args[2] {
-				delete(strings, args[1])
-				return valkeytest.MakeIntResult(1)
+			if len(args) == 3 {
+				if val, ok := strings[args[1]]; ok && val == args[2] {
+					delete(strings, args[1])
+					return valkeytest.MakeIntResult(1)
+				}
 			}
 			return valkeytest.MakeIntResult(0)
 		case "EVAL", "EVALSHA":
