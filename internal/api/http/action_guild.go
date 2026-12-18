@@ -179,9 +179,8 @@ func WithGuild(g GuildService) Option {
 				if err != nil {
 					return GuildResult{}, err
 				}
-				mark := strings.TrimSpace(p.Mark)
-				message := gd.Name + "のギルドマークを " + mark + " に変更しました"
-				return GuildResult{commandEcho: commandEcho{target: mark, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
+				message := gd.Name + "のギルドマークを " + p.Mark + " に変更しました"
+				return GuildResult{commandEcho: commandEcho{target: p.Mark, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_wallpaper", func(ctx context.Context, _, actor string, p guildWallpaperRequest) (GuildResult, error) {
@@ -190,9 +189,8 @@ func WithGuild(g GuildService) Option {
 				if err != nil {
 					return GuildResult{}, err
 				}
-				base := strings.TrimSuffix(strings.TrimSpace(p.Wallpaper), ".gif")
-				message := gd.Name + "の壁紙を " + base + " に変更しました"
-				return GuildResult{commandEcho: commandEcho{target: base, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
+				message := gd.Name + "の壁紙を " + p.Wallpaper + " に変更しました"
+				return GuildResult{commandEcho: commandEcho{target: p.Wallpaper, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
 		guildCommand(h, "guild_leave", func(ctx context.Context, _, actor string, _ struct{}) (GuildResult, error) {

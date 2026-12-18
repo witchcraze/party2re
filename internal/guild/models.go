@@ -260,19 +260,13 @@ var WallpaperPrices = map[string]int{
 	"map14.gif":      10000,
 }
 
-// LookupWallpaperPrice validates and retrieves the normalized wallpaper filename and price.
-// Accepts base names (e.g. "farm") or full file names (e.g. "farm.gif").
+// LookupWallpaperPrice returns the file and price of an exact base name such as
+// "farm" (join_guild.cgi:104–106).
 func LookupWallpaperPrice(target string) (string, int, error) {
-	trimmed := strings.TrimSpace(target)
-	if trimmed == "" {
-		return "", 0, ErrInvalidWallpaper
-	}
-	if !strings.HasSuffix(trimmed, ".gif") {
-		trimmed = trimmed + ".gif"
-	}
-	price, ok := WallpaperPrices[trimmed]
+	file := target + ".gif"
+	price, ok := WallpaperPrices[file]
 	if !ok {
 		return "", 0, ErrInvalidWallpaper
 	}
-	return trimmed, price, nil
+	return file, price, nil
 }

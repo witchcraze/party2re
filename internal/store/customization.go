@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -60,10 +59,7 @@ func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName st
 
 // ChangeWallpaper changes the store's interior wallpaper style.
 func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper string) error {
-	cleanWallpaper := strings.TrimSpace(wallpaper)
-	cleanWallpaper = strings.TrimSuffix(cleanWallpaper, ".gif")
-
-	cost, ok := WallpaperPrices[cleanWallpaper]
+	cost, ok := WallpaperPrices[wallpaper]
 	if !ok {
 		return ErrInvalidWallpaper
 	}
@@ -100,7 +96,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper st
 			}
 		}
 
-		st.Wallpaper = cleanWallpaper
+		st.Wallpaper = wallpaper
 		st.UpdatedAt = now
 		return s.repo.SaveStore(txCtx, st)
 	})
@@ -108,10 +104,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper st
 
 // AddInterior adds a piece of furniture to the store (requires 1,000 G balance, 0 G deducted, up to 5 items).
 func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID string) (*Interior, error) {
-	cleanFurniture := strings.TrimSpace(furnitureID)
-	cleanFurniture = strings.TrimSuffix(cleanFurniture, ".gif")
-
-	if !ValidFurnitures[cleanFurniture] {
+	if !ValidFurnitures[furnitureID] {
 		return nil, ErrInvalidInterior
 	}
 
@@ -151,8 +144,8 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 			ID:          nextStoreID(),
 			StoreID:     st.ID,
 			CharacterID: characterID,
-			FurnitureID: cleanFurniture,
-			Name:        cleanFurniture,
+			FurnitureID: furnitureID,
+			Name:        furnitureID,
 			SlotIndex:   len(interiors),
 			CreatedAt:   now,
 		}

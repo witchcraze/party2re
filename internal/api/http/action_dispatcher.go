@@ -365,11 +365,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					}
 				}
 				current.Snapshot.Character.Color = cmp.Or(e.color, current.Snapshot.Character.Color)
-				name := "＠" // Quest rooms have no facility NPC.
+				name := e.speaker
 				if npc != nil {
-					name = npc.name
+					name = cmp.Or(name, npc.name)
 				}
-				name = cmp.Or(e.speaker, name)
+				name = cmp.Or(name, "＠") // legacy's default $npc_name
 				reply := e.reply
 				if e.actorFirst {
 					reply = char.Name + reply

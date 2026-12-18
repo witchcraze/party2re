@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -35,6 +34,7 @@ type OracleSceneData struct {
 // OracleBuyResult is a ＠かう outcome.
 type OracleBuyResult struct {
 	store.CostumeBuyResult
+	commandEcho
 	Message string `json:"message"`
 }
 
@@ -42,6 +42,7 @@ type OracleBuyResult struct {
 type OracleWallpaperResult struct {
 	Wallpaper string `json:"wallpaper"`
 	Message   string `json:"message"`
+	commandEcho
 }
 
 // HiddenEntryResult is the move into a place reached only through a hidden
@@ -62,42 +63,42 @@ func WithOracleShop(service OracleShopService) Option {
 	return func(h *Handler) {
 		h.oracle = service
 		if service == nil {
-			withActionCommand[oracleBuyRequest]("oracle_buy", nil, nil)(h)
-			withActionCommand[oracleWallpaperRequest]("oracle_wallpaper", nil, nil)(h)
+			withEchoCommand[oracleBuyRequest, OracleBuyResult]("oracle_buy", nil, nil)(h)
+			withEchoCommand[oracleWallpaperRequest, OracleWallpaperResult]("oracle_wallpaper", nil, nil)(h)
 			return
 		}
-		withActionCommand("oracle_buy", func(ctx context.Context, actor string, p oracleBuyRequest) (any, error) {
+		withEchoCommand("oracle_buy", func(ctx context.Context, actor string, p oracleBuyRequest) (OracleBuyResult, error) {
 			name, err := h.actorName(ctx, actor)
 			if err != nil {
-				return nil, err
+				return OracleBuyResult{}, err
 			}
 			res, err := service.BuyCostumeItem(ctx, actor, p.ItemNo)
 			if errors.Is(err, store.ErrInsufficientFunds) {
-				return nil, oracleGoldShort{name}
+				return OracleBuyResult{}, oracleGoldShort{name}
 			}
 			if err != nil {
-				return nil, err
+				return OracleBuyResult{}, err
 			}
 			msg := res.ItemName + "は" + name + "の預かり所に送っておいたよん"
 			if res.DeliveredTo == string(depot.DeliveredToInventory) {
 				msg = res.ItemName + "だな。ほい、どうぞ"
 			}
-			return OracleBuyResult{CostumeBuyResult: *res, Message: msg}, nil
+			return OracleBuyResult{*res, commandEcho{target: res.ItemName, reply: msg}, msg}, nil
 		}, oracleRejection)(h)
-		withActionCommand("oracle_wallpaper", func(ctx context.Context, actor string, p oracleWallpaperRequest) (any, error) {
+		withEchoCommand("oracle_wallpaper", func(ctx context.Context, actor string, p oracleWallpaperRequest) (OracleWallpaperResult, error) {
 			name, err := h.actorName(ctx, actor)
 			if err != nil {
-				return nil, err
+				return OracleWallpaperResult{}, err
 			}
 			res, err := service.BuyHomeWallpaper(ctx, actor, p.Wallpaper)
 			if errors.Is(err, store.ErrInsufficientFunds) {
-				return nil, oracleGoldShort{name}
+				return OracleWallpaperResult{}, oracleGoldShort{name}
 			}
 			if err != nil {
-				return nil, err
+				return OracleWallpaperResult{}, err
 			}
-			return OracleWallpaperResult{Wallpaper: res.Wallpaper,
-				Message: name + "の家の壁紙を " + strings.TrimSuffix(res.Wallpaper, ".gif") + " に、張り替えておいたよん"}, nil
+			msg := name + "の家の壁紙を " + p.Wallpaper + " に、張り替えておいたよん"
+			return OracleWallpaperResult{res.Wallpaper, msg, commandEcho{target: p.Wallpaper, reply: msg}}, nil
 		}, oracleRejection)(h)
 	}
 }

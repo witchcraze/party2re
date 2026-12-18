@@ -148,6 +148,9 @@ func (f *homeGatewayFixture) router(timers playercontext.TimerReader, options ..
 }
 
 func (f *homeGatewayFixture) request(router http.Handler, action, params string) (int, map[string]json.RawMessage) {
+	if action == "home_sleep" && params == "" {
+		params = `,"params":{"target_home_id":"hero"}`
+	}
 	return gatewayRequest(f.t, router, "hero", "session", "application/json", `{"action":"`+action+`"`+params+`}`, f.expectedContext)
 }
 
@@ -241,9 +244,9 @@ func TestHomeGatewaySleepWakeLifecycle(t *testing.T) {
 	}
 }
 
-func TestHomeGatewaySleepDefaultsTargetsAndVitality(t *testing.T) {
+func TestHomeGatewaySleepTargetsAndVitality(t *testing.T) {
 	for _, state := range []string{"awake", "dead", "exhausted"} {
-		for _, params := range []string{"", `,"params":{}`, `,"params":{"target_home_id":""}`, `,"params":{"target_home_id":"hero"}`, `,"params":{"target_home_id":"other"}`} {
+		for _, params := range []string{`,"params":{"target_home_id":"hero"}`, `,"params":{"target_home_id":"other"}`} {
 			t.Run(state+params, func(t *testing.T) {
 				f := newHomeGatewayFixture(t)
 				if state == "dead" {

@@ -4057,10 +4057,15 @@
                       "type": "string"
                     }
                   },
-                  "required": [],
+                  "required": [
+                    "target_home_id"
+                  ],
                   "additionalProperties": false
                 }
-              }
+              },
+              "required": [
+                "params"
+              ]
             }
           },
           {

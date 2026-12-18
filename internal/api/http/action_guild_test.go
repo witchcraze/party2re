@@ -310,7 +310,7 @@ func TestGuildCommands(t *testing.T) {
 		log                         []string // join_guild.cgi / guild.cgi $com and $npc_com
 	}{
 		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のギルドマークを 12 に変更しました", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のギルドマークを 12 に変更しました"}},
-		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm.gif"}`, guild.RoleLeader, "", "wallpaper g1 farm.gif", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
+		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
 		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾から脱退しました", []string{"勇者: ＠だったい", "@支配人: 銀の盾から脱退しました"}},
 		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾を解散させました", []string{"勇者: ＠かいさん", "@支配人: 銀の盾を解散させました"}},
 		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾のメンバー全員に手紙を送りました", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾のメンバー全員に手紙を送りました"}},

@@ -48,6 +48,9 @@ func TestIsValidHouseStyle(t *testing.T) {
 	if !IsValidHouseStyle("town4", "028") {
 		t.Errorf("expected 028 to be valid for town4")
 	}
+	if IsValidHouseStyle("town1", " 001") {
+		t.Error("expected a padded style to be invalid")
+	}
 	if IsValidHouseStyle("town99", "001") {
 		t.Errorf("expected unknown town to be invalid")
 	}

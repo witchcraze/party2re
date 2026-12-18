@@ -21,14 +21,30 @@ for the public list, login notice and safe text and image rendering.
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
 sends `params_template` unchanged and adds no availability rules of its own.
-Where the context lists the eligible IDs, a command chooses among them, several
-at once for a batch command, instead of taking a typed ID.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
 [outcome table](#outcome-responses), reads by GET when the action wait or
 [unfinished work](#invariants) comes due or at the original's optional refresh
 interval, and never wakes a character automatically.
+
+**Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
+every command input declares its source**, in an OpenAPI extension on the input: the
+server's `params_template`, the player's own words and amounts, or lists in the same
+context with their value and label fields. The declaration replaces what only code on one
+side knew: the browser builds every choice from it instead of binding scenes one by one,
+several at once for a batch command, and the server lists only eligible rows so the browser
+filters nothing.
+
+- A test over the schemas alone rejects an input without a source, an input the browser
+  cannot render, and a declared list missing from a scene that offers the command. It needs
+  no game state, so a command offered only under rare conditions is checked like any other.
+- The browser type check requires a view for every scene, as it does a label for every input.
+- One browser run against a real server covers the wiring that mocked browser tests assume.
+
+Rejected: real-server runs for every feature need fixtures for every condition and still
+miss what nobody thought to open; choices resolved by the server per request need code per
+command and can only be checked at run time.
 
 ---
 

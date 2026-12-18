@@ -341,10 +341,7 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.
 func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, wallpaper string) (*HomeWallpaperResult, error) {
-	cleanWallpaper := strings.TrimSpace(wallpaper)
-	cleanWallpaper = strings.TrimSuffix(cleanWallpaper, ".gif")
-
-	price, ok := WallpaperPrices[cleanWallpaper]
+	price, ok := WallpaperPrices[wallpaper]
 	if !ok {
 		return nil, ErrInvalidWallpaper
 	}
@@ -372,7 +369,7 @@ func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, wall
 			}
 		}
 
-		savedWallpaper := cleanWallpaper + ".gif"
+		savedWallpaper := wallpaper + ".gif"
 		if s.homeWallpaperRepo != nil {
 			if err := s.homeWallpaperRepo.UpdateHomeWallpaper(txCtx, characterID, savedWallpaper); err != nil {
 				return err
