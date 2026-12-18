@@ -26,8 +26,10 @@ func WithImageUnlocks(reader ImageUnlockReader) Option {
 }
 
 type ImageView struct {
-	AuraEffect     int    `json:"aura_effect"`
-	AvatarURL      string `json:"avatar_url"`
+	AuraEffect int `json:"aura_effect"`
+	// AvatarID is the stored ID UpdateImage accepts back: "" before the avatar
+	// unlock or for any other URL, which the legacy form leaves out (custom_image.cgi:86-88).
+	AvatarID       string `json:"avatar_id"`
 	AvatarUnlocked bool   `json:"avatar_unlocked"`
 }
 
@@ -48,7 +50,11 @@ func (s *Service) GetImage(ctx context.Context, characterID string) (ImageView, 
 	if err != nil {
 		return ImageView{}, err
 	}
-	return ImageView{AuraEffect: profile.AuraEffect, AvatarURL: profile.AvatarURL, AvatarUnlocked: unlocks.Avatar}, nil
+	view := ImageView{AuraEffect: profile.AuraEffect, AvatarUnlocked: unlocks.Avatar}
+	if id := avatarURLPattern.FindStringSubmatch(profile.AvatarURL); unlocks.Avatar && id != nil {
+		view.AvatarID = id[1]
+	}
+	return view, nil
 }
 
 // UpdateImage sets the aura and, once unlocked, the imgur avatar ID ("" for no

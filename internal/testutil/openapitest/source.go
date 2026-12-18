@@ -3,6 +3,7 @@ package openapitest
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -10,14 +11,9 @@ import (
 // declared x-source list whose rows give the input's value, label and price. The spec
 // is the decoded OpenAPI document.
 func SceneSource(spec map[string]any, kind, location string, list, input map[string]any) error {
-	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
-	w := schemaWalker{schemas}
 	path, _ := list["list"].(string)
-	nodes := []map[string]any{{"properties": map[string]any{
-		"character": map[string]any{"$ref": "#/components/schemas/CharacterSnapshot"},
-		"scene":     map[string]any{"properties": map[string]any{"data": map[string]any{"anyOf": w.sceneData(kind, location)}}},
-	}}}
-	rows := w.items(w.at(nodes, strings.TrimPrefix(path, "/")))
+	w, nodes := resolve(spec, kind, location, path)
+	rows := w.items(nodes)
 	if len(rows) == 0 {
 		return fmt.Errorf("%s/%s publishes no list %s", kind, location, path)
 	}
@@ -39,7 +35,33 @@ func SceneSource(spec map[string]any, kind, location string, list, input map[str
 			return fmt.Errorf("%s/%s list %s: price %q is not an integer", kind, location, path, field)
 		}
 	}
+	if entry, ok := input["additionalProperties"].(map[string]any); ok {
+		current, _ := list["current"].(string)
+		if got, want := w.types(w.at(rows, current)), w.types([]map[string]any{entry}); !slices.Equal(got, want) {
+			return fmt.Errorf("%s/%s list %s: current %q is %v, the input %v", kind, location, path, current, got, want)
+		}
+	}
 	return nil
+}
+
+// SceneCurrent reports why the scene of one kind and location does not publish
+// an input's current value at its declared x-current path.
+func SceneCurrent(spec map[string]any, kind, location, path string, input map[string]any) error {
+	w, nodes := resolve(spec, kind, location, path)
+	if got, want := w.types(nodes), w.types([]map[string]any{input}); !slices.Equal(got, want) {
+		return fmt.Errorf("%s/%s publishes %v at %s, the input is %v", kind, location, got, path, want)
+	}
+	return nil
+}
+
+// resolve follows a path in the context observed at one kind and location.
+func resolve(spec map[string]any, kind, location, path string) (schemaWalker, []map[string]any) {
+	w := schemaWalker{spec["components"].(map[string]any)["schemas"].(map[string]any)}
+	nodes := []map[string]any{{"properties": map[string]any{
+		"character": map[string]any{"$ref": "#/components/schemas/CharacterSnapshot"},
+		"scene":     map[string]any{"properties": map[string]any{"data": map[string]any{"anyOf": w.sceneData(kind, location)}}},
+	}}}
+	return w, w.at(nodes, strings.TrimPrefix(path, "/"))
 }
 
 // HasScene reports whether the spec gives a kind and location their own scene data.
@@ -102,7 +124,7 @@ func (w schemaWalker) expand(node map[string]any) []map[string]any {
 	return out
 }
 
-// at follows property names; "*" steps into every child of an array or object.
+// at follows property names and array indexes; "*" steps into every child of an array or object.
 func (w schemaWalker) at(nodes []map[string]any, path string) []map[string]any {
 	if path == "" {
 		return nodes
@@ -112,10 +134,10 @@ func (w schemaWalker) at(nodes []map[string]any, path string) []map[string]any {
 		for _, node := range nodes {
 			for _, schema := range w.expand(node) {
 				properties, _ := schema["properties"].(map[string]any)
-				if step == "*" {
-					if items, ok := schema["items"].(map[string]any); ok {
-						next = append(next, items)
-					}
+				_, notIndex := strconv.ParseUint(step, 10, 32)
+				if items, ok := schema["items"].(map[string]any); ok && (step == "*" || notIndex == nil) {
+					next = append(next, items)
+				} else if step == "*" {
 					for _, child := range properties {
 						next = append(next, child.(map[string]any))
 					}

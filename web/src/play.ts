@@ -6,8 +6,8 @@ import { characterItem, logLine, playerText } from "./presence";
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
 type Action = Schemas["ContextAction"];
-/** A published list to choose from: its path in the context, then the value, label and price fields of a row. */
-type List = { list: string; value?: string; label?: string[]; price?: { field: string; unit: "gold" | "coin" | "medal" | "point" | "crystal" } };
+/** A published list to choose from: its path in the context, then the value, label, price and current-value fields of a row. */
+type List = { list: string; value?: string; label?: string[]; current?: string; price?: { field: string; unit: "gold" | "coin" | "medal" | "point" | "crystal" } };
 type Property = {
   type?: string;
   format?: string;
@@ -19,7 +19,9 @@ type Property = {
   maxLength?: number;
   items?: Property;
   properties?: Record<string, Property>;
+  additionalProperties?: Property;
   "x-source"?: "template" | "player" | (List | "player")[];
+  "x-current"?: string;
 };
 type Choice = { value: unknown; text: string };
 /** One input of a command's form. Typed inputs may still list samples; the others take one of their choices. */
@@ -63,6 +65,7 @@ let refreshAt = 0; // when the next automatic GET is due; each new context resta
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
 let drawn: { context: Context; language: Language } | undefined;
+let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let receipt: Receipt | undefined; // the last run command's own result
 let invited: Extract<Schemas["InviteResult"], { candidates: unknown }> | undefined; // an invitation without a recipient lists who is present
 let language: Language = "en";
@@ -146,6 +149,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
   receipt = data?.run_id ? (data as Receipt) : undefined;
   invited = data && "candidates" in data ? (data as typeof invited) : undefined;
   if (result.ok) {
+    offered = undefined; // the command took effect, so its form starts over
     if (result.data.context) {
       accept(result.data.context);
       notice = [];
@@ -194,7 +198,7 @@ export function closePlay(): void {
   epoch++;
   clearTimeout(poll);
   clearInterval(tick);
-  characterId = context = drawn = receipt = invited = undefined;
+  characterId = context = drawn = offered = receipt = invited = undefined;
   busy = held = missed = ended = false;
   notice = [];
   overdueAttempt = 0;
@@ -358,22 +362,27 @@ function checklist(legend: string, line: Property, choices: Choice[]): Field {
   return { node: group(legend, lines.map((l) => l.node)), read: () => lines.filter((l) => l.box.checked).map((l) => l.read()) };
 }
 
+/** What an input starts from: its current value in the context, else its schema's default. */
+const startOf = (property: Property) => (property["x-current"] ? at(context, property["x-current"])[0] : undefined) ?? property.default;
+
 /** A select of listed values; an optional one without a default can stay unset. */
 function select({ property, required }: Input, choices: Choice[]): [HTMLSelectElement, Field["read"]] {
   const field = element("select");
   field.required = required;
   const blank = !required && property.default === undefined;
-  if (blank) field.append(element("option"));
+  if (blank) field.append(element("option", property["x-current"] && t(language, "held.none"))); // なし empties a set value
   field.append(...choices.map(({ value, text }) => Object.assign(element("option", text), { value: String(value) })));
-  const preset = choices.findIndex(({ value }) => value === property.default);
-  if (preset >= 0) field.selectedIndex = preset;
+  const start = startOf(property);
+  const preset = choices.findIndex(({ value }) => value === start);
+  if (preset >= 0) field.selectedIndex = preset + Number(blank);
   return [field, () => choices[field.selectedIndex - Number(blank)]?.value];
 }
 
 function typed({ property, required }: Input): [HTMLInputElement, Field["read"]] | undefined {
   const field = element("input");
+  const start = startOf(property);
   if (property.type === "boolean") {
-    Object.assign(field, { type: "checkbox", checked: property.default === true });
+    Object.assign(field, { type: "checkbox", checked: start === true });
     return [field, () => field.checked];
   }
   const numeric = property.type === "integer" || property.type === "number";
@@ -387,10 +396,30 @@ function typed({ property, required }: Input): [HTMLInputElement, Field["read"]]
     if (property.format === "password") field.type = "password";
     if (property.maxLength) field.maxLength = property.maxLength;
   }
-  if (property.default !== undefined) field.value = String(property.default);
+  if (start !== undefined) field.value = String(start);
   field.autocomplete = "off";
   field.required = required;
   return [field, () => (field.value === "" ? undefined : numeric ? Number(field.value) : field.value)];
+}
+
+function labelled(text: string, field: HTMLElement): HTMLElement {
+  const node = element("label");
+  node.append(element("span", text), field);
+  return node;
+}
+
+/** An object's entries, one per listed row and starting from the row's current value, as the original's profile form; an emptied one is omitted. */
+function entries(legend: string, name: string, entry: Property, list: List): Field {
+  const lines = at(context, list.list).map((row) => {
+    const key = String(at(row, list.value!)[0]);
+    const [field, read] = typed({ name: key, property: { ...entry, default: at(row, list.current!)[0] }, required: false, typed: true })!;
+    field.name = key;
+    return { key, read, node: labelled(translate(language, `${name}.${key}`, rowText(row, list, key)), field) };
+  });
+  return {
+    node: group(legend, lines.map((l) => l.node)),
+    read: () => Object.fromEntries(lines.map((l) => [l.key, l.read()]).filter(([, value]) => value !== undefined)),
+  };
 }
 
 function draw(action: string, input: Input): Field | undefined {
@@ -398,12 +427,12 @@ function draw(action: string, input: Input): Field | undefined {
   // A form may name a shared input its own way, as the original's ＠チャレンジ and ＠闘技場 forms do.
   const text = translate(language, `param.${action}.${name}`, translate(language, `param.${name}`, name));
   if (property.items) return choices && checklist(text, property.items, choices);
+  if (property.additionalProperties) return entries(text, name, property.additionalProperties, property["x-source"]![0] as List);
   const drawn = input.typed ? typed(input) : select(input, choices!);
   if (!drawn) return undefined;
   const [field, read] = drawn;
   field.name = name;
-  const node = element("label");
-  node.append(element("span", text), field);
+  const node = labelled(text, field);
   if (input.typed && choices?.length) {
     const samples = element("datalist");
     samples.id = `${action}-${name}`;
@@ -445,7 +474,7 @@ function control(action: Action): HTMLElement | undefined {
   if (asked.length === 0) return button(label, () => submit({}));
 
   const only = asked.length === 1 ? asked[0]! : undefined;
-  if (only?.required && !only.typed && !only.property.items) {
+  if (only?.required && !only.typed && !only.property.items && !only.property.additionalProperties) {
     // One button per value, as the original lists each destination.
     return group(label, only.choices!.map(({ value, text }) => button(text, () => submit({ [only.name]: value }))));
   }
@@ -611,9 +640,14 @@ function renderScene(scene: Context["scene"]): void {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), "：");
     dialogue.append(playerText(scene.dialogue));
   }
-  const { nodes, bound } = boundControls(scene);
-  const controls = context!.available_actions.filter((a) => !bound.includes(a.action)).map(control);
-  byId("actions").replaceChildren(...[...nodes, ...controls].filter((node) => node !== undefined));
+  // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
+  const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions]);
+  if (offers !== offered) {
+    offered = offers;
+    const { nodes, bound } = boundControls(scene);
+    const controls = context!.available_actions.filter((a) => !bound.includes(a.action)).map(control);
+    byId("actions").replaceChildren(...[...nodes, ...controls].filter((node) => node !== undefined));
+  }
   byId("members").replaceChildren(...scene.members.map(memberItem));
   const lobby = sceneAt(scene, "activity", ["party", "pvp", "gvg"]) ? (scene.data.party ?? scene.data.pvp ?? scene.data.gvg) : undefined;
   renderRoster(runOf(scene) ?? lobby);

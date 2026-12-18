@@ -375,5 +375,7 @@
   "param.dungeon_create.name": "パーティー名",
   "param.dungeon_start.name": "パーティー名",
   "param.casino_room_create.name": "部屋名",
-  "param.guild_create.name": "ギルド名"
+  "param.guild_create.name": "ギルド名",
+  "param.custom_skill_set.name": "スキル名",
+  "param.custom_skill_set.comment": "スキル発動時セリフ"
 }
