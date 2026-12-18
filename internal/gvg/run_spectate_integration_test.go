@@ -2,7 +2,6 @@ package gvg_test
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 
@@ -20,7 +19,6 @@ func TestRunHandoffCarriesTheVisitorFlagAndPassword(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { deleteRun(t, f.db, entry.Command.RunID) })
 		before := f.run(t, entry.Command.RunID)
 		if a := before.Admission; a.AllowSpectators != allow || a.PasswordHash == "" {
 			t.Fatalf("allow=%v admission %+v", allow, a)
@@ -33,15 +31,6 @@ func TestRunHandoffCarriesTheVisitorFlagAndPassword(t *testing.T) {
 		}
 		if after := f.run(t, entry.Command.RunID); after.Version != before.Version {
 			t.Fatalf("spectating changed the run: version %d -> %d", before.Version, after.Version)
-		}
-	}
-}
-
-// deleteRun removes a run this test left live, with its rows.
-func deleteRun(t *testing.T, db *sql.DB, runID string) {
-	for _, table := range []string{"run_receipts", "run_recipients", "run_enrollments", "runs"} {
-		if _, err := db.ExecContext(context.Background(), "DELETE FROM "+table+" WHERE run_id = ?", runID); err != nil {
-			t.Error(err)
 		}
 	}
 }

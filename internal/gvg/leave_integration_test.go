@@ -2,6 +2,7 @@ package gvg_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -26,6 +28,19 @@ type testDetRNG struct{ gen random.Generator }
 
 func (r testDetRNG) Intn(max int) (int, error) { return r.gen.Intn(max), nil }
 func (r testDetRNG) Float64() float64          { return r.gen.Float64() }
+
+// registerGuildCleanup deletes the guilds, then their leaders; each guild references its leader.
+func registerGuildCleanup(t *testing.T, db *sql.DB, guildIDs []string, leaders ...corecharacter.Character) {
+	t.Helper()
+	database.RegisterCharacterCleanup(t, db, leaders...)
+	t.Cleanup(func() {
+		for _, gid := range guildIDs {
+			if _, err := db.ExecContext(context.Background(), "DELETE FROM guilds WHERE id = ?", gid); err != nil {
+				t.Errorf("cleanup DELETE guilds %s: %v", gid, err)
+			}
+		}
+	})
+}
 
 func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
@@ -103,6 +118,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerGuildCleanup(t, db, []string{g1.ID, g2.ID}, c1, c2)
 	if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#FF3333' WHERE id = ?", g1.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -329,6 +345,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
+	registerGuildCleanup(t, db, []string{g1.ID, g2.ID, g3.ID, g4.ID}, c1, c2, c3, c4)
 	for _, gid := range []string{g1.ID, g3.ID, g4.ID} {
 		if _, err := db.ExecContext(ctx, "UPDATE guilds SET color = '#FF3333' WHERE id = ?", gid); err != nil {
 			t.Fatal(err)
