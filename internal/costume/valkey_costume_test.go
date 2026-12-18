@@ -178,3 +178,78 @@ func TestValkeyCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 		t.Fatalf("expected false, nil on token mismatch, got: %v, %v", reset, err)
 	}
 }
+
+func TestValkeyCostumeRepository_RestoreActiveCostume_NativeCommands(t *testing.T) {
+	ctx := context.Background()
+	key := "party2:costume:active:char-1"
+	now := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	prev := costume.ActiveCostume{CharacterID: "char-1", ItemNo: 44, ItemName: "prev", Icon: "a", RentedAt: now}
+	applied := costume.ActiveCostume{CharacterID: "char-1", ItemNo: 58, ItemName: "book", Icon: "b", RentedAt: now}
+	cleared := costume.ActiveCostume{CharacterID: "char-1"}
+	prevRaw, _ := json.Marshal(prev)
+	appliedRaw, _ := json.Marshal(applied)
+
+	t.Run("applied and previous uses SET IFEQ", func(t *testing.T) {
+		var got []string
+		client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			got = cmd.Commands()
+			return valkeytest.MakeOKResult()
+		}))
+		ok, err := costume.NewValkeyCostumeRepository(client).RestoreActiveCostume(ctx, applied, &prev)
+		if err != nil || !ok {
+			t.Fatalf("got %v, %v; want true, nil", ok, err)
+		}
+		want := []string{"SET", key, string(prevRaw), "IFEQ", string(appliedRaw)}
+		if !slices.Equal(got, want) {
+			t.Fatalf("cmd = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("applied and nil previous uses DELIFEQ", func(t *testing.T) {
+		var got []string
+		client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			got = cmd.Commands()
+			return valkeytest.MakeIntResult(1)
+		}))
+		ok, err := costume.NewValkeyCostumeRepository(client).RestoreActiveCostume(ctx, applied, nil)
+		if err != nil || !ok {
+			t.Fatalf("got %v, %v; want true, nil", ok, err)
+		}
+		want := []string{"DELIFEQ", key, string(appliedRaw)}
+		if !slices.Equal(got, want) {
+			t.Fatalf("cmd = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("cleared and previous uses SET NX", func(t *testing.T) {
+		var got []string
+		client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			got = cmd.Commands()
+			return valkeytest.MakeOKResult()
+		}))
+		ok, err := costume.NewValkeyCostumeRepository(client).RestoreActiveCostume(ctx, cleared, &prev)
+		if err != nil || !ok {
+			t.Fatalf("got %v, %v; want true, nil", ok, err)
+		}
+		want := []string{"SET", key, string(prevRaw), "NX"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("cmd = %v, want %v", got, want)
+		}
+	})
+
+	t.Run("cleared and nil previous uses EXISTS", func(t *testing.T) {
+		var got []string
+		client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+			got = cmd.Commands()
+			return valkeytest.MakeIntResult(0)
+		}))
+		ok, err := costume.NewValkeyCostumeRepository(client).RestoreActiveCostume(ctx, cleared, nil)
+		if err != nil || !ok {
+			t.Fatalf("got %v, %v; want true, nil", ok, err)
+		}
+		want := []string{"EXISTS", key}
+		if !slices.Equal(got, want) {
+			t.Fatalf("cmd = %v, want %v", got, want)
+		}
+	})
+}

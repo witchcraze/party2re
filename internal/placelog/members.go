@@ -56,13 +56,9 @@ var refreshMemberLua string
 //go:embed lua/remove_member.lua
 var removeMemberLua string
 
-//go:embed lua/clear_pointer.lua
-var clearPointerLua string
-
 var (
 	refreshMemberScript = valkey.NewLuaScript(refreshMemberLua)
 	removeMemberScript  = valkey.NewLuaScript(removeMemberLua)
-	clearPointerScript  = valkey.NewLuaScript(clearPointerLua)
 )
 
 // NewMembers returns a member store; a TTL under one second falls back to the default.
@@ -185,7 +181,7 @@ func (s *Members) Leave(ctx context.Context, characterID string) error {
 	if err := s.remove(ctx, place, characterID, tok); err != nil {
 		return err
 	}
-	return clearPointerScript.Exec(ctx, s.client, []string{characterKey(characterID)}, []string{raw}).Error()
+	return s.client.Do(ctx, s.client.B().Delifeq().Key(characterKey(characterID)).Value(raw).Build()).Error()
 }
 
 func (s *Members) remove(ctx context.Context, place, characterID, token string) error {

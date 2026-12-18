@@ -77,16 +77,7 @@ while also stopping the [test stack](testing.md#4-container-roles).
 Use this section to build your own setup, such as services installed directly on
 the host. It names the files that define each value instead of repeating them.
 
-### Runtime Dependency Contract
-
-Both MariaDB and Valkey are mandatory runtime infrastructure dependencies for the
-application daemon (`cmd/party2`). During startup, `runWithConfig` performs
-timeout-bounded connectivity verification (`database.PingContext`,
-`valkey.Ping`) and aborts bootstrap immediately if either backing service is
-unreachable or misconfigured. In-memory adapters in domain packages are strictly
-test-only fixtures and are never used as production runtime fallbacks.
-
-- **Services**: MariaDB (or compatible MySQL) and Valkey (or compatible Redis) are mandatory at startup.
+- **Services**: MariaDB (or compatible MySQL) and Valkey 9.0+ (required for native conditional commands such as `DELIFEQ` and `SET ... IFEQ`) are mandatory at startup (see [startup and teardown](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown)).
 - **Development stack**: [`compose.yaml`](../../compose.yaml) defines services (`app`, `mariadb`, `valkey`), credentials and published ports. `make test-integration` in the [`Makefile`](../../Makefile) shows the matching host connection settings.
 - **Test stack**: [`compose.test.yaml`](../../compose.test.yaml) defines the disposable stack used by `make check`; [`scripts/test_services.sh`](../../scripts/test_services.sh) defines its port overrides and fallback behavior.
 - **Connection settings**: the application and tests read the variables in [`environment-variables.md`](environment-variables.md). DB-backed tests skip when connection variables are absent; tests requiring a dedicated database also need `PARTY2_TEST_DB_ADMIN_DSN` (see [Dedicated Database Setup](testing.md#52-dedicated-database-setup)).
@@ -98,11 +89,6 @@ test-only fixtures and are never used as production runtime fallbacks.
 MariaDB runs `./migrations` via `/docker-entrypoint-initdb.d` only when
 `compose.yaml` initializes a brand-new `mariadb-data` volume; for existing
 volumes or newly added migrations, run `make db-migrate`.
-
-The [character name uniqueness migration](../../migrations/110_character_name_uniqueness.sql)
-stops before schema changes if existing names conflict under exact comparison,
-reporting duplicate names and character IDs without deleting, merging, or
-renaming characters; resolve conflicts explicitly and rerun `make db-migrate`.
 
 Stop tests and application processes using the affected environment before
 resetting or stopping it (see [database ownership and isolation](testing.md#51-database-ownership-and-isolation)):

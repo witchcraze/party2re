@@ -2,7 +2,6 @@ package party
 
 import (
 	"context"
-	_ "embed"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
@@ -15,12 +14,6 @@ const (
 	// DefaultAdventureLockTTL is the distributed lock expiration safety TTL.
 	DefaultAdventureLockTTL = 10 * time.Second
 )
-
-//go:embed lua/release_party_lock.lua
-var releasePartyLockLua string
-
-// releasePartyLockScript releases the adventure lock atomically only if the caller owns the token.
-var releasePartyLockScript = valkey.NewLuaScript(releasePartyLockLua)
 
 // WithPartyAdventureLock executes fn inside an exclusive distributed party adventure lock in Valkey Master.
 // If another adventure invocation is currently running for this party, it immediately fails with ErrPartyNotRecruiting.
@@ -56,7 +49,7 @@ func (r *ValkeyRepository) WithPartyAdventureLock(ctx context.Context, partyID s
 	defer func() {
 		relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_ = releasePartyLockScript.Exec(relCtx, r.client, []string{lockKey}, []string{token})
+		_ = r.client.Do(relCtx, r.client.B().Delifeq().Key(lockKey).Value(token).Build())
 	}()
 
 	lockedCtx := withPartyAdventureLockedContext(ctx, partyID)

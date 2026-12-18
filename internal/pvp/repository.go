@@ -2,7 +2,6 @@ package pvp
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -193,12 +192,7 @@ func (v *ValkeyRoomRepository) SetCharacterRoom(ctx context.Context, characterID
 	return v.client.Do(ctx, cmd).Error()
 }
 
-//go:embed lua/delete_character_room.lua
-var deleteCharacterRoomLua string
-
-var deleteCharacterRoomScript = valkey.NewLuaScript(deleteCharacterRoomLua)
-
 func (v *ValkeyRoomRepository) DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error {
 	key := DefaultCharacterKeyPrefix + characterID
-	return deleteCharacterRoomScript.Exec(ctx, v.client, []string{key}, []string{roomID}).Error()
+	return v.client.Do(ctx, v.client.B().Delifeq().Key(key).Value(roomID).Build()).Error()
 }
