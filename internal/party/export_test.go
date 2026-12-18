@@ -1,6 +1,9 @@
 package party
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // WithClock overrides the clock used for lobby timeout and action wait deadlines in tests.
 func WithClock(clock func() time.Time) Option {
@@ -50,4 +53,9 @@ func WithLobbyTTL(d time.Duration) ValkeyRepositoryOption {
 			r.lobbyTTL = d
 		}
 	}
+}
+
+// MutateLobbyForTest invokes the embedded lobby Lua script and Go error mapping directly for tests.
+func (r *ValkeyRepository) MutateLobbyForTest(ctx context.Context, op, id, value string, now time.Time) error {
+	return mapLuaError(r.mutateLobby(ctx, op, id, value, now).Error())
 }

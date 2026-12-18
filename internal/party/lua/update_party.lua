@@ -1,4 +1,16 @@
+local validOps = {
+    save = true,
+    add = true,
+    remove = true,
+    renew = true,
+    delete = true,
+    timeout = true,
+}
+
 local op, id, charPrefix, lobbyPrefix = ARGV[1], ARGV[2], ARGV[3], ARGV[4]
+if not validOps[op] then
+    return redis.error_reply('ERR_UNKNOWN_OP')
+end
 local ttl, now, idleAt, value = tonumber(ARGV[5]), tonumber(ARGV[6]), tonumber(ARGV[7]), ARGV[8]
 local data = redis.call('GET', KEYS[1])
 local state
