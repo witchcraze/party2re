@@ -28,6 +28,7 @@ var sharedFoundationPackages = map[string]bool{
 	"internal/runhost":    true, // Mode-neutral run host that room libraries (Adventure, Challenge) consume
 	"internal/placelog":   true, // Place log row shape and viewer filter, reused by the run host's room log
 	"internal/stagedata":  true, // Legacy stage transcription shared by Adventure and Dungeon
+	"internal/wallpaper":  true, // Legacy wallpaper price catalog shared by Guild and Store
 }
 
 // compositionRoots defines packages responsible for system wiring and infrastructure assembly.

@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/validation"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // ChangeStoreName updates the store's signboard name (requires 5,000 G balance, 0 G deducted).
@@ -58,8 +59,8 @@ func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName st
 }
 
 // ChangeWallpaper changes the store's interior wallpaper style.
-func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper string) error {
-	cost, ok := WallpaperPrices[wallpaper]
+func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string) error {
+	cost, ok := wallpaper.Prices[name]
 	if !ok {
 		return ErrInvalidWallpaper
 	}
@@ -96,7 +97,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper st
 			}
 		}
 
-		st.Wallpaper = wallpaper
+		st.Wallpaper = name
 		st.UpdatedAt = now
 		return s.repo.SaveStore(txCtx, st)
 	})

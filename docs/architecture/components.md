@@ -93,6 +93,7 @@ execution after the [lobby handoff](transient-run-state.md#authority-and-ownersh
 - **ID Generation (`internal/id`)**: Centralized cryptographically secure identifiers and deterministic pair sorting.
 - **Pagination (`internal/pagination`)**: Reusable offset and keyset cursor containers and token encoding/decoding.
 - **Validation (`internal/validation`)**: Legacy input normalization, field-agnostic text safety and prohibited-character profiles. The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
+- **Wallpaper catalog (`internal/wallpaper`)**: The legacy wallpaper prices that Guild and Store both charge from; each feature keeps its own stored form.
 - **Random Number Generation (`internal/core/random`)**: Centralized thread-safe pseudo-random generator and deterministic seeded generator for reproducible tests ([architecture rule §7](../../.agents/rules/03-architecture.md#7-shared-components)).
 - **Concurrency & Cancellation**: Cooperative context cancellation across services ([architecture rule §12](../../.agents/rules/03-architecture.md#12-cancellation)).
 - **Database Infrastructure (`internal/database`)**: Ambient transaction propagation and connection pool lifecycle management.

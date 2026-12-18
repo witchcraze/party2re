@@ -51,8 +51,7 @@ type StoreFurniture struct {
 }
 
 var (
-	storeWallpapers = wallpaperChoices(store.WallpaperPrices)
-	storeFurniture  = func() []StoreFurniture {
+	storeFurniture = func() []StoreFurniture {
 		out := make([]StoreFurniture, 0, len(store.ValidFurnitures))
 		for _, id := range slices.Sorted(maps.Keys(store.ValidFurnitures)) {
 			out = append(out, StoreFurniture{FurnitureID: id, Price: store.InteriorPrice})
@@ -84,7 +83,7 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 		if !data.IsOwner {
 			return data, nil
 		}
-		data.Wallpapers, data.Furniture = storeWallpapers, storeFurniture
+		data.Wallpapers, data.Furniture = wallpaperChoices, storeFurniture
 		if len(details.GoldSales)+len(details.BarterSales) < details.MaxSales {
 			data.DepotItems, err = h.storedItems(ctx, r.Snapshot.Character.ID)
 		}
