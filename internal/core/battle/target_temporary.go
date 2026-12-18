@@ -2,6 +2,7 @@ package battle
 
 import (
 	"math"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -51,7 +52,7 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 	switch target.Temporary {
 	case TemporaryCover:
 		for _, a := range s.Actors {
-			if a.TeamID == target.TeamID && a.Temporary == TemporaryCovering {
+			if !slices.Contains(s.RetainedEnemyIDs, a.ID) && a.TeamID == target.TeamID && a.Temporary == TemporaryCovering {
 				r.Narration = append(r.Narration, Narration{Kind: NarrateCover, Actor: a.ID, Target: target.ID})
 				redirect(a.ID)
 				break

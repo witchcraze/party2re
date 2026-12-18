@@ -276,3 +276,41 @@ func TestTargetContinuationRoundTrip(t *testing.T) {
 		t.Fatal(a, b, resultsA, resultsB, drawsA, drawsB)
 	}
 }
+
+func TestReplacementTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
+	s, c := targetFixture()
+	s.actor("enemy").Temporary = TemporaryCover
+	s.actor("dead_enemy").Temporary = TemporaryCovering
+	s.RetainedEnemyIDs = []string{"dead_enemy"}
+	eff := TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: 10}}
+
+	rng := &targetRNG{t: t}
+	r, err := s.ResolveTemporary(c, eff, rng)
+	if err != nil || r.TargetID != nil || len(r.Narration) != 0 {
+		t.Fatalf("expected retained enemy to be ignored by TemporaryCover, got err=%v r=%+v", err, r)
+	}
+	rng.done()
+
+	got := s.temporaryTargetCandidates(c, eff, []string{"enemy"}, nil)
+	if len(got) != 1 || got[0].TargetID != "enemy" {
+		t.Fatalf("expected temporaryTargetCandidates to skip retained enemy, got %+v", got)
+	}
+
+	// When a retained covering enemy precedes an active covering enemy, resolution
+	// and candidate discovery must skip the retained enemy and select the active one.
+	active := LifetimeActor{Participant: Participant{ID: "enemy2", TeamID: "enemy", HP: 100}, Temporary: TemporaryCovering}
+	s.Actors = append(s.Actors, active)
+	c.MemberOnlyIDs = []string{"enemy2"}
+
+	rng = &targetRNG{t: t}
+	r, err = s.ResolveTemporary(c, eff, rng)
+	if err != nil || r.TargetID == nil || *r.TargetID != "enemy2" || len(r.Narration) != 1 || r.Narration[0].Actor != "enemy2" {
+		t.Fatalf("expected TemporaryCover to skip retained enemy and select active protector, got err=%v r=%+v", err, r)
+	}
+	rng.done()
+
+	got = s.temporaryTargetCandidates(c, eff, []string{"enemy"}, nil)
+	if len(got) != 1 || got[0].TargetID != "enemy2" {
+		t.Fatalf("expected temporaryTargetCandidates to select active protector, got %+v", got)
+	}
+}
