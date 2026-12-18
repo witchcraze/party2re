@@ -34,7 +34,9 @@ it to fixed values: `template` (only `params_template` gives it), `player` (the 
 own words and amounts), or published lists. A list names its path in the context (`*` is
 every child), the row field sent as `value` (a row without one is the value) and the
 fields that name and price it. `player` beside lists makes their rows samples. The server lists only
-eligible rows, so a client filters nothing. Three checks guarantee that every feature is
+eligible rows, so a client filters nothing. An object input has one entry per listed row, keyed by
+`value` and starting from the row's `current` field; any other input starts from the value at its
+`x-current` path. Three checks guarantee that every feature is
 usable:
 
 - A test over the schemas alone rejects an input without a source, an input the browser

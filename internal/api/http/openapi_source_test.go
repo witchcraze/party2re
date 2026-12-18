@@ -16,7 +16,6 @@ import (
 // unsourcedInputs still have no source a player can use. Entries are only
 // removed, by the Issue named; a new input declares its x-source instead.
 var unsourcedInputs = map[string]int{
-	"home_profile_update.bio_data":       4044,
 	"player_inspect.target_character_id": 4111,
 }
 
@@ -100,6 +99,15 @@ func TestInputSourceRejectsWrongDeclarations(t *testing.T) {
 		"template never bound":    {temple, `{"type":"string","x-source":"template"}`, "does not template"},
 		"typed object":            {temple, `{"type":"object","x-source":"player"}`, "cannot render"},
 		"typed array":             {temple, `{"type":"array","items":{"type":"string"},"x-source":"player"}`, "cannot render"},
+		"typed entries":           {temple, `{"type":"object","additionalProperties":{"type":"string"},"x-source":"player"}`, "cannot render"},
+		"entry value absent":      {temple, `{"type":"object","additionalProperties":{"type":"string"},"x-source":[{"list":"/scene/data/jobs","value":"job_id"}]}`, `current ""`},
+		"entries of objects":      {temple, `{"type":"object","additionalProperties":{"type":"object"},"x-source":[{"list":"/scene/data/jobs","value":"job_id"}]}`, "cannot render entries"},
+		"current without source":  {temple, `{"type":"boolean","x-current":"/scene/data/name"}`, "publishes [] at"},
+		"current path empty":      {temple, `{"type":"string","x-source":"player","x-current":""}`, "not a path"},
+		"current path not text":   {temple, `{"type":"string","x-source":"player","x-current":1}`, "not a path"},
+		"current index negative":  {temple, `{"type":"string","x-source":"player","x-current":"/scene/data/jobs/-1/job_id"}`, "publishes [] at"},
+		"current value absent":    {temple, `{"type":"string","x-source":"player","x-current":"/scene/data/name"}`, "publishes [] at"},
+		"current of another type": {temple, `{"type":"integer","x-source":"player","x-current":"/scene/data/jobs/0/job_id"}`, "publishes [string] at"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var input map[string]any
@@ -115,6 +123,17 @@ func TestInputSourceRejectsWrongDeclarations(t *testing.T) {
 
 // checkInputSource validates one input's x-source against the scenes offering it.
 func checkInputSource(spec map[string]any, offers []offer, name string, input map[string]any) error {
+	if current, ok := input["x-current"]; ok {
+		path, _ := current.(string)
+		if path == "" {
+			return fmt.Errorf("x-current %v is not a path", current)
+		}
+		for _, o := range offers {
+			if err := openapitest.SceneCurrent(spec, o.kind, o.location, path, input); err != nil {
+				return err
+			}
+		}
+	}
 	source, declared := input["x-source"]
 	if !declared {
 		if input["enum"] != nil || input["const"] != nil || input["type"] == "boolean" || name == "command_id" {
@@ -123,17 +142,24 @@ func checkInputSource(spec map[string]any, offers []offer, name string, input ma
 		return errors.New("no source: declare x-source")
 	}
 	value := input
+	lists, listed := source.([]any)
 	if items, ok := input["items"].(map[string]any); ok && input["type"] == "array" {
 		value = items
+	} else if entry, ok := input["additionalProperties"].(map[string]any); ok && listed {
+		if !slices.Contains([]any{"string", "integer", "number", "boolean"}, entry["type"]) {
+			return fmt.Errorf("the browser cannot render entries of type %v", entry["type"])
+		}
+		// An object's listed values are its keys.
+		value = map[string]any{"type": "string", "additionalProperties": entry}
 	}
 	if !slices.Contains([]any{"string", "integer", "number"}, value["type"]) {
 		return fmt.Errorf("the browser cannot render type %v", value["type"])
 	}
-	switch source := source.(type) {
-	case string:
-		return checkWordSource(source, offers, name, input)
-	case []any:
-		return checkListSource(spec, offers, name, source, value)
+	if listed {
+		return checkListSource(spec, offers, name, lists, value)
+	}
+	if word, ok := source.(string); ok {
+		return checkWordSource(word, offers, name, input)
 	}
 	return fmt.Errorf("unknown source %v", source)
 }

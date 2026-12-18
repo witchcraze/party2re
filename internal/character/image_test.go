@@ -3,6 +3,7 @@ package character
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -55,8 +56,16 @@ func TestService_UpdateImage(t *testing.T) {
 				t.Fatalf("stored %+v", stored)
 			}
 			view, err := service.GetImage(ctx, char.ID)
-			if err != nil || view.AvatarURL != tc.wantAvatar || view.AuraEffect != wantAura || view.AvatarUnlocked != tc.unlocks.Avatar {
+			wantID := ""
+			if tc.unlocks.Avatar {
+				wantID = strings.TrimSuffix(strings.TrimPrefix(tc.wantAvatar, "https://i.imgur.com/"), ".gif")
+			}
+			if err != nil || view.AvatarID != wantID || view.AuraEffect != wantAura || view.AvatarUnlocked != tc.unlocks.Avatar {
 				t.Fatalf("GetImage = %+v, %v", view, err)
+			}
+			repo.profiles[char.ID] = Profile{CharacterID: char.ID, AvatarURL: "/icon/wish.gif"}
+			if view, err := service.GetImage(ctx, char.ID); err != nil || view.AvatarID != "" {
+				t.Fatalf("an avatar from elsewhere gave ID %q, %v", view.AvatarID, err)
 			}
 		})
 	}

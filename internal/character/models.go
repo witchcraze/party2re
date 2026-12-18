@@ -79,7 +79,7 @@ func ValidateGender(gender string) (string, error) {
 
 // avatarURLPattern is the only non-empty avatar: legacy stores an imgur image ID
 // (5–10 alphanumerics) as this URL (custom_image.cgi:65–70).
-var avatarURLPattern = regexp.MustCompile(`^https://i\.imgur\.com/[A-Za-z0-9]{5,10}\.gif$`)
+var avatarURLPattern = regexp.MustCompile(`^https://i\.imgur\.com/([A-Za-z0-9]{5,10})\.gif$`)
 
 // ValidateAvatarURL accepts "" (no avatar) or the canonical imgur avatar URL, exactly.
 func ValidateAvatarURL(avatarURL string) error {

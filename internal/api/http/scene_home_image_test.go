@@ -13,7 +13,7 @@ import (
 )
 
 func (f *homeSceneFixture) GetImage(context.Context, string) (character.ImageView, error) {
-	return character.ImageView{AuraEffect: 4, AvatarURL: "https://i.imgur.com/abcde.gif", AvatarUnlocked: f.imageUnlocks.Avatar}, nil
+	return character.ImageView{AuraEffect: 4, AvatarID: "abcde", AvatarUnlocked: f.imageUnlocks.Avatar}, nil
 }
 
 func (f *homeSceneFixture) UpdateImage(_ context.Context, id string, aura int, avatarID string) (character.Profile, error) {
@@ -80,7 +80,7 @@ func TestHomeImageSceneAndCommand(t *testing.T) {
 			}
 			_, response := navigationGET(t, router)
 			data := decodeSceneData[HomeImageSceneData](t, response)
-			if data.Parent != "home" || data.AuraEffect != 4 || data.AvatarUnlocked != tc.avatar || len(data.Effects) != 9 || data.Effects[2].ID != 4 || !hasHomeAction(response, "home_image_update") {
+			if data.Parent != "home" || data.AuraEffect != 4 || data.AvatarID != "abcde" || data.AvatarUnlocked != tc.avatar || len(data.Effects) != 9 || data.Effects[2].ID != 4 || !hasHomeAction(response, "home_image_update") {
 				t.Fatalf("scene = %+v actions = %+v", data, response.AvailableActions)
 			}
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"home_image_update","params":`+tc.params+`}`, nil)

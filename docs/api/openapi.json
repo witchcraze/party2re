@@ -3490,6 +3490,7 @@
                       "maximum": 8,
                       "minimum": 0,
                       "type": "integer",
+                      "x-current": "/scene/data/aura_effect",
                       "x-source": [
                         {
                           "label": [
@@ -3503,6 +3504,7 @@
                     "avatar_id": {
                       "description": "imgur image ID (5-10 letters or digits), stored as https://i.imgur.com/\u003cid\u003e.gif; empty or omitted removes the avatar. Accepted only after the avatar unlock; before it a non-empty value is rejected and the stored avatar is kept.",
                       "type": "string",
+                      "x-current": "/scene/data/avatar_id",
                       "x-source": "player"
                     }
                   },
@@ -3541,7 +3543,17 @@
                         "type": "string"
                       },
                       "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; \u003c or \u003e.",
-                      "type": "object"
+                      "type": "object",
+                      "x-source": [
+                        {
+                          "current": "value",
+                          "label": [
+                            "label"
+                          ],
+                          "list": "/scene/data/fields",
+                          "value": "key"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -3888,10 +3900,12 @@
                     "comment": {
                       "description": "Optional line spoken when the skill is used.",
                       "type": "string",
+                      "x-current": "/scene/data/custom_skill/comment",
                       "x-source": "player"
                     },
                     "gem1": {
                       "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/0",
                       "x-source": [
                         {
                           "label": [
@@ -3904,6 +3918,7 @@
                     },
                     "gem2": {
                       "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/1",
                       "x-source": [
                         {
                           "label": [
@@ -3916,6 +3931,7 @@
                     },
                     "gem3": {
                       "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/2",
                       "x-source": [
                         {
                           "label": [
@@ -3929,6 +3945,7 @@
                     "name": {
                       "description": "Skill name; validated by the custom skill service.",
                       "type": "string",
+                      "x-current": "/scene/data/custom_skill/name",
                       "x-source": "player"
                     }
                   },
@@ -16935,12 +16952,13 @@
           "aura_effect": {
             "type": "integer"
           },
+          "avatar_id": {
+            "description": "The set avatar's imgur image ID; empty without one or before the avatar unlock.",
+            "type": "string"
+          },
           "avatar_unlocked": {
             "description": "Whether home_image_update accepts avatar_id.",
             "type": "boolean"
-          },
-          "avatar_url": {
-            "type": "string"
           },
           "effects": {
             "description": "Selectable effects in the legacy form's order.",
@@ -16969,7 +16987,7 @@
         "required": [
           "parent",
           "aura_effect",
-          "avatar_url",
+          "avatar_id",
           "avatar_unlocked",
           "effects"
         ],
