@@ -6690,8 +6690,7 @@
                       "x-source": [
                         {
                           "label": [
-                            "ingredient_names",
-                            "result_item_name"
+                            "ingredient_names"
                           ],
                           "list": "/scene/data/compendium/entries",
                           "value": "recipe_id"
@@ -9260,7 +9259,7 @@
                       "x-source": [
                         {
                           "label": [
-                            "name"
+                            "order_name"
                           ],
                           "list": "/scene/data/menu",
                           "price": {
@@ -17832,8 +17831,20 @@
       },
       "JobTempleSceneData": {
         "additionalProperties": false,
-        "description": "The job temple: the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
+        "description": "The job temple: the actor's SP, stored stats and previous job, the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
         "properties": {
+          "agility": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
+          },
+          "attack": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
+          },
+          "defense": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
+          },
           "future_memories": {
             "items": {
               "$ref": "#/components/schemas/JobFutureMemory"
@@ -17857,6 +17868,9 @@
             "const": "town",
             "type": "string"
           },
+          "previous_job": {
+            "$ref": "#/components/schemas/PreviousJob"
+          },
           "recall_item": {
             "description": "The held recall item, absent when none: item-168 starts a memory job_restore reverts, item-243 one that sleep reverts.",
             "enum": [
@@ -17870,10 +17884,17 @@
               "$ref": "#/components/schemas/JobOption"
             },
             "type": "array"
+          },
+          "sp": {
+            "type": "integer"
           }
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "jobs",
           "recall_jobs",
           "future_memories"
@@ -19814,6 +19835,27 @@
         "additionalProperties": false,
         "description": "Empty result for presence_enter and presence_refresh.",
         "properties": {},
+        "type": "object"
+      },
+      "PreviousJob": {
+        "additionalProperties": false,
+        "description": "The job held before the current one, absent when none, with the SP kept in it.",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "sp"
+        ],
         "type": "object"
       },
       "PvPColosseumRoom": {
@@ -25870,10 +25912,22 @@
       },
       "WishingWellSceneData": {
         "additionalProperties": false,
-        "description": "Whether the actor may offer SP; SP and stats are in the character context. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
+        "description": "Whether the actor may offer SP, with its SP and stored stats. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
         "properties": {
+          "agility": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
+          },
+          "attack": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
+          },
           "can_exchange": {
             "type": "boolean"
+          },
+          "defense": {
+            "description": "Stored value without held gear.",
+            "type": "integer"
           },
           "job_memory_active": {
             "description": "A remembered (persistent) job memory blocks the exchange; a temporary one does not.",
@@ -25886,10 +25940,17 @@
           "parent": {
             "const": "town",
             "type": "string"
+          },
+          "sp": {
+            "type": "integer"
           }
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "job_memory_active",
           "over_level",
           "can_exchange"

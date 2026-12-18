@@ -87,8 +87,17 @@ func newJobTempleFixture(t *testing.T) (*jobTempleFixture, *gatewayNavigationSto
 
 func TestJobTempleSceneObservesChoices(t *testing.T) {
 	f, store, router := newJobTempleFixture(t)
+	f.char.SP, f.char.Stats.Attack, f.char.Stats.Defense, f.char.Stats.Agility = 7, 11, 12, 13
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[JobTempleSceneData](t, observation)
+	if data.PreviousJob != nil || data.StoredStats != (StoredStats{SP: 7, Attack: 11, Defense: 12, Agility: 13}) {
+		t.Fatalf("own values: %+v", data)
+	}
+	f.char.OldJobID, f.char.OldSP = "job-05", 0
+	_, changed := navigationGET(t, router)
+	if got := decodeSceneData[JobTempleSceneData](t, changed).PreviousJob; got == nil || *got != (PreviousJob{JobOption: JobOption{JobID: "job-05", Name: "僧侶"}}) {
+		t.Fatalf("previous job: %+v", got)
+	}
 	if status != 200 || observation.Scene.Title != "転職の神殿" || len(data.Jobs) != 1 || data.Jobs[0] != (JobOption{JobID: "job-01", Name: "戦士"}) ||
 		len(data.RecallJobs) != 2 || data.JobMemory != "" || len(data.FutureMemories) != 1 ||
 		data.FutureMemories[0] != (JobFutureMemory{ID: "fm1", JobName: "僧侶", OldJobName: "戦士", Level: 40, MaxHP: 300}) {

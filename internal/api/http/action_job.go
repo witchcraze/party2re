@@ -44,6 +44,12 @@ type JobOption struct {
 	Name  string `json:"name"`
 }
 
+// PreviousJob is the job the character held before, with the SP kept in it.
+type PreviousJob struct {
+	JobOption
+	SP int `json:"sp"`
+}
+
 // JobFutureMemory is one ＠よびおこす snapshot as the legacy table lists it.
 type JobFutureMemory struct {
 	ID         string `json:"id"`
@@ -57,9 +63,11 @@ type JobFutureMemory struct {
 	Agility    int    `json:"agility"`
 }
 
-// JobTempleSceneData lists the choices each job temple command accepts now.
+// JobTempleSceneData is the actor's SP, stats and previous job, and the choices each job temple command accepts now.
 type JobTempleSceneData struct {
-	Parent         string                      `json:"parent"`
+	Parent string `json:"parent"`
+	StoredStats
+	PreviousJob    *PreviousJob                `json:"previous_job,omitempty"`
 	Jobs           []JobOption                 `json:"jobs"`
 	RecallJobs     []JobOption                 `json:"recall_jobs"`
 	RecallItem     string                      `json:"recall_item,omitempty"`
@@ -155,9 +163,13 @@ func (h *Handler) jobTempleSceneData(ctx context.Context, r playercontext.Result
 	if err != nil {
 		return nil, err
 	}
-	data := JobTempleSceneData{Parent: "town", Jobs: jobOptions(status.Changeable), RecallJobs: jobOptions(status.Recallable),
+	char := r.Snapshot.Character
+	data := JobTempleSceneData{Parent: "town", StoredStats: storedStats(char), Jobs: jobOptions(status.Changeable), RecallJobs: jobOptions(status.Recallable),
 		RecallItem: status.RecallItem, FutureMemories: make([]JobFutureMemory, 0, len(status.FutureMemories))}
-	if memory := r.Snapshot.Character.JobMemory; memory != nil {
+	if char.OldJobID != "" {
+		data.PreviousJob = &PreviousJob{JobOption: JobOption{JobID: char.OldJobID, Name: h.jobName(char.OldJobID)}, SP: char.OldSP}
+	}
+	if memory := char.JobMemory; memory != nil {
 		data.JobMemory = corecharacter.JobMemoryKindPersistent
 		if memory.IsTemporary() {
 			data.JobMemory = corecharacter.JobMemoryKindTemporary

@@ -39,7 +39,7 @@ type WishingWellStatus struct {
 	CanExchange     bool `json:"can_exchange"`
 }
 
-// StatusOf reports whether char may offer SP; SP and stats are the character's own.
+// StatusOf reports whether char may offer SP.
 func StatusOf(char corecharacter.Character) WishingWellStatus {
 	jobMemory := char.JobMemory != nil && char.JobMemory.IsPersistent()
 	return WishingWellStatus{JobMemoryActive: jobMemory, OverLevel: char.OverLevel, CanExchange: !jobMemory && !char.OverLevel}

@@ -17,7 +17,7 @@ function heading(name: string, page: MessageKey, language: Language): HTMLElemen
 }
 
 /** A captioned table; numbers align right and an empty one says so. */
-function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language): HTMLElement {
+export function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language): HTMLElement {
   const node = element("table");
   const row = (cells: HTMLElement[]) => {
     const line = element("tr");
