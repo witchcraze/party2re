@@ -13,8 +13,8 @@ export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
   controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
-  /** What follows a listed row's name and price. */
-  rowDetail?(row: unknown, language: Language): string | undefined;
+  /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
+  rowDetail?(row: unknown, priceField: string | undefined, language: Language): string | undefined;
   /** Who is here with their HP, in place of the scene's members. */
   roster?(scene: S, language: Language): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */

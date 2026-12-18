@@ -289,7 +289,7 @@ function rowText(row: unknown, { label = [], price }: List, value: string): stri
   return [
     named(names.join(" ") || value, quantity ?? 1),
     price && amount !== undefined && t(language, `unit.${price.unit}`, { price: amount }),
-    viewOf(context!.scene).rowDetail?.(row, language),
+    viewOf(context!.scene).rowDetail?.(row, price?.field, language),
   ]
     .filter(Boolean)
     .join(" ");
