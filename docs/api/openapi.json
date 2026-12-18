@@ -8733,7 +8733,7 @@
                             "name",
                             "title"
                           ],
-                          "list": "/scene/data/view/members",
+                          "list": "/scene/data/assignable",
                           "value": "character_id"
                         }
                       ]
@@ -16169,6 +16169,13 @@
         "additionalProperties": false,
         "description": "The actor's own guild room, entered only by active members: the roster with pending applicants and decorations. guild_color, guild_message and guild_assign are offered to the guild master, who also receives the colour samples. Observation never mutates; commands in the room keep the guild active.",
         "properties": {
+          "assignable": {
+            "description": "Whom guild_assign accepts: every other member and pending applicant. Empty unless the actor is the guild master.",
+            "items": {
+              "$ref": "#/components/schemas/GuildMemberView"
+            },
+            "type": "array"
+          },
           "color_samples": {
             "description": "The ＠からー sample palette, offered only to the guild master; empty otherwise.",
             "items": {
@@ -16205,6 +16212,7 @@
           "parent",
           "view",
           "is_leader",
+          "assignable",
           "color_samples"
         ],
         "type": "object"
@@ -25731,7 +25739,7 @@
           },
           "stores": {
             "items": {
-              "$ref": "#/components/schemas/Store"
+              "$ref": "#/components/schemas/TownStore"
             },
             "maxItems": 10,
             "type": "array"
@@ -25832,6 +25840,58 @@
         "required": [
           "destinations",
           "page"
+        ],
+        "type": "object"
+      },
+      "TownStore": {
+        "additionalProperties": false,
+        "description": "Active store in a town, with its owner's name: a renamed store no longer says whose it is.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "house_style": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "store_name": {
+            "type": "string"
+          },
+          "town_id": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "wallpaper": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "town_id",
+          "store_name",
+          "house_style",
+          "wallpaper",
+          "expires_at",
+          "created_at",
+          "updated_at",
+          "owner_name"
         ],
         "type": "object"
       },

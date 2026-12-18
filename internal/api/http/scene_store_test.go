@@ -131,12 +131,18 @@ func TestTownHubListsLegacyTowns(t *testing.T) {
 
 func TestTownDistrictObservesHousesStoresAndBuildTerms(t *testing.T) {
 	service := newStoreSceneService()
+	peer := service.stores["peer"]
+	peer.CharacterID = "other" // the character the fixture names
+	service.stores["peer"] = peer
 	nav, router := storeSceneRouter(t, service, playercontext.Selection{Destination: "town1"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[TownDistrictSceneData](t, observation)
 	if status != 200 || observation.Scene.Title != "メケメケ村" || observation.Scene.Support.Observation != "details" ||
 		len(data.Stores) != 2 || len(data.Houses) != 1 || data.Houses[0].CharacterID != "peer" || data.Houses[0].OwnerName != "Peer" || data.Town.ID != "town1" || data.StoreTerms.Price != store.StorePrice || len(data.StoreTerms.HouseStyles) != 4 {
 		t.Fatalf("district: %d %+v %+v", status, observation.Scene, data)
+	}
+	if !slices.ContainsFunc(data.Stores, func(st TownStore) bool { return st.ID == "peer" && st.OwnerName == "Other" }) {
+		t.Fatalf("store owners: %+v", data.Stores)
 	}
 	names := actionNames(observation.AvailableActions)
 	for _, want := range []string{"house_build", "store_build", "scene_select", "scene_back"} {

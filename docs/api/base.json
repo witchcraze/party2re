@@ -9542,7 +9542,7 @@
                       "type": "string",
                       "x-source": [
                         {
-                          "list": "/scene/data/view/members",
+                          "list": "/scene/data/assignable",
                           "value": "character_id",
                           "label": [
                             "name",
@@ -21547,6 +21547,58 @@
           "expires_at"
         ]
       },
+      "TownStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Active store in a town, with its owner's name: a renamed store no longer says whose it is.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "house_style": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "store_name": {
+            "type": "string"
+          },
+          "town_id": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "wallpaper": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "town_id",
+          "store_name",
+          "house_style",
+          "wallpaper",
+          "expires_at",
+          "created_at",
+          "updated_at",
+          "owner_name"
+        ]
+      },
       "TownDistrictSceneData": {
         "type": "object",
         "additionalProperties": false,
@@ -21568,7 +21620,7 @@
           "stores": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Store"
+              "$ref": "#/components/schemas/TownStore"
             },
             "maxItems": 10
           },
@@ -23129,6 +23181,13 @@
           "is_leader": {
             "type": "boolean"
           },
+          "assignable": {
+            "type": "array",
+            "description": "Whom guild_assign accepts: every other member and pending applicant. Empty unless the actor is the guild master.",
+            "items": {
+              "$ref": "#/components/schemas/GuildMemberView"
+            }
+          },
           "color_samples": {
             "type": "array",
             "description": "The ＠からー sample palette, offered only to the guild master; empty otherwise.",
@@ -23155,6 +23214,7 @@
           "parent",
           "view",
           "is_leader",
+          "assignable",
           "color_samples"
         ]
       },

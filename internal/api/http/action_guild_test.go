@@ -224,7 +224,7 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "order.svg"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildRoomSceneData](t, observation)
-	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.IsLeader || len(data.ColorSamples) != 0 {
+	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.IsLeader || len(data.Assignable) != 0 || len(data.ColorSamples) != 0 {
 		t.Fatalf("room: %d %+v", status, data)
 	}
 	if len(data.View.Decorations) != 2 || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
@@ -241,7 +241,8 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 
 	f.role, f.g.LeaderCharacterID = guild.RoleLeader, "hero"
 	_, observation = navigationGET(t, router)
-	if data := decodeSceneData[GuildRoomSceneData](t, observation); !data.IsLeader || len(data.ColorSamples) != 10 {
+	if data := decodeSceneData[GuildRoomSceneData](t, observation); !data.IsLeader || len(data.ColorSamples) != 10 || len(data.View.Members) != 3 ||
+		slices.ContainsFunc(data.Assignable, func(m GuildMemberView) bool { return m.CharacterID == "hero" }) || len(data.Assignable) != 2 {
 		t.Fatalf("leader room: %+v", data)
 	}
 	assertOffers(t, observation, map[string]bool{"guild_color": true, "guild_message": true, "guild_assign": true})
