@@ -167,6 +167,7 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
+	database.RegisterRunCleanup(t, f.db, f.svc.ID("party:"+roomID))
 	t.Cleanup(func() {
 		ctx := context.Background()
 		if err := rooms.DeleteRoom(ctx, roomID); err != nil {

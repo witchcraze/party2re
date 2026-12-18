@@ -209,6 +209,7 @@ func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matc
 		Store: f.runs, Lobby: f.lobby, Rewards: f.gvgDB,
 	}
 	f.restart(t)
+	database.RegisterRunCleanup(t, f.db, f.svc.ID("party:"+f.roomID))
 	for _, c := range f.actors[1:] {
 		if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, req.Password); err != nil {
 			t.Fatal(err)

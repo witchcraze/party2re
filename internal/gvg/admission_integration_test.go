@@ -14,6 +14,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
@@ -110,6 +111,7 @@ func TestGvGAdmissionPublicationFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			database.RegisterRunCleanup(t, f.db, runs.ID("party:"+a), runs.ID("party:"+b))
 
 			fault.rejectMulti = tc.rejectMulti
 			joined, joinErr := lobby.JoinRoom(ctx, joiner.ID, a, "")

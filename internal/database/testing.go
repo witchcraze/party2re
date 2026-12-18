@@ -414,3 +414,20 @@ func RegisterCharacterCleanup(t testing.TB, db *sql.DB, chars ...corecharacter.C
 		}
 	})
 }
+
+// RegisterRunCleanup registers a t.Cleanup hook that deletes the specified runs,
+// including empty coordination rows, with their enrollment, recipient and receipt rows.
+func RegisterRunCleanup(t testing.TB, db *sql.DB, runIDs ...string) { //lint:ignore production-deadcode shared database setup for external test packages
+	t.Helper()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		for _, runID := range runIDs {
+			for _, table := range []string{"run_receipts", "run_recipients", "run_enrollments", "runs"} {
+				if _, err := db.ExecContext(ctx, "DELETE FROM "+table+" WHERE run_id = ?", runID); err != nil {
+					t.Errorf("cleanup DELETE %s %s: %v", table, runID, err)
+				}
+			}
+		}
+	})
+}
