@@ -5,7 +5,44 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/battle"
 )
+
+// DeliveryOutcome records the structured result of settling a standing Tavern delivery.
+type DeliveryOutcome struct {
+	ItemName string `json:"item_name"`
+	Paid     bool   `json:"paid"`
+}
+
+// Receipt contains only the executing actor's result, including after exit.
+type Receipt struct {
+	Command      Command                    `json:"command"`
+	Version      int                        `json:"version"`
+	Round        int                        `json:"round"`
+	Disposition  string                     `json:"disposition"`
+	Box          *TreasureBox               `json:"box,omitempty"`
+	Recipient    Recipient                  `json:"recipient"`
+	MonsterTames []battle.MonsterTameResult `json:"monster_tames,omitempty"`
+	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
+	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
+	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
+	// BattleSummary is the exiting member's legacy battle result summary (types 1–3).
+	BattleSummary *BattleSummary `json:"battle_summary,omitempty"`
+	Kick          *KickNotice    `json:"kick,omitempty"`
+	KickAttempt   string         `json:"kick_attempt,omitempty"`
+	// KickApplied is true only when this Command call newly committed Kick.
+	KickApplied bool `json:"-"`
+	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
+	// reports that its publication has not completed.
+	ReplayCopy    string `json:"replay_copy,omitempty"`
+	ReplayPending bool   `json:"-"`
+	// JoinAttempt/EnrollAttempt restore transient lobby announcements only for the committing call.
+	JoinAttempt      string            `json:"join_attempt,omitempty"`
+	JoinedRoomName   string            `json:"-"`
+	EnrollAttempt    string            `json:"enroll_attempt,omitempty"`
+	SoloAnnouncement *SoloAnnouncement `json:"-"`
+}
 
 // enrollmentInput always serializes allow_spectators so new receipts
 // distinguish explicit false from pre-#3212 receipts that omitted the field.

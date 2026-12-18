@@ -75,13 +75,14 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 	}
 	room := mapRoom{s: s}
 	host, err := runhost.NewService[Run](runhost.Config[Run]{
-		Common:      cfg.Common,
-		Kind:        runKind,
-		Store:       cfg.Store,
-		Lobby:       cfg.Admission,
-		Room:        room,
-		CombatRoom:  room,
-		ObserveRoom: room.observe,
+		Common:        cfg.Common,
+		Kind:          runKind,
+		Store:         cfg.Store,
+		Lobby:         cfg.Admission,
+		Room:          room,
+		CombatRoom:    room,
+		ObserveRoom:   room.observe,
+		BattleSummary: true,
 	})
 	if err != nil {
 		return nil, err

@@ -52,8 +52,22 @@ export function resultLines(result: unknown, language: Language): (string | HTML
   if (r?.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
   for (const tame of r?.monster_tames ?? []) lines.push(tame.message);
   if (r?.disposition === "exit") {
-    const { experience, gold, crystals } = r.recipient.applied;
-    lines.push(t(language, "play.escaped"), t(language, "play.earned", { experience, gold, crystals }));
+    lines.push(t(language, "play.escaped"));
+    if (r.battle_summary) {
+      const s = r.battle_summary;
+      const duration = s.duration_seconds > 60
+        ? t(language, "play.summary.duration_min", { min: Math.floor(s.duration_seconds / 60), sec: s.duration_seconds % 60 })
+        : t(language, "play.summary.duration_sec", { sec: s.duration_seconds });
+      lines.push(
+        t(language, "play.summary.title"),
+        t(language, "play.summary.damage", { total: s.total_damage, max: s.max_damage }),
+        s.defeated_monsters.length > 0
+          ? t(language, "play.summary.ko_list", { count: s.ko_count, monsters: s.defeated_monsters.join(", ") })
+          : t(language, "play.summary.ko", { count: s.ko_count }),
+        t(language, "play.earned", { experience: s.experience, gold: s.gold, crystals: s.crystals }),
+        t(language, "play.summary.duration", { duration }),
+      );
+    }
   }
   if (r?.delivery_notice) lines.push(r.delivery_notice);
   if (r?.replay) lines.push(t(language, `play.replay.${r.replay}`));

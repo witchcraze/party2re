@@ -116,7 +116,12 @@ test.describe("Adventure", () => {
     const looted = run(4, [["advance", "すすむ"]], [chest]);
     const opened = run(5, [["advance", "すすむ"]], [{ ...chest, item_name: "やくそう", opened_by: "ゆうしゃ" }]);
     const box = { id: "box-1", name: "@普通の宝箱A", item_name: "やくそう", delivered_to: "inventory" as const };
-    const exit = receipt(6, { disposition: "exit", replay: "saved", recipient: { ...receipt(6).recipient, applied: { experience: 25, gold: 21, crystals: 0 } } });
+    const exit = receipt(6, {
+      disposition: "exit",
+      replay: "saved",
+      recipient: { ...receipt(6).recipient, applied: { experience: 30, gold: 26, crystals: 0 } },
+      battle_summary: { total_damage: 140, max_damage: 90, ko_count: 1, defeated_monsters: ["@スライム"], experience: 25, gold: 21, crystals: 0, duration_seconds: 75 },
+    });
     // Entering play reads the run, as after a reload and a new login.
     const calls = await play(page, fight, {
       [actionKey]: [ok("run_operation", receipt(4), looted), ok("run_chest", receipt(5, { box }), opened), ok("run_exit", exit, quest())],
@@ -141,7 +146,15 @@ test.describe("Adventure", () => {
 
     await page.getByRole("button", { name: "Flee" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
-    await expect(page.locator("#play-result li")).toHaveText(["You fled from the battle.", "Total experience: 25  Total gold: 21G  Total crystals: 0", "The Replay was saved."]);
+    await expect(page.locator("#play-result li")).toHaveText([
+      "You fled from the battle.",
+      "Battle result",
+      "Total damage: 140  Max damage: 90",
+      "Defeated monsters: 1 (@スライム)",
+      "Total experience: 25  Total gold: 21G  Total crystals: 0",
+      "Battle time: 1m 15s",
+      "The Replay was saved.",
+    ]);
     await expect(page.locator("#foes")).toBeHidden();
     await expect(page.locator("#status-list dd").nth(1)).toHaveText("7 / 11 "); // back to the character's own HP
 
@@ -152,6 +165,36 @@ test.describe("Adventure", () => {
       { action: "run_exit", params: { ...pinned, version: 5 } },
     ]);
     expect(new Set(ids(calls)).size).toBe(3);
+  });
+
+  test("exit summary formats Japanese labels", async ({ page }) => {
+    const advance: [string, string][] = [["advance", "すすむ"]];
+    const summaryExit = receipt(4, {
+      disposition: "exit",
+      battle_summary: { total_damage: 140, max_damage: 90, ko_count: 0, defeated_monsters: [], experience: 25, gold: 21, crystals: 1, duration_seconds: 45 },
+    });
+    await play(page, run(3, advance), { [actionKey]: [ok("run_exit", summaryExit, quest())] });
+    await page.getByRole("button", { name: "日本語" }).click();
+    await page.getByRole("button", { name: "にげる" }).click();
+    await expect(page.locator("#play-result li")).toHaveText([
+      "戦闘から逃げ出しました",
+      "戦闘結果",
+      "与えた合計ダメージ：140　与えた最大ダメージ：90",
+      "倒したモンスター：0 体",
+      "合計取得経験値：25　合計取得ゴールド：21 G　合計取得刻印晶：1",
+      "戦闘時間：45秒",
+    ]);
+  });
+
+  test("exit without battle_summary omits summary and applied ledger totals", async ({ page }) => {
+    const advance: [string, string][] = [["advance", "すすむ"]];
+    const plainExit = receipt(4, {
+      disposition: "exit",
+      recipient: { ...receipt(4).recipient, applied: { experience: 99, gold: 88, crystals: 7 } },
+    });
+    await play(page, run(3, advance), { [actionKey]: [ok("run_exit", plainExit, quest())] });
+    await page.getByRole("button", { name: "Flee" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["You fled from the battle."]);
   });
 
   test("the status that blocked an action is named in the chosen language", async ({ page }) => {
