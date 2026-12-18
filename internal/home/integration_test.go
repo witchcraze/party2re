@@ -157,12 +157,12 @@ func TestHomeServiceIntegration(t *testing.T) {
 	}
 
 	// 4. Companion phrases
-	phrase, err := svc.TeachCompanionPhrase(ctx, char1.ID, "いらっしゃい！")
+	phrase, err := svc.TeachCompanionPhrase(ctx, char1.ID, "いらっしゃい！", 1)
 	if err != nil {
 		t.Fatalf("TeachCompanionPhrase failed: %v", err)
 	}
 
-	talk, err := svc.TalkToCompanion(ctx, char1.ID)
+	talk, err := svc.TalkToCompanion(ctx, char1.ID, 1)
 	if err != nil || talk.Phrase != "いらっしゃい！" || talk.PetName != "ポチ" {
 		t.Errorf("expected 'いらっしゃい！' from 'ポチ', got %+v, err=%v", talk, err)
 	}
@@ -174,12 +174,12 @@ func TestHomeServiceIntegration(t *testing.T) {
 	// An evicted phrase is never spoken.
 	svc.SetCompanionPhraseLimit(1)
 	for _, taught := range []string{"ふるい", "あたらしい"} {
-		if _, err := svc.TeachCompanionPhrase(ctx, char1.ID, taught); err != nil {
+		if _, err := svc.TeachCompanionPhrase(ctx, char1.ID, taught, 1); err != nil {
 			t.Fatalf("TeachCompanionPhrase(%s) failed: %v", taught, err)
 		}
 	}
 	for range 20 {
-		talk, err := svc.TalkToCompanion(ctx, char1.ID)
+		talk, err := svc.TalkToCompanion(ctx, char1.ID, 1)
 		if err != nil || talk.Phrase != "あたらしい" {
 			t.Fatalf("expected only the retained phrase, got %+v, err=%v", talk, err)
 		}

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -138,7 +140,11 @@ func WithHome(service HomeService) Option {
 			return newHomeItemUseResponse(value), nil
 		}, homeActionRejection)(h)
 		withEchoCommand("home_phrase_teach", func(ctx context.Context, actor string, p homePhraseTeachRequest) (homePhraseTaught, error) {
-			taught, err := service.TeachCompanionPhrase(ctx, actor, p.Phrase)
+			characters, err := h.homeCharacterCount(ctx, actor)
+			if err != nil {
+				return homePhraseTaught{}, err
+			}
+			taught, err := service.TeachCompanionPhrase(ctx, actor, p.Phrase, characters)
 			if err != nil {
 				return homePhraseTaught{}, err
 			}
@@ -182,10 +188,26 @@ func WithHome(service HomeService) Option {
 // visited home's taught phrases.
 const homeNobodyHere = "しかし、誰もいなかった…"
 
-// homeTalk speaks for a random resident of the observed home. Without phrases
+func (h *Handler) homeCharacterCount(ctx context.Context, ownerID string) (int, error) {
+	if h.placeMembers == nil {
+		return 0, nil
+	}
+	rows, err := h.placeMembers.Read(ctx, placelog.Place{Kind: "home", ID: ownerID}, time.Now())
+	if err != nil {
+		return 0, err
+	}
+	return len(rows), nil
+}
+
+// homeTalk speaks for a weighted resident of the observed home. Without phrases
 // the resident stays silent, as legacy logs no empty $npc_com.
 func homeTalk(h *Handler, ctx context.Context, current playercontext.Result) (NPCResult, error) {
-	talk, err := h.homes.TalkToCompanion(ctx, homeOwner(current.Navigation, current.Snapshot.Character.ID))
+	ownerID := homeOwner(current.Navigation, current.Snapshot.Character.ID)
+	characters, err := h.homeCharacterCount(ctx, ownerID)
+	if err != nil {
+		return NPCResult{}, err
+	}
+	talk, err := h.homes.TalkToCompanion(ctx, ownerID, characters)
 	if errors.Is(err, home.ErrNoPetsAtHome) {
 		return NPCResult{Dialogue: homeNobodyHere, Private: true}, nil
 	}
