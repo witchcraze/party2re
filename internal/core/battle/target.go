@@ -333,7 +333,7 @@ func (s *LifetimeState) temporaryTargetCandidates(c TargetContext, e TargetEffec
 		case TemporaryCover:
 			covered := false
 			for _, member := range s.Actors {
-				if member.TeamID == t.TeamID && member.Temporary == TemporaryCovering {
+				if !slices.Contains(s.RetainedEnemyIDs, member.ID) && member.TeamID == t.TeamID && member.Temporary == TemporaryCovering {
 					appendTarget(member.ID)
 					if mayReplace[member.ID] == 0 {
 						covered = true

@@ -84,7 +84,7 @@ func (s *LifetimeState) validateFrenzyTail(c *PlayerTailContext, rng random.Gene
 	// The dedicated tool hit chooses from ALL ordered members, including fallen
 	// ones and self. Each alternative gets its own defeat projection.
 	for _, target := range s.Actors {
-		if target.Temporary == TemporaryOneHitDefense || (power == 0 && target.HP > 0) {
+		if slices.Contains(s.RetainedEnemyIDs, target.ID) || target.Temporary == TemporaryOneHitDefense || (power == 0 && target.HP > 0) {
 			continue
 		}
 		if err := c.ToolCategory.validate(); err != nil {

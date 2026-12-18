@@ -1,6 +1,10 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"slices"
+
+	"github.com/witchcraze/party2re/internal/core/random"
+)
 
 func (s *LifetimeState) validateRecovery(c *EffectContext, e TargetEffect, rng random.Generator) error {
 	if s == nil || c == nil {
@@ -184,7 +188,7 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 		case TemporaryCover:
 			found := false
 			for _, a := range s.Actors {
-				if a.TeamID == t.TeamID && a.Temporary == TemporaryCovering {
+				if !slices.Contains(s.RetainedEnemyIDs, a.ID) && a.TeamID == t.TeamID && a.Temporary == TemporaryCovering {
 					found = true
 					break
 				}
