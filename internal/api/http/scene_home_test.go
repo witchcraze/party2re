@@ -191,8 +191,8 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 	contextOptions := []func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"},
 		playercontext.SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-			_, err := f.viewService.GetHomeView(ctx, target, "", "")
-			if errors.Is(err, home.ErrCharacterNotFound) {
+			_, err := f.homeGatewayFixture.FindByID(ctx, target)
+			if errors.Is(err, corecharacter.ErrNotFound) {
 				return false, nil
 			}
 			return err == nil, err

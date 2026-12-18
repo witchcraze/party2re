@@ -9,7 +9,6 @@ import (
 	"github.com/witchcraze/party2re/internal/blackmarket"
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
-	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
@@ -45,9 +44,10 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 				}
 				return slices.ContainsFunc(status.Items, func(p secretshop.Item) bool { return p.ID == targetID }), nil
 			}},
+		// Every character has a Home (defaults without a row), so the owner alone decides availability.
 		{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-			_, err := soc.home.GetHomeView(ctx, target, "", "")
-			if errors.Is(err, home.ErrCharacterNotFound) {
+			_, err := core.charRepo.FindByID(ctx, target)
+			if errors.Is(err, character.ErrNotFound) {
 				return false, nil
 			}
 			return err == nil, err
