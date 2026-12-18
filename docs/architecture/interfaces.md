@@ -44,7 +44,8 @@ Services use an injected structured logger and record each operation failure
 once. Repositories propagate failures to the caller for logging. HTTP records
 the cause and original error type of a 5xx response once per request with its
 route pattern and status. Gateway action failures also include the registered
-action name. Services add a record only for business context.
+action name. HTTP adds no path values, query data, headers or request body to
+the record. Services add a record only for business context.
 
 Bearer lookup and revocation failures suppress any cause that could include the credential,
 even in debug logs. The logger also redacts quoted values and credentials unless
