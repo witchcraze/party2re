@@ -55,6 +55,7 @@ let epoch = 0; // bumped on close, so a response for a left view changes nothing
 let busy = false;
 let held = false; // the account is signing out; background reads wait
 let missed = false; // a deadline read came due while held
+let ended = false; // a read found the session ended while held; the logout's own result decides whether that is reported
 let notice: Notice[] = [];
 let overdueAttempt = 0;
 let refreshEvery = 0; // the chosen 更新 interval in seconds
@@ -91,11 +92,12 @@ function schedule(): void {
   if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
   if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
   else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
-  if (delays.length)
-    poll = setTimeout(() => {
-      if (held) missed = true;
-      else if (!busy) void reload();
-    }, Math.min(...delays) * 1000);
+  if (delays.length) poll = setTimeout(due, Math.min(...delays) * 1000);
+}
+
+function due(): void {
+  if (held) missed = true;
+  else if (!busy) void reload();
 }
 
 /** Runs one request for the open view; undefined means the view closed or the session ended. */
@@ -107,8 +109,16 @@ async function run<T>(request: () => Promise<{ data?: T; error?: unknown; respon
   if (current !== epoch) return undefined;
   busy = false;
   if (!result.ok && result.status === 401) {
-    sessionEnded();
+    // A pending logout can revoke the session before this response; a successful logout reports no expiry.
+    if (held) ended = true;
+    else sessionEnded();
     return undefined;
+  }
+  // A read missed during a logout that failed meanwhile runs after this one, unless a new context reschedules it.
+  if (missed && !held) {
+    missed = false;
+    clearTimeout(poll);
+    poll = setTimeout(due);
   }
   return result;
 }
@@ -166,9 +176,13 @@ export function openPlay(id: string, initial: Context): void {
   }, 1000);
 }
 
-/** Holds background reads while a logout is pending; a failed logout resumes them. */
+/** Holds background reads while a logout is pending; a failed logout resumes them, or signs out if a read found the session ended. */
 export function holdPlay(hold: boolean): void {
   held = hold;
+  if (!hold && ended) {
+    ended = false;
+    return sessionEnded();
+  }
   // A failed logout returns to the same play view, which does not reschedule, so a read missed meanwhile runs now.
   if (!hold && missed && !busy && context) {
     missed = false;
@@ -181,7 +195,7 @@ export function closePlay(): void {
   clearTimeout(poll);
   clearInterval(tick);
   characterId = context = drawn = receipt = invited = undefined;
-  busy = held = missed = false;
+  busy = held = missed = ended = false;
   notice = [];
   overdueAttempt = 0;
   refreshEvery = 0;
@@ -565,9 +579,9 @@ function renderRoster(room: Room | undefined): void {
 
 /** The last run command's own result; the room log narrates the encounter itself. */
 function renderReceipt(): void {
-  const lines: string[] = [];
+  const lines: (string | HTMLElement)[] = [];
   const r = receipt;
-  if (r?.blocked_by_status) lines.push(t(language, "play.blocked", { status: r.blocked_by_status }));
+  if (r?.blocked_by_status) lines.push(t(language, "play.blocked", { status: translate(language, `status.${r.blocked_by_status}`, r.blocked_by_status) }));
   if (r?.box) lines.push(t(language, `play.box.${r.box.delivered_to ?? "seen"}` as MessageKey, { box: r.box.name, item: r.box.item_name ?? "" }));
   for (const tame of r?.monster_tames ?? []) lines.push(tame.message);
   if (r?.disposition === "exit") {
@@ -576,8 +590,14 @@ function renderReceipt(): void {
   }
   if (r?.delivery_notice) lines.push(r.delivery_notice);
   if (r?.replay) lines.push(t(language, `play.replay.${r.replay}`));
-  if (invited) lines.push(invited.message, ...invited.candidates.map((c) => c.name));
-  byId("play-result").replaceChildren(...lines.map((line) => element("li", line)));
+  if (invited) lines.push(invited.message, ...invited.candidates.map((c) => playerText(c.name)));
+  byId("play-result").replaceChildren(
+    ...lines.map((line) => {
+      const item = element("li");
+      item.append(line);
+      return item;
+    }),
+  );
 }
 
 function renderScene(scene: Context["scene"]): void {
