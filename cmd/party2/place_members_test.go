@@ -14,12 +14,17 @@ import (
 type logoutPlayers struct {
 	http.PlayerService
 	authErr    error
+	logoutErr  error
 	authCalled bool
 	loggedOut  bool
+	events     *[]string
 }
 
 func (p *logoutPlayers) Authenticate(_ context.Context, sessionID string) (coreplayer.Player, error) {
 	p.authCalled = true
+	if p.events != nil {
+		*p.events = append(*p.events, "authenticate")
+	}
 	if p.authErr != nil {
 		return coreplayer.Player{}, p.authErr
 	}
@@ -29,7 +34,16 @@ func (p *logoutPlayers) Authenticate(_ context.Context, sessionID string) (corep
 	return coreplayer.Player{ID: "p"}, nil
 }
 
-func (p *logoutPlayers) Logout(context.Context, string) error { p.loggedOut = true; return nil }
+func (p *logoutPlayers) Logout(context.Context, string) error {
+	if p.events != nil {
+		*p.events = append(*p.events, "logout")
+	}
+	if p.logoutErr != nil {
+		return p.logoutErr
+	}
+	p.loggedOut = true
+	return nil
+}
 
 type logoutCharacters struct {
 	char *corecharacter.Character
@@ -47,11 +61,15 @@ func (c logoutCharacters) GetForPlayer(_ context.Context, playerID string) (core
 }
 
 type leaveRecorder struct {
-	left []string
-	err  error
+	left   []string
+	err    error
+	events *[]string
 }
 
 func (l *leaveRecorder) Leave(_ context.Context, id string) error {
+	if l.events != nil {
+		*l.events = append(*l.events, "leave")
+	}
 	l.left = append(l.left, id)
 	return l.err
 }
@@ -59,10 +77,14 @@ func (l *leaveRecorder) Leave(_ context.Context, id string) error {
 func TestLogoutLeavesCharacterAndAlwaysLogsOut(t *testing.T) {
 	hero := &corecharacter.Character{ID: "a", PlayerID: "p"}
 
-	players, members := &logoutPlayers{}, &leaveRecorder{}
+	var events []string
+	players, members := &logoutPlayers{events: &events}, &leaveRecorder{events: &events}
 	s := placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || !slices.Equal(members.left, []string{"a"}) {
 		t.Fatalf("logout: %v, logged out %v, left %v", err, players.loggedOut, members.left)
+	}
+	if !slices.Equal(events, []string{"authenticate", "logout", "leave"}) {
+		t.Fatalf("call order: got %v, want [authenticate logout leave]", events)
 	}
 	// Missing character (non-playable account) and lookup errors never block logout.
 	players, members = &logoutPlayers{}, &leaveRecorder{}
@@ -90,6 +112,24 @@ func TestLogoutLeavesCharacterAndAlwaysLogsOut(t *testing.T) {
 	s = placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
 	if err := s.Logout(context.Background(), "s"); err != nil || !players.loggedOut || len(members.left) != 0 {
 		t.Fatalf("session lookup failed: %v %v %v", err, players.loggedOut, members.left)
+	}
+}
+
+func TestLogoutFailureDoesNotLeavePlaceMembers(t *testing.T) {
+	hero := &corecharacter.Character{ID: "a", PlayerID: "p"}
+	for _, wantErr := range []error{
+		coreplayer.ErrInvalidSession,
+		errors.New("valkey unavailable"),
+	} {
+		players, members := &logoutPlayers{logoutErr: wantErr}, &leaveRecorder{}
+		s := placeMemberLogout{PlayerService: players, characters: logoutCharacters{char: hero}, members: members}
+		err := s.Logout(context.Background(), "s")
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("logout error: got %v, want %v", err, wantErr)
+		}
+		if len(members.left) != 0 {
+			t.Fatalf("expected no place member removal on logout error %v, got %v", wantErr, members.left)
+		}
 	}
 }
 
