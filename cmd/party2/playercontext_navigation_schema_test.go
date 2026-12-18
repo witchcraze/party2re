@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
 
 var embeddedOpenAPISpec = sync.OnceValues(func() ([]byte, error) {
@@ -91,5 +92,50 @@ func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 	visit(spec)
 	if checked != 4 {
 		t.Fatalf("expected enter/page inputs and destination/page metadata contracts, checked %d", checked)
+	}
+}
+
+// Every scene that selects a subject publishes the list scene_select chooses from.
+func TestProductionSubjectScenesPublishTheirChoices(t *testing.T) {
+	var spec map[string]any
+	if err := json.Unmarshal(readOpenAPISpec(t), &spec); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []any
+	var target map[string]any
+	for _, raw := range spec["components"].(map[string]any)["schemas"].(map[string]any)["CharacterActionRequest"].(map[string]any)["allOf"].([]any) {
+		condition := raw.(map[string]any)
+		if condition["if"].(map[string]any)["properties"].(map[string]any)["action"].(map[string]any)["const"] != "scene_select" {
+			continue
+		}
+		inputs := condition["then"].(map[string]any)["properties"].(map[string]any)["params"].(map[string]any)["properties"].(map[string]any)
+		kinds = inputs["target_kind"].(map[string]any)["enum"].([]any)
+		target = inputs["target_id"].(map[string]any)
+	}
+	lists := target["x-source"].([]any)
+	used := make([]bool, len(lists))
+	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
+	for _, d := range pc.SceneDefinitions() {
+		if d.SubjectKind == "" || d.InheritsSubject || d.Confined {
+			continue
+		}
+		if !slices.Contains(kinds, any(d.SubjectKind)) {
+			t.Errorf("scene_select.target_kind lacks %s of %s", d.SubjectKind, d.ID)
+		}
+		found := false
+		for i, list := range lists {
+			if openapitest.SceneSource(spec, "facility", d.ID, list.(map[string]any), target) == nil {
+				found, used[i] = true, true
+			}
+		}
+		// #4043 replaces choosing another home by ID with its owner's name.
+		if found == (d.ID == "home") {
+			t.Errorf("%s publishes a list of selectable subjects: %v", d.ID, found)
+		}
+	}
+	for i, ok := range used {
+		if !ok {
+			t.Errorf("no subject scene publishes %v", lists[i])
+		}
 	}
 }

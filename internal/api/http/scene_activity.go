@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -26,6 +27,8 @@ type MatchRoomView struct {
 	TargetWins   int              `json:"target_wins,omitempty"`
 	Actors       []RunActorView   `json:"actors"`
 	SelfVitality *RunVitalityView `json:"self_vitality,omitempty"`
+	// KickTargets are the other members, for きっく.
+	KickTargets []casino.KickTarget `json:"kick_targets"`
 
 	title string
 }
@@ -35,7 +38,13 @@ func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoom
 		return nil
 	}
 	actors, self := runActorViews(room.Actors, viewerID)
-	return &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, title: runTitle(room.Room, 0)}
+	targets := []casino.KickTarget{}
+	for _, a := range actors {
+		if a.ID != viewerID {
+			targets = append(targets, casino.KickTarget{CharacterID: a.ID, Name: a.Name})
+		}
+	}
+	return &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets, title: runTitle(room.Room, 0)}
 }
 
 var activitySceneTitles = map[string]string{
@@ -129,19 +138,8 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		}
 		template := make(map[string]any)
 		for _, a := range facts {
-			if a.Kind != def.ActivityKind {
-				continue
-			}
-			for _, field := range []string{"room_id", "party_id", "session_id", "run_id"} {
-				if slices.Contains(def.RequiredParams, field) {
-					template[field] = a.ID
-				}
-			}
-			if slices.Contains(def.RequiredParams, "expected_revision") {
-				template["expected_revision"] = a.Revision
-			}
-			if slices.Contains(def.RequiredParams, "version") {
-				template["version"] = a.Revision
+			if a.Kind == def.ActivityKind {
+				template = activityTemplate(def, a)
 			}
 		}
 		action, err := h.contextAction(ctx, def.ID, template, result)
@@ -155,4 +153,15 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 	}
 	response.Scene = scene
 	return true, nil
+}
+
+// activityTemplate fixes a continuation command's inputs to the observed activity.
+func activityTemplate(def playercontext.ActionDefinition, a playercontext.Activity) map[string]any {
+	template := make(map[string]any)
+	for field, value := range map[string]any{"room_id": a.ID, "party_id": a.ID, "session_id": a.ID, "run_id": a.ID, "expected_revision": a.Revision, "version": a.Revision} {
+		if slices.Contains(def.RequiredParams, field) {
+			template[field] = value
+		}
+	}
+	return template
 }

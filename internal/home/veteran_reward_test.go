@@ -47,7 +47,7 @@ func TestUseHomeItem_VeteranReward_Boundaries(t *testing.T) {
 		for _, source := range []string{"inventory", "depot"} {
 			t.Run(tc.name+"/"+source, func(t *testing.T) {
 				svc, runner, depots := newVeteranRewardService(t, tc.level, tc.exp, tc.gold, tc.rng)
-				res, err := svc.UseHomeItem(context.Background(), "vet", "vet-"+source, source)
+				res, err := svc.UseHomeItem(context.Background(), "vet", "vet-"+source)
 				if err != nil {
 					t.Fatalf("UseHomeItem: %v", err)
 				}
@@ -75,7 +75,7 @@ func TestUseHomeItem_VeteranReward_FailureRollsBack(t *testing.T) {
 	for _, exp := range []int{98000, 98020} {
 		svc, runner, _ := newVeteranRewardService(t, 99, exp, 100, 0)
 		runner.failOnCommit = true
-		if _, err := svc.UseHomeItem(context.Background(), "vet", "vet-inventory", "inventory"); err == nil || errors.Is(err, errNoEffect) {
+		if _, err := svc.UseHomeItem(context.Background(), "vet", "vet-inventory"); err == nil || errors.Is(err, errNoEffect) {
 			t.Fatalf("exp %d: want storage failure, got %v", exp, err)
 		}
 		if got := runner.chars["vet"]; got.Experience != exp || got.Money != 100 {

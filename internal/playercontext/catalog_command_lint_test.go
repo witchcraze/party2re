@@ -70,16 +70,6 @@ func TestCatalog_GemStoreSendGatewayContract(t *testing.T) {
 	}
 }
 
-func TestCatalog_HomeItemUseGatewayContract(t *testing.T) {
-	spec := loadOpenAPISpec(t)
-	then, params := gatewayContract(t, spec, "home_item_use")
-	source := params.Properties["source"]
-	if !slices.Contains(then.Required, "params") || string(params.AdditionalProperties) != "false" || !slices.Equal(params.Required, []string{"instance_id"}) ||
-		params.Properties["instance_id"].Type != "string" || source.Type != "string" || len(source.Enum) != 2 {
-		t.Fatalf("incorrect params: %+v / %+v", then, params)
-	}
-}
-
 func TestCatalog_GatewayContracts(t *testing.T) {
 	spec := loadOpenAPISpec(t)
 	tests := []struct {
@@ -95,6 +85,7 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"home_sleep", "target_home_id", "string", true},
 		{"home_wake", "", "", false},
 		{"home_color", "color", "string", true},
+		{"home_item_use", "instance_id", "string", true},
 		{"home_phrase_teach", "phrase", "string", true},
 		{"home_phrase_forget", "phrase_id", "string", true},
 		{"home_notice_ack", "notice_ids", "array", true},

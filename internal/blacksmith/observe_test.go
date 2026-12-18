@@ -39,7 +39,7 @@ func TestObserve(t *testing.T) {
 	}
 
 	empty, err := svc.Observe(ctx, char.ID)
-	if err != nil || empty.Weapon != nil || empty.Armor != nil || empty.AvailableSealIDs == nil || len(empty.AvailableSealIDs) != 0 || empty.Deposits == nil || len(empty.Deposits) != 0 {
+	if err != nil || empty.Weapon != nil || empty.Armor != nil || empty.AvailableSeals == nil || len(empty.AvailableSeals) != 0 || empty.Deposits == nil || len(empty.Deposits) != 0 {
 		t.Fatalf("no equipment must not offer seals and arrays must be non-null: %+v, %v", empty, err)
 	}
 
@@ -74,14 +74,11 @@ func TestObserve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSeals := []int{}
-	for _, seal := range blacksmith.ListAvailableSeals("weapon-36") {
-		wantSeals = append(wantSeals, seal.ID)
-	}
+	wantSeals := blacksmith.ListAvailableSeals("weapon-36")
 	if got.Crystal != 70 || got.WeaponSealID != 7 ||
 		!reflect.DeepEqual(got.Weapon, &blacksmith.EquippedItem{ItemDefinitionID: "weapon-36", Name: "炎の剣"}) ||
 		!reflect.DeepEqual(got.Armor, &blacksmith.EquippedItem{ItemDefinitionID: "armor-01", Name: "銘鎧", CustomName: "銘鎧"}) ||
-		!reflect.DeepEqual(got.AvailableSealIDs, wantSeals) {
+		!reflect.DeepEqual(got.AvailableSeals, wantSeals) {
 		t.Fatalf("observation: %+v", got)
 	}
 	if len(got.Deposits) != 2 {

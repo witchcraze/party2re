@@ -366,7 +366,7 @@ func TestPersonalityBook_BothSourcesAndProfiles(t *testing.T) {
 			}
 		}
 		id := f.stock(t, c, tc.source)
-		res, err := f.svc.UseHomeItem(ctx, c.ID, id, tc.source)
+		res, err := f.svc.UseHomeItem(ctx, c.ID, id)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.source, err)
 		}
@@ -400,7 +400,7 @@ func TestPersonalityBook_ProfileFailureRollsBack(t *testing.T) {
 	for _, source := range []string{"inventory", "depot"} {
 		c := f.character(t, "m")
 		id := f.stock(t, c, source)
-		if _, err := f.svc.UseHomeItem(ctx, c.ID, id, source); err == nil {
+		if _, err := f.svc.UseHomeItem(ctx, c.ID, id); err == nil {
 			t.Fatalf("%s: storage failure reported as success", source)
 		}
 		st, err := f.presence.State(ctx, c.ID)
@@ -437,7 +437,7 @@ func TestItemAppearance_RestoredWhenTransactionFails(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := f.stockItem(t, c, tc.source, def)
-			if _, err := f.svc.UseHomeItem(ctx, c.ID, id, tc.source); !errors.Is(err, errInjectedBook) {
+			if _, err := f.svc.UseHomeItem(ctx, c.ID, id); !errors.Is(err, errInjectedBook) {
 				t.Fatalf("%s %s: want injected failure, got %v", tc.name, def, err)
 			}
 			st, err := f.presence.State(ctx, c.ID)
@@ -469,7 +469,7 @@ func TestItemAppearance_UndoKeepsNewerChange(t *testing.T) {
 		}
 	}
 	id := f.stock(t, c, "depot")
-	if _, err := f.svc.UseHomeItem(ctx, c.ID, id, "depot"); !errors.Is(err, errInjectedBook) {
+	if _, err := f.svc.UseHomeItem(ctx, c.ID, id); !errors.Is(err, errInjectedBook) {
 		t.Fatalf("want injected failure, got %v", err)
 	}
 	if got := f.costume.active(t, c.ID); !sameCostume(got, newer) {
@@ -483,7 +483,7 @@ func TestItemAppearance_UndoKeepsNewerChange(t *testing.T) {
 	}
 	c2 := f.character(t, "f")
 	id = f.stock(t, c2, "depot")
-	if _, err := f.svc.UseHomeItem(ctx, c2.ID, id, "depot"); !errors.Is(err, errInjectedBook) {
+	if _, err := f.svc.UseHomeItem(ctx, c2.ID, id); !errors.Is(err, errInjectedBook) {
 		t.Fatalf("want injected failure, got %v", err)
 	}
 	if got := f.costume.active(t, c2.ID); got != nil {
@@ -505,7 +505,7 @@ func TestItemAppearance_WrittenUnderCharacterLockAndStoreFailureRollsBack(t *tes
 			_, err := f.db.ExecContext(ctx, `SELECT id FROM characters WHERE id = ? FOR UPDATE NOWAIT`, id)
 			locked = err != nil
 		}
-		if _, err := f.svc.UseHomeItem(ctx, c.ID, f.stock(t, c, source), source); err != nil {
+		if _, err := f.svc.UseHomeItem(ctx, c.ID, f.stock(t, c, source)); err != nil {
 			t.Fatal(err)
 		}
 		if !locked {
@@ -521,7 +521,7 @@ func TestItemAppearance_WrittenUnderCharacterLockAndStoreFailureRollsBack(t *tes
 			f.costume.fail = true
 			c := f.character(t, "f")
 			id := f.stockItem(t, c, source, def)
-			_, err := f.svc.UseHomeItem(ctx, c.ID, id, source)
+			_, err := f.svc.UseHomeItem(ctx, c.ID, id)
 			if !errors.Is(err, errInjectedAppearance) || errors.Is(err, home.ErrCannotUseHere) {
 				t.Fatalf("%s %s: want the store cause, got %v", def, source, err)
 			}
@@ -530,7 +530,7 @@ func TestItemAppearance_WrittenUnderCharacterLockAndStoreFailureRollsBack(t *tes
 				t.Fatalf("%s %s: use not rolled back", def, source)
 			}
 			f.costume.fail = false
-			if res, err := f.svc.UseHomeItem(ctx, c.ID, id, source); err != nil || !res.Consumed || f.held(t, c, source, id) {
+			if res, err := f.svc.UseHomeItem(ctx, c.ID, id); err != nil || !res.Consumed || f.held(t, c, source, id) {
 				t.Fatalf("%s %s: healthy retry %+v %v", def, source, res, err)
 			}
 		}
@@ -557,7 +557,7 @@ func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
 			if tc.withPrior {
 				f.charSaveFail.Store(false)
 				priorID := f.stockItemWithID(t, c, "inventory", id.New(), "item-044")
-				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID, "inventory"); err != nil {
+				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID); err != nil {
 					t.Fatalf("seed prior costume: %v", err)
 				}
 				priorCostume = f.costume.active(t, c.ID)
@@ -598,7 +598,7 @@ func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
 
 			errA := make(chan error, 1)
 			go func() {
-				_, err := f.svc.UseHomeItem(ctx, c.ID, itemA, "inventory")
+				_, err := f.svc.UseHomeItem(ctx, c.ID, itemA)
 				errA <- err
 			}()
 
@@ -613,7 +613,7 @@ func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
 			errB := make(chan error, 1)
 			go func() {
 				close(bStarted)
-				_, err := f.svc.UseHomeItem(ctx, c.ID, itemB, "depot")
+				_, err := f.svc.UseHomeItem(ctx, c.ID, itemB)
 				errB <- err
 			}()
 			<-bStarted
@@ -680,7 +680,7 @@ func TestItemAppearance_AmbientTxRollbackRestoresPriorStateAndJoinsUndoError(t *
 			var priorCostume *costume.ActiveCostume
 			if withPrior {
 				priorID := f.stockItemWithID(t, c, "inventory", id.New(), "item-044")
-				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID, "inventory"); err != nil {
+				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID); err != nil {
 					t.Fatalf("seed prior costume: %v", err)
 				}
 				priorCostume = f.costume.active(t, c.ID)
@@ -701,7 +701,7 @@ func TestItemAppearance_AmbientTxRollbackRestoresPriorStateAndJoinsUndoError(t *
 			f.costume.mu.Unlock()
 
 			err := database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
-				if _, err := f.svc.UseHomeItem(txCtx, c.ID, bookID, "inventory"); err != nil {
+				if _, err := f.svc.UseHomeItem(txCtx, c.ID, bookID); err != nil {
 					return err
 				}
 				return outerErr
@@ -740,7 +740,7 @@ func TestItemAppearance_AmbientTxRollbackRestoresPriorStateAndJoinsUndoError(t *
 		f.costume.mu.Unlock()
 
 		err := database.RunInTx(ctx, f.db, func(txCtx context.Context) error {
-			if _, err := f.svc.UseHomeItem(txCtx, c.ID, bookID, "inventory"); err != nil {
+			if _, err := f.svc.UseHomeItem(txCtx, c.ID, bookID); err != nil {
 				return err
 			}
 			return outerErr
@@ -772,7 +772,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 			var priorCostume *costume.ActiveCostume
 			if tc.withPrior {
 				priorID := f.stockItemWithID(t, c, "inventory", id.New(), "item-044")
-				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID, "inventory"); err != nil {
+				if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID); err != nil {
 					t.Fatalf("seed prior costume: %v", err)
 				}
 				priorCostume = f.costume.active(t, c.ID)
@@ -819,7 +819,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 
 			errA := make(chan error, 1)
 			go func() {
-				_, err := f.svc.UseHomeItem(ctxA, c.ID, itemA, "inventory")
+				_, err := f.svc.UseHomeItem(ctxA, c.ID, itemA)
 				errA <- err
 			}()
 
@@ -835,7 +835,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 			errB := make(chan error, 1)
 			go func() {
 				close(bStarted)
-				_, err := f.svc.UseHomeItem(ctx, c.ID, itemB, "depot")
+				_, err := f.svc.UseHomeItem(ctx, c.ID, itemB)
 				errB <- err
 			}()
 			<-bStarted
@@ -885,7 +885,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 		f := newBookFixture(t, bookFailures{})
 		c := f.character(t, "f")
 		priorID := f.stockItemWithID(t, c, "inventory", id.New(), "item-044")
-		if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID, "inventory"); err != nil {
+		if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID); err != nil {
 			t.Fatalf("seed prior costume: %v", err)
 		}
 		priorCostume := f.costume.active(t, c.ID)
@@ -911,7 +911,7 @@ func TestItemAppearance_ContextCancelHoldsLockUntilUndoAndBlocksConcurrentWriter
 		f.afterInvSave.Store(&cancelAfterSQL)
 		defer f.afterInvSave.Store(nil)
 
-		_, err := f.svc.UseHomeItem(ctxA, c.ID, bookID, "depot")
+		_, err := f.svc.UseHomeItem(ctxA, c.ID, bookID)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("want context.Canceled, got %v", err)
 		}
@@ -938,7 +938,7 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 	f := newBookFixture(t, bookFailures{})
 	c := f.character(t, "m")
 	priorID := f.stockItemWithID(t, c, "inventory", id.New(), "item-044")
-	if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID, "inventory"); err != nil {
+	if _, err := f.svc.UseHomeItem(ctx, c.ID, priorID); err != nil {
 		t.Fatalf("seed prior costume: %v", err)
 	}
 
@@ -961,7 +961,7 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 	f.afterInvSave.Store(&forceCommitErr)
 	defer f.afterInvSave.Store(nil)
 
-	res, err := f.svc.UseHomeItem(ctx, c.ID, bookID, "depot")
+	res, err := f.svc.UseHomeItem(ctx, c.ID, bookID)
 	if !errors.Is(err, sql.ErrTxDone) || res != nil {
 		t.Fatalf("want (nil, sql.ErrTxDone), got res=%+v err=%v", res, err)
 	}

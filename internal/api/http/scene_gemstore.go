@@ -1,7 +1,9 @@
 package http
 
 import (
+	"cmp"
 	"context"
+	"sync"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -11,12 +13,38 @@ import (
 
 // GemStoreSceneData replaces the retired gem-box, catalog, recipe and dialogue
 // GETs. Every list is a fixed catalog or capacity-bounded, so it is not paged.
-// GetGemBox already returns a non-nil item slice, including for a new box.
 type GemStoreSceneData struct {
 	Parent  string            `json:"parent"`
-	GemBox  gemstore.GemBox   `json:"gem_box"`
+	GemBox  OwnedGemBox       `json:"gem_box"`
 	Catalog []gemstore.Gem    `json:"catalog"`
 	Recipes []gemstore.Recipe `json:"recipes"`
+}
+
+// OwnedGemBox is the actor's gem box with each gem's display name.
+type OwnedGemBox struct {
+	Capacity int        `json:"capacity"`
+	Items    []OwnedGem `json:"items"`
+}
+
+type OwnedGem struct {
+	ID           string `json:"id"`
+	DefinitionID string `json:"definition_id"`
+	Name         string `json:"name"`
+}
+
+var gemCatalog = sync.OnceValues(gemstore.DefaultCatalog)
+
+func ownedGemBox(box gemstore.GemBox) (OwnedGemBox, error) {
+	catalog, err := gemCatalog()
+	if err != nil {
+		return OwnedGemBox{}, err
+	}
+	view := OwnedGemBox{Capacity: box.Capacity, Items: make([]OwnedGem, 0, len(box.Items))}
+	for _, inst := range box.Items {
+		gem, _ := catalog.FindGemByID(inst.DefinitionID)
+		view.Items = append(view.Items, OwnedGem{ID: inst.ID, DefinitionID: inst.DefinitionID, Name: cmp.Or(gem.Name, inst.DefinitionID)})
+	}
+	return view, nil
 }
 
 func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result) (any, error) {
@@ -28,7 +56,11 @@ func (h *Handler) gemStoreSceneData(ctx context.Context, r playercontext.Result)
 	if err != nil {
 		return nil, err
 	}
-	return GemStoreSceneData{Parent: "town", GemBox: box,
+	owned, err := ownedGemBox(box)
+	if err != nil {
+		return nil, err
+	}
+	return GemStoreSceneData{Parent: "town", GemBox: owned,
 		Catalog: append([]gemstore.Gem{}, h.gemstore.GetCatalog(char.JobLevel)...),
 		Recipes: append([]gemstore.Recipe{}, h.gemstore.GetRecipes()...)}, nil
 }

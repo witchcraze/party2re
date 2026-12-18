@@ -17,7 +17,7 @@ type HomeEstateService interface {
 	BuildHouse(ctx context.Context, characterID, townID, houseStyle string) (*home.TownHouse, error)
 	ListTownHouses(ctx context.Context, townID string) ([]home.TownHouse, error)
 	SetCharacterColor(ctx context.Context, characterID, color string) (string, error)
-	UseHomeItem(ctx context.Context, characterID, instanceID, source string) (*home.UseHomeItemResult, error)
+	UseHomeItem(ctx context.Context, characterID, instanceID string) (*home.UseHomeItemResult, error)
 }
 
 // HomeMailboxService defines player-to-player letter and mailbox operations.

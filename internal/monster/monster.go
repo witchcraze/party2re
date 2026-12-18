@@ -47,11 +47,14 @@ type MonsterInstance struct {
 
 // MonsterBoxSummary holds counts and monsters for UI/API consumption.
 type MonsterBoxSummary struct {
-	BoxCount     int               `json:"box_count"`
-	BoxCapacity  int               `json:"box_capacity"`
-	HomeCount    int               `json:"home_count"`
-	HomeCapacity int               `json:"home_capacity"`
-	Monsters     []MonsterInstance `json:"monsters"`
+	BoxCount     int `json:"box_count"`
+	BoxCapacity  int `json:"box_capacity"`
+	HomeCount    int `json:"home_count"`
+	HomeCapacity int `json:"home_capacity"`
+	// BoxMonsters can be brought home, renamed, sent or released; HomeMonsters,
+	// companions included, can be deposited.
+	BoxMonsters  []MonsterInstance `json:"box_monsters"`
+	HomeMonsters []MonsterInstance `json:"home_monsters"`
 }
 
 // CharacterRepository defines character data access for Monster service.
@@ -176,8 +179,16 @@ func (s *Service) GetSummary(ctx context.Context, characterID string) (MonsterBo
 	if err != nil {
 		return MonsterBoxSummary{}, err
 	}
+	box, home := []MonsterInstance{}, []MonsterInstance{}
+	for _, m := range instances {
+		if m.Location == LocationBox {
+			box = append(box, m)
+		} else {
+			home = append(home, m)
+		}
+	}
 	for _, c := range companions {
-		instances = append(instances, MonsterInstance{
+		home = append(home, MonsterInstance{
 			ID:          c.ID,
 			CharacterID: c.CharacterID,
 			MonsterID:   c.MonsterID,
@@ -193,7 +204,8 @@ func (s *Service) GetSummary(ctx context.Context, characterID string) (MonsterBo
 		BoxCapacity:  BoxCapacityForCharacter(char),
 		HomeCount:    homeCount,
 		HomeCapacity: BoxCapacityForCharacter(char),
-		Monsters:     instances,
+		BoxMonsters:  box,
+		HomeMonsters: home,
 	}, nil
 }
 

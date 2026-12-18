@@ -141,7 +141,7 @@ func TestUseHomeItem_RewardBag_BothSourcesDeliverAboveCapacity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := svc.UseHomeItem(ctx, charID, "inst-bag", source)
+			res, err := svc.UseHomeItem(ctx, charID, "inst-bag")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -237,7 +237,7 @@ func TestCasinoGatewayRoomGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids, data := offered()
-	if data == nil || !reflect.DeepEqual(data.Controls.KickTargets, []string{"peer"}) || !slices.Contains(ids, "casino_room_kick") || !slices.Contains(ids, "casino_room_start") {
+	if data == nil || !reflect.DeepEqual(data.Controls.KickTargets, []casino.KickTarget{{CharacterID: "peer"}}) || !slices.Contains(ids, "casino_room_kick") || !slices.Contains(ids, "casino_room_start") {
 		t.Fatalf("waiting room: %v %+v", ids, data)
 	}
 	post("casino_room_kick", `{"room_id":"`+room+`","target_character_id":"hero"}`, 403)

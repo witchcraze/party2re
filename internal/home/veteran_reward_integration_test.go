@@ -159,7 +159,7 @@ func TestHomeVeteranReward_Integration_PersistsBothSources(t *testing.T) {
 			t.Run(tc.name+"/"+source, func(t *testing.T) {
 				f := newVeteranFixture(t, 99, tc.exp, tc.gold)
 				svc := f.newSvc(&testDepotManagerAdapter{repo: f.depotRepo})
-				res, err := svc.UseHomeItem(context.Background(), f.char.ID, f.ids[source], source)
+				res, err := svc.UseHomeItem(context.Background(), f.char.ID, f.ids[source])
 				if err != nil {
 					t.Fatalf("UseHomeItem: %v", err)
 				}
@@ -179,7 +179,7 @@ func TestHomeVeteranReward_Integration_DepotFailureRollsBack(t *testing.T) {
 	t.Parallel()
 	f := newVeteranFixture(t, 99, 98020, 100)
 	svc := f.newSvc(failingConsumeDepot{&testDepotManagerAdapter{repo: f.depotRepo}})
-	if _, err := svc.UseHomeItem(context.Background(), f.char.ID, f.ids["depot"], "depot"); err == nil {
+	if _, err := svc.UseHomeItem(context.Background(), f.char.ID, f.ids["depot"]); err == nil {
 		t.Fatal("expected injected failure")
 	}
 	c, owned := f.state(t, "depot")

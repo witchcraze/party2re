@@ -46,10 +46,13 @@ type ShopSceneInfo struct {
 	Recipes []shop.SynthesisRecipe `json:"recipes,omitempty"`
 }
 
+// ShopCatalogSceneData pages the shop's products: Items are those on sale one by
+// one and BatchItems those on sale together; helper requests withhold different ones.
 type ShopCatalogSceneData struct {
 	ShopSceneInfo
-	Items []ShopProduct `json:"items"`
-	Page  ScenePage     `json:"page"`
+	Items      []ShopProduct `json:"items"`
+	BatchItems []ShopProduct `json:"batch_items"`
+	Page       ScenePage     `json:"page"`
 }
 
 type ShopProductSceneData struct {
@@ -104,7 +107,16 @@ func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (an
 	if end < len(products) {
 		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
 	}
-	return ShopCatalogSceneData{ShopSceneInfo: info, Items: append([]ShopProduct{}, products[start:end]...), Page: page}, nil
+	data := ShopCatalogSceneData{ShopSceneInfo: info, Items: []ShopProduct{}, BatchItems: []ShopProduct{}, Page: page}
+	for _, p := range products[start:end] {
+		if p.Purchasable {
+			data.Items = append(data.Items, p)
+		}
+		if p.BatchPurchasable {
+			data.BatchItems = append(data.BatchItems, p)
+		}
+	}
+	return data, nil
 }
 
 // shopSaleOffer offers ＠うる only for the observed sale candidate.
@@ -221,7 +233,9 @@ func shopFacility(kind shop.ShopType) facility {
 		}
 		return bound
 	}
-	return facility{title: title, commands: commands, bind: bind, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
+	// A batch is chosen from the list, which a selected product replaces.
+	selected := slices.DeleteFunc(slices.Clone(commands), func(id string) bool { return id == "shop_batch_purchase" })
+	return facility{title: title, commands: commands, subjectCommands: selected, bind: bind, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
 		present: func(h *Handler, ctx context.Context, result playercontext.Result, data any) scenePresentation {
 			var presentation scenePresentation
 			switch data := data.(type) {

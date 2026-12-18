@@ -19,12 +19,12 @@ func (f *homeSceneFixture) record(call string) error {
 func (f *homeSceneFixture) SetCharacterColor(_ context.Context, actor, color string) (string, error) {
 	return color, f.record("color " + actor + " " + color)
 }
-func (f *homeSceneFixture) UseHomeItem(_ context.Context, actor, instance, source string) (*home.UseHomeItemResult, error) {
+func (f *homeSceneFixture) UseHomeItem(_ context.Context, actor, instance string) (*home.UseHomeItemResult, error) {
 	if f.itemResult != nil {
-		return f.itemResult, f.record("use " + actor + " " + instance + "/" + source)
+		return f.itemResult, f.record("use " + actor + " " + instance)
 	}
 	return &home.UseHomeItemResult{Action: "consumed", ItemName: "小さなメダル", Kind: 3, Consumed: true,
-		Outcome: &home.HomeItemOutcome{Effect: home.HomeItemEffectSmallMedal}, Character: &f.char}, f.record("use " + actor + " " + instance + "/" + source)
+		Outcome: &home.HomeItemOutcome{Effect: home.HomeItemEffectSmallMedal}, Character: &f.char}, f.record("use " + actor + " " + instance)
 }
 func (f *homeSceneFixture) TeachCompanionPhrase(_ context.Context, actor, phrase string) (home.TaughtPhrase, error) {
 	return home.TaughtPhrase{CompanionPhrase: home.CompanionPhrase{ID: "p1", Phrase: phrase}, Resident: "ポチ"}, f.record("teach " + actor + " " + phrase)
@@ -67,7 +67,7 @@ func TestHomeOwnerLivingCommandsAndVisitorBoundary(t *testing.T) {
 
 	for _, tc := range []struct{ action, params, call string }{
 		{"home_color", `{"color":"#FF3333"}`, "color hero #FF3333"},
-		{"home_item_use", `{"instance_id":"i1","source":"depot"}`, "use hero i1/depot"},
+		{"home_item_use", `{"instance_id":"i1"}`, "use hero i1"},
 		{"home_phrase_teach", `{"phrase":"こんにちは"}`, "teach hero こんにちは"},
 		{"home_phrase_forget", `{"phrase_id":"p1"}`, "forget hero p1"},
 		{"home_notice_ack", `{"notice_ids":["n1"]}`, "ack hero n1"},
