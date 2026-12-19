@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -162,33 +163,48 @@ func (b RunBoxView) unopened() bool {
 	return b.OpenedBy == "" && !b.Defeated
 }
 
+// RunInputChoice is one value an operation's input takes.
+type RunInputChoice struct {
+	Value string `json:"value"`
+	Name  string `json:"name"`
+}
+
+func runInputChoices(inputs []runhost.InputChoice) []RunInputChoice {
+	choices := make([]RunInputChoice, len(inputs))
+	for i, input := range inputs {
+		choices[i] = RunInputChoice{Value: input.Value, Name: cmp.Or(input.Name, input.Value+"階")} // Only a floor has no name.
+	}
+	return choices
+}
+
 type RunStoredTool struct {
-	ItemID string `json:"item_id"`
-	Name   string `json:"name"`
+	ItemID string           `json:"item_id"`
+	Name   string           `json:"name"`
+	Inputs []RunInputChoice `json:"inputs,omitempty"`
 }
 
 // RunOperationView is one discovered operation. Submittable ones run through
 // run_operation or their own command; the rest stay visible but are gated in
 // the current state or have no command yet.
 type RunOperationView struct {
-	Operation   string          `json:"operation"`
-	Name        string          `json:"name"`
-	Kind        string          `json:"kind"`
-	MPCost      int             `json:"mp_cost"`
-	Submittable bool            `json:"submittable"`
-	RecallJobs  []JobOption     `json:"recall_jobs,omitempty"`
-	StoredTools []RunStoredTool `json:"stored_tools,omitzero"`
+	Operation   string           `json:"operation"`
+	Name        string           `json:"name"`
+	Kind        string           `json:"kind"`
+	MPCost      int              `json:"mp_cost"`
+	Submittable bool             `json:"submittable"`
+	Inputs      []RunInputChoice `json:"inputs,omitempty"`
+	StoredTools []RunStoredTool  `json:"stored_tools,omitzero"`
 
-	followUp bool
+	followUp, inputOnly bool
 }
 
 func runOperationView(o runhost.OperationChoice) RunOperationView {
 	view := RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
-		Submittable: o.Submittable, RecallJobs: jobOptions(o.RecallJobs), followUp: o.FollowUp}
-	if o.StoredToolIDs != nil {
-		view.StoredTools = make([]RunStoredTool, len(o.StoredToolIDs))
-		for i, id := range o.StoredToolIDs {
-			view.StoredTools[i] = RunStoredTool{ItemID: id, Name: itemName(id)}
+		Submittable: o.Submittable, Inputs: runInputChoices(o.Inputs), followUp: o.FollowUp, inputOnly: o.InputOnly}
+	if o.StoredTools != nil {
+		view.StoredTools = make([]RunStoredTool, len(o.StoredTools))
+		for i, tool := range o.StoredTools {
+			view.StoredTools[i] = RunStoredTool{ItemID: tool.ID, Name: itemName(tool.ID), Inputs: runInputChoices(tool.Inputs)}
 		}
 	}
 	return view
@@ -320,10 +336,10 @@ func (d *RunSceneData) narrowInputs(action ContextAction) (ContextAction, error)
 // narrowOperation narrows run_operation's inputs and returns the conditions
 // under which an operation takes other values or none.
 func (d *RunSceneData) narrowOperation(properties map[string]any, targets []string) []any {
-	var operations, battles, tools []string
+	var operations, battles, storing, tools, listed []string
 	var conditions []any
-	when := func(then, otherwise map[string]any, operations ...string) {
-		condition := map[string]any{"if": map[string]any{"properties": map[string]any{"operation": enumOf(operations...)}}}
+	whenever := func(tested, then, otherwise map[string]any) {
+		condition := map[string]any{"if": tested}
 		if then != nil {
 			condition["then"] = map[string]any{"properties": then}
 		}
@@ -331,6 +347,20 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 			condition["else"] = map[string]any{"properties": otherwise}
 		}
 		conditions = append(conditions, condition)
+	}
+	when := func(then, otherwise map[string]any, operations ...string) {
+		whenever(map[string]any{"properties": map[string]any{"operation": enumOf(operations...)}}, then, otherwise)
+	}
+	// limited offers the listed values alone, or no input.
+	limited := func(inputs []RunInputChoice) any {
+		if len(inputs) == 0 {
+			return false
+		}
+		values := make([]string, len(inputs))
+		for i, input := range inputs {
+			values[i] = input.Value
+		}
+		return enumOf(values...)
 	}
 	followUp := false
 	for _, o := range d.Operations {
@@ -343,22 +373,34 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 			battles = append(battles, o.Operation)
 		}
 		if o.StoredTools != nil {
+			var own []string
 			for _, tool := range o.StoredTools {
-				tools = append(tools, tool.ItemID)
+				own = append(own, tool.ItemID)
+				whenever(map[string]any{"properties": map[string]any{"operation": enumOf(o.Operation), "target_id": enumOf(tool.ItemID)}, "required": []string{"target_id"}},
+					map[string]any{"input": limited(tool.Inputs)}, nil)
 			}
-			when(map[string]any{"target_id": enumOf(tools...)}, map[string]any{"target_id": enumOf(targets...)}, o.Operation)
+			whenever(map[string]any{"properties": map[string]any{"operation": enumOf(o.Operation), "target_id": false}}, map[string]any{"input": false}, nil)
+			when(map[string]any{"target_id": enumOf(own...)}, nil, o.Operation)
+			storing, tools = append(storing, o.Operation), append(tools, own...)
 		}
-		if len(o.RecallJobs) > 0 {
-			jobs := make([]string, len(o.RecallJobs))
-			for i, job := range o.RecallJobs {
-				jobs[i] = job.JobID
-			}
-			when(map[string]any{"input": enumOf(jobs...), "target_id": false}, nil, o.Operation)
+		if o.inputOnly {
+			when(map[string]any{"input": limited(o.Inputs), "target_id": false}, nil, o.Operation)
+		} else if len(o.Inputs) > 0 {
+			when(map[string]any{"input": limited(o.Inputs)}, nil, o.Operation)
+		}
+		if o.inputOnly || len(o.Inputs) > 0 || o.StoredTools != nil {
+			listed = append(listed, o.Operation)
 		}
 		if o.followUp {
 			followUp = true
 			when(nil, map[string]any{"follow_up_operation": false, "follow_up_target_id": false}, o.Operation)
 		}
+	}
+	if len(storing) > 0 {
+		when(nil, map[string]any{"target_id": enumOf(targets...)}, storing...)
+	}
+	if len(listed) > 0 { // The listed values are no samples for another operation's own words.
+		when(nil, map[string]any{"input": map[string]any{"x-source": "player"}}, listed...)
 	}
 	restrictInputs(properties, map[string][]string{"operation": operations, "second_operation": battles, "follow_up_operation": operations,
 		"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets})

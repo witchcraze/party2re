@@ -36,7 +36,7 @@ func TestCombatTravelUnsealNotOnAssignmentOrExit(t *testing.T) {
 	f.restart(t)
 	addTravelTool(t, f, 0, "item-150")
 	run := f.enter(t, "normal").Command.RunID
-	if _, err := f.svc.Command(context.Background(), travelCommand(t, f, run, 0, `{"floor":10}`)); err != nil {
+	if _, err := f.svc.Command(context.Background(), travelCommand(t, f, run, 0, "10")); err != nil {
 		t.Fatal(err)
 	}
 	f.kill(t, run, 0)

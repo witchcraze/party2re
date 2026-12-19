@@ -17,7 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -508,20 +507,40 @@ func TestBrowserNamesEveryBattleState(t *testing.T) {
 	}
 }
 
+// A stored tool is the target, and only the selected one's own values are its input.
 func TestRunGatewayStoredTools(t *testing.T) {
+	const skill = "job-50-entry-7"
+	enum := func(values ...any) map[string]any { return map[string]any{"enum": append([]any{}, values...)} }
+	tested := func(target any) map[string]any {
+		return map[string]any{"operation": enum(skill), "target_id": target}
+	}
+	noTarget := map[string]any{"if": map[string]any{"properties": tested(false)}, "then": map[string]any{"properties": map[string]any{"input": false}}}
+	whenTool := func(id string, input any) any {
+		return map[string]any{
+			"if":   map[string]any{"properties": tested(enum(id)), "required": []any{"target_id"}},
+			"then": map[string]any{"properties": map[string]any{"input": input}},
+		}
+	}
 	for _, tc := range []struct {
-		name string
-		ids  []string
-		want []RunStoredTool
+		name  string
+		tools []runhost.StoredToolChoice
+		want  []RunStoredTool
+		own   []any
+		input []any
 	}{
-		{"available", []string{"item-001"}, []RunStoredTool{{ItemID: "item-001", Name: "薬草"}}},
-		{"all used", []string{}, []RunStoredTool{}},
+		{"available", []runhost.StoredToolChoice{{ID: "item-001", Inputs: []runhost.InputChoice{{Value: "hero", Name: "Hero"}}}, {ID: "item-150", Inputs: []runhost.InputChoice{{Value: "1"}}}, {ID: "item-066"}},
+			[]RunStoredTool{
+				{ItemID: "item-001", Name: itemName("item-001"), Inputs: []RunInputChoice{{Value: "hero", Name: "Hero"}}},
+				{ItemID: "item-150", Name: itemName("item-150"), Inputs: []RunInputChoice{{Value: "1", Name: "1階"}}},
+				{ItemID: "item-066", Name: itemName("item-066")},
+			}, []any{"item-001", "item-150", "item-066"},
+			[]any{whenTool("item-001", enum("hero")), whenTool("item-150", enum("1")), whenTool("item-066", false)}},
+		{"all used", []runhost.StoredToolChoice{}, []RunStoredTool{}, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunGatewayFixture(t)
-			const skill = "job-50-entry-7"
 			f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
-				Action: skill, Name: "アイテムアラカルト", Kind: runhost.OperationBattle, Submittable: true, StoredToolIDs: tc.ids,
+				Action: skill, Name: "アイテムアラカルト", Kind: runhost.OperationBattle, Submittable: true, StoredTools: tc.tools,
 			})
 			router := f.router()
 			_, observed := navigationGET(t, router)
@@ -532,19 +551,15 @@ func TestRunGatewayStoredTools(t *testing.T) {
 			}
 			properties, conditions := offeredOperation(t, observed)
 			ordinary := []any{"hero", "foe", "box-closed"}
-			tools := []any{}
-			for _, id := range tc.ids {
-				tools = append(tools, id)
-			}
-			want := []any{map[string]any{
-				"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{skill}}}},
-				"then": map[string]any{"properties": map[string]any{"target_id": map[string]any{"enum": tools}}},
-				"else": map[string]any{"properties": map[string]any{"target_id": map[string]any{"enum": ordinary}}},
-			}}
-			if !reflect.DeepEqual(conditions, want) || !reflect.DeepEqual(properties["target_id"]["enum"], slices.Concat(ordinary, tools)) {
+			is := map[string]any{"properties": map[string]any{"operation": enum(skill)}}
+			want := append(slices.Clone(tc.input), noTarget,
+				map[string]any{"if": is, "then": map[string]any{"properties": map[string]any{"target_id": enum(tc.own...)}}},
+				map[string]any{"if": is, "else": map[string]any{"properties": map[string]any{"target_id": enum(ordinary...)}}},
+				map[string]any{"if": is, "else": map[string]any{"properties": map[string]any{"input": map[string]any{"x-source": "player"}}}})
+			if !reflect.DeepEqual(conditions, want) || !reflect.DeepEqual(properties["target_id"]["enum"], slices.Concat(ordinary, tc.own)) {
 				t.Fatalf("target schema: %+v %+v", properties["target_id"], conditions)
 			}
-			if len(tc.ids) == 0 {
+			if len(tc.own) == 0 {
 				return
 			}
 			status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"herb","operation":"job-50-entry-7","target_id":"item-001","input":"hero"}`)
@@ -555,28 +570,47 @@ func TestRunGatewayStoredTools(t *testing.T) {
 	}
 }
 
-func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
+// A held tool takes a listed value and no target, a skill that also takes a
+// participant keeps its target, and any other operation the player's own words.
+func TestRunGatewayLimitsInputsPerOperation(t *testing.T) {
+	recipients := []runhost.InputChoice{{Value: "hero", Name: "Hero"}, {Value: "foe", Name: "Slime"}}
+	for _, tc := range []struct {
+		name   string
+		choice runhost.OperationChoice
+		want   map[string]any
+	}{
+		{"destinations", runhost.OperationChoice{Inputs: []runhost.InputChoice{{Value: "stage-23", Name: "雪原"}}, InputOnly: true}, map[string]any{"input": map[string]any{"enum": []any{"stage-23"}}, "target_id": false}},
+		{"fixed destination", runhost.OperationChoice{InputOnly: true}, map[string]any{"input": false, "target_id": false}},
+		{"two participants", runhost.OperationChoice{Inputs: recipients}, map[string]any{"input": map[string]any{"enum": []any{"hero", "foe"}}}},
+		{"own words", runhost.OperationChoice{}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			tc.choice.Action, tc.choice.Name, tc.choice.Kind, tc.choice.Submittable = "chosen", "えらぶ", runhost.OperationBattle, true
+			f.runs.obs.Choices = append(f.runs.obs.Choices, tc.choice)
+			_, observed := navigationGET(t, f.router())
+			properties, conditions := offeredOperation(t, observed)
+			if properties["input"] == nil || properties["input"]["enum"] != nil {
+				t.Fatalf("typed input: %+v", properties["input"])
+			}
+			var want []any
+			if tc.want != nil {
+				is := map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"chosen"}}}}
+				want = []any{
+					map[string]any{"if": is, "then": map[string]any{"properties": tc.want}},
+					map[string]any{"if": is, "else": map[string]any{"properties": map[string]any{"input": map[string]any{"x-source": "player"}}}},
+				}
+			}
+			if !reflect.DeepEqual(conditions, want) {
+				t.Fatalf("conditions: %+v", conditions)
+			}
+		})
+	}
+}
+
+func TestRunGatewayJobRecallRejection(t *testing.T) {
 	f := newRunGatewayFixture(t)
-	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
-		Action: "tool", Name: "どうぐ", Kind: runhost.OperationBattle, Submittable: true,
-		RecallJobs: []corejob.Definition{{ID: "job-03", Name: "騎士"}},
-	})
 	router := f.router()
-	_, observed := navigationGET(t, router)
-	operations := decodeSceneData[ActivitySceneData](t, observed).Run.Operations
-	i := slices.IndexFunc(operations, func(o RunOperationView) bool { return o.Operation == "tool" })
-	if i < 0 || !operations[i].Submittable || !slices.Equal(operations[i].RecallJobs, []JobOption{{JobID: "job-03", Name: "騎士"}}) {
-		t.Fatalf("run operations: %+v", operations)
-	}
-	// The held tool takes a job from its list and no target; other operations keep their typed input.
-	properties, conditions := offeredOperation(t, observed)
-	want := []any{map[string]any{
-		"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"tool"}}}},
-		"then": map[string]any{"properties": map[string]any{"input": map[string]any{"enum": []any{"job-03"}}, "target_id": false}},
-	}}
-	if !reflect.DeepEqual(conditions, want) || properties["input"] == nil || properties["input"]["enum"] != nil {
-		t.Fatalf("recall inputs: %+v %+v", properties["input"], conditions)
-	}
 	for _, tc := range []struct {
 		selection *runhost.JobRecallSelectionError
 		want      string

@@ -358,8 +358,8 @@ func TestNormalRunExitExcludesDepartedActorFromEncounterAndEXMarker(t *testing.T
 		t.Fatalf("departed actor remained in battle actors: %+v", r.Battle.Actors)
 	}
 
-	// 2. B uses owned item184 with {"destination_stage_id":"stage-23"}, then item107 with {}, then explicitly advances from floor10.
-	cmd184 := travelCommand(t, f, runID, 1, `{"destination_stage_id":"stage-23"}`)
+	// 2. B uses owned item184 to stage-23, then item107, then explicitly advances from floor10.
+	cmd184 := travelCommand(t, f, runID, 1, "stage-23")
 	if _, err := f.svc.Command(context.Background(), cmd184); err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestNormalRunExitExcludesDepartedActorFromEncounterAndEXMarker(t *testing.T
 		t.Fatal(err)
 	}
 	runID2 := entry2.Command.RunID
-	cmd184_2 := travelCommand(t, f2, runID2, 0, `{"destination_stage_id":"stage-23"}`)
+	cmd184_2 := travelCommand(t, f2, runID2, 0, "stage-23")
 	if _, err := f2.svc.Command(context.Background(), cmd184_2); err != nil {
 		t.Fatal(err)
 	}

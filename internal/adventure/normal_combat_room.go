@@ -56,9 +56,8 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		NormalStage: true,
 		JobRoom:     jobRoom,
 		Tools:       s.heldTravelTools(ctx, r, actor, reset, held),
-		ToolProbeInputs: map[string][]string{
-			"item-150": {`{"floor":1}`},
-			"item-184": {`{"destination_stage_id":"stage-23"}`, `{"destination_stage_id":"stage-25"}`},
+		ToolInputs: func(tool string) []runhost.InputChoice {
+			return s.travelInputs(r, actor, tool, reset)
 		},
 		StoredTravel: storedTravel,
 		Summons: func() runhost.Summons {

@@ -5365,11 +5365,18 @@
                     },
                     "input": {
                       "type": "string",
-                      "description": "The operation's argument text. Where the observed schema lists the recall tool's jobs, choose one by ID or omit it to request the private prompt.",
+                      "description": "The operation's own words, or the destination, job or recipient the observed schema lists for it. Omitting a listed one only asks for the choices.",
                       "x-source": [
                         {
-                          "list": "/scene/data/run/operations/*/recall_jobs",
-                          "value": "job_id",
+                          "list": "/scene/data/run/operations/*/inputs",
+                          "value": "value",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/run/operations/*/stored_tools/*/inputs",
+                          "value": "value",
                           "label": [
                             "name"
                           ]
@@ -24225,6 +24232,23 @@
           "defeated"
         ]
       },
+      "RunInputChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One value an operation's input is limited to.",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "name"
+        ]
+      },
       "RunOperationView": {
         "type": "object",
         "additionalProperties": false,
@@ -24264,6 +24288,12 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "inputs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunInputChoice"
+                  }
                 }
               },
               "required": [
@@ -24272,11 +24302,10 @@
               ]
             }
           },
-          "recall_jobs": {
+          "inputs": {
             "type": "array",
-            "description": "Jobs the held recall tool can select.",
             "items": {
-              "$ref": "#/components/schemas/JobOption"
+              "$ref": "#/components/schemas/RunInputChoice"
             }
           }
         },

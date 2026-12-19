@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -137,7 +138,6 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 		{"item-150", combatTravelInput{Floor: 1}, func(r *NormalRun) {
 			r.Actor("b").RosterDetached, r.Actor("b").RosterIdentity = true, "dismissed-helper"
 		}},
-		{"item-066", combatTravelInput{Floor: 1}, func(*NormalRun) {}},
 		{"item-107", combatTravelInput{}, func(r *NormalRun) { r.Actor("a").HP = 0 }},
 		{"item-999", combatTravelInput{}, func(*NormalRun) {}},
 	} {
@@ -154,15 +154,45 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 			}
 		})
 	}
-	for _, input := range []string{`{"floor":null}`, `{"floor":"1"}`, `{"floor":1.5}`, `{"floor":11}`, `{"floor":0}`, `null`, `{"floor":1,"unknown":1}`} {
+	for _, input := range []string{"", "0", "11", "-1", "1.5", "stage-23", "99999999999999999999"} {
 		s, r, _, reset := travelFixture(t)
-		value, err := parseCombatTravelInput(input)
+		value, err := travelInput("item-150", input)
 		if err == nil {
 			err = s.validateCombatTravel(r, "a", "item-150", value, &reset)
 		}
 		if err == nil {
 			t.Fatal("invalid typed input accepted", input)
 		}
+	}
+}
+
+// The listed destinations are exactly the ones the tools admit (_data.cgi:1614–1640,1765–1787).
+func TestTravelInputsListAdmittedDestinations(t *testing.T) {
+	var floors []runhost.InputChoice
+	for floor := 1; floor <= 10; floor++ {
+		floors = append(floors, runhost.InputChoice{Value: strconv.Itoa(floor)})
+	}
+	s, r, _, reset := travelFixture(t)
+	var stages []runhost.InputChoice
+	for _, id := range []string{"stage-23", "stage-25"} {
+		stage, err := s.cfg.Stages.FindByID(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stages = append(stages, runhost.InputChoice{Value: id, Name: stage.Name})
+	}
+	for tool, want := range map[string][]runhost.InputChoice{"item-150": floors, "item-184": stages, "item-066": nil, "item-168": nil} {
+		if got := s.travelInputs(r, "a", tool, &reset); !slices.Equal(got, want) {
+			t.Errorf("%s: %+v, want %+v", tool, got, want)
+		}
+	}
+	r.Actor("b").Gear.AccessoryID = "item-110" // No floor is admitted with this member reset.
+	if got := s.travelInputs(r, "a", "item-150", &reset); len(got) != 0 {
+		t.Errorf("unsupported reset lists %+v", got)
+	}
+	r.Mode = "challenge"
+	if got := s.travelInputs(r, "a", "item-184", &reset); len(got) != 0 {
+		t.Errorf("another room lists %+v", got)
 	}
 }
 

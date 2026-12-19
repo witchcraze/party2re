@@ -71,6 +71,32 @@ func (s *LifetimeState) storedTool(actorID string, a *JobAssets) (StoredTool, bo
 	return StoredTool{}, false
 }
 
+// SelectableStoredTools is the first row of each stored definition that entry id
+// can take: an unused tool for job50, a book for job86's withdrawals. It is nil
+// for an entry that takes none.
+func (s *LifetimeState) SelectableStoredTools(actorID, id string, a *JobAssets) []StoredTool {
+	var takes func(definitionID string) bool
+	switch id {
+	case "job-50-entry-7":
+		used := s.StoredToolHistory[s.actor(actorID).TeamID]
+		takes = func(definitionID string) bool { return !used[definitionID] }
+	case "job-86-entry-0", "job-86-entry-3":
+		c := &JobAssetContext{Assets: a}
+		c.ActorID = actorID
+		run, err := s.bookAssets(c, id)
+		takes = func(definitionID string) bool { return err == nil && run && heldBookKind(definitionID) != "none" }
+	default:
+		return nil
+	}
+	rows := []StoredTool{}
+	for _, row := range a.StoredTools {
+		if takes(row.DefinitionID) && !slices.ContainsFunc(rows, func(r StoredTool) bool { return r.DefinitionID == row.DefinitionID }) {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
 func (s *LifetimeState) recordStoredTool(color, definitionID string) {
 	if s.StoredToolHistory == nil {
 		s.StoredToolHistory = make(map[string]map[string]bool)

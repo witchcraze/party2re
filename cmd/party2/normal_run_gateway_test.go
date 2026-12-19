@@ -1211,7 +1211,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		bad := a.runCommand(token, actor, obs, "run_operation", map[string]any{
 			"command_id": "floor-bad",
 			"operation":  "tool",
-			"input":      `{"floor":11}`,
+			"input":      "11",
 		}, http.StatusUnprocessableEntity)
 		if bad.Error.Code != "RUN_OPERATION_UNAVAILABLE" {
 			t.Fatalf("invalid floor error = %+v, want RUN_OPERATION_UNAVAILABLE", bad.Error)
@@ -1228,7 +1228,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		ok := a.runCommand(token, actor, obs, "run_operation", map[string]any{
 			"command_id": "floor-10",
 			"operation":  "tool",
-			"input":      `{"floor":10}`,
+			"input":      "10",
 		}, http.StatusOK)
 		if ok.Result.Version != beforeVer+1 || ok.Result.Round != 10 {
 			t.Fatalf("accepted floor travel result = %+v", ok.Result)
@@ -1265,7 +1265,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		bad := a.runCommand(token, actor, obs, "run_operation", map[string]any{
 			"command_id": "stage-bad",
 			"operation":  "tool",
-			"input":      `{"destination_stage_id":"stage-01"}`,
+			"input":      "stage-01",
 		}, http.StatusConflict)
 		if bad.Error.Code != "RUN_CONFLICT" {
 			t.Fatalf("invalid stage error = %+v, want RUN_CONFLICT", bad.Error)
@@ -1282,7 +1282,7 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 		ok := a.runCommand(token, actor, obs, "run_operation", map[string]any{
 			"command_id": "stage-23",
 			"operation":  "tool",
-			"input":      `{"destination_stage_id":"stage-23"}`,
+			"input":      "stage-23",
 		}, http.StatusOK)
 		if ok.Result.Version != beforeVer+1 {
 			t.Fatalf("accepted stage travel result = %+v", ok.Result)

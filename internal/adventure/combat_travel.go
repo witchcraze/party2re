@@ -2,10 +2,8 @@ package adventure
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"slices"
-	"strings"
+	"strconv"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -14,24 +12,32 @@ import (
 
 // combatTravelInput is a destination, never a participant name or target ID.
 type combatTravelInput struct {
-	Floor              int    `json:"floor,omitempty"`
-	DestinationStageID string `json:"destination_stage_id,omitempty"`
+	Floor              int
+	DestinationStageID string
 }
 
-func parseCombatTravelInput(input string) (combatTravelInput, error) {
-	var value combatTravelInput
-	if !strings.HasPrefix(strings.TrimSpace(input), "{") {
-		return value, runhost.ErrConflict
+// selectableStages are the destinations item-184 chooses from.
+var selectableStages = []string{"stage-23", "stage-25"}
+
+// travelInputs lists the floors or stages tool admits as its input now.
+func (s *NormalRunService) travelInputs(r *NormalRun, actor, tool string, reset *corebattle.EquipmentResetContext) []runhost.InputChoice {
+	var inputs []runhost.InputChoice
+	switch tool {
+	case "item-150":
+		for floor := 1; floor <= BossFloor; floor++ {
+			inputs = append(inputs, runhost.InputChoice{Value: strconv.Itoa(floor)})
+		}
+	case "item-184":
+		for _, id := range selectableStages {
+			if stage, err := s.cfg.Stages.FindByID(id); err == nil {
+				inputs = append(inputs, runhost.InputChoice{Value: id, Name: stage.Name})
+			}
+		}
 	}
-	d := json.NewDecoder(strings.NewReader(input))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&value); err != nil {
-		return value, err
-	}
-	if err := d.Decode(new(any)); err != io.EOF {
-		return combatTravelInput{}, runhost.ErrConflict
-	}
-	return value, nil
+	return slices.DeleteFunc(inputs, func(choice runhost.InputChoice) bool {
+		input, err := travelInput(tool, choice.Value)
+		return err != nil || s.validateCombatTravel(r, actor, tool, input, reset) != nil
+	})
 }
 
 // combatTravelTransition is operation-local. The command consumer binds and
@@ -53,9 +59,6 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 	if r.Actor(actor).HP <= 0 {
 		return ErrUnconsciousCharacter
 	}
-	if input.Floor != 0 && tool != "item-150" || input.DestinationStageID != "" && tool != "item-184" {
-		return runhost.ErrConflict
-	}
 	if _, err := ValidateCrawlMode(r.Mode); err != nil && tool != "item-083" {
 		return err
 	}
@@ -67,7 +70,7 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 			return runhost.ErrConflict
 		}
 	case "item-184":
-		if stage != "stage-23" && stage != "stage-25" {
+		if !slices.Contains(selectableStages, stage) {
 			return runhost.ErrConflict
 		}
 	case "item-150":
@@ -279,12 +282,18 @@ func (s *NormalRunService) prepareStoredToolTravel(ctx context.Context, r *Norma
 // travelTools are the finite travel callbacks, held or stored.
 var travelTools = []string{"item-066", "item-067", "item-068", "item-069", "item-070", "item-071", "item-083", "item-104", "item-107", "item-150", "item-184"}
 
+// travelInput reads tool's destination; the other travel tools ignore the text.
 func travelInput(tool, target string) (combatTravelInput, error) {
-	if !slices.Contains(travelTools, tool) {
-		return combatTravelInput{}, corebattle.ErrUnsupportedEffect
+	var input combatTravelInput
+	switch tool {
+	case "item-150":
+		input.Floor, _ = strconv.Atoi(target) // Text that is no number is no floor either.
+	case "item-184":
+		input.DestinationStageID = target
+	default:
+		if !slices.Contains(travelTools, tool) {
+			return input, corebattle.ErrUnsupportedEffect
+		}
 	}
-	if !strings.HasPrefix(target, "{") {
-		return combatTravelInput{}, nil // Coordinate tools ignore the remaining text.
-	}
-	return parseCombatTravelInput(target)
+	return input, nil
 }

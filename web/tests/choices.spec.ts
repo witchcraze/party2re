@@ -155,38 +155,56 @@ test.describe("Listed choices", () => {
     await expect(page.locator("#actions button")).toHaveText(["farm 5000G"]);
   });
 
-  test("only the stored operation offers tools and leaves input for the recipient", async ({ page }) => {
+  test("a stored tool asks for its own recipient, destination or job by name", async ({ page }) => {
     const skill = "job-50-entry-7";
-    const act = offer("run_operation", "行動する", { operation: { ...text, enum: ["attack", "defend", skill] }, target_id: { ...text, enum: ["hero", "item-001"] }, input: text }, ["operation"]);
+    const source = [{ list: "/scene/data/run/operations/*/stored_tools/*/inputs", value: "value", label: ["name"] }, "player"];
+    const own = { "item-001": ["hero", "ally"], "item-150": ["1", "2"], "item-168": ["job-03"], "item-066": [] };
+    const act = offer("run_operation", "行動する", { operation: { ...text, enum: ["attack", skill] }, target_id: { ...text, enum: ["hero", ...Object.keys(own)] }, input: { ...text, "x-source": source } }, ["operation"]);
+    const stored = { operation: { enum: [skill] } };
     Object.assign(act.params_schema, {
-      allOf: [{ if: { properties: { operation: { enum: [skill] } } }, then: { properties: { target_id: { enum: ["item-001"] } } }, else: { properties: { target_id: { enum: ["hero"] } } } }],
+      allOf: [
+        ...Object.entries(own).map(([id, values]) => ({ if: { properties: { ...stored, target_id: { enum: [id] } }, required: ["target_id"] }, then: { properties: { input: values.length > 0 && { enum: values } } } })),
+        { if: { properties: { ...stored, target_id: false } }, then: { properties: { input: false } } },
+        { if: { properties: stored }, then: { properties: { target_id: { enum: Object.keys(own) } } } },
+        { if: { properties: stored }, else: { properties: { target_id: { enum: ["hero"] }, input: { "x-source": "player" } } } },
+      ],
     });
-    const operations = [
-      { operation: "attack", name: "Attack" },
-      { operation: "defend", name: "Defend" },
-      { operation: skill, name: "アイテムアラカルト", stored_tools: [{ item_id: "item-001", name: "薬草" }] },
+    const named = (value: string, name: string) => ({ value, name });
+    const stored_tools = [
+      { item_id: "item-001", name: "薬草", inputs: [named("hero", "Hero"), named("ally", markup)] },
+      { item_id: "item-150", name: "ルーラの魔術書", inputs: [named("1", "1階"), named("2", "2階")] },
+      { item_id: "item-168", name: "メモリー", inputs: [named("job-03", "騎士")] },
+      { item_id: "item-066", name: "とびら" },
     ];
+    const operations = [{ operation: "attack", name: "Attack" }, { operation: skill, name: "アイテムアラカルト", stored_tools }];
     const scene = at("adventure", { run: { actors: [{ id: "hero", name: "Hero" }], operations } }, act);
     const calls = await play(page, scene, { [actionKey]: ok(scene) });
     const target = page.locator("select[name=target_id]");
+    const input = page.locator("#actions [name=input]");
     await expect(target.locator("option")).toHaveText(["", "Hero"]);
+    await expect(page.locator("#actions datalist")).toHaveCount(0); // another operation's words get no samples
     await target.selectOption("hero");
-    const operation = page.locator("select[name=operation]");
-    await operation.selectOption("defend");
-    await expect(target).toHaveValue("hero");
-    await operation.selectOption(skill);
-    await expect(target.locator("option")).toHaveText(["", "薬草"]);
+    await page.locator("select[name=operation]").selectOption(skill);
     await expect(target).toHaveValue("");
-    await target.selectOption({ label: "薬草" });
-    await page.locator("input[name=input]").fill("hero");
-    await page.locator("input[name=input]").press("Enter");
-    await expect.poll(() => commands(calls)).toEqual([{ action: "run_operation", params: { operation: skill, target_id: "item-001", input: "hero" } }]);
+    await expect(input).toHaveCount(0); // nothing to ask before a tool is chosen
+    const choose = async (tool: string, choices: string[]) => {
+      await target.selectOption({ label: tool });
+      await expect(page.locator("select[name=input] option")).toHaveText(["", ...choices]);
+    };
+    await choose("メモリー", ["騎士"]);
+    await choose("ルーラの魔術書", ["1階", "2階"]);
+    await target.selectOption({ label: "とびら" });
+    await expect(input).toHaveCount(0);
+    await choose("薬草", ["Hero", markup]);
+    await input.selectOption({ label: markup });
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "run_operation", params: { operation: skill, target_id: "item-001", input: "ally" } }]);
   });
 
-  test("an operation's text is typed, with the jobs to recall as samples", async ({ page }) => {
+  test("an operation's text is typed, with the listed values as samples", async ({ page }) => {
     const act = offer("run_operation", "行動する", { operation: { type: "string", enum: ["ＭＰ５"] }, input: text }, ["operation"]);
-    const run = (recall_jobs?: unknown[]) => at("adventure", { run: { operations: [{ operation: "ＭＰ５", name: "ＭＰ５", recall_jobs }] } }, act);
-    const calls = await play(page, run(), { [actionKey]: ok(run([{ job_id: "job-06", name: "魔法使い" }])) });
+    const run = (inputs?: unknown[]) => at("adventure", { run: { operations: [{ operation: "ＭＰ５", name: "ＭＰ５", inputs }] } }, act);
+    const calls = await play(page, run(), { [actionKey]: ok(run([{ value: "job-06", name: "魔法使い" }])) });
     const field = page.locator("#actions input[name=input]");
     await field.fill("＠×フレア");
     await field.press("Enter");

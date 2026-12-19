@@ -27,7 +27,7 @@ type Property = {
   "x-current"?: string;
 };
 type Branch = { properties: Record<string, Property | false> };
-/** A schema condition on chosen values; false removes an input. */
+/** A schema condition on chosen values, where false tests that nothing is chosen; as an outcome, false removes an input. */
 type Condition = { if: Branch; then?: Branch; else?: Branch };
 type Choice = { value: unknown; text: string };
 /** One input of a command's form. Typed inputs may still list samples; the others take one of their choices. */
@@ -457,7 +457,7 @@ function group(label: string, nodes: HTMLElement[]): HTMLElement {
 function inForce(schema: Action["params_schema"], chosen: Record<string, unknown>): Record<string, Property> {
   const inputs: Record<string, Property | false> = { ...(schema.properties as Record<string, Property>) };
   for (const { if: tested, then, else: otherwise } of (schema.allOf ?? []) as Condition[]) {
-    const holds = Object.entries(tested.properties).every(([name, p]) => p && p.enum?.includes(chosen[name]));
+    const holds = Object.entries(tested.properties).every(([name, p]) => (p ? p.enum?.includes(chosen[name]) : chosen[name] === undefined));
     for (const [name, change] of Object.entries((holds ? then : otherwise)?.properties ?? {})) {
       const input = inputs[name];
       if (input) inputs[name] = change && { ...input, ...change };
@@ -531,7 +531,14 @@ function control(action: Action): HTMLElement | undefined {
   // A required input the browser cannot render is left to the feature's own view.
   if ([...fields.values()].some(({ input, field }) => !field && input.required)) return undefined;
   if (action.params_schema.allOf) {
-    const refresh = () => arrange(inputs(values()).filter((i) => !unlisted(i)));
+    const refresh = () => {
+      // Redrawing an input can empty it, which changes what another one takes.
+      let before: string;
+      do {
+        before = JSON.stringify(values());
+        arrange(inputs(values()).filter((i) => !unlisted(i)));
+      } while (JSON.stringify(values()) !== before);
+    };
     form.addEventListener("change", refresh);
     refresh(); // a select starts on its first value
   }

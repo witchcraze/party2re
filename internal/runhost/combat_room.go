@@ -48,11 +48,9 @@ type RoomCombat struct {
 	// Tools bind held travel tools by definition ID; StoredTravel is job50's
 	// stored invocation of them (_data.cgi:1060–1130,1249,1623–1632).
 	Tools map[string]corebattle.CallbackDefinition
-	// ToolProbeInputs supplies representative valid inputs per held tool ID so
-	// ObserveRun can check whether an input-requiring tool is admissible when
-	// untargeted discovery passes empty input. Command still validates caller input.
-	ToolProbeInputs map[string][]string
-	StoredTravel    *corebattle.StoredToolTravel
+	// ToolInputs lists the destinations a travel tool, held or stored, admits now.
+	ToolInputs   func(tool string) []InputChoice
+	StoredTravel *corebattle.StoredToolTravel
 	// ToolEffects replace a shared tool's own effect by definition ID for every
 	// use, held or job50's stored; they change only the battle state.
 	ToolEffects map[string]corebattle.CallbackDefinition
