@@ -4,7 +4,7 @@ import { byId, element, named } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
 import { characterItem, logLine, playerText } from "./presence";
 import { viewOf, type Entry } from "./scenes";
-import { resultLines } from "./scenes/run";
+import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
 
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
@@ -66,9 +66,9 @@ let refreshEvery = 0; // the chosen 更新 interval in seconds
 let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
-let drawn: { context: Context; language: Language } | undefined;
+let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
-let outcome: unknown; // the last command's own result
+let outcome: Outcome | undefined; // the last command's own result
 let language: Language = "en";
 let render = (): void => {};
 let sessionEnded = (): void => {};
@@ -121,11 +121,14 @@ async function run<T>(request: () => Promise<{ data?: T; error?: unknown; respon
 }
 
 /** Reads context by GET only, keeping the given notice: the recovery for every command without a refreshed context. */
-async function reload(...keep: Notice[]): Promise<void> {
+async function reload(keep: Notice[] = [], keepOutcome = false): Promise<void> {
   const id = characterId!;
   const result = await run(() => api.GET("/api/v1/characters/{id}/context", { params: { path: { id } } }));
   if (!result) return;
-  if (result.ok) accept(result.data);
+  if (result.ok) {
+    if (!keepOutcome) outcome = undefined;
+    accept(result.data);
+  }
   notice = result.ok ? keep : [...keep, { key: "account.contextFailed" }, { key: result.key }];
   render();
 }
@@ -139,7 +142,7 @@ async function execute(action: string, params: Record<string, unknown>): Promise
     }),
   );
   if (!result) return;
-  outcome = result.ok ? result.data.result : undefined;
+  outcome = result.ok ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     if (result.data.context) {
@@ -147,13 +150,13 @@ async function execute(action: string, params: Record<string, unknown>): Promise
       notice = [];
       return render();
     }
-    return reload(); // the command succeeded; only the refresh is repeated
+    return reload([], true); // the command succeeded; only the refresh is repeated
   }
   // An unknown outcome is never resent: GET shows whether the command took effect.
-  if (outcomeUnknown(result)) return reload({ key: "play.unknown" }, { key: result.key });
+  if (outcomeUnknown(result)) return reload([{ key: "play.unknown" }, { key: result.key }]);
   const body = (result.body ?? {}) as { error?: { message?: unknown }; context?: Context | null };
   const rejection = { key: result.key, fallback: typeof body.error?.message === "string" ? body.error.message : undefined };
-  if (!body.context) return reload(rejection);
+  if (!body.context) return reload([rejection]);
   accept(body.context);
   notice = [rejection];
   render();
@@ -538,12 +541,16 @@ function renderScene(scene: Context["scene"]): void {
     if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(language, "mark.colon"));
     dialogue.append(playerText(scene.dialogue));
   }
+  const extra = offeredActionOf(outcome);
   // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
-  const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions]);
+  const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions, extra]);
   if (offers !== offered) {
     offered = offers;
     const own = view.controls?.(scene, { language, choices }) ?? [];
-    const controls = context!.available_actions.filter((a) => !view.bound?.includes(a.action)).map(control);
+    const controls = [
+      ...context!.available_actions.filter((a) => !view.bound?.includes(a.action)),
+      ...(extra ? [extra] : []),
+    ].map(control);
     byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
   }
   byId("scene-details").replaceChildren(...(view.details?.(scene, language) ?? []));
@@ -565,9 +572,10 @@ export function renderPlay(current: Language): void {
   byId<HTMLButtonElement>("play-reload").disabled = busy;
   for (const option of byId<HTMLSelectElement>("play-refresh").options) option.text = option.value === "0" ? t(language, "play.refreshOff") : t(language, "play.seconds", { seconds: option.value });
   if (!context) return;
+  const offer = offeredActionOf(outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
-  if (drawn?.context !== context || drawn.language !== language) {
-    drawn = { context, language };
+  if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
+    drawn = { context, language, offer };
     renderStatus({ ...context.character, ...viewOf(context.scene).vitality?.(context.scene) });
     renderScene(context.scene);
   }

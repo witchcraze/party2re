@@ -286,3 +286,254 @@ test.describe("Japanese", () => {
     await expect(page.locator("#timers li").first()).toHaveText(/^次の行動まで [1-3] 秒$/);
   });
 });
+
+test.describe("Private results and offered actions", () => {
+  test.use({ locale: "en-US" });
+  type Schemas = import("../src/api/schema.gen").components["schemas"];
+
+  const inspectNpc = offer("npc_inspect", "しらべる");
+  const talkNpc = offer("npc_talk", "はなす");
+  const inspectPlayer = offer("player_inspect", "しらべる", { target_character_name: { type: "string" } });
+  const slot = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
+  const recipes = offer("alchemy_recipes", "れしぴ");
+  const letterSend = offer("home_letter_send", "てがみ", { recipient_name: { type: "string" }, content: { type: "string" } }, ["recipient_name", "content"]);
+  const withdraw = offer("depot_withdraw", "ひきだす");
+
+  test("private NPC replies appear once in the live region while logged ones do not duplicate", async ({ page }) => {
+    const scene = town({ available_actions: [inspectNpc, talkNpc] });
+    const loggedReply = town({
+      scene: { ...scene.scene, place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "npc", name: "@ガイド", color: "#ff69b4", text: "ようこそ！", private: false }] },
+      available_actions: [inspectNpc, talkNpc],
+    });
+    const replies: Reply[] = [
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ガイド", dialogue: "しかし何も見つからなかった…", private: true }, context: scene } },
+      { status: 200, json: { success: true, action: "npc_talk", result: { npc_name: "@ガイド", dialogue: "返事がない、ただのしかばねのようだ…", private: true }, context: scene } },
+      { status: 200, json: { success: true, action: "npc_talk", result: { npc_name: "@ガイド", dialogue: "ようこそ！", private: false }, context: loggedReply } },
+    ];
+    await play(page, scene, { [actionKey]: replies });
+
+    await expect(page.locator("#play-result")).toHaveAttribute("aria-live", "polite");
+    await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["しかし何も見つからなかった…"]);
+
+    await page.getByRole("button", { name: "Talk" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["返事がない、ただのしかばねのようだ…"]);
+
+    await page.getByRole("button", { name: "Talk" }).click();
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+    await expect(page.locator("#place-log li")).toHaveCount(1);
+  });
+
+  test("player_inspect renders an inert player status card in the live region", async ({ page }) => {
+    const scene = town({ available_actions: [inspectPlayer] });
+    const card: Schemas["PlayerInspection"] = {
+      character_id: "char-2",
+      name: markup,
+      gender: "f",
+      level: 12,
+      job_id: "job-06",
+      sp: 45,
+      old_job_id: "job-01",
+      old_sp: 100,
+      tired: 10,
+      max_hp: 180,
+      max_mp: 95,
+      attack: 70,
+      defense: 55,
+      agility: 40,
+      weapon: { instance_id: "w-1", definition_id: "wea-1", name: "こんぼう", custom_name: markup, enhancement_level: 0 },
+      armor: null,
+      accessory: { instance_id: "i-1", definition_id: "ite-1", name: "やくそう", enhancement_level: 0 },
+      self: false,
+      guild_id: "g-1",
+      guild_name: markup,
+      gems: ["gem-1"],
+      gem_names: ["炎の宝石"],
+      login_message: markup,
+      online: true,
+      last_updated_at: "2026-12-16T00:00:00Z",
+      location: { kind: "home", title: `${markup}の家`, home_owner_character_id: "char-2", home_owner_name: markup },
+    };
+    await play(page, scene, { [actionKey]: { status: 200, json: { success: true, action: "player_inspect", result: card, context: scene } } });
+
+    await page.getByRole("button", { name: "Inspect player" }).click();
+    const lines = page.locator("#play-result li");
+    await expect(lines).toHaveText([
+      `${markup} is at ${markup}の家.`,
+      `${markup} ${markup} Female Lv12 Mage(SP 45) / Warrior(SP 100)`,
+      "Fatigue 10%  Max HP 180  Max MP 95  Attack 70  Defense 55  Agility 40",
+      `Weapon: ${markup}  Item: やくそう`,
+      "Gems: 炎の宝石",
+      `「${markup}」`,
+    ]);
+    await expect(page.locator("#play-result img")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+  });
+
+  test("unlogged slot, alchemy recipes, wake and letter-send replies render in the live region", async ({ page }) => {
+    const scene = town({ scene: { data: { destinations: [], menu: { slot_bet_rates: [1, 10] } } }, available_actions: [slot, recipes, wake, letterSend, withdraw] });
+    const replies: Reply[] = [
+      { status: 200, json: { success: true, action: "casino_slot", result: { bet_coins: 10, reels: ["7", "7", "7"], is_win: true, multiplier: 10, payout_coins: 100, net_coins: 90, coins: 190, message: "7 7 7 当たり！100コイン獲得！" }, context: scene } },
+      {
+        status: 200,
+        json: {
+          success: true,
+          action: "alchemy_recipes",
+          result: {
+            compendium: {
+              total_recipes: 2,
+              learned_count: 2,
+              crafted_count: 1,
+              completion_percentage: 50,
+              comp_alc: false,
+              entries: [
+                { recipe_id: "r1", ingredients: [], is_learned: true, is_crafted: true, ingredient_names: ["やくそう", "どくけし"], result_item_name: "上やくそう" },
+                { recipe_id: "r2", ingredients: [], is_learned: true, is_crafted: false, ingredient_names: ["こんぼう", "鉄鉱石"] },
+              ],
+            },
+            comp_alc_awarded: false,
+          },
+          context: scene,
+        },
+      },
+      { status: 200, json: { success: true, action: "home_wake", result: { recovered: true, message: "よく眠れた！", character: scene.character }, context: scene } },
+      {
+        status: 200,
+        json: {
+          success: true,
+          action: "home_letter_send",
+          result: { id: "l-1", sender_character_id: "char-1", sender_name: "ゆうしゃ", recipient_character_id: "char-2", recipient_name: markup, content: "やあ", color: "#fff", is_read: false, is_deleted_by_sender: false, is_deleted_by_recipient: false, created_at: "2026-12-16T00:00:00Z" },
+          context: scene,
+        },
+      },
+      {
+        status: 200,
+        json: {
+          success: true,
+          action: "depot_withdraw",
+          result: {
+            character_id: "char-1",
+            capacity: 5,
+            ex_depot: 0,
+            item_count: 0,
+            items: [],
+            collected_remittances: [
+              { amount: 300, source: "store_payment", sender_name: markup },
+              { amount: -50, source: "depot_transfer", sender_name: "Ann" },
+            ],
+          },
+          context: scene,
+        },
+      },
+    ];
+    await play(page, scene, { [actionKey]: replies });
+
+    await page.getByRole("group", { name: "スロット" }).getByRole("button", { name: "10" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["7 7 7 当たり！100コイン獲得！"]);
+
+    await page.getByRole("button", { name: "れしぴ" }).click();
+    await expect(page.locator("#play-result li")).toHaveText([
+      "Alchemy recipes: 50% (1/2)",
+      "やくそう × どくけし ＝ 上やくそう",
+      "こんぼう × 鉄鉱石 ＝ ？？？",
+    ]);
+
+    await page.getByRole("button", { name: "Wake up" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["よく眠れた！"]);
+
+    const letterForm = page.locator("form.action", { has: page.getByRole("button", { name: "てがみ" }) });
+    await letterForm.locator("input[name='recipient_name']").fill(markup);
+    await letterForm.locator("input[name='content']").fill("やあ");
+    await letterForm.getByRole("button", { name: "てがみ" }).click();
+    await expect(page.locator("#play-result li")).toHaveText([`Sent a letter to ${markup}.`]);
+    await expect(page.locator("#play-result img")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Withdraw" }).click();
+    await expect(page.locator("#play-result li")).toHaveText([
+      `Received 300G for store payment from ${markup}.`,
+      "Paid 50G for remittance from Ann.",
+    ]);
+    await expect(page.locator("#play-result img")).toHaveCount(0);
+  });
+
+  test("offered_action reaches the Black Market, Secret Shop and god hidden wish, and disappears on the next context", async ({ page }) => {
+    const blackMarketOffer = offer("oracle_blackmarket", "やみいちば");
+    const secretShopOffer = offer("shop_secretshop", "ひみつのみせ");
+    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "secret_maid" });
+
+    const oracle = town({ scene: { location_id: "oracle", kind: "facility", title: "オラクル屋", data: { parent: "town", items: [], wallpapers: [] } }, available_actions: [inspectNpc] });
+    const blackMarket = town({ scene: { location_id: "blackmarket", kind: "facility", title: "闇市場", data: { parent: "town", rare_points: 0, u_rare_points: 0, prizes: [], u_prizes: [] } }, available_actions: [back] });
+    const itemShop = town({ scene: { location_id: "shop_item", kind: "facility", title: "道具屋", data: { parent: "town", title: "道具屋", shop_type: "item", items: [] } }, available_actions: [inspectNpc] });
+    const secretShop = town({ scene: { location_id: "secretshop", kind: "facility", title: "秘密の店", data: { parent: "town", items: [] } }, available_actions: [back] });
+    const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [{ id: "w1", name: "強くなりたい", description: "全ステータス＋40", realm: "heaven", available: true }] } }, available_actions: [inspectNpc] });
+
+    const replies: Reply[] = [
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ラクル", dialogue: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」", private: true, offered_action: blackMarketOffer }, context: oracle } },
+      { status: 200, json: { success: true, action: "oracle_blackmarket", result: { selection: { destination: "blackmarket", subject: null, offset: 0, limit: 20 }, message: "闇市場を見つけました！" }, context: blackMarket } },
+      { status: 200, json: { success: true, action: "scene_back", result: { destination: "shop_item", subject: null, offset: 0, limit: 20 }, context: itemShop } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@道具屋", dialogue: "@道具屋「ひみつ…」", private: true, offered_action: secretShopOffer }, context: itemShop } },
+      { status: 200, json: { success: true, action: "shop_secretshop", result: { selection: { destination: "secretshop", subject: null, offset: 0, limit: 20 }, message: "秘密の店を見つけました！" }, context: secretShop } },
+      { status: 200, json: { success: true, action: "scene_back", result: { destination: "god", subject: null, offset: 0, limit: 20 }, context: heaven } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "secret_maid", name: "メイドを雇いたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+    ];
+    const calls = await play(page, oracle, { [actionKey]: replies, [contextKey]: { status: 200, json: heaven } });
+
+    // Oracle -> Black Market
+    await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」"]);
+    await page.getByRole("button", { name: "やみいちば" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["闇市場を見つけました！"]);
+    await expect(page.getByRole("button", { name: "やみいちば" })).toHaveCount(0);
+
+    // Item shop -> Secret Shop
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Examine" }).click();
+    await page.getByRole("button", { name: "ひみつのみせ" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["秘密の店を見つけました！"]);
+    await expect(page.getByRole("button", { name: "ひみつのみせ" })).toHaveCount(0);
+
+    // Heaven -> hidden maid wish with fixed params_template, plus refused private reply
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: "Examine" }).click();
+    await page.getByRole("button", { name: "メイドを雇いたい" }).click();
+    await expect(page.locator("#play-result li")).toHaveText(["まだ早い"]);
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+
+    // Next context via Reload removes offered_action and stale result
+    await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await page.locator("#play-reload").click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+
+    expect(commands(calls)).toEqual([
+      { action: "npc_inspect", params: {} },
+      { action: "oracle_blackmarket", params: {} },
+      { action: "scene_back", params: {} },
+      { action: "npc_inspect", params: {} },
+      { action: "shop_secretshop", params: {} },
+      { action: "scene_back", params: {} },
+      { action: "npc_inspect", params: {} },
+      { action: "god_wish", params: { wish_id: "secret_maid" } },
+      { action: "npc_inspect", params: {} },
+    ]);
+  });
+
+  test("offered_action is removed even when a subsequent command and its recovery GET both fail", async ({ page }) => {
+    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "secret_maid" });
+    const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [] } }, available_actions: [inspectNpc, back] });
+    const replies: Reply[] = [
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 500, json: { error: { code: "INTERNAL", message: "boom" } } },
+    ];
+    await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: "down" } } });
+
+    await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+  });
+});

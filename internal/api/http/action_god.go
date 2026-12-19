@@ -111,7 +111,7 @@ var (
 	godWords    = []string{"{name}よ。よくぞここまできた。{name}の願いを一つだけ叶えてやろう"}
 	godFacility = facility{title: "天界", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
 		npc: &npcProfile{name: "@神", words: godWords, inspect: "@神「本当の願いは自分の力で叶えるのだ…」",
-			offer: &npcOffer{action: "god_wish", params: map[string]any{"wish_id": god.WishSecretMaid}}}}
+			offer: &npcOffer{action: "god_wish", label: "メイドを雇いたい", params: map[string]any{"wish_id": god.WishSecretMaid}}}}
 	underworldGodFacility = facility{title: "天界?", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
 		npc: &npcProfile{name: "@神?", words: godWords, silent: true}}
 )

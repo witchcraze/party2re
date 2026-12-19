@@ -77,7 +77,8 @@ type casinoRoomPlayParams struct {
 // Room commands return only the room; members' cards and marks are observed
 // through the masked activity scene.
 type casinoRoomResult struct {
-	RoomID string `json:"room_id"`
+	RoomID  string `json:"room_id"`
+	Message string `json:"message,omitempty"`
 	commandEcho
 }
 
@@ -163,7 +164,7 @@ func WithCasino(service CasinoService) Option {
 				Name: p.Name, GameType: p.GameType, Speed: p.Speed, MaxPlayers: p.MaxPlayers, Rate: p.Rate, Password: p.Password, AllowSpectators: p.AllowSpectators,
 			})
 			r, err := enter(ctx, actor, room, err)
-			return casinoRoomResult{r.ID, casinoCreationEcho(r)}, err
+			return casinoRoomResult{RoomID: r.ID, commandEcho: casinoCreationEcho(r)}, err
 		}, casinoActionRejection)(h)
 		// ＠さんか drops the typed ＠あいことば before the row is written (casino.cgi:397).
 		withEchoCommand("casino_room_join", func(ctx context.Context, actor string, p casinoRoomEntryParams) (casinoRoomResult, error) {
@@ -173,13 +174,16 @@ func WithCasino(service CasinoService) Option {
 			}
 			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password, char.Tired)
 			r, err := enter(ctx, actor, room, err)
-			return casinoRoomResult{r.ID, commandEcho{target: r.Name}}, err
+			return casinoRoomResult{RoomID: r.ID, commandEcho: commandEcho{target: r.Name}}, err
 		}, casinoActionRejection)(h)
 		// ＠けんがく answers with a private $mes, so it writes no row (casino.cgi:511).
 		withActionCommand("casino_room_spectate", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
 			room, err := service.SpectateRoom(ctx, p.RoomID, actor, p.Password)
 			r, err := enter(ctx, actor, room, err)
-			return casinoRoomResult{RoomID: r.ID}, err
+			if err != nil {
+				return nil, err
+			}
+			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "を見学します"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			return casinoRoom(service.StartGame(ctx, p.RoomID, actor))
