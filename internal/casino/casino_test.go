@@ -164,7 +164,7 @@ func TestCasinoService_SpinSlot(t *testing.T) {
 			return casino.Account{CharacterID: charID, Coins: currentCoins}, nil
 		},
 	}
-	svc, _ := casino.NewService(repo)
+	svc, _ := casino.NewService(repo, casino.WithCharacterRepository(newInMemoryCharRepo("char1")))
 
 	// Valid spin with 10 coins
 	res, acc, err := svc.SpinSlot(ctx, "char1", 10)

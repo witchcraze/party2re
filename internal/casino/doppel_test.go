@@ -3,6 +3,7 @@ package casino_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
@@ -24,10 +25,7 @@ func TestParseDoppelMark(t *testing.T) {
 		{"▲", 5, false},
 		{"†", 6, false},
 		{"▼", 7, false},
-		{"0", 0, false},
-		{"1", 1, false},
-		{"7", 7, false},
-		{"8", -1, true},
+		{"0", -1, true},
 		{"invalid", -1, true},
 		{"", -1, true},
 	}
@@ -116,15 +114,15 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 		t.Errorf("expected P1 coins 480 after initial mark select, got %d", p1Acc.Coins)
 	}
 
-	// Masking check: P1 sees own mark "★", other members see "？" and action "？？？"
+	// Masking check: P1 sees own mark "★", other members see "？" and a hidden action
 	p2View, _ := casino.RoomSnapshotForTest(svc, ctx, roomID, p2)
 	for _, m := range p2View.Members {
 		if m.CharacterID == p1 {
 			if m.CardDisplay != "？" || m.Card != -1 {
 				t.Errorf("P2 should see P1 card masked as '？', got %s (%d)", m.CardDisplay, m.Card)
 			}
-			if m.Action != "？？？" {
-				t.Errorf("P2 should see P1 action masked as '？？？', got %s", m.Action)
+			if m.Action != casino.MemberHidden {
+				t.Errorf("P2 should see P1 action hidden, got %s", m.Action)
 			}
 		}
 	}
@@ -161,15 +159,15 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	if finalDetail.Room.StartingPlayerCount != 0 || finalDetail.Room.CurrentBet != 20 {
 		t.Errorf("expected StartingPlayerCount=0 and CurrentBet=20 after showdown, got %+v", finalDetail.Room)
 	}
-	if finalDetail.Room.WinnerCharacterID == nil || *finalDetail.Room.WinnerCharacterID != p2 {
-		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterID)
+	if !slices.Equal(finalDetail.Room.WinnerCharacterIDs, []string{p2}) {
+		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterIDs)
 	}
 	if finalDetail.Room.LeaderCharacterID != p2 {
 		t.Errorf("expected new leader P2, got %s", finalDetail.Room.LeaderCharacterID)
 	}
 	for _, member := range finalDetail.Members {
-		if member.Action != "待機中" {
-			t.Errorf("%s action = %q, want 待機中", member.CharacterID, member.Action)
+		if member.Action != casino.MemberWaiting {
+			t.Errorf("%s action = %q, want waiting", member.CharacterID, member.Action)
 		}
 	}
 	for actor, want := range map[string]int{p1: 0, p2: 1, p3: 0} {
@@ -238,8 +236,8 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 
 	// No children matched leader's mark (0)
 	// Leader P1 wins entire pot (30 coins)! Leader remains P1.
-	if res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != p1 {
-		t.Errorf("expected leader P1 to win, got %v", res.Room.WinnerCharacterID)
+	if !slices.Equal(res.Room.WinnerCharacterIDs, []string{p1}) {
+		t.Errorf("expected leader P1 to win, got %v", res.Room.WinnerCharacterIDs)
 	}
 	if res.Room.LeaderCharacterID != p1 {
 		t.Errorf("expected leader to remain P1, got %s", res.Room.LeaderCharacterID)

@@ -230,26 +230,26 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 		return SpinResult{}, Account{}, ErrInvalidBetRate
 	}
 
+	if s.charRepo == nil {
+		return SpinResult{}, Account{}, errors.New("character repository is required")
+	}
+
 	var res SpinResult
 	var acc Account
 
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		var char corecharacter.Character
-		var err error
-		if s.charRepo != nil {
-			char, err = s.charRepo.FindByIDForUpdate(txCtx, characterID)
-			if err != nil {
-				return err
-			}
-			if err := s.checkMutation(txCtx, characterID); err != nil {
-				return err
-			}
-			if char.Tired >= 100 {
-				return ErrCharacterExhausted
-			}
-			if !slices.Contains(SlotBetRates(char.JobID), bet) {
-				return ErrJobNotEligibleForSlot200
-			}
+		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
+		if err != nil {
+			return err
+		}
+		if err := s.checkMutation(txCtx, characterID); err != nil {
+			return err
+		}
+		if char.Tired >= 100 {
+			return ErrCharacterExhausted
+		}
+		if !slices.Contains(SlotBetRates(char.JobID), bet) {
+			return ErrJobNotEligibleForSlot200
 		}
 
 		if s.reelRoller != nil {
@@ -293,11 +293,9 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 			}
 		} else {
 			// Miss: fatigue increases by +1 (party2/lib/casino.cgi:583, 588)
-			if s.charRepo != nil {
-				char.AddTired(1)
-				if err := s.charRepo.Update(txCtx, char); err != nil {
-					return err
-				}
+			char.AddTired(1)
+			if err := s.charRepo.Update(txCtx, char); err != nil {
+				return err
 			}
 
 			acc, err = s.repo.DeductBetAndCreditPayout(txCtx, characterID, bet, 0)

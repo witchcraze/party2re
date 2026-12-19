@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -91,6 +90,9 @@ func (s *Service) ExchangePrize(ctx context.Context, characterID string, costCoi
 	if s.depotRepo == nil {
 		return PrizeExchangeResult{}, errors.New("depot repository is required for prize exchange")
 	}
+	if s.charRepo == nil {
+		return PrizeExchangeResult{}, errors.New("character repository is required")
+	}
 
 	totalCostInt, err := economy.SafeMultiply(int(prize.CostCoins), count)
 	if err != nil {
@@ -100,19 +102,12 @@ func (s *Service) ExchangePrize(ctx context.Context, characterID string, costCoi
 	var remainingCoins int64
 
 	err = s.runInTx(ctx, func(txCtx context.Context) error {
-		var char corecharacter.Character
-		if s.charRepo != nil {
-			c, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
-			if err != nil {
-				return err
-			}
-			if err := s.checkMutation(txCtx, characterID); err != nil {
-				return err
-			}
-			char = c
+		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
+		if err != nil {
+			return err
 		}
-		if char.ID == "" {
-			char.ID = characterID
+		if err := s.checkMutation(txCtx, characterID); err != nil {
+			return err
 		}
 
 		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)

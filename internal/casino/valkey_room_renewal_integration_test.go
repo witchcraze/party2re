@@ -140,7 +140,7 @@ func TestValkeyRoomRenewal_RealValkeyIndexFailureAndPartialEffect(t *testing.T) 
 		RoomID:        roomID,
 		CharacterID:   charLeader,
 		CharacterName: "LeaderHero",
-		Action:        "待機中",
+		Action:        casino.MemberWaiting,
 		Card:          7,
 		JoinedAt:      oldTime,
 		UpdatedAt:     oldTime,
@@ -310,7 +310,7 @@ func TestValkeyRoomRenewal_CommandCallerPreservesPartialEffectOnWriteFailure(t *
 		t.Fatalf("failed to read persisted snapshot: %v", err)
 	}
 
-	// Leader's action was recorded as "つづける" / call in the payload
+	// Leader's action was recorded as call in the payload
 	var leaderMember *casino.RoomMember
 	for _, m := range persistedSnap.Members {
 		if m.CharacterID == charLeader {
@@ -322,7 +322,7 @@ func TestValkeyRoomRenewal_CommandCallerPreservesPartialEffectOnWriteFailure(t *
 	if leaderMember == nil {
 		t.Fatal("leader member not found in snapshot")
 	}
-	if leaderMember.Action != string(casino.ActionCall) {
+	if leaderMember.Action != casino.MemberAction(casino.ActionCall) {
 		t.Errorf("expected leader action '%s', got '%s'", casino.ActionCall, leaderMember.Action)
 	}
 
@@ -823,7 +823,7 @@ func TestValkeyRoomRenewal_ConcurrentMembershipAndRenewalSafety(t *testing.T) {
 		}
 		if workerID%2 == 0 {
 			if err := repo.UpdateMember(ctx, casino.RoomMember{
-				RoomID: roomA, CharacterID: leaderA, Action: "待機中", UpdatedAt: time.Now().UTC(),
+				RoomID: roomA, CharacterID: leaderA, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC(),
 			}); err != nil {
 				return err
 			}
@@ -1062,10 +1062,10 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 				return err
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 		)
 		joinSuccesses := 0
@@ -1107,10 +1107,10 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 				return err
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 		)
 		for idx, rErr := range errs {
@@ -1128,10 +1128,10 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 				return svc.LeaveRoom(ctx, otherRoom, mover)
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 			func() error {
-				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: "待機中", UpdatedAt: time.Now().UTC()})
+				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})
 			},
 		)
 		for idx, rErr := range errs {

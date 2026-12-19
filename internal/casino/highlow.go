@@ -3,7 +3,6 @@ package casino
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 )
 
@@ -24,22 +23,6 @@ func (a HighLowAction) Valid(participantCount int) bool {
 		return participantCount > 2
 	default:
 		return false
-	}
-}
-
-func ParseHighLowAction(act string) (HighLowAction, error) {
-	s := strings.ToLower(strings.TrimSpace(act))
-	switch s {
-	case "call", "tsuzukeru", "つづける":
-		return HighLowActionCall, nil
-	case "high", "ハイ":
-		return HighLowActionHigh, nil
-	case "low", "ロウ":
-		return HighLowActionLow, nil
-	case "fold", "oriru", "おりる":
-		return HighLowActionFold, nil
-	default:
-		return "", ErrInvalidHighLowAction
 	}
 }
 
@@ -68,7 +51,7 @@ func (s *Service) StartHighLow(ctx context.Context, roomID string, leaderID stri
 func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characterID string, action HighLowAction) (*RoomDetail, error) {
 	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_highlow.cgi:83-86).
-		if member.Action != "" {
+		if member.Action != MemberUndecided {
 			return nil, time.Time{}, ErrAlreadyActed
 		}
 
@@ -111,7 +94,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 		room.Pot += room.CurrentBet
 
 		now := time.Now().UTC()
-		member.Action = string(action)
+		member.Action = MemberAction(action)
 		member.UpdatedAt = now
 		member.LastActionAt = now
 		for i := range members {
@@ -147,16 +130,16 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 		}
 		participants = append(participants, m)
 		switch m.Action {
-		case string(HighLowActionFold):
+		case MemberAction(HighLowActionFold):
 			foldedCount++
 			actedCount++
-		case string(HighLowActionHigh):
+		case MemberAction(HighLowActionHigh):
 			highCount++
 			actedCount++
-		case string(HighLowActionLow):
+		case MemberAction(HighLowActionLow):
 			lowCount++
 			actedCount++
-		case string(HighLowActionCall), "待機中": // legacy counts every non-empty action, including 待機中
+		case MemberAction(HighLowActionCall), MemberWaiting: // legacy counts every non-empty action, including 待機中
 			actedCount++
 		}
 	}
@@ -177,8 +160,8 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 			room.Round++
 			room.CurrentBet += room.Rate
 			for _, m := range participants {
-				if m.Action != string(HighLowActionFold) && m.Action != "待機中" {
-					m.Action = ""
+				if m.Action != MemberAction(HighLowActionFold) && m.Action != MemberWaiting {
+					m.Action = MemberUndecided
 					m.UpdatedAt = now
 				}
 			}
@@ -195,12 +178,12 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 	minCard := 99
 
 	for _, m := range participants {
-		if m.Action == string(HighLowActionHigh) {
+		if m.Action == MemberAction(HighLowActionHigh) {
 			if m.Card > maxCard {
 				higher = m.CharacterID
 				maxCard = m.Card
 			}
-		} else if m.Action == string(HighLowActionLow) {
+		} else if m.Action == MemberAction(HighLowActionLow) {
 			if m.Card < minCard {
 				lower = m.CharacterID
 				minCard = m.Card

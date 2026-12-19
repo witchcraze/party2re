@@ -49,7 +49,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 
 	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_indian.cgi:66-70).
-		if member.Action != "" {
+		if member.Action != MemberUndecided {
 			return nil, time.Time{}, ErrAlreadyActed
 		}
 
@@ -70,7 +70,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 		}
 		room.Pot += room.CurrentBet
 
-		member.Action = string(effectiveAction)
+		member.Action = MemberAction(effectiveAction)
 		member.UpdatedAt = time.Now().UTC()
 		member.LastActionAt = member.UpdatedAt
 
@@ -111,13 +111,13 @@ func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, me
 			continue
 		}
 		participants = append(participants, m)
-		if m.Action == string(ActionFold) {
+		if m.Action == MemberAction(ActionFold) {
 			foldedCount++
 			actedCount++
-		} else if m.Action == string(ActionShowdown) {
+		} else if m.Action == MemberAction(ActionShowdown) {
 			showdownCount++
 			actedCount++
-		} else if m.Action == string(ActionCall) || m.Action == "待機中" {
+		} else if m.Action == MemberAction(ActionCall) || m.Action == MemberWaiting {
 			actedCount++ // legacy counts every non-empty action, including 待機中
 		}
 	}
@@ -141,8 +141,8 @@ func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, me
 			room.Round++
 			room.CurrentBet += room.Rate
 			for _, m := range participants {
-				if m.Action != string(ActionFold) && m.Action != "待機中" {
-					m.Action = ""
+				if m.Action != MemberAction(ActionFold) && m.Action != MemberWaiting {
+					m.Action = MemberUndecided
 					m.UpdatedAt = now
 				}
 			}
@@ -156,7 +156,7 @@ func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, me
 	maxCard := -1
 	winnerID := ""
 	for _, m := range participants {
-		if m.Action == string(ActionFold) || m.Action == "待機中" {
+		if m.Action == MemberAction(ActionFold) || m.Action == MemberWaiting {
 			continue
 		}
 		if m.Card > maxCard {

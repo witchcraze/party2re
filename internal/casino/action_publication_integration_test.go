@@ -3,6 +3,7 @@ package casino_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -172,7 +173,7 @@ func (f *publicationFixture) assertApplied(t *testing.T, ctx context.Context, sc
 			}
 		}
 	default:
-		if s.coins != [2]int64{510, coinsB - 10} || s.room.Pot != 0 || s.room.Round != 0 || s.wins != publicationHostWins(f.game) || s.room.WinnerCharacterID == nil || *s.room.WinnerCharacterID != f.actors[0] {
+		if s.coins != [2]int64{510, coinsB - 10} || s.room.Pot != 0 || s.room.Round != 0 || s.wins != publicationHostWins(f.game) || !slices.Equal(s.room.WinnerCharacterIDs, []string{f.actors[0]}) {
 			t.Fatalf("bad settlement: %+v", s)
 		}
 		if scenario == "elimination" {

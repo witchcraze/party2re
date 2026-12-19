@@ -5,8 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"math/big"
-	"strconv"
-	"strings"
+	"slices"
 	"time"
 )
 
@@ -36,20 +35,13 @@ var AuthenticDoppelMarks = [8]DoppelMark{
 
 var (
 	ErrInvalidDoppelMarkIndex = errors.New("invalid doppel mark index for party size")
-	ErrInvalidDoppelMark      = errors.New("invalid doppel mark: must be mark symbol or valid index")
+	ErrInvalidDoppelMark      = errors.New("invalid doppel mark: must be a mark symbol")
 )
 
-// ParseDoppelMark converts a mark symbol (★..▼) or integer string ("0".."7") to its index 0..7.
+// ParseDoppelMark converts a mark (★..▼) to its index 0..7.
 func ParseDoppelMark(s string) (int, error) {
-	s = strings.TrimSpace(s)
-	for i, m := range AuthenticDoppelMarks {
-		if string(m) == s {
-			return i, nil
-		}
-	}
-	idx, err := strconv.Atoi(s)
-	if err == nil && idx >= 0 && idx < len(AuthenticDoppelMarks) {
-		return idx, nil
+	if i := slices.Index(AuthenticDoppelMarks[:], DoppelMark(s)); i >= 0 {
+		return i, nil
 	}
 	return -1, ErrInvalidDoppelMark
 }
@@ -74,7 +66,7 @@ func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID strin
 func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, characterID string, markIndex int) (*RoomDetail, error) {
 	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// A mid-game entrant (待機中) gets no marks (casino_doppel.cgi:11-12,41-42).
-		if member.Action == "待機中" {
+		if member.Action == MemberWaiting {
 			return nil, time.Time{}, ErrAlreadyActed
 		}
 
@@ -98,7 +90,7 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 
 		now := time.Now().UTC()
 		member.Card = markIndex
-		member.Action = string(AuthenticDoppelMarks[markIndex])
+		member.Action = MemberAction(AuthenticDoppelMarks[markIndex])
 		member.UpdatedAt = now
 		member.LastActionAt = now
 		leaderCard := -1
@@ -136,7 +128,7 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 	}
 
 	for _, m := range participants {
-		if m.Card < 0 && m.Action != "待機中" { // is_all_select skips 待機中
+		if m.Card < 0 && m.Action != MemberWaiting { // is_all_select skips 待機中
 			return nil
 		}
 	}
@@ -147,7 +139,7 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 
 	var matchedChildren []string
 	for _, m := range participants {
-		if m.CharacterID == room.LeaderCharacterID || m.Action == "待機中" {
+		if m.CharacterID == room.LeaderCharacterID || m.Action == MemberWaiting {
 			continue
 		}
 		if m.Card == leaderCard {

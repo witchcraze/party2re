@@ -1608,7 +1608,25 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "Game-specific masking uses ？？？ for a hidden action.",
+            "description": "What the participant declared this round; empty until then. waiting sits out until the next start, and hidden is a declaration the viewer may not see.",
+            "enum": [
+              "",
+              "waiting",
+              "hidden",
+              "call",
+              "showdown",
+              "fold",
+              "high",
+              "low",
+              "★",
+              "●",
+              "◆",
+              "♪",
+              "■",
+              "▲",
+              "†",
+              "▼"
+            ],
             "type": "string"
           },
           "card": {
@@ -1618,7 +1636,7 @@
             "type": "integer"
           },
           "card_display": {
-            "description": "？ for a hidden card/mark.",
+            "description": "？ for a hidden card/mark; absent while a Doppel participant has chosen none.",
             "type": "string"
           },
           "character_id": {
@@ -1852,8 +1870,12 @@
             ],
             "type": "string"
           },
-          "winner_character_id": {
-            "type": "string"
+          "winner_character_ids": {
+            "description": "Winners of the last settled game; absent when it had none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5866,6 +5888,7 @@
                       ]
                     },
                     "count": {
+                      "default": 1,
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "player"
@@ -5980,8 +6003,47 @@
               "properties": {
                 "params": {
                   "additionalProperties": false,
+                  "allOf": [
+                    {
+                      "else": {
+                        "properties": {
+                          "rate": {
+                            "enum": [
+                              1,
+                              5,
+                              10,
+                              20,
+                              50,
+                              100,
+                              500,
+                              1000,
+                              5000
+                            ]
+                          }
+                        }
+                      },
+                      "if": {
+                        "properties": {
+                          "game_type": {
+                            "enum": [
+                              "doppel"
+                            ]
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "rate": {
+                            "default": 10,
+                            "minimum": 10
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "properties": {
                     "allow_spectators": {
+                      "default": true,
                       "type": "boolean"
                     },
                     "game_type": {
@@ -5992,6 +6054,7 @@
                       ]
                     },
                     "max_players": {
+                      "default": 8,
                       "maximum": 8,
                       "minimum": 2,
                       "type": "integer",

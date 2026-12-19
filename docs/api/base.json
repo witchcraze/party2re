@@ -6723,7 +6723,8 @@
                     "count": {
                       "type": "integer",
                       "minimum": 1,
-                      "x-source": "player"
+                      "x-source": "player",
+                      "default": 1
                     }
                   },
                   "required": [
@@ -6861,7 +6862,8 @@
                       "type": "integer",
                       "minimum": 2,
                       "maximum": 8,
-                      "x-source": "player"
+                      "x-source": "player",
+                      "default": 8
                     },
                     "rate": {
                       "type": "integer",
@@ -6869,7 +6871,8 @@
                       "x-source": "player"
                     },
                     "allow_spectators": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "default": true
                     },
                     "password": {
                       "type": "string",
@@ -6884,6 +6887,44 @@
                     "max_players",
                     "rate",
                     "allow_spectators"
+                  ],
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "game_type": {
+                            "enum": [
+                              "doppel"
+                            ]
+                          }
+                        }
+                      },
+                      "then": {
+                        "properties": {
+                          "rate": {
+                            "minimum": 10,
+                            "default": 10
+                          }
+                        }
+                      },
+                      "else": {
+                        "properties": {
+                          "rate": {
+                            "enum": [
+                              1,
+                              5,
+                              10,
+                              20,
+                              50,
+                              100,
+                              500,
+                              1000,
+                              5000
+                            ]
+                          }
+                        }
+                      }
+                    }
                   ]
                 }
               },
@@ -14644,8 +14685,12 @@
             "maximum": 8,
             "description": "Participants present when an in-progress Doppel round started; fixes the selectable mark range."
           },
-          "winner_character_id": {
-            "type": "string"
+          "winner_character_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Winners of the last settled game; absent when it had none."
           }
         },
         "required": [
@@ -14682,7 +14727,25 @@
           },
           "action": {
             "type": "string",
-            "description": "Game-specific masking uses ？？？ for a hidden action."
+            "enum": [
+              "",
+              "waiting",
+              "hidden",
+              "call",
+              "showdown",
+              "fold",
+              "high",
+              "low",
+              "★",
+              "●",
+              "◆",
+              "♪",
+              "■",
+              "▲",
+              "†",
+              "▼"
+            ],
+            "description": "What the participant declared this round; empty until then. waiting sits out until the next start, and hidden is a declaration the viewer may not see."
           },
           "card": {
             "type": "integer",
@@ -14692,7 +14755,7 @@
           },
           "card_display": {
             "type": "string",
-            "description": "？ for a hidden card/mark."
+            "description": "？ for a hidden card/mark; absent while a Doppel participant has chosen none."
           }
         },
         "required": [

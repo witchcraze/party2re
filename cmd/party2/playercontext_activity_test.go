@@ -155,7 +155,7 @@ func TestFeatureActivityComposition(t *testing.T) {
 	before := *f.casino
 	for _, tc := range []struct {
 		spectator bool
-		action    string
+		action    casino.MemberAction
 		game      casino.GameType
 		want      bool
 	}{

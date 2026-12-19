@@ -491,10 +491,10 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 		ID: roomID, Name: "Gateway-" + prefix, GameType: casino.GameTypeIndian, Status: casino.RoomStatusWaiting,
 		LeaderCharacterID: peerID, Rate: 10, MaxPlayers: 4, Speed: casino.SpeedFast, AllowSpectators: true, CreatedAt: now, UpdatedAt: now,
 	}
-	if err := roomRepo.CreateRoom(ctx, r, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: "待機中", Card: 2, JoinedAt: now, UpdatedAt: now}); err != nil {
+	if err := roomRepo.CreateRoom(ctx, r, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: casino.MemberWaiting, Card: 2, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := roomRepo.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: "hero", Action: "待機中", Card: 5, JoinedAt: now, UpdatedAt: now}); err != nil {
+	if err := roomRepo.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: "hero", Action: casino.MemberWaiting, Card: 5, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -503,7 +503,7 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 	if err := client.Do(ctx, client.B().Expire().Key(heroKey).Seconds(60).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
-	if err := roomRepo.UpdateMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: "待機中", Card: 2, JoinedAt: now, UpdatedAt: time.Now().UTC()}); err != nil {
+	if err := roomRepo.UpdateMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: casino.MemberWaiting, Card: 2, JoinedAt: now, UpdatedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
 	ttl, err := client.Do(ctx, client.B().Ttl().Key(heroKey).Build()).AsInt64()

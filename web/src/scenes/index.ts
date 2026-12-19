@@ -1,6 +1,7 @@
 import type { Scene } from "../api/client";
 import type { components } from "../api/schema.gen";
 import type { Language } from "../i18n";
+import { casinoRoom, lobby, selected } from "./casino";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
 import * as places from "./places";
@@ -40,7 +41,7 @@ const controlsOnly = {};
 const views: SceneViews = {
   "activity/*": controlsOnly,
   "activity/adventure": run,
-  "activity/casino": controlsOnly,
+  "activity/casino": casinoRoom,
   "activity/gvg": gvg,
   "activity/party": party,
   "activity/pvp": pvp,
@@ -53,7 +54,7 @@ const views: SceneViews = {
   "facility/bank": facilities.bank,
   "facility/blackmarket": facilities.blackMarket,
   "facility/blacksmith": facilities.blacksmith,
-  "facility/casino": controlsOnly,
+  "facility/casino": lobby,
   "facility/chapel": facilities.chapel,
   "facility/contest": places.contest,
   "facility/depot": depot,
@@ -100,7 +101,7 @@ const views: SceneViews = {
   "facility/wishingwell": facilities.wishingWell,
   "selection_unavailable/*": controlsOnly,
   "subject/*": controlsOnly,
-  "subject/casino": controlsOnly,
+  "subject/casino": selected,
   "subject/home": controlsOnly,
   "subject/home_adventure_record": adventureRecord,
   "subject/home_collection": collection,

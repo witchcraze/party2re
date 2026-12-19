@@ -54,7 +54,7 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 		CharacterID:   "char-101",
 		CharacterName: "LeaderHero",
 		IsSpectator:   false,
-		Action:        "待機中",
+		Action:        casino.MemberWaiting,
 		Card:          -1,
 		JoinedAt:      time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC),
 		UpdatedAt:     time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC),
@@ -383,7 +383,7 @@ func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
 	leader := casino.RoomMember{
 		RoomID:      "room-mems-1",
 		CharacterID: "char-leader",
-		Action:      "待機中",
+		Action:      casino.MemberWaiting,
 	}
 
 	type dto struct {
@@ -424,7 +424,7 @@ func TestValkeyRoomRepository_MemberLifecycle(t *testing.T) {
 	joiner := casino.RoomMember{
 		RoomID:      "room-mems-1",
 		CharacterID: "char-joiner",
-		Action:      "待機中",
+		Action:      casino.MemberWaiting,
 		Card:        -1,
 	}
 	if err := repo.AddMember(ctx, joiner); err != nil {

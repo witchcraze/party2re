@@ -74,7 +74,7 @@ func TestActionPublication_ConcurrentWagers(t *testing.T) {
 					if err != nil {
 						return err
 					}
-					if room.Round != 0 || room.Pot != 0 || room.WinnerCharacterID == nil {
+					if room.Round != 0 || room.Pot != 0 || room.WinnerCharacterIDs == nil {
 						return fmt.Errorf("incomplete settlement: %+v", room)
 					}
 					for i, actor := range f.actors {
@@ -84,7 +84,7 @@ func TestActionPublication_ConcurrentWagers(t *testing.T) {
 						}
 						want := int64(500 - 10*(op+1))
 						wins := 0
-						if actor == *room.WinnerCharacterID {
+						if actor == room.WinnerCharacterIDs[0] {
 							want = int64(500 + 10*(op+1))
 							wins = publicationHostWins(game)[i] * (op + 1)
 						}

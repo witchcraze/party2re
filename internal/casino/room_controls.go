@@ -41,7 +41,7 @@ func (v RoomView) Controls(characterID string, coins int64) (RoomControls, error
 			return c, nil
 		}
 		// A mid-game entrant (待機中) sits out; Doppel keeps marks open until all select.
-		if m.Action == "待機中" || (v.Room.GameType != GameTypeDoppel && m.Action != "") {
+		if m.Action == MemberWaiting || (v.Room.GameType != GameTypeDoppel && m.Action != MemberUndecided) {
 			return c, nil
 		}
 		switch v.Room.GameType {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -772,10 +773,10 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 	if err := roomRepo.CreateRoom(ctx, casino.Room{
 		ID: roomID, Name: "Race-" + suffix, GameType: casino.GameTypeIndian, Status: casino.RoomStatusWaiting,
 		LeaderCharacterID: heroID, Rate: 10, MaxPlayers: 4, Speed: casino.SpeedNormal, AllowSpectators: true, CreatedAt: now, UpdatedAt: now,
-	}, casino.RoomMember{RoomID: roomID, CharacterID: heroID, Action: "待機中", Card: 2, JoinedAt: now, UpdatedAt: now}); err != nil {
+	}, casino.RoomMember{RoomID: roomID, CharacterID: heroID, Action: casino.MemberWaiting, Card: 2, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := roomRepo.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: "待機中", Card: 5, JoinedAt: now, UpdatedAt: now}); err != nil {
+	if err := roomRepo.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: peerID, Action: casino.MemberWaiting, Card: 5, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1107,5 +1108,29 @@ func TestCasinoPasswordTooLongRejection(t *testing.T) {
 	status, detail := casinoActionRejection(coreplayer.ErrPasswordTooLong)
 	if status != http.StatusBadRequest || detail.Code != "CASINO_INVALID_INPUT" {
 		t.Fatalf("casinoActionRejection(ErrPasswordTooLong) = (%d, %+v), want (400, CASINO_INVALID_INPUT)", status, detail)
+	}
+}
+
+func TestCasinoRoomCreateSchemaListsTheAcceptedRates(t *testing.T) {
+	var schema struct {
+		AllOf []struct {
+			Then struct {
+				Properties struct {
+					Rate struct{ Minimum, Default int64 }
+				}
+			}
+			Else struct {
+				Properties struct{ Rate struct{ Enum []int64 } }
+			}
+		}
+	}
+	if err := json.Unmarshal(contextParamsSchemas["casino_room_create"], &schema); err != nil || len(schema.AllOf) != 1 {
+		t.Fatalf("stakes per game: %+v %v", schema, err)
+	}
+	if doppel := schema.AllOf[0].Then.Properties.Rate; doppel.Minimum != casino.MinDoppelBet || doppel.Default != casino.MinDoppelBet {
+		t.Errorf("Doppel wager %+v, want at least %d", doppel, casino.MinDoppelBet)
+	}
+	if rates := schema.AllOf[0].Else.Properties.Rate.Enum; !slices.Equal(rates, slices.Sorted(maps.Keys(casino.ValidRates))) {
+		t.Errorf("rates %v, want %v", rates, casino.ValidRates)
 	}
 }

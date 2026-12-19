@@ -27,22 +27,22 @@ type RoomSummary struct {
 
 type RoomObservation struct {
 	RoomSummary
-	LeaderCharacterID   string  `json:"leader_character_id"`
-	Round               int     `json:"round"`
-	CurrentBet          int64   `json:"current_bet"`
-	MaxBet              int64   `json:"max_bet"`
-	Pot                 int64   `json:"pot"`
-	StartingPlayerCount int     `json:"starting_player_count,omitempty"`
-	WinnerCharacterID   *string `json:"winner_character_id,omitempty"`
+	LeaderCharacterID   string   `json:"leader_character_id"`
+	Round               int      `json:"round"`
+	CurrentBet          int64    `json:"current_bet"`
+	MaxBet              int64    `json:"max_bet"`
+	Pot                 int64    `json:"pot"`
+	StartingPlayerCount int      `json:"starting_player_count,omitempty"`
+	WinnerCharacterIDs  []string `json:"winner_character_ids,omitempty"`
 }
 
 type MemberObservation struct {
-	CharacterID   string `json:"character_id"`
-	CharacterName string `json:"character_name,omitempty"`
-	IsSpectator   bool   `json:"is_spectator"`
-	Action        string `json:"action"`
-	Card          int    `json:"card"`
-	CardDisplay   string `json:"card_display,omitempty"`
+	CharacterID   string       `json:"character_id"`
+	CharacterName string       `json:"character_name,omitempty"`
+	IsSpectator   bool         `json:"is_spectator"`
+	Action        MemberAction `json:"action"`
+	Card          int          `json:"card"`
+	CardDisplay   string       `json:"card_display,omitempty"`
 }
 
 // RoomView contains game-specific masked facts for an admitted viewer.
@@ -102,7 +102,7 @@ func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID
 			return ErrRoomViewForbidden
 		}
 		r := detail.Room
-		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, StartingPlayerCount: r.StartingPlayerCount, WinnerCharacterID: r.WinnerCharacterID}, Members: make([]MemberObservation, 0, len(detail.Members))}
+		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, StartingPlayerCount: r.StartingPlayerCount, WinnerCharacterIDs: r.WinnerCharacterIDs}, Members: make([]MemberObservation, 0, len(detail.Members))}
 		for _, m := range detail.Members {
 			view.Members = append(view.Members, MemberObservation{CharacterID: m.CharacterID, CharacterName: m.CharacterName, IsSpectator: m.IsSpectator, Action: m.Action, Card: m.Card, CardDisplay: m.CardDisplay})
 		}
@@ -158,39 +158,37 @@ func (s *Service) readRoomDetail(ctx context.Context, roomID, viewingCharID stri
 		if m.IsSpectator {
 			masked.Card = -1
 			masked.CardDisplay = ""
-			masked.Action = ""
+			masked.Action = MemberUndecided
 		} else if !admitted {
 			masked.Card = -1
 			masked.CardDisplay = "？"
-			masked.Action = ""
+			masked.Action = MemberUndecided
 		} else if room.Round > 0 {
 			switch room.GameType {
 			case GameTypeIndian:
 				// Forehead card rule (party2/lib/casino_indian.cgi:28):
 				// A player cannot see their own card while active in an in-progress round, but sees others.
-				if m.CharacterID == viewingCharID && m.Action != string(ActionFold) && m.Action != "おりる" && m.Action != "待機中" {
+				if m.CharacterID == viewingCharID && m.Action != MemberAction(ActionFold) && m.Action != MemberWaiting {
 					masked.Card = -1
 					masked.CardDisplay = "？"
 				}
 			case GameTypeHighLow:
 				// High-Low rule (party2/lib/casino_highlow.cgi:33-50):
-				// Player sees own card and own action; others' cards are hidden, and other actions (high/low/fold) masked as "？？？"
-				if m.CharacterID != viewingCharID && m.Action != "待機中" {
+				// Player sees own card and own action; others' cards and their actions except call are hidden
+				if m.CharacterID != viewingCharID && m.Action != MemberWaiting {
 					masked.Card = -1
 					masked.CardDisplay = "？"
-					if m.Action != "" && m.Action != "待機中" && m.Action != "つづける" && m.Action != string(HighLowActionCall) {
-						masked.Action = "？？？"
+					if m.Action != MemberUndecided && m.Action != MemberAction(HighLowActionCall) {
+						masked.Action = MemberHidden
 					}
 				}
 			case GameTypeDoppel:
 				// Doppel rule (party2/lib/casino_doppel.cgi:23-36):
-				// Player sees own chosen mark; others' marks and actions are hidden
-				if m.CharacterID != viewingCharID {
+				// Player sees own chosen mark; others show only that one is chosen
+				if m.CharacterID != viewingCharID && m.Card >= 0 {
 					masked.Card = -1
 					masked.CardDisplay = "？"
-					if m.Action != "" && m.Action != "待機中" {
-						masked.Action = "？？？"
-					}
+					masked.Action = MemberHidden
 				}
 			}
 		}

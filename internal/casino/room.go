@@ -131,23 +131,33 @@ type Room struct {
 	MaxBet              int64      `json:"max_bet"`
 	Pot                 int64      `json:"pot"`
 	StartingPlayerCount int        `json:"starting_player_count,omitempty"`
-	WinnerCharacterID   *string    `json:"winner_character_id,omitempty"`
+	WinnerCharacterIDs  []string   `json:"winner_character_ids,omitempty"`
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
 	DepartureVersion    int        `json:"-"`
 }
 
+// MemberAction is what a participant declared this round: an Action, a
+// HighLowAction, a DoppelMark or one of the states below.
+type MemberAction string
+
+const (
+	MemberUndecided MemberAction = ""
+	MemberWaiting   MemberAction = "waiting" // 待機中: sits out until the next start
+	MemberHidden    MemberAction = "hidden"  // ？？？: a declaration masked from the viewer; never stored
+)
+
 type RoomMember struct {
-	RoomID        string    `json:"room_id"`
-	CharacterID   string    `json:"character_id"`
-	CharacterName string    `json:"character_name,omitempty"`
-	IsSpectator   bool      `json:"is_spectator"`
-	Action        string    `json:"action"` // '', 'しょうぶ', 'つづける', 'おりる', '待機中'
-	Card          int       `json:"card"`   // -1 or 0..12
-	CardDisplay   string    `json:"card_display,omitempty"`
-	JoinedAt      time.Time `json:"joined_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	LastActionAt  time.Time `json:"last_action_at,omitzero"`
+	RoomID        string       `json:"room_id"`
+	CharacterID   string       `json:"character_id"`
+	CharacterName string       `json:"character_name,omitempty"`
+	IsSpectator   bool         `json:"is_spectator"`
+	Action        MemberAction `json:"action"`
+	Card          int          `json:"card"` // -1 or 0..12
+	CardDisplay   string       `json:"card_display,omitempty"`
+	JoinedAt      time.Time    `json:"joined_at"`
+	UpdatedAt     time.Time    `json:"updated_at"`
+	LastActionAt  time.Time    `json:"last_action_at,omitzero"`
 }
 
 type RoomDetail struct {
@@ -312,7 +322,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 			RoomID:      roomID,
 			CharacterID: characterID,
 			IsSpectator: false,
-			Action:      "待機中",
+			Action:      MemberWaiting,
 			Card:        -1,
 			JoinedAt:    now,
 			UpdatedAt:   now,
@@ -381,17 +391,9 @@ func (s *Service) PlayRoomAction(ctx context.Context, roomID string, characterID
 	return s.withRoomGame(ctx, roomID, characterID, func(ctx context.Context, gameType GameType) (*RoomDetail, error) {
 		switch gameType {
 		case GameTypeIndian:
-			act := Action(action)
-			if !act.Valid() {
-				return nil, ErrInvalidAction
-			}
-			return s.PlayIndianPokerAction(ctx, roomID, characterID, act)
+			return s.PlayIndianPokerAction(ctx, roomID, characterID, Action(action))
 		case GameTypeHighLow:
-			act, err := ParseHighLowAction(action)
-			if err != nil {
-				return nil, err
-			}
-			return s.PlayHighLowAction(ctx, roomID, characterID, act)
+			return s.PlayHighLowAction(ctx, roomID, characterID, HighLowAction(action))
 		case GameTypeDoppel:
 			markIdx, err := ParseDoppelMark(action)
 			if err != nil {
