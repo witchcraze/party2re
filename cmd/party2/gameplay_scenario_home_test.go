@@ -138,9 +138,7 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	if len(seen.Houses) != 1 || seen.Houses[0].CharacterID != owner || seen.Houses[0].OwnerName != ownerName {
 		t.Fatalf("visitor's district: %+v", seen.Houses)
 	}
-	target := seen.Houses[0].CharacterID
-	visit(visitorToken, visitor, "home")
-	visited := act(visitorToken, visitor, "scene_select", map[string]any{"target_kind": "home", "target_id": target}).Context
+	visited := act(visitorToken, visitor, "scene_home", map[string]any{"owner_name": seen.Houses[0].OwnerName}).Context
 	view := sceneData[homeData](t, visited).View
 	if view.Owner.ID != owner || view.IsOwner || view.Private != nil || view.Home.TownID != terms.ID {
 		t.Fatalf("visited home: %+v", view)

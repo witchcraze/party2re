@@ -457,7 +457,8 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			name, payload, dropField string
 		}{
 			{"scene_enter", `{"success":true,"action":"scene_enter","result":{"destination":"bank","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "destination"},
-			{"scene_select", `{"success":true,"action":"scene_select","result":{"destination":"home","subject":{"target_kind":"home","target_id":"other"},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "subject"},
+			{"scene_home", `{"success":true,"action":"scene_home","result":{"destination":"home","subject":{"target_kind":"home","target_id":"other"},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "subject"},
+			{"scene_select", `{"success":true,"action":"scene_select","result":{"destination":"shop_weapon","subject":{"target_kind":"item","target_id":"weapon-01"},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "subject"},
 			{"scene_page", `{"success":true,"action":"scene_page","result":{"destination":"shop_weapon","subject":{"target_kind":"","target_id":""},"offset":20,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "offset"},
 			{"scene_back", `{"success":true,"action":"scene_back","result":{"destination":"town","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "limit"},
 			{"npc_talk", `{"success":true,"action":"npc_talk","result":{"npc_name":"@町娘","dialogue":"こんにちは","private":false},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`, "dialogue"},

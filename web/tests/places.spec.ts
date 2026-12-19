@@ -26,6 +26,50 @@ test.describe("Town district", () => {
     await page.getByRole("group", { name: "たてる" }).getByRole("button", { name: "002" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
   });
+
+  test("＠ほーむ visits a home by owner name and by choosing a town house", async ({ page }) => {
+    const visitHome = offer("scene_home", "ほーむ", { owner_name: { type: "string", "x-source": "player" } }, ["owner_name"]);
+    const at = "2026-12-16T12:00:00Z";
+    const terms = { price: 500, cycle_days: 5, house_styles: [] };
+    const district = town({
+      scene: {
+        location_id: "town1",
+        kind: "facility",
+        title: "メケメケ村",
+        data: {
+          parent: "town",
+          houses: [{ character_id: "char-2", owner_name: "となり", town_id: "town1", house_style: "001", expires_at: at }],
+          stores: [],
+          town: { id: "town1", name: "メケメケ村", max_houses: 10, ...terms },
+          store_terms: { max_stores: 5, ...terms },
+        },
+      },
+      available_actions: [visitHome],
+    });
+    const visited = town({
+      scene: { location_id: "home", kind: "subject", title: "となりの家", subject: { target_kind: "home", target_id: "char-2" }, data: {} as never },
+      available_actions: [visitHome],
+    });
+    const calls = await play(page, district, {
+      [actionKey]: [
+        { status: 200, json: { success: true, action: "scene_home", result: {}, context: visited } },
+        { status: 200, json: { success: true, action: "scene_home", result: {}, context: visited } },
+      ],
+    });
+
+    // Clicking a listed town house visits that owner's home by name.
+    await page.getByRole("group", { name: "Visit home" }).getByRole("button", { name: "となり" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("となりの家");
+
+    // Typing another owner's name in the ＠ほーむ form visits by owner_name.
+    await page.getByLabel("Owner").fill("ともだち");
+    await page.locator("#actions form.action button").click();
+
+    await expect.poll(() => commands(calls)).toEqual([
+      { action: "scene_home", params: { owner_name: "となり" } },
+      { action: "scene_home", params: { owner_name: "ともだち" } },
+    ]);
+  });
 });
 
 test.describe("Guilds, contest and stores", () => {

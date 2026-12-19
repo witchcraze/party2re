@@ -446,6 +446,7 @@ const results: ResultViews = {
   run_spectate: message,
   scene_back: logged,
   scene_enter: logged,
+  scene_home: logged,
   scene_page: logged,
   scene_select: logged,
   sealing_join: logged,

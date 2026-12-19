@@ -6,7 +6,7 @@ The Home module (`internal/home`) covers the private home (`home.cgi`), town hou
 
 ## Observation, visibility and navigation
 
-`home` observes the owned actor by default; `scene_select` with `target_kind:home` observes another character's home while the authenticated character stays the viewer and mutation actor. Public owner identity is limited to ID, name and color, never the wallet, account or private notices. Only an exact actor/target match adds the owner's unread-letter count, taught phrases, uncleared delivery notices and usable items, and public reads never fetch them. A character without a home row gets defaults; observation never creates the row. A town estate lease is distinct from private Home existence.
+`home` observes the owned actor by default; `scene_home` resolves `owner_name` from any non-confined scene (`lib/system.cgi:418–432`) to observe another character's home while the authenticated character stays the viewer and mutation actor, falling back to the actor's own home for an unknown or own name. Public owner identity is limited to ID, name and color, never the wallet, account or private notices. Only an exact actor/target match adds the owner's unread-letter count, taught phrases, uncleared delivery notices and usable items, and public reads never fetch them. A character without a home row gets defaults; observation never creates the row. A town estate lease is distinct from private Home existence.
 
 Record views show the observed owner's records to owner and visitors alike. The mailbox, notice, custom skill and image scenes read only the actor's own data and are entered only from the actor's own home. Selecting or observing never reads/clears a letter, acknowledges a notice or wakes the character. **Departure:** legacy rendering clears letter/money/item notices (`lib/home.cgi:45–67`); observation here never does, as the Gateway read contract requires. The owner acknowledges observed notices with `home_notice_ack`, which clears only the submitted IDs, so a notice arriving after the observation stays. Home Sleep templates carry the observed target ID, and a submitted command keeps that ID even if selection changes before submission.
 
@@ -18,7 +18,7 @@ Active registration: `lib/home.cgi:26–39,73–105`; only one's own home regist
 
 ### 1. Town house estate
 
-Houses are listed, with their expiry, and built (`house_build`, legacy `たてる`) in the town scenes `town1`..`town4`. Legacy `ちぇっく` only reports the expiry of a house in the current town, which the observation already shows, so it has no command. A legacy town house is only a town-list entry (`lib/_town.cgi:69`) with no enter action, and any Home is visited with `ほーむ` (`lib/system.cgi:418–432`); a listed house's owner ID is therefore the Home `scene_select` target, not a second navigation path.
+Houses are listed, with their expiry, and built (`house_build`, legacy `たてる`) in the town scenes `town1`..`town4`. Legacy `ちぇっく` only reports the expiry of a house in the current town, which the observation already shows, so it has no command. A legacy town house is only a town-list entry (`lib/_town.cgi:69`) with no enter action, and any Home is visited with `ほーむ` (`lib/system.cgi:418–432`); a listed house's `owner_name` is therefore offered directly as a `scene_home` choice, not a second navigation path.
 
 ### 2. Player-to-player letters
 
