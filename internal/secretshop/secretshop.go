@@ -92,7 +92,6 @@ func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 
 type Service struct {
 	characterRepo      CharacterRepository
-	inventoryRepo      InventoryRepository
 	catalog            *Catalog
 	helperFilter       HelperQuestFilter
 	txProvider         TransactionProvider
@@ -124,7 +123,6 @@ func NewService(
 
 	s := &Service{
 		characterRepo: characterRepo,
-		inventoryRepo: inventoryRepo,
 		catalog:       catalog,
 	}
 	for _, opt := range opts {

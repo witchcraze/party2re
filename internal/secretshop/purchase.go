@@ -37,7 +37,8 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 	)
 
 	res, err := s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
-		CharacterID: characterID,
+		CharacterID:   characterID,
+		LockInventory: true,
 	}, func(tc *economy.TxContext) error {
 		if !CheckEligibility(tc.Character) {
 			return ErrAccessDenied
@@ -68,22 +69,11 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return ErrInsufficientFunds
 		}
 
-		inv, err := s.inventoryRepo.FindByCharacterIDForUpdate(tc, tc.Character.ID)
-		if err != nil {
-			return err
-		}
-
-		if !inv.IsFull(shopItem.ItemDefinitionID) {
-			newInst, err := coreitem.NewInstance(shopItem.ItemDefinitionID, 1)
-			if err != nil {
-				return err
-			}
-			if err := inv.Add(newInst); err != nil {
-				return err
-			}
-			if err := s.inventoryRepo.Save(tc, inv); err != nil {
-				return err
-			}
+		if !tc.Inventory.IsFull(shopItem.ItemDefinitionID) {
+			tc.AddGrant(economy.ResourceGrant{
+				ItemDefinitionID: shopItem.ItemDefinitionID,
+				ItemQuantity:     1,
+			})
 
 			if s.collectionRecorder != nil {
 				handKind := coreitem.LegacyHandKindByID(shopItem.ItemDefinitionID)
@@ -97,7 +87,6 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 				}
 			}
 
-			grantedID = newInst.ID
 			return nil
 		}
 
@@ -133,6 +122,10 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			return nil, ErrCharacterNotFound
 		}
 		return nil, err
+	}
+
+	if !transferredToDepot && res.GrantedItem != nil {
+		grantedID = res.GrantedItem.ID
 	}
 
 	return &PurchaseResult{

@@ -2,11 +2,13 @@ package shop
 
 import (
 	"context"
+	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 const HiyakuItemDefinitionID = "item-180"
@@ -43,25 +45,16 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 	}
 
 	var result SynthesisResult
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
-		// 1. Lock Character (Rank 2)
-		char, err := s.findCharacter(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		// 2. Lock Inventory (Rank 3)
-		inv, err := s.findInventory(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
+	_, err = s.economy.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID:   characterID,
+		LockInventory: true,
+	}, func(tc *economy.TxContext) error {
 		// Only the held item counts (accessory.cgi:175).
-		held, _ := inv.HeldTool()
+		held, _ := tc.Inventory.HeldTool()
 		hasHiyaku, hiyakuInstanceID := held.DefinitionID == HiyakuItemDefinitionID, held.ID
 
-		// 3. Lock Depot (Rank 5) using depot.FindOrCreate
-		dep, err := depot.FindOrCreate(txCtx, s.depots, char)
+		// Lock Depot (Rank 5) using depot.FindOrCreate
+		dep, err := depot.FindOrCreate(tc, s.depots, tc.Character)
 		if err != nil {
 			return err
 		}
@@ -104,11 +97,8 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 		if hasHiyaku {
 			// Item 180 guarantees 100% success
 			success = true
-			consumedHiyakuItem, err := inv.ConsumeItem(hiyakuInstanceID, 1)
+			consumedHiyakuItem, err := tc.Inventory.ConsumeItem(hiyakuInstanceID, 1)
 			if err != nil {
-				return err
-			}
-			if err := s.inventories.Save(txCtx, inv); err != nil {
 				return err
 			}
 			consumedHiyaku = &consumedHiyakuItem
@@ -130,7 +120,7 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 			createdInstance = &inst
 		}
 
-		if err := s.depots.Save(txCtx, dep); err != nil {
+		if err := s.depots.Save(tc, dep); err != nil {
 			return err
 		}
 
@@ -146,6 +136,9 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, economy.ErrCharacterNotFound) || errors.Is(err, economy.ErrInvalidCharacterID) {
+			return SynthesisResult{}, corecharacter.ErrNotFound
+		}
 		return SynthesisResult{}, err
 	}
 	return result, nil

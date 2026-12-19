@@ -682,6 +682,7 @@ func TestPurchaseItem_SingleReadAndLockOrder(t *testing.T) {
 		&trackingCharRepo{mockCharacterRepo: chars, locks: &locks},
 		&trackingInvRepo{mockInventoryRepo: invs, locks: &locks},
 		catalog,
+		secretshop.WithTransactionProvider(&mockTxProvider{}),
 		secretshop.WithDepotRepository(&trackingDepotRepo{mockDepotRepo: depots, locks: &locks}),
 	)
 	if err != nil {

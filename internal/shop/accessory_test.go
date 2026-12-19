@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -328,5 +329,52 @@ func TestAccessorySynthesis_RateBased(t *testing.T) {
 		if res.CreatedItem != nil {
 			t.Errorf("expected created item = nil on failure")
 		}
+	}
+}
+
+func TestAccessorySynthesis_LockOrder(t *testing.T) {
+	ctx := context.Background()
+	cat, err := item.InitialCatalog()
+	if err != nil {
+		t.Fatalf("failed to init catalog: %v", err)
+	}
+
+	charRepo := newCharacterRepoStub()
+	invRepo := newInventoryRepoStub()
+	depotRepo := newDepotRepoStub()
+	var lockOrder []string
+
+	svc, err := shop.NewService(
+		&orderTrackingCharRepo{characterRepoStub: charRepo, lockOrder: &lockOrder},
+		&orderTrackingInvRepo{inventoryRepoStub: invRepo, lockOrder: &lockOrder},
+		cat,
+		shop.WithTransactionProvider(&mockTxProvider{}),
+		shop.WithDepotRepository(&orderTrackingDepotRepo{depotRepoStub: depotRepo, lockOrder: &lockOrder}),
+	)
+	if err != nil {
+		t.Fatalf("failed to create shop service: %v", err)
+	}
+
+	char := corecharacter.Character{ID: "char-synth-lock", Name: "ロック検証", JobLevel: 50}
+	_ = charRepo.Update(ctx, char)
+	hiyaku, _ := item.NewInstance("item-180", 1)
+	_ = invRepo.Save(ctx, coreinventory.Inventory{CharacterID: char.ID, Items: []item.Instance{hiyaku}})
+
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 50, 0, 0)
+	mat1, _ := item.NewInstance("item-016", 1)
+	mat2, _ := item.NewInstance("item-064", 1)
+	_ = dep.AddItem(mat1)
+	_ = dep.AddItem(mat2)
+	_ = depotRepo.Save(ctx, dep)
+
+	res, err := svc.Synthesize(ctx, char.ID, "命の宝珠")
+	if err != nil {
+		t.Fatalf("Synthesize error = %v", err)
+	}
+	if !res.Success || !res.UsedHiyaku {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	if want := []string{"characters", "inventory_items", "depots"}; !slices.Equal(lockOrder, want) {
+		t.Fatalf("synthesize lockOrder = %v, want %v", lockOrder, want)
 	}
 }

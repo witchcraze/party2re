@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/secretshop"
 )
 
@@ -25,7 +26,12 @@ func (helperFailureTransaction) RunInTx(ctx context.Context, fn func(context.Con
 	return fn(context.WithValue(ctx, helperTransactionKey{}, true))
 }
 
-type unreadInventory struct{ secretshop.InventoryRepository }
+type unwrittenInventory struct{ secretshop.InventoryRepository }
+
+func (unwrittenInventory) FindByCharacterIDForUpdate(_ context.Context, characterID string) (coreinventory.Inventory, error) {
+	return coreinventory.New(characterID)
+}
+
 type unreadDepot struct{ secretshop.DepotRepository }
 
 func TestHelperReadFailurePreservesRequestAndTransaction(t *testing.T) {
@@ -36,8 +42,8 @@ func TestHelperReadFailurePreservesRequestAndTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Any inventory/depot access panics: the failed filter must run before asset writes.
-	svc, err := secretshop.NewService(chars, &unreadInventory{}, catalog,
+	// Any inventory write or depot access panics: the failed filter must run before asset writes.
+	svc, err := secretshop.NewService(chars, &unwrittenInventory{}, catalog,
 		secretshop.WithHelperFilter(filter), secretshop.WithDepotRepository(&unreadDepot{}),
 		secretshop.WithTransactionProvider(helperFailureTransaction{}))
 	if err != nil {
