@@ -106,6 +106,14 @@ test.describe("Home records", () => {
       await expect(dialog).toBeHidden();
       expect(popups).toHaveLength(0);
 
+      // Middle-clicking a link also opens confirmation without opening a tab.
+      await links.first().click({ button: "middle" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("https://example.com/path?a=1&b=2#top");
+      expect(popups).toHaveLength(0);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+
       // Selecting another link updates the dialog destination and Cancel closes it.
       await links.nth(2).click();
       await expect(dialog).toBeVisible();
