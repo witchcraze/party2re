@@ -133,8 +133,8 @@ func (r *casinoSceneReads) afterMutation(err error) error {
 	}
 	return err
 }
-func (r *casinoSceneReads) JoinRoom(ctx context.Context, room, actor, password string, fatigue int) (*casino.RoomDetail, error) {
-	detail, err := r.CasinoService.JoinRoom(ctx, room, actor, password, fatigue)
+func (r *casinoSceneReads) JoinRoom(ctx context.Context, room, actor, password string) (*casino.RoomDetail, error) {
+	detail, err := r.CasinoService.JoinRoom(ctx, room, actor, password)
 	return detail, r.afterMutation(err)
 }
 func (r *casinoSceneReads) StartGame(ctx context.Context, room, actor string) (*casino.RoomDetail, error) {

@@ -359,7 +359,7 @@ func TestDepartureRecovery_ConcurrentDuplicateAndRejoin(t *testing.T) {
 		}
 	}
 	first := assertDeparture(t, ctx, f, 0, 1)
-	if _, err := other.JoinRoom(ctx, f.roomID, f.actors[0], "", 1); err != nil {
+	if _, err := other.JoinRoom(ctx, f.roomID, f.actors[0], ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := other.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
@@ -414,7 +414,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 				t.Fatalf("loss hid pending work: %v", err)
 			}
 			// Even with no reverse mapping, a new admission must first finish the old departure.
-			if _, err := restarted.JoinRoom(ctx, f.roomID, peer.ID, "incorrect", 0); expired != errors.Is(err, casino.ErrRoomNotFound) || (!expired && !errors.Is(err, casino.ErrInvalidPassword)) {
+			if _, err := restarted.JoinRoom(ctx, f.roomID, peer.ID, "incorrect"); expired != errors.Is(err, casino.ErrRoomNotFound) || (!expired && !errors.Is(err, casino.ErrInvalidPassword)) {
 				t.Fatalf("command failed to recover lost room: %v", err)
 			}
 			for range 2 {

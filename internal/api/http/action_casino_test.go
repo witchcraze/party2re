@@ -233,7 +233,7 @@ func TestCasinoGatewayRoomGame(t *testing.T) {
 		t.Fatalf("create result must carry only the room: %s %v", raw["result"], err)
 	}
 	room := created["room_id"]
-	if _, err := f.service.JoinRoom(ctx, room, "peer", "", 0); err != nil {
+	if _, err := f.service.JoinRoom(ctx, room, "peer", ""); err != nil {
 		t.Fatal(err)
 	}
 	ids, data := offered()
@@ -1011,7 +1011,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.service.JoinRoom(ctx, room.Room.ID, "peer", "", 0); err != nil {
+		if _, err := f.service.JoinRoom(ctx, room.Room.ID, "peer", ""); err != nil {
 			t.Fatal(err)
 		}
 		return f, waits, placeLog, h.Router(), room.Room.ID
@@ -1067,7 +1067,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		}
 
 		// Best-effort append failure does not fail a committed kick.
-		if _, err := f.service.JoinRoom(ctx, roomID, "peer2", "", 0); err != nil {
+		if _, err := f.service.JoinRoom(ctx, roomID, "peer2", ""); err != nil {
 			t.Fatal(err)
 		}
 		if err := waits.ReleaseLock(ctx, timer.CategoryActionWait, "hero"); err != nil {

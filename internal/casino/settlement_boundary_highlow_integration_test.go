@@ -127,7 +127,7 @@ func TestSettlementBoundary_HighLow_PostPayloadSecondarySyncFailure(t *testing.T
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartHighLow(ctx, roomID, charA.ID)
 
 	mA, _ := roomRepo.GetMember(ctx, roomID, charA.ID)
@@ -256,7 +256,7 @@ func TestSettlementBoundary_HighLow_PrePayloadFailureRollback(t *testing.T) {
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartHighLow(ctx, roomID, charA.ID)
 
 	mA, _ := roomRepo.GetMember(ctx, roomID, charA.ID)

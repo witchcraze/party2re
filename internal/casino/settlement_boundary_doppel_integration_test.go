@@ -127,7 +127,7 @@ func TestSettlementBoundary_Doppel_PostPayloadSecondarySyncFailure(t *testing.T)
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartDoppel(ctx, roomID, charA.ID)
 
 	// Leader A selects mark 0: A bets 10, A=490, B=500, pot=10
@@ -250,7 +250,7 @@ func TestSettlementBoundary_Doppel_PrePayloadFailureRollback(t *testing.T) {
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartDoppel(ctx, roomID, charA.ID)
 
 	// Leader A selects mark 0: A bets 10, A=490, B=500, pot=10

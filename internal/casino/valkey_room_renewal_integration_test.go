@@ -276,7 +276,7 @@ func TestValkeyRoomRenewal_CommandCallerPreservesPartialEffectOnWriteFailure(t *
 	}
 	roomID := created.Room.ID
 
-	if _, err := svc.JoinRoom(ctx, roomID, charGuest, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, charGuest, ""); err != nil {
 		t.Fatalf("JoinRoom failed: %v", err)
 	}
 
@@ -444,7 +444,7 @@ func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *
 	unrenewedRoomID := unrenewedCreated.Room.ID
 	registerCasinoValkeyCleanup(t, rawClient, []string{unrenewedRoomID}, nil)
 
-	if _, err := svc.JoinRoom(ctx, roomID, peer, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, peer, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SpectateRoom(ctx, roomID, spec, ""); err != nil {
@@ -529,7 +529,7 @@ func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *
 
 	// 3. AddMember (another participant joining) renews existing members and sets new member.
 	shortenMappings(leader, peer, spec)
-	if _, err := svc.JoinRoom(ctx, roomID, extra, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, extra, ""); err != nil {
 		t.Fatal(err)
 	}
 	assertRenewedBeyondOriginalDeadline("AddMember", leader, peer, spec, extra)
@@ -614,7 +614,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 	roomB := roomBDetail.Room.ID
 	registerCasinoValkeyCleanup(t, rawClient, []string{roomB}, nil)
 
-	if _, err := svc.JoinRoom(ctx, roomA, peerA, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomA, peerA, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SpectateRoom(ctx, roomA, specA, ""); err != nil {
@@ -650,7 +650,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 	if _, err := svc.GetCharacterRoomView(ctx, "owner-"+peerA, peerA); !errors.Is(err, casino.ErrDepartureRecovery) {
 		t.Fatalf("pending departure must remain visible: %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, roomB, peerA, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomB, peerA, ""); err != nil {
 		t.Fatalf("rejoin roomB after stale mapping failed: %v", err)
 	}
 	if mapped, err := repo.GetCharacterRoom(ctx, peerA); err != nil || mapped != roomB {
@@ -664,7 +664,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 	}); !errors.Is(err, casino.ErrAlreadyInRoom) {
 		t.Fatalf("expected ErrAlreadyInRoom on CreateRoom while admitted in roomB, got %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, roomA, peerA, "", 0); !errors.Is(err, casino.ErrAlreadyInRoom) {
+	if _, err := svc.JoinRoom(ctx, roomA, peerA, ""); !errors.Is(err, casino.ErrAlreadyInRoom) {
 		t.Fatalf("expected ErrAlreadyInRoom on JoinRoom(roomA) while admitted in roomB, got %v", err)
 	}
 	if _, err := svc.SpectateRoom(ctx, roomA, peerA, ""); !errors.Is(err, casino.ErrAlreadyInRoom) {
@@ -986,11 +986,11 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 	}()
 	raceErrs := testutil.RunRace(
 		func() error {
-			_, err := hookSvc.JoinRoom(ctx, roomA, mover, "", 0)
+			_, err := hookSvc.JoinRoom(ctx, roomA, mover, "")
 			return err
 		},
 		func() error {
-			_, err := hookSvc.JoinRoom(ctx, roomB, mover, "", 0)
+			_, err := hookSvc.JoinRoom(ctx, roomB, mover, "")
 			return err
 		},
 	)
@@ -1017,7 +1017,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		if err := svc.LeaveRoom(ctx, roomB, mover); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.JoinRoom(ctx, roomA, mover, "", 0); err != nil {
+		if _, err := svc.JoinRoom(ctx, roomA, mover, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1031,7 +1031,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		func() error {
 			<-deletePaused
 			close(deleteRelease)
-			_, err := hookSvc.JoinRoom(ctx, roomB, mover, "", 0)
+			_, err := hookSvc.JoinRoom(ctx, roomB, mover, "")
 			return err
 		},
 	)
@@ -1054,11 +1054,11 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		// 1. Concurrent join race on the same character into Room A vs Room B while both rooms renew.
 		errs := testutil.RunRace(
 			func() error {
-				_, err := svc.JoinRoom(ctx, roomA, mover, "", 0)
+				_, err := svc.JoinRoom(ctx, roomA, mover, "")
 				return err
 			},
 			func() error {
-				_, err := svc.JoinRoom(ctx, roomB, mover, "", 0)
+				_, err := svc.JoinRoom(ctx, roomB, mover, "")
 				return err
 			},
 			func() error {
@@ -1103,7 +1103,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 				if err := svc.LeaveRoom(ctx, currentRoom, mover); err != nil {
 					return err
 				}
-				_, err := svc.JoinRoom(ctx, otherRoom, mover, "", 0)
+				_, err := svc.JoinRoom(ctx, otherRoom, mover, "")
 				return err
 			},
 			func() error {
@@ -1230,7 +1230,7 @@ func TestValkeyRoomRenewal_CreateRoomClaimConflictBlocksJoinAndPropagatesErrors(
 			case <-ctx.Done():
 				return ctx.Err()
 			}
-			_, err := svc.JoinRoom(ctx, loserRoomID.Load().(string), joinerD, "", 0)
+			_, err := svc.JoinRoom(ctx, loserRoomID.Load().(string), joinerD, "")
 			joinDone <- err
 			return nil
 		},

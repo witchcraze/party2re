@@ -83,10 +83,10 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	roomID := detail.Room.ID
 
 	// 2. P2 and P3 join
-	if _, err := svc.JoinRoom(ctx, roomID, p2, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, p2, ""); err != nil {
 		t.Fatalf("P2 JoinRoom failed: %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, roomID, p3, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, p3, ""); err != nil {
 		t.Fatalf("P3 JoinRoom failed: %v", err)
 	}
 
@@ -222,8 +222,8 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 		Rate:       10,
 	})
 	roomID := detail.Room.ID
-	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
-	_, _ = svc.JoinRoom(ctx, roomID, p3, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, p2, "")
+	_, _ = svc.JoinRoom(ctx, roomID, p3, "")
 	_, _ = svc.StartDoppel(ctx, roomID, p1)
 
 	// P1 chooses "★" (0)
@@ -261,13 +261,14 @@ func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	p1 := "dp-v1"
+	p2 := "dp-v2"
+	charRepo := newInMemoryCharRepo(p1, p2)
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	p1 := "dp-v1"
-	p2 := "dp-v2"
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 100}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 100}
 
@@ -279,7 +280,7 @@ func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
 		Rate:       10,
 	})
 	roomID := detail.Room.ID
-	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, p2, "")
 	started, err := svc.StartDoppel(ctx, roomID, p1)
 	if err != nil {
 		t.Fatal(err)
@@ -326,7 +327,7 @@ func TestMultiplayerDoppel_EightPlayersCapAndMissingCountFailClosed(t *testing.T
 	}
 	roomID := detail.Room.ID
 	for _, p := range players[1:] {
-		if _, err := svc.JoinRoom(ctx, roomID, p, "", 0); err != nil {
+		if _, err := svc.JoinRoom(ctx, roomID, p, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

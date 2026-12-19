@@ -93,7 +93,7 @@ func TestDepartureRecovery_AdmissionAfterEmptyPreflight(t *testing.T) {
 				admit := func(s *casino.Service) error {
 					switch admission {
 					case "join":
-						_, err := s.JoinRoom(ctx, target.roomID, mover, "", 0)
+						_, err := s.JoinRoom(ctx, target.roomID, mover, "")
 						return err
 					case "spectate":
 						_, err := s.SpectateRoom(ctx, target.roomID, mover, "")
@@ -224,7 +224,7 @@ func TestDepartureRecovery_RejectsClaimAfterNewAdmission(t *testing.T) {
 			if err := raw.Do(ctx, raw.B().Del().Key(keys...).Build()).Error(); err != nil {
 				return err
 			}
-			_, err := joiner.JoinRoom(ctx, target.roomID, mover, "", 0)
+			_, err := joiner.JoinRoom(ctx, target.roomID, mover, "")
 			return err
 		},
 	)

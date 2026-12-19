@@ -13,14 +13,14 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
-	if err != nil {
-		t.Fatalf("failed to create service: %v", err)
-	}
-
 	p1 := "char-p1"
 	p2 := "char-p2"
 	p3 := "char-p3"
+
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2, p3)))
+	if err != nil {
+		t.Fatalf("failed to create service: %v", err)
+	}
 
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 500}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
@@ -41,11 +41,11 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 	roomID := detail.Room.ID
 
 	// 2. P2 and P3 join
-	_, err = svc.JoinRoom(ctx, roomID, p2, "", 0)
+	_, err = svc.JoinRoom(ctx, roomID, p2, "")
 	if err != nil {
 		t.Fatalf("P2 JoinRoom failed: %v", err)
 	}
-	_, err = svc.JoinRoom(ctx, roomID, p3, "", 0)
+	_, err = svc.JoinRoom(ctx, roomID, p3, "")
 	if err != nil {
 		t.Fatalf("P3 JoinRoom failed: %v", err)
 	}
@@ -186,13 +186,13 @@ func TestMultiplayerIndianPoker_AllFoldWinner(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	p1 := "char-a"
+	p2 := "char-b"
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
-	p1 := "char-a"
-	p2 := "char-b"
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 100}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 100}
 
@@ -204,7 +204,7 @@ func TestMultiplayerIndianPoker_AllFoldWinner(t *testing.T) {
 		Rate:       10,
 	})
 	roomID := detail.Room.ID
-	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, p2, "")
 	_, _ = svc.StartIndianPoker(ctx, roomID, p1)
 
 	// P2 folds immediately in Round 1

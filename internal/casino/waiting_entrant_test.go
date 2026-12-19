@@ -23,7 +23,7 @@ func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lat
 	for _, id := range []string{"w1", "w2", "w3"} {
 		accounts.accounts[id] = casino.Account{CharacterID: id, Coins: 500}
 	}
-	svc, err := casino.NewService(accounts, casino.WithRoomRepository(rooms))
+	svc, err := casino.NewService(accounts, casino.WithRoomRepository(rooms), casino.WithCharacterRepository(newInMemoryCharRepo("w1", "w2", "w3")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,14 +32,14 @@ func startedRoom(t *testing.T, game casino.GameType, coins map[string]int64, lat
 		t.Fatal(err)
 	}
 	id := room.Room.ID
-	if _, err := svc.JoinRoom(ctx, id, "w2", "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, id, "w2", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.StartGame(ctx, id, "w1"); err != nil {
 		t.Fatal(err)
 	}
 	if lateEntrant {
-		if _, err := svc.JoinRoom(ctx, id, "w3", "", 0); err != nil {
+		if _, err := svc.JoinRoom(ctx, id, "w3", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

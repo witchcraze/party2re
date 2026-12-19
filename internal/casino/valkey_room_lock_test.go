@@ -506,7 +506,7 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 		}
 	})
 
-	_, err = svc.JoinRoom(ctx, hlRoom.Room.ID, charB.ID, "", 0)
+	_, err = svc.JoinRoom(ctx, hlRoom.Room.ID, charB.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -555,7 +555,7 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 		}
 	})
 
-	_, err = svc.JoinRoom(ctx, indRoom.Room.ID, charB.ID, "", 0)
+	_, err = svc.JoinRoom(ctx, indRoom.Room.ID, charB.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,7 +600,7 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 		}
 	})
 
-	_, err = svc.JoinRoom(ctx, dpRoom.Room.ID, charB.ID, "", 0)
+	_, err = svc.JoinRoom(ctx, dpRoom.Room.ID, charB.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -703,7 +703,7 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 		}
 	})
 
-	_, err = svc.JoinRoom(ctx, hlRoom.Room.ID, charB.ID, "", 0)
+	_, err = svc.JoinRoom(ctx, hlRoom.Room.ID, charB.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}

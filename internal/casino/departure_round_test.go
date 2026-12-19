@@ -37,7 +37,7 @@ func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map
 	}
 	roomID := detail.Room.ID
 	for _, id := range []string{"p2", "p3"} {
-		if _, err := svc.JoinRoom(ctx, roomID, id, "", 0); err != nil {
+		if _, err := svc.JoinRoom(ctx, roomID, id, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

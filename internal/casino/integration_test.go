@@ -72,7 +72,7 @@ func TestCasinoRoomMultiplayerDatabaseIntegration(t *testing.T) {
 	}
 
 	// 4. char2 joins room
-	if _, err := svc.JoinRoom(ctx, room.Room.ID, char2.ID, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, room.Room.ID, char2.ID, ""); err != nil {
 		t.Fatalf("JoinRoom char2 failed: %v", err)
 	}
 
@@ -422,7 +422,7 @@ func TestCasinoIndianPoker_ConcurrencyExploitPrevented(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRoom failed: %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, room.Room.ID, char2.ID, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, room.Room.ID, char2.ID, ""); err != nil {
 		t.Fatalf("JoinRoom failed: %v", err)
 	}
 	if _, err := svc.StartIndianPoker(ctx, room.Room.ID, char1.ID); err != nil {

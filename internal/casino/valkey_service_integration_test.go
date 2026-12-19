@@ -228,7 +228,7 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 	casinoRepo.accounts[charLeader] = casino.Account{CharacterID: charLeader, Coins: 1000}
 	casinoRepo.accounts[charGuest] = casino.Account{CharacterID: charGuest, Coins: 1000}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(valkeyRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(charLeader, charGuest)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -249,7 +249,7 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 	roomID := created.Room.ID
 
 	// 2. Guest joins room
-	joined, err := svc.JoinRoom(ctx, roomID, charGuest, "", 0)
+	joined, err := svc.JoinRoom(ctx, roomID, charGuest, "")
 	if err != nil {
 		t.Fatalf("unexpected JoinRoom error: %v", err)
 	}
@@ -317,7 +317,7 @@ func TestValkeyService_ConcurrentIndianPokerTurns(t *testing.T) {
 		_, _ = casinoRepo.AdjustCoins(ctx, p, 1000)
 	}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(players...)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -339,7 +339,7 @@ func TestValkeyService_ConcurrentIndianPokerTurns(t *testing.T) {
 
 	// 2. Remaining 3 players join room
 	for _, p := range players[1:] {
-		_, err := svc.JoinRoom(ctx, roomID, p, "", 0)
+		_, err := svc.JoinRoom(ctx, roomID, p, "")
 		if err != nil {
 			t.Fatalf("unexpected JoinRoom error for %s: %v", p, err)
 		}
@@ -420,7 +420,7 @@ func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
 		_, _ = casinoRepo.AdjustCoins(ctx, c, 1000)
 	}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(append([]string{leader}, candidates...)...)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -446,7 +446,7 @@ func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
 		wg.Add(1)
 		go func(charID string) {
 			defer wg.Done()
-			_, joinErr := svc.JoinRoom(ctx, roomID, charID, "", 0)
+			_, joinErr := svc.JoinRoom(ctx, roomID, charID, "")
 			if joinErr == nil {
 				successCh <- charID
 			}
@@ -490,11 +490,12 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 	_, _ = casinoRepo.AdjustCoins(ctx, "leader", 1000)
 	_, _ = casinoRepo.AdjustCoins(ctx, "joiner", 1000)
 
-	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1))
+	charRepo := newInMemoryCharRepo("leader", "joiner")
+	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2))
+	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -509,7 +510,7 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 		t.Fatalf("expected bcrypt cost 12 hash, got %q", created.Room.PasswordHash)
 	}
 
-	if _, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "wrong", 0); !errors.Is(err, casino.ErrInvalidPassword) {
+	if _, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "wrong"); !errors.Is(err, casino.ErrInvalidPassword) {
 		t.Fatalf("JoinRoom(wrong) = %v, want ErrInvalidPassword", err)
 	}
 	if _, err := svc2.SpectateRoom(ctx, created.Room.ID, "spec", "wrong"); !errors.Is(err, casino.ErrInvalidPassword) {
@@ -518,7 +519,7 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 	if _, err := svc2.SpectateRoom(ctx, created.Room.ID, "spec", "secret"); err != nil {
 		t.Fatalf("SpectateRoom(secret): %v", err)
 	}
-	joined, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "secret", 0)
+	joined, err := svc2.JoinRoom(ctx, created.Room.ID, "joiner", "secret")
 	if err != nil {
 		t.Fatalf("JoinRoom(secret): %v", err)
 	}
@@ -572,7 +573,7 @@ func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
 	}
 	roomID := created.Room.ID
 	for _, p := range []string{"dp-p2", "dp-p3"} {
-		if _, err := svc1.JoinRoom(ctx, roomID, p, "", 0); err != nil {
+		if _, err := svc1.JoinRoom(ctx, roomID, p, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -605,7 +606,7 @@ func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
 	assertBounds(svc2, "after start")
 
 	// Mid-game entrant keeps starting count fixed at 3.
-	if _, err := svc2.JoinRoom(ctx, roomID, "dp-p4", "", 0); err != nil {
+	if _, err := svc2.JoinRoom(ctx, roomID, "dp-p4", ""); err != nil {
 		t.Fatal(err)
 	}
 	assertBounds(svc1, "after mid-game join")
