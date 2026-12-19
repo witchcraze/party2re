@@ -158,9 +158,7 @@ test.describe("Listed choices", () => {
     const skill = "job-50-entry-7";
     const act = offer("run_operation", "行動する", { operation: { ...text, enum: ["attack", "defend", skill] }, target_id: { ...text, enum: ["hero", "item-001"] }, input: text }, ["operation"]);
     Object.assign(act.params_schema, {
-      if: { properties: { operation: { enum: [skill] } } },
-      then: { properties: { target_id: { enum: ["item-001"] } } },
-      else: { properties: { target_id: { enum: ["hero"] } } },
+      allOf: [{ if: { properties: { operation: { enum: [skill] } } }, then: { properties: { target_id: { enum: ["item-001"] } } }, else: { properties: { target_id: { enum: ["hero"] } } } }],
     });
     const operations = [
       { operation: "attack", name: "Attack" },

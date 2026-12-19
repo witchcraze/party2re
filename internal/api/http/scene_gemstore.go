@@ -37,6 +37,16 @@ type OwnedGem struct {
 
 var gemCatalog = sync.OnceValues(gemstore.DefaultCatalog)
 
+// gemName is a gem's display name, or its ID when the catalog lacks it.
+func gemName(id string) string {
+	if catalog, err := gemCatalog(); err == nil {
+		if gem, ok := catalog.FindGemByID(id); ok {
+			return gem.Name
+		}
+	}
+	return id
+}
+
 func ownedGemBox(box gemstore.GemBox) (OwnedGemBox, error) {
 	catalog, err := gemCatalog()
 	if err != nil {

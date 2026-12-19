@@ -337,7 +337,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a.restart()
 	standing := a.runContext(leaderToken, leader)
 	view := standing.Scene.Data.Run.PvP
-	if log := standing.Scene.PlaceLog; standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || view.Wins[pvp.ColorRed] != 1 ||
+	if log := standing.Scene.PlaceLog; standing.Scene.Title != "arena(2先勝) 2回戦目" || view == nil || !slices.Equal(view.Wins, []matchWins{{pvp.ColorRed, "レッド", 1}}) ||
 		len(log) < 2 || log[0].Name != "＠" || log[0].Text != "レッド 1勝 / 第 2 ラウンド試合開始！" || log[1].Text != "＠かいし" {
 		t.Fatalf("round 2 standing: %q / %+v / %+v", standing.Scene.Title, view, standing.Scene.PlaceLog)
 	}
@@ -354,7 +354,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	wantNotice := "優勝パーティーの" + leaderName + "に 200 Gが送られました！"
 	for _, observed := range []runObserved{paid.Context, a.runContext(leaderToken, leader)} {
 		run := observed.Scene.Data.Run
-		if log := observed.Scene.PlaceLog; run == nil || run.Version != paid.Result.Version || run.PvP == nil || run.PvP.Wins[pvp.ColorRed] != 2 || len(log) == 0 || log[0].Text != wantNotice {
+		if log := observed.Scene.PlaceLog; run == nil || run.Version != paid.Result.Version || run.PvP == nil || !slices.Equal(run.PvP.Wins, []matchWins{{pvp.ColorRed, "レッド", 2}}) || len(log) == 0 || log[0].Text != wantNotice {
 			t.Fatalf("payout observation: %+v / %+v", run, observed.Scene.PlaceLog)
 		}
 	}

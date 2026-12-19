@@ -32,6 +32,7 @@ type Activity struct {
 // PvP member chooses one).
 type MatchRoom struct {
 	Name       string
+	Mode       string
 	TargetWins int
 	Actors     []runhost.ObservedActor
 	Room       any

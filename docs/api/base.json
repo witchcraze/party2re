@@ -923,6 +923,19 @@
           },
           "held": {
             "$ref": "#/components/schemas/HeldItems"
+          },
+          "sp": {
+            "type": "integer"
+          },
+          "old_job_id": {
+            "type": "string",
+            "description": "The previous job; omitted before the first job change."
+          },
+          "old_job_name": {
+            "type": "string"
+          },
+          "old_sp": {
+            "type": "integer"
           }
         },
         "required": [
@@ -945,7 +958,8 @@
           "is_dead",
           "is_sleeping",
           "action_wait_ms",
-          "held"
+          "held",
+          "sp"
         ],
         "additionalProperties": false
       },
@@ -1818,6 +1832,36 @@
                 "required": [
                   "subject"
                 ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "location_id": {
+                  "enum": [
+                    "party",
+                    "pvp",
+                    "gvg",
+                    "adventure",
+                    "sleep",
+                    "scheduled"
+                  ]
+                },
+                "kind": {
+                  "const": "activity"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/ActivitySceneData"
+                }
               }
             }
           },
@@ -5286,7 +5330,7 @@
                     },
                     "input": {
                       "type": "string",
-                      "description": "The operation's argument text. For the held recall tool, supply job_id or display name, or omit to request the private prompt.",
+                      "description": "The operation's argument text. Where the observed schema lists the recall tool's jobs, choose one by ID or omit it to request the private prompt.",
                       "x-source": [
                         {
                           "list": "/scene/data/run/operations/*/recall_jobs",
@@ -5301,7 +5345,7 @@
                     "second_operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "An additional submission, admitted only under the actor's extended state.",
+                      "description": "An additional battle submission; offered only in the extended state that takes one.",
                       "x-source": [
                         {
                           "list": "/scene/data/run/operations",
@@ -5334,7 +5378,7 @@
                     "follow_up_operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "The darkness field's named follow-up command.",
+                      "description": "The darkness field's named follow-up command; offered only with the operation that creates it.",
                       "x-source": [
                         {
                           "list": "/scene/data/run/operations",
@@ -15804,6 +15848,15 @@
             "items": {
               "$ref": "#/components/schemas/KickTarget"
             }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ]
           }
         },
         "required": [
@@ -23400,58 +23453,10 @@
             "type": "integer"
           },
           "pvp": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Public match facts present only for a PvP run. The current round is the enclosing run's round.",
-            "properties": {
-              "room_name": {
-                "type": "string"
-              },
-              "target_wins": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "wins": {
-                "type": "object",
-                "description": "Counted wins keyed by team color (the actor's team_id). Colors without a win are omitted.",
-                "additionalProperties": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "required": [
-              "room_name",
-              "target_wins",
-              "wins"
-            ]
+            "$ref": "#/components/schemas/MatchView"
           },
           "gvg": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Public match facts present only for a GvG run. The current round is the enclosing run's round.",
-            "properties": {
-              "room_name": {
-                "type": "string"
-              },
-              "target_wins": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "wins": {
-                "type": "object",
-                "description": "Counted wins keyed by guild color (the actor's team_id). Colors without a win are omitted.",
-                "additionalProperties": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "required": [
-              "room_name",
-              "target_wins",
-              "wins"
-            ]
+            "$ref": "#/components/schemas/MatchView"
           },
           "leader_id": {
             "type": "string"
@@ -23498,63 +23503,19 @@
             "$ref": "#/components/schemas/RunRecipient"
           },
           "dungeon": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "A Dungeon room's view for the actor: its own ちず (map) and the shared channel target.",
-            "properties": {
-              "dungeon_id": {
-                "type": "string"
-              },
-              "round": {
-                "type": "integer"
-              },
-              "round_limit": {
-                "type": "integer"
-              },
-              "floor": {
-                "type": "integer"
-              },
-              "floor_name": {
-                "type": "string"
-              },
-              "map": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/DungeonMapView"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "channel_target": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "rerolled_since": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "channels",
-                  "rerolled_since"
-                ]
-              }
-            },
-            "required": [
-              "dungeon_id",
-              "round",
-              "round_limit",
-              "floor",
-              "floor_name",
-              "map"
+            "$ref": "#/components/schemas/DungeonRoomView"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
             ]
+          },
+          "field": {
+            "$ref": "#/components/schemas/RunFieldView"
           }
         },
         "required": [
@@ -23916,7 +23877,13 @@
             "type": "string"
           },
           "mode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ]
           },
           "round": {
             "type": "integer"
@@ -23935,6 +23902,18 @@
             "items": {
               "$ref": "#/components/schemas/RunBoxView"
             }
+          },
+          "field": {
+            "$ref": "#/components/schemas/RunFieldView"
+          },
+          "pvp": {
+            "$ref": "#/components/schemas/MatchView"
+          },
+          "gvg": {
+            "$ref": "#/components/schemas/MatchView"
+          },
+          "dungeon": {
+            "$ref": "#/components/schemas/DungeonRoomView"
           }
         },
         "required": [
@@ -24021,6 +24000,23 @@
           },
           "leader": {
             "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "description": "Absent at rest; a state replaces tension."
+          },
+          "temporary": {
+            "type": "string"
+          },
+          "extended": {
+            "type": "string"
+          },
+          "extended_turns": {
+            "type": "integer"
+          },
+          "tension": {
+            "type": "number",
+            "description": "Absent at rest or behind a state."
           }
         },
         "required": [
@@ -24036,7 +24032,7 @@
       "RunVitalityView": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Exact vitality from the viewer's own battle header. Older waiting-room rows can omit MP.",
+        "description": "The viewer's own battle header. Waiting-room rows saved without a battle actor have only vitality.",
         "properties": {
           "hp": {
             "type": "integer"
@@ -24049,6 +24045,33 @@
           },
           "max_mp": {
             "type": "integer"
+          },
+          "cmp": {
+            "type": "integer"
+          },
+          "max_cmp": {
+            "type": "integer"
+          },
+          "cmp_turns": {
+            "type": "integer",
+            "description": "Turns until the next CMP recovery; present only with the accessory that shows it."
+          },
+          "attack": {
+            "type": "integer"
+          },
+          "defense": {
+            "type": "integer"
+          },
+          "agility": {
+            "type": "integer"
+          },
+          "gems": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the custom skill's gems."
           }
         },
         "required": [
@@ -25993,6 +26016,128 @@
         "required": [
           "capacity",
           "items"
+        ]
+      },
+      "MatchView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Public facts of a PvP or GvG match; the current round is the enclosing run's.",
+        "properties": {
+          "room_name": {
+            "type": "string"
+          },
+          "target_wins": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "wins": {
+            "type": "array",
+            "description": "Teams with a counted win.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "team_id": {
+                  "type": "string",
+                  "description": "Team or guild color, as the actors' team_id."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "team_id",
+                "name",
+                "wins"
+              ]
+            }
+          }
+        },
+        "required": [
+          "room_name",
+          "target_wins",
+          "wins"
+        ]
+      },
+      "RunFieldView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The battle field in effect. Either part can stand alone.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "integer",
+            "description": "Remaining turns; absent for a room's default field."
+          },
+          "anti_turns": {
+            "type": "integer",
+            "description": "Remaining turns without field effects."
+          }
+        }
+      },
+      "DungeonRoomView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A Dungeon room as its viewer sees it: their own ちず (map; unwidened for a spectator) and the shared channel target.",
+        "properties": {
+          "dungeon_id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "round_limit": {
+            "type": "integer"
+          },
+          "floor": {
+            "type": "integer"
+          },
+          "floor_name": {
+            "type": "string"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DungeonMapView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel_target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rerolled_since": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "channels",
+              "rerolled_since"
+            ]
+          }
+        },
+        "required": [
+          "dungeon_id",
+          "round",
+          "round_limit",
+          "floor",
+          "floor_name",
+          "map"
         ]
       }
     },

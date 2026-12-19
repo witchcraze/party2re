@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -28,7 +29,6 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 		{"adventure", "冒険"},
 		{"pvp", "対戦部屋"},
 		{"gvg", "ギルド戦"},
-		{"challenge", "試練"},
 		{"casino", "卓 ★レート10枚 ★現在のレート0枚 ★最大レート0枚"},
 	} {
 		kind := tc.kind
@@ -79,6 +79,24 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 				t.Fatalf("unowned feature read: %d reads=%d", status, reads-before)
 			}
 		})
+	}
+}
+
+// composeActivityScene refuses a location without a title, so a scene the
+// server can emit is one OpenAPI names and the browser must give a view.
+func TestActivityLocationsAreNamedInOpenAPI(t *testing.T) {
+	spec := sourceSpec(t)
+	for location := range activitySceneTitles {
+		if location != "activity_conflict" && !openapitest.HasScene(spec, "activity", location) {
+			t.Errorf("SceneSnapshot does not name activity location %q", location)
+		}
+	}
+	f := newGatewayFixture(t)
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+		return []playercontext.Activity{{Kind: "unnamed", ID: "a", Role: "member", Phase: "active", Actions: []string{}}}, nil
+	}))
+	if status, _ := navigationGET(t, f.router("rescue_request", timertest.NewMemoryService(), WithPlayerContext(pc))); status != 500 {
+		t.Fatalf("an unnamed activity location was presented: %d", status)
 	}
 }
 

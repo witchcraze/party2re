@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+type matchWins struct {
+	TeamID string `json:"team_id"`
+	Name   string `json:"name"`
+	Wins   int    `json:"wins"`
+}
+
 // runObserved is the part of the context a normal-adventure journey reads.
 type runObserved struct {
 	Character struct {
@@ -39,9 +45,9 @@ type runObserved struct {
 					HP int `json:"hp"`
 				} `json:"self_vitality"`
 				PvP *struct {
-					RoomName   string         `json:"room_name"`
-					TargetWins int            `json:"target_wins"`
-					Wins       map[string]int `json:"wins"`
+					RoomName   string      `json:"room_name"`
+					TargetWins int         `json:"target_wins"`
+					Wins       []matchWins `json:"wins"`
 				} `json:"pvp"`
 				Operations []struct {
 					Operation   string `json:"operation"`

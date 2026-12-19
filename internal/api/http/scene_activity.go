@@ -24,6 +24,7 @@ type ActivitySceneData struct {
 // shown as in the room's run.
 type MatchRoomView struct {
 	RoomName     string           `json:"room_name"`
+	Mode         string           `json:"mode,omitempty"`
 	TargetWins   int              `json:"target_wins,omitempty"`
 	Actors       []RunActorView   `json:"actors"`
 	SelfVitality *RunVitalityView `json:"self_vitality,omitempty"`
@@ -44,7 +45,7 @@ func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoom
 			targets = append(targets, casino.KickTarget{CharacterID: a.ID, Name: a.Name})
 		}
 	}
-	return &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets, title: runTitle(room.Room, 0)}
+	return &MatchRoomView{RoomName: room.Name, Mode: room.Mode, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets, title: runTitle(room.Room, 0)}
 }
 
 var activitySceneTitles = map[string]string{
@@ -54,7 +55,6 @@ var activitySceneTitles = map[string]string{
 	"adventure":         "冒険",
 	"pvp":               "対戦部屋",
 	"gvg":               "ギルド戦",
-	"challenge":         "試練",
 	"casino":            "カジノ",
 	"activity_conflict": "活動の状態を確認してください",
 }
@@ -106,6 +106,9 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		facts[i].Actions = slices.DeleteFunc(facts[i].Actions, func(id string) bool { return !slices.Contains(result.AvailableActions, id) })
 	}
 	kind := result.Snapshot.LocationID
+	if _, named := activitySceneTitles[kind]; !named {
+		return true, fmt.Errorf("activity location %q has no scene", kind)
+	}
 	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Dialogue: "現在の活動を確認してください。", Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
 	if kind == "activity_conflict" {
 		scene.Kind = "activity_conflict"

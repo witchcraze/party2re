@@ -47,6 +47,8 @@ type MatchObservation struct {
 	Name       string
 	TargetWins int
 	Wins       map[string]int
+	// Guilds are the guilds that took part by color, kept by the run.
+	Guilds map[string]MatchGuild
 }
 
 func (r *Run) Host() *runhost.State { return &r.State }
@@ -95,7 +97,7 @@ func NewRunService(cfg RunConfig) (*RunService, error) {
 		Room:       room,
 		CombatRoom: room,
 		ObserveRoom: func(r *Run, _ string) any {
-			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins}
+			return MatchObservation{Name: r.Admission.Name, TargetWins: r.TargetWins, Wins: r.Wins, Guilds: r.Guilds}
 		},
 	})
 	if err != nil {

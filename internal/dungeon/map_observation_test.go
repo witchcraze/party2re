@@ -47,8 +47,8 @@ func TestMapObservationUsesTheActorsOwnSources(t *testing.T) {
 			t.Fatalf("actor %s: %+v", tc.actor, got.Map)
 		}
 	}
-	if got := g.observe("outsider"); got.Map != nil {
-		t.Fatalf("a non-member's map: %+v", got.Map)
+	if got := g.observe("outsider"); got.Map == nil || got.Map.Radius != 1 || got.Map.ScoutingBonusActive {
+		t.Fatalf("a spectator's map: %+v", got.Map)
 	}
 }
 

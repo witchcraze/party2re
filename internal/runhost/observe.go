@@ -121,17 +121,14 @@ type Observation struct {
 	Actors               []ObservedActor
 	Boxes                []ObservedBox
 	Choices              []OperationChoice
+	// SecondOperation reports whether a battle operation may carry an
+	// additional one now.
+	SecondOperation bool
+	Mode            string
+	Field           ObservedField
 	// Log is the room log the actor may see, newest first.
 	Log  []LogRow
 	Room any
-}
-
-// ObservedActor holds combat facts in member order for the viewer's projection.
-type ObservedActor struct {
-	ID, Name, TeamID, Face string
-	HP, MaxHP              int
-	MP, MaxMP              *int
-	NPC, Enemy, Leader     bool
 }
 
 // ObservedBox hides an unopened box's content.
@@ -157,6 +154,8 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		ReadyAt:  r.LastActions[actor].Add(time.Duration(r.Admission.Speed) * time.Second),
 		IdleAt:   r.LastActivity.Add(idleTimeout),
 		Now:      now,
+		Mode:     r.Admission.Mode,
+		Field:    observedField(r.Battle.Fields),
 	}
 	if s.cfg.ObserveRoom != nil {
 		obs.Room = s.cfg.ObserveRoom(run, actor)
@@ -191,6 +190,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if obs.Choices, err = r.DiscoverOperations(Command{ActorID: actor}, op, su.choices); err != nil {
 		return nil, err
 	}
+	obs.SecondOperation = acceptsSecond(r.Actor(actor))
 	chest, err := r.chestAdmitted(actor, op, su.choices)
 	if err != nil {
 		return nil, err

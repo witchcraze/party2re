@@ -1,11 +1,12 @@
 import type { Scene } from "../api/client";
+import type { components } from "../api/schema.gen";
 import type { Language } from "../i18n";
 import { depot } from "./depot";
 import * as facilities from "./facilities";
 import * as places from "./places";
 import { questBoard } from "./quest";
 import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
-import { run } from "./run";
+import { gvg, party, pvp, replay, run, spectate } from "./run";
 import { gearShop } from "./shop";
 
 /** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
@@ -24,8 +25,10 @@ export type SceneView<S = Scene> = {
   roster?(scene: S, language: Language): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
   /** Seconds the scene itself makes its viewer wait, from the observation. */
   wait?(scene: S): number;
-  /** The vitality the header shows instead of the character's. */
-  vitality?(scene: S): { hp: number; max_hp: number; mp?: number; max_mp?: number } | undefined;
+  /** The vitality and battle stats the header shows instead of the character's. */
+  vitality?(scene: S): components["schemas"]["RunVitalityView"] | undefined;
+  /** Header rows only this scene shows. */
+  status?(scene: S, language: Language, character: components["schemas"]["CharacterSnapshot"]): [term: string, value: string][];
 };
 
 type SceneKey<S> = S extends { kind: infer K extends string; location_id: infer L extends string } ? `${K}/${string extends L ? "*" : L}` : never;
@@ -35,8 +38,14 @@ export type SceneViews = { [S in Scene as SceneKey<S>]: SceneView<S> };
 const controlsOnly = {};
 
 const views: SceneViews = {
-  "activity/*": run,
+  "activity/*": controlsOnly,
+  "activity/adventure": run,
   "activity/casino": controlsOnly,
+  "activity/gvg": gvg,
+  "activity/party": party,
+  "activity/pvp": pvp,
+  "activity/scheduled": controlsOnly,
+  "activity/sleep": controlsOnly,
   "activity_conflict/*": controlsOnly,
   "facility/*": controlsOnly,
   "facility/alchemy": facilities.alchemy,
@@ -75,7 +84,7 @@ const views: SceneViews = {
   "facility/oracle": controlsOnly,
   "facility/plantation": facilities.plantation,
   "facility/quest": questBoard,
-  "facility/replay": controlsOnly,
+  "facility/replay": replay,
   "facility/secretshop": controlsOnly,
   "facility/shop_accessory": controlsOnly,
   "facility/shop_armor": gearShop,
@@ -105,7 +114,7 @@ const views: SceneViews = {
   "subject/shop_armor": controlsOnly,
   "subject/shop_item": controlsOnly,
   "subject/shop_weapon": controlsOnly,
-  "subject/spectate": controlsOnly,
+  "subject/spectate": spectate,
   "subject/town1": places.store,
   "subject/town2": places.store,
   "subject/town3": places.store,
