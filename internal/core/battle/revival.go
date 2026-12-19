@@ -102,7 +102,8 @@ func (s *LifetimeState) ValidateRevivalAction(c *RevivalContext, id, targetID st
 
 // ApplyRevival preserves callback-specific target, seal, chance and rounding
 // rules. It never runs an ordinary heal, resets a direct recipient or clamps
-// MP-based HP. Evidence: _skill.cgi and _data.cgi spans in docs/design/battle.md.
+// MP-based HP (_skill.cgi:461–475,522–535,687–698,4910–4930,5789–5798 and job
+// revival callbacks; _data.cgi:628–639,2151–2154).
 func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng random.Generator) (RevivalActionResult, error) {
 	r := RevivalActionResult{}
 	if err := s.ValidateRevival(c, id, targetID, rng); err != nil {
