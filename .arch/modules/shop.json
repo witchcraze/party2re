@@ -53,7 +53,7 @@
     {
       "method": "Synthesize",
       "source_ref": "internal/shop/synthesis.go#Service.Synthesize",
-      "transaction_type": "RunInTx",
+      "transaction_type": "ExecuteTransaction",
       "lock_sequence": [
         {
           "table": "characters",

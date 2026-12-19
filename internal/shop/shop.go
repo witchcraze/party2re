@@ -161,27 +161,6 @@ func safeMultiply(a, b int) (int, error) {
 	return economy.SafeMultiply(a, b)
 }
 
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
-}
-
-func (s *Service) findCharacter(ctx context.Context, characterID string) (corecharacter.Character, error) {
-	if s.txProvider != nil {
-		return s.characters.FindByIDForUpdate(ctx, characterID)
-	}
-	return s.characters.FindByID(ctx, characterID)
-}
-
-func (s *Service) findInventory(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
-	if s.txProvider != nil {
-		return s.inventories.FindByCharacterIDForUpdate(ctx, characterID)
-	}
-	return s.inventories.FindByCharacterID(ctx, characterID)
-}
-
 // GetCatalog returns the shop title, NPC name, and the available items with shop-specific retail pricing,
 // filtering out items requested in active helper quests.
 func (s *Service) GetCatalog(ctx context.Context, shopType ShopType, characterID string) (ShopCatalog, error) {
