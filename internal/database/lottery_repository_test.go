@@ -153,27 +153,45 @@ func TestLotteryRepository_Integration(t *testing.T) {
 }
 
 func TestLotteryRepository_SettleTakarakujiRound_Conflict_Database(t *testing.T) {
-	dsn := os.Getenv("PARTY2_DB_DSN")
-	if dsn == "" {
+	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not set")
 	}
-	cfg, err := mysql.ParseDSN(dsn)
+	adminDSN := os.Getenv("PARTY2_TEST_DB_ADMIN_DSN")
+	if adminDSN == "" {
+		t.Fatal("PARTY2_TEST_DB_ADMIN_DSN is required for dedicated database tests")
+	}
+	adminCfg, err := mysql.ParseDSN(adminDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, foundRows := range []bool{false, true} {
 		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
-			cfgCopy := *cfg
-			cfgCopy.ClientFoundRows = foundRows
-			t.Setenv("PARTY2_DB_DSN", cfgCopy.FormatDSN())
+			ctx := context.Background()
+			baseDB := lotteryIsolatedDB(t)
+			var dbName string
+			if err := baseDB.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&dbName); err != nil {
+				t.Fatal(err)
+			}
 
-			db := lotteryIsolatedDB(t)
+			cfgCopy := *adminCfg
+			cfgCopy.DBName = dbName
+			cfgCopy.ParseTime = true
+			cfgCopy.ClientFoundRows = foundRows
+			db, err := database.OpenWithConfig(database.DefaultConfig(cfgCopy.FormatDSN()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := db.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+
 			repo, err := database.NewLotteryRepository(db)
 			if err != nil {
 				t.Fatal(err)
 			}
-			ctx := context.Background()
 			now := time.Now().UTC().Truncate(time.Second)
 
 			char1, err := database.CreateTestCharacterWithFunds(ctx, db, "TakarakujiWinner1", 100000)
@@ -312,7 +330,9 @@ func TestLotteryRepository_SettleTakarakujiRound_ConcurrencyStress_Database(t *t
 
 	var settledCount atomic.Int32
 	var winningWorker atomic.Int32
+	var winningOp atomic.Int32
 	winningWorker.Store(-1)
+	winningOp.Store(-1)
 
 	cfg := testutil.GetStressConfig()
 	res := testutil.RunConcurrentStressTest(t, cfg, func(workerID, op int) error {
@@ -324,6 +344,7 @@ func TestLotteryRepository_SettleTakarakujiRound_ConcurrencyStress_Database(t *t
 		if err == nil {
 			settledCount.Add(1)
 			winningWorker.Store(int32(workerID))
+			winningOp.Store(int32(op))
 			return nil
 		}
 		if errors.Is(err, lottery.ErrAlreadyDrawn) {
@@ -338,17 +359,21 @@ func TestLotteryRepository_SettleTakarakujiRound_ConcurrencyStress_Database(t *t
 		t.Fatalf("settledCount = %d, want 1", got)
 	}
 
+	winner := int(winningWorker.Load())
+	winnerOp := int(winningOp.Load())
 	var isDrawn bool
 	var gotDrawnAt time.Time
 	if err := db.QueryRowContext(ctx, "SELECT is_drawn, drawn_at FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn, &gotDrawnAt); err != nil {
 		t.Fatal(err)
 	}
-	wantDrawnAt := now.Add(time.Duration(winningWorker.Load()+1) * time.Second)
+	wantDrawnAt := now.Add(time.Duration(winner+1) * time.Second)
 	if !isDrawn || !gotDrawnAt.Equal(wantDrawnAt) {
 		t.Fatalf("round state = (is_drawn=%v, drawn_at=%v), want (true, %v)", isDrawn, gotDrawnAt, wantDrawnAt)
 	}
 	tickets, err := repo.ListRoundTakarakujiTickets(ctx, round.RoundID)
-	if err != nil || len(tickets) != 1 || tickets[0].WonRank == 0 || tickets[0].WonItemID == nil {
-		t.Fatalf("unexpected settled ticket: %+v, err=%v", tickets, err)
+	wantRank := (winner % 3) + 1
+	wantItemID := fmt.Sprintf("item-w%d-op%d", winner, winnerOp)
+	if err != nil || len(tickets) != 1 || tickets[0].WonRank != wantRank || tickets[0].WonItemID == nil || *tickets[0].WonItemID != wantItemID {
+		t.Fatalf("unexpected settled ticket: %+v (want rank=%d item=%s), err=%v", tickets, wantRank, wantItemID, err)
 	}
 }
