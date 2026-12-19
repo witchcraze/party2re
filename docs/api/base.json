@@ -7376,9 +7376,6 @@
                 "params": {
                   "type": "object",
                   "properties": {
-                    "target_character_id": {
-                      "type": "string"
-                    },
                     "target_character_name": {
                       "type": "string",
                       "x-source": "player"
@@ -7386,7 +7383,7 @@
                   },
                   "required": [],
                   "additionalProperties": false,
-                  "description": "Available in every scene. ID takes precedence over name. An omitted or missing target inspects the actor."
+                  "description": "Available in every scene. An omitted or missing target inspects the actor."
                 }
               }
             }

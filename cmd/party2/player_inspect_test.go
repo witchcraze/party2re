@@ -38,8 +38,11 @@ func (s *inspectSources) FindGemByID(id string) (customskill.GemDefinition, bool
 	return customskill.GemDefinition{ID: id, Name: "名前:" + id}, id != "missing"
 }
 
-func (s *inspectSources) Inspect(_ context.Context, _, targetID, _ string) (character.InspectResult, error) {
-	return character.InspectResult{CharacterID: targetID, Name: "相手"}, nil
+func (s *inspectSources) Inspect(_ context.Context, _, targetID, targetName string) (character.InspectResult, error) {
+	if targetID != "" || targetName != "相手" {
+		return character.InspectResult{}, errors.New("unexpected inspect target")
+	}
+	return character.InspectResult{CharacterID: "peer", Name: "相手"}, nil
 }
 func (s *inspectSources) GetByCharacter(context.Context, string) (guild.Guild, guild.Member, error) {
 	return s.guild, guild.Member{}, s.guildErr
@@ -63,7 +66,7 @@ func TestPlayerInspectAdapter(t *testing.T) {
 
 	s := &inspectSources{guild: guild.Guild{ID: "g1", Name: "ギルド"}, skill: &customskill.CustomSkill{Gems: [3]string{"gem-1", "", "gem-3"}},
 		state: character.PresenceState{LoginMessage: "やあ", SampledAt: now.Add(-10 * time.Minute)}, saved: now.Add(-time.Minute), location: playercontext.PublicLocation{Kind: "quest"}}
-	got, err := adapter(s).InspectPlayer(context.Background(), "hero", "peer", "")
+	got, err := adapter(s).InspectPlayer(context.Background(), "hero", "相手")
 	if err != nil || got.CharacterID != "peer" || got.GuildName != "ギルド" || len(got.Gems) != 2 || got.Gems[1] != "gem-3" ||
 		got.LoginMessage != "やあ" || !got.Online || got.LastUpdatedAt == nil || !got.LastUpdatedAt.Equal(now.Add(-time.Minute)) || got.Location == nil || got.Location.Kind != "quest" ||
 		len(got.GemNames) != 2 || got.GemNames[1] != "名前:gem-3" {
@@ -72,7 +75,7 @@ func TestPlayerInspectAdapter(t *testing.T) {
 
 	// No guild, skill, recent sample or known save are empty facts, not failures.
 	s = &inspectSources{guildErr: guild.ErrCharacterNotInGuild, state: character.PresenceState{SampledAt: now.Add(-time.Hour)}}
-	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "peer", "")
+	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "相手")
 	if err != nil || got.GuildID != "" || got.Gems == nil || len(got.Gems) != 0 || got.GemNames == nil || got.Online || got.LastUpdatedAt != nil || got.Location != nil || s.locationCalls != 0 {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -84,12 +87,12 @@ func TestPlayerInspectAdapter(t *testing.T) {
 		"activity": {guildErr: guild.ErrCharacterNotInGuild, savedErr: storage},
 		"location": {state: character.PresenceState{SampledAt: now}, locationErr: storage},
 	} {
-		if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "peer", ""); !errors.Is(err, storage) {
+		if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "相手"); !errors.Is(err, storage) {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
 	s = &inspectSources{skill: &customskill.CustomSkill{Gems: [3]string{"missing"}}}
-	if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "peer", ""); err == nil {
+	if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "相手"); err == nil {
 		t.Fatal("unresolved gem returned a partial inspection")
 	}
 }

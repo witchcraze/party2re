@@ -36,8 +36,8 @@ type playerInspectAdapter struct {
 	now  func() time.Time
 }
 
-func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, targetID, targetName string) (http.PlayerInspection, error) {
-	status, err := a.status.Inspect(ctx, actorID, targetID, targetName)
+func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, targetName string) (http.PlayerInspection, error) {
+	status, err := a.status.Inspect(ctx, actorID, "", targetName)
 	if err != nil {
 		return http.PlayerInspection{}, err
 	}

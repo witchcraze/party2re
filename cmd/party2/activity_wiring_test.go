@@ -74,7 +74,7 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 			} `json:"result"`
 		}
 		a.elapseActionWait(hero)
-		a.call(token, http.MethodPost, "/api/v1/characters/"+hero+"/actions", `{"action":"player_inspect","params":{"target_character_id":"`+peer+`"}}`, http.StatusOK, &out)
+		a.call(token, http.MethodPost, "/api/v1/characters/"+hero+"/actions", `{"action":"player_inspect","params":{"target_character_name":"`+peerName+`"}}`, http.StatusOK, &out)
 		return out.Result.LastUpdatedAt
 	}
 	if at := inspect(); at != nil {

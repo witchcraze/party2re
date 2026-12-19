@@ -14,15 +14,19 @@ import (
 
 type playerInspectFixture struct {
 	*gatewayFixture
-	actor, id, name string
-	err             error
-	location        *PlayerInspectionLocation
+	actor, name string
+	err         error
+	location    *PlayerInspectionLocation
 }
 
-func (f *playerInspectFixture) InspectPlayer(ctx context.Context, actorID, targetID, targetName string) (PlayerInspection, error) {
+func (f *playerInspectFixture) InspectPlayer(ctx context.Context, actorID, targetName string) (PlayerInspection, error) {
 	f.executions++
-	f.actor, f.id, f.name = actorID, targetID, targetName
-	return PlayerInspection{InspectResult: character.InspectResult{CharacterID: "peer", Name: "相手"}, Gems: []string{}, GemNames: []string{}, Location: f.location}, f.err
+	f.actor, f.name = actorID, targetName
+	result := character.InspectResult{CharacterID: actorID, Name: "自分", Self: true}
+	if targetName == "相手" {
+		result = character.InspectResult{CharacterID: "peer", Name: "相手"}
+	}
+	return PlayerInspection{InspectResult: result, Gems: []string{}, GemNames: []string{}, Location: f.location}, f.err
 }
 
 func TestPlayerInspectGatewayLocation(t *testing.T) {
@@ -63,10 +67,13 @@ func playerInspectRouter(t *testing.T) (*playerInspectFixture, http.Handler) {
 }
 
 func TestPlayerInspectGateway(t *testing.T) {
-	for _, tc := range []struct{ params, id, name string }{
-		{`{}`, "", ""},
-		{`{"target_character_id":"peer"}`, "peer", ""},
-		{`{"target_character_name":"相手"}`, "", "相手"},
+	for _, tc := range []struct {
+		params, name, wantID, wantName string
+		wantSelf                       bool
+	}{
+		{`{}`, "", "hero", "自分", true},
+		{`{"target_character_name":"相手"}`, "相手", "peer", "相手", false},
+		{`{"target_character_name":"いない人"}`, "いない人", "hero", "自分", true},
 	} {
 		t.Run(tc.params, func(t *testing.T) {
 			f, router := playerInspectRouter(t)
@@ -75,15 +82,16 @@ func TestPlayerInspectGateway(t *testing.T) {
 			if err := json.Unmarshal(got["result"], &result); err != nil {
 				t.Fatal(err)
 			}
-			if status != 200 || f.executions != 1 || f.actor != "hero" || f.id != tc.id || f.name != tc.name || result.Name != "相手" {
-				t.Fatalf("status=%d calls=%d actor=%q id=%q name=%q: %s", status, f.executions, f.actor, f.id, f.name, got)
+			if status != 200 || f.executions != 1 || f.actor != "hero" || f.name != tc.name ||
+				result.CharacterID != tc.wantID || result.Name != tc.wantName || result.Self != tc.wantSelf {
+				t.Fatalf("status=%d calls=%d actor=%q name=%q result=%+v: %s", status, f.executions, f.actor, f.name, result, got)
 			}
 		})
 	}
 }
 
 func TestPlayerInspectGatewayStrictParamsAndFailures(t *testing.T) {
-	for _, params := range []string{`null`, `[]`, `{"character_id":"other"}`, `{"extra":1}`, `{"target_character_id":null}`, `{"target_character_name":7}`} {
+	for _, params := range []string{`null`, `[]`, `{"character_id":"other"}`, `{"extra":1}`, `{"target_character_id":"peer"}`, `{"target_character_id":null}`, `{"target_character_name":7}`} {
 		f, router := playerInspectRouter(t)
 		status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"player_inspect","params":`+params+`}`, nil)
 		if status != 400 || f.executions != 0 {
@@ -94,7 +102,7 @@ func TestPlayerInspectGatewayStrictParamsAndFailures(t *testing.T) {
 	// A storage failure is never reported as a missing target.
 	f, router := playerInspectRouter(t)
 	f.err = errors.New("private storage failure")
-	status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"player_inspect","params":{"target_character_id":"peer"}}`, nil)
+	status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"player_inspect","params":{"target_character_name":"相手"}}`, nil)
 	if status != 500 {
 		t.Fatalf("status=%d: %s", status, got)
 	}

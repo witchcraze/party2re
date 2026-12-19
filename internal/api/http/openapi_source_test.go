@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -12,12 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
-
-// unsourcedInputs still have no source a player can use. Entries are only
-// removed, by the Issue named; a new input declares its x-source instead.
-var unsourcedInputs = map[string]int{
-	"player_inspect.target_character_id": 4111,
-}
 
 // offer is one scene observation listing a command, with the inputs it templates.
 type offer struct {
@@ -58,24 +51,13 @@ func commandOffers(spec map[string]any) map[string][]offer {
 
 func TestEveryCommandInputDeclaresItsSource(t *testing.T) {
 	spec := sourceSpec(t)
-	remaining := maps.Clone(unsourcedInputs)
 	offers := commandOffers(spec)
 	for command, params := range commandParams() {
 		for name, input := range inputsOf(params) {
-			err := checkInputSource(spec, offers[command], name, input)
-			id := command + "." + name
-			if _, listed := remaining[id]; listed {
-				if err == nil {
-					t.Errorf("%s has a source; remove its exception", id)
-				}
-				delete(remaining, id)
-			} else if err != nil {
-				t.Errorf("%s: %v", id, err)
+			if err := checkInputSource(spec, offers[command], name, input); err != nil {
+				t.Errorf("%s.%s: %v", command, name, err)
 			}
 		}
-	}
-	for id := range remaining {
-		t.Errorf("exception for an input that does not exist: %s", id)
 	}
 }
 
