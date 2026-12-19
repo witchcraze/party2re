@@ -173,6 +173,16 @@ func TestCatalogLoading_ParityWithLegacyCGI(t *testing.T) {
 		t.Fatalf("expected exactly 26 items in authentic bazaar catalog, got %d", len(catalog))
 	}
 
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range catalog {
+		if def, err := items.FindByID(it.ItemID); err != nil || def.Name != it.Name {
+			t.Errorf("bazaar %s is named %q, catalog %q (err: %v)", it.ItemID, it.Name, def.Name, err)
+		}
+	}
+
 	tier1Items := map[string]int{
 		"item-072": 2400, // 800 * 3
 		"item-081": 3600, // 1200 * 3

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -72,7 +71,7 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 				} else {
 					members[i].Card = -1
 				}
-				members[i].Action = ""
+				members[i].Action = MemberUndecided
 				members[i].UpdatedAt = now
 				if members[i].CharacterID == leaderID {
 					members[i].LastActionAt = now
@@ -91,7 +90,7 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 				room.StartingPlayerCount = participantCount
 			}
 			room.Pot = 0
-			room.WinnerCharacterID = nil
+			room.WinnerCharacterIDs = nil
 			room.UpdatedAt = now
 
 			return s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members})
@@ -212,12 +211,7 @@ func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[
 	room.CurrentBet = room.Rate
 	room.Pot = 0
 	room.StartingPlayerCount = 0
-	if len(winnerIDs) > 0 {
-		joined := strings.Join(winnerIDs, ",")
-		room.WinnerCharacterID = &joined
-	} else {
-		room.WinnerCharacterID = nil
-	}
+	room.WinnerCharacterIDs = winnerIDs
 
 	primaryWinner := ""
 	if len(winnerIDs) > 0 {
@@ -241,7 +235,7 @@ func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[
 			}
 		} else {
 			if room.GameType != GameTypeHighLow {
-				m.Action = "待機中"
+				m.Action = MemberWaiting
 			}
 			m.UpdatedAt = now
 		}

@@ -2,6 +2,7 @@ package casino_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
@@ -149,12 +150,12 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 	if finalDetail.Room.Round != 0 {
 		t.Errorf("expected round reset to 0 after showdown, got %d", finalDetail.Room.Round)
 	}
-	if finalDetail.Room.WinnerCharacterID == nil || *finalDetail.Room.WinnerCharacterID != p2 {
-		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterID)
+	if !slices.Equal(finalDetail.Room.WinnerCharacterIDs, []string{p2}) {
+		t.Errorf("expected winner P2, got %v", finalDetail.Room.WinnerCharacterIDs)
 	}
 	for _, member := range finalDetail.Members {
-		if member.Action != "待機中" {
-			t.Errorf("%s action = %q, want 待機中", member.CharacterID, member.Action)
+		if member.Action != casino.MemberWaiting {
+			t.Errorf("%s action = %q, want waiting", member.CharacterID, member.Action)
 		}
 	}
 
@@ -214,8 +215,8 @@ func TestMultiplayerIndianPoker_AllFoldWinner(t *testing.T) {
 	}
 
 	// All players except P1 folded -> P1 wins remaining pot!
-	if res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != p1 {
-		t.Errorf("expected P1 to win by fold, got %v", res.Room.WinnerCharacterID)
+	if !slices.Equal(res.Room.WinnerCharacterIDs, []string{p1}) {
+		t.Errorf("expected P1 to win by fold, got %v", res.Room.WinnerCharacterIDs)
 	}
 	p1Acc, _ := casinoRepo.GetAccount(ctx, p1)
 	// P2 paid 10 on fold into pot, P1 gets 10 pot -> P1 coins = 100 + 10 = 110!

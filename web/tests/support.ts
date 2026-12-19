@@ -128,8 +128,9 @@ export async function login(page: Page, username: string, message: string): Prom
 export type Action = Context["available_actions"][number];
 
 type Declared = { "x-source"?: unknown; "x-current"?: string; items?: { properties?: Record<string, Declared> } };
-type Command = { if: { properties: { action: { const: string } } }; then: { properties: { params?: { properties?: Record<string, Declared> } } } };
-const declared = new Map((spec.components.schemas.CharacterActionRequest.allOf as unknown as Command[]).map((c) => [c.if.properties.action.const, c.then.properties.params?.properties ?? {}]));
+type Params = { properties?: Record<string, Declared>; required?: string[]; allOf?: unknown[] };
+type Command = { if: { properties: { action: { const: string } } }; then: { properties: { params?: Params } } };
+const published = new Map((spec.components.schemas.CharacterActionRequest.allOf as unknown as Command[]).map((c) => [c.if.properties.action.const, c.then.properties.params ?? {}]));
 
 /** The input with the source and current value the published schema declares for it. */
 function withSource(property: object, source?: Declared): object {
@@ -138,14 +139,21 @@ function withSource(property: object, source?: Declared): object {
   return { ...(source?.["x-source"] !== undefined && { "x-source": source["x-source"] }), ...(source?.["x-current"] && { "x-current": source["x-current"] }), ...property, ...items };
 }
 
+/** A command offered with the whole schema published for it. */
+export function offerAll(action: string, label: string, template?: Record<string, unknown>): Action {
+  const { properties, required } = published.get(action)!;
+  return offer(action, label, properties, required, template);
+}
+
 export function offer(action: string, label: string, properties: Record<string, unknown> = {}, required: string[] = [], template?: Record<string, unknown>): Action {
+  const params = published.get(action);
   return {
     action,
     label,
     category: "navigation",
     style: "secondary",
     required_params: required,
-    params_schema: { type: "object", additionalProperties: false, properties: Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, withSource(p as object, declared.get(action)?.[name])])), required },
+    params_schema: { type: "object", additionalProperties: false, properties: Object.fromEntries(Object.entries(properties).map(([name, p]) => [name, withSource(p as object, params?.properties?.[name])])), required, ...(params?.allOf && { allOf: params.allOf }) },
     ...(template && { params_template: template }),
   };
 }

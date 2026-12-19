@@ -3,6 +3,7 @@ package casino_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
@@ -74,7 +75,7 @@ func play(t *testing.T, svc *casino.Service, roomID, id, action string) *casino.
 	return d
 }
 
-func memberAction(t *testing.T, rooms *casinotest.MemoryRoomRepository, roomID, id string) string {
+func memberAction(t *testing.T, rooms *casinotest.MemoryRoomRepository, roomID, id string) casino.MemberAction {
 	t.Helper()
 	m, err := rooms.GetMember(context.Background(), roomID, id)
 	if err != nil {
@@ -107,13 +108,13 @@ func TestIndianWaitingEntrantSitsOut(t *testing.T) {
 	if d := play(t, svc, id, "w2", "call"); d.Room.Round != 2 {
 		t.Fatalf("waiting entrant stalled the round: round=%d", d.Room.Round)
 	}
-	if got := memberAction(t, rooms, id, "w3"); got != "待機中" {
+	if got := memberAction(t, rooms, id, "w3"); got != casino.MemberWaiting {
 		t.Fatalf("next round reset the waiting entrant to %q", got)
 	}
 	play(t, svc, id, "w1", "showdown")
 	d := play(t, svc, id, "w2", "showdown")
-	if d.Room.Round != 0 || d.Room.WinnerCharacterID == nil || *d.Room.WinnerCharacterID != "w1" {
-		t.Fatalf("showdown: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterID)
+	if d.Room.Round != 0 || !slices.Equal(d.Room.WinnerCharacterIDs, []string{"w1"}) {
+		t.Fatalf("showdown: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterIDs)
 	}
 	if acc, _ := accounts.GetAccount(context.Background(), "w3"); acc.Coins != 500 {
 		t.Fatalf("waiting entrant paid: %d", acc.Coins)
@@ -132,7 +133,7 @@ func TestHighLowWaitingEntrantSitsOut(t *testing.T) {
 	if d := play(t, svc, id, "w2", "call"); d.Room.Round != 2 {
 		t.Fatalf("waiting entrant stalled the round: round=%d", d.Room.Round)
 	}
-	if got := memberAction(t, rooms, id, "w3"); got != "待機中" {
+	if got := memberAction(t, rooms, id, "w3"); got != casino.MemberWaiting {
 		t.Fatalf("next round reset the waiting entrant to %q", got)
 	}
 	play(t, svc, id, "w1", "high")
@@ -171,8 +172,8 @@ func TestDoppelWaitingEntrantSitsOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Room.Round != 0 || d.Room.StartingPlayerCount != 0 || d.Room.CurrentBet != 10 || d.Room.WinnerCharacterID == nil || *d.Room.WinnerCharacterID != "w1" {
-		t.Fatalf("waiting entrant held up the showdown: round=%d starting=%d bet=%d winner=%v", d.Room.Round, d.Room.StartingPlayerCount, d.Room.CurrentBet, d.Room.WinnerCharacterID)
+	if d.Room.Round != 0 || d.Room.StartingPlayerCount != 0 || d.Room.CurrentBet != 10 || !slices.Equal(d.Room.WinnerCharacterIDs, []string{"w1"}) {
+		t.Fatalf("waiting entrant held up the showdown: round=%d starting=%d bet=%d winner=%v", d.Room.Round, d.Room.StartingPlayerCount, d.Room.CurrentBet, d.Room.WinnerCharacterIDs)
 	}
 	if acc, _ := accounts.GetAccount(ctx, "w3"); acc.Coins != 500 {
 		t.Fatalf("waiting entrant paid: %d", acc.Coins)
@@ -246,8 +247,8 @@ func TestHighLowLoneCallerContinues(t *testing.T) {
 		t.Fatalf("lone caller's round was settled: round=%d", d.Room.Round)
 	}
 	d := play(t, svc, id, "w1", "high")
-	if d.Room.Round != 0 || d.Room.WinnerCharacterID == nil || *d.Room.WinnerCharacterID != "w1" {
-		t.Fatalf("high did not win: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterID)
+	if d.Room.Round != 0 || !slices.Equal(d.Room.WinnerCharacterIDs, []string{"w1"}) {
+		t.Fatalf("high did not win: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterIDs)
 	}
 	// 500 - 10 - 20 + pot (10 + 10 + 20)
 	if acc, _ := accounts.GetAccount(context.Background(), "w1"); acc.Coins != 510 {
@@ -258,7 +259,19 @@ func TestHighLowLoneCallerContinues(t *testing.T) {
 	// declaration, which voids the pot (お流れ, casino_highlow.cgi:207-210).
 	svc, _, _, id = startedRoom(t, casino.GameTypeHighLow, map[string]int64{"w1": 10}, false)
 	play(t, svc, id, "w2", "fold")
-	if d := play(t, svc, id, "w1", "call"); d.Room.Round != 0 || d.Room.WinnerCharacterID != nil {
-		t.Fatalf("undeclared pot was awarded: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterID)
+	if d := play(t, svc, id, "w1", "call"); d.Room.Round != 0 || d.Room.WinnerCharacterIDs != nil {
+		t.Fatalf("undeclared pot was awarded: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterIDs)
+	}
+}
+
+func TestInvalidActionIsRejectedBeforeMemberState(t *testing.T) {
+	t.Parallel()
+	for game, want := range map[casino.GameType]error{casino.GameTypeIndian: casino.ErrInvalidAction, casino.GameTypeHighLow: casino.ErrInvalidHighLowAction, casino.GameTypeDoppel: casino.ErrInvalidDoppelMark} {
+		svc, _, _, roomID := waitingRoom(t, game, nil)
+		for _, action := range []string{"bogus", "つづける", ""} {
+			if _, err := svc.PlayRoomAction(t.Context(), roomID, "w3", action); !errors.Is(err, want) {
+				t.Errorf("%s %q from a waiting entrant: want %v, got %v", game, action, want, err)
+			}
+		}
 	}
 }

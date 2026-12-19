@@ -77,7 +77,7 @@ func TestRoomViewControls(t *testing.T) {
 	}
 
 	// A mid-game entrant sits out every game and adds no Doppel mark; departures keep StartingPlayerCount fixed.
-	v.Members = append(v.Members, MemberObservation{CharacterID: "late", Action: "待機中"})
+	v.Members = append(v.Members, MemberObservation{CharacterID: "late", Action: MemberWaiting})
 	v.Room.ParticipantCount, v.Room.CurrentBet, v.Room.StartingPlayerCount = 3, 10, 2
 	for _, game := range []GameType{GameTypeIndian, GameTypeHighLow, GameTypeDoppel} {
 		v.Room.GameType = game
@@ -103,6 +103,31 @@ func TestSlotBetRates(t *testing.T) {
 		}
 		if got := SlotBetRates(job); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: %v", job, got)
+		}
+	}
+}
+
+func TestRoomActionsAcceptOnlyOfferedValues(t *testing.T) {
+	t.Parallel()
+	for _, alias := range []string{"つづける", "tsuzukeru", "ハイ", "0", "waiting", "hidden", ""} {
+		if Action(alias).Valid() || HighLowAction(alias).Valid(MaxPartyCount) {
+			t.Errorf("%q is a card action", alias)
+		}
+		if _, err := ParseDoppelMark(alias); err == nil {
+			t.Errorf("%q is a Doppel mark", alias)
+		}
+	}
+	for game, actions := range map[GameType][]string{GameTypeIndian: {"call", "showdown", "fold"}, GameTypeHighLow: {"call", "high", "low", "fold"}, GameTypeDoppel: {"★", "●", "◆", "♪"}} {
+		v := RoomView{Room: RoomObservation{RoomSummary: RoomSummary{GameType: game, Status: RoomStatusInProgress, ParticipantCount: 3}, Round: 1, CurrentBet: 10, MaxBet: 50, StartingPlayerCount: 3}, Members: []MemberObservation{{CharacterID: "hero"}}}
+		c, err := v.Controls("hero", 1000)
+		if err != nil || !reflect.DeepEqual(c.Actions, actions) {
+			t.Fatalf("%s offers %v: %v", game, c.Actions, err)
+		}
+		for _, a := range c.Actions {
+			_, markErr := ParseDoppelMark(a)
+			if ok := map[GameType]bool{GameTypeIndian: Action(a).Valid(), GameTypeHighLow: HighLowAction(a).Valid(3), GameTypeDoppel: markErr == nil}[game]; !ok {
+				t.Errorf("%s rejects its offered %q", game, a)
+			}
 		}
 	}
 }

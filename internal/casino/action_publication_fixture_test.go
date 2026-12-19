@@ -315,7 +315,7 @@ func (f *publicationFixture) assertPendingOpponent(t *testing.T, ctx context.Con
 		t.Fatal(err)
 	}
 	s := f.state(t, ctx)
-	if s.coins != [2]int64{500, 490} || s.wins != [2]int{} || s.room.Pot != 10 || s.room.Round != 1 || s.room.WinnerCharacterID != nil {
+	if s.coins != [2]int64{500, 490} || s.wins != [2]int{} || s.room.Pot != 10 || s.room.Round != 1 || s.room.WinnerCharacterIDs != nil {
 		t.Fatalf("opponent settled against an unpaid action: %+v", s)
 	}
 	for _, m := range s.members {

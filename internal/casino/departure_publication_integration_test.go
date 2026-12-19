@@ -586,7 +586,7 @@ func TestDepartureRecovery_SettlingDeparture(t *testing.T) {
 			after := f.state(t, ctx)
 			if after.coins != [2]int64{500, 500} || after.wins != [2]int{1, 0} || after.room.Round != 0 ||
 				after.room.Status != casino.RoomStatusWaiting || after.room.Pot != 0 ||
-				after.room.WinnerCharacterID == nil || *after.room.WinnerCharacterID != f.actors[0] ||
+				!slices.Equal(after.room.WinnerCharacterIDs, []string{f.actors[0]}) ||
 				len(after.members) != 1 || after.members[0].CharacterID != f.actors[0] {
 				t.Fatalf("settled departure recovery mismatch: %+v", after)
 			}

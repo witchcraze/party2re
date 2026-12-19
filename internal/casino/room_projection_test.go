@@ -77,7 +77,7 @@ func TestRoomProjections(t *testing.T) {
 						if !hidden && m.Card != map[string]int{"self": 3, "other": 4}[m.CharacterID] {
 							t.Errorf("visible card missing: %+v", m)
 						}
-						if hidden && game != casino.GameTypeIndian && m.Action != "？？？" {
+						if hidden && game != casino.GameTypeIndian && m.Action != casino.MemberHidden {
 							t.Errorf("hidden action leaked: %+v", m)
 						}
 					}
@@ -144,22 +144,28 @@ func TestGameVisibilityExceptions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for _, tc := range []struct {
-		game           casino.GameType
-		viewer, action string
-		card           int
-		wantAction     string
+		game        casino.GameType
+		viewer      string
+		action      casino.MemberAction
+		stored      int
+		card        int
+		wantAction  casino.MemberAction
+		wantDisplay string
 	}{
-		{casino.GameTypeIndian, "self", "fold", 3, "fold"},
-		{casino.GameTypeIndian, "self", "おりる", 3, "おりる"},
-		{casino.GameTypeIndian, "self", "待機中", 3, "待機中"},
-		{casino.GameTypeHighLow, "other", "待機中", 3, "待機中"},
-		{casino.GameTypeHighLow, "other", "call", -1, "call"},
-		{casino.GameTypeHighLow, "other", "fold", -1, "？？？"},
-		{casino.GameTypeDoppel, "other", "待機中", -1, "待機中"},
+		{casino.GameTypeIndian, "self", "fold", 3, 3, "fold", "４"},
+		{casino.GameTypeIndian, "self", casino.MemberWaiting, 3, 3, casino.MemberWaiting, "４"},
+		{casino.GameTypeHighLow, "other", casino.MemberWaiting, 3, 3, casino.MemberWaiting, "４"},
+		{casino.GameTypeHighLow, "other", "call", 3, -1, "call", "？"},
+		{casino.GameTypeHighLow, "other", "fold", 3, -1, casino.MemberHidden, "？"},
+		{casino.GameTypeDoppel, "self", "♪", 3, 3, "♪", "♪"},
+		{casino.GameTypeDoppel, "other", "♪", 3, -1, casino.MemberHidden, "？"},
+		// No mark exists yet, so none is shown as hidden (casino_doppel.cgi member_html).
+		{casino.GameTypeDoppel, "other", casino.MemberUndecided, -1, -1, casino.MemberUndecided, ""},
+		{casino.GameTypeDoppel, "other", casino.MemberWaiting, -1, -1, casino.MemberWaiting, ""},
 	} {
-		t.Run(string(tc.game)+"/"+tc.action, func(t *testing.T) {
+		t.Run(string(tc.game)+"/"+tc.viewer+"/"+string(tc.action), func(t *testing.T) {
 			repo := casinotest.NewMemoryRoomRepository()
-			if err := repo.CreateRoom(ctx, casino.Room{ID: "room", GameType: tc.game, Round: 1}, casino.RoomMember{RoomID: "room", CharacterID: "self", Card: 3, Action: tc.action}); err != nil {
+			if err := repo.CreateRoom(ctx, casino.Room{ID: "room", GameType: tc.game, Round: 1}, casino.RoomMember{RoomID: "room", CharacterID: "self", Card: tc.stored, Action: tc.action}); err != nil {
 				t.Fatal(err)
 			}
 			if err := repo.AddMember(ctx, casino.RoomMember{RoomID: "room", CharacterID: "other", Card: -1}); err != nil {
@@ -174,7 +180,7 @@ func TestGameVisibilityExceptions(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range detail.Members {
-				if m.CharacterID == "self" && (m.Card != tc.card || m.Action != tc.wantAction) {
+				if m.CharacterID == "self" && (m.Card != tc.card || m.Action != tc.wantAction || m.CardDisplay != tc.wantDisplay) {
 					t.Fatalf("incorrect visibility: %+v", m)
 				}
 			}

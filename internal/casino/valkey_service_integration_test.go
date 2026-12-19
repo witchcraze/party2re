@@ -282,7 +282,7 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 		t.Fatalf("unexpected Leader showdown error: %v", err)
 	}
 
-	if showdown.Room.WinnerCharacterID == nil {
+	if showdown.Room.WinnerCharacterIDs == nil {
 		t.Errorf("expected showdown winner to be determined")
 	}
 

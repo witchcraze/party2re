@@ -144,7 +144,8 @@ test.describe("Listed choices", () => {
   test("a narrowed list keeps the rows the server accepts, labelled by its scene", async ({ page }) => {
     const kick = offer("casino_room_action", "行動", { room_id: { type: "string", const: "r-1" }, action: text }, ["room_id", "action"], { room_id: "r-1" });
     const bet = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
-    await play(page, at("casino", { casino: { controls: { actions: ["call", "fold"] } }, menu: { slot_bet_rates: [1, 10, 100] } }, kick, bet));
+    // Another facility's view, so the generic controls draw both commands.
+    await play(page, at("medal", { casino: { controls: { actions: ["call", "fold"] } }, menu: { slot_bet_rates: [1, 10, 100] } }, kick, bet));
     await expect(page.locator("#actions button")).toHaveText(["Continue", "Fold", "1", "10"]);
   });
 

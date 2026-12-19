@@ -3,44 +3,11 @@ package casino_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
 )
-
-func TestParseHighLowAction(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		input   string
-		want    casino.HighLowAction
-		wantErr bool
-	}{
-		{"call", casino.HighLowActionCall, false},
-		{"tsuzukeru", casino.HighLowActionCall, false},
-		{"つづける", casino.HighLowActionCall, false},
-		{"high", casino.HighLowActionHigh, false},
-		{"ハイ", casino.HighLowActionHigh, false},
-		{"low", casino.HighLowActionLow, false},
-		{"ロウ", casino.HighLowActionLow, false},
-		{"fold", casino.HighLowActionFold, false},
-		{"oriru", casino.HighLowActionFold, false},
-		{"おりる", casino.HighLowActionFold, false},
-		{"invalid", "", true},
-		{"", "", true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got, err := casino.ParseHighLowAction(tt.input)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("ParseHighLowAction(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("ParseHighLowAction(%q) = %v, want %v", tt.input, got, tt.want)
-			}
-		})
-	}
-}
 
 func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	t.Parallel()
@@ -154,14 +121,14 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	}
 
 	// Action masking: P1 calls High, P2 calls Low.
-	// When P2 views room, P1's action should be masked as "？？？" (not revealing High)
+	// When P2 views room, P1's action should be hidden (not revealing High)
 	if _, err := svc.PlayHighLowAction(ctx, roomID, p1, casino.HighLowActionHigh); err != nil {
 		t.Fatalf("P1 High error: %v", err)
 	}
 	p2View, _ := casino.RoomSnapshotForTest(svc, ctx, roomID, p2)
 	for _, m := range p2View.Members {
-		if m.CharacterID == p1 && m.Action != "？？？" {
-			t.Errorf("P2 should see P1's action masked as '？？？', got %s", m.Action)
+		if m.CharacterID == p1 && m.Action != casino.MemberHidden {
+			t.Errorf("P2 should see P1's action hidden, got %s", m.Action)
 		}
 	}
 
@@ -182,8 +149,8 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	if finalDetail.Room.Round != 0 {
 		t.Errorf("expected round reset to 0, got %d", finalDetail.Room.Round)
 	}
-	if finalDetail.Room.WinnerCharacterID == nil || *finalDetail.Room.WinnerCharacterID != p1+","+p2 {
-		t.Errorf("expected split winners %s,%s, got %v", p1, p2, finalDetail.Room.WinnerCharacterID)
+	if !slices.Equal(finalDetail.Room.WinnerCharacterIDs, []string{p1, p2}) {
+		t.Errorf("expected split winners %s,%s, got %v", p1, p2, finalDetail.Room.WinnerCharacterIDs)
 	}
 
 	p1Acc, _ := casinoRepo.GetAccount(ctx, p1)
@@ -208,7 +175,7 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	}
 	wantActions := map[string]casino.HighLowAction{p1: casino.HighLowActionHigh, p2: casino.HighLowActionLow, p3: casino.HighLowActionCall}
 	for _, member := range view.Members {
-		if want := string(wantActions[member.CharacterID]); member.Action != want {
+		if want := casino.MemberAction(wantActions[member.CharacterID]); member.Action != want {
 			t.Errorf("%s action = %q, want %q", member.CharacterID, member.Action, want)
 		}
 	}
@@ -299,8 +266,8 @@ func TestMultiplayerHighLow_SingleWinner_And_AllFold(t *testing.T) {
 		t.Fatalf("P2 action failed: %v", err)
 	}
 
-	if res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != p1 {
-		t.Errorf("expected P1 winner, got %v", res.Room.WinnerCharacterID)
+	if !slices.Equal(res.Room.WinnerCharacterIDs, []string{p1}) {
+		t.Errorf("expected P1 winner, got %v", res.Room.WinnerCharacterIDs)
 	}
 
 	p1Acc, _ := casinoRepo.GetAccount(ctx, p1)
@@ -315,7 +282,7 @@ func TestMultiplayerHighLow_SingleWinner_And_AllFold(t *testing.T) {
 	if err != nil {
 		t.Fatalf("P2 fold failed: %v", err)
 	}
-	if resFold.Room.WinnerCharacterID != nil {
-		t.Errorf("expected nil winner on all fold, got %v", *resFold.Room.WinnerCharacterID)
+	if resFold.Room.WinnerCharacterIDs != nil {
+		t.Errorf("expected nil winner on all fold, got %v", resFold.Room.WinnerCharacterIDs)
 	}
 }

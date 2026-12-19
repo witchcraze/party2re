@@ -3,6 +3,7 @@ package casino_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
@@ -89,7 +90,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.Status != casino.RoomStatusWaiting || room.WinnerCharacterID == nil || *room.WinnerCharacterID != "p1" {
+		if room.Round != 0 || room.Status != casino.RoomStatusWaiting || !slices.Equal(room.WinnerCharacterIDs, []string{"p1"}) {
 			t.Fatalf("expected p1 showdown win, got %+v", room)
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
@@ -107,7 +108,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.WinnerCharacterID == nil || *room.WinnerCharacterID != "p1" {
+		if room.Round != 0 || !slices.Equal(room.WinnerCharacterIDs, []string{"p1"}) {
 			t.Fatalf("expected p1 fold-out win, got %+v", room)
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
@@ -143,7 +144,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.WinnerCharacterID != nil || room.Pot != 0 {
+		if room.Round != 0 || room.WinnerCharacterIDs != nil || room.Pot != 0 {
 			t.Fatalf("expected voided showdown, got %+v", room)
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
@@ -161,7 +162,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.WinnerCharacterID == nil || *room.WinnerCharacterID != "p1" {
+		if room.Round != 0 || !slices.Equal(room.WinnerCharacterIDs, []string{"p1"}) {
 			t.Fatalf("expected high-only winner p1 on 2 remaining players, got %+v", room)
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
@@ -208,7 +209,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Room.Round != 0 || res.Room.StartingPlayerCount != 0 || res.Room.CurrentBet != 10 || res.Room.WinnerCharacterID == nil || *res.Room.WinnerCharacterID != "p2" {
+		if res.Room.Round != 0 || res.Room.StartingPlayerCount != 0 || res.Room.CurrentBet != 10 || !slices.Equal(res.Room.WinnerCharacterIDs, []string{"p2"}) {
 			t.Fatalf("expected p2 child win with reset StartingPlayerCount, got %+v", res.Room)
 		}
 		acc2, _ := casinoRepo.GetAccount(ctx, "p2")
@@ -231,7 +232,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.LeaderCharacterID != "p2" || room.WinnerCharacterID == nil || *room.WinnerCharacterID != "p2" {
+		if room.Round != 0 || room.LeaderCharacterID != "p2" || !slices.Equal(room.WinnerCharacterIDs, []string{"p2"}) {
 			t.Fatalf("expected p2 child win and leadership, got %+v", room)
 		}
 		acc2, _ := casinoRepo.GetAccount(ctx, "p2")
@@ -253,7 +254,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
-		if room.Round != 0 || room.WinnerCharacterID == nil || *room.WinnerCharacterID != "p1" || room.LeaderCharacterID == "p1" {
+		if room.Round != 0 || !slices.Equal(room.WinnerCharacterIDs, []string{"p1"}) || room.LeaderCharacterID == "p1" {
 			t.Fatalf("expected parent p1 win and leader handover, got %+v", room)
 		}
 		acc1, _ := casinoRepo.GetAccount(ctx, "p1")
