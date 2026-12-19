@@ -237,4 +237,40 @@ test.describe("Guilds, contest and stores", () => {
     await page.locator("#play-reload").click();
     await expect(page.locator("#actions button")).toHaveText(["こんぼう 求：せいすい No.2"]);
   });
+
+  test("the Japanese view translates Home, character and guild refusals", async ({ page }) => {
+    const leave = offer("guild_leave", "だったい", {}, []);
+    const there = scene("facility", "guild", room, leave);
+    const cases: [number, string, string, string][] = [
+      [404, "CHARACTER_NOT_FOUND", "Character not found.", "キャラクターが見つかりません。"],
+      [400, "CUSTOM_SKILL_TOO_MANY_SLOTS", "The gems need more than 3 slots.", "選んだ宝石の合計枠数が3枠を超えています。"],
+      [409, "EXILE_JOB_LEVEL_TOO_LOW", "At least 50 job changes are required.", "転職回数が50回以上ないと行えません。"],
+      [409, "EXILE_WITHDRAWAL_LOCKED", "Petitions cannot be withdrawn shortly after a vote.", "投票から間もないため、今は追放申請を取り消せません。"],
+      [404, "EXILE_TARGET_NOT_FOUND", "Target character does not exist.", "対象のキャラクターが見つかりません。"],
+      [409, "FARM_WRONG_LOCATION", "That monster is not where this command takes it from.", "そのモンスターは今の操作の対象場所にいません。"],
+      [403, "GUILD_FORBIDDEN", "Only the guild master may do this, and never to the master.", "この操作はギルドマスターのみ行えます。また、ギルドマスター自身は対象にできません。"],
+      [400, "GUILD_INVALID_INPUT", "guild name must be between 1 and 16 characters", "ギルドの入力内容が正しくありません。"],
+      [409, "HOME_STILL_SLEEPING", "Sleep duration has not elapsed; recovery is not ready.", "まだ睡眠時間が終わっていないため、目覚められません。"],
+      [409, "HOME_TOWN_FULL", "This town has reached its house limit.", "この町は家の数が上限に達しているため、これ以上建てられません。"],
+      [403, "IMAGE_LOCKED", "This image setting is not unlocked yet.", "このイメージ設定はまだ解放されていません。"],
+      [409, "JOB_REQUIRED_ARMOR", "The required armor is not equipped.", "必要な防具を装備していません。"],
+      [400, "NAMING_INVALID_GENDER", "Choose m or f.", "性別は男か女を選んでください。"],
+      [400, "PLANTATION_INVALID_SEED", "Choose one of the observed seeds.", "表示されている種から選んでください。"],
+      [400, "PROFILE_FIELD_TOO_LONG", "Each profile field takes up to 160 characters.", "プロフィールの各項目は160文字以内で入力してください。"],
+      // Codes whose server messages are already Japanese keep those messages untouched.
+      [400, "HOME_INVALID_COLOR", "#から始まる(16進数の)カラーコードを記入してください", "#から始まる(16進数の)カラーコードを記入してください"],
+      [409, "HOME_NO_RESIDENTS", "教える相手がいません", "教える相手がいません"],
+      [409, "FARM_HOME_FULL", "これ以上、モンスターを家に連れて行くことはできません", "これ以上、モンスターを家に連れて行くことはできません"],
+      [400, "NAMING_INVALID_NAME", "プレイヤー名は８文字以内で、不正な文字や空白を含めることはできません", "プレイヤー名は８文字以内で、不正な文字や空白を含めることはできません"],
+      [409, "PLANTATION_INSUFFICIENT_GOLD", "お金が足りないよ！", "お金が足りないよ！"],
+    ];
+    await play(page, there, {
+      [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
+    });
+    await page.getByRole("button", { name: "日本語" }).click();
+    for (const [, , , expected] of cases) {
+      await page.getByRole("button", { name: "だったい" }).click();
+      await expect(page.locator("#play-status")).toHaveText(expected);
+    }
+  });
 });
