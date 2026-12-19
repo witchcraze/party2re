@@ -92,12 +92,22 @@ type matchFixture struct {
 // guild with its own color; member 0 creates the room.
 func newMatchFixture(t *testing.T, targetWins int, teams ...int) *matchFixture {
 	t.Helper()
-	return newRoomFixture(t, gvg.CreateRoomRequest{TargetWins: targetWins}, teams...)
+	return newRoomFixtureWithOptions(t, gvg.CreateRoomRequest{TargetWins: targetWins}, nil, teams...)
+}
+
+func newMatchFixtureWithOptions(t *testing.T, targetWins int, lobbyOpts []gvg.Option, teams ...int) *matchFixture {
+	t.Helper()
+	return newRoomFixtureWithOptions(t, gvg.CreateRoomRequest{TargetWins: targetWins}, lobbyOpts, teams...)
 }
 
 // newRoomFixture is newMatchFixture with req's other creation inputs, such as
 // 見学可 and 合言葉; members join with req.Password.
 func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matchFixture {
+	t.Helper()
+	return newRoomFixtureWithOptions(t, req, nil, teams...)
+}
+
+func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpts []gvg.Option, teams ...int) *matchFixture {
 	t.Helper()
 	ctx := context.Background()
 	f := &matchFixture{db: database.OpenTestDB(t), clock: &runClock{}, rooms: gvg.NewMemoryRoomRepository()}
@@ -147,8 +157,10 @@ func newRoomFixture(t *testing.T, req gvg.CreateRoomRequest, teams ...int) *matc
 		t.Fatal(err)
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
-	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars,
-		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter)); err != nil {
+	opts := append([]gvg.Option{
+		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter),
+	}, lobbyOpts...)
+	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars, opts...); err != nil {
 		t.Fatal(err)
 	}
 	var created []corecharacter.Character
@@ -718,9 +730,8 @@ func TestRunLobbyExitAfterTheRoomEmptiedStaysDeleted(t *testing.T) {
 func TestRunKickAndFirstKaishiApplyOnce(t *testing.T) {
 	ctx := context.Background()
 	t.Run("kick then かいし", func(t *testing.T) {
-		f := newMatchFixture(t, 1, 0, 1, 1)
 		waits := recordedWaits{}
-		f.lobby.SetActionWait(waits)
+		f := newMatchFixtureWithOptions(t, 1, []gvg.Option{gvg.WithActionWait(waits)}, 0, 1, 1)
 		target := f.actors[2].ID
 		if _, err := f.lobby.KickMember(ctx, f.roomID, f.actors[0].ID, target); err != nil {
 			t.Fatal(err)
@@ -742,9 +753,8 @@ func TestRunKickAndFirstKaishiApplyOnce(t *testing.T) {
 		}
 	})
 	t.Run("かいし racing a kick", func(t *testing.T) {
-		f := newMatchFixture(t, 1, 0, 1, 1)
 		waits := recordedWaits{}
-		f.lobby.SetActionWait(waits)
+		f := newMatchFixtureWithOptions(t, 1, []gvg.Option{gvg.WithActionWait(waits)}, 0, 1, 1)
 		a := f.actors[0]
 		var entry runhost.Receipt
 		var startErr error

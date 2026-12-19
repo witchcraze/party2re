@@ -22,9 +22,8 @@ func (w recordedWaits) ImposeActionWaitUntil(_ context.Context, id string, until
 
 func TestKickMember(t *testing.T) {
 	ctx := context.Background()
-	svc, rooms, chars, roomID := setupTwoGuildRoom(t)
 	waits := recordedWaits{}
-	svc.SetActionWait(waits)
+	svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithActionWait(waits))
 	before, err := rooms.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)

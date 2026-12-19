@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/ratelimit"
 	"github.com/witchcraze/party2re/internal/scheduling"
@@ -83,6 +84,7 @@ type socServices struct {
 	timer        timer.Service
 	placeLog     *placelog.Log
 	placeMembers *placelog.Members
+	actionWait   playercontext.ActionWaitImposer
 	exile        *exile.Service
 	exileRepo    *database.ExileRepository
 }

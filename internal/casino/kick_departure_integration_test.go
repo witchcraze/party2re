@@ -30,11 +30,10 @@ func (a *kickWaitAdapter) ImposeActionWaitUntil(ctx context.Context, characterID
 
 func kickService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casino.DepartureRepository, wait casino.ActionWaitWriter) *casino.Service {
 	t.Helper()
-	svc := departureService(t, db, client, evidence)
 	if wait != nil {
-		svc.SetActionWait(wait)
+		return departureService(t, db, client, evidence, casino.WithActionWait(wait))
 	}
-	return svc
+	return departureService(t, db, client, evidence)
 }
 
 func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {

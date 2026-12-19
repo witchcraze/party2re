@@ -16,9 +16,11 @@ type ActionWaitWriter interface {
 	ImposeActionWaitUntil(ctx context.Context, characterID string, until time.Time) error
 }
 
-// SetActionWait configures the kick wait writer after service construction.
-func (s *Service) SetActionWait(writer ActionWaitWriter) {
-	s.actionWait = writer
+// WithActionWait configures the kick wait writer.
+func WithActionWait(writer ActionWaitWriter) Option {
+	return func(s *Service) {
+		s.actionWait = writer
+	}
 }
 
 // WithOnceQuota configures the shared once-dungeon quota.

@@ -98,14 +98,29 @@ func (c ActionWaitClaim) Release(ctx context.Context) error {
 	return nil
 }
 
+// ActionWaitImposer extends a character's action wait until an absolute
+// deadline when action waits are enabled; the zero value imposes nothing.
+type ActionWaitImposer struct {
+	writer ActionWaitWriter
+}
+
+// NewActionWaitImposer returns an imposer enabled only when writer is non-nil
+// and duration is positive.
+func NewActionWaitImposer(writer ActionWaitWriter, duration time.Duration) ActionWaitImposer {
+	if writer == nil || duration <= 0 {
+		return ActionWaitImposer{}
+	}
+	return ActionWaitImposer{writer: writer}
+}
+
 // ImposeActionWaitUntil extends charID's wait at least until the given deadline
 // and supersedes any in-flight claim token, preserving any longer active wait
 // and avoiding reviving expired deadlines; a disabled wait imposes nothing.
-func (s *Service) ImposeActionWaitUntil(ctx context.Context, charID string, until time.Time) error {
-	if s.waitWriter == nil {
+func (w ActionWaitImposer) ImposeActionWaitUntil(ctx context.Context, charID string, until time.Time) error {
+	if w.writer == nil {
 		return nil
 	}
-	if err := s.waitWriter.ImposeLockUntil(ctx, timer.CategoryActionWait, charID, until); err != nil {
+	if err := w.writer.ImposeLockUntil(ctx, timer.CategoryActionWait, charID, until); err != nil {
 		return fmt.Errorf("impose action wait: %w", err)
 	}
 	return nil

@@ -218,8 +218,10 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 			"other": {ID: "other", PlayerID: "p-other", Name: "Other", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 		},
 	}
+	waits := timertest.NewMemoryService()
 	repo := newMemoryPartyRepo()
-	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
+	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
+		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,8 +232,6 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	if _, err := partySvc.JoinParty(ctx, detail.Party.ID, "ally", ""); err != nil {
 		t.Fatal(err)
 	}
-
-	waits := timertest.NewMemoryService()
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	pc := playercontext.NewService(f, f, waits,
 		playercontext.WithActionWait(waits, playercontext.DefaultActionWait),
@@ -261,7 +261,6 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 			return []playercontext.Activity{{Kind: "party", ID: p.ID, Phase: p.Status, Role: "leader", Actions: actions}}, nil
 		}),
 	)
-	partySvc.SetActionWait(pc)
 	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithParty(partySvc), WithQuestStages(partyTestStageCatalog{}), WithPlayerContext(pc), WithPlaceLog(placeLog))
