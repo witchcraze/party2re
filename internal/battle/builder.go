@@ -48,8 +48,8 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 	return p, err
 }
 
-// buildParticipantFromCharacter also returns the inventory it read, so callers
-// derive further facts from the same read.
+// buildParticipantFromCharacter also returns the inventory it read (after any
+// buffered consumptions), so callers derive further facts from the same read.
 func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character, consumed []corebattle.ConsumedItem) (corebattle.Participant, coreinventory.Inventory, error) {
 	charID := char.ID
 
