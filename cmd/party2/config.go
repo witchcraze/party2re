@@ -148,12 +148,16 @@ func parsePublicBaseURL(raw string) (string, error) {
 		return "", nil
 	}
 	u, err := url.Parse(raw)
+	port := 443
+	if err == nil && u.Port() != "" {
+		port, err = strconv.Atoi(u.Port())
+	}
 	// The preview URL must remain a single CSP host-source.
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		strings.HasSuffix(u.Host, ":") ||
-		strings.ContainsFunc(u.Host, func(r rune) bool { return r == '*' || r > unicode.MaxASCII }) ||
-		strings.ContainsAny(raw, "?#"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
-		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host and without empty port, credentials, query, fragment, whitespace, semicolons or commas")
+		strings.HasSuffix(u.Host, ":") || port < 1 || port > 65535 ||
+		strings.ContainsFunc(u.Host, func(r rune) bool { return r == '*' || r == '%' || r > unicode.MaxASCII }) ||
+		strings.ContainsAny(raw, "?#'"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host, no IPv6 zone and a port of 1-65535 if any, and without credentials, query, fragment, whitespace, quotes, semicolons or commas")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }
