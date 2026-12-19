@@ -102,7 +102,24 @@ func (h *Handler) handleGetJobPopularityRanking(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, page)
+	writeJSON(w, http.StatusOK, h.namedJobPopularity(page))
+}
+
+type jobPopularityEntry struct {
+	ranking.JobPopularityEntry
+	JobName string `json:"job_name"`
+}
+
+// namedJobPopularity adds the job names job_ranking.cgi prints to the published counts.
+func (h *Handler) namedJobPopularity(page ranking.RankingPage[ranking.JobPopularityEntry]) ranking.RankingPage[jobPopularityEntry] {
+	entries := make([]jobPopularityEntry, len(page.Entries))
+	for i, entry := range page.Entries {
+		entries[i] = jobPopularityEntry{JobPopularityEntry: entry, JobName: h.jobName(entry.JobID)}
+	}
+	return ranking.RankingPage[jobPopularityEntry]{
+		RankingType: page.RankingType, Entries: entries, Total: page.Total, Limit: page.Limit,
+		Offset: page.Offset, CalculatedAt: page.CalculatedAt, IsSnapshot: page.IsSnapshot,
+	}
 }
 
 func (h *Handler) handleGetHelperRanking(w http.ResponseWriter, r *http.Request) {
@@ -218,6 +235,9 @@ func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request)
 		}
 		writeError(w, http.StatusInternalServerError, err)
 		return
+	}
+	if popularity, ok := page.(ranking.RankingPage[ranking.JobPopularityEntry]); ok {
+		page = h.namedJobPopularity(popularity)
 	}
 	writeJSON(w, http.StatusOK, page)
 }

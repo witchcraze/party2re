@@ -1,0 +1,242 @@
+// The original's public side-menu pages (party2/_side_menu.cgi).
+import { expect, test, type Page } from "@playwright/test";
+import type { components } from "../src/api/schema.gen";
+import { contextKey, count, markup, play, presence, stubApi, town } from "./support";
+
+type Schemas = components["schemas"];
+type Answer = unknown | ((url: URL) => unknown);
+
+test.use({ locale: "en-US" });
+
+const at = "2026-12-18T15:00:00Z";
+const capture: Schemas["ScreenshotCapture"] = { title: "Plaza", members: [{ kind: "character", name: markup, color: "red", icon_url: "", aura_effect: 0 }], logs: [{ occurred_at: at, speaker_kind: "character", name: "a", color: "", text: markup }] };
+const board = (entries: object[], total = entries.length, offset = 0) => ({ ranking_type: "x", entries, total, limit: 20, offset, calculated_at: at, is_snapshot: true });
+const ranked = (rank: number, name: string, extra = {}) => ({ rank, character_id: `c${rank}`, character_name: name, guild_name: "", color: "#ff0000", icon: "job/1_m.gif", score: 10, ...extra });
+const round = { round: 7, status: "active", start_time: at, end_time: at, created_at: at, updated_at: at };
+const failure = (status: number) => ({ status });
+
+/** Answers the public reads by path; an unlisted one fails, and the queries asked are returned. */
+async function serve(page: Page, answers: Record<string, Answer>): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route(
+    (url) => /^\/(news|contest|guilds|challenges|rankings|legends|characters)(\/|$)/.test(url.pathname),
+    (route) => {
+      const url = new URL(route.request().url());
+      asked.push(url.pathname + url.search);
+      const answer = answers[url.pathname];
+      const json = typeof answer === "function" ? (answer as (url: URL) => unknown)(url) : answer;
+      const status = (json as { status?: unknown } | undefined)?.status;
+      return typeof status === "number" ? route.fulfill({ status, json: { error: markup } }) : route.fulfill({ status: json === undefined ? 599 : 200, json: json === undefined ? {} : json });
+    },
+  );
+  return asked;
+}
+
+async function openPage(page: Page, name: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Public pages" }).getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+}
+
+const challengeTiers = [{ id: "0", name: "First" }, { id: "1", name: "Second" }];
+const record = {
+  tier_id: "1",
+  highest_round: 12,
+  party_name: markup,
+  party_color: "#00ff00",
+  cleared_at: at,
+  members: [{ character_id: "c", character_name: markup, icon: "", job_id: "job-01", old_job_id: "job-99", old_job_name: "旧職", hp: 1, mp: 2, attack: 3, defense: 4, agility: 5 }],
+};
+
+// Each page with player text, what must be visible, and its empty answer.
+const pages: { menu: string; tab?: string; answers: Record<string, Answer>; shows: string[]; empty: Record<string, Answer>; none: string }[] = [
+  {
+    menu: "News",
+    answers: { "/news": { items: [{ id: "1", category: "c", title: markup, content: "first\nsecond", author: "System", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } },
+    shows: [markup, "first\nsecond"],
+    empty: { "/news": { items: [], total: 0, limit: 20, offset: 0 } },
+    none: "None yet.",
+  },
+  {
+    menu: "Photo contest",
+    answers: { "/contest/venue": { active_round: round, preparing_round: null, active_entries: [{ id: "e", title: markup, capture }], entry_count: 5, min_entries: 5, is_postponed: false } },
+    shows: ["Photo contest no. 7", `Entry no. 1: ${markup}`],
+    empty: { "/contest/venue": { active_round: round, preparing_round: null, active_entries: null, entry_count: 2, min_entries: 5, is_postponed: true } },
+    none: "Postponed until there are enough entries",
+  },
+  {
+    menu: "Photo contest",
+    tab: "Last contest",
+    answers: {
+      "/contest/past": {
+        round,
+        entries: [{ id: "e", round: 7, photo_id: "p", title: markup, capture, character_id: "c", character_name: "Aki", guild_name: "Knights", votes: 9, ranking: 1, comments: [markup], created_at: at, updated_at: at }],
+      },
+    },
+    shows: ["Results of contest no. 7", `No. 1, 9 votes: ${markup} by Aki＠Knights`],
+    empty: { "/contest/past": { round: null, entries: null } },
+    none: "None yet.",
+  },
+  {
+    menu: "Photo contest",
+    tab: "Hall of fame",
+    answers: { "/contest/legends": { items: [{ round: 6, entry_id: "e", title: markup, capture, character_id: "c", character_name: "Aki", guild_name: "", votes: 8, settled_at: at }], total: 1, limit: 20, offset: 0 } },
+    shows: [`Contest no. 6: ${markup}, 8 votes, by Aki`],
+    empty: { "/contest/legends": { items: [], total: 0, limit: 20, offset: 0 } },
+    none: "None yet.",
+  },
+  {
+    menu: "Guild power",
+    answers: { "/guilds": { generated_at: at, guilds: [{ name: markup, mark: "", color: "#00ff00", message: "Join us", points: 120, members: [{ name: "Aki", title: "Master" }, { name: "Ben", title: markup }] }] } },
+    shows: [`No. 1 ${markup}`, "2 members, 120 points Join us", `Aki＠Master, Ben＠${markup}`],
+    empty: { "/guilds": { generated_at: null, guilds: [] } },
+    none: "None yet.",
+  },
+  {
+    menu: "World records",
+    answers: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": [record] },
+    shows: ["【First】", `【Second】${markup} Lv.12`, "Warrior / 旧職"],
+    empty: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": null },
+    none: "Nothing recorded yet.",
+  },
+  {
+    menu: "Rankings",
+    tab: "Demon kings",
+    answers: { "/rankings/kill_p": board([]), "/rankings/mao_c": board([ranked(1, markup, { guild_name: "Knights", message: markup })]) },
+    shows: [`${markup}＠Knights`],
+    empty: { "/rankings/kill_p": board([]), "/rankings/mao_c": board([]) },
+    none: "Nothing recorded yet.",
+  },
+  {
+    menu: "Legendary players",
+    answers: { "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 1, entries: [{ id: 1, category: "comp_job", character_id: "c", character_name: markup, color: "#00ff00", inducted_at: at, message: "hi" }] } },
+    shows: [markup, "hi"],
+    empty: { "/legends/comp_job": { category: "comp_job", title: "", description: "", total: 0, entries: null } },
+    none: "Nothing recorded yet.",
+  },
+  {
+    menu: "Job ranking",
+    answers: { "/rankings/job-popularity": board([{ rank: 1, job_id: "job-99", job_name: "謎の職", total_count: 3, male_count: 2, female_count: 1, percentage: 100 }]) },
+    shows: ["謎の職", "67% male / 33% female"],
+    empty: { "/rankings/job-popularity": { ...board([]), limit: 0 } },
+    none: "Nothing recorded yet.",
+  },
+  {
+    menu: "Weekly ranking",
+    answers: { "/rankings/weekly-job-change": board([ranked(1, markup)]) },
+    shows: [markup],
+    empty: { "/rankings/weekly-job-change": board([]) },
+    none: "Nothing recorded yet.",
+  },
+];
+
+for (const { menu, tab, answers, shows, empty, none } of pages) {
+  const name = tab ? `${menu} (${tab})` : menu;
+  const visit = async (page: Page) => {
+    await stubApi(page, { "GET /api/v1/presence": presence(0) });
+    await page.goto("/");
+    await openPage(page, menu);
+    if (!tab) return;
+    const link = page.getByRole("navigation", { name: menu }).getByRole("link", { name: tab, exact: true });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page"); // the first tab's outcome is gone
+  };
+
+  test(`${name}: shows its entries with player text as text`, async ({ page }) => {
+    await serve(page, { "/contest/venue": pages[1]!.empty["/contest/venue"], ...answers });
+    await visit(page);
+    for (const text of shows) await expect(page.locator("#page-content")).toContainText(text, { useInnerText: false });
+    await expect(page.locator("#page-content img, #page-content script")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
+    await expect(page.locator("#page-status")).toBeEmpty();
+    await expect(page.locator("#page-next")).toBeHidden();
+  });
+
+  test(`${name}: an empty page says so and a failed read can be retried`, async ({ page }) => {
+    let broken = true;
+    const flaky = Object.fromEntries(Object.entries(empty).map(([path, body]) => [path, () => (broken ? failure(500) : body)]));
+    await serve(page, { "/contest/venue": pages[1]!.empty["/contest/venue"], ...flaky });
+    await visit(page);
+    await expect(page.locator("#page-status")).toHaveText("Could not load the page. Please reload in a moment.");
+    await expect(page.locator("#page-content")).toBeEmpty();
+    broken = false;
+    await page.locator("#page-retry").click();
+    await expect(page.locator("#page-content")).toContainText(none);
+    await expect(page.locator("#page-status")).not.toHaveClass(/error/);
+    await expect(page.locator("#page-retry")).toBeHidden();
+  });
+}
+
+test("pages through a paged route and back", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const asked = await serve(page, {
+    "/news": (url: URL) => {
+      const offset = Number(url.searchParams.get("offset"));
+      return { items: [{ id: `${offset}`, category: "c", title: `Story ${offset}`, content: `Story ${offset}`, author: "", published_at: at, created_at: at }], total: 41, limit: 20, offset };
+    },
+  });
+  await page.goto("/#news");
+  const content = page.locator("#page-content li");
+  await expect(content).toContainText("Story 0");
+  await expect(content.locator("p")).toHaveCount(0); // news whose text repeats its title is printed once
+  await expect(page.getByRole("button", { name: "Previous page" })).toBeHidden();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(content).toContainText("Story 20");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(content).toContainText("Story 40");
+  await expect(page.getByRole("button", { name: "Next page" })).toBeHidden();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(content).toContainText("Story 20");
+  expect(asked).toEqual([0, 20, 40, 20].map((offset) => `/news?limit=20&offset=${offset}`));
+});
+
+test("the online list opens a character's trajectory, and Back returns to a freshly read top page", async ({ page }) => {
+  const online = { id: "char-9", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon_url: "", aura_effect: 0, login_message: "" };
+  const calls = await stubApi(page, { "GET /api/v1/presence": { status: 200, json: { observed_at: at, online_count: 1, login_limit: 999, characters: [online] } } });
+  await serve(page, {
+    "/characters/char-9/trajectory": {
+      name: "アリス",
+      completion_rates: { weapon: 12, armor: 0, item: 100, alchemy: 3 },
+      memories: [{ kind: "birth", content: markup, name: "アリス", guild_name: "Knights", color: "#ff0000", level: 4, job_id: "job-99", job_name: "謎の職", gender: "f", sp: 6, created_at: at }],
+    },
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "アリス" }).click();
+  const content = page.locator("#page-content");
+  await expect(content).toContainText("Weapons");
+  await expect(content).toContainText("12%");
+  await expect(content.locator("li")).toContainText(`アリス＠Knights: Lv4 謎の職(6) ${markup}`);
+  await expect(content.locator("img")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator("#login-form")).toBeVisible();
+  await expect(page.locator("#page")).toBeHidden();
+  expect(count(calls, "GET /api/v1/presence")).toBe(2);
+});
+
+test("a page opens during play and returns to the same play without a new entry", async ({ page }) => {
+  const calls = await play(page, town(), { [contextKey]: { status: 200, json: town() } });
+  await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
+  const before = calls.length;
+  await openPage(page, "Guild power");
+  await expect(page.locator("#playing")).toBeHidden();
+  await page.getByRole("link", { name: "Back to play" }).click();
+  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  expect(calls.length).toBe(before);
+});
+
+test("a slow answer for a left page changes nothing", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
+  await page.route("**/news?*", async (route) => {
+    await held;
+    await route.fulfill({ status: 200, json: { items: [{ id: "1", category: "", title: "late", content: "late", author: "", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } });
+  });
+  await page.goto("/#news");
+  await openPage(page, "Guild power");
+  await expect(page.locator("#page-content")).toContainText("None yet.");
+  const late = page.waitForResponse("**/news?*");
+  release();
+  await (await late).finished();
+  await expect(page.locator("#page-content")).not.toContainText("late");
+});

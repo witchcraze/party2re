@@ -7,7 +7,7 @@ import type { SceneView } from "./index";
 
 type Schemas = components["schemas"];
 type Home<L extends string> = SceneAt<"facility" | "subject", L>;
-type Cell = string | number | undefined;
+type Cell = string | number | HTMLElement | undefined;
 
 /** The page's heading, as the original names whose record it is. */
 function heading(name: string, page: MessageKey, language: Language): HTMLElement {
@@ -31,7 +31,7 @@ export function table(caption: string, head: MessageKey[], rows: Cell[][], langu
       cells.map((value) => {
         const cell = element("td");
         if (typeof value === "number") cell.className = "number";
-        cell.append(typeof value === "string" ? playerText(value) : String(value ?? ""));
+        cell.append(typeof value === "string" ? playerText(value) : typeof value === "object" ? value : String(value ?? ""));
         return cell;
       }),
     ),

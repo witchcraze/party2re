@@ -18,7 +18,28 @@
         <button type="button" data-language="en" lang="en">English</button>
       </div>
     </header>
-    <main>
+    <nav id="menu" aria-labelledby="menu-label">
+      <span id="menu-label" class="visually-hidden" data-i18n="menu.label"></span>
+      <a id="menu-top" href="#"></a>
+      <a href="#news" data-i18n="menu.news"></a>
+      <a href="#contest" data-i18n="menu.contest"></a>
+      <a href="#guilds" data-i18n="menu.guilds"></a>
+      <a href="#challenge" data-i18n="menu.challenge"></a>
+      <a href="#rankings" data-i18n="menu.rankings"></a>
+      <a href="#legends" data-i18n="menu.legends"></a>
+      <a href="#jobs" data-i18n="menu.jobs"></a>
+      <a href="#weekly" data-i18n="menu.weekly"></a>
+    </nav>
+    <main id="page" hidden aria-labelledby="page-heading">
+      <h2 id="page-heading"></h2>
+      <nav id="page-tabs" aria-labelledby="page-heading"></nav>
+      <p id="page-status" role="status"></p>
+      <div id="page-content"></div>
+      <button type="button" id="page-retry" hidden data-i18n="account.retry"></button>
+      <button type="button" id="page-previous" hidden data-i18n="page.previous"></button>
+      <button type="button" id="page-next" hidden data-i18n="page.next"></button>
+    </main>
+    <main id="game">
       <p id="account-status" role="status"></p>
       <form id="login-form" hidden>
         <h2 data-i18n="login.heading"></h2>
@@ -110,6 +131,16 @@
           <ul id="token-list"></ul>
           <p id="token-empty" hidden data-i18n="tokens.empty"></p>
           <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
+        </section>
+        <section aria-labelledby="deletion-heading">
+          <h3 id="deletion-heading" data-i18n="deletion.heading"></h3>
+          <button type="button" id="deletion-open" data-i18n="deletion.open"></button>
+          <form id="deletion-form" hidden>
+            <p data-i18n="deletion.warning"></p>
+            <label><span data-i18n="field.password"></span><input id="deletion-password" name="password" type="password" required autocomplete="current-password"></label>
+            <button type="submit" data-i18n="deletion.submit"></button>
+            <button type="button" id="deletion-cancel" data-i18n="deletion.cancel"></button>
+          </form>
         </section>
       </section>
       <section id="online" aria-labelledby="online-heading">

@@ -116,7 +116,7 @@ network data, credentials, biography, letters, inventory, bank balance and timer
 
 Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) and four completion rates. `GET /characters/{id}/trajectory` serves both without a session.
 
-- **Decision:** an entry stores a kind, a plain-text message without HTML, and the character's name, guild, colour, level, job, gender and SP at write time. Clients style an entry by its kind.
+- **Decision:** an entry stores a kind and a plain-text message without HTML. Clients style an entry by its kind.
 - **Decision:** an entry is written in the transaction of the action it records, so a failed write fails the action. Legacy file writes had no such tie.
 - **Decision:** entries older than the newest 999 (`$max_log`) are kept but not shown.
 - **Decision:** unlike `GET /characters/{id}/profile`, the trajectory exposes past level, job and gender, as legacy does.

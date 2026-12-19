@@ -12,6 +12,7 @@ import (
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
@@ -115,6 +116,25 @@ func (m *mockHTTPRankingService) RefreshAllSnapshots(ctx context.Context) error 
 	return nil
 }
 
+// job_ranking.cgi prints each job's name.
+func checkNamedJob(t *testing.T, rr *httptest.ResponseRecorder) {
+	t.Helper()
+	var res struct {
+		Total   int `json:"total"`
+		Entries []struct {
+			JobID      string `json:"job_id"`
+			JobName    string `json:"job_name"`
+			TotalCount int    `json:"total_count"`
+		} `json:"entries"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&res); err != nil {
+		t.Fatalf("decode failed: %v", err)
+	}
+	if res.Total != 1 || len(res.Entries) != 1 || res.Entries[0].JobID != "warrior" || res.Entries[0].JobName != "戦士" || res.Entries[0].TotalCount != 10 {
+		t.Fatalf("unexpected body: %+v", res)
+	}
+}
+
 func setupRankingHandler(rankings apihttp.RankingService) *apihttp.Handler {
 	players := &stubPlayerService{}
 	chars := &stubCharacterService{
@@ -129,7 +149,9 @@ func setupRankingHandler(rankings apihttp.RankingService) *apihttp.Handler {
 		apihttp.WithAdminAPIKey("test-admin-key"),
 	}
 	if rankings != nil {
-		opts = append(opts, apihttp.WithRanking(rankings))
+		opts = append(opts, apihttp.WithRanking(rankings), apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition {
+			return []corejob.Definition{{ID: "warrior", Name: "戦士"}}
+		}}))
 	}
 
 	h, _ := apihttp.NewHandler(players, chars, adventures, shops, opts...)
@@ -242,6 +264,7 @@ func TestRankingEndpoints(t *testing.T) {
 			method:     http.MethodGet,
 			url:        "/rankings/job-popularity",
 			wantStatus: http.StatusOK,
+			checkBody:  checkNamedJob,
 		},
 		{
 			name:       "GET /rankings/helpers (limit and offset)",
@@ -275,6 +298,7 @@ func TestRankingEndpoints(t *testing.T) {
 			method:     http.MethodGet,
 			url:        "/rankings/job_popularity",
 			wantStatus: http.StatusOK,
+			checkBody:  checkNamedJob,
 		},
 		{
 			name:       "GET /rankings/monster_kills (dynamic route with limit and offset)",

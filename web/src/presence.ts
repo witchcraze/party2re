@@ -80,7 +80,10 @@ function entry(character: Character): HTMLLIElement {
   const item = characterItem(character);
   const name = playerText(character.name);
   name.className = "name";
-  item.append(name);
+  const link = document.createElement("a"); // the list links each name to its trajectory (system.cgi:1404)
+  link.href = `#player/${character.id}`;
+  link.append(name);
+  item.append(link);
   if (character.guild_name) item.append("＠", playerText(character.guild_name));
   item.append("＠", playerText(character.login_message));
   return item;

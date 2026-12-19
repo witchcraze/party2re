@@ -20815,6 +20815,9 @@
           "job_id": {
             "type": "string"
           },
+          "job_name": {
+            "type": "string"
+          },
           "male_count": {
             "type": "integer"
           },
@@ -20831,6 +20834,7 @@
         "required": [
           "rank",
           "job_id",
+          "job_name",
           "total_count",
           "male_count",
           "female_count",
@@ -27824,6 +27828,9 @@
                           "job_id": {
                             "type": "string"
                           },
+                          "job_name": {
+                            "type": "string"
+                          },
                           "kind": {
                             "enum": [
                               "birth",
@@ -27861,6 +27868,7 @@
                           "color",
                           "level",
                           "job_id",
+                          "job_name",
                           "gender",
                           "sp",
                           "created_at"
