@@ -31,11 +31,12 @@ func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng rando
 	a := s.actor(c.ActorID)
 	switch id {
 	case "job-74-entry-0":
-		for _, member := range s.Actors {
+		for _, memberID := range s.appendMemberIDs(nil) {
+			member := s.actor(memberID)
 			if member.HP <= 0 || member.ID == c.ActorID || rng.Float64()*2 < 1 {
 				continue
 			}
-			if err := s.statTension(&c.EffectContext, s.actor(member.ID), false, rng); err != nil {
+			if err := s.statTension(&c.EffectContext, member, false, rng); err != nil {
 				return err
 			}
 		}

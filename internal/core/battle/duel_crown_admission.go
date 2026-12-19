@@ -27,8 +27,8 @@ func (s *LifetimeState) ValidateDuelCrown(c *DuelCrownContext, id string, rng ra
 	child.Arguments = slices.Clone(c.Arguments)
 	switch id {
 	case "job-74-entry-0":
-		for i := range p.Actors {
-			t := &p.Actors[i]
+		for _, memberID := range p.appendMemberIDs(nil) {
+			t := p.actor(memberID)
 			if t.HP <= 0 || t.ID == c.ActorID {
 				continue
 			}

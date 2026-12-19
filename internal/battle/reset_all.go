@@ -1,6 +1,8 @@
 package battle
 
 import (
+	"slices"
+
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -11,6 +13,9 @@ func ValidateResetAll(s *corebattle.LifetimeState, c *corebattle.EquipmentResetC
 		return corebattle.ErrUnsupportedEffect
 	}
 	for _, a := range s.Actors {
+		if slices.Contains(s.RetainedEnemyIDs, a.ID) {
+			continue
+		}
 		if err := s.ValidateEquipmentReset(c, a.ID, rng); err != nil {
 			return err
 		}
@@ -29,6 +34,9 @@ func ResetAll(s *corebattle.LifetimeState, c *corebattle.EquipmentResetContext, 
 	}
 	for i := range s.Actors {
 		a := &s.Actors[i]
+		if slices.Contains(s.RetainedEnemyIDs, a.ID) {
+			continue
+		}
 		if err := s.ApplyEquipmentReset(c, a.ID, rng); err != nil {
 			return err
 		}

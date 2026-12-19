@@ -200,9 +200,9 @@ func (s *LifetimeState) copyParticipant(c *TransformationContext, id, targetID s
 	}
 	if id == "tool-214-copy" {
 		var others []string
-		for _, member := range s.Actors {
-			if member.ID != a.ID {
-				others = append(others, member.ID)
+		for _, memberID := range s.appendMemberIDs(nil) {
+			if memberID != a.ID {
+				others = append(others, memberID)
 			}
 		}
 		if len(others) == 0 {

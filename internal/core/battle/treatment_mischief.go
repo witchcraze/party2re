@@ -135,11 +135,12 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		_, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(c.ActorID, float64(r.Amount), CategoryPhysical), rng)
 		return err
 	case "job-55-entry-3":
-		for _, member := range s.Actors {
+		for _, memberID := range s.appendMemberIDs(nil) {
+			member := s.actor(memberID)
 			if member.HP <= 0 || member.ID == c.ActorID || rng.Float64()*2 < 1 {
 				continue
 			}
-			if err := s.statTension(&c.EffectContext, s.actor(member.ID), false, rng); err != nil {
+			if err := s.statTension(&c.EffectContext, member, false, rng); err != nil {
 				return err
 			}
 		}
