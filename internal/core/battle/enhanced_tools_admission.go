@@ -102,8 +102,8 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 		if argument != "" {
 			return p.validateEnhancedReset(c, argument, rng)
 		}
-		for _, member := range p.Actors {
-			if err := p.validateEnhancedReset(c, member.ID, rng); err != nil {
+		for _, memberID := range p.appendMemberIDs(nil) {
+			if err := p.validateEnhancedReset(c, memberID, rng); err != nil {
 				return err
 			}
 		}

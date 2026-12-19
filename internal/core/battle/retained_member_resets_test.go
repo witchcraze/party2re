@@ -76,7 +76,9 @@ func TestAllMemberResetsSkipRetainedEnemies(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, validate, apply := tc.build()
-			s.actor("ally").Temporary = TemporaryDefense
+			for _, id := range []string{"ally", "enemy"} {
+				s.actor(id).Temporary = TemporaryDefense
+			}
 			s.actor("ally").HP = 50
 			// Control: while "old" is still a member, its reset rejects admission.
 			if err := validate(&s, randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
@@ -93,8 +95,10 @@ func TestAllMemberResetsSkipRetainedEnemies(t *testing.T) {
 			if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
 				t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
 			}
-			if a := s.actor("ally"); a.Temporary != "" {
-				t.Fatalf("active member was not reset: temporary=%q", a.Temporary)
+			for _, id := range []string{"ally", "enemy"} {
+				if a := s.actor(id); a.Temporary != "" {
+					t.Fatalf("active member %s was not reset: temporary=%q", id, a.Temporary)
+				}
 			}
 		})
 	}
