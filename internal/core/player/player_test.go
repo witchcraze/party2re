@@ -208,3 +208,17 @@ func TestPlayerChangePassword(t *testing.T) {
 		t.Fatalf("after change: new=%v old=%v updated=%v", p.Authenticate(next), p.Authenticate(current), p.UpdatedAt)
 	}
 }
+
+func TestIsReservedPlayerID(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{SystemPlayerID, "SYSTEM", " system ", "\tSyStEm\n"} {
+		if !IsReservedPlayerID(id) {
+			t.Errorf("IsReservedPlayerID(%q) = false, want true", id)
+		}
+	}
+	for _, id := range []string{"", " ", "system-1", "sys", "alice"} {
+		if IsReservedPlayerID(id) {
+			t.Errorf("IsReservedPlayerID(%q) = true, want false", id)
+		}
+	}
+}

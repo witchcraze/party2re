@@ -3,7 +3,6 @@ package player
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -220,7 +219,7 @@ func (s *Service) Login(ctx context.Context, username, password string, clientIP
 	if err != nil && !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 		return coreplayer.Session{}, err
 	}
-	if err != nil || !value.Authenticate(password) {
+	if err != nil || coreplayer.IsReservedPlayerID(value.ID) || !value.Authenticate(password) {
 		s.logger.Warn(ctx, "player.login", slog.String("username", username), slog.String("reason", "authentication_failed"))
 		return coreplayer.Session{}, coreplayer.ErrAuthentication
 	}
@@ -289,12 +288,21 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 		playerID = session.PlayerID
 	}
 
+	if coreplayer.IsReservedPlayerID(playerID) {
+		s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "authentication_failed"))
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
+	}
+
 	value, err := s.players.FindByID(ctx, playerID)
 	if errors.Is(err, coreplayer.ErrPlayerNotFound) {
 		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	if err != nil {
 		return coreplayer.Player{}, err
+	}
+	if coreplayer.IsReservedPlayerID(value.ID) {
+		s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "authentication_failed"))
+		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	if value.IsBanned() {
 		s.logger.Warn(ctx, "player.authenticate", slog.String("player_id", value.ID), slog.String("reason", "player_banned"))
@@ -307,55 +315,12 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 	return value, nil
 }
 
-// CreateAPIToken creates a new Personal Access Token for the specified player.
-func (s *Service) CreateAPIToken(ctx context.Context, playerID string, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error) {
-	if s.apiTokens == nil {
-		return coreplayer.APIToken{}, "", errors.New("api token repository not configured")
-	}
-	// REST names skip the gateway's text checks, so they are applied here.
-	clean, err := validation.ValidateSingleLine(name, coreplayer.MaxAPITokenNameLen)
-	if err != nil {
-		err = fmt.Errorf("%w: %w", coreplayer.ErrInvalidAPITokenName, err)
-		s.logger.Warn(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("reason", err.Error()))
-		return coreplayer.APIToken{}, "", err
-	}
-	token, plaintext, err := coreplayer.NewAPIToken(playerID, clean, expiresAt, s.now())
-	if err != nil {
-		s.logger.Warn(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("reason", err.Error()))
-		return coreplayer.APIToken{}, "", err
-	}
-	if err := s.apiTokens.Save(ctx, token); err != nil {
-		s.logger.Error(ctx, "player.create_token", err, slog.String("player_id", playerID))
-		return coreplayer.APIToken{}, "", err
-	}
-	s.logger.Info(ctx, "player.create_token", slog.String("player_id", playerID), slog.String("pat_id", token.ID))
-	return token, plaintext, nil
-}
-
-// ListAPITokens returns all API tokens belonging to the specified player.
-func (s *Service) ListAPITokens(ctx context.Context, playerID string) ([]coreplayer.APIToken, error) {
-	if s.apiTokens == nil {
-		return nil, errors.New("api token repository not configured")
-	}
-	return s.apiTokens.FindByPlayerID(ctx, playerID)
-}
-
-// RevokeAPIToken revokes (deletes) a specific API token belonging to the player.
-func (s *Service) RevokeAPIToken(ctx context.Context, playerID, tokenID string) error {
-	if s.apiTokens == nil {
-		return errors.New("api token repository not configured")
-	}
-	if err := s.apiTokens.Revoke(ctx, playerID, tokenID); err != nil {
-		s.logger.Warn(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID), slog.String("reason", "revoke_failed"))
-		return err
-	}
-	s.logger.Info(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID))
-	return nil
-}
-
 // ChangePassword replaces the password and ends the login sessions opened with
 // the old one, except keepSessionID. API tokens are separate credentials and survive.
 func (s *Service) ChangePassword(ctx context.Context, playerID, keepSessionID, current, next string) error {
+	if coreplayer.IsReservedPlayerID(playerID) {
+		return coreplayer.ErrPlayerNotFound
+	}
 	p, err := s.players.FindByID(ctx, playerID)
 	if err != nil {
 		return err
@@ -383,7 +348,7 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 	if playerID == "" {
 		return errors.New("player ID is required")
 	}
-	if strings.EqualFold(playerID, "system") {
+	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.ErrPlayerNotFound
 	}
 
@@ -409,7 +374,7 @@ func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm fu
 }
 
 func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
-	if strings.EqualFold(strings.TrimSpace(playerID), "system") {
+	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.ErrPlayerNotFound
 	}
 	var characterID string
@@ -450,7 +415,7 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 	if playerID == "" {
 		return errors.New("player ID is required")
 	}
-	if strings.EqualFold(playerID, "system") {
+	if coreplayer.IsReservedPlayerID(playerID) {
 		return coreplayer.ErrPlayerNotFound
 	}
 

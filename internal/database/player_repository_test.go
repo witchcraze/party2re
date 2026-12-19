@@ -397,3 +397,46 @@ func TestPlayerRepositoryListExcludesSystemPrincipal(t *testing.T) {
 		t.Fatalf("expected system principal to remain preserved, count=%d err=%v", systemCount, err)
 	}
 }
+
+func TestPlayerRepositoryProtectsSystemPrincipalMutations(t *testing.T) {
+	db := CreateTestDatabase(t, "players", "characters", "player_notifications", "player_api_tokens")
+	repository, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, `INSERT INTO players (id, password_hash, created_at) VALUES (?, 'system_hash', UTC_TIMESTAMP(6))`, coreplayer.SystemPlayerID); err != nil {
+		t.Fatalf("seed system principal: %v", err)
+	}
+
+	banTime := time.Now().UTC().Truncate(time.Microsecond)
+	for _, targetID := range []string{coreplayer.SystemPlayerID, "SYSTEM", " system "} {
+		if err := repository.UpdatePasswordHash(ctx, targetID, "new-hash"); !errors.Is(err, ErrPlayerNotFound) {
+			t.Fatalf("UpdatePasswordHash(%q) = %v, want ErrPlayerNotFound", targetID, err)
+		}
+		if err := repository.UpdateBannedAt(ctx, targetID, &banTime); !errors.Is(err, ErrPlayerNotFound) {
+			t.Fatalf("UpdateBannedAt(%q) = %v, want ErrPlayerNotFound", targetID, err)
+		}
+		if err := repository.UpdateLastLogin(ctx, targetID, "127.0.0.1", banTime); err != nil {
+			t.Fatalf("UpdateLastLogin(%q) = %v, want nil", targetID, err)
+		}
+		if err := repository.Delete(ctx, targetID); err != nil {
+			t.Fatalf("Delete(%q) = %v, want nil", targetID, err)
+		}
+	}
+
+	got, err := repository.FindByID(ctx, coreplayer.SystemPlayerID)
+	if err != nil {
+		t.Fatalf("FindByID(system) after blocked mutations: %v", err)
+	}
+	if got.PasswordHash != "system_hash" {
+		t.Fatalf("system password_hash = %q, want system_hash", got.PasswordHash)
+	}
+	if got.BannedAt != nil {
+		t.Fatalf("system banned_at = %v, want nil", got.BannedAt)
+	}
+	if got.LastIP != "" {
+		t.Fatalf("system last_ip = %q, want empty", got.LastIP)
+	}
+}
