@@ -29,7 +29,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
-  - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient with the legacy message. Wait rules live in [action preconditions](../design/action-preconditions.md).
+  - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient. Wait rules live in [action preconditions](../design/action-preconditions.md).
   - Comment validation removes line breaks and enforces 500 characters after HTML escaping (`$max_comment`, recipient excluded); empty speech is rejected, while a whisper without text logs bare `＠ささやき>name`.
   - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) from Casino, Party, PvP, GvG and pre-round-1 runs write `＠さそう>name text` privately to the lobby's log (casino lobby or quest place) without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
   - Because the log row is the command's only effect, an append failure returns `500 EXECUTION_FAILED`, unlike best-effort command echoes.
@@ -45,7 +45,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - Facilities with an NPC offer shared `npc_talk` and `npc_inspect`, resolved from the actor's current scene with qualification rechecked.
 - **Talk** (`lib/system.cgi:240-246`): logs `＠はなす` and a random line from the facility's `@words` (including live-fact lines) as the NPC row and starts the wait. Private `$mes` talk paths (no words, empty home, guild room) write nothing and release the wait. In Home, an observed home's resident without taught phrases leaves only the actor row.
-- **Inspect** (`lib/system.cgi:322-328,413`): returns the facility's `shiraberu_npc` text (or legacy default) privately (`private: true`) without logging or starting a wait. Where legacy `text_set` hints at a hidden command (Heaven god, item shop, Oracle), the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)). **Exception:** the park (town hub) swaps `@words` and calls `&hanasu` (`lib/park.cgi`), logging `＠しらべる>@町娘` + reply and starting the wait.
+- **Inspect** (`lib/system.cgi:322-328,413`): returns the facility's reply or a default reply privately (`private: true`) without logging or starting a wait. Where legacy `text_set` hints at a hidden command (Heaven god, item shop, Oracle), the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)). **Exception:** the park (town hub) swaps `@words` and calls `&hanasu` (`lib/park.cgi`), logging `＠しらべる>@町娘` + reply and starting the wait.
 - Facility-specific NPC acts stay facility commands in the `npc` category.
 
 ### Members
@@ -87,7 +87,7 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
 - **Narration**
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
   - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`).
-  - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
+  - HTTP preserves the legacy layout and uses snapshotted [display names](content-data.md#display-names).
 
 ## Alternatives rejected
 
