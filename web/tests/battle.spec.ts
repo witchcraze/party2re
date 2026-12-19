@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, commands, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
 
 test.describe("Battle screen", () => {
   test.use({ locale: "en-US" });
@@ -43,7 +43,7 @@ test.describe("Battle screen", () => {
   const watching = (facts: Facts): Context =>
     town({
       scene: { location_id: "spectate", kind: "subject", title: "たたかい", data: { operations: [], run: { run_id: "run-1", stage_id: "s", stage_name: "", round: 1, speed: 3, actors, boxes: [], ...facts } } },
-      available_actions: [offer("run_spectate_leave", "にげる")],
+      available_actions: [back],
     });
   const ok = (action: string, context: Context, result: unknown = {}): Reply => ({ status: 200, json: { success: true, action, result, context } });
   const receipt = { command_id: "echo", run_id: "run-1", round: 1, version: 2, disposition: "", monster_tames: null, recipient: ledger };
@@ -63,7 +63,7 @@ test.describe("Battle screen", () => {
 
   for (const [kind, { facts, details, mode, field }] of Object.entries(kinds)) {
     test(`a ${kind} battle is fought, left and watched with its room's facts in text`, async ({ page }) => {
-      const calls = await play(page, fight(facts), { [actionKey]: [ok("run_operation", fight(facts), receipt), ok("run_exit", watching(facts), { ...receipt, disposition: "exit" }), ok("run_spectate_leave", quest)] });
+      const calls = await play(page, fight(facts), { [actionKey]: [ok("run_operation", fight(facts), receipt), ok("run_exit", watching(facts), { ...receipt, disposition: "exit" }), ok("scene_back", quest)] });
       const shown = async () => {
         await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 9/10 sleep defending frenzy (4)"]);
         await expect(page.locator("#foes li")).toHaveText(["てき HP 9/10 high tension"]);
@@ -82,7 +82,7 @@ test.describe("Battle screen", () => {
       await shown();
       await page.locator("#actions button").click();
       await expect(page.locator("#scene-title")).toHaveText("Adventuring Parties");
-      expect(commands(calls).map((c) => c.action)).toEqual(["run_operation", "run_exit", "run_spectate_leave"]);
+      expect(commands(calls).map((c) => c.action)).toEqual(["run_operation", "run_exit", "scene_back"]);
     });
   }
 
