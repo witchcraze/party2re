@@ -475,9 +475,14 @@ function control(action: Action): HTMLElement | undefined {
     const index = asked.findIndex((i) => i.name === "target_id");
     const target = asked[index];
     if (target) {
+      const schema = action.params_schema;
+      const toolOperations = at(schema.if, "properties/operation/enum");
+      let showingTools: boolean | undefined;
       const refresh = () => {
-        const schema = action.params_schema;
-        const branch = at(schema.if, "properties/operation/enum").includes(operation.value) ? schema.then : schema.else;
+        const useTools = toolOperations.includes(operation.value);
+        if (showingTools === useTools) return;
+        showingTools = useTools;
+        const branch = useTools ? schema.then : schema.else;
         const allowed = at(branch, "properties/target_id/enum");
         const field = draw(action.action, { ...target, choices: target.choices!.filter((c) => allowed.includes(c.value)) })!;
         fields[index]!.node.replaceWith(field.node);
