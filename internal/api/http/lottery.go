@@ -15,7 +15,7 @@ import (
 
 // LotteryService is the raffle hall and takarakuji shop surface used by their scenes and commands.
 type LotteryService interface {
-	GetRaffleTickets(ctx context.Context, characterID string) (int, error)
+	GetRaffleStatus(ctx context.Context, characterID string) (lottery.RaffleStatus, error)
 	PlayRaffle(ctx context.Context, characterID string) (lottery.RaffleResult, int, corecharacter.Character, error)
 	GetTakarakujiStatus(ctx context.Context) (lottery.TakarakujiStatus, error)
 	BuyTakarakujiTicket(ctx context.Context, characterID string) (lottery.TakarakujiPurchaseResult, error)
@@ -113,42 +113,67 @@ func drawDateLabel(t time.Time) string {
 	return fmt.Sprintf("%d/%d/%d", d.Year(), int(d.Month()), d.Day())
 }
 
-func raffleCost(tickets int) int {
-	if tickets >= lottery.SpecialRaffleCost {
-		return lottery.SpecialRaffleCost
-	}
-	return lottery.StandardRaffleCost
-}
-
 func (h *Handler) lotterySceneData(ctx context.Context, r playercontext.Result) (any, error) {
 	if h.lottery == nil {
 		return nil, errSceneNotConfigured
 	}
-	tickets, err := h.lottery.GetRaffleTickets(ctx, r.Snapshot.Character.ID)
+	status, err := h.lottery.GetRaffleStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
 	}
-	special := tickets >= lottery.SpecialRaffleCost
-	return LotterySceneData{Parent: "town", Tickets: tickets, Special: special, Cost: raffleCost(tickets),
-		Prizes: rafflePrizeRows(special, int(time.Now().In(timer.JST).Weekday()))}, nil
+	return LotterySceneData{
+		Parent:  "town",
+		Tickets: status.Tickets,
+		Special: status.RaffleType == lottery.RaffleSpecial,
+		Cost:    status.Cost,
+		Prizes:  rafflePrizeRows(status.Prizes),
+	}, nil
 }
 
-// rafflePrizeRows mirrors lot.cgi shouhin: the 4th tier's seeds share one row.
-func rafflePrizeRows(special bool, wday int) []RafflePrizeRow {
-	if special {
-		return []RafflePrizeRow{{Rank: "１等", Color: "gold", Name: "オーブ"}}
-	}
-	ranks := []string{"特賞", "１等", "２等", "３等", "４等", "５等", "６等"}
-	rows := []RafflePrizeRow{}
-	for i, roll := range []int{0, 1, 4, 8, 14, 45, 55} {
-		p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, roll, wday)
-		name := p.Name
-		if i == 4 {
-			name = "種系"
-		}
-		rows = append(rows, RafflePrizeRow{Rank: ranks[i], Color: p.Color, ColorName: p.ColorName, Name: name})
+// rafflePrizeRows formats domain prize tiers into ＠しょうひん display rows.
+func rafflePrizeRows(tiers []lottery.RafflePrizeTier) []RafflePrizeRow {
+	rows := make([]RafflePrizeRow, 0, len(tiers))
+	for _, tier := range tiers {
+		rows = append(rows, RafflePrizeRow{
+			Rank:      raffleRankLabel(tier.Tier),
+			Color:     tier.Color,
+			ColorName: tier.ColorName,
+			Name:      rafflePrizeRowName(tier),
+		})
 	}
 	return rows
+}
+
+func raffleRankLabel(tier string) string {
+	switch tier {
+	case lottery.PrizeTierGrand:
+		return "特賞"
+	case lottery.PrizeTier1st:
+		return "１等"
+	case lottery.PrizeTier2nd:
+		return "２等"
+	case lottery.PrizeTier3rd:
+		return "３等"
+	case lottery.PrizeTier4th:
+		return "４等"
+	case lottery.PrizeTier5th:
+		return "５等"
+	case lottery.PrizeTier6th:
+		return "６等"
+	default:
+		return tier
+	}
+}
+
+func rafflePrizeRowName(tier lottery.RafflePrizeTier) string {
+	switch tier.Group {
+	case lottery.RafflePrizeGroupSeeds:
+		return "種系"
+	case lottery.RafflePrizeGroupOrbs:
+		return "オーブ"
+	default:
+		return tier.Name
+	}
 }
 
 func (h *Handler) takarakujiSceneData(ctx context.Context, r playercontext.Result) (any, error) {
@@ -223,7 +248,7 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, lottery.ErrInsufficientTickets):
-		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: "福引券を 3 枚以上、持っていないようですねぇ…"}
+		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("福引券を %d 枚以上、持っていないようですねぇ…", lottery.StandardRaffleCost)}
 	case errors.Is(err, lottery.ErrInsufficientGold):
 		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "お金が足りないよ"}
 	case errors.Is(err, lottery.ErrAlreadyDrawn):
@@ -245,12 +270,12 @@ func lotteryWords(h *Handler, ctx context.Context, char corecharacter.Character)
 	if h.lottery == nil {
 		return nil, nil
 	}
-	tickets, err := h.lottery.GetRaffleTickets(ctx, char.ID)
+	status, err := h.lottery.GetRaffleStatus(ctx, char.ID)
 	if err != nil {
 		return nil, err
 	}
 	return []string{
-		fmt.Sprintf("福引券%d枚で１回まわすことができるよ", raffleCost(tickets)),
+		fmt.Sprintf("福引券%d枚で１回まわすことができるよ", status.Cost),
 		"福引の賞品は「＠しょうひん」で確認してね",
 		"特賞は曜日によって変わるよ",
 		"福引券は冒険者の酒場で食事するともらえるよ",
