@@ -25,13 +25,14 @@ type Reservation struct {
 	ExecuteAt time.Time
 }
 
-// Reserve ensures one unfinished action exists for r. An action already Processing is
-// left alone whatever else is found; a Pending one only has its queue entry restored, as
-// do Pending actions of the same type that are overdue at now.
-func Reserve(ctx context.Context, s Scheduler, now time.Time, r Reservation) error {
+// HasReservation reports whether an unfinished action exists for r (matching
+// ActionType, ActorID, and ExecuteAt). An action already Processing is left
+// alone whatever else is found; a Pending match has its queue entry restored,
+// as do Pending actions of the same type that are overdue at now.
+func HasReservation(ctx context.Context, s Scheduler, now time.Time, r Reservation) (bool, error) {
 	actions, err := s.FindPendingByActorID(ctx, r.ActorID)
 	if err != nil {
-		return fmt.Errorf("discover %s reservation: %w", r.ActionType, err)
+		return false, fmt.Errorf("discover %s reservation: %w", r.ActionType, err)
 	}
 	var pending *ScheduledAction
 	processing := false
@@ -46,18 +47,29 @@ func Reserve(ctx context.Context, s Scheduler, now time.Time, r Reservation) err
 			}
 		case action.State == StatePending && !action.ExecuteAt.After(now):
 			if err := s.RequeuePending(ctx, action); err != nil {
-				return fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
+				return false, fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
 			}
 		}
 	}
 	if processing {
-		return nil
+		return true, nil
 	}
 	if pending != nil {
 		if err := s.RequeuePending(ctx, *pending); err != nil {
-			return fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
+			return false, fmt.Errorf("requeue %s reservation: %w", r.ActionType, err)
 		}
-		return nil
+		return true, nil
+	}
+	return false, nil
+}
+
+// Reserve ensures one unfinished action exists for r. An action already Processing is
+// left alone whatever else is found; a Pending one only has its queue entry restored, as
+// do Pending actions of the same type that are overdue at now.
+func Reserve(ctx context.Context, s Scheduler, now time.Time, r Reservation) error {
+	found, err := HasReservation(ctx, s, now, r)
+	if err != nil || found {
+		return err
 	}
 	// Discovery and enqueue are not atomic: a fresh nonce prevents overwriting a concurrent Processing payload.
 	if err := s.ScheduleWithID(ctx, r.IDPrefix+":"+id.New(), r.ActionType, r.ActorID, r.Params, r.ExecuteAt); err != nil {
