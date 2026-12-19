@@ -89,6 +89,9 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 		if p.OwnerName == "" {
 			return playercontext.Selection{}, playercontext.ErrInvalidSelection
 		}
+		if err := service.Enterable(ctx, current, "home"); err != nil {
+			return playercontext.Selection{}, err
+		}
 		targetID := ""
 		target, err := h.recipientByName(ctx, p.OwnerName)
 		var missing recipientNotFoundError

@@ -149,7 +149,7 @@ func TestEvaluate_RecoveryAndCatalogOrder(t *testing.T) {
 	exhausted.Character.Tired = 100
 	got := Evaluate(exhausted)
 	if len(got) != 125 {
-		t.Fatalf("exhausted action count = %d, want 124", len(got))
+		t.Fatalf("exhausted action count = %d, want 125", len(got))
 	}
 	for _, action := range []string{"home_sleep", "bank_deposit", "shop_purchase", "tavern_order", "rescue_request", "presence_enter", "presence_refresh"} {
 		if !slices.Contains(got, action) {
