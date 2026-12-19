@@ -231,3 +231,65 @@ func TestDamageTensionInterceptionAndResetOrder(t *testing.T) {
 	}
 	rng.done()
 }
+
+func TestDamageEvasionItem147FollowsEffectActor(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		actorItems    []string
+		defenderItems []string
+		draws         []float64
+		wantApplied   bool
+		wantAmount    int
+	}{
+		{
+			name:        "actor item-147 enables half gate and 1x agility",
+			actorItems:  []string{"item-147"},
+			draws:       []float64{0, .4, .5, .4},
+			wantApplied: false,
+			wantAmount:  0,
+		},
+		{
+			name:        "actor item-147 rejects at 0.5 gate boundary",
+			actorItems:  []string{"item-147"},
+			draws:       []float64{0, .5, 0},
+			wantApplied: true,
+			wantAmount:  180,
+		},
+		{
+			name:          "defender-only item-147 uses default one-third gate",
+			defenderItems: []string{"item-147"},
+			draws:         []float64{0, .4, 0},
+			wantApplied:   true,
+			wantAmount:    180,
+		},
+		{
+			name:          "defender-only item-147 uses 3x agility multiplier",
+			defenderItems: []string{"item-147"},
+			draws:         []float64{0, .2, .5, .4, 0},
+			wantApplied:   true,
+			wantAmount:    180,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := damageFixture()
+			admitDamage(&c)
+			s.actor("self").ItemDefinitionIDs = tc.actorItems
+			s.actor("enemy").ItemDefinitionIDs = tc.defenderItems
+			s.actor("enemy").HP = 1000
+			rng := &targetRNG{t: t, draws: tc.draws}
+			r, err := s.ApplyDamage(&c, TargetEffect{
+				TargetID:  "enemy",
+				Category:  CategoryPhysical,
+				Payload:   CallbackPayload{Number: 200},
+				Arguments: []string{"1"},
+			}, rng)
+			if err != nil || !r.Returned || r.Applied != tc.wantApplied || r.Amount != tc.wantAmount || c.DamageCalls != 1 {
+				t.Fatal(r, err, c)
+			}
+			if s.actor("enemy").HP != 1000-tc.wantAmount {
+				t.Fatal(s.actor("enemy").HP)
+			}
+			rng.done()
+		})
+	}
+}
