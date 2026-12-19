@@ -148,8 +148,8 @@ test.describe("English", () => {
 
   test("sleep keeps its timer, reads by GET at the deadline and wakes only on request", async ({ page }) => {
     await page.clock.install();
-    const timer = { id: "sleep", action_type: "home_sleep", label: "睡眠", execute_at: "2026-12-16T00:00:00Z" };
-    const asleep = town({ character: { is_sleeping: true }, scene: { location_id: "sleep", kind: "activity", data: { activities: [] } }, ongoing_actions: [{ ...timer, remaining_seconds: 3, is_ready: false }], available_actions: [rescue] });
+    const timer = { id: "sleep", action_type: "home_sleep", label: "休息中", execute_at: "2026-12-16T00:00:00Z" };
+    const asleep = town({ character: { is_sleeping: true }, scene: { location_id: "sleep", kind: "activity", title: "休息中", data: { activities: [] } }, ongoing_actions: [{ ...timer, remaining_seconds: 3, is_ready: false }], available_actions: [rescue] });
     const due = { ...asleep, ongoing_actions: [{ ...timer, remaining_seconds: 0, is_ready: true }], available_actions: [wake, rescue] };
     const calls = await play(page, asleep, {
       [contextKey]: { status: 200, json: due },
@@ -158,14 +158,15 @@ test.describe("English", () => {
         { status: 200, json: { success: true, action: "home_wake", result: {}, context: plaza } },
       ],
     });
-    await expect(page.locator("#timers li").nth(1)).toHaveText("睡眠: 3s left.");
+    await expect(page.locator("#scene-title")).toHaveText("Sleeping");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("Sleeping: 3s left.");
     await page.getByLabel("Reason").fill("たすけて");
     await page.getByRole("button", { name: "Call for rescue" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "rescue_request", params: { reason: "たすけて" } }]);
 
     await page.clock.fastForward(5000);
     await expect(page.getByRole("button", { name: "Wake up" })).toBeVisible(); // the deadline's GET offers Wake
-    await expect(page.locator("#timers li").nth(1)).toHaveText("睡眠: time is up.");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("Sleeping: time is up.");
     expect(count(calls, contextKey)).toBe(1);
     await page.clock.fastForward(120_000);
     expect(count(calls, contextKey)).toBe(1); // ready sleep waits for the player, never an automatic wake
@@ -174,6 +175,26 @@ test.describe("English", () => {
     await page.getByRole("button", { name: "Wake up" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Plaza");
     expect(commands(calls)[1]).toEqual({ action: "home_wake", params: {} });
+  });
+
+  test("generic waiting work and activity conflict titles localize while custom room titles stay verbatim", async ({ page }) => {
+    const waiting = town({
+      scene: { location_id: "scheduled", kind: "activity", title: "実行待ち", data: { activities: [] } },
+      ongoing_actions: [{ id: "w-1", action_type: "scheduled_job", label: "実行待ち", execute_at: "2026-12-16T00:00:00Z", remaining_seconds: 0, is_ready: true }],
+    });
+    const conflict = town({ scene: { location_id: "activity_conflict", kind: "activity_conflict", title: "活動の状態を確認してください", data: { activities: [] } } });
+    const customParty = town({ scene: { location_id: "party", kind: "activity", title: "ゆうしゃパーティー", data: { activities: [] } } });
+    await play(page, waiting, { [contextKey]: [{ status: 200, json: conflict }, { status: 200, json: customParty }] });
+    await expect(page.locator("#scene-title")).toHaveText("Waiting");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("Waiting: time is up.");
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("実行待ち");
+    await expect(page.locator("#timers li").nth(1)).toHaveText("実行待ち：時間になりました");
+    await page.getByRole("button", { name: "English" }).click();
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#scene-title")).toHaveText("Check activity status");
+    await page.locator("#play-reload").click();
+    await expect(page.locator("#scene-title")).toHaveText("ゆうしゃパーティー");
   });
 
   test("overdue work stays visible and is re-read a bounded number of times", async ({ page }) => {
@@ -428,10 +449,10 @@ test.describe("Private results and offered actions", () => {
     ];
     await play(page, scene, { [actionKey]: replies });
 
-    await page.getByRole("group", { name: "スロット" }).getByRole("button", { name: "10" }).click();
+    await page.getByRole("group", { name: "Play slots" }).getByRole("button", { name: "10" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["7 7 7 当たり！100コイン獲得！"]);
 
-    await page.getByRole("button", { name: "れしぴ" }).click();
+    await page.getByRole("button", { name: "View recipes" }).click();
     await expect(page.locator("#play-result li")).toHaveText([
       "Alchemy recipes: 50% (1/2)",
       "やくそう × どくけし ＝ 上やくそう",
@@ -441,10 +462,10 @@ test.describe("Private results and offered actions", () => {
     await page.getByRole("button", { name: "Wake up" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["よく眠れた！"]);
 
-    const letterForm = page.locator("form.action", { has: page.getByRole("button", { name: "てがみ" }) });
+    const letterForm = page.locator("form.action", { has: page.getByRole("button", { name: "Send letter" }) });
     await letterForm.locator("input[name='recipient_name']").fill(markup);
     await letterForm.locator("input[name='content']").fill("やあ");
-    await letterForm.getByRole("button", { name: "てがみ" }).click();
+    await letterForm.getByRole("button", { name: "Send letter" }).click();
     await expect(page.locator("#play-result li")).toHaveText([`Sent a letter to ${markup}.`]);
     await expect(page.locator("#play-result img")).toHaveCount(0);
 
@@ -459,7 +480,7 @@ test.describe("Private results and offered actions", () => {
   test("offered_action reaches the Black Market, Secret Shop and god hidden wish, and disappears on the next context", async ({ page }) => {
     const blackMarketOffer = offer("oracle_blackmarket", "やみいちば");
     const secretShopOffer = offer("shop_secretshop", "ひみつのみせ");
-    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "secret_maid" });
+    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
 
     const oracle = town({ scene: { location_id: "oracle", kind: "facility", title: "オラクル屋", data: { parent: "town", items: [], wallpapers: [] } }, available_actions: [inspectNpc] });
     const blackMarket = town({ scene: { location_id: "blackmarket", kind: "facility", title: "闇市場", data: { parent: "town", rare_points: 0, u_rare_points: 0, prizes: [], u_prizes: [] } }, available_actions: [back] });
@@ -475,7 +496,7 @@ test.describe("Private results and offered actions", () => {
       { status: 200, json: { success: true, action: "shop_secretshop", result: { selection: { destination: "secretshop", subject: null, offset: 0, limit: 20 }, message: "秘密の店を見つけました！" }, context: secretShop } },
       { status: 200, json: { success: true, action: "scene_back", result: { destination: "god", subject: null, offset: 0, limit: 20 }, context: heaven } },
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
-      { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "secret_maid", name: "メイドを雇いたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
+      { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "wish_secret_maid", name: "メイドを雇いたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
     ];
     const calls = await play(page, oracle, { [actionKey]: replies, [contextKey]: { status: 200, json: heaven } });
@@ -483,29 +504,32 @@ test.describe("Private results and offered actions", () => {
     // Oracle -> Black Market
     await page.getByRole("button", { name: "Examine" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」"]);
-    await page.getByRole("button", { name: "やみいちば" }).click();
+    await page.getByRole("button", { name: "Black Market" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["闇市場を見つけました！"]);
-    await expect(page.getByRole("button", { name: "やみいちば" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Black Market" })).toHaveCount(0);
 
     // Item shop -> Secret Shop
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("button", { name: "Examine" }).click();
-    await page.getByRole("button", { name: "ひみつのみせ" }).click();
+    await page.getByRole("button", { name: "Secret Shop" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["秘密の店を見つけました！"]);
-    await expect(page.getByRole("button", { name: "ひみつのみせ" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Secret Shop" })).toHaveCount(0);
 
     // Heaven -> hidden maid wish with fixed params_template, plus refused private reply
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("button", { name: "Examine" }).click();
-    await page.getByRole("button", { name: "メイドを雇いたい" }).click();
+    await page.getByRole("button", { name: "Hire a maid" }).click();
     await expect(page.locator("#play-result li")).toHaveText(["まだ早い"]);
-    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
 
-    // Next context via Reload removes offered_action and stale result
+    // Next context via Reload removes offered_action and stale result (and Japanese keeps the server label)
     await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
+    await page.getByRole("button", { name: "日本語" }).click();
     await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await page.getByRole("button", { name: "English" }).click();
     await page.locator("#play-reload").click();
-    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
     await expect(page.locator("#play-result li")).toHaveCount(0);
 
     expect(commands(calls)).toEqual([
@@ -516,13 +540,13 @@ test.describe("Private results and offered actions", () => {
       { action: "shop_secretshop", params: {} },
       { action: "scene_back", params: {} },
       { action: "npc_inspect", params: {} },
-      { action: "god_wish", params: { wish_id: "secret_maid" } },
+      { action: "god_wish", params: { wish_id: "wish_secret_maid" } },
       { action: "npc_inspect", params: {} },
     ]);
   });
 
   test("offered_action is removed even when a subsequent command and its recovery GET both fail", async ({ page }) => {
-    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "secret_maid" });
+    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
     const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [] } }, available_actions: [inspectNpc, back] });
     const replies: Reply[] = [
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
@@ -531,9 +555,9 @@ test.describe("Private results and offered actions", () => {
     await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: "down" } } });
 
     await page.getByRole("button", { name: "Examine" }).click();
-    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
     await expect(page.locator("#play-result li")).toHaveCount(0);
   });
 });

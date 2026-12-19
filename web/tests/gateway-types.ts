@@ -36,6 +36,12 @@ export async function probes(id: string): Promise<void> {
 type Destination = components["schemas"]["SceneDestination"]["enter_params"]["destination"];
 export const destinationsNamed: `destination.${Destination}` extends keyof typeof en & keyof typeof ja ? true : never = true;
 
+// Every published Gateway command has an English label.
+type CommandID = keyof components["schemas"]["GatewayActionParams"];
+export const commandsLabelled: `action.${CommandID}` extends keyof typeof en ? true : never = true;
+// @ts-expect-error a command missing from en.json fails
+export const missingCommandLabel: `action.${CommandID}` extends Exclude<keyof typeof en, "action.bank_deposit"> ? true : never = true;
+
 // Scene data follows the published kind and location_id branches.
 export function sceneProbes(scene: Scene): void {
   if (sceneAt(scene, "facility", ["bank"])) {

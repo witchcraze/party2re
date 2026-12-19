@@ -43,9 +43,9 @@ test.describe("Rooms", () => {
     const named = (action: string) => offer(action, action, { name: { type: "string" } }, ["name"]);
     await play(page, quest({}, [named("guild_create"), named("casino_room_create"), named("name_change")]));
     const form = (name: string) => page.locator("form", { has: page.getByRole("button", { name }) });
-    await expect(form("guild_create").locator("label")).toHaveText("Guild name");
-    await expect(form("casino_room_create").locator("label")).toHaveText("Room name");
-    await expect(form("name_change").locator("label")).toHaveText("Name");
+    await expect(form("Create guild").locator("label")).toHaveText("Guild name");
+    await expect(form("Open a room").locator("label")).toHaveText("Room name");
+    await expect(form("Change name").locator("label")).toHaveText("Name");
   });
 
   test("each creation form selects from its own listed stages under the original's field names and defaults", async ({ page }) => {

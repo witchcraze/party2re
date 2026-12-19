@@ -189,12 +189,12 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 	}
 	response.Character.Held, response.Character.Attack, response.Character.Defense, response.Character.Agility = header.Held, header.Attack, header.Defense, header.Agility
 	for _, action := range s.OngoingActions {
-		response.OngoingActions = append(response.OngoingActions, ongoingAction(action.ID, action.ActionType, "実行待ち", action.ExecuteAt, now))
+		response.OngoingActions = append(response.OngoingActions, ongoingAction(action.ID, action.ActionType, ongoingActionLabel(action.ActionType), action.ExecuteAt, now))
 	}
 	if s.Sleeping {
 		// Sleep locks are not ScheduledActions. Include pending wake recovery even
 		// after the duration lock expires; waking remains an explicit command.
-		response.OngoingActions = append(response.OngoingActions, ongoingAction("sleep", "home_sleep", "休息中", now.Add(max(s.SleepRemaining, 0)), now))
+		response.OngoingActions = append(response.OngoingActions, ongoingAction("sleep", "home_sleep", ongoingActionLabel("home_sleep"), now.Add(max(s.SleepRemaining, 0)), now))
 	}
 	slices.SortFunc(response.OngoingActions, func(a, b OngoingActionSnapshot) int {
 		if cmp := a.ExecuteAt.Compare(b.ExecuteAt); cmp != 0 {
@@ -206,6 +206,19 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		return PlayerContextResponse{}, err
 	}
 	return response, nil
+}
+
+const defaultOngoingActionLabel = "実行待ち"
+
+var ongoingActionLabels = map[string]string{
+	"home_sleep": "休息中",
+}
+
+func ongoingActionLabel(actionType string) string {
+	if label, ok := ongoingActionLabels[actionType]; ok {
+		return label
+	}
+	return defaultOngoingActionLabel
 }
 
 func ongoingAction(id, actionType, label string, deadline, now time.Time) OngoingActionSnapshot {

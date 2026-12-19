@@ -2,6 +2,7 @@ import en from "./locales/en.json";
 import ja from "./locales/ja.json";
 
 export type MessageKey = keyof typeof ja;
+export type EnglishKey = keyof typeof en;
 const dictionaries: Record<"ja" | "en", Record<MessageKey, string>> = { ja, en };
 export type Language = keyof typeof dictionaries;
 

@@ -1,7 +1,7 @@
 import { api, call, outcomeUnknown, type Failure } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { byId, element, named } from "./dom";
-import { t, translate, type Language, type MessageKey } from "./i18n";
+import { t, translate, type EnglishKey, type Language, type MessageKey } from "./i18n";
 import { characterItem, logLine, playerText } from "./presence";
 import { viewOf, type Entry } from "./scenes";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
@@ -36,15 +36,19 @@ type Input = { name: string; property: Property; required: boolean; choices?: Ch
 type Field = { node: HTMLElement; read: () => unknown };
 type Notice = { key: string; fallback?: string };
 
-// Every command input and word-valued choice has a dictionary label (en is held to ja's keys), so the
-// type check fails before a raw schema name reaches a form. command_id is minted; run_id and version are templated.
+// Every command has an English label, and every command input and word-valued choice has a dictionary label
+// (en is held to ja's keys), so the type check fails before a raw schema name or Japanese command label reaches the UI.
+// command_id is minted; run_id and version are templated.
 type InputNames<P> = P extends unknown ? (string extends keyof P ? never : Exclude<keyof P, "command_id" | "run_id" | "version"> & string) : never;
 type ChoiceKeys<P> = P extends unknown
   ? { [K in InputNames<P>]: NonNullable<P[K]> extends infer V ? (V extends string ? (string extends V ? never : `${K}.${V}`) : never) : never }[InputNames<P>]
   : never;
-type ActionInputs = NonNullable<Schemas["GatewayActionParams"][keyof Schemas["GatewayActionParams"]]>;
+type ActionID = keyof Schemas["GatewayActionParams"];
+type ActionInputs = NonNullable<Schemas["GatewayActionParams"][ActionID]>;
 type Labelled<K extends MessageKey> = K;
+type EnglishLabelled<K extends EnglishKey> = K;
 export type InputLabels = Labelled<`param.${InputNames<ActionInputs>}` | ChoiceKeys<ActionInputs>>;
+export type ActionLabels = EnglishLabelled<`action.${ActionID}`>;
 
 // GET-only retries for work past its deadline; afterwards the manual Reload remains.
 // The original's 更新 choices in seconds; 0 is なし, its default.
@@ -226,7 +230,8 @@ function renderTimers(): void {
   const wait = left(Math.max(context.character.action_wait_ms / 1000, viewOf(context.scene).wait?.(context.scene) ?? 0));
   const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
   for (const work of context.ongoing_actions) {
-    const label = translate(language, `ongoing.${work.action_type}`, work.label);
+    const fallback = work.label === translate("ja", "ongoing.pending", "") ? t(language, "ongoing.pending") : work.label;
+    const label = translate(language, `ongoing.${work.action_type}`, fallback);
     const seconds = work.is_ready ? 0 : left(work.remaining_seconds);
     rows.push(element("li", seconds > 0 ? t(language, "play.timer", { label, seconds }) : t(language, "play.due", { label })));
   }
@@ -461,11 +466,21 @@ function inForce(schema: Action["params_schema"], chosen: Record<string, unknown
   return Object.fromEntries(Object.entries(inputs).filter((input): input is [string, Property] => Boolean(input[1])));
 }
 
+/** Translates a command label, preferring a template-specialized key (e.g. a hidden NPC offer) before the base command key. */
+function actionLabel(action: Action, template: Record<string, unknown>): string {
+  for (const value of Object.values(template)) {
+    if (typeof value !== "string") continue;
+    const specific = translate(language, `action.${action.action}.${value}`, "");
+    if (specific) return specific;
+  }
+  return translate(language, `action.${action.action}`, action.label);
+}
+
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
-  const label = translate(language, `action.${action.action}`, action.label);
   const properties = action.params_schema.properties as Record<string, Property>;
   const template = action.params_template ?? {};
+  const label = actionLabel(action, template);
   // A schema constant is sent even when the template omits it; the template still wins.
   const consts = Object.fromEntries(Object.entries(properties).flatMap(([name, p]) => ("const" in p ? [[name, p.const]] : [])));
   const submit = (params: Record<string, unknown>) =>
