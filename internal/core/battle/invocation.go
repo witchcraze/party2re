@@ -34,27 +34,56 @@ type CallbackContext struct {
 	// is supplied only during Execute, after the enclosing closure was admitted.
 	Invoke    func(CallbackInvocation) error
 	rollbacks *[]func()
-	// counters is the executing callback's bound effect context; its call
-	// counts belong to the whole operation ($actionCount in _skill.cgi).
+	bound     callbackBinding
+}
+
+type callbackBinding struct {
 	counters *EffectContext
+	damage   *DamageContext
+	risks    int
 }
 
 func (e *EffectContext) effectCounters() *EffectContext { return e }
+func (d *DamageContext) damageContext() *DamageContext  { return d }
 
-// BindCounters makes a callback's primary context (the first bound) continue
-// from the operation's call counts in Damage; executeCallback writes them back.
+// BindCounters continues the operation's counters and hit facts on the first bound owner.
 func (c *CallbackContext) BindCounters(owner any) {
 	o, ok := owner.(interface{ effectCounters() *EffectContext })
-	if c == nil || c.Damage == nil || c.counters != nil || !ok {
+	if c == nil || c.Damage == nil || c.bound.counters != nil || !ok {
 		return
 	}
-	c.counters = o.effectCounters()
-	copyCounters(c.counters, &c.Damage.EffectContext)
+	c.bound.counters = o.effectCounters()
+	if d, ok := owner.(interface{ damageContext() *DamageContext }); ok && d.damageContext() != c.Damage {
+		c.bound.damage = d.damageContext()
+	}
+	c.seedCounters()
+}
+
+func (c *CallbackContext) seedCounters() {
+	if c.bound.counters == nil || c.Damage == nil {
+		return
+	}
+	copyCounters(c.bound.counters, &c.Damage.EffectContext)
+	if d := c.bound.damage; d != nil {
+		d.End, d.GuaranteedHit, d.Cursor = c.Damage.End, c.Damage.GuaranteedHit, c.Damage.Cursor
+		c.bound.risks = d.End.ImmediateRiskCalls
+	}
 }
 
 func (c *CallbackContext) flushCounters() {
-	if c.counters != nil && c.Damage != nil {
-		copyCounters(&c.Damage.EffectContext, c.counters)
+	if c.bound.counters == nil || c.Damage == nil {
+		return
+	}
+	copyCounters(&c.Damage.EffectContext, c.bound.counters)
+	if d := c.bound.damage; d != nil {
+		if c.Damage.End.DarknessDebit == nil {
+			c.Damage.End.DarknessDebit = d.End.DarknessDebit
+		}
+		c.Damage.End.ImmediateRiskCalls += d.End.ImmediateRiskCalls - c.bound.risks
+		c.Damage.GuaranteedHit = c.Damage.GuaranteedHit || d.GuaranteedHit
+		if d.Cursor != (TargetCursor{}) {
+			c.Damage.Cursor = d.Cursor
+		}
 	}
 }
 
@@ -371,15 +400,13 @@ func (s *LifetimeState) executeCallback(c *CallbackContext, d CallbackCatalog, e
 	defer func() { c.Invoke = invoke }()
 	// A nested callback starts from the enclosing callback's counts, and the
 	// enclosing one resumes from the totals.
-	enclosing := c.counters
+	enclosing := c.bound
 	c.flushCounters()
-	c.counters = nil
+	c.bound = callbackBinding{}
 	err := def.Execute(s, c, rng)
 	c.flushCounters()
-	c.counters = enclosing
-	if enclosing != nil && c.Damage != nil {
-		copyCounters(enclosing, &c.Damage.EffectContext)
-	}
+	c.bound = enclosing
+	c.seedCounters()
 	return err
 }
 

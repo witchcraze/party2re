@@ -60,12 +60,16 @@ func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply f
 }
 
 func rollbackContext[T any](f *corebattle.CallbackContext, c *T) {
-	if c == nil {
-		return
+	if c != nil {
+		snapshotOwner(f, c)
+		f.BindCounters(c)
 	}
+}
+
+// Owners that copy the whole damage frame back must not also add recoil deltas.
+func snapshotOwner[T any](f *corebattle.CallbackContext, c *T) {
 	saved := *c
 	f.OnRollback(func() { *c = saved })
-	f.BindCounters(c)
 }
 
 func rollbackStageLoaded(f *corebattle.CallbackContext, loaded *bool) {

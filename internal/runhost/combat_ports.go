@@ -45,31 +45,38 @@ func (p *runPorts) bindEffectDamage(state *corebattle.LifetimeState, damage *cor
 		damage = &p.damage
 	}
 	dst.Damage = func(target corebattle.TargetContext, hit corebattle.TargetEffect, rng random.Generator) error {
-		dmg := *damage
-		if dmg.Defeat == nil {
-			dmg.Defeat = p.defeat
-		}
-		var defeatCursor corebattle.TargetCursor
-		if dmg.Defeat != nil {
-			defeatCursor = dmg.Defeat.Cursor
-		}
-		dmg.EffectContext, dmg.TargetContext = *dst, target
-		_, err := state.ApplyDamage(&dmg, hit, rng)
-		*dst = dmg.EffectContext
-		if err == nil {
-			if damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
-				debit := *dmg.End.DarknessDebit
-				damage.End.DarknessDebit = &debit
-			}
-			if dmg.Cursor != (corebattle.TargetCursor{}) {
-				damage.Cursor = dmg.Cursor
-			}
-			if dmg.Defeat != nil && dmg.Defeat.Cursor != defeatCursor && dmg.Defeat.Cursor != (corebattle.TargetCursor{}) {
-				damage.Cursor = dmg.Defeat.Cursor
-			}
-		}
-		return err
+		return p.applyEffectDamage(damage, dst, target, func(dmg *corebattle.DamageContext) error {
+			_, err := state.ApplyDamage(dmg, hit, rng)
+			return err
+		})
 	}
+}
+
+func (p *runPorts) applyEffectDamage(damage *corebattle.DamageContext, dst *corebattle.EffectContext, target corebattle.TargetContext, apply func(*corebattle.DamageContext) error) error {
+	dmg := *damage
+	if dmg.Defeat == nil {
+		dmg.Defeat = p.defeat
+	}
+	var defeatCursor corebattle.TargetCursor
+	if dmg.Defeat != nil {
+		defeatCursor = dmg.Defeat.Cursor
+	}
+	dmg.EffectContext, dmg.TargetContext = *dst, target
+	err := apply(&dmg)
+	*dst = dmg.EffectContext
+	if err == nil {
+		if damage.End.DarknessDebit == nil && dmg.End.DarknessDebit != nil {
+			debit := *dmg.End.DarknessDebit
+			damage.End.DarknessDebit = &debit
+		}
+		if dmg.Cursor != (corebattle.TargetCursor{}) {
+			damage.Cursor = dmg.Cursor
+		}
+		if dmg.Defeat != nil && dmg.Defeat.Cursor != defeatCursor && dmg.Defeat.Cursor != (corebattle.TargetCursor{}) {
+			damage.Cursor = dmg.Defeat.Cursor
+		}
+	}
+	return err
 }
 
 func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, requester *corecharacter.Character, inspection map[string]corebattle.InspectionContent, damage *corebattle.DamageContext) skill.PlayerCallbackContexts {
@@ -137,11 +144,10 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon, RequesterGender: gender}
 	// The area hit continues from the transformation's bound call counts.
 	transform.AreaDamage = func(target corebattle.TargetContext, power float64, category corebattle.CallbackCategory, direct bool, rng random.Generator) error {
-		area := d
-		area.EffectContext, area.TargetContext = transform.EffectContext, target
-		_, err := state.ApplyAreaDamage(&area, power, category, direct, rng)
-		transform.EffectContext = area.EffectContext
-		return err
+		return p.applyEffectDamage(damage, &transform.EffectContext, target, func(area *corebattle.DamageContext) error {
+			_, err := state.ApplyAreaDamage(area, power, category, direct, rng)
+			return err
+		})
 	}
 	mpDrain := &corebattle.ControlMPDrain{
 		Validate: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect) error {
@@ -311,19 +317,7 @@ func runFacts(frame corebattle.CallbackContext, apply func(*corebattle.CallbackC
 	if err := apply(&work); err != nil {
 		return corebattle.PlayerActionFacts{}, err
 	}
-	var damage corebattle.DamageContext
-	// Status callbacks replace the frame's Damage; later callbacks count there.
-	if work.Damage != nil {
-		damage = *work.Damage
-	}
-	if frame.Damage != nil && work.Damage != frame.Damage {
-		if damage.End.DarknessDebit == nil && frame.Damage.End.DarknessDebit != nil {
-			damage.End.DarknessDebit = frame.Damage.End.DarknessDebit
-		}
-		if damage.Cursor == (corebattle.TargetCursor{}) && frame.Damage.Cursor != (corebattle.TargetCursor{}) {
-			damage.Cursor = frame.Damage.Cursor
-		}
-	}
+	damage := work.Damage
 	cursor := damage.Cursor
 	if work.Defeat != nil && work.Defeat.Cursor != (corebattle.TargetCursor{}) {
 		cursor = work.Defeat.Cursor

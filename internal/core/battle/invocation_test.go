@@ -258,23 +258,41 @@ func TestExecuteCallbackSharesOperationCounters(t *testing.T) {
 	resumed := 0
 	d.Entries["inner"] = CallbackDefinition{Validate: accept, Execute: func(_ *LifetimeState, f *CallbackContext, _ random.Generator) error {
 		f.BindCounters(&inner)
+		if !inner.GuaranteedHit || inner.End.ImmediateRiskCalls != 1 {
+			t.Fatal("missing enclosing damage facts")
+		}
+		inner.End.RecordDarkness(90)
+		inner.End.ImmediateRiskCalls++
+		inner.Cursor = TargetCursor{Source: "item159", ActorID: "enemy"}
 		inner.DamageCalls++
 		inner.HealCalls++
 		return nil
 	}}
 	d.Entries["outer"] = CallbackDefinition{Validate: accept, Children: []CallbackInvocation{child}, Execute: func(_ *LifetimeState, f *CallbackContext, _ random.Generator) error {
 		f.BindCounters(&outer)
+		outer.GuaranteedHit = true
+		outer.End.RecordDarkness(0)
+		outer.End.ImmediateRiskCalls++
 		f.BindCounters(&DamageContext{}) // a secondary context does not rebind
 		outer.DamageCalls++
 		if err := f.Invoke(child); err != nil {
 			return err
 		}
 		resumed = outer.DamageCalls
+		outer.End.ImmediateRiskCalls++
 		outer.DamageCalls++
 		return nil
 	}}
-	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "outer"}}, random.Default()); err != nil {
+	d.Entries["reject"] = CallbackDefinition{Validate: accept, Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return ErrUnsupportedEffect }}
+	ops := []CallbackInvocation{{Kind: "entry", EntryID: "outer"}, {Kind: "entry", EntryID: "reject"}}
+	if err := s.ApplyInvocations(&c, d, ops, random.Default()); !errors.Is(err, ErrUnsupportedEffect) || c.Damage.End != (EndProcessing{}) || c.Damage.GuaranteedHit || c.Damage.Cursor != (TargetCursor{}) {
+		t.Fatalf("rollback: %v, %+v", err, c.Damage)
+	}
+	if err := s.ApplyInvocations(&c, d, ops[:1], random.Default()); err != nil {
 		t.Fatal(err)
+	}
+	if end := c.Damage.End; end.DarknessDebit == nil || *end.DarknessDebit != 0 || end.ImmediateRiskCalls != 3 || !c.Damage.GuaranteedHit || c.Damage.Cursor.ActorID != "enemy" {
+		t.Fatalf("damage facts: %+v", c.Damage)
 	}
 	if c.Damage.DamageCalls != 4 || c.Damage.HealCalls != 1 || resumed != 3 {
 		t.Fatalf("damage=%d heal=%d resumed=%d", c.Damage.DamageCalls, c.Damage.HealCalls, resumed)
