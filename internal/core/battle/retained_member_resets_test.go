@@ -3,6 +3,7 @@ package battle
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -315,6 +316,195 @@ func TestTool214CopySkipsRetainedEnemies(t *testing.T) {
 		}
 		if !reflect.DeepEqual(before, s) {
 			t.Fatalf("state mutated on solo no-op")
+		}
+	})
+}
+
+func TestAutomaticRevivalSkipsRetainedEnemies(t *testing.T) {
+	t.Run("admission ignores nil Gear on retained enemy", func(t *testing.T) {
+		s, base := statusFixture()
+		c := AutomaticRevivalContext{TargetContext: base.TargetContext}
+		old := s.actor("enemy").Clone()
+		old.ID, old.HP, old.Gear = "old", 0, nil
+		s.Actors = append(s.Actors, old)
+		c.EnemyIDs = append(c.EnemyIDs, old.ID)
+
+		if err := s.ValidateAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Fatalf("member with nil Gear: got %v, want ErrUnsupportedEffect", err)
+		}
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		if err := s.ValidateAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("retained enemy must be skipped without mutation: err=%v", err)
+		}
+	})
+
+	t.Run("execution skips weapon-37 armor-38 boost on retained enemy", func(t *testing.T) {
+		s, base := statusFixture()
+		c := AutomaticRevivalContext{TargetContext: base.TargetContext}
+		s.actor("enemy").Attack = 100
+		s.actor("ally").Attack = 100
+		s.actor("ally").Gear = &BattleGearStats{WeaponID: "weapon-37", ArmorID: "armor-38"}
+		old := s.actor("enemy").Clone()
+		old.ID, old.HP, old.Attack = "old", 0, 100
+		old.Gear = &BattleGearStats{WeaponID: "weapon-37", ArmorID: "armor-38"}
+		s.Actors = append(s.Actors, old)
+		c.EnemyIDs = append(c.EnemyIDs, old.ID)
+
+		control := s.callbackCopy()
+		if _, err := control.ApplyAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("control apply: %v", err)
+		}
+		if control.actor("old").Attack != 150 {
+			t.Fatalf("control expected old attack boost to 150, got %d", control.actor("old").Attack)
+		}
+
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		if _, err := s.ApplyAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("apply: %v", err)
+		}
+		if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+			t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+		}
+		if got := s.actor("ally").Attack; got != 150 {
+			t.Fatalf("active ally attack = %d, want 150", got)
+		}
+	})
+}
+
+func TestMischiefDrawsSkipRetainedEnemies(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		id    string
+		check func(a *LifetimeActor) bool
+	}{
+		{"job55 blindfold", "job-55-entry-0", func(a *LifetimeActor) bool { return a.Hit == 50 }},
+		{"job55 gag", "job-55-entry-2", func(a *LifetimeActor) bool { return a.Status == StatusMagicSeal && a.Tension == 1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, base := statusFixture()
+			actor := s.actor(base.ActorID).Clone()
+			actor.Hit, actor.Status, actor.Tension = 100, "", 2
+			ally := s.actor("ally").Clone()
+			ally.Hit, ally.Status, ally.Tension = 100, "", 2
+			old := s.actor("enemy").Clone()
+			old.ID, old.HP, old.Hit, old.Status, old.Tension = "old", 0, 100, "", 2
+			// Place "old" at index 0 so draw 0 picks it in control, and actor when retained.
+			s.Actors = []LifetimeActor{old, actor, ally}
+			c := TreatmentMischiefContext{DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: TargetContext{
+				ActorID:  actor.ID,
+				PartyIDs: []string{actor.ID, ally.ID},
+				EnemyIDs: []string{old.ID},
+			}}}}
+
+			control := s.callbackCopy()
+			if err := control.ApplyTreatmentMischief(&c, tc.id, &fixedDrawRNG{val: 0}); err != nil {
+				t.Fatalf("control apply: %v", err)
+			}
+			if !tc.check(control.actor("old")) {
+				t.Fatalf("control expected old to be selected: %+v", *control.actor("old"))
+			}
+
+			s.RetainedEnemyIDs = []string{"old"}
+			before := s.callbackCopy()
+			if err := s.ValidateTreatmentMischief(&c, tc.id, randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+				t.Fatalf("admission mutated or failed: err=%v", err)
+			}
+			rng := &fixedDrawRNG{val: 0}
+			if err := s.ApplyTreatmentMischief(&c, tc.id, rng); err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+			if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+			}
+			if rng.calls != 1 || !tc.check(s.actor(actor.ID)) {
+				t.Fatalf("expected active member %s to be selected in 1 draw: calls=%d actor=%+v", actor.ID, rng.calls, *s.actor(actor.ID))
+			}
+		})
+	}
+}
+
+func TestDuelFallbackSkipsRetainedEnemies(t *testing.T) {
+	t.Run("fallback excludes retained enemy from candidates and execution", func(t *testing.T) {
+		s, base := statusFixture()
+		actor := s.actor(base.ActorID).Clone()
+		actor.HP, actor.MaxHP, actor.Attack, actor.Hit = 100, 100, 50, 100
+		ally := s.actor("ally").Clone()
+		ally.HP, ally.MaxHP, ally.Attack, ally.Hit = 100, 100, 50, 100
+		enemy := s.actor("enemy").Clone()
+		enemy.HP = 0
+		old := enemy.Clone()
+		old.ID = "old"
+		// Place "old" at index 0 so fallback draw 0 hits "old" in control, and "ally" when retained.
+		s.Actors = []LifetimeActor{old, ally, actor, enemy}
+		c := DuelCrownContext{
+			DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: TargetContext{
+				ActorID:  actor.ID,
+				PartyIDs: []string{ally.ID, actor.ID},
+				EnemyIDs: []string{enemy.ID, old.ID},
+			}}},
+			Arguments: Arguments{enemy.ID},
+		}
+
+		controlIDs, err := s.duelCandidates(&c, enemy.ID)
+		if err != nil {
+			t.Fatalf("control duelCandidates: %v", err)
+		}
+		if !slices.Contains(controlIDs, "old") {
+			t.Fatalf("control expected old in duelCandidates: %v", controlIDs)
+		}
+
+		s.RetainedEnemyIDs = []string{"old"}
+		ids, err := s.duelCandidates(&c, enemy.ID)
+		if err != nil {
+			t.Fatalf("retained duelCandidates: %v", err)
+		}
+		if slices.Contains(ids, "old") || !slices.Contains(ids, ally.ID) {
+			t.Fatalf("duelCandidates with retained enemy = %v, want ally without old", ids)
+		}
+		before := s.callbackCopy()
+		if err := s.ValidateDuelCrown(&c, "job-74-entry-2", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("admission mutated or failed: err=%v", err)
+		}
+		// Execution draw 0 selects members[0] ("ally"), never "old".
+		if err := s.ApplyDuelCrown(&c, "job-74-entry-2", &fixedDrawRNG{val: 0}); err != nil {
+			t.Fatalf("apply: %v", err)
+		}
+		if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+			t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+		}
+	})
+
+	t.Run("fallback index beyond active members returns nil without panic", func(t *testing.T) {
+		s, base := statusFixture()
+		actor := s.actor(base.ActorID).Clone()
+		actor.HP, actor.MaxHP, actor.Attack, actor.Hit = 100, 100, 50, 100
+		old1 := s.actor("enemy").Clone()
+		old1.ID, old1.HP = "old1", 0
+		old2 := old1.Clone()
+		old2.ID = "old2"
+		s.Actors = []LifetimeActor{actor, old1, old2}
+		s.RetainedEnemyIDs = []string{"old1", "old2"}
+		c := DuelCrownContext{
+			DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: TargetContext{
+				ActorID:  actor.ID,
+				PartyIDs: []string{actor.ID},
+				EnemyIDs: []string{"old1", "old2"},
+			}}},
+			Arguments: Arguments{"old1"},
+		}
+
+		before := s.callbackCopy()
+		if err := s.ValidateDuelCrown(&c, "job-74-entry-2", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("admission with out-of-range fallback: err=%v", err)
+		}
+		// int(0.9 * 2) == 1 >= len(members) (1) -> no-op return nil.
+		if err := s.ApplyDuelCrown(&c, "job-74-entry-2", &fixedDrawRNG{val: 0.9}); err != nil {
+			t.Fatalf("apply with out-of-range fallback: %v", err)
+		}
+		if !reflect.DeepEqual(before, s) {
+			t.Fatalf("state mutated on out-of-range duel fallback")
 		}
 	})
 }

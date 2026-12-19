@@ -74,9 +74,10 @@ func (s *LifetimeState) duelCandidates(c *DuelCrownContext, target string) ([]st
 		}
 	}
 	if fallback {
-		for i := range max(1, len(c.EnemyIDs)) {
-			if !slices.Contains(ids, s.Actors[i].ID) {
-				ids = append(ids, s.Actors[i].ID)
+		members := s.appendMemberIDs(nil)
+		for i := range min(len(members), max(1, len(c.EnemyIDs))) {
+			if !slices.Contains(ids, members[i]) {
+				ids = append(ids, members[i])
 			}
 		}
 	}
