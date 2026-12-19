@@ -120,7 +120,7 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 				return nil, fmt.Errorf("party waiting room: %w", err)
 			}
 			if room != nil {
-				a.MatchRoom = &playercontext.MatchRoom{Name: room.Name, Actors: room.Actors, Room: room.Room}
+				a.MatchRoom = &playercontext.MatchRoom{Name: room.Name, Mode: room.Mode, Actors: room.Actors, Room: room.Room}
 			}
 			a.Actions = append(a.Actions, "party_invite")
 			a.Actions = append(a.Actions, waitingRoomTalk...)

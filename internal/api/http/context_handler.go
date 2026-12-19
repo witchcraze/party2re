@@ -52,12 +52,17 @@ type CharacterSnapshot struct {
 	Name    string `json:"name"`
 	JobID   string `json:"job_id"`
 	JobName string `json:"job_name"`
-	Level   int    `json:"level"`
-	HP      int    `json:"hp"`
-	MaxHP   int    `json:"max_hp"`
-	MP      int    `json:"mp"`
-	MaxMP   int    `json:"max_mp"`
-	Gold    int    `json:"gold"`
+	SP      int    `json:"sp"`
+	// The previous job is omitted before the first job change.
+	OldJobID   string `json:"old_job_id,omitempty"`
+	OldJobName string `json:"old_job_name,omitempty"`
+	OldSP      int    `json:"old_sp,omitempty"`
+	Level      int    `json:"level"`
+	HP         int    `json:"hp"`
+	MaxHP      int    `json:"max_hp"`
+	MP         int    `json:"mp"`
+	MaxMP      int    `json:"max_mp"`
+	Gold       int    `json:"gold"`
 	// Attack, Defense and Agility are the status header's hand-adjusted values.
 	Attack     int    `json:"attack"`
 	Defense    int    `json:"defense"`
@@ -163,7 +168,7 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		return PlayerContextResponse{}, errors.New("context ownership changed during profile read")
 	}
 	response := PlayerContextResponse{
-		Character: CharacterSnapshot{ID: c.ID, Name: c.Name, JobID: c.JobID, Level: c.Level,
+		Character: CharacterSnapshot{ID: c.ID, Name: c.Name, JobID: c.JobID, SP: c.SP, OldJobID: c.OldJobID, OldSP: c.OldSP, Level: c.Level,
 			HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP,
 			Gold: c.Money, Tired: c.Tired, IsDead: c.Stats.HP <= 0, IsSleeping: s.Sleeping, IconURL: profile.Profile.AvatarURL, ActionWaitMS: s.ActionWait.Milliseconds()},
 		Scene: SceneSnapshot{LocationID: s.LocationID, Title: "交流広場", Bgimg: "bg_town",
@@ -173,6 +178,9 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 		AvailableActions: make([]ContextAction, 0, len(result.AvailableActions)),
 	}
 	response.Character.JobName = h.jobName(c.JobID)
+	if c.OldJobID != "" {
+		response.Character.OldJobName = h.jobName(c.OldJobID)
+	}
 	header := character.NewStatusHeader(c, character.HeldItems{}, nil)
 	if h.statusHeader != nil {
 		if header, err = h.statusHeader.StatusHeader(ctx, c); err != nil {

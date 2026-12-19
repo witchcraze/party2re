@@ -34,6 +34,8 @@ type OperationChoice struct {
 	Gated         bool
 	RecallJobs    []job.Definition
 	StoredToolIDs []string
+	// FollowUp marks the operation that may name another one to continue with.
+	FollowUp bool
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
 	// run_invite executes; the observation sets it.
 	Submittable bool
@@ -94,7 +96,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 			candidate := ops.byKey[key]
 			choice = candidate.OperationChoice
 			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
-			choice.Gated = err != nil
+			choice.Gated, choice.FollowUp = err != nil, choice.Action == darknessAction
 			if assets := ops.ctx.Callback.Assets; choice.Action == "job-50-entry-7" && !choice.Gated && assets != nil {
 				used := ops.state.StoredToolHistory[ops.actor.TeamID]
 				choice.StoredToolIDs = []string{}

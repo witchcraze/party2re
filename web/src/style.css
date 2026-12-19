@@ -210,3 +210,11 @@ td {
 meter {
   vertical-align: middle;
 }
+
+.map {
+  line-height: 1;
+}
+
+.replay > li {
+  border-bottom: 1px solid #3a3a46;
+}

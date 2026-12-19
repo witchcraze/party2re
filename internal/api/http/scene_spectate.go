@@ -33,11 +33,11 @@ type SpectatedRunView struct {
 	RunID     string         `json:"run_id,omitempty"`
 	StageID   string         `json:"stage_id"`
 	StageName string         `json:"stage_name,omitempty"`
-	Mode      string         `json:"mode,omitempty"`
 	Round     int            `json:"round"`
 	Speed     int            `json:"speed"`
 	Actors    []RunActorView `json:"actors"`
 	Boxes     []RunBoxView   `json:"boxes"`
+	RunRoomFacts
 }
 
 type spectateParams struct {
@@ -129,7 +129,8 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 
 func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	actors, _ := runActorViews(run.Actors, "")
-	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Mode: run.Mode, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{}}
+	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{},
+		RunRoomFacts: runRoomFacts(run.Mode, run.Field, run.Room)}
 	for _, kind := range h.questRuns {
 		if kind.Kind == run.Kind && kind.StageName != nil {
 			view.StageName = kind.StageName(run.StageID)

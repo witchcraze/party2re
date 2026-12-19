@@ -36,6 +36,7 @@ export function town(overrides: { character?: Partial<Context["character"]>; sce
       icon: "",
       icon_url: "",
       level: 3,
+      sp: 0,
       hp: 7,
       max_hp: 11,
       mp: 12,

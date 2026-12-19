@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -34,29 +36,68 @@ type RunSceneData struct {
 	Boxes        []RunBoxView         `json:"boxes"`
 	Operations   []RunOperationView   `json:"operations"`
 	Recipient    RunRecipientResponse `json:"recipient"`
-	PvP          *MatchView           `json:"pvp,omitempty"`
-	GvG          *MatchView           `json:"gvg,omitempty"`
-	// Dungeon is the actor's room view: its own ちず, the floor and the round limit.
-	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
+	RunRoomFacts
 
-	title    string
-	actorIDs []string
+	title           string
+	actorIDs        []string
+	secondOperation bool
 	// log is the viewer's room log, which the activity scene shows as place_log.
 	log []PlaceLogEntry
 }
 
-// MatchView is a PvP or GvG match header and tally.
-type MatchView struct {
-	RoomName   string         `json:"room_name"`
-	TargetWins int            `json:"target_wins"`
-	Wins       map[string]int `json:"wins"`
+// RunRoomFacts is what members and spectators alike read of a started room.
+type RunRoomFacts struct {
+	Mode  string        `json:"mode,omitempty"`
+	Field *RunFieldView `json:"field,omitempty"`
+	PvP   *MatchView    `json:"pvp,omitempty"`
+	GvG   *MatchView    `json:"gvg,omitempty"`
+	// Dungeon is the viewer's room view: its own ちず, the floor and the round limit.
+	Dungeon *dungeon.RoomObservation `json:"dungeon,omitempty"`
 }
 
-func newMatchView(name string, targetWins int, wins map[string]int) *MatchView {
-	if wins == nil {
-		wins = map[string]int{}
+// RunFieldView is the header's field; either part can stand alone.
+type RunFieldView struct {
+	ID        string `json:"id,omitempty"`
+	Turns     int    `json:"turns,omitempty"`
+	AntiTurns int    `json:"anti_turns,omitempty"`
+}
+
+func runRoomFacts(mode string, field runhost.ObservedField, room any) RunRoomFacts {
+	facts := RunRoomFacts{Mode: mode}
+	if field != (runhost.ObservedField{}) {
+		facts.Field = new(RunFieldView(field))
 	}
-	return &MatchView{RoomName: name, TargetWins: targetWins, Wins: wins}
+	switch room := room.(type) {
+	case pvp.MatchObservation:
+		facts.PvP = newMatchView(room.Name, room.TargetWins, room.Wins, pvp.TeamColorName)
+	case gvg.MatchObservation:
+		facts.GvG = newMatchView(room.Name, room.TargetWins, room.Wins, func(color string) string { return room.Guilds[color].Name })
+	case dungeon.RoomObservation:
+		facts.Dungeon = &room
+	}
+	return facts
+}
+
+// MatchView is a PvP or GvG match header and tally.
+type MatchView struct {
+	RoomName   string      `json:"room_name"`
+	TargetWins int         `json:"target_wins"`
+	Wins       []MatchWins `json:"wins"`
+}
+
+// MatchWins is one team's counted wins; a team without one is omitted.
+type MatchWins struct {
+	TeamID string `json:"team_id"`
+	Name   string `json:"name"`
+	Wins   int    `json:"wins"`
+}
+
+func newMatchView(name string, targetWins int, wins map[string]int, team func(color string) string) *MatchView {
+	view := &MatchView{RoomName: name, TargetWins: targetWins, Wins: []MatchWins{}}
+	for _, color := range slices.Sorted(maps.Keys(wins)) {
+		view.Wins = append(view.Wins, MatchWins{TeamID: color, Name: team(color), Wins: wins[color]})
+	}
+	return view
 }
 
 type RunActorView struct {
@@ -70,13 +111,42 @@ type RunActorView struct {
 	NPC       bool   `json:"npc"`
 	Enemy     bool   `json:"enemy"`
 	Leader    bool   `json:"leader"`
+	// The states above the member's HP, or else a raised tension.
+	Status        string                     `json:"status,omitempty"`
+	Temporary     corebattle.TemporaryEffect `json:"temporary,omitempty"`
+	Extended      corebattle.ExtendedEffect  `json:"extended,omitempty"`
+	ExtendedTurns int                        `json:"extended_turns,omitempty"`
+	Tension       float64                    `json:"tension,omitempty"`
 }
 
+// RunVitalityView is the viewer's own battle header.
 type RunVitalityView struct {
 	HP    int  `json:"hp"`
 	MaxHP int  `json:"max_hp"`
 	MP    *int `json:"mp,omitempty"`
 	MaxMP *int `json:"max_mp,omitempty"`
+	*RunHeaderView
+}
+
+type RunHeaderView struct {
+	CMP      int      `json:"cmp"`
+	MaxCMP   int      `json:"max_cmp"`
+	CMPTurns *int     `json:"cmp_turns,omitempty"`
+	Attack   int      `json:"attack"`
+	Defense  int      `json:"defense"`
+	Agility  int      `json:"agility"`
+	Gems     []string `json:"gems"`
+}
+
+func runHeaderView(o *runhost.ObservedHeader) *RunHeaderView {
+	if o == nil {
+		return nil
+	}
+	view := &RunHeaderView{CMP: o.CMP, MaxCMP: o.MaxCMP, CMPTurns: o.CMPTurns, Attack: o.Attack, Defense: o.Defense, Agility: o.Agility, Gems: []string{}}
+	for _, id := range o.GemIDs {
+		view.Gems = append(view.Gems, gemName(id))
+	}
+	return view
 }
 
 // RunBoxView names an unopened box's content only after someone opens it.
@@ -108,11 +178,13 @@ type RunOperationView struct {
 	Submittable bool            `json:"submittable"`
 	RecallJobs  []JobOption     `json:"recall_jobs,omitempty"`
 	StoredTools []RunStoredTool `json:"stored_tools,omitzero"`
+
+	followUp bool
 }
 
 func runOperationView(o runhost.OperationChoice) RunOperationView {
 	view := RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
-		Submittable: o.Submittable, RecallJobs: jobOptions(o.RecallJobs)}
+		Submittable: o.Submittable, RecallJobs: jobOptions(o.RecallJobs), followUp: o.FollowUp}
 	if o.StoredToolIDs != nil {
 		view.StoredTools = make([]RunStoredTool, len(o.StoredToolIDs))
 		for i, id := range o.StoredToolIDs {
@@ -138,20 +210,13 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 	data := &RunSceneData{RunID: obs.RunID, Version: obs.Version, Round: obs.Round, LeaderID: obs.LeaderID, Speed: obs.Speed,
 		ReadyAt: obs.ReadyAt.UTC(), IdleAt: obs.IdleAt.UTC(), ServerTime: obs.Now.UTC(),
 		Boxes: []RunBoxView{}, Operations: []RunOperationView{},
-		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log)}
+		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log),
+		RunRoomFacts: runRoomFacts(obs.Mode, obs.Field, obs.Room), secondOperation: obs.SecondOperation}
 	viewerID := result.Snapshot.Character.ID
 	if obs.Role == "spectator" {
 		viewerID = ""
 	}
 	data.Actors, data.SelfVitality = runActorViews(obs.Actors, viewerID)
-	switch room := obs.Room.(type) {
-	case pvp.MatchObservation:
-		data.PvP = newMatchView(room.Name, room.TargetWins, room.Wins)
-	case gvg.MatchObservation:
-		data.GvG = newMatchView(room.Name, room.TargetWins, room.Wins)
-	case dungeon.RoomObservation:
-		data.Dungeon = &room
-	}
 	for _, a := range obs.Actors {
 		data.actorIDs = append(data.actorIDs, a.ID)
 	}
@@ -206,80 +271,118 @@ func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorV
 	if i := slices.IndexFunc(actors, func(a runhost.ObservedActor) bool { return viewerID != "" && a.ID == viewerID }); i >= 0 {
 		viewer := actors[i]
 		team = viewer.TeamID
-		self = &RunVitalityView{HP: viewer.HP, MaxHP: viewer.MaxHP, MP: viewer.MP, MaxMP: viewer.MaxMP}
+		self = &RunVitalityView{HP: viewer.HP, MaxHP: viewer.MaxHP, MP: viewer.MP, MaxMP: viewer.MaxMP, RunHeaderView: runHeaderView(viewer.Header)}
 	}
 	views := make([]RunActorView, 0, len(actors))
 	for _, a := range actors {
 		hp, maxHP, percent, visible := a.MemberHP(self != nil && team != "" && a.TeamID == team)
 		if visible {
 			views = append(views, RunActorView{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: hp, MaxHP: maxHP,
-				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader})
+				HPPercent: percent, NPC: a.NPC, Enemy: a.Enemy, Leader: a.Leader,
+				Status: a.Status, Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns, Tension: a.Tension})
 		}
 	}
 	return views, self
 }
 
 // narrowInputs limits the offered run command inputs to the observed
-// choices and encounter. Execution revalidates them against the locked run.
+// choices and encounter, and drops those the observed state does not take.
+// Execution revalidates them against the locked run.
 func (d *RunSceneData) narrowInputs(action ContextAction) (ContextAction, error) {
-	if d == nil {
+	if d == nil || action.Action != "run_operation" && action.Action != "run_chest" {
 		return action, nil
 	}
-	var operations, boxes, targets, tools []string
-	var storedOperation string
-	for _, o := range d.Operations {
-		// chest, exit, invite and talk have their own commands.
-		if o.Submittable && !runhost.OperationKind(o.Kind).Talk() && !slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) && !slices.Contains(operations, o.Operation) {
-			operations = append(operations, o.Operation)
-			if o.StoredTools != nil {
-				storedOperation = o.Operation
-				for _, tool := range o.StoredTools {
-					tools = append(tools, tool.ItemID)
-				}
-			}
-		}
-	}
-	targets = append(targets, d.actorIDs...)
+	targets, boxes := slices.Clone(d.actorIDs), []string{}
 	for _, b := range d.Boxes {
 		if b.unopened() {
 			boxes = append(boxes, b.ID)
 			targets = append(targets, b.ID)
 		}
 	}
-	var enums map[string][]string
-	switch action.Action {
-	case "run_operation":
-		enums = map[string][]string{"operation": operations, "second_operation": operations, "follow_up_operation": operations,
-			"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets}
-	case "run_chest":
-		enums = map[string][]string{"box_id": boxes}
-	default:
-		return action, nil
-	}
 	var schema map[string]any
 	if err := json.Unmarshal(action.ParamsSchema, &schema); err != nil {
 		return action, err
-	}
-	if action.Action == "run_operation" && storedOperation != "" {
-		restrict := func(field string, values ...string) any {
-			return map[string]any{"properties": map[string]any{field: map[string]any{"enum": append([]string{}, values...)}}}
-		}
-		schema["if"] = restrict("operation", storedOperation)
-		schema["then"] = restrict("target_id", tools...)
-		schema["else"] = restrict("target_id", targets...)
 	}
 	properties, ok := schema["properties"].(map[string]any)
 	if !ok {
 		return action, fmt.Errorf("missing properties in %s schema", action.Action)
 	}
+	if action.Action == "run_chest" {
+		restrictInputs(properties, map[string][]string{"box_id": boxes})
+	} else if conditions := d.narrowOperation(properties, targets); len(conditions) > 0 {
+		schema["allOf"] = conditions
+	}
+	var err error
+	action.ParamsSchema, err = json.Marshal(schema)
+	return action, err
+}
+
+// narrowOperation narrows run_operation's inputs and returns the conditions
+// under which an operation takes other values or none.
+func (d *RunSceneData) narrowOperation(properties map[string]any, targets []string) []any {
+	var operations, battles, tools []string
+	var conditions []any
+	when := func(operation string, then, otherwise map[string]any) {
+		condition := map[string]any{"if": map[string]any{"properties": map[string]any{"operation": enumOf(operation)}}}
+		if then != nil {
+			condition["then"] = map[string]any{"properties": then}
+		}
+		if otherwise != nil {
+			condition["else"] = map[string]any{"properties": otherwise}
+		}
+		conditions = append(conditions, condition)
+	}
+	followUp := false
+	for _, o := range d.Operations {
+		// chest, exit, invite and talk have their own commands.
+		if !o.Submittable || runhost.OperationKind(o.Kind).Talk() || slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) || slices.Contains(operations, o.Operation) {
+			continue
+		}
+		operations = append(operations, o.Operation)
+		if o.Kind == string(runhost.OperationBattle) {
+			battles = append(battles, o.Operation)
+		}
+		if o.StoredTools != nil {
+			for _, tool := range o.StoredTools {
+				tools = append(tools, tool.ItemID)
+			}
+			when(o.Operation, map[string]any{"target_id": enumOf(tools...)}, map[string]any{"target_id": enumOf(targets...)})
+		}
+		if len(o.RecallJobs) > 0 {
+			jobs := make([]string, len(o.RecallJobs))
+			for i, job := range o.RecallJobs {
+				jobs[i] = job.JobID
+			}
+			when(o.Operation, map[string]any{"input": enumOf(jobs...), "target_id": false}, nil)
+		}
+		if o.followUp {
+			followUp = true
+			when(o.Operation, nil, map[string]any{"follow_up_operation": false, "follow_up_target_id": false})
+		}
+	}
+	restrictInputs(properties, map[string][]string{"operation": operations, "second_operation": battles, "follow_up_operation": operations,
+		"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets})
+	if !d.secondOperation {
+		delete(properties, "second_operation")
+		delete(properties, "second_target_id")
+	}
+	if !followUp {
+		delete(properties, "follow_up_operation")
+		delete(properties, "follow_up_target_id")
+	}
+	return conditions
+}
+
+func enumOf(values ...string) map[string]any {
+	return map[string]any{"enum": append([]string{}, values...)}
+}
+
+func restrictInputs(properties map[string]any, enums map[string][]string) {
 	for name, values := range enums {
 		if property, ok := properties[name].(map[string]any); ok {
 			property["enum"] = append([]string{}, values...)
 		}
 	}
-	var err error
-	action.ParamsSchema, err = json.Marshal(schema)
-	return action, err
 }
 
 func runRecipient(p runhost.Recipient) RunRecipientResponse {

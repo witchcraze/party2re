@@ -26,6 +26,9 @@ type Property = {
   "x-source"?: "template" | "player" | (List | "player")[];
   "x-current"?: string;
 };
+type Branch = { properties: Record<string, Property | false> };
+/** A schema condition on chosen values; false removes an input. */
+type Condition = { if: Branch; then?: Branch; else?: Branch };
 type Choice = { value: unknown; text: string };
 /** One input of a command's form. Typed inputs may still list samples; the others take one of their choices. */
 type Input = { name: string; property: Property; required: boolean; choices?: Choice[]; typed: boolean };
@@ -239,7 +242,8 @@ function meter(value: number, max: number): HTMLElement {
   return cell;
 }
 
-function renderStatus(c: Context["character"]): void {
+function renderStatus(character: Context["character"], scene: Context["scene"]): void {
+  const c = { ...character, ...viewOf(scene).vitality?.(scene) };
   const rows: [string, HTMLElement][] = [
     [t(language, "field.job"), element("dd", `${translate(language, `job.${c.job_id}`, c.job_name)} Lv${c.level}`)],
     [t(language, "stat.hp"), meter(c.hp, c.max_hp)],
@@ -254,6 +258,11 @@ function renderStatus(c: Context["character"]): void {
     const cell = element("dd");
     cell.append(held ? playerText(held.custom_name || held.name) : t(language, "held.none"));
     rows.push([t(language, `held.${hand}`), cell]);
+  }
+  for (const [term, value] of viewOf(scene).status?.(scene, language, c) ?? []) {
+    const cell = element("dd");
+    cell.append(playerText(value));
+    rows.push([term, cell]);
   }
   byId("status-list").replaceChildren(...rows.flatMap(([term, value]) => [element("dt", term), value]));
 }
@@ -436,6 +445,19 @@ function group(label: string, nodes: HTMLElement[]): HTMLElement {
   return node;
 }
 
+/** The inputs while the given values are chosen: a condition that holds, or its else, narrows an input or, as false, removes it. */
+function inForce(schema: Action["params_schema"], chosen: Record<string, unknown>): Record<string, Property> {
+  const inputs: Record<string, Property | false> = { ...(schema.properties as Record<string, Property>) };
+  for (const { if: tested, then, else: otherwise } of (schema.allOf ?? []) as Condition[]) {
+    const holds = Object.entries(tested.properties).every(([name, p]) => p && p.enum?.includes(chosen[name]));
+    for (const [name, change] of Object.entries((holds ? then : otherwise)?.properties ?? {})) {
+      const input = inputs[name];
+      if (input) inputs[name] = change && { ...input, ...change };
+    }
+  }
+  return Object.fromEntries(Object.entries(inputs).filter((input): input is [string, Property] => Boolean(input[1])));
+}
+
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
   const label = translate(language, `action.${action.action}`, action.label);
@@ -446,17 +468,20 @@ function control(action: Action): HTMLElement | undefined {
   const submit = (params: Record<string, unknown>) =>
     void execute(action.action, { ...consts, ...params, ...template, ...("command_id" in properties && { command_id: mint() }) });
   const rank = (name: string) => (fieldOrder.includes(name) ? fieldOrder.indexOf(name) : fieldOrder.length);
-  const inputs = Object.entries(properties)
-    .filter(([name, p]) => name !== "command_id" && !(name in template) && !("const" in p) && p["x-source"] !== "template")
-    .map(([name, property]): Input => {
-      const choices = choicesOf(name, property);
-      return { name, property, required: action.params_schema.required.includes(name), choices, typed: !choices || Boolean(property["x-source"]?.includes("player")) };
-    })
-    .sort((a, b) => rank(a.name) - rank(b.name));
   const unlisted = (i: Input) => !i.typed && i.choices!.length === 0;
+  const inputs = (chosen: Record<string, unknown>) =>
+    Object.entries(inForce(action.params_schema, chosen))
+      .filter(([name, p]) => name !== "command_id" && !(name in template) && !("const" in p) && p["x-source"] !== "template")
+      .map(([name, property]): Input => {
+        const choices = choicesOf(name, property);
+        // Samples beside the player's own words stay typed, unless the server limits the input to them.
+        return { name, property, required: action.params_schema.required.includes(name), choices, typed: !choices || (!property.enum && Boolean(property["x-source"]?.includes("player"))) };
+      })
+      .sort((a, b) => rank(a.name) - rank(b.name));
+  const offered = inputs({});
   // Nothing to choose from: the command has no valid input now, and an optional choice is not asked.
-  if (inputs.some((i) => i.required && unlisted(i))) return undefined;
-  const asked = inputs.filter((i) => !unlisted(i));
+  if (offered.some((i) => i.required && unlisted(i))) return undefined;
+  const asked = offered.filter((i) => !unlisted(i));
   if (asked.length === 0) return button(label, () => submit({}));
 
   const only = asked.length === 1 ? asked[0]! : undefined;
@@ -464,40 +489,40 @@ function control(action: Action): HTMLElement | undefined {
     // One button per value, as the original lists each destination.
     return group(label, only.choices!.map(({ value, text }) => button(text, () => submit({ [only.name]: value }))));
   }
-  const fields = asked.map((i) => (i === only && i.property.items && i.choices ? checklist(label, i.property.items, i.choices) : draw(action.action, i)));
-  // A required input the browser cannot render is left to the feature's own view.
-  if (fields.some((field, i) => !field && asked[i]!.required)) return undefined;
   const form = element("form");
   form.className = "action";
-  form.append(...fields.flatMap((field) => field?.node ?? []), button(label));
-  if (action.action === "run_operation" && action.params_schema.if) {
-    const operation = form.querySelector<HTMLSelectElement>("select[name=operation]")!;
-    const index = asked.findIndex((i) => i.name === "target_id");
-    const target = asked[index];
-    if (target) {
-      const schema = action.params_schema;
-      const toolOperations = at(schema.if, "properties/operation/enum");
-      let showingTools: boolean | undefined;
-      const refresh = () => {
-        const useTools = toolOperations.includes(operation.value);
-        if (showingTools === useTools) return;
-        showingTools = useTools;
-        const branch = useTools ? schema.then : schema.else;
-        const allowed = at(branch, "properties/target_id/enum");
-        const field = draw(action.action, { ...target, choices: target.choices!.filter((c) => allowed.includes(c.value)) })!;
-        fields[index]!.node.replaceWith(field.node);
-        fields[index] = field;
-      };
-      operation.addEventListener("change", refresh);
-      refresh();
-    }
+  const send = button(label);
+  let fields = new Map<string, { input: Input; drawnFrom: string; field?: Field }>();
+  const values = () => Object.fromEntries([...fields].map(([name, { field }]) => [name, field?.read()]).filter(([, value]) => value !== undefined)) as Record<string, unknown>;
+  // Draws the inputs the chosen values take; one that did not change keeps its node, and so its value and focus.
+  const arrange = (next: Input[]) => {
+    fields = new Map(
+      next.map((input) => {
+        const drawnFrom = JSON.stringify(input.property);
+        const kept = fields.get(input.name);
+        if (kept?.drawnFrom === drawnFrom) return [input.name, kept];
+        const field = only?.property.items && only.choices ? checklist(label, only.property.items, only.choices) : draw(action.action, input);
+        return [input.name, { input, drawnFrom, field }];
+      }),
+    );
+    const nodes = [...[...fields.values()].flatMap(({ field }) => field?.node ?? []), send];
+    for (const node of [...form.children]) if (!nodes.includes(node as HTMLElement)) node.remove();
+    nodes.forEach((node, n) => form.children[n] !== node && form.insertBefore(node, form.children[n] ?? null));
+  };
+  arrange(asked);
+  // A required input the browser cannot render is left to the feature's own view.
+  if ([...fields.values()].some(({ input, field }) => !field && input.required)) return undefined;
+  if (action.params_schema.allOf) {
+    const refresh = () => arrange(inputs(values()).filter((i) => !unlisted(i)));
+    form.addEventListener("change", refresh);
+    refresh(); // a select starts on its first value
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const values = asked.map((i, n) => [i.name, fields[n]?.read()] as const);
+    const params = values();
     // Nothing checked in a batch: the original only lists again.
-    if (values.some(([, value], n) => asked[n]!.required && Array.isArray(value) && value.length === 0)) return;
-    submit(Object.fromEntries(values.filter(([, value]) => value !== undefined)));
+    if ([...fields.values()].some(({ input }) => input.required && Array.isArray(params[input.name]) && (params[input.name] as unknown[]).length === 0)) return;
+    submit(params);
   });
   return form;
 }
@@ -568,7 +593,7 @@ export function renderPlay(current: Language): void {
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== context || drawn.language !== language) {
     drawn = { context, language };
-    renderStatus({ ...context.character, ...viewOf(context.scene).vitality?.(context.scene) });
+    renderStatus(context.character, context.scene);
     renderScene(context.scene);
   }
   byId("play-result").replaceChildren(

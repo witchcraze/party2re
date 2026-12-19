@@ -375,6 +375,11 @@ func TestParseTypedDarknessFollowUp(t *testing.T) {
 	if err != nil || got.First.EntryID != "job-22-entry-5" || got.Second != nil || fields.SubmittedCommand != "＠"+key || fields.SubmittedTarget != "c" || fields.NameKey(key) != key {
 		t.Fatalf("got %+v second=%+v fields=%+v err=%v", got.First, got.Second, fields, err)
 	}
+	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+	if err != nil || slices.IndexFunc(choices, func(c OperationChoice) bool { return c.FollowUp != (c.Action == dark.Action) }) >= 0 ||
+		!slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.FollowUp }) {
+		t.Fatalf("follow-up choices: %+v, %v", choices, err)
+	}
 	if fields.NameKey("あんこく") != key {
 		t.Fatal("follow-up key mapping replaced submitted-name keys")
 	}

@@ -66,11 +66,19 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 		return result, err
 	}
 	second, ok := ops.typed(cmd.SecondAction)
-	if !ok || c.Kind != OperationBattle || second.Kind != OperationBattle || ops.actor == nil || ops.actor.Extended != corebattle.ExtendedAdditional {
+	if !ok || c.Kind != OperationBattle || second.Kind != OperationBattle || !acceptsSecond(ops.actor) {
 		return parsedOperation{}, ErrUnavailable
 	}
 	return result, ops.addSecond(&result, second, cmd.SecondTargetID)
 }
+
+// acceptsSecond reports the state that takes an additional submission (_battle.cgi:565).
+func acceptsSecond(a *corebattle.LifetimeActor) bool {
+	return a != nil && a.Extended == corebattle.ExtendedAdditional
+}
+
+// darknessAction is job22's field, the one operation that names a follow-up.
+const darknessAction = "job-22-entry-5"
 
 // followUp freezes the darkness continuation before the field is admitted
 // (_skill.cgi:2208–2222). With an additional submission the legacy double
@@ -78,7 +86,7 @@ func (ops *operations) parseTyped(cmd Command) (parsedOperation, error) {
 // names no participant; the second action's ID stands in for it.
 func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 	f := ops.ctx.Fields
-	if c.Action != "job-22-entry-5" || f == nil {
+	if c.Action != darknessAction || f == nil {
 		return "", ErrUnavailable
 	}
 	follow, ok := ops.typed(cmd.FollowUpAction)
@@ -271,7 +279,7 @@ func entryTargetRules(c candidate, entry string) entryTargetRule {
 		}
 	case "job-78-entry-1":
 		return entryTargetRule{target: targetParticipantOrItem}
-	case "job-22-entry-5":
+	case darknessAction:
 		// job22's darkness keeps its raw `>` text as the continuation command.
 		return entryTargetRule{target: targetRaw}
 	}
