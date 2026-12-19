@@ -220,8 +220,8 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 		if c.Cursor != (TargetCursor{}) {
 			reset.Cursor = c.Cursor
 		}
-		for _, a := range s.Actors {
-			if err := s.ApplyEquipmentReset(&reset, a.ID, rng); err != nil {
+		for _, memberID := range s.appendMemberIDs(nil) {
+			if err := s.ApplyEquipmentReset(&reset, memberID, rng); err != nil {
 				return err
 			}
 		}

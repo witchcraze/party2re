@@ -285,19 +285,20 @@ func (s *LifetimeState) resetToolMembers(c *OrdinaryToolContext, rng random.Gene
 	}
 	reset := *c.EquipmentReset
 	reset.TargetContext, reset.Cursor = c.TargetContext, c.Cursor
-	for _, member := range s.Actors {
-		if err := s.ApplyEquipmentReset(&reset, member.ID, rng); err != nil {
+	members := s.appendMemberIDs(nil)
+	for _, memberID := range members {
+		if err := s.ApplyEquipmentReset(&reset, memberID, rng); err != nil {
 			return err
 		}
-		a := s.actor(member.ID)
+		a := s.actor(memberID)
 		if hasItem(a.ItemDefinitionIDs, "item-188") && a.HP > 0 {
 			a.Temporary = TemporaryRevival
 		}
 	}
 	c.Cursor = reset.Cursor
 	*c.EquipmentReset = reset
-	for i := range s.Actors {
-		a := &s.Actors[i]
+	for _, memberID := range members {
+		a := s.actor(memberID)
 		a.HP, a.MP = a.MaxHP, a.MaxMP
 	}
 	return nil
