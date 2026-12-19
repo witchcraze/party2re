@@ -173,6 +173,10 @@ func WithHome(service HomeService) Option {
 			if isTextValidationError(err) {
 				return nil, invalidLetterError{err}
 			}
+			// SendLetter reports a recipient deleted after the lookup as ErrCharacterNotFound.
+			if errors.Is(err, home.ErrCharacterNotFound) {
+				return nil, recipientNotFoundError{name: recipient.Name}
+			}
 			return letter, err
 		}, homeActionRejection)(h)
 		withActionCommand("home_letter_read", func(ctx context.Context, actor string, p homeLetterRequest) (any, error) {
