@@ -155,8 +155,13 @@ func validateNotificationContent(category, title, body, link string) (cleanCateg
 		return "", "", "", "", err
 	}
 
-	cleanLink, err = validateOptionalSingleLine(link, MaxLinkLen, "", ErrLinkTooLong)
-	if err != nil {
+	cleanLink, err = validation.ValidateSafeLink(link, MaxLinkLen)
+	switch {
+	case errors.Is(err, validation.ErrEmpty):
+		cleanLink = ""
+	case errors.Is(err, validation.ErrTooLong):
+		return "", "", "", "", ErrLinkTooLong
+	case err != nil:
 		return "", "", "", "", err
 	}
 

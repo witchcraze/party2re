@@ -361,6 +361,17 @@ func TestNotificationService(t *testing.T) {
 		if err := service.BroadcastNotification(ctx, []string{"player-X"}, "system", "Title", "Body", strings.Repeat("x", MaxLinkLen+1)); !errors.Is(err, ErrLinkTooLong) {
 			t.Errorf("expected ErrLinkTooLong on broadcast, got %v", err)
 		}
+		if n, err := service.NotifyPlayer(ctx, "player-ml", "system", "Title", "Body", "https://example.com"); err != nil || n.Link != "https://example.com" {
+			t.Errorf("expected https link to be accepted, got %+v, %v", n, err)
+		}
+		for _, link := range []string{"javascript:alert(1)", "//evil.example"} {
+			if _, err := service.NotifyPlayer(ctx, "player-X", "system", "Title", "Body", link); !errors.Is(err, validation.ErrInvalidLink) {
+				t.Errorf("expected ErrInvalidLink for %q, got %v", link, err)
+			}
+			if err := service.BroadcastNotification(ctx, []string{"player-X"}, "system", "Title", "Body", link); !errors.Is(err, validation.ErrInvalidLink) {
+				t.Errorf("expected ErrInvalidLink on broadcast for %q, got %v", link, err)
+			}
+		}
 		countX, _ := service.GetUnreadCount(ctx, "player-X")
 		if countX != 0 {
 			t.Errorf("expected 0 notifications persisted for rejected broadcasts, got %d", countX)

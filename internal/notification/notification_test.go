@@ -261,3 +261,31 @@ func TestValidateNotification(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateNotificationLink(t *testing.T) {
+	tests := []struct {
+		name      string
+		link      string
+		want      string
+		expectErr error
+	}{
+		{name: "empty link stays optional", link: "  ", want: ""},
+		{name: "root-relative path", link: "/home", want: "/home"},
+		{name: "https URL", link: "https://example.com", want: "https://example.com"},
+		{name: "too long", link: "/" + strings.Repeat("x", MaxLinkLen), expectErr: ErrLinkTooLong},
+		{name: "javascript scheme", link: "javascript:alert(1)", expectErr: validation.ErrInvalidLink},
+		{name: "protocol-relative", link: "//evil.example", expectErr: validation.ErrInvalidLink},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, _, _, got, err := ValidateNotification("p123", NotificationCategorySystem, "Title", "Body", tt.link)
+			if !errors.Is(err, tt.expectErr) {
+				t.Fatalf("expected error %v, got %v", tt.expectErr, err)
+			}
+			if got != tt.want {
+				t.Errorf("link = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
