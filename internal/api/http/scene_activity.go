@@ -144,7 +144,7 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		}
 		action, err := h.contextAction(ctx, def.ID, template, result)
 		if err == nil {
-			action, err = withEnums(action, data.Run.runInputEnums(def.ID))
+			action, err = data.Run.narrowInputs(action)
 		}
 		if err != nil {
 			return true, err
