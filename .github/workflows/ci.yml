@@ -29,6 +29,11 @@ jobs:
       - name: Verify OpenAPI specification synchronization
         run: go run ./scripts/sync_openapi --check
 
+      - name: Verify Go distribution notices
+        run: |
+          go mod download
+          go run ./scripts/notices > /dev/null
+
       - name: Run static analysis
         run: go vet ./...
 

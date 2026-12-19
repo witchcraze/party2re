@@ -25,6 +25,8 @@ RUN go mod download
 # Copy source and build a statically linked binary.
 COPY . .
 COPY --from=web /build/web/dist ./web/dist
+RUN go run ./scripts/notices > /tmp/modules.txt && \
+    cat "$(go env GOROOT)/LICENSE" /tmp/modules.txt > /THIRD_PARTY_NOTICES.txt
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build -trimpath -ldflags="-s -w" -o /out/party2 ./cmd/party2
 
@@ -34,6 +36,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 FROM gcr.io/distroless/static-debian13:nonroot
 
 COPY --from=builder /out/party2 /party2
+COPY --from=builder /THIRD_PARTY_NOTICES.txt /
 
 # Structured JSON logs go to stderr.
 # The application reads PARTY2_DB_DSN from the environment.
