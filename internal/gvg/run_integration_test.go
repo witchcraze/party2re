@@ -46,6 +46,8 @@ type hookedRooms struct {
 	beforeSave func(context.Context)
 }
 
+func (h *hookedRooms) Unwrap() gvg.RoomRepository { return h.RoomRepository }
+
 func (h *hookedRooms) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
 	if hook := h.beforeSave; hook != nil {
 		hook(ctx)

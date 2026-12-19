@@ -97,6 +97,8 @@ type failingDeleteCharRoomRepo struct {
 	err                error
 }
 
+func (r *failingDeleteCharRoomRepo) Unwrap() gvg.RoomRepository { return r.RoomRepository }
+
 func (r *failingDeleteCharRoomRepo) DeleteCharacterRoom(ctx context.Context, characterID, roomID string) error {
 	if r.failDeleteCharRoom.CompareAndSwap(true, false) {
 		return r.err
@@ -414,6 +416,8 @@ type faultRoomRepo struct {
 	deleteErr  error
 	admissions int
 }
+
+func (r *faultRoomRepo) Unwrap() gvg.RoomRepository { return r.RoomRepository }
 
 func (r *faultRoomRepo) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {
 	if r.getCharErr != nil {

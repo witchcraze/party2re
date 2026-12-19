@@ -15,12 +15,13 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 // gvgMappingFailure fails the first reverse-mapping cleanup after the departure committed.
 type gvgMappingFailure struct {
-	*gvg.MemoryRoomRepository
+	*gvgtest.MemoryRoomRepository
 	fail bool
 }
 
@@ -58,7 +59,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{
 				"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 			}}
-			rooms := &gvgMappingFailure{MemoryRoomRepository: gvg.NewMemoryRoomRepository(), fail: true}
+			rooms := &gvgMappingFailure{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository(), fail: true}
 			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars)
 			if err != nil {
 				t.Fatal(err)

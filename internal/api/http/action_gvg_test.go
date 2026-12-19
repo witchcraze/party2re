@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -97,50 +98,32 @@ func TestGvGKickGateway(t *testing.T) {
 	}
 }
 
-type interruptedGvGMapping struct {
-	*gvg.MemoryRoomRepository
-	fail bool
-}
-
-func (r *interruptedGvGMapping) DeleteCharacterRoom(ctx context.Context, characterID, roomID string) error {
-	if r.fail {
-		r.fail = false
-		return errors.New("mapping unavailable")
-	}
-	return r.MemoryRoomRepository.DeleteCharacterRoom(ctx, characterID, roomID)
-}
-
 func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
-	ctx := context.Background()
 	f := newGatewayFixture(t)
-	rooms := &interruptedGvGMapping{MemoryRoomRepository: gvg.NewMemoryRoomRepository(), fail: true}
-	room := gvg.GvGRoom{ID: "g1", Name: "clanwar", Status: gvg.StatusRecruiting, LeaderCharacterID: "hero", LeaderName: "Hero"}
-	members := []gvg.GvGMember{{CharacterID: "hero", CharacterName: "Hero"}, {CharacterID: "ally", CharacterName: "Ally"}}
-	if err := rooms.SaveRoom(ctx, room, members); err != nil {
-		t.Fatal(err)
-	}
-	service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{})
-	if err != nil {
-		t.Fatal(err)
-	}
 	hasLobby := true
+	reported := false
+	stub := gvgKickStub{
+		err: errors.New("mapping unavailable"),
+		replay: func() (*gvg.KickResult, error) {
+			if hasLobby {
+				return nil, nil
+			}
+			already := reported
+			reported = true
+			return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally", AlreadyReported: already}, nil
+		},
+	}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		if !hasLobby {
 			return nil, nil
 		}
-		return []playercontext.Activity{{Kind: "gvg", ID: room.ID, Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_kick"}}}, nil
+		return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_kick"}}}, nil
 	}))
 	log := &fakePlaceLog{}
-	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(service), WithPlayerContext(pc), WithPlaceLog(log))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil); status != 500 || len(log.rows) != 0 {
 		t.Fatalf("interrupted kick: status=%d response=%s rows=%+v", status, raw, log.rows)
-	}
-	if err := service.RenewRoom(ctx, room.ID, "hero", nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := rooms.DeleteRoom(ctx, room.ID); err != nil {
-		t.Fatal(err)
 	}
 	hasLobby = false
 	for range 2 {
@@ -382,7 +365,7 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 }
 
 type failingSaveGvGRoomRepo struct {
-	*gvg.MemoryRoomRepository
+	*gvgtest.MemoryRoomRepository
 	failSave atomic.Bool
 }
 
@@ -462,7 +445,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 					waits:          make(map[string]time.Time),
 				},
 			}
-			rooms := &failingSaveGvGRoomRepo{MemoryRoomRepository: gvg.NewMemoryRoomRepository()}
+			rooms := &failingSaveGvGRoomRepo{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository()}
 			guilds := &stubGvGGuildRepo{
 				guilds: map[string]guild.Guild{
 					"g1": {ID: "g1", Name: "Crimson", Color: "#FF3333"},
