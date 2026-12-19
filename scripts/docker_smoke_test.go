@@ -89,6 +89,10 @@ case "${1:-}" in
     run)
         exit "${DOCKER_RUN_EXIT:-0}"
         ;;
+    cp)
+        [[ "$2" == *:/THIRD_PARTY_NOTICES.txt ]] || exit 1
+        printf '%s' "${IMAGE_NOTICES-notices}" > "$3"
+        ;;
     port)
         echo "${DOCKER_PORT_ADDR:-127.0.0.1:49152}"
         exit 0
@@ -168,7 +172,7 @@ case "$method $path" in
         write_resp "200" '<script type="module" src="/assets/app.js"></script>'
         ;;
     "GET /assets/app.js")
-        write_resp "200" 'export {};'
+        write_resp "200" "${APP_JS-/*! MIT License Copyright Permission is hereby granted */}"
         ;;
     "DELETE /players/me")
         write_resp "200" '{"deleted":true}'
@@ -259,6 +263,16 @@ func TestDockerSmoke_HappyPath(t *testing.T) {
 	for _, line := range curlLines {
 		if !strings.Contains(line, "--max-time ") || !strings.Contains(line, "--connect-timeout ") {
 			t.Fatalf("curl invocation missing timeout flags: %s", line)
+		}
+	}
+}
+
+func TestDockerSmoke_RequiresNotices(t *testing.T) {
+	for env, want := range map[string]string{"IMAGE_NOTICES=": "THIRD_PARTY_NOTICES.txt", "APP_JS=export {}": "MIT notice"} {
+		fix := setupDockerSmokeFixture(t)
+		out, code := runCmd(t, fix.root, append(fix.env, env), "bash", "./scripts/docker_smoke.sh")
+		if code == 0 || !strings.Contains(out, want) {
+			t.Fatalf("%s: expected failure mentioning %s, got %s", env, want, out)
 		}
 	}
 }

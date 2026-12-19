@@ -61,6 +61,25 @@ func goOutput(args ...string) []byte {
 	return data
 }
 
+type module struct {
+	Path, Version, Dir string
+	Replace            *module
+}
+
+func (m module) verify(approved map[string]string) ([]byte, error) {
+	if m.Replace != nil || m.Dir == "" {
+		return nil, fmt.Errorf("%s: replacement or missing module directory", m.Path)
+	}
+	section, digest, err := notices(m.Dir)
+	if err != nil {
+		return nil, err
+	}
+	if approved[m.Path] != digest {
+		return nil, fmt.Errorf("%s: unreviewed notices %s", m.Path, digest)
+	}
+	return section, nil
+}
+
 func main() {
 	var mod struct{ Require []struct{ Path string } }
 	if err := json.Unmarshal(goOutput("mod", "edit", "-json"), &mod); err != nil {
@@ -72,22 +91,13 @@ func main() {
 	}
 	dec := json.NewDecoder(bytes.NewReader(goOutput(args...)))
 	for range mod.Require {
-		var m struct {
-			Path, Version, Dir string
-			Replace            *json.RawMessage
-		}
+		var m module
 		if err := dec.Decode(&m); err != nil {
 			log.Fatal(err)
 		}
-		if m.Replace != nil || m.Dir == "" {
-			log.Fatalf("%s: replacement or missing module directory", m.Path)
-		}
-		section, digest, err := notices(m.Dir)
+		section, err := m.verify(reviewed)
 		if err != nil {
 			log.Fatal(err)
-		}
-		if reviewed[m.Path] != digest {
-			log.Fatalf("%s: unreviewed notices %s", m.Path, digest)
 		}
 		fmt.Printf("\n=== %s %s ===\n", m.Path, m.Version)
 		if m.Path == "github.com/go-sql-driver/mysql" {
@@ -96,5 +106,8 @@ func main() {
 		if _, err := os.Stdout.Write(section); err != nil {
 			log.Fatal(err)
 		}
+	}
+	if len(mod.Require) != len(reviewed) {
+		log.Fatalf("stale license reviews: %d entries for %d requirements", len(reviewed), len(mod.Require))
 	}
 }

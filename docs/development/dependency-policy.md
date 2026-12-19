@@ -8,7 +8,7 @@ Update [the license record](../../THIRD_PARTY_LICENSES.md) with dependency chang
 
 ## Distribution review
 
-For MIT distribution, allow MIT, BSD-3-Clause, Apache-2.0 and the unmodified MPL-2.0 MySQL driver. CI checks reviewed file contents in the [Go notice generator](../../scripts/notices/main.go) and [browser build](../../web/scripts/build.mjs). Development-only tools are outside this check.
+For MIT distribution, allow MIT, BSD-3-Clause, Apache-2.0 and the unmodified MPL-2.0 MySQL driver. CI checks reviewed file contents in the [Go notice generator](../../scripts/notices/main.go) and [browser build](../../web/scripts/notices.mjs). Development-only tools are outside this check.
 
 Run `go mod download && go run ./scripts/notices` and, in `web/`, `npm ci && npm run build`. If a check fails, inspect the upstream terms, attribution and source obligations before approving any new digest. For an exception, obtain maintainer approval in an Issue and update this policy, the checks and shipped notices together. Reject unknown terms.
 
