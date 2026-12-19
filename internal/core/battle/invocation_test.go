@@ -250,10 +250,18 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 // _skill.cgi $actionCount: every callback of one operation, including a nested
 // child, shares the call counts whatever context it executes on.
 func TestExecuteCallbackSharesOperationCounters(t *testing.T) {
+	for _, child := range []CallbackInvocation{{Kind: "entry", EntryID: "inner"}, {Kind: "gem_order_attack"}} {
+		t.Run(child.Kind, func(t *testing.T) { checkNestedCounters(t, child) })
+	}
+}
+
+func checkNestedCounters(t *testing.T, child CallbackInvocation) {
+	t.Helper()
 	s, c, d := invocationFixture()
+	s.actor(c.ActorID).Jobs.OldJobID = "job-59"
+	d.JobTables[59] = invocationTable(CallbackEntry{ID: "inner", Name: "attack"})
 	c.Damage = &DamageContext{EffectContext: EffectContext{TargetContext: c.TargetContext, DamageCalls: 1}}
 	accept := func(*LifetimeState, *CallbackContext) error { return nil }
-	child := CallbackInvocation{Kind: "entry", EntryID: "inner"}
 	var outer, inner DamageContext
 	resumed := 0
 	d.Entries["inner"] = CallbackDefinition{Validate: accept, Execute: func(_ *LifetimeState, f *CallbackContext, _ random.Generator) error {
@@ -279,6 +287,10 @@ func TestExecuteCallbackSharesOperationCounters(t *testing.T) {
 			return err
 		}
 		resumed = outer.DamageCalls
+		if outer.Cursor.ActorID != "enemy" {
+			t.Fatal("missing child cursor")
+		}
+		f.Damage.Cursor = TargetCursor{Source: "item159", ActorID: "ally"}
 		outer.End.ImmediateRiskCalls++
 		outer.DamageCalls++
 		return nil
@@ -291,8 +303,8 @@ func TestExecuteCallbackSharesOperationCounters(t *testing.T) {
 	if err := s.ApplyInvocations(&c, d, ops[:1], random.Default()); err != nil {
 		t.Fatal(err)
 	}
-	if end := c.Damage.End; end.DarknessDebit == nil || *end.DarknessDebit != 0 || end.ImmediateRiskCalls != 3 || !c.Damage.GuaranteedHit || c.Damage.Cursor.ActorID != "enemy" {
-		t.Fatalf("damage facts: %+v", c.Damage)
+	if end := c.Damage.End; end.DarknessDebit == nil || *end.DarknessDebit != 0 || end.ImmediateRiskCalls != 3 || !c.Damage.GuaranteedHit || c.Damage.Cursor.ActorID != "ally" {
+		t.Fatalf("end=%+v guaranteed=%t cursor=%+v", end, c.Damage.GuaranteedHit, c.Damage.Cursor)
 	}
 	if c.Damage.DamageCalls != 4 || c.Damage.HealCalls != 1 || resumed != 3 {
 		t.Fatalf("damage=%d heal=%d resumed=%d", c.Damage.DamageCalls, c.Damage.HealCalls, resumed)

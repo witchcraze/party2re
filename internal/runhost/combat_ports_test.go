@@ -500,6 +500,39 @@ func TestRunPortsStatAgilityItem201Damage(t *testing.T) {
 	}
 }
 
+func TestRunPortsItem201PreservesLatestCursor(t *testing.T) {
+	state, frame, defs, cb, damage := effectDamageRunPortsFixture(t, "job-29", []string{"item-201"})
+	frame.Arguments = []string{"player"}
+	before := corebattle.TargetCursor{Source: "item159", ActorID: "player"}
+	damage.Cursor, frame.Defeat.Cursor = before, before
+	var fx Effects
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	enemy := &state.Actors[1]
+	enemy.HP = 1
+	enemy.Gear.AccessoryID = "item-159"
+	enemy.ItemDefinitionIDs = []string{"item-159"}
+	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-29-entry-1"}, {Kind: "entry", EntryID: "reject"}}
+	defs.Invocations.Entries["reject"] = corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
+			return corebattle.ErrUnsupportedEffect
+		},
+	}
+	if err := state.ApplyInvocations(&frame, defs.Invocations, ops, &fixedRNG{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatalf("later slot rejection = %v", err)
+	}
+	if damage.Cursor != before || frame.Defeat.Cursor != before || cb.TimeMixedMagic.Cursor != (corebattle.TargetCursor{}) || state.Actors[1].HP != 1 {
+		t.Fatal("rejected action leaked damage or cursor state")
+	}
+	if err := state.ApplyInvocations(&frame, defs.Invocations, ops[:1], &fixedRNG{}); err != nil {
+		t.Fatal(err)
+	}
+	want := corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+	if damage.Cursor != want || frame.Defeat.Cursor != want {
+		t.Fatalf("damage cursor=%+v defeat cursor=%+v, want %+v", damage.Cursor, frame.Defeat.Cursor, want)
+	}
+}
+
 func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
 	state, frame, defs, callbacks, _ := effectDamageRunPortsFixture(t, "job-300", nil)
 	state.Fields.Default = "darkness"

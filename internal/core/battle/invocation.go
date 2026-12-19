@@ -41,6 +41,7 @@ type callbackBinding struct {
 	counters *EffectContext
 	damage   *DamageContext
 	risks    int
+	cursor   TargetCursor
 }
 
 func (e *EffectContext) effectCounters() *EffectContext { return e }
@@ -67,6 +68,7 @@ func (c *CallbackContext) seedCounters() {
 	if d := c.bound.damage; d != nil {
 		d.End, d.GuaranteedHit, d.Cursor = c.Damage.End, c.Damage.GuaranteedHit, c.Damage.Cursor
 		c.bound.risks = d.End.ImmediateRiskCalls
+		c.bound.cursor = d.Cursor
 	}
 }
 
@@ -81,7 +83,8 @@ func (c *CallbackContext) flushCounters() {
 		}
 		c.Damage.End.ImmediateRiskCalls += d.End.ImmediateRiskCalls - c.bound.risks
 		c.Damage.GuaranteedHit = c.Damage.GuaranteedHit || d.GuaranteedHit
-		if d.Cursor != (TargetCursor{}) {
+		// EffectContext.Damage may have advanced the shared cursor directly.
+		if d.Cursor != c.bound.cursor && d.Cursor != (TargetCursor{}) {
 			c.Damage.Cursor = d.Cursor
 		}
 	}
@@ -359,6 +362,7 @@ func (s *LifetimeState) executeExplicitCallback(c *CallbackContext, d CallbackCa
 	err := s.executeCallback(&child, d, entry, rng)
 	c.TargetContext = child.TargetContext
 	c.Damage = child.Damage
+	c.bound = child.bound
 	c.ArithmeticDivisor = child.ArithmeticDivisor
 	return err
 }
