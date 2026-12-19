@@ -1893,6 +1893,9 @@
         "additionalProperties": false,
         "description": "Casino room command acknowledgement; members' cards and marks are observed through the masked casino activity scene.",
         "properties": {
+          "message": {
+            "type": "string"
+          },
           "room_id": {
             "type": "string"
           }

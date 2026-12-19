@@ -177,6 +177,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 120s                 # 新しいボリュームの初回初期化を待つ
     volumes:
       - mariadb-data:/var/lib/mysql
       - ./migrations:/docker-entrypoint-initdb.d:ro  # リポジトリの migrations/ をコピー

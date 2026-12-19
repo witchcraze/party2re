@@ -4,6 +4,7 @@ import type { components } from "../src/api/schema.gen";
 import type en from "../src/locales/en.json";
 import type ja from "../src/locales/ja.json";
 import type { SceneViews } from "../src/scenes";
+import type { ResultViews } from "../src/scenes/run";
 
 export async function probes(id: string): Promise<void> {
   // Conditional params are enforced per ActionID.
@@ -67,3 +68,7 @@ export function sceneProbes(scene: Scene): void {
 export const missingView: SceneViews = {} as Omit<SceneViews, "facility/bank">;
 // A destination OpenAPI does not name would fall to "facility/*" unnoticed; the Auction venue has no data of its own.
 export const destinationsViewed: `facility/${Exclude<Destination, "town" | "auction">}` extends keyof SceneViews ? true : never = true;
+
+// Every published action result needs an explicit logged/shown choice.
+// @ts-expect-error an action result left out fails
+export const missingResult: ResultViews = {} as Omit<ResultViews, "npc_inspect">;
