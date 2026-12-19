@@ -130,4 +130,42 @@ test.describe("Rooms", () => {
       await expect.poll(() => commands(calls)).toEqual([{ action: kick.action, params: { room_id: "room-1", target_character_id: "char-2" } }]);
     });
   }
+
+  test("the Japanese view translates quest, room, Gateway and casino refusals", async ({ page }) => {
+    const view = quest({ guild_battles: [guildBattle] }, [gvgJoin]);
+    const cases: [number, string, string, string][] = [
+      [404, "ACTION_NOT_FOUND", "Unknown action.", "その操作は存在しません。"],
+      [422, "ADVENTURE_DAILY_LIMIT", "Daily adventure entry already used.", "本日の冒険はすでに終えています。"],
+      [404, "CASINO_ROOM_NOT_FOUND", "casino room not found", "そのカジノの部屋は見つかりません。"],
+      [422, "CASINO_INSUFFICIENT_COINS", "insufficient casino coins", "コインが足りません。"],
+      [422, "CASINO_SLOT_JOB_REQUIRED", "job 46 (gambler) is required for 200 slot", "200コインスロットはギャンブラーのみ遊べます。"],
+      [400, "CHALLENGE_INVALID_NAME", "Challenge name must be 1 to 50 characters without whitespace or prohibited characters.", "チャレンジ名は空白や使えない文字を除き、1〜50文字で入力してください。"],
+      [409, "CONTEST_NOT_ACTIVE", "No contest is open for voting.", "今は投票を受け付けているコンテストがありません。"],
+      [400, "DUNGEON_INVALID_NAME", "Room name must be 1 to 50 characters without whitespace or prohibited characters.", "部屋名は空白や使えない文字を除き、1〜50文字で入力してください。"],
+      [403, "FORBIDDEN", "Character does not belong to this player.", "このキャラクターは操作できません。"],
+      [403, "GVG_NOT_IN_ROOM", "Character is not in this GvG room.", "このギルド戦の部屋にいません。"],
+      [409, "HELPER_QUEST_COMPLETED", "The request is already resolved.", "その依頼はすでに解決しています。"],
+      [400, "INVALID_SELECTION", "Invalid scene, subject or page.", "行き先や対象、ページの指定が正しくありません。"],
+      [403, "NAVIGATION_FORBIDDEN", "Character is not owned.", "このキャラクターの画面は操作できません。"],
+      [409, "PARTY_ACTOR_BUSY", "Character is already in a party or another activity.", "すでに別のパーティーや行動に参加しています。"],
+      [409, "PVP_ROOM_INACTIVE", "PvP room expired due to inactivity.", "しばらく動きがなかったため、この闘技場の部屋は終了しました。"],
+      [422, "PVP_ACTOR_SLEEPING", "Character is sleeping.", "睡眠中のため、闘技場には参加できません。"],
+      [409, "RESCUE_ACTIVITY_REMAINING", "Feature activity remains; finish or recover it through its own actions.", "進行中の行動が残っています。それぞれの画面で終了するか、回復を行ってください。"],
+      [409, "RUN_BUSY", "A participant has unfinished run work.", "未完了の進行処理が残っているため、今は行えません。"],
+      [422, "RUN_NO_TREASURE", "No unopened treasure box remains.", "開けられる宝箱はもう残っていません。"],
+      [404, "SELECTION_NOT_FOUND", "Selected subject is unavailable.", "選んだ対象は見つからないか、今は利用できません。"],
+      // Codes whose server messages are already Japanese keep those messages untouched.
+      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ"],
+      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "やくそう 3 個 の条件を満たしてないようです"],
+      [403, "PARTY_NOT_LEADER", "リーダーじゃないのできっくできません", "リーダーじゃないのできっくできません"],
+    ];
+    await play(page, view, {
+      [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: view } })),
+    });
+    await page.getByRole("button", { name: "日本語" }).click();
+    for (const [, , , expected] of cases) {
+      await page.getByRole("button", { name: /せんそう/ }).click();
+      await expect(page.locator("#play-status")).toHaveText(expected);
+    }
+  });
 });
