@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -258,6 +259,7 @@ func TestGvGRunRejectionTexts(t *testing.T) {
 	}{
 		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11 ラウンドまで決着がつきませんでした。＠にげるで解散してください"},
 		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦するギルドがいません"},
+		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "対戦するギルドがいません"},
 		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "一番始めの ＠かいし をすることができるのはリーダーのみです"},
 		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "※クエストは終了しました。＠にげるで解散してください"},
 		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "決着がついていません"},
@@ -282,8 +284,10 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "クエスト途中から参加することはできません"},
 		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "定員がいっぱいで参加することができません"},
 		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません"},
+		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません"},
 		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに参加していません"},
 		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
+		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
 		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "対戦場所が異常です"},
 		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "対戦回数が異常です"},
 		{gvg.ErrInvalidSpeed, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
