@@ -558,5 +558,17 @@
   "fact.listed": "Listed: {count}/{max}",
   "fact.goldSales": "For sale",
   "fact.barterSales": "For exchange",
-  "fact.wished": "for {name}"
+  "fact.wished": "for {name}",
+  "play.letterSent": "Sent a letter to {name}.",
+  "play.profileUpdated": "Profile updated.",
+  "play.imageUpdated": "Image updated.",
+  "play.customSkillUpdated": "Custom skill updated.",
+  "play.rescued": "Rescued.",
+  "play.inspect.offline": "{name} is offline.",
+  "play.inspect.at": "{name} is at {place}.",
+  "play.inspect.quest": "{name} is on a quest.",
+  "play.inspect.stats": "Fatigue {tired}%  Max HP {hp}  Max MP {mp}  Attack {at}  Defense {df}  Agility {ag}",
+  "play.inspect.gems": "Gems: {gems}",
+  "play.recipes": "Alchemy recipes: {percent}% ({crafted}/{total})",
+  "play.recipesComplete": "Alchemy recipes complete!"
 }

@@ -77,6 +77,14 @@ func TestCasinoLobbyPrivateOutcomesAppendNothing(t *testing.T) {
 			if status == 200 && (waitMS(t, raw) > 0) != tc.waits {
 				t.Fatalf("wait %d", waitMS(t, raw))
 			}
+			if tc.action == "casino_room_spectate" {
+				var res struct {
+					Message string `json:"message"`
+				}
+				if err := json.Unmarshal(raw["result"], &res); err != nil || res.Message != "poker-roomを見学します" {
+					t.Fatalf("spectate message %q err %v", res.Message, err)
+				}
+			}
 		})
 	}
 }

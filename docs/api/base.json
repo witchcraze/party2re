@@ -25655,6 +25655,9 @@
         "properties": {
           "room_id": {
             "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         },
         "required": [
