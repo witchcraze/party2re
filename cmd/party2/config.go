@@ -157,7 +157,7 @@ func parsePublicBaseURL(raw string) (string, error) {
 		strings.HasSuffix(u.Host, ":") || port < 1 || port > 65535 ||
 		strings.ContainsFunc(u.Host, func(r rune) bool { return r == '*' || r == '%' || r > unicode.MaxASCII }) ||
 		strings.ContainsAny(raw, "?#'"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
-		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host, no IPv6 zone and a port of 1-65535 if any, and without credentials, query, fragment, whitespace, quotes, semicolons or commas")
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host, no IPv6 zone and a port of 1-65535 if any, and without credentials, query, fragment, whitespace, single quotes, semicolons or commas")
 	}
 	return strings.TrimRight(u.String(), "/"), nil
 }
