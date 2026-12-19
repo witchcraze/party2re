@@ -48,6 +48,7 @@ type npcProfile struct {
 
 type npcOffer struct {
 	action string
+	label  string
 	params map[string]any
 }
 
@@ -147,6 +148,9 @@ func (h *Handler) npcAct(ctx context.Context, current playercontext.Result, talk
 			offered, err := h.contextAction(ctx, npc.offer.action, npc.offer.params, current)
 			if err != nil {
 				return NPCResult{}, err
+			}
+			if npc.offer.label != "" {
+				offered.Label = npc.offer.label
 			}
 			reply.OfferedAction = &offered
 		}

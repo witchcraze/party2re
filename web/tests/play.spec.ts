@@ -520,4 +520,20 @@ test.describe("Private results and offered actions", () => {
       { action: "npc_inspect", params: {} },
     ]);
   });
+
+  test("offered_action is removed even when a subsequent command and its recovery GET both fail", async ({ page }) => {
+    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "secret_maid" });
+    const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [] } }, available_actions: [inspectNpc, back] });
+    const replies: Reply[] = [
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 500, json: { error: { code: "INTERNAL", message: "boom" } } },
+    ];
+    await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: "down" } } });
+
+    await page.getByRole("button", { name: "Examine" }).click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toHaveCount(0);
+    await expect(page.locator("#play-result li")).toHaveCount(0);
+  });
 });

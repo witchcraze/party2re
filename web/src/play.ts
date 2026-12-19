@@ -66,7 +66,7 @@ let refreshEvery = 0; // the chosen 更新 interval in seconds
 let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
 let poll: ReturnType<typeof setTimeout> | undefined;
 let tick: ReturnType<typeof setInterval> | undefined;
-let drawn: { context: Context; language: Language } | undefined;
+let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
 let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
 let outcome: Outcome | undefined; // the last command's own result
 let language: Language = "en";
@@ -550,9 +550,10 @@ export function renderPlay(current: Language): void {
   byId<HTMLButtonElement>("play-reload").disabled = busy;
   for (const option of byId<HTMLSelectElement>("play-refresh").options) option.text = option.value === "0" ? t(language, "play.refreshOff") : t(language, "play.seconds", { seconds: option.value });
   if (!context) return;
+  const offer = offeredActionOf(outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
-  if (drawn?.context !== context || drawn.language !== language) {
-    drawn = { context, language };
+  if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
+    drawn = { context, language, offer };
     renderStatus({ ...context.character, ...viewOf(context.scene).vitality?.(context.scene) });
     renderScene(context.scene);
   }
