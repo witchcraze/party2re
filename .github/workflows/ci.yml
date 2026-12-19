@@ -32,6 +32,9 @@ jobs:
       - name: Run static analysis
         run: go vet ./...
 
+      - name: Check Go vulnerabilities
+        run: go run -modfile=tools/go.mod golang.org/x/vuln/cmd/govulncheck ./...
+
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -46,6 +49,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - run: npm ci
+
+      - name: Audit runtime npm dependencies
+        run: npm audit --omit=dev
 
       # Regenerates the bindings from docs/api/openapi.json, type-checks them and bundles.
       - name: Build browser client
