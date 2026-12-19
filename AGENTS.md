@@ -4,7 +4,7 @@ This file serves as the root index for AI coding agents and human developers con
 
 To prevent context window flooding, the monolithic rules previously stored here have been split into modular, context-specific rule files located in the `.agents/rules/` directory.
 
-Not every tool loads these modules automatically. Before acting, agents MUST read the modules applicable to the task unless the tool has already loaded them: `01` before any repository change, `00` before game-behavior work or any use of the legacy source, and the others according to the descriptions below. Do not load modules unrelated to the task.
+Agents MUST read applicable modules before acting unless already loaded. Read `01` before any repository change and `00` before working on game behavior, game prose or legacy sources. Select other modules by the descriptions below. Do not load unrelated modules.
 
 ## Available Rule Modules
 
