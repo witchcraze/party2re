@@ -18,7 +18,8 @@ guides. Versions are not listed here; the Go version is defined by
 [`go.mod`](../../go.mod).
 
 - [Go](https://go.dev/doc/install)
-- [Docker Engine](https://docs.docker.com/engine/install/) with the
+- [Docker Engine](https://docs.docker.com/engine/install/) 25 or later (the
+  health checks use `start_interval`) with the
   [Compose plugin](https://docs.docker.com/compose/install/linux/) (`docker compose`)
 - [git](https://git-scm.com/downloads/linux), GNU make and bash
 - [Node.js](https://nodejs.org/) 22 or later with npm, only to build or test the
