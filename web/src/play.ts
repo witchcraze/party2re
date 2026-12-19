@@ -576,9 +576,19 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   );
 }
 
-/** Reads a page its view chose; nothing is sent while another request runs. */
+/** Reads a chosen page; nothing is sent while another request runs. */
 async function readPage(page: Schemas["GatewayActionParams"]["scene_page"]): Promise<void> {
   if (!busy && !held) await execute("scene_page", page);
+}
+
+/** Leads back from a later page, which a command may have emptied; a view that chooses its page itself needs none. */
+function previousPage(scene: Context["scene"]): HTMLElement | undefined {
+  const page = "page" in scene.data ? scene.data.page : undefined;
+  // scene_page is offered only for a next page; scene_enter passes the same gates, so without it (as during the action wait) the server refuses both.
+  if (!context!.available_actions.some((a) => a.action === "scene_enter")) return undefined;
+  if (page?.mode !== "offset" || page.offset === 0 || viewOf(scene).bound?.includes("scene_page")) return undefined;
+  const destination = scene.location_id as Schemas["ScenePageInput"]["destination"];
+  return button(t(language, "page.previous"), () => void readPage({ destination, offset: Math.max(0, page.offset - page.limit), limit: page.limit }));
 }
 
 function renderScene(scene: Context["scene"]): void {
@@ -603,7 +613,7 @@ function renderScene(scene: Context["scene"]): void {
       ...context!.available_actions.filter((a) => !view.bound?.includes(a.action)),
       ...(extra ? [extra] : []),
     ].map(control);
-    byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
+    byId("actions").replaceChildren(...[...own, previousPage(scene), ...controls].filter((node) => node !== undefined));
   }
   byId("scene-details").replaceChildren(...(view.details?.(scene, language, readPage) ?? []));
   const roster = view.roster?.(scene, language);

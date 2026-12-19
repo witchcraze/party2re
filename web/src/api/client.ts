@@ -29,9 +29,12 @@ function errorCode(body: unknown): string | undefined {
 /** A failed request names a dictionary key; status and body are absent when no response arrived. */
 export type Failure = { ok: false; key: string; status?: number; body?: unknown };
 
-/** A 5xx other than maintenance, or no response at all, leaves a mutation's outcome unknown. */
+/** The 5xx reasons given before anything runs. */
+const neverRan = ["error.MAINTENANCE_MODE", "error.ACTION_NOT_IMPLEMENTED"];
+
+/** Any other 5xx, or no response at all, leaves a mutation's outcome unknown. */
 export function outcomeUnknown(failure: Failure): boolean {
-  return failure.status === undefined || (failure.status >= 500 && failure.key !== "error.MAINTENANCE_MODE");
+  return failure.status === undefined || (failure.status >= 500 && !neverRan.includes(failure.key));
 }
 
 /** Runs one request, turning every failure (including network errors and unreadable bodies) into a Failure. */

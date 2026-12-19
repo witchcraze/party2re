@@ -125,6 +125,15 @@ test.describe("English", () => {
     });
   }
 
+  test("a command the server does not implement never ran, so only its reason is shown", async ({ page }) => {
+    const calls = await play(page, plaza, { [actionKey]: { status: 501, json: { success: false, error: { code: "ACTION_NOT_IMPLEMENTED", message: "x" } } }, [contextKey]: { status: 200, json: bank } });
+    await page.getByRole("button", { name: "Bank" }).click();
+    await expect(page.locator("#scene-title")).toHaveText("Bank");
+    await expect(page.locator("#play-status")).toHaveText("This action is not configured.");
+    expect(commands(calls)).toHaveLength(1);
+    expect(count(calls, contextKey)).toBe(1);
+  });
+
   test("a success whose refresh failed is completed by GET only", async ({ page }) => {
     const calls = await play(page, plaza, {
       [actionKey]: { status: 200, json: { success: true, action: "scene_enter", result: {}, context: null, context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } } },

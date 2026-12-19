@@ -49,7 +49,7 @@ test.describe("Shops and Depot", () => {
     await expect(page.getByRole("group", { name: "Choose" }).getByRole("button")).toHaveText(["こんぼう"]);
   });
 
-  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; actions?: Action[] } = {}): Context {
+  function depot(items: Schemas["DepotSceneItem"][], held: Partial<Context["character"]["held"]> = {}, pending: Schemas["DepotRemittance"][] = [], more: { ex_depot?: number; actions?: Action[]; offset?: number } = {}): Context {
     const data: Schemas["DepotSceneData"] = {
       parent: "town",
       character_id: "char-1",
@@ -57,7 +57,7 @@ test.describe("Shops and Depot", () => {
       ex_depot: more.ex_depot ?? 0,
       item_count: items.length,
       items,
-      page: { mode: "offset", offset: 0, limit: 20, next: null },
+      page: { mode: "offset", offset: more.offset ?? 0, limit: 20, next: null },
       next_expansion_cost: 200000,
       pending_remittances: pending,
     };
@@ -75,6 +75,29 @@ test.describe("Shops and Depot", () => {
       : { success: true, action, result: {}, context, ...(context ? {} : { context_error: { code: "CONTEXT_REFRESH_FAILED", message: "x" } }) },
   });
   const settled = (page: Page) => expect(page.locator("#play-reload")).toBeEnabled();
+
+  test("a later Depot page leads back to the rows before it, even once its last item is withdrawn", async ({ page }) => {
+    const item = { id: "w-1", name: "こんぼう" } as Schemas["DepotSceneItem"];
+    const actions = [offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank"] } }, ["destination"])];
+    const emptied = depot([], { weapon: club }, [], { offset: 40, actions });
+    // The withdrawal starts the action wait, which refuses every navigation command.
+    const waiting = { ...emptied, character: { ...emptied.character, action_wait_ms: 2000 }, available_actions: [] };
+    const calls = await play(page, depot([item], {}, [], { offset: 40, actions }), {
+      [actionKey]: [reply("depot_withdraw", waiting), reply("scene_page", depot([item], {}, [], { offset: 20, actions })), reply("scene_page", depot([item], {}, [], { actions }))],
+      [contextKey]: { status: 200, json: emptied },
+    });
+    const previous = page.getByRole("button", { name: "Previous page" });
+    await expect(previous).toBeVisible();
+    await page.getByRole("button", { name: "こんぼう" }).click();
+    await settled(page);
+    await expect(previous).toHaveCount(0);
+    await previous.click(); // offered again by the read at the wait's end
+    await settled(page);
+    await previous.click();
+    await expect(page.getByRole("button", { name: "こんぼう" })).toBeVisible();
+    await expect(previous).toHaveCount(0); // the first page
+    expect(commands(calls).slice(1)).toEqual([20, 0].map((offset) => ({ action: "scene_page", params: { destination: "depot", offset, limit: 20 } })));
+  });
 
   test("a listed product is bought into the empty hand and the shop then offers to buy it back", async ({ page }) => {
     const before = shop([product("weapon-02", "こんぼう", 50, 8, 6)]);
