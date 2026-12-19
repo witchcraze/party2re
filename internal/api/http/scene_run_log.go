@@ -19,7 +19,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 		if r.SpeakerKind == placelog.SpeakerNPC {
 			e.Name, e.Color = "＠", npcColor
 			if r.Name != "" && r.Name != "＠" {
-				e.Name = "@" + r.Name
+				e.Name = "@" + strings.TrimPrefix(r.Name, "@")
 			}
 			for _, f := range r.Narration {
 				if f.Kind == corebattle.NarrateMonsterRose {
@@ -71,7 +71,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 
 func runLoggedName(n *runhost.LoggedName) string {
 	if n.NPC {
-		return "@" + n.Name
+		return "@" + strings.TrimPrefix(n.Name, "@")
 	}
 	return n.Name
 }
