@@ -433,15 +433,33 @@ func TestRunGatewayOffersExtraOperationsByState(t *testing.T) {
 			}
 			var want []any
 			if tc.followUp {
-				want = []any{map[string]any{
+				want = append(want, map[string]any{
 					"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"dark"}}}},
 					"else": map[string]any{"properties": map[string]any{"follow_up_operation": false, "follow_up_target_id": false}},
-				}}
+				})
+			}
+			if tc.second { // すすむ is no battle operation
+				want = append(want, map[string]any{
+					"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"attack", "dark"}}}},
+					"else": map[string]any{"properties": map[string]any{"second_operation": false, "second_target_id": false}},
+				})
 			}
 			if !reflect.DeepEqual(conditions, want) {
 				t.Errorf("conditions: %+v", conditions)
 			}
 		})
+	}
+}
+
+// Without a battle operation there is nothing a second one could follow.
+func TestRunGatewayOffersNoSecondOperationOutsideBattle(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.SecondOperation = true
+	f.runs.obs.Choices = []runhost.OperationChoice{{Action: "advance", Name: "すすむ", Kind: runhost.OperationRoom, Submittable: true}}
+	_, observed := navigationGET(t, f.router())
+	properties, conditions := offeredOperation(t, observed)
+	if properties["operation"] == nil || properties["second_operation"] != nil || properties["second_target_id"] != nil || conditions != nil {
+		t.Fatalf("inputs: %+v %+v", properties, conditions)
 	}
 }
 

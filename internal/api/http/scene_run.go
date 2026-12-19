@@ -322,8 +322,8 @@ func (d *RunSceneData) narrowInputs(action ContextAction) (ContextAction, error)
 func (d *RunSceneData) narrowOperation(properties map[string]any, targets []string) []any {
 	var operations, battles, tools []string
 	var conditions []any
-	when := func(operation string, then, otherwise map[string]any) {
-		condition := map[string]any{"if": map[string]any{"properties": map[string]any{"operation": enumOf(operation)}}}
+	when := func(then, otherwise map[string]any, operations ...string) {
+		condition := map[string]any{"if": map[string]any{"properties": map[string]any{"operation": enumOf(operations...)}}}
 		if then != nil {
 			condition["then"] = map[string]any{"properties": then}
 		}
@@ -346,25 +346,28 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 			for _, tool := range o.StoredTools {
 				tools = append(tools, tool.ItemID)
 			}
-			when(o.Operation, map[string]any{"target_id": enumOf(tools...)}, map[string]any{"target_id": enumOf(targets...)})
+			when(map[string]any{"target_id": enumOf(tools...)}, map[string]any{"target_id": enumOf(targets...)}, o.Operation)
 		}
 		if len(o.RecallJobs) > 0 {
 			jobs := make([]string, len(o.RecallJobs))
 			for i, job := range o.RecallJobs {
 				jobs[i] = job.JobID
 			}
-			when(o.Operation, map[string]any{"input": enumOf(jobs...), "target_id": false}, nil)
+			when(map[string]any{"input": enumOf(jobs...), "target_id": false}, nil, o.Operation)
 		}
 		if o.followUp {
 			followUp = true
-			when(o.Operation, nil, map[string]any{"follow_up_operation": false, "follow_up_target_id": false})
+			when(nil, map[string]any{"follow_up_operation": false, "follow_up_target_id": false}, o.Operation)
 		}
 	}
 	restrictInputs(properties, map[string][]string{"operation": operations, "second_operation": battles, "follow_up_operation": operations,
 		"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets})
-	if !d.secondOperation {
+	if !d.secondOperation || len(battles) == 0 {
 		delete(properties, "second_operation")
 		delete(properties, "second_target_id")
+	} else if len(battles) < len(operations) {
+		// Only a battle operation carries a second one.
+		when(nil, map[string]any{"second_operation": false, "second_target_id": false}, battles...)
 	}
 	if !followUp {
 		delete(properties, "follow_up_operation")
