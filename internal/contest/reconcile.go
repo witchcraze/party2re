@@ -25,7 +25,11 @@ func (s *Service) reconcileSettlementSchedule(ctx context.Context, useCache bool
 
 	now := s.nowFunc().UTC()
 	if useCache && s.verifiedRound > 0 && now.Before(s.verifiedEndTime) {
-		ok, err := s.hasSettlementReservation(ctx, now, s.verifiedEndTime)
+		ok, err := core_scheduling.HasReservation(ctx, s.scheduler, now, core_scheduling.Reservation{
+			ActionType: ActionTypeContestSettlement,
+			ActorID:    s.SettlementActorID(),
+			ExecuteAt:  s.verifiedEndTime,
+		})
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrScheduleFailed, err)
 		}
@@ -59,40 +63,4 @@ func (s *Service) reconcileSettlementSchedule(ctx context.Context, useCache bool
 	}
 	s.verifiedRound, s.verifiedEndTime = round.Round, round.EndTime
 	return nil
-}
-
-func (s *Service) hasSettlementReservation(ctx context.Context, now, executeAt time.Time) (bool, error) {
-	actions, err := s.scheduler.FindPendingByActorID(ctx, s.SettlementActorID())
-	if err != nil {
-		return false, fmt.Errorf("discover %s reservation: %w", ActionTypeContestSettlement, err)
-	}
-	var pending core_scheduling.ScheduledAction
-	hasPending := false
-	processing := false
-	for _, action := range actions {
-		switch {
-		case action.ActionType != ActionTypeContestSettlement:
-		case action.ExecuteAt.Equal(executeAt):
-			if action.State == core_scheduling.StateProcessing {
-				processing = true
-			} else if action.State == core_scheduling.StatePending && !hasPending {
-				pending = action
-				hasPending = true
-			}
-		case action.State == core_scheduling.StatePending && !action.ExecuteAt.After(now):
-			if err := s.scheduler.RequeuePending(ctx, action); err != nil {
-				return false, fmt.Errorf("requeue %s reservation: %w", ActionTypeContestSettlement, err)
-			}
-		}
-	}
-	if processing {
-		return true, nil
-	}
-	if hasPending {
-		if err := s.scheduler.RequeuePending(ctx, pending); err != nil {
-			return false, fmt.Errorf("requeue %s reservation: %w", ActionTypeContestSettlement, err)
-		}
-		return true, nil
-	}
-	return false, nil
 }

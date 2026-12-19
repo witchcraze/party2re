@@ -48,6 +48,76 @@ func (s *stubReservationScheduler) ScheduleWithID(_ context.Context, id, actionT
 	return nil
 }
 
+func TestHasReservation(t *testing.T) {
+	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
+	next := now.Add(time.Hour)
+	overdue := now.Add(-time.Minute)
+	req := Reservation{
+		ActionType: "target",
+		ActorID:    "actor",
+		ExecuteAt:  next,
+	}
+
+	t.Run("missing returns false and requeues overdue without scheduling", func(t *testing.T) {
+		sched := &stubReservationScheduler{
+			actions: []ScheduledAction{
+				{ID: "overdue", ActionType: "target", ActorID: "actor", ExecuteAt: overdue, State: StatePending},
+				{ID: "other", ActionType: "other", ActorID: "actor", ExecuteAt: next, State: StatePending},
+			},
+		}
+		found, err := HasReservation(context.Background(), sched, now, req)
+		if err != nil {
+			t.Fatalf("HasReservation: %v", err)
+		}
+		if found {
+			t.Fatal("found = true, want false")
+		}
+		if len(sched.requeued) != 1 || sched.requeued[0].ID != "overdue" {
+			t.Fatalf("requeued = %+v, want only overdue", sched.requeued)
+		}
+		if len(sched.scheduled) != 0 {
+			t.Fatalf("unexpected scheduled: %+v", sched.scheduled)
+		}
+	})
+
+	t.Run("pending match returns true and requeues it", func(t *testing.T) {
+		sched := &stubReservationScheduler{
+			actions: []ScheduledAction{
+				{ID: "pend", ActionType: "target", ActorID: "actor", ExecuteAt: next, State: StatePending},
+			},
+		}
+		found, err := HasReservation(context.Background(), sched, now, req)
+		if err != nil {
+			t.Fatalf("HasReservation: %v", err)
+		}
+		if !found {
+			t.Fatal("found = false, want true")
+		}
+		if len(sched.requeued) != 1 || sched.requeued[0].ID != "pend" || len(sched.scheduled) != 0 {
+			t.Fatalf("requeued=%+v scheduled=%+v", sched.requeued, sched.scheduled)
+		}
+	})
+
+	t.Run("processing match returns true without requeuing matching pending", func(t *testing.T) {
+		sched := &stubReservationScheduler{
+			actions: []ScheduledAction{
+				{ID: "pend", ActionType: "target", ActorID: "actor", ExecuteAt: next, State: StatePending},
+				{ID: "proc", ActionType: "target", ActorID: "actor", ExecuteAt: next, State: StateProcessing},
+			},
+		}
+		found, err := HasReservation(context.Background(), sched, now, req)
+		if err != nil {
+			t.Fatalf("HasReservation: %v", err)
+		}
+		if !found {
+			t.Fatal("found = false, want true")
+		}
+		if len(sched.requeued) != 0 || len(sched.scheduled) != 0 {
+			t.Fatalf("requeued=%+v scheduled=%+v, want empty", sched.requeued, sched.scheduled)
+		}
+	})
+}
+
 func TestReserve_ParamsPropagation(t *testing.T) {
 	now := time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 	next := now.Add(time.Hour)
