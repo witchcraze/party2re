@@ -4,10 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/database/testutil"
 	"github.com/witchcraze/party2re/internal/lottery"
 )
 
@@ -144,5 +149,206 @@ func TestLotteryRepository_Integration(t *testing.T) {
 	charTkt := settled[0]
 	if charTkt.WonRank != 1 || charTkt.WonItemID == nil || *charTkt.WonItemID != "item-129" {
 		t.Errorf("charTkt = %+v", charTkt)
+	}
+}
+
+func TestLotteryRepository_SettleTakarakujiRound_Conflict_Database(t *testing.T) {
+	dsn := os.Getenv("PARTY2_DB_DSN")
+	if dsn == "" {
+		t.Skip("PARTY2_DB_DSN is not set")
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, foundRows := range []bool{false, true} {
+		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
+			cfgCopy := *cfg
+			cfgCopy.ClientFoundRows = foundRows
+			t.Setenv("PARTY2_DB_DSN", cfgCopy.FormatDSN())
+
+			db := lotteryIsolatedDB(t)
+			repo, err := database.NewLotteryRepository(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+
+			char1, err := database.CreateTestCharacterWithFunds(ctx, db, "TakarakujiWinner1", 100000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			char2, err := database.CreateTestCharacterWithFunds(ctx, db, "TakarakujiOther2", 100000)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			round, err := repo.CreateTakarakujiRound(ctx, lottery.TakarakujiRound{
+				DrawDate:     now.Add(-time.Hour),
+				IsDrawn:      false,
+				Prize1ItemID: "item-129",
+				Prize1Amount: 1,
+				Prize2ItemID: "weapon-40",
+				Prize2Amount: 2,
+				Prize3ItemID: "item-126",
+				Prize3Amount: 3,
+				CreatedAt:    now.Add(-2 * time.Hour),
+			})
+			if err != nil {
+				t.Fatalf("CreateTakarakujiRound failed: %v", err)
+			}
+
+			tkt1, _, err := repo.PurchaseTakarakujiTicket(ctx, round.RoundID, char1.ID, lottery.TakarakujiCostGold)
+			if err != nil {
+				t.Fatalf("PurchaseTakarakujiTicket char1 failed: %v", err)
+			}
+			tkt2, _, err := repo.PurchaseTakarakujiTicket(ctx, round.RoundID, char2.ID, lottery.TakarakujiCostGold)
+			if err != nil {
+				t.Fatalf("PurchaseTakarakujiTicket char2 failed: %v", err)
+			}
+
+			// First settlement succeeds.
+			firstDrawnAt := now
+			firstItem := "item-129"
+			tkt1Win := tkt1
+			tkt1Win.WonRank = 1
+			tkt1Win.WonItemID = &firstItem
+			if err := repo.SettleTakarakujiRound(ctx, round.RoundID, firstDrawnAt, []lottery.TakarakujiTicket{tkt1Win}); err != nil {
+				t.Fatalf("first SettleTakarakujiRound failed: %v", err)
+			}
+
+			// Second settlement on the same round must return ErrAlreadyDrawn and leave drawn_at & tickets untouched.
+			secondDrawnAt := now.Add(10 * time.Minute)
+			overrideItem1 := "weapon-40"
+			overrideItem2 := "item-126"
+			tkt1Override := tkt1
+			tkt1Override.WonRank = 2
+			tkt1Override.WonItemID = &overrideItem1
+			tkt2Override := tkt2
+			tkt2Override.WonRank = 3
+			tkt2Override.WonItemID = &overrideItem2
+			err = repo.SettleTakarakujiRound(ctx, round.RoundID, secondDrawnAt, []lottery.TakarakujiTicket{tkt1Override, tkt2Override})
+			if !errors.Is(err, lottery.ErrAlreadyDrawn) {
+				t.Fatalf("second SettleTakarakujiRound err = %v, want ErrAlreadyDrawn", err)
+			}
+
+			var isDrawn bool
+			var gotDrawnAt time.Time
+			if err := db.QueryRowContext(ctx, "SELECT is_drawn, drawn_at FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn, &gotDrawnAt); err != nil {
+				t.Fatalf("querying round failed: %v", err)
+			}
+			if !isDrawn || !gotDrawnAt.Equal(firstDrawnAt) {
+				t.Fatalf("round state = (is_drawn=%v, drawn_at=%v), want (true, %v)", isDrawn, gotDrawnAt, firstDrawnAt)
+			}
+
+			tickets, err := repo.ListRoundTakarakujiTickets(ctx, round.RoundID)
+			if err != nil || len(tickets) != 2 {
+				t.Fatalf("ListRoundTakarakujiTickets = %+v, %v", tickets, err)
+			}
+			byID := map[string]lottery.TakarakujiTicket{
+				tickets[0].ID: tickets[0],
+				tickets[1].ID: tickets[1],
+			}
+			got1 := byID[tkt1.ID]
+			if got1.WonRank != 1 || got1.WonItemID == nil || *got1.WonItemID != firstItem {
+				t.Fatalf("ticket 1 mutated after conflict: %+v", got1)
+			}
+			got2 := byID[tkt2.ID]
+			if got2.WonRank != 0 || got2.WonItemID != nil {
+				t.Fatalf("ticket 2 mutated after conflict: %+v", got2)
+			}
+
+			// Missing round must also return ErrAlreadyDrawn without mutating tickets.
+			err = repo.SettleTakarakujiRound(ctx, round.RoundID+99999, secondDrawnAt, []lottery.TakarakujiTicket{tkt2Override})
+			if !errors.Is(err, lottery.ErrAlreadyDrawn) {
+				t.Fatalf("missing round SettleTakarakujiRound err = %v, want ErrAlreadyDrawn", err)
+			}
+			tickets, err = repo.ListRoundTakarakujiTickets(ctx, round.RoundID)
+			if err != nil {
+				t.Fatalf("ListRoundTakarakujiTickets after missing round failed: %v", err)
+			}
+			for _, tk := range tickets {
+				if tk.ID == tkt2.ID && (tk.WonRank != 0 || tk.WonItemID != nil) {
+					t.Fatalf("ticket 2 mutated on missing round settlement: %+v", tk)
+				}
+			}
+		})
+	}
+}
+
+func TestLotteryRepository_SettleTakarakujiRound_ConcurrencyStress_Database(t *testing.T) {
+	db := lotteryIsolatedDB(t)
+	repo, err := database.NewLotteryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	char, err := database.CreateTestCharacterWithFunds(ctx, db, "TakarakujiStressChar", 100000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	round, err := repo.CreateTakarakujiRound(ctx, lottery.TakarakujiRound{
+		DrawDate:     now.Add(-time.Hour),
+		IsDrawn:      false,
+		Prize1ItemID: "item-129",
+		Prize1Amount: 1,
+		Prize2ItemID: "weapon-40",
+		Prize2Amount: 2,
+		Prize3ItemID: "item-126",
+		Prize3Amount: 3,
+		CreatedAt:    now.Add(-2 * time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tkt, _, err := repo.PurchaseTakarakujiTicket(ctx, round.RoundID, char.ID, lottery.TakarakujiCostGold)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var settledCount atomic.Int32
+	var winningWorker atomic.Int32
+	winningWorker.Store(-1)
+
+	cfg := testutil.GetStressConfig()
+	res := testutil.RunConcurrentStressTest(t, cfg, func(workerID, op int) error {
+		itemID := fmt.Sprintf("item-w%d-op%d", workerID, op)
+		candidate := tkt
+		candidate.WonRank = (workerID % 3) + 1
+		candidate.WonItemID = &itemID
+		err := repo.SettleTakarakujiRound(ctx, round.RoundID, now.Add(time.Duration(workerID+1)*time.Second), []lottery.TakarakujiTicket{candidate})
+		if err == nil {
+			settledCount.Add(1)
+			winningWorker.Store(int32(workerID))
+			return nil
+		}
+		if errors.Is(err, lottery.ErrAlreadyDrawn) {
+			return nil
+		}
+		return err
+	})
+	if res.Deadlocks > 0 || res.Failures > 0 {
+		t.Fatalf("unexpected concurrency failures: %+v", res)
+	}
+	if got := settledCount.Load(); got != 1 {
+		t.Fatalf("settledCount = %d, want 1", got)
+	}
+
+	var isDrawn bool
+	var gotDrawnAt time.Time
+	if err := db.QueryRowContext(ctx, "SELECT is_drawn, drawn_at FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn, &gotDrawnAt); err != nil {
+		t.Fatal(err)
+	}
+	wantDrawnAt := now.Add(time.Duration(winningWorker.Load()+1) * time.Second)
+	if !isDrawn || !gotDrawnAt.Equal(wantDrawnAt) {
+		t.Fatalf("round state = (is_drawn=%v, drawn_at=%v), want (true, %v)", isDrawn, gotDrawnAt, wantDrawnAt)
+	}
+	tickets, err := repo.ListRoundTakarakujiTickets(ctx, round.RoundID)
+	if err != nil || len(tickets) != 1 || tickets[0].WonRank == 0 || tickets[0].WonItemID == nil {
+		t.Fatalf("unexpected settled ticket: %+v, err=%v", tickets, err)
 	}
 }
