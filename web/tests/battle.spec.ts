@@ -154,7 +154,7 @@ test.describe("Battle screen", () => {
     const next = to < 22 ? { destination: "replay", offset: to, limit: 20 } : null;
     return town({
       scene: { location_id: "replay", kind: "facility", title: "リプレイ", data: { parent: "quest", copy_id: "copy-1", pending: false, total: 22, scenes, page: { mode: "offset", offset: from - 1, limit: 20, next }, ...data } },
-      available_actions: next ? [offer("scene_page", "ページを選ぶ", {}, [], next), back] : [back],
+      available_actions: [offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank"] } }, ["destination"]), ...(next ? [offer("scene_page", "ページを選ぶ", {}, [], next)] : []), back],
     });
   };
   const pageRead = (context: Context): Reply => ({ status: 200, json: { success: true, action: "scene_page", result: {}, context } });
