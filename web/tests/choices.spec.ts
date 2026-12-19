@@ -13,7 +13,7 @@ test.describe("Listed choices", () => {
     const seal = offer("blacksmith_seal", "きざむ", { seal_id: { type: "integer" } }, ["seal_id"]);
     const market = at("blackmarket", { prizes: [{ id: "p-1", name: "ふくびき券", cost: 5 }], u_prizes: [{ id: "u-1", name: markup, cost: 9 }], available_seals: [{ id: 7, name: "会心", crystal_cost: 30 }] }, trade, seal);
     const calls = await play(page, market, { [actionKey]: ok(market) });
-    await expect(page.getByRole("group", { name: "こうかん" }).getByRole("button")).toHaveText(["ふくびき券 5 pt", `${markup} 9 pt`]);
+    await expect(page.getByRole("group", { name: "Trade" }).getByRole("button")).toHaveText(["ふくびき券 5 pt", `${markup} 9 pt`]);
     await page.getByRole("button", { name: markup }).click();
     await expect(page.locator("#play-reload")).toBeEnabled();
     await page.getByRole("button", { name: "会心 30 crystals" }).click();

@@ -80,8 +80,8 @@ test.describe("Town facilities", () => {
   const integer = { type: "integer" };
   type Shown = { facts?: string; buttons?: string[]; tables?: string[][] };
   const places: [string, Context, Shown][] = [
-    ["bank", facility("bank", bankData, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 5000G", buttons: ["5000G", "1000G", "bank_withdraw"] }],
-    ["empty bank account", facility("bank", { ...bankData, deposit: 0 }, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 0G", buttons: ["bank_withdraw"] }],
+    ["bank", facility("bank", bankData, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 5000G", buttons: ["5000G", "1000G", "Withdraw"] }],
+    ["empty bank account", facility("bank", { ...bankData, deposit: 0 }, pick("bank_withdraw", "amount", integer)), { facts: "Savings: 0G", buttons: ["Withdraw"] }],
     ["blacksmith", facility("blacksmith", smith, pick("blacksmith_seal", "seal_id", integer), pick("blacksmith_withdraw", "slot", integer)), { facts: "90 crystals / Seal: 爪", buttons: ["爪 50 crystals 攻撃力+10", "どうのつるぎ"] }],
     ["altar", facility("altar", altarData), { facts: "Orbs: Silver Red" }],
     ["wishing well", facility("wishingwell", well), { facts: "SP 7 / Attack 11 Defense 12 Agility 13 (without gear)" }],
@@ -117,10 +117,15 @@ test.describe("Town facilities", () => {
   }
 
   test("a listed amount moves that much gold", async ({ page }) => {
-    const there = facility("bank", bankData, pick("bank_deposit", "amount", integer));
+    const there = facility("bank", bankData, offer("bank_deposit", "銀行に預金する", { amount: integer }, ["amount"]), offer("bank_withdraw", "銀行から引き出す", { amount: integer }, ["amount"]));
     const calls = await play(page, there, { [actionKey]: { status: 200, json: { success: true, action: "bank_deposit", result: {}, context: there } } });
+    await expect(page.getByRole("button", { name: "Deposit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
     await page.getByRole("button", { name: "120G" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "bank_deposit", params: { amount: 120 } }]);
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(page.getByRole("button", { name: "銀行に預金する" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "銀行から引き出す" })).toBeVisible();
   });
 
   test("nothing is stated for facts the character does not have", async ({ page }) => {

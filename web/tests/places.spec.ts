@@ -21,9 +21,9 @@ test.describe("Town district", () => {
     });
     const calls = await play(page, district, { [actionKey]: { status: 200, json: { success: true, action: "house_build", result: {}, context: district } } });
     await expect(page.locator("#actions input")).toHaveCount(0);
-    await expect(page.getByRole("group", { name: "たてる" }).getByRole("button")).toHaveText(["001", "002"]);
-    await expect(page.getByRole("group", { name: "みせ" }).getByRole("button")).toHaveText(["003"]);
-    await page.getByRole("group", { name: "たてる" }).getByRole("button", { name: "002" }).click();
+    await expect(page.getByRole("group", { name: "Build house" }).getByRole("button")).toHaveText(["001", "002"]);
+    await expect(page.getByRole("group", { name: "Build store" }).getByRole("button")).toHaveText(["003"]);
+    await page.getByRole("group", { name: "Build house" }).getByRole("button", { name: "002" }).click();
     await expect.poll(() => commands(calls)).toEqual([{ action: "house_build", params: { house_style: "002", town_id: "town1" } }]);
   });
 
@@ -129,7 +129,7 @@ test.describe("Guilds, contest and stores", () => {
     await expect(page.locator("#scene-details h4")).toHaveText(markup);
     await expect(page.locator("#scene-details h4 bdi")).toHaveCSS("color", "rgb(51, 204, 255)");
     expect(await rows(page)).toEqual([["Name", "Role"], ["ゆうしゃ", "ギルマス"], ["しんじん", "Applied to join"]]);
-    await page.getByRole("button", { name: "さんか" }).click();
+    await page.getByRole("button", { name: "Apply to join" }).click();
     await expect.poll(() => commands(calls)).toEqual([
       { action: "scene_select", params: { target_kind: "guild", target_id: "g1" } },
       { action: "guild_apply", params: { guild_id: "g1" } },
@@ -303,7 +303,7 @@ test.describe("Guilds, contest and stores", () => {
       ],
     });
     for (const [, , , expectedEn] of cases) {
-      await page.getByRole("button", { name: "だったい" }).click();
+      await page.getByRole("button", { name: "Leave guild" }).click();
       await expect(page.locator("#play-status")).toHaveText(expectedEn);
     }
     await page.getByRole("button", { name: "日本語" }).click();
