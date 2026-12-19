@@ -156,4 +156,40 @@ test.describe("Town facilities", () => {
     await expect(page.locator("#scene-details caption")).toHaveText("2026/12/20に賞品を送ります");
     await expect(page.locator("#scene-details td")).toHaveText(["1等", "ほうせき", "3人"]);
   });
+
+  test("the Japanese view translates shop, storage and facility refusals", async ({ page }) => {
+    const there = facility("bank", bankData, pick("bank_deposit", "amount", integer));
+    const cases: [string, string, string][] = [
+      ["ALCHEMY_SYNTHESIS_IN_PROGRESS", "Another synthesis is in progress.", "別の錬金を進めているため、今は始められません。"],
+      ["ALTAR_RAMIA_AWAKENED", "The phoenix is already awakened.", "不死鳥はすでに目覚めています。"],
+      ["BANK_INSUFFICIENT_BALANCE", "Insufficient bank balance.", "預金が足りません。"],
+      ["BLACKMARKET_INSUFFICIENT_RARE_POINTS", "Insufficient rare points.", "レアポイントが足りません。"],
+      ["BLACKSMITH_INSUFFICIENT_CRYSTALS", "Insufficient crystals.", "刻印晶が足りません。"],
+      ["CHAPEL_INVALID_BLESSING", "Select a valid prayer.", "表示されている祈りから選んでください。"],
+      ["DEPOT_MAX_EXPANDED", "Depot is already at maximum expansion.", "預かり所はこれ以上拡張できません。"],
+      ["EVENTPLAZA_MERCHANT_ABSENT", "The traveling merchant is not here.", "旅の商人は今ここにいません。"],
+      ["FLEAMARKET_OWN_LISTING", "You cannot buy your own listing.", "自分の出品は購入できません。"],
+      ["GEMSTORE_BOX_FULL", "Gem box is full.", "宝石箱がいっぱいです。"],
+      ["GEM_BOX_FULL", "The gem box cannot take the replaced gems back.", "宝石箱に空きがないため、外した宝石を戻せません。"],
+      ["GOD_WISH_REQUIREMENT", "The wish requirements are not met.", "この願いをかなえる条件を満たしていません。"],
+      ["MEDAL_REWARD_NOT_FOUND", "Choose one of the observed rewards.", "表示されている賞品から選んでください。"],
+      ["ORACLE_COSTUME_UNAVAILABLE", "Choose one of the observed costumes.", "表示されている衣装から選んでください。"],
+      ["SECRETSHOP_ACCESS_DENIED", "Secret shop access denied.", "秘密の店は利用できません。"],
+      ["SHOP_MATERIALS_NOT_FOUND", "Recipe materials are not in the depot.", "必要な素材が預かり所に足りません。"],
+      ["STORE_OWN_LISTING", "You cannot buy from your own store.", "自分の店の商品は購入や交換ができません。"],
+      ["TAKARAKUJI_ROUND_CLOSED", "The round is being drawn.", "今は抽選中のため購入できません。"],
+      ["TAVERN_NO_DELIVERY", "No delivery order to cancel.", "取り消せるデリバリー予約はありません。"],
+      ["WISHINGWELL_INSUFFICIENT_SP", "Not enough SP.", "SPが足りません。"],
+      // A code whose server message is already Japanese keeps that message.
+      ["TAVERN_INSUFFICIENT_FUNDS", "お金が足りないみたいね", "お金が足りないみたいね"],
+    ];
+    await play(page, there, {
+      [actionKey]: cases.map(([code, message]) => ({ status: 400, json: { success: false, error: { code, message }, context: there } })),
+    });
+    await page.getByRole("button", { name: "日本語" }).click();
+    for (const [, , expected] of cases) {
+      await page.getByRole("button", { name: "120G" }).click();
+      await expect(page.locator("#play-status")).toHaveText(expected);
+    }
+  });
 });
