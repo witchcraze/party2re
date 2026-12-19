@@ -4453,7 +4453,7 @@
                       ]
                     },
                     "input": {
-                      "description": "The operation's argument text, such as 算術士's second spell or the target of アイテムアラカルト's tool. For the held recall tool, an offered job_id or display name; omitted, it asks for the private selection prompt.",
+                      "description": "The operation's argument text. For the held recall tool, supply job_id or display name, or omit to request the private prompt.",
                       "type": "string",
                       "x-source": [
                         {
@@ -4519,9 +4519,16 @@
                       ]
                     },
                     "target_id": {
-                      "description": "An encounter actor or box ID; omit for the operation's default.",
+                      "description": "Use item_id for an operation with stored_tools and input for the tool's target. Otherwise use an encounter actor or box ID. Omit for the default.",
                       "type": "string",
                       "x-source": [
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/run/operations/*/stored_tools",
+                          "value": "item_id"
+                        },
                         {
                           "label": [
                             "name"
@@ -21267,9 +21274,28 @@
             "type": "string"
           },
           "recall_jobs": {
-            "description": "Jobs the held recall tool can select. Use job_id or name as run_operation input.",
+            "description": "Jobs the held recall tool can select.",
             "items": {
               "$ref": "#/components/schemas/JobOption"
+            },
+            "type": "array"
+          },
+          "stored_tools": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item_id",
+                "name"
+              ],
+              "type": "object"
             },
             "type": "array"
           },

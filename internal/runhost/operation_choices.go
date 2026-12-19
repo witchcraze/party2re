@@ -28,11 +28,12 @@ const (
 // OperationChoice describes eligibility in the supplied input and port
 // context. A gated choice may be shown but cannot be submitted as executable.
 type OperationChoice struct {
-	Action, Name string
-	Kind         OperationKind
-	MPCost       int
-	Gated        bool
-	RecallJobs   []job.Definition
+	Action, Name  string
+	Kind          OperationKind
+	MPCost        int
+	Gated         bool
+	RecallJobs    []job.Definition
+	StoredToolIDs []string
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
 	// run_invite executes; the observation sets it.
 	Submittable bool
@@ -94,6 +95,21 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 			choice = candidate.OperationChoice
 			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
 			choice.Gated = err != nil
+			if assets := ops.ctx.Callback.Assets; choice.Action == "job-50-entry-7" && !choice.Gated && assets != nil {
+				used := ops.state.StoredToolHistory[ops.actor.TeamID]
+				choice.StoredToolIDs = []string{}
+				seen := make(map[string]bool)
+				for _, tool := range assets.StoredTools {
+					id := tool.DefinitionID
+					if used[id] || seen[id] {
+						continue
+					}
+					seen[id] = true
+					if _, err := ops.bind(candidate, id, ""); err == nil {
+						choice.StoredToolIDs = append(choice.StoredToolIDs, id)
+					}
+				}
+			}
 			if candidate.heldTool == jobRecallItem {
 				// A bare selection can ask for the private prompt even with no history.
 				choice.Gated = choice.Gated || cmd.Input != "" && !selectsRecallJob(ops.actor, parsed.Arguments)

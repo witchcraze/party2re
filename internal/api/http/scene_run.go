@@ -92,21 +92,34 @@ func (b RunBoxView) unopened() bool {
 	return b.OpenedBy == "" && !b.Defeated
 }
 
+type RunStoredTool struct {
+	ItemID string `json:"item_id"`
+	Name   string `json:"name"`
+}
+
 // RunOperationView is one discovered operation. Submittable ones run through
 // run_operation or their own command; the rest stay visible but are gated in
 // the current state or have no command yet.
 type RunOperationView struct {
-	Operation   string      `json:"operation"`
-	Name        string      `json:"name"`
-	Kind        string      `json:"kind"`
-	MPCost      int         `json:"mp_cost"`
-	Submittable bool        `json:"submittable"`
-	RecallJobs  []JobOption `json:"recall_jobs,omitempty"`
+	Operation   string          `json:"operation"`
+	Name        string          `json:"name"`
+	Kind        string          `json:"kind"`
+	MPCost      int             `json:"mp_cost"`
+	Submittable bool            `json:"submittable"`
+	RecallJobs  []JobOption     `json:"recall_jobs,omitempty"`
+	StoredTools []RunStoredTool `json:"stored_tools,omitzero"`
 }
 
 func runOperationView(o runhost.OperationChoice) RunOperationView {
-	return RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
+	view := RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
 		Submittable: o.Submittable, RecallJobs: jobOptions(o.RecallJobs)}
+	if o.StoredToolIDs != nil {
+		view.StoredTools = make([]RunStoredTool, len(o.StoredToolIDs))
+		for i, id := range o.StoredToolIDs {
+			view.StoredTools[i] = RunStoredTool{ItemID: id, Name: itemName(id)}
+		}
+	}
+	return view
 }
 
 func (h *Handler) runActivityData(ctx context.Context, result playercontext.Result) (*RunSceneData, error) {
@@ -206,17 +219,24 @@ func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorV
 	return views, self
 }
 
-// runInputEnums narrows the offered run command inputs to the observed
+// narrowInputs limits the offered run command inputs to the observed
 // choices and encounter. Execution revalidates them against the locked run.
-func (d *RunSceneData) runInputEnums(id string) map[string][]string {
+func (d *RunSceneData) narrowInputs(action ContextAction) (ContextAction, error) {
 	if d == nil {
-		return nil
+		return action, nil
 	}
-	var operations, boxes, targets []string
+	var operations, boxes, targets, tools []string
+	var storedOperation string
 	for _, o := range d.Operations {
 		// chest, exit, invite and talk have their own commands.
 		if o.Submittable && !runhost.OperationKind(o.Kind).Talk() && !slices.Contains([]string{"chest", "exit", "invite"}, o.Operation) && !slices.Contains(operations, o.Operation) {
 			operations = append(operations, o.Operation)
+			if o.StoredTools != nil {
+				storedOperation = o.Operation
+				for _, tool := range o.StoredTools {
+					tools = append(tools, tool.ItemID)
+				}
+			}
 		}
 	}
 	targets = append(targets, d.actorIDs...)
@@ -226,44 +246,38 @@ func (d *RunSceneData) runInputEnums(id string) map[string][]string {
 			targets = append(targets, b.ID)
 		}
 	}
-	switch id {
+	var enums map[string][]string
+	switch action.Action {
 	case "run_operation":
-		return map[string][]string{"operation": operations, "second_operation": operations, "follow_up_operation": operations,
-			"target_id": targets, "second_target_id": targets, "follow_up_target_id": targets}
+		enums = map[string][]string{"operation": operations, "second_operation": operations, "follow_up_operation": operations,
+			"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets}
 	case "run_chest":
-		return map[string][]string{"box_id": boxes}
-	}
-	return nil
-}
-
-// withEnums restricts string properties of an offered schema.
-func withEnums(action ContextAction, enums map[string][]string) (ContextAction, error) {
-	if len(enums) == 0 {
+		enums = map[string][]string{"box_id": boxes}
+	default:
 		return action, nil
 	}
-	var schema map[string]json.RawMessage
+	var schema map[string]any
 	if err := json.Unmarshal(action.ParamsSchema, &schema); err != nil {
 		return action, err
 	}
-	var properties map[string]map[string]json.RawMessage
-	if err := json.Unmarshal(schema["properties"], &properties); err != nil {
-		return action, err
+	if action.Action == "run_operation" && storedOperation != "" {
+		restrict := func(field string, values ...string) any {
+			return map[string]any{"properties": map[string]any{field: map[string]any{"enum": append([]string{}, values...)}}}
+		}
+		schema["if"] = restrict("operation", storedOperation)
+		schema["then"] = restrict("target_id", tools...)
+		schema["else"] = restrict("target_id", targets...)
+	}
+	properties, ok := schema["properties"].(map[string]any)
+	if !ok {
+		return action, fmt.Errorf("missing properties in %s schema", action.Action)
 	}
 	for name, values := range enums {
-		property, ok := properties[name]
-		if !ok {
-			continue
+		if property, ok := properties[name].(map[string]any); ok {
+			property["enum"] = append([]string{}, values...)
 		}
-		encoded, err := json.Marshal(append([]string{}, values...))
-		if err != nil {
-			return action, err
-		}
-		property["enum"] = encoded
 	}
 	var err error
-	if schema["properties"], err = json.Marshal(properties); err != nil {
-		return action, err
-	}
 	action.ParamsSchema, err = json.Marshal(schema)
 	return action, err
 }

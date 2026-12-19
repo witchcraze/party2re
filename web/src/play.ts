@@ -470,6 +470,28 @@ function control(action: Action): HTMLElement | undefined {
   const form = element("form");
   form.className = "action";
   form.append(...fields.flatMap((field) => field?.node ?? []), button(label));
+  if (action.action === "run_operation" && action.params_schema.if) {
+    const operation = form.querySelector<HTMLSelectElement>("select[name=operation]")!;
+    const index = asked.findIndex((i) => i.name === "target_id");
+    const target = asked[index];
+    if (target) {
+      const schema = action.params_schema;
+      const toolOperations = at(schema.if, "properties/operation/enum");
+      let showingTools: boolean | undefined;
+      const refresh = () => {
+        const useTools = toolOperations.includes(operation.value);
+        if (showingTools === useTools) return;
+        showingTools = useTools;
+        const branch = useTools ? schema.then : schema.else;
+        const allowed = at(branch, "properties/target_id/enum");
+        const field = draw(action.action, { ...target, choices: target.choices!.filter((c) => allowed.includes(c.value)) })!;
+        fields[index]!.node.replaceWith(field.node);
+        fields[index] = field;
+      };
+      operation.addEventListener("change", refresh);
+      refresh();
+    }
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const values = asked.map((i, n) => [i.name, fields[n]?.read()] as const);

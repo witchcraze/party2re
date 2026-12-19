@@ -388,6 +388,61 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	}
 }
 
+func TestRunGatewayStoredTools(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want []RunStoredTool
+	}{
+		{"available", []string{"item-001"}, []RunStoredTool{{ItemID: "item-001", Name: "薬草"}}},
+		{"all used", []string{}, []RunStoredTool{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			const skill = "job-50-entry-7"
+			f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
+				Action: skill, Name: "アイテムアラカルト", Kind: runhost.OperationBattle, Submittable: true, StoredToolIDs: tc.ids,
+			})
+			router := f.router()
+			_, observed := navigationGET(t, router)
+			ops := decodeSceneData[ActivitySceneData](t, observed).Run.Operations
+			i := slices.IndexFunc(ops, func(o RunOperationView) bool { return o.Operation == skill })
+			if i < 0 || !reflect.DeepEqual(ops[i].StoredTools, tc.want) {
+				t.Fatalf("operations: %+v", ops)
+			}
+			type branch struct {
+				Properties map[string]struct{ Enum []string }
+			}
+			var schema struct {
+				branch
+				If, Then, Else branch
+			}
+			for _, a := range observed.AvailableActions {
+				if a.Action == "run_operation" {
+					if err := json.Unmarshal(a.ParamsSchema, &schema); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			ordinary := []string{"hero", "foe", "box-closed"}
+			if !slices.Equal(schema.If.Properties["operation"].Enum, []string{skill}) ||
+				!reflect.DeepEqual(schema.Then.Properties["target_id"].Enum, tc.ids) ||
+				!slices.Equal(schema.Else.Properties["target_id"].Enum, ordinary) ||
+				!slices.Equal(schema.Properties["target_id"].Enum, slices.Concat(ordinary, tc.ids)) ||
+				!slices.Equal(schema.Properties["second_target_id"].Enum, ordinary) {
+				t.Fatalf("target schema: %+v", schema)
+			}
+			if len(tc.ids) == 0 {
+				return
+			}
+			status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"herb","operation":"job-50-entry-7","target_id":"item-001","input":"hero"}`)
+			if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].TargetID != "item-001" || f.runs.commands[0].Input != "hero" {
+				t.Fatalf("stored tool: %d %s %+v", status, got, f.runs.commands)
+			}
+		})
+	}
+}
+
 func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
