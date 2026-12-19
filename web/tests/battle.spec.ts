@@ -158,6 +158,7 @@ test.describe("Battle screen", () => {
     });
   };
   const pageRead = (context: Context): Reply => ({ status: 200, json: { success: true, action: "scene_page", result: {}, context } });
+  const refusal = (context: Context): Reply => ({ status: 409, json: { error: { code: "ACTION_UNAVAILABLE", message: "" }, context } });
   const player = (page: Page) => {
     const details = page.locator("#scene-details");
     const press = (name: string) => details.getByRole("button", { name, exact: true }).click();
@@ -256,7 +257,7 @@ test.describe("Battle screen", () => {
     await expect(title).toHaveText("平原 1階");
   });
 
-  for (const [name, reply] of [["refused", { status: 409, json: { error: { code: "ACTION_UNAVAILABLE", message: "" }, context: replayAt(1, 20) } }], ["lost", "abort"]] as [string, Reply][]) {
+  for (const [name, reply] of [["refused", refusal(replayAt(1, 20))], ["lost", "abort"]] as [string, Reply][]) {
     test(`a ${name} page read ends Replay playback where it was`, async ({ page }) => {
       const { title, number, press, calls } = await watch(page, replayAt(1, 20), [reply], { [contextKey]: { status: 500, json: {} } });
       await number.fill("20");
@@ -270,6 +271,47 @@ test.describe("Battle screen", () => {
       expect(commands(calls)).toHaveLength(1);
     });
   }
+
+  test("a refused jump or restart keeps the scene shown", async ({ page }) => {
+    const { title, number, press, calls } = await watch(page, replayAt(1, 20), [refusal(replayAt(1, 20)), pageRead(replayAt(21, 22)), refusal(replayAt(21, 22))]);
+    const jump = async () => {
+      await number.fill("22");
+      await number.press("Enter");
+    };
+    await number.fill("5");
+    await number.press("Enter");
+    await jump();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(title).toHaveText("平原 5階");
+    await expect(number).toHaveValue("5");
+    await jump();
+    await expect(title).toHaveText("平原 22階");
+    await press("Restart");
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(title).toHaveText("平原 22階");
+    await expect(number).toBeEnabled();
+    expect(commands(calls)).toHaveLength(3);
+  });
+
+  test("changing the language while a page is read keeps the scene shown, then shows the one asked for", async ({ page }) => {
+    const { details, title } = await watch(page, replayAt(1, 20));
+    const number = details.getByRole("spinbutton");
+    await number.fill("5");
+    await number.press("Enter");
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/actions", async (route) => {
+      await asked;
+      await route.fulfill({ json: { success: true, action: "scene_page", result: {}, context: replayAt(21, 22) } });
+    });
+    await number.fill("22");
+    await number.press("Enter");
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(number).toHaveValue("5");
+    await expect(title).toHaveText("平原 5階");
+    answer();
+    await expect(title).toHaveText("平原 22階");
+  });
 
   test("leaving the Replay ends its playback", async ({ page }) => {
     const { number, press, calls } = await watch(page, replayAt(1, 20), [{ status: 200, json: { success: true, action: "scene_back", result: {}, context: town() } }]);

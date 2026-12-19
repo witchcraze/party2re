@@ -9,8 +9,9 @@ import { memberItem } from "./run";
 /** How long playback shows each scene (act_time in the original's replay.js). */
 const sceneSeconds = 3;
 
-type Player = { controls: HTMLElement[]; copy: string; number: number; playing: boolean; reading: boolean };
+type Player = { controls: HTMLElement[]; copy: string; number: number; playing: boolean };
 let player: Player | undefined; // the one last drawn
+let target: number | undefined; // the scene whose page is being read
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function sceneNodes(scene: components["schemas"]["ReplayScene"], language: Language): HTMLElement[] {
@@ -48,8 +49,10 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
 
     // A redraw of the same Replay keeps its scene and focus; only the page its own player asked for continues playback.
     const before = player?.controls[0]!.isConnected && player.copy === copy ? player : undefined;
-    const number = Math.max(first, Math.min(before?.number ?? first, last));
-    const own: Player = { controls: [], copy, number, playing: Boolean(before?.reading && before.playing && before.number === number), reading: false };
+    const arrived = before && target !== undefined && target >= first && target <= last;
+    const number = arrived ? target! : Math.max(first, Math.min(before?.number ?? first, last));
+    const own: Player = { controls: [], copy, number, playing: Boolean(arrived && before.playing) };
+    if (arrived) target = undefined;
 
     const draw = (n: number) => {
       own.number = n;
@@ -62,22 +65,20 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
       own.playing = input.disabled = false;
     };
     const show = async (n: number) => {
-      if (own.reading) return;
+      if (target !== undefined) return;
       if (scenes[n - first]) return draw(n);
-      const from = own.number;
-      own.number = n;
-      own.reading = true;
+      target = n;
       await readPage({ destination: "replay", offset: Math.floor((n - 1) / page.limit) * page.limit, limit: page.limit });
+      target = undefined;
       if (player !== own) return; // the read page drew its own player
-      own.reading = false;
-      draw(from);
+      draw(own.number);
       stop();
     };
     const run = () => {
       clearInterval(timer);
-      if (!own.reading && own.number >= total) return stop();
+      if (target === undefined && own.number >= total) return stop();
       own.playing = input.disabled = true;
-      if (own.reading) return; // the read page continues
+      if (target !== undefined) return; // the read page continues
       gauge.value = 0;
       timer = setInterval(() => {
         if (!input.checkVisibility()) return stop(); // the scene was left
