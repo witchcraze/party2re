@@ -48,9 +48,11 @@ func WithDepartureRepository(repo DepartureRepository) Option {
 	return func(s *Service) { s.departures = repo }
 }
 
-// SetActionWait wires the kick wait writer after service construction.
-func (s *Service) SetActionWait(writer ActionWaitWriter) {
-	s.actionWait = writer
+// WithActionWait configures the kick wait writer.
+func WithActionWait(writer ActionWaitWriter) Option {
+	return func(s *Service) {
+		s.actionWait = writer
+	}
 }
 
 func (s *Service) publishDeparture(ctx context.Context, d Departure) error {

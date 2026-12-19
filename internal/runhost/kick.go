@@ -26,9 +26,6 @@ type KickNotice struct {
 	TargetID string `json:"target_id"`
 }
 
-// SetActionWait connects the kicked member's wait; nil imposes none.
-func (s *Service[R, P]) SetActionWait(w ActionWait) { s.cfg.ActionWait = w }
-
 // kickable reports whether actor's ＠きっく is listed: the leader before
 // round 1 (_skill.cgi:163–164).
 func (r *State) kickable(actor string) bool {

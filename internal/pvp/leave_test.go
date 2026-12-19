@@ -227,12 +227,12 @@ func TestPvPKickMember(t *testing.T) {
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithActionWait(waits),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
 		svc.SetPostExitHook(func(context.Context, string) (*pvp.DeliveryOutcome, error) { hookCalls++; return nil, nil })
-		svc.SetActionWait(waits)
 		leader := createTestCharacter("c1", "Alice", 500)
 		peer := createTestCharacter("c2", "Bob", 500)
 		outsider := createTestCharacter("c3", "Carol", 500)
@@ -292,8 +292,8 @@ func TestPvPKickMember(t *testing.T) {
 		svc, _ := pvp.NewService(
 			newMemoryRoomRepository(), charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
+			pvp.WithActionWait(waits),
 		)
-		svc.SetActionWait(waits)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
 		charRepo.add(c1)
@@ -320,8 +320,8 @@ func TestPvPKickMember(t *testing.T) {
 			rooms, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithActionWait(waits),
 		)
-		svc.SetActionWait(waits)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
 		charRepo.add(c1)
@@ -367,15 +367,15 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	newHarness := func(now time.Time) (*pvp.Service, *failingRoomRepo, *mockCharRepo, *[]pvp.RecoveredLeave) {
+	newHarness := func(now time.Time, extraOpts ...pvp.Option) (*pvp.Service, *failingRoomRepo, *mockCharRepo, *[]pvp.RecoveredLeave) {
 		charRepo := newMockCharRepo()
 		rooms := &failingRoomRepo{RoomRepository: newMemoryRoomRepository()}
-		svc, err := pvp.NewService(
-			rooms, charRepo,
+		opts := append([]pvp.Option{
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(&recordingSettler{}),
 			pvp.WithClock(func() time.Time { return now }),
-		)
+		}, extraOpts...)
+		svc, err := pvp.NewService(rooms, charRepo, opts...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -536,9 +536,8 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 
 	t.Run("RecoverCharacterDeparture notifies when pending kick is replaced by pending leave before lock", func(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
-		svc, rooms, _, recovered := newHarness(now)
 		waits := &recordingActionWait{err: errors.New("wait down")}
-		svc.SetActionWait(waits)
+		svc, rooms, _, recovered := newHarness(now, pvp.WithActionWait(waits))
 
 		room, _ := svc.CreateRoom(ctx, "c1", pvp.CreateRoomRequest{Name: "Arena", Bet: 50, MaxMembers: 4})
 		_, _ = svc.JoinRoom(ctx, "c2", room.Room.ID, "")
@@ -596,11 +595,11 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithTimerService(stubTimerService{}),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithActionWait(waits),
 		)
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc.SetActionWait(waits)
 		var recovered []pvp.RecoveredKick
 		svc.SetRecoveredKickHook(func(_ context.Context, kicked pvp.RecoveredKick) {
 			recovered = append(recovered, kicked)

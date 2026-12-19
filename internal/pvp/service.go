@@ -60,6 +60,13 @@ func WithPostBattleSettler(settler PostBattleSettler) Option {
 	}
 }
 
+// WithActionWait configures the kick wait writer.
+func WithActionWait(writer ActionWaitWriter) Option {
+	return func(s *Service) {
+		s.actionWait = writer
+	}
+}
+
 type Service struct {
 	repo               RoomRepository
 	characters         CharacterRepository
@@ -88,11 +95,6 @@ func (s *Service) SetPostExitHook(hook PostExitHook) {
 // The check returns runhost.ErrBusy when it confirms enrollment.
 func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 	s.entryCheck = check
-}
-
-// SetActionWait configures the kick wait writer after service construction.
-func (s *Service) SetActionWait(writer ActionWaitWriter) {
-	s.actionWait = writer
 }
 
 // SetRecoveredLeaveHook registers a callback invoked once when recovery publishes

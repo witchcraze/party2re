@@ -76,7 +76,7 @@ func (c *departureWriteFault) Do(ctx context.Context, cmd valkeygo.Completed) va
 	return c.Client.Do(ctx, cmd)
 }
 
-func departureService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casino.DepartureRepository) *casino.Service {
+func departureService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casino.DepartureRepository, extraOpts ...casino.Option) *casino.Service {
 	t.Helper()
 	accounts, err := database.NewCasinoRepository(db)
 	if err != nil {
@@ -93,8 +93,11 @@ func departureService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence
 	if evidence == nil {
 		evidence = accounts
 	}
-	svc, err := casino.NewService(accounts, casino.WithRoomRepository(rooms), casino.WithCharacterRepository(characters),
-		casino.WithTransactionProvider(database.NewTransactionProvider(db)), casino.WithDepartureRepository(evidence))
+	opts := append([]casino.Option{
+		casino.WithRoomRepository(rooms), casino.WithCharacterRepository(characters),
+		casino.WithTransactionProvider(database.NewTransactionProvider(db)), casino.WithDepartureRepository(evidence),
+	}, extraOpts...)
+	svc, err := casino.NewService(accounts, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

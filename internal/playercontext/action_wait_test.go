@@ -194,11 +194,14 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("a pace replaces the default: %v %v %v", ok, err, timers.claims)
 	}
 	until := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
-	if err := enabled.ImposeActionWaitUntil(ctx, "k", until); err != nil || timers.claims[2] != "impose:action_wait:k:2026-11-16T12:00:00Z" {
+	imposer := NewActionWaitImposer(timers, DefaultActionWait)
+	if err := imposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || timers.claims[2] != "impose:action_wait:k:2026-11-16T12:00:00Z" {
 		t.Fatalf("impose: %v %v", err, timers.claims)
 	}
-	if err := disabled.ImposeActionWaitUntil(ctx, "k", until); err != nil || len(timers.claims) != 3 {
-		t.Fatalf("disabled wait must not be imposed: %v %v", err, timers.claims)
+	for _, disabledImposer := range []ActionWaitImposer{{}, NewActionWaitImposer(timers, 0), NewActionWaitImposer(nil, DefaultActionWait)} {
+		if err := disabledImposer.ImposeActionWaitUntil(ctx, "k", until); err != nil || len(timers.claims) != 3 {
+			t.Fatalf("disabled wait must not be imposed: %v %v", err, timers.claims)
+		}
 	}
 	timers.err = errors.New("down")
 	if _, err := enabled.Query(ctx, "c", "p"); err == nil {
@@ -206,6 +209,9 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	}
 	if _, _, err := enabled.ClaimActionWait(ctx, "c", 0); err == nil {
 		t.Fatal("a claim failure must be reported to the caller")
+	}
+	if err := imposer.ImposeActionWaitUntil(ctx, "k", until); err == nil {
+		t.Fatal("an impose failure must be reported to the caller")
 	}
 }
 

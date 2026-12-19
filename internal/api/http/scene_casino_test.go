@@ -175,11 +175,14 @@ type casinoSceneFixture struct {
 	facts      []playercontext.Activity
 }
 
-func newCasinoSceneFixture(t *testing.T) *casinoSceneFixture {
+func newCasinoSceneFixture(t *testing.T, extraOpts ...casino.Option) *casinoSceneFixture {
 	f := &casinoSceneFixture{gatewayFixture: newGatewayFixture(t), rooms: casinotest.NewMemoryRoomRepository(), accounts: &casinoSceneAccounts{}, store: &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}}
 	f.characters = &casinoSceneCharacters{f: f.gatewayFixture}
 	var err error
-	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters))
+	opts := append([]casino.Option{
+		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters),
+	}, extraOpts...)
+	f.service, err = casino.NewService(f.accounts, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +201,6 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait)
-	f.service.SetActionWait(pc)
 	opts := []Option{WithPlayerContext(pc), WithCasino(f.reads)}
 	opts = append(opts, options...)
 	return f.gatewayFixture.router("rescue_request", timertest.NewMemoryService(), opts...)

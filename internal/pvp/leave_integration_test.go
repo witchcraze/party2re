@@ -73,11 +73,11 @@ func TestPvPKickIntegration(t *testing.T) {
 		rooms, chars,
 		pvp.WithTransitionRepository(store),
 		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithActionWait(waits),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.SetActionWait(waits)
 
 	c1, err := database.CreateTestCharacterWithFunds(ctx, db, "K"+id.New()[:7], 500)
 	if err != nil {

@@ -141,8 +141,8 @@ func TestCasinoRoomCommandsWaitRoomSpeed(t *testing.T) {
 		{"leave", "casino_room_leave", `{"room_id":"room"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := newCasinoSceneFixture(t)
 			var waits timer.Service = timertest.NewMemoryService()
+			f := newCasinoSceneFixture(t, casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 			f.waits = &waits
 			f.room("room", casino.GameTypeIndian, true)
 			router := f.router()
@@ -385,20 +385,19 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 	peer := corecharacter.Character{ID: "peer", PlayerID: "peer-owner", Name: "peer", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 	peer2 := corecharacter.Character{ID: "peer2", PlayerID: "peer-owner", Name: "peer2", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 	chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
+	waits = &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 	var err error
-	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars))
+	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
-	waits = &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 	gw := &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
 		rows, err := f.service.ListRooms(ctx)
 		return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 	}}
 	pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
-	f.service.SetActionWait(pc)
 	rescueCmd := withActionCommand("rescue_request", func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 		return f.execute(ctx, id, 0)
 	}, gatewayRejection)
@@ -764,7 +763,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 		waits = timertest.NewMemoryService()
 	}
 
-	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -802,7 +801,6 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}
 	scene := playercontext.SceneDefinition{ID: "casino", Parent: "town"}
 	pc := playercontext.NewService(chars, chars, waits, playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(readActivities), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
-	svc.SetActionWait(pc)
 
 	var casinoHandler CasinoService = svc
 	if wrap != nil {
@@ -990,19 +988,18 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		peer2 := corecharacter.Character{ID: "peer2", PlayerID: "peer-owner", Name: "Peer2", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 		other := corecharacter.Character{ID: "other", PlayerID: "peer-owner", Name: "Other", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 		chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
+		waits := &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 		var err error
-		f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars))
+		f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		waits := &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 		gw := &casinoKickLogGateway{multiActorGateway: &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: peer}, other: other}
 		scene := playercontext.SceneDefinition{ID: "casino", Parent: "town", Pageable: true, SubjectKind: "room", SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) {
 			rows, err := f.service.ListRooms(ctx)
 			return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 		}}
 		pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
-		f.service.SetActionWait(pc)
 		placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 		h, err := NewHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {

@@ -31,7 +31,8 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	f := newSysFixture(t, 6)
 	ctx := context.Background()
 	wait := &waitRecorder{waits: map[string]time.Time{}}
-	f.svc.SetActionWait(wait)
+	f.cfg.Common.ActionWait = wait
+	f.restart(t)
 	slot := "test:" + id.New()
 	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
 	if err != nil {
@@ -121,7 +122,8 @@ func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
 	f := newSysFixture(t, 6)
 	ctx := context.Background()
 	wait := &waitRecorder{waits: map[string]time.Time{}}
-	f.svc.SetActionWait(wait)
+	f.cfg.Common.ActionWait = wait
+	f.restart(t)
 	slot := "test:" + id.New()
 	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
 	if err != nil {

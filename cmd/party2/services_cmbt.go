@@ -121,6 +121,7 @@ func newCmbtServices(
 		pvp.WithTransitionRepository(pvpTransitions),
 		pvp.WithTimerService(soc.timer),
 		pvp.WithActivityReader(core.activity),
+		pvp.WithActionWait(soc.actionWait),
 	)
 	if err != nil {
 		return nil, err
@@ -145,6 +146,7 @@ func newCmbtServices(
 		gvg.WithExitClaimRepository(gvgRepo),
 		gvg.WithSleepTimer(soc.timer),
 		gvg.WithActivityReader(core.activity),
+		gvg.WithActionWait(soc.actionWait),
 	)
 	if err != nil {
 		return nil, err
@@ -214,6 +216,7 @@ func newCmbtServices(
 		party.WithActivityReader(core.activity),
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
 		party.WithDungeonStages(dungeonStages),
+		party.WithActionWait(soc.actionWait),
 	)
 	if err != nil {
 		return nil, err
@@ -291,7 +294,7 @@ func newCmbtServices(
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
-		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	if soc.placeLog != nil {

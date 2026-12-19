@@ -24,7 +24,6 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
-	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/web"
 )
@@ -58,6 +57,7 @@ func wireApp(
 	home.WithBaseSleepDuration(cfg.Home.SleepBase)(soc.home)
 	soc.placeLog = placelog.New(valkeyClient, cfg.PlaceLog)
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
+	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
 	referrals := referralDeliveryAdapter{depots: econ.depotRepo, home: soc.home, items: core.itemCatalog}
 	adventureRecords, err := database.NewAdventureRepository(db)
 	if err != nil {
@@ -245,22 +245,6 @@ func newHTTPHandler(
 		players = placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
 	}
 	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
-	if misc.casino != nil {
-		misc.casino.SetActionWait(pc)
-	}
-	if cmbt.pvp != nil {
-		cmbt.pvp.SetActionWait(pc)
-	}
-	if cmbt.party != nil {
-		cmbt.party.SetActionWait(pc)
-	}
-	if cmbt.gvg != nil {
-		cmbt.gvg.SetActionWait(pc)
-	}
-	// Every run kind embeds the shared host, whose round-0 kick imposes the wait.
-	for _, host := range cmbt.runHosts() {
-		host.(interface{ SetActionWait(runhost.ActionWait) }).SetActionWait(pc)
-	}
 	if soc.schedRepo != nil {
 		opts = append(opts, http.WithPlayerContext(pc), http.WithStatusHeader(inspector))
 	}

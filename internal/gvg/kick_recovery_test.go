@@ -160,10 +160,9 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			ctx := context.Background()
 			base := gvg.NewMemoryRoomRepository()
 			rooms := &kickFaultRooms{RoomRepository: base, lostAck: tc.lostAck}
-			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms)
 			waitBefore := time.Now().Add(15 * time.Second)
 			waits := recordedWaits{"c3": waitBefore}
-			svc.SetActionWait(waits)
+			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithActionWait(waits))
 			before, err := base.GetRoom(ctx, roomID)
 			if err != nil {
 				t.Fatal(err)
@@ -287,7 +286,6 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if addr == "" {
 		t.Skip("PARTY2_VALKEY_ADDR is required")
 	}
-	f := newMatchFixture(t, 1, 0, 1, 1)
 	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
 	if err != nil {
 		t.Fatal(err)
@@ -298,8 +296,9 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target, leader := f.actors[2].ID, f.actors[0].ID
 	timers := timer.NewService(client)
+	f := newMatchFixtureWithOptions(t, 1, []gvg.Option{gvg.WithActionWait(valkeyKickWait{timers})}, 0, 1, 1)
+	target, leader := f.actors[2].ID, f.actors[0].ID
 	t.Cleanup(func() {
 		receipt := "party2:gvg:kick:" + f.roomID + ":" + target
 		if err := client.Do(ctx, client.B().Del().Key(receipt).Build()).Error(); err != nil {
@@ -324,7 +323,6 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if err := repo.SaveRoom(ctx, detail.Room, detail.Members); err != nil {
 		t.Fatal(err)
 	}
-	f.lobby.SetActionWait(valkeyKickWait{timers})
 	faults := &kickFaultRooms{RoomRepository: repo, clear: func() bool { return true }}
 	f.hooks.RoomRepository = faults
 	if _, err := f.lobby.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, errKickStore) {
