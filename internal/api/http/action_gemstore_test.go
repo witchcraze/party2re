@@ -109,6 +109,18 @@ func TestGemStoreSendRejectsAnUnknownRecipientName(t *testing.T) {
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
 }
 
+// A recipient deleted after the name lookup gets the same keeper line as an unknown name, as Depot and Farm do.
+func TestGemStoreSendMapsARecipientDeletedAfterLookup(t *testing.T) {
+	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+	f.executionErr = fmt.Errorf("lock recipient: %w", corecharacter.ErrNotFound)
+	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
+		saleGatewayBody("gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`), nil)
+	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Friendさんという人はいないみたいです") {
+		t.Fatalf("%d %s", status, got["error"])
+	}
+	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
+}
+
 func TestGemStoreGatewayInputs(t *testing.T) {
 	for _, input := range gemStoreInputs {
 		invalid := []string{`null`, `[]`, `1`, `{"character_id":"other"}`, `{"player_id":"other"}`, `{"extra":null}`}

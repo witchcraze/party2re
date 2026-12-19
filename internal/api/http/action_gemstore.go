@@ -133,6 +133,10 @@ func WithGemStore(service GemStoreService) Option {
 				return gemStoreSendResponse{}, err
 			}
 			res, err := service.SendGem(ctx, actor, recipient.ID, p.ItemID)
+			// SendGem reports a recipient deleted after the lookup as the character lock's ErrNotFound.
+			if errors.Is(err, corecharacter.ErrNotFound) {
+				err = recipientNotFoundError{name: recipient.Name}
+			}
 			if err != nil {
 				return gemStoreSendResponse{}, err
 			}
