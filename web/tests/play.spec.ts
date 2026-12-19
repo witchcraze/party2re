@@ -297,6 +297,7 @@ test.describe("Private results and offered actions", () => {
   const slot = offer("casino_slot", "スロット", { bet: { type: "integer", enum: [1, 10] } }, ["bet"]);
   const recipes = offer("alchemy_recipes", "れしぴ");
   const letterSend = offer("home_letter_send", "てがみ", { recipient_name: { type: "string" }, content: { type: "string" } }, ["recipient_name", "content"]);
+  const withdraw = offer("depot_withdraw", "ひきだす");
 
   test("private NPC replies appear once in the live region while logged ones do not duplicate", async ({ page }) => {
     const scene = town({ available_actions: [inspectNpc, talkNpc] });
@@ -370,7 +371,7 @@ test.describe("Private results and offered actions", () => {
   });
 
   test("unlogged slot, alchemy recipes, wake and letter-send replies render in the live region", async ({ page }) => {
-    const scene = town({ scene: { data: { destinations: [], menu: { slot_bet_rates: [1, 10] } } }, available_actions: [slot, recipes, wake, letterSend] });
+    const scene = town({ scene: { data: { destinations: [], menu: { slot_bet_rates: [1, 10] } } }, available_actions: [slot, recipes, wake, letterSend, withdraw] });
     const replies: Reply[] = [
       { status: 200, json: { success: true, action: "casino_slot", result: { bet_coins: 10, reels: ["7", "7", "7"], is_win: true, multiplier: 10, payout_coins: 100, net_coins: 90, coins: 190, message: "7 7 7 当たり！100コイン獲得！" }, context: scene } },
       {
@@ -405,6 +406,25 @@ test.describe("Private results and offered actions", () => {
           context: scene,
         },
       },
+      {
+        status: 200,
+        json: {
+          success: true,
+          action: "depot_withdraw",
+          result: {
+            character_id: "char-1",
+            capacity: 5,
+            ex_depot: 0,
+            item_count: 0,
+            items: [],
+            collected_remittances: [
+              { amount: 300, source: "store_payment", sender_name: markup },
+              { amount: -50, source: "depot_transfer", sender_name: "Ann" },
+            ],
+          },
+          context: scene,
+        },
+      },
     ];
     await play(page, scene, { [actionKey]: replies });
 
@@ -426,6 +446,13 @@ test.describe("Private results and offered actions", () => {
     await letterForm.locator("input[name='content']").fill("やあ");
     await letterForm.getByRole("button", { name: "てがみ" }).click();
     await expect(page.locator("#play-result li")).toHaveText([`Sent a letter to ${markup}.`]);
+    await expect(page.locator("#play-result img")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Withdraw" }).click();
+    await expect(page.locator("#play-result li")).toHaveText([
+      `Received 300G for store payment from ${markup}.`,
+      "Paid 50G for remittance from Ann.",
+    ]);
     await expect(page.locator("#play-result img")).toHaveCount(0);
   });
 

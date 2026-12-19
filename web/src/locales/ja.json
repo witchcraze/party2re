@@ -505,5 +505,12 @@
   "play.inspect.stats": "疲労：{tired}％ 最大ＨＰ：{hp} 最大ＭＰ：{mp} 攻撃力：{at} 守備力：{df} 素早さ：{ag}",
   "play.inspect.gems": "宝石：{gems}",
   "play.recipes": "錬金レシピ コンプリート率《{percent}％》（{crafted}/{total}）",
-  "play.recipesComplete": "錬金レシピをコンプリートしました！"
+  "play.recipesComplete": "錬金レシピをコンプリートしました！",
+  "play.remittance.depot_transfer": "{sender}からの送金",
+  "play.remittance.store_payment": "{sender}から店の支払い",
+  "play.remittance.fleamarket_payment": "{sender}からフリーマーケットの支払い",
+  "play.remittance.pvp_prize": "{sender}の賞金",
+  "play.remittance.contest_prize": "{sender}の賞金",
+  "play.remittance.received": "{reason} として {gold} Gを受け取りました",
+  "play.remittance.paid": "{reason} として {gold} Gを支払いました"
 }

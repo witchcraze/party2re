@@ -119,6 +119,31 @@ function roomLeave(r: Schemas["RoomLeaveResult"]): Line[] {
   return [r.message, r.delivery_notice].filter((s): s is string => Boolean(s));
 }
 
+const remittanceSourceKey: Record<Schemas["DepotRemittance"]["source"], MessageKey> = {
+  depot_transfer: "play.remittance.depot_transfer",
+  store_payment: "play.remittance.store_payment",
+  fleamarket_payment: "play.remittance.fleamarket_payment",
+  pvp_prize: "play.remittance.pvp_prize",
+  contest_prize: "play.remittance.contest_prize",
+};
+
+// Collecting held gold on depot_withdraw is a private $mes (depot.cgi:211-215, 290-307) with no place log row.
+function depotWithdraw(r: Schemas["DepotWithdrawResult"], language: Language): Line[] {
+  if (!r.collected_remittances?.length) return [];
+  return r.collected_remittances.map((item) => {
+    const reason = interpolatePlayers(t(language, remittanceSourceKey[item.source]), { sender: item.sender_name });
+    const key: MessageKey = item.amount >= 0 ? "play.remittance.received" : "play.remittance.paid";
+    const gold = String(Math.abs(item.amount));
+    const line = element("span");
+    for (const part of t(language, key).split(/(\{reason\}|\{gold\})/)) {
+      if (part === "{reason}") line.append(reason);
+      else if (part === "{gold}") line.append(gold);
+      else if (part) line.append(part);
+    }
+    return line;
+  });
+}
+
 function playerInspection(r: Schemas["PlayerInspection"], language: Language): Line[] {
   const lines: Line[] = [];
   if (!r.self) {
@@ -218,7 +243,7 @@ const results: ResultViews = {
   depot_send_item: logged,
   depot_send_money: logged,
   depot_sort: logged,
-  depot_withdraw: logged,
+  depot_withdraw: depotWithdraw,
   dungeon_create: logged,
   dungeon_party_start: runReceipt,
   dungeon_start: runReceipt,
