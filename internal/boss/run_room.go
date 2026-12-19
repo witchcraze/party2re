@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -110,14 +111,11 @@ func (room sealingRoom) addTreasure(ctx context.Context, r *Run, stage BossStage
 			fallen++
 		}
 	}
-	blessing := ""
-	if s.cfg.Blessings != nil {
-		var err error
-		if blessing, err = s.cfg.Blessings.GetActiveBlessing(ctx, actor.ID); err != nil {
-			return fmt.Errorf("treasure blessing: %w", err)
-		}
+	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actor.ID)
+	if err != nil {
+		return fmt.Errorf("treasure blessing: %w", err)
 	}
-	count := runhost.TreasureCount(0, len(party), fallen, runhost.IsTreasureBlessing(blessing), s.cfg.RNG.Intn)
+	count := runhost.TreasureCount(0, len(party), fallen, blessing == battle.BlessingTreasure, s.cfg.RNG.Intn)
 	r.Boxes = runhost.GenerateTreasureBoxes(count, stage.Treasures, s.cfg.Clock.Now(), s.cfg.RNG.Intn)
 	return nil
 }

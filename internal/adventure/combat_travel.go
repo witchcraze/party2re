@@ -175,7 +175,7 @@ func (s *NormalRunService) applyCombatTravel(ctx context.Context, r *NormalRun, 
 			return combatTravelTransition{}, err
 		}
 		reset.Cursor = frame.Cursor
-		replacement, err := s.replaceCombatEncounter(ctx, r, actor, input.Floor, "")
+		replacement, err := s.replaceCombatEncounter(ctx, r, actor, input.Floor, battle.BlessingNone)
 		if err != nil {
 			return combatTravelTransition{}, err
 		}
@@ -227,7 +227,7 @@ func (s *NormalRunService) validateTravelEncounter(stage Stage) error {
 	return nil
 }
 
-func (s *NormalRunService) replaceCombatEncounter(ctx context.Context, r *NormalRun, actor string, floor int, blessing string) (combatTravelTransition, error) {
+func (s *NormalRunService) replaceCombatEncounter(ctx context.Context, r *NormalRun, actor string, floor int, blessing battle.Blessing) (combatTravelTransition, error) {
 	r.DiscardEncounter()
 	r.Round = floor
 	var err error

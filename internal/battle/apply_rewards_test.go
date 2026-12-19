@@ -18,7 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
-func setupRewardTestService(blessing string, rngVal int) (*battle.Service, *mockCharRepo, *mockInvRepo) {
+func setupRewardTestService(blessing battle.Blessing, rngVal int) (*battle.Service, *mockCharRepo, *mockInvRepo) {
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 	equipRepo := newMockEquipRepo()
@@ -41,7 +41,7 @@ func setupRewardTestService(blessing string, rngVal int) (*battle.Service, *mock
 func TestApplyPostBattleResult_GoldBlessing_LuckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 0}: 0 % 4 == 0 -> lucky roll (< 1 in 4)
-	svc, charRepo, invRepo := setupRewardTestService("GOLD", 0)
+	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingGold, 0)
 
 	char := corecharacter.Character{
 		ID:       "char-gold-blessed",
@@ -89,7 +89,7 @@ func TestApplyPostBattleResult_GoldBlessing_LuckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_GoldBlessing_UnluckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 1}: 1 % 4 == 1 != 0 -> unlucky roll
-	svc, charRepo, invRepo := setupRewardTestService("GOLD", 1)
+	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingGold, 1)
 
 	char := corecharacter.Character{
 		ID:       "char-gold-unlucky",
@@ -137,7 +137,7 @@ func TestApplyPostBattleResult_GoldBlessing_UnluckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_ExpBlessing_LuckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 0}: 0 % 4 == 0 -> lucky roll
-	svc, charRepo, invRepo := setupRewardTestService("EXP", 0)
+	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingExp, 0)
 
 	char := corecharacter.Character{
 		ID:         "char-exp-blessed",
@@ -179,7 +179,7 @@ func TestApplyPostBattleResult_ExpBlessing_LuckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_ExpBlessing_UnluckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 2}: 2 % 4 == 2 != 0 -> unlucky roll
-	svc, charRepo, invRepo := setupRewardTestService("EXP", 2)
+	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingExp, 2)
 
 	char := corecharacter.Character{
 		ID:         "char-exp-unlucky",
@@ -220,55 +220,11 @@ func TestApplyPostBattleResult_ExpBlessing_UnluckyRoll(t *testing.T) {
 
 func TestApplyPostBattleResult_DropBlessing_DoesNotDuplicateDrops(t *testing.T) {
 	ctx := context.Background()
-	for _, blessing := range []string{"DROP"} {
-		t.Run(blessing, func(t *testing.T) {
-			// Even with lucky RNG roll (0 % 5 == 0), post-battle settlement must NOT duplicate acquired items;
-			// Chapel Blessing 4 ("宝箱がほしい") applies only at the chest-generation boundary.
-			svc, charRepo, invRepo := setupRewardTestService(blessing, 0)
-
-			char := corecharacter.Character{
-				ID:       "char-drop-" + blessing,
-				Name:     "ドロップ信者",
-				Level:    1,
-				JobLevel: 1,
-				Stats:    corecharacter.Stats{HP: 100, MaxHP: 100},
-			}
-			_ = charRepo.Update(ctx, char)
-			inv, _ := coreinventory.New(char.ID)
-			_ = invRepo.Save(ctx, inv)
-
-			battleRes := corebattle.PartyBattleResult{
-				Outcome: corebattle.OutcomeWin,
-				RemainingHP: map[string]int{
-					char.ID: 100,
-				},
-			}
-
-			resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-				CharacterIDs:   []string{char.ID},
-				BattleResult:   battleRes,
-				RecipientDrops: map[string][]string{char.ID: {"item-001"}},
-			})
-			if err != nil {
-				t.Fatalf("ApplyPostBattleResult failed: %v", err)
-			}
-
-			drops := resp.InventoryDrops[char.ID]
-			if len(drops) != 1 {
-				t.Errorf("blessing %q: expected 1 inventory drop without settlement duplication, got %d", blessing, len(drops))
-			}
-		})
-	}
-}
-
-func TestApplyPostBattleResult_JapaneseBlessingNames(t *testing.T) {
-	ctx := context.Background()
-	// Test authentic Japanese wish name "お金がほしい"
-	svc, charRepo, invRepo := setupRewardTestService("お金がほしい", 0)
+	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingTreasure, 0)
 
 	char := corecharacter.Character{
-		ID:       "char-jp-blessed",
-		Name:     "和風信者",
+		ID:       "char-drop",
+		Name:     "ドロップ信者",
 		Level:    1,
 		JobLevel: 1,
 		Stats:    corecharacter.Stats{HP: 100, MaxHP: 100},
@@ -282,22 +238,20 @@ func TestApplyPostBattleResult_JapaneseBlessingNames(t *testing.T) {
 		RemainingHP: map[string]int{
 			char.ID: 100,
 		},
-		TotalReward: corebattle.Reward{
-			Currency: 200,
-		},
 	}
 
 	resp, err := svc.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{char.ID},
-		BattleResult: battleRes,
+		CharacterIDs:   []string{char.ID},
+		BattleResult:   battleRes,
+		RecipientDrops: map[string][]string{char.ID: {"item-001"}},
 	})
 	if err != nil {
 		t.Fatalf("ApplyPostBattleResult failed: %v", err)
 	}
 
-	// 200 * 1.5 = 300
-	if got := resp.GainedGold[char.ID]; got != 300 {
-		t.Errorf("expected 300 gained gold with 'お金がほしい', got %d", got)
+	drops := resp.InventoryDrops[char.ID]
+	if len(drops) != 1 {
+		t.Errorf("expected 1 inventory drop without settlement duplication, got %d", len(drops))
 	}
 }
 

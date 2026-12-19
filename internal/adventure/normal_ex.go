@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -89,7 +90,7 @@ func (s Stage) exTreasureItems() []string {
 
 // treasureCount mirrors @partys at creation: same-side members, fallen roster
 // members included (_battle.cgi:486–493). real counts only roster members.
-func (r *NormalRun) treasureCount(actorID, blessing string, rng func(int) int) (count, real int) {
+func (r *NormalRun) treasureCount(actorID string, blessing battle.Blessing, rng func(int) int) (count, real int) {
 	a := r.Actor(actorID)
 	alive, total := 0, 0
 	for _, m := range r.Battle.Actors {
@@ -105,7 +106,7 @@ func (r *NormalRun) treasureCount(actorID, blessing string, rng func(int) int) (
 			real++
 		}
 	}
-	return CalculateTreasureCount(TreasureCalculationInput{TripleTreasure: r.Stage.TripleTreasure, AliveMembers: alive, TotalMembers: total, HasMerchant: a.Jobs.JobID == merchantJob, HasGambler: a.Jobs.JobID == gamblerJob, HasTreasureHunter: a.Jobs.JobID == treasureHunterJob, HasLuckyPendant: ParticipantHasLuckyPendant(a.Participant), HasTreasureBlessing: runhost.IsTreasureBlessing(blessing), Rng: rng}), real
+	return CalculateTreasureCount(TreasureCalculationInput{TripleTreasure: r.Stage.TripleTreasure, AliveMembers: alive, TotalMembers: total, HasMerchant: a.Jobs.JobID == merchantJob, HasGambler: a.Jobs.JobID == gamblerJob, HasTreasureHunter: a.Jobs.JobID == treasureHunterJob, HasLuckyPendant: ParticipantHasLuckyPendant(a.Participant), HasTreasureBlessing: blessing == battle.BlessingTreasure, Rng: rng}), real
 }
 
 var fixedBoxNames = []string{"煤けた宝箱", "金の宝箱"}
@@ -114,7 +115,7 @@ var fixedBoxNames = []string{"煤けた宝箱", "金の宝箱"}
 // (_npc_action.cgi:555–598,725–777): the ordinary allowance resets for every
 // roster member, and one fixed chest exists per real member, fallen included.
 // No Try conversion, clear credit or unseal event happens here.
-func (s *NormalRunService) createEXTreasure(r *NormalRun, actorID, blessing string) error {
+func (s *NormalRunService) createEXTreasure(r *NormalRun, actorID string, blessing battle.Blessing) error {
 	items := r.Stage.exTreasureItems()
 	if len(items) == 0 {
 		return corebattle.ErrUnsupportedEffect

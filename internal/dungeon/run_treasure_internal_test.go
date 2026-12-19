@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -40,9 +41,11 @@ func (d *seqDraws) Float64() float64 {
 	return v
 }
 
-type blessing string
+type blessing battle.Blessing
 
-func (b blessing) GetActiveBlessing(context.Context, string) (string, error) { return string(b), nil }
+func (b blessing) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.Blessing(b), nil
+}
 
 // map0Treasure places the party beside map0's chest on variant 1.
 func map0Treasure(hp ...[2]int) (*RunService, *Run) {
@@ -83,7 +86,7 @@ func TestRunMap0TreasureDrawsHiddenContents(t *testing.T) {
 // Job 78 adds 1 + rand(2) and Blessing 4 adds one on a 1/5 roll (add_treasure).
 func TestRunMap0TreasureCountWithJob78AndBlessing(t *testing.T) {
 	s, r := map0Treasure([2]int{100, 100})
-	s.cfg.Blessings = blessing("DROP")
+	s.cfg.Blessings = blessing(battle.BlessingTreasure)
 	d := s.dungeons[r.Admission.StageID]
 	n := s.nativeStep(context.Background(), r, d, d.Variants[0], corecharacter.Character{ID: "a", JobID: treasureJob}, 4, 0)
 	if err := n.floor.event(n.cell).action.apply(n); err != nil {
@@ -400,7 +403,7 @@ func TestNativeFixedTreasureHoldsItsItem(t *testing.T) {
 
 func checkFixedTreasure(t *testing.T, d Dungeon, variant, x, y int, cell byte, item string, retry treasureEvent) {
 	s := adapterService(d)
-	s.cfg.Blessings = blessing("DROP")
+	s.cfg.Blessings = blessing(battle.BlessingTreasure)
 	var r *Run
 	place := func(ev nativeEvent, item, key string) {
 		t.Helper()

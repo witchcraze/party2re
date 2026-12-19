@@ -323,12 +323,27 @@ type chapelBlessingAdapter struct {
 	svc *chapel.Service
 }
 
-func (a chapelBlessingAdapter) GetActiveBlessing(ctx context.Context, characterID string) (string, error) {
+func (a chapelBlessingAdapter) GetActiveBlessing(ctx context.Context, characterID string) (battle.Blessing, error) {
 	b, err := a.svc.GetBlessing(ctx, characterID)
 	if err != nil {
-		return "", err
+		return battle.BlessingNone, err
 	}
-	return string(b.ActiveBlessing), nil
+	return combatBlessing(b.ActiveBlessing), nil
+}
+
+func combatBlessing(b chapel.BlessingType) battle.Blessing {
+	switch b {
+	case chapel.BlessingGold:
+		return battle.BlessingGold
+	case chapel.BlessingExp:
+		return battle.BlessingExp
+	case chapel.BlessingMonster:
+		return battle.BlessingMonster
+	case chapel.BlessingDrop:
+		return battle.BlessingTreasure
+	default:
+		return battle.BlessingNone
+	}
 }
 
 type legendInductorAdapter struct {

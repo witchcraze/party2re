@@ -98,14 +98,11 @@ func (s *RunService) spawn(ctx context.Context, r *Run, actorID, team string) er
 		}
 	}
 	if r.Recipients[actorID].Inspected == 0 && r.Round >= threshold && rng.Float64()*10 < 1 {
-		blessing := ""
-		if s.cfg.Blessings != nil {
-			var err error
-			if blessing, err = s.cfg.Blessings.GetActiveBlessing(ctx, actorID); err != nil {
-				return fmt.Errorf("treasure blessing: %w", err)
-			}
+		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+		if err != nil {
+			return fmt.Errorf("treasure blessing: %w", err)
 		}
-		count := runhost.TreasureCount(0, party, party-alive, runhost.IsTreasureBlessing(blessing), rng.Intn)
+		count := runhost.TreasureCount(0, party, party-alive, blessing == battle.BlessingTreasure, rng.Intn)
 		r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools{Items: tier.TreasureItemPool}, s.cfg.Clock.Now(), rng.Intn)
 		return nil
 	}

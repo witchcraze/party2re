@@ -17,7 +17,7 @@ func TestApplyPostBattleResult_PreserveEarnedRewards(t *testing.T) {
 		for _, preserve := range []bool{false, true} {
 			t.Run(fmt.Sprintf("members=%d/preserve=%v", count, preserve), func(t *testing.T) {
 				ctx := context.Background()
-				svc, chars, invs := setupRewardTestService("", 1)
+				svc, chars, invs := setupRewardTestService(battle.BlessingNone, 1)
 				runner, err := economy.NewService(chars, invs, economy.WithTransactionProvider(&mockTxProvider{}))
 				if err != nil {
 					t.Fatal(err)

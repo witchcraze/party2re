@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
@@ -506,7 +507,7 @@ func TestRunPortsItem201PreservesLatestCursor(t *testing.T) {
 	before := corebattle.TargetCursor{Source: "item159", ActorID: "player"}
 	damage.Cursor, frame.Defeat.Cursor = before, before
 	var fx Effects
-	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, battle.BlessingNone, false, &fixedRNG{value: .5}, &fx)
 	enemy := &state.Actors[1]
 	enemy.HP = 1
 	enemy.Gear.AccessoryID = "item-159"
@@ -538,7 +539,7 @@ func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
 	state.Fields.Default = "darkness"
 	findActor(state.Actors, "enemy").HP = 10
 	var fx Effects
-	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, battle.BlessingNone, false, &fixedRNG{value: .5}, &fx)
 	// Fixture sets GuaranteedHit = true only after callbacks(); with Hit = 0, a frozen false value would miss or draw a hit check.
 	findActor(state.Actors, "player").Hit = 0
 	rng := &queuedFloatRNG{t: t, floats: []float64{0.0}}
@@ -1061,7 +1062,7 @@ func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
 	t.Run("post-revival EffectContext.Damage item-159 cursor overrides earlier status cursor", func(t *testing.T) {
 		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
 		var fx Effects
-		frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+		frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, battle.BlessingNone, false, &fixedRNG{value: .5}, &fx)
 		player := findActor(state.Actors, "player")
 		enemy := findActor(state.Actors, "enemy")
 		player.Gear.AccessoryID = "item-159"
@@ -1153,7 +1154,7 @@ func TestRunPortsTransformationAreaFacts(t *testing.T) {
 	state, frame, _, cb, damage := effectDamageRunPortsFixture(t, "job-1", nil)
 	state.Fields.Default = "darkness"
 	var fx Effects
-	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, battle.BlessingNone, false, &fixedRNG{value: .5}, &fx)
 	damage.Defeat = nil
 	enemy := &state.Actors[1]
 	enemy.Gear.AccessoryID = "item-159"

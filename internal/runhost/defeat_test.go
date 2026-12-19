@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -62,24 +63,25 @@ func runRewardFixture() (State, corebattle.TargetContext, corecharacter.Characte
 
 func TestRunDefeatRewardModifiers(t *testing.T) {
 	for _, tc := range []struct {
-		name, blessing string
-		calm, try      bool
-		gear           corebattle.BattleGearStats
-		rolls, bounds  []int
-		want           Earnings
-		rowEXP         int
-		facts          []corebattle.Narration
+		name          string
+		blessing      battle.Blessing
+		calm, try     bool
+		gear          corebattle.BattleGearStats
+		rolls, bounds []int
+		want          Earnings
+		rowEXP        int
+		facts         []corebattle.Narration
 	}{
 		{name: "normal", rolls: []int{1, 2}, bounds: []int{50, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 21, Crystals: 1}, facts: []corebattle.Narration{
 			{Kind: corebattle.NarrateEarned, Actor: "actor", Amount: 1, Reward: &corebattle.Reward{Experience: 25, Currency: 21, Crystals: 1}}}},
-		{name: "calm gold", calm: true, blessing: "GOLD", rolls: []int{1, 0, 2}, bounds: []int{50, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 12, Gold: 15}, facts: []corebattle.Narration{
+		{name: "calm gold", calm: true, blessing: battle.BlessingGold, rolls: []int{1, 0, 2}, bounds: []int{50, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 12, Gold: 15}, facts: []corebattle.Narration{
 			{Kind: corebattle.NarrateGoldBlessed, Actor: "actor"},
 			{Kind: corebattle.NarrateEarned, Actor: "actor", Amount: 1, Reward: &corebattle.Reward{Experience: 12, Currency: 15}}}},
-		{name: "calm exp and equipment", calm: true, blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01", AccessoryID: "item-167"}, rolls: []int{2, 0, 0, 2}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 30, want: Earnings{EXP: 27, Gold: 10}, facts: []corebattle.Narration{
+		{name: "calm exp and equipment", calm: true, blessing: battle.BlessingExp, gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01", AccessoryID: "item-167"}, rolls: []int{2, 0, 0, 2}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 30, want: Earnings{EXP: 27, Gold: 10}, facts: []corebattle.Narration{
 			{Kind: corebattle.NarrateEXPBlessed, Actor: "actor"},
 			{Kind: corebattle.NarrateEarned, Actor: "actor", Reward: &corebattle.Reward{Experience: 27, Currency: 10}}}},
-		{name: "conditional misses", try: true, blessing: "EXP", gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}, rolls: []int{2, 3, 1, 0}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 21}},
-		{name: "conditional blessing", try: true, blessing: "GOLD", rolls: []int{2, 0, 0}, bounds: []int{50, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 31}, facts: []corebattle.Narration{{Kind: corebattle.NarrateGoldBlessed, Actor: "actor"}}},
+		{name: "conditional misses", try: true, blessing: battle.BlessingExp, gear: corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}, rolls: []int{2, 3, 1, 0}, bounds: []int{50, 4, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 21}},
+		{name: "conditional blessing", try: true, blessing: battle.BlessingGold, rolls: []int{2, 0, 0}, bounds: []int{50, 4, 200, 3}, rowEXP: 25, want: Earnings{EXP: 25, Gold: 31}, facts: []corebattle.Narration{{Kind: corebattle.NarrateGoldBlessed, Actor: "actor"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, role, requester := runRewardFixture()
@@ -134,7 +136,7 @@ func TestRunDefeatCaptureAndCrystalIdentity(t *testing.T) {
 	target.NPCLoadout = &corebattle.NPCLoadout{Source: "ff97fc5:stage/19.cgi:69"}
 	rng := &rewardDraws{values: []int{1}, floats: []float64{.02, .02}}
 	var effects Effects
-	port := defeatRewards(&r, RoomCombat{}, requester, "", false, rng, &effects)
+	port := defeatRewards(&r, RoomCombat{}, requester, battle.BlessingNone, false, rng, &effects)
 	ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: port}
 	for range 2 {
 		if _, err := r.Battle.ApplyDefeat(ctx, "enemy", rng); err != nil {
@@ -163,7 +165,7 @@ func TestRunDefeatWinCountsPvPWithoutCapture(t *testing.T) {
 	r.Actor("enemy").Status = "capture"
 	rng := &rewardDraws{values: []int{1}}
 	var effects Effects
-	port := defeatRewards(&r, RoomCombat{Win: true}, requester, "", false, rng, &effects)
+	port := defeatRewards(&r, RoomCombat{Win: true}, requester, battle.BlessingNone, false, rng, &effects)
 	ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: port}
 	if _, err := r.Battle.ApplyDefeat(ctx, "enemy", rng); err != nil {
 		t.Fatal(err)
@@ -185,7 +187,7 @@ func TestRunDefeatSelfAndNPCAdjustRowWithoutCredit(t *testing.T) {
 		r.Actor(id).ExperienceReward = 25
 		var effects Effects
 		rng := &rewardDraws{}
-		ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: defeatRewards(&r, RoomCombat{}, requester, "gold", false, rng, &effects)}
+		ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: defeatRewards(&r, RoomCombat{}, requester, battle.BlessingGold, false, rng, &effects)}
 		got, err := r.Battle.ApplyDefeat(ctx, id, rng)
 		if err != nil || !got.Defeated || got.RewardsReached || r.Actor(id).ExperienceReward != 30 || !reflect.DeepEqual(effects, Effects{}) || r.Actor(id).CrystalDropRolled || len(rng.calls) != 0 {
 			t.Fatal(npc, got, err, effects, rng.calls)
@@ -223,7 +225,7 @@ func TestRunDefeatEarnedEXPReachesPlayerBranch(t *testing.T) {
 		var fx Effects
 		defeat := &corebattle.DefeatContext{
 			EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: targets},
-			Rewards:               defeatRewards(&r, RoomCombat{}, requester, "", conditional, rng, &fx),
+			Rewards:               defeatRewards(&r, RoomCombat{}, requester, battle.BlessingNone, conditional, rng, &fx),
 		}
 		op := corebattle.PlayerOperation{
 			Tail: corebattle.PlayerTailContext{

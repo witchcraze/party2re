@@ -23,9 +23,27 @@ type MonsterTamer interface {
 	TameMonster(ctx context.Context, characterID, monsterID, customName string) error
 }
 
+// Blessing identifies the active combat effect. Its zero value grants no bonus.
+type Blessing uint8
+
+const (
+	BlessingNone Blessing = iota
+	BlessingGold
+	BlessingExp
+	BlessingMonster
+	BlessingTreasure
+)
+
+func ActiveBlessing(ctx context.Context, provider BlessingProvider, characterID string) (Blessing, error) {
+	if provider == nil {
+		return BlessingNone, nil
+	}
+	return provider.GetActiveBlessing(ctx, characterID)
+}
+
 // BlessingProvider queries active chapel blessings for a character.
 type BlessingProvider interface {
-	GetActiveBlessing(ctx context.Context, characterID string) (string, error)
+	GetActiveBlessing(ctx context.Context, characterID string) (Blessing, error)
 }
 
 // DefeatedMonsterRecord contains snapshot data of a defeated monster for the monster book.
@@ -121,45 +139,4 @@ func ParseDefeatedMonsterID(id string) string {
 		}
 	}
 	return id
-}
-
-func (s *Service) queryBlessing(ctx context.Context, charID string) (string, error) {
-	if s.blessingProvider == nil {
-		return "", nil
-	}
-	blessing, err := s.blessingProvider.GetActiveBlessing(ctx, charID)
-	if err != nil {
-		return "", err
-	}
-	return strings.ToLower(strings.TrimSpace(blessing)), nil
-}
-
-// IsGoldBlessing reports whether a normalized blessing grants the defeat gold bonus.
-func IsGoldBlessing(blessing string) bool {
-	switch blessing {
-	case "gold", "1", "gold_wish", "お金がほしい":
-		return true
-	default:
-		return false
-	}
-}
-
-// IsExpBlessing reports whether a normalized blessing grants the defeat EXP bonus.
-func IsExpBlessing(blessing string) bool {
-	switch blessing {
-	case "exp", "2", "exp_wish", "強くなりたい":
-		return true
-	default:
-		return false
-	}
-}
-
-// IsMonsterBlessing reports whether a normalized blessing improves capture odds.
-func IsMonsterBlessing(blessing string) bool {
-	switch blessing {
-	case "monster", "3", "monster_wish", "モンスターと仲良くしたい":
-		return true
-	default:
-		return false
-	}
 }

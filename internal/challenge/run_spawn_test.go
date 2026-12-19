@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -38,9 +39,11 @@ type fixedClock time.Time
 
 func (c fixedClock) Now() time.Time { return time.Time(c) }
 
-type blessingOf string
+type blessingOf battle.Blessing
 
-func (b blessingOf) GetActiveBlessing(context.Context, string) (string, error) { return string(b), nil }
+func (b blessingOf) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.Blessing(b), nil
+}
 
 // spawnRun spawns for hero; edit adds members or the taken-treasure flag.
 func spawnRun(t *testing.T, stage string, round int, rng *scriptRNG, edit ...func(*Run, *RunConfig)) *Run {
@@ -135,7 +138,7 @@ func TestSpawnTreasureRoom(t *testing.T) {
 	// $#partys counts the fallen; each fallen member removes a box and the
 	// blessing adds one on a 1/5 roll: (3 − 1) + 1 − 1 → boxes 0..2.
 	party := func(r *Run, cfg *RunConfig) {
-		cfg.Blessings = blessingOf("DROP")
+		cfg.Blessings = blessingOf(battle.BlessingTreasure)
 		r.Battle.Actors = append(r.Battle.Actors,
 			corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "ally", HP: 1, TeamID: "allies"}},
 			corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "fallen", TeamID: "allies"}})

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -142,11 +143,11 @@ func TestRunTreasureBoxRaceIntegration(t *testing.T) {
 }
 
 type blessingProvider struct {
-	value string
+	value battle.Blessing
 	err   error
 }
 
-func (b *blessingProvider) GetActiveBlessing(context.Context, string) (string, error) {
+func (b *blessingProvider) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
 	return b.value, b.err
 }
 
@@ -157,7 +158,7 @@ func TestRunTreasureBlessingIntegration(t *testing.T) {
 	tier := f.cfg.Tiers[f.tier]
 	tier.TreasureRound, tier.TreasureItemPool = 1, []string{"item-004"}
 	f.cfg.Tiers[f.tier] = tier
-	blessing := &blessingProvider{value: "DROP", err: errors.New("blessing read failure")}
+	blessing := &blessingProvider{value: battle.BlessingTreasure, err: errors.New("blessing read failure")}
 	f.cfg.Blessings = blessing
 	f.restart(t)
 	runID := f.enterParty(t)

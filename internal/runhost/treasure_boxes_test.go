@@ -154,15 +154,6 @@ func TestGenerateTreasureBoxesPools_EmptyEntryStaysEmpty(t *testing.T) {
 	}
 }
 
-func TestIsTreasureBlessingAcceptsOnlyStoredChapelValue(t *testing.T) {
-	// The chapel adapter supplies chapel.BlessingDrop ("DROP"); display names and numbers never reach a room library.
-	for _, b := range []string{"DROP", "drop", "4", "宝箱がほしい", ""} {
-		if got := IsTreasureBlessing(b); got != (b == "DROP") {
-			t.Errorf("IsTreasureBlessing(%q) = %v", b, got)
-		}
-	}
-}
-
 // add_treasure without a room count (Challenge): $#partys, the 1/5 blessing
 // roll, then one fewer per fallen member; the loop 0..count is inclusive.
 func TestTreasureCountDefaultsToPartyMinusOne(t *testing.T) {
