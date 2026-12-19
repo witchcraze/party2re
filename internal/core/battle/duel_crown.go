@@ -77,8 +77,12 @@ func (s *LifetimeState) applyDuel(c *DuelCrownContext, rng random.Generator) err
 	}
 	if s.actor(target) == nil {
 		// The source indexes members by enemy count; rand(0) still draws rand(1).
+		members := s.appendMemberIDs(nil)
 		i := int(rng.Float64() * float64(max(1, len(c.EnemyIDs))))
-		target = s.Actors[i].ID
+		if i >= len(members) {
+			return nil
+		}
+		target = members[i]
 	}
 	actor := c.ActorID
 	a, t := s.actor(actor), s.actor(target)

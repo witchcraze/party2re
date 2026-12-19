@@ -56,7 +56,8 @@ func (s *LifetimeState) ValidateAutomaticRevival(c *AutomaticRevivalContext, tar
 	if branch == "temporary" || branch == "pharaoh" {
 		return nil
 	}
-	for _, member := range s.Actors {
+	for _, memberID := range s.appendMemberIDs(nil) {
+		member := s.actor(memberID)
 		if member.ID != targetID && member.Gear == nil {
 			return ErrUnsupportedEffect
 		}
@@ -75,8 +76,8 @@ func (s *LifetimeState) ApplyAutomaticRevival(c *AutomaticRevivalContext, target
 	a := s.actor(targetID)
 	branch := automaticRevivalBranch(a)
 	if branch != "temporary" && branch != "pharaoh" {
-		for i := range s.Actors {
-			member := &s.Actors[i]
+		for _, memberID := range s.appendMemberIDs(nil) {
+			member := s.actor(memberID)
 			if member.ID != targetID && member.Gear.WeaponID == "weapon-37" && member.Gear.ArmorID == "armor-38" {
 				raised := int(float64(a.Attack) * .5)
 				member.Attack = min(999, member.Attack+raised)

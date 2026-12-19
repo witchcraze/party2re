@@ -119,7 +119,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		_, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(c.ActorID, float64(int(float64(r.Amount)*.05)), CategoryMagic), rng)
 		return err
 	case "job-55-entry-0", "job-55-entry-2":
-		t := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
+		t := s.actor(s.randomMember(rng))
 		if id == "job-55-entry-0" {
 			t.Hit = int(float64(t.Hit) * .5)
 			s.Narrate(Narration{Kind: NarrateBlindfold, Actor: c.ActorID, Target: t.ID})
