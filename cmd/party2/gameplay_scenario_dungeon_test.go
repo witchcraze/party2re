@@ -11,10 +11,12 @@ import (
 	"strings"
 	"testing"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -316,8 +318,8 @@ func TestGameplayScenario_DungeonMap6Gold(t *testing.T) {
 }
 
 // The silver harp (item 78) summons into an empty room after the first
-// advance, and the summoned opponent survives a restart (save/restart
-// continuation).
+// advance, and any surviving summoned opponent persists across a restart
+// (save/restart continuation).
 func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
@@ -347,32 +349,46 @@ func TestGameplayScenario_DungeonHarpSummon(t *testing.T) {
 	harp := "harp" + id.New()[:6]
 	started := a.runCommand(token, hero, a.runContext(token, hero), "dungeon_start", map[string]any{"name": harp, "stage_id": "native-map-0", "speed": 3, "command_id": "start", "allow_spectators": false}, http.StatusOK)
 	runID := started.Result.RunID
+	a.exitRunCleanup(token, hero, runID)
 	watcherToken, watcher := a.register()
 	a.refuseQuestRow(watcherToken, watcher, harp)
 	a.elapseActionWait(hero)
 	a.expireRunInterval(runID, hero)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "adv", "operation": "advance"}, http.StatusOK)
-	enemies := func() int {
-		n := 0
+	enemies := func() []string {
+		var ids []string
 		for _, x := range a.runContext(token, hero).Scene.Data.Run.Actors {
 			if x.Enemy {
-				n++
+				ids = append(ids, x.ID)
 			}
 		}
-		return n
+		return ids
 	}
-	if enemies() != 0 {
+	if len(enemies()) != 0 {
 		t.Fatal("room not empty before the harp")
 	}
 	a.expireRunInterval(runID, hero)
 	a.resetRateLimits(token)
 	a.runCommand(token, hero, a.runContext(token, hero), "run_operation", map[string]any{"command_id": "harp", "operation": "tool"}, http.StatusOK)
-	if enemies() == 0 {
-		t.Fatal("harp summoned nothing")
+	var data []byte
+	if err := a.db.QueryRowContext(ctx, `SELECT state_json FROM runs WHERE run_id = ?`, runID).Scan(&data); err != nil {
+		t.Fatal(err)
 	}
+	var state runhost.State
+	if err := json.Unmarshal(data, &state); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(state.Log, func(row runhost.LogRow) bool {
+		return row.SpeakerCharacterID == hero && slices.ContainsFunc(row.Narration, func(n runhost.LoggedNarration) bool {
+			return n.Kind == corebattle.NarrateEnemyAppeared
+		})
+	}) {
+		t.Fatalf("harp summoned nothing: %+v", state.Log)
+	}
+	beforeRestart := enemies()
 	a.restart()
-	if enemies() == 0 {
-		t.Fatal("summoned opponent lost on restart")
+	if afterRestart := enemies(); !slices.Equal(afterRestart, beforeRestart) {
+		t.Fatalf("summoned opponents changed across restart: got %v, want %v", afterRestart, beforeRestart)
 	}
 	a.exitDungeon(runID, map[string]string{hero: token})
 }
