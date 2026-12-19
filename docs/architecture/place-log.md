@@ -87,7 +87,7 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
 - **Narration**
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
   - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`).
-  - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
+  - HTTP preserves the legacy layout and uses snapshotted [display names](content-data.md#display-names).
 
 ## Alternatives rejected
 
