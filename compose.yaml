@@ -42,6 +42,9 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      # Cold initialization can outlast the retries: failures in the start period do not count, but a success there is healthy at once.
+      start_period: 120s
+      start_interval: 2s
     ports:
       - "127.0.0.1:3306:3306"
     volumes:
