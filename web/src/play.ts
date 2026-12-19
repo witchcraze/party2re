@@ -584,6 +584,8 @@ async function readPage(page: Schemas["GatewayActionParams"]["scene_page"]): Pro
 /** Leads back from a later page, which a command may have emptied; a view that chooses its page itself needs none. */
 function previousPage(scene: Context["scene"]): HTMLElement | undefined {
   const page = "page" in scene.data ? scene.data.page : undefined;
+  // scene_page is offered only for a next page; scene_enter passes the same gates, so without it (as during the action wait) the server refuses both.
+  if (!context!.available_actions.some((a) => a.action === "scene_enter")) return undefined;
   if (page?.mode !== "offset" || page.offset === 0 || viewOf(scene).bound?.includes("scene_page")) return undefined;
   const destination = scene.location_id as Schemas["ScenePageInput"]["destination"];
   return button(t(language, "page.previous"), () => void readPage({ destination, offset: Math.max(0, page.offset - page.limit), limit: page.limit }));

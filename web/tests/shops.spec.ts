@@ -78,14 +78,20 @@ test.describe("Shops and Depot", () => {
 
   test("a later Depot page leads back to the rows before it, even once its last item is withdrawn", async ({ page }) => {
     const item = { id: "w-1", name: "こんぼう" } as Schemas["DepotSceneItem"];
-    const emptied = depot([], { weapon: club }, [], { offset: 40 });
-    const calls = await play(page, depot([item], {}, [], { offset: 40 }), {
-      [actionKey]: [reply("depot_withdraw", emptied), reply("scene_page", depot([item], {}, [], { offset: 20 })), reply("scene_page", depot([item]))],
+    const actions = [offer("scene_enter", "施設を選ぶ", { destination: { type: "string", enum: ["bank"] } }, ["destination"])];
+    const emptied = depot([], { weapon: club }, [], { offset: 40, actions });
+    // The withdrawal starts the action wait, which refuses every navigation command.
+    const waiting = { ...emptied, character: { ...emptied.character, action_wait_ms: 2000 }, available_actions: [] };
+    const calls = await play(page, depot([item], {}, [], { offset: 40, actions }), {
+      [actionKey]: [reply("depot_withdraw", waiting), reply("scene_page", depot([item], {}, [], { offset: 20, actions })), reply("scene_page", depot([item], {}, [], { actions }))],
+      [contextKey]: { status: 200, json: emptied },
     });
     const previous = page.getByRole("button", { name: "Previous page" });
+    await expect(previous).toBeVisible();
     await page.getByRole("button", { name: "こんぼう" }).click();
     await settled(page);
-    await previous.click();
+    await expect(previous).toHaveCount(0);
+    await previous.click(); // offered again by the read at the wait's end
     await settled(page);
     await previous.click();
     await expect(page.getByRole("button", { name: "こんぼう" })).toBeVisible();
