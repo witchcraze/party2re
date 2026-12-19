@@ -23,7 +23,8 @@ func (s *Service) BuildParticipantWithState(ctx context.Context, characterID str
 	if mp != nil {
 		char.Stats.MP = *mp
 	}
-	return s.buildParticipantFromCharacter(ctx, char, consumed)
+	p, _, err := s.buildParticipantFromCharacter(ctx, char, consumed)
+	return p, err
 }
 
 func consumeBufferedItems(inv *coreinventory.Inventory, equip *coreequipment.Equipment, consumed []corebattle.ConsumedItem) error {
