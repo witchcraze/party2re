@@ -77,15 +77,15 @@ func (s *LifetimeState) ValidateNamedField(c *NamedFieldContext, id string, rng 
 			return ErrUnsupportedEffect
 		}
 		states := []LifetimeState{p}
-		for _, a := range p.Actors {
+		for _, memberID := range p.appendMemberIDs(nil) {
 			var next []LifetimeState
 			for _, state := range states {
-				variants, err := state.projectDamageReset(child.Death, child.TargetContext, a.ID, false, rng)
+				variants, err := state.projectDamageReset(child.Death, child.TargetContext, memberID, false, rng)
 				if err != nil {
 					return err
 				}
 				for _, variant := range variants {
-					variant.actor(a.ID).Tension = 1
+					variant.actor(memberID).Tension = 1
 					next = appendDefeatState(next, variant)
 				}
 			}

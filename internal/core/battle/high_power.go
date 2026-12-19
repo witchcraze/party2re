@@ -66,12 +66,12 @@ func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator
 	if c.Cursor != (TargetCursor{}) {
 		child.Cursor = c.Cursor
 	}
-	for _, member := range s.Actors {
-		tension := s.actor(member.ID).Tension
-		if err := s.ApplyEquipmentReset(&child, member.ID, rng); err != nil {
+	for _, memberID := range s.appendMemberIDs(nil) {
+		tension := s.actor(memberID).Tension
+		if err := s.ApplyEquipmentReset(&child, memberID, rng); err != nil {
 			return err
 		}
-		a := s.actor(member.ID)
+		a := s.actor(memberID)
 		a.Tension = tension
 		if a.HP <= 0 {
 			a.HP = 1

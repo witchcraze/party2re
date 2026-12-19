@@ -119,8 +119,8 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		}
 		reset := *c.EquipmentReset
 		reset.TargetContext = c.TargetContext
-		for i := range p.Actors {
-			a := &p.Actors[i]
+		for _, memberID := range p.appendMemberIDs(nil) {
+			a := p.actor(memberID)
 			if err := p.ValidateEquipmentReset(&reset, a.ID, rng); err != nil {
 				return err
 			}

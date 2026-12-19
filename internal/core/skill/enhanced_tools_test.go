@@ -219,6 +219,23 @@ func TestEnhancedToolNumericArgumentBinding(t *testing.T) {
 			t.Fatal(s.Actors)
 		}
 	})
+	t.Run("item87 admission skips retained enemies like its member draw", func(t *testing.T) {
+		s, c, f, d := enhancedFixture("item-087")
+		// A replaced enemy kept only for targeting; its invalid seal rejects a reset.
+		old := s.Actors[1].Clone()
+		old.ID, old.Name, old.WeaponSeal = "old", "old", 13
+		s.Actors = append(s.Actors, old)
+		c.EnemyIDs = append(c.EnemyIDs, old.ID)
+		f.EnemyIDs = append(f.EnemyIDs, old.ID)
+		if _, err := d.InvocationAction(&s, &f, []string{enhancedEntry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal("a member with an invalid seal must reject", err)
+		}
+		s.RetainedEnemyIDs = []string{old.ID}
+		runEnhanced(t, &s, &f, d, .99)
+		if got := s.Actors[len(s.Actors)-1]; !reflect.DeepEqual(got, old) {
+			t.Fatal("retained enemy changed", got)
+		}
+	})
 }
 
 func TestEnhancedPurchaseWeightedPoolAndCost(t *testing.T) {
