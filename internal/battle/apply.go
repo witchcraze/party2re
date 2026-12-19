@@ -43,7 +43,6 @@ type ApplyPostBattleResponse struct {
 	DepotDeliveries   map[string][]coreitem.Instance
 	LostDrops         map[string][]coreitem.Instance
 	ConsumedItems     map[string][]corebattle.ConsumedItem
-	RemainingStatus   map[string]string
 	MonsterTames      map[string][]MonsterTameResult
 }
 
@@ -72,7 +71,7 @@ func (s *Service) ApplyPostBattleResult(ctx context.Context, req ApplyPostBattle
 }
 
 func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID string, req ApplyPostBattleRequest) (ApplyPostBattleResponse, error) {
-	resp := newApplyPostBattleResponse(req.BattleResult)
+	resp := newApplyPostBattleResponse()
 	txReq := economy.TransactionRequest{
 		CharacterID:   charID,
 		LockInventory: true,
@@ -168,7 +167,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 }
 
 func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs []string, req ApplyPostBattleRequest) (ApplyPostBattleResponse, error) {
-	resp := newApplyPostBattleResponse(req.BattleResult)
+	resp := newApplyPostBattleResponse()
 
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		// Phase 1: Lock characters in ascending lexicographical order (Rank 2)
@@ -328,9 +327,6 @@ func (s *Service) applyResourceUpdates(char *corecharacter.Character, charID str
 		char.Stats.ClampVitality()
 	}
 
-	if res.BanishedIDs != nil && res.BanishedIDs[charID] {
-		char.AddTired(30)
-	}
 	if exitFatigue > 0 {
 		char.AddTired(exitFatigue)
 	}
@@ -350,7 +346,7 @@ func deduplicateAndSortIDs(ids []string) []string {
 	return result
 }
 
-func newApplyPostBattleResponse(res corebattle.PartyBattleResult) ApplyPostBattleResponse {
+func newApplyPostBattleResponse() ApplyPostBattleResponse {
 	return ApplyPostBattleResponse{
 		UpdatedCharacters: make(map[string]corecharacter.Character),
 		GainedExperience:  make(map[string]int),
@@ -361,7 +357,6 @@ func newApplyPostBattleResponse(res corebattle.PartyBattleResult) ApplyPostBattl
 		DepotDeliveries:   make(map[string][]coreitem.Instance),
 		LostDrops:         make(map[string][]coreitem.Instance),
 		ConsumedItems:     make(map[string][]corebattle.ConsumedItem),
-		RemainingStatus:   res.RemainingStatus,
 		MonsterTames:      make(map[string][]MonsterTameResult),
 	}
 }
