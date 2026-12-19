@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -68,6 +69,11 @@ func TestBookWithdrawalFailureAndIneligibleHands(t *testing.T) {
 			s, f, d := heldBookFixture(tc.held, stored("tool", "item-001"), stored("book", "item-170"))
 			s.Fields.Temporary = tc.field
 			f.Arguments = []string{tc.arg}
+			// Only a withdrawal that runs lists the stored books, and never another tool.
+			listed := s.SelectableStoredTools(s.Actors[0].ID, id, f.Assets)
+			if runs := tc.selection || tc.field == "library" && id == "job-86-entry-0"; runs != slices.Equal(listed, []corebattle.StoredTool{stored("book", "item-170")}) || !runs && len(listed) != 0 {
+				t.Fatal(name, id, "listed", listed)
+			}
 			executeJobAsset(t, &s, &f, d, id)
 			if name == "library empty hand" && id == "job-86-entry-0" {
 				if *f.Assets.HeldToolID != "item-170" || len(f.Assets.StoredOutcomes) != 1 {

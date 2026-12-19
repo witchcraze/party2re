@@ -195,7 +195,7 @@ func TestStoredToolTravelSelectionErrorKeepsHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, f, d := storedFixture("item-150", wing)
-			f.Assets.StoredTarget = ` {"floor":3} `
+			f.Assets.StoredTarget = " 3 "
 			var applied []travelCall
 			travel := &corebattle.StoredToolTravel{
 				Validate: func(tool, target string) error { return tc.err },
@@ -210,7 +210,7 @@ func TestStoredToolTravelSelectionErrorKeepsHistory(t *testing.T) {
 			if !reflect.DeepEqual(f.Assets.StoredOutcomes, []corebattle.StoredToolOutcome{{InstanceID: "wing", Result: tc.result}}) || !s.StoredToolHistory["party"]["item-150"] {
 				t.Fatal(f.Assets.StoredOutcomes, s.StoredToolHistory)
 			}
-			want := []travelCall{{"item-150", `{"floor":3}`}}
+			want := []travelCall{{"item-150", "3"}}
 			if tc.err != nil {
 				want = nil
 			}

@@ -4513,15 +4513,22 @@
                       ]
                     },
                     "input": {
-                      "description": "The operation's argument text. Where the observed schema lists the recall tool's jobs, choose one by ID or omit it to request the private prompt.",
+                      "description": "The operation's own words, or the destination, job or recipient the observed schema lists for it. Omitting a listed one only asks for the choices.",
                       "type": "string",
                       "x-source": [
                         {
                           "label": [
                             "name"
                           ],
-                          "list": "/scene/data/run/operations/*/recall_jobs",
-                          "value": "job_id"
+                          "list": "/scene/data/run/operations/*/inputs",
+                          "value": "value"
+                        },
+                        {
+                          "label": [
+                            "name"
+                          ],
+                          "list": "/scene/data/run/operations/*/stored_tools/*/inputs",
+                          "value": "value"
                         },
                         "player"
                       ]
@@ -21504,6 +21511,23 @@
         },
         "type": "object"
       },
+      "RunInputChoice": {
+        "additionalProperties": false,
+        "description": "One value an operation's input is limited to.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "name"
+        ],
+        "type": "object"
+      },
       "RunJoinResult": {
         "additionalProperties": false,
         "description": "＠さんか into a sealing room's running battle (quest.cgi add_member, type 6). The actor is now a member and plays with the run commands.",
@@ -21537,6 +21561,12 @@
       "RunOperationView": {
         "additionalProperties": false,
         "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/RunInputChoice"
+            },
+            "type": "array"
+          },
           "kind": {
             "enum": [
               "battle",
@@ -21558,17 +21588,16 @@
             "description": "Native operation ID; the command input.",
             "type": "string"
           },
-          "recall_jobs": {
-            "description": "Jobs the held recall tool can select.",
-            "items": {
-              "$ref": "#/components/schemas/JobOption"
-            },
-            "type": "array"
-          },
           "stored_tools": {
             "items": {
               "additionalProperties": false,
               "properties": {
+                "inputs": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunInputChoice"
+                  },
+                  "type": "array"
+                },
                 "item_id": {
                   "type": "string"
                 },

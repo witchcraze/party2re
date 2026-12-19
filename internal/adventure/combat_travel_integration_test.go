@@ -233,7 +233,7 @@ func TestCombatTravelSQL150KeepsGeneratedEncounter(t *testing.T) {
 	if before.NextNPC(f.clock.Now()) == "" {
 		t.Fatal("fixture needs a ready enemy")
 	}
-	cmd := travelCommand(t, f, run, 0, `{"floor":10}`)
+	cmd := travelCommand(t, f, run, 0, "10")
 	f.store.failWrite.Store(true)
 	if _, err := f.svc.Command(context.Background(), cmd); err == nil {
 		t.Fatal("failed SQL accepted")
@@ -430,7 +430,7 @@ func TestCombatTravelSQLTreasureEncounterSurvivesCoordinates(t *testing.T) {
 		t.Fatal("unopened treasure was treated as no enemies", err)
 	}
 	addTravelTool(t, f, 0, "item-150")
-	if _, err := f.svc.Command(context.Background(), travelCommand(t, f, run, 0, `{"floor":1}`)); err != nil {
+	if _, err := f.svc.Command(context.Background(), travelCommand(t, f, run, 0, "1")); err != nil {
 		t.Fatal(err)
 	}
 	after, err = f.store.FindRun(context.Background(), run)
@@ -480,7 +480,7 @@ func TestCombatTravelSQL150TemporaryFieldUsesOriginalEnemies(t *testing.T) {
 			f.stage(t, run, func(r *adventure.NormalRun) {
 				r.Battle.Fields = corebattle.LifetimeFields{Temporary: "burn", Turns: 1}
 			})
-			cmd := travelCommand(t, f, run, 0, `{"floor":1}`)
+			cmd := travelCommand(t, f, run, 0, "1")
 			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
 				t.Fatal(err)
 			}

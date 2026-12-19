@@ -87,9 +87,14 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	}
 	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
 	i := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
-	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 1 ||
-		choices[i].RecallJobs[0].ID != "job-03" || choices[i].RecallJobs[0].Name != "騎士" {
+	if err != nil || i < 0 || choices[i].Gated || !choices[i].NoTarget ||
+		!slices.Equal(choices[i].Inputs, []InputChoice{{Value: "job-03", Name: "騎士"}}) {
 		t.Fatalf("choices: %+v, %v", choices, err)
+	}
+	// Listed jobs do not admit another input that parsing rejects.
+	choices, err = r.DiscoverOperations(Command{ActorID: "a", Input: "job-05"}, ctx, nil)
+	if i = slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" }); err != nil || i < 0 || !choices[i].Gated {
+		t.Fatalf("rejected input is not gated: %+v, %v", choices, err)
 	}
 	a.JobHistory = nil
 	err = trySelection(Command{ActorID: "a", Action: "tool"})
@@ -100,7 +105,7 @@ func TestHeldJobRecallOperation(t *testing.T) {
 	r.Round, r.Enemies = 0, nil
 	choices, err = r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
 	i = slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "tool" })
-	if err != nil || i < 0 || choices[i].Gated || len(choices[i].RecallJobs) != 0 {
+	if err != nil || i < 0 || choices[i].Gated || len(choices[i].Inputs) != 0 {
 		t.Fatalf("empty history at floor zero: %+v, %v", choices, err)
 	}
 }

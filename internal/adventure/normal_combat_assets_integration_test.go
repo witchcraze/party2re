@@ -153,7 +153,7 @@ func TestRunCombatHeldJobRecall(t *testing.T) {
 		t.Fatalf("observe recall: %+v, %v", obs, err)
 	}
 	i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == "tool" })
-	if i < 0 || !obs.Choices[i].Submittable || len(obs.Choices[i].RecallJobs) != 1 || obs.Choices[i].RecallJobs[0].ID != "job-03" {
+	if i < 0 || !obs.Choices[i].Submittable || !obs.Choices[i].NoTarget || !slices.Equal(obs.Choices[i].Inputs, []runhost.InputChoice{{Value: "job-03", Name: "騎士"}}) {
 		t.Fatalf("recall choices: %+v", obs.Choices)
 	}
 
@@ -373,9 +373,14 @@ func TestRunCombatBookSelectionErrorCommitsNothing(t *testing.T) {
 		a := runActorByID(r, actor)
 		a.Jobs, a.MP, a.MaxMP = corebattle.BattleJobs{JobID: "job-86", SP: 100}, 200, 200
 	}, runEnemy("foe", 900))
-	rows := seedDepot(t, depots, actor, "item-001")
+	rows := seedDepot(t, depots, actor, "item-001", "item-171")
 	before := readStockRoom(t, f, cmd.RunID)
 	held := heldItems(t, f, 0)
+	for _, id := range []string{"job-86-entry-0", "job-86-entry-3"} {
+		if c := observedChoice(t, f, cmd, id); !c.Submittable || len(c.StoredTools) != 1 || c.StoredTools[0].ID != "item-171" || c.StoredTools[0].Inputs != nil {
+			t.Fatalf("%s lists other than the stored book: %+v", id, c)
+		}
+	}
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "missing", "job-86-entry-0", "item-170", "")); err != nil {
 		t.Fatal(err)
 	}
@@ -386,6 +391,65 @@ func TestRunCombatBookSelectionErrorCommitsNothing(t *testing.T) {
 	}
 	if !reflect.DeepEqual(heldItems(t, f, 0), held) || !reflect.DeepEqual(depotItems(t, depots, actor), rows) {
 		t.Fatal("selection error moved assets")
+	}
+}
+
+func observedChoice(t *testing.T, f *normalFixture, cmd runhost.Command, action string) runhost.OperationChoice {
+	t.Helper()
+	obs, err := f.svc.ObserveRun(t.Context(), cmd.PlayerID, cmd.ActorID)
+	if err != nil || obs == nil {
+		t.Fatalf("observe: %+v, %v", obs, err)
+	}
+	i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == action })
+	if i < 0 {
+		t.Fatalf("%s is not listed: %+v", action, obs.Choices)
+	}
+	return obs.Choices[i]
+}
+
+// Every travel destination listed for a held or stored tool is one its command takes.
+func TestRunCombatListsTravelDestinations(t *testing.T) {
+	floors := func(c []runhost.InputChoice) bool { return len(c) == 10 && c[0].Value == "1" && c[9].Value == "10" }
+	stages := func(c []runhost.InputChoice) bool {
+		return len(c) == 2 && c[0].Value == "stage-23" && c[1].Value == "stage-25" && c[0].Name != "" && c[1].Name != ""
+	}
+	for tool, listed := range map[string]func([]runhost.InputChoice) bool{"item-150": floors, "item-184": stages} {
+		t.Run(tool, func(t *testing.T) {
+			f, _ := assetRunCombat(t, 1)
+			grantHeldTo(t, f, 0, tool)
+			cmd := combatRoom(t, f, f.actors[0], nil)
+			c := observedChoice(t, f, cmd, "tool")
+			if !c.Submittable || !c.NoTarget || !listed(c.Inputs) {
+				t.Fatalf("held: %+v", c)
+			}
+			if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "held", "tool", "", c.Inputs[0].Value)); err != nil {
+				t.Fatal(err)
+			}
+			if len(heldItems(t, f, 0)) != 0 {
+				t.Fatal("the held tool did not travel")
+			}
+
+			f, depots := assetRunCombat(t, 1)
+			actor := f.actors[0].ID
+			foe := runEnemy("foe", 900)
+			foe.EncounterIdentity = "foe" // A warp replaces only an enemy with an identity.
+			cmd = combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+				a := runActorByID(r, actor)
+				a.Jobs, a.MP = corebattle.BattleJobs{JobID: "job-50", SP: 200}, 50
+				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-158")
+			}, foe)
+			seedDepot(t, depots, actor, tool)
+			c = observedChoice(t, f, cmd, storedAction)
+			if !c.Submittable || len(c.StoredTools) != 1 || c.StoredTools[0].ID != tool || !listed(c.StoredTools[0].Inputs) {
+				t.Fatalf("stored: %+v", c)
+			}
+			if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "stored", storedAction, tool, c.StoredTools[0].Inputs[0].Value)); err != nil {
+				t.Fatal(err)
+			}
+			if len(depotItems(t, depots, actor)) != 0 {
+				t.Fatal("the stored tool did not travel")
+			}
+		})
 	}
 }
 
@@ -408,8 +472,15 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 			t.Fatalf("observe: %+v, %v", obs, err)
 		}
 		i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == storedAction })
-		if i < 0 || !obs.Choices[i].Submittable || !slices.Equal(obs.Choices[i].StoredToolIDs, want) {
+		if i < 0 || !obs.Choices[i].Submittable || len(obs.Choices[i].StoredTools) != len(want) {
 			t.Fatalf("want tools %v, choices: %+v", want, obs.Choices)
+		}
+		for n, tool := range obs.Choices[i].StoredTools {
+			// Only the herb asks for a recipient; item-071 has one destination.
+			recipient := slices.ContainsFunc(tool.Inputs, func(c runhost.InputChoice) bool { return c.Value == actor })
+			if tool.ID != want[n] || recipient != (tool.ID == "item-001") || !recipient && len(tool.Inputs) != 0 {
+				t.Fatalf("want tools %v, got %+v", want, obs.Choices[i].StoredTools)
+			}
 		}
 	}
 	checkTools("item-001", "item-071")
@@ -468,6 +539,9 @@ func TestRunCombatStoredJobRecall(t *testing.T) {
 	f, depots, cmd, actor, rows := setupRoom(t)
 	before := readStockRoom(t, f, cmd.RunID)
 	color := runActorByID(before, actor).TeamID
+	if tools := observedChoice(t, f, cmd, storedAction).StoredTools; len(tools) != 1 || !slices.Equal(tools[0].Inputs, []runhost.InputChoice{{Value: "job-03", Name: "騎士"}}) {
+		t.Fatalf("stored recall jobs: %+v", tools)
+	}
 	for _, input := range []string{"", "存在しない職業", "戦士"} {
 		invalid := combatCommand(cmd, "stored-recall-invalid-"+input, "job-50-entry-7", "item-168", input)
 		invalid.Version = readStockRoom(t, f, cmd.RunID).Version
@@ -588,6 +662,14 @@ func TestRunCombatBookDoubleUseTargetsBothParticipants(t *testing.T) {
 		r.Battle.Actors = append(r.Battle.Actors, helper)
 		r.LastActions["foe"] = f.clock.Now().Add(time.Hour)
 	}, runEnemy("foe", 900))
+	choice := observedChoice(t, f, cmd, "job-86-entry-5")
+	recipients := []string{}
+	for _, c := range choice.Inputs {
+		recipients = append(recipients, c.Value)
+	}
+	if !choice.Submittable || !slices.Equal(slices.Sorted(slices.Values(recipients)), slices.Sorted(slices.Values([]string{actor, "helper", "foe"}))) {
+		t.Fatalf("double use recipients: %+v", choice)
+	}
 	// At .5, each heal adds floor(30 × 1.05). The pair costs floor(6 × 1.5) once.
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "double", "job-86-entry-5", actor, "helper")); err != nil {
 		t.Fatal(err)
@@ -600,6 +682,19 @@ func TestRunCombatBookDoubleUseTargetsBothParticipants(t *testing.T) {
 	// Then the book returns to the depot (send_item).
 	if got := depotItems(t, depots, actor); len(heldItems(t, f, 0)) != 0 || len(got) != 1 || got[0].DefinitionID != "item-169" {
 		t.Fatalf("book not returned: held=%+v depot=%+v", heldItems(t, f, 0), got)
+	}
+}
+
+// Without a book double use does nothing, so it asks for no participant.
+func TestRunCombatBookDoubleUseWithoutBookAsksForNobody(t *testing.T) {
+	f, _ := assetRunCombat(t, 1)
+	grantHeldTo(t, f, 0, "item-001")
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		a := runActorByID(r, f.actors[0].ID)
+		a.Jobs, a.MP, a.MaxMP = corebattle.BattleJobs{JobID: "job-86", SP: 200}, 200, 200
+	}, runEnemy("foe", 900))
+	if c := observedChoice(t, f, cmd, "job-86-entry-5"); !c.Submittable || !c.NoTarget || len(c.Inputs) != 0 {
+		t.Fatalf("double use without a book: %+v", c)
 	}
 }
 

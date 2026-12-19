@@ -28,12 +28,17 @@ const (
 // OperationChoice describes eligibility in the supplied input and port
 // context. A gated choice may be shown but cannot be submitted as executable.
 type OperationChoice struct {
-	Action, Name  string
-	Kind          OperationKind
-	MPCost        int
-	Gated         bool
-	RecallJobs    []job.Definition
-	StoredToolIDs []string
+	Action, Name string
+	Kind         OperationKind
+	MPCost       int
+	Gated        bool
+	// Inputs are the values the operation's input is limited to, if any.
+	Inputs []InputChoice
+	// StoredTools are the depot tools the operation takes as its target; nil
+	// for an operation that takes a participant.
+	StoredTools []StoredToolChoice
+	// NoTarget marks an operation that takes no target, and no input beside Inputs.
+	NoTarget bool
 	// FollowUp marks the operation that may name another one to continue with.
 	FollowUp bool
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
@@ -53,6 +58,8 @@ type OperationContext struct {
 	// (_skill.cgi:35–104,260–309).
 	Arithmetic *corebattle.ArithmeticContext
 	Fields     *corebattle.NamedFieldContext
+	// ToolInputs is the room's RoomCombat.ToolInputs.
+	ToolInputs func(tool string) []InputChoice
 }
 
 type candidate struct {
@@ -95,34 +102,17 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 		if !exists {
 			candidate := ops.byKey[key]
 			choice = candidate.OperationChoice
-			parsed, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
-			choice.Gated, choice.FollowUp = err != nil, choice.Action == darknessAction
-			if assets := ops.ctx.Callback.Assets; choice.Action == "job-50-entry-7" && !choice.Gated && assets != nil {
-				used := ops.state.StoredToolHistory[ops.actor.TeamID]
-				choice.StoredToolIDs = []string{}
-				seen := make(map[string]bool)
-				for _, tool := range assets.StoredTools {
-					id := tool.DefinitionID
-					if used[id] || seen[id] {
-						continue
-					}
-					seen[id] = true
-					if _, err := ops.bind(candidate, id, ""); err == nil {
-						choice.StoredToolIDs = append(choice.StoredToolIDs, id)
-					}
-				}
+			// Without a book ネレス returns before it asks for anyone (_skill.cgi:6871–6874).
+			idle := choice.Action == "job-86-entry-5" && !ops.state.BookSkillRuns(ops.actor.ID, choice.Action, ops.ctx.Callback.Assets)
+			choice.FollowUp, choice.NoTarget = choice.Action == darknessAction, idle || toolSelector(candidate.heldTool)
+			if !idle {
+				choice.Inputs = ops.inputChoices(candidate, candidate.heldTool, "")
 			}
-			if candidate.heldTool == jobRecallItem {
-				// A bare selection can ask for the private prompt even with no history.
-				choice.Gated = choice.Gated || cmd.Input != "" && !selectsRecallJob(ops.actor, parsed.Arguments)
-				for _, def := range recordedJobs(ops.actor, ops.ctx.Jobs) {
-					if def.ID == "starter" || !selectsRecallJob(ops.actor, []string{def.ID}) {
-						continue
-					}
-					if _, err := ops.bind(candidate, "", def.ID); err == nil {
-						choice.RecallJobs = append(choice.RecallJobs, def)
-					}
-				}
+			// Unless the caller names one, an operation that needs an input is gated only while it admits none.
+			_, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
+			choice.Gated = err != nil && (cmd.TargetID != "" || cmd.Input != "" || len(choice.Inputs) == 0)
+			if !choice.Gated {
+				choice.StoredTools = ops.storedToolChoices(candidate)
 			}
 			checked[key] = choice
 		}
