@@ -58,7 +58,7 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return unprocessable("DUNGEON_ONCE_USED", onceQuotaUsedMessage)
 	case errors.Is(err, dungeon.ErrLeaderOnly):
-		return http.StatusForbidden, ErrorDetail{Code: "RUN_NOT_LEADER", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
+		return http.StatusForbidden, ErrorDetail{Code: "RUN_NOT_LEADER", Message: firstAdvanceMessage}
 	case errors.Is(err, dungeon.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, dungeon.ErrCombatActive):

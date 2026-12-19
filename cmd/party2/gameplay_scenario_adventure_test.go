@@ -346,7 +346,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 		t.Fatalf("run not listed: %+v", runs)
 	}
 	early := a.runCommand(memberToken, member, observed, "run_operation", map[string]any{"command_id": "m-advance", "operation": "advance"}, http.StatusForbidden)
-	if early.Error.Code != "RUN_FORBIDDEN" || early.Context.Scene.Data.Run.Version != observed.Scene.Data.Run.Version {
+	if early.Error.Code != "RUN_NOT_LEADER" || early.Context.Scene.Data.Run.Version != observed.Scene.Data.Run.Version {
 		t.Fatalf("nonleader first advance: %+v", early)
 	}
 

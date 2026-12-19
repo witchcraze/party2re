@@ -597,7 +597,7 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "shared sleeping":
-					f.sleep.Sleeping = true
+					f.sleep.Sleeping, f.sleep.RemainingSeconds = true, 305
 				case "shared pending wake":
 					f.sleep.CanWake = true
 				}
@@ -609,8 +609,16 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 					t.Fatalf("status=%d response=%s", status, got)
 				}
 				wantCode := "ACTION_UNAVAILABLE"
-				if condition == "shared sleeping" || condition == "shared pending wake" {
+				sleepMessage := map[string]string{
+					"shared sleeping":     "お休み中「Zzz...」 目覚めるまで 5分05秒",
+					"shared pending wake": "お休み中「Zzz...」 目を覚ましてください",
+				}[condition]
+				if sleepMessage != "" {
 					wantCode = "ACTION_SLEEPING"
+					var detail ErrorDetail
+					if err := json.Unmarshal(got["error"], &detail); err != nil || detail.Message != sleepMessage {
+						t.Fatalf("message %q, want %q (%v)", detail.Message, sleepMessage, err)
+					}
 				}
 				assertGatewayError(t, got, wantCode)
 				if refreshFails {

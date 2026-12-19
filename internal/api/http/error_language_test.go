@@ -3,6 +3,7 @@ package http
 import (
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -35,6 +36,7 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"pvpKickRejection room not found", pvpKickRejection, pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "闘技場の部屋が見つかりません"},
 		{"pvpEntryRejection room not found", pvpEntryRejection, pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです"},
 		{"runRejection forbidden", runRejection, runhost.ErrForbidden, 403, "RUN_FORBIDDEN", "This character cannot perform that run command."},
+		{"runRejection adventure leader only", runRejection, adventure.ErrLeaderOnly, 403, "RUN_NOT_LEADER", "一番始めの ＠すすむ をすることができるのはリーダーのみです"},
 		{"challengeRunRejection leader only", challengeRunRejection, challenge.ErrLeaderOnly, 403, "RUN_NOT_LEADER", "一番始めの ＠すすむ をすることができるのはリーダーのみです"},
 		{"dungeonRunRejection leader only", dungeonRunRejection, dungeon.ErrLeaderOnly, 403, "RUN_NOT_LEADER", "一番始めの ＠すすむ をすることができるのはリーダーのみです"},
 		{"challengeRunRejection enemies remain", challengeRunRejection, challenge.ErrEnemiesRemain, 422, "RUN_ENEMIES_REMAIN", "※敵を全て倒すまで、次のLv.に進むことはできません"},

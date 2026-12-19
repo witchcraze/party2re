@@ -380,6 +380,9 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 
 const runBusyCode = "RUN_BUSY"
 
+// Every mode refuses a nonleader's first ＠すすむ alike (vs_monster.cgi:62, vs_challenge.cgi:43, vs_dungeon.cgi:59).
+const firstAdvanceMessage = "一番始めの ＠すすむ をすることができるのはリーダーのみです"
+
 func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := adventureActionRejection(err); status != 0 {
 		return status, detail
@@ -418,7 +421,9 @@ func runRejection(err error) (int, ErrorDetail) {
 		return conflict("RUN_COOLDOWN", "まだ行動することはできません")
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrAlreadyInParty):
 		return conflict(runBusyCode, "A participant has unfinished work.")
-	case errors.Is(err, runhost.ErrForbidden), errors.Is(err, runhost.ErrNotParticipant), errors.Is(err, party.ErrNotPartyLeader), errors.Is(err, party.ErrCharacterNotInParty), errors.Is(err, adventure.ErrLeaderOnly):
+	case errors.Is(err, adventure.ErrLeaderOnly):
+		return http.StatusForbidden, ErrorDetail{Code: "RUN_NOT_LEADER", Message: firstAdvanceMessage}
+	case errors.Is(err, runhost.ErrForbidden), errors.Is(err, runhost.ErrNotParticipant), errors.Is(err, party.ErrNotPartyLeader), errors.Is(err, party.ErrCharacterNotInParty):
 		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "This character cannot perform that run command."}
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, party.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "RUN_NOT_FOUND", Message: "Run not found."}
