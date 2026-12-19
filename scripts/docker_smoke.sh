@@ -138,6 +138,20 @@ if [ "$health_status" != "ok" ]; then
     exit 1
 fi
 
+notices=$(mktemp)
+if ! docker cp "$container_name:/THIRD_PARTY_NOTICES.txt" "$notices" || [ ! -s "$notices" ]; then
+    rm -f "$notices"
+    echo "ERROR: missing or empty /THIRD_PARTY_NOTICES.txt" >&2
+    exit 1
+fi
+rm -f "$notices"
+
+request GET /assets/app.js 200
+case "$LAST_BODY" in
+'/*!'*'MIT License'*'Copyright'*'Permission is hereby granted'*'*/'*) ;;
+*) echo "ERROR: GET /assets/app.js missing MIT notice" >&2; exit 1 ;;
+esac
+
 smoke_name="s$(python3 -c 'import secrets; print(secrets.token_hex(4)[:7])')"
 smoke_pass="smoke-password-1"
 creds=$(printf '{"username":"%s","password":"%s"}' "$smoke_name" "$smoke_pass")
@@ -162,7 +176,6 @@ case "$LAST_BODY" in
 *'src="/assets/app.js"'*) ;;
 *) echo "ERROR: GET / did not serve the browser client" >&2; exit 1 ;;
 esac
-request GET /assets/app.js 200
 
 request DELETE /players/me 200 "$(printf '{"password":"%s"}' "$smoke_pass")" "$token"
 

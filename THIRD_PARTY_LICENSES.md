@@ -32,8 +32,6 @@ See the [dependency policy](docs/development/dependency-policy.md) for review an
 
 ## Browser client dependencies
 
-Exact versions are pinned in [`web/package.json`](web/package.json) and its lockfile. Only `openapi-fetch` and its `openapi-typescript-helpers` dependency (MIT) ship in the page bundle; the others build and test it.
-
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
 | `openapi-fetch` | 0.17.0 | Typed same-origin calls from the generated types | MIT | https://github.com/openapi-ts/openapi-typescript |
@@ -42,10 +40,8 @@ Exact versions are pinned in [`web/package.json`](web/package.json) and its lock
 | `esbuild` | 0.28.2 | Bundle the client | MIT | https://github.com/evanw/esbuild |
 | `@playwright/test` | 1.66.0 | Browser tests | Apache-2.0 | https://github.com/microsoft/playwright |
 
-Their transitive build and test dependencies are MIT, ISC, Apache-2.0, Python-2.0 (`argparse`) and MIT OR CC0-1.0 (`type-fest`). Browsers for the tests are downloaded at test time and not distributed.
-
 ## Distribution notices
 
-The MySQL driver is distributed under MPL-2.0. Preserve its license and
-copyright notices when distributing the application. The driver is used
-without source modifications.
+The production image ships `/THIRD_PARTY_NOTICES.txt` with the Go license and notices for all root Go requirements, including optional compression code. It identifies the unmodified MPL-2.0 MySQL driver source by version. `valkey-go` ships an Apache NOTICE, reproduced there. `klauspost/compress` has nested licenses but no NOTICE.
+
+The embedded JavaScript carries the shared MIT notice for `openapi-fetch` and its type-only dependency `openapi-typescript-helpers`. Only the former contributes runtime code.
