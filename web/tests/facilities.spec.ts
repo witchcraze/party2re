@@ -176,6 +176,8 @@ test.describe("Town facilities", () => {
       ["ORACLE_COSTUME_UNAVAILABLE", "Choose one of the observed costumes.", "表示されている衣装から選んでください。"],
       ["SECRETSHOP_ACCESS_DENIED", "Secret shop access denied.", "秘密の店は利用できません。"],
       ["SHOP_MATERIALS_NOT_FOUND", "Recipe materials are not in the depot.", "必要な素材が預かり所に足りません。"],
+      ["STORE_ITEM_NOT_FOUND", "Item not found in your depot.", "そのアイテムは見つかりません。"],
+      ["STORE_NOT_FOUND", "You do not own a store.", "店が見つかりません。"],
       ["STORE_OWN_LISTING", "You cannot buy from your own store.", "自分の店の商品は購入や交換ができません。"],
       ["TAKARAKUJI_ROUND_CLOSED", "The round is being drawn.", "今は抽選中のため購入できません。"],
       ["TAVERN_NO_DELIVERY", "No delivery order to cancel.", "取り消せるデリバリー予約はありません。"],
