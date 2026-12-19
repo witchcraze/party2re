@@ -37,8 +37,8 @@ type OperationChoice struct {
 	// StoredTools are the depot tools the operation takes as its target; nil
 	// for an operation that takes a participant.
 	StoredTools []StoredToolChoice
-	// InputOnly marks a held tool that takes no target.
-	InputOnly bool
+	// NoTarget marks an operation that takes no target, and no input beside Inputs.
+	NoTarget bool
 	// FollowUp marks the operation that may name another one to continue with.
 	FollowUp bool
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
@@ -102,11 +102,15 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 		if !exists {
 			candidate := ops.byKey[key]
 			choice = candidate.OperationChoice
-			choice.FollowUp, choice.InputOnly = choice.Action == darknessAction, toolSelector(candidate.heldTool)
-			choice.Inputs = ops.inputChoices(candidate, candidate.heldTool, "")
-			// An operation that needs an input is gated only while it admits none of them.
+			// Without a book ネレス returns before it asks for anyone (_skill.cgi:6871–6874).
+			idle := choice.Action == "job-86-entry-5" && !ops.state.BookSkillRuns(ops.actor.ID, choice.Action, ops.ctx.Callback.Assets)
+			choice.FollowUp, choice.NoTarget = choice.Action == darknessAction, idle || toolSelector(candidate.heldTool)
+			if !idle {
+				choice.Inputs = ops.inputChoices(candidate, candidate.heldTool, "")
+			}
+			// Unless the caller names one, an operation that needs an input is gated only while it admits none.
 			_, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
-			choice.Gated = err != nil && len(choice.Inputs) == 0
+			choice.Gated = err != nil && (cmd.TargetID != "" || cmd.Input != "" || len(choice.Inputs) == 0)
 			if !choice.Gated {
 				choice.StoredTools = ops.storedToolChoices(candidate)
 			}

@@ -40,6 +40,17 @@ func (s *LifetimeState) bookAssets(c *JobAssetContext, id string) (bool, error) 
 	return true, nil
 }
 
+// BookSkillRuns reports whether job86's entry id does anything with a's hand and depot.
+func (s *LifetimeState) BookSkillRuns(actorID, id string, a *JobAssets) bool {
+	if a == nil {
+		return false
+	}
+	c := &JobAssetContext{Assets: a}
+	c.ActorID = actorID
+	run, err := s.bookAssets(c, id)
+	return run && err == nil
+}
+
 // bookTargets are double use's two scoped participants; the same one may be
 // chosen twice. Malformed or foreign pairs reject instead of the source scan.
 func (c *JobAssetContext) bookTargets() ([]string, error) {

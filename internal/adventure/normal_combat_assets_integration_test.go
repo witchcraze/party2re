@@ -153,7 +153,7 @@ func TestRunCombatHeldJobRecall(t *testing.T) {
 		t.Fatalf("observe recall: %+v, %v", obs, err)
 	}
 	i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == "tool" })
-	if i < 0 || !obs.Choices[i].Submittable || !obs.Choices[i].InputOnly || !slices.Equal(obs.Choices[i].Inputs, []runhost.InputChoice{{Value: "job-03", Name: "騎士"}}) {
+	if i < 0 || !obs.Choices[i].Submittable || !obs.Choices[i].NoTarget || !slices.Equal(obs.Choices[i].Inputs, []runhost.InputChoice{{Value: "job-03", Name: "騎士"}}) {
 		t.Fatalf("recall choices: %+v", obs.Choices)
 	}
 
@@ -419,7 +419,7 @@ func TestRunCombatListsTravelDestinations(t *testing.T) {
 			grantHeldTo(t, f, 0, tool)
 			cmd := combatRoom(t, f, f.actors[0], nil)
 			c := observedChoice(t, f, cmd, "tool")
-			if !c.Submittable || !c.InputOnly || !listed(c.Inputs) {
+			if !c.Submittable || !c.NoTarget || !listed(c.Inputs) {
 				t.Fatalf("held: %+v", c)
 			}
 			if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "held", "tool", "", c.Inputs[0].Value)); err != nil {
@@ -682,6 +682,19 @@ func TestRunCombatBookDoubleUseTargetsBothParticipants(t *testing.T) {
 	// Then the book returns to the depot (send_item).
 	if got := depotItems(t, depots, actor); len(heldItems(t, f, 0)) != 0 || len(got) != 1 || got[0].DefinitionID != "item-169" {
 		t.Fatalf("book not returned: held=%+v depot=%+v", heldItems(t, f, 0), got)
+	}
+}
+
+// Without a book double use does nothing, so it asks for no participant.
+func TestRunCombatBookDoubleUseWithoutBookAsksForNobody(t *testing.T) {
+	f, _ := assetRunCombat(t, 1)
+	grantHeldTo(t, f, 0, "item-001")
+	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
+		a := runActorByID(r, f.actors[0].ID)
+		a.Jobs, a.MP, a.MaxMP = corebattle.BattleJobs{JobID: "job-86", SP: 200}, 200, 200
+	}, runEnemy("foe", 900))
+	if c := observedChoice(t, f, cmd, "job-86-entry-5"); !c.Submittable || !c.NoTarget || len(c.Inputs) != 0 {
+		t.Fatalf("double use without a book: %+v", c)
 	}
 }
 

@@ -81,10 +81,8 @@ func (s *LifetimeState) SelectableStoredTools(actorID, id string, a *JobAssets) 
 		used := s.StoredToolHistory[s.actor(actorID).TeamID]
 		takes = func(definitionID string) bool { return !used[definitionID] }
 	case "job-86-entry-0", "job-86-entry-3":
-		c := &JobAssetContext{Assets: a}
-		c.ActorID = actorID
-		run, err := s.bookAssets(c, id)
-		takes = func(definitionID string) bool { return err == nil && run && heldBookKind(definitionID) != "none" }
+		runs := s.BookSkillRuns(actorID, id, a)
+		takes = func(definitionID string) bool { return runs && heldBookKind(definitionID) != "none" }
 	default:
 		return nil
 	}

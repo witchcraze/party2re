@@ -570,6 +570,21 @@ func TestRunGatewayStoredTools(t *testing.T) {
 	}
 }
 
+// Two operations may take the same stored book; the target lists it once.
+func TestRunGatewayListsSharedStoredToolOnce(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	for _, id := range []string{"job-86-entry-0", "job-86-entry-3"} {
+		f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
+			Action: id, Name: id, Kind: runhost.OperationBattle, Submittable: true, StoredTools: []runhost.StoredToolChoice{{ID: "item-170"}},
+		})
+	}
+	_, observed := navigationGET(t, f.router())
+	properties, _ := offeredOperation(t, observed)
+	if want := []any{"hero", "foe", "box-closed", "item-170"}; !reflect.DeepEqual(properties["target_id"]["enum"], want) {
+		t.Fatalf("targets: %+v", properties["target_id"])
+	}
+}
+
 // A held tool takes a listed value and no target, a skill that also takes a
 // participant keeps its target, and any other operation the player's own words.
 func TestRunGatewayLimitsInputsPerOperation(t *testing.T) {
@@ -579,8 +594,8 @@ func TestRunGatewayLimitsInputsPerOperation(t *testing.T) {
 		choice runhost.OperationChoice
 		want   map[string]any
 	}{
-		{"destinations", runhost.OperationChoice{Inputs: []runhost.InputChoice{{Value: "stage-23", Name: "雪原"}}, InputOnly: true}, map[string]any{"input": map[string]any{"enum": []any{"stage-23"}}, "target_id": false}},
-		{"fixed destination", runhost.OperationChoice{InputOnly: true}, map[string]any{"input": false, "target_id": false}},
+		{"destinations", runhost.OperationChoice{Inputs: []runhost.InputChoice{{Value: "stage-23", Name: "雪原"}}, NoTarget: true}, map[string]any{"input": map[string]any{"enum": []any{"stage-23"}}, "target_id": false}},
+		{"nothing to ask", runhost.OperationChoice{NoTarget: true}, map[string]any{"input": false, "target_id": false}},
 		{"two participants", runhost.OperationChoice{Inputs: recipients}, map[string]any{"input": map[string]any{"enum": []any{"hero", "foe"}}}},
 		{"own words", runhost.OperationChoice{}, nil},
 	} {

@@ -195,12 +195,12 @@ type RunOperationView struct {
 	Inputs      []RunInputChoice `json:"inputs,omitempty"`
 	StoredTools []RunStoredTool  `json:"stored_tools,omitzero"`
 
-	followUp, inputOnly bool
+	followUp, noTarget bool
 }
 
 func runOperationView(o runhost.OperationChoice) RunOperationView {
 	view := RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
-		Submittable: o.Submittable, Inputs: runInputChoices(o.Inputs), followUp: o.FollowUp, inputOnly: o.InputOnly}
+		Submittable: o.Submittable, Inputs: runInputChoices(o.Inputs), followUp: o.FollowUp, noTarget: o.NoTarget}
 	if o.StoredTools != nil {
 		view.StoredTools = make([]RunStoredTool, len(o.StoredTools))
 		for i, tool := range o.StoredTools {
@@ -381,14 +381,19 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 			}
 			whenever(map[string]any{"properties": map[string]any{"operation": enumOf(o.Operation), "target_id": false}}, map[string]any{"input": false}, nil)
 			when(map[string]any{"target_id": enumOf(own...)}, nil, o.Operation)
-			storing, tools = append(storing, o.Operation), append(tools, own...)
+			storing = append(storing, o.Operation)
+			for _, id := range own {
+				if !slices.Contains(tools, id) {
+					tools = append(tools, id)
+				}
+			}
 		}
-		if o.inputOnly {
+		if o.noTarget {
 			when(map[string]any{"input": limited(o.Inputs), "target_id": false}, nil, o.Operation)
 		} else if len(o.Inputs) > 0 {
 			when(map[string]any{"input": limited(o.Inputs)}, nil, o.Operation)
 		}
-		if o.inputOnly || len(o.Inputs) > 0 || o.StoredTools != nil {
+		if o.noTarget || len(o.Inputs) > 0 || o.StoredTools != nil {
 			listed = append(listed, o.Operation)
 		}
 		if o.followUp {
