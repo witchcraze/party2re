@@ -9,6 +9,73 @@ type Schemas = components["schemas"];
 type Home<L extends string> = SceneAt<"facility" | "subject", L>;
 type Cell = string | number | HTMLElement | undefined;
 
+const profileUrl = /https?:\/\/[A-Za-z0-9_.~/?&=@;#:%+-]+/gi;
+
+function parseHttpUrl(raw: string): URL | undefined {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function externalLink(label: string | HTMLElement, url?: URL): HTMLAnchorElement {
+  const link = element("a");
+  if (url) link.href = url.href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.referrerPolicy = "no-referrer";
+  link.append(label);
+  return link;
+}
+
+function linkConfirmation(language: Language): { dialog: HTMLDialogElement; open(url: URL): void } {
+  const dialog = element("dialog");
+  const destination = element("p");
+  const go = externalLink(t(language, "record.externalLinkOpen"));
+  go.addEventListener("click", () => dialog.close());
+  const cancel = element("button", t(language, "record.externalLinkCancel"));
+  cancel.type = "button";
+  cancel.addEventListener("click", () => dialog.close());
+  const actions = element("div");
+  actions.className = "dialog-actions";
+  actions.append(go, cancel);
+  dialog.append(element("p", t(language, "record.externalLinkWarning")), destination, actions);
+  return {
+    dialog,
+    open(url: URL) {
+      destination.replaceChildren(playerText(url.href));
+      go.href = url.href;
+      dialog.showModal();
+    },
+  };
+}
+
+function profileValue(text: string, onOpen: (url: URL) => void): { nodes: HTMLElement[]; linked: boolean } {
+  const nodes: HTMLElement[] = [];
+  let cursor = 0;
+  let linked = false;
+  for (const match of text.matchAll(profileUrl)) {
+    const raw = match[0];
+    const parsed = parseHttpUrl(raw);
+    if (!parsed) continue;
+    const start = match.index ?? 0;
+    if (start > cursor) nodes.push(playerText(text.slice(cursor, start)));
+    const link = externalLink(playerText(raw), parsed);
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      onOpen(parsed);
+    });
+    nodes.push(link);
+    cursor = start + raw.length;
+    linked = true;
+  }
+  if (!linked) return { nodes: [playerText(text)], linked: false };
+  if (cursor < text.length) nodes.push(playerText(text.slice(cursor)));
+  return { nodes, linked: true };
+}
+
 /** The page's heading, as the original names whose record it is. */
 function heading(name: string, page: MessageKey, language: Language): HTMLElement {
   const node = element("h4");
@@ -46,19 +113,28 @@ export function table(caption: string, head: MessageKey[], rows: Cell[][], langu
 // The original truncates every completion rate.
 const complete = (progress: Schemas["CollectionCompletionProgress"], language: Language) => t(language, "record.complete", { percent: Math.floor(progress.completion_percentage) });
 
-/** The written profile lines; the original leaves out the empty ones. */
+/** The written profile lines; the original leaves out the empty ones and links http(s) URLs through confirmation. */
 export const profile: SceneView<Home<"home_profile">> = {
   details({ data }, language) {
     const written = data.fields.filter((f) => f.value !== "");
+    let confirm: ReturnType<typeof linkConfirmation> | undefined;
     const list = element("dl");
+    let hasLinks = false;
     list.append(
       ...written.flatMap((f) => {
         const value = element("dd");
-        value.append(playerText(f.value));
+        const { nodes, linked } = profileValue(f.value, (url) => confirm?.open(url));
+        if (linked) hasLinks = true;
+        value.append(...nodes);
         return [element("dt", translate(language, `bio_data.${f.key}`, f.label)), value];
       }),
     );
-    return [heading(data.owner_name, "destination.home_profile", language), written.length ? list : element("p", t(language, "record.empty"))];
+    if (hasLinks) confirm = linkConfirmation(language);
+    return [
+      heading(data.owner_name, "destination.home_profile", language),
+      written.length ? list : element("p", t(language, "record.empty")),
+      ...(confirm ? [confirm.dialog] : []),
+    ];
   },
 };
 
