@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
+
+var errOnceQuotaUnavailable = errors.New("once quota is not configured")
 
 // CreateParty creates a new party with the creator as leader.
 func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req CreatePartyRequest) (PartyDetail, error) {
@@ -122,12 +123,12 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
-		if once && s.onceQuota != nil {
+		if once {
+			if s.onceQuota == nil {
+				return errOnceQuotaUnavailable
+			}
 			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
 			if err != nil {
-				if errors.Is(err, timer.ErrOnceQuotaUsed) {
-					return fmt.Errorf("%w: %sはすでに本日の限定ダンジョン探索を終えています。自宅で睡眠をとると再度挑戦できます", timer.ErrOnceQuotaUsed, leaderChar.Name)
-				}
 				return err
 			}
 		}

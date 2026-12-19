@@ -118,8 +118,8 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 		Name:    "RetryParty",
 		StageID: "stage-26",
 	})
-	if !errors.Is(err, timer.ErrOnceQuotaUsed) {
-		t.Fatalf("expected ErrOnceQuotaUsed on re-create by leader after disband, got: %v", err)
+	if !errors.Is(err, timer.ErrOnceQuotaUsed) || err != timer.ErrOnceQuotaUsed {
+		t.Fatalf("expected plain timer.ErrOnceQuotaUsed on re-create by leader after disband, got: %v", err)
 	}
 
 	// Member CAN create a party for stage-26
@@ -452,5 +452,38 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	}
 	if !locked {
 		t.Fatal("expected a published lobby to keep the daily-once quota after it was removed")
+	}
+}
+
+func TestPartyCreation_DailyOnceLock_FailsClosedWithoutOnceQuota(t *testing.T) {
+	ctx := context.Background()
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t)
+
+	leader, err := corecharacter.NewWithOptions("NoQuota", "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader.Level = 99
+	leader.Stats.HP = 500
+	leader.Stats.MaxHP = 500
+	charRepo.chars[leader.ID] = leader
+
+	if _, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
+		Speed:   18,
+		Name:    "BlockedOnceParty",
+		StageID: "stage-26",
+	}); !errors.Is(err, errOnceQuotaUnavailable) {
+		t.Fatalf("expected errOnceQuotaUnavailable for stage-26 without OnceQuota, got: %v", err)
+	}
+	if _, _, err := partyRepo.GetActivePartyByCharacter(ctx, leader.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected no party persisted on fail-closed once creation, got: %v", err)
+	}
+
+	if detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
+		Speed:   18,
+		Name:    "OrdinaryParty",
+		StageID: "stage-00",
+	}); err != nil || detail.Party.ID == "" {
+		t.Fatalf("expected ordinary stage creation without OnceQuota to succeed, detail=%+v err=%v", detail, err)
 	}
 }

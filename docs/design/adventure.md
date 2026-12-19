@@ -62,7 +62,6 @@ Native travel takes an explicit floor or stage argument in place of Perl's impli
 ## Stage admission
 
 - **Stage admission (#1194, #2840).** Where the legacy creation form (`quest.cgi` `tsukuru` / `get_limited_stages`) and `check_create_quest` / `exclude_job_lv_stage` diverged, party2re applies the form's rules to both listing and admission (no character-level gate; stages 15–21 are never created and are reached only by [combat travel](#combat-travel-and-encounter-replacement)). Gates apply only to the room creator (`vs_monster.cgi:56–82`).
-- **Once-daily lock** (stage26, dungeon16; `quest.cgi:594–599`). Consumed at party creation or solo start for the creator/leader only, never restored on leave or start failure, and cleared only on waking at Home.
 
 ## Records
 
