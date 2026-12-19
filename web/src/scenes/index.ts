@@ -7,19 +7,22 @@ import * as facilities from "./facilities";
 import * as places from "./places";
 import { questBoard } from "./quest";
 import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
-import { gvg, party, pvp, replay, run, spectate } from "./run";
+import { replay } from "./replay";
+import { gvg, party, pvp, run, spectate } from "./run";
 import { gearShop } from "./shop";
 
 /** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
 export type Entry = [text: string, params: Record<string, unknown>, locked?: string];
+
+type PageParams = components["schemas"]["GatewayActionParams"]["scene_page"];
 
 /** What a scene shows beyond the generic log, members and command controls. */
 export type SceneView<S = Scene> = {
   /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
   bound?: string[];
   controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
-  /** The scene's own facts, below its commands. */
-  details?(scene: S, language: Language): HTMLElement[];
+  /** The scene's own facts, below its commands; readPage is for a view that chooses its page itself. */
+  details?(scene: S, language: Language, readPage: (page: PageParams) => Promise<void>): HTMLElement[];
   /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
   rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
   /** Who is here with their HP, in place of the scene's members. */

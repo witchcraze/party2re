@@ -19474,7 +19474,17 @@
             "type": "string"
           },
           "tier": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "GRAND_PRIZE",
+              "1ST_PRIZE",
+              "2ND_PRIZE",
+              "3RD_PRIZE",
+              "4TH_PRIZE",
+              "5TH_PRIZE",
+              "6TH_PRIZE",
+              "MISS"
+            ]
           }
         },
         "required": [

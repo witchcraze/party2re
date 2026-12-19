@@ -20,7 +20,8 @@ for the public list, login notice and safe text and image rendering.
 
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
-sends `params_template` unchanged and adds no availability rules of its own.
+sends `params_template` unchanged and adds no availability rules of its own; only the
+Replay player chooses its own `scene_page` offset, to play on and to jump to a typed scene.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
-import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context } from "./support";
+import { actionKey, commands, contextKey, markup, offer, play, town, type Action, type Context, type Reply } from "./support";
 
 test.describe("Town facilities", () => {
   type Schemas = components["schemas"];
@@ -198,5 +198,20 @@ test.describe("Town facilities", () => {
       await page.getByRole("button", { name: "120G" }).click();
       await expect(page.locator("#play-status")).toHaveText(expected);
     }
+  });
+
+  test("a raffle miss is answered privately, and a win is left to the place log", async ({ page }) => {
+    const there = facility("lottery", raffle);
+    const draw = { ...there, available_actions: [offer("lottery_raffle", "ガラガラを回す")] };
+    const drawn = (tier: Schemas["LotteryRafflePrize"]["tier"], message: string): Reply => {
+      const result: Schemas["LotteryRaffleResult"] = { raffle_type: "STANDARD", tickets_used: 3, roll: 1, prize: { tier, name: "", color: "", color_name: "" }, transferred_to_depot: false, remaining_tickets: 2, message };
+      return { status: 200, json: { success: true, action: "lottery_raffle", result, context: draw } };
+    };
+    await play(page, draw, { [actionKey]: [drawn("MISS", "はずれです"), drawn("1ST_PRIZE", "一等です")] });
+    const spin = page.locator("#actions button").first();
+    await spin.click();
+    await expect(page.locator("#play-result li")).toHaveText(["はずれです"]);
+    await spin.click();
+    await expect(page.locator("#play-result li")).toHaveCount(0);
   });
 });
