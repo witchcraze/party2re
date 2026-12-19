@@ -11,6 +11,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -18,19 +19,19 @@ import (
 
 type lotteryFixture struct {
 	*gatewayFixture
-	tickets   int
-	ticketErr error
-	status    lottery.TakarakujiStatus
-	statusErr error
-	purchased bool
-	boughtErr error
-	goldLeft  int
-	raffle    lottery.RaffleResult
-	remaining int
+	raffleStatus lottery.RaffleStatus
+	ticketErr    error
+	status       lottery.TakarakujiStatus
+	statusErr    error
+	purchased    bool
+	boughtErr    error
+	goldLeft     int
+	raffle       lottery.RaffleResult
+	remaining    int
 }
 
-func (f *lotteryFixture) GetRaffleTickets(context.Context, string) (int, error) {
-	return f.tickets, f.ticketErr
+func (f *lotteryFixture) GetRaffleStatus(context.Context, string) (lottery.RaffleStatus, error) {
+	return f.raffleStatus, f.ticketErr
 }
 
 func (f *lotteryFixture) PlayRaffle(ctx context.Context, actor string) (lottery.RaffleResult, int, corecharacter.Character, error) {
@@ -54,13 +55,17 @@ func (f *lotteryFixture) HasPurchasedTakarakuji(context.Context, string) (bool, 
 }
 
 func (f *lotteryFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
+	return f.routerWithLottery(t, destination, f, options...)
+}
+
+func (f *lotteryFixture) routerWithLottery(t *testing.T, destination string, service LotteryService, options ...Option) (*gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"},
 		playercontext.SceneDefinition{ID: "lottery", Parent: "town"}, playercontext.SceneDefinition{ID: "takarakuji", Parent: "town"}), playercontext.WithActionWait(timers, time.Minute))
-	opts := append([]Option{WithLottery(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
+	opts := append([]Option{WithLottery(service), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
@@ -69,11 +74,36 @@ func (f *lotteryFixture) router(t *testing.T, destination string, options ...Opt
 }
 
 func newLotteryFixture(t *testing.T) *lotteryFixture {
-	f := &lotteryFixture{gatewayFixture: newGatewayFixture(t), tickets: 7,
+	f := &lotteryFixture{
+		gatewayFixture: newGatewayFixture(t),
+		raffleStatus: lottery.RaffleStatus{
+			Tickets:    7,
+			RaffleType: lottery.RaffleStandard,
+			Cost:       3,
+			Prizes: []lottery.RafflePrizeTier{
+				{Tier: lottery.PrizeTierGrand, Color: "#FFCC33", ColorName: "金", ItemDefinitionID: "item-027", Name: "賢者の悟り"},
+				{Tier: lottery.PrizeTier1st, Color: "#FF3333", ColorName: "赤", ItemDefinitionID: "item-030", Name: "精霊の守り"},
+				{Tier: lottery.PrizeTier2nd, Color: "#CC66FF", ColorName: "紫", ItemDefinitionID: "item-033", Name: "粘体の心"},
+				{Tier: lottery.PrizeTier3rd, Color: "#FFFF00", ColorName: "黄", ItemDefinitionID: "item-023", Name: "小さなメダル"},
+				{Tier: lottery.PrizeTier4th, Color: "#FF33FF", ColorName: "桃", Group: lottery.RafflePrizeGroupSeeds},
+				{Tier: lottery.PrizeTier5th, Color: "#6666FF", ColorName: "青", ItemDefinitionID: "item-012", Name: "祈りの指輪"},
+				{Tier: lottery.PrizeTier6th, Color: "#33FF33", ColorName: "緑", ItemDefinitionID: "item-125", Name: "福袋"},
+			},
+		},
 		status: lottery.TakarakujiStatus{RoundID: 3, TicketPrice: 30000, MaxTickets: 20, SoldCount: 8, RemainingTickets: 12,
-			DrawDate: time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC), Prizes: []lottery.TakarakujiPrizeItem{}}}
+			DrawDate: time.Date(2026, 11, 20, 15, 0, 0, 0, time.UTC), Prizes: []lottery.TakarakujiPrizeItem{}},
+	}
 	f.char.Name = "勇者"
 	return f
+}
+
+type raffleTicketStubRepo struct {
+	lottery.Repository
+	tickets int
+}
+
+func (r *raffleTicketStubRepo) GetRaffleTickets(context.Context, string) (int, error) {
+	return r.tickets, nil
 }
 
 func TestRaffleHallObservesCouponsAndPrizeTable(t *testing.T) {
@@ -82,7 +112,8 @@ func TestRaffleHallObservesCouponsAndPrizeTable(t *testing.T) {
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[LotterySceneData](t, observation)
 	if status != 200 || observation.Scene.Title != "福引所" || observation.Scene.Support.Observation != "details" ||
-		data.Tickets != 7 || data.Special || data.Cost != 3 || len(data.Prizes) != 7 || data.Prizes[4].Name != "種系" || data.Prizes[6].Name != "福袋" {
+		data.Tickets != 7 || data.Special || data.Cost != 3 || len(data.Prizes) != 7 ||
+		data.Prizes[2].Name != "粘体の心" || data.Prizes[4].Name != "種系" || data.Prizes[6].Name != "福袋" {
 		t.Fatalf("raffle hall: %d %+v", status, data)
 	}
 	for _, action := range []string{"lottery_raffle", "npc_talk", "npc_inspect", "place_say", "scene_back"} {
@@ -90,9 +121,15 @@ func TestRaffleHallObservesCouponsAndPrizeTable(t *testing.T) {
 			t.Fatalf("missing choice %s", action)
 		}
 	}
-	f.tickets = 300
+	f.raffleStatus = lottery.RaffleStatus{
+		Tickets:    300,
+		RaffleType: lottery.RaffleSpecial,
+		Cost:       300,
+		Prizes:     []lottery.RafflePrizeTier{{Tier: lottery.PrizeTier1st, Color: "gold", Group: lottery.RafflePrizeGroupOrbs}},
+	}
 	_, observation = navigationGET(t, router)
-	if data := decodeSceneData[LotterySceneData](t, observation); !data.Special || data.Cost != 300 || len(data.Prizes) != 1 {
+	if data := decodeSceneData[LotterySceneData](t, observation); !data.Special || data.Cost != 300 || len(data.Prizes) != 1 ||
+		data.Prizes[0].Rank != "１等" || data.Prizes[0].Name != "オーブ" {
 		t.Fatalf("special raffle: %+v", data)
 	}
 	f.ticketErr = errors.New("private coupon read")
@@ -101,6 +138,39 @@ func TestRaffleHallObservesCouponsAndPrizeTable(t *testing.T) {
 	}
 	if store.writes != 0 || f.executions != 0 {
 		t.Fatalf("GET wrote: %d %d", store.writes, f.executions)
+	}
+}
+
+func TestRaffleHallScreenUsesServiceForBothModes(t *testing.T) {
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := &raffleTicketStubRepo{tickets: 299}
+	svc, err := lottery.NewService(repo, lottery.WithItemDefinitionProvider(catalog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newLotteryFixture(t)
+	_, router := f.routerWithLottery(t, "lottery", svc, WithPlaceLog(&fakePlaceLog{}))
+
+	status, observation := navigationGET(t, router)
+	data := decodeSceneData[LotterySceneData](t, observation)
+	if status != 200 || data.Tickets != 299 || data.Special || data.Cost != lottery.StandardRaffleCost || len(data.Prizes) != 7 {
+		t.Fatalf("standard mode screen: %d %+v", status, data)
+	}
+	if data.Prizes[2].Rank != "２等" || data.Prizes[2].Name != "粘体の心" || data.Prizes[4].Name != "種系" || data.Prizes[6].Name != "福袋" {
+		t.Fatalf("standard mode prizes: %+v", data.Prizes)
+	}
+
+	repo.tickets = 300
+	status, observation = navigationGET(t, router)
+	data = decodeSceneData[LotterySceneData](t, observation)
+	if status != 200 || data.Tickets != 300 || !data.Special || data.Cost != lottery.SpecialRaffleCost || len(data.Prizes) != 1 {
+		t.Fatalf("special mode screen: %d %+v", status, data)
+	}
+	if data.Prizes[0].Rank != "１等" || data.Prizes[0].Color != "gold" || data.Prizes[0].Name != "オーブ" {
+		t.Fatalf("special mode prizes: %+v", data.Prizes)
 	}
 }
 
@@ -125,9 +195,9 @@ func TestTakarakujiShopObservesTheRound(t *testing.T) {
 }
 
 func TestRaffleMessagesFollowLegacy(t *testing.T) {
-	seed := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, 20, 0)
-	miss := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, 999, 0)
-	orb := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, 20, 0)
+	seed := lottery.RafflePrize{Tier: lottery.PrizeTier4th, Name: "不思議な木の実", Color: "#FF33FF", ColorName: "桃", ItemDefinitionID: "item-017"}
+	miss := lottery.RafflePrize{Tier: lottery.PrizeTierMiss, Name: "なし", Color: "#FFFFFF", ColorName: "白"}
+	orb := lottery.RafflePrize{Tier: lottery.PrizeTier2nd, Name: "レッドオーブ", Color: "red", ColorName: "レッド", ItemDefinitionID: "item-061"}
 	for _, tc := range []struct {
 		name      string
 		res       lottery.RaffleResult
@@ -238,7 +308,7 @@ func TestLotteryCommandsStayInTheirPlace(t *testing.T) {
 
 func TestLotteryNPCWordsUseLiveFacts(t *testing.T) {
 	f := newLotteryFixture(t)
-	f.tickets = 300
+	f.raffleStatus = lottery.RaffleStatus{Tickets: 300, RaffleType: lottery.RaffleSpecial, Cost: 300}
 	_, router := f.router(t, "lottery")
 	h := &Handler{lottery: f}
 	words, err := lotteryWords(h, context.Background(), corecharacter.Character{ID: "hero"})

@@ -780,8 +780,8 @@ func TestEvaluateRaffleRoll(t *testing.T) {
 		// 2nd Prize: item-033 (rolls 4..7)
 		for _, r := range []int{4, 7} {
 			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier2nd || p.ItemDefinitionID != "item-033" || p.ColorName != "紫" {
-				t.Errorf("roll %d: expected 2nd prize item-033, got %+v", r, p)
+			if p.Tier != lottery.PrizeTier2nd || p.ItemDefinitionID != "item-033" || p.Name != "粘体の心" || p.ColorName != "紫" {
+				t.Errorf("roll %d: expected 2nd prize item-033 (粘体の心), got %+v", r, p)
 			}
 		}
 
@@ -843,8 +843,8 @@ func TestEvaluateRaffleRoll(t *testing.T) {
 	t.Run("Special Raffle - Orbs & Materials", func(t *testing.T) {
 		// Grand Prize: rolls 0..2 (materials)
 		p0 := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, 0, 0, 0)
-		if p0.Tier != lottery.PrizeTierGrand || p0.ItemDefinitionID != "item-090" || p0.ColorName != "ゴールド" {
-			t.Errorf("expected material item-090, got %+v", p0)
+		if p0.Tier != lottery.PrizeTierGrand || p0.ItemDefinitionID != "item-090" || p0.Name != "水滴のピアス" || p0.ColorName != "ゴールド" {
+			t.Errorf("expected material item-090 (水滴のピアス), got %+v", p0)
 		}
 
 		p142 := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, 2, 0, 11)
@@ -1368,5 +1368,146 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	}
 	if len(notifier.notices) != 0 {
 		t.Fatalf("expected zero notices from raffle, got %+v", notifier.notices)
+	}
+}
+
+func TestRafflePrizesMatchItemCatalog(t *testing.T) {
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatalf("DefaultCatalog failed: %v", err)
+	}
+
+	assertCatalogMatch := func(t *testing.T, label, itemID, shownName string) {
+		t.Helper()
+		def, err := catalog.FindByID(itemID)
+		if err != nil {
+			t.Fatalf("%s: item %q missing from catalog: %v", label, itemID, err)
+		}
+		if shownName != def.Name {
+			t.Fatalf("%s: item %q shown name = %q, want catalog name %q", label, itemID, shownName, def.Name)
+		}
+	}
+
+	seen := make(map[string]bool)
+	for wday := 0; wday < 7; wday++ {
+		for roll := 0; roll < 1000; roll++ {
+			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, roll, wday)
+			if p.Tier == lottery.PrizeTierMiss {
+				continue
+			}
+			seen[p.ItemDefinitionID] = true
+			assertCatalogMatch(t, fmt.Sprintf("standard wday=%d roll=%d", wday, roll), p.ItemDefinitionID, p.Name)
+		}
+	}
+	for sub := 0; sub < lottery.SpecialGrandPrizeCount(); sub++ {
+		for roll := 0; roll < 100; roll++ {
+			p := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, roll, 0, sub)
+			if p.Tier == lottery.PrizeTierMiss {
+				continue
+			}
+			seen[p.ItemDefinitionID] = true
+			assertCatalogMatch(t, fmt.Sprintf("special sub=%d roll=%d", sub, roll), p.ItemDefinitionID, p.Name)
+		}
+	}
+	if !seen["item-090"] || !seen["item-033"] {
+		t.Fatalf("expected item-090 and item-033 in raffle prize pool, seen=%v", seen)
+	}
+
+	// Verify GetRaffleStatus prize list for all 7 JST weekdays in standard mode and in special mode.
+	jst := time.FixedZone("JST", 9*60*60)
+	// 2026-10-11 is Sunday (Weekday == 0).
+	baseSunday := time.Date(2026, time.October, 11, 12, 0, 0, 0, jst)
+	for wday := 0; wday < 7; wday++ {
+		day := baseSunday.AddDate(0, 0, wday)
+		repo := &mockLotteryRepo{
+			getRaffleTicketsFn: func(context.Context, string) (int, error) { return 7, nil },
+		}
+		svc, err := lottery.NewService(repo,
+			lottery.WithItemDefinitionProvider(catalog),
+			lottery.WithClock(fixedClock{now: day}),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, err := svc.GetRaffleStatus(context.Background(), "char-1")
+		if err != nil {
+			t.Fatalf("wday %d: GetRaffleStatus failed: %v", wday, err)
+		}
+		if status.Tickets != 7 || status.RaffleType != lottery.RaffleStandard || status.Cost != lottery.StandardRaffleCost || len(status.Prizes) != 7 {
+			t.Fatalf("wday %d: unexpected standard status: %+v", wday, status)
+		}
+		for i, tier := range status.Prizes {
+			if tier.Group == lottery.RafflePrizeGroupSeeds {
+				if tier.Tier != lottery.PrizeTier4th {
+					t.Fatalf("wday %d row %d: unexpected seeds tier %+v", wday, i, tier)
+				}
+				continue
+			}
+			assertCatalogMatch(t, fmt.Sprintf("status wday=%d row=%d", wday, i), tier.ItemDefinitionID, tier.Name)
+		}
+	}
+
+	specialRepo := &mockLotteryRepo{
+		getRaffleTicketsFn: func(context.Context, string) (int, error) { return lottery.SpecialRaffleCost, nil },
+	}
+	specialSvc, err := lottery.NewService(specialRepo,
+		lottery.WithItemDefinitionProvider(catalog),
+		lottery.WithClock(fixedClock{now: baseSunday}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	specialStatus, err := specialSvc.GetRaffleStatus(context.Background(), "char-1")
+	if err != nil {
+		t.Fatalf("special GetRaffleStatus failed: %v", err)
+	}
+	if specialStatus.Tickets != lottery.SpecialRaffleCost || specialStatus.RaffleType != lottery.RaffleSpecial ||
+		specialStatus.Cost != lottery.SpecialRaffleCost || len(specialStatus.Prizes) != 1 ||
+		specialStatus.Prizes[0].Group != lottery.RafflePrizeGroupOrbs {
+		t.Fatalf("unexpected special status: %+v", specialStatus)
+	}
+}
+
+func TestRaffleUsesInjectedItemDefinitionProvider(t *testing.T) {
+	origReader := rand.Reader
+	rand.Reader = bytes.NewReader(make([]byte, 1024))
+	defer func() { rand.Reader = origReader }()
+
+	jst := time.FixedZone("JST", 9*60*60)
+	sunday := time.Date(2026, time.October, 11, 12, 0, 0, 0, jst)
+	provider := &mockItemDefProvider{names: map[string]string{
+		"item-027": "カスタム特賞",
+		"item-033": "カスタム粘体",
+	}}
+	repo := &mockLotteryRepo{
+		getRaffleTicketsFn: func(context.Context, string) (int, error) { return 3, nil },
+		useRaffleTicketsFn: func(context.Context, string, int) (int, error) { return 0, nil },
+	}
+	charRepo := &mockCharacterRepo{characters: map[string]corecharacter.Character{"char-1": {ID: "char-1", JobLevel: 5}}}
+	svc, err := lottery.NewService(repo,
+		lottery.WithCharacterRepository(charRepo),
+		lottery.WithInventoryRepository(&mockInventoryRepo{}),
+		lottery.WithDepotRepository(&mockDepotRepo{depot: make(map[string]depot.Depot)}),
+		lottery.WithItemDefinitionProvider(provider),
+		lottery.WithClock(fixedClock{now: sunday}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := svc.GetRaffleStatus(context.Background(), "char-1")
+	if err != nil {
+		t.Fatalf("GetRaffleStatus failed: %v", err)
+	}
+	if status.Prizes[0].Name != "カスタム特賞" || status.Prizes[2].Name != "カスタム粘体" {
+		t.Fatalf("expected custom provider names in status, got %+v", status.Prizes)
+	}
+
+	res, _, _, err := svc.PlayRaffle(context.Background(), "char-1")
+	if err != nil {
+		t.Fatalf("PlayRaffle failed: %v", err)
+	}
+	if res.Prize.ItemDefinitionID != "item-027" || res.Prize.Name != "カスタム特賞" {
+		t.Fatalf("expected custom provider name in play result, got %+v", res.Prize)
 	}
 }

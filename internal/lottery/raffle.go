@@ -1,5 +1,7 @@
 package lottery
 
+import coreitem "github.com/witchcraze/party2re/internal/core/item"
+
 const (
 	StandardRaffleCost = 3
 	SpecialRaffleCost  = 300
@@ -21,12 +23,38 @@ const (
 	RaffleSpecial  RaffleType = "SPECIAL"
 )
 
+// RafflePrizeGroup identifies a multi-item prize category shown as one row in the prize table.
+type RafflePrizeGroup string
+
+const (
+	RafflePrizeGroupSeeds RafflePrizeGroup = "SEEDS"
+	RafflePrizeGroupOrbs  RafflePrizeGroup = "ORBS"
+)
+
 type RafflePrize struct {
 	Tier             string `json:"tier"`
 	Name             string `json:"name"`
 	Color            string `json:"color"`
 	ColorName        string `json:"color_name"`
 	ItemDefinitionID string `json:"item_definition_id,omitempty"`
+}
+
+// RafflePrizeTier describes one row in the raffle's public prize table.
+type RafflePrizeTier struct {
+	Tier             string           `json:"tier"`
+	Color            string           `json:"color"`
+	ColorName        string           `json:"color_name"`
+	ItemDefinitionID string           `json:"item_definition_id,omitempty"`
+	Name             string           `json:"name,omitempty"`
+	Group            RafflePrizeGroup `json:"group,omitempty"`
+}
+
+// RaffleStatus describes the actor's raffle tickets, active mode, draw cost, and prize table.
+type RaffleStatus struct {
+	Tickets    int               `json:"tickets"`
+	RaffleType RaffleType        `json:"raffle_type"`
+	Cost       int               `json:"cost"`
+	Prizes     []RafflePrizeTier `json:"prizes"`
 }
 
 type RaffleResult struct {
@@ -37,223 +65,192 @@ type RaffleResult struct {
 	TransferredToDepot bool        `json:"transferred_to_depot"`
 }
 
-type GrandPrizeItem struct {
-	ItemDefinitionID string
-	Name             string
+type raffleSlot struct {
+	upperBound       int
+	tier             string
+	color            string
+	colorName        string
+	itemDefinitionID string
 }
 
-// DayOfWeekGrandPrizes maps JST weekday (0=Sunday .. 6=Saturday) to the legacy grand prize item ($g_prizes[$wday]).
-var DayOfWeekGrandPrizes = [7]GrandPrizeItem{
-	0: {ItemDefinitionID: "item-027", Name: "賢者の悟り"},
-	1: {ItemDefinitionID: "item-035", Name: "ドラゴンの心"},
-	2: {ItemDefinitionID: "item-036", Name: "闇のロザリオ"},
-	3: {ItemDefinitionID: "item-088", Name: "魔銃"},
-	4: {ItemDefinitionID: "item-037", Name: "走鳥の野菜"},
-	5: {ItemDefinitionID: "item-038", Name: "幻獣の実"},
-	6: {ItemDefinitionID: "item-039", Name: "ギャンブルハート"},
+// dayOfWeekGrandPrizeIDs maps JST weekday (0=Sunday .. 6=Saturday) to the legacy grand prize item ($g_prizes[$wday]).
+var dayOfWeekGrandPrizeIDs = [7]string{
+	0: "item-027",
+	1: "item-035",
+	2: "item-036",
+	3: "item-088",
+	4: "item-037",
+	5: "item-038",
+	6: "item-039",
 }
 
-// SpecialGrandPrizeItems contains the legacy special raffle materials (90..100, 142).
-var SpecialGrandPrizeItems = []GrandPrizeItem{
-	{ItemDefinitionID: "item-090", Name: "スライムピアス"},
-	{ItemDefinitionID: "item-091", Name: "飛竜のヒゲ"},
-	{ItemDefinitionID: "item-092", Name: "禁断の書"},
-	{ItemDefinitionID: "item-093", Name: "コウモリの羽"},
-	{ItemDefinitionID: "item-094", Name: "マジックマッシュルーム"},
-	{ItemDefinitionID: "item-095", Name: "透明マント"},
-	{ItemDefinitionID: "item-096", Name: "獣の血"},
-	{ItemDefinitionID: "item-097", Name: "死者の骨"},
-	{ItemDefinitionID: "item-098", Name: "謎の液体"},
-	{ItemDefinitionID: "item-099", Name: "ヒーローソード"},
-	{ItemDefinitionID: "item-100", Name: "ヒーローソード2"},
-	{ItemDefinitionID: "item-142", Name: "蝶の翅"},
+// specialGrandPrizeIDs contains the legacy special raffle materials (90..100, 142).
+var specialGrandPrizeIDs = []string{
+	"item-090",
+	"item-091",
+	"item-092",
+	"item-093",
+	"item-094",
+	"item-095",
+	"item-096",
+	"item-097",
+	"item-098",
+	"item-099",
+	"item-100",
+	"item-142",
 }
 
-// EvaluateRaffleRoll deterministically returns the prize for a roll based on legacy lib/lot.cgi rules.
-func EvaluateRaffleRoll(raffleType RaffleType, roll int, wday int, specialSubRoll ...int) RafflePrize {
+var specialRaffleSlots = []raffleSlot{
+	{upperBound: 3, tier: PrizeTierGrand, color: "gold", colorName: "ゴールド"},
+	{upperBound: 15, tier: PrizeTier1st, color: "silver", colorName: "シルバー", itemDefinitionID: "item-060"},
+	{upperBound: 30, tier: PrizeTier2nd, color: "red", colorName: "レッド", itemDefinitionID: "item-061"},
+	{upperBound: 40, tier: PrizeTier3rd, color: "blue", colorName: "ブルー", itemDefinitionID: "item-062"},
+	{upperBound: 50, tier: PrizeTier4th, color: "green", colorName: "グリーン", itemDefinitionID: "item-063"},
+	{upperBound: 60, tier: PrizeTier5th, color: "yellow", colorName: "イエロー", itemDefinitionID: "item-064"},
+	{upperBound: 70, tier: PrizeTier6th, color: "purple", colorName: "パープル", itemDefinitionID: "item-065"},
+}
+
+var standardRaffleSlots = []raffleSlot{
+	{upperBound: 1, tier: PrizeTierGrand, color: "#FFCC33", colorName: "金"},
+	{upperBound: 4, tier: PrizeTier1st, color: "#FF3333", colorName: "赤", itemDefinitionID: "item-030"},
+	{upperBound: 8, tier: PrizeTier2nd, color: "#CC66FF", colorName: "紫", itemDefinitionID: "item-033"},
+	{upperBound: 14, tier: PrizeTier3rd, color: "#FFFF00", colorName: "黄", itemDefinitionID: "item-023"},
+	{upperBound: 20, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-016"},
+	{upperBound: 25, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-017"},
+	{upperBound: 30, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-018"},
+	{upperBound: 35, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-019"},
+	{upperBound: 40, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-020"},
+	{upperBound: 45, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-021"},
+	{upperBound: 55, tier: PrizeTier5th, color: "#6666FF", colorName: "青", itemDefinitionID: "item-012"},
+	{upperBound: 75, tier: PrizeTier6th, color: "#33FF33", colorName: "緑", itemDefinitionID: "item-125"},
+}
+
+func raffleMode(tickets int) (RaffleType, int, int64) {
+	if tickets >= SpecialRaffleCost {
+		return RaffleSpecial, SpecialRaffleCost, 100
+	}
+	return RaffleStandard, StandardRaffleCost, 1000
+}
+
+func normalizeWeekday(wday int) int {
+	normalized := wday % 7
+	if normalized < 0 {
+		normalized += 7
+	}
+	return normalized
+}
+
+func resolveRaffleItemName(provider ItemDefinitionProvider, itemID string) string {
+	if itemID == "" {
+		return ""
+	}
+	if provider == nil {
+		if catalog, err := coreitem.DefaultCatalog(); err == nil {
+			provider = catalog
+		}
+	}
+	if provider != nil {
+		if def, err := provider.FindByID(itemID); err == nil && def.Name != "" {
+			return def.Name
+		}
+	}
+	return itemID
+}
+
+// evaluateRaffleRoll deterministically returns the prize for a roll based on legacy lib/lot.cgi rules.
+func evaluateRaffleRoll(provider ItemDefinitionProvider, raffleType RaffleType, roll int, wday int, specialSubRoll ...int) RafflePrize {
 	if raffleType == RaffleSpecial {
-		switch {
-		case roll < 3:
-			idx := 0
-			if len(specialSubRoll) > 0 && specialSubRoll[0] >= 0 {
-				idx = specialSubRoll[0] % len(SpecialGrandPrizeItems)
-			}
-			item := SpecialGrandPrizeItems[idx]
-			return RafflePrize{
-				Tier:             PrizeTierGrand,
-				Name:             item.Name,
-				Color:            "gold",
-				ColorName:        "ゴールド",
-				ItemDefinitionID: item.ItemDefinitionID,
-			}
-		case roll < 15:
-			return RafflePrize{
-				Tier:             PrizeTier1st,
-				Name:             "シルバーオーブ",
-				Color:            "silver",
-				ColorName:        "シルバー",
-				ItemDefinitionID: "item-060",
-			}
-		case roll < 30:
-			return RafflePrize{
-				Tier:             PrizeTier2nd,
-				Name:             "レッドオーブ",
-				Color:            "red",
-				ColorName:        "レッド",
-				ItemDefinitionID: "item-061",
-			}
-		case roll < 40:
-			return RafflePrize{
-				Tier:             PrizeTier3rd,
-				Name:             "ブルーオーブ",
-				Color:            "blue",
-				ColorName:        "ブルー",
-				ItemDefinitionID: "item-062",
-			}
-		case roll < 50:
-			return RafflePrize{
-				Tier:             PrizeTier4th,
-				Name:             "グリーンオーブ",
-				Color:            "green",
-				ColorName:        "グリーン",
-				ItemDefinitionID: "item-063",
-			}
-		case roll < 60:
-			return RafflePrize{
-				Tier:             PrizeTier5th,
-				Name:             "イエローオーブ",
-				Color:            "yellow",
-				ColorName:        "イエロー",
-				ItemDefinitionID: "item-064",
-			}
-		case roll < 70:
-			return RafflePrize{
-				Tier:             PrizeTier6th,
-				Name:             "パープルオーブ",
-				Color:            "purple",
-				ColorName:        "パープル",
-				ItemDefinitionID: "item-065",
-			}
-		default:
-			return RafflePrize{
-				Tier:      PrizeTierMiss,
-				Name:      "なし",
-				Color:     "white",
-				ColorName: "ホワイト",
+		for _, slot := range specialRaffleSlots {
+			if roll < slot.upperBound {
+				itemID := slot.itemDefinitionID
+				if slot.tier == PrizeTierGrand {
+					idx := 0
+					if len(specialSubRoll) > 0 && specialSubRoll[0] >= 0 {
+						idx = specialSubRoll[0] % len(specialGrandPrizeIDs)
+					}
+					itemID = specialGrandPrizeIDs[idx]
+				}
+				return RafflePrize{
+					Tier:             slot.tier,
+					Name:             resolveRaffleItemName(provider, itemID),
+					Color:            slot.color,
+					ColorName:        slot.colorName,
+					ItemDefinitionID: itemID,
+				}
 			}
 		}
-	}
-
-	// Standard Raffle (out of 1000)
-	normalizedWday := wday % 7
-	if normalizedWday < 0 {
-		normalizedWday += 7
-	}
-	gPrize := DayOfWeekGrandPrizes[normalizedWday]
-
-	switch {
-	case roll < 1:
-		return RafflePrize{
-			Tier:             PrizeTierGrand,
-			Name:             gPrize.Name,
-			Color:            "#FFCC33",
-			ColorName:        "金",
-			ItemDefinitionID: gPrize.ItemDefinitionID,
-		}
-	case roll < 4:
-		return RafflePrize{
-			Tier:             PrizeTier1st,
-			Name:             "精霊の守り",
-			Color:            "#FF3333",
-			ColorName:        "赤",
-			ItemDefinitionID: "item-030",
-		}
-	case roll < 8:
-		return RafflePrize{
-			Tier:             PrizeTier2nd,
-			Name:             "スライムの心",
-			Color:            "#CC66FF",
-			ColorName:        "紫",
-			ItemDefinitionID: "item-033",
-		}
-	case roll < 14:
-		return RafflePrize{
-			Tier:             PrizeTier3rd,
-			Name:             "小さなメダル",
-			Color:            "#FFFF00",
-			ColorName:        "黄",
-			ItemDefinitionID: "item-023",
-		}
-	case roll < 20:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "命の木の実",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-016",
-		}
-	case roll < 25:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "不思議な木の実",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-017",
-		}
-	case roll < 30:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "力の種",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-018",
-		}
-	case roll < 35:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "守りの種",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-019",
-		}
-	case roll < 40:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "素早さの種",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-020",
-		}
-	case roll < 45:
-		return RafflePrize{
-			Tier:             PrizeTier4th,
-			Name:             "スキルの種",
-			Color:            "#FF33FF",
-			ColorName:        "桃",
-			ItemDefinitionID: "item-021",
-		}
-	case roll < 55:
-		return RafflePrize{
-			Tier:             PrizeTier5th,
-			Name:             "祈りの指輪",
-			Color:            "#6666FF",
-			ColorName:        "青",
-			ItemDefinitionID: "item-012",
-		}
-	case roll < 75:
-		return RafflePrize{
-			Tier:             PrizeTier6th,
-			Name:             "福袋",
-			Color:            "#33FF33",
-			ColorName:        "緑",
-			ItemDefinitionID: "item-125",
-		}
-	default:
 		return RafflePrize{
 			Tier:      PrizeTierMiss,
 			Name:      "なし",
-			Color:     "#FFFFFF",
-			ColorName: "白",
+			Color:     "white",
+			ColorName: "ホワイト",
 		}
 	}
+
+	grandPrizeID := dayOfWeekGrandPrizeIDs[normalizeWeekday(wday)]
+	for _, slot := range standardRaffleSlots {
+		if roll < slot.upperBound {
+			itemID := slot.itemDefinitionID
+			if slot.tier == PrizeTierGrand {
+				itemID = grandPrizeID
+			}
+			return RafflePrize{
+				Tier:             slot.tier,
+				Name:             resolveRaffleItemName(provider, itemID),
+				Color:            slot.color,
+				ColorName:        slot.colorName,
+				ItemDefinitionID: itemID,
+			}
+		}
+	}
+	return RafflePrize{
+		Tier:      PrizeTierMiss,
+		Name:      "なし",
+		Color:     "#FFFFFF",
+		ColorName: "白",
+	}
+}
+
+// rafflePrizeTiers builds the public prize table mirroring lib/lot.cgi shouhin.
+func rafflePrizeTiers(provider ItemDefinitionProvider, raffleType RaffleType, wday int) []RafflePrizeTier {
+	if raffleType == RaffleSpecial {
+		return []RafflePrizeTier{
+			{
+				Tier:  PrizeTier1st,
+				Color: "gold",
+				Group: RafflePrizeGroupOrbs,
+			},
+		}
+	}
+
+	grandPrizeID := dayOfWeekGrandPrizeIDs[normalizeWeekday(wday)]
+	tiers := make([]RafflePrizeTier, 0, 7)
+	addedSeeds := false
+	for _, slot := range standardRaffleSlots {
+		if slot.tier == PrizeTier4th {
+			if addedSeeds {
+				continue
+			}
+			addedSeeds = true
+			tiers = append(tiers, RafflePrizeTier{
+				Tier:      slot.tier,
+				Color:     slot.color,
+				ColorName: slot.colorName,
+				Group:     RafflePrizeGroupSeeds,
+			})
+			continue
+		}
+		itemID := slot.itemDefinitionID
+		if slot.tier == PrizeTierGrand {
+			itemID = grandPrizeID
+		}
+		tiers = append(tiers, RafflePrizeTier{
+			Tier:             slot.tier,
+			Color:            slot.color,
+			ColorName:        slot.colorName,
+			ItemDefinitionID: itemID,
+			Name:             resolveRaffleItemName(provider, itemID),
+		})
+	}
+	return tiers
 }

@@ -155,11 +155,22 @@ func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) erro
 	return fn(ctx)
 }
 
-func (s *Service) GetRaffleTickets(ctx context.Context, characterID string) (int, error) {
+func (s *Service) GetRaffleStatus(ctx context.Context, characterID string) (RaffleStatus, error) {
 	if characterID == "" {
-		return 0, corecharacter.ErrNotFound
+		return RaffleStatus{}, corecharacter.ErrNotFound
 	}
-	return s.repo.GetRaffleTickets(ctx, characterID)
+	tickets, err := s.repo.GetRaffleTickets(ctx, characterID)
+	if err != nil {
+		return RaffleStatus{}, err
+	}
+	raffleType, cost, _ := raffleMode(tickets)
+	wday := int(s.now().In(timer.JST).Weekday())
+	return RaffleStatus{
+		Tickets:    tickets,
+		RaffleType: raffleType,
+		Cost:       cost,
+		Prizes:     rafflePrizeTiers(s.itemDefProvider, raffleType, wday),
+	}, nil
 }
 
 func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleResult, int, corecharacter.Character, error) {
@@ -197,15 +208,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		}
 
 		var maxRoll int64
-		if tickets >= SpecialRaffleCost {
-			raffleType = RaffleSpecial
-			cost = SpecialRaffleCost
-			maxRoll = 100
-		} else {
-			raffleType = RaffleStandard
-			cost = StandardRaffleCost
-			maxRoll = 1000
-		}
+		raffleType, cost, maxRoll = raffleMode(tickets)
 
 		// 3. Roll raffle prize
 		rollBig, err := rand.Int(rand.Reader, big.NewInt(maxRoll))
@@ -214,7 +217,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		}
 		roll = int(rollBig.Int64())
 
-		subRollBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(SpecialGrandPrizeItems))))
+		subRollBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(specialGrandPrizeIDs))))
 		if err != nil {
 			return fmt.Errorf("failed rolling special prize: %w", err)
 		}
@@ -223,7 +226,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		now := s.now()
 		wday := int(now.In(timer.JST).Weekday())
 
-		prize = EvaluateRaffleRoll(raffleType, roll, wday, subRoll)
+		prize = evaluateRaffleRoll(s.itemDefProvider, raffleType, roll, wday, subRoll)
 
 		// 4. Lock Inventory (Rank 3) if prize grants an item
 		var inv coreinventory.Inventory
