@@ -19,9 +19,7 @@ For each direct dependency, record:
 
 ## Scheduled updates
 
-[`.github/dependabot.yml`](../../.github/dependabot.yml) schedules update PRs for Go modules, standalone analysis tools, browser client packages, GitHub Actions, and Docker base images. Update PRs use normal CI and manual review without automatic merges.
-
-When reviewing an update PR, keep the Go version aligned across `go.mod`, `tools/go.mod`, `Dockerfile`, and `Dockerfile.dev`, and review and refresh `THIRD_PARTY_LICENSES.md` when Go module, tool or browser client package versions change (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)).
+[`.github/dependabot.yml`](../../.github/dependabot.yml) schedules dependency and toolchain update PRs; updates use normal CI and manual review without automatic merges. When reviewing an update PR, keep Go and Node.js toolchain versions aligned across manifests, Dockerfiles, and CI, and refresh [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) for updated dependencies (enforced by [`dependency_sync_lint_test.go`](../../internal/architecture/dependency_sync_lint_test.go)).
 
 ## Project license
 

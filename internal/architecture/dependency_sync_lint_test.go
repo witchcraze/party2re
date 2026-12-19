@@ -14,6 +14,9 @@ import (
 var (
 	goDirectivePattern   = regexp.MustCompile(`(?m)^go\s+(\S+)\s*$`)
 	dockerGolangPattern  = regexp.MustCompile(`(?m)^FROM\s+(?:--\S+\s+)*golang:([^\s@-]+)(?:-[^\s@]+)?(?:@\S+)?(?:\s|$)`)
+	dockerNodePattern    = regexp.MustCompile(`(?m)^FROM\s+(?:--\S+\s+)*node:(\d+)(?:[.\-@][^\s]*)?(?:\s|$)`)
+	ciNodeVersionLine    = regexp.MustCompile(`(?m)^\s*node-version:\s*(.+?)\s*$`)
+	majorVersionPattern  = regexp.MustCompile(`^(\d+)(?:[.\-].*)?$`)
 	singleRequirePattern = regexp.MustCompile(`^require\s+(\S+)\s+(\S+)`)
 	blockRequirePattern  = regexp.MustCompile(`^(\S+)\s+(v\S+)`)
 )
@@ -45,6 +48,41 @@ func parseDockerfileGolangVersion(data []byte) (string, error) {
 		return "", fmt.Errorf("missing FROM golang:<version> instruction")
 	}
 	return string(m[1]), nil
+}
+
+func parseDockerfileNodeMajorVersion(data []byte) (string, error) {
+	matches := dockerNodePattern.FindAllSubmatch(data, -1)
+	if len(matches) == 0 {
+		return "", fmt.Errorf("missing FROM node:<major> instruction")
+	}
+	major := string(matches[0][1])
+	for _, m := range matches[1:] {
+		if got := string(m[1]); got != major {
+			return "", fmt.Errorf("inconsistent FROM node major versions: %s vs %s", major, got)
+		}
+	}
+	return major, nil
+}
+
+func parseCINodeMajorVersions(data []byte) ([]string, error) {
+	matches := ciNodeVersionLine.FindAllSubmatch(data, -1)
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("missing node-version setting")
+	}
+	var majors []string
+	for _, m := range matches {
+		raw, _, _ := strings.Cut(string(m[1]), "#")
+		val := strings.TrimSpace(raw)
+		if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+			val = strings.TrimSpace(val[1 : len(val)-1])
+		}
+		vm := majorVersionPattern.FindStringSubmatch(val)
+		if vm == nil {
+			return nil, fmt.Errorf("unsupported node-version %q (expected numeric major version)", val)
+		}
+		majors = append(majors, vm[1])
+	}
+	return majors, nil
 }
 
 func parseGoModRequirements(data []byte) []goModRequirement {
@@ -147,6 +185,41 @@ func checkToolchainAlignment(root string) []string {
 		if got := versions[tgt.path]; got != baseline {
 			problems = append(problems, fmt.Sprintf("Go version mismatch: go.mod has %s, %s has %s (keep go.mod, tools/go.mod, Dockerfile, and Dockerfile.dev aligned)",
 				baseline, tgt.path, got))
+		}
+	}
+	return problems
+}
+
+func checkNodeToolchainAlignment(root string) []string {
+	var problems []string
+	dockerData, err := os.ReadFile(filepath.Join(root, "Dockerfile"))
+	if err != nil {
+		problems = append(problems, fmt.Sprintf("read Dockerfile: %v", err))
+	}
+	ciData, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "ci.yml"))
+	if err != nil {
+		problems = append(problems, fmt.Sprintf("read .github/workflows/ci.yml: %v", err))
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+
+	dockerMajor, err := parseDockerfileNodeMajorVersion(dockerData)
+	if err != nil {
+		problems = append(problems, fmt.Sprintf("Dockerfile: %v", err))
+	}
+	ciMajors, err := parseCINodeMajorVersions(ciData)
+	if err != nil {
+		problems = append(problems, fmt.Sprintf(".github/workflows/ci.yml: %v", err))
+	}
+	if len(problems) > 0 {
+		return problems
+	}
+
+	for _, ciMajor := range ciMajors {
+		if ciMajor != dockerMajor {
+			problems = append(problems, fmt.Sprintf("Node.js major version mismatch: Dockerfile has %s, .github/workflows/ci.yml has %s (keep Dockerfile and .github/workflows/ci.yml aligned)",
+				dockerMajor, ciMajor))
 		}
 	}
 	return problems
@@ -378,6 +451,7 @@ func checkDependabotConfig(root string) []string {
 	required := []targetKey{
 		{ecosystem: "gomod", directory: "/"},
 		{ecosystem: "gomod", directory: "/tools"},
+		{ecosystem: "npm", directory: "/web"},
 		{ecosystem: "github-actions", directory: "/"},
 		{ecosystem: "docker", directory: "/"},
 	}
@@ -420,6 +494,49 @@ func TestGoToolchainVersionAlignment_SelfTest(t *testing.T) {
 	probs := checkToolchainAlignment(root)
 	if len(probs) != 1 || !strings.Contains(probs[0], "Dockerfile.dev") {
 		t.Fatalf("mismatched Dockerfile.dev = %v, want mismatch for Dockerfile.dev", probs)
+	}
+}
+
+func TestNodeToolchainVersionAlignment(t *testing.T) {
+	for _, problem := range checkNodeToolchainAlignment("../..") {
+		t.Error(problem)
+	}
+}
+
+func TestNodeToolchainVersionAlignment_SelfTest(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("Dockerfile", "FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS web\n")
+	write(".github/workflows/ci.yml", "jobs:\n  web:\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 26\n")
+
+	if probs := checkNodeToolchainAlignment(root); len(probs) != 0 {
+		t.Fatalf("aligned fixtures reported problems: %v", probs)
+	}
+
+	write(".github/workflows/ci.yml", "jobs:\n  web:\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version: \"26.x\" # aligned major\n")
+	if probs := checkNodeToolchainAlignment(root); len(probs) != 0 {
+		t.Fatalf("aligned quoted major fixture reported problems: %v", probs)
+	}
+
+	write(".github/workflows/ci.yml", "jobs:\n  web:\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 24\n")
+	probs := checkNodeToolchainAlignment(root)
+	if len(probs) != 1 || !strings.Contains(probs[0], ".github/workflows/ci.yml") {
+		t.Fatalf("mismatched ci.yml = %v, want mismatch for .github/workflows/ci.yml", probs)
+	}
+
+	write(".github/workflows/ci.yml", "jobs:\n  web:\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version: lts/*\n")
+	probs = checkNodeToolchainAlignment(root)
+	if len(probs) != 1 || !strings.Contains(probs[0], "unsupported node-version") {
+		t.Fatalf("non-numeric node-version = %v, want unsupported node-version", probs)
 	}
 }
 
@@ -525,6 +642,9 @@ func TestDependabotConfigValid_SelfTest(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "tools"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(root, "web"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	write(".github/dependabot.yml", `version: 2
 updates:
   - package-ecosystem: "gomod"
@@ -540,6 +660,13 @@ updates:
       interval: "weekly"
     groups:
       go-tools:
+        patterns: ["*"]
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+    groups:
+      web:
         patterns: ["*"]
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -576,6 +703,10 @@ updates:
   groups:
     go-tools:
       patterns: ["*"]
+- package-ecosystem: "npm"
+  directory: "/web"
+  schedule:
+    interval: "weekly"
 - package-ecosystem: "github-actions"
   directory: "/"
   schedule:
@@ -602,6 +733,10 @@ updates:
     groups:
       go-tools:
         patterns: ["*"]
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -613,6 +748,35 @@ updates:
 `)
 	if probs := checkDependabotConfig(root); len(probs) != 1 || !strings.Contains(probs[0], "missing update group configuration") {
 		t.Fatalf("ungrouped gomod fixture = %v, want missing update group configuration", probs)
+	}
+
+	write(".github/dependabot.yml", `version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-modules:
+        patterns: ["*"]
+  - package-ecosystem: "gomod"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-tools:
+        patterns: ["*"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+`)
+	if probs := checkDependabotConfig(root); len(probs) != 1 || !strings.Contains(probs[0], "missing required entry (npm, /web)") {
+		t.Fatalf("missing npm fixture = %v, want missing required entry (npm, /web)", probs)
 	}
 
 	write(".github/dependabot.yml", "version: 2\nupdates:\n  - package-ecosystem: \"gomod\"\n    directory: \"/missing\"\n")
