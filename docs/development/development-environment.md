@@ -14,7 +14,7 @@ See [`testing.md`](testing.md) for verification stages and
 ## Required software
 
 Install these with your distribution's standard packages or the linked official
-guides. Versions are not listed here; the Go version is defined by
+guides. Only minimum versions the project relies on are listed; the Go version is defined by
 [`go.mod`](../../go.mod).
 
 - [Go](https://go.dev/doc/install)
