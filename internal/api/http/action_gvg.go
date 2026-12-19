@@ -237,11 +237,11 @@ func gvgEntryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, gvg.ErrAlreadyInRoom):
 		return http.StatusConflict, ErrorDetail{Code: "GVG_ACTOR_BUSY", Message: "Character is already in a room or another activity."}
 	case errors.Is(err, gvg.ErrGuildMemberLimitExceeded):
-		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: gvg.ErrGuildMemberLimitExceeded.Error()}
+		return http.StatusConflict, ErrorDetail{Code: "GVG_GUILD_LIMIT", Message: "同じギルドメンバー５人以上は参加することができません"}
 	case errors.Is(err, gvg.ErrActorNotInGuild):
 		return unprocessable("GVG_NOT_IN_GUILD", "ギルドに参加していません")
 	case errors.Is(err, gvg.ErrFriendlyGuildCannotBattle):
-		return unprocessable("GVG_FRIENDLY_GUILD", gvg.ErrFriendlyGuildCannotBattle.Error())
+		return unprocessable("GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません")
 	case errors.Is(err, gvg.ErrCharacterUnconscious):
 		return unprocessable("GVG_UNCONSCIOUS", "HPを回復してください")
 	case errors.Is(err, gvg.ErrCharacterExhausted):
