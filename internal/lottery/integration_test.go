@@ -15,6 +15,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/lottery"
 )
@@ -699,6 +700,125 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 			t.Fatalf("collection entries for depot = %d (err=%v); want 0", len(colEntries), err)
 		}
 	})
+}
+
+type conflictOnSettleLotteryRepo struct {
+	*database.LotteryRepository
+	db *sql.DB
+}
+
+func (r *conflictOnSettleLotteryRepo) SettleTakarakujiRound(ctx context.Context, roundID int, drawnAt time.Time, winningTickets []lottery.TakarakujiTicket) error {
+	// Flip is_drawn inside the ambient tx right before delegating so the real
+	// SettleTakarakujiRound SQL guard observes an already-drawn row (RowsAffected() == 0).
+	if _, err := database.ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		UPDATE takarakuji_rounds SET is_drawn = TRUE, drawn_at = ? WHERE round_id = ?
+	`, drawnAt.Add(-time.Minute), roundID); err != nil {
+		return err
+	}
+	return r.LotteryRepository.SettleTakarakujiRound(ctx, roundID, drawnAt, winningTickets)
+}
+
+func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testing.T) {
+	db := takarakujiIsolatedDB(t)
+	ctx := context.Background()
+
+	baseRepo, err := database.NewLotteryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depotRepo, err := database.NewDepotRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	homeRepo, err := database.NewHomeRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	homeSvc, err := home.NewService(homeRepo, charRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	itemCatalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	txProvider := database.NewTransactionProvider(db)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	round, err := baseRepo.CreateTakarakujiRound(ctx, lottery.TakarakujiRound{
+		DrawDate:     now.Add(-time.Hour),
+		IsDrawn:      false,
+		Prize1ItemID: "item-129",
+		Prize1Amount: 1,
+		Prize2ItemID: "weapon-40",
+		Prize2Amount: 1,
+		Prize3ItemID: "item-126",
+		Prize3Amount: 1,
+		CreatedAt:    now.Add(-2 * time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Fill all 20 slots with real characters so DrawTakarakuji delivers prizes and notices before settling.
+	for i := range lottery.TakarakujiMaxTickets {
+		c, err := database.CreateTestCharacterWithFunds(ctx, db, fmt.Sprintf("TakarakujiConflictBuyer_%d", i), lottery.TakarakujiCostGold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := baseRepo.PurchaseTakarakujiTicket(ctx, round.RoundID, c.ID, lottery.TakarakujiCostGold); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	svc, err := lottery.NewService(
+		&conflictOnSettleLotteryRepo{LotteryRepository: baseRepo, db: db},
+		lottery.WithCharacterRepository(charRepo),
+		lottery.WithDepotRepository(depotRepo),
+		lottery.WithDeliveryNotifier(homeSvc),
+		lottery.WithItemDefinitionProvider(itemCatalog),
+		lottery.WithTransactionProvider(txProvider),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.DrawTakarakuji(ctx, now); !errors.Is(err, lottery.ErrAlreadyDrawn) {
+		t.Fatalf("DrawTakarakuji err = %v, want ErrAlreadyDrawn", err)
+	}
+
+	// Entire transaction must have rolled back: round still undrawn, no next round,
+	// no winning tickets, no depot prizes, and no delivery notices persisted.
+	var isDrawn bool
+	var drawnAt sql.NullTime
+	if err := db.QueryRowContext(ctx, "SELECT is_drawn, drawn_at FROM takarakuji_rounds WHERE round_id = ?", round.RoundID).Scan(&isDrawn, &drawnAt); err != nil {
+		t.Fatal(err)
+	}
+	if isDrawn || drawnAt.Valid {
+		t.Fatalf("round state after rollback = (is_drawn=%v, drawn_at=%+v), want (false, NULL)", isDrawn, drawnAt)
+	}
+
+	for _, check := range []struct {
+		query string
+		want  int
+	}{
+		{"SELECT COUNT(*) FROM takarakuji_rounds", 1},
+		{"SELECT COUNT(*) FROM takarakuji_tickets WHERE won_rank > 0 OR won_item_id IS NOT NULL", 0},
+		{"SELECT COALESCE(SUM(quantity), 0) FROM depot_items", 0},
+		{"SELECT COUNT(*) FROM character_delivery_notices", 0},
+	} {
+		var got int
+		if err := db.QueryRowContext(ctx, check.query).Scan(&got); err != nil {
+			t.Fatalf("%s failed: %v", check.query, err)
+		}
+		if got != check.want {
+			t.Fatalf("%s = %d, want %d", check.query, got, check.want)
+		}
+	}
 }
 
 type zeroRollReader struct {

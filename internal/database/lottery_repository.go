@@ -353,13 +353,20 @@ func (r *LotteryRepository) SettleTakarakujiRound(ctx context.Context, roundID i
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
 
-		_, err := executor.ExecContext(txCtx, `
+		res, err := executor.ExecContext(txCtx, `
 			UPDATE takarakuji_rounds
 			SET is_drawn = TRUE, drawn_at = ?
-			WHERE round_id = ?
+			WHERE round_id = ? AND is_drawn = FALSE
 		`, drawnAt, roundID)
 		if err != nil {
 			return err
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return lottery.ErrAlreadyDrawn
 		}
 
 		for _, t := range winningTickets {

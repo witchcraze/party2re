@@ -1335,6 +1335,59 @@ func TestDrawTakarakuji_PropagatesDeliveryNoticeErrorAndRollsBack(t *testing.T) 
 	}
 }
 
+func TestDrawTakarakuji_PropagatesSettlementConflictAndRollsBack(t *testing.T) {
+	origReader := rand.Reader
+	rand.Reader = bytes.NewReader(make([]byte, 1024))
+	defer func() { rand.Reader = origReader }()
+
+	jst := time.FixedZone("JST", 9*60*60)
+	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
+	createCalled := false
+	repo := &mockLotteryRepo{
+		getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
+			return lottery.TakarakujiRound{
+				RoundID:      1,
+				DrawDate:     drawTime,
+				Prize1ItemID: "item-129",
+				Prize1Amount: 1,
+			}, nil
+		},
+		listRoundTakarakujiTicketsFn: func(context.Context, int) ([]lottery.TakarakujiTicket, error) {
+			return []lottery.TakarakujiTicket{{ID: "t-1", RoundID: 1, CharacterID: "char-1"}}, nil
+		},
+		settleTakarakujiRoundFn: func(context.Context, int, time.Time, []lottery.TakarakujiTicket) error {
+			return lottery.ErrAlreadyDrawn
+		},
+		createTakarakujiRoundFn: func(context.Context, lottery.TakarakujiRound) (lottery.TakarakujiRound, error) {
+			createCalled = true
+			return lottery.TakarakujiRound{RoundID: 2}, nil
+		},
+	}
+	depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
+	txProv := &mockTxProvider{}
+	itemDefs := &mockItemDefProvider{names: map[string]string{"item-129": "神の錬金レシピ"}}
+
+	svc, err := lottery.NewService(repo,
+		lottery.WithDepotRepository(depotRepo),
+		lottery.WithItemDefinitionProvider(itemDefs),
+		lottery.WithTransactionProvider(txProv),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = svc.DrawTakarakuji(context.Background(), drawTime)
+	if !errors.Is(err, lottery.ErrAlreadyDrawn) {
+		t.Fatalf("expected ErrAlreadyDrawn, got %v", err)
+	}
+	if !txProv.rolledBack || txProv.committed {
+		t.Fatalf("expected transaction rollback on settlement conflict: rolledBack=%v committed=%v", txProv.rolledBack, txProv.committed)
+	}
+	if createCalled {
+		t.Fatal("CreateTakarakujiRound must not be called after settlement conflict")
+	}
+}
+
 func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	origReader := rand.Reader
 	rand.Reader = bytes.NewReader(make([]byte, 1024))
