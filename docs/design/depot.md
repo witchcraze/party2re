@@ -17,10 +17,7 @@ callers that call `get_depot_c`, read a stored `is_full` flag or call
 `get_you_gem_box_c` (`1482–1493`) beforehand ever reject. In Go, "full" means the
 slot count at that moment is at or above the calculated capacity (`Depot.IsFull`).
 The legacy `is_full` flag can be out of date; Go does not copy that.
-Decided in [#1139](https://github.com/witchcraze/party2re/issues/1139)
-on 2026-11-08 under the project owner's standing direction to reproduce what
-original players experienced. Apart from the current-count and stack notes here,
-no caller below departs from legacy behavior.
+See the [capacity decision](https://github.com/witchcraze/party2re/issues/1139).
 
 | Caller | Legacy check | Rule |
 |---|---|---|
@@ -46,10 +43,8 @@ blocked until the slot count drops below it. The gem-send limit keeps the
 sender-based quirk because players lived with it. A box can therefore exceed its
 own capacity, and a low-level sender can be rejected by a box that still has room.
 
-Each delivery commits atomically with what was paid for it: currency, points,
-materials, listing state, plot or synthesis state. A storage failure rolls all of
-it back. Because capacity never rejects, there is no partial delivery. Plantation
-draws once and clears the plot, so a retry cannot reroll the harvest.
+Depot records held gold or items and any Home notices in the same transaction as the payment or reward.
+Plantation draws once and clears the plot, so a retry cannot reroll the harvest.
 
 Callers that pin a different representation keep their own owner:
 [registration referral](player-and-character.md#210-registration-referral-delivery)

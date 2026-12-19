@@ -58,12 +58,11 @@ func wireApp(
 	soc.placeLog = placelog.New(valkeyClient, cfg.PlaceLog)
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
-	referrals := referralDeliveryAdapter{depots: econ.depotRepo, home: soc.home, items: core.itemCatalog}
 	adventureRecords, err := database.NewAdventureRepository(db)
 	if err != nil {
 		return nil, err
 	}
-	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, referrals.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
+	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
 		return nil, err
 	}
 	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
@@ -76,7 +75,7 @@ func wireApp(
 		return nil, err
 	}
 
-	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{econ.depotRepo, soc.home, core.itemCatalog})
+	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	if err := registerWorkers(soc, cmbt, misc); err != nil {
 		return nil, err

@@ -36,7 +36,7 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.econ.initStore(f.core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{f.econ.depotRepo, soc.home, f.core.itemCatalog})
+	f.econ.initStore(f.core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
 	if err := f.sender.AddMoney(corecharacter.MaxMoney); err != nil {
 		t.Fatal(err)
 	}
@@ -205,17 +205,17 @@ func TestStoreDeliveryRollbackAndRetry_Integration(t *testing.T) {
 		t.Run(stage, func(t *testing.T) {
 			barter := stage == "first barter notice" || stage == "second barter notice"
 			f := newStoreDeliveryFixture(t, barter)
-			good := storeDelivery{f.econ.depotRepo, f.soc.home, f.core.itemCatalog}
+			good := storeDelivery{f.soc.delivery}
 			bad := good
 			switch stage {
 			case "remittance":
-				bad.remittances = failStoreRemittance{good.remittances}
+				bad.Remittances = failStoreRemittance{good.Remittances}
 			case "money flag":
-				bad.notifier = failAfterNotice{good.notifier}
+				bad.Notifier = failAfterNotice{good.Notifier}
 			case "first barter notice":
-				bad.notifier = &failStoreItemNotice{DeliveryNotifier: good.notifier, failAt: 1}
+				bad.Notifier = &failStoreItemNotice{DeliveryNotifier: good.Notifier, failAt: 1}
 			case "second barter notice":
-				bad.notifier = &failStoreItemNotice{DeliveryNotifier: good.notifier, failAt: 2}
+				bad.Notifier = &failStoreItemNotice{DeliveryNotifier: good.Notifier, failAt: 2}
 			}
 			f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, bad)
 			before := f.snapshot(t)

@@ -271,7 +271,7 @@ func TestContestPrizeRollbackAndRetryIntegration(t *testing.T) {
 	ctx := context.Background()
 	notice := &failingContestNotice{Service: f.soc.home, fail: true}
 	svc, err := contest.NewService(f.core.charRepo, f.repo, contest.WithTransactionProvider(f.core.txProvider),
-		contest.WithPrizeDelivery(contestPrizeDelivery{f.econ.depotRepo, f.econ.depotRepo, notice, f.core.itemCatalog}))
+		contest.WithPrizeDelivery(depot.Delivery{Depots: f.econ.depotRepo, Remittances: f.econ.depotRepo, Notifier: notice, Items: f.core.itemCatalog}))
 	if err != nil {
 		t.Fatal(err)
 	}

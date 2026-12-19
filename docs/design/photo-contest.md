@@ -7,7 +7,7 @@
 
 ## Prizes
 
-Gold awards are [held](depot.md#6-held-gold) for Depot collection, and medal awards are `item-023` Depot [deliveries](depot.md#delivery-capacity-by-caller) (tier amounts live in `internal/contest/prize.go`).
+See Depot for [held gold](depot.md#6-held-gold) and [medal delivery](depot.md#delivery-capacity-by-caller).
 
 - **Legacy finding** (`contest.cgi:18–24, 203–219`): `@prizes` lists `10/6/3` medals for 1st–3rd place (counts not shown to players in `contest.cgi` or `lib/photo.cgi`). However, `__send_prize` appends only `$prizes[$count-1][0] - 1` (`9/5/2`) medals directly to `depot.cgi` (`213–215`) and calls `&send_item($vname, 3, 23, 'フォトコンテスト')` at line `218` outside the lexical `for my $vname` voter loop (`204–207`) without `use strict`. Because `vname` appears nowhere else in `party2/`, package-global `$vname` is unconditionally `undef` (a typo for `$name`, not an active recipient), so the extra item reaches nobody and actual placement payouts are `9/5/2`.
 - **Approved decision** ([#1250](https://github.com/witchcraze/party2re/issues/1250), 2026-10-18): retain the legacy delivery model and actual payouts (`9/5/2` items to placed entrants and `1` item to each champion voter, additive when overlapping—`10` for a self-voting champion), without substituting the `10/6/3` table or replicating the dead `$vname` call.

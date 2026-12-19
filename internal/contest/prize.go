@@ -30,11 +30,11 @@ var (
 // PrizeDelivery persists awards inside the settlement transaction while the
 // recipient's character lock is held.
 type PrizeDelivery interface {
-	// HoldGold holds gold for Depot collection; award names it, e.g. 第1回フォトコンテスト1位.
-	HoldGold(ctx context.Context, characterID string, amount int, award string) error
-	// DeliverMedals adds medal items to the Depot regardless of capacity; the
+	// HoldContestGold holds gold for Depot collection.
+	HoldContestGold(ctx context.Context, characterID string, amount, round, rank int) error
+	// DeliverContestMedals adds medal items to the Depot regardless of capacity; the
 	// notified count of them each get their own delivery notice.
-	DeliverMedals(ctx context.Context, recipient corecharacter.Character, quantity, notified int) error
+	DeliverContestMedals(ctx context.Context, recipient corecharacter.Character, itemID string, quantity, notified int) error
 }
 
 // WithPrizeDelivery persists winner and champion-voter awards; settlement
@@ -100,7 +100,7 @@ func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestE
 		}
 		medals, notified := 0, 0
 		if r, ok := rank[id]; ok {
-			if err := s.prizes.HoldGold(ctx, id, prizes[r-1].Gold, fmt.Sprintf("第%d回フォトコンテスト%d位", round, r)); err != nil {
+			if err := s.prizes.HoldContestGold(ctx, id, prizes[r-1].Gold, round, r); err != nil {
 				return 0, err
 			}
 			medals = prizes[r-1].Medals
@@ -109,7 +109,7 @@ func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestE
 			medals, notified = medals+1, 1
 			votersRewarded++
 		}
-		if err := s.prizes.DeliverMedals(ctx, char, medals, notified); err != nil {
+		if err := s.prizes.DeliverContestMedals(ctx, char, PrizeMedalItemID, medals, notified); err != nil {
 			return 0, err
 		}
 	}

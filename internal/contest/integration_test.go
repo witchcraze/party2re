@@ -1056,9 +1056,9 @@ func TestContestSettlement_IndependentServices_ConcurrencyAndDuplicateActionSafe
 			}
 		}
 		want := []string{
-			fmt.Sprintf("gold|%s|%d|第1回フォトコンテスト1位", chars[0].ID, contest.PrizeFirst.Gold),
-			fmt.Sprintf("gold|%s|%d|第1回フォトコンテスト2位", chars[1].ID, contest.PrizeSecond.Gold),
-			fmt.Sprintf("gold|%s|%d|第1回フォトコンテスト3位", chars[2].ID, contest.PrizeThird.Gold),
+			fmt.Sprintf("gold|%s|%d|1|1", chars[0].ID, contest.PrizeFirst.Gold),
+			fmt.Sprintf("gold|%s|%d|1|2", chars[1].ID, contest.PrizeSecond.Gold),
+			fmt.Sprintf("gold|%s|%d|1|3", chars[2].ID, contest.PrizeThird.Gold),
 		}
 		slices.Sort(want)
 		slices.Sort(gold)
@@ -1480,13 +1480,13 @@ type dbTxPrizeDelivery struct {
 	db *sql.DB
 }
 
-func (d *dbTxPrizeDelivery) HoldGold(ctx context.Context, characterID string, amount int, _ string) error {
+func (d *dbTxPrizeDelivery) HoldContestGold(ctx context.Context, characterID string, amount, _, _ int) error {
 	_, err := database.ExecutorFromContext(ctx, d.db).ExecContext(ctx,
 		"UPDATE characters SET money = money + ? WHERE id = ?", amount, characterID)
 	return err
 }
 
-func (d *dbTxPrizeDelivery) DeliverMedals(ctx context.Context, recipient corecharacter.Character, quantity, _ int) error {
+func (d *dbTxPrizeDelivery) DeliverContestMedals(ctx context.Context, recipient corecharacter.Character, _ string, quantity, _ int) error {
 	_, err := database.ExecutorFromContext(ctx, d.db).ExecContext(ctx,
 		"UPDATE characters SET deposit = deposit + ? WHERE id = ?", quantity, recipient.ID)
 	return err

@@ -50,16 +50,16 @@ func (m *mockCharRepo) Update(ctx context.Context, char corecharacter.Character)
 // mockPrizes records deliveries; failOn makes the delivery to that character fail.
 type mockPrizes struct {
 	mu       sync.Mutex
-	calls    []string // "gold|id|amount|award" or "medals|id|quantity|notified" in call order
+	calls    []string // "gold|id|amount|round|rank" or "medals|id|quantity|notified" in call order
 	failOn   string
 	failWith error
 }
 
-func (m *mockPrizes) HoldGold(_ context.Context, id string, amount int, award string) error {
-	return m.record(id, fmt.Sprintf("gold|%s|%d|%s", id, amount, award))
+func (m *mockPrizes) HoldContestGold(_ context.Context, id string, amount, round, rank int) error {
+	return m.record(id, fmt.Sprintf("gold|%s|%d|%d|%d", id, amount, round, rank))
 }
 
-func (m *mockPrizes) DeliverMedals(_ context.Context, c corecharacter.Character, quantity, notified int) error {
+func (m *mockPrizes) DeliverContestMedals(_ context.Context, c corecharacter.Character, itemID string, quantity, notified int) error {
 	return m.record(c.ID, fmt.Sprintf("medals|%s|%d|%d", c.ID, quantity, notified))
 }
 
@@ -1029,9 +1029,9 @@ func TestSettlementAndPrizeDistribution(t *testing.T) {
 	// Recipients in ID order: gold is held and medals go to the Depot (9/5/2 plus
 	// one noticed medal per champion vote); only the champion voter medal is noticed.
 	want := []string{
-		"gold|char-1|15000|第1回フォトコンテスト1位", "medals|char-1|10|1",
-		"gold|char-2|7000|第1回フォトコンテスト2位", "medals|char-2|6|1",
-		"gold|char-3|3000|第1回フォトコンテスト3位", "medals|char-3|2|0",
+		"gold|char-1|15000|1|1", "medals|char-1|10|1",
+		"gold|char-2|7000|1|2", "medals|char-2|6|1",
+		"gold|char-3|3000|1|3", "medals|char-3|2|0",
 		"medals|voter-1|1|1", "medals|voter-2|1|1", "medals|voter-3|1|1",
 	}
 	if got := prizes.snapshot(); !slices.Equal(got, want) {

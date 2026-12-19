@@ -2,10 +2,10 @@ package gemstore
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -116,8 +116,8 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 		}
 		if s.notifier != nil {
 			// send_gem reuses send_item's Depot wording for the Gem Box (system.cgi:1463–1479).
-			if err := s.notifier.AddDeliveryNotice(txCtx, recipientID, "item_transfer",
-				fmt.Sprintf("預かり所に%sから%sが届いています", senderChar.Name, gem.Name)); err != nil {
+			if err := s.notifier.AddDeliveryNotice(txCtx, recipientID, depot.NoticeItemTransfer,
+				depot.ItemNotice(senderChar.Name, gem.Name)); err != nil {
 				return err
 			}
 		}

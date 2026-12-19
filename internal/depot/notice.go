@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
-	"github.com/witchcraze/party2re/internal/core/item"
 )
 
 const (
-	NoticeItemTransfer  = "item_transfer"
-	NoticeMoneyTransfer = "money_transfer"
+	NoticeItemTransfer         = "item_transfer"
+	NoticeMoneyTransfer        = "money_transfer"
+	NoticeReferralRegistration = "referral_registration"
 )
 
 // DeliveryNotifier records recipient Home notices inside the caller's transaction.
@@ -26,24 +25,37 @@ func (s *Service) SetDeliveryNotifier(notifier DeliveryNotifier) {
 	s.notifier = notifier
 }
 
-func (s *Service) notifyMoneySent(ctx context.Context, recipientID string) error {
-	if s.notifier == nil {
+func notifyMoneySent(ctx context.Context, notifier DeliveryNotifier, recipientID string) error {
+	if notifier == nil {
 		return nil
 	}
-	return s.notifier.AddDeliveryFlag(ctx, recipientID, NoticeMoneyTransfer, "お金が預かり所に届いています")
+	return notifier.AddDeliveryFlag(ctx, recipientID, NoticeMoneyTransfer, "お金が預かり所に届いています")
 }
 
-func (s *Service) notifyItemSent(ctx context.Context, recipientID, senderName string, inst item.Instance) error {
-	if s.notifier == nil {
+func ItemNotice(sender, name string) string {
+	return fmt.Sprintf("預かり所に%sから%sが届いています", sender, name)
+}
+
+func (d Delivery) NotifyItem(ctx context.Context, recipientID, senderName, itemID string) error {
+	return d.notifyItems(ctx, recipientID, senderName, itemID, 1)
+}
+
+func (d Delivery) notifyItems(ctx context.Context, recipientID, senderName, itemID string, count int) error {
+	if count == 0 {
 		return nil
 	}
-	if s.itemDefs == nil {
-		return errors.New("depot item notices require item definitions")
+	if d.Items == nil || d.Notifier == nil {
+		return errors.New("depot item notices require item definitions and a notifier")
 	}
-	def, err := s.itemDefs.FindByID(inst.DefinitionID)
+	def, err := d.Items.FindByID(itemID)
 	if err != nil {
-		return fmt.Errorf("notice item %s: %w", inst.DefinitionID, err)
+		return fmt.Errorf("notice item %s: %w", itemID, err)
 	}
-	return s.notifier.AddDeliveryNotice(ctx, recipientID, NoticeItemTransfer,
-		fmt.Sprintf("預かり所に%sから%sが届いています", senderName, def.Name))
+	msg := ItemNotice(senderName, def.Name)
+	for range count {
+		if err := d.Notifier.AddDeliveryNotice(ctx, recipientID, NoticeItemTransfer, msg); err != nil {
+			return err
+		}
+	}
+	return nil
 }

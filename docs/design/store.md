@@ -2,9 +2,7 @@
 
 ## Overview
 
-Player stores (`store.cgi`) are boutiques built in the four towns, listing Depot items for gold or for barter, with signboard, wallpaper and furniture customization. Prices, limits and transport are owned by code and [OpenAPI](../api/openapi.json).
-
-- Store deliveries (purchase, both sides of a barter, withdrawal) go to the Depot past capacity if needed (`store.cgi:386–394,468–476,544–555`; [delivery capacity](depot.md#delivery-capacity-by-caller)).
+Player stores (`store.cgi`) are boutiques built in the four towns, listing [Depot items](depot.md#delivery-capacity-by-caller) for gold or for barter, with signboard, wallpaper and furniture customization. Prices, limits and transport are owned by code and [OpenAPI](../api/openapi.json).
 
 ## Town scenes and commands
 

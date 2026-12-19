@@ -118,12 +118,12 @@ func TestFleaMarketDeliveryRollbackAndRetry_Integration(t *testing.T) {
 	for _, stage := range []string{"remittance", "money flag"} {
 		t.Run(stage, func(t *testing.T) {
 			f := newFleaDeliveryFixture(t)
-			good := fleaMarketDelivery{remittances: f.econ.depotRepo, notifier: f.soc.home}
+			good := fleaMarketDelivery{f.soc.delivery}
 			bad := good
 			if stage == "remittance" {
-				bad.remittances = failStoreRemittance{good.remittances}
+				bad.Remittances = failStoreRemittance{good.Remittances}
 			} else {
-				bad.notifier = failAfterNotice{good.notifier}
+				bad.Notifier = failAfterNotice{good.Notifier}
 			}
 			f.econ.fleamarket.SetPaymentHolder(bad)
 			ctx := context.Background()

@@ -193,45 +193,38 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 			return ErrTradeItemMissing
 		}
 
-		// Add traded item to seller depot
-		sellerDepot.Deliver(coreitem.Instance{
+		toSeller := coreitem.Instance{
 			ID:               nextStoreID(),
 			DefinitionID:     tradedItem.DefinitionID,
 			Quantity:         1,
 			EnhancementLevel: tradedItem.EnhancementLevel,
-		})
+		}
 
-		// Add sale item to buyer depot
-		buyerDepot.Deliver(coreitem.Instance{
+		toBuyer := coreitem.Instance{
 			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,
-		})
-
-		if err := s.depotRepo.Save(txCtx, *buyerDepot); err != nil {
-			return err
-		}
-		if err := s.depotRepo.Save(txCtx, *sellerDepot); err != nil {
-			return err
 		}
 
-		if err := s.repo.DeleteSale(txCtx, saleID); err != nil {
-			return err
-		}
+		return depot.DeliverItems(txCtx, s.depotRepo, func() error {
+			if err := s.repo.DeleteSale(txCtx, saleID); err != nil {
+				return err
+			}
 
-		if s.delivery == nil {
-			return errors.New("store delivery service is required")
-		}
-		buyer, seller := char1, char2
-		if buyer.ID != buyerCharacterID {
-			buyer, seller = seller, buyer
-		}
-		if err := s.delivery.NotifyItem(txCtx, buyer.ID, seller.Name, sale.ItemDefinitionID); err != nil {
-			return err
-		}
-		traded = sale
-		return s.delivery.NotifyItem(txCtx, seller.ID, buyer.Name, tradedItem.DefinitionID)
+			if s.delivery == nil {
+				return errors.New("store delivery service is required")
+			}
+			buyer, seller := char1, char2
+			if buyer.ID != buyerCharacterID {
+				buyer, seller = seller, buyer
+			}
+			if err := s.delivery.NotifyItem(txCtx, buyer.ID, seller.Name, sale.ItemDefinitionID); err != nil {
+				return err
+			}
+			traded = sale
+			return s.delivery.NotifyItem(txCtx, seller.ID, buyer.Name, tradedItem.DefinitionID)
+		}, depot.ItemDelivery{Recipient: *buyerDepot, Item: toBuyer}, depot.ItemDelivery{Recipient: *sellerDepot, Item: toSeller})
 	})
 	if err != nil {
 		return nil, err
