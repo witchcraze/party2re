@@ -239,3 +239,43 @@ func decodeSceneData[T any](t *testing.T, response PlayerContextResponse) T {
 	}
 	return data
 }
+
+func TestSelectionNotFoundPreservesSceneHome(t *testing.T) {
+	const destination = "custom_facility"
+	adapter := sceneAdapter{
+		facility: facility{title: "default"},
+		read: func(context.Context, playercontext.Result) (any, error) {
+			return nil, playercontext.ErrSelectionNotFound
+		},
+	}
+	h := &Handler{sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
+	for _, id := range []string{"scene_home", "scene_back", "shop_sell"} {
+		h.actionCommands[id] = actionCommand{prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
+			return nil, nil
+		}}
+	}
+	r := playercontext.Result{
+		Snapshot: playercontext.Snapshot{
+			LocationID:   destination,
+			SceneActions: []string{"scene_home", "scene_back", "shop_sell"},
+		},
+		AvailableActions: []string{"scene_home", "scene_back", "shop_sell"},
+		Navigation:       &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: destination}},
+	}
+	var response PlayerContextResponse
+	if err := h.composeSelectedScene(context.Background(), r, &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Scene.Kind != "selection_unavailable" {
+		t.Fatalf("scene kind = %q, want selection_unavailable", response.Scene.Kind)
+	}
+	if got := actionIDs(response.AvailableActions); !slices.Equal(got, []string{"scene_home", "scene_back"}) {
+		t.Fatalf("available actions = %v, want [scene_home scene_back]", got)
+	}
+	hasSupport := func(id string) bool {
+		return slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == id })
+	}
+	if !hasSupport("scene_home") || !hasSupport("scene_back") || hasSupport("shop_sell") {
+		t.Fatalf("support actions = %+v", response.Scene.Support.Actions)
+	}
+}

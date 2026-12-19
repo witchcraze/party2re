@@ -28,7 +28,7 @@ test.describe("Town district", () => {
   });
 
   test("＠ほーむ visits a home by owner name and by choosing a town house", async ({ page }) => {
-    const visitHome = offer("scene_home", "ほーむ", { owner_name: { type: "string", "x-source": ["player"] } }, ["owner_name"]);
+    const visitHome = offer("scene_home", "ほーむ", { owner_name: { type: "string", "x-source": "player" } }, ["owner_name"]);
     const at = "2026-12-16T12:00:00Z";
     const terms = { price: 500, cycle_days: 5, house_styles: [] };
     const district = town({

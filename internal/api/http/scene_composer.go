@@ -285,7 +285,9 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		resolved, err = h.resolveSelectedScene(ctx, result, adapter)
 		if errors.Is(err, playercontext.ErrSelectionNotFound) {
 			unavailable = true
-			choices = []string{"scene_enter", "scene_back"}
+			choices = slices.DeleteFunc(choices, func(id string) bool {
+				return id != "scene_enter" && id != "scene_home" && id != "scene_back"
+			})
 			delete(templates, "scene_select")
 		} else if err != nil {
 			return err
