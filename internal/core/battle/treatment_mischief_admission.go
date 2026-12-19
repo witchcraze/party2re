@@ -82,11 +82,12 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 1, CategoryPhysical), rng)
 	case "job-55-entry-3":
-		for _, member := range p.Actors {
+		for _, memberID := range p.appendMemberIDs(nil) {
+			member := p.actor(memberID)
 			if member.HP <= 0 || member.ID == child.ActorID {
 				continue
 			}
-			if _, err := p.gemTensionCeiling(&child.EffectContext, p.actor(member.ID), 1); err != nil {
+			if _, err := p.gemTensionCeiling(&child.EffectContext, member, 1); err != nil {
 				return err
 			}
 		}

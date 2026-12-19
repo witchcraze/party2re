@@ -106,8 +106,8 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		s.Narrate(Narration{Kind: kind, Actor: a.ID, Target: t.ID})
 	case "job-8-entry-7":
 		s.Narrate(Narration{Kind: NarrateJoke, Amount: int(rng.Float64() * 7)})
-		for i := range s.Actors {
-			t := &s.Actors[i]
+		for _, memberID := range s.appendMemberIDs(nil) {
+			t := s.actor(memberID)
 			if t.ID == c.ActorID || rng.Float64()*3 < 1 {
 				continue
 			}
