@@ -89,7 +89,7 @@ func (s *Service) SendMoney(ctx context.Context, fromCharacterID, toCharacterID 
 		}
 		senderDepot = sDep
 		// Notice rows (Rank 8) follow every Depot lock (Rank 5).
-		return s.notifyMoneySent(txCtx, toCharacterID)
+		return notifyMoneySent(txCtx, s.notifier, toCharacterID)
 	})
 	if err != nil {
 		return Receipt{}, err
@@ -196,7 +196,10 @@ func (s *Service) SendItem(ctx context.Context, fromCharacterID, toCharacterID, 
 		}
 		senderDepot = sDep
 		// Notice rows (Rank 8) follow every Depot lock (Rank 5).
-		return s.notifyItemSent(txCtx, toCharacterID, sender.Name, itemInst)
+		if s.notifier == nil {
+			return nil
+		}
+		return (Delivery{Items: s.itemDefs, Notifier: s.notifier}).NotifyItem(txCtx, toCharacterID, sender.Name, itemInst.DefinitionID)
 	})
 	if err != nil {
 		return Receipt{}, err

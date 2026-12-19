@@ -80,3 +80,20 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 		t.Fatalf("notice failure: %v", err)
 	}
 }
+
+func TestDeliverItemsSavesBothSidesBeforeNotices(t *testing.T) {
+	repo := newMemoryDepotRepo()
+	fail := errors.New("notice failed")
+	err := DeliverItems(context.Background(), repo, func() error {
+		for _, id := range []string{"buyer", "seller"} {
+			if len(repo.depots[id].Items) != 1 {
+				t.Fatalf("missing delivery for %s before notice", id)
+			}
+		}
+		return fail
+	}, ItemDelivery{Depot{CharacterID: "buyer"}, item.Instance{ID: "a", DefinitionID: "one", Quantity: 1}},
+		ItemDelivery{Depot{CharacterID: "seller"}, item.Instance{ID: "b", DefinitionID: "two", Quantity: 1}})
+	if !errors.Is(err, fail) {
+		t.Fatalf("notice error = %v", err)
+	}
+}

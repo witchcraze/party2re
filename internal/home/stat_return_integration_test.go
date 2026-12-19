@@ -6,6 +6,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/depot"
 )
 
 // setStats stores stats on the fixture character and returns the saved value.
@@ -76,7 +77,7 @@ func TestHomeStatReturnItems_Integration_ConsumeWithoutStatGain(t *testing.T) {
 func TestHomeStatReturnItems_Integration_SaveFailureKeepsItem(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "StatReturnFail", "item-114", "depot", 0)
-	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
+	if _, err := f.newSvc(failConsume{depot.Manager{Repository: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}

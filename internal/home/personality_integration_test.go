@@ -123,7 +123,7 @@ func (r afterSaveInventories) Save(ctx context.Context, inv coreinventory.Invent
 }
 
 type failingDepotConsume struct {
-	*testDepotManagerAdapter
+	depot.Manager
 	beforeFail *func(characterID string)
 }
 
@@ -234,9 +234,9 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var depots home.DepotManager = &testDepotManagerAdapter{repo: f.depots}
+	var depots home.DepotManager = depot.Manager{Repository: f.depots}
 	if fail.depotConsume {
-		depots = failingDepotConsume{&testDepotManagerAdapter{repo: f.depots}, &f.beforeDepotFail}
+		depots = failingDepotConsume{depot.Manager{Repository: f.depots}, &f.beforeDepotFail}
 	}
 	f.svc, err = home.NewService(homeRepo, f.charRepo,
 		home.WithEconomy(eco),

@@ -8,7 +8,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
-	"github.com/witchcraze/party2re/internal/core/item"
+
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
@@ -25,40 +25,6 @@ import (
 	"github.com/witchcraze/party2re/internal/scheduling"
 )
 
-type depotManagerAdapter struct {
-	repo *database.DepotRepository
-}
-
-func (a *depotManagerAdapter) FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error) {
-	return a.repo.FindByCharacterID(ctx, characterID)
-}
-
-func (a *depotManagerAdapter) Consume(ctx context.Context, characterID, itemInstanceID string, quantity int) error {
-	dp, err := a.repo.FindByCharacterIDForUpdate(ctx, characterID)
-	if err != nil {
-		return err
-	}
-	if _, err := dp.Consume(itemInstanceID, quantity); err != nil {
-		return err
-	}
-	return a.repo.Save(ctx, dp)
-}
-
-func (a *depotManagerAdapter) ConsumeOne(ctx context.Context, characterID, itemInstanceID string) error {
-	return a.Consume(ctx, characterID, itemInstanceID, 1)
-}
-
-func (a *depotManagerAdapter) AppendDeliveries(ctx context.Context, characterID string, items []item.Instance) error {
-	dp, err := a.repo.FindByCharacterIDForUpdate(ctx, characterID)
-	if err != nil {
-		return err
-	}
-	for _, inst := range items {
-		dp.AppendDelivery(inst)
-	}
-	return a.repo.Save(ctx, dp)
-}
-
 type homeLetterAdapter struct {
 	home *home.Service
 }
@@ -72,6 +38,7 @@ func (a *homeLetterAdapter) SendLetter(ctx context.Context, senderID, recipientI
 }
 
 type socServices struct {
+	delivery     depot.Delivery
 	guildRepo    *database.GuildRepository
 	guild        *guild.Service
 	ranking      *ranking.Service
@@ -145,7 +112,7 @@ func newSocServices(
 	invService, _ := inventory.NewService(core.invRepo)
 	var depotMgr home.DepotManager
 	if econ != nil && econ.depotRepo != nil {
-		depotMgr = &depotManagerAdapter{repo: econ.depotRepo}
+		depotMgr = depot.Manager{Repository: econ.depotRepo}
 	}
 	homeService, err := home.NewService(
 		homeRepo,
@@ -163,6 +130,10 @@ func newSocServices(
 	if err != nil {
 		return nil, err
 	}
+	var delivery depot.Delivery
+	if econ != nil {
+		delivery = depot.Delivery{Depots: econ.depotRepo, Remittances: econ.depotRepo, Items: core.itemCatalog, Notifier: homeService}
+	}
 	if econ != nil && econ.depot != nil {
 		econ.depot.SetDeliveryNotifier(homeService)
 	}
@@ -170,7 +141,7 @@ func newSocServices(
 		econ.gemStore.SetDeliveryNotifier(homeService)
 	}
 	if econ != nil && econ.fleamarket != nil {
-		econ.fleamarket.SetPaymentHolder(fleaMarketDelivery{remittances: econ.depotRepo, notifier: homeService})
+		econ.fleamarket.SetPaymentHolder(fleaMarketDelivery{delivery})
 	}
 
 	guildService, err := guild.NewService(
@@ -201,6 +172,7 @@ func newSocServices(
 		}))
 
 	return &socServices{
+		delivery:     delivery,
 		exile:        exileService,
 		exileRepo:    exileRepo,
 		schedRepo:    schedRepo,

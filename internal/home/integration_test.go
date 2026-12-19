@@ -264,40 +264,6 @@ func (a *testPetAdapter) ListHomePets(ctx context.Context, characterID string) (
 	return res, nil
 }
 
-type testDepotManagerAdapter struct {
-	repo *database.DepotRepository
-}
-
-func (a *testDepotManagerAdapter) FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error) {
-	return a.repo.FindByCharacterID(ctx, characterID)
-}
-
-func (a *testDepotManagerAdapter) Consume(ctx context.Context, characterID, itemInstanceID string, quantity int) error {
-	dp, err := a.repo.FindByCharacterIDForUpdate(ctx, characterID)
-	if err != nil {
-		return err
-	}
-	if _, err := dp.Consume(itemInstanceID, quantity); err != nil {
-		return err
-	}
-	return a.repo.Save(ctx, dp)
-}
-
-func (a *testDepotManagerAdapter) AppendDeliveries(ctx context.Context, characterID string, items []coreitem.Instance) error {
-	dp, err := a.repo.FindByCharacterIDForUpdate(ctx, characterID)
-	if err != nil {
-		return err
-	}
-	for _, inst := range items {
-		dp.AppendDelivery(inst)
-	}
-	return a.repo.Save(ctx, dp)
-}
-
-func (a *testDepotManagerAdapter) ConsumeOne(ctx context.Context, characterID, itemInstanceID string) error {
-	return a.Consume(ctx, characterID, itemInstanceID, 1)
-}
-
 func TestHomeItemUsage_Integration(t *testing.T) {
 	t.Parallel()
 	db := database.OpenTestDB(t)
@@ -341,7 +307,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	depotAdapter := &testDepotManagerAdapter{repo: depotRepo}
+	depotAdapter := depot.Manager{Repository: depotRepo}
 
 	svc, err := home.NewService(
 		homeRepo,
@@ -473,7 +439,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	depotAdapter := &testDepotManagerAdapter{repo: depotRepo}
+	depotAdapter := depot.Manager{Repository: depotRepo}
 
 	svc, err := home.NewService(
 		homeRepo,

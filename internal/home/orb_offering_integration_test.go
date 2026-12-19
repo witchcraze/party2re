@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/home"
 )
 
@@ -94,7 +95,7 @@ func TestHomeOrb_Integration_AddsAfterAwakening(t *testing.T) {
 func TestHomeOrb_Integration_SaveFailureKeepsItemAndOrbs(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "OrbFail", "item-060", "depot", 0)
-	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
+	if _, err := f.newSvc(failConsume{depot.Manager{Repository: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}

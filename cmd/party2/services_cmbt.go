@@ -416,7 +416,7 @@ func newCmbtServices(
 	}
 	pvpRuns, err := pvp.NewRunService(pvp.RunConfig{
 		Common: withEntry(gates(activityBusy, gvgLobbyBusy)),
-		Store:  pvpRunStore, Lobby: pvpService, Prizes: pvpPrizeRemitter{remittances: econ.depotRepo, notifier: soc.home},
+		Store:  pvpRunStore, Lobby: pvpService, Prizes: pvpPrizeRemitter{soc.delivery},
 	})
 	if err != nil {
 		return nil, err

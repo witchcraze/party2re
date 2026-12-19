@@ -100,7 +100,7 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 	}
 	f.newSvc = func(dm home.DepotManager, roll int) *home.Service {
 		if dm == nil {
-			dm = &testDepotManagerAdapter{repo: f.depotRepo}
+			dm = depot.Manager{Repository: f.depotRepo}
 		}
 		svc, err := home.NewService(homeRepo, charRepo,
 			home.WithEconomy(eco), home.WithInventoryManager(invService),
@@ -193,10 +193,10 @@ func TestHomeRewardBag_Integration_SourcesAndCapacity(t *testing.T) {
 }
 
 // failAfterDelivery saves the rewards, then fails so the transaction must roll back.
-type failAfterDelivery struct{ *testDepotManagerAdapter }
+type failAfterDelivery struct{ depot.Manager }
 
 func (f failAfterDelivery) AppendDeliveries(ctx context.Context, characterID string, items []coreitem.Instance) error {
-	if err := f.testDepotManagerAdapter.AppendDeliveries(ctx, characterID, items); err != nil {
+	if err := f.Manager.AppendDeliveries(ctx, characterID, items); err != nil {
 		return err
 	}
 	return errors.New("injected failure after delivery")
@@ -208,7 +208,7 @@ func TestHomeRewardBag_Integration_FailureRollsBack(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			f := newBagFixture(t, "BagFail", "item-199", source, 0)
 			before, _ := f.state(t)
-			failing := failAfterDelivery{&testDepotManagerAdapter{repo: f.depotRepo}}
+			failing := failAfterDelivery{depot.Manager{Repository: f.depotRepo}}
 			if _, err := f.newSvc(failing, 3).UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 				t.Fatal("expected injected failure")
 			}

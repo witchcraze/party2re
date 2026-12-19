@@ -79,7 +79,7 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := referralDeliveryAdapter{depots: depots, home: homes, items: core.itemCatalog}
+	adapter := depot.Delivery{Depots: depots, Notifier: homes, Items: core.itemCatalog}
 	guildRepo, err := database.NewGuildRepository(db)
 	if err != nil {
 		t.Fatal(err)

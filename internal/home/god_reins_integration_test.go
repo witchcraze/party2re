@@ -7,6 +7,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/depot"
 )
 
 func (f bagFixture) godVisit(t *testing.T) string {
@@ -73,7 +74,7 @@ func TestHomeGodReins_Integration_AlreadyAdmittedKeepsReins(t *testing.T) {
 }
 
 // failConsume rejects the Depot consumption so the entry must roll back.
-type failConsume struct{ *testDepotManagerAdapter }
+type failConsume struct{ depot.Manager }
 
 func (failConsume) ConsumeOne(context.Context, string, string) error {
 	return errors.New("injected consume failure")
@@ -82,7 +83,7 @@ func (failConsume) ConsumeOne(context.Context, string, string) error {
 func TestHomeGodReins_Integration_SaveFailureKeepsReinsAndVisit(t *testing.T) {
 	t.Parallel()
 	f := newBagFixture(t, "ReinsFail", "item-059", "depot", 0)
-	if _, err := f.newSvc(failConsume{&testDepotManagerAdapter{repo: f.depotRepo}}, 0).
+	if _, err := f.newSvc(failConsume{depot.Manager{Repository: f.depotRepo}}, 0).
 		UseHomeItem(context.Background(), f.charID, f.bagID); err == nil {
 		t.Fatal("expected injected failure")
 	}

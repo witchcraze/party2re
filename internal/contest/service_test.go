@@ -180,7 +180,7 @@ func TestSettleContest_DeletedCharacterIsSkippedGracefully(t *testing.T) {
 	}
 
 	// The remaining winners still receive their prizes.
-	want := []string{"gold|char-1|15000|第1回フォトコンテスト1位", "medals|char-1|9|0", "gold|char-3|3000|第1回フォトコンテスト3位", "medals|char-3|2|0"}
+	want := []string{"gold|char-1|15000|1|1", "medals|char-1|9|0", "gold|char-3|3000|1|3", "medals|char-3|2|0"}
 	if got := prizes.snapshot(); !slices.Equal(got, want) {
 		t.Errorf("deliveries = %q, want %q", got, want)
 	}
@@ -662,7 +662,7 @@ func TestSettlement_ActiveUnderQuorumWithPreparingQuorum_AdvancesWithPrizesAndPr
 	}
 
 	// Entrants in Round 1 must have received their prizes
-	if got := prizes.gold("char-active-1"); !slices.Equal(got, []string{"gold|char-active-1|15000|第1回フォトコンテスト1位"}) {
+	if got := prizes.gold("char-active-1"); !slices.Equal(got, []string{"gold|char-active-1|15000|1|1"}) {
 		t.Errorf("1st place gold = %q", got)
 	}
 
@@ -1162,7 +1162,7 @@ func TestSettlement_MultipleConsecutiveCyclesAdvanceWithoutStallingOrDuplicateRe
 	}
 
 	// Round 2 winner receives its prize once; Round 1 winner gets no duplicate.
-	if got := prizes.gold("char-r2-1"); !slices.Equal(got, []string{"gold|char-r2-1|15000|第2回フォトコンテスト1位"}) {
+	if got := prizes.gold("char-r2-1"); !slices.Equal(got, []string{"gold|char-r2-1|15000|2|1"}) {
 		t.Errorf("R2 winner gold = %q", got)
 	}
 	if got := prizes.gold("char-r1-1"); len(got) != 1 {

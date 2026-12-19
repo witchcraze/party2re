@@ -47,7 +47,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{econ.depotRepo, soc.home, core.itemCatalog})
+	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	f := hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
 	ctx := context.Background()

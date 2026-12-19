@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"math/big"
 	"slices"
@@ -166,7 +165,7 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 		return nil
 	}
 
-	var char corecharacter.Character
+	char := corecharacter.Character{ID: characterID}
 	if s.charRepo != nil {
 		c, err := s.charRepo.FindByID(ctx, characterID)
 		if err != nil {
@@ -175,34 +174,19 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 		char = c
 	}
 
-	dep, err := s.depotRepo.FindByCharacterIDForUpdate(ctx, characterID)
-	if errors.Is(err, depot.ErrNotFound) {
-		dep, err = depot.NewDepotWithCapacity(characterID, char.JobLevel, 0, char.OverDepot)
-		if err != nil {
-			return err
-		}
-	} else if err != nil {
+	dep, err := depot.FindOrCreate(ctx, s.depotRepo, char)
+	if err != nil {
 		return err
 	}
-	dep.RefreshCapacity(char.JobLevel, char.OverDepot)
-
 	inst, err := coreitem.NewInstance(itemID, 1)
 	if err != nil {
 		return err
 	}
-
-	dep.Deliver(inst)
-
-	if err := s.depotRepo.Save(ctx, dep); err != nil {
-		return err
-	}
-
-	if s.deliveryNotifier != nil {
-		msg := fmt.Sprintf("預かり所に%sから%sが届いています", TakarakujiNPCName, s.resolveItemName(itemID))
-		if err := s.deliveryNotifier.AddDeliveryNotice(ctx, characterID, depot.NoticeItemTransfer, msg); err != nil {
-			return err
+	return depot.DeliverItems(ctx, s.depotRepo, func() error {
+		if s.deliveryNotifier == nil {
+			return nil
 		}
-	}
-
-	return nil
+		msg := depot.ItemNotice(TakarakujiNPCName, s.resolveItemName(itemID))
+		return s.deliveryNotifier.AddDeliveryNotice(ctx, characterID, depot.NoticeItemTransfer, msg)
+	}, depot.ItemDelivery{Recipient: dep, Item: inst})
 }

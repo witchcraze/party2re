@@ -84,7 +84,7 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixtur
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{econ.depotRepo, soc.home, core.itemCatalog})
+	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	return hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
 }
