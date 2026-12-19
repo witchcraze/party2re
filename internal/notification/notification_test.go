@@ -1,8 +1,11 @@
 package notification
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 func TestValidateNewsArticle(t *testing.T) {
@@ -62,13 +65,69 @@ func TestValidateNewsArticle(t *testing.T) {
 			author:    "System",
 			expectErr: nil,
 		},
+		{
+			name:      "valid multiline content",
+			category:  CategoryUpdate,
+			title:     "Patch Notes",
+			content:   "Line 1\r\nLine 2\nLine 3",
+			author:    "Admin",
+			expectErr: nil,
+		},
+		{
+			name:      "category too long",
+			category:  strings.Repeat("c", MaxCategoryLen+1),
+			title:     "Title",
+			content:   "Content",
+			author:    "System",
+			expectErr: ErrCategoryTooLong,
+		},
+		{
+			name:      "author too long",
+			category:  CategoryAnnouncement,
+			title:     "Title",
+			content:   "Content",
+			author:    strings.Repeat("a", MaxAuthorLen+1),
+			expectErr: ErrAuthorTooLong,
+		},
+		{
+			name:      "control character in title",
+			category:  CategoryAnnouncement,
+			title:     "Bad\x00Title",
+			content:   "Content",
+			author:    "System",
+			expectErr: validation.ErrControlCharacter,
+		},
+		{
+			name:      "zero-width character in content",
+			category:  CategoryAnnouncement,
+			title:     "Title",
+			content:   "Line 1\nBad\u200BContent",
+			author:    "System",
+			expectErr: validation.ErrZeroWidth,
+		},
+		{
+			name:      "bidi override in category",
+			category:  "ann\u202Eouncement",
+			title:     "Title",
+			content:   "Content",
+			author:    "System",
+			expectErr: validation.ErrBidiOverride,
+		},
+		{
+			name:      "zalgo in author",
+			category:  CategoryAnnouncement,
+			title:     "Title",
+			content:   "Content",
+			author:    "Z\u20D0\u20D1\u20D2algo",
+			expectErr: validation.ErrZalgo,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateNewsArticle(tt.category, tt.title, tt.content, tt.author)
+			_, _, _, _, err := ValidateNewsArticle(tt.category, tt.title, tt.content, tt.author)
 			if tt.expectErr != nil {
-				if err != tt.expectErr {
+				if !errors.Is(err, tt.expectErr) {
 					t.Fatalf("expected error %v, got %v", tt.expectErr, err)
 				}
 			} else {
@@ -137,13 +196,61 @@ func TestValidateNotification(t *testing.T) {
 			body:      strings.Repeat("a", MaxBodyLength+1),
 			expectErr: ErrBodyTooLong,
 		},
+		{
+			name:      "valid multiline body",
+			playerID:  "p123",
+			category:  NotificationCategorySystem,
+			title:     "Reward",
+			body:      "Line 1\r\nLine 2",
+			expectErr: nil,
+		},
+		{
+			name:      "category too long",
+			playerID:  "p123",
+			category:  strings.Repeat("c", MaxCategoryLen+1),
+			title:     "Title",
+			body:      "Body",
+			expectErr: ErrCategoryTooLong,
+		},
+		{
+			name:      "control character in body",
+			playerID:  "p123",
+			category:  NotificationCategorySystem,
+			title:     "Title",
+			body:      "Line 1\nBad\x00Body",
+			expectErr: validation.ErrControlCharacter,
+		},
+		{
+			name:      "zero-width in title",
+			playerID:  "p123",
+			category:  NotificationCategorySystem,
+			title:     "Bad\u200BTitle",
+			body:      "Body",
+			expectErr: validation.ErrZeroWidth,
+		},
+		{
+			name:      "bidi override in body",
+			playerID:  "p123",
+			category:  NotificationCategorySystem,
+			title:     "Title",
+			body:      "Bad\u202EBody",
+			expectErr: validation.ErrBidiOverride,
+		},
+		{
+			name:      "zalgo in category",
+			playerID:  "p123",
+			category:  "Z\u20D0\u20D1\u20D2algo",
+			title:     "Title",
+			body:      "Body",
+			expectErr: validation.ErrZalgo,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateNotification(tt.playerID, tt.category, tt.title, tt.body)
+			_, _, _, _, _, err := ValidateNotification(tt.playerID, tt.category, tt.title, tt.body, "")
 			if tt.expectErr != nil {
-				if err != tt.expectErr {
+				if !errors.Is(err, tt.expectErr) {
 					t.Fatalf("expected error %v, got %v", tt.expectErr, err)
 				}
 			} else {

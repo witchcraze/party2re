@@ -939,3 +939,86 @@ func TestIsWhitespaceAndContainsWhitespace(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateMultiLine(t *testing.T) {
+	tests := []struct {
+		name       string
+		input      string
+		maxRunes   int
+		wantOutput string
+		wantErr    error
+	}{
+		{
+			name:       "preserves LF line breaks and trims surrounding whitespace",
+			input:      "  Line 1\nLine 2\n\nLine 3  \n",
+			maxRunes:   100,
+			wantOutput: "Line 1\nLine 2\n\nLine 3",
+		},
+		{
+			name:       "normalizes CRLF and CR to LF",
+			input:      "Line 1\r\nLine 2\rLine 3",
+			maxRunes:   100,
+			wantOutput: "Line 1\nLine 2\nLine 3",
+		},
+		{
+			name:       "strips legacy decode_pt combining marks while keeping LF",
+			input:      "Z\u0300\u0301\u0302algo\nNext",
+			maxRunes:   100,
+			wantOutput: "Zalgo\nNext",
+		},
+		{
+			name:     "rejects empty or newline-only input",
+			input:    " \r\n\n ",
+			maxRunes: 100,
+			wantErr:  validation.ErrEmpty,
+		},
+		{
+			name:     "rejects input exceeding maxRunes",
+			input:    "ab\ncd",
+			maxRunes: 4,
+			wantErr:  validation.ErrTooLong,
+		},
+		{
+			name:     "rejects NUL control character",
+			input:    "Line 1\nLine\x002",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects tab control character",
+			input:    "Line 1\n\tLine 2",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects zero-width character",
+			input:    "Line 1\nLine\u200B2",
+			maxRunes: 100,
+			wantErr:  validation.ErrZeroWidth,
+		},
+		{
+			name:     "rejects bidi override character",
+			input:    "Line 1\nLine\u202E2",
+			maxRunes: 100,
+			wantErr:  validation.ErrBidiOverride,
+		},
+		{
+			name:     "rejects zalgo combining marks outside decode_pt",
+			input:    "Line 1\nZ\u20D0\u20D1\u20D2algo",
+			maxRunes: 100,
+			wantErr:  validation.ErrZalgo,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := validation.ValidateMultiLine(tc.input, tc.maxRunes)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ValidateMultiLine(%q) err = %v, want %v", tc.input, err, tc.wantErr)
+			}
+			if got != tc.wantOutput {
+				t.Fatalf("ValidateMultiLine(%q) = %q, want %q", tc.input, got, tc.wantOutput)
+			}
+		})
+	}
+}

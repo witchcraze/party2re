@@ -95,7 +95,9 @@ func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
 	article, err := h.notifications.PublishNews(r.Context(), req.Category, req.Title, req.Content, req.Author, time.Time{})
 	if err != nil {
 		if errors.Is(err, notification.ErrEmptyTitle) || errors.Is(err, notification.ErrTitleTooLong) ||
-			errors.Is(err, notification.ErrEmptyContent) || errors.Is(err, notification.ErrContentTooLong) {
+			errors.Is(err, notification.ErrEmptyContent) || errors.Is(err, notification.ErrContentTooLong) ||
+			errors.Is(err, notification.ErrCategoryTooLong) || errors.Is(err, notification.ErrAuthorTooLong) ||
+			isTextValidationError(err) {
 			writeError(w, http.StatusUnprocessableEntity, err)
 			return
 		}

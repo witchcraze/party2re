@@ -63,11 +63,47 @@ func StripLegacyText(s string) string {
 	return b.String()
 }
 
-func isLegacyStrippedRune(r rune) bool {
-	return r == '\r' || r == '\n' ||
-		(r >= 0x0300 && r <= 0x036F) ||
+func isLegacyCombiningRune(r rune) bool {
+	return (r >= 0x0300 && r <= 0x036F) ||
 		(r >= 0x0E34 && r <= 0x0E3A) ||
 		(r >= 0x0E47 && r <= 0x0E4E)
+}
+
+func isLegacyStrippedRune(r rune) bool {
+	return r == '\r' || r == '\n' || isLegacyCombiningRune(r)
+}
+
+// stripLegacyMultiLine normalizes CRLF and CR to LF and strips legacy decode_pt combining marks.
+func stripLegacyMultiLine(s string) string {
+	needsRewrite := false
+	for _, r := range s {
+		if r == '\r' || isLegacyCombiningRune(r) {
+			needsRewrite = true
+			break
+		}
+	}
+	if !needsRewrite {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	prevCR := false
+	for _, r := range s {
+		if r == '\r' {
+			b.WriteByte('\n')
+			prevCR = true
+			continue
+		}
+		if r == '\n' && prevCR {
+			prevCR = false
+			continue
+		}
+		prevCR = false
+		if !isLegacyCombiningRune(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // SanitizeText returns the Unicode NFC normalized and whitespace-trimmed version of the input.
@@ -75,11 +111,14 @@ func SanitizeText(s string) string {
 	return norm.NFC.String(strings.TrimSpace(s))
 }
 
-// ValidateSingleLine validates that the input string is a valid single-line text within maxRunes.
-// It strips legacy decode_pt characters, normalizes via NFC, trims whitespace, and rejects control
-// characters, zero-width characters, bidi overrides, and excessive combining marks (Zalgo text).
-func ValidateSingleLine(input string, maxRunes int) (string, error) {
-	sanitized := SanitizeText(StripLegacyText(input))
+func validateText(input string, maxRunes int, allowNewlines bool) (string, error) {
+	var cleaned string
+	if allowNewlines {
+		cleaned = stripLegacyMultiLine(input)
+	} else {
+		cleaned = StripLegacyText(input)
+	}
+	sanitized := SanitizeText(cleaned)
 	if sanitized == "" {
 		return "", ErrEmpty
 	}
@@ -89,12 +128,30 @@ func ValidateSingleLine(input string, maxRunes int) (string, error) {
 
 	consecutiveCombining := 0
 	for _, r := range sanitized {
+		if allowNewlines && r == '\n' {
+			consecutiveCombining = 0
+			continue
+		}
 		if err := checkSafeRune(r, &consecutiveCombining); err != nil {
 			return "", err
 		}
 	}
 
 	return sanitized, nil
+}
+
+// ValidateSingleLine validates that the input string is a valid single-line text within maxRunes.
+// It strips legacy decode_pt characters, normalizes via NFC, trims whitespace, and rejects control
+// characters, zero-width characters, bidi overrides, and excessive combining marks (Zalgo text).
+func ValidateSingleLine(input string, maxRunes int) (string, error) {
+	return validateText(input, maxRunes, false)
+}
+
+// ValidateMultiLine validates multi-line text within maxRunes on the same safety path as
+// ValidateSingleLine, normalizing CRLF/CR to LF and preserving '\n' while rejecting all other
+// control characters, zero-width characters, bidi overrides, and excessive combining marks.
+func ValidateMultiLine(input string, maxRunes int) (string, error) {
+	return validateText(input, maxRunes, true)
 }
 
 // ValidatePlainLine applies ValidateSingleLine and rejects MarkupChars.

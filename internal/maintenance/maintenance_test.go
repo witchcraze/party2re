@@ -179,6 +179,49 @@ func TestMaintenanceService(t *testing.T) {
 		}
 	})
 
+	t.Run("reject unsafe characters without updating repository", func(t *testing.T) {
+		sentinel := "persisted safe message"
+		if _, err := svc.SetMaintenance(ctx, false, sentinel, nil); err != nil {
+			t.Fatalf("setup SetMaintenance failed: %v", err)
+		}
+
+		cases := []struct {
+			name  string
+			input string
+		}{
+			{name: "control character", input: "a\x00b"},
+			{name: "zero-width character", input: "a\u200Bb"},
+			{name: "bidi override", input: "a\u202Eb"},
+			{name: "zalgo combining marks", input: "Z\u20D0\u20D1\u20D2algo"},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := svc.SetMaintenance(ctx, true, tc.input, nil)
+				if err != maintenance.ErrInvalidMessage {
+					t.Fatalf("expected ErrInvalidMessage, got: %v", err)
+				}
+				got, err := repo.GetStatus(ctx)
+				if err != nil {
+					t.Fatalf("GetStatus failed: %v", err)
+				}
+				if got.Enabled || got.Message != sentinel {
+					t.Errorf("repository mutated on validation failure: got=%+v", got)
+				}
+			})
+		}
+	})
+
+	t.Run("strips CR/LF from maintenance message", func(t *testing.T) {
+		status, err := svc.SetMaintenance(ctx, true, "Line1\r\nLine2", nil)
+		if err != nil {
+			t.Fatalf("SetMaintenance failed: %v", err)
+		}
+		if status.Message != "Line1Line2" {
+			t.Errorf("expected stripped message %q, got %q", "Line1Line2", status.Message)
+		}
+	})
+
 	t.Run("nil repository error", func(t *testing.T) {
 		_, err := maintenance.NewService(nil)
 		if err == nil {

@@ -3,13 +3,13 @@ package maintenance
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
-	"unicode/utf8"
+
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 var (
-	ErrInvalidMessage = errors.New("maintenance message cannot exceed 500 characters")
+	ErrInvalidMessage = errors.New("maintenance message is invalid or exceeds 500 characters")
 )
 
 // Status represents the system maintenance state.
@@ -51,21 +51,21 @@ func (s *Service) GetStatus(ctx context.Context) (Status, error) {
 
 // SetMaintenance updates the maintenance mode state.
 func (s *Service) SetMaintenance(ctx context.Context, enabled bool, message string, estimatedEndTime *time.Time) (Status, error) {
-	message = strings.TrimSpace(message)
-	if utf8.RuneCountInString(message) > 500 {
-		return Status{}, ErrInvalidMessage
-	}
-	if message == "" {
+	cleaned, err := validation.ValidateSingleLine(message, 500)
+	if err != nil {
+		if !errors.Is(err, validation.ErrEmpty) {
+			return Status{}, ErrInvalidMessage
+		}
 		if enabled {
-			message = "The system is currently undergoing maintenance. Please check back later."
+			cleaned = "The system is currently undergoing maintenance. Please check back later."
 		} else {
-			message = "System is operating normally."
+			cleaned = "System is operating normally."
 		}
 	}
 
 	status := Status{
 		Enabled:          enabled,
-		Message:          message,
+		Message:          cleaned,
 		EstimatedEndTime: estimatedEndTime,
 		UpdatedAt:        s.now().UTC(),
 	}
