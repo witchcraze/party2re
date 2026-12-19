@@ -106,8 +106,8 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 		orderBy = "last_ip ASC, username ASC" // legacy admin.cgi default is addr
 	}
 
-	query := fmt.Sprintf(`SELECT %s FROM players WHERE id <> 'system' ORDER BY %s`, playerSelectColumns, orderBy)
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query)
+	query := fmt.Sprintf(`SELECT %s FROM players WHERE id <> ? ORDER BY %s`, playerSelectColumns, orderBy)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, coreplayer.SystemPlayerID)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +129,12 @@ func (r *PlayerRepository) List(ctx context.Context, sort string) ([]coreplayer.
 
 // UpdatePasswordHash replaces the stored bcrypt hash.
 func (r *PlayerRepository) UpdatePasswordHash(ctx context.Context, id, hash string) error {
+	if coreplayer.IsReservedPlayerID(id) {
+		return ErrPlayerNotFound
+	}
 	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
-		`UPDATE players SET password_hash = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?`, hash, id)
+		`UPDATE players SET password_hash = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ? AND id <> ?`,
+		hash, id, coreplayer.SystemPlayerID)
 	if err != nil {
 		return err
 	}
@@ -145,13 +149,16 @@ func (r *PlayerRepository) UpdatePasswordHash(ctx context.Context, id, hash stri
 }
 
 func (r *PlayerRepository) UpdateBannedAt(ctx context.Context, id string, bannedAt *time.Time) error {
+	if coreplayer.IsReservedPlayerID(id) {
+		return ErrPlayerNotFound
+	}
 	var bannedVal any
 	if bannedAt != nil {
 		bannedVal = bannedAt.UTC()
 	}
 	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
-		`UPDATE players SET banned_at = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ?`,
-		bannedVal, id)
+		`UPDATE players SET banned_at = ?, updated_at = UTC_TIMESTAMP(6) WHERE id = ? AND id <> ?`,
+		bannedVal, id, coreplayer.SystemPlayerID)
 	if err != nil {
 		return err
 	}
@@ -166,23 +173,29 @@ func (r *PlayerRepository) UpdateBannedAt(ctx context.Context, id string, banned
 }
 
 func (r *PlayerRepository) UpdateLastLogin(ctx context.Context, id string, ip string, at time.Time) error {
+	if coreplayer.IsReservedPlayerID(id) {
+		return nil
+	}
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx,
-		`UPDATE players SET last_ip = ?, updated_at = ? WHERE id = ?`,
-		ip, at.UTC(), id)
+		`UPDATE players SET last_ip = ?, updated_at = ? WHERE id = ? AND id <> ?`,
+		ip, at.UTC(), id, coreplayer.SystemPlayerID)
 	return err
 }
 
 func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
+	if coreplayer.IsReservedPlayerID(id) {
+		return nil
+	}
 	exec := ExecutorFromContext(ctx, r.db)
 
 	queries := []string{
-		`DELETE FROM player_notifications WHERE player_id = ?`,
-		`DELETE FROM player_api_tokens WHERE player_id = ?`,
-		`DELETE FROM players WHERE id = ?`,
+		`DELETE FROM player_notifications WHERE player_id = ? AND player_id <> ?`,
+		`DELETE FROM player_api_tokens WHERE player_id = ? AND player_id <> ?`,
+		`DELETE FROM players WHERE id = ? AND id <> ?`,
 	}
 
 	for _, q := range queries {
-		if _, err := exec.ExecContext(ctx, q, id); err != nil {
+		if _, err := exec.ExecContext(ctx, q, id, coreplayer.SystemPlayerID); err != nil {
 			return err
 		}
 	}
@@ -194,7 +207,7 @@ func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
 // excluding the reserved non-playable system principal.
 func (r *PlayerRepository) CountActive(ctx context.Context) (int, error) {
 	row := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM players WHERE banned_at IS NULL AND id <> 'system'`)
+		`SELECT COUNT(*) FROM players WHERE banned_at IS NULL AND id <> ?`, coreplayer.SystemPlayerID)
 	var count int
 	if err := row.Scan(&count); err != nil {
 		return 0, err

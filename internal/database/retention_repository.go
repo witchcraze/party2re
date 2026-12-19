@@ -7,15 +7,16 @@ import (
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
 const selectRetentionEvidence = `
 	SELECT c.player_id, c.id, c.level, c.job_level, COALESCE(a.last_gameplay_at, 0), COALESCE(a.is_baseline, FALSE)
 	FROM characters c LEFT JOIN character_activity a ON a.character_id = c.id`
 
-// ListRetentionEvidence returns every character, including those without a save clock.
+// ListRetentionEvidence returns every playable character, including those without a save clock.
 func (r *CharacterRepository) ListRetentionEvidence(ctx context.Context) (list []character.RetentionEvidence, err error) {
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, selectRetentionEvidence+` ORDER BY c.id`)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, selectRetentionEvidence+` WHERE c.player_id <> ? ORDER BY c.id`, coreplayer.SystemPlayerID)
 	if err != nil {
 		return nil, err
 	}

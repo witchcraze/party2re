@@ -13,10 +13,18 @@ import (
 )
 
 const (
+	// SystemPlayerID is the reserved non-playable principal row seeded by migrations.
+	SystemPlayerID = "system"
+
 	bcryptCost = 12
 	// minPasswordRunes is the registration minimum in Unicode code points.
 	minPasswordRunes = 15
 )
+
+// IsReservedPlayerID reports whether id refers to the reserved system principal.
+func IsReservedPlayerID(id string) bool {
+	return strings.EqualFold(strings.TrimSpace(id), SystemPlayerID)
+}
 
 var (
 	ErrInvalidPlayer            = errors.New("player is invalid")

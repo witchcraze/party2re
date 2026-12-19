@@ -1529,3 +1529,66 @@ func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
 		})
 	}
 }
+
+func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	for _, targetID := range []string{coreplayer.SystemPlayerID, " system ", "SYSTEM"} {
+		t.Run(targetID, func(t *testing.T) {
+			t.Parallel()
+			sysPlayer := newPrehashedTestPlayer(t, "legacy-char", now)
+			sysPlayer.ID = targetID
+			origHash := sysPlayer.PasswordHash
+
+			players := &playerRepositoryStub{value: sysPlayer}
+			sessions := &sessionRepositoryStub{
+				value: coreplayer.Session{
+					ID:        "sys-session",
+					PlayerID:  targetID,
+					CreatedAt: now,
+					ExpiresAt: now.Add(time.Hour),
+				},
+			}
+			tokens := newAPITokenRepositoryStub()
+			apiToken, plaintext, err := coreplayer.NewAPIToken(targetID, "seeded", nil, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tokens.tokens[apiToken.ID] = apiToken
+
+			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens))
+			if err != nil {
+				t.Fatal(err)
+			}
+			svc.now = func() time.Time { return now }
+
+			if _, err := svc.Login(ctx, sysPlayer.Username, testPlayerPassword); !errors.Is(err, coreplayer.ErrAuthentication) {
+				t.Fatalf("Login(%q) = %v, want ErrAuthentication", targetID, err)
+			}
+			if _, err := svc.Authenticate(ctx, "sys-session"); !errors.Is(err, coreplayer.ErrAuthentication) {
+				t.Fatalf("Authenticate(session %q) = %v, want ErrAuthentication", targetID, err)
+			}
+			if _, err := svc.Authenticate(ctx, plaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
+				t.Fatalf("Authenticate(PAT %q) = %v, want ErrAuthentication", targetID, err)
+			}
+			if _, _, err := svc.CreateAPIToken(ctx, targetID, "new-token", nil); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("CreateAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+			if err := svc.ChangePassword(ctx, targetID, "sys-session", testPlayerPassword, "brand-new-password-123"); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("ChangePassword(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+
+			if len(tokens.tokens) != 1 {
+				t.Fatalf("CreateAPIToken persisted unexpected token: got %d tokens, want 1", len(tokens.tokens))
+			}
+			if players.value.PasswordHash != origHash {
+				t.Fatal("ChangePassword unexpectedly mutated system password hash")
+			}
+			if sessions.value.ID != "sys-session" {
+				t.Fatalf("session state unexpectedly mutated: %+v", sessions.value)
+			}
+		})
+	}
+}
