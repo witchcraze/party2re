@@ -97,3 +97,35 @@ func TestDeliverItemsSavesBothSidesBeforeNotices(t *testing.T) {
 		t.Fatalf("notice error = %v", err)
 	}
 }
+
+func TestDeliveryRejectsMissingDependenciesBeforeSave(t *testing.T) {
+	ctx := context.Background()
+	repo := newMemoryDepotRepo()
+	repo.depots["recipient"] = Depot{CharacterID: "recipient"}
+	items, err := item.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	notifier := &recordingNotifier{}
+	for name, d := range map[string]Delivery{
+		"depots":   {Items: items, Notifier: notifier},
+		"items":    {Depots: repo, Notifier: notifier},
+		"notifier": {Depots: repo, Items: items},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := d.DeliverReferral(ctx, "recipient", corecharacter.Character{}); err == nil {
+				t.Fatal("accepted incomplete referral dependencies")
+			}
+		})
+	}
+	delivery := ItemDelivery{Recipient: repo.depots["recipient"], Item: item.Instance{DefinitionID: "item-023", Quantity: 1}}
+	if err := DeliverItems(ctx, nil, func() error { t.Fatal("unexpected notice"); return nil }, delivery); err == nil {
+		t.Fatal("accepted nil repository")
+	}
+	if err := DeliverItems(ctx, repo, nil, delivery); err == nil {
+		t.Fatal("accepted nil notice callback")
+	}
+	if len(repo.depots["recipient"].Items) != 0 || len(notifier.notices) != 0 {
+		t.Fatal("incomplete delivery wrote items or notices")
+	}
+}

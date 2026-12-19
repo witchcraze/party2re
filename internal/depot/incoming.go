@@ -39,6 +39,9 @@ type ItemDelivery struct {
 
 // DeliverItems saves all already-locked recipients before any Home notice.
 func DeliverItems(ctx context.Context, repo DepotDeliveryRepository, notify func() error, deliveries ...ItemDelivery) error {
+	if repo == nil || notify == nil {
+		return errors.New("item delivery requires a depot repository and a notice callback")
+	}
 	for _, delivery := range deliveries {
 		delivery.Recipient.Deliver(delivery.Item)
 		if err := repo.Save(ctx, delivery.Recipient); err != nil {
@@ -65,6 +68,9 @@ func (d Delivery) DeliverContestMedals(ctx context.Context, recipient corecharac
 const referralRewardItemID = "item-023"
 
 func (d Delivery) DeliverReferral(ctx context.Context, referrerID string, joining corecharacter.Character) error {
+	if d.Depots == nil || d.Items == nil || d.Notifier == nil {
+		return errors.New("referral delivery requires a depot repository, item definitions and a notifier")
+	}
 	dep, err := d.Depots.FindByCharacterIDForUpdate(ctx, referrerID)
 	if errors.Is(err, ErrNotFound) {
 		return nil // Registration requires an existing depot.
@@ -85,5 +91,5 @@ func (d Delivery) DeliverReferral(ctx context.Context, referrerID string, joinin
 		return err
 	}
 	message := ItemNotice(joining.Name+"(紹介加入)", def.Name) + " (character_id: " + joining.ID + ")"
-	return d.Notifier.AddDeliveryNotice(ctx, referrerID, "referral_registration", message)
+	return d.Notifier.AddDeliveryNotice(ctx, referrerID, NoticeReferralRegistration, message)
 }

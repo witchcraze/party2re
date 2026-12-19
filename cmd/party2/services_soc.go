@@ -111,8 +111,14 @@ func newSocServices(
 
 	invService, _ := inventory.NewService(core.invRepo)
 	var depotMgr home.DepotManager
+	var delivery depot.Delivery
 	if econ != nil && econ.depotRepo != nil {
 		depotMgr = depot.Manager{Repository: econ.depotRepo}
+		delivery.Depots = econ.depotRepo
+		delivery.Remittances = econ.depotRepo
+	}
+	if core.itemCatalog != nil {
+		delivery.Items = core.itemCatalog
 	}
 	homeService, err := home.NewService(
 		homeRepo,
@@ -130,10 +136,7 @@ func newSocServices(
 	if err != nil {
 		return nil, err
 	}
-	var delivery depot.Delivery
-	if econ != nil {
-		delivery = depot.Delivery{Depots: econ.depotRepo, Remittances: econ.depotRepo, Items: core.itemCatalog, Notifier: homeService}
-	}
+	delivery.Notifier = homeService
 	if econ != nil && econ.depot != nil {
 		econ.depot.SetDeliveryNotifier(homeService)
 	}

@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	NoticeItemTransfer  = "item_transfer"
-	NoticeMoneyTransfer = "money_transfer"
+	NoticeItemTransfer         = "item_transfer"
+	NoticeMoneyTransfer        = "money_transfer"
+	NoticeReferralRegistration = "referral_registration"
 )
 
 // DeliveryNotifier records recipient Home notices inside the caller's transaction.
