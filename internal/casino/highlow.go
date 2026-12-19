@@ -49,6 +49,9 @@ func (s *Service) StartHighLow(ctx context.Context, roomID string, leaderID stri
 // Transaction: RunInTx for SQL, with a separate staged Valkey publication boundary.
 // Locks: room coordination, atomic account mutations, then winner characters (rank 2).
 func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characterID string, action HighLowAction) (*RoomDetail, error) {
+	if !action.Valid(MaxPartyCount) {
+		return nil, ErrInvalidHighLowAction
+	}
 	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_highlow.cgi:83-86).
 		if member.Action != MemberUndecided {
@@ -81,10 +84,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 		}
 
 		if !action.Valid(participantCount) {
-			if action == HighLowActionLow && participantCount <= 2 {
-				return nil, time.Time{}, ErrLowNotAllowedTwo
-			}
-			return nil, time.Time{}, ErrInvalidHighLowAction
+			return nil, time.Time{}, ErrLowNotAllowedTwo
 		}
 
 		acc, err = s.repo.DebitCardBet(txCtx, characterID, room.CurrentBet)

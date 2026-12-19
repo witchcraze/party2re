@@ -263,3 +263,15 @@ func TestHighLowLoneCallerContinues(t *testing.T) {
 		t.Fatalf("undeclared pot was awarded: round=%d winner=%v", d.Room.Round, d.Room.WinnerCharacterIDs)
 	}
 }
+
+func TestInvalidActionIsRejectedBeforeMemberState(t *testing.T) {
+	t.Parallel()
+	for game, want := range map[casino.GameType]error{casino.GameTypeIndian: casino.ErrInvalidAction, casino.GameTypeHighLow: casino.ErrInvalidHighLowAction, casino.GameTypeDoppel: casino.ErrInvalidDoppelMark} {
+		svc, _, _, roomID := waitingRoom(t, game, nil)
+		for _, action := range []string{"bogus", "つづける", ""} {
+			if _, err := svc.PlayRoomAction(t.Context(), roomID, "w3", action); !errors.Is(err, want) {
+				t.Errorf("%s %q from a waiting entrant: want %v, got %v", game, action, want, err)
+			}
+		}
+	}
+}
