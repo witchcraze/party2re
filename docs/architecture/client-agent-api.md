@@ -20,8 +20,8 @@ for the public list, login notice and safe text and image rendering.
 
 Owned context drives the status header, scene, log and controls. The browser
 offers only the context's commands, builds their inputs from `params_schema`,
-sends `params_template` unchanged and adds no availability rules of its own; only the
-Replay player chooses its own `scene_page` offset, to play on and to jump to a typed scene.
+sends `params_template` unchanged and adds no availability rules of its own. Beyond the
+offered commands it sends only `scene_page` offsets: the previous page's and the Replay player's.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
 repeat. It follows the
@@ -96,7 +96,7 @@ Shared navigation commands (`scene_enter`, `scene_home`, `scene_select`, `scene_
 
 - **Hierarchy and visibility**: `ParentOnly` destinations are omitted from `scene_enter` schemas and entered only via `npc_inspect`'s `offered_action` ([NPC interaction](place-log.md#npc-interaction)). `InheritsSubject` scenes keep their parent's subject on entry and back without their own subject selection. Entering `home` observes the actor; `scene_home` resolves an `owner_name` from any non-confined scene to visit that character's Home while keeping the actor/viewer unchanged (falling back to the actor's own Home when the name is unknown or their own); owner-only Home sub-scenes require entry from one's own Home ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md), [Store](../design/store.md#town-scenes-and-commands)).
 - **Subject and target safety**: the authenticated path character is always actor and viewer; public DTOs whitelist fields rather than serializing raw aggregates, and feature owners validate subjects via public read contracts.
-- **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker (Home inbox/outbox use keyset cursors; others use offsets) without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
+- **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection); unconfigured adapters return 501.
 - **Composer and templates**: offered actions copy their OpenAPI `params_schema` with selected constants and explicit `params_template` (e.g., Home controls carry `target_home_id`, never inferring owner-private fields). Without a configured navigation store, entry discovery remains usable.
 

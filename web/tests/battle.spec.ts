@@ -205,6 +205,7 @@ test.describe("Battle screen", () => {
     await expect(title).toHaveText("平原 20階");
     await page.clock.runFor(3000);
     await expect(title).toHaveText("平原 21階");
+    await expect(page.getByRole("button", { name: "Previous page" })).toHaveCount(0); // its player chooses the page
     await expect(details.getByRole("button", { name: "Start", exact: true })).toBeFocused();
     await page.clock.runFor(3000);
     await expect(title).toHaveText("平原 22階");
