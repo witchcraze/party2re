@@ -52,15 +52,15 @@ func (m *mockMonsterTamer) TameMonster(ctx context.Context, characterID, monster
 }
 
 type mockBlessingProvider struct {
-	blessing string
+	blessing battle.Blessing
 	err      error
 	calls    int
 }
 
-func (m *mockBlessingProvider) GetActiveBlessing(ctx context.Context, characterID string) (string, error) {
+func (m *mockBlessingProvider) GetActiveBlessing(ctx context.Context, characterID string) (battle.Blessing, error) {
 	m.calls++
 	if m.err != nil {
-		return "", m.err
+		return battle.BlessingNone, m.err
 	}
 	return m.blessing, nil
 }
@@ -141,7 +141,7 @@ func TestCalculateTamePar(t *testing.T) {
 			expectedPar:    4.0, // 2 + 2
 		},
 		{
-			name:               "weak enemy + chapel blessing 3",
+			name:               "weak enemy + monster blessing",
 			isStrong:           false,
 			jobID:              "job-01",
 			hasMonsterBlessing: true,

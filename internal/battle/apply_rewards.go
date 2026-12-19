@@ -22,10 +22,10 @@ func (s *Service) applyRewardsForCharacter(
 	finalized bool,
 	deferGrowth bool,
 ) (int, int, int, progression.LevelUpResult, []coreitem.Instance, []coreitem.Instance, error) {
-	blessing := ""
+	var blessing Blessing
 	if !finalized {
 		var err error
-		blessing, err = s.queryBlessing(ctx, char.ID)
+		blessing, err = ActiveBlessing(ctx, s.blessingProvider, char.ID)
 		if err != nil {
 			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
 		}
@@ -33,8 +33,7 @@ func (s *Service) applyRewardsForCharacter(
 
 	gainedGold := reward.Currency
 	if gainedGold > 0 {
-		// Chapel Blessing 1 ("お金がほしい"): 25% chance of 1.5x Gold (party2/lib/_battle.cgi:186-189, rand(4) < 1)
-		if IsGoldBlessing(blessing) && s.rollIntn(4) == 0 {
+		if blessing == BlessingGold && s.rollIntn(4) == 0 {
 			gainedGold = int(float64(gainedGold) * 1.5)
 		}
 		if err := char.AddMoney(gainedGold); err != nil {
@@ -49,8 +48,7 @@ func (s *Service) applyRewardsForCharacter(
 			return 0, 0, 0, progression.LevelUpResult{}, nil, nil, err
 		}
 	} else if gainedEXP > 0 {
-		// Chapel Blessing 2 ("強くなりたい"): 25% chance of 1.5x EXP (party2/lib/_battle.cgi:190-193, rand(4) < 1)
-		if IsExpBlessing(blessing) && s.rollIntn(4) == 0 {
+		if blessing == BlessingExp && s.rollIntn(4) == 0 {
 			gainedEXP = int(float64(gainedEXP) * 1.5)
 		}
 		opts := progression.ApplyExperienceOptions{

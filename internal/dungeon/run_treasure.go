@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
@@ -84,12 +85,12 @@ type treasureHolder interface {
 // Contents are drawn now and stay hidden in the run.
 func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, t nativeTreasure, count int) error {
 	rng := s.cfg.RNG.Intn
-	if !t.fixed && s.cfg.Blessings != nil {
-		blessing, err := s.cfg.Blessings.GetActiveBlessing(ctx, actorID)
+	if !t.fixed {
+		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
 		if err != nil {
 			return err
 		}
-		if runhost.IsTreasureBlessing(blessing) && rng(5) == 0 {
+		if blessing == battle.BlessingTreasure && rng(5) == 0 {
 			count++
 		}
 	}

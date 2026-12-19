@@ -257,10 +257,6 @@ type Inventories interface {
 	Save(context.Context, coreinventory.Inventory) error
 }
 
-type Blessings interface {
-	GetActiveBlessing(context.Context, string) (string, error)
-}
-
 // JobAssetDepots locks and saves the requesting player's depot inside the
 // ambient Command transaction, after the economy runner's inventory lock;
 // observation reads it unlocked.
@@ -379,7 +375,7 @@ type Common struct {
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
 	ExitEffects func(context.Context, string) (*DeliveryOutcome, error)
-	Blessings   Blessings
+	Blessings   battle.BlessingProvider
 
 	// The requester's asset session for combat callbacks (job50/job78/job86);
 	// without a runner, combat runs without one. JobAssetEquipment keeps

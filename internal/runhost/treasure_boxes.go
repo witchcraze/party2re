@@ -11,9 +11,6 @@ import (
 // OrdinaryBoxNames are add_treasure's chest names (_npc_action.cgi:508–516).
 var OrdinaryBoxNames = []string{"普通の宝箱", "大きい宝箱", "小さい宝箱", "黒い宝箱", "青い宝箱", "古い宝箱", "丸い宝箱"}
 
-// IsTreasureBlessing reports Chapel Blessing 4 ("宝箱がほしい") as the chapel stores it.
-func IsTreasureBlessing(blessing string) bool { return blessing == "DROP" }
-
 // TreasurePools are a stage's @treasures weapon, armor and tool tables.
 type TreasurePools struct {
 	Weapons []string

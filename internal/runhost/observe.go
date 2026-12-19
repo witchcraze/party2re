@@ -56,18 +56,14 @@ func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, r
 
 func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, requester *corecharacter.Character, assets *corebattle.JobAssets, fx *Effects) (*combatSetup, error) {
 	r := P(run).Host()
-	blessing := ""
-	if s.cfg.Blessings != nil {
-		var err error
-		if blessing, err = s.cfg.Blessings.GetActiveBlessing(ctx, actor); err != nil {
-			return nil, err
-		}
+	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actor)
+	if err != nil {
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	su := &combatSetup{resetLevel: requester.Level, level: requester.Level}
-	var err error
 	var frame corebattle.TargetContext
 	var inspection map[string]corebattle.InspectionContent
 	if su.state, frame, inspection, err = r.ProjectCombat(actor); err != nil {

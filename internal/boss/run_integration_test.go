@@ -734,7 +734,9 @@ func TestSealingRoomTreasureBlessing(t *testing.T) {
 
 type dropBlessing struct{}
 
-func (dropBlessing) GetActiveBlessing(context.Context, string) (string, error) { return "DROP", nil }
+func (dropBlessing) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.BlessingTreasure, nil
+}
 
 // A level-up in ＠ふういん's action tail must keep the Hero Count the seal just added.
 func TestSealingRoomSealLevelUpKeepsHeroCount(t *testing.T) {

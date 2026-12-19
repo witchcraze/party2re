@@ -31,13 +31,9 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 		return corebattle.ErrUnsupportedEffect
 	}
 	// Required reads precede reset, random draws, consumption and publication.
-	blessing := ""
-	if s.cfg.Blessings != nil {
-		var err error
-		blessing, err = s.cfg.Blessings.GetActiveBlessing(ctx, actorID)
-		if err != nil {
-			return fmt.Errorf("advance blessing: %w", err)
-		}
+	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+	if err != nil {
+		return fmt.Errorf("advance blessing: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -105,7 +101,7 @@ func (s *NormalRunService) createEncounter(ctx context.Context, r *NormalRun, ac
 }
 
 // createTreasureEncounter is shared by advance and job-driven room recreation.
-func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *NormalRun, actorID, blessing string) error {
+func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *NormalRun, actorID string, blessing battle.Blessing) error {
 	count, _ := r.treasureCount(actorID, blessing, s.cfg.RNG.Intn)
 	r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools{Weapons: r.Stage.TreasureWeapons, Armors: r.Stage.TreasureArmors, Items: r.Stage.TreasureItems}, s.cfg.Clock.Now(), s.cfg.RNG.Intn)
 	if r.Mode == CrawlModeTry {

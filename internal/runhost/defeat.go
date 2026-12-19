@@ -15,7 +15,7 @@ import (
 // single command's result. The caller publishes effects only after the
 // complete operation succeeds. conditional is try mode, whose earnings are
 // announced when they settle.
-func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing string, conditional bool, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
+func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing battle.Blessing, conditional bool, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
 	validate := func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
 		actor, target := findActor(s.Actors, c.ActorID), findActor(s.Actors, id)
 		if actor == nil || target == nil {
@@ -34,7 +34,6 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 	}
 	stats := requester.Stats
 	requesterStrength := battle.Strong(stats.MaxHP, stats.MaxMP, stats.Attack, stats.Defense, stats.Agility)
-	wish := strings.ToLower(strings.TrimSpace(blessing))
 	return &corebattle.DefeatRewards{
 		AdjustRowEXP: func(actor, target *corebattle.LifetimeActor, partySize int) error {
 			exp := target.ExperienceReward
@@ -81,7 +80,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				}
 			}
 			dropped := reward.Crystals > 0
-			reward, blessed, err := modifyDefeatEarnings(reward, actor.Gear, room, wish, rng)
+			reward, blessed, err := modifyDefeatEarnings(reward, actor.Gear, room, blessing, rng)
 			if err != nil {
 				return err
 			}
@@ -119,7 +118,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 			if room.Habitat != nil {
 				habitat = room.Habitat()
 			}
-			fact := defeatFact(actor, target, c.DefeatedStatus, identity, habitat, strength, strong, wish, room.Win, rng)
+			fact := defeatFact(actor, target, c.DefeatedStatus, identity, habitat, strength, strong, blessing, room.Win, rng)
 			if fact.Capture && fact.Monster.SpeciesID == "" && target.NPCLoadout != nil {
 				species, err := stagedata.LoadSpeciesCatalog()
 				if err != nil {
@@ -140,16 +139,16 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 }
 
 // modifyDefeatEarnings also names the blessing that hit, even for no bonus.
-func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room RoomCombat, wish string, rng random.Generator) (Earnings, corebattle.NarrationKind, error) {
+func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room RoomCombat, blessing battle.Blessing, rng random.Generator) (Earnings, corebattle.NarrationKind, error) {
 	if room.Scale != nil {
 		e = room.Scale(e)
 	}
 	var bonus Earnings
 	var blessed corebattle.NarrationKind
 	switch {
-	case battle.IsGoldBlessing(wish) && rng.Intn(4) == 0:
+	case blessing == battle.BlessingGold && rng.Intn(4) == 0:
 		bonus.Gold, blessed = e.Gold/2, corebattle.NarrateGoldBlessed
-	case battle.IsExpBlessing(wish) && rng.Intn(4) == 0:
+	case blessing == battle.BlessingExp && rng.Intn(4) == 0:
 		bonus.EXP, blessed = e.EXP/2, corebattle.NarrateEXPBlessed
 	}
 	if gear != nil && gear.WeaponID == "weapon-01" && gear.ArmorID == "armor-01" && rng.Intn(4) == 0 {
@@ -164,7 +163,7 @@ func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room Roo
 
 // win is legacy $win: a strong kill counts as a PvP win and capture never
 // rolls (_battle.cgi:232–241).
-func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habitat string, strength int, strong bool, wish string, win bool, rng random.Generator) battle.ExplicitDefeat {
+func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habitat string, strength int, strong bool, blessing battle.Blessing, win bool, rng random.Generator) battle.ExplicitDefeat {
 	fact := battle.ExplicitDefeat{Monster: battle.DefeatedMonsterRecord{
 		MonsterID: battle.ParseDefeatedMonsterID(strings.TrimRight(identity, "ABCDEFGH")), MonsterName: battle.CleanMonsterName(target.Name),
 		SpeciesID: target.SpeciesID,
@@ -181,7 +180,7 @@ func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habit
 		}
 		food := foodID == "item-077" || foodID == "item-77"
 		dragonSet := actor.Gear != nil && actor.Gear.WeaponID == "weapon-36" && actor.Gear.ArmorID == "armor-39"
-		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, battle.IsMonsterBlessing(wish), dragonSet, status == "capture")
+		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, blessing == battle.BlessingMonster, dragonSet, status == "capture")
 		fact.Capture = rng.Float64()*200 < chance && !strings.HasPrefix(target.Icon, "upload/")
 	}
 	return fact

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -19,13 +20,13 @@ import (
 )
 
 type normalBlessings struct {
-	values map[string]string
+	values map[string]battle.Blessing
 	err    error
 	actor  string
 	cancel context.CancelFunc
 }
 
-func (b *normalBlessings) GetActiveBlessing(_ context.Context, actor string) (string, error) {
+func (b *normalBlessings) GetActiveBlessing(_ context.Context, actor string) (battle.Blessing, error) {
 	b.actor = actor
 	if b.cancel != nil {
 		b.cancel()
@@ -113,11 +114,11 @@ func TestNormalRunAdvanceUsesExecutingActorAndRequiredReads(t *testing.T) {
 			f.kill(t, runID, 0)
 			f.stage(t, runID, withActor(member.ID, func(a *corebattle.LifetimeActor) { a.Jobs.JobID = "job-07" }))
 			f.stage(t, runID, travel10)
-			b := &normalBlessings{values: map[string]string{}, err: errors.New("blessing storage unavailable")}
+			b := &normalBlessings{values: map[string]battle.Blessing{}, err: errors.New("blessing storage unavailable")}
 			if memberWish {
-				b.values[member.ID] = "DROP"
+				b.values[member.ID] = battle.BlessingTreasure
 			} else {
-				b.values[leader.ID] = "DROP"
+				b.values[leader.ID] = battle.BlessingTreasure
 			}
 			f.cfg.Blessings = b
 			f.restart(t)
