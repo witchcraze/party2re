@@ -49,6 +49,95 @@ test.describe("Home records", () => {
       });
     }
 
+    test("profile http(s) URLs link after confirmation without opener or referrer; other schemes, userinfo and markup stay text", async ({ page }) => {
+      const linkedProfile: Schemas["HomeProfileSceneData"] = {
+        ...home,
+        fields: [
+          { key: "site", label: "オススメサイト", value: "See https://example.com/path?a=1&b=2#top here" },
+          { key: "hobby", label: "趣味", value: "http://one.example/a and https://two.example/@alice" },
+          { key: "message", label: "何か一言", value: `${markup}https://example.com/safe<b>tail</b> <a href="https://example.com/in-attr">click</a>` },
+          { key: "dream", label: "夢/目標", value: "javascript:alert(1) data:text/html,<script>window.pwned=1</script> ftp://example.com/file https:// https://trusted.example@evil.example/login https://example.com:99999/bad https://example.com/ok" },
+        ],
+      };
+      const referers: (string | undefined)[] = [];
+      await page.context().route("https://example.com/**", (route) => {
+        referers.push(route.request().headers()["referer"]);
+        return route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>External</title><p>ok</p>" });
+      });
+
+      await play(page, record("home_profile", linkedProfile, visited));
+      await inert(page);
+      await expect(page.locator("#scene-details dd")).toHaveText([
+        "See https://example.com/path?a=1&b=2#top here",
+        "http://one.example/a and https://two.example/@alice",
+        `${markup}https://example.com/safe<b>tail</b> <a href="https://example.com/in-attr">click</a>`,
+        "javascript:alert(1) data:text/html,<script>window.pwned=1</script> ftp://example.com/file https:// https://trusted.example@evil.example/login https://example.com:99999/bad https://example.com/ok",
+      ]);
+
+      const links = page.locator("#scene-details dd a");
+      await expect(links).toHaveCount(6);
+      await expect(links).toHaveText([
+        "https://example.com/path?a=1&b=2#top",
+        "http://one.example/a",
+        "https://two.example/@alice",
+        "https://example.com/safe",
+        "https://example.com/in-attr",
+        "https://example.com/ok",
+      ]);
+      for (let i = 0; i < 6; i++) {
+        await expect(links.nth(i)).toHaveAttribute("target", "_blank");
+        await expect(links.nth(i)).toHaveAttribute("rel", "noopener noreferrer");
+        await expect(links.nth(i)).toHaveAttribute("referrerpolicy", "no-referrer");
+      }
+
+      // Clicking a link opens confirmation first rather than navigating immediately.
+      const popups: Page[] = [];
+      page.on("popup", (p) => popups.push(p));
+      await links.first().click();
+      const dialog = page.locator("#scene-details dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("aria-labelledby", "profile-link-warning");
+      await expect(dialog).toHaveAttribute("aria-describedby", "profile-link-destination");
+      await expect(dialog).toContainText("https://example.com/path?a=1&b=2#top");
+      expect(popups).toHaveLength(0);
+
+      // Escape closes the dialog without opening a tab.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      expect(popups).toHaveLength(0);
+
+      // Middle-clicking a link also opens confirmation without opening a tab.
+      await links.first().click({ button: "middle" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("https://example.com/path?a=1&b=2#top");
+      expect(popups).toHaveLength(0);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+
+      // Selecting another link updates the dialog destination and Cancel closes it.
+      await links.nth(2).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("https://two.example/@alice");
+      await expect(dialog.getByRole("link", { name: "Open in new tab" })).toHaveAttribute("href", "https://two.example/@alice");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      expect(popups).toHaveLength(0);
+
+      // Confirming opens the full destination in a new tab without opener or referrer.
+      await links.first().click();
+      await expect(dialog).toBeVisible();
+      const popupPromise = page.waitForEvent("popup");
+      await dialog.getByRole("link", { name: "Open in new tab" }).click();
+      const popup = await popupPromise;
+      await popup.waitForLoadState("domcontentloaded");
+      expect(popup.url()).toBe("https://example.com/path?a=1&b=2#top");
+      expect(await popup.evaluate(() => window.opener)).toBeNull();
+      expect(await popup.evaluate(() => document.referrer)).toBe("");
+      expect(referers).toEqual([undefined]);
+      await expect(dialog).toBeHidden();
+      await popup.close();
+    });
+
     test("an item collection lists what each kind shows, unknown catalog facts left blank", async ({ page }) => {
       await play(page, record("home_collection", collection, visited));
       await expect(page.locator("#scene-details h4")).toHaveText(`${markup}'s Item Collection`);
@@ -110,6 +199,18 @@ test.describe("Home records", () => {
         await expect(page.locator("#scene-details h4")).toHaveText(markup + ["のプロフィール", "のアイテム図鑑", "のモンスターブック", "のジョブマスター", "の冒険の記録"][i]);
         await expect(page.getByText("記録はまだありません。")).toHaveCount(sections);
       }
+    });
+
+    test("profile link confirmation uses Japanese labels", async ({ page }) => {
+      const linkedProfile: Schemas["HomeProfileSceneData"] = { ...home, fields: [{ key: "site", label: "オススメサイト", value: "おすすめは https://example.com/jp です" }] };
+      await playInJapanese(page, record("home_profile", linkedProfile, visited));
+      await page.locator("#scene-details dd a").click();
+      const dialog = page.locator("#scene-details dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText("https://example.com/jp");
+      await expect(dialog.getByRole("link", { name: "新しいタブで開く" })).toHaveAttribute("href", "https://example.com/jp");
+      await dialog.getByRole("button", { name: "やめる" }).click();
+      await expect(dialog).toBeHidden();
     });
 
     test("a season and a status use the original's words", async ({ page }) => {
