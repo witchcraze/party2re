@@ -31,11 +31,10 @@ type PlayerInspectionLocation struct {
 // PlayerInspector composes PlayerInspection at the composition root. An omitted
 // or missing target inspects the actor, as legacy does.
 type PlayerInspector interface {
-	InspectPlayer(ctx context.Context, actorID, targetID, targetName string) (PlayerInspection, error)
+	InspectPlayer(ctx context.Context, actorID, targetName string) (PlayerInspection, error)
 }
 
 type playerInspectParams struct {
-	TargetCharacterID   string `json:"target_character_id,omitempty"`
 	TargetCharacterName string `json:"target_character_name,omitempty"`
 }
 
@@ -46,7 +45,7 @@ func WithPlayerInspect(inspector PlayerInspector) Option {
 	}
 	return func(h *Handler) {
 		withActionCommand("player_inspect", func(ctx context.Context, actorID string, p playerInspectParams) (any, error) {
-			result, err := inspector.InspectPlayer(ctx, actorID, p.TargetCharacterID, p.TargetCharacterName)
+			result, err := inspector.InspectPlayer(ctx, actorID, p.TargetCharacterName)
 			if err != nil {
 				return nil, err
 			}

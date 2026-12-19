@@ -41,7 +41,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
 	leaverToken, leaver := a.register()
-	leaderToken, leader := a.register()
+	_, leaderName, leaderToken, leader := a.registerAccount(true)
 	rivalToken, rival := a.register()
 	ctx := context.Background()
 	guilds, err := database.NewGuildRepository(a.db)
@@ -122,7 +122,7 @@ func TestGameplayScenario_GvGMatch(t *testing.T) {
 	changeCharacters()
 	// Any lobby member may しらべる before the first round (vs_guild.cgi:31–38).
 	a.elapseActionWait(rival)
-	if inspected := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "player_inspect", map[string]any{"target_character_id": leader}, http.StatusOK); inspected.Error.Code != "" {
+	if inspected := a.runCommand(rivalToken, rival, a.runContext(rivalToken, rival), "player_inspect", map[string]any{"target_character_name": leaderName}, http.StatusOK); inspected.Error.Code != "" {
 		t.Fatalf("lobby しらべる: %+v", inspected.Error)
 	}
 	for _, id := range []string{leaver, leader, rival} {

@@ -383,7 +383,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"player_inspect","params":{"target_character_id":"peer"}}`, nil)
+	status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"player_inspect","params":{"target_character_name":"Peer"}}`, nil)
 	if status != http.StatusOK || string(raw["success"]) != "true" || !inspector.called {
 		t.Fatalf("player_inspect in PvP failed: %d %s", status, raw)
 	}
@@ -391,9 +391,9 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 
 type pvpInspectStub struct{ called bool }
 
-func (s *pvpInspectStub) InspectPlayer(_ context.Context, _, targetID, _ string) (PlayerInspection, error) {
+func (s *pvpInspectStub) InspectPlayer(_ context.Context, _, targetName string) (PlayerInspection, error) {
 	s.called = true
-	return PlayerInspection{InspectResult: character.InspectResult{CharacterID: targetID, Name: "Peer"}, Gems: []string{}, GemNames: []string{}}, nil
+	return PlayerInspection{InspectResult: character.InspectResult{CharacterID: "peer", Name: targetName}, Gems: []string{}, GemNames: []string{}}, nil
 }
 
 type pvpKickLogStore struct {
