@@ -155,7 +155,7 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 		}
 	}
 	// Only the leader takes the first すすむ (vs_dungeon.cgi:57–65).
-	if early := a.runCommand(memberToken, member, a.runContext(memberToken, member), "run_operation", map[string]any{"command_id": "m-adv", "operation": "advance"}, http.StatusForbidden); early.Error.Code != "RUN_FORBIDDEN" {
+	if early := a.runCommand(memberToken, member, a.runContext(memberToken, member), "run_operation", map[string]any{"command_id": "m-adv", "operation": "advance"}, http.StatusForbidden); early.Error.Code != "RUN_NOT_LEADER" {
 		t.Fatalf("nonleader first advance: %+v", early)
 	}
 	advanced := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "adv", "operation": "advance"}, http.StatusOK)
