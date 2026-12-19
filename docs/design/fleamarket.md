@@ -14,7 +14,7 @@ Legacy source: `party2/lib/free.cgi`. Commands use the [Action Gateway](../archi
 | `かう` | 143-207 | `PurchaseListing` | `fleamarket_purchase` with `listing_id` | Holds the seller's payment as a pending remittance with the Home money notice (`send_money`, source `fleamarket_payment`). Legacy leaves your own listings out of the prompt; Go rejects them with `FLEAMARKET_OWN_LISTING`. |
 | `みる` | 212-237 | `ListActiveListings` | `listings` in the scene | Observation only, with no cooldown, as legacy sets `act_time = 0`. |
 | `もどす` | 242-298 | `CancelListing`, `GetActiveCharacterListings` | `fleamarket_cancel` with `listing_id`; `owned_listings` in the scene | Legacy deletes finished rows and offers only active ones, so sold and cancelled rows stay in the table as records but are not observed. |
-| `はなす`, NPC `しらべる` | `system.cgi` shared | `npc_talk`, `npc_inspect` | None | Talk logs one of `@FMGKDP`'s words and starts the action wait; inspect returns the legacy default privately. |
+| `はなす`, NPC `しらべる` | `system.cgi` shared | `npc_talk`, `npc_inspect` | None | Talk logs one of `@FMGKDP`'s words and starts the action wait; inspect returns the [default reply](../architecture/place-log.md#npc-interaction) privately. |
 
 Commands select a listing by its opaque ID; the legacy display number (`number_select`, `free.cgi:332–366`) is the lowest number free among active listings when an item is listed, so a finished listing's number is reused. Rows show it, and the `＠かう>` and `＠もどす>` log rows name it (`free.cgi:185,278`).
 
