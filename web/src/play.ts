@@ -576,6 +576,11 @@ function choices(id: string, entries: Entry[]): HTMLElement | undefined {
   );
 }
 
+/** Reads a page its view chose; nothing is sent while another request runs. */
+async function readPage(page: Schemas["GatewayActionParams"]["scene_page"]): Promise<void> {
+  if (!busy && !held) await execute("scene_page", page);
+}
+
 function renderScene(scene: Context["scene"]): void {
   const view = viewOf(scene);
   // Only a facility's default title is translated; a selected Home, room or store keeps its own.
@@ -600,7 +605,7 @@ function renderScene(scene: Context["scene"]): void {
     ].map(control);
     byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
   }
-  byId("scene-details").replaceChildren(...(view.details?.(scene, language) ?? []));
+  byId("scene-details").replaceChildren(...(view.details?.(scene, language, readPage) ?? []));
   const roster = view.roster?.(scene, language);
   byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
   const foes = byId("foes");

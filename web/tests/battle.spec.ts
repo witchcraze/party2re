@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { actionKey, back, commands, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
+import { actionKey, back, commands, contextKey, offer, play, questList, town, type Action, type Context, type Reply } from "./support";
 
 test.describe("Battle screen", () => {
   test.use({ locale: "en-US" });
@@ -146,22 +146,192 @@ test.describe("Battle screen", () => {
     await expect(row(page, "Mode")).toHaveCount(0);
   });
 
-  const at = (data: unknown) => town({ scene: { location_id: "replay", kind: "facility", title: "リプレイ", data } as unknown as Context["scene"] });
-  test("the latest Replay lists its scenes with their members and log", async ({ page }) => {
-    const member = { name: "ゆうしゃ", hp: 5, max_hp: 10, hp_percent: 50, npc: false, face: "", status: "poison" };
-    const comment = { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ゆうしゃ", color: "#123456", text: "＠こうげき", private: false };
-    const scene = { title: "はじまりの森 1階", background: "", field: "", color: "#123456", members: [member], comments: [comment] };
-    const data = { parent: "quest", copy_id: "replay-1", pending: true, total: 21, scenes: [scene], page: { mode: "offset", offset: 20, limit: 20, next: null } };
-    await play(page, at(data));
+  type ReplayData = Schemas["ReplaySceneData"];
+  const replayAt = (from: number, to: number, data: Partial<ReplayData> = {}): Context => {
+    const member = { name: "ゆうしゃ", hp: 5, max_hp: 10, hp_percent: 50, npc: false, face: "", status: "poison", team: "party" };
+    const comment = { occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "character", name: "ゆうしゃ", color: "#123456", text: "＠こうげき", private: false } as const;
+    const scenes = Array.from({ length: to - from + 1 }, (_, i) => ({ title: `平原 ${from + i}階`, color: "#123456", members: [member], comments: [comment] }));
+    const next = to < 22 ? { destination: "replay", offset: to, limit: 20 } : null;
+    return town({
+      scene: { location_id: "replay", kind: "facility", title: "リプレイ", data: { parent: "quest", copy_id: "copy-1", pending: false, total: 22, scenes, page: { mode: "offset", offset: from - 1, limit: 20, next }, ...data } },
+      available_actions: next ? [offer("scene_page", "ページを選ぶ", {}, [], next), back] : [back],
+    });
+  };
+  const pageRead = (context: Context): Reply => ({ status: 200, json: { success: true, action: "scene_page", result: {}, context } });
+  const refusal = (context: Context): Reply => ({ status: 409, json: { error: { code: "ACTION_UNAVAILABLE", message: "" }, context } });
+  const player = (page: Page) => {
     const details = page.locator("#scene-details");
-    await expect(details).toContainText("The newest Replay is not saved yet.");
-    await expect(details).toContainText("Scenes 21–21 of 21");
-    for (const part of ["はじまりの森 1階", "ゆうしゃ HP 5/10 poison", "＠こうげき"]) await expect(details.locator(".replay > li")).toContainText(part);
+    const press = (name: string) => details.getByRole("button", { name, exact: true }).click();
+    return { details, title: details.locator("h4"), number: details.getByRole("spinbutton", { name: "Scene" }), press };
+  };
+  /** Signs in under a clock that only the test moves. */
+  const watch = async (page: Page, context: Context, replies?: Reply[], handlers = {}) => {
+    await page.clock.install({ time: new Date("2026-12-16T00:00:00Z") });
+    const calls = await play(page, context, { ...handlers, ...(replies && { [actionKey]: replies }) });
+    await page.clock.pauseAt(new Date("2026-12-16T01:00:00Z"));
+    return { ...player(page), calls };
+  };
+
+  test("the Replay shows one scene with its members and log, and plays it until stopped", async ({ page }) => {
+    const { details, title, number, press, calls } = await watch(page, replayAt(1, 20, { pending: true }));
+    await expect(title).toHaveText("平原 1階");
+    for (const part of ["The newest Replay is not saved yet.", "ゆうしゃ HP 5/10 poison", "＠こうげき", "/ 22"]) await expect(details).toContainText(part);
+    await expect(page.getByRole("button", { name: "Next page" })).toHaveCount(0);
+    await page.clock.runFor(10_000);
+    await expect(title).toHaveText("平原 1階"); // nothing plays before Start
+    await press("Start");
+    await expect(number).toBeDisabled();
+    await page.clock.runFor(2000);
+    await expect(title).toHaveText("平原 1階");
+    await expect(details.locator("progress")).toHaveJSProperty("value", 2);
+    await page.clock.runFor(1000);
+    await expect(title).toHaveText("平原 2階");
+    await expect(number).toHaveValue("2");
+    await press("Stop");
+    await expect(number).toBeEnabled();
+    await page.clock.runFor(10_000);
+    await expect(title).toHaveText("平原 2階");
+    await press("Restart");
+    await expect(title).toHaveText("平原 1階");
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 2階"); // restarting plays on, as the original does
+    expect(commands(calls)).toHaveLength(0);
+  });
+
+  test("Replay playback reads the next page, stops at the last scene and restarts from the first page", async ({ page }) => {
+    const { details, title, number, press, calls } = await watch(page, replayAt(1, 20), [pageRead(replayAt(21, 22)), pageRead(replayAt(1, 20))]);
+    await number.fill("20");
+    await press("Start");
+    await expect(title).toHaveText("平原 20階");
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 21階");
+    await expect(details.getByRole("button", { name: "Start", exact: true })).toBeFocused();
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 22階");
+    await expect(number).toBeEnabled();
+    await page.clock.runFor(30_000);
+    await expect(title).toHaveText("平原 22階");
+    await press("Restart");
+    await expect(title).toHaveText("平原 1階");
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 2階");
+    expect(commands(calls)).toEqual([20, 0].map((offset) => ({ action: "scene_page", params: { destination: "replay", offset, limit: 20 } })));
+  });
+
+  test("a typed scene number shows that scene across pages, and an impossible one changes nothing", async ({ page }) => {
+    const { title, number, press, calls } = await watch(page, replayAt(1, 20), [pageRead(replayAt(21, 22)), pageRead(replayAt(1, 20))]);
+    const type = async (value: string) => {
+      await number.fill(value);
+      await number.press("Enter");
+    };
+    await type("7");
+    await expect(title).toHaveText("平原 7階");
+    await type("23");
+    await type("2.5");
+    await expect(title).toHaveText("平原 7階");
+    expect(commands(calls)).toHaveLength(0);
+    await type("22");
+    await expect(title).toHaveText("平原 22階");
+    await expect(number).toBeFocused();
+    await type("3");
+    await expect(title).toHaveText("平原 3階");
+    await page.clock.runFor(10_000);
+    await expect(title).toHaveText("平原 3階"); // a typed number does not play
+    await type("0");
+    await press("Start"); // an impossible number starts from the first scene
+    await expect(title).toHaveText("平原 1階");
+    await page.clock.runFor(3000);
+    await expect(title).toHaveText("平原 2階");
+  });
+
+  test("a new observation ends Replay playback at its scene, and another Replay opens at its first", async ({ page }) => {
+    const observed = [replayAt(1, 20), replayAt(1, 20, { copy_id: "copy-2" })].map((json): Reply => ({ status: 200, json }));
+    const { title, number, press } = await watch(page, replayAt(1, 20), undefined, { [contextKey]: observed });
+    await press("Start");
+    await page.clock.runFor(3000);
+    await page.locator("#play-reload").click();
+    await expect(number).toBeEnabled();
+    await page.clock.runFor(10_000);
+    await expect(title).toHaveText("平原 2階");
+    await page.locator("#play-reload").click();
+    await expect(title).toHaveText("平原 1階");
+  });
+
+  for (const [name, reply] of [["refused", refusal(replayAt(1, 20))], ["lost", "abort"]] as [string, Reply][]) {
+    test(`a ${name} page read ends Replay playback where it was`, async ({ page }) => {
+      const { title, number, press, calls } = await watch(page, replayAt(1, 20), [reply], { [contextKey]: { status: 500, json: {} } });
+      await number.fill("20");
+      await press("Start");
+      await page.clock.runFor(3000);
+      await expect(page.locator("#play-status")).not.toBeEmpty();
+      await expect(number).toBeEnabled();
+      await expect(number).toHaveValue("20");
+      await page.clock.runFor(10_000);
+      await expect(title).toHaveText("平原 20階");
+      expect(commands(calls)).toHaveLength(1);
+    });
+  }
+
+  test("a refused jump or restart keeps the scene shown", async ({ page }) => {
+    const { title, number, press, calls } = await watch(page, replayAt(1, 20), [refusal(replayAt(1, 20)), pageRead(replayAt(21, 22)), refusal(replayAt(21, 22))]);
+    const jump = async () => {
+      await number.fill("22");
+      await number.press("Enter");
+    };
+    await number.fill("5");
+    await number.press("Enter");
+    await jump();
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(title).toHaveText("平原 5階");
+    await expect(number).toHaveValue("5");
+    await jump();
+    await expect(title).toHaveText("平原 22階");
+    await press("Restart");
+    await expect(page.locator("#play-status")).not.toBeEmpty();
+    await expect(title).toHaveText("平原 22階");
+    await expect(number).toBeEnabled();
+    expect(commands(calls)).toHaveLength(3);
+  });
+
+  test("changing the language while a page is read keeps the scene shown, then shows the one asked for", async ({ page }) => {
+    const { details, title } = await watch(page, replayAt(1, 20));
+    const number = details.getByRole("spinbutton");
+    await number.fill("5");
+    await number.press("Enter");
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/actions", async (route) => {
+      await asked;
+      await route.fulfill({ json: { success: true, action: "scene_page", result: {}, context: replayAt(21, 22) } });
+    });
+    await number.fill("22");
+    await number.press("Enter");
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(number).toHaveValue("5");
+    await expect(title).toHaveText("平原 5階");
+    answer();
+    await expect(title).toHaveText("平原 22階");
+  });
+
+  test("leaving the Replay ends its playback", async ({ page }) => {
+    const { number, press, calls } = await watch(page, replayAt(1, 20), [{ status: 200, json: { success: true, action: "scene_back", result: {}, context: town() } }]);
+    await number.fill("20");
+    await press("Start");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.locator("#scene-details")).toBeEmpty();
+    await page.clock.runFor(30_000);
+    expect(commands(calls).map((c) => c.action)).toEqual(["scene_back"]);
+  });
+
+  test("a page past the end of a shorter Replay can restart it", async ({ page }) => {
+    const { title, press } = await watch(page, replayAt(21, 20, { total: 3 }), [pageRead(replayAt(1, 3, { total: 3 }))]);
+    await expect(title).toHaveCount(0);
+    await press("Start");
+    await expect(title).toHaveText("平原 1階");
   });
 
   test("without a Replay the scene says so", async ({ page }) => {
-    const data = { parent: "quest", copy_id: "", pending: false, total: 0, scenes: [], page: { mode: "offset", offset: 0, limit: 20, next: null } };
-    await play(page, at(data));
-    await expect(page.locator("#scene-details")).toHaveText("There is no Replay yet.");
+    const { details } = await watch(page, replayAt(1, 0, { copy_id: "", total: 0 }));
+    await expect(details).toHaveText("There is no Replay yet.");
   });
 });

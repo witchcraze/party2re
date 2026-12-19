@@ -2,7 +2,7 @@ import type { ActionResults, SceneAt } from "../api/client";
 import type { components } from "../api/schema.gen";
 import { element } from "../dom";
 import { t, translate, type Language, type MessageKey } from "../i18n";
-import { coloredName, logLine, playerText } from "../presence";
+import { coloredName, playerText } from "../presence";
 import type { SceneView } from "./index";
 
 type Schemas = components["schemas"];
@@ -18,7 +18,7 @@ export type Outcome = { [A in keyof ActionResults]: { action: A; result: ActionR
 export type ResultViews = { [A in keyof ActionResults]: (result: ActionResults[A], language: Language) => Line[] };
 
 /** A member as the battle screen prints it: name, HP with its gauge, and the states or tension above them. */
-function memberItem(m: Member, shade: string, language: Language): HTMLElement {
+export function memberItem(m: Member, shade: string, language: Language): HTMLElement {
   const item = element("li");
   const gauge = Object.assign(element("meter"), { max: 100, value: m.hp_percent });
   gauge.setAttribute("aria-label", t(language, "play.percent", { percent: m.hp_percent })); // the only reading of a hidden HP
@@ -127,32 +127,6 @@ export const spectate: SceneView<SceneAt<"subject", "spectate">> = {
   details: ({ data }, language) => facts(data.run ?? {}, language),
 };
 
-/** A page of the latest personal Replay, oldest scene first. */
-export const replay: SceneView<SceneAt<"facility", "replay">> = {
-  details({ data }, language) {
-    const { scenes, total, page } = data;
-    const nodes: HTMLElement[] = data.pending ? [element("p", t(language, "replay.pending"))] : [];
-    if (scenes.length === 0) return [...nodes, element("p", t(language, "replay.empty"))];
-    const first = (page.offset ?? 0) + 1;
-    const list = Object.assign(element("ol"), { start: first, className: "replay" });
-    list.append(
-      ...scenes.map((scene) => {
-        const title = element("h4");
-        title.append(playerText(scene.title));
-        const members = element("ul");
-        // The party shares one colour; the others keep the default.
-        members.append(...scene.members.map((m) => memberItem(m, m.npc ? "" : (scene.color ?? ""), language)));
-        const log = Object.assign(element("ul"), { className: "screenshot-log" });
-        log.append(...scene.comments.map((entry) => logLine(entry, language)));
-        const item = element("li");
-        item.append(title, members, log);
-        return item;
-      }),
-    );
-    return [...nodes, element("p", t(language, "replay.scenes", { from: first, to: first + scenes.length - 1, total })), list];
-  },
-};
-
 function interpolatePlayers(template: string, values: Record<string, string>): HTMLElement {
   const node = element("span");
   for (const part of template.split(/(\{[a-z]+\})/)) {
@@ -210,7 +184,7 @@ function godWish(r: Schemas["GodWishResult"]): Line[] {
 }
 
 function lotteryRaffle(r: Schemas["LotteryRaffleResult"]): Line[] {
-  return r.prize.tier === "miss" && r.message ? [r.message] : [];
+  return r.prize.tier === "MISS" ? message(r) : [];
 }
 
 // Mirrors homeItemEcho (internal/api/http/home_presentation.go): inspections, rollbacks and these no-effect outcomes write no log row.
