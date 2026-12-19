@@ -53,6 +53,7 @@ func PasswordMatches(hash, input string) bool {
 type Spectation struct {
 	RunID, Kind, Name, StageID, Mode string
 	Round, Speed                     int
+	Field                            ObservedField
 	Actors                           []ObservedActor
 	Boxes                            []ObservedBox
 	Choices                          []OperationChoice
@@ -115,7 +116,7 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 		return nil, nil
 	}
 	a := r.Admission
-	view := &Spectation{RunID: r.ID, Kind: r.Kind, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed,
+	view := &Spectation{RunID: r.ID, Kind: r.Kind, Name: a.Name, StageID: a.StageID, Mode: a.Mode, Round: r.Round, Speed: a.Speed, Field: observedField(r.Battle.Fields),
 		Actors: observedActors(r), Boxes: observedBoxes(r), Choices: []OperationChoice{}, Log: r.visibleLog(spectator)}
 	if s.cfg.ObserveRoom != nil {
 		view.Room = s.cfg.ObserveRoom(run, "")
@@ -184,9 +185,9 @@ func (find WaitingRooms) AdmitSpectator(ctx context.Context, roomID, password st
 	return admitSpectator(room.AllowSpectators, room.PasswordHash, password)
 }
 
-func (find WaitingRooms) SpectateRoom(ctx context.Context, _, roomID string) (*Spectation, error) {
+func (find WaitingRooms) SpectateRoom(ctx context.Context, spectator, roomID string) (*Spectation, error) {
 	room, err := find(ctx, roomID)
-	if err != nil || room == nil || !room.AllowSpectators {
+	if err != nil || room == nil || !room.AllowSpectators || (spectator != "" && slices.ContainsFunc(room.Actors, func(a ObservedActor) bool { return a.ID == spectator })) {
 		return nil, err
 	}
 	return &room.Spectation, nil

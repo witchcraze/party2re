@@ -170,7 +170,7 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 			}
 			svc.SetCostumeApplier(applier)
 
-			res, err := svc.UseHomeItem(ctx, "char-1", inst.ID, "inventory")
+			res, err := svc.UseHomeItem(ctx, "char-1", inst.ID)
 			if err != nil {
 				t.Fatalf("UseHomeItem failed: %v", err)
 			}

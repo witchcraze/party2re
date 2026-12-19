@@ -239,9 +239,17 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 }
 
 func (s *LifetimeState) enhancedReset(c *JobAssetContext, target string, rng random.Generator) error {
-	reset := &c.DefeatContext.EquipmentResetContext
+	reset := c.DefeatContext.EquipmentResetContext
 	reset.TargetContext = c.TargetContext
-	return s.ApplyEquipmentReset(reset, target, rng)
+	if c.Cursor != (TargetCursor{}) {
+		reset.Cursor = c.Cursor
+	}
+	if err := s.ApplyEquipmentReset(&reset, target, rng); err != nil {
+		return err
+	}
+	c.DefeatContext.EquipmentResetContext = reset
+	c.Cursor = reset.Cursor
+	return nil
 }
 
 func enhancedToolPower(number int) float64 {

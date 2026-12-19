@@ -63,20 +63,10 @@ func TestCatalog_GemStoreSendGatewayContract(t *testing.T) {
 	if !slices.Contains(then.Required, "params") || params.Type != "object" || string(params.AdditionalProperties) != "false" || len(params.Properties) != 2 || len(params.Required) != 2 {
 		t.Fatalf("incorrect params: %+v / %+v", then, params)
 	}
-	for _, name := range []string{"recipient_character_id", "item_id"} {
+	for _, name := range []string{"recipient_name", "item_id"} {
 		if params.Properties[name].Type != "string" || !slices.Contains(params.Required, name) {
 			t.Fatalf("incorrect %s schema: %+v", name, params)
 		}
-	}
-}
-
-func TestCatalog_HomeItemUseGatewayContract(t *testing.T) {
-	spec := loadOpenAPISpec(t)
-	then, params := gatewayContract(t, spec, "home_item_use")
-	source := params.Properties["source"]
-	if !slices.Contains(then.Required, "params") || string(params.AdditionalProperties) != "false" || !slices.Equal(params.Required, []string{"instance_id"}) ||
-		params.Properties["instance_id"].Type != "string" || source.Type != "string" || len(source.Enum) != 2 {
-		t.Fatalf("incorrect params: %+v / %+v", then, params)
 	}
 }
 
@@ -92,9 +82,10 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"chapel_pray", "blessing", "string", true},
 		{"exile_approve", "target_name", "string", true},
 		{"exile_oppose", "target_name", "string", true},
-		{"home_sleep", "target_home_id", "string", false},
+		{"home_sleep", "target_home_id", "string", true},
 		{"home_wake", "", "", false},
 		{"home_color", "color", "string", true},
+		{"home_item_use", "instance_id", "string", true},
 		{"home_phrase_teach", "phrase", "string", true},
 		{"home_phrase_forget", "phrase_id", "string", true},
 		{"home_notice_ack", "notice_ids", "array", true},
@@ -181,7 +172,7 @@ func TestCatalog_GatewayRetirementIndependent(t *testing.T) {
 			t.Fatalf("former REST operation %s still exists", id)
 		}
 	}
-	for _, act := range playercontext.AllActions() {
+	for _, act := range playercontext.DefaultCatalog {
 		if errs := verifyActionDrift(act, ops, spec); len(errs) != 0 {
 			t.Errorf("retirement broke %s: %v", act.ID, errs)
 		}
@@ -197,24 +188,24 @@ func TestCatalog_GatewayRetirementIndependent(t *testing.T) {
 
 func TestCatalog_DepotSendGatewayContract(t *testing.T) {
 	act, ok := playercontext.GetAction("depot_send_item")
-	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"item_id", "recipient_character_id"}) {
+	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"item_id", "recipient_name"}) {
 		t.Fatalf("send not bound to explicit Gateway inputs: %+v", act)
 	}
 	then, params := gatewayContract(t, loadOpenAPISpec(t), act.ID)
-	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 || params.Properties["item_id"].Type != "string" || params.Properties["recipient_character_id"].Type != "string" {
+	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 || params.Properties["item_id"].Type != "string" || params.Properties["recipient_name"].Type != "string" {
 		t.Fatalf("incorrect send contract: %+v / %+v", then, params)
 	}
 }
 
 func TestCatalog_DepotSendMoneyGatewayContract(t *testing.T) {
 	act, ok := playercontext.GetAction("depot_send_money")
-	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_character_id"}) || !act.RequiredGates.Has(playercontext.GateCurrencyCheck) {
+	if !ok || act.OperationID != "executeCharacterAction" || !slices.Equal(act.RequiredParams, []string{"amount", "recipient_name"}) || !act.RequiredGates.Has(playercontext.GateCurrencyCheck) {
 		t.Fatalf("remittance not bound to explicit Gateway inputs: %+v", act)
 	}
 	then, params := gatewayContract(t, loadOpenAPISpec(t), act.ID)
 	amount := params.Properties["amount"]
 	if params.Type != "object" || string(params.AdditionalProperties) != "false" || !slices.Equal(then.Required, []string{"params"}) || !slices.Equal(params.Required, act.RequiredParams) || len(params.Properties) != 2 ||
-		amount.Type != "integer" || amount.Format != "int64" || amount.Minimum.String() != "-9223372036854775808" || amount.Maximum.String() != "9223372036854775807" || params.Properties["recipient_character_id"].Type != "string" {
+		amount.Type != "integer" || amount.Format != "int64" || amount.Minimum.String() != "-9223372036854775808" || amount.Maximum.String() != "9223372036854775807" || params.Properties["recipient_name"].Type != "string" {
 		t.Fatalf("incorrect remittance contract: %+v / %+v", then, params)
 	}
 }

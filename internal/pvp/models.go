@@ -159,6 +159,31 @@ type LeaveResult struct {
 	NewLeader   string // Set when the leave handed the lead over.
 }
 
+// RecoveredLeave carries the facts of a waiting-room leave whose Valkey
+// publication was completed by recovery rather than the original call.
+type RecoveredLeave struct {
+	RoomID     string    `json:"room_id"`
+	RoomName   string    `json:"room_name"`
+	ActorID    string    `json:"actor_id"`
+	ActorName  string    `json:"actor_name"`
+	ActorColor string    `json:"actor_color,omitempty"`
+	NewLeader  string    `json:"new_leader,omitempty"`
+	OccurredAt time.Time `json:"occurred_at,omitempty"`
+}
+
+// RecoveredKick carries the facts of a waiting-room kick whose Valkey or wait
+// publication was completed by recovery rather than the leader's own call.
+type RecoveredKick struct {
+	RoomID      string    `json:"room_id"`
+	RoomName    string    `json:"room_name"`
+	LeaderID    string    `json:"leader_id"`
+	LeaderName  string    `json:"leader_name"`
+	LeaderColor string    `json:"leader_color,omitempty"`
+	TargetID    string    `json:"target_id"`
+	TargetName  string    `json:"target_name"`
+	OccurredAt  time.Time `json:"occurred_at,omitempty"`
+}
+
 // KickResult carries the room, leader and kicked-member display names for the kick notices.
 type KickResult struct {
 	RoomName   string

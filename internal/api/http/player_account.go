@@ -60,9 +60,16 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 			writeAppError(w, http.StatusConflict, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません")
 		case errors.Is(err, character.ErrNameAlreadyTaken):
 			writeAppError(w, http.StatusConflict, "name_taken", "その名前はすでに登録されています")
-		case errors.Is(err, corecharacter.ErrInvalidName), errors.Is(err, corecharacter.ErrInvalidGender), errors.Is(err, corecharacter.ErrInvalidStarterJob),
-			errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):
-			writeError(w, http.StatusUnprocessableEntity, err)
+		case errors.Is(err, corecharacter.ErrInvalidName):
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_name", "プレイヤー名は1〜8文字で、記号や空白は使えません")
+		case errors.Is(err, coreplayer.ErrInvalidPassword):
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_password", "パスワードは15文字以上で、プレイヤー名と同じにはできません")
+		case errors.Is(err, coreplayer.ErrPasswordTooLong):
+			writeAppError(w, http.StatusUnprocessableEntity, "password_too_long", "パスワードが長すぎます")
+		case errors.Is(err, corecharacter.ErrInvalidGender):
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_gender", "性別が異常です")
+		case errors.Is(err, corecharacter.ErrInvalidStarterJob):
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_starter_job", "職業が異常です")
 		default:
 			writeError(w, http.StatusInternalServerError, err)
 		}

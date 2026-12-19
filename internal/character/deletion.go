@@ -5,10 +5,11 @@ import (
 	"errors"
 )
 
-// DeleteByPlayerID removes the sole character. Expiry requires a live character
+// DeleteByPlayerID returns the removed character ID, or "" if absent. Expiry requires a live character
 // and a final eligibility check after all rows a concurrent save may hold.
-func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
-	return s.runInTx(ctx, func(ctx context.Context) error {
+func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) (string, error) {
+	var id string
+	err := s.runInTx(ctx, func(ctx context.Context) error {
 		char, err := s.GetForPlayer(ctx, playerID)
 		if confirm == nil && errors.Is(err, ErrNotFound) {
 			return nil
@@ -16,7 +17,7 @@ func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm
 		if err != nil {
 			return err
 		}
-		id := char.ID
+		id = char.ID
 		if err := s.repository.DeleteSharedRows(ctx, id); err != nil {
 			return err
 		}
@@ -34,4 +35,8 @@ func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm
 		}
 		return s.repository.DeleteIf(ctx, id, check)
 	})
+	if err != nil {
+		return "", err
+	}
+	return id, nil
 }

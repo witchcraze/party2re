@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -306,20 +307,20 @@ func (s *Service) DeleteLetter(ctx context.Context, letterID, characterID string
 }
 
 // TeachCompanionPhrase teaches a new greeting phrase to the home companion.
-func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase string) (CompanionPhrase, error) {
+func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase string, presentCharacters int) (TaughtPhrase, error) {
 	if err := ValidatePhrase(phrase); err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 
 	if s.petReader == nil {
-		return CompanionPhrase{}, ErrNoPetsAtHome
+		return TaughtPhrase{}, ErrNoPetsAtHome
 	}
 	pets, err := s.petReader.ListHomePets(ctx, characterID)
 	if err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 	if len(pets) == 0 {
-		return CompanionPhrase{}, ErrNoPetsAtHome
+		return TaughtPhrase{}, ErrNoPetsAtHome
 	}
 
 	now := s.nowFunc().UTC()
@@ -331,15 +332,27 @@ func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase 
 	}
 
 	if err := s.repo.AddCompanionPhrase(ctx, cp, s.phraseLimit); err != nil {
-		return CompanionPhrase{}, err
+		return TaughtPhrase{}, err
 	}
 
-	return cp, nil
+	// Legacy answers with a weighted resident repeating the phrase (lib/home.cgi:459–461).
+	return TaughtPhrase{CompanionPhrase: cp, Resident: s.pickResident(pets, presentCharacters).DisplayName()}, nil
 }
 
-// ForgetCompanionPhrase removes a taught phrase.
-func (s *Service) ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) error {
-	return s.repo.DeleteCompanionPhrase(ctx, phraseID, characterID)
+// ForgetCompanionPhrase removes a taught phrase and returns it.
+func (s *Service) ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) (CompanionPhrase, error) {
+	phrases, err := s.repo.ListCompanionPhrases(ctx, characterID)
+	if err != nil {
+		return CompanionPhrase{}, err
+	}
+	i := slices.IndexFunc(phrases, func(p CompanionPhrase) bool { return p.ID == phraseID })
+	if i < 0 {
+		return CompanionPhrase{}, ErrPhraseNotFound
+	}
+	if err := s.repo.DeleteCompanionPhrase(ctx, phraseID, characterID); err != nil {
+		return CompanionPhrase{}, err
+	}
+	return phrases[i], nil
 }
 
 func (s *Service) randomInt(max int) int {
@@ -366,8 +379,19 @@ func (s *Service) RandomPhrase(ctx context.Context, characterID string) (string,
 	return phrases[s.randomInt(len(phrases))].Phrase, nil
 }
 
+// pickResident draws from residents plus present characters and falls back to
+// resident 0 when the draw lands on a character, matching legacy's draw over
+// @members (lib/home.cgi:435-436, 459-460).
+func (s *Service) pickResident(pets []HomePet, presentCharacters int) HomePet {
+	r := s.randomInt(len(pets) + max(presentCharacters, 0))
+	if r >= len(pets) {
+		r = 0
+	}
+	return pets[r]
+}
+
 // TalkToCompanion returns a greeting phrase spoken by the companion.
-func (s *Service) TalkToCompanion(ctx context.Context, characterID string) (CompanionTalkResult, error) {
+func (s *Service) TalkToCompanion(ctx context.Context, characterID string, presentCharacters int) (CompanionTalkResult, error) {
 	_, err := s.charReader.FindByID(ctx, characterID)
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
@@ -387,8 +411,7 @@ func (s *Service) TalkToCompanion(ctx context.Context, characterID string) (Comp
 		return CompanionTalkResult{}, ErrNoPetsAtHome
 	}
 
-	petIdx := s.randomInt(len(pets))
-	petName := pets[petIdx].DisplayName()
+	petName := s.pickResident(pets, presentCharacters).DisplayName()
 
 	phrase, err := s.RandomPhrase(ctx, characterID)
 	if err != nil {

@@ -50,7 +50,11 @@ func TestDeliverRewardItem_HandEligibilityByPolicy(t *testing.T) {
 			}
 			depotRepo := &mockDepotRepo{depot: dep}
 
-			res, err := depot.DeliverRewardItem(context.Background(), invRepo, depotRepo, char, tc.found, 1, tc.policy)
+			inst, err := item.NewInstance(tc.found, 1)
+			if err != nil {
+				t.Fatalf("NewInstance: %v", err)
+			}
+			res, err := depot.DeliverRewardItemInstance(context.Background(), invRepo, depotRepo, char, inst, tc.policy)
 			if err != nil {
 				t.Fatal(err)
 			}

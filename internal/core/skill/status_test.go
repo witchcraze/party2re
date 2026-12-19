@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestNonlethalFinalStrikeThroughRegisteredAndDelegatedInvocation(t *testing.T) {
@@ -118,7 +119,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1)); err != nil || s.Actors[1].Status != "" || s.Actors[1].Tension != 5 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil || s.Actors[1].Status != "" || s.Actors[1].Tension != 5 {
 		t.Fatal(s, err)
 	}
 }
@@ -217,4 +218,128 @@ func TestStatusRegistryAbsorbedDeathDirectAndDelegatedAfterReload(t *testing.T) 
 			}
 		}
 	}
+}
+
+func TestStatusInvocationResetCursorAndSharedPointers(t *testing.T) {
+	newFixture := func() (corebattle.LifetimeState, *corebattle.StatusContext, *corebattle.EquipmentResetContext, BattleDefinitions, corebattle.CallbackContext, *corebattle.DamageContext, *corebattle.DefeatContext) {
+		s, rc, d := rosterRegistryFixture()
+		defeat := &corebattle.DefeatContext{
+			EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: rc.TargetContext},
+		}
+		damage := &corebattle.DamageContext{
+			EffectContext: corebattle.EffectContext{TargetContext: rc.TargetContext},
+			Defeat:        defeat,
+		}
+		c := &corebattle.StatusContext{
+			EffectContext: damage.EffectContext,
+			Defeat:        defeat,
+		}
+		reset := &corebattle.EquipmentResetContext{TargetContext: rc.TargetContext}
+		d.RegisterStatuses(c, reset)
+		frame := corebattle.CallbackContext{
+			TargetContext: rc.TargetContext,
+			Damage:        damage,
+			Defeat:        defeat,
+		}
+		return s, c, reset, d, frame, damage, defeat
+	}
+
+	t.Run("job-35-entry-1 propagates item-159 cursor and preserves Damage/Defeat pointers", func(t *testing.T) {
+		s, c, reset, d, frame, origDamage, origDefeat := newFixture()
+		s.Actors[1].Gear.AccessoryID = "item-159"
+		s.Actors[1].ItemDefinitionIDs = []string{"item-159"}
+
+		ops, err := d.InvocationAction(&s, &frame, []string{"job-35-entry-1"}, noArithmeticDraws{t})
+		if err != nil {
+			t.Fatalf("InvocationAction failed: %v", err)
+		}
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("ApplyInvocations failed: %v", err)
+		}
+		want := corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+		if frame.Damage != origDamage {
+			t.Fatalf("frame.Damage pointer replaced")
+		}
+		if frame.Defeat != origDefeat {
+			t.Fatalf("frame.Defeat pointer replaced")
+		}
+		if reset.Cursor != want || c.Defeat.Cursor != want || frame.Defeat.Cursor != want || frame.Damage.Cursor != want {
+			t.Fatalf("cursors = (reset=%+v, c.Defeat=%+v, frame.Defeat=%+v, frame.Damage=%+v), want %+v",
+				reset.Cursor, c.Defeat.Cursor, frame.Defeat.Cursor, frame.Damage.Cursor, want)
+		}
+	})
+
+	t.Run("job-35-entry-1 preserves incoming cursor when no actor holds item-159", func(t *testing.T) {
+		s, _, reset, d, frame, origDamage, origDefeat := newFixture()
+		prior := corebattle.TargetCursor{Source: "item159", ActorID: "self"}
+		origDamage.Cursor = prior
+
+		ops, err := d.InvocationAction(&s, &frame, []string{"job-35-entry-1"}, noArithmeticDraws{t})
+		if err != nil {
+			t.Fatalf("InvocationAction failed: %v", err)
+		}
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("ApplyInvocations failed: %v", err)
+		}
+		if reset.Cursor != prior || origDefeat.Cursor != prior || origDamage.Cursor != prior {
+			t.Fatalf("cursors = (reset=%+v, defeat=%+v, damage=%+v), want %+v",
+				reset.Cursor, origDefeat.Cursor, origDamage.Cursor, prior)
+		}
+	})
+
+	t.Run("job-35-entry-1 rolls back reset, Defeat, and Damage on later slot rejection", func(t *testing.T) {
+		s, _, reset, d, frame, origDamage, origDefeat := newFixture()
+		s.Actors[1].Gear.AccessoryID = "item-159"
+		s.Actors[1].ItemDefinitionIDs = []string{"item-159"}
+		prior := corebattle.TargetCursor{Source: "item159", ActorID: "prior"}
+		reset.Cursor = prior
+		origDefeat.Cursor = prior
+		origDamage.Cursor = prior
+
+		d.Invocations.Entries["reject-late"] = corebattle.CallbackDefinition{
+			Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+			Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
+				return corebattle.ErrUnsupportedEffect
+			},
+		}
+		ops := []corebattle.CallbackInvocation{
+			{Kind: "entry", EntryID: "job-35-entry-1"},
+			{Kind: "entry", EntryID: "reject-late"},
+		}
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatalf("ApplyInvocations err = %v, want ErrUnsupportedEffect", err)
+		}
+		if frame.Damage != origDamage || frame.Defeat != origDefeat {
+			t.Fatalf("frame pointers not preserved on rollback")
+		}
+		if reset.Cursor != prior || origDefeat.Cursor != prior || origDamage.Cursor != prior {
+			t.Fatalf("rollback failed: reset=%+v, defeat=%+v, damage=%+v, want %+v",
+				reset.Cursor, origDefeat.Cursor, origDamage.Cursor, prior)
+		}
+	})
+
+	t.Run("Validate is pure and Execute preserves pointers for non-reset status", func(t *testing.T) {
+		s, _, reset, d, frame, origDamage, origDefeat := newFixture()
+		s.Actors[0].Status = corebattle.StatusPoison
+		origTarget := corebattle.TargetContext{ActorID: "different"}
+		origDefeat.TargetContext = origTarget
+		frame.Arguments = []string{"self"}
+
+		ops, err := d.InvocationAction(&s, &frame, []string{"gem_cure_poison"}, noArithmeticDraws{t})
+		if err != nil {
+			t.Fatalf("InvocationAction failed: %v", err)
+		}
+		if origDefeat.TargetContext.ActorID != "different" || reset.Cursor != (corebattle.TargetCursor{}) {
+			t.Fatalf("Validate mutated caller contexts: defeat=%+v reset=%+v", origDefeat.TargetContext, reset.Cursor)
+		}
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
+			t.Fatalf("ApplyInvocations failed: %v", err)
+		}
+		if frame.Damage != origDamage || frame.Defeat != origDefeat {
+			t.Fatalf("frame pointers replaced on non-reset status")
+		}
+		if s.Actors[0].Status != "" {
+			t.Fatalf("expected poison cured, got %q", s.Actors[0].Status)
+		}
+	})
 }

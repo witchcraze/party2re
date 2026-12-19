@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -373,20 +374,27 @@ func TestGuildService_DeterministicDepartureInterleaving(t *testing.T) {
 	}
 
 	// 2. Applicant attempts Leave concurrently.
-	// Applicant must block on GetGuildForUpdate because Leader holds exclusive row locks in the transaction.
+	// Leader's transaction holds every member character and the guild, so the applicant's first lock waits.
+	var applicantLockOnce sync.Once
+	applicantThread := make(chan int64, 1)
+	applicantService, err := guild.NewService(&guildGateRepo{
+		GuildRepository: realRepo,
+		beforeLock: func(ctx context.Context) {
+			applicantLockOnce.Do(func() { applicantThread <- guildConnectionID(t, ctx, db) })
+		},
+	}, guild.WithTransactionProvider(txProvider))
+	if err != nil {
+		t.Fatal(err)
+	}
 	applicantResult := make(chan error, 1)
 	applicantDone := startGuildWorker(t, ctx, cancel, db, 0, "applicant", func() error {
-		err := service.Leave(ctx, g.ID, applicantChar.ID)
+		err := applicantService.Leave(ctx, g.ID, applicantChar.ID)
 		applicantResult <- err
 		return err
 	})
 
-	// Verify Applicant is blocked waiting for the row lock
-	select {
-	case res := <-applicantResult:
-		t.Fatalf("Applicant Leave should have been blocked by Leader's row lock, but completed with %v", res)
-	case <-time.After(150 * time.Millisecond):
-		// Expected: Applicant is blocked on row lock
+	if err := awaitGuildLockWait(ctx, db, applicantThread, applicantResult); err != nil {
+		t.Fatalf("applicant Leave must wait for the leader's row locks: %v", err)
 	}
 
 	// 3. Resume Leader to complete transfer/removal and commit

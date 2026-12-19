@@ -42,6 +42,8 @@ func dungeonStartRejection(err error) (int, ErrorDetail) {
 	return runRejection(err)
 }
 
+const onceQuotaUsedMessage = "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます"
+
 // dungeonRunRejection maps the Dungeon room's entry and command errors with
 // the legacy messages (quest.cgi:536–541, vs_dungeon.cgi:57–90).
 func dungeonRunRejection(err error) (int, ErrorDetail) {
@@ -54,7 +56,7 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, dungeon.ErrDungeonNotFound), errors.Is(err, dungeon.ErrJobLevelRequired):
 		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "冒険場所が異常です")
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
-		return unprocessable("DUNGEON_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます")
+		return unprocessable("DUNGEON_ONCE_USED", onceQuotaUsedMessage)
 	case errors.Is(err, dungeon.ErrLeaderOnly):
 		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
 	case errors.Is(err, dungeon.ErrActorFallen):

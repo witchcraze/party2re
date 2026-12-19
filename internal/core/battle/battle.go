@@ -25,7 +25,6 @@ type Participant struct {
 	Gear              *BattleGearStats
 	OverLevel         bool
 	Abilities         []string
-	Defending         bool
 	Status            string
 	ItemDefinitionIDs []string
 	Icon              string
@@ -56,10 +55,9 @@ const (
 )
 
 type Reward struct {
-	Experience  int
-	Currency    int
-	SmallMedals int
-	Crystals    int
+	Experience int
+	Currency   int
+	Crystals   int
 }
 
 type Effect struct {
@@ -75,13 +73,11 @@ type ConsumedItem struct {
 }
 
 type PartyBattleResult struct {
-	Outcome         Outcome                   `json:"outcome"`
-	TotalReward     Reward                    `json:"total_reward"`
-	RemainingHP     map[string]int            `json:"remaining_hp"`
-	RemainingMP     map[string]int            `json:"remaining_mp,omitempty"`
-	RemainingStatus map[string]string         `json:"remaining_status,omitempty"`
-	ConsumedItems   map[string][]ConsumedItem `json:"consumed_items,omitempty"`
-	BanishedIDs     map[string]bool           `json:"banished_ids,omitempty"`
+	Outcome       Outcome                   `json:"outcome"`
+	TotalReward   Reward                    `json:"total_reward"`
+	RemainingHP   map[string]int            `json:"remaining_hp"`
+	RemainingMP   map[string]int            `json:"remaining_mp,omitempty"`
+	ConsumedItems map[string][]ConsumedItem `json:"consumed_items,omitempty"`
 }
 
 func validateParticipant(value Participant) error {

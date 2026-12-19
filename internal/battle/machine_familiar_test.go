@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestMachineFamiliarUsesReloadedAdapterStats(t *testing.T) {
@@ -37,11 +37,11 @@ func TestMachineFamiliarUsesReloadedAdapterStats(t *testing.T) {
 	var d skill.BattleDefinitions
 	d.RegisterMachineFamiliar(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	ops, err := d.InvocationAction(&loaded, &f, []string{"job-79-entry-1"}, random.NewDeterministic(17))
+	ops, err := d.InvocationAction(&loaded, &f, []string{"job-79-entry-1"}, randomtest.NewDeterministic(17))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&f, d.Invocations, ops, random.NewDeterministic(17)); err != nil {
+	if err := loaded.ApplyInvocations(&f, d.Invocations, ops, randomtest.NewDeterministic(17)); err != nil {
 		t.Fatal(err)
 	}
 	// Current AG100×2.2 gives physical99..131; AT10/baseAG40 are not inputs.

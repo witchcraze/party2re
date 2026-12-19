@@ -74,9 +74,9 @@ func TestGod_RestoreLevelLimitNormalizesBeforeSaving(t *testing.T) {
 			if stored != want || res.Character != want {
 				t.Fatalf("stored=%+v result=%+v, want %+v", stored, res.Character, want)
 			}
-			gained, err := progression.ApplyExperience(&stored, 1)
-			if err != nil || gained != 99-want.Level || stored.Level != 99 || stored.Experience != c.Experience+1 {
-				t.Fatalf("experience after restore: character=%+v gained=%d err=%v", stored, gained, err)
+			gained, err := progression.ApplyExperienceWithJobFull(&stored, 1, job.Definition{}, zeroGrowthRandom{}, progression.ApplyExperienceOptions{})
+			if err != nil || gained.LevelsGained != 99-want.Level || stored.Level != 99 || stored.Experience != c.Experience+1 {
+				t.Fatalf("experience after restore: character=%+v gained=%+v err=%v", stored, gained, err)
 			}
 		})
 	}

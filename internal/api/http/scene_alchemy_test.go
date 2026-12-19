@@ -56,7 +56,7 @@ func alchemyTestService(entries int) *alchemySceneService {
 	s := &alchemySceneService{status: alchemy.Synthesis{CharacterID: "hero", State: alchemy.StateNone},
 		compendium: alchemy.Compendium{TotalRecipes: 114, LearnedCount: entries, Entries: []alchemy.CompendiumEntry{}}}
 	for i := range entries {
-		s.compendium.Entries = append(s.compendium.Entries, alchemy.CompendiumEntry{RecipeID: fmt.Sprintf("r%d", i), Ingredients: []alchemy.Ingredient{}, IsLearned: true})
+		s.compendium.Entries = append(s.compendium.Entries, alchemy.CompendiumEntry{RecipeID: fmt.Sprintf("r%d", i), Ingredients: []alchemy.Ingredient{}, IngredientNames: []string{}, IsLearned: true})
 	}
 	return s
 }
@@ -113,8 +113,8 @@ func TestAlchemySceneObservesOwnedFactsWithoutClaiming(t *testing.T) {
 func TestAlchemySceneHidesUncraftedProduct(t *testing.T) {
 	service := alchemyTestService(0)
 	service.compendium.Entries = []alchemy.CompendiumEntry{
-		{RecipeID: "known", Name: "上薬草の合成", ResultItemDefinitionID: "item-002", ResultItemName: "上薬草", Ingredients: []alchemy.Ingredient{}, IsLearned: true, IsCrafted: true},
-		{RecipeID: "unknown", Ingredients: []alchemy.Ingredient{}, IsLearned: true},
+		{RecipeID: "known", Name: "上薬草の合成", ResultItemDefinitionID: "item-002", ResultItemName: "上薬草", Ingredients: []alchemy.Ingredient{}, IngredientNames: []string{}, IsLearned: true, IsCrafted: true},
+		{RecipeID: "unknown", Ingredients: []alchemy.Ingredient{}, IngredientNames: []string{}, IsLearned: true},
 	}
 	_, _, router := alchemySceneRouter(t, service, "alchemy")
 	_, observation := navigationGET(t, router)

@@ -16,6 +16,7 @@ import (
 type exileGatewayFixture struct {
 	*gatewayFixture
 	calls []string
+	vote  exile.VoteResult
 }
 
 func (f *exileGatewayFixture) GetBoard(_ context.Context, actor string) (exile.Board, error) {
@@ -34,17 +35,17 @@ func (f *exileGatewayFixture) Petition(_ context.Context, actor, target, reason 
 func (f *exileGatewayFixture) Vote(_ context.Context, actor, target string, approve bool, _ time.Time) (exile.VoteResult, error) {
 	f.executions++
 	f.calls = append(f.calls, fmt.Sprintf("vote %s %s %v", actor, target, approve))
-	return exile.VoteResult{Withdrawn: []exile.Petition{}, Approvals: 2}, f.executionErr
+	return f.vote, f.executionErr
 }
 
-func exileGatewayRouter(t *testing.T, destination string) (*exileGatewayFixture, http.Handler) {
+func exileGatewayRouter(t *testing.T, destination string, options ...Option) (*exileGatewayFixture, http.Handler) {
 	t.Helper()
-	f := &exileGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+	f := &exileGatewayFixture{gatewayFixture: newGatewayFixture(t), vote: exile.VoteResult{Withdrawn: []exile.Petition{}, Petition: &exile.Petition{TargetName: "Bad", Votes: []exile.Vote{}}, Approvals: 2}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "exile", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithExile(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+		append([]Option{WithExile(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,5 +110,37 @@ func TestExileGatewayRejections(t *testing.T) {
 	f, router := exileGatewayRouter(t, "bank")
 	if status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"exile_approve","params":{"target_name":"Bad"}}`, nil); status != 409 || f.executions != 0 {
 		t.Fatalf("voted outside the board: %d %s", status, got)
+	}
+}
+
+// Exile commands log the typed command and the knight's $npc_com (exile.cgi:110,146-205).
+func TestExileCommandsEcho(t *testing.T) {
+	older, newer := time.Unix(1, 0), time.Unix(2, 0)
+	voted := func(at time.Time) *exile.Petition {
+		return &exile.Petition{TargetName: "Bad", ApplicantName: "Alice", CreatedAt: at, Votes: []exile.Vote{}}
+	}
+	none := []exile.Petition{}
+	own := []exile.Petition{{TargetName: "First", CreatedAt: older, Votes: []exile.Vote{}}, {TargetName: "Mine", CreatedAt: newer, Votes: []exile.Vote{}}}
+	for _, tc := range []struct {
+		vote exile.VoteResult
+		echoCase
+	}{
+		{exile.VoteResult{}, echoCase{"exile_petition", `{"target_name":"Bad","reason":"暴言"}`, "＠ついほう>Bad＠りゆう>暴言", "Badを追放者リストに追加しておいたぞ。判決がくだるのを待て！"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 2, Oppositions: 1}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "Badの追放：賛成 2 票 / 反対 1 票"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 10, Oppositions: 1, Verdict: exile.VerdictGuilty}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "【議決】賛成 10 票 / 反対 1 票。よって Badは有罪！追放とする！以上！"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 2}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放の賛成 1 票 / 反対 2 票"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 10, Verdict: exile.VerdictAcquitted}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "【議決】賛成 1 票 / 反対 10票。よって Badは無罪！申請者のAliceは 5日間の眠りの刑とする！以上！"}},
+		{exile.VoteResult{Withdrawn: own}, echoCase{"exile_oppose", `{"target_name":"Mine"}`, "＠はんたい>Mine", "Mineの追放申請を取り消しました"}},
+		{exile.VoteResult{Withdrawn: own, Petition: voted(older), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Mineの追放申請を取り消しました"}},
+		{exile.VoteResult{Withdrawn: own[:1], Petition: voted(newer), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放の賛成 0 票 / 反対 1 票"}},
+	} {
+		log := &fakePlaceLog{}
+		f, router := exileGatewayRouter(t, "exile", WithPlaceLog(log))
+		f.vote = tc.vote
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		assertEcho(t, log, status, raw, tc.echoCase)
+		if log.rows[0].Name != "@追放騎士" {
+			t.Fatalf("speaker %q", log.rows[0].Name)
+		}
 	}
 }

@@ -3,8 +3,10 @@ package gvg_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -29,7 +31,10 @@ func (b *statefulMockBuilder) BuildParticipantWithState(ctx context.Context, id 
 	if err != nil {
 		return corebattle.Participant{}, err
 	}
-	p := corebattle.MustNewParticipant(c.ID, hp, c.Stats.Attack, c.Stats.Defense)
+	p, err := corebattle.NewParticipant(c.ID, hp, c.Stats.Attack, c.Stats.Defense)
+	if err != nil {
+		return corebattle.Participant{}, err
+	}
 	p.MaxHP = c.Stats.MaxHP
 	p.MaxMP = c.Stats.MaxMP
 	p.MP = c.Stats.MP
@@ -633,4 +638,169 @@ func TestLeaveRoom_DeleteFailureAndMappingRetrySafety(t *testing.T) {
 	if settler.calls != 3 {
 		t.Fatalf("settler calls = %d, want 3", settler.calls)
 	}
+}
+
+func TestGvGLeaveRecoveryReporting(t *testing.T) {
+	ctx := context.Background()
+
+	newHarness := func(now time.Time) (*gvg.Service, *faultRoomRepo, *failingDeleteCharRoomRepo, string, *[]gvg.RecoveredLeave) {
+		base := gvg.NewMemoryRoomRepository()
+		delCharWrap := &failingDeleteCharRoomRepo{RoomRepository: base, err: errors.New("valkey delete char failure")}
+		repo := &faultRoomRepo{RoomRepository: delCharWrap}
+		guilds := newMockGuildRepo()
+		chars := newMockCharRepo()
+
+		c1 := createTestCharacter("c1", "Leader", 100, 0)
+		c1.Color = "#FF3333"
+		c2 := createTestCharacter("c2", "Ally", 100, 0)
+		c2.Color = "#33CCFF"
+		c3 := createTestCharacter("c3", "Enemy", 100, 0)
+		c3.Color = "#33FF33"
+		chars.characters["c1"], chars.characters["c2"], chars.characters["c3"] = c1, c2, c3
+		guilds.guilds["g1"] = guild.Guild{ID: "g1", Name: "Crimson", Color: "#FF3333"}
+		guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
+		guilds.charGuilds["c1"], guilds.charGuilds["c2"], guilds.charGuilds["c3"] = "g1", "g1", "g2"
+
+		svc, err := gvg.NewService(
+			repo, guilds, chars,
+			gvg.WithPostBattleSettler(&stubPostBattleSettler{}),
+			gvg.WithExitClaimRepository(newMockExitClaimRepo()),
+			gvg.WithClock(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var recovered []gvg.RecoveredLeave
+		svc.SetRecoveredLeaveHook(func(_ context.Context, left gvg.RecoveredLeave) {
+			recovered = append(recovered, left)
+		})
+		room, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "TestWar", MaxMembers: 4, TargetWins: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.JoinRoom(ctx, "c2", room.Room.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.JoinRoom(ctx, "c3", room.Room.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		return svc, repo, delCharWrap, room.Room.ID, &recovered
+	}
+
+	t.Run("own retry after SaveRoom failure returns LeaveResult once without invoking hook", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, repo, _, roomID, recovered := newHarness(now)
+		repo.saveErr = errors.New("save failure")
+		if _, err := svc.LeaveRoom(ctx, "c1", roomID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		repo.saveErr = nil
+
+		res, err := svc.LeaveRoom(ctx, "c1", roomID)
+		if err != nil || res != (gvg.LeaveResult{RoomName: "TestWar", NewLeader: "Ally"}) || len(*recovered) != 0 {
+			t.Fatalf("own retry = %+v, %v, recovered=%+v", res, err, *recovered)
+		}
+		if _, err := svc.LeaveRoom(ctx, "c1", roomID); !errors.Is(err, gvg.ErrCharacterNotInRoom) || len(*recovered) != 0 {
+			t.Fatalf("second retry = %v, recovered=%+v", err, *recovered)
+		}
+	})
+
+	t.Run("another member's LeaveRoom recovers pending departure via hook while returning only its own result", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, repo, _, roomID, recovered := newHarness(now)
+		repo.saveErr = errors.New("save failure")
+		if _, err := svc.LeaveRoom(ctx, "c1", roomID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		repo.saveErr = nil
+
+		res, err := svc.LeaveRoom(ctx, "c2", roomID)
+		if err != nil || res != (gvg.LeaveResult{RoomName: "TestWar", NewLeader: "Enemy"}) {
+			t.Fatalf("c2 LeaveRoom = %+v, %v", res, err)
+		}
+		want := []gvg.RecoveredLeave{{
+			RoomID:     roomID,
+			RoomName:   "TestWar",
+			ActorID:    "c1",
+			ActorName:  "Leader",
+			ActorColor: "#FF3333",
+			NewLeader:  "Ally",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+		if err := svc.RenewRoom(ctx, roomID, "c3", nil); err != nil || len(*recovered) != 1 {
+			t.Fatalf("RenewRoom after recovery: err=%v recovered=%+v", err, *recovered)
+		}
+	})
+
+	t.Run("non-leader leave recovered by RenewRoom omits NewLeader", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, repo, _, roomID, recovered := newHarness(now)
+		repo.saveErr = errors.New("save failure")
+		if _, err := svc.LeaveRoom(ctx, "c2", roomID); err == nil {
+			t.Fatal("expected SaveRoom failure")
+		}
+		repo.saveErr = nil
+
+		if err := svc.RenewRoom(ctx, roomID, "c1", nil); err != nil {
+			t.Fatalf("RenewRoom: %v", err)
+		}
+		want := []gvg.RecoveredLeave{{
+			RoomID:     roomID,
+			RoomName:   "TestWar",
+			ActorID:    "c2",
+			ActorName:  "Ally",
+			ActorColor: "#33CCFF",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered = %+v, want %+v", *recovered, want)
+		}
+	})
+
+	t.Run("DeleteCharacterRoom failure after SaveRoom emits hook once and retry returns empty LeaveResult", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, _, delCharWrap, roomID, recovered := newHarness(now)
+		delCharWrap.failDeleteCharRoom.Store(true)
+		if _, err := svc.LeaveRoom(ctx, "c1", roomID); err == nil {
+			t.Fatal("expected DeleteCharacterRoom failure")
+		}
+		want := []gvg.RecoveredLeave{{
+			RoomID:     roomID,
+			RoomName:   "TestWar",
+			ActorID:    "c1",
+			ActorName:  "Leader",
+			ActorColor: "#FF3333",
+			NewLeader:  "Ally",
+			OccurredAt: now,
+		}}
+		if !slices.Equal(*recovered, want) {
+			t.Fatalf("recovered after DeleteCharacterRoom failure = %+v, want %+v", *recovered, want)
+		}
+		retryRes, err := svc.LeaveRoom(ctx, "c1", roomID)
+		if err != nil || retryRes != (gvg.LeaveResult{}) || len(*recovered) != 1 {
+			t.Fatalf("retry after DeleteCharacterRoom failure = %+v, %v, recovered=%+v", retryRes, err, *recovered)
+		}
+	})
+
+	t.Run("last-member disband recovery emits nothing", func(t *testing.T) {
+		now := time.Unix(1_700_000_000, 0).UTC()
+		svc, repo, _, roomID, recovered := newHarness(now)
+		if _, err := svc.LeaveRoom(ctx, "c3", roomID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.LeaveRoom(ctx, "c2", roomID); err != nil {
+			t.Fatal(err)
+		}
+		repo.deleteErr = errors.New("delete failure")
+		if _, err := svc.LeaveRoom(ctx, "c1", roomID); err == nil {
+			t.Fatal("expected DeleteRoom failure")
+		}
+		repo.deleteErr = nil
+		if res, err := svc.LeaveRoom(ctx, "c1", roomID); err != nil || res != (gvg.LeaveResult{}) || len(*recovered) != 0 {
+			t.Fatalf("last-member retry = %+v, %v, recovered=%+v", res, err, *recovered)
+		}
+	})
 }

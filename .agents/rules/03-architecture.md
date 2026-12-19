@@ -42,13 +42,13 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - Split large files into peer files by responsibility within the same package; add packages only for real layer boundaries.
 
 ## 10. Runtime Primitives
-- Single-character money/medal/inventory mutations MUST use `economy.TransactionRunner` (`ExecuteTransaction`, `economy.Run[T]`).
+- Single-character money/medal/inventory mutations MUST use `economy.TransactionRunner` (`ExecuteTransaction`).
 - P2P and multi-aggregate operations MUST take an injected `TransactionProvider` (`RunInTx(ctx, fn)`) and follow the lock order in `05-database-and-caching.md`.
 - Feature packages MUST NOT call raw `database.RunInTx` or hold `*sql.DB` (`tx_runner_lint_test.go`, `lock_hierarchy_lint_test.go`).
 - Domain events use `internal/core/event.Dispatcher` two-phase dispatch ([`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md)).
 
 ## 11. Battle Adapter
-Combat features MUST build participants through `battle.ParticipantBuilder` (`internal/battle.Service`) or `battle.BuildParticipantFromData`, never `corebattle.NewParticipantFromCharacter*`/`FromCharacter`, which skip equipment, combat items, passives and orbs (`battle_adapter_lint_test.go`).
+Combat features MUST build participants through `battle.ParticipantBuilder` (`internal/battle.Service`) or `battle.BuildParticipantFromDataWithRNG`, never `corebattle.ParticipantBuilder.FromCharacter`, which skips equipment, combat items, passives and orbs (`battle_adapter_lint_test.go`).
 
 ## 12. Cancellation
 Production delays, retries and polling MUST honor `ctx.Done()` (`select` with `time.After`, timers, tickers); `time.Sleep` is banned (`sleep_lint_test.go`).

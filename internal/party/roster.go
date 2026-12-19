@@ -3,6 +3,7 @@ package party
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -106,9 +107,16 @@ func (s *Service) WithLobbyRoster(ctx context.Context, kind, actor, partyID stri
 // AdmissionFromRoster builds a run admission from a locked lobby roster.
 func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admission {
 	ids := make([]string, len(members))
+	var joinedAt map[string]time.Time
 	hasCaptured := false
 	for i, m := range members {
 		ids[i] = m.CharacterID
+		if !m.JoinedAt.IsZero() {
+			if joinedAt == nil {
+				joinedAt = make(map[string]time.Time, len(members))
+			}
+			joinedAt[m.CharacterID] = m.JoinedAt.UTC()
+		}
 		if m.BattleActor != nil {
 			hasCaptured = true
 		}
@@ -127,6 +135,7 @@ func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admiss
 		PartyID:         p.ID,
 		ActorID:         actor,
 		CharacterIDs:    ids,
+		JoinedAt:        joinedAt,
 		Actors:          actors,
 		StageID:         p.StageID,
 		Season:          p.Season,

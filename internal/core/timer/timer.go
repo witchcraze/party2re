@@ -2,24 +2,11 @@ package timer
 
 import (
 	"context"
-	_ "embed"
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
-)
-
-//go:embed lua/renew_lock.lua
-var renewLockLua string
-
-//go:embed lua/release_lock.lua
-var releaseLockLua string
-
-var (
-	renewLockScript   = valkey.NewLuaScript(renewLockLua)
-	releaseLockScript = valkey.NewLuaScript(releaseLockLua)
 )
 
 const (
@@ -167,25 +154,24 @@ func (s *service) RenewLock(ctx context.Context, category, targetID, token strin
 	if err != nil {
 		return false, err
 	}
-	var secs int64
-	if duration > 0 {
-		secs = int64(duration.Seconds())
+	var cmd valkey.Completed
+	if duration <= 0 {
+		cmd = s.client.B().Set().Key(k).Value(token).Ifeq(token).Build()
+	} else {
+		secs := int64(duration.Seconds())
 		if secs < 1 {
 			secs = 1
 		}
+		cmd = s.client.B().Set().Key(k).Value(token).Ifeq(token).ExSeconds(secs).Build()
 	}
-	res := renewLockScript.Exec(ctx, s.client, []string{k}, []string{token, strconv.FormatInt(secs, 10)})
-	if res.Error() != nil {
-		if valkey.IsValkeyNil(res.Error()) {
-			return false, nil
-		}
-		return false, res.Error()
+	err = s.client.Do(ctx, cmd).Error()
+	if valkey.IsValkeyNil(err) {
+		return false, nil
 	}
-	n, err := res.AsInt64()
 	if err != nil {
 		return false, err
 	}
-	return n == 1, nil
+	return true, nil
 }
 
 func (s *service) IsLocked(ctx context.Context, category, targetID string) (bool, error) {
@@ -241,12 +227,12 @@ func (s *service) ReleaseLockWithToken(ctx context.Context, category, targetID, 
 	if err != nil {
 		return false, err
 	}
-	res := releaseLockScript.Exec(ctx, s.client, []string{k}, []string{token})
-	if res.Error() != nil {
-		if valkey.IsValkeyNil(res.Error()) {
+	res := s.client.Do(ctx, s.client.B().Delifeq().Key(k).Value(token).Build())
+	if err := res.Error(); err != nil {
+		if valkey.IsValkeyNil(err) {
 			return false, nil
 		}
-		return false, res.Error()
+		return false, err
 	}
 	n, err := res.AsInt64()
 	if err != nil {

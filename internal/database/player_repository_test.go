@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 )
 
@@ -307,5 +308,92 @@ func TestPlayerRepositoryUpdatePasswordHash(t *testing.T) {
 	}
 	if err := repository.UpdatePasswordHash(ctx, "nonexistent-id", "x"); !errors.Is(err, ErrPlayerNotFound) {
 		t.Fatalf("unknown player err = %v, want ErrPlayerNotFound", err)
+	}
+}
+
+func TestPlayerRepositoryListExcludesSystemPrincipal(t *testing.T) {
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "player_notifications", "player_api_tokens")
+	repository, err := NewPlayerRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	charRepo, err := NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, `INSERT INTO players (id, password_hash, created_at) VALUES ('system', 'system_hash', UTC_TIMESTAMP(6))`); err != nil {
+		t.Fatalf("seed system principal: %v", err)
+	}
+
+	sorts := []string{"addr", "name", "updated_at", "ldate", "", "invalid"}
+	for _, sort := range sorts {
+		list, err := repository.List(ctx, sort)
+		if err != nil {
+			t.Fatalf("List(%q) with only system principal failed: %v", sort, err)
+		}
+		if len(list) != 0 {
+			t.Fatalf("List(%q) with only system principal = %d rows, want 0", sort, len(list))
+		}
+	}
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	p1, err := coreplayer.New("alpha", "pass12345678901", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p1.LastIP = "10.0.0.2"
+	p1.UpdatedAt = now.Add(time.Second)
+
+	p2, err := coreplayer.New("beta", "pass12345678901", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2.LastIP = "10.0.0.1"
+	p2.UpdatedAt = now
+
+	for _, p := range []coreplayer.Player{p1, p2} {
+		if err := repository.Save(ctx, p); err != nil {
+			t.Fatalf("Save(%s) failed: %v", p.ID, err)
+		}
+		c, err := corecharacter.NewWithOptions(p.Username, "job-01", "m", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.PlayerID = p.ID
+		if err := charRepo.Save(ctx, c); err != nil {
+			t.Fatalf("charRepo.Save(%s) failed: %v", c.Name, err)
+		}
+	}
+
+	for _, sort := range sorts {
+		list, err := repository.List(ctx, sort)
+		if err != nil {
+			t.Fatalf("List(%q) failed: %v", sort, err)
+		}
+		if len(list) != 2 {
+			t.Fatalf("List(%q) = %d players, want 2", sort, len(list))
+		}
+		for _, p := range list {
+			if p.ID == "system" {
+				t.Fatalf("List(%q) unexpectedly included system principal", sort)
+			}
+		}
+		var wantIDs []string
+		switch sort {
+		case "name", "updated_at", "ldate":
+			wantIDs = []string{p1.ID, p2.ID}
+		default:
+			wantIDs = []string{p2.ID, p1.ID}
+		}
+		if list[0].ID != wantIDs[0] || list[1].ID != wantIDs[1] {
+			t.Fatalf("List(%q) order = [%s, %s], want [%s, %s]", sort, list[0].ID, list[1].ID, wantIDs[0], wantIDs[1])
+		}
+	}
+
+	var systemCount int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players WHERE id = 'system'`).Scan(&systemCount); err != nil || systemCount != 1 {
+		t.Fatalf("expected system principal to remain preserved, count=%d err=%v", systemCount, err)
 	}
 }

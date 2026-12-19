@@ -64,6 +64,12 @@ func (p HomePet) DisplayName() string {
 }
 
 // CompanionTalkResult represents the chosen phrase and speaker pet name.
+// TaughtPhrase is a taught phrase and the resident who repeats it.
+type TaughtPhrase struct {
+	CompanionPhrase
+	Resident string `json:"-"`
+}
+
 type CompanionTalkResult struct {
 	PetName string `json:"pet_name"`
 	Phrase  string `json:"phrase,omitempty"`

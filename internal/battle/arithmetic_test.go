@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestArithmeticUsesAdapterSnapshotWithoutPersistentWrites(t *testing.T) {
@@ -44,12 +44,12 @@ func TestArithmeticUsesAdapterSnapshotWithoutPersistentWrites(t *testing.T) {
 	d := skill.BattleDefinitions{}
 	d.RegisterArithmetic(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, ArithmeticDivisor: 4}
-	ops, err := d.InvocationAction(&s, &frame, []string{"job-72-damage"}, random.NewDeterministic(1))
+	ops, err := d.InvocationAction(&s, &frame, []string{"job-72-damage"}, randomtest.NewDeterministic(1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := map[string]corecharacter.Character{"self": chars.characters["self"], "other": chars.characters["other"]}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1)); err != nil || s.Actors[0].HP != 0 || s.Actors[1].HP < 98 || s.Actors[1].HP > 99 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); err != nil || s.Actors[0].HP != 0 || s.Actors[1].HP < 98 || s.Actors[1].HP > 99 {
 		t.Fatal(s, err)
 	}
 	if !reflect.DeepEqual(before, chars.characters) {

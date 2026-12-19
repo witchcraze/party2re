@@ -30,7 +30,7 @@ services:
     command: ["sh", "-c", "timeout_arg=\"-timeout=30m\"; case \" $${GOFLAGS:-} \" in *' -timeout='*|*' -test.timeout='*) timeout_arg=\"\" ;; esac; if [ -n \"$${TEST_TIMEOUT:-}\" ]; then timeout_arg=\"-timeout=$${TEST_TIMEOUT}\"; elif [ -n \"$${PARTY2_TEST_TIMEOUT:-}\" ]; then timeout_arg=\"-timeout=$${PARTY2_TEST_TIMEOUT}\"; fi; exec go test $${timeout_arg} \"$@\"", "--", "./..."]
 
   mariadb:
-    image: mariadb:latest
+    image: mariadb:12.3
     command: ["--max-connections=500"]
     environment:
       MARIADB_DATABASE: party2
@@ -42,6 +42,9 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      # Cold initialization can outlast the retries: failures in the start period do not count, but a success there is healthy at once.
+      start_period: 120s
+      start_interval: 2s
     ports:
       - "127.0.0.1:3306:3306"
     volumes:
@@ -49,7 +52,7 @@ services:
       - ./migrations:/docker-entrypoint-initdb.d:ro
 
   valkey:
-    image: valkey/valkey:alpine
+    image: valkey/valkey:9-alpine
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:6379:6379"

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/bank"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
@@ -268,4 +269,71 @@ func TestNavigationKnownRejectionSurvivesFailedRefresh(t *testing.T) {
 	if status, got := navigationGET(t, router); status != 200 || got.Scene.LocationID != store.selection.Destination || store.writes != 0 {
 		t.Fatalf("GET recovery: %d %+v", status, got)
 	}
+}
+
+type errorCharacterNames struct{ err error }
+
+func (e errorCharacterNames) FindByName(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, e.err
+}
+
+func TestSceneHomeNavigationByOwnerName(t *testing.T) {
+	t.Run("known unknown and own name from town and home", func(t *testing.T) {
+		_, store, router := homeSceneRouter(t)
+		store.selection = playercontext.Selection{Destination: "town"}
+
+		// Known name from town visits that owner's home directly.
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
+		if status != 200 || store.selection != (playercontext.Selection{Destination: "home", Subject: playercontext.Subject{Kind: "home", ID: "other"}}) {
+			t.Fatalf("known from town: %d %+v %s", status, store.selection, raw)
+		}
+		if obs := homeObservation(t, raw); decodeSceneData[HomeSceneData](t, obs).View.Owner.ID != "other" {
+			t.Fatalf("expected Other's home: %+v", obs.Scene)
+		}
+
+		// Unknown name from a visited home enters the actor's own home.
+		status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Nobody"}}`, nil)
+		if status != 200 || store.selection != (playercontext.Selection{Destination: "home"}) {
+			t.Fatalf("unknown name: %d %+v %s", status, store.selection, raw)
+		}
+		if obs := homeObservation(t, raw); !decodeSceneData[HomeSceneData](t, obs).View.IsOwner {
+			t.Fatalf("expected own home for unknown name: %+v", obs.Scene)
+		}
+
+		// Invalid name syntax also falls back to own home as legacy does.
+		store.selection = playercontext.Selection{Destination: "town"}
+		status, _ = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"invalid name!"}}`, nil)
+		if status != 200 || store.selection != (playercontext.Selection{Destination: "home"}) {
+			t.Fatalf("invalid syntax name: %d %+v", status, store.selection)
+		}
+
+		// Own name from town enters own home.
+		store.selection = playercontext.Selection{Destination: "town"}
+		status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Hero"}}`, nil)
+		if status != 200 || store.selection != (playercontext.Selection{Destination: "home"}) {
+			t.Fatalf("own name: %d %+v %s", status, store.selection, raw)
+		}
+
+		// Empty owner_name is rejected; scene_select no longer accepts target_kind:home.
+		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":""}}`, nil); status != 400 {
+			t.Fatalf("empty owner_name: %d", status)
+		}
+		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil); status != 409 {
+			t.Fatalf("scene_select home must be rejected: %d", status)
+		}
+	})
+
+	t.Run("lookup error and unconfigured lookup", func(t *testing.T) {
+		_, store, router := homeSceneRouter(t, WithCharacterNames(errorCharacterNames{err: errors.New("db down")}))
+		store.selection = playercontext.Selection{Destination: "town"}
+		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil); status != 500 || store.writes != 0 {
+			t.Fatalf("lookup failure: status=%d writes=%d", status, store.writes)
+		}
+
+		_, store2, router2 := homeSceneRouter(t, WithCharacterNames(nil))
+		store2.selection = playercontext.Selection{Destination: "town"}
+		if status, _ := gatewayRequest(t, router2, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil); status != 500 || store2.writes != 0 {
+			t.Fatalf("unconfigured lookup: status=%d writes=%d", status, store2.writes)
+		}
+	})
 }

@@ -1,17 +1,23 @@
 package casino
 
+// KickTarget is a room member the leader may remove.
+type KickTarget struct {
+	CharacterID string `json:"character_id"`
+	Name        string `json:"name"`
+}
+
 // RoomControls describes candidates from an authorized room snapshot. Commands
 // still recheck admission, phase, balance and other prerequisites when executed.
 type RoomControls struct {
-	Role        string   `json:"role"`
-	CanStart    bool     `json:"can_start"`
-	Actions     []string `json:"actions"`
-	KickTargets []string `json:"kick_targets"`
+	Role        string       `json:"role"`
+	CanStart    bool         `json:"can_start"`
+	Actions     []string     `json:"actions"`
+	KickTargets []KickTarget `json:"kick_targets"`
 }
 
 // coins is the actor's balance, which gates the High & Low call.
 func (v RoomView) Controls(characterID string, coins int64) (RoomControls, error) {
-	c := RoomControls{Role: "member", Actions: []string{}, KickTargets: []string{}}
+	c := RoomControls{Role: "member", Actions: []string{}, KickTargets: []KickTarget{}}
 	for _, m := range v.Members {
 		if m.CharacterID != characterID {
 			continue
@@ -26,7 +32,7 @@ func (v RoomView) Controls(characterID string, coins int64) (RoomControls, error
 				c.CanStart = true
 				for _, target := range v.Members {
 					if target.CharacterID != characterID {
-						c.KickTargets = append(c.KickTargets, target.CharacterID)
+						c.KickTargets = append(c.KickTargets, KickTarget{CharacterID: target.CharacterID, Name: target.CharacterName})
 					}
 				}
 			}

@@ -7,9 +7,9 @@ import (
 
 func TestRoomViewControls(t *testing.T) {
 	t.Parallel()
-	v := RoomView{Room: RoomObservation{RoomSummary: RoomSummary{GameType: GameTypeHighLow, Status: RoomStatusWaiting, ParticipantCount: 2}, LeaderCharacterID: "hero", CurrentBet: 10, MaxBet: 50}, Members: []MemberObservation{{CharacterID: "hero"}, {CharacterID: "peer"}, {CharacterID: "watcher", IsSpectator: true}}}
+	v := RoomView{Room: RoomObservation{RoomSummary: RoomSummary{GameType: GameTypeHighLow, Status: RoomStatusWaiting, ParticipantCount: 2}, LeaderCharacterID: "hero", CurrentBet: 10, MaxBet: 50}, Members: []MemberObservation{{CharacterID: "hero"}, {CharacterID: "peer", CharacterName: "Peer"}, {CharacterID: "watcher", CharacterName: "Watcher", IsSpectator: true}}}
 	c, err := v.Controls("hero", 1000)
-	if err != nil || c.Role != "leader" || !c.CanStart || !reflect.DeepEqual(c.KickTargets, []string{"peer", "watcher"}) || len(c.Actions) != 0 {
+	if err != nil || c.Role != "leader" || !c.CanStart || !reflect.DeepEqual(c.KickTargets, []KickTarget{{CharacterID: "peer", Name: "Peer"}, {CharacterID: "watcher", Name: "Watcher"}}) || len(c.Actions) != 0 {
 		t.Fatalf("waiting controls: %+v %v", c, err)
 	}
 	v.Room.Round, v.Room.Status = 1, RoomStatusInProgress

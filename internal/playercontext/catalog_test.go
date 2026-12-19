@@ -7,7 +7,7 @@ import (
 )
 
 func TestDefaultCatalog_Integrity(t *testing.T) {
-	actions := playercontext.AllActions()
+	actions := playercontext.DefaultCatalog
 
 	if len(actions) == 0 {
 		t.Fatal("action catalog must not be empty")

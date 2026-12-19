@@ -1,0 +1,111 @@
+import type { SceneAt } from "../api/client";
+import type { components } from "../api/schema.gen";
+import { element } from "../dom";
+import { t, translate, type Language, type MessageKey } from "../i18n";
+import { phraseWith, playerText } from "../presence";
+import type { SceneView } from "./index";
+
+type Schemas = components["schemas"];
+type Home<L extends string> = SceneAt<"facility" | "subject", L>;
+type Cell = string | number | undefined;
+
+/** The page's heading, as the original names whose record it is. */
+function heading(name: string, page: MessageKey, language: Language): HTMLElement {
+  const node = element("h4");
+  node.append(...phraseWith(t(language, "record.of", { title: t(language, page) }), name));
+  return node;
+}
+
+/** A captioned table; numbers align right and an empty one says so. */
+export function table(caption: string, head: MessageKey[], rows: Cell[][], language: Language, none: MessageKey = "record.empty"): HTMLElement {
+  const node = element("table");
+  const row = (cells: HTMLElement[]) => {
+    const line = element("tr");
+    line.append(...cells);
+    return line;
+  };
+  const titles = head.map((key) => Object.assign(element("th", t(language, key)), { scope: "col" }));
+  const empty = Object.assign(element("td", t(language, none)), { colSpan: head.length });
+  const lines = rows.map((cells) =>
+    row(
+      cells.map((value) => {
+        const cell = element("td");
+        if (typeof value === "number") cell.className = "number";
+        cell.append(typeof value === "string" ? playerText(value) : String(value ?? ""));
+        return cell;
+      }),
+    ),
+  );
+  node.append(element("caption", caption), row(titles), ...(lines.length ? lines : [row([empty])]));
+  const scroller = element("div");
+  scroller.className = "scroll";
+  scroller.append(node);
+  return scroller;
+}
+
+// The original truncates every completion rate.
+const complete = (progress: Schemas["CollectionCompletionProgress"], language: Language) => t(language, "record.complete", { percent: Math.floor(progress.completion_percentage) });
+
+/** The written profile lines; the original leaves out the empty ones. */
+export const profile: SceneView<Home<"home_profile">> = {
+  details({ data }, language) {
+    const written = data.fields.filter((f) => f.value !== "");
+    const list = element("dl");
+    list.append(
+      ...written.flatMap((f) => {
+        const value = element("dd");
+        value.append(playerText(f.value));
+        return [element("dt", translate(language, `bio_data.${f.key}`, f.label)), value];
+      }),
+    );
+    return [heading(data.owner_name, "destination.home_profile", language), written.length ? list : element("p", t(language, "record.empty"))];
+  },
+};
+
+export const collection: SceneView<Home<"home_collection">> = {
+  details({ data }, language) {
+    const price = (amount?: number) => (amount === undefined ? undefined : t(language, "unit.gold", { price: amount }));
+    const gear = ({ entries }: Schemas["CollectionSection"]) => entries.map((e) => [e.item_name, e.power, e.weight, price(e.price)]);
+    const section = (title: MessageKey, { progress }: Schemas["CollectionSection"], head: MessageKey[], rows: Cell[][]) => table(`${t(language, title)} ${complete(progress, language)}`, head, rows, language);
+    const columns: MessageKey[] = ["record.name", "record.power", "record.weight", "record.price"];
+    return [
+      heading(data.owner_name, "destination.home_collection", language),
+      section("record.weapons", data.weapons, columns, gear(data.weapons)),
+      section("record.armors", data.armors, columns, gear(data.armors)),
+      section("record.items", data.items, ["record.name", "record.price"], data.items.entries.map((e) => [e.item_name, price(e.price)])),
+    ];
+  },
+};
+
+/** The book's number is its icon's, and the page lists by it (_add_monster_book.cgi). */
+export const monsterBook: SceneView<Home<"home_monster_book">> = {
+  details({ data }, language) {
+    const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(e.icon.replace(/\D/g, ""));
+    const rows = [...data.entries]
+      .sort((a, b) => number(a) - number(b))
+      .map((e) => [number(e) || undefined, e.monster_name, e.habitat, e.strong, e.hp, e.mp, e.attack, e.defense, e.agility, e.exp_reward, e.gold_reward, new Date(e.first_defeated_at).toLocaleDateString(language)]);
+    const head: MessageKey[] = ["record.number", "record.name", "record.habitat", "record.power", "stat.hp", "stat.mp", "stat.attack", "stat.defense", "stat.agility", "record.exp", "record.gold", "record.date"];
+    return [heading(data.owner_name, "destination.home_monster_book", language), table(complete(data.progress, language), head, rows, language)];
+  },
+};
+
+/** Only a mastered job shows its SP, as in the original. */
+export const jobMaster: SceneView<Home<"home_job_master">> = {
+  details({ data: { owner_name, mastery } }, language) {
+    const rows = mastery.jobs.map((j) => [translate(language, `job.${j.job_id}`, j.job_name), t(language, `job_status.${j.status}`, { sp: j.current_sp })]);
+    return [
+      heading(owner_name, "destination.home_job_master", language),
+      table(t(language, "record.mastery", { percent: mastery.mastery_percentage }), ["field.job", "record.status"], rows, language),
+    ];
+  },
+};
+
+export const adventureRecord: SceneView<Home<"home_adventure_record">> = {
+  details({ data }, language) {
+    const times = (count: number) => t(language, "record.times", { count });
+    const stage = (s: (typeof data.stages)[number]) => [s.stage_name, s.season && translate(language, `season.${s.season}`, s.season)].filter(Boolean).join(" ");
+    const rows = data.stages.map((s) => [stage(s), times(s.clear_count)]);
+    if (rows.length) rows.push([t(language, "record.total"), times(data.total_clears)]);
+    return [heading(data.owner_name, "destination.home_adventure_record", language), table(t(language, "record.clears"), ["record.stage", "record.clears"], rows, language)];
+  },
+};

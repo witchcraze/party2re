@@ -86,7 +86,7 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 		}
 
 		saleObj := Sale{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			StoreID:          st.ID,
 			CharacterID:      characterID,
 			SlotNumber:       slotNumber,
@@ -205,7 +205,7 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 		}
 
 		saleObj := Sale{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			StoreID:          st.ID,
 			CharacterID:      characterID,
 			SlotNumber:       slotNumber,
@@ -236,9 +236,11 @@ func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInst
 	return createdSale, nil
 }
 
-// WithdrawListing withdraws a listed item back to the owner's depot.
-func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID string) error {
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+// WithdrawListing withdraws a listed item back to the owner's depot and
+// returns the withdrawn listing.
+func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID string) (*Sale, error) {
+	var withdrawn Sale
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0: shared sale lock
 		sale, err := s.repo.GetSaleByIDForUpdate(txCtx, saleID)
 		if err != nil {
@@ -273,7 +275,7 @@ func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID strin
 		}
 
 		dep.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,
@@ -282,6 +284,11 @@ func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID strin
 			return err
 		}
 
+		withdrawn = sale
 		return s.repo.DeleteSale(txCtx, saleID)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &withdrawn, nil
 }

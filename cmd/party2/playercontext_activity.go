@@ -18,6 +18,7 @@ import (
 // Consumer ports use public services; private repositories stay feature-owned.
 type partyActivityReader interface {
 	GetActiveParty(context.Context, string) (party.Party, party.Member, error)
+	WaitingRoom(context.Context, string) (*runhost.WaitingRoom, error)
 }
 type pvpActivityReader interface {
 	GetCharacterRoom(context.Context, string) (pvp.RoomDetail, error)
@@ -114,6 +115,13 @@ func (r contextActivityReaders) readOther(ctx context.Context, owner, actor stri
 			a.Role = "leader"
 		}
 		if p.Status == party.StatusRecruiting {
+			room, err := r.party.WaitingRoom(ctx, p.ID)
+			if err != nil {
+				return nil, fmt.Errorf("party waiting room: %w", err)
+			}
+			if room != nil {
+				a.MatchRoom = &playercontext.MatchRoom{Name: room.Name, Mode: room.Mode, Actors: room.Actors, Room: room.Room}
+			}
 			a.Actions = append(a.Actions, "party_invite")
 			a.Actions = append(a.Actions, waitingRoomTalk...)
 		}

@@ -30,8 +30,8 @@ type gvgKickDeleteFaultClient struct {
 
 func (c *gvgKickDeleteFaultClient) Do(ctx context.Context, cmd valkeygo.Completed) valkeygo.ValkeyResult {
 	args := cmd.Commands()
-	if len(args) >= 4 && (strings.EqualFold(args[0], "EVALSHA") || strings.EqualFold(args[0], "EVAL")) &&
-		args[2] == "1" && strings.HasSuffix(args[3], c.targetSuffix) {
+	if len(args) >= 2 && strings.EqualFold(args[0], "DELIFEQ") &&
+		strings.HasSuffix(args[1], c.targetSuffix) {
 		if c.failOnce.CompareAndSwap(true, false) {
 			return valkeytest.MakeErrorResult(errors.New("injected reverse-map deletion fault"))
 		}

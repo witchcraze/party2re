@@ -164,10 +164,12 @@ func (s *Members) Refresh(ctx context.Context, p Place, m Member, now time.Time)
 }
 
 // Leave removes the character from the place it is listed in, if any,
-// guarding against deleting a newer refresh's entry.
+// guarding against deleting a newer refresh's entry. The character pointer is
+// cleared only after the place removal succeeds so a transient failure remains
+// retryable without disturbing a newer visit.
 func (s *Members) Leave(ctx context.Context, characterID string) error {
 	unlock := s.lockCharacter(characterID)
-	raw, err := s.client.Do(ctx, s.client.B().Getdel().Key(characterKey(characterID)).Build()).ToString()
+	raw, err := s.client.Do(ctx, s.client.B().Get().Key(characterKey(characterID)).Build()).ToString()
 	unlock()
 	if errors.Is(err, valkey.Nil) {
 		return nil
@@ -176,7 +178,10 @@ func (s *Members) Leave(ctx context.Context, characterID string) error {
 		return err
 	}
 	place, tok := splitPointer(raw)
-	return s.remove(ctx, place, characterID, tok)
+	if err := s.remove(ctx, place, characterID, tok); err != nil {
+		return err
+	}
+	return s.client.Do(ctx, s.client.B().Delifeq().Key(characterKey(characterID)).Value(raw).Build()).Error()
 }
 
 func (s *Members) remove(ctx context.Context, place, characterID, token string) error {

@@ -26,7 +26,7 @@ func (s *Service) BuyGem(ctx context.Context, characterID, gemID string) (BuyRes
 		}
 	}
 
-	price := gem.Price * ShopPriceMultiplier
+	price := gem.ShopPrice()
 
 	var res BuyResult
 	run := func(txCtx context.Context) error {
@@ -134,7 +134,7 @@ func (s *Service) SellGem(ctx context.Context, characterID, itemInstanceOrDefID 
 			}
 		}
 
-		sellPrice := gem.Price / 2
+		sellPrice := gem.SalePrice()
 
 		if err := char.AddMoney(sellPrice); err != nil {
 			return err

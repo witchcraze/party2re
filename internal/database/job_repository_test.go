@@ -16,7 +16,7 @@ func TestCharacterJobRepositoryPersistsAndLoadsHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, _ := corejob.NewCharacterJob(character.ID, "starter")
-	target, _ := corejob.NewDefinition("vanguard", "Vanguard", 6, 1, 3, 5, 2, 1, "")
+	target := corejob.Definition{ID: "vanguard", Name: "Vanguard", HPGrowth: 6, MPGrowth: 1, AttackGrowth: 3, DefenseGrowth: 5, AgilityGrowth: 2, CMPTier: 1, RequiredGender: ""}
 	if err := want.ChangeTo(target, 20, "unspecified"); err != nil {
 		t.Fatal(err)
 	}

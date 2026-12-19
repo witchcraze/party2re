@@ -126,20 +126,8 @@ type Service struct {
 
 type Option func(*Service)
 
-func WithPaymentHolder(holder PaymentHolder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.payment = holder
-	}
-}
-
 func (s *Service) SetPaymentHolder(holder PaymentHolder) {
 	s.payment = holder
-}
-
-func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.collectionRecorder = recorder
-	}
 }
 
 func (s *Service) SetCollectionRecorder(recorder CollectionRecorder) {
@@ -252,8 +240,7 @@ func (s *Service) CreateListing(
 		if err != nil {
 			return err
 		}
-		maxListings := MaxListingsPerCharacter + seller.OverFlea
-		if activeCount >= maxListings {
+		if activeCount >= MaxListings(seller.OverFlea) {
 			return ErrMaxListingsReached
 		}
 
@@ -339,6 +326,9 @@ func (s *Service) CreateListing(
 	}
 	return created, nil
 }
+
+// MaxListings is how many active listings a character may hold.
+func MaxListings(overFlea int) int { return MaxListingsPerCharacter + overFlea }
 
 // lowestFreeNumber returns the smallest positive number missing from the
 // ascending, distinct numbers (free.cgi number_select).

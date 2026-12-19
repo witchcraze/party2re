@@ -246,6 +246,9 @@ func (s *LifetimeState) activateConfusion(c TargetContext, chance float64, rng r
 }
 
 func (s *LifetimeState) randomMember(rng random.Generator) string {
+	if len(s.RetainedEnemyIDs) != 0 {
+		return randomRoster(s.appendMemberIDs(nil), rng)
+	}
 	return s.Actors[int(rng.Float64()*float64(len(s.Actors)))].ID
 }
 
@@ -281,10 +284,7 @@ func (s *LifetimeState) partyInitialTargetIDs(c TargetContext, e TargetEffect) [
 	a := s.actor(c.ActorID)
 	ids := []string{e.TargetID}
 	if a.Status == StatusConfusion || (c.Item195Activated && (a.Status == "" || a.categorySealed(e.Category))) {
-		ids = nil
-		for _, member := range s.Actors {
-			ids = append(ids, member.ID)
-		}
+		ids = s.appendMemberIDs(nil)
 	} else {
 		if target := s.actor(e.TargetID); target == nil || target.TeamID != a.TeamID {
 			ids = slices.Clone(c.PartyIDs)
@@ -333,7 +333,7 @@ func (s *LifetimeState) temporaryTargetCandidates(c TargetContext, e TargetEffec
 		case TemporaryCover:
 			covered := false
 			for _, member := range s.Actors {
-				if member.TeamID == t.TeamID && member.Temporary == TemporaryCovering {
+				if !slices.Contains(s.RetainedEnemyIDs, member.ID) && member.TeamID == t.TeamID && member.Temporary == TemporaryCovering {
 					appendTarget(member.ID)
 					if mayReplace[member.ID] == 0 {
 						covered = true

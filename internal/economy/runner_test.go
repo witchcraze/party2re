@@ -306,7 +306,7 @@ func TestExecuteTransaction_TwoPhaseEventDispatching(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	dispatcher := event.NewDispatcher()
+	dispatcher := &event.Dispatcher{}
 	svc, _ := economy.NewService(charRepo, invRepo, economy.WithEventDispatcher(dispatcher))
 
 	char := corecharacter.Character{ID: "char-event", Money: 100}
@@ -349,42 +349,6 @@ func TestExecuteTransaction_TwoPhaseEventDispatching(t *testing.T) {
 	}
 	if atomic.LoadInt64(&asyncHandled) != 1 {
 		t.Errorf("expected asyncHandled 1, got %d", atomic.LoadInt64(&asyncHandled))
-	}
-}
-
-func TestRun_GenericHelper(t *testing.T) {
-	t.Parallel()
-
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
-
-	char := corecharacter.Character{ID: "char-generic", Money: 100}
-	_ = charRepo.Update(context.Background(), char)
-
-	type LodgingReceipt struct {
-		RoomName string
-		Restored int
-	}
-
-	receipt, txRes, err := economy.Run(context.Background(), svc, economy.TransactionRequest{
-		CharacterID: "char-generic",
-		Cost:        economy.ResourceCost{Gold: 40},
-	}, func(tc *economy.TxContext) (LodgingReceipt, error) {
-		return LodgingReceipt{
-			RoomName: "Deluxe Suite",
-			Restored: 50,
-		}, nil
-	})
-
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if receipt.RoomName != "Deluxe Suite" || receipt.Restored != 50 {
-		t.Errorf("unexpected receipt outcome: %+v", receipt)
-	}
-	if txRes.Character.Money != 60 {
-		t.Errorf("expected 60 money, got %d", txRes.Character.Money)
 	}
 }
 

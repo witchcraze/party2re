@@ -3,23 +3,27 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 )
 
-// BuyItem purchases a gold-listed item from another player's store.
+// BuyItem purchases a gold-listed item of the visited store and returns the
+// sold listing.
 // Transaction: RunInTx
 // Lock Order: store_sales(0) -> characters(2, ascending) -> depots(5, ascending)
-func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, saleID string) error {
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*Sale, error) {
+	var sold Sale
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0: shared sale lock
 		sale, err := s.repo.GetSaleByIDForUpdate(txCtx, saleID)
 		if err != nil {
 			return err
 		}
-		if sale.SaleType != SaleTypeGold {
+		// Legacy visitors read only the visited store's list (store.cgi:454).
+		if sale.SaleType != SaleTypeGold || sale.StoreID != storeID {
 			return ErrListingNotFound
 		}
 		if sale.CharacterID == buyerCharacterID {
@@ -86,7 +90,7 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, saleID string) 
 		}
 
 		buyerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,
@@ -102,21 +106,29 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, saleID string) 
 		if s.delivery == nil {
 			return errors.New("store delivery service is required")
 		}
+		sold = sale
 		return s.delivery.HoldPayment(txCtx, sellerChar.ID, buyerChar.Name, sale.Price)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &sold, nil
 }
 
-// TradeItem exchanges an item from the customer's depot with a barter-listed item.
+// TradeItem exchanges the first item in the customer's Depot that the barter
+// listing wishes for, as legacy check_depot does, and returns the traded listing.
 // Transaction: RunInTx
 // Lock Order: store_sales(0) -> characters(2, ascending) -> depots(5, ascending)
-func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, customerDepotItemInstanceID string) error {
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, saleID string) (*Sale, error) {
+	var traded Sale
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0: shared sale lock
 		sale, err := s.repo.GetSaleByIDForUpdate(txCtx, saleID)
 		if err != nil {
 			return err
 		}
-		if sale.SaleType != SaleTypeBarter {
+		// Legacy visitors read only the visited store's list (store.cgi:527).
+		if sale.SaleType != SaleTypeBarter || sale.StoreID != storeID {
 			return ErrListingNotFound
 		}
 		if sale.CharacterID == buyerCharacterID {
@@ -164,38 +176,26 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, custo
 			buyerDepot, sellerDepot = &dep2, &dep1
 		}
 
-		// Find desired item in buyer depot
-		bIdx := -1
-		for i, it := range buyerDepot.Items {
-			if it.ID == customerDepotItemInstanceID {
-				bIdx = i
-				break
+		wished := slices.IndexFunc(buyerDepot.Items, func(it coreitem.Instance) bool {
+			name := it.DefinitionID
+			if s.itemCatalog != nil {
+				if def, err := s.itemCatalog.FindByID(it.DefinitionID); err == nil {
+					name = def.Name
+				}
 			}
-		}
-		if bIdx == -1 {
+			return name == sale.WishItemName
+		})
+		if wished < 0 {
 			return ErrTradeItemMissing
 		}
-
-		tradedInst := buyerDepot.Items[bIdx]
-		matchedName := tradedInst.DefinitionID
-		if s.itemCatalog != nil {
-			if def, err := s.itemCatalog.FindByID(tradedInst.DefinitionID); err == nil {
-				matchedName = def.Name
-			}
-		}
-		if matchedName != sale.WishItemName {
-			return ErrTradeItemMissing
-		}
-
-		// Remove 1 from buyer depot
-		tradedItem, err := buyerDepot.ConsumeOne(customerDepotItemInstanceID)
+		tradedItem, err := buyerDepot.ConsumeOne(buyerDepot.Items[wished].ID)
 		if err != nil {
 			return ErrTradeItemMissing
 		}
 
 		// Add traded item to seller depot
 		sellerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     tradedItem.DefinitionID,
 			Quantity:         1,
 			EnhancementLevel: tradedItem.EnhancementLevel,
@@ -203,7 +203,7 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, custo
 
 		// Add sale item to buyer depot
 		buyerDepot.Deliver(coreitem.Instance{
-			ID:               s.idGen(),
+			ID:               nextStoreID(),
 			DefinitionID:     sale.ItemDefinitionID,
 			Quantity:         sale.Quantity,
 			EnhancementLevel: sale.EnhancementLevel,
@@ -230,8 +230,13 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, saleID, custo
 		if err := s.delivery.NotifyItem(txCtx, buyer.ID, seller.Name, sale.ItemDefinitionID); err != nil {
 			return err
 		}
+		traded = sale
 		return s.delivery.NotifyItem(txCtx, seller.ID, buyer.Name, tradedItem.DefinitionID)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &traded, nil
 }
 
 func (s *Service) checkSaleStoreActive(ctx context.Context, sale Sale) error {

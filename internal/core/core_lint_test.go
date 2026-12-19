@@ -111,7 +111,7 @@ func checkFileCoreRules(fset *token.FileSet, node *ast.File, filename string) []
 						file:    filename,
 						line:    pos.Line,
 						field:   fieldName,
-						message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperience instead",
+						message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperienceWithJobFull instead",
 					})
 				}
 
@@ -166,7 +166,7 @@ func checkFileCoreRules(fset *token.FileSet, node *ast.File, filename string) []
 							file:    filename,
 							line:    pos.Line,
 							field:   fieldName,
-							message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperience instead",
+							message: "direct mutation of character progression field '" + fieldName + "' is prohibited; use progression.ApplyExperienceWithJobFull instead",
 						})
 					}
 
@@ -458,12 +458,12 @@ func TestCoreDomainInvariantsAST_Detection(t *testing.T) {
 	}{
 		// 1. Progression
 		{
-			name: "Valid Progression: ApplyExperience",
+			name: "Valid Progression: ApplyExperienceWithJobFull",
 			path: "internal/feature/service.go",
 			code: `package feature
 import "github.com/witchcraze/party2re/internal/core/progression"
 func Reward(c *Character, exp int) error {
-	_, err := progression.ApplyExperience(c, exp)
+	_, err := progression.ApplyExperienceWithJobFull(c, exp, def, rng, opts)
 	return err
 }`,
 			expectError: false,
@@ -477,7 +477,7 @@ func Reward(c *Character, exp int) {
 }`,
 			expectError: true,
 			field:       "Experience",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Experience direct assignment",
@@ -488,7 +488,7 @@ func SetExp(c *Character) {
 }`,
 			expectError: true,
 			field:       "Experience",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Level direct increment",
@@ -499,7 +499,7 @@ func LevelUp(c *Character) {
 }`,
 			expectError: true,
 			field:       "Level",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 		{
 			name: "Violation: Level direct assignment",
@@ -510,7 +510,7 @@ func SetLevel(c *Character) {
 }`,
 			expectError: true,
 			field:       "Level",
-			errSnippet:  "use progression.ApplyExperience",
+			errSnippet:  "use progression.ApplyExperienceWithJobFull",
 		},
 
 		// 2. Currency (Money & SmallMedals)
@@ -758,11 +758,11 @@ func ForceUnequip(eq *Equipment, slot Slot) {
 
 		// 6. Battle Participant Identity
 		{
-			name: "Valid Participant: NewParticipantFromCharacter",
+			name: "Valid Participant: NewParticipant with ID",
 			path: "internal/feature/service.go",
 			code: `package feature
-func BuildAlly(char Character) Participant {
-	return NewParticipantFromCharacter(char)
+func BuildAlly(char Character) (Participant, error) {
+	return NewParticipant(char.ID, 50, 10, 5)
 }`,
 			expectError: false,
 		},
@@ -784,8 +784,8 @@ func BuildAlly(c Character) Participant {
 			name: "Violation: NewParticipant call passing .Name as ID",
 			path: "internal/feature/service.go",
 			code: `package feature
-func BuildAlly(char Character) Participant {
-	return MustNewParticipant(char.Name, 50, 10, 5)
+func BuildAlly(char Character) (Participant, error) {
+	return NewParticipant(char.Name, 50, 10, 5)
 }`,
 			expectError: true,
 			field:       "Participant.ID",

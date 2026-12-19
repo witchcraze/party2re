@@ -76,6 +76,8 @@ type State struct {
 	// Phantom is the current encounter's phantom-field redirect roster, which
 	// the room library records when it spawns the group.
 	Phantom *PhantomRoster `json:"phantom,omitempty"`
+	// Records accumulates per-member combat totals for summary-enabled runs.
+	Records map[string]BattleRecord `json:"records,omitempty"`
 }
 
 // PhantomRoster names the encounter member the phantom field protects and its
@@ -100,6 +102,7 @@ type Admission struct {
 	PartyID      string                     `json:"party_id"`
 	ActorID      string                     `json:"actor_id"`
 	CharacterIDs []string                   `json:"character_ids"`
+	JoinedAt     map[string]time.Time       `json:"joined_at,omitempty"`
 	Actors       []corebattle.LifetimeActor `json:"actors,omitempty"`
 	StageID      string                     `json:"stage_id"`
 	StageName    string                     `json:"-"`
@@ -168,38 +171,6 @@ type Command struct {
 	SecondTargetID   string `json:"second_target_id,omitempty"`
 	FollowUpAction   string `json:"follow_up_action,omitempty"`
 	FollowUpTargetID string `json:"follow_up_target_id,omitempty"`
-}
-
-// DeliveryOutcome records the structured result of settling a standing Tavern delivery.
-type DeliveryOutcome struct {
-	ItemName string `json:"item_name"`
-	Paid     bool   `json:"paid"`
-}
-
-// Receipt contains only the executing actor's result, including after exit.
-type Receipt struct {
-	Command      Command                    `json:"command"`
-	Version      int                        `json:"version"`
-	Round        int                        `json:"round"`
-	Disposition  string                     `json:"disposition"`
-	Box          *TreasureBox               `json:"box,omitempty"`
-	Recipient    Recipient                  `json:"recipient"`
-	MonsterTames []battle.MonsterTameResult `json:"monster_tames,omitempty"`
-	// BlockedByStatus identifies the status that prevented room dispatch, even if it cleared.
-	BlockedByStatus string           `json:"blocked_by_status,omitempty"`
-	Delivery        *DeliveryOutcome `json:"delivery,omitempty"`
-	Kick            *KickNotice      `json:"kick,omitempty"`
-	// KickApplied is true only when this Command call newly committed Kick.
-	KickApplied bool `json:"-"`
-	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
-	// reports that its publication has not completed.
-	ReplayCopy    string `json:"replay_copy,omitempty"`
-	ReplayPending bool   `json:"-"`
-	// JoinAttempt/EnrollAttempt restore transient lobby announcements only for the committing call.
-	JoinAttempt      string            `json:"join_attempt,omitempty"`
-	JoinedRoomName   string            `json:"-"`
-	EnrollAttempt    string            `json:"enroll_attempt,omitempty"`
-	SoloAnnouncement *SoloAnnouncement `json:"-"`
 }
 
 type ActorRun struct {
@@ -360,6 +331,8 @@ type SystemRoom[R any] interface {
 // Effects are one command's new earnings, consumption and settlement facts.
 type Effects struct {
 	Earnings      map[string]Earnings
+	Damage        map[string][]int
+	KOs           map[string][]string
 	Consumed      map[string][]corebattle.ConsumedItem
 	RoomActivity  bool
 	ActorActivity bool
@@ -438,6 +411,9 @@ type Config[R any] struct {
 	// nil records none, as for every kind legacy does not record.
 	Scenes    SceneRecorder
 	SceneView func(*R) SceneView
+	// BattleSummary records per-member combat totals in state and returns the
+	// legacy battle result summary on member exit (types 1–3).
+	BattleSummary bool
 	// Unsealed runs after a command's stage19 treasure creation commits, never
 	// on receipt replay; it receives the run name and the party, leader first.
 	Unsealed func(ctx context.Context, name string, unsealers []corebattle.LifetimeActor)

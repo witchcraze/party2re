@@ -253,7 +253,7 @@ func TestDepotRepositoryCannotUpdateOtherCharacterItem(t *testing.T) {
 		Quantity:         99,
 		EnhancementLevel: 9,
 	}
-	dep2, err := depot.NewDepot(char2.ID)
+	dep2, err := depot.NewDepotWithCapacity(char2.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

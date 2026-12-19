@@ -77,7 +77,9 @@ type casinoRoomPlayParams struct {
 // Room commands return only the room; members' cards and marks are observed
 // through the masked activity scene.
 type casinoRoomResult struct {
-	RoomID string `json:"room_id"`
+	RoomID  string `json:"room_id"`
+	Message string `json:"message,omitempty"`
+	commandEcho
 }
 
 type casinoSlotResult struct {
@@ -90,11 +92,13 @@ type casinoExchangeResult struct {
 	Coins     int64  `json:"coins"`
 	Gold      int    `json:"gold"`
 	NPCSpeech string `json:"npc_speech"`
+	commandEcho
 }
 
 type casinoPrizeExchangeResult struct {
 	casino.PrizeExchangeResult
 	NPCSpeech string `json:"npc_speech"`
+	commandEcho
 }
 
 // WithCasino configures the casino scenes and commands.
@@ -103,10 +107,10 @@ func WithCasino(service CasinoService) Option {
 		h.casino = service
 		if service == nil {
 			withActionCommand[casinoSlotParams]("casino_slot", nil, nil)(h)
-			withActionCommand[casinoExchangeParams]("casino_exchange", nil, nil)(h)
-			withActionCommand[casinoPrizeExchangeParams]("casino_prize_exchange", nil, nil)(h)
-			withActionCommand[casinoRoomCreateParams]("casino_room_create", nil, nil)(h)
-			withActionCommand[casinoRoomEntryParams]("casino_room_join", nil, nil)(h)
+			withEchoCommand[casinoExchangeParams, casinoExchangeResult]("casino_exchange", nil, nil)(h)
+			withEchoCommand[casinoPrizeExchangeParams, casinoPrizeExchangeResult]("casino_prize_exchange", nil, nil)(h)
+			withEchoCommand[casinoRoomCreateParams, casinoRoomResult]("casino_room_create", nil, nil)(h)
+			withEchoCommand[casinoRoomEntryParams, casinoRoomResult]("casino_room_join", nil, nil)(h)
 			withActionCommand[casinoRoomEntryParams]("casino_room_spectate", nil, nil)(h)
 			withActionCommand[casinoRoomPlayParams]("casino_room_action", nil, nil)(h)
 			withActionCommand[casinoRoomKickParams]("casino_room_kick", nil, nil)(h)
@@ -121,50 +125,65 @@ func WithCasino(service CasinoService) Option {
 			}
 			return casinoSlotResult{SpinResult: spin, Coins: account.Coins, Message: casinoSlotMessage(spin)}, nil
 		}, casinoActionRejection)(h)
-		withActionCommand("casino_exchange", func(ctx context.Context, actor string, p casinoExchangeParams) (any, error) {
+		withEchoCommand("casino_exchange", func(ctx context.Context, actor string, p casinoExchangeParams) (casinoExchangeResult, error) {
 			account, char, err := service.ExchangeGoldToCoins(ctx, actor, p.Coins)
 			if err != nil {
-				return nil, err
+				return casinoExchangeResult{}, err
 			}
-			return casinoExchangeResult{Coins: account.Coins, Gold: char.Money, NPCSpeech: fmt.Sprintf("%d枚のコインと両替しました", p.Coins)}, nil
+			speech := fmt.Sprintf("%d枚のコインと両替しました", p.Coins)
+			return casinoExchangeResult{account.Coins, char.Money, speech, commandEcho{target: fmt.Sprint(p.Coins), reply: speech}}, nil
 		}, casinoActionRejection)(h)
-		withActionCommand("casino_prize_exchange", func(ctx context.Context, actor string, p casinoPrizeExchangeParams) (any, error) {
+		withEchoCommand("casino_prize_exchange", func(ctx context.Context, actor string, p casinoPrizeExchangeParams) (casinoPrizeExchangeResult, error) {
 			// Read the name first: a failed read after the exchange would hide a committed outcome.
 			char, err := h.characters.Get(ctx, actor)
 			if err != nil {
-				return nil, err
+				return casinoPrizeExchangeResult{}, err
 			}
 			res, err := service.ExchangePrize(ctx, actor, p.CostCoins, p.Count)
 			if err != nil {
-				return nil, err
+				return casinoPrizeExchangeResult{}, err
+			}
+			// The prize list fills ＠こうかん>N枚; ×count is typed only for more than one (casino.cgi:598-601,636).
+			target := fmt.Sprintf("%d枚", res.Prize.CostCoins)
+			if res.Count > 1 {
+				target += fmt.Sprintf("×%d", res.Count)
 			}
 			speech := fmt.Sprintf("コイン%d枚の賞品%d個と交換ですね！%sは%sの預かり所に送っておきました", res.Prize.CostCoins, res.Count, res.Prize.ItemName, char.Name)
-			return casinoPrizeExchangeResult{PrizeExchangeResult: res, NPCSpeech: speech}, nil
+			return casinoPrizeExchangeResult{res, speech, commandEcho{target: target, reply: speech}}, nil
 		}, casinoActionRejection)(h)
 		// Entering a room leaves the lobby's member list (casino.cgi:376,469,513).
-		enter := func(ctx context.Context, actor string, room *casino.RoomDetail, err error) (any, error) {
-			if err == nil {
-				h.leavePlace(ctx, actor)
+		enter := func(ctx context.Context, actor string, room *casino.RoomDetail, err error) (casino.Room, error) {
+			if err != nil {
+				return casino.Room{}, err
 			}
-			return casinoRoom(room, err)
+			h.leavePlace(ctx, actor)
+			return room.Room, nil
 		}
-		withActionCommand("casino_room_create", func(ctx context.Context, actor string, p casinoRoomCreateParams) (any, error) {
+		withEchoCommand("casino_room_create", func(ctx context.Context, actor string, p casinoRoomCreateParams) (casinoRoomResult, error) {
 			room, err := service.CreateRoom(ctx, actor, casino.CreateRoomRequest{
 				Name: p.Name, GameType: p.GameType, Speed: p.Speed, MaxPlayers: p.MaxPlayers, Rate: p.Rate, Password: p.Password, AllowSpectators: p.AllowSpectators,
 			})
-			return enter(ctx, actor, room, err)
+			r, err := enter(ctx, actor, room, err)
+			return casinoRoomResult{RoomID: r.ID, commandEcho: casinoCreationEcho(r)}, err
 		}, casinoActionRejection)(h)
-		withActionCommand("casino_room_join", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
+		// ＠さんか drops the typed ＠あいことば before the row is written (casino.cgi:397).
+		withEchoCommand("casino_room_join", func(ctx context.Context, actor string, p casinoRoomEntryParams) (casinoRoomResult, error) {
 			char, err := h.characters.Get(ctx, actor)
+			if err != nil {
+				return casinoRoomResult{}, err
+			}
+			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password, char.Tired)
+			r, err := enter(ctx, actor, room, err)
+			return casinoRoomResult{RoomID: r.ID, commandEcho: commandEcho{target: r.Name}}, err
+		}, casinoActionRejection)(h)
+		// ＠けんがく answers with a private $mes, so it writes no row (casino.cgi:511).
+		withActionCommand("casino_room_spectate", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
+			room, err := service.SpectateRoom(ctx, p.RoomID, actor, p.Password)
+			r, err := enter(ctx, actor, room, err)
 			if err != nil {
 				return nil, err
 			}
-			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password, char.Tired)
-			return enter(ctx, actor, room, err)
-		}, casinoActionRejection)(h)
-		withActionCommand("casino_room_spectate", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
-			room, err := service.SpectateRoom(ctx, p.RoomID, actor, p.Password)
-			return enter(ctx, actor, room, err)
+			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "を見学します"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			return casinoRoom(service.StartGame(ctx, p.RoomID, actor))
@@ -191,6 +210,25 @@ func casinoRoom(room *casino.RoomDetail, err error) (any, error) {
 		return nil, err
 	}
 	return casinoRoomResult{RoomID: room.Room.ID}, nil
+}
+
+var (
+	casinoGameNames  = map[casino.GameType]string{casino.GameTypeDoppel: "ドッペル", casino.GameTypeHighLow: "ハイロウ", casino.GameTypeIndian: "インディアン"}
+	casinoSpeedNames = map[casino.RoomSpeed]string{casino.SpeedFast: "さくさく", casino.SpeedNormal: "まったり", casino.SpeedSlow: "じっくり"}
+)
+
+// casinoCreationEcho is the row _create_room assigns to $com: the password
+// shows only as 必要 (casino.cgi:362-370).
+func casinoCreationEcho(r casino.Room) commandEcho {
+	bet := fmt.Sprintf("レート%d", r.Rate)
+	if r.GameType == casino.GameTypeDoppel {
+		bet = fmt.Sprintf("賭けコイン%d枚", r.Rate)
+	}
+	target := fmt.Sprintf("%s＠%s＠参加人数>%d人＠%s", r.Name, bet, r.MaxPlayers, casinoSpeedNames[r.Speed])
+	if r.HasPassword {
+		target += "＠合言葉>必要"
+	}
+	return commandEcho{verb: casinoGameNames[r.GameType], target: target}
 }
 
 var casinoSlotMarks = map[casino.SlotSymbol]string{

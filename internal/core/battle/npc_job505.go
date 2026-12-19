@@ -132,7 +132,8 @@ func NPCJob505Definition(id string, roster *RosterContext) CallbackDefinition {
 func specterPayload(t *LifetimeActor) HelperPayload {
 	base := t.BaseStats
 	return HelperPayload{
-		Icon:  t.Icon,
-		Stats: [5]float64{10, float64(t.MaxMP), 3 * float64(base.Attack), 3 * float64(base.Defense), 3 * float64(base.Agility)},
+		Icon:      t.Icon,
+		SpeciesID: t.SpeciesID,
+		Stats:     [5]float64{10, float64(t.MaxMP), 3 * float64(base.Attack), 3 * float64(base.Defense), 3 * float64(base.Agility)},
 	}
 }

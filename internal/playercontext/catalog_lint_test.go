@@ -286,7 +286,7 @@ func verifyActionDrift(act playercontext.ActionDefinition, ops map[string]openAP
 func TestCatalog_OpenAPIDrift(t *testing.T) {
 	spec := loadOpenAPISpec(t)
 	ops := extractOperations(spec)
-	actions := playercontext.AllActions()
+	actions := playercontext.DefaultCatalog
 
 	seenIDs := make(map[string]bool)
 

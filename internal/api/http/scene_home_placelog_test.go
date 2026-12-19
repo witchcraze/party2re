@@ -138,14 +138,14 @@ func TestHomeSelectionLeavesOnlyWhenPlaceChanges(t *testing.T) {
 		target                   string
 		status, leaves, retained int
 	}{
-		{"hero", 200, 0, 1},
-		{"other", 200, 1, 0},
-		{"missing", 404, 0, 1},
+		{"Hero", 200, 0, 1},
+		{"Other", 200, 1, 0},
+		{"Nobody", 200, 0, 1},
 	} {
 		t.Run(tc.target, func(t *testing.T) {
 			members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}
 			_, _, router := homeSceneRouter(t, WithPlaceMembers(members))
-			status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"`+tc.target+`"}}`, nil)
+			status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"`+tc.target+`"}}`, nil)
 			if status != tc.status || len(members.left) != tc.leaves || len(members.byPlace[placelog.Place{Kind: "home", ID: "hero"}]) != tc.retained {
 				t.Fatalf("selection: %d, leaves %v, members %v", status, members.left, members.byPlace)
 			}
@@ -156,7 +156,7 @@ func TestHomeSelectionLeavesOnlyWhenPlaceChanges(t *testing.T) {
 func TestHomeSelectionKeepsAcceptedOutcomeOnMemberLeaveFailure(t *testing.T) {
 	members := &fakePlaceMembers{leaveErr: errors.New("member cleanup unavailable")}
 	_, store, router := homeSceneRouter(t, WithPlaceMembers(members))
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
 	if status != 200 || store.selection.Subject.ID != "other" || len(members.left) != 1 || homeObservation(t, raw).Scene.Subject.ID != "other" {
 		t.Fatalf("selection after cleanup failure: %d %s", status, raw)
 	}

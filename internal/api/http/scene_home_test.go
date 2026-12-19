@@ -21,12 +21,15 @@ import (
 
 type homeSceneFixture struct {
 	*homeGatewayFixture
-	viewService *home.Service
-	repo        *homeSceneRepository
-	living      []string // owner-command calls as "action actor arg"
-	livingErr   error
-	talk        map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
-	pets        map[string][]home.HomePet
+	viewService     *home.Service
+	repo            *homeSceneRepository
+	living          []string // owner-command calls as "action actor arg"
+	livingErr       error
+	itemResult      *home.UseHomeItemResult             // home_item_use's result; nil means a used small medal
+	talk            map[string]home.CompanionTalkResult // by home owner; absent means nobody is home
+	talkCharacters  []int
+	teachCharacters []int
+	pets            map[string][]home.HomePet
 	// Profile and adventure record sources by character; fail names the
 	// character whose reads fail.
 	bios              map[string]map[string]string
@@ -63,6 +66,9 @@ func (f *homeSceneFixture) GetProfile(ctx context.Context, id string) (character
 	}
 	view, err := f.homeGatewayFixture.GetProfile(ctx, id)
 	view.Profile.BioData = f.bios[id]
+	if id == "other" {
+		view.Character.Name = "Other"
+	}
 	return view, err
 }
 
@@ -118,8 +124,12 @@ func (r *homeSceneRepository) ListInboxLetters(ctx context.Context, actor string
 	if actor != "hero" {
 		r.fixture.t.Fatalf("mailbox read for target %s", actor)
 	}
-	page := pagination.SlicePage(r.letters, limit, offset)
-	return page.Items, page.Total, r.readErr
+	limit, offset = pagination.Normalize(limit, offset)
+	if offset >= len(r.letters) {
+		return []home.Letter{}, len(r.letters), r.readErr
+	}
+	end := min(offset+limit, len(r.letters))
+	return append([]home.Letter(nil), r.letters[offset:end]...), len(r.letters), r.readErr
 }
 func (r *homeSceneRepository) ListOutboxLetters(ctx context.Context, actor string, limit, offset int) ([]home.Letter, int, error) {
 	return r.ListInboxLetters(ctx, actor, limit, offset)
@@ -161,6 +171,11 @@ func (f *homeSceneFixture) ListHomePets(_ context.Context, owner string) ([]home
 }
 
 func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatewayNavigationStore, http.Handler) {
+	return homeSceneRouterWith(t, false, options...)
+}
+
+// homeSceneRouterWith also enforces the legacy action wait when wait is set.
+func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeSceneFixture, *gatewayNavigationStore, http.Handler) {
 	f := &homeSceneFixture{homeGatewayFixture: newHomeGatewayFixture(t)}
 	f.expectedContext = nil
 	f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}, letters: []home.Letter{
@@ -173,11 +188,11 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 	}
 	f.viewService.SetHomePetReader(f)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "home"}}
-	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, playercontext.WithNavigation(store,
+	contextOptions := []func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"},
 		playercontext.SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
-			_, err := f.viewService.GetHomeView(ctx, target, "", "")
-			if errors.Is(err, home.ErrCharacterNotFound) {
+			_, err := f.homeGatewayFixture.FindByID(ctx, target)
+			if errors.Is(err, corecharacter.ErrNotFound) {
 				return false, nil
 			}
 			return err == nil, err
@@ -195,8 +210,12 @@ func homeSceneRouter(t *testing.T, options ...Option) (*homeSceneFixture, *gatew
 			f.imageUnlockReads++
 			return f.imageUnlocks.Image, f.imageUnlockErr
 		}},
-	))
-	h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithAdventureRecord(f), WithPlayerContext(service)}, options...)...)
+	)}
+	if wait {
+		contextOptions = append(contextOptions, playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
+	}
+	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
+	h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithAdventureRecord(f), WithPlayerContext(service), WithCharacterNames(fakeCharacterNames{"Hero": "hero", "Other": "other"})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +230,7 @@ func TestHomeScenesPublicOwnedTargetsAndRecovery(t *testing.T) {
 		t.Fatalf("owned: %d %+v", status, response)
 	}
 	before := f.repo.privateReads
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
 	if status != 200 {
 		t.Fatalf("select: %d %s", status, raw)
 	}

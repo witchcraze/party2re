@@ -2,11 +2,27 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"slices"
+	"sync"
 	"testing"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/testutil/openapitest"
 )
+
+var embeddedOpenAPISpec = sync.OnceValues(func() ([]byte, error) {
+	return os.ReadFile("../../internal/api/http/openapi.json")
+})
+
+func readOpenAPISpec(t *testing.T) []byte {
+	t.Helper()
+	data, err := embeddedOpenAPISpec()
+	if err != nil {
+		t.Fatalf("read embedded OpenAPI spec: %v", err)
+	}
+	return data
+}
 
 func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
@@ -45,7 +61,7 @@ func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 		t.Errorf("HTTP facility registrations and scene definitions disagree: facilities=%v scenes=%v", facilities, destinations)
 	}
 	var spec map[string]any
-	if err := json.Unmarshal(apihttp.OpenAPISpec(), &spec); err != nil {
+	if err := json.Unmarshal(readOpenAPISpec(t), &spec); err != nil {
 		t.Fatal(err)
 	}
 	checked := 0
@@ -76,5 +92,50 @@ func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
 	visit(spec)
 	if checked != 4 {
 		t.Fatalf("expected enter/page inputs and destination/page metadata contracts, checked %d", checked)
+	}
+}
+
+// Every scene that selects a subject publishes the list scene_select chooses from.
+func TestProductionSubjectScenesPublishTheirChoices(t *testing.T) {
+	var spec map[string]any
+	if err := json.Unmarshal(readOpenAPISpec(t), &spec); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []any
+	var target map[string]any
+	for _, raw := range spec["components"].(map[string]any)["schemas"].(map[string]any)["CharacterActionRequest"].(map[string]any)["allOf"].([]any) {
+		condition := raw.(map[string]any)
+		if condition["if"].(map[string]any)["properties"].(map[string]any)["action"].(map[string]any)["const"] != "scene_select" {
+			continue
+		}
+		inputs := condition["then"].(map[string]any)["properties"].(map[string]any)["params"].(map[string]any)["properties"].(map[string]any)
+		kinds = inputs["target_kind"].(map[string]any)["enum"].([]any)
+		target = inputs["target_id"].(map[string]any)
+	}
+	lists := target["x-source"].([]any)
+	used := make([]bool, len(lists))
+	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
+	for _, d := range pc.SceneDefinitions() {
+		// home is visited by owner name via scene_home, not scene_select.
+		if d.SubjectKind == "" || d.InheritsSubject || d.Confined || d.ID == "home" {
+			continue
+		}
+		if !slices.Contains(kinds, any(d.SubjectKind)) {
+			t.Errorf("scene_select.target_kind lacks %s of %s", d.SubjectKind, d.ID)
+		}
+		found := false
+		for i, list := range lists {
+			if openapitest.SceneSource(spec, "facility", d.ID, list.(map[string]any), target) == nil {
+				found, used[i] = true, true
+			}
+		}
+		if !found {
+			t.Errorf("%s publishes no list of selectable subjects", d.ID)
+		}
+	}
+	for i, ok := range used {
+		if !ok {
+			t.Errorf("no subject scene publishes %v", lists[i])
+		}
 	}
 }

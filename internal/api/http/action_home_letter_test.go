@@ -123,6 +123,8 @@ func TestHomeLetterRejections(t *testing.T) {
 		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrLetterThrottled, 429, "HOME_LETTER_THROTTLED"},
 		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrEmptyContent, 400, "HOME_INVALID_LETTER"},
 		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, validation.ErrControlCharacter, 400, "HOME_INVALID_LETTER"},
+		// The recipient was deleted after the name lookup.
+		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"x"}`, home.ErrCharacterNotFound, 404, "RECIPIENT_NOT_FOUND"},
 		// Another character's letter is reported like a missing one.
 		{"home_inbox", "home_letter_read", `{"letter_id":"theirs"}`, home.ErrForbidden, 404, "HOME_LETTER_NOT_FOUND"},
 		{"home_outbox", "home_letter_delete", `{"letter_id":"gone"}`, home.ErrLetterNotFound, 404, "HOME_LETTER_NOT_FOUND"},

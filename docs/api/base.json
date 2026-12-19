@@ -895,6 +895,18 @@
           "gold": {
             "type": "integer"
           },
+          "attack": {
+            "type": "integer",
+            "description": "Stored attack plus the carried weapon hand's table attack, as the status header shows. Variable gear is rolled per observation for display only."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored defense plus the carried armor hand's table defense, rolled like attack."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored agility minus the carried weapon and armor hands' table weights, floored at 0, rolled like attack."
+          },
           "tired": {
             "type": "integer"
           },
@@ -911,6 +923,19 @@
           },
           "held": {
             "$ref": "#/components/schemas/HeldItems"
+          },
+          "sp": {
+            "type": "integer"
+          },
+          "old_job_id": {
+            "type": "string",
+            "description": "The previous job; omitted before the first job change."
+          },
+          "old_job_name": {
+            "type": "string"
+          },
+          "old_sp": {
+            "type": "integer"
           }
         },
         "required": [
@@ -926,11 +951,15 @@
           "mp",
           "max_mp",
           "gold",
+          "attack",
+          "defense",
+          "agility",
           "tired",
           "is_dead",
           "is_sleeping",
           "action_wait_ms",
-          "held"
+          "held",
+          "sp"
         ],
         "additionalProperties": false
       },
@@ -1803,6 +1832,36 @@
                 "required": [
                   "subject"
                 ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "location_id": {
+                  "enum": [
+                    "party",
+                    "pvp",
+                    "gvg",
+                    "adventure",
+                    "sleep",
+                    "scheduled"
+                  ]
+                },
+                "kind": {
+                  "const": "activity"
+                }
+              },
+              "required": [
+                "location_id",
+                "kind"
+              ]
+            },
+            "then": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/ActivitySceneData"
+                }
               }
             }
           },
@@ -3202,7 +3261,8 @@
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "The Bank service validates amount and available funds."
+                      "description": "The Bank service validates amount and available funds.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3239,7 +3299,8 @@
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "The Bank service validates amount and available funds."
+                      "description": "The Bank service validates amount and available funds.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3273,7 +3334,20 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Explicit SecretShop catalog item ID; the service validates current availability. One unit per purchase, as legacy ＠かう: it goes to the empty tool hand, otherwise to the Depot."
+                      "description": "Explicit SecretShop catalog item ID; the service validates current availability. One unit per purchase, as legacy ＠かう: it goes to the empty tool hand, otherwise to the Depot.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -3361,7 +3435,8 @@
                     "text": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "Required non-null text. Line breaks are removed; at most 500 characters counted after legacy HTML escaping (legacy $max_comment). Control, zero-width, bidi-override and excessive combining characters are rejected. Stored verbatim as data."
+                      "description": "Required non-null text. Line breaks are removed; at most 500 characters counted after legacy HTML escaping (legacy $max_comment). Control, zero-width, bidi-override and excessive combining characters are rejected. Stored verbatim as data.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3399,11 +3474,13 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND."
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Required non-null string. Whitespace-only text logs the bare ＠ささやき>name, as in legacy; other text follows place_say text rules."
+                      "description": "Required non-null string. Whitespace-only text logs the bare ＠ささやき>name, as in legacy; other text follows place_say text rules.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3441,7 +3518,8 @@
                   "properties": {
                     "title": {
                       "type": "string",
-                      "description": "Optional capture title; blank or omitted uses the place title. It follows place_say text rules."
+                      "description": "Optional capture title; blank or omitted uses the place title. It follows place_say text rules.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -3471,10 +3549,20 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3499,7 +3587,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity."
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3536,10 +3626,20 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3553,7 +3653,10 @@
                     "max_members": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 4
+                      "maximum": 4,
+                      "default": 4,
+                      "description": "参加人数 (quest.cgi:287–293); the form preselects the maximum.",
+                      "x-source": "player"
                     },
                     "need_join": {
                       "type": "string",
@@ -3574,7 +3677,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "合言葉; omit for none."
+                      "description": "合言葉; omit for none.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3616,11 +3721,21 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Quest name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
                       "type": "string",
-                      "description": "Challenge stage ID (0–8); the stage fixes the member cap and join condition."
+                      "description": "Challenge stage ID (0–8); the stage fixes the member cap and join condition.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/challenge_stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3633,7 +3748,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "合言葉; omit for none."
+                      "description": "合言葉; omit for none.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3674,11 +3791,21 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Challenge name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Challenge name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
                       "type": "string",
-                      "description": "Challenge stage ID (0–8)."
+                      "description": "Challenge stage ID (0–8).",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/challenge_stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3703,7 +3830,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity."
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3740,11 +3869,21 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
                       "type": "string",
-                      "description": "Dungeon map ID from the quest scene's dungeon_stages; the creator must meet its leader job level."
+                      "description": "The creator must meet the map's leader job level.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/dungeon_stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3758,7 +3897,9 @@
                     "max_members": {
                       "type": "integer",
                       "minimum": 1,
-                      "maximum": 4
+                      "maximum": 4,
+                      "default": 4,
+                      "x-source": "player"
                     },
                     "need_join": {
                       "type": "string",
@@ -3779,7 +3920,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "合言葉; omit for none."
+                      "description": "合言葉; omit for none.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -3821,11 +3964,20 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "stage_id": {
                       "type": "string",
-                      "description": "Dungeon map ID from the quest scene's dungeon_stages."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/dungeon_stages",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "speed": {
                       "type": "integer",
@@ -3850,7 +4002,9 @@
                     },
                     "password": {
                       "type": "string",
-                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity."
+                      "description": "The room password (合言葉); for a one-member room it gates only run_spectate. It is not part of the command identity.",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3887,10 +4041,13 @@
                   "properties": {
                     "party_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "password": {
-                      "type": "string"
+                      "type": "string",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -3925,7 +4082,15 @@
                     "run_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A sealing room row's join_params.run_id."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/sealing_rooms",
+                          "value": "join_params/run_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "command_id": {
                       "type": "string",
@@ -3968,10 +4133,48 @@
                     "room_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "description": "A quest row's room_id: a run's room_id or a waiting lobby's id."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/parties",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/arenas",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/guild_battles",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/runs",
+                          "value": "room_id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/sealing_rooms",
+                          "value": "spectate_params/room_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
-                      "type": "string"
+                      "type": "string",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -4003,7 +4206,8 @@
                   "type": "object",
                   "properties": {
                     "reason": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -4036,13 +4240,19 @@
                   "type": "object",
                   "properties": {
                     "target_home_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
-                  "required": [],
+                  "required": [
+                    "target_home_id"
+                  ],
                   "additionalProperties": false
                 }
-              }
+              },
+              "required": [
+                "params"
+              ]
             }
           },
           {
@@ -4090,7 +4300,17 @@
                   "properties": {
                     "color": {
                       "type": "string",
-                      "description": "Text containing a #RRGGBB colour code; the first one becomes the colour as written. color_samples lists the palette."
+                      "description": "Text containing a #RRGGBB colour code; the first one becomes the colour as written.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/color_samples",
+                          "value": "color",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        "player"
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4127,11 +4347,22 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 8,
-                      "description": "Effect ID from the home_image effects."
+                      "x-current": "/scene/data/aura_effect",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/effects",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "avatar_id": {
                       "type": "string",
-                      "description": "imgur image ID (5-10 letters or digits), stored as https://i.imgur.com/<id>.gif; empty or omitted removes the avatar. Accepted only after the avatar unlock; before it a non-empty value is rejected and the stored avatar is kept."
+                      "description": "imgur image ID (5-10 letters or digits), stored as https://i.imgur.com/<id>.gif; empty or omitted removes the avatar. Accepted only after the avatar unlock; before it a non-empty value is rejected and the stored avatar is kept.",
+                      "x-source": "player",
+                      "x-current": "/scene/data/avatar_id"
                     }
                   },
                   "additionalProperties": false,
@@ -4169,7 +4400,17 @@
                       "description": "Every legacy profile field by key (home_profile fields); it replaces the stored profile, so omitted fields become empty. Values take up to 160 characters without ; < or >.",
                       "additionalProperties": {
                         "type": "string"
-                      }
+                      },
+                      "x-source": [
+                        {
+                          "list": "/scene/data/fields",
+                          "value": "key",
+                          "label": [
+                            "label"
+                          ],
+                          "current": "value"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4204,15 +4445,15 @@
                   "properties": {
                     "instance_id": {
                       "type": "string",
-                      "description": "One of the owned observation's items."
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "inventory",
-                        "depot"
-                      ],
-                      "description": "The item's source; defaults to inventory."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/view/private/items",
+                          "value": "instance_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4247,7 +4488,8 @@
                   "properties": {
                     "phrase": {
                       "type": "string",
-                      "description": "One line of up to 120 characters for the residents to say."
+                      "description": "One line of up to 120 characters for the residents to say.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -4282,7 +4524,15 @@
                   "properties": {
                     "phrase_id": {
                       "type": "string",
-                      "description": "One of the owned observation's phrases."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/view/private/phrases",
+                          "value": "id",
+                          "label": [
+                            "phrase"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4320,7 +4570,23 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "Observed notice IDs to clear; unknown or already cleared IDs are ignored, so a notice that arrives later stays."
+                      "description": "Observed notice IDs to clear; unknown or already cleared IDs are ignored, so a notice that arrives later stays.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/notices",
+                          "value": "id",
+                          "label": [
+                            "message"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/view/private/notices",
+                          "value": "id",
+                          "label": [
+                            "message"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4355,11 +4621,13 @@
                   "properties": {
                     "recipient_name": {
                       "type": "string",
-                      "description": "Exact recipient character name, as legacy addresses letters; may be the sender."
+                      "description": "Exact recipient character name, as legacy addresses letters; may be the sender.",
+                      "x-source": "player"
                     },
                     "content": {
                       "type": "string",
-                      "description": "Letter body, validated as the Home letter body (line breaks removed, legacy-escaped length limit). The letter takes the sender's own color."
+                      "description": "Letter body, validated as the Home letter body (line breaks removed, legacy-escaped length limit). The letter takes the sender's own color.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -4395,7 +4663,18 @@
                   "properties": {
                     "letter_id": {
                       "type": "string",
-                      "description": "An inbox letter ID; marks only the actor's copy read."
+                      "description": "An inbox letter ID; marks only the actor's copy read.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/letters",
+                          "value": "id",
+                          "label": [
+                            "sender_name",
+                            "recipient_name",
+                            "content"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4430,7 +4709,18 @@
                   "properties": {
                     "letter_id": {
                       "type": "string",
-                      "description": "An inbox or outbox letter ID; removes only the actor's copy."
+                      "description": "An inbox or outbox letter ID; removes only the actor's copy.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/letters",
+                          "value": "id",
+                          "label": [
+                            "sender_name",
+                            "recipient_name",
+                            "content"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -4465,26 +4755,61 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Skill name; validated by the custom skill service."
+                      "description": "Skill name; validated by the custom skill service.",
+                      "x-source": "player",
+                      "x-current": "/scene/data/custom_skill/name"
                     },
                     "comment": {
                       "type": "string",
-                      "description": "Optional line spoken when the skill is used."
+                      "description": "Optional line spoken when the skill is used.",
+                      "x-source": "player",
+                      "x-current": "/scene/data/custom_skill/comment"
                     },
-                    "gems": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      },
-                      "minItems": 3,
-                      "maxItems": 3,
-                      "description": "Gem IDs for the three slots; an empty string leaves a slot unused. The chosen gems leave the gem box and the previous skill's gems return to it."
+                    "gem1": {
+                      "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/0",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gems",
+                          "value": "definition_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
+                    },
+                    "gem2": {
+                      "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/1",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gems",
+                          "value": "definition_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
+                    },
+                    "gem3": {
+                      "type": "string",
+                      "x-current": "/scene/data/custom_skill/gems/2",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gems",
+                          "value": "definition_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
                   "required": [
                     "name"
-                  ]
+                  ],
+                  "description": "Each gem input fills one gem slot with a listed gem; an omitted or empty one leaves it empty. Together they take at most three slots by slot_cost. The chosen gems leave the gem box and the previous skill's gems return to it."
                 }
               },
               "required": [
@@ -4584,6 +4909,42 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "scene_home"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "owner_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Exact name of the home's owner (legacy ＠ほーむ>name). An unknown name enters the actor's own home.",
+                      "x-source": "player"
+                    }
+                  },
+                  "required": [
+                    "owner_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "scene_select"
                 }
               },
@@ -4601,16 +4962,60 @@
                       "type": "string",
                       "enum": [
                         "item",
-                        "home",
                         "room",
                         "store",
-                        "party"
+                        "party",
+                        "guild"
                       ]
                     },
                     "target_id": {
                       "type": "string",
                       "pattern": "^[a-zA-Z0-9_-]{1,128}$",
-                      "description": "Public Home, available shop item, Casino room, Party lobby or town store ID, validated by the selected adapter. Room selection never grants admission."
+                      "description": "Validated by the selected adapter. Room selection never grants admission.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/rooms",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/stores",
+                          "value": "id",
+                          "label": [
+                            "store_name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/guilds",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/batch_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/parties",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -4703,18 +5108,21 @@
                     "offset": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 1000000
+                      "maximum": 1000000,
+                      "x-source": "template"
                     },
                     "limit": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "default": 20
+                      "default": 20,
+                      "x-source": "template"
                     },
                     "cursor": {
                       "type": "string",
                       "maxLength": 512,
-                      "pattern": "^[a-zA-Z0-9_=-]{0,512}$"
+                      "pattern": "^[a-zA-Z0-9_=-]{0,512}$",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -4795,7 +5203,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "party_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -4828,7 +5237,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "party_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -4861,7 +5271,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "party_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -4895,12 +5306,14 @@
                   "properties": {
                     "run_id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "x-source": "template"
                     },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
-                      "description": "The observed run version."
+                      "description": "The observed run version.",
+                      "x-source": "template"
                     },
                     "command_id": {
                       "type": "string",
@@ -4912,32 +5325,124 @@
                     "operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A submittable operation from the run scene that has no command of its own; the observed schema enumerates them."
+                      "description": "A submittable operation from the run scene that has no command of its own; the observed schema enumerates them.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/operations",
+                          "value": "operation",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "target_id": {
                       "type": "string",
-                      "description": "An encounter actor or box ID; omit for the operation's default."
+                      "description": "Use item_id for an operation with stored_tools and input for the tool's target. Otherwise use an encounter actor or box ID. Omit for the default.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/operations/*/stored_tools",
+                          "value": "item_id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/run/actors",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/run/boxes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "input": {
                       "type": "string",
-                      "description": "The operation's argument text. For the held recall tool, supply an offered job_id or display name. Omit input to ask for the private selection prompt."
+                      "description": "The operation's argument text. Where the observed schema lists the recall tool's jobs, choose one by ID or omit it to request the private prompt.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/operations/*/recall_jobs",
+                          "value": "job_id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        "player"
+                      ]
                     },
                     "second_operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "An additional submission, admitted only under the actor's extended state."
+                      "description": "An additional battle submission; offered only in the extended state that takes one.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/operations",
+                          "value": "operation",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "second_target_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/actors",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/run/boxes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "follow_up_operation": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "The darkness field's named follow-up command."
+                      "description": "The darkness field's named follow-up command; offered only with the operation that creates it.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/operations",
+                          "value": "operation",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "follow_up_target_id": {
                       "type": "string",
-                      "description": "The follow-up's encounter target; omit with an additional submission, whose name the legacy text passes instead."
+                      "description": "The follow-up's encounter target; omit with an additional submission, whose name the legacy text passes instead.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/actors",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        {
+                          "list": "/scene/data/run/boxes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -4974,12 +5479,14 @@
                   "properties": {
                     "run_id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "x-source": "template"
                     },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
-                      "description": "The observed run version."
+                      "description": "The observed run version.",
+                      "x-source": "template"
                     },
                     "command_id": {
                       "type": "string",
@@ -4990,7 +5497,16 @@
                     },
                     "box_id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "x-source": [
+                        {
+                          "list": "/scene/data/run/boxes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5027,12 +5543,14 @@
                   "properties": {
                     "run_id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "x-source": "template"
                     },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
-                      "description": "The observed run version."
+                      "description": "The observed run version.",
+                      "x-source": "template"
                     },
                     "command_id": {
                       "type": "string",
@@ -5075,12 +5593,14 @@
                   "properties": {
                     "run_id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "x-source": "template"
                     },
                     "version": {
                       "type": "integer",
                       "minimum": 1,
-                      "description": "The observed run version."
+                      "description": "The observed run version.",
+                      "x-source": "template"
                     },
                     "command_id": {
                       "type": "string",
@@ -5122,7 +5642,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "party_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5155,10 +5676,20 @@
                   "additionalProperties": false,
                   "properties": {
                     "party_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     },
                     "target_character_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/party/kick_targets",
+                          "value": "character_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5193,12 +5724,15 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "password": {
                       "type": "string",
                       "writeOnly": true,
-                      "description": "Join password; omit for none."
+                      "description": "Join password; omit for none.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -5218,18 +5752,32 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 27,
-                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2."
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/match_stages",
+                          "value": "stage",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ],
+                      "default": 0
                     },
                     "max_members": {
                       "type": "integer",
                       "minimum": 2,
-                      "maximum": 8
+                      "maximum": 8,
+                      "default": 8,
+                      "x-source": "player"
                     },
                     "target_wins": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3,
-                      "description": "Round wins needed to take the match."
+                      "description": "Round wins needed to take the match.",
+                      "default": 1,
+                      "x-source": "player"
                     },
                     "need_join": {
                       "type": "string",
@@ -5251,7 +5799,9 @@
                     "bet": {
                       "type": "integer",
                       "minimum": 10,
-                      "description": "Gold every member pays into the prize pool."
+                      "description": "Gold every member pays into the prize pool.",
+                      "default": 10,
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5286,11 +5836,22 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/arenas",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
                       "type": "string",
-                      "writeOnly": true
+                      "writeOnly": true,
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5324,7 +5885,8 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "team_color": {
                       "type": "string",
@@ -5373,7 +5935,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5407,11 +5970,21 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "target_character_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/pvp/kick_targets",
+                          "value": "character_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5446,17 +6019,20 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "recipient_name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5490,17 +6066,20 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "recipient_name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5534,17 +6113,20 @@
                   "properties": {
                     "party_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "recipient_name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5578,17 +6160,20 @@
                   "properties": {
                     "run_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "recipient_name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing."
+                      "description": "Exact name of an existing character, who need not be in the quest place; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the quest place without writing.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5621,7 +6206,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5654,7 +6240,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5687,7 +6274,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5721,12 +6309,15 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠)."
+                      "description": "Room name (1 to 50 characters, no whitespace or , ; \" ' & < > \\ / @ ＠).",
+                      "x-source": "player"
                     },
                     "password": {
                       "type": "string",
                       "writeOnly": true,
-                      "description": "Join password; omit for none."
+                      "description": "Join password; omit for none.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean",
@@ -5746,18 +6337,32 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 27,
-                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2."
+                      "description": "Battle background stage index (quest.cgi @stages); at most the creator's job level + 2.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/match_stages",
+                          "value": "stage",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ],
+                      "default": 0
                     },
                     "max_members": {
                       "type": "integer",
                       "minimum": 2,
-                      "maximum": 8
+                      "maximum": 8,
+                      "default": 8,
+                      "x-source": "player"
                     },
                     "target_wins": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3,
-                      "description": "Round wins needed to take the match."
+                      "description": "Round wins needed to take the match.",
+                      "default": 1,
+                      "x-source": "player"
                     },
                     "need_join": {
                       "type": "string",
@@ -5808,11 +6413,22 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/guild_battles",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "password": {
                       "type": "string",
-                      "writeOnly": true
+                      "writeOnly": true,
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -5846,11 +6462,21 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "target_character_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gvg/kick_targets",
+                          "value": "character_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5884,7 +6510,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5917,7 +6544,8 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     }
                   },
                   "required": [
@@ -5950,11 +6578,17 @@
                   "additionalProperties": false,
                   "properties": {
                     "room_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "template"
                     },
                     "action": {
                       "type": "string",
-                      "description": "One of the activity scene `controls.actions`: an Indian or High & Low action, or a Doppel mark."
+                      "description": "An Indian or High & Low action, or a Doppel mark.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/casino/controls/actions"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -5996,7 +6630,11 @@
                         100,
                         200
                       ],
-                      "description": "One of the casino scene `menu.slot_bet_rates`."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/menu/slot_bet_rates"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -6032,7 +6670,8 @@
                       "type": "integer",
                       "format": "int64",
                       "minimum": 1,
-                      "maximum": 461168601842738790
+                      "maximum": 461168601842738790,
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6066,11 +6705,25 @@
                   "properties": {
                     "cost_coins": {
                       "type": "integer",
-                      "minimum": 1
+                      "minimum": 1,
+                      "x-source": [
+                        {
+                          "list": "/scene/data/menu/prizes",
+                          "value": "cost_coins",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "cost_coins",
+                            "unit": "coin"
+                          }
+                        }
+                      ]
                     },
                     "count": {
                       "type": "integer",
-                      "minimum": 1
+                      "minimum": 1,
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6105,10 +6758,13 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "password": {
-                      "type": "string"
+                      "type": "string",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6142,10 +6798,13 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "password": {
-                      "type": "string"
+                      "type": "string",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6180,7 +6839,8 @@
                     "name": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 50
+                      "maxLength": 50,
+                      "x-source": "player"
                     },
                     "game_type": {
                       "enum": [
@@ -6200,17 +6860,21 @@
                     "max_players": {
                       "type": "integer",
                       "minimum": 2,
-                      "maximum": 8
+                      "maximum": 8,
+                      "x-source": "player"
                     },
                     "rate": {
                       "type": "integer",
-                      "minimum": 1
+                      "minimum": 1,
+                      "x-source": "player"
                     },
                     "allow_spectators": {
                       "type": "boolean"
                     },
                     "password": {
-                      "type": "string"
+                      "type": "string",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6249,11 +6913,21 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "target_character_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/casino/controls/kick_targets",
+                          "value": "character_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -6288,17 +6962,20 @@
                   "properties": {
                     "room_id": {
                       "type": "string",
-                      "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+                      "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                      "x-source": "template"
                     },
                     "recipient_name": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 8,
-                      "description": "Exact name of an existing character, who need not be in the casino lobby; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the casino lobby without writing."
+                      "description": "Exact name of an existing character, who need not be in the casino lobby; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. Omit it to list the characters present in the casino lobby without writing.",
+                      "x-source": "player"
                     },
                     "text": {
                       "type": "string",
-                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient."
+                      "description": "Optional invitation body with recipient_name; it follows place_whisper text rules and is ignored without a recipient.",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -6380,16 +7057,27 @@
                   "type": "object",
                   "properties": {
                     "item_id": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": [
+                        {
+                          "list": "/character/held/*",
+                          "value": "instance_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
-                    "recipient_character_id": {
-                      "type": "string"
+                    "recipient_name": {
+                      "type": "string",
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
                   "required": [
                     "item_id",
-                    "recipient_character_id"
+                    "recipient_name"
                   ]
                 }
               },
@@ -6422,16 +7110,19 @@
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "Explicit gold amount; the Depot service rejects nonpositive amounts and amounts above the wallet."
+                      "description": "Explicit gold amount; the Depot service rejects nonpositive amounts and amounts above the wallet.",
+                      "x-source": "player"
                     },
-                    "recipient_character_id": {
-                      "type": "string"
+                    "recipient_name": {
+                      "type": "string",
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
                   "required": [
                     "amount",
-                    "recipient_character_id"
+                    "recipient_name"
                   ]
                 }
               },
@@ -6461,7 +7152,16 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs."
+                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs.",
+                      "x-source": [
+                        {
+                          "list": "/character/held/*",
+                          "value": "instance_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6496,7 +7196,16 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Depot row to withdraw. Optional: while held gold fits in the wallet, the command collects it instead and leaves items untouched."
+                      "description": "Depot row to withdraw. Optional: while held gold fits in the wallet, the command collects it instead and leaves items untouched.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6526,7 +7235,20 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs."
+                      "description": "The Depot service validates the explicitly selected item, including empty or unowned IDs.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6564,7 +7286,20 @@
                       "items": {
                         "type": "string"
                       },
-                      "description": "The Depot service validates empty, duplicate and unowned IDs. There is no transport batch-size limit."
+                      "description": "The Depot service validates empty, duplicate and unowned IDs. There is no transport batch-size limit.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6600,7 +7335,16 @@
                   "properties": {
                     "blessing": {
                       "type": "string",
-                      "description": "Prayer key or alias accepted by ParseBlessingType. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO."
+                      "description": "Prayer key or alias accepted by ParseBlessingType. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/available_blessings",
+                          "value": "type",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -6636,7 +7380,8 @@
                       "type": "string"
                     },
                     "target_character_name": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [],
@@ -6670,7 +7415,20 @@
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "Explicit seal ID; the service validates 1..12 and weapon applicability."
+                      "description": "Explicit seal ID; the service validates 1..12 and weapon applicability.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/available_seals",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "crystal_cost",
+                            "unit": "crystal"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6718,7 +7476,8 @@
                       "maxLength": 20,
                       "not": {
                         "const": "0"
-                      }
+                      },
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -6782,7 +7541,16 @@
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "Explicit owned blacksmith storage slot; the service validates 1..3."
+                      "description": "Explicit owned blacksmith storage slot; the service validates 1..3.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/deposits",
+                          "value": "slot",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6817,7 +7585,16 @@
                   "properties": {
                     "recipe_id": {
                       "type": "string",
-                      "description": "Explicit learned recipe from the observed compendium entries. Learning and Depot materials stay service-owned."
+                      "description": "Learning and Depot materials stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/compendium/entries",
+                          "value": "recipe_id",
+                          "label": [
+                            "ingredient_names"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6878,7 +7655,16 @@
                   "properties": {
                     "item_instance_id": {
                       "type": "string",
-                      "description": "Explicit owned inventory or depot instance. Eligibility and ownership stay service-owned."
+                      "description": "Explicit owned inventory or depot instance. Eligibility and ownership stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/sacrifice_candidates",
+                          "value": "item_instance_id",
+                          "label": [
+                            "item_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6913,7 +7699,30 @@
                   "properties": {
                     "prize_id": {
                       "type": "string",
-                      "description": "Explicit prize ID from the observed prizes or u_prizes."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/prizes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          }
+                        },
+                        {
+                          "list": "/scene/data/u_prizes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "point"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -6948,14 +7757,24 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Owned depot instance or definition ID. A definition ID selects its first stored instance. One unit is listed; ownership stays service-owned."
+                      "description": "Owned depot instance or definition ID. A definition ID selects its first stored instance. One unit is listed; ownership stays service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/depot_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "price": {
                       "type": "integer",
                       "description": "Listing price in gold. The 1 to 999999 range stays service-owned.",
                       "format": "int64",
                       "minimum": -9223372036854775808,
-                      "maximum": 9223372036854775807
+                      "maximum": 9223372036854775807,
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -6991,7 +7810,20 @@
                   "properties": {
                     "listing_id": {
                       "type": "string",
-                      "description": "Explicit active listing from the observed listings. Funds and self-purchase stay service-owned."
+                      "description": "Funds and self-purchase stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/listings",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7026,7 +7858,20 @@
                   "properties": {
                     "listing_id": {
                       "type": "string",
-                      "description": "Explicit listing from the observed owned_listings. Seller ownership stays service-owned."
+                      "description": "Seller ownership stays service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/owned_listings",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7061,11 +7906,17 @@
                   "properties": {
                     "town_id": {
                       "type": "string",
-                      "description": "Town scene ID (town1..town4) from the house_build template."
+                      "description": "Town scene ID (town1..town4).",
+                      "x-source": "template"
                     },
                     "house_style": {
                       "type": "string",
-                      "description": "House style from the observed town.house_styles. Funds, town capacity and ownership stay service-owned."
+                      "description": "Funds, town capacity and ownership stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/town/house_styles"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7101,11 +7952,17 @@
                   "properties": {
                     "town_id": {
                       "type": "string",
-                      "description": "Town scene ID (town1..town4) from the store_build template."
+                      "description": "Town scene ID (town1..town4).",
+                      "x-source": "template"
                     },
                     "house_style": {
                       "type": "string",
-                      "description": "House style from the observed store_terms.house_styles. Funds, town capacity and ownership stay service-owned."
+                      "description": "Funds, town capacity and ownership stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/store_terms/house_styles"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7141,14 +7998,24 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Owned Depot instance ID. One unit is listed."
+                      "description": "Owned Depot instance ID. One unit is listed.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/depot_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "price": {
                       "type": "integer",
                       "format": "int64",
                       "minimum": -9223372036854775808,
                       "maximum": 9223372036854775807,
-                      "description": "Price in gold. The 1 to 999999 range and the listing limit stay service-owned."
+                      "description": "Price in gold. The 1 to 999999 range and the listing limit stay service-owned.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7184,11 +8051,21 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Owned Depot instance ID. One unit is listed."
+                      "description": "Owned Depot instance ID. One unit is listed.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/depot_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "wish_item_name": {
                       "type": "string",
-                      "description": "Exact name of an existing weapon, armor or item wanted in exchange. An empty name lists a barter that no visitor can complete, as legacy allows."
+                      "description": "Exact name of an existing weapon, armor or item wanted in exchange. An empty name lists a barter that no visitor can complete, as legacy allows.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7224,7 +8101,27 @@
                   "properties": {
                     "sale_id": {
                       "type": "string",
-                      "description": "Owned listing from the observed store sales; it returns to the Depot."
+                      "description": "The listing returns to the Depot.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/details/gold_sales",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        },
+                        {
+                          "list": "/scene/data/details/barter_sales",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7257,13 +8154,32 @@
                 "params": {
                   "type": "object",
                   "properties": {
+                    "store_id": {
+                      "type": "string",
+                      "description": "A listing of another store is rejected.",
+                      "x-source": "template"
+                    },
                     "sale_id": {
                       "type": "string",
-                      "description": "Gold listing from the observed store sales. Funds and self-purchase stay service-owned."
+                      "description": "Funds and self-purchase stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/details/gold_sales",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
                   "required": [
+                    "store_id",
                     "sale_id"
                   ]
                 }
@@ -7292,19 +8208,29 @@
                 "params": {
                   "type": "object",
                   "properties": {
+                    "store_id": {
+                      "type": "string",
+                      "description": "A listing of another store is rejected.",
+                      "x-source": "template"
+                    },
                     "sale_id": {
                       "type": "string",
-                      "description": "Barter listing from the observed store sales."
-                    },
-                    "item_id": {
-                      "type": "string",
-                      "description": "Owned Depot instance whose item name matches the listing's wish_item_name."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/details/barter_sales",
+                          "value": "id",
+                          "label": [
+                            "item_name"
+                          ]
+                        }
+                      ],
+                      "description": "The first stored item named by the listing's wish_item_name is exchanged; owning one stays service-owned."
                     }
                   },
                   "additionalProperties": false,
                   "required": [
-                    "sale_id",
-                    "item_id"
+                    "store_id",
+                    "sale_id"
                   ]
                 }
               },
@@ -7334,7 +8260,8 @@
                   "properties": {
                     "store_name": {
                       "type": "string",
-                      "description": "New signboard name; legacy character rules and uniqueness stay service-owned. Requires a 5,000 G balance without deduction."
+                      "description": "New signboard name; legacy character rules and uniqueness stay service-owned. Requires a 5,000 G balance without deduction.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7369,7 +8296,17 @@
                   "properties": {
                     "wallpaper": {
                       "type": "string",
-                      "description": "Wallpaper key; its price is deducted."
+                      "description": "Wallpaper key; its price is deducted.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/wallpapers",
+                          "value": "wallpaper",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7404,7 +8341,17 @@
                   "properties": {
                     "furniture_id": {
                       "type": "string",
-                      "description": "Furniture ID. Requires a 1,000 G balance without deduction; at most five pieces."
+                      "description": "Furniture ID. Requires a 1,000 G balance without deduction; at most five pieces.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/furniture",
+                          "value": "furniture_id",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7439,11 +8386,21 @@
                   "properties": {
                     "interior_id": {
                       "type": "string",
-                      "description": "Interior from the observed store interiors. Every interior sharing its current name is renamed, as legacy なづける does."
+                      "description": "Every interior sharing its current name is renamed, as legacy なづける does.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/details/interiors",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "name": {
                       "type": "string",
-                      "description": "New interior name; legacy character rules stay service-owned."
+                      "description": "New interior name; legacy character rules stay service-owned.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7504,7 +8461,20 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Owned gem-box instance ID or gem definition ID; the service selects one matching gem."
+                      "description": "Owned gem-box instance ID or gem definition ID; the service selects one matching gem.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gem_box/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7539,7 +8509,20 @@
                   "properties": {
                     "gem_id": {
                       "type": "string",
-                      "description": "Gem definition ID or name from the observed catalog. Job level, funds (catalog price x5) and gem-box capacity stay service-owned."
+                      "description": "Gem definition ID or name. Job level, funds and gem-box capacity stay service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/catalog",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7572,18 +8555,28 @@
                 "params": {
                   "type": "object",
                   "properties": {
-                    "recipient_character_id": {
+                    "recipient_name": {
                       "type": "string",
-                      "description": "Explicit recipient character ID; self-transfer, existence and recipient gem-box capacity stay service-owned."
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer. The recipient's gem-box capacity stays service-owned.",
+                      "x-source": "player"
                     },
                     "item_id": {
                       "type": "string",
-                      "description": "Owned gem-box instance ID or gem definition ID; the service selects one matching gem."
+                      "description": "Owned gem-box instance ID or gem definition ID; the service selects one matching gem.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/gem_box/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
                   "required": [
-                    "recipient_character_id",
+                    "recipient_name",
                     "item_id"
                   ]
                 }
@@ -7614,7 +8607,16 @@
                   "properties": {
                     "recipe_id": {
                       "type": "string",
-                      "description": "Explicit recipe ID from the observed recipes. Materials are matched by definition ID in the gem box, then depot; hand slots are excluded. The created gem enters the gem box without a capacity check."
+                      "description": "Materials are matched by definition ID in the gem box, then depot; hand slots are excluded. The created gem enters the gem box without a capacity check.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/recipes",
+                          "value": "id",
+                          "label": [
+                            "result_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7649,7 +8651,16 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "Owned depot item instance ID, definition ID or name; hand-slot inventory items are not appraised. An unidentified orb loses one unit and its identified gem enters the gem box; other items are only named."
+                      "description": "Owned depot item instance ID, definition ID or name; hand-slot inventory items are not appraised. An unidentified orb loses one unit and its identified gem enters the gem box; other items are only named.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/depot_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7734,7 +8745,16 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "One of the altar scene's available_items IDs. Delivery to inventory or Depot stays service-owned."
+                      "description": "Delivery to inventory or Depot stays service-owned.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/available_items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7769,11 +8789,19 @@
                   "properties": {
                     "stat": {
                       "type": "string",
-                      "description": "mhp, mmp, at, df or ag (legacy names accepted). 1 SP raises max HP/MP by 2 or another stat by 1."
+                      "enum": [
+                        "mhp",
+                        "mmp",
+                        "at",
+                        "df",
+                        "ag"
+                      ],
+                      "description": "1 SP raises max HP/MP by 2 or another stat by 1."
                     },
                     "sp": {
                       "type": "integer",
-                      "description": "SP to offer, at least 1 and at most the actor's SP."
+                      "description": "SP to offer, at least 1 and at most the actor's SP.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7809,7 +8837,16 @@
                   "properties": {
                     "wish_id": {
                       "type": "string",
-                      "description": "One of the god scene's wishes, or the wish the god's npc_inspect offers. The realm comes from the recorded visit."
+                      "description": "Also the wish the god's npc_inspect offers. The realm comes from the recorded visit.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/wishes",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7844,7 +8881,19 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "One of the medal scene's reward item IDs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/rewards",
+                          "value": "item_id",
+                          "label": [
+                            "item_name"
+                          ],
+                          "price": {
+                            "field": "cost",
+                            "unit": "medal"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -7879,7 +8928,8 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "New character and login name, at most 8 characters."
+                      "description": "New character and login name, at most 8 characters.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7914,11 +8964,15 @@
                   "properties": {
                     "current_password": {
                       "type": "string",
-                      "description": "The current login password, compared verbatim."
+                      "description": "The current login password, compared verbatim.",
+                      "format": "password",
+                      "x-source": "player"
                     },
                     "new_password": {
                       "type": "string",
-                      "description": "At least 15 Unicode code points, at most 72 UTF-8 bytes and not the player name; kept verbatim."
+                      "description": "At least 15 Unicode code points, at most 72 UTF-8 bytes and not the player name; kept verbatim.",
+                      "format": "password",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -7992,7 +9046,19 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "One of the plaza scene's goods."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/goods",
+                          "value": "item_id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8027,7 +9093,16 @@
                   "properties": {
                     "quest_id": {
                       "type": "string",
-                      "description": "A request from the helper scene. Omitted or empty only exchanges expired requests."
+                      "description": "Omitted or empty only exchanges expired requests.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/quests",
+                          "value": "id",
+                          "label": [
+                            "title"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false
@@ -8056,7 +9131,15 @@
                   "properties": {
                     "job_id": {
                       "type": "string",
-                      "description": "One of the job temple scene's jobs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/jobs",
+                          "value": "job_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8091,11 +9174,29 @@
                   "properties": {
                     "job_id": {
                       "type": "string",
-                      "description": "One of the job temple scene's recall_jobs, recalled as the current job."
+                      "description": "Recalled as the current job.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/recall_jobs",
+                          "value": "job_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     },
                     "old_job_id": {
                       "type": "string",
-                      "description": "A different recall_jobs entry, recalled as the previous job. The held recall_item is consumed and decides the memory kind."
+                      "description": "Recalled as the previous job; differs from job_id. The held recall_item is consumed and decides the memory kind.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/recall_jobs",
+                          "value": "job_id",
+                          "label": [
+                            "name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8156,7 +9257,17 @@
                   "properties": {
                     "memory_id": {
                       "type": "string",
-                      "description": "One of the job temple scene's future_memories IDs; the snapshot is consumed."
+                      "description": "The snapshot is consumed.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/future_memories",
+                          "value": "id",
+                          "label": [
+                            "job_name",
+                            "old_job_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8191,7 +9302,8 @@
                   "properties": {
                     "name": {
                       "type": "string",
-                      "description": "New guild name (16 characters, no whitespace or , ; \" ' & < > \\ / @ ＠). Costs 5,000G; the founder then enters the new guild's room."
+                      "description": "New guild name (16 characters, no whitespace or , ; \" ' & < > \\ / @ ＠). Costs 5,000G; the founder then enters the new guild's room.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -8226,7 +9338,7 @@
                   "properties": {
                     "guild_id": {
                       "type": "string",
-                      "description": "The guild association's selected guild; bound to the observed subject."
+                      "x-source": "template"
                     }
                   },
                   "additionalProperties": false,
@@ -8261,7 +9373,12 @@
                   "properties": {
                     "mark": {
                       "type": "string",
-                      "description": "One of the guild association scene's marks (\"0\"-\"65\"). Costs 3,000G; guild master only."
+                      "description": "Costs 3,000G; guild master only.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/marks"
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8296,7 +9413,17 @@
                   "properties": {
                     "wallpaper": {
                       "type": "string",
-                      "description": "One of the guild association scene's wallpapers; costs its price. Guild master only."
+                      "description": "Costs its price. Guild master only.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/wallpapers",
+                          "value": "wallpaper",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8381,7 +9508,8 @@
                   "properties": {
                     "message": {
                       "type": "string",
-                      "description": "Letter sent to every roster row, including pending applicants (200 characters)."
+                      "description": "Letter sent to every roster row, including pending applicants (200 characters).",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -8416,7 +9544,17 @@
                   "properties": {
                     "color": {
                       "type": "string",
-                      "description": "#RRGGBB guild color; non-white colors are unique and NPC pink is reserved. Guild master only."
+                      "description": "#RRGGBB guild color; non-white colors are unique and NPC pink is reserved. Guild master only.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/color_samples",
+                          "value": "color",
+                          "label": [
+                            "name"
+                          ]
+                        },
+                        "player"
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8451,7 +9589,8 @@
                   "properties": {
                     "message": {
                       "type": "string",
-                      "description": "Guild message (200 characters, none of , ; \" ' & < >). Guild master only."
+                      "description": "Guild message (200 characters, none of , ; \" ' & < >). Guild master only.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -8486,11 +9625,21 @@
                   "properties": {
                     "member_id": {
                       "type": "string",
-                      "description": "A member row of the guild room scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/assignable",
+                          "value": "character_id",
+                          "label": [
+                            "name",
+                            "title"
+                          ]
+                        }
+                      ]
                     },
                     "title": {
                       "type": "string",
-                      "description": "Role title (6 full-width / 12 half-width characters). 追放 rejects a pending applicant or expels a member; any other title approves an applicant with it or retitles a member. Guild master only."
+                      "description": "Role title (6 full-width / 12 half-width characters). 追放 rejects a pending applicant or expels a member; any other title approves an applicant with it or retitles a member. Guild master only.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -8579,7 +9728,8 @@
                     "login_message": {
                       "type": "string",
                       "maxLength": 60,
-                      "description": "Public login message, stored verbatim. Omitted keeps the saved message; \"\" clears it. Control characters including line breaks, invisible formatting and excessive combining marks are rejected."
+                      "description": "Public login message, stored verbatim. Omitted keeps the saved message; \"\" clears it. Control characters including line breaks, invisible formatting and excessive combining marks are rejected.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -8635,10 +9785,12 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md."
+                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "x-source": "player"
                     },
                     "reason": {
-                      "type": "string"
+                      "type": "string",
+                      "x-source": "player"
                     }
                   },
                   "required": [
@@ -8673,7 +9825,17 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md."
+                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/board/petitions",
+                          "value": "target_name",
+                          "label": [
+                            "target_name",
+                            "reason"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -8707,7 +9869,17 @@
                   "properties": {
                     "target_name": {
                       "type": "string",
-                      "description": "Exact petitioned name. Rules: docs/design/exile.md."
+                      "description": "Exact petitioned name. Rules: docs/design/exile.md.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/board/petitions",
+                          "value": "target_name",
+                          "label": [
+                            "target_name",
+                            "reason"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -8752,7 +9924,20 @@
                     },
                     "item_definition_id": {
                       "type": "string",
-                      "description": "Explicit product ID from the shop's current job-level sales list. Funds and helper exclusions stay service-owned. One unit per purchase, as legacy ＠かう: it goes to the empty hand, otherwise to the Depot."
+                      "description": "Funds and helper exclusions stay service-owned. One unit per purchase, as legacy ＠かう: it goes to the empty hand, otherwise to the Depot.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/items",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "retail_price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8798,7 +9983,20 @@
                     },
                     "item_instance_id": {
                       "type": "string",
-                      "description": "The item in the shop's hand (the observed sale_offer); other instances are rejected. One unit is sold at half the base price."
+                      "description": "The item in the shop's hand (the observed sale_offer); other instances are rejected. One unit is sold at half the base price.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/sale_offer",
+                          "value": "item_instance_id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "payout",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8844,20 +10042,32 @@
                     "items": {
                       "type": "array",
                       "minItems": 1,
-                      "description": "Products from the shop's current sales list; everything is delivered to the Depot in one transaction.",
+                      "description": "Everything is delivered to the Depot in one transaction.",
                       "items": {
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
                           "item_definition_id": {
-                            "type": "string"
+                            "type": "string",
+                            "x-source": [
+                              {
+                                "list": "/scene/data/batch_items",
+                                "value": "id",
+                                "label": [
+                                  "name"
+                                ],
+                                "price": {
+                                  "field": "retail_price",
+                                  "unit": "gold"
+                                }
+                              }
+                            ]
                           },
                           "quantity": {
                             "type": "integer",
-                            "format": "int64",
-                            "minimum": -9223372036854775808,
-                            "maximum": 9223372036854775807,
-                            "description": "1..9999 per entry."
+                            "minimum": 1,
+                            "maximum": 9999,
+                            "x-source": "player"
                           }
                         },
                         "required": [
@@ -8900,7 +10110,16 @@
                   "properties": {
                     "recipe_target": {
                       "type": "string",
-                      "description": "Recipe target from the observed accessory-shop recipes. Both materials must be in the Depot; they are consumed on success and failure, and the product goes to the Depot."
+                      "description": "Both materials must be in the Depot; they are consumed on success and failure, and the product goes to the Depot.",
+                      "x-source": [
+                        {
+                          "list": "/scene/data/recipes",
+                          "value": "target",
+                          "label": [
+                            "product_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8935,7 +10154,19 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "One of the tavern scene's menu IDs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/menu",
+                          "value": "id",
+                          "label": [
+                            "order_name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -8970,7 +10201,19 @@
                   "properties": {
                     "item_id": {
                       "type": "string",
-                      "description": "One of the tavern scene's menu IDs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/menu",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9082,7 +10325,19 @@
                       "minLength": 1,
                       "pattern": "[^\t-\r    -     　]",
                       "type": "string",
-                      "description": "One of the plantation scene's seed IDs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/seeds",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9119,7 +10374,19 @@
                       "minLength": 1,
                       "pattern": "[^\t-\r    -     　]",
                       "type": "string",
-                      "description": "One of the plantation scene's fertilizer IDs."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/fertilizers",
+                          "value": "id",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9180,7 +10447,15 @@
                     "instance_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A boxed monster ID from the farm scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/box_monsters",
+                          "value": "id",
+                          "label": [
+                            "custom_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9216,11 +10491,20 @@
                     "instance_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A boxed monster ID from the farm scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/box_monsters",
+                          "value": "id",
+                          "label": [
+                            "custom_name"
+                          ]
+                        }
+                      ]
                     },
                     "custom_name": {
                       "type": "string",
-                      "description": "New name: at most 8 characters, without whitespace or any of , ; \" ' & < > ＠."
+                      "description": "New name: at most 8 characters, without whitespace or any of , ; \" ' & < > ＠.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -9257,7 +10541,15 @@
                     "instance_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A home monster or companion ID from the farm scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/home_monsters",
+                          "value": "id",
+                          "label": [
+                            "custom_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9293,11 +10585,20 @@
                     "instance_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A boxed monster ID from the farm scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/box_monsters",
+                          "value": "id",
+                          "label": [
+                            "custom_name"
+                          ]
+                        }
+                      ]
                     },
                     "recipient_name": {
                       "type": "string",
-                      "description": "Exact recipient character name, as legacy addresses gifts. The recipient's box is measured against the sender's capacity."
+                      "description": "Exact recipient character name, as legacy addresses gifts. The recipient's box is measured against the sender's capacity.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -9334,7 +10635,15 @@
                     "instance_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "A boxed monster ID from the farm scene."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/box_monsters",
+                          "value": "id",
+                          "label": [
+                            "custom_name"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9370,7 +10679,19 @@
                     "item_no": {
                       "type": "integer",
                       "minimum": 1,
-                      "description": "One of the oracle scene's available_costumes item_no values."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/available_costumes",
+                          "value": "item_no",
+                          "label": [
+                            "name"
+                          ],
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9406,7 +10727,16 @@
                     "wallpaper": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "One of the oracle scene's available_wallpapers names."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/available_wallpapers",
+                          "value": "name",
+                          "price": {
+                            "field": "price",
+                            "unit": "gold"
+                          }
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -9492,11 +10822,20 @@
                     "photo_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "One of the contest scene's photos."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/photos",
+                          "value": "id",
+                          "label": [
+                            "capture/title"
+                          ]
+                        }
+                      ]
                     },
                     "title": {
                       "type": "string",
-                      "description": "Entry title, at most 40 characters, without whitespace or , ; \" ' & < > @ ＠ (legacy photo.cgi)."
+                      "description": "Entry title, at most 40 characters, without whitespace or , ; \" ' & < > @ ＠ (legacy photo.cgi).",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -9533,11 +10872,20 @@
                     "entry_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "One of the contest scene's active_entries."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/active_entries",
+                          "value": "id",
+                          "label": [
+                            "title"
+                          ]
+                        }
+                      ]
                     },
                     "comment": {
                       "type": "string",
-                      "description": "Optional vote comment."
+                      "description": "Optional vote comment.",
+                      "x-source": "player"
                     }
                   },
                   "additionalProperties": false,
@@ -9573,7 +10921,15 @@
                     "photo_id": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "One of the contest scene's photos."
+                      "x-source": [
+                        {
+                          "list": "/scene/data/photos",
+                          "value": "id",
+                          "label": [
+                            "capture/title"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "additionalProperties": false,
@@ -12589,6 +13945,27 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "scene_home"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NavigationSelection"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "scene_select"
                 }
               },
@@ -14125,14 +15502,6 @@
           "weight": {
             "type": "integer",
             "description": "Nominal weight; weapon and armor shops only."
-          },
-          "purchasable": {
-            "type": "boolean",
-            "description": "Listed for shop_purchase (not requested by a helper quest)."
-          },
-          "batch_purchasable": {
-            "type": "boolean",
-            "description": "Listed for shop_batch_purchase. The armor shop's batch listing hides armor whose number matches a requested weapon and keeps requested armor, like legacy."
           }
         },
         "required": [
@@ -14141,11 +15510,9 @@
           "base_price",
           "retail_price",
           "select_params",
-          "purchase_params",
-          "purchasable",
-          "batch_purchasable"
+          "purchase_params"
         ],
-        "description": "Exact GetCatalog facts. Purchase ID is explicit, independent of mutable navigation; quantity must be supplied separately. Presence means membership in the single or batch listing, not a funds/capacity guarantee."
+        "description": "Exact GetCatalog facts, not a funds/capacity guarantee."
       },
       "ShopNPCObservation": {
         "type": "object",
@@ -14203,6 +15570,15 @@
           "items": {
             "type": "array",
             "maxItems": 100,
+            "description": "Products on sale one by one; those requested by a helper quest are withheld.",
+            "items": {
+              "$ref": "#/components/schemas/ShopProduct"
+            }
+          },
+          "batch_items": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Products on sale together. The armor shop withholds armor whose number matches a requested weapon and keeps requested armor, like legacy.",
             "items": {
               "$ref": "#/components/schemas/ShopProduct"
             }
@@ -14259,6 +15635,7 @@
           "npc",
           "quantity",
           "items",
+          "batch_items",
           "page",
           "sale_offer"
         ]
@@ -14486,6 +15863,9 @@
           "run": {
             "$ref": "#/components/schemas/RunSceneData"
           },
+          "party": {
+            "$ref": "#/components/schemas/MatchRoomView"
+          },
           "pvp": {
             "$ref": "#/components/schemas/MatchRoomView"
           },
@@ -14500,7 +15880,7 @@
       "MatchRoomView": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The member's PvP or GvG waiting room (round 0). Actors show what the match's run shows; team_id is the team or guild color, empty until a PvP member chooses one.",
+        "description": "The member's waiting Party, PvP or GvG room (round 0). Actors show what the room's run shows; target_wins is present for PvP and GvG; team_id is \"allies\" for Party or the team/guild color (empty until a PvP member chooses one).",
         "properties": {
           "room_name": {
             "type": "string"
@@ -14517,12 +15897,28 @@
           },
           "self_vitality": {
             "$ref": "#/components/schemas/RunVitalityView"
+          },
+          "kick_targets": {
+            "type": "array",
+            "description": "The other members.",
+            "items": {
+              "$ref": "#/components/schemas/KickTarget"
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ]
           }
         },
         "required": [
           "room_name",
-          "target_wins",
-          "actors"
+          "actors",
+          "kick_targets"
         ]
       },
       "CasinoPrize": {
@@ -14774,8 +16170,7 @@
           "kick_targets": {
             "type": "array",
             "items": {
-              "type": "string",
-              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+              "$ref": "#/components/schemas/KickTarget"
             }
           }
         },
@@ -14972,6 +16367,10 @@
             "type": "string",
             "maxLength": 128
           },
+          "name": {
+            "type": "string",
+            "description": "Catalog name, or the definition ID when the catalog has none."
+          },
           "quantity": {
             "type": "integer",
             "minimum": 1
@@ -14979,13 +16378,27 @@
           "enhancement_level": {
             "type": "integer",
             "minimum": 0
+          },
+          "payout": {
+            "description": "Gold depot_sell pays for the row at observation time, or null when the row cannot be valued.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "definition_id",
+          "name",
           "quantity",
-          "enhancement_level"
+          "enhancement_level",
+          "payout"
         ],
         "description": "Owned storage instance facts; quantity is not the number of occupied depot slots."
       },
@@ -15602,12 +17015,12 @@
               "$ref": "#/components/schemas/BlacksmithSeal"
             }
           },
-          "available_seal_ids": {
+          "available_seals": {
             "type": "array",
-            "description": "Catalog seal IDs applicable to the equipped weapon; empty without one. Crystal sufficiency remains service-owned.",
             "maxItems": 12,
+            "description": "Seals applicable to the equipped weapon; empty without one. Crystal sufficiency remains service-owned.",
             "items": {
-              "type": "integer"
+              "$ref": "#/components/schemas/BlacksmithSeal"
             }
           },
           "storage_capacity": {
@@ -15629,7 +17042,7 @@
           "weapon_seal_id",
           "armor",
           "seals",
-          "available_seal_ids",
+          "available_seals",
           "storage_capacity",
           "deposits"
         ]
@@ -15885,13 +17298,21 @@
           },
           "result_item_name": {
             "type": "string"
+          },
+          "ingredient_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One name per unit."
           }
         },
         "required": [
           "recipe_id",
           "ingredients",
           "is_learned",
-          "is_crafted"
+          "is_crafted",
+          "ingredient_names"
         ],
         "type": "object",
         "additionalProperties": false
@@ -17606,28 +19027,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "InventoryInventory": {
-        "properties": {
-          "CharacterID": {
-            "type": "string"
-          },
-          "Items": {
-            "items": {
-              "$ref": "#/components/schemas/ItemInstance"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "CharacterID",
-          "Items"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "GemStoreRecipe": {
         "properties": {
           "id": {
@@ -18950,9 +20349,6 @@
           "gem_box": {
             "$ref": "#/components/schemas/GemStoreGemBox"
           },
-          "inventory": {
-            "$ref": "#/components/schemas/InventoryInventory"
-          },
           "gem": {
             "$ref": "#/components/schemas/GemStoreGem"
           },
@@ -18969,7 +20365,6 @@
         "required": [
           "character",
           "gem_box",
-          "inventory",
           "gem",
           "cost",
           "item_instance",
@@ -18986,9 +20381,6 @@
           "gem_box": {
             "$ref": "#/components/schemas/GemStoreGemBox"
           },
-          "inventory": {
-            "$ref": "#/components/schemas/InventoryInventory"
-          },
           "gem": {
             "$ref": "#/components/schemas/GemStoreGem"
           },
@@ -19002,7 +20394,6 @@
         "required": [
           "character",
           "gem_box",
-          "inventory",
           "gem",
           "payout",
           "message"
@@ -19352,11 +20743,17 @@
           "owner_name": {
             "type": "string"
           },
-          "sales": {
+          "gold_sales": {
+            "type": "array",
             "items": {
               "$ref": "#/components/schemas/StoreSale"
-            },
-            "type": "array"
+            }
+          },
+          "barter_sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreSale"
+            }
           },
           "store": {
             "$ref": "#/components/schemas/Store"
@@ -19365,7 +20762,8 @@
         "required": [
           "store",
           "owner_name",
-          "sales",
+          "gold_sales",
+          "barter_sales",
           "interiors",
           "max_sales"
         ],
@@ -19686,7 +21084,7 @@
       "FleaMarketSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Active market listings in legacy order, plus the actor's own active listings. Observation never lists, purchases or cancels. Listing candidates come from the depot scene.",
+        "description": "Active market listings in legacy order, plus the actor's own active listings. Observation never lists, purchases or cancels.",
         "properties": {
           "parent": {
             "type": "string",
@@ -19714,6 +21112,13 @@
           },
           "page": {
             "$ref": "#/components/schemas/ScenePage"
+          },
+          "depot_items": {
+            "type": "array",
+            "description": "Every stored item the actor can list; empty while the actor or the market is at its listing limit.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
+            }
           }
         },
         "required": [
@@ -19721,24 +21126,25 @@
           "listings",
           "listing_count",
           "owned_listings",
-          "page"
+          "page",
+          "depot_items"
         ]
       },
       "GemStoreSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Owned gem box plus the gem catalog for the actor's job level and every synthesis recipe; NPC dialogue comes from npc_talk/npc_inspect. Observation never buys, sends, synthesizes or appraises. Appraisal candidates come from the depot scene.",
+        "description": "Owned gem box plus the gem catalog for the actor's job level and every synthesis recipe; NPC dialogue comes from npc_talk/npc_inspect. Observation never buys, sends, synthesizes or appraises.",
         "properties": {
           "parent": {
             "type": "string",
             "const": "town"
           },
           "gem_box": {
-            "$ref": "#/components/schemas/GemStoreGemBox"
+            "$ref": "#/components/schemas/OwnedGemBox"
           },
           "catalog": {
             "type": "array",
-            "description": "Gems purchasable at the actor's job level. price is the base price; a purchase charges five times it.",
+            "description": "Gems purchasable at the actor's job level; price is what a purchase charges.",
             "items": {
               "$ref": "#/components/schemas/GemStoreGem"
             }
@@ -19749,13 +21155,21 @@
             "items": {
               "$ref": "#/components/schemas/GemStoreRecipe"
             }
+          },
+          "depot_items": {
+            "type": "array",
+            "description": "Every stored item; any of them can be appraised.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
+            }
           }
         },
         "required": [
           "parent",
           "gem_box",
           "catalog",
-          "recipes"
+          "recipes",
+          "depot_items"
         ]
       },
       "ExileVote": {
@@ -20248,6 +21662,58 @@
           "expires_at"
         ]
       },
+      "TownStore": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Active store in a town, with its owner's name: a renamed store no longer says whose it is.",
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "house_style": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "store_name": {
+            "type": "string"
+          },
+          "town_id": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "wallpaper": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "town_id",
+          "store_name",
+          "house_style",
+          "wallpaper",
+          "expires_at",
+          "created_at",
+          "updated_at",
+          "owner_name"
+        ]
+      },
       "TownDistrictSceneData": {
         "type": "object",
         "additionalProperties": false,
@@ -20269,7 +21735,7 @@
           "stores": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Store"
+              "$ref": "#/components/schemas/TownStore"
             },
             "maxItems": 10
           },
@@ -20288,7 +21754,7 @@
       "StoreSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Selected store with listings in legacy order. is_owner selects the owner or visitor commands.",
+        "description": "Selected store with listings in legacy order. is_owner selects the owner or visitor commands. The owner's choices are empty for a visitor.",
         "properties": {
           "parent": {
             "type": "string",
@@ -20304,12 +21770,53 @@
           },
           "is_owner": {
             "type": "boolean"
+          },
+          "depot_items": {
+            "type": "array",
+            "description": "Every stored item the owner can list; empty at the listing limit.",
+            "items": {
+              "$ref": "#/components/schemas/DepotSceneItem"
+            }
+          },
+          "wallpapers": {
+            "type": "array",
+            "description": "The wallpaper catalog, cheapest first.",
+            "items": {
+              "$ref": "#/components/schemas/WallpaperChoice"
+            }
+          },
+          "furniture": {
+            "type": "array",
+            "description": "The furniture catalog.",
+            "items": {
+              "$ref": "#/components/schemas/StoreFurniture"
+            }
           }
         },
         "required": [
           "parent",
           "details",
-          "is_owner"
+          "is_owner",
+          "depot_items",
+          "wallpapers",
+          "furniture"
+        ]
+      },
+      "StoreFurniture": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "furniture_id": {
+            "type": "string"
+          },
+          "price": {
+            "type": "integer",
+            "description": "Gold balance required to place it; not deducted."
+          }
+        },
+        "required": [
+          "furniture_id",
+          "price"
         ]
       },
       "DepotRemittance": {
@@ -20414,8 +21921,23 @@
       "WishingWellSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Whether the actor may offer SP; SP and stats are in the character context. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
+        "description": "Whether the actor may offer SP, with its SP and stored stats. NPC dialogue comes from npc_talk/npc_inspect. Observation never exchanges.",
         "properties": {
+          "sp": {
+            "type": "integer"
+          },
+          "attack": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
           "parent": {
             "type": "string",
             "const": "town"
@@ -20434,6 +21956,10 @@
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "job_memory_active",
           "over_level",
           "can_exchange"
@@ -20692,15 +22218,19 @@
           "home_capacity": {
             "type": "integer"
           },
-          "monsters": {
-            "description": "Entry-ordered ranch and home monsters, followed by home companions; farm commands select by instance id.",
+          "box_monsters": {
+            "type": "array",
+            "description": "Boxed monsters in entry order.",
             "items": {
               "$ref": "#/components/schemas/MonsterMonsterInstance"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
+            }
+          },
+          "home_monsters": {
+            "type": "array",
+            "description": "Home monsters in entry order, followed by home companions.",
+            "items": {
+              "$ref": "#/components/schemas/MonsterMonsterInstance"
+            }
           }
         },
         "required": [
@@ -20709,7 +22239,8 @@
           "box_capacity",
           "home_count",
           "home_capacity",
-          "monsters"
+          "box_monsters",
+          "home_monsters"
         ]
       },
       "OracleSceneData": {
@@ -21048,6 +22579,9 @@
           "parent": {
             "const": "home"
           },
+          "owner_name": {
+            "type": "string"
+          },
           "owner_id": {
             "type": "string"
           },
@@ -21063,6 +22597,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "weapons",
           "armors",
@@ -21076,6 +22611,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -21092,6 +22630,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "entries",
           "progress"
@@ -21105,12 +22644,16 @@
           "parent": {
             "const": "home"
           },
+          "owner_name": {
+            "type": "string"
+          },
           "mastery": {
             "$ref": "#/components/schemas/CharacterJobMastery"
           }
         },
         "required": [
           "parent",
+          "owner_name",
           "mastery"
         ]
       },
@@ -21121,6 +22664,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -21151,6 +22697,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "fields"
         ]
@@ -21162,6 +22709,9 @@
         "properties": {
           "parent": {
             "const": "home"
+          },
+          "owner_name": {
+            "type": "string"
           },
           "owner_id": {
             "type": "string"
@@ -21201,6 +22751,7 @@
         },
         "required": [
           "parent",
+          "owner_name",
           "owner_id",
           "stages",
           "total_clears"
@@ -21217,8 +22768,9 @@
           "aura_effect": {
             "type": "integer"
           },
-          "avatar_url": {
-            "type": "string"
+          "avatar_id": {
+            "type": "string",
+            "description": "The set avatar's imgur image ID; empty without one or before the avatar unlock."
           },
           "avatar_unlocked": {
             "type": "boolean",
@@ -21248,7 +22800,7 @@
         "required": [
           "parent",
           "aura_effect",
-          "avatar_url",
+          "avatar_id",
           "avatar_unlocked",
           "effects"
         ]
@@ -21270,11 +22822,49 @@
                 "type": "null"
               }
             ]
+          },
+          "gems": {
+            "type": "array",
+            "description": "Gems the skill can take: the gem box and the set skill's gems, which return to it first.",
+            "items": {
+              "$ref": "#/components/schemas/CustomSkillGem"
+            }
           }
         },
         "required": [
           "parent",
-          "custom_skill"
+          "custom_skill",
+          "gems"
+        ]
+      },
+      "CustomSkillGem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "slot_cost": {
+            "type": "integer"
+          },
+          "mp_cost": {
+            "type": "integer",
+            "description": "CMP the gem adds to the skill's cost."
+          }
+        },
+        "required": [
+          "definition_id",
+          "name",
+          "quantity",
+          "slot_cost",
+          "mp_cost"
         ]
       },
       "HelperQuest": {
@@ -21468,8 +23058,26 @@
       "JobTempleSceneData": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The job temple: the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
+        "description": "The job temple: the actor's SP, stored stats and previous job, the choices job_change, job_recall and job_future_recall accept now, and the active job memory kind (absent when none; job_restore applies to persistent). NPC dialogue comes from npc_talk/npc_inspect. Observation never mutates.",
         "properties": {
+          "sp": {
+            "type": "integer"
+          },
+          "attack": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "defense": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "agility": {
+            "type": "integer",
+            "description": "Stored value without held gear."
+          },
+          "previous_job": {
+            "$ref": "#/components/schemas/PreviousJob"
+          },
           "parent": {
             "type": "string",
             "const": "town"
@@ -21510,6 +23118,10 @@
         },
         "required": [
           "parent",
+          "sp",
+          "attack",
+          "defense",
+          "agility",
           "jobs",
           "recall_jobs",
           "future_memories"
@@ -21600,7 +23212,7 @@
           "title"
         ]
       },
-      "GuildWallpaper": {
+      "WallpaperChoice": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
@@ -21656,7 +23268,7 @@
           "wallpapers": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GuildWallpaper"
+              "$ref": "#/components/schemas/WallpaperChoice"
             }
           }
         },
@@ -21684,6 +23296,13 @@
           "is_leader": {
             "type": "boolean"
           },
+          "assignable": {
+            "type": "array",
+            "description": "Whom guild_assign accepts: every other member and pending applicant. Empty unless the actor is the guild master.",
+            "items": {
+              "$ref": "#/components/schemas/GuildMemberView"
+            }
+          },
           "color_samples": {
             "type": "array",
             "description": "The ＠からー sample palette, offered only to the guild master; empty otherwise.",
@@ -21710,6 +23329,7 @@
           "parent",
           "view",
           "is_leader",
+          "assignable",
           "color_samples"
         ]
       },
@@ -21727,6 +23347,27 @@
         "required": [
           "job_id",
           "name"
+        ]
+      },
+      "PreviousJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The job held before the current one, absent when none, with the SP kept in it.",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sp": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "name",
+          "sp"
         ]
       },
       "JobFutureMemory": {
@@ -21868,58 +23509,10 @@
             "type": "integer"
           },
           "pvp": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Public match facts present only for a PvP run. The current round is the enclosing run's round.",
-            "properties": {
-              "room_name": {
-                "type": "string"
-              },
-              "target_wins": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "wins": {
-                "type": "object",
-                "description": "Counted wins keyed by team color (the actor's team_id). Colors without a win are omitted.",
-                "additionalProperties": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "required": [
-              "room_name",
-              "target_wins",
-              "wins"
-            ]
+            "$ref": "#/components/schemas/MatchView"
           },
           "gvg": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "Public match facts present only for a GvG run. The current round is the enclosing run's round.",
-            "properties": {
-              "room_name": {
-                "type": "string"
-              },
-              "target_wins": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "wins": {
-                "type": "object",
-                "description": "Counted wins keyed by guild color (the actor's team_id). Colors without a win are omitted.",
-                "additionalProperties": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
-            },
-            "required": [
-              "room_name",
-              "target_wins",
-              "wins"
-            ]
+            "$ref": "#/components/schemas/MatchView"
           },
           "leader_id": {
             "type": "string"
@@ -21966,63 +23559,19 @@
             "$ref": "#/components/schemas/RunRecipient"
           },
           "dungeon": {
-            "type": "object",
-            "additionalProperties": false,
-            "description": "A Dungeon room's view for the actor: its own ちず (map) and the shared channel target.",
-            "properties": {
-              "dungeon_id": {
-                "type": "string"
-              },
-              "round": {
-                "type": "integer"
-              },
-              "round_limit": {
-                "type": "integer"
-              },
-              "floor": {
-                "type": "integer"
-              },
-              "floor_name": {
-                "type": "string"
-              },
-              "map": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/DungeonMapView"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "channel_target": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "rerolled_since": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "channels",
-                  "rerolled_since"
-                ]
-              }
-            },
-            "required": [
-              "dungeon_id",
-              "round",
-              "round_limit",
-              "floor",
-              "floor_name",
-              "map"
+            "$ref": "#/components/schemas/DungeonRoomView"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
             ]
+          },
+          "field": {
+            "$ref": "#/components/schemas/RunFieldView"
           }
         },
         "required": [
@@ -22384,7 +23933,13 @@
             "type": "string"
           },
           "mode": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "normal",
+              "try",
+              "calm",
+              "hard"
+            ]
           },
           "round": {
             "type": "integer"
@@ -22403,6 +23958,18 @@
             "items": {
               "$ref": "#/components/schemas/RunBoxView"
             }
+          },
+          "field": {
+            "$ref": "#/components/schemas/RunFieldView"
+          },
+          "pvp": {
+            "$ref": "#/components/schemas/MatchView"
+          },
+          "gvg": {
+            "$ref": "#/components/schemas/MatchView"
+          },
+          "dungeon": {
+            "$ref": "#/components/schemas/DungeonRoomView"
           }
         },
         "required": [
@@ -22489,6 +24056,23 @@
           },
           "leader": {
             "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "description": "Absent at rest; a state replaces tension."
+          },
+          "temporary": {
+            "type": "string"
+          },
+          "extended": {
+            "type": "string"
+          },
+          "extended_turns": {
+            "type": "integer"
+          },
+          "tension": {
+            "type": "number",
+            "description": "Absent at rest or behind a state."
           }
         },
         "required": [
@@ -22504,7 +24088,7 @@
       "RunVitalityView": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Exact vitality from the viewer's own battle header. Older waiting-room rows can omit MP.",
+        "description": "The viewer's own battle header. Waiting-room rows saved without a battle actor have only vitality.",
         "properties": {
           "hp": {
             "type": "integer"
@@ -22517,6 +24101,33 @@
           },
           "max_mp": {
             "type": "integer"
+          },
+          "cmp": {
+            "type": "integer"
+          },
+          "max_cmp": {
+            "type": "integer"
+          },
+          "cmp_turns": {
+            "type": "integer",
+            "description": "Turns until the next CMP recovery; present only with the accessory that shows it."
+          },
+          "attack": {
+            "type": "integer"
+          },
+          "defense": {
+            "type": "integer"
+          },
+          "agility": {
+            "type": "integer"
+          },
+          "gems": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the custom skill's gems."
           }
         },
         "required": [
@@ -22578,9 +24189,28 @@
           "submittable": {
             "type": "boolean"
           },
+          "stored_tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "item_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "item_id",
+                "name"
+              ]
+            }
+          },
           "recall_jobs": {
             "type": "array",
-            "description": "Jobs the held recall tool can select. Use job_id or name as run_operation input.",
+            "description": "Jobs the held recall tool can select.",
             "items": {
               "$ref": "#/components/schemas/JobOption"
             }
@@ -22820,6 +24450,10 @@
             "type": "string",
             "description": "Formatted standing Tavern delivery notice rendered on participant exit; omitted when no standing delivery was settled."
           },
+          "battle_summary": {
+            "$ref": "#/components/schemas/RunBattleSummary",
+            "description": "Legacy battle result summary for the exiting member on adventure, dungeon, and challenge exits; omitted for other commands, spectators, and PvP, GvG, or sealing rooms."
+          },
           "replay": {
             "type": "string",
             "enum": [
@@ -22837,6 +24471,50 @@
           "disposition",
           "recipient",
           "monster_tames"
+        ]
+      },
+      "RunBattleSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Legacy battle result summary recorded for one member of an adventure, dungeon, or challenge run and returned on exit.",
+        "properties": {
+          "total_damage": {
+            "type": "integer"
+          },
+          "max_damage": {
+            "type": "integer"
+          },
+          "ko_count": {
+            "type": "integer"
+          },
+          "defeated_monsters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "experience": {
+            "type": "integer"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "crystals": {
+            "type": "integer"
+          },
+          "duration_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_damage",
+          "max_damage",
+          "ko_count",
+          "defeated_monsters",
+          "experience",
+          "gold",
+          "crystals",
+          "duration_seconds"
         ]
       },
       "PartyLobby": {
@@ -23760,7 +25438,7 @@
       "GuildResult": {
         "type": "object",
         "additionalProperties": false,
-        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message.",
+        "description": "Guild command reply. Includes outcome for guild_assign (stale_application_removed when clearing an application for a character who has already joined another guild), the paid character for guild_create, guild_mark and guild_wallpaper, and the created guild plus room selection when guild_create moved the founder in. A plain guild_assign retitle emits an empty message. guild_color and guild_message name no NPC (empty npc_name): message is the actor's own outcome.",
         "properties": {
           "npc_name": {
             "type": "string"
@@ -24082,6 +25760,9 @@
         "properties": {
           "room_id": {
             "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         },
         "required": [
@@ -24282,6 +25963,237 @@
           "icon_url",
           "aura_effect",
           "login_message"
+        ]
+      },
+      "RegistrationStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "registered_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Accounts counted against the registration limit."
+          },
+          "registration_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "Registration limit; null when registration is unlimited."
+          },
+          "inactivity_retention": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Days without a gameplay save before an account is deleted."
+                  },
+                  "beginner_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Shorter period of a character that never changed job and is at level 2 or below."
+                  }
+                },
+                "required": [
+                  "days",
+                  "beginner_days"
+                ]
+              }
+            ],
+            "description": "Null when inactivity deletion is disabled, so nothing is deleted."
+          }
+        },
+        "required": [
+          "registered_count",
+          "registration_limit",
+          "inactivity_retention"
+        ]
+      },
+      "KickTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "character_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name"
+        ]
+      },
+      "OwnedGemBox": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "definition_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "payout": {
+                  "type": "integer",
+                  "description": "Gold gemstore_sell pays."
+                }
+              },
+              "required": [
+                "id",
+                "definition_id",
+                "name",
+                "payout"
+              ]
+            }
+          }
+        },
+        "required": [
+          "capacity",
+          "items"
+        ]
+      },
+      "MatchView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Public facts of a PvP or GvG match; the current round is the enclosing run's.",
+        "properties": {
+          "room_name": {
+            "type": "string"
+          },
+          "target_wins": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "wins": {
+            "type": "array",
+            "description": "Teams with a counted win.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "team_id": {
+                  "type": "string",
+                  "description": "Team or guild color, as the actors' team_id."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "wins": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "team_id",
+                "name",
+                "wins"
+              ]
+            }
+          }
+        },
+        "required": [
+          "room_name",
+          "target_wins",
+          "wins"
+        ]
+      },
+      "RunFieldView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The battle field in effect. Either part can stand alone.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "turns": {
+            "type": "integer",
+            "description": "Remaining turns; absent for a room's default field."
+          },
+          "anti_turns": {
+            "type": "integer",
+            "description": "Remaining turns without field effects."
+          }
+        }
+      },
+      "DungeonRoomView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A Dungeon room as its viewer sees it: their own ちず (map; unwidened for a spectator) and the shared channel target.",
+        "properties": {
+          "dungeon_id": {
+            "type": "string"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "round_limit": {
+            "type": "integer"
+          },
+          "floor": {
+            "type": "integer"
+          },
+          "floor_name": {
+            "type": "string"
+          },
+          "map": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DungeonMapView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "channel_target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "channels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rerolled_since": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "channels",
+              "rerolled_since"
+            ]
+          }
+        },
+        "required": [
+          "dungeon_id",
+          "round",
+          "round_limit",
+          "floor",
+          "floor_name",
+          "map"
         ]
       }
     },

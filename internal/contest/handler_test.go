@@ -924,13 +924,13 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	}
 	sched.requeueErr = nil
 
-	// Mid-run Valkey reservation loss is restored for the cached round on next Reconcile.
+	// Mid-run Valkey reservation loss is detected and restored via SQL on next Reconcile.
 	sched.scheduledActions = nil
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("recovery Reconcile failed: %v", err)
 	}
-	if got := repo.sqlReadCalls.Load(); got != 1 {
-		t.Fatalf("recovery sqlReadCalls = %d, want 1", got)
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("recovery sqlReadCalls = %d, want 2", got)
 	}
 	if len(sched.scheduledActions) != 1 {
 		t.Fatalf("expected restored scheduled action, got %d", len(sched.scheduledActions))
@@ -940,8 +940,8 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("post-recovery steady-state Reconcile failed: %v", err)
 	}
-	if got := repo.sqlReadCalls.Load(); got != 1 {
-		t.Fatalf("post-recovery steady-state hit SQL: sqlReadCalls = %d, want 1", got)
+	if got := repo.sqlReadCalls.Load(); got != 2 {
+		t.Fatalf("post-recovery steady-state hit SQL: sqlReadCalls = %d, want 2", got)
 	}
 
 	// Settling resets cached target and schedules the next preparing round.

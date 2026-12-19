@@ -54,17 +54,14 @@ func newTestValkeyClient() valkey.Client {
 			delete(strings, args[1])
 			delete(zsets, args[1])
 			return valkeytest.MakeOKResult()
-		case "EVAL", "EVALSHA":
-			if len(args) >= 5 {
-				key := args[3]
-				token := args[4]
-				if strings[key] == token {
-					delete(strings, key)
+		case "DELIFEQ":
+			if len(args) == 3 {
+				if val, ok := strings[args[1]]; ok && val == args[2] {
+					delete(strings, args[1])
 					return valkeytest.MakeIntResult(1)
 				}
-				return valkeytest.MakeIntResult(0)
 			}
-			return valkeytest.MakeIntResult(1)
+			return valkeytest.MakeIntResult(0)
 		case "ZADD":
 			key := args[1]
 			if zsets[key] == nil {

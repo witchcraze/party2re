@@ -82,7 +82,7 @@ var facilities = func() map[string]facility {
 
 // FacilityIDs lists the registered facility destinations; the composition
 // root checks them against its scene definitions.
-func FacilityIDs() []string { //lint:ignore production-deadcode tracked in #3417
+func FacilityIDs() []string { //lint:ignore production-deadcode facility registry inspection seam for cross-package wiring test (cmd/party2)
 	ids := make([]string, 0, len(facilities))
 	for id := range facilities {
 		ids = append(ids, id)
@@ -285,7 +285,9 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		resolved, err = h.resolveSelectedScene(ctx, result, adapter)
 		if errors.Is(err, playercontext.ErrSelectionNotFound) {
 			unavailable = true
-			choices = []string{"scene_enter", "scene_back"}
+			choices = slices.DeleteFunc(choices, func(id string) bool {
+				return id != "scene_enter" && id != "scene_home" && id != "scene_back"
+			})
 			delete(templates, "scene_select")
 		} else if err != nil {
 			return err

@@ -76,7 +76,7 @@ func TestGameplayScenario_MedalPrizeExchange(t *testing.T) {
 		var target map[string]any
 		for _, it := range view.Private.Items {
 			if it.DefinitionID == medalItem {
-				target = map[string]any{"instance_id": it.InstanceID, "source": it.Source}
+				target = map[string]any{"instance_id": it.InstanceID}
 			}
 		}
 		if target == nil {

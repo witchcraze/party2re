@@ -41,7 +41,7 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
 	case "job-31-entry-5":
-		return p.validateTimePartyHealing(&child, float64(a.HP), rng)
+		return p.ValidatePartyHealing(&child.EffectContext, float64(a.HP), CategoryMagic, rng)
 	case "job-31-entry-1":
 		for _, t := range p.Actors {
 			if t.HP <= 0 {
@@ -58,11 +58,11 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 			if t.TeamID != a.TeamID {
 				return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(target, 350*(a.Tension+5)/6, CategoryMagic, true), rng)
 			}
-			if err := p.validateTimePartyHealing(&child, 250, rng); err != nil {
+			if err := p.ValidatePartyHealing(&child.EffectContext, 250, CategoryMagic, rng); err != nil {
 				return err
 			}
 			t.Temporary = TemporaryReduceAttack
-			return p.validateTimePartyHealing(&child, 250, rng)
+			return p.ValidatePartyHealing(&child.EffectContext, 250, CategoryMagic, rng)
 		}
 		stats := [...]BattleStat{StatAttack, StatDefense, StatAgility}
 		priorPower := [...]bool{false, a.Attack != 0, a.Attack != 0 || a.Defense != 0}
@@ -104,18 +104,4 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 		}, rng)
 	}
 	return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(target, power, CategoryMagic, true), rng)
-}
-
-func (s *LifetimeState) validateTimePartyHealing(c *TimeMixedMagicContext, power float64, rng random.Generator) error {
-	e := controlEffect("", power, CategoryMagic)
-	if err := s.validateRecovery(&c.EffectContext, e, rng); err != nil {
-		return err
-	}
-	for _, target := range c.PartyIDs {
-		e.TargetID = target
-		if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-			return err
-		}
-	}
-	return nil
 }

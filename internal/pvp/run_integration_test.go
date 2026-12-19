@@ -120,6 +120,7 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		if err != nil {
 			t.Fatal(err)
 		}
+		database.RegisterCharacterCleanup(t, f.db, c)
 		f.actors = append(f.actors, c)
 	}
 	req.Name, req.Speed, req.Bet, req.MaxMembers = "arena", 3, runBet, len(colors)
@@ -128,6 +129,11 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		t.Fatal(err)
 	}
 	f.roomID = room.Room.ID
+	t.Cleanup(func() {
+		if _, err := f.db.ExecContext(context.Background(), "DELETE FROM pvp_room_transitions WHERE room_id = ?", f.roomID); err != nil {
+			t.Errorf("cleanup DELETE pvp_room_transitions %s: %v", f.roomID, err)
+		}
+	})
 	for i, c := range f.actors {
 		if i > 0 {
 			if _, err := f.lobby.JoinRoom(ctx, c.ID, f.roomID, req.Password); err != nil {
@@ -149,6 +155,7 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		Store: f.store, Lobby: f.lobby, Prizes: prizes,
 	}
 	f.restart(t)
+	database.RegisterRunCleanup(t, f.db, f.svc.ID("party:"+f.roomID))
 	return f
 }
 

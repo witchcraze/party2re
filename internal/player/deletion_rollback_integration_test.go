@@ -154,7 +154,7 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 		f.chars.failDelete, f.chars.failListing, f.players.failDelete = "", false, false
 		f.chars.failLetterLock = false
 		for _, playerID := range f.playerIDs {
-			if err := f.charSvc.DeleteByPlayerID(ctx, playerID, nil); err != nil {
+			if _, err := f.charSvc.DeleteByPlayerID(ctx, playerID, nil); err != nil {
 				t.Error(err)
 			}
 			if err := f.players.PlayerRepository.Delete(ctx, playerID); err != nil {
@@ -343,7 +343,7 @@ func TestCharacterDeletionRollsBackGuildDeparture(t *testing.T) {
 
 	for _, c := range []corecharacter.Character{leader, solo} {
 		f.chars.failDelete = c.ID
-		if err := f.charSvc.DeleteByPlayerID(ctx, c.PlayerID, nil); !errors.Is(err, errInjected) {
+		if _, err := f.charSvc.DeleteByPlayerID(ctx, c.PlayerID, nil); !errors.Is(err, errInjected) {
 			t.Fatalf("Delete(%s) = %v, want injected failure", c.ID, err)
 		}
 	}
@@ -418,10 +418,10 @@ func TestAccountDeletionRacingGuildDeparture(t *testing.T) {
 		if f.leader(t, g.ID) != y.ID || f.count(t, `SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, g.ID) != 1 {
 			t.Fatalf("round %d: guild should be left to its only survivor", round)
 		}
-		if err := f.charSvc.DeleteByPlayerID(ctx, x.PlayerID, nil); err != nil {
+		if _, err := f.charSvc.DeleteByPlayerID(ctx, x.PlayerID, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.charSvc.DeleteByPlayerID(ctx, y.PlayerID, nil); err != nil {
+		if _, err := f.charSvc.DeleteByPlayerID(ctx, y.PlayerID, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -454,8 +454,8 @@ func TestMutualCharacterDeletionDoesNotDeadlock(t *testing.T) {
 			letters = append(letters, l.ID)
 		}
 		errA, errB := testutil.RunRace2(
-			func() error { return f.charSvc.DeleteByPlayerID(ctx, a.PlayerID, nil) },
-			func() error { return f.charSvc.DeleteByPlayerID(ctx, b.PlayerID, nil) },
+			func() error { _, err := f.charSvc.DeleteByPlayerID(ctx, a.PlayerID, nil); return err },
+			func() error { _, err := f.charSvc.DeleteByPlayerID(ctx, b.PlayerID, nil); return err },
 		)
 		if errA != nil || errB != nil {
 			t.Fatalf("round %d: A=%v B=%v", round, errA, errB)
@@ -608,7 +608,8 @@ func TestCharacterDeletionSerializesWithListingPurchase(t *testing.T) {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		done <- f.charSvc.DeleteByPlayerID(ctx, seller.PlayerID, nil)
+		_, err := f.charSvc.DeleteByPlayerID(ctx, seller.PlayerID, nil)
+		done <- err
 	}()
 	t.Cleanup(func() {
 		if err := purchase.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {

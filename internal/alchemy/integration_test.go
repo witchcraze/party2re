@@ -78,7 +78,7 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 	}
 
 	// 2. Put 5 herbs into Depot
-	dep, err := depot.NewDepot(createdChar.ID)
+	dep, err := depot.NewDepotWithCapacity(createdChar.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		dep, err := depot.NewDepot(createdChar.ID)
+		dep, err := depot.NewDepotWithCapacity(createdChar.ID, 0, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -365,7 +365,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dep, err := depot.NewDepot(char.ID)
+	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -485,7 +485,7 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 	}
 
 	// 2. Put required ingredients for final recipe into Depot
-	dep, err := depot.NewDepot(char.ID)
+	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -704,7 +704,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 	if err := alcService.UnlockRecipe(ctx, char.ID, "recipe-001"); err != nil {
 		t.Fatal(err)
 	}
-	dep, err := depot.NewDepot(char.ID)
+	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

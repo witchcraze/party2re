@@ -44,17 +44,20 @@ func (s *Service) BuildParticipant(ctx context.Context, characterID string) (cor
 	if err != nil {
 		return corebattle.Participant{}, ErrCharacterNotFound
 	}
-	return s.buildParticipantFromCharacter(ctx, char, nil)
+	p, _, err := s.buildParticipantFromCharacter(ctx, char, nil)
+	return p, err
 }
 
-func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character, consumed []corebattle.ConsumedItem) (corebattle.Participant, error) {
+// buildParticipantFromCharacter also returns the inventory it read (after any
+// buffered consumptions), so callers derive further facts from the same read.
+func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corecharacter.Character, consumed []corebattle.ConsumedItem) (corebattle.Participant, coreinventory.Inventory, error) {
 	charID := char.ID
 
 	var inv coreinventory.Inventory
 	if s.invRepo != nil {
 		loadedInv, err := s.invRepo.FindByCharacterID(ctx, charID)
 		if err != nil {
-			return corebattle.Participant{}, err
+			return corebattle.Participant{}, coreinventory.Inventory{}, err
 		}
 		inv = loadedInv
 	}
@@ -63,15 +66,16 @@ func (s *Service) buildParticipantFromCharacter(ctx context.Context, char corech
 	if s.equipRepo != nil {
 		loadedEquip, err := s.equipRepo.FindByCharacterID(ctx, charID)
 		if err != nil {
-			return corebattle.Participant{}, err
+			return corebattle.Participant{}, coreinventory.Inventory{}, err
 		}
 		equip = loadedEquip
 	}
 	if err := consumeBufferedItems(&inv, &equip, consumed); err != nil {
-		return corebattle.Participant{}, err
+		return corebattle.Participant{}, coreinventory.Inventory{}, err
 	}
 
-	return BuildParticipantFromDataWithRNG(char, inv, equip, s.rng)
+	p, err := BuildParticipantFromDataWithRNG(char, inv, equip, s.rng)
+	return p, inv, err
 }
 
 // BuildParticipantWithCurrentHP loads a character and constructs a Participant with current HP overridden.
@@ -84,15 +88,6 @@ func (s *Service) BuildParticipantWithCurrentHP(ctx context.Context, characterID
 		p.HP = currentHP
 	}
 	return p, nil
-}
-
-// BuildParticipantFromData constructs a Participant directly from domain structs.
-func BuildParticipantFromData( //lint:ignore production-deadcode tracked in #3414
-	char corecharacter.Character,
-	inv coreinventory.Inventory,
-	equip coreequipment.Equipment,
-) (corebattle.Participant, error) {
-	return BuildParticipantFromDataWithRNG(char, inv, equip, nil)
 }
 
 // BuildParticipantFromDataWithRNG constructs a Participant directly from domain structs with custom RNG.

@@ -1,9 +1,13 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"slices"
+
+	"github.com/witchcraze/party2re/internal/core/random"
+)
 
 func (s *LifetimeState) validateRecovery(c *EffectContext, e TargetEffect, rng random.Generator) error {
-	if c == nil {
+	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
@@ -108,20 +112,29 @@ func (s *LifetimeState) clearRage(t *LifetimeActor) {
 	}
 }
 
+// ValidatePartyHealing admits party healing before execution merges NPC facts
+// or rolls category seals.
+func (s *LifetimeState) ValidatePartyHealing(c *EffectContext, power float64, category CallbackCategory, rng random.Generator) error {
+	e := TargetEffect{Category: category, Payload: CallbackPayload{Number: power}}
+	if err := s.validateRecovery(c, e, rng); err != nil {
+		return err
+	}
+	for _, id := range c.PartyIDs {
+		e.TargetID = id
+		if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *LifetimeState) ApplyPartyHealing(c *EffectContext, power float64, category CallbackCategory, rng random.Generator) ([]EffectApplication, error) {
 	if f := s.npcFacts(); f != nil && c != nil {
 		mergeNPCEffects(c, &f.effects)
 		defer mergeNPCEffects(&f.effects, c)
 	}
-	e := TargetEffect{Category: category, Payload: CallbackPayload{Number: power}}
-	if err := s.validateRecovery(c, e, rng); err != nil {
+	if err := s.ValidatePartyHealing(c, power, category, rng); err != nil {
 		return nil, err
-	}
-	for _, id := range c.PartyIDs {
-		e.TargetID = id
-		if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-			return nil, err
-		}
 	}
 	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), category, rng)
 	if err != nil || !allowed {
@@ -131,9 +144,10 @@ func (s *LifetimeState) ApplyPartyHealing(c *EffectContext, power float64, categ
 	if s.actor(c.ActorID).Extended == ExtendedAdditional && category == CategoryMagic {
 		power *= 1.5
 	}
+	e := TargetEffect{Category: category, Payload: CallbackPayload{Number: power}}
 	var results []EffectApplication
 	for _, id := range c.PartyIDs {
-		e.TargetID, e.Payload.Number = id, power
+		e.TargetID = id
 		r, err := s.ApplyHealing(c, e, rng)
 		if err != nil {
 			return results, err
@@ -174,7 +188,7 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 		case TemporaryCover:
 			found := false
 			for _, a := range s.Actors {
-				if a.TeamID == t.TeamID && a.Temporary == TemporaryCovering {
+				if !slices.Contains(s.RetainedEnemyIDs, a.ID) && a.TeamID == t.TeamID && a.Temporary == TemporaryCovering {
 					found = true
 					break
 				}

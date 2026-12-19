@@ -3,9 +3,9 @@ package store
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/witchcraze/party2re/internal/validation"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // ChangeStoreName updates the store's signboard name (requires 5,000 G balance, 0 G deducted).
@@ -59,11 +59,8 @@ func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName st
 }
 
 // ChangeWallpaper changes the store's interior wallpaper style.
-func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper string) error {
-	cleanWallpaper := strings.TrimSpace(wallpaper)
-	cleanWallpaper = strings.TrimSuffix(cleanWallpaper, ".gif")
-
-	cost, ok := WallpaperPrices[cleanWallpaper]
+func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string) error {
+	cost, ok := wallpaper.Prices[name]
 	if !ok {
 		return ErrInvalidWallpaper
 	}
@@ -100,7 +97,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper st
 			}
 		}
 
-		st.Wallpaper = cleanWallpaper
+		st.Wallpaper = name
 		st.UpdatedAt = now
 		return s.repo.SaveStore(txCtx, st)
 	})
@@ -108,10 +105,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, wallpaper st
 
 // AddInterior adds a piece of furniture to the store (requires 1,000 G balance, 0 G deducted, up to 5 items).
 func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID string) (*Interior, error) {
-	cleanFurniture := strings.TrimSpace(furnitureID)
-	cleanFurniture = strings.TrimSuffix(cleanFurniture, ".gif")
-
-	if !ValidFurnitures[cleanFurniture] {
+	if !ValidFurnitures[furnitureID] {
 		return nil, ErrInvalidInterior
 	}
 
@@ -148,11 +142,11 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 		}
 
 		interiorObj := Interior{
-			ID:          s.idGen(),
+			ID:          nextStoreID(),
 			StoreID:     st.ID,
 			CharacterID: characterID,
-			FurnitureID: cleanFurniture,
-			Name:        cleanFurniture,
+			FurnitureID: furnitureID,
+			Name:        furnitureID,
 			SlotIndex:   len(interiors),
 			CreatedAt:   now,
 		}
@@ -171,16 +165,17 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 
 // RenameInterior renames the selected interior and every other interior that
 // shares its current name: legacy nazukeru never sets its stop flag $f_end
-// (store.cgi:696), so it renames all matches.
-func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) error {
+// (store.cgi:696), so it renames all matches. It returns the former name.
+func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) (string, error) {
 	cleanName = validation.StripLegacyText(cleanName)
 	if err := ValidateInteriorName(cleanName); err != nil {
-		return err
+		return "", err
 	}
 
 	now := s.nowFunc().UTC()
+	var oldName string
 
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
 		}
@@ -201,7 +196,7 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 		if i < 0 {
 			return ErrInteriorNotFound
 		}
-		oldName := interiors[i].Name
+		oldName = interiors[i].Name
 		for _, in := range interiors {
 			if in.Name == oldName {
 				if err := s.repo.UpdateInteriorName(txCtx, in.ID, cleanName); err != nil {
@@ -211,6 +206,10 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	return oldName, nil
 }
 
 // CleanInteriors clears all furniture from the store.

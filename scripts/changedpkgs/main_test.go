@@ -11,24 +11,29 @@ import (
 )
 
 // writeModule creates a real module: app -> lib -> base, testuser's external
-// test -> base, and assetreader, which embeds data/* and names "docs" in a test.
+// test -> base, docuser -> assetreader (which embeds data/* and names
+// "../docs/spec.md" in a test), and openapireader (which joins "docs", "api",
+// "openapi.json" in a test).
 func writeModule(t *testing.T) {
 	t.Helper()
 	files := map[string]string{
-		"go.mod":                      "module example.test\n\ngo 1.26\n",
-		"base/base.go":                "package base\n",
-		"lib/lib.go":                  "package lib\n\nimport _ \"example.test/base\"\n",
-		"app/app.go":                  "package app\n\nimport _ \"example.test/lib\"\n",
-		"testuser/testuser.go":        "package testuser\n",
-		"testuser/testuser_test.go":   "package testuser_test\n\nimport _ \"example.test/base\"\n",
-		"leaf/leaf.go":                "package leaf\n",
-		"assetreader/reader.go":       "package assetreader\n\nimport _ \"embed\"\n\n//go:embed data/input.txt\nvar Input string\n",
-		"assetreader/data/input.txt":  "x\n",
-		"assetreader/reader_test.go":  "package assetreader\n\nconst specPath = \"../docs/spec.md\"\n",
-		"assetreader/nested/nest.go":  "package nested\n",
-		"namedreader/namedreader.go":  "package namedreader\n",
-		"namedreader/reader_test.go":  "package namedreader\n\nconst shared = \"assetreader/data/input.txt\"\n",
-		"testdata/ignored/ignored.go": "package ignored\n",
+		"go.mod":                       "module example.test\n\ngo 1.26\n",
+		"base/base.go":                 "package base\n",
+		"lib/lib.go":                   "package lib\n\nimport _ \"example.test/base\"\n",
+		"app/app.go":                   "package app\n\nimport _ \"example.test/lib\"\n",
+		"testuser/testuser.go":         "package testuser\n",
+		"testuser/testuser_test.go":    "package testuser_test\n\nimport _ \"example.test/base\"\n",
+		"leaf/leaf.go":                 "package leaf\n",
+		"assetreader/reader.go":        "package assetreader\n\nimport _ \"embed\"\n\n//go:embed data/input.txt\nvar Input string\n",
+		"assetreader/data/input.txt":   "x\n",
+		"assetreader/reader_test.go":   "package assetreader\n\nconst specPath = \"../docs/spec.md\"\n",
+		"assetreader/nested/nest.go":   "package nested\n",
+		"docuser/docuser.go":           "package docuser\n\nimport _ \"example.test/assetreader\"\n",
+		"namedreader/namedreader.go":   "package namedreader\n",
+		"namedreader/reader_test.go":   "package namedreader\n\nconst shared = \"assetreader/data/input.txt\"\n",
+		"openapireader/reader.go":      "package openapireader\n",
+		"openapireader/reader_test.go": "package openapireader\n\nimport \"path/filepath\"\n\nvar _ = filepath.Join(\"docs\", \"api\", \"openapi.json\")\n",
+		"testdata/ignored/ignored.go":  "package ignored\n",
 	}
 	parent := t.TempDir()
 	// A temporary module must not inherit an unrelated, possibly invalid parent repository.
@@ -70,16 +75,25 @@ func TestRunSelectsAffectedPackages(t *testing.T) {
 		{
 			name:    "embedded file selects owner and a test naming it",
 			changed: "assetreader/data/input.txt",
-			want:    []string{"./assetreader", "./namedreader"},
+			want:    []string{"./assetreader", "./docuser", "./namedreader"},
+		},
+		{
+			name:    "embedded markdown selects ancestor package and dependents",
+			changed: "assetreader/data/help.md",
+			want:    []string{"./assetreader", "./docuser"},
 		},
 		{
 			name:    "deleted embedded file selects its ancestor package",
 			changed: "assetreader/data/removed.txt",
-			want:    []string{"./assetreader"},
+			want:    []string{"./assetreader", "./docuser"},
 		},
-		{name: "ancestor packages of nested input", changed: "assetreader/nested/x.txt", want: []string{"./assetreader", "./assetreader/nested"}},
-		{name: "relative-path test input", changed: "docs/spec.md", want: []string{"./assetreader"}},
+		{name: "ancestor packages of nested input", changed: "assetreader/nested/x.txt", want: []string{"./assetreader", "./assetreader/nested", "./docuser"}},
+		{name: "relative-path markdown test input selects reader and dependents", changed: "docs/spec.md", want: []string{"./assetreader", "./docuser"}},
+		{name: "unrelated markdown under docs skips openapi readers", changed: "docs/guide/overview.md\ndocs/guide/notes.md"},
+		{name: "openapi spec under docs selects openapi readers", changed: "docs/api/openapi.json", want: []string{"./assetreader", "./docuser", "./openapireader"}},
+		{name: "openapi path module under docs selects openapi readers", changed: "docs/api/paths/town.json", want: []string{"./assetreader", "./docuser", "./openapireader"}},
 		{name: "root markdown nobody reads", changed: "README.md"},
+		{name: "unknown markdown directory falls back to full suite", changed: "unknown/notes.md", want: []string{fullSuite}, reason: "unknown/notes.md"},
 		{name: "go.mod", changed: "go.mod", want: []string{fullSuite}, reason: "go.mod"},
 		{name: "go.sum", changed: "go.sum", want: []string{fullSuite}, reason: "go.sum"},
 		{name: "compose", changed: "compose.yaml", want: []string{fullSuite}, reason: "compose.yaml"},

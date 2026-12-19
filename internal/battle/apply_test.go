@@ -161,7 +161,7 @@ func TestApplyPostBattleResult_MultiCharacter_FullDepot_LostDrops(t *testing.T) 
 	}
 	_ = invRepo.Save(ctx, inv2)
 
-	dep2, _ := depot.NewDepot("char-multi-2")
+	dep2, _ := depot.NewDepotWithCapacity("char-multi-2", 0, 0, 0)
 	dep2.Capacity = 2
 	_ = depotRepo.Save(ctx, dep2)
 
@@ -328,54 +328,6 @@ func TestApplyPostBattleResult_ProgressionError_Propagated(t *testing.T) {
 	_, err := svc.ApplyPostBattleResult(ctx, req)
 	if err == nil {
 		t.Fatalf("expected progression error to be propagated, but got nil")
-	}
-}
-
-func TestApplyPostBattleResult_RemainingStatus(t *testing.T) {
-	ctx := context.Background()
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	equipRepo := newMockEquipRepo()
-
-	char := corecharacter.Character{
-		ID:       "char-status",
-		Name:     "状態異常勇者",
-		Level:    1,
-		JobLevel: 1,
-		Stats:    corecharacter.Stats{HP: 100, MaxHP: 100},
-	}
-	_ = charRepo.Update(ctx, char)
-
-	txProv := &mockTxProvider{}
-	svc := battle.NewService(
-		battle.WithCharacterRepository(charRepo),
-		battle.WithInventoryRepository(invRepo),
-		battle.WithEquipmentRepository(equipRepo),
-		battle.WithTransactionProvider(txProv),
-	)
-
-	battleRes := corebattle.PartyBattleResult{
-		Outcome: corebattle.OutcomeWin,
-		RemainingHP: map[string]int{
-			"char-status": 50,
-		},
-		RemainingStatus: map[string]string{
-			"char-status": "poison",
-		},
-	}
-
-	req := battle.ApplyPostBattleRequest{
-		CharacterIDs: []string{"char-status"},
-		BattleResult: battleRes,
-	}
-
-	resp, err := svc.ApplyPostBattleResult(ctx, req)
-	if err != nil {
-		t.Fatalf("ApplyPostBattleResult failed: %v", err)
-	}
-
-	if resp.RemainingStatus == nil || resp.RemainingStatus["char-status"] != "poison" {
-		t.Errorf("expected RemainingStatus to contain poison, got: %+v", resp.RemainingStatus)
 	}
 }
 

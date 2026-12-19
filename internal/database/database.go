@@ -89,11 +89,6 @@ func ConfigFromEnvironment() (Config, error) {
 	return cfg, nil
 }
 
-// Open opens a database connection with default connection pool settings.
-func Open(dsn string) (*sql.DB, error) { //lint:ignore production-deadcode tracked in #3415
-	return OpenWithConfig(DefaultConfig(dsn))
-}
-
 // OpenWithConfig opens a database connection using the provided configuration.
 func OpenWithConfig(cfg Config) (*sql.DB, error) {
 	if strings.TrimSpace(cfg.DSN) == "" {
@@ -128,20 +123,6 @@ func OpenWithConfig(cfg Config) (*sql.DB, error) {
 	db.SetConnMaxIdleTime(cfg.ConnMaxIdleTime)
 
 	return db, nil
-}
-
-// OpenFromEnvironment opens a database connection reading configuration from environment variables.
-func OpenFromEnvironment() (*sql.DB, error) { //lint:ignore production-deadcode tracked in #3415
-	cfg, err := ConfigFromEnvironment()
-	if err != nil {
-		return nil, err
-	}
-	return OpenWithConfig(cfg)
-}
-
-// Ping verifies connectivity to the database using context.Background.
-func Ping(db *sql.DB) error { //lint:ignore production-deadcode tracked in #3415
-	return PingContext(context.Background(), db)
 }
 
 // PingContext verifies connectivity to the database within the provided context.

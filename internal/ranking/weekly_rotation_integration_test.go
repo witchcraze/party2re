@@ -374,6 +374,16 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 		if err != nil || len(procFound) != 1 || procFound[0].State != corescheduling.StateProcessing {
 			t.Fatalf("expected StateProcessing preserved, got %+v, err=%v", procFound, err)
 		}
+		if err := reconcile(ctx); err != nil {
+			t.Fatalf("reconcile during StateProcessing: %v", err)
+		}
+		procAfterReconcile, err := isolated.FindPendingByActorID(ctx, "")
+		if err != nil || len(procAfterReconcile) != 1 || procAfterReconcile[0].ID != act.ID || procAfterReconcile[0].State != corescheduling.StateProcessing {
+			t.Fatalf("reconcile duplicated or altered StateProcessing action: %+v, err=%v", procAfterReconcile, err)
+		}
+		if err := vkClient.Do(ctx, vkClient.B().Zscore().Key("party2:scheduled:pending").Member(act.ID).Build()).Error(); !valkey.IsValkeyNil(err) {
+			t.Fatalf("expected Processing queue entry absent after reconcile, got %v", err)
+		}
 
 		// Restore Pending and advance clock to verify due delivery through Worker.
 		if err := baseRepo.Save(ctx, act); err != nil {

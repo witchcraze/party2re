@@ -64,14 +64,10 @@ func Project(f runhost.SceneFacts) (Scene, error) {
 		if !visible {
 			continue
 		}
-		m := SceneMember{Name: a.Name, NPC: obs.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent}
+		m := SceneMember{Name: a.Name, NPC: obs.NPC, Team: a.TeamID, Fallen: fallen, HP: hp, MaxHP: maxHP, HPPercent: percent,
+			Status: obs.Status, Temporary: obs.Temporary, Extended: obs.Extended, ExtendedTurns: obs.ExtendedTurns, Tension: obs.Tension}
 		if !fallen {
 			m.Icon = a.Icon
-		}
-		if a.Status != "" || a.Temporary != "" || a.Extended != "" {
-			m.Status, m.Temporary, m.Extended, m.ExtendedTurns = a.Status, a.Temporary, a.Extended, a.ExtendedTurns
-		} else if a.Tension != 1 {
-			m.Tension = a.Tension
 		}
 		s.Members = append(s.Members, m)
 	}

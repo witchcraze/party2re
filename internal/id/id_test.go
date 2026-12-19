@@ -25,26 +25,6 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func TestGenerate(t *testing.T) {
-	t.Parallel()
-
-	val, err := id.Generate()
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	if len(val) != 32 {
-		t.Fatalf("expected 32 hex chars, got %d (%s)", len(val), val)
-	}
-
-	decoded, err := hex.DecodeString(val)
-	if err != nil {
-		t.Fatalf("expected valid hex string, got error: %v", err)
-	}
-	if len(decoded) != 16 {
-		t.Fatalf("expected 16 bytes decoded, got %d", len(decoded))
-	}
-}
-
 func TestNewLength(t *testing.T) {
 	t.Parallel()
 
@@ -129,32 +109,6 @@ func TestSort2(t *testing.T) {
 		first, second := id.Sort2(tt.a, tt.b)
 		if first != tt.want1 || second != tt.want2 {
 			t.Errorf("Sort2(%q, %q) = (%q, %q), want (%q, %q)", tt.a, tt.b, first, second, tt.want1, tt.want2)
-		}
-	}
-}
-
-func TestSort(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		input []string
-		want  []string
-	}{
-		{input: nil, want: []string{}},
-		{input: []string{"c", "a", "b"}, want: []string{"a", "b", "c"}},
-		{input: []string{"single"}, want: []string{"single"}},
-		{input: []string{"4", "1", "3", "2"}, want: []string{"1", "2", "3", "4"}},
-	}
-
-	for _, tt := range tests {
-		got := id.Sort(tt.input...)
-		if len(got) != len(tt.want) {
-			t.Fatalf("Sort(%v) len = %d, want %d", tt.input, len(got), len(tt.want))
-		}
-		for i := range got {
-			if got[i] != tt.want[i] {
-				t.Errorf("Sort(%v)[%d] = %q, want %q", tt.input, i, got[i], tt.want[i])
-			}
 		}
 	}
 }

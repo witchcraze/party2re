@@ -750,7 +750,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSummary: %v", err)
 	}
-	if summary.HomeCount != 1 || len(summary.Monsters) != 1 || summary.Monsters[0].ID != ortegaID {
+	if summary.HomeCount != 1 || len(summary.HomeMonsters) != 1 || summary.HomeMonsters[0].ID != ortegaID {
 		t.Fatalf("expected only ortega in summary, got %+v", summary)
 	}
 	if _, err := svc.DepositToBox(ctx, c1.ID, nonNPCID); !errors.Is(err, monster.ErrMonsterNotFound) {
@@ -1019,7 +1019,11 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 
 	t.Run("cleanup errors reported", func(t *testing.T) {
 		// Intentionally closed before cleanup to verify error reporting.
-		brokenDB, err := OpenFromEnvironment()
+		dbCfg, err := ConfigFromEnvironment()
+		if err != nil {
+			t.Fatalf("ConfigFromEnvironment: %v", err)
+		}
+		brokenDB, err := OpenWithConfig(dbCfg)
 		if err != nil {
 			t.Fatalf("OpenFromEnvironment brokenDB: %v", err)
 		}

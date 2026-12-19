@@ -6,27 +6,56 @@ The browser and agents use the same Gateway. The server embeds the static TypeSc
 client from [`web/`](../../web/package.json) and serves it same-origin at `/`. Its types
 and HTTP bindings are generated from [OpenAPI](../api/openapi.json) at build time, never
 copied. Use Japanese and English dictionaries for controls,
-error codes and known IDs. Start with the browser locale and allow switching.
+error codes and known IDs; the [type check](../../web/src/play.ts) requires a label for every
+command input and word-valued choice. Start with the browser locale and allow switching.
 Keep player text verbatim and fall back to source labels for untranslated content.
 
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
 keeps one login form with an optional message. One submission authenticates,
-resolves the caller's character and explicitly enters play. The owned lookup
-also works for an agent with only a personal token. Follow the
+resolves the caller's character and explicitly enters play. The session token
+and a newly created personal access token stay in page memory, never in storage
+or URLs: reloading signs out, and ending play drops the revealed token. Follow the
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
 
-Use owned context for the status header; shops and the Depot change its
-carried hands.
-The quest scene already supplies creatable stages. Starting an Adventure
-opens a [run](#normal-run-commands-and-recovery) whose operations produce
-the results. Keep the last known outcome during [recovery](#outcome-responses).
+Owned context drives the status header, scene, log and controls. The browser
+offers only the context's commands, builds their inputs from `params_schema`,
+sends `params_template` unchanged and adds no availability rules of its own.
+Each submission mints its own `command_id`; the browser never resends one, so
+an unknown outcome is only read by GET and a run's version check rejects a
+repeat. It follows the
+[outcome table](#outcome-responses), reads by GET when the action wait or
+[unfinished work](#invariants) comes due or at the original's optional refresh
+interval, and never wakes a character automatically.
+
+**Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
+every command input declares its source** in `x-source`, unless its schema already limits
+it to fixed values: `template` (only `params_template` gives it), `player` (the player's
+own words and amounts), or published lists. A list names its path in the context (`*` is
+every child), the row field sent as `value` (a row without one is the value) and the
+fields that name and price it. `player` beside lists makes their rows samples. The server lists only
+eligible rows, so a client filters nothing. An object input has one entry per listed row, keyed by
+`value` and starting from the row's `current` field; any other input starts from the value at its
+`x-current` path. Three checks guarantee that every feature is
+usable:
+
+- A test over the schemas alone rejects an input without a source, an input the browser
+  cannot render, and a declared list missing from a scene that offers the command. It needs
+  no game state, so a command offered only under rare conditions is checked like any other.
+- The browser type check requires a view, or an explicit "controls only", for every scene
+  OpenAPI names, as it does a label for every input.
+- One browser run against a real server is to cover the wiring that mocked browser tests
+  assume ([#4052](https://github.com/witchcraze/party2re/issues/4052)).
+
+Rejected: real-server runs for every feature need fixtures for every condition and still
+miss what nobody thought to open; choices resolved by the server per request need code per
+command and can only be checked at run time.
 
 ---
 
 ## 1. Query Pillar: `GET /api/v1/characters/{id}/context`
 
-The authenticated discovery endpoint verifies character ownership via the standard HTTP wrapper, calls the uncached `playercontext.Service.Query`, and enriches its facts with profile avatar, job catalog presentation and carried hands. Its `PlayerContextResponse` DTO and reusable schema in [OpenAPI](../api/openapi.json) are also the required context contract for the command Gateway.
+The authenticated discovery endpoint verifies character ownership via the standard HTTP wrapper, calls the uncached `playercontext.Service.Query`, and enriches its facts with profile avatar, job catalog presentation and the status header. Its `PlayerContextResponse` DTO and reusable schema in [OpenAPI](../api/openapi.json) are also the required context contract for the command Gateway.
 
 ### Invariants
 
@@ -62,9 +91,9 @@ Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435
 
 #### Selection commands and typed discovery
 
-Shared navigation commands (`scene_enter`, `scene_select`, `scene_page`, `scene_back`) and their schemas live in [OpenAPI](../api/openapi.json). Navigation commands have no price, fatigue, cooldown, or implicit feature mutation (aside from explicit entry delivery noted below, and clearing a recorded god visit upon leaving [God](../design/god.md#visit)).
+Shared navigation commands (`scene_enter`, `scene_home`, `scene_select`, `scene_page`, `scene_back`) and their schemas live in [OpenAPI](../api/openapi.json). Navigation commands have no price, fatigue, cooldown, or implicit feature mutation (aside from explicit entry delivery noted below, and clearing a recorded god visit upon leaving [God](../design/god.md#visit)).
 
-- **Hierarchy and visibility**: `ParentOnly` destinations are omitted from `scene_enter` schemas and entered only via `npc_inspect`'s `offered_action` ([NPC interaction](place-log.md#npc-interaction)). `InheritsSubject` scenes keep their parent's subject on entry and back without their own subject selection. Entering `home` observes the actor; `scene_select` observes a target Home while keeping the actor/viewer unchanged; owner-only Home sub-scenes require entry from one's own Home ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md), [Store](../design/store.md#town-scenes-and-commands)).
+- **Hierarchy and visibility**: `ParentOnly` destinations are omitted from `scene_enter` schemas and entered only via `npc_inspect`'s `offered_action` ([NPC interaction](place-log.md#npc-interaction)). `InheritsSubject` scenes keep their parent's subject on entry and back without their own subject selection. Entering `home` observes the actor; `scene_home` resolves an `owner_name` from any non-confined scene to visit that character's Home while keeping the actor/viewer unchanged (falling back to the actor's own Home when the name is unknown or their own); owner-only Home sub-scenes require entry from one's own Home ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md), [Store](../design/store.md#town-scenes-and-commands)).
 - **Subject and target safety**: the authenticated path character is always actor and viewer; public DTOs whitelist fields rather than serializing raw aggregates, and feature owners validate subjects via public read contracts.
 - **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker (Home inbox/outbox use keyset cursors; others use offsets) without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection); unconfigured adapters return 501.

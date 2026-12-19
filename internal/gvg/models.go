@@ -130,6 +130,18 @@ type LeaveResult struct {
 	NewLeader string // Set when that leave handed the lead over.
 }
 
+// RecoveredLeave carries the facts of a waiting-room leave whose Valkey
+// publication was completed by recovery rather than the original call.
+type RecoveredLeave struct {
+	RoomID     string
+	RoomName   string
+	ActorID    string
+	ActorName  string
+	ActorColor string
+	NewLeader  string
+	OccurredAt time.Time
+}
+
 // KickResult carries the room, leader and kicked-member display names for the kick notices.
 type KickResult struct {
 	RoomName        string

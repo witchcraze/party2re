@@ -367,7 +367,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		if err := inventories.Save(ctx, inv); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := homeSvc.UseHomeItem(ctx, char.ID, costumeInst.ID, "inventory"); err != nil {
+		if _, err := homeSvc.UseHomeItem(ctx, char.ID, costumeInst.ID); err != nil {
 			t.Fatalf("UseHomeItem after ChangeJob failed: %v", err)
 		}
 		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.ItemNo != 45 {
@@ -530,7 +530,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		homeErrCh := make(chan error, 1)
 		go func() {
 			close(homeStarted)
-			_, err := homeSvc.UseHomeItem(ctx, char.ID, homeInst.ID, "inventory")
+			_, err := homeSvc.UseHomeItem(ctx, char.ID, homeInst.ID)
 			homeErrCh <- err
 		}()
 		<-homeStarted
@@ -646,7 +646,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		if err := inventories.Save(ctx, inv); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := homeSvc.UseHomeItem(ctx, char.ID, homeInst.ID, "inventory"); err != nil {
+		if _, err := homeSvc.UseHomeItem(ctx, char.ID, homeInst.ID); err != nil {
 			t.Fatalf("UseHomeItem after GrantWish failed: %v", err)
 		}
 		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.ItemNo != 45 {

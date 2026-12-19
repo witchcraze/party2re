@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -13,8 +14,11 @@ import (
 type DepotSceneItem struct {
 	ID               string `json:"id"`
 	DefinitionID     string `json:"definition_id"`
+	Name             string `json:"name"`
 	Quantity         int    `json:"quantity"`
 	EnhancementLevel int    `json:"enhancement_level"`
+	// Payout is what depot_sell pays for the row; null when the row cannot be valued.
+	Payout *int `json:"payout"`
 }
 
 type DepotSceneData struct {
@@ -55,9 +59,9 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	start := min(n.Offset, len(dep.Items))
 	end := min(start+limit, len(dep.Items))
-	items := make([]DepotSceneItem, 0, end-start)
-	for _, it := range dep.Items[start:end] {
-		items = append(items, DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel})
+	items, err := depotSceneItems(dep.Items[start:end])
+	if err != nil {
+		return nil, err
 	}
 	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
 	if end < len(dep.Items) {
@@ -65,6 +69,38 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	return DepotSceneData{Parent: "town", CharacterID: dep.CharacterID, Capacity: dep.Capacity, ExDepot: dep.ExDepot,
 		NextExpansionCost: nextCost, ItemCount: len(dep.Items), Items: items, Page: page, PendingRemittances: toRemittanceResponses(pending)}, nil
+}
+
+func depotSceneItems(stored []coreitem.Instance) ([]DepotSceneItem, error) {
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		return nil, err
+	}
+	items := make([]DepotSceneItem, 0, len(stored))
+	for _, it := range stored {
+		row := DepotSceneItem{ID: it.ID, DefinitionID: it.DefinitionID, Name: it.DefinitionID, Quantity: it.Quantity, EnhancementLevel: it.EnhancementLevel}
+		if def, err := catalog.FindByID(it.DefinitionID); err == nil { // else named by ID, as the carried hands name an unknown definition
+			row.Name = def.Name
+			if payout, err := depot.SalePayout(def, it.Quantity); err == nil {
+				row.Payout = &payout
+			}
+		}
+		items = append(items, row)
+	}
+	return items, nil
+}
+
+// storedItems lists the whole Depot for a command that picks from it; its
+// capacity bounds the list, so it is not paged.
+func (h *Handler) storedItems(ctx context.Context, characterID string) ([]DepotSceneItem, error) {
+	if h.depot == nil {
+		return nil, errSceneNotConfigured
+	}
+	dep, err := h.depot.GetDepot(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	return depotSceneItems(dep.Items)
 }
 
 var depotFacility = facility{

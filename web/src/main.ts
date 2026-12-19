@@ -1,6 +1,8 @@
 import "./style.css";
-import { api } from "./api/client";
+import { initAccount, isSignedIn, renderAccount } from "./account";
+import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
+import { initNotice, refreshNotice, renderNotice } from "./notice";
 import { renderPresence, type PresenceState } from "./presence";
 
 let language = initialLanguage();
@@ -15,20 +17,18 @@ function render(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-language]")) {
     button.setAttribute("aria-pressed", String(button.dataset.language === language));
   }
+  document.getElementById("online")!.hidden = isSignedIn();
   renderPresence(presence, language);
+  renderNotice(language);
+  renderAccount(language, presence);
 }
 
-async function loadPresence(): Promise<PresenceState> {
-  try {
-    const { data, error, response } = await api.GET("/api/v1/presence");
-    if (data) return { kind: "loaded", observation: data };
-    // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
-    const code =
-      typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
-    return { kind: "failed", errorKey: code ? `error.${code}` : `error.http.${response.status}` };
-  } catch (err) {
-    return { kind: "failed", errorKey: err instanceof TypeError ? "error.network" : "error.unknown" };
-  }
+async function refreshPresence(): Promise<void> {
+  presence = { kind: "loading" };
+  render();
+  const result = await call(() => api.GET("/api/v1/presence"));
+  presence = result.ok ? { kind: "loaded", observation: result.data } : { kind: "failed", errorKey: result.key };
+  render();
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-language]")) {
@@ -39,6 +39,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-languag
   });
 }
 
-render();
-presence = await loadPresence();
-render();
+/** The top page's public reads, again on each return to it. */
+async function refreshTop(): Promise<void> {
+  await Promise.all([refreshPresence(), refreshNotice()]);
+}
+
+initNotice(render);
+initAccount(render, refreshTop);
+await refreshTop();

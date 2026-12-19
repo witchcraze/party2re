@@ -113,7 +113,8 @@
                   ]
                 },
                 "name": {
-                  "description": "Descriptive name for the API token",
+                  "description": "Descriptive name for the API token, counted in characters after trimming; control, zero-width and bidi-override characters are rejected",
+                  "maxLength": 64,
                   "type": "string"
                 }
               },
@@ -186,8 +187,41 @@
           }
         },
         "400": {
-          "$ref": "#/components/responses/Error",
-          "description": "Invalid token parameters"
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ErrorResponse"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "error": {
+                        "$ref": "#/components/schemas/ActionErrorDetail"
+                      }
+                    },
+                    "required": [
+                      "error"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Malformed body, or invalid field: `invalid_token_name` or `invalid_token_expiration`.",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
         },
         "401": {
           "$ref": "#/components/responses/Error",

@@ -27,8 +27,8 @@ var storeInputs = []struct{ action, params, args string }{
 	{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "inst-1 やくそう"},
 	{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "inst-1"}, // legacy accepts an empty wish
 	{"store_withdraw", `{"sale_id":"sale-1"}`, "sale-1"},
-	{"store_buy", `{"sale_id":"sale-1"}`, "sale-1"},
-	{"store_trade", `{"sale_id":"sale-1","item_id":"inst-2"}`, "sale-1 inst-2"},
+	{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
+	{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "store-1 sale-1"},
 	{"store_rename", `{"store_name":"新看板"}`, "新看板"},
 	{"store_wallpaper", `{"wallpaper":"farm"}`, "farm"},
 	{"store_interior_add", `{"furniture_id":"001"}`, "001"},
@@ -87,26 +87,37 @@ func (f *storeGatewayFixture) ListGoldItem(ctx context.Context, actor, item stri
 	if err := f.run(ctx, actor, item, price); err != nil {
 		return nil, err
 	}
-	return &store.Sale{ID: "sale-new", Price: price}, nil
+	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", Price: price}, nil
 }
 
 func (f *storeGatewayFixture) ListBarterItem(ctx context.Context, actor, item, wish string) (*store.Sale, error) {
 	if err := f.run(ctx, actor, item, wish); err != nil {
 		return nil, err
 	}
-	return &store.Sale{ID: "sale-new", WishItemName: wish}, nil
+	return &store.Sale{ID: "sale-new", ItemName: "はやぶさの剣", WishItemName: wish}, nil
 }
 
-func (f *storeGatewayFixture) WithdrawListing(ctx context.Context, actor, sale string) error {
-	return f.run(ctx, actor, sale)
+// storeSold is the consumed listing the fixture's sale commands report.
+var storeSold = store.Sale{ID: "sale-1", SlotNumber: 3, ItemName: "はやぶさの剣", WishItemName: "やくそう"}
+
+func (f *storeGatewayFixture) sold(ctx context.Context, actor string, args ...any) (*store.Sale, error) {
+	if err := f.run(ctx, actor, args...); err != nil {
+		return nil, err
+	}
+	sale := storeSold
+	return &sale, nil
 }
 
-func (f *storeGatewayFixture) BuyItem(ctx context.Context, actor, sale string) error {
-	return f.run(ctx, actor, sale)
+func (f *storeGatewayFixture) WithdrawListing(ctx context.Context, actor, sale string) (*store.Sale, error) {
+	return f.sold(ctx, actor, sale)
 }
 
-func (f *storeGatewayFixture) TradeItem(ctx context.Context, actor, sale, item string) error {
-	return f.run(ctx, actor, sale, item)
+func (f *storeGatewayFixture) BuyItem(ctx context.Context, actor, storeID, sale string) (*store.Sale, error) {
+	return f.sold(ctx, actor, storeID, sale)
+}
+
+func (f *storeGatewayFixture) TradeItem(ctx context.Context, actor, storeID, sale string) (*store.Sale, error) {
+	return f.sold(ctx, actor, storeID, sale)
 }
 
 func (f *storeGatewayFixture) ChangeStoreName(ctx context.Context, actor, name string) error {
@@ -124,8 +135,8 @@ func (f *storeGatewayFixture) AddInterior(ctx context.Context, actor, furniture 
 	return &store.Interior{ID: "int-new", FurnitureID: furniture}, nil
 }
 
-func (f *storeGatewayFixture) RenameInterior(ctx context.Context, actor, interior, name string) error {
-	return f.run(ctx, actor, interior, name)
+func (f *storeGatewayFixture) RenameInterior(ctx context.Context, actor, interior, name string) (string, error) {
+	return "001", f.run(ctx, actor, interior, name)
 }
 
 func (f *storeGatewayFixture) CleanInteriors(ctx context.Context, actor string) error {
@@ -224,7 +235,7 @@ func TestStoreGatewayErrors(t *testing.T) {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
-			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("store_buy", `{"sale_id":"s"}`), nil)
+			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("store_buy", `{"store_id":"store-1","sale_id":"s"}`), nil)
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
@@ -327,5 +338,49 @@ func TestRetiredStoreRoutesDoNotReadOrExecute(t *testing.T) {
 				t.Fatalf("retired %s %s: %d %s", route.method, route.path, w.Code, w.Body.String())
 			}
 		}
+	}
+}
+
+// Store commands log the typed legacy command and store.cgi's $npc_com.
+func TestStoreCommandsEcho(t *testing.T) {
+	for _, tc := range []echoCase{
+		{"store_build", `{"town_id":"town2","house_style":"005"}`, "＠みせ>005", "Hero の店を建てました！店の所有期間は 1月1日1時 までです"},
+		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで出品します"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣をやくそうと交換で出品します"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣をと交換で出品します"},
+		{"store_withdraw", `{"sale_id":"sale-1"}`, "＠もどす>3", "はやぶさの剣を預り所に戻しました"},
+		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を買いました"},
+		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣 と やくそうを交換しました"},
+		{"store_rename", `{"store_name":"新看板"}`, "＠かんばん>新看板", "店名を 新看板 に変更しました"},
+		{"store_wallpaper", `{"wallpaper":"farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を farm に、張り替えました"},
+		{"store_interior_add", `{"furniture_id":"001"}`, "＠いんてりあ>001", "インテリア 001 を置きました"},
+		{"store_interior_rename", `{"interior_id":"int-1","name":"机"}`, "＠なづける>001＠なまえ>机", "001を机と名づけました"},
+		{"store_interior_clean", ``, "＠かたづけ", "インテリアを片付けました"},
+	} {
+		log := &fakePlaceLog{}
+		f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+		f.char.Name = "Hero"
+		status, raw := gatewayRequest(t, f.router(t, timertest.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
+		assertEcho(t, log, status, raw, tc)
+		if strings.Contains(string(raw["result"]), "＠") {
+			t.Fatalf("%s leaked the echo into its result: %s", tc.action, raw["result"])
+		}
+	}
+}
+
+// Rejections are legacy $mes outcomes: no row, and the wait claim is released.
+func TestStoreRejectionsAppendNothing(t *testing.T) {
+	log := &fakePlaceLog{}
+	f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}
+	f.executionErr = store.ErrInsufficientFunds
+	timers := timertest.NewMemoryService()
+	router := f.router(t, timers, WithPlaceLog(log))
+	body := saleGatewayBody("store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`)
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 400 || len(log.rows) != 0 {
+		t.Fatalf("rejection logged: %d %s %+v", status, raw, log.rows)
+	}
+	f.executionErr = nil
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 200 || len(log.rows) != 2 {
+		t.Fatalf("wait kept after rejection: %d %s", status, raw)
 	}
 }

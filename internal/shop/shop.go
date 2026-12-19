@@ -83,24 +83,6 @@ func WithEquipmentRepository(equipRepo EquipmentRepository) Option {
 	}
 }
 
-func WithHelperProvider(helper HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.helper = helper
-	}
-}
-
-func WithCollectionRecorder(recorder CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.recorder = recorder
-	}
-}
-
-func WithTimeSource(timeSource func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.now = timeSource
-	}
-}
-
 type SaleResult struct {
 	Character    corecharacter.Character
 	Inventory    coreinventory.Inventory
@@ -119,7 +101,6 @@ type Service struct {
 	txProvider  TransactionProvider
 	catalog     item.DefinitionProvider
 	economy     *economy.Service
-	now         func() time.Time
 }
 
 func NewService(characters CharacterRepository, inventories InventoryRepository, catalog item.DefinitionProvider, opts ...Option) (*Service, error) {
@@ -130,7 +111,6 @@ func NewService(characters CharacterRepository, inventories InventoryRepository,
 		characters:  characters,
 		inventories: inventories,
 		catalog:     catalog,
-		now:         time.Now,
 	}
 	for _, opt := range opts {
 		opt(s)

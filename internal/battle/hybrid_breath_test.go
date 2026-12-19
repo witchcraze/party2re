@@ -10,8 +10,8 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestHybridBreathUsesReloadedAdapterDefense(t *testing.T) {
@@ -40,11 +40,11 @@ func TestHybridBreathUsesReloadedAdapterDefense(t *testing.T) {
 	var definitions skill.BattleDefinitions
 	definitions.RegisterHybridBreath(&c)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	ops, err := definitions.InvocationAction(&loaded, &f, []string{"job-44-entry-2"}, random.NewDeterministic(17))
+	ops, err := definitions.InvocationAction(&loaded, &f, []string{"job-44-entry-2"}, randomtest.NewDeterministic(17))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loaded.ApplyInvocations(&f, definitions.Invocations, ops, random.NewDeterministic(17)); err != nil {
+	if err := loaded.ApplyInvocations(&f, definitions.Invocations, ops, randomtest.NewDeterministic(17)); err != nil {
 		t.Fatal(err)
 	}
 	// DF100×2 physical damage rolls90..119; AT10 and baseDF80 are not inputs.

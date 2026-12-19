@@ -69,7 +69,7 @@ func TestSealedKey_SourcesAndBoxes(t *testing.T) {
 		}
 		before := f.depotItems(t, c)
 
-		res, err := f.svc.UseHomeItem(ctx, c.ID, key, tc.keySource)
+		res, err := f.svc.UseHomeItem(ctx, c.ID, key)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -103,7 +103,7 @@ func TestSealedKey_SaveFailureRollsBack(t *testing.T) {
 		key := f.stockItemWithID(t, c, keySource, "key-"+c.ID[:8], sealedKey)
 		box := f.stockItemWithID(t, c, "depot", "box-"+c.ID[:8], sealedBox)
 		before := f.depotItems(t, c)
-		if _, err := f.svc.UseHomeItem(ctx, c.ID, key, keySource); !errors.Is(err, errInjectedBook) {
+		if _, err := f.svc.UseHomeItem(ctx, c.ID, key); !errors.Is(err, errInjectedBook) {
 			t.Fatalf("%s: want injected failure, got %v", keySource, err)
 		}
 		if !f.held(t, c, keySource, key) || !f.held(t, c, "depot", box) || len(f.depotItems(t, c)) != len(before) {
@@ -132,7 +132,7 @@ func TestSealedKey_ConcurrentUsesOpenEachBoxOnce(t *testing.T) {
 	uses := make([]func() error, workers)
 	for i, k := range keys {
 		uses[i] = func() error {
-			res, err := f.svc.UseHomeItem(ctx, c.ID, k, "depot")
+			res, err := f.svc.UseHomeItem(ctx, c.ID, k)
 			if err == nil && !res.Consumed {
 				return fmt.Errorf("key %s kept", k)
 			}

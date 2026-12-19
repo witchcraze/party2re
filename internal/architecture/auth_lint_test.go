@@ -107,6 +107,7 @@ func TestHTTPAuthenticationAndAuthorizationLinter(t *testing.T) {
 		regexp.MustCompile(`^GET /homes/\{id\}$`),
 		regexp.MustCompile(`^GET /guilds$`),
 		regexp.MustCompile(`^GET /api/v1/presence$`),
+		regexp.MustCompile(`^GET /api/v1/registration$`),
 		regexp.MustCompile(`^GET /share/characters/\{id\}$`),
 		regexp.MustCompile(`^GET /share/homes/\{id\}$`),
 		regexp.MustCompile(`^GET /share/preview\.png$`),

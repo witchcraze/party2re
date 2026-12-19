@@ -168,7 +168,7 @@ func TestGetStatusProgression(t *testing.T) {
 	svc, charRepo, _, _, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	charRepo.chars[c.ID] = c
 
@@ -211,7 +211,7 @@ func TestPrayInsufficientOrbs(t *testing.T) {
 	svc, charRepo, _, _, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "srb" // only 3 orbs
 	charRepo.chars[c.ID] = c
@@ -226,7 +226,7 @@ func TestPraySuccessAwakensRamia(t *testing.T) {
 	svc, charRepo, _, _, altarRepo, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "srbgyp" // all 6 orbs
 	charRepo.chars[c.ID] = c
@@ -268,7 +268,7 @@ func TestWishNotAwakened(t *testing.T) {
 	svc, charRepo, _, _, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "srbgyp" // 6 orbs but not prayed yet
 	charRepo.chars[c.ID] = c
@@ -283,7 +283,7 @@ func TestWishInvalidItem(t *testing.T) {
 	svc, charRepo, _, _, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "G"
 	charRepo.chars[c.ID] = c
@@ -298,7 +298,7 @@ func TestWishDeliveredToInventory(t *testing.T) {
 	svc, charRepo, invRepo, _, _, collector := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "G"
 	charRepo.chars[c.ID] = c
@@ -334,7 +334,7 @@ func TestWishDeliveredToDepotWhenInventoryFull(t *testing.T) {
 	svc, charRepo, invRepo, depotRepo, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "G"
 	charRepo.chars[c.ID] = c
@@ -375,7 +375,7 @@ func TestWishDeliveredToDepot_RefreshesCapacityWithJobLevelAndOverDepot(t *testi
 	svc, charRepo, invRepo, depotRepo, _, _ := setupTestService(t)
 	ctx := context.Background()
 
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-lv12"
 	c.Orb = "G"
 	c.JobLevel = 12
@@ -389,7 +389,7 @@ func TestWishDeliveredToDepot_RefreshesCapacityWithJobLevelAndOverDepot(t *testi
 	invRepo.invs[c.ID] = inv
 
 	// Case 1: Existing depot with stale capacity 5 and ExDepot = 1
-	existingDepot, _ := depot.NewDepot(c.ID)
+	existingDepot, _ := depot.NewDepotWithCapacity(c.ID, 0, 0, 0)
 	existingDepot.ExDepot = 1
 	existingDepot.Capacity = 5
 	depotRepo.depots[c.ID] = existingDepot
@@ -410,7 +410,7 @@ func TestWishDeliveredToDepot_RefreshesCapacityWithJobLevelAndOverDepot(t *testi
 	}
 
 	// Case 2: No existing depot -> created with JobLevel 12 and OverDepot 1
-	c2, _ := corecharacter.New("Hero2")
+	c2, _ := corecharacter.NewWithOptions("Hero2", "job-01", "m", nil)
 	c2.ID = "char-lv12-fresh"
 	c2.Orb = "G"
 	c2.JobLevel = 12
@@ -441,7 +441,7 @@ func TestAltarEligibilityAfterOrbReplacement(t *testing.T) {
 	ctx := context.Background()
 
 	// Initial: character had already awakened Ramia (Orb = "G")
-	c, _ := corecharacter.New("Hero")
+	c, _ := corecharacter.NewWithOptions("Hero", "job-01", "m", nil)
 	c.ID = "char-1"
 	c.Orb = "G"
 	charRepo.chars[c.ID] = c

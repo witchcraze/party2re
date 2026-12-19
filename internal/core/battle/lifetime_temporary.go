@@ -92,7 +92,6 @@ func (a *LifetimeActor) ResetEffects(equipment LifetimeReset) {
 		a.Hit = *equipment.Hit
 	}
 	a.Attack, a.Defense, a.Agility = equipment.Attack, equipment.Defense, max(0, equipment.Agility)
-	a.Defending = false
 }
 
 // LifetimeReset contains the result of equipment reapplication, never code.

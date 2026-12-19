@@ -88,7 +88,14 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
 	su.ports.damage.Defeat = su.ports.defeat
-	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection)
+	if s.cfg.BattleSummary && fx != nil {
+		su.ports.damage.OnDamage = func(actorID string, amount int) {
+			if slices.Contains(r.Roster, actorID) {
+				fx.recordDamage(actorID, amount)
+			}
+		}
+	}
+	su.contexts = su.ports.callbacks(su.room, &su.state, requester, inspection, &su.ports.damage)
 	su.contexts.Tools.RequesterMaxHP = &requester.Stats.MaxHP
 	su.rooms = bindRoomPorts(r, su.room, &su.state, frame, &su.reset, &su.contexts, &su.ports, assets)
 	var base skill.BattleDefinitions
@@ -114,17 +121,14 @@ type Observation struct {
 	Actors               []ObservedActor
 	Boxes                []ObservedBox
 	Choices              []OperationChoice
+	// SecondOperation reports whether a battle operation may carry an
+	// additional one now.
+	SecondOperation bool
+	Mode            string
+	Field           ObservedField
 	// Log is the room log the actor may see, newest first.
 	Log  []LogRow
 	Room any
-}
-
-// ObservedActor holds combat facts in member order for the viewer's projection.
-type ObservedActor struct {
-	ID, Name, TeamID, Face string
-	HP, MaxHP              int
-	MP, MaxMP              *int
-	NPC, Enemy, Leader     bool
 }
 
 // ObservedBox hides an unopened box's content.
@@ -150,6 +154,8 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		ReadyAt:  r.LastActions[actor].Add(time.Duration(r.Admission.Speed) * time.Second),
 		IdleAt:   r.LastActivity.Add(idleTimeout),
 		Now:      now,
+		Mode:     r.Admission.Mode,
+		Field:    observedField(r.Battle.Fields),
 	}
 	if s.cfg.ObserveRoom != nil {
 		obs.Room = s.cfg.ObserveRoom(run, actor)
@@ -184,6 +190,7 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	if obs.Choices, err = r.DiscoverOperations(Command{ActorID: actor}, op, su.choices); err != nil {
 		return nil, err
 	}
+	obs.SecondOperation = acceptsSecond(r.Actor(actor))
 	chest, err := r.chestAdmitted(actor, op, su.choices)
 	if err != nil {
 		return nil, err
@@ -243,7 +250,7 @@ func (r *State) chestAdmitted(actor string, ctx OperationContext, room []Choice)
 		if !b.IsUnopened() {
 			continue
 		}
-		if _, err := ops.bind(c, b.ID, "", false); err == nil {
+		if _, err := ops.bind(c, b.ID, ""); err == nil {
 			return true, nil
 		}
 	}
@@ -265,7 +272,7 @@ func (r *State) toolAdmitted(actor string, ctx OperationContext, room []Choice, 
 		return false, nil
 	}
 	for _, input := range probeInputs[c.heldTool] {
-		if _, err := ops.bind(c, "", input, false); err == nil {
+		if _, err := ops.bind(c, "", input); err == nil {
 			return true, nil
 		}
 	}

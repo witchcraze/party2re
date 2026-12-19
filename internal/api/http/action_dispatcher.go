@@ -94,6 +94,9 @@ type commandEcho struct {
 	verb                   string         // Commands with a result-dependent verb, such as a Wishing Well stat.
 	partyID                string         // The waiting lobby whose Replay records the command's scene.
 	place                  placelog.Place // Overrides the current scene's place, which an activity conflict hides.
+	speaker                string         // Overrides the scene NPC, such as a guild room's @<guild>.
+	color                  string         // The actor's colour when the command changed it before legacy wrote the row.
+	row                    string         // Replaces the whole actor row, as a callback assigning $com does.
 	target, outcome, reply string
 	actorFirst, whisper    bool
 }
@@ -351,17 +354,22 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
 				}
 			} else {
-				row := "＠" + cmp.Or(e.verb, def.LegacyVerb)
-				if e.target != "" {
-					row += ">" + e.target
+				row := e.row
+				if row == "" {
+					row = "＠" + cmp.Or(e.verb, def.LegacyVerb)
+					if e.target != "" {
+						row += ">" + e.target
+					}
+					if e.outcome != "" {
+						row += " " + e.outcome
+					}
 				}
-				if e.outcome != "" {
-					row += " " + e.outcome
-				}
-				name := "＠" // Quest rooms have no facility NPC.
+				current.Snapshot.Character.Color = cmp.Or(e.color, current.Snapshot.Character.Color)
+				name := e.speaker
 				if npc != nil {
-					name = npc.name
+					name = cmp.Or(name, npc.name)
 				}
+				name = cmp.Or(name, "＠") // legacy's default $npc_name
 				reply := e.reply
 				if e.actorFirst {
 					reply = char.Name + reply

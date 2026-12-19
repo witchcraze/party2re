@@ -14,8 +14,8 @@ func TestEquipmentEquipsOwnedItemAndExchangesSlot(t *testing.T) {
 	first, _ := item.NewInstance("weapon-01", 1)
 	second, _ := item.NewInstance("weapon-02", 1)
 	_ = value.Add(first)
-	sword, _ := item.NewEquipmentDefinition("weapon-01", "Training Sword", 100, item.SlotMainHand)
-	axe, _ := item.NewEquipmentDefinition("weapon-02", "Training Axe", 150, item.SlotMainHand)
+	sword := item.Definition{ID: "weapon-01", Name: "Training Sword", Price: 100, Slot: item.SlotMainHand}
+	axe := item.Definition{ID: "weapon-02", Name: "Training Axe", Price: 150, Slot: item.SlotMainHand}
 	equipment, _ := New("character-1")
 
 	if replaced, err := equipment.Equip(&value, sword, first.ID); err != nil || replaced != "" {
@@ -40,13 +40,13 @@ func TestEquipmentRejectsUnownedAndIneligibleItems(t *testing.T) {
 	value, _ := inventory.New("character-1")
 	instance, _ := item.NewInstance("potion", 1)
 	_ = value.Add(instance)
-	potion, _ := item.NewDefinition("potion", "Recovery Potion", 30)
+	potion := item.Definition{ID: "potion", Name: "Recovery Potion", Price: 30}
 	equipment, _ := New("character-1")
 
 	if _, err := equipment.Equip(&value, potion, instance.ID); !errors.Is(err, ErrNotEquippable) {
 		t.Fatalf("ineligible Equip() error = %v", err)
 	}
-	weapon, _ := item.NewEquipmentDefinition("weapon", "Training Weapon", 100, item.SlotMainHand)
+	weapon := item.Definition{ID: "weapon", Name: "Training Weapon", Price: 100, Slot: item.SlotMainHand}
 	if _, err := equipment.Equip(&value, weapon, "missing"); !errors.Is(err, ErrNotOwned) {
 		t.Fatalf("unowned Equip() error = %v", err)
 	}
@@ -56,7 +56,7 @@ func TestEquipmentUnequipsItem(t *testing.T) {
 	value, _ := inventory.New("character-1")
 	instance, _ := item.NewInstance("sword", 1)
 	_ = value.Add(instance)
-	weapon, _ := item.NewEquipmentDefinition("sword", "Training Sword", 100, item.SlotMainHand)
+	weapon := item.Definition{ID: "sword", Name: "Training Sword", Price: 100, Slot: item.SlotMainHand}
 	equipment, _ := New("character-1")
 	_, _ = equipment.Equip(&value, weapon, instance.ID)
 	if got, err := equipment.Unequip(item.SlotMainHand); err != nil || got != instance.ID {

@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,6 +30,7 @@ type guildFixture struct {
 	calls       []string
 	presences   []string
 	decorations []guild.Decoration
+	log         *fakePlaceLog
 }
 
 func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
@@ -38,9 +40,12 @@ func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
 	if id != f.g.ID {
 		return guild.Detail{}, guild.ErrGuildNotFound
 	}
-	members := []guild.Member{{CharacterID: "boss", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader}, {CharacterID: "applicant", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true}}
+	members := []guild.Member{
+		{CharacterID: "boss", CharacterName: "ボス", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader},
+		{CharacterID: "applicant", CharacterName: "申請者", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true},
+	}
 	if f.member {
-		members = append(members, guild.Member{CharacterID: "hero", Role: f.role, Title: "隊長"})
+		members = append(members, guild.Member{CharacterID: "hero", CharacterName: f.char.Name, Role: f.role, Title: "隊長"})
 	}
 	return guild.Detail{Guild: f.g, Members: members, Decorations: f.decorations}, nil
 }
@@ -122,7 +127,7 @@ func (f *guildFixture) DecayGuildPoints(context.Context, float64) error { return
 
 func newGuildFixture(t *testing.T, destination string, member bool, role guild.Role) (*guildFixture, *gatewayNavigationStore, *fakePlaceMembers, http.Handler) {
 	t.Helper()
-	f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF"}, member: member, role: role}
+	f := &guildFixture{gatewayFixture: newGatewayFixture(t), g: guild.Guild{ID: "g1", Name: "銀の盾", LeaderCharacterID: "boss", Color: "#33CCFF"}, member: member, role: role, log: &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}}
 	f.decorations = []guild.Decoration{{Kind: guild.GoldMedal, Icon: "medal.svg"}}
 	if role == guild.RoleLeader {
 		f.g.LeaderCharacterID = "hero"
@@ -130,7 +135,8 @@ func newGuildFixture(t *testing.T, destination string, member bool, role guild.R
 	f.char.Name = "勇者"
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	members := &fakePlaceMembers{}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
+	timers := timertest.NewMemoryService()
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, playercontext.DefaultActionWait), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true},
 		playercontext.SceneDefinition{ID: "join_guild", Parent: "town", SubjectKind: "guild", Pageable: true, SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
 			_, err := f.Get(ctx, target)
@@ -144,7 +150,7 @@ func newGuildFixture(t *testing.T, destination string, member bool, role guild.R
 			return err == nil, err
 		}}))
 	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithGuild(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), WithPlaceMembers(members), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithGuild(f), WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(members), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,6 +185,17 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 				(data.Affiliation != nil) != tc.member {
 				t.Fatalf("scene: %d %+v", status, data)
 			}
+			// The commands accept every value the scene offers.
+			for _, w := range data.Wallpapers {
+				if _, price, err := guild.LookupWallpaperPrice(w.Wallpaper); err != nil || price != w.Price {
+					t.Fatalf("offered wallpaper %+v: %d %v", w, price, err)
+				}
+			}
+			for _, mark := range data.Marks {
+				if err := guild.ValidateMark(mark); err != nil {
+					t.Fatalf("offered mark %q: %v", mark, err)
+				}
+			}
 			assertOffers(t, observation, tc.offers)
 			if store.writes != 0 || f.executions != 0 || len(f.presences) != 0 {
 				t.Fatalf("GET mutated: %d %d %v", store.writes, f.executions, f.presences)
@@ -188,12 +205,15 @@ func TestGuildAssociationOffersCommandsByAffiliation(t *testing.T) {
 }
 
 func TestGuildAssociationSelectedGuildBindsApply(t *testing.T) {
-	_, store, _, router := newGuildFixture(t, "join_guild", false, "")
+	f, store, _, router := newGuildFixture(t, "join_guild", false, "")
 	store.selection.Subject = playercontext.Subject{Kind: "guild", ID: "g1"}
 	_, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildAssociationSceneData](t, observation)
-	if data.Selected == nil || len(data.Selected.Members) != 2 || !data.Selected.Members[1].Pending || len(data.Selected.Decorations) != 1 {
+	if data.Selected == nil || len(data.Selected.Members) != 2 || data.Selected.Members[0].Name != "ボス" || data.Selected.Members[1].Name != "申請者" || !data.Selected.Members[1].Pending || len(data.Selected.Decorations) != 1 {
 		t.Fatalf("selected: %+v", data.Selected)
+	}
+	if f.characterCalls != 1 { // authorizeCharacter only; no per-member Get
+		t.Fatalf("guild view made %d character Gets, want 1 (auth only)", f.characterCalls)
 	}
 	i := slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "guild_apply" })
 	if i < 0 || observation.AvailableActions[i].ParamsTemplate["guild_id"] != "g1" {
@@ -210,8 +230,11 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	f.decorations = append(f.decorations, guild.Decoration{Kind: "order", Icon: "order.svg"})
 	status, observation := navigationGET(t, router)
 	data := decodeSceneData[GuildRoomSceneData](t, observation)
-	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.IsLeader || len(data.ColorSamples) != 0 {
+	if status != 200 || observation.Scene.Title != "銀の盾" || len(data.View.Members) != 3 || data.View.Members[0].Name != "ボス" || data.View.Members[2].Name != "勇者" || data.IsLeader || len(data.Assignable) != 0 || len(data.ColorSamples) != 0 {
 		t.Fatalf("room: %d %+v", status, data)
+	}
+	if f.characterCalls != 1 { // authorizeCharacter only; no per-member Get
+		t.Fatalf("guild room made %d character Gets, want 1 (auth only)", f.characterCalls)
 	}
 	if len(data.View.Decorations) != 2 || !slices.ContainsFunc(observation.Scene.Members, func(m PlaceMember) bool {
 		return m.Kind == "npc" && m.Name == "勲章" && m.IconURL == "order.svg"
@@ -227,7 +250,8 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 
 	f.role, f.g.LeaderCharacterID = guild.RoleLeader, "hero"
 	_, observation = navigationGET(t, router)
-	if data := decodeSceneData[GuildRoomSceneData](t, observation); !data.IsLeader || len(data.ColorSamples) != 10 {
+	if data := decodeSceneData[GuildRoomSceneData](t, observation); !data.IsLeader || len(data.ColorSamples) != 10 || len(data.View.Members) != 3 ||
+		slices.ContainsFunc(data.Assignable, func(m GuildMemberView) bool { return m.CharacterID == "hero" }) || len(data.Assignable) != 2 {
 		t.Fatalf("leader room: %+v", data)
 	}
 	assertOffers(t, observation, map[string]bool{"guild_color": true, "guild_message": true, "guild_assign": true})
@@ -283,37 +307,58 @@ func TestGuildRoomTalkShowsMessageOrRoster(t *testing.T) {
 	}
 	f.g.Notice = ""
 	_, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk","params":{}}`, nil)
-	if r := npcResult(t, raw); r.Dialogue != "勇者＠ギルマス,勇者＠参加申請中,勇者＠隊長" {
+	if r := npcResult(t, raw); r.Dialogue != "ボス＠ギルマス,申請者＠参加申請中,勇者＠隊長" {
 		t.Fatalf("roster talk %+v", r)
 	}
 }
 
+// guildLog renders a place's rows oldest first as speaker: text.
+func guildLog(f *guildFixture, place placelog.Place) []string {
+	var out []string
+	for _, e := range slices.Backward(f.log.byPlace[place]) {
+		out = append(out, e.Name+": "+e.Text)
+	}
+	return out
+}
+
 func TestGuildCommands(t *testing.T) {
+	association, room := placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}, placelog.Place{Kind: "guild", ID: "g1"}
 	for _, tc := range []struct {
 		destination, action, params string
 		role                        guild.Role
 		outcome                     guild.AssignOutcome
 		call, message               string
+		log                         []string // join_guild.cgi / guild.cgi $com and $npc_com
 	}{
-		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のギルドマークを 12 に変更しました"},
-		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm.gif"}`, guild.RoleLeader, "", "wallpaper g1 farm.gif", "銀の盾の壁紙を farm に変更しました"},
-		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾から脱退しました"},
-		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾を解散させました"},
-		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾のメンバー全員に手紙を送りました"},
-		{"guild", "guild_color", `{"color":"#ff3333"}`, guild.RoleLeader, "", "color g1 #ff3333", "ギルドカラーを#FF3333に変更しました"},
-		{"guild", "guild_message", `{"message":"ようこそ"}`, guild.RoleLeader, "", "notice g1 ようこそ", "ギルドメッセージを変更しました"},
-		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignApproved, "assign g1 hero applicant 見習い", "勇者を銀の盾に参加することを許可しました"},
-		{"guild", "guild_assign", `{"member_id":"applicant","title":"追放"}`, guild.RoleLeader, guild.AssignRejected, "assign g1 hero applicant 追放", "勇者の参加を拒否しました"},
-		{"guild", "guild_assign", `{"member_id":"boss","title":"追放"}`, guild.RoleLeader, guild.AssignExpelled, "assign g1 hero boss 追放", "勇者を銀の盾から追放しました"},
-		{"guild", "guild_assign", `{"member_id":"boss","title":"副長"}`, guild.RoleLeader, guild.AssignRetitled, "assign g1 hero boss 副長", ""},
+		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のギルドマークを 12 に変更しました", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のギルドマークを 12 に変更しました"}},
+		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
+		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾から脱退しました", []string{"勇者: ＠だったい", "@支配人: 銀の盾から脱退しました"}},
+		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾を解散させました", []string{"勇者: ＠かいさん", "@支配人: 銀の盾を解散させました"}},
+		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾のメンバー全員に手紙を送りました", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾のメンバー全員に手紙を送りました"}},
+		{"guild", "guild_color", `{"color":"#ff3333"}`, guild.RoleLeader, "", "color g1 #ff3333", "ギルドカラーを#FF3333に変更しました", []string{"勇者: ＠からー>#ff3333 ギルドカラーを#FF3333に変更しました"}},
+		{"guild", "guild_message", `{"message":"ようこそ"}`, guild.RoleLeader, "", "notice g1 ようこそ", "ギルドメッセージを変更しました", []string{"勇者: ＠めっせーじ>ようこそ ギルドメッセージを変更しました"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignApproved, "assign g1 hero applicant 見習い", "勇者を銀の盾に参加することを許可しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者を銀の盾に参加することを許可しました"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"追放"}`, guild.RoleLeader, guild.AssignRejected, "assign g1 hero applicant 追放", "勇者の参加を拒否しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者の参加を拒否しました"}},
+		{"guild", "guild_assign", `{"member_id":"boss","title":"追放"}`, guild.RoleLeader, guild.AssignExpelled, "assign g1 hero boss 追放", "勇者を銀の盾から追放しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者を銀の盾から追放しました"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignStaleApplicationRemoved, "assign g1 hero applicant 見習い", "勇者は他のギルドに参加したようです", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者は他のギルドに参加したようです"}},
+		{"guild", "guild_assign", `{"member_id":"boss","title":"副長"}`, guild.RoleLeader, guild.AssignRetitled, "assign g1 hero boss 副長", "", []string{"勇者: ＠あたえる>勇者＠やくしょく>副長"}},
 	} {
-		t.Run(tc.call, func(t *testing.T) {
+		t.Run(tc.call+" "+string(tc.outcome), func(t *testing.T) {
 			f, _, _, router := newGuildFixture(t, tc.destination, true, tc.role)
 			f.outcome = tc.outcome
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody(tc.action, tc.params), nil)
 			got := tavernResult[GuildResult](t, raw)
-			if status != 200 || !slices.Equal(f.calls, []string{tc.call}) || got.Message != tc.message || got.Outcome != tc.outcome {
+			// guild.cgi color/message append to the actor's row; no NPC speaks.
+			actorOnly := tc.action == "guild_color" || tc.action == "guild_message"
+			if status != 200 || !slices.Equal(f.calls, []string{tc.call}) || got.Message != tc.message || got.Outcome != tc.outcome || (got.NPCName == "") != actorOnly {
 				t.Fatalf("%d %v %+v", status, f.calls, got)
+			}
+			place := cmp.Or(map[string]placelog.Place{"join_guild": association}[tc.destination], room)
+			if log := guildLog(f, place); !slices.Equal(log, tc.log) || f.log.writes != 1 {
+				t.Fatalf("log %q (%d writes), want %q", log, f.log.writes, tc.log)
+			}
+			if waitMS(t, raw) <= 0 {
+				t.Fatal("command did not start its wait")
 			}
 		})
 	}
@@ -326,7 +371,16 @@ func TestGuildCreateMovesFounderIntoRoom(t *testing.T) {
 	if status != 200 || got.Message != "＠新ギルド 新月の設立を許可します！" || got.Selection == nil || got.Selection.Destination != "guild" || store.selection.Destination != "guild" || got.Character == nil {
 		t.Fatalf("%d %+v %v", status, got, f.calls)
 	}
+	// The echo stays in the association; the new room opens with the grant.
+	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠つくる>新月", "@支配人: ＠新ギルド 新月の設立を許可します！"}) {
+		t.Fatalf("association log %q", log)
+	}
+	if room := f.log.byPlace[placelog.Place{Kind: "guild", ID: "g2"}]; len(room) != 1 || room[0].SpeakerKind != placelog.SpeakerNPC || room[0].Name != "@支配人" ||
+		room[0].Text != "ギルドの設立を許可します＠ギルド>新月" || room[0].RecipientCharacterID != "" {
+		t.Fatalf("room seed %+v", room)
+	}
 	f2, _, _, router2 := newGuildFixture(t, "join_guild", false, "")
+	f2.log.err = errors.New("valkey down") // display-only rows never fail the command
 	status, raw = gatewayRequest(t, router2, "hero", "session", "application/json", saleGatewayBody("guild_create", `{"name":"ab\n\u0301"}`), nil)
 	got = tavernResult[GuildResult](t, raw)
 	if status != 200 || got.Message != "＠新ギルド abの設立を許可します！" {
@@ -340,6 +394,9 @@ func TestGuildApplyNamesMasterAndUsesSelectedGuild(t *testing.T) {
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("guild_apply", `{"guild_id":"g1"}`), nil)
 	if got := tavernResult[GuildResult](t, raw); status != 200 || got.Message != "銀の盾のギルマス 勇者 に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう" || !slices.Equal(f.calls, []string{"apply g1 hero"}) {
 		t.Fatalf("%d %+v %v", status, got, f.calls)
+	}
+	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠さんか>銀の盾", "@支配人: 銀の盾のギルマス 勇者 に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう"}) {
+		t.Fatalf("apply log %q", log)
 	}
 	// A guild other than the observed subject is rejected before execution.
 	f.calls = nil
@@ -369,6 +426,9 @@ func TestGuildCommandErrors(t *testing.T) {
 			assertGatewayError(t, got, tc.code)
 			if status != tc.status || (tc.status == 500 && strings.Contains(fmt.Sprint(got), "private")) {
 				t.Fatalf("error mapping: %d %s", status, got)
+			}
+			if f.log.writes != 0 {
+				t.Fatalf("rejection logged %d rows", f.log.writes)
 			}
 		})
 	}

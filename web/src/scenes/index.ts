@@ -1,0 +1,128 @@
+import type { Scene } from "../api/client";
+import type { components } from "../api/schema.gen";
+import type { Language } from "../i18n";
+import { depot } from "./depot";
+import * as facilities from "./facilities";
+import * as places from "./places";
+import { questBoard } from "./quest";
+import { adventureRecord, collection, jobMaster, monsterBook, profile } from "./records";
+import { gvg, party, pvp, replay, run, spectate } from "./run";
+import { gearShop } from "./shop";
+
+/** One observed row as a button: its text and params, and a locked room's name to ask its password for. */
+export type Entry = [text: string, params: Record<string, unknown>, locked?: string];
+
+/** What a scene shows beyond the generic log, members and command controls. */
+export type SceneView<S = Scene> = {
+  /** Commands whose rows say more than one listed value: controls draws them instead of the generic ones. */
+  bound?: string[];
+  controls?(scene: S, ui: { language: Language; choices: (action: string, entries: Entry[]) => HTMLElement | undefined }): (HTMLElement | undefined)[];
+  /** The scene's own facts, below its commands. */
+  details?(scene: S, language: Language): HTMLElement[];
+  /** What follows a listed row's name and price; priceField is the row field its list is priced by. */
+  rowDetail?(row: unknown, priceField: string | undefined, language: Language, scene: S): string | undefined;
+  /** Who is here with their HP, in place of the scene's members. */
+  roster?(scene: S, language: Language): { foes: HTMLElement[]; members: HTMLElement[] } | undefined;
+  /** Seconds the scene itself makes its viewer wait, from the observation. */
+  wait?(scene: S): number;
+  /** The vitality and battle stats the header shows instead of the character's. */
+  vitality?(scene: S): components["schemas"]["RunVitalityView"] | undefined;
+  /** Header rows only this scene shows. */
+  status?(scene: S, language: Language, character: components["schemas"]["CharacterSnapshot"]): [term: string, value: string][];
+};
+
+type SceneKey<S> = S extends { kind: infer K extends string; location_id: infer L extends string } ? `${K}/${string extends L ? "*" : L}` : never;
+/** A view for every published scene; `*` is a kind's locations that OpenAPI does not name. */
+export type SceneViews = { [S in Scene as SceneKey<S>]: SceneView<S> };
+
+const controlsOnly = {};
+
+const views: SceneViews = {
+  "activity/*": controlsOnly,
+  "activity/adventure": run,
+  "activity/casino": controlsOnly,
+  "activity/gvg": gvg,
+  "activity/party": party,
+  "activity/pvp": pvp,
+  "activity/scheduled": controlsOnly,
+  "activity/sleep": controlsOnly,
+  "activity_conflict/*": controlsOnly,
+  "facility/*": controlsOnly,
+  "facility/alchemy": facilities.alchemy,
+  "facility/altar": facilities.altar,
+  "facility/bank": facilities.bank,
+  "facility/blackmarket": facilities.blackMarket,
+  "facility/blacksmith": facilities.blacksmith,
+  "facility/casino": controlsOnly,
+  "facility/chapel": facilities.chapel,
+  "facility/contest": places.contest,
+  "facility/depot": depot,
+  "facility/eventplaza": controlsOnly,
+  "facility/exile": facilities.exile,
+  "facility/farm": facilities.farm,
+  "facility/fleamarket": facilities.fleaMarket,
+  "facility/gemstore": facilities.gemStore,
+  "facility/god": facilities.god,
+  "facility/guild": places.guildRoom,
+  "facility/helper": facilities.helper,
+  "facility/home": controlsOnly,
+  "facility/home_adventure_record": adventureRecord,
+  "facility/home_collection": collection,
+  "facility/home_custom_skill": controlsOnly,
+  "facility/home_image": controlsOnly,
+  "facility/home_inbox": controlsOnly,
+  "facility/home_job_master": jobMaster,
+  "facility/home_monster_book": monsterBook,
+  "facility/home_notices": controlsOnly,
+  "facility/home_outbox": controlsOnly,
+  "facility/home_profile": profile,
+  "facility/job": facilities.jobTemple,
+  "facility/join_guild": places.guildAssociation,
+  "facility/lottery": facilities.lottery,
+  "facility/medal": facilities.medal,
+  "facility/naming_hall": controlsOnly,
+  "facility/oracle": controlsOnly,
+  "facility/plantation": facilities.plantation,
+  "facility/quest": questBoard,
+  "facility/replay": replay,
+  "facility/secretshop": controlsOnly,
+  "facility/shop_accessory": controlsOnly,
+  "facility/shop_armor": gearShop,
+  "facility/shop_item": controlsOnly,
+  "facility/shop_weapon": gearShop,
+  "facility/takarakuji": facilities.takarakuji,
+  "facility/tavern": facilities.tavern,
+  "facility/town1": places.town,
+  "facility/town2": places.town,
+  "facility/town3": places.town,
+  "facility/town4": places.town,
+  "facility/u_god": facilities.god,
+  "facility/wishingwell": facilities.wishingWell,
+  "selection_unavailable/*": controlsOnly,
+  "subject/*": controlsOnly,
+  "subject/casino": controlsOnly,
+  "subject/home": controlsOnly,
+  "subject/home_adventure_record": adventureRecord,
+  "subject/home_collection": collection,
+  "subject/home_job_master": jobMaster,
+  "subject/home_monster_book": monsterBook,
+  "subject/home_profile": profile,
+  "subject/join_guild": places.guildAssociation,
+  "subject/quest": controlsOnly,
+  "subject/secretshop": controlsOnly,
+  "subject/shop_accessory": controlsOnly,
+  "subject/shop_armor": controlsOnly,
+  "subject/shop_item": controlsOnly,
+  "subject/shop_weapon": controlsOnly,
+  "subject/spectate": spectate,
+  "subject/town1": places.store,
+  "subject/town2": places.store,
+  "subject/town3": places.store,
+  "subject/town4": places.store,
+  "town/town": controlsOnly,
+};
+
+export function viewOf(scene: Scene): SceneView {
+  const any = views as Partial<Record<string, SceneView>>;
+  return any[`${scene.kind}/${scene.location_id}`] ?? any[`${scene.kind}/*`] ?? controlsOnly;
+}

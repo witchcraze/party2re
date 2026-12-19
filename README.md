@@ -44,7 +44,7 @@ Core
 
 ### アーキテクチャ図・モジュール構成（ガイダンスレイヤー）
 
-システムの全体トポロジー図（Mermaid）および高並行性モジュール（Tier 1: 酒場、でりばりー、銀行、オークション、ギルド、ショップ、鍛冶屋、冒険）のトランザクション境界・行ロック順序仕様は、以下で確認できます：
+システムの全体トポロジー図（Mermaid）および対象モジュールのトランザクション境界・行ロック順序仕様は、以下で確認できます：
 
 - 📖 [**アーキテクチャ・ガイダンスレイヤー仕様書 (`docs/architecture/guidance-layer.md`)**](docs/architecture/guidance-layer.md)
 - 🧭 **モジュール別ガイダンス定義 (AI Agent ナビゲーション)**: [`.arch/modules/`](.arch/modules/)
@@ -166,7 +166,7 @@ services:
     restart: unless-stopped
 
   mariadb:
-    image: mariadb:latest
+    image: mariadb:12.3
     environment:
       MARIADB_DATABASE: party2
       MARIADB_USER: party2
@@ -177,12 +177,13 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 120s                 # 新しいボリュームの初回初期化を待つ
     volumes:
       - mariadb-data:/var/lib/mysql
       - ./migrations:/docker-entrypoint-initdb.d:ro  # リポジトリの migrations/ をコピー
 
   valkey:
-    image: valkey/valkey:alpine
+    image: valkey/valkey:9-alpine
     command: ["valkey-server", "--save", "60", "1", "--appendonly", "yes"]
     volumes:
       - valkey-data:/data

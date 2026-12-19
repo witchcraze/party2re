@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -442,24 +443,37 @@ func (dungeonQuotaStub) ListDungeons(context.Context, corecharacter.Character) (
 
 func TestOnceQuotaRejectionMappingPreservesRouteCodes(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		body string
-		code string
+		name    string
+		body    string
+		code    string
+		message string
 	}{
-		{"adventure_start", `{"action":"adventure_start","params":{"name":"Q","stage_id":"stage-26","speed":3,"command_id":"c1"}}`, "ADVENTURE_DAILY_LIMIT"},
-		{"dungeon_start", `{"action":"dungeon_start","params":{"name":"Q","stage_id":"native-map-16","speed":3,"command_id":"c1"}}`, "DUNGEON_ONCE_USED"},
-		{"party_create", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED"},
-		{"dungeon_create", `{"action":"dungeon_create","params":{"name":"Q","stage_id":"native-map-16","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED"},
+		{"adventure_start", `{"action":"adventure_start","params":{"name":"Q","stage_id":"stage-26","speed":3,"command_id":"c1"}}`, "ADVENTURE_DAILY_LIMIT", "Daily adventure entry already used."},
+		{"dungeon_start", `{"action":"dungeon_start","params":{"name":"Q","stage_id":"native-map-16","speed":3,"command_id":"c1"}}`, "DUNGEON_ONCE_USED", onceQuotaUsedMessage},
+		{"party_create", `{"action":"party_create","params":{"name":"Q","stage_id":"stage-26","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED", onceQuotaUsedMessage},
+		{"dungeon_create", `{"action":"dungeon_create","params":{"name":"Q","stage_id":"native-map-16","speed":3,"max_members":4}}`, "PARTY_DAILY_ONCE_USED", onceQuotaUsedMessage},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f, store := newGatewayFixture(t), &gatewayNavigationStore{}
-			runs := &runStub{t: t, err: timer.ErrOnceQuotaUsed}
-			lobbies := &partyLobbyStub{err: fmt.Errorf("%w: heroはすでに本日の限定ダンジョン探索を終えています", timer.ErrOnceQuotaUsed)}
-			h, quest := questRouter(t, f, store, lobbies, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}))
-			store.selection = quest
-			status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
-			if status != 422 || !strings.Contains(string(raw["error"]), tc.code) {
-				t.Fatalf("status=%d err=%s want 422 %s", status, raw["error"], tc.code)
+			for _, lobbyErr := range []error{
+				timer.ErrOnceQuotaUsed,
+				fmt.Errorf("%w: internal detail must not leak", timer.ErrOnceQuotaUsed),
+			} {
+				f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+				runs := &runStub{t: t, err: timer.ErrOnceQuotaUsed}
+				lobbies := &partyLobbyStub{err: lobbyErr}
+				h, quest := questRouter(t, f, store, lobbies, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}))
+				store.selection = quest
+				status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", tc.body, nil)
+				var got ErrorDetail
+				if err := json.Unmarshal(raw["error"], &got); err != nil {
+					t.Fatalf("unmarshal error detail %s: %v", raw["error"], err)
+				}
+				if status != 422 || got.Code != tc.code || got.Message != tc.message {
+					t.Fatalf("status=%d detail=%+v want 422 {Code:%q Message:%q}", status, got, tc.code, tc.message)
+				}
+				if strings.Contains(got.Message, timer.ErrOnceQuotaUsed.Error()) {
+					t.Fatalf("response message leaked sentinel text: %q", got.Message)
+				}
 			}
 		})
 	}
@@ -709,6 +723,13 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 		want         string
 	}{
 		{
+			name:         "challenge_unprotected",
+			action:       "challenge_start",
+			params:       `{"name":"SoloTrial","stage_id":"0","speed":3,"command_id":"k5"}`,
+			announcement: runhost.SoloAnnouncement{Name: "SoloTrial", StageName: "試練の塔", Speed: 3},
+			want:         "＠チャレンジ>SoloTrial＠冒険場所>試練の塔＠参加人数>1人＠さくさく",
+		},
+		{
 			name:         "adventure_unprotected",
 			action:       "adventure_start",
 			params:       `{"name":"SoloParty","stage_id":"stage-00","speed":3,"command_id":"k1"}`,
@@ -764,6 +785,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 			)
 			h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 				WithNormalRuns(runs),
+				WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: runs}),
 				WithDungeon(dungeonQuotaStub{runs}),
 				WithParty(&partyLobbyStub{}),
 				WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),

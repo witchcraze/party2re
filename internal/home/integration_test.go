@@ -25,7 +25,11 @@ import (
 )
 
 var homeBaseTables = sync.OnceValues(func() ([]string, error) {
-	source, err := database.OpenFromEnvironment()
+	dbCfg, err := database.ConfigFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	source, err := database.OpenWithConfig(dbCfg)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +136,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 
 	// 2. Character color
 
-	if err := svc.SetCharacterColor(ctx, char1.ID, "#123456"); err != nil {
+	if _, err := svc.SetCharacterColor(ctx, char1.ID, "#123456"); err != nil {
 		t.Fatalf("SetCharacterColor failed: %v", err)
 	}
 
@@ -153,30 +157,29 @@ func TestHomeServiceIntegration(t *testing.T) {
 	}
 
 	// 4. Companion phrases
-	phrase, err := svc.TeachCompanionPhrase(ctx, char1.ID, "いらっしゃい！")
+	phrase, err := svc.TeachCompanionPhrase(ctx, char1.ID, "いらっしゃい！", 1)
 	if err != nil {
 		t.Fatalf("TeachCompanionPhrase failed: %v", err)
 	}
 
-	talk, err := svc.TalkToCompanion(ctx, char1.ID)
+	talk, err := svc.TalkToCompanion(ctx, char1.ID, 1)
 	if err != nil || talk.Phrase != "いらっしゃい！" || talk.PetName != "ポチ" {
 		t.Errorf("expected 'いらっしゃい！' from 'ポチ', got %+v, err=%v", talk, err)
 	}
 
-	err = svc.ForgetCompanionPhrase(ctx, phrase.ID, char1.ID)
-	if err != nil {
+	if _, err = svc.ForgetCompanionPhrase(ctx, phrase.ID, char1.ID); err != nil {
 		t.Fatalf("ForgetCompanionPhrase failed: %v", err)
 	}
 
 	// An evicted phrase is never spoken.
 	svc.SetCompanionPhraseLimit(1)
 	for _, taught := range []string{"ふるい", "あたらしい"} {
-		if _, err := svc.TeachCompanionPhrase(ctx, char1.ID, taught); err != nil {
+		if _, err := svc.TeachCompanionPhrase(ctx, char1.ID, taught, 1); err != nil {
 			t.Fatalf("TeachCompanionPhrase(%s) failed: %v", taught, err)
 		}
 	}
 	for range 20 {
-		talk, err := svc.TalkToCompanion(ctx, char1.ID)
+		talk, err := svc.TalkToCompanion(ctx, char1.ID, 1)
 		if err != nil || talk.Phrase != "あたらしい" {
 			t.Fatalf("expected only the retained phrase, got %+v, err=%v", talk, err)
 		}
@@ -365,7 +368,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resInv, err := svc.UseHomeItem(ctx, char.ID, invSeedID, "inventory")
+	resInv, err := svc.UseHomeItem(ctx, char.ID, invSeedID)
 	if err != nil {
 		t.Fatalf("UseHomeItem inventory failed: %v", err)
 	}
@@ -394,14 +397,14 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	initialDefense := reloadedChar.Stats.Defense
 	dp, err := depotRepo.FindByCharacterID(ctx, char.ID)
 	if err != nil {
-		dp, _ = depot.NewDepot(char.ID)
+		dp, _ = depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	}
 	dp.Items = append(dp.Items, coreitem.Instance{ID: depotSeedID, DefinitionID: "item-019", Quantity: 1})
 	if err := depotRepo.Save(ctx, dp); err != nil {
 		t.Fatal(err)
 	}
 
-	resDepot, err := svc.UseHomeItem(ctx, char.ID, depotSeedID, "depot")
+	resDepot, err := svc.UseHomeItem(ctx, char.ID, depotSeedID)
 	if err != nil {
 		t.Fatalf("UseHomeItem depot failed: %v", err)
 	}
@@ -495,7 +498,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	}
 
 	// Prepare 15 depot seed items (item-019: 守りの種)
-	dp, _ := depot.NewDepot(char.ID)
+	dp, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	for i := 0; i < 15; i++ {
 		dp.Items = append(dp.Items, coreitem.Instance{
 			ID:           fmt.Sprintf("stress-depot-seed-%s-%d", char.ID[:8], i),
@@ -529,7 +532,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 			source = "depot"
 		}
 
-		res, err := svc.UseHomeItem(ctx, char.ID, itemID, source)
+		res, err := svc.UseHomeItem(ctx, char.ID, itemID)
 		if err != nil {
 			if errors.Is(err, home.ErrItemNotFound) {
 				return nil

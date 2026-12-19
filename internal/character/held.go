@@ -41,3 +41,41 @@ func (s Inspector) Held(ctx context.Context, char corecharacter.Character) (Held
 	}
 	return held, nil
 }
+
+// StatusHeader is the owner's status header (lib/system.cgi header_html): the
+// carried hands and the stored attack, defense and agility adjusted by the
+// @weas/@arms table attack, defense and weight of the weapon and armor hands.
+type StatusHeader struct {
+	Held    HeldItems
+	Attack  int
+	Defense int
+	Agility int
+}
+
+// StatusHeader reads the hands once. Variable table entries are rolled per call,
+// as legacy evaluates @weas/@arms per request; the roll is display-only.
+func (s Inspector) StatusHeader(ctx context.Context, char corecharacter.Character) (StatusHeader, error) {
+	held, err := s.Held(ctx, char)
+	if err != nil {
+		return StatusHeader{}, err
+	}
+	return NewStatusHeader(char, held, s.RNG), nil
+}
+
+// NewStatusHeader projects the header from known hands; nil hands are empty.
+func NewStatusHeader(char corecharacter.Character, held HeldItems, rng corecharacter.RandomSource) StatusHeader {
+	h := StatusHeader{Held: held, Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility}
+	if held.Weapon != nil {
+		// The table attack excludes the battle-only _weapon_revision.
+		_, weight, attack := coreitem.CalculateWeaponStatsAndTable(held.Weapon.DefinitionID, char, rng, false)
+		h.Attack += attack
+		h.Agility -= weight
+	}
+	if held.Armor != nil {
+		defense, weight := coreitem.CalculateArmorStats(held.Armor.DefinitionID, char, rng)
+		h.Defense += defense
+		h.Agility -= weight
+	}
+	h.Agility = max(h.Agility, 0)
+	return h
+}

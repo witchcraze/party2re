@@ -10,8 +10,8 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 ### Place log
 
 - **Storage**
-  - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and observed owner ID for all reads and writes, including visitors.
-  - Each place has one Valkey Master list ([keyspace](valkey-keyspace.md)), atomically prepended and trimmed to the configured cap with idle TTL refreshed on every append ([settings](../development/environment-variables.md)). Private rows count toward the cap.
+  - A place is identified by kind and ID. Fixed facilities use their scene destination; owner-scoped scenes use place kind and the observed owner's ID (a store's lasting store ID) for all reads and writes, including visitors.
+  - The [keyspace](valkey-keyspace.md) owns the list's shape, cap and expiry; one atomic append applies both. Private rows count toward the cap.
 - **Accepted departure: durability**
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**
@@ -29,7 +29,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
-  - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient with the legacy message. Wait rules live in [action preconditions](../design/action-preconditions.md).
+  - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient. Wait rules live in [action preconditions](../design/action-preconditions.md).
   - Comment validation removes line breaks and enforces 500 characters after HTML escaping (`$max_comment`, recipient excluded); empty speech is rejected, while a whisper without text logs bare `＠ささやき>name`.
   - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) from Casino, Party, PvP, GvG and pre-round-1 runs write `＠さそう>name text` privately to the lobby's log (casino lobby or quest place) without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
   - Because the log row is the command's only effect, an append failure returns `500 EXECUTION_FAILED`, unlike best-effort command echoes.
@@ -45,20 +45,20 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - Facilities with an NPC offer shared `npc_talk` and `npc_inspect`, resolved from the actor's current scene with qualification rechecked.
 - **Talk** (`lib/system.cgi:240-246`): logs `＠はなす` and a random line from the facility's `@words` (including live-fact lines) as the NPC row and starts the wait. Private `$mes` talk paths (no words, empty home, guild room) write nothing and release the wait. In Home, an observed home's resident without taught phrases leaves only the actor row.
-- **Inspect** (`lib/system.cgi:322-328,413`): returns the facility's `shiraberu_npc` text (or legacy default) privately (`private: true`) without logging or starting a wait. Where legacy `text_set` hints at a hidden command (Heaven god, item shop, Oracle), the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)). **Exception:** the park (town hub) swaps `@words` and calls `&hanasu` (`lib/park.cgi`), logging `＠しらべる>@町娘` + reply and starting the wait.
+- **Inspect** (`lib/system.cgi:322-328,413`): returns the facility's reply or a default reply privately (`private: true`) without logging or starting a wait. Where legacy `text_set` hints at a hidden command (Heaven god, item shop, Oracle), the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)). **Exception:** the park (town hub) swaps `@words` and calls `&hanasu` (`lib/park.cgi`), logging `＠しらべる>@町娘` + reply and starting the wait.
 - Facility-specific NPC acts stay facility commands in the `npc` category.
 
 ### Members
 
 - **Storage**
-  - Kept per place in Valkey Master under the log's place identity ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)), separate from global presence; loss on Valkey failure is accepted.
+  - Lists use the log's place identity, separate from global presence ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)).
   - A character is listed in one place at a time and stays listed at exact `$limit_member_time` expiry because legacy drops a row only when `now - limit > last` (`lib/system.cgi:470-520,960-975`).
 - **Refresh** (decided 2026-11-13 in [#1943](https://github.com/witchcraze/party2re/issues/1943))
   - Every owned Gateway command refreshes the actor in its current place before running, even if rejected (matching legacy `read_member`); refresh failure fails preflight.
   - `presence_refresh` stands in for the legacy page reload; GET never refreshes.
 - **Leave & observation**
-  - Successful `scene_enter`, `scene_back`, place-changing `scene_select` or logout (`DELETE /sessions`) removes the actor; failed removal is logged and expires.
-  - Scenes with a place log expose `scene.members` (facility NPCs or observed home residents first, then characters in arrival order, without character IDs); store failure fails observation.
+  - Successful `scene_enter`, `scene_back`, place-changing `scene_select` and logout remove the actor. Account deletion, inactivity expiry and bans remove visitors after commit. Failed removals are logged and entries expire.
+  - Scenes with a place log expose `scene.members` (facility NPCs, observed home residents or placed Store interiors first, then characters in arrival order, without character IDs); store failure fails observation.
 
 ### Casino rooms
 
@@ -72,7 +72,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 
 A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
 
-- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Comments and whispers check admission first, append the log row, and then renew the room under the [room activity contract](../design/adventure.md#room-activity-contract); a failed append leaves the idle deadline unchanged, a committed append whose renewal or acknowledgement fails finishes with a bounded outcome after one retry so callers need not blindly resubmit, and screenshots never renew.
+- **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Speech checks admission first, appends the log row, and then renews the room under the [room activity contract](../design/adventure.md#room-activity-contract); a failed append leaves the idle deadline unchanged, a committed append whose renewal or acknowledgement fails finishes with a bounded outcome after one retry so callers need not blindly resubmit.
 - **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file, merging any recovered pre-start GvG kicks that finished without a waiting-room echo in waiting-room order before the first `かいし`. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms
@@ -87,7 +87,7 @@ A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A
 - **Narration**
   - Facts record what the operation actually did, in execution order, during the transaction; never derived from post-commit state or turn logs. Shared battle effects record them where they run; admission and a rejected or restored operation record none.
   - The actor row's operation line is followed by its narration; the responding NPC's row carries its operation line and narration (`_npc_action.cgi:89–155`).
-  - HTTP renders the legacy look from snapshotted names (rule 00 §1 for text; [display labels and catalog names](content-data.md#display-names) under rule 00 §3).
+  - HTTP preserves the legacy layout and uses snapshotted [display names](content-data.md#display-names).
 
 ## Alternatives rejected
 

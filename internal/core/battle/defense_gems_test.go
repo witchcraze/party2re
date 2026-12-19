@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestDefenseGemAdmissionAndOrderedTargets(t *testing.T) {
@@ -125,7 +125,7 @@ func TestDefenseGemFiniteAdmissionExecutionAgreement(t *testing.T) {
 		}
 		for seed := uint64(1); seed <= 3; seed++ {
 			state := reloadLifetime(t, s)
-			if _, err := state.ApplyDefenseGems(ids, c, "ally", random.NewDeterministic(seed)); err != nil {
+			if _, err := state.ApplyDefenseGems(ids, c, "ally", randomtest.NewDeterministic(seed)); err != nil {
 				t.Fatal(i, ids, seed, err)
 			}
 		}

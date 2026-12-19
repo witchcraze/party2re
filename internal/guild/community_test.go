@@ -57,10 +57,10 @@ func TestLookupWallpaperPrice(t *testing.T) {
 		wantErr   error
 	}{
 		{"farm", "farm.gif", 1000, nil},
-		{"farm.gif", "farm.gif", 1000, nil},
+		{"farm.gif", "", 0, guild.ErrInvalidWallpaper},
 		{"none", "none.gif", 0, nil},
 		{"stage0", "stage0.gif", 6000, nil},
-		{"stage20.gif", "stage20.gif", 50000, nil},
+		{" farm ", "", 0, guild.ErrInvalidWallpaper},
 		{"", "", 0, guild.ErrInvalidWallpaper},
 		{"unknown_stage", "", 0, guild.ErrInvalidWallpaper},
 	}

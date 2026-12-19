@@ -6,6 +6,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"os"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -489,23 +490,60 @@ func TestValkeyTimer_RenewLockNoExpiry_Mock(t *testing.T) {
 	var lastCmd []string
 	allowed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		lastCmd = cmd.Commands()
-		return valkeytest.MakeIntResult(1)
+		return valkeytest.MakeOKResult()
 	}))
 
 	ok, err := timer.NewService(allowed).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
 	if err != nil || !ok {
 		t.Fatalf("RenewLock with 0 duration err = %v, ok = %v", err, ok)
 	}
-	if len(lastCmd) < 6 || (lastCmd[0] != "EVALSHA" && lastCmd[0] != "EVAL") || lastCmd[3] != key || lastCmd[4] != "tok-1" || lastCmd[5] != "0" {
-		t.Fatalf("unexpected script command: %v", lastCmd)
+	wantPersist := []string{"SET", key, "tok-1", "IFEQ", "tok-1"}
+	if !slices.Equal(lastCmd, wantPersist) {
+		t.Fatalf("RenewLock 0 duration cmd = %v, want %v", lastCmd, wantPersist)
+	}
+
+	ok, err = timer.NewService(allowed).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 30*time.Second)
+	if err != nil || !ok {
+		t.Fatalf("RenewLock with 30s duration err = %v, ok = %v", err, ok)
+	}
+	wantEx := []string{"SET", key, "tok-1", "IFEQ", "tok-1", "EX", "30"}
+	if !slices.Equal(lastCmd, wantEx) {
+		t.Fatalf("RenewLock 30s duration cmd = %v, want %v", lastCmd, wantEx)
+	}
+
+	denied := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
+		return valkeytest.MakeNilResult()
+	}))
+	ok, err = timer.NewService(denied).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
+	if err != nil || ok {
+		t.Fatalf("RenewLock denied err = %v, ok = %v", err, ok)
+	}
+}
+
+func TestValkeyTimer_ReleaseLockWithToken_Mock(t *testing.T) {
+	ctx := context.Background()
+	key := timer.PrefixTimer + timer.CategoryWaking + ":c1"
+
+	var lastCmd []string
+	allowed := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		lastCmd = cmd.Commands()
+		return valkeytest.MakeIntResult(1)
+	}))
+	ok, err := timer.NewService(allowed).ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1")
+	if err != nil || !ok {
+		t.Fatalf("ReleaseLockWithToken allowed = %v, %v; want true, nil", ok, err)
+	}
+	want := []string{"DELIFEQ", key, "tok-1"}
+	if !slices.Equal(lastCmd, want) {
+		t.Fatalf("ReleaseLockWithToken cmd = %v, want %v", lastCmd, want)
 	}
 
 	denied := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeIntResult(0)
 	}))
-	ok, err = timer.NewService(denied).RenewLock(ctx, timer.CategoryWaking, "c1", "tok-1", 0)
+	ok, err = timer.NewService(denied).ReleaseLockWithToken(ctx, timer.CategoryWaking, "c1", "tok-1")
 	if err != nil || ok {
-		t.Fatalf("RenewLock denied err = %v, ok = %v", err, ok)
+		t.Fatalf("ReleaseLockWithToken denied = %v, %v; want false, nil", ok, err)
 	}
 }
 

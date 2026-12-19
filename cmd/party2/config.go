@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/database"
@@ -18,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -142,15 +144,22 @@ func ConfigFromEnv() (Config, error) {
 
 // parsePublicBaseURL returns the URL without a trailing slash; empty disables share pages.
 func parsePublicBaseURL(raw string) (string, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
 		return "", nil
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsAny(raw, "?#") {
-		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL without credentials, query or fragment")
+	port := 443
+	if err == nil && u.Port() != "" {
+		port, err = strconv.Atoi(u.Port())
 	}
-	return raw, nil
+	// The preview URL must remain a single CSP host-source.
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		strings.HasSuffix(u.Host, ":") || port < 1 || port > 65535 ||
+		strings.ContainsFunc(u.Host, func(r rune) bool { return r == '*' || r == '%' || r > unicode.MaxASCII }) ||
+		strings.ContainsAny(raw, "?#'"+validation.CSPDelimiters) || validation.ContainsWhitespace(raw) {
+		return "", errors.New("PARTY2_PUBLIC_BASE_URL must be an absolute https URL with an ASCII non-wildcard host, no IPv6 zone and a port of 1-65535 if any, and without credentials, query, fragment, whitespace, single quotes, semicolons or commas")
+	}
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 // parseInactivityRetention never falls back to a default period: deletion is permanent.

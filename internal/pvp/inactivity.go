@@ -253,6 +253,21 @@ func (s *Service) GetPendingSleepPenalty(ctx context.Context, characterID string
 // sweepBatchLimit bounds the rooms one scheduled sweep tick cleans up.
 const sweepBatchLimit = 50
 
+func (s *Service) getSweepAfter() OverdueCursor {
+	if p := s.sweepAfter.Load(); p != nil {
+		return *p
+	}
+	return OverdueCursor{}
+}
+
+func (s *Service) setSweepAfter(c OverdueCursor) {
+	if c.RoomID == "" {
+		s.sweepAfter.Store(nil)
+		return
+	}
+	s.sweepAfter.Store(&c)
+}
+
 // SweepInactiveRooms times out overdue rooms that no member touches, standing in for
 // legacy's cleanup on every quest-list view (quest.cgi:80-91) because GET stays read-only.
 // Each room is re-checked under a non-blocking room lock so a busy room does not starve
@@ -260,20 +275,48 @@ const sweepBatchLimit = 50
 // publisher delayed past its room lock can leave an entry that no SQL claim leads back to.
 func (s *Service) SweepInactiveRooms(ctx context.Context) error {
 	cutoff := s.now().Add(-InactivityTimeout)
-	roomIDs, err := s.transitions.ListOverdueRooms(ctx, cutoff, sweepBatchLimit)
+	after := s.getSweepAfter()
+	candidates, err := s.transitions.ListOverdueRooms(ctx, cutoff, after, sweepBatchLimit)
+	if err == nil && len(candidates) == 0 && after.RoomID != "" {
+		s.setSweepAfter(OverdueCursor{})
+		candidates, err = s.transitions.ListOverdueRooms(ctx, cutoff, OverdueCursor{}, sweepBatchLimit)
+	}
 	if err != nil {
 		return err
 	}
 	sweepCtx := withTryRoomLock(ctx)
 	var errs []error
-	for _, roomID := range roomIDs {
+	completed := true
+	var lastCursor OverdueCursor
+	for _, c := range candidates {
 		if err := ctx.Err(); err != nil {
 			errs = append(errs, err)
+			completed = false
 			break
 		}
-		if _, err := s.recoverRoom(sweepCtx, roomID, ""); err != nil && !errors.Is(err, ErrAcquireRoomLockTimeout) {
-			errs = append(errs, fmt.Errorf("pvp room %s: %w", roomID, err))
+		_, err := s.recoverRoom(sweepCtx, c.RoomID, "")
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if errors.Is(err, context.DeadlineExceeded) {
+				lastCursor = c
+			}
+			errs = append(errs, fmt.Errorf("pvp room %s: %w", c.RoomID, err))
+			completed = false
+			break
+		}
+		lastCursor = c
+		if err != nil && !errors.Is(err, ErrAcquireRoomLockTimeout) {
+			errs = append(errs, fmt.Errorf("pvp room %s: %w", c.RoomID, err))
 		}
 	}
-	return errors.Join(append(errs, s.repo.PruneIndex(ctx, cutoff))...)
+	if completed && len(candidates) < sweepBatchLimit {
+		s.setSweepAfter(OverdueCursor{})
+	} else if lastCursor.RoomID != "" {
+		s.setSweepAfter(lastCursor)
+	}
+	if ctx.Err() == nil {
+		if err := s.repo.PruneIndex(ctx, cutoff); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }

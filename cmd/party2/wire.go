@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/player"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -65,6 +66,7 @@ func wireApp(
 	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, referrals.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
 		return nil, err
 	}
+	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
 		return nil, err
@@ -219,7 +221,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog}
+	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: productionRandomSource{}}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
@@ -260,11 +262,12 @@ func newHTTPHandler(
 		host.(interface{ SetActionWait(runhost.ActionWait) }).SetActionWait(pc)
 	}
 	if soc.schedRepo != nil {
-		opts = append(opts, http.WithPlayerContext(pc), http.WithHeldItems(inspector))
+		opts = append(opts, http.WithPlayerContext(pc), http.WithStatusHeader(inspector))
 	}
 	opts = append(opts,
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
+		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),
 		http.WithHelper(misc.helper),
 		http.WithRescue(misc.rescue),
 		http.WithExile(soc.exile),

@@ -1,26 +1,32 @@
 package skill
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func npcStatusFixture() (corebattle.LifetimeState, *corebattle.NPCStatusContext, BattleDefinitions) {
-	s, base, _ := npcOrderedFixture()
-	s.Actors[0].NPC, s.Actors[0].MaxHP = true, 999
+func registerNPCStatusForTest(d *BattleDefinitions) {
+	for _, job := range []int{88, 90, 91, 92, 93, 94} {
+		registerNPCJobForTest(d, job, corebattle.NPCStatusDefinition)
+	}
+}
+
+func npcStatusFixture() (corebattle.LifetimeState, *corebattle.DamageContext, BattleDefinitions) {
+	s, c, _ := npcOrderedFixture()
+	s.Actors[0].MaxHP = 999
 	s.Actors[1].HP, s.Actors[1].MaxHP = 800, 999
-	c := &corebattle.NPCStatusContext{DamageContext: base.DamageContext, Death: &corebattle.DefeatContext{}}
-	c.ActorNPC = true
+	c.Defeat = &corebattle.DefeatContext{}
 	var d BattleDefinitions
-	d.RegisterNPCStatus(c)
+	registerNPCStatusForTest(&d)
 	return s, c, d
 }
 
-func executeNPCStatus(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCStatusContext, d BattleDefinitions, job, pos int, args []string, draws ...float64) {
+func executeNPCStatus(t *testing.T, s *corebattle.LifetimeState, c *corebattle.DamageContext, d BattleDefinitions, job, pos int, args []string, draws ...float64) {
 	t.Helper()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
 	ops, err := d.InvocationAction(s, &f, []string{fmt.Sprintf("npc-job-%d-position-%d", job, pos)}, noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
@@ -62,36 +68,34 @@ func TestNPCStatusAllPositions(t *testing.T) {
 		{94, 0, 10, 1, 0, "", []float64{0}},
 		{94, 1, 20, 0, 800, "", []float64{0}},
 	} {
-		for _, npc := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%d/%d/npc-%t", row.job, row.pos, npc), func(t *testing.T) {
-				s, c, d := npcStatusFixture()
-				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				neutral := func(*corebattle.LifetimeState, corebattle.TargetContext, string) error { return nil }
-				c.Death.Rewards = &corebattle.DefeatRewards{Validate: neutral, Apply: neutral}
-				entry := d.Invocations.JobTables[row.job].Variants[0][row.pos]
-				if entry.ID != fmt.Sprintf("npc-job-%d-position-%d", row.job, row.pos) || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended {
-					t.Fatal(entry)
-				}
-				c.Defeat = nativeDefeatContext(c.TargetContext)
-				executeNPCStatus(t, &s, c, d, row.job, row.pos, []string{"enemy", "tail"}, row.draws...)
-				if s.Actors[1].HP != row.hp || s.Actors[1].Status != row.status || s.Actors[0].CMP != 90 {
-					t.Fatal(s.Actors, c)
-				}
-				if row.job == 94 && row.pos == 0 {
-					if s.Actors[0].HP != 0 || s.Actors[0].MP != 1 {
-						t.Fatal(s.Actors[0])
-					}
-				} else if s.Actors[0].MP != 80 {
+		t.Run(fmt.Sprintf("%d/%d", row.job, row.pos), func(t *testing.T) {
+			s, c, d := npcStatusFixture()
+			entry := d.Invocations.JobTables[row.job].Variants[0][row.pos]
+			if entry.ID != fmt.Sprintf("npc-job-%d-position-%d", row.job, row.pos) || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended {
+				t.Fatal(entry)
+			}
+			c.Defeat = nativeDefeatContext(c.TargetContext)
+			executeNPCStatus(t, &s, c, d, row.job, row.pos, []string{"enemy", "tail"}, row.draws...)
+			if s.Actors[1].HP != row.hp || s.Actors[1].Status != row.status || s.Actors[0].CMP != 90 {
+				t.Fatal(s.Actors, c)
+			}
+			if row.job == 94 && row.pos == 0 {
+				if s.Actors[0].HP != 0 || s.Actors[0].MP != 1 {
 					t.Fatal(s.Actors[0])
 				}
-				if row.job == 94 && row.pos == 1 && s.Actors[0].Status != corebattle.StatusSleep {
-					t.Fatal(s.Actors[0])
-				}
-				consumed := row.job == 88 && (row.pos == 1 || row.pos == 2) || row.job == 90 && row.pos < 2 || row.job == 91 && row.pos < 2 || row.job == 92 && row.pos < 2 || row.job == 93 && (row.pos == 0 || row.pos == 3)
-				if consumed && (len(c.Arguments) != 1 || c.Arguments[0] != "tail") || !consumed && len(c.Arguments) != 2 {
-					t.Fatal(c.Arguments)
-				}
-			})
-		}
+			} else if s.Actors[0].MP != 80 {
+				t.Fatal(s.Actors[0])
+			}
+			if row.job == 94 && row.pos == 1 && s.Actors[0].Status != corebattle.StatusSleep {
+				t.Fatal(s.Actors[0])
+			}
+			// Non-NPC actors are rejected by npcBody.
+			s, c, d = npcStatusFixture()
+			s.Actors[0].NPC, c.ActorNPC = false, false
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}, Damage: c, Defeat: c.Defeat}
+			if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(err)
+			}
+		})
 	}
 }

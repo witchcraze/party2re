@@ -140,7 +140,7 @@ func newMockDepotRepo() *mockDepotRepo {
 func (m *mockDepotRepo) FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error) {
 	d, ok := m.depots[characterID]
 	if !ok {
-		d, _ = depot.NewDepot(characterID)
+		d, _ = depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 		d.Capacity = 20
 		m.depots[characterID] = d
 	}
@@ -322,7 +322,7 @@ func TestFleaMarketService_CreateListing(t *testing.T) {
 		Name:  "SellerHero",
 		Money: 500,
 	}
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	inst, _ := coreitem.NewInstance("wea-sword", 2)
 	_ = sellerDepot.AddItem(inst)
@@ -403,7 +403,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 		Name:  "SellerHero",
 		Money: 500,
 	}
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	listedInst, _ := coreitem.NewInstance("item-herb", 2)
 	_ = sellerDepot.AddItem(listedInst)
@@ -525,7 +525,7 @@ func TestFleaMarketService_OverFleaCapacity(t *testing.T) {
 		Name:     "OverFlea3Seller",
 		OverFlea: 3,
 	}
-	depot3, _ := depot.NewDepot(seller3ID)
+	depot3, _ := depot.NewDepotWithCapacity(seller3ID, 0, 0, 0)
 	depot3.Capacity = 20
 	inst3, _ := coreitem.NewInstance("item-herb", 10)
 	_ = depot3.AddItem(inst3)
@@ -550,7 +550,7 @@ func TestFleaMarketService_OverFleaCapacity(t *testing.T) {
 		Name:     "OverFlea5Seller",
 		OverFlea: 5,
 	}
-	depot5, _ := depot.NewDepot(seller5ID)
+	depot5, _ := depot.NewDepotWithCapacity(seller5ID, 0, 0, 0)
 	depot5.Capacity = 20
 	inst5, _ := coreitem.NewInstance("item-herb", 15)
 	_ = depot5.AddItem(inst5)
@@ -602,7 +602,7 @@ func TestFleaMarketService_ServerCeiling(t *testing.T) {
 	// Try to create 121st listing
 	newSellerID := "char-seller-new"
 	charRepo.characters[newSellerID] = corecharacter.Character{ID: newSellerID, Name: "NewSeller"}
-	dep, _ := depot.NewDepot(newSellerID)
+	dep, _ := depot.NewDepotWithCapacity(newSellerID, 0, 0, 0)
 	dep.Capacity = 20
 	inst, _ := coreitem.NewInstance("item-herb", 5)
 	_ = dep.AddItem(inst)
@@ -627,7 +627,7 @@ func TestFleaMarketService_ListingNumbersReuseTheLowestFree(t *testing.T) {
 	}
 	sellerID := "char-numbers"
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "Numbers"}
-	dep, _ := depot.NewDepot(sellerID)
+	dep, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	dep.Capacity = 20
 	inst, _ := coreitem.NewInstance("item-herb", 10)
 	_ = dep.AddItem(inst)

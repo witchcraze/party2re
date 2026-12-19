@@ -184,19 +184,17 @@ func TestNPCStatusReductionGuardsAndUnconditionalPoison(t *testing.T) {
 func TestNPCStatusNoEffectHelpersAndRest(t *testing.T) {
 	s, c, d := npcStatusFixture()
 	c.Item195Activated = true
-	c.Arguments = []string{"self", "tail"}
 	// The ally helper can activate confusion despite the body's absent writes.
 	executeNPCStatus(t, &s, c, d, 88, 2, []string{"self", "tail"}, 0, 0)
-	if s.Actors[0].Status != corebattle.StatusConfusion || len(c.Arguments) != 1 || c.Arguments[0] != "tail" {
+	if s.Actors[0].Status != corebattle.StatusConfusion {
 		t.Fatal(s.Actors, c)
 	}
 	s, c, d = npcStatusFixture()
 	c.Item195Activated = true
 	c.Defeat = nil
-	c.Death = nil
 	s.Actors[0].Gear = nil
 	executeNPCStatus(t, &s, c, d, 88, 3, []string{"self", "tail"})
-	if len(c.Arguments) != 2 || s.Actors[0].Status != "" {
+	if s.Actors[0].Status != "" {
 		t.Fatal(c, s.Actors)
 	}
 	for _, key := range []string{"normal", "magic-seal", "fallen", "no-effect"} {

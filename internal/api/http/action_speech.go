@@ -26,12 +26,12 @@ var questLobbyPlace = placelog.Place{Kind: placelog.KindFacility, ID: "quest"}
 // letters; the whisper recipient is taken separately.
 const maxSpeechLength = 500
 
-// CharacterNameLookup resolves a whisper recipient by exact name.
+// CharacterNameLookup resolves an addressed character by exact name.
 type CharacterNameLookup interface {
 	FindByName(ctx context.Context, name string) (corecharacter.Character, error)
 }
 
-// WithCharacterNames configures the recipient lookup used by place_whisper.
+// WithCharacterNames configures the recipient lookup of every command that names a character.
 func WithCharacterNames(lookup CharacterNameLookup) Option {
 	return func(h *Handler) { h.characterNames = lookup }
 }
@@ -44,7 +44,23 @@ type SpeechResult struct {
 
 type recipientNotFoundError struct{ name string }
 
-func (e recipientNotFoundError) Error() string { return "whisper recipient not found: " + e.name }
+func (e recipientNotFoundError) Error() string { return "recipient not found: " + e.name }
+
+// recipientByName finds the character a gift or letter names, as legacy ＠あいて> does.
+func (h *Handler) recipientByName(ctx context.Context, name string) (corecharacter.Character, error) {
+	if h.characterNames == nil {
+		return corecharacter.Character{}, errSceneNotConfigured
+	}
+	valid, err := validation.ValidateCharacterName(name)
+	if err != nil {
+		return corecharacter.Character{}, recipientNotFoundError{name: name}
+	}
+	recipient, err := h.characterNames.FindByName(ctx, valid)
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		return corecharacter.Character{}, recipientNotFoundError{name: valid}
+	}
+	return recipient, err
+}
 
 func speechRejection(err error) (int, ErrorDetail) {
 	var missing recipientNotFoundError

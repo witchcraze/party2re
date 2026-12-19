@@ -9,7 +9,7 @@ import (
 
 func TestCatalogNavigationContracts(t *testing.T) {
 	spec := loadOpenAPISpec(t)
-	for _, id := range []string{"scene_enter", "scene_select", "scene_page", "scene_back"} {
+	for _, id := range []string{"scene_enter", "scene_home", "scene_select", "scene_page", "scene_back"} {
 		act, ok := playercontext.GetAction(id)
 		if !ok || act.OperationID != "executeCharacterAction" {
 			t.Fatalf("missing Gateway navigation: %+v", act)
@@ -22,8 +22,12 @@ func TestCatalogNavigationContracts(t *testing.T) {
 			t.Fatalf("required inputs for %s: %v", id, params.Required)
 		}
 		switch id {
+		case "scene_home":
+			if params.Properties["owner_name"].Type != "string" {
+				t.Fatal("scene_home owner_name drift")
+			}
 		case "scene_select":
-			if !slices.Equal(params.Properties["target_kind"].Enum, []any{"item", "home", "room", "store", "party"}) || params.Properties["target_id"].Pattern != `^[a-zA-Z0-9_-]{1,128}$` {
+			if !slices.Equal(params.Properties["target_kind"].Enum, []any{"item", "room", "store", "party", "guild"}) || params.Properties["target_id"].Pattern != `^[a-zA-Z0-9_-]{1,128}$` {
 				t.Fatal("subject registry/bound drift")
 			}
 		case "scene_page":

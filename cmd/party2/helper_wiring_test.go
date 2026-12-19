@@ -332,7 +332,7 @@ func TestHelperFarmAdapter_ConsumesInBoxEntryOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var farmIDs []string
-	for _, m := range summary.Monsters {
+	for _, m := range summary.BoxMonsters {
 		farmIDs = append(farmIDs, m.ID)
 	}
 	if want := []string{b2.ID, older.ID, b1.ID}; !slices.Equal(farmIDs, want) {
@@ -370,7 +370,7 @@ func TestHelperFarmAdapter_ConsumesInBoxEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(afterSummary.Monsters) != 1 || afterSummary.Monsters[0].ID != b1.ID {
-		t.Fatalf("remaining monsters after Helper Quest = %+v, want only %s", afterSummary.Monsters, b1.ID)
+	if len(afterSummary.BoxMonsters) != 1 || afterSummary.BoxMonsters[0].ID != b1.ID {
+		t.Fatalf("remaining monsters after Helper Quest = %+v, want only %s", afterSummary.BoxMonsters, b1.ID)
 	}
 }

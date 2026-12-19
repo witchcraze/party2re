@@ -70,7 +70,7 @@ func TestRefreshHandler_HandleAll(t *testing.T) {
 	if sched.writes != 1 || len(sched.actions) != 1 {
 		t.Fatalf("expected 1 scheduled next daily refresh, got writes=%d len=%d", sched.writes, len(sched.actions))
 	}
-	if !sched.actions[0].ExecuteAt.Equal(timer.NextMidnightJST(now).UTC()) || sched.actions[0].ActorID != "ranking:daily" {
+	if !sched.actions[0].ExecuteAt.Equal(timer.NextMidnightJST(now).UTC()) || sched.actions[0].ActorID != "ranking:daily" || sched.actions[0].Params["ranking_type"] != "all" {
 		t.Fatalf("unexpected scheduled action: %+v", sched.actions[0])
 	}
 }
@@ -291,7 +291,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 
 	next := timer.NextMidnightJST(now).UTC()
 	uncertain := core_scheduling.ScheduledAction{
-		ID:         ranking.DailyRefreshActionID(next),
+		ID:         ranking.DailyRefreshActionID(next) + ":proc",
 		ActionType: ranking.RankingActionTypeRefresh,
 		ActorID:    "ranking:daily",
 		ExecuteAt:  next,
@@ -300,14 +300,38 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 	sched := &weeklyScheduler{actions: []core_scheduling.ScheduledAction{uncertain}}
 	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
 
-	if err := handler.Reconcile(ctx); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := handler.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if len(sched.actions) != 2 || !reflect.DeepEqual(sched.actions[0], uncertain) || sched.actions[1].ID == uncertain.ID {
-		t.Fatalf("reconcile modified uncertain Processing reservation: %+v", sched.actions)
+	if sched.writes != 0 || len(sched.actions) != 1 || !reflect.DeepEqual(sched.actions[0], uncertain) {
+		t.Fatalf("reconcile modified or duplicated uncertain Processing reservation: writes=%d actions=%+v", sched.writes, sched.actions)
 	}
 	if len(sched.requeued) != 0 {
 		t.Fatalf("expected 0 RequeuePending calls for Processing action, got %+v", sched.requeued)
+	}
+
+	// Processing suppresses RequeuePending/enqueue regardless of Pending order at the same boundary.
+	pendingSameBoundary := core_scheduling.ScheduledAction{
+		ID:         ranking.DailyRefreshActionID(next) + ":pend",
+		ActionType: ranking.RankingActionTypeRefresh,
+		ActorID:    "ranking:daily",
+		ExecuteAt:  next,
+		State:      core_scheduling.StatePending,
+	}
+	for _, actions := range [][]core_scheduling.ScheduledAction{
+		{pendingSameBoundary, uncertain},
+		{uncertain, pendingSameBoundary},
+	} {
+		mixedSched := &weeklyScheduler{actions: actions}
+		mixedHandler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(mixedSched))
+		if err := mixedHandler.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if mixedSched.writes != 0 || len(mixedSched.requeued) != 0 || len(mixedSched.actions) != 2 {
+			t.Fatalf("reconcile modified or duplicated mixed Processing/Pending actions: writes=%d requeued=%+v actions=%+v", mixedSched.writes, mixedSched.requeued, mixedSched.actions)
+		}
 	}
 
 	// Steady-state RequeuePending failure propagates without hitting SQL snapshot reads.

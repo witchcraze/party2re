@@ -201,9 +201,9 @@ func TestNormalRunTreasureCombatInspectionClaimAndReload(t *testing.T) {
 				unopenedID, unopenedName, openedID = r.Boxes[0].ID, r.Boxes[0].Name, r.Boxes[1].ID
 			})
 
-			// Valuation by legacy box name runs as an explicit operation and opens nothing.
-			value := exCommand(t, f, runID, id.New(), "")
-			value.Input = "＠トレハンのかん>" + unopenedName
+			// Valuation by box ID runs as an explicit operation and opens nothing.
+			value := exCommand(t, f, runID, id.New(), "job-78-entry-1")
+			value.TargetID = unopenedID
 			if _, err := f.svc.Command(context.Background(), value); err != nil {
 				t.Fatal("valuation", err)
 			}

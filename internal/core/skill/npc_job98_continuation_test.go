@@ -10,10 +10,9 @@ import (
 
 func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	s, c, d := npc98Fixture()
-	s.Actors[0].NPC, c.ActorNPC = true, true
 	s.Actors[0].WeaponSeal = 6
 	c.Command, c.Custom = "frozen-ordinary-job98", true
-	c.EquipmentReset.Seals = &corebattle.WeaponSealTable{DragonAttack: 17, PhoenixWeight: -31}
+	c.Defeat.Seals = &corebattle.WeaponSealTable{DragonAttack: 17, PhoenixWeight: -31}
 	s.Actors[0].Defense, s.Actors[1].Tension, s.Actors[2].Tension = 200, 5, 1.7
 	s.Actors[1].Status, s.Actors[1].Temporary = corebattle.StatusMagicSeal, corebattle.TemporaryOneHitDefense
 	s.Actors[2].Temporary = corebattle.TemporaryRage
@@ -28,7 +27,7 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 		CallbackCompleted bool
 		DamageCalls       int
 	}
-	frozen := checkpoint{State: s, Target: c.TargetContext, Seals: *c.EquipmentReset.Seals, Entries: d.Invocations.JobTables[98].Variants[0], NextPosition: 1, Arguments: []string{"ignored", "tail"}, CallbackCompleted: true}
+	frozen := checkpoint{State: s, Target: c.TargetContext, Seals: *c.Defeat.Seals, Entries: d.Invocations.JobTables[98].Variants[0], NextPosition: 1, Arguments: []string{"ignored", "tail"}, CallbackCompleted: true}
 	data, err := json.Marshal(frozen)
 	if err != nil {
 		t.Fatal(err)
@@ -40,15 +39,17 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	if !loaded.CallbackCompleted || loaded.State.Actors[0].Tension != 3 || loaded.State.Actors[0].Temporary != corebattle.TemporaryDouble || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(98)) {
 		t.Fatal(loaded)
 	}
-	resumed := &corebattle.NPCJob98Context{DamageContext: corebattle.DamageContext{
+	resumedDefeat := rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("reset must not defeat"); return nil })
+	resumedDefeat.Seals = &loaded.Seals
+	resumed := &corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true},
-		Defeat:        rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("reset must not defeat"); return nil }),
-	}, EquipmentReset: &corebattle.EquipmentResetContext{Seals: &loaded.Seals}}
+		Defeat:        resumedDefeat,
+	}
 	var rebuilt BattleDefinitions
-	rebuilt.RegisterNPCJob98(resumed)
+	registerNPCJobForTest(&rebuilt, 98, corebattle.NPCJob98Definition)
 	for _, run := range []struct {
 		s *corebattle.LifetimeState
-		c *corebattle.NPCJob98Context
+		c *corebattle.DamageContext
 		d BattleDefinitions
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC98(t, run.s, run.c, run.d, loaded.NextPosition, loaded.Arguments)
@@ -58,7 +59,7 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	}
 	for _, run := range []struct {
 		s *corebattle.LifetimeState
-		c *corebattle.NPCJob98Context
+		c *corebattle.DamageContext
 		d BattleDefinitions
 	}{{&s, c, d}, {&loaded.State, resumed, rebuilt}} {
 		executeNPC98(t, run.s, run.c, run.d, 7, nil, 0)

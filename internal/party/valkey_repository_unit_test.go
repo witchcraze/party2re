@@ -168,8 +168,9 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 	ctx := context.Background()
 
 	p1 := sampleTestParty("p1", "c1", "Party 1")
+	p1.Kind = party.KindChallenge
 	p2 := sampleTestParty("p2", "c2", "Party 2")
-	p2.Status = party.StatusInProgress // Different status
+	p2.Status = "in_progress" // Different status
 
 	data1, _ := json.Marshal(party.LobbyState{Party: p1, Members: sampleTestMembers("p1", "c1")})
 	data2, _ := json.Marshal(party.LobbyState{Party: p2, Members: sampleTestMembers("p2", "c2")})
@@ -202,7 +203,7 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 	if total != 1 || len(summaries) != 1 {
 		t.Fatalf("expected 1 recruiting party, got total=%d len=%d", total, len(summaries))
 	}
-	if summaries[0].ID != "p1" || summaries[0].LeaderName != "LeaderHero" {
+	if summaries[0].ID != "p1" || summaries[0].LeaderName != "LeaderHero" || summaries[0].Kind != party.KindChallenge {
 		t.Errorf("unexpected summary: %+v", summaries[0])
 	}
 
@@ -223,40 +224,6 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 	repoErr := party.NewValkeyRepository(clientErr)
 	if _, _, err := repoErr.ListParties(ctx, "", 10, 0); !errors.Is(err, errZrev) {
 		t.Fatalf("expected errZrev, got %v", err)
-	}
-}
-
-func TestValkeyRepository_UpdateParty(t *testing.T) {
-	ctx := context.Background()
-	p := sampleTestParty("party-upd-1", "char-lead-1", "更新パーティ")
-
-	// 1. Success case
-	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeOKResult()
-	}))
-	repo := party.NewValkeyRepository(client)
-
-	if err := repo.UpdateParty(ctx, p); err != nil {
-		t.Fatalf("UpdateParty failed: %v", err)
-	}
-
-	// 2. Error mapping: ERR_PARTY_NOT_FOUND
-	clientNotFound := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(errors.New("ERR_PARTY_NOT_FOUND"))
-	}))
-	repoNotFound := party.NewValkeyRepository(clientNotFound)
-	if err := repoNotFound.UpdateParty(ctx, p); !errors.Is(err, party.ErrNotFound) {
-		t.Fatalf("expected ErrNotFound, got %v", err)
-	}
-
-	// 3. Generic error
-	genericErr := errors.New("lua update error")
-	clientGeneric := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-		return valkeytest.MakeErrorResult(genericErr)
-	}))
-	repoGeneric := party.NewValkeyRepository(clientGeneric)
-	if err := repoGeneric.UpdateParty(ctx, p); !errors.Is(err, genericErr) {
-		t.Fatalf("expected genericErr, got %v", err)
 	}
 }
 
@@ -608,7 +575,6 @@ func TestValkeyRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 	members := sampleTestMembers(p.ID, p.LeaderCharacterID)
 
 	var storedPayload string
-	var updatePartyArg string
 
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		c := cmd.Commands()
@@ -626,13 +592,8 @@ func TestValkeyRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 		case "EXISTS":
 			return valkeytest.MakeIntResult(1)
 		case "EVAL", "EVALSHA":
-			if len(c) == 13 && c[3] == party.DefaultLobbyKeyPrefix+p.ID && c[4] == party.DefaultLobbiesIndexKey {
-				switch c[5] {
-				case "save":
-					storedPayload = c[12]
-				case "update":
-					updatePartyArg = c[12]
-				}
+			if len(c) == 13 && c[3] == party.DefaultLobbyKeyPrefix+p.ID && c[4] == party.DefaultLobbiesIndexKey && c[5] == "save" {
+				storedPayload = c[12]
 			}
 			return valkeytest.MakeOKResult()
 		default:
@@ -677,13 +638,6 @@ func TestValkeyRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 	}
 	if activeParty.PasswordHash != wantHash {
 		t.Fatalf("GetActivePartyByCharacter PasswordHash = %q, want %q", activeParty.PasswordHash, wantHash)
-	}
-
-	if err := repo.UpdateParty(ctx, gotParty); err != nil {
-		t.Fatalf("UpdateParty failed: %v", err)
-	}
-	if !strings.Contains(updatePartyArg, `"password_hash":"`+wantHash+`"`) {
-		t.Fatalf("expected UpdateParty Lua payload to contain password_hash, got: %s", updatePartyArg)
 	}
 
 	publicDetailJSON, err := json.Marshal(party.PartyDetail{Party: gotParty, Members: members})

@@ -497,45 +497,6 @@ func TestValidateCharacterRename(t *testing.T) {
 	}
 }
 
-func TestValidateStarterJob(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		wantJob string
-		wantErr error
-	}{
-		{name: "numeric 1", input: "1", wantJob: "job-01", wantErr: nil},
-		{name: "numeric 12", input: "12", wantJob: "job-12", wantErr: nil},
-		{name: "canonical job-01", input: "job-01", wantJob: "job-01", wantErr: nil},
-		{name: "canonical job-12", input: "job-12", wantJob: "job-12", wantErr: nil},
-		{name: "numeric 0 disallowed", input: "0", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "numeric 13 disallowed", input: "13", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "job-00 disallowed", input: "job-00", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "job-13 disallowed", input: "job-13", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "fictional starter disallowed", input: "starter", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "empty string disallowed", input: "", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-		{name: "whitespace disallowed", input: "   ", wantJob: "", wantErr: validation.ErrInvalidStarterJob},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := validation.ValidateStarterJob(tc.input)
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("ValidateStarterJob(%q) error = %v; want %v", tc.input, err, tc.wantErr)
-				}
-			} else {
-				if err != nil {
-					t.Fatalf("ValidateStarterJob(%q) unexpected error = %v", tc.input, err)
-				}
-				if got != tc.wantJob {
-					t.Errorf("ValidateStarterJob(%q) = %q; want %q", tc.input, got, tc.wantJob)
-				}
-			}
-		})
-	}
-}
-
 func TestValidateGender(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -976,5 +937,145 @@ func TestIsWhitespaceAndContainsWhitespace(t *testing.T) {
 		if validation.ContainsWhitespace("a" + string(r) + "b") {
 			t.Errorf("ContainsWhitespace(%U) = true, want false", r)
 		}
+	}
+}
+
+func TestValidateMultiLine(t *testing.T) {
+	tests := []struct {
+		name       string
+		input      string
+		maxRunes   int
+		wantOutput string
+		wantErr    error
+	}{
+		{
+			name:       "preserves LF line breaks and trims surrounding whitespace",
+			input:      "  Line 1\nLine 2\n\nLine 3  \n",
+			maxRunes:   100,
+			wantOutput: "Line 1\nLine 2\n\nLine 3",
+		},
+		{
+			name:       "normalizes CRLF and CR to LF",
+			input:      "Line 1\r\nLine 2\rLine 3",
+			maxRunes:   100,
+			wantOutput: "Line 1\nLine 2\nLine 3",
+		},
+		{
+			name:       "strips legacy decode_pt combining marks while keeping LF",
+			input:      "Z\u0300\u0301\u0302algo\nNext",
+			maxRunes:   100,
+			wantOutput: "Zalgo\nNext",
+		},
+		{
+			name:     "rejects empty or newline-only input",
+			input:    " \r\n\n ",
+			maxRunes: 100,
+			wantErr:  validation.ErrEmpty,
+		},
+		{
+			name:     "rejects input exceeding maxRunes",
+			input:    "ab\ncd",
+			maxRunes: 4,
+			wantErr:  validation.ErrTooLong,
+		},
+		{
+			name:     "rejects NUL control character",
+			input:    "Line 1\nLine\x002",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects tab control character",
+			input:    "Line 1\n\tLine 2",
+			maxRunes: 100,
+			wantErr:  validation.ErrControlCharacter,
+		},
+		{
+			name:     "rejects zero-width character",
+			input:    "Line 1\nLine\u200B2",
+			maxRunes: 100,
+			wantErr:  validation.ErrZeroWidth,
+		},
+		{
+			name:     "rejects bidi override character",
+			input:    "Line 1\nLine\u202E2",
+			maxRunes: 100,
+			wantErr:  validation.ErrBidiOverride,
+		},
+		{
+			name:     "rejects zalgo combining marks outside decode_pt",
+			input:    "Line 1\nZ\u20D0\u20D1\u20D2algo",
+			maxRunes: 100,
+			wantErr:  validation.ErrZalgo,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := validation.ValidateMultiLine(tc.input, tc.maxRunes)
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ValidateMultiLine(%q) err = %v, want %v", tc.input, err, tc.wantErr)
+			}
+			if got != tc.wantOutput {
+				t.Fatalf("ValidateMultiLine(%q) = %q, want %q", tc.input, got, tc.wantOutput)
+			}
+		})
+	}
+}
+
+func TestValidateSafeLink(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+		wantErr error
+	}{
+		{name: "root-relative path", input: " /home ", want: "/home"},
+		{name: "root-relative path with query and fragment", input: "/guilds?tab=1#top", want: "/guilds?tab=1#top"},
+		{name: "root path", input: "/", want: "/"},
+		{name: "http URL", input: "http://example.com/a?b=c", want: "http://example.com/a?b=c"},
+		{name: "https URL with port", input: "https://example.com:8443/path", want: "https://example.com:8443/path"},
+		{name: "mixed-case https scheme", input: "HTTPS://example.com", want: "HTTPS://example.com"},
+		{name: "legacy newline stripped before checks", input: "/home\n", want: "/home"},
+		{name: "empty", input: "  ", wantErr: validation.ErrEmpty},
+		{name: "too long", input: "/" + strings.Repeat("a", 64), wantErr: validation.ErrTooLong},
+		{name: "javascript scheme", input: "javascript:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "mixed-case javascript scheme", input: "JaVaScRiPt:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "newline-split javascript scheme", input: "java\nscript:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "data scheme", input: "data:text/html,<script>", wantErr: validation.ErrInvalidLink},
+		{name: "vbscript scheme", input: "vbscript:msgbox", wantErr: validation.ErrInvalidLink},
+		{name: "file scheme", input: "file:///etc/passwd", wantErr: validation.ErrInvalidLink},
+		{name: "protocol-relative", input: "//evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "backslash bypass", input: "/\\evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded protocol-relative", input: "/%2F/evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded backslash bypass", input: "/%5Cevil.example", wantErr: validation.ErrInvalidLink},
+		{name: "tab that browsers drop", input: "/\t/evil.example", wantErr: validation.ErrControlCharacter},
+		{name: "stripped combining mark forming protocol-relative", input: "/\u0301/evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded slash later in path", input: "/files/a%2Fb", want: "/files/a%2Fb"},
+		{name: "backslash in authority", input: "https://example.com\\@evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "relative path", input: "home", wantErr: validation.ErrInvalidLink},
+		{name: "http without host", input: "https://", wantErr: validation.ErrInvalidLink},
+		{name: "http with port only", input: "https://:443/x", wantErr: validation.ErrInvalidLink},
+		{name: "opaque http", input: "http:example.com", wantErr: validation.ErrInvalidLink},
+		{name: "userinfo", input: "https://user:pass@example.com", wantErr: validation.ErrInvalidLink},
+		{name: "internal whitespace", input: "/home page", wantErr: validation.ErrInvalidLink},
+		{name: "ideographic space", input: "https://example.com/\u3000x", wantErr: validation.ErrInvalidLink},
+		{name: "malformed escape", input: "/%zz", wantErr: validation.ErrInvalidLink},
+		{name: "control character", input: "/a\x00b", wantErr: validation.ErrControlCharacter},
+		{name: "zero-width character", input: "/a\u200Bb", wantErr: validation.ErrZeroWidth},
+		{name: "bidi override", input: "/a\u202Eb", wantErr: validation.ErrBidiOverride},
+		{name: "zalgo", input: "/z\u20D0\u20D1\u20D2", wantErr: validation.ErrZalgo},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := validation.ValidateSafeLink(tt.input, 64)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ValidateSafeLink(%q) error = %v, want %v", tt.input, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("ValidateSafeLink(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
 	}
 }

@@ -1,0 +1,616 @@
+import { api, call, outcomeUnknown, type Failure } from "./api/client";
+import type { components } from "./api/schema.gen";
+import { byId, element, named } from "./dom";
+import { t, translate, type Language, type MessageKey } from "./i18n";
+import { characterItem, logLine, playerText } from "./presence";
+import { viewOf, type Entry } from "./scenes";
+import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
+
+type Schemas = components["schemas"];
+type Context = Schemas["PlayerContextResponse"];
+type Action = Schemas["ContextAction"];
+/** A published list to choose from: its path in the context, then the value, label, price and current-value fields of a row. */
+type List = { list: string; value?: string; label?: string[]; current?: string; price?: { field: string; unit: "gold" | "coin" | "medal" | "point" | "crystal" } };
+type Property = {
+  type?: string;
+  format?: string;
+  enum?: unknown[];
+  const?: unknown;
+  default?: unknown;
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  items?: Property;
+  properties?: Record<string, Property>;
+  additionalProperties?: Property;
+  "x-source"?: "template" | "player" | (List | "player")[];
+  "x-current"?: string;
+};
+type Branch = { properties: Record<string, Property | false> };
+/** A schema condition on chosen values; false removes an input. */
+type Condition = { if: Branch; then?: Branch; else?: Branch };
+type Choice = { value: unknown; text: string };
+/** One input of a command's form. Typed inputs may still list samples; the others take one of their choices. */
+type Input = { name: string; property: Property; required: boolean; choices?: Choice[]; typed: boolean };
+/** A drawn input and how to read it; a value read as undefined is omitted. */
+type Field = { node: HTMLElement; read: () => unknown };
+type Notice = { key: string; fallback?: string };
+
+// Every command input and word-valued choice has a dictionary label (en is held to ja's keys), so the
+// type check fails before a raw schema name reaches a form. command_id is minted; run_id and version are templated.
+type InputNames<P> = P extends unknown ? (string extends keyof P ? never : Exclude<keyof P, "command_id" | "run_id" | "version"> & string) : never;
+type ChoiceKeys<P> = P extends unknown
+  ? { [K in InputNames<P>]: NonNullable<P[K]> extends infer V ? (V extends string ? (string extends V ? never : `${K}.${V}`) : never) : never }[InputNames<P>]
+  : never;
+type ActionInputs = NonNullable<Schemas["GatewayActionParams"][keyof Schemas["GatewayActionParams"]]>;
+type Labelled<K extends MessageKey> = K;
+export type InputLabels = Labelled<`param.${InputNames<ActionInputs>}` | ChoiceKeys<ActionInputs>>;
+
+// GET-only retries for work past its deadline; afterwards the manual Reload remains.
+// The original's 更新 choices in seconds; 0 is なし, its default.
+const refreshChoices = [0, 10, 15, 20, 30, 60, 90];
+const overdueDelays = [5, 10, 30, 60];
+// The original forms' order (＠パーティー, then ＠operation>target); other inputs follow in schema order.
+const fieldOrder = ["name", "stage_id", "stage", "speed", "operation", "target_id", "input"];
+// One command identity per submission; the browser never resends one.
+const mint = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+let characterId: string | undefined;
+let context: Context | undefined;
+let receivedAt = 0; // when context arrived; countdowns run from here
+let epoch = 0; // bumped on close, so a response for a left view changes nothing
+let busy = false;
+let held = false; // the account is signing out; background reads wait
+let missed = false; // a deadline read came due while held
+let ended = false; // a read found the session ended while held; the logout's own result decides whether that is reported
+let notice: Notice[] = [];
+let overdueAttempt = 0;
+let refreshEvery = 0; // the chosen 更新 interval in seconds
+let refreshAt = 0; // when the next automatic GET is due; each new context restarts it, as a page load did
+let poll: ReturnType<typeof setTimeout> | undefined;
+let tick: ReturnType<typeof setInterval> | undefined;
+let drawn: { context: Context; language: Language; offer: Action | undefined } | undefined;
+let offered: string | undefined; // what the drawn controls were built from; unset to rebuild them
+let outcome: Outcome | undefined; // the last command's own result
+let language: Language = "en";
+let render = (): void => {};
+let sessionEnded = (): void => {};
+
+function accept(next: Context): void {
+  context = next;
+  receivedAt = Date.now();
+  refreshAt = receivedAt + refreshEvery * 1000;
+  schedule();
+}
+
+/** Reads by GET at the next deadline or the action wait's end, then retries overdue work a bounded number of times. Sleep waits for an explicit Wake. */
+function schedule(): void {
+  clearTimeout(poll);
+  const work = context!.ongoing_actions;
+  const delays = work.filter((a) => !a.is_ready).map((a) => a.remaining_seconds + 1);
+  // The action wait hides gated commands; its end is read like any deadline.
+  if (context!.character.action_wait_ms > 0) delays.push(context!.character.action_wait_ms / 1000 + 0.1);
+  if (!work.some((a) => a.is_ready && a.id !== "sleep")) overdueAttempt = 0;
+  else if (overdueAttempt < overdueDelays.length) delays.push(overdueDelays[overdueAttempt++]!);
+  if (delays.length) poll = setTimeout(due, Math.min(...delays) * 1000);
+}
+
+function due(): void {
+  if (held) missed = true;
+  else if (!busy) void reload();
+}
+
+/** Runs one request for the open view; undefined means the view closed or the session ended. */
+async function run<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure | undefined> {
+  const current = epoch;
+  busy = true;
+  render();
+  const result = await call(request);
+  if (current !== epoch) return undefined;
+  busy = false;
+  if (!result.ok && result.status === 401) {
+    // A pending logout can revoke the session before this response; a successful logout reports no expiry.
+    if (held) ended = true;
+    else sessionEnded();
+    return undefined;
+  }
+  // A read missed during a logout that failed meanwhile runs after this one, unless a new context reschedules it.
+  if (missed && !held) {
+    missed = false;
+    clearTimeout(poll);
+    poll = setTimeout(due);
+  }
+  return result;
+}
+
+/** Reads context by GET only, keeping the given notice: the recovery for every command without a refreshed context. */
+async function reload(keep: Notice[] = [], keepOutcome = false): Promise<void> {
+  const id = characterId!;
+  const result = await run(() => api.GET("/api/v1/characters/{id}/context", { params: { path: { id } } }));
+  if (!result) return;
+  if (result.ok) {
+    if (!keepOutcome) outcome = undefined;
+    accept(result.data);
+  }
+  notice = result.ok ? keep : [...keep, { key: "account.contextFailed" }, { key: result.key }];
+  render();
+}
+
+async function execute(action: string, params: Record<string, unknown>): Promise<void> {
+  const id = characterId!;
+  const result = await run(() =>
+    api.POST("/api/v1/characters/{id}/actions", {
+      params: { path: { id } },
+      body: { action: action as Schemas["CharacterActionRequest"]["action"], params: params as Schemas["CharacterActionRequest"]["params"] },
+    }),
+  );
+  if (!result) return;
+  outcome = result.ok ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
+  if (result.ok) {
+    offered = undefined; // the command took effect, so its form starts over
+    if (result.data.context) {
+      accept(result.data.context);
+      notice = [];
+      return render();
+    }
+    return reload([], true); // the command succeeded; only the refresh is repeated
+  }
+  // An unknown outcome is never resent: GET shows whether the command took effect.
+  if (outcomeUnknown(result)) return reload([{ key: "play.unknown" }, { key: result.key }]);
+  const body = (result.body ?? {}) as { error?: { message?: unknown }; context?: Context | null };
+  const rejection = { key: result.key, fallback: typeof body.error?.message === "string" ? body.error.message : undefined };
+  if (!body.context) return reload([rejection]);
+  accept(body.context);
+  notice = [rejection];
+  render();
+}
+
+export function openPlay(id: string, initial: Context): void {
+  if (characterId === id && context) return;
+  characterId = id;
+  accept(initial);
+  tick = setInterval(() => {
+    if (refreshEvery > 0 && !busy && !held && Date.now() >= refreshAt) {
+      refreshAt = Date.now() + refreshEvery * 1000; // a failed read also waits a full interval
+      void reload();
+    }
+    renderTimers();
+  }, 1000);
+}
+
+/** Holds background reads while a logout is pending; a failed logout resumes them, or signs out if a read found the session ended. */
+export function holdPlay(hold: boolean): void {
+  held = hold;
+  if (!hold && ended) {
+    ended = false;
+    return sessionEnded();
+  }
+  // A failed logout returns to the same play view, which does not reschedule, so a read missed meanwhile runs now.
+  if (!hold && missed && !busy && context) {
+    missed = false;
+    void reload();
+  }
+}
+
+export function closePlay(): void {
+  epoch++;
+  clearTimeout(poll);
+  clearInterval(tick);
+  characterId = context = drawn = offered = outcome = undefined;
+  busy = held = missed = ended = false;
+  notice = [];
+  overdueAttempt = 0;
+  refreshEvery = 0;
+  byId<HTMLSelectElement>("play-refresh").value = "0";
+  byId("actions").replaceChildren(); // a left view keeps no typed password
+}
+
+export function initPlay(onRender: () => void, onSessionEnded: () => void): void {
+  render = onRender;
+  sessionEnded = onSessionEnded;
+  byId("play-reload").addEventListener("click", () => void reload());
+  const refresh = byId<HTMLSelectElement>("play-refresh");
+  refresh.append(...refreshChoices.map((seconds) => Object.assign(element("option"), { value: String(seconds) })));
+  refresh.addEventListener("change", () => {
+    refreshEvery = Number(refresh.value);
+    refreshAt = Date.now() + refreshEvery * 1000;
+    renderTimers();
+  });
+}
+
+/** Seconds left on a countdown observed at receivedAt. */
+const left = (seconds: number) => Math.max(0, Math.ceil(seconds - (Date.now() - receivedAt) / 1000));
+
+function renderTimers(): void {
+  if (!context) return;
+  const wait = left(Math.max(context.character.action_wait_ms / 1000, viewOf(context.scene).wait?.(context.scene) ?? 0));
+  const rows = [element("li", wait > 0 ? t(language, "play.waitFor", { seconds: wait }) : t(language, "play.ready"))];
+  for (const work of context.ongoing_actions) {
+    const label = translate(language, `ongoing.${work.action_type}`, work.label);
+    const seconds = work.is_ready ? 0 : left(work.remaining_seconds);
+    rows.push(element("li", seconds > 0 ? t(language, "play.timer", { label, seconds }) : t(language, "play.due", { label })));
+  }
+  if (refreshEvery > 0) rows.push(element("li", t(language, "play.refreshIn", { seconds: Math.max(0, Math.ceil((refreshAt - Date.now()) / 1000)) })));
+  byId("timers").replaceChildren(...rows);
+}
+
+function meter(value: number, max: number): HTMLElement {
+  const bar = element("meter");
+  bar.min = 0;
+  bar.max = Math.max(max, 1);
+  bar.value = value;
+  bar.setAttribute("aria-hidden", "true"); // the adjacent text states the same numbers
+  const cell = element("dd", `${value} / ${max} `);
+  cell.append(bar);
+  return cell;
+}
+
+function renderStatus(character: Context["character"], scene: Context["scene"]): void {
+  const c = { ...character, ...viewOf(scene).vitality?.(scene) };
+  const rows: [string, HTMLElement][] = [
+    [t(language, "field.job"), element("dd", `${translate(language, `job.${c.job_id}`, c.job_name)} Lv${c.level}`)],
+    [t(language, "stat.hp"), meter(c.hp, c.max_hp)],
+    [t(language, "stat.mp"), meter(c.mp, c.max_mp)],
+    [t(language, "stat.gold"), element("dd", `${c.gold}G`)],
+    [t(language, "stat.attack"), element("dd", String(c.attack))],
+    [t(language, "stat.defense"), element("dd", String(c.defense))],
+    [t(language, "stat.agility"), element("dd", String(c.agility))],
+  ];
+  for (const hand of ["weapon", "armor", "item"] as const) {
+    const held = c.held[hand];
+    const cell = element("dd");
+    cell.append(held ? playerText(held.custom_name || held.name) : t(language, "held.none"));
+    rows.push([t(language, `held.${hand}`), cell]);
+  }
+  for (const [term, value] of viewOf(scene).status?.(scene, language, c) ?? []) {
+    const cell = element("dd");
+    cell.append(playerText(value));
+    rows.push([term, cell]);
+  }
+  byId("status-list").replaceChildren(...rows.flatMap(([term, value]) => [element("dt", term), value]));
+}
+
+function memberItem(member: Context["scene"]["members"][number]): HTMLLIElement {
+  const item = characterItem(member);
+  item.append(playerText(member.name));
+  return item;
+}
+
+function logEntry(entry: Context["scene"]["place_log"][number]): HTMLLIElement {
+  const item = logLine(entry, language);
+  if (entry.private) item.className = "whisper";
+  return item;
+}
+
+/** The values at a slash-separated path; "*" steps into every child, and lists there are flattened. */
+function at(root: unknown, path: string): unknown[] {
+  const children = (node: unknown, step: string) => (step === "*" ? Object.values(node as object) : [(node as Record<string, unknown>)[step]]);
+  return path
+    .split("/")
+    .filter(Boolean)
+    .reduce((nodes: unknown[], step) => nodes.filter((n) => typeof n === "object" && n !== null).flatMap((n) => children(n, step)), [root])
+    .flat()
+    .filter((n) => n !== undefined && n !== null);
+}
+
+/** A listed row as the original prints it: its names (a nameless one its value), how many, its price and what the scene adds. */
+function rowText(row: unknown, { label = [], price }: List, value: string): string {
+  const { custom_name, quantity } = row as { custom_name?: string; quantity?: number };
+  const amount = price && (at(row, price.field)[0] as number | undefined);
+  const names = label.flatMap((field) => (field === "name" && custom_name ? [custom_name] : at(row, field))).filter((name) => name !== "");
+  return [
+    named(names.join(" ") || value, quantity ?? 1),
+    price && amount !== undefined && t(language, `unit.${price.unit}`, { price: amount }),
+    viewOf(context!.scene).rowDetail?.(row, price?.field, language, context!.scene),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** What an input is chosen from: the rows of its published lists, its schema's enum, or both where the server narrowed the list; undefined when nothing is listed for it. */
+function choicesOf(name: string, property: Property): Choice[] | undefined {
+  const source = property["x-source"];
+  if (property.items) {
+    const key = keyOf(property.items);
+    return key ? choicesOf(...key) : choicesOf(name, { ...property.items, "x-source": source });
+  }
+  const word = (value: unknown) => translate(language, `${name}.${String(value)}`, String(value));
+  if (!Array.isArray(source)) return property.enum?.map((value) => ({ value, text: word(value) }));
+  const rows = new Map<unknown, string>();
+  for (const list of source) {
+    if (list === "player") continue;
+    for (const row of at(context, list.list)) {
+      const value = list.value ? at(row, list.value)[0] : row;
+      if (value === undefined || rows.has(value) || (property.enum && !property.enum.includes(value))) continue;
+      rows.set(value, rowText(row, list, word(value)));
+    }
+  }
+  return [...rows].map(([value, text]) => ({ value, text }));
+}
+
+/** The listed field of a batch's line, such as the product beside its quantity. */
+const keyOf = (line: Property) => Object.entries(line.properties ?? {}).find(([, p]) => Array.isArray(p["x-source"]));
+
+function button(text: string, onClick?: () => void): HTMLButtonElement {
+  const node = element("button", text);
+  node.type = onClick ? "button" : "submit";
+  node.disabled = busy;
+  if (onClick) node.addEventListener("click", onClick);
+  return node;
+}
+
+/** Checked rows sent together, as the original's まとめて lists collect names; a batch of objects also takes each row's quantity. */
+function checklist(legend: string, line: Property, choices: Choice[]): Field {
+  const key = keyOf(line)?.[0];
+  const count = Object.entries(line.properties ?? {}).find(([name]) => name !== key);
+  const lines = choices.map(({ value, text }) => {
+    const box = Object.assign(element("input"), { type: "checkbox" });
+    const label = element("label");
+    label.append(box, text);
+    const node = element("div");
+    node.append(label);
+    if (!key || !count) return { node, box, read: () => value };
+    const [name, { minimum = 1, maximum }] = count;
+    const quantity = Object.assign(element("input"), { type: "number", step: "1", min: String(minimum), max: String(maximum ?? ""), value: String(minimum), required: true, disabled: true });
+    quantity.setAttribute("aria-label", t(language, "play.quantityOf", { item: text }));
+    box.addEventListener("change", () => (quantity.disabled = !box.checked)); // an unchecked line is neither sent nor validated
+    node.append(quantity);
+    return { node, box, read: () => ({ [key]: value, [name]: Number(quantity.value) }) };
+  });
+  return { node: group(legend, lines.map((l) => l.node)), read: () => lines.filter((l) => l.box.checked).map((l) => l.read()) };
+}
+
+/** What an input starts from: its current value in the context, else its schema's default. */
+const startOf = (property: Property) => (property["x-current"] ? at(context, property["x-current"])[0] : undefined) ?? property.default;
+
+/** A select of listed values; an optional one without a default can stay unset. */
+function select({ property, required }: Input, choices: Choice[]): [HTMLSelectElement, Field["read"]] {
+  const field = element("select");
+  field.required = required;
+  const blank = !required && property.default === undefined;
+  if (blank) field.append(element("option", property["x-current"] && t(language, "held.none"))); // なし empties a set value
+  field.append(...choices.map(({ value, text }) => Object.assign(element("option", text), { value: String(value) })));
+  const start = startOf(property);
+  const preset = choices.findIndex(({ value }) => value === start);
+  if (preset >= 0) field.selectedIndex = preset + Number(blank);
+  return [field, () => choices[field.selectedIndex - Number(blank)]?.value];
+}
+
+function typed({ property, required }: Input): [HTMLInputElement, Field["read"]] | undefined {
+  const field = element("input");
+  const start = startOf(property);
+  if (property.type === "boolean") {
+    Object.assign(field, { type: "checkbox", checked: start === true });
+    return [field, () => field.checked];
+  }
+  const numeric = property.type === "integer" || property.type === "number";
+  if (!numeric && property.type !== "string") return undefined;
+  if (numeric) {
+    field.type = "number";
+    if (property.type === "integer") field.step = "1";
+    if (property.minimum !== undefined) field.min = String(property.minimum);
+    if (property.maximum !== undefined) field.max = String(property.maximum);
+  } else {
+    if (property.format === "password") field.type = "password";
+    if (property.maxLength) field.maxLength = property.maxLength;
+  }
+  if (start !== undefined) field.value = String(start);
+  field.autocomplete = "off";
+  field.required = required;
+  return [field, () => (field.value === "" ? undefined : numeric ? Number(field.value) : field.value)];
+}
+
+function labelled(text: string, field: HTMLElement): HTMLElement {
+  const node = element("label");
+  node.append(element("span", text), field);
+  return node;
+}
+
+/** An object's entries, one per listed row and starting from the row's current value, as the original's profile form; an emptied one is omitted. */
+function entries(legend: string, name: string, entry: Property, list: List): Field {
+  const lines = at(context, list.list).map((row) => {
+    const key = String(at(row, list.value!)[0]);
+    const [field, read] = typed({ name: key, property: { ...entry, default: at(row, list.current!)[0] }, required: false, typed: true })!;
+    field.name = key;
+    return { key, read, node: labelled(translate(language, `${name}.${key}`, rowText(row, list, key)), field) };
+  });
+  return {
+    node: group(legend, lines.map((l) => l.node)),
+    read: () => Object.fromEntries(lines.map((l) => [l.key, l.read()]).filter(([, value]) => value !== undefined)),
+  };
+}
+
+function draw(action: string, input: Input): Field | undefined {
+  const { name, property, choices } = input;
+  // A form may name a shared input its own way, as the original's ＠チャレンジ and ＠闘技場 forms do.
+  const text = translate(language, `param.${action}.${name}`, translate(language, `param.${name}`, name));
+  if (property.items) return choices && checklist(text, property.items, choices);
+  if (property.additionalProperties) return entries(text, name, property.additionalProperties, property["x-source"]![0] as List);
+  const drawn = input.typed ? typed(input) : select(input, choices!);
+  if (!drawn) return undefined;
+  const [field, read] = drawn;
+  field.name = name;
+  const node = labelled(text, field);
+  if (input.typed && choices?.length) {
+    const samples = element("datalist");
+    samples.id = `${action}-${name}`;
+    samples.append(...choices.map((c) => Object.assign(element("option"), { value: String(c.value), label: c.text })));
+    field.setAttribute("list", samples.id);
+    node.append(samples);
+  }
+  return { node, read };
+}
+
+/** A titled set of controls for one command. */
+function group(label: string, nodes: HTMLElement[]): HTMLElement {
+  const node = element("fieldset");
+  node.append(element("legend", label), ...nodes);
+  return node;
+}
+
+/** The inputs while the given values are chosen: a condition that holds, or its else, narrows an input or, as false, removes it. */
+function inForce(schema: Action["params_schema"], chosen: Record<string, unknown>): Record<string, Property> {
+  const inputs: Record<string, Property | false> = { ...(schema.properties as Record<string, Property>) };
+  for (const { if: tested, then, else: otherwise } of (schema.allOf ?? []) as Condition[]) {
+    const holds = Object.entries(tested.properties).every(([name, p]) => p && p.enum?.includes(chosen[name]));
+    for (const [name, change] of Object.entries((holds ? then : otherwise)?.properties ?? {})) {
+      const input = inputs[name];
+      if (input) inputs[name] = change && { ...input, ...change };
+    }
+  }
+  return Object.fromEntries(Object.entries(inputs).filter((input): input is [string, Property] => Boolean(input[1])));
+}
+
+/** One offered command, built from its params schema; selected constants come from params_template. */
+function control(action: Action): HTMLElement | undefined {
+  const label = translate(language, `action.${action.action}`, action.label);
+  const properties = action.params_schema.properties as Record<string, Property>;
+  const template = action.params_template ?? {};
+  // A schema constant is sent even when the template omits it; the template still wins.
+  const consts = Object.fromEntries(Object.entries(properties).flatMap(([name, p]) => ("const" in p ? [[name, p.const]] : [])));
+  const submit = (params: Record<string, unknown>) =>
+    void execute(action.action, { ...consts, ...params, ...template, ...("command_id" in properties && { command_id: mint() }) });
+  const rank = (name: string) => (fieldOrder.includes(name) ? fieldOrder.indexOf(name) : fieldOrder.length);
+  const unlisted = (i: Input) => !i.typed && i.choices!.length === 0;
+  const inputs = (chosen: Record<string, unknown>) =>
+    Object.entries(inForce(action.params_schema, chosen))
+      .filter(([name, p]) => name !== "command_id" && !(name in template) && !("const" in p) && p["x-source"] !== "template")
+      .map(([name, property]): Input => {
+        const choices = choicesOf(name, property);
+        // Samples beside the player's own words stay typed, unless the server limits the input to them.
+        return { name, property, required: action.params_schema.required.includes(name), choices, typed: !choices || (!property.enum && Boolean(property["x-source"]?.includes("player"))) };
+      })
+      .sort((a, b) => rank(a.name) - rank(b.name));
+  const offered = inputs({});
+  // Nothing to choose from: the command has no valid input now, and an optional choice is not asked.
+  if (offered.some((i) => i.required && unlisted(i))) return undefined;
+  const asked = offered.filter((i) => !unlisted(i));
+  if (asked.length === 0) return button(label, () => submit({}));
+
+  const only = asked.length === 1 ? asked[0]! : undefined;
+  if (only?.required && !only.typed && !only.property.items && !only.property.additionalProperties) {
+    // One button per value, as the original lists each destination.
+    return group(label, only.choices!.map(({ value, text }) => button(text, () => submit({ [only.name]: value }))));
+  }
+  const form = element("form");
+  form.className = "action";
+  const send = button(label);
+  let fields = new Map<string, { input: Input; drawnFrom: string; field?: Field }>();
+  const values = () => Object.fromEntries([...fields].map(([name, { field }]) => [name, field?.read()]).filter(([, value]) => value !== undefined)) as Record<string, unknown>;
+  // Draws the inputs the chosen values take; one that did not change keeps its node, and so its value and focus.
+  const arrange = (next: Input[]) => {
+    fields = new Map(
+      next.map((input) => {
+        const drawnFrom = JSON.stringify(input.property);
+        const kept = fields.get(input.name);
+        if (kept?.drawnFrom === drawnFrom) return [input.name, kept];
+        const field = only?.property.items && only.choices ? checklist(label, only.property.items, only.choices) : draw(action.action, input);
+        return [input.name, { input, drawnFrom, field }];
+      }),
+    );
+    const nodes = [...[...fields.values()].flatMap(({ field }) => field?.node ?? []), send];
+    for (const node of [...form.children]) if (!nodes.includes(node as HTMLElement)) node.remove();
+    nodes.forEach((node, n) => form.children[n] !== node && form.insertBefore(node, form.children[n] ?? null));
+  };
+  arrange(asked);
+  // A required input the browser cannot render is left to the feature's own view.
+  if ([...fields.values()].some(({ input, field }) => !field && input.required)) return undefined;
+  if (action.params_schema.allOf) {
+    const refresh = () => arrange(inputs(values()).filter((i) => !unlisted(i)));
+    form.addEventListener("change", refresh);
+    refresh(); // a select starts on its first value
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const params = values();
+    // Nothing checked in a batch: the original only lists again.
+    if ([...fields.values()].some(({ input }) => input.required && Array.isArray(params[input.name]) && (params[input.name] as unknown[]).length === 0)) return;
+    submit(params);
+  });
+  return form;
+}
+
+/** One button per observed entry, as the original lists each item by name; a locked room's entry also asks its password. The offered template still wins. */
+function choices(id: string, entries: Entry[]): HTMLElement | undefined {
+  const action = context!.available_actions.find((a) => a.action === id);
+  if (!action || entries.length === 0) return undefined;
+  const send = (params: Record<string, unknown>) => void execute(id, { ...params, ...action.params_template, ...("command_id" in action.params_schema.properties && { command_id: mint() }) });
+  return group(
+    translate(language, `action.${id}`, action.label),
+    entries.map(([text, params, locked]) => {
+      if (locked === undefined) return button(text, () => send(params));
+      // The original prefills ＠あいことば> after a locked room's name.
+      const password = Object.assign(element("input"), { type: "password", required: true, autocomplete: "off" });
+      password.setAttribute("aria-label", t(language, "play.passwordOf", { room: locked }));
+      const form = element("form");
+      form.className = "action";
+      form.append(button(text), password);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        send({ ...params, password: password.value });
+      });
+      return form;
+    }),
+  );
+}
+
+function renderScene(scene: Context["scene"]): void {
+  const view = viewOf(scene);
+  // Only a facility's default title is translated; a selected Home, room or store keeps its own.
+  const key = scene.kind === "selection_unavailable" ? "play.unavailable" : `destination.${scene.location_id}`;
+  const generic = scene.kind === "selection_unavailable" || scene.title === translate("ja", key, "");
+  byId("scene-title").replaceChildren(generic ? translate(language, key, scene.title) : playerText(scene.title));
+  const dialogue = byId("scene-dialogue");
+  dialogue.replaceChildren();
+  if (scene.dialogue) {
+    if (scene.speaker) dialogue.append(playerText(scene.speaker.name), t(language, "mark.colon"));
+    dialogue.append(playerText(scene.dialogue));
+  }
+  const extra = offeredActionOf(outcome);
+  // The same offers keep their controls, so a rejection or a refresh loses nothing the player typed.
+  const offers = JSON.stringify([language, scene.kind, scene.location_id, scene.data, context!.character.held, context!.available_actions, extra]);
+  if (offers !== offered) {
+    offered = offers;
+    const own = view.controls?.(scene, { language, choices }) ?? [];
+    const controls = [
+      ...context!.available_actions.filter((a) => !view.bound?.includes(a.action)),
+      ...(extra ? [extra] : []),
+    ].map(control);
+    byId("actions").replaceChildren(...[...own, ...controls].filter((node) => node !== undefined));
+  }
+  byId("scene-details").replaceChildren(...(view.details?.(scene, language) ?? []));
+  const roster = view.roster?.(scene, language);
+  byId("members").replaceChildren(...(roster?.members ?? scene.members.map(memberItem)));
+  const foes = byId("foes");
+  foes.setAttribute("aria-label", t(language, "play.foes"));
+  foes.replaceChildren(...(roster?.foes ?? []));
+  foes.hidden = foes.childElementCount === 0;
+  byId("place-log").replaceChildren(...scene.place_log.map(logEntry));
+  byId("place-log-section").hidden = scene.place_log.length === 0;
+}
+
+export function renderPlay(current: Language): void {
+  language = current;
+  const status = byId("play-status");
+  status.textContent = notice.map(({ key, fallback }) => translate(language, key, fallback ?? t(language, "error.unknown"))).join(" ");
+  status.classList.toggle("error", notice.length > 0);
+  byId<HTMLButtonElement>("play-reload").disabled = busy;
+  for (const option of byId<HTMLSelectElement>("play-refresh").options) option.text = option.value === "0" ? t(language, "play.refreshOff") : t(language, "play.seconds", { seconds: option.value });
+  if (!context) return;
+  const offer = offeredActionOf(outcome);
+  // Rebuilding only for a new observation keeps typed input across unrelated renders.
+  if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
+    drawn = { context, language, offer };
+    renderStatus(context.character, context.scene);
+    renderScene(context.scene);
+  }
+  byId("play-result").replaceChildren(
+    ...resultLines(outcome, language).map((line) => {
+      const item = element("li");
+      item.append(line);
+      return item;
+    }),
+  );
+  for (const node of byId("actions").querySelectorAll("button")) node.disabled = busy;
+  renderTimers();
+}

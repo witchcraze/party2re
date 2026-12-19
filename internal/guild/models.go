@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/validation"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 type Role string
@@ -168,12 +169,13 @@ type Guild struct {
 }
 
 type Member struct {
-	GuildID     string    `json:"guild_id"`
-	CharacterID string    `json:"character_id"`
-	Role        Role      `json:"role"`
-	Title       string    `json:"title"`
-	IsPending   bool      `json:"is_pending"`
-	JoinedAt    time.Time `json:"joined_at"`
+	GuildID       string    `json:"guild_id"`
+	CharacterID   string    `json:"character_id"`
+	CharacterName string    `json:"character_name,omitempty"`
+	Role          Role      `json:"role"`
+	Title         string    `json:"title"`
+	IsPending     bool      `json:"is_pending"`
+	JoinedAt      time.Time `json:"joined_at"`
 }
 
 // ListingMember is an active member shown on the public guild list.
@@ -206,73 +208,12 @@ type Detail struct {
 	Decorations []Decoration `json:"decorations"`
 }
 
-// WallpaperPrices defines the complete legacy wallpaper catalog and pricing in Gold (_data.cgi:330-388).
-var WallpaperPrices = map[string]int{
-	"none.gif":       0,
-	"farm.gif":       1000,
-	"lot.gif":        1000,
-	"sp_change.gif":  1500,
-	"exile.gif":      1500,
-	"depot.gif":      1500,
-	"item.gif":       2000,
-	"medal.gif":      2000,
-	"bar.gif":        2500,
-	"casino.gif":     2500,
-	"goods.gif":      2500,
-	"armor.gif":      3000,
-	"job_change.gif": 3000,
-	"park.gif":       3500,
-	"auction.gif":    4000,
-	"weapon.gif":     5000,
-	"event.gif":      5000,
-	"stage0.gif":     6000,
-	"stage1.gif":     6500,
-	"stage2.gif":     7000,
-	"stage3.gif":     7500,
-	"stage4.gif":     8000,
-	"stage5.gif":     8500,
-	"stage6.gif":     9000,
-	"stage7.gif":     9500,
-	"stage8.gif":     10000,
-	"stage9.gif":     10500,
-	"stage10.gif":    11000,
-	"stage11.gif":    11500,
-	"stage12.gif":    12000,
-	"stage13.gif":    12500,
-	"stage14.gif":    13000,
-	"stage15.gif":    20000,
-	"stage16.gif":    22000,
-	"stage17.gif":    24000,
-	"stage18.gif":    25000,
-	"stage19.gif":    30000,
-	"stage20.gif":    50000,
-	"stage22.gif":    10000,
-	"stage23.gif":    10000,
-	"stage24.gif":    10000,
-	"stage25.gif":    10000,
-	"stage26_1.gif":  10000,
-	"stage26_2.gif":  10000,
-	"stage26_3.gif":  10000,
-	"stage26_4.gif":  10000,
-	"map1.gif":       3000,
-	"map2.gif":       4500,
-	"map3.gif":       5000,
-	"map14.gif":      10000,
-}
-
-// LookupWallpaperPrice validates and retrieves the normalized wallpaper filename and price.
-// Accepts base names (e.g. "farm") or full file names (e.g. "farm.gif").
+// LookupWallpaperPrice returns the file and price of an exact base name such as
+// "farm" (join_guild.cgi:104–106).
 func LookupWallpaperPrice(target string) (string, int, error) {
-	trimmed := strings.TrimSpace(target)
-	if trimmed == "" {
-		return "", 0, ErrInvalidWallpaper
-	}
-	if !strings.HasSuffix(trimmed, ".gif") {
-		trimmed = trimmed + ".gif"
-	}
-	price, ok := WallpaperPrices[trimmed]
+	price, ok := wallpaper.Prices[target]
 	if !ok {
 		return "", 0, ErrInvalidWallpaper
 	}
-	return trimmed, price, nil
+	return target + ".gif", price, nil
 }

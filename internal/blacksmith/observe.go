@@ -25,12 +25,12 @@ type StoredWeapon struct {
 
 // Observation holds the read-only facts behind the legacy header and prompts (blacksmith.cgi:37-50,110-139,192-237).
 type Observation struct {
-	Crystal          int            `json:"crystal"`
-	Weapon           *EquippedItem  `json:"weapon"`
-	WeaponSealID     int            `json:"weapon_seal_id"`
-	Armor            *EquippedItem  `json:"armor"`
-	AvailableSealIDs []int          `json:"available_seal_ids"`
-	Deposits         []StoredWeapon `json:"deposits"`
+	Crystal        int            `json:"crystal"`
+	Weapon         *EquippedItem  `json:"weapon"`
+	WeaponSealID   int            `json:"weapon_seal_id"`
+	Armor          *EquippedItem  `json:"armor"`
+	AvailableSeals []Seal         `json:"available_seals"`
+	Deposits       []StoredWeapon `json:"deposits"`
 }
 
 // Observe reads the owner's customization and storage facts without mutation.
@@ -54,7 +54,7 @@ func (s *Service) Observe(ctx context.Context, characterID string) (Observation,
 	if err != nil {
 		return Observation{}, err
 	}
-	o := Observation{Crystal: char.Crystal, WeaponSealID: char.WeaponSeal, AvailableSealIDs: []int{}, Deposits: make([]StoredWeapon, 0, len(deposits))}
+	o := Observation{Crystal: char.Crystal, WeaponSealID: char.WeaponSeal, AvailableSeals: []Seal{}, Deposits: make([]StoredWeapon, 0, len(deposits))}
 	if o.Weapon, err = s.equippedItem(equip, inv, item.SlotMainHand, char.WeaponCustomName); err != nil {
 		return Observation{}, err
 	}
@@ -62,9 +62,7 @@ func (s *Service) Observe(ctx context.Context, characterID string) (Observation,
 		return Observation{}, err
 	}
 	if o.Weapon != nil {
-		for _, seal := range ListAvailableSeals(o.Weapon.ItemDefinitionID) {
-			o.AvailableSealIDs = append(o.AvailableSealIDs, seal.ID)
-		}
+		o.AvailableSeals = append(o.AvailableSeals, ListAvailableSeals(o.Weapon.ItemDefinitionID)...)
 	}
 	for _, deposit := range deposits {
 		name, err := s.effectiveName(deposit.ItemDefinitionID, deposit.CustomName)

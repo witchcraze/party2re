@@ -41,7 +41,7 @@ Verification is scoped by change type:
 | TDD iteration | `go test -count=1 ./<package> -run '<test>'` |
 | Change ready | `go test -count=1 ./<package>` for affected packages |
 | Optional check of dependents | `make check-changed` |
-| Push | The pre-push hook checks formatting, `go vet` and OpenAPI synchronization, then runs `make check-changed` |
+| Push | The [pre-push hook](../../.githooks/pre-push) checks formatting, `go vet` and OpenAPI synchronization, then runs [`make check-changed`](#21-testing-only-what-a-change-can-affect) |
 | Ready to merge | CI passes on the PR head: full suite on shards and the smoke image |
 | Optional full local run | `make check` (roughly 6–15 minutes), for example after migration or shared test-infrastructure changes |
 | Clean database verification needed | `make check-clean` resets the database and forces full verification |
@@ -52,7 +52,7 @@ Verification is scoped by change type:
 
 ### 2.1 Testing Only What a Change Can Affect
 
-`make check-changed` tests the packages a change can affect. The pre-push hook runs it after its formatting, `go vet` and OpenAPI checks. It does not replace CI: it skips the smoke image build and the tests it cannot select, and it records no verified tree.
+`make check-changed` tests the packages a change can affect; unlike `make check`, it skips the smoke image build and records no verified tree.
 
 Changes are the difference from the merge base with the local `origin/main` ref, which is not fetched, plus staged, unstaged and untracked files. They select packages as follows:
 
@@ -60,12 +60,13 @@ Changes are the difference from the merge base with the local `origin/main` ref,
 | --- | --- |
 | Go file in a package | That package and every package whose code or tests depend on it, directly or transitively |
 | Other file at or below a package directory, including `go:embed` inputs and `testdata/` | Every package in an ancestor directory and their dependents, plus packages naming the file in a string literal |
-| File in `.agents/`, `.arch/`, `.github/`, `.githooks/`, `assets/` or `docs/`, or a root `*.md` file | Packages whose Go source has a string literal naming that directory or file, and their dependents |
+| Root `*.md` or `docs/**/*.md` file | Packages whose Go source has a string literal naming that file, and their dependents |
+| Other file in `.agents/`, `.arch/`, `.github/`, `.githooks/`, `assets/` or `docs/` | Packages whose Go source has a string literal naming that directory or file, and their dependents |
 | Anything else, including `go.mod`, `go.sum`, `migrations/`, `compose.yaml`, `Makefile`, Dockerfiles and the selection logic | Full suite, with the reason printed |
 
 The full suite also runs when `origin/main`, the merge base or package data is unavailable. `internal/architecture` and `internal/core` run on every invocation because they read source across packages. A new test with that behavior belongs in `internal/architecture`; one placed elsewhere must be added to [`scripts/check_changed.sh`](../../scripts/check_changed.sh).
 
-The target always starts healthy services and applies migrations through `scripts/migrate.sh`, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Literal matching cannot see a test that computes a path without naming its directory or file; CI's full suite remains the guarantee.
+The target always starts healthy services and applies migrations through `scripts/migrate.sh`, then uses the same connection settings as `make check`, so selected DB-backed tests run rather than skip. Because literal matching cannot see a test that computes a path without naming its directory or file, `make check-changed` does not replace CI's full suite.
 
 ---
 
@@ -74,7 +75,7 @@ The target always starts healthy services and applies migrations through `script
 The [Makefile](../../Makefile) owns local verification and service targets. Non-obvious lifecycle and cache behavior:
 
 - `make down` also stops the [test stack](#4-container-roles) and discards its tmpfs data.
-- `make check` clears Go's test cache only when `migrations/*.sql` or `compose.test.yaml` changes (`make check-clean` discards the test stack and forces a full run with `FORCE_VERIFY=1`); image updates such as a new `mariadb:latest` are exercised only by CI or `make check-clean`. Because `make check` rewrites generated OpenAPI files on every run and Go caches file reads per package, keep tests reading source or generated files in `internal/architecture` away from slow DB packages.
+- `make check` clears Go's test cache only when `migrations/*.sql` or `compose.test.yaml` changes; pulled image updates under an unchanged tag are exercised only by CI or `make check-clean`. Because `make check` rewrites generated OpenAPI files on every run and Go caches file reads per package, keep tests reading source or generated files in `internal/architecture` away from slow DB packages.
 
 The browser client in [`web/`](../../web/package.json) has its own checks, which CI
 always runs: `npm run build` regenerates the bindings from OpenAPI and type-checks
@@ -83,42 +84,17 @@ page (install a browser once with `npx playwright install chromium`).
 
 Environment reset/disposal is described in [development-environment.md](development-environment.md#database-initialization-and-migration).
 
-`make test-stress` runs the full Go suite with `PARTY2_STRESS_ENABLED=1`, so
-adaptive concurrency tests are included regardless of package or test name.
-The existing harness raises its default load from 15 workers × 10 operations
-to 50 × 20; ordinary test runs keep the smaller configuration. This command
-waits for local MariaDB/Valkey and applies migrations, then supplies the same
-local DB, admin DB and cache defaults as `make test-integration`. Connection
-environment overrides are preserved; the admin account must permit dedicated
-database creation/deletion. There is no shared-database fallback.
+`make test-stress` runs [`scripts/stress_test.sh`](../../scripts/stress_test.sh) with `PARTY2_STRESS_ENABLED=1`, raising the concurrency load defined in [`internal/testutil.GetStressConfig`](../../internal/testutil/testutil.go) across the full Go suite (including ordinary tests). It starts local MariaDB/Valkey, applies migrations, preserves connection environment overrides (the admin account must permit dedicated database creation/deletion, with no shared-database fallback), and fails on setup errors, test failures, or an empty/all-skipped selection (checked by [`scripts/stresscheck`](../../scripts/stresscheck/main.go)).
 
-For a focused deep run, pass standard Go test arguments directly to the script,
-including the package selector (omitting all arguments defaults to `./...`):
+For a focused deep run, pass standard Go test arguments directly to the script (omitting all arguments defaults to `./...`):
 
 ```sh
 ./scripts/stress_test.sh -run 'TestRunPairedKaishiAppliesOnce|TestActionPublication_ConcurrentWagers' ./internal/gvg ./internal/casino
 ```
 
-Setup or test failure returns nonzero, preserving the Go test exit code. The
-entrypoint reads Go's JSON events and requires a passing test without observed
-child events, in a package that Go has not reported as having no tests to run.
-This excludes the parent-only empty runs reported by Go and observed parents
-whose children all skip. It does not independently prove that every requested
-subtest or regex alternative exists. With `-json`, stdout contains only Go test
-JSON Lines; setup, migration and progress messages go to stderr. Normal runs
-and `-json=false` retain human-readable stdout. Use
-`go test -list '<pattern>' ./...` separately to inspect selection without running
-tests. Full deep runs include ordinary tests as well; elapsed time depends on
-the selected suite and local services.
+Because empty-selection detection does not verify that every requested subtest or regex alternative matched, use `go test -list '<pattern>' ./...` to inspect selection separately. With `-json`, stdout contains only Go test JSON Lines and setup, migration, and progress messages go to stderr; normal runs and `-json=false` keep human-readable stdout.
 
-Test connections use the application's normal DB pool defaults (25 open and
-25 idle connections per pool). The worker count is independent of the connection
-count: 50 workers can queue for a 25-connection pool. Tests that need a different
-pool size may configure it explicitly; for environment-configured pools, use
-`PARTY2_DB_MAX_OPEN_CONNS` and `PARTY2_DB_MAX_IDLE_CONNS`. The stress entrypoint
-preserves these settings. Account for all concurrently running packages and
-pools against the server's total connection limit (500 in both Compose files) when
-increasing them.
+Test connections use the pool defaults in [`internal/database/database.go`](../../internal/database/database.go); worker count is independent of pool size, so workers can queue for connections. Override environment-configured pools with `PARTY2_DB_MAX_OPEN_CONNS` and `PARTY2_DB_MAX_IDLE_CONNS` (preserved by `scripts/stress_test.sh`), accounting for all concurrently running packages and pools against the MariaDB connection limit in [`compose.yaml`](../../compose.yaml) and [`compose.test.yaml`](../../compose.test.yaml).
 
 For local resource pressure, `GOFLAGS=-p=2 make check` limits concurrent package
 builds and test binaries using Go's standard flag. It preserves each concurrency
@@ -127,9 +103,7 @@ The package deadline and its overrides are described under [execution budgets](#
 
 ## 4. Container Roles
 
-- **`Dockerfile.dev` & `compose.yaml`**: Development and integration test environment. Spawns MariaDB and Valkey alongside Go test runner with bind-mounted source and BuildKit cache mounts.
-- **`compose.test.yaml`**: Test stack, a separate `party2re-test` Compose project whose MariaDB (`127.0.0.1:3307`) and Valkey (`127.0.0.1:6380`) keep their data on tmpfs, so a stop discards it and the development volumes are never touched. `make check`, `make check-changed` and CI use it; the first two start it on demand and leave it running until `make down`. `PARTY2_TEST_DB_PORT` and `PARTY2_TEST_VALKEY_PORT` change the local host ports. When the stack cannot start locally (for example occupied ports or no tmpfs support), `make check` and `make check-changed` warn and test against the development services instead. `make test-integration`, `make test-docker`, `make test-stress` and `make bench` keep using the development services.
-- **[`Dockerfile`](../../Dockerfile)** builds the statically linked production binary and packages it in a distroless runtime image.
+[`compose.test.yaml`](../../compose.test.yaml) runs the separate `party2re-test` test stack on tmpfs, so stopping it discards test data without touching the development volumes in [`compose.yaml`](../../compose.yaml). `make check`, `make check-changed`, and CI use this stack; the first two start it on demand and leave it running until `make down`. Override its local host ports with `PARTY2_TEST_DB_PORT` and `PARTY2_TEST_VALKEY_PORT`. When the test stack cannot start locally (for example occupied ports or missing tmpfs support), `make check` and `make check-changed` warn and fall back to the development services in [`compose.yaml`](../../compose.yaml). `make test-integration`, `make test-docker`, `make test-stress`, and `make bench` keep using the development services.
 
 ---
 

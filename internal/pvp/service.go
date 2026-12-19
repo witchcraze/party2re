@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
@@ -70,8 +71,11 @@ type Service struct {
 	timers             TimerService
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
+	onRecoveredLeave   func(context.Context, RecoveredLeave)
+	onRecoveredKick    func(context.Context, RecoveredKick)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
+	sweepAfter         atomic.Pointer[OverdueCursor]
 }
 
 // SetPostExitHook configures the post-exit hook after service construction.
@@ -89,6 +93,18 @@ func (s *Service) SetEntryCheck(check func(context.Context, string) error) {
 // SetActionWait configures the kick wait writer after service construction.
 func (s *Service) SetActionWait(writer ActionWaitWriter) {
 	s.actionWait = writer
+}
+
+// SetRecoveredLeaveHook registers a callback invoked once when recovery publishes
+// a waiting-room leave that left members in the room.
+func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeave)) {
+	s.onRecoveredLeave = hook
+}
+
+// SetRecoveredKickHook registers a callback invoked once when recovery publishes
+// a waiting-room kick outside the leader's own KickMember retry.
+func (s *Service) SetRecoveredKickHook(hook func(context.Context, RecoveredKick)) {
+	s.onRecoveredKick = hook
 }
 
 func NewService(

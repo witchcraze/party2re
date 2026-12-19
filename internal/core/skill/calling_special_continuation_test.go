@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestCallingSpecialCommittedFactsReloadWithoutCallbackReplay(t *testing.T) {
@@ -63,10 +63,10 @@ func TestCallingSpecialCommittedFactsReloadWithoutCallbackReplay(t *testing.T) {
 			rf := corebattle.CallbackContext{TargetContext: loaded.Target, Arguments: loaded.Arguments}
 			// A different fixed operation seed rules out replaying the committed
 			// callback to reconstruct its counters or growth.
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, random.NewDeterministic(1479)); err != nil {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, randomtest.NewDeterministic(1479)); err != nil {
 				t.Fatal(err)
 			}
-			if err := loaded.State.ApplyInvocations(&rf, rebuilt.Invocations, ops, random.NewDeterministic(1479)); err != nil {
+			if err := loaded.State.ApplyInvocations(&rf, rebuilt.Invocations, ops, randomtest.NewDeterministic(1479)); err != nil {
 				t.Fatal(err)
 			}
 			if !samePersisted(s, loaded.State) || !reflect.DeepEqual(f.TargetContext, rf.TargetContext) || counts(&c) != counts(&resumed) || c.AdditionalEffect != resumed.AdditionalEffect {

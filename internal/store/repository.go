@@ -19,7 +19,7 @@ type StoreBaseRepository interface {
 	// LockTownCapacityForUpdate serializes construction in one town (Rank 0).
 	LockTownCapacityForUpdate(ctx context.Context, townID string) error
 	CountActiveTownStores(ctx context.Context, townID string, now time.Time) (int, error)
-	ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]Store, error)
+	ListActiveStoresInTown(ctx context.Context, townID string, now time.Time) ([]TownStore, error)
 	SaveStore(ctx context.Context, s Store) error
 	DeleteStore(ctx context.Context, storeID string) error
 }

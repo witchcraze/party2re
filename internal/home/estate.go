@@ -110,19 +110,23 @@ func (s *Service) ListTownHouses(ctx context.Context, townID string) ([]TownHous
 	return s.repo.ListActiveTownHouses(ctx, townID, s.nowFunc().UTC())
 }
 
-func (s *Service) SetCharacterColor(ctx context.Context, characterID, color string) error {
+// SetCharacterColor applies the first colour code in input (legacy ＠からー) and returns it.
+func (s *Service) SetCharacterColor(ctx context.Context, characterID, color string) (string, error) {
 	if s.runner == nil {
-		return ErrTransactionRunnerRequired
+		return "", ErrTransactionRunnerRequired
 	}
 	// The runner locks the character row and persists the full state, so a
 	// concurrent reward or spend that committed after our read is not reverted.
-	_, err := s.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: characterID}, func(tc *economy.TxContext) error {
+	res, err := s.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: characterID}, func(tc *economy.TxContext) error {
 		return tc.Character.SetColor(color)
 	})
 	if errors.Is(err, economy.ErrCharacterNotFound) {
-		return ErrCharacterNotFound
+		return "", ErrCharacterNotFound
 	}
-	return err
+	if err != nil {
+		return "", err
+	}
+	return res.Character.Color, nil
 }
 
 // inTx runs fn in an outer transaction when a provider is configured.

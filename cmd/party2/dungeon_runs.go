@@ -18,9 +18,13 @@ import (
 // runs is set once the room library is composed, before any request.
 type dungeonLobbyStages struct{ runs *dungeon.RunService }
 
-func (s *dungeonLobbyStages) DungeonStageName(id string) (string, error) {
+func (s *dungeonLobbyStages) FindDungeonStage(id string) (party.DungeonStage, error) {
 	d, err := s.runs.FindDungeon(id)
-	return d.Name, lobbyStageErr(err)
+	if err != nil {
+		return party.DungeonStage{}, lobbyStageErr(err)
+	}
+	floorName, roundLimit := d.InitialFloorHeader()
+	return party.DungeonStage{Name: d.Name, InitialFloorName: floorName, InitialRoundLimit: roundLimit}, nil
 }
 
 // AdmitDungeonLeader words a too-low job level as the form's unavailable map

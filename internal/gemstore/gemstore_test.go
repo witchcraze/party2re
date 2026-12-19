@@ -108,7 +108,7 @@ type mockDepotRepo struct {
 // depotHolding seeds a Depot, the only place legacy kantei appraises from.
 func depotHolding(characterID string, items ...coreitem.Instance) *mockDepotRepo {
 	repo := newMockDepotRepo()
-	dep, _ := depot.NewDepot(characterID)
+	dep, _ := depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 	dep.Items = items
 	repo.depots[characterID] = dep
 	return repo
@@ -125,7 +125,7 @@ func (m *mockDepotRepo) FindByCharacterID(_ context.Context, characterID string)
 	defer m.mu.Unlock()
 	d, ok := m.depots[characterID]
 	if !ok {
-		d, _ = depot.NewDepot(characterID)
+		d, _ = depot.NewDepotWithCapacity(characterID, 0, 0, 0)
 		m.depots[characterID] = d
 	}
 	return d, nil
@@ -400,7 +400,7 @@ func TestGemStore_SynthesizeGem_Depot_StackedMaterial(t *testing.T) {
 	char := corecharacter.Character{ID: "char_depot_synth", PlayerID: "p1", Name: "Hero", JobLevel: 10, Money: 10000}
 	charRepo.characters[char.ID] = char
 
-	dep, err := depot.NewDepot(char.ID)
+	dep, err := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	if err != nil {
 		t.Fatalf("NewDepot failed: %v", err)
 	}
@@ -523,7 +523,7 @@ func TestGemStore_AppraiseItem_FromDepot(t *testing.T) {
 	}
 
 	// Depot with stacked unidentified orb (qty 3) and normal sword
-	dep, _ := depot.NewDepot(char.ID)
+	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = append(dep.Items,
 		coreitem.Instance{ID: "depot_orb_stack", DefinitionID: "unidentified_glowing_orb", Quantity: 3},
 		coreitem.Instance{ID: "depot_sword", DefinitionID: "iron_sword", Quantity: 1},

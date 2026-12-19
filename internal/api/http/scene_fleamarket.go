@@ -7,13 +7,14 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-// FleaMarketSceneData replaces the retired listing GETs. Listing candidates come
-// from the Depot scene, whose instances the legacy listing prompt also shows.
+// FleaMarketSceneData replaces the retired listing GETs. DepotItems is empty
+// while no further listing is accepted, when legacy only says so (free.cgi:66–74).
 type FleaMarketSceneData struct {
 	Parent        string               `json:"parent"`
 	Listings      []fleamarket.Listing `json:"listings"`
 	ListingCount  int                  `json:"listing_count"`
 	OwnedListings []fleamarket.Listing `json:"owned_listings"`
+	DepotItems    []DepotSceneItem     `json:"depot_items"`
 	Page          ScenePage            `json:"page"`
 }
 
@@ -34,12 +35,18 @@ func (h *Handler) fleaMarketSceneData(ctx context.Context, r playercontext.Resul
 	if err != nil {
 		return nil, err
 	}
+	items := []DepotSceneItem{}
+	if total < fleamarket.ServerMaxListings && len(owned) < fleamarket.MaxListings(r.Snapshot.Character.OverFlea) {
+		if items, err = h.storedItems(ctx, r.Snapshot.Character.ID); err != nil {
+			return nil, err
+		}
+	}
 	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
 	if end := n.Offset + len(listings); end < total {
 		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
 	}
 	return FleaMarketSceneData{Parent: "town", Listings: append([]fleamarket.Listing{}, listings...), ListingCount: total,
-		OwnedListings: append([]fleamarket.Listing{}, owned...), Page: page}, nil
+		OwnedListings: append([]fleamarket.Listing{}, owned...), DepotItems: items, Page: page}, nil
 }
 
 var fleaMarketFacility = facility{

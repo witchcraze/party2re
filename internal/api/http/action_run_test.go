@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -348,10 +349,8 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	if !slices.Equal(schema.Properties["operation"].Enum, []string{"attack"}) {
 		t.Fatalf("offered inputs: %+v", schema.Properties)
 	}
-	for _, field := range []string{"target_id", "second_target_id", "follow_up_target_id"} {
-		if !slices.Equal(schema.Properties[field].Enum, []string{"hero", "foe", "fallen-opponent", "box-closed"}) {
-			t.Fatalf("%s: %+v", field, schema.Properties[field])
-		}
+	if !slices.Equal(schema.Properties["target_id"].Enum, []string{"hero", "foe", "fallen-opponent", "box-closed"}) {
+		t.Fatalf("target_id: %+v", schema.Properties["target_id"])
 	}
 	if len(f.runs.commands) != 0 {
 		t.Fatal("GET executed a command")
@@ -388,6 +387,174 @@ func TestRunGatewayOperationSceneAndCommand(t *testing.T) {
 	}
 }
 
+// offeredOperation decodes the offered run_operation's inputs and conditions.
+func offeredOperation(t *testing.T, observed PlayerContextResponse) (map[string]map[string]any, []any) {
+	t.Helper()
+	var schema struct {
+		Properties map[string]map[string]any
+		AllOf      []any
+	}
+	for _, a := range observed.AvailableActions {
+		if a.Action == "run_operation" {
+			if err := json.Unmarshal(a.ParamsSchema, &schema); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return schema.Properties, schema.AllOf
+}
+
+// A second operation and a follow-up are offered only while the state takes them.
+func TestRunGatewayOffersExtraOperationsByState(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		second, followUp bool
+	}{{name: "ordinary turn"}, {name: "additional submission", second: true}, {name: "darkness field", followUp: true}, {name: "both", second: true, followUp: true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			f.runs.obs.SecondOperation = tc.second
+			f.runs.obs.Choices = append(f.runs.obs.Choices,
+				runhost.OperationChoice{Action: "advance", Name: "すすむ", Kind: runhost.OperationRoom, Submittable: true},
+				runhost.OperationChoice{Action: "dark", Name: "あんこく", Kind: runhost.OperationBattle, Submittable: true, FollowUp: tc.followUp})
+			_, observed := navigationGET(t, f.router())
+			properties, conditions := offeredOperation(t, observed)
+			for _, field := range []string{"second_operation", "second_target_id"} {
+				if (properties[field] != nil) != tc.second {
+					t.Errorf("%s offered: %+v", field, properties[field])
+				}
+			}
+			for _, field := range []string{"follow_up_operation", "follow_up_target_id"} {
+				if (properties[field] != nil) != tc.followUp {
+					t.Errorf("%s offered: %+v", field, properties[field])
+				}
+			}
+			if tc.second && !reflect.DeepEqual(properties["second_operation"]["enum"], []any{"attack", "dark"}) {
+				t.Errorf("second operations: %+v", properties["second_operation"])
+			}
+			var want []any
+			if tc.followUp {
+				want = append(want, map[string]any{
+					"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"dark"}}}},
+					"else": map[string]any{"properties": map[string]any{"follow_up_operation": false, "follow_up_target_id": false}},
+				})
+			}
+			if tc.second { // すすむ is no battle operation
+				want = append(want, map[string]any{
+					"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"attack", "dark"}}}},
+					"else": map[string]any{"properties": map[string]any{"second_operation": false, "second_target_id": false}},
+				})
+			}
+			if !reflect.DeepEqual(conditions, want) {
+				t.Errorf("conditions: %+v", conditions)
+			}
+		})
+	}
+}
+
+// Without a battle operation there is nothing a second one could follow.
+func TestRunGatewayOffersNoSecondOperationOutsideBattle(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.SecondOperation = true
+	f.runs.obs.Choices = []runhost.OperationChoice{{Action: "advance", Name: "すすむ", Kind: runhost.OperationRoom, Submittable: true}}
+	_, observed := navigationGET(t, f.router())
+	properties, conditions := offeredOperation(t, observed)
+	if properties["operation"] == nil || properties["second_operation"] != nil || properties["second_target_id"] != nil || conditions != nil {
+		t.Fatalf("inputs: %+v %+v", properties, conditions)
+	}
+}
+
+// The scene carries what the original battle screen states beside HP and MP.
+func TestRunGatewayBattleHeader(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.char.SP, f.char.OldJobID, f.char.OldSP = 12, "job-03", 7
+	f.runs.obs.Mode = "hard"
+	f.runs.obs.Field = runhost.ObservedField{ID: "burn", Turns: 3, AntiTurns: 2}
+	f.runs.obs.Actors[0].Header = &runhost.ObservedHeader{CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), GemIDs: []string{"unknown-gem"}}
+	f.runs.obs.Actors[1].ObservedState = runhost.ObservedState{Status: corebattle.StatusSleep, Temporary: corebattle.TemporaryDefense, Extended: corebattle.ExtendedFrenzy, ExtendedTurns: 4}
+	_, observed := navigationGET(t, f.router())
+	run := decodeSceneData[ActivitySceneData](t, observed).Run
+	if run.Mode != "hard" || run.Field == nil || *run.Field != (RunFieldView{ID: "burn", Turns: 3, AntiTurns: 2}) {
+		t.Fatalf("room facts: %+v", run.RunRoomFacts)
+	}
+	want := &RunHeaderView{CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), Gems: []string{"unknown-gem"}}
+	if run.SelfVitality == nil || !reflect.DeepEqual(run.SelfVitality.RunHeaderView, want) {
+		t.Fatalf("own header: %+v", run.SelfVitality)
+	}
+	if foe := run.Actors[1]; foe.Status != "sleep" || foe.Temporary != "defense" || foe.Extended != corebattle.ExtendedFrenzy || foe.ExtendedTurns != 4 || foe.Tension != 0 {
+		t.Fatalf("foe state: %+v", foe)
+	}
+	if c := observed.Character; c.SP != 12 || c.OldJobID != "job-03" || c.OldSP != 7 {
+		t.Fatalf("job SP: %+v", c)
+	}
+}
+
+// Every state, effect and field the server can send has a browser label with
+// the room log's wording.
+func TestBrowserNamesEveryBattleState(t *testing.T) {
+	raw, err := os.ReadFile("../../../web/src/locales/ja.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var labels map[string]string
+	if err := json.Unmarshal(raw, &labels); err != nil {
+		t.Fatal(err)
+	}
+	for prefix, names := range map[string]map[string]string{"status.": runStatusLabels, "effect.": runEffectLabels, "battle_field.": runFieldNames} {
+		for id, name := range names {
+			if labels[prefix+id] != name {
+				t.Errorf("%s%s = %q, want %q", prefix, id, labels[prefix+id], name)
+			}
+		}
+	}
+}
+
+func TestRunGatewayStoredTools(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		ids  []string
+		want []RunStoredTool
+	}{
+		{"available", []string{"item-001"}, []RunStoredTool{{ItemID: "item-001", Name: "薬草"}}},
+		{"all used", []string{}, []RunStoredTool{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newRunGatewayFixture(t)
+			const skill = "job-50-entry-7"
+			f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
+				Action: skill, Name: "アイテムアラカルト", Kind: runhost.OperationBattle, Submittable: true, StoredToolIDs: tc.ids,
+			})
+			router := f.router()
+			_, observed := navigationGET(t, router)
+			ops := decodeSceneData[ActivitySceneData](t, observed).Run.Operations
+			i := slices.IndexFunc(ops, func(o RunOperationView) bool { return o.Operation == skill })
+			if i < 0 || !reflect.DeepEqual(ops[i].StoredTools, tc.want) {
+				t.Fatalf("operations: %+v", ops)
+			}
+			properties, conditions := offeredOperation(t, observed)
+			ordinary := []any{"hero", "foe", "box-closed"}
+			tools := []any{}
+			for _, id := range tc.ids {
+				tools = append(tools, id)
+			}
+			want := []any{map[string]any{
+				"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{skill}}}},
+				"then": map[string]any{"properties": map[string]any{"target_id": map[string]any{"enum": tools}}},
+				"else": map[string]any{"properties": map[string]any{"target_id": map[string]any{"enum": ordinary}}},
+			}}
+			if !reflect.DeepEqual(conditions, want) || !reflect.DeepEqual(properties["target_id"]["enum"], slices.Concat(ordinary, tools)) {
+				t.Fatalf("target schema: %+v %+v", properties["target_id"], conditions)
+			}
+			if len(tc.ids) == 0 {
+				return
+			}
+			status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"herb","operation":"job-50-entry-7","target_id":"item-001","input":"hero"}`)
+			if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].TargetID != "item-001" || f.runs.commands[0].Input != "hero" {
+				t.Fatalf("stored tool: %d %s %+v", status, got, f.runs.commands)
+			}
+		})
+	}
+}
+
 func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
@@ -400,6 +567,15 @@ func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
 	i := slices.IndexFunc(operations, func(o RunOperationView) bool { return o.Operation == "tool" })
 	if i < 0 || !operations[i].Submittable || !slices.Equal(operations[i].RecallJobs, []JobOption{{JobID: "job-03", Name: "騎士"}}) {
 		t.Fatalf("run operations: %+v", operations)
+	}
+	// The held tool takes a job from its list and no target; other operations keep their typed input.
+	properties, conditions := offeredOperation(t, observed)
+	want := []any{map[string]any{
+		"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"tool"}}}},
+		"then": map[string]any{"properties": map[string]any{"input": map[string]any{"enum": []any{"job-03"}}, "target_id": false}},
+	}}
+	if !reflect.DeepEqual(conditions, want) || properties["input"] == nil || properties["input"]["enum"] != nil {
+		t.Fatalf("recall inputs: %+v %+v", properties["input"], conditions)
 	}
 	for _, tc := range []struct {
 		selection *runhost.JobRecallSelectionError
@@ -478,9 +654,12 @@ func TestRunGatewayMatchScenes(t *testing.T) {
 	for _, tc := range []struct {
 		room  any
 		title string
+		wins  []MatchWins
 	}{
-		{pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}}, "arena(3先勝) 2回戦目"},
-		{gvg.MatchObservation{Name: "clanwar", TargetWins: 3}, "clanwar(3先勝) 2回戦目"},
+		{pvp.MatchObservation{Name: "arena", TargetWins: 3, Wins: map[string]int{pvp.ColorRed: 1}}, "arena(3先勝) 2回戦目", []MatchWins{{pvp.ColorRed, pvp.TeamColorName(pvp.ColorRed), 1}}},
+		{gvg.MatchObservation{Name: "clanwar", TargetWins: 3}, "clanwar(3先勝) 2回戦目", []MatchWins{}},
+		{gvg.MatchObservation{Name: "clanwar", TargetWins: 3, Wins: map[string]int{"#222222": 1, "#111111": 2}, Guilds: map[string]gvg.MatchGuild{"#111111": {Name: "Alpha"}, "#222222": {Name: "Beta"}}},
+			"clanwar(3先勝) 2回戦目", []MatchWins{{"#111111", "Alpha", 2}, {"#222222", "Beta", 1}}},
 	} {
 		f.runs.obs.Room = tc.room
 		status, observation := navigationGET(t, router)
@@ -492,7 +671,7 @@ func TestRunGatewayMatchScenes(t *testing.T) {
 		if _, ok := tc.room.(gvg.MatchObservation); ok {
 			match, other = run.GvG, run.PvP
 		}
-		if match == nil || other != nil || match.TargetWins != 3 || match.Wins == nil {
+		if match == nil || other != nil || match.TargetWins != 3 || !reflect.DeepEqual(match.Wins, tc.wins) {
 			t.Fatalf("match observation: %+v", run)
 		}
 	}
@@ -523,6 +702,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "どうぐ", Input: &runhost.LoggedName{Name: "ほのお"}}}), "Hero", "＠どうぐ>ほのお"},
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "やみ"}, FollowUp: &runhost.LoggedStep{Name: "こうげき", Target: foe}, Second: &runhost.LoggedStep{Name: "ぼうぎょ", Target: &runhost.LoggedName{Name: "Hero"}, Input: &runhost.LoggedName{Name: "7"}}}), "Hero", "＠やみ>＠こうげき @スライムA ＠ぼうぎょ>Hero 7"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}}), "@スライムA", ""},
+		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "＠", Text: "冒険隊のリーダーがMageになりました"}}), "＠", "冒険隊のリーダーがMageになりました"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}})
 			row.Narration = []runhost.LoggedNarration{{Kind: corebattle.NarrateCritical}, {Kind: corebattle.NarrateDamage, Target: foe, Amount: 30}, {Kind: corebattle.NarrateDefeated, Target: foe}}
@@ -1508,5 +1688,62 @@ func TestRunGatewayDiscoveryCommandIDSchema(t *testing.T) {
 				t.Fatalf("%s discovery description %q missing %q", id, prop.Description, want)
 			}
 		}
+	}
+}
+
+func TestRunReceiptBattleSummary(t *testing.T) {
+	withSummary := toRunReceipt(runhost.Receipt{
+		Command:     runhost.Command{RunID: "run-1", ID: "exit-1", ActorID: "hero"},
+		Version:     6,
+		Round:       2,
+		Disposition: "exit",
+		BattleSummary: &runhost.BattleSummary{
+			TotalDamage:      140,
+			MaxDamage:        90,
+			KOCount:          2,
+			DefeatedMonsters: []string{"@スライム", "@ゴブリン"},
+			Experience:       55,
+			Gold:             35,
+			Crystals:         1,
+			DurationSeconds:  75,
+		},
+	})
+	raw, err := json.Marshal(withSummary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	bs, ok := decoded["battle_summary"].(map[string]any)
+	if !ok {
+		t.Fatalf("missing battle_summary in JSON: %s", raw)
+	}
+	if bs["total_damage"] != float64(140) || bs["max_damage"] != float64(90) || bs["ko_count"] != float64(2) ||
+		bs["experience"] != float64(55) || bs["gold"] != float64(35) || bs["crystals"] != float64(1) || bs["duration_seconds"] != float64(75) {
+		t.Fatalf("unexpected battle_summary JSON: %+v", bs)
+	}
+	monsters, _ := bs["defeated_monsters"].([]any)
+	if len(monsters) != 2 || monsters[0] != "@スライム" || monsters[1] != "@ゴブリン" {
+		t.Fatalf("unexpected defeated_monsters: %+v", bs["defeated_monsters"])
+	}
+
+	withoutSummary := toRunReceipt(runhost.Receipt{
+		Command:     runhost.Command{RunID: "run-1", ID: "exit-2", ActorID: "spectator"},
+		Version:     7,
+		Round:       2,
+		Disposition: "exit",
+	})
+	rawWithout, err := json.Marshal(withoutSummary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decodedWithout map[string]any
+	if err := json.Unmarshal(rawWithout, &decodedWithout); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := decodedWithout["battle_summary"]; present {
+		t.Fatalf("nil BattleSummary must be omitted from JSON: %s", rawWithout)
 	}
 }

@@ -62,18 +62,17 @@ func testNPCResetAdapter(t *testing.T, jobID int) {
 		t.Fatal(err)
 	}
 	level := 10 // Requester level differs from the reset recipient's level150.
-	c := corebattle.NPCJob98Context{DamageContext: corebattle.DamageContext{
+	damage := corebattle.DamageContext{
 		EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "npc", PartyIDs: []string{"npc"}, EnemyIDs: []string{"player"}}, ActorNPC: true, RequesterLevel: &level},
-	}, EquipmentReset: &corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}
+	}
+	defeat := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{RequesterLevel: &level, Seals: &seals}}
+	f := corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage, Defeat: defeat}
 	var d skill.BattleDefinitions
+	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &f)
 	position := 1
 	if jobID == 97 {
-		d.RegisterNPCJob97(&corebattle.NPCJob97Context{DamageContext: c.DamageContext, EquipmentReset: c.EquipmentReset})
 		position = 2
-	} else {
-		d.RegisterNPCJob98(&c)
 	}
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	ops, err := d.InvocationAction(&loaded, &f, []string{fmt.Sprintf("npc-job-%d-position-%d", jobID, position)}, rng)
 	if err != nil || rng.draws != 1 {
 		t.Fatal(err, rng.draws)

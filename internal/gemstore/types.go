@@ -8,7 +8,6 @@ import (
 	"math/big"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -38,8 +37,11 @@ func (e *InsufficientMaterialsError) Error() string {
 
 func (e *InsufficientMaterialsError) Unwrap() error { return ErrInsufficientMaterials }
 
-// ShopPriceMultiplier is the shop price multiplier applied to base gem price (legacy standard: 5x).
-const ShopPriceMultiplier = 5
+// ShopPrice is what buying the gem costs (gem_store.cgi:140).
+func (g Gem) ShopPrice() int { return g.Price * 5 }
+
+// SalePrice is what selling the gem pays (gem_store.cgi:184).
+func (g Gem) SalePrice() int { return g.Price / 2 }
 
 // RandomSource provides random integer generation for orb appraisals and RNG mechanics.
 type RandomSource interface {
@@ -90,7 +92,6 @@ type TransactionProvider interface {
 type BuyResult struct {
 	Character    corecharacter.Character `json:"character"`
 	GemBox       GemBox                  `json:"gem_box"`
-	Inventory    coreinventory.Inventory `json:"inventory,omitempty"`
 	Gem          Gem                     `json:"gem"`
 	Cost         int                     `json:"cost"`
 	ItemInstance coreitem.Instance       `json:"item_instance"`
@@ -100,7 +101,6 @@ type BuyResult struct {
 type SellResult struct {
 	Character corecharacter.Character `json:"character"`
 	GemBox    GemBox                  `json:"gem_box"`
-	Inventory coreinventory.Inventory `json:"inventory,omitempty"`
 	Gem       Gem                     `json:"gem"`
 	Payout    int                     `json:"payout"`
 }

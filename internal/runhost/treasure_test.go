@@ -247,7 +247,7 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 	if err != nil {
 		t.Fatalf("parse enemy reward search failed: %v", err)
 	}
-	boxCmd, err := r.parseOperation(Command{ActorID: "a", Input: "＠トレハンのかん>普通の宝箱A"}, opCtx, nil)
+	boxCmd, err := r.parseOperation(Command{ActorID: "a", Action: "job-78-entry-1", TargetID: "box-1"}, opCtx, nil)
 	if err != nil {
 		t.Fatalf("parse box valuation failed: %v", err)
 	}
@@ -356,7 +356,7 @@ func TestTreasureBoxEncounterIdentityAndAdoptCombatRoomCollision(t *testing.T) {
 	if !slices.Equal(projected.EnemyIDs, []string{"new-box-1", "old-box-2"}) {
 		t.Fatalf("projected.EnemyIDs=%v, want [new-box-1 old-box-2]", projected.EnemyIDs)
 	}
-	if !slices.Equal(rooms.retainedOldEnemies, []string{"old-box-2"}) || !slices.Equal(rooms.replacedNewEnemies, []string{"new-box-1", "new-box-2"}) {
+	if !slices.Equal(state.RetainedEnemyIDs, []string{"old-box-2"}) || !slices.Equal(rooms.replacedNewEnemies, []string{"new-box-1", "new-box-2"}) {
 		t.Fatalf("rooms=%+v", rooms)
 	}
 	if !slices.Contains(projected.MemberOnlyIDs, "new-box-2") || findActor(state.Actors, "old-box-1") != nil || findActor(state.Actors, "old-box-2") == nil {
@@ -402,8 +402,8 @@ func TestTreasureBoxReusedIDsAndCombatBackfillInAdoptCombatRoom(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.Equal(projected.EnemyIDs, tc.wantEnemy) || len(rooms.retainedOldEnemies) != tc.wantRetain {
-				t.Fatalf("projected=%v retained=%v", projected.EnemyIDs, rooms.retainedOldEnemies)
+			if !slices.Equal(projected.EnemyIDs, tc.wantEnemy) || len(state.RetainedEnemyIDs) != tc.wantRetain {
+				t.Fatalf("projected=%v retained=%v", projected.EnemyIDs, state.RetainedEnemyIDs)
 			}
 			// Ensure no duplicate actor IDs in state.Actors.
 			seen := map[string]bool{}
@@ -421,5 +421,49 @@ func TestTreasureBoxReusedIDsAndCombatBackfillInAdoptCombatRoom(t *testing.T) {
 				t.Fatalf("boxes=%+v", r.Boxes)
 			}
 		})
+	}
+}
+
+func TestEncounterReplacementMemberTails(t *testing.T) {
+	r, _ := treasureCombatRun(t)
+	state, frame, _, err := r.ProjectCombat("a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms := &roomPorts{}
+	frame, err = r.adoptCombatRoom(&state, frame, rooms, func() error {
+		r.Boxes = []TreasureBox{{ID: "new", Name: "黒い宝箱B", ItemID: "item-001"}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, next := findActor(state.Actors, "box-1"), findActor(state.Actors, "new")
+	for _, box := range []*corebattle.LifetimeActor{old, next} {
+		box.HP, box.MaxHP, box.MP, box.MaxMP = 500, 1000, 0, 1000
+	}
+	state.Fields.Default = "library"
+	var field corebattle.NamedFieldContext
+	field.TargetContext = frame
+	rng := &queuedFloatRNG{t: t, floats: []float64{.99, 0}}
+	if err := state.ApplyNamedFieldTail(&field, corebattle.NamedFieldTail{ResponseEnabled: true}, rng); err != nil {
+		t.Fatal(err)
+	}
+	rng.done()
+	if old.MP != 0 || next.MP != 27 {
+		t.Errorf("library MP old=%d new=%d", old.MP, next.MP)
+	}
+
+	var tail corebattle.EquipmentTailContext
+	tail.TargetContext, tail.Item195Activated, tail.Snapshot.Item206 = frame, true, true
+	tail.Completion = corebattle.LifetimeCompletion{Accepted: true, ActorID: "a", EnemiesRemain: true}
+	// Trigger confusion on healing, then draw the last member for both damage rolls.
+	rng.floats = []float64{0, .99, 0, 0, .99, .99, 0, 0}
+	if err := state.ApplyEquipmentTail(&tail, "item-206-operation-tail", rng); err != nil {
+		t.Fatal(err)
+	}
+	rng.done()
+	if old.HP != 500 || next.HP != 634 || tail.DamageCalls != 1 {
+		t.Fatalf("item-206 HP old=%d new=%d damage calls=%d", old.HP, next.HP, tail.DamageCalls)
 	}
 }

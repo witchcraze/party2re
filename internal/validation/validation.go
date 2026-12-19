@@ -2,8 +2,7 @@ package validation
 
 import (
 	"errors"
-	"fmt"
-	"strconv"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,9 +20,12 @@ var (
 	ErrProhibitedCharacter = errors.New("input contains prohibited characters")
 	ErrInternalWhitespace  = errors.New("input contains disallowed whitespace")
 	ErrWhitespace          = ErrInternalWhitespace
-	ErrInvalidStarterJob   = errors.New("starter job must be between 1 and 12 (job-01 to job-12)")
 	ErrInvalidGender       = errors.New("gender must be 'm' or 'f'")
+	ErrInvalidLink         = errors.New("input is not a root-relative path or http(s) URL")
 )
+
+// CSPDelimiters separate policies and directives in a Content-Security-Policy header.
+const CSPDelimiters = ",;"
 
 // Legacy prohibited-character sets. Each field's rule pairs one with its own
 // whitespace, length and error checks; features use these instead of their own sets.
@@ -63,11 +65,47 @@ func StripLegacyText(s string) string {
 	return b.String()
 }
 
-func isLegacyStrippedRune(r rune) bool {
-	return r == '\r' || r == '\n' ||
-		(r >= 0x0300 && r <= 0x036F) ||
+func isLegacyCombiningRune(r rune) bool {
+	return (r >= 0x0300 && r <= 0x036F) ||
 		(r >= 0x0E34 && r <= 0x0E3A) ||
 		(r >= 0x0E47 && r <= 0x0E4E)
+}
+
+func isLegacyStrippedRune(r rune) bool {
+	return r == '\r' || r == '\n' || isLegacyCombiningRune(r)
+}
+
+// stripLegacyMultiLine normalizes CRLF and CR to LF and strips legacy decode_pt combining marks.
+func stripLegacyMultiLine(s string) string {
+	needsRewrite := false
+	for _, r := range s {
+		if r == '\r' || isLegacyCombiningRune(r) {
+			needsRewrite = true
+			break
+		}
+	}
+	if !needsRewrite {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	prevCR := false
+	for _, r := range s {
+		if r == '\r' {
+			b.WriteByte('\n')
+			prevCR = true
+			continue
+		}
+		if r == '\n' && prevCR {
+			prevCR = false
+			continue
+		}
+		prevCR = false
+		if !isLegacyCombiningRune(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // SanitizeText returns the Unicode NFC normalized and whitespace-trimmed version of the input.
@@ -75,11 +113,14 @@ func SanitizeText(s string) string {
 	return norm.NFC.String(strings.TrimSpace(s))
 }
 
-// ValidateSingleLine validates that the input string is a valid single-line text within maxRunes.
-// It strips legacy decode_pt characters, normalizes via NFC, trims whitespace, and rejects control
-// characters, zero-width characters, bidi overrides, and excessive combining marks (Zalgo text).
-func ValidateSingleLine(input string, maxRunes int) (string, error) {
-	sanitized := SanitizeText(StripLegacyText(input))
+func validateText(input string, maxRunes int, allowNewlines bool) (string, error) {
+	var cleaned string
+	if allowNewlines {
+		cleaned = stripLegacyMultiLine(input)
+	} else {
+		cleaned = StripLegacyText(input)
+	}
+	sanitized := SanitizeText(cleaned)
 	if sanitized == "" {
 		return "", ErrEmpty
 	}
@@ -89,12 +130,30 @@ func ValidateSingleLine(input string, maxRunes int) (string, error) {
 
 	consecutiveCombining := 0
 	for _, r := range sanitized {
+		if allowNewlines && r == '\n' {
+			consecutiveCombining = 0
+			continue
+		}
 		if err := checkSafeRune(r, &consecutiveCombining); err != nil {
 			return "", err
 		}
 	}
 
 	return sanitized, nil
+}
+
+// ValidateSingleLine validates that the input string is a valid single-line text within maxRunes.
+// It strips legacy decode_pt characters, normalizes via NFC, trims whitespace, and rejects control
+// characters, zero-width characters, bidi overrides, and excessive combining marks (Zalgo text).
+func ValidateSingleLine(input string, maxRunes int) (string, error) {
+	return validateText(input, maxRunes, false)
+}
+
+// ValidateMultiLine validates multi-line text within maxRunes on the same safety path as
+// ValidateSingleLine, normalizing CRLF/CR to LF and preserving '\n' while rejecting all other
+// control characters, zero-width characters, bidi overrides, and excessive combining marks.
+func ValidateMultiLine(input string, maxRunes int) (string, error) {
+	return validateText(input, maxRunes, true)
 }
 
 // ValidatePlainLine applies ValidateSingleLine and rejects MarkupChars.
@@ -107,6 +166,35 @@ func ValidatePlainLine(input string, maxRunes int) (string, error) {
 		return "", ErrProhibitedCharacter
 	}
 	return sanitized, nil
+}
+
+// ValidateSafeLink applies ValidateSingleLine and accepts only navigable link targets:
+// root-relative in-app paths ("/path", not "//host" even when percent-encoded) and http/https URLs with a host and
+// no userinfo. Backslashes and whitespace are rejected because browsers reinterpret them.
+func ValidateSafeLink(input string, maxRunes int) (string, error) {
+	link, err := ValidateSingleLine(input, maxRunes)
+	if err != nil {
+		return "", err
+	}
+	if ContainsWhitespace(link) || strings.ContainsRune(link, '\\') {
+		return "", ErrInvalidLink
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return "", ErrInvalidLink
+	}
+	switch u.Scheme {
+	case "":
+		// Check the decoded path too, so "/%2F/host" cannot become "//host" in a server-side redirect.
+		if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") && !strings.HasPrefix(u.Path, "//") && !strings.HasPrefix(u.Path, "/\\") {
+			return link, nil
+		}
+	case "http", "https":
+		if u.Hostname() != "" && u.User == nil {
+			return link, nil
+		}
+	}
+	return "", ErrInvalidLink
 }
 
 // ValidateLegacyComment validates chat-style body text like the legacy comment field:
@@ -262,35 +350,6 @@ const LastMatchStage = 27
 // ValidMatchStage reports whether a PvP or GvG creator may choose stage (quest.cgi:543–548).
 func ValidMatchStage(stage, jobLevel int) bool {
 	return stage >= 0 && stage <= LastMatchStage && stage <= jobLevel+2
-}
-
-// ValidateStarterJob verifies and normalizes starter job ID.
-// Accepts numeric 1..12 or canonical job-01..job-12.
-func ValidateStarterJob(jobID string) (string, error) { //lint:ignore production-deadcode tracked in #3415
-	trimmed := strings.ToLower(strings.TrimSpace(jobID))
-	if trimmed == "" {
-		return "", ErrInvalidStarterJob
-	}
-
-	// Check if numeric 1..12
-	if num, err := strconv.Atoi(trimmed); err == nil {
-		if num >= 1 && num <= 12 {
-			return fmt.Sprintf("job-%02d", num), nil
-		}
-		return "", ErrInvalidStarterJob
-	}
-
-	// Check if canonical format "job-01" .. "job-12"
-	if strings.HasPrefix(trimmed, "job-") {
-		numStr := strings.TrimPrefix(trimmed, "job-")
-		if num, err := strconv.Atoi(numStr); err == nil {
-			if num >= 1 && num <= 12 && len(numStr) == 2 {
-				return trimmed, nil
-			}
-		}
-	}
-
-	return "", ErrInvalidStarterJob
 }
 
 // ValidateGender verifies and normalizes character gender.

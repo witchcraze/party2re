@@ -109,7 +109,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						cleanupCtx, stop := context.WithTimeout(context.Background(), 60*time.Second)
 						defer stop()
 						for _, playerID := range []string{seller.PlayerID, buyer.PlayerID} {
-							if err := f.charSvc.DeleteByPlayerID(cleanupCtx, playerID, nil); err != nil {
+							if _, err := f.charSvc.DeleteByPlayerID(cleanupCtx, playerID, nil); err != nil {
 								t.Error(err)
 							}
 							if err := f.players.PlayerRepository.Delete(cleanupCtx, playerID); err != nil {
@@ -152,11 +152,11 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					}
 					tx := database.NewTransactionProvider(f.db)
 					flea, err := fleamarket.NewService(fleaRepo, f.chars, depots,
-						fleamarket.WithTransactionProvider(tx),
-						fleamarket.WithPaymentHolder(deletionFleaPayment{depots}))
+						fleamarket.WithTransactionProvider(tx))
 					if err != nil {
 						t.Fatal(err)
 					}
+					flea.SetPaymentHolder(deletionFleaPayment{depots})
 					storeRepo, err := database.NewStoreRepository(f.db)
 					if err != nil {
 						t.Fatal(err)
@@ -195,7 +195,8 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					var sellerDepot depot.Depot
 					errDelete, errBuy := testutil.RunRace2(func() error {
 						if mode == "character" {
-							return chars.DeleteByPlayerID(ctx, seller.PlayerID, nil)
+							_, err := chars.DeleteByPlayerID(ctx, seller.PlayerID, nil)
+							return err
 						}
 						return accounts.DeleteAccount(ctx, seller.PlayerID, "")
 					}, func() (err error) {
@@ -208,7 +209,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						if err = waitMarketDeletion(ctx, r.discovered); err != nil {
 							return err
 						}
-						var listingID string
+						var listingID, storeID string
 						if market == "flea" {
 							listing, createErr := flea.CreateListing(ctx, seller.ID, item.ID, 100, time.Now())
 							listingID, err = listing.ID, createErr
@@ -220,7 +221,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 								sale, err = shop.ListBarterItem(ctx, seller.ID, item.ID, wish.DefinitionID)
 							}
 							if err == nil {
-								listingID = sale.ID
+								listingID, storeID = sale.ID, sale.StoreID
 							}
 						}
 						if err != nil {
@@ -244,9 +245,9 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 								return err
 							}
 							if market == "gold" {
-								return shop.BuyItem(txCtx, buyer.ID, listingID)
+								return errOnly(shop.BuyItem(txCtx, buyer.ID, storeID, listingID))
 							}
-							return shop.TradeItem(txCtx, buyer.ID, listingID, wish.ID)
+							return errOnly(shop.TradeItem(txCtx, buyer.ID, storeID, listingID))
 						})
 						if err != nil {
 							return err
@@ -338,3 +339,6 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 		}
 	}
 }
+
+// errOnly keeps the error of a store command whose result the test ignores.
+func errOnly[T any](_ T, err error) error { return err }

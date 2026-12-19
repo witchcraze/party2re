@@ -248,7 +248,7 @@ func TestExchangePrize_DepotFullDeliversOverCapacity(t *testing.T) {
 	repo.accounts[charID] = casino.Account{CharacterID: charID, Coins: 5000}
 
 	// Pre-fill depot to capacity (5 items for lv 0)
-	d, _ := depot.NewDepot(charID)
+	d, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	for i := 0; i < 5; i++ {
 		_ = d.AddItem(item.Instance{ID: fmt.Sprintf("dummy-%d", i), DefinitionID: "weapon-31", Quantity: 1})
 	}
@@ -342,7 +342,7 @@ func TestExchangePrize_BulkEquipmentPastCapacity(t *testing.T) {
 	repo.accounts[charID] = casino.Account{CharacterID: charID, Coins: 100000}
 
 	// Depot capacity is 5. Pre-fill with 4 items so only 1 slot is left.
-	d, _ := depot.NewDepot(charID)
+	d, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	for i := 0; i < 4; i++ {
 		_ = d.AddItem(item.Instance{ID: fmt.Sprintf("pre-%d", i), DefinitionID: "weapon-31", Quantity: 1})
 	}

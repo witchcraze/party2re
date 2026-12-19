@@ -16,8 +16,8 @@ type HomeEstateService interface {
 	GetHomeView(ctx context.Context, homeCharacterID, visitorCharacterID, playerID string) (home.HomeView, error)
 	BuildHouse(ctx context.Context, characterID, townID, houseStyle string) (*home.TownHouse, error)
 	ListTownHouses(ctx context.Context, townID string) ([]home.TownHouse, error)
-	SetCharacterColor(ctx context.Context, characterID, color string) error
-	UseHomeItem(ctx context.Context, characterID, instanceID, source string) (*home.UseHomeItemResult, error)
+	SetCharacterColor(ctx context.Context, characterID, color string) (string, error)
+	UseHomeItem(ctx context.Context, characterID, instanceID string) (*home.UseHomeItemResult, error)
 }
 
 // HomeMailboxService defines player-to-player letter and mailbox operations.
@@ -33,9 +33,9 @@ type HomeMailboxService interface {
 
 // HomeCompanionService defines companion pet dialogue and phrase operations.
 type HomeCompanionService interface {
-	TeachCompanionPhrase(ctx context.Context, characterID, phrase string) (home.CompanionPhrase, error)
-	ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) error
-	TalkToCompanion(ctx context.Context, characterID string) (home.CompanionTalkResult, error)
+	TeachCompanionPhrase(ctx context.Context, characterID, phrase string, presentCharacters int) (home.TaughtPhrase, error)
+	ForgetCompanionPhrase(ctx context.Context, phraseID, characterID string) (home.CompanionPhrase, error)
+	TalkToCompanion(ctx context.Context, characterID string, presentCharacters int) (home.CompanionTalkResult, error)
 }
 
 // HomeLivingService defines resting, waking, and delivery notice operations.

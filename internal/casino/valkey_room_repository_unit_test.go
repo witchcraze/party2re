@@ -118,12 +118,12 @@ func TestValkeyRoomRepository_CreateRoom(t *testing.T) {
 	}
 
 	// Release character admission lock before the room lock.
-	if cmds[6][3] != casino.DefaultCharacterLockKeyPrefix+leader.CharacterID {
+	if cmds[6][0] != "DELIFEQ" || len(cmds[6]) != 3 || cmds[6][1] != casino.DefaultCharacterLockKeyPrefix+leader.CharacterID {
 		t.Errorf("unexpected character unlock: %v", cmds[6])
 	}
 
 	// 6. Release room lock
-	if (cmds[7][0] != "EVALSHA" && cmds[7][0] != "EVAL") || len(cmds[7]) < 4 || cmds[7][3] != casino.DefaultRoomLockKeyPrefix+room.ID {
+	if cmds[7][0] != "DELIFEQ" || len(cmds[7]) != 3 || cmds[7][1] != casino.DefaultRoomLockKeyPrefix+room.ID {
 		t.Errorf("unexpected release lock command: %v", cmds[7])
 	}
 }

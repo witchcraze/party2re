@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
@@ -62,30 +61,29 @@ func (s *Service) randomSource() corecharacter.RandomSource {
 	return homeRNGAdapter{gen: s.rng}
 }
 
-// UseHomeItem inspects or consumes an item from either the character's inventory or depot.
-func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID, source string) (*UseHomeItemResult, error) {
+// UseHomeItem inspects or consumes an owned item wherever it is kept: held in
+// the inventory, else stored in the Depot.
+func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID string) (*UseHomeItemResult, error) {
 	char, err := s.charReader.FindByID(ctx, characterID)
 	if err != nil {
 		return nil, err
 	}
 
-	source = strings.ToLower(strings.TrimSpace(source))
-	if source == "" {
-		source = "inventory"
-	}
-
+	source := "inventory"
 	var definitionID string
 	var itemInst item.Instance
 	var found bool
 
-	if source == "inventory" && s.invMgr != nil {
+	if s.invMgr != nil {
 		inv, err := s.invMgr.FindByCharacterID(ctx, characterID)
 		if err != nil {
 			return nil, err
 		}
 		itemInst, found = inv.Find(instanceID)
 		definitionID = itemInst.DefinitionID
-	} else if source == "depot" && s.depotMgr != nil {
+	}
+	if !found && s.depotMgr != nil {
+		source = "depot"
 		dp, err := s.depotMgr.FindByCharacterID(ctx, characterID)
 		if err != nil {
 			return nil, err

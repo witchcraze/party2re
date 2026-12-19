@@ -23,7 +23,6 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -66,7 +65,11 @@ func newScenarioApp(t *testing.T) *scenarioApp {
 }
 
 var scenarioBaseTables = sync.OnceValues(func() ([]string, error) {
-	source, err := database.OpenFromEnvironment()
+	dbCfg, err := database.ConfigFromEnvironment()
+	if err != nil {
+		return nil, err
+	}
+	source, err := database.OpenWithConfig(dbCfg)
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +294,7 @@ func (a *scenarioApp) callWithHeaders(token, method, path, body string, headers 
 	if w.Code != wantStatus {
 		a.t.Fatalf("%s %s %s: want status %d, got %d: %s", method, path, body, wantStatus, w.Code, w.Body.String())
 	}
-	openapitest.AssertGatewayResponse(a.t, apihttp.OpenAPISpec(), r, w, body)
+	openapitest.AssertGatewayResponse(a.t, readOpenAPISpec(a.t), r, w, body)
 	if out != nil {
 		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
 			a.t.Fatalf("%s %s: %v: %s", method, path, err, w.Body.String())
@@ -580,18 +583,15 @@ func TestRegistrationValidationPrecedesConflicts(t *testing.T) {
 			body := fmt.Sprintf(`{"username":%q,"password":"scenario-pass-1","job_id":%q,"gender":%q}`, name, job, gender)
 			a.call("", http.MethodPost, "/players", body, status, out)
 		}
-		for _, tc := range []struct {
-			job, gender string
-			want        error
-		}{
-			{"job-13", "m", corecharacter.ErrInvalidStarterJob},
-			{"job-01", "x", corecharacter.ErrInvalidGender},
-			{"job-13", "x", corecharacter.ErrInvalidGender},
+		for _, tc := range []struct{ job, gender, want string }{
+			{"job-13", "m", "invalid_starter_job"},
+			{"job-01", "x", "invalid_gender"},
+			{"job-13", "x", "invalid_gender"},
 		} {
-			var response struct{ Error string }
+			var response apihttp.StructuredErrorResponse
 			register(tc.job, tc.gender, http.StatusUnprocessableEntity, &response)
-			if response.Error != tc.want.Error() {
-				t.Fatalf("%s: got %q, want %v", name, response.Error, tc.want)
+			if response.Error.Code != tc.want {
+				t.Fatalf("%s: got %q, want %s", name, response.Error.Code, tc.want)
 			}
 		}
 		var response apihttp.StructuredErrorResponse

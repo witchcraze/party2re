@@ -2,7 +2,6 @@ package pvp
 
 import (
 	"context"
-	_ "embed"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
@@ -19,12 +18,6 @@ const (
 	// DefaultRoomLockTimeout is the fallback wait to acquire a room lock when the caller context has no deadline.
 	DefaultRoomLockTimeout = 5 * time.Second
 )
-
-//go:embed lua/release_room_lock.lua
-var releaseRoomLockLua string
-
-// releaseRoomLockScript releases the room lock atomically only if the caller owns the token.
-var releaseRoomLockScript = valkey.NewLuaScript(releaseRoomLockLua)
 
 // WithRoomLock executes fn inside an exclusive distributed room lock in Valkey Master.
 // It supports reentrant calls within the same context.
@@ -100,7 +93,7 @@ func (v *ValkeyRoomRepository) WithRoomLock(ctx context.Context, roomID string, 
 	defer func() {
 		relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		_ = releaseRoomLockScript.Exec(relCtx, v.client, []string{lockKey}, []string{token})
+		_ = v.client.Do(relCtx, v.client.B().Delifeq().Key(lockKey).Value(token).Build())
 	}()
 
 	lockedCtx := withRoomLockedContext(ctx, roomID)

@@ -174,8 +174,10 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 					_, err := econ.fleamarket.CreateListing(ctx, actor.ID, "missing", 10, time.Now())
 					return err
 				}},
-				{"store-buy", func() error { return econ.store.BuyItem(ctx, actor.ID, sale.ID) }},
-				{"store-trade", func() error { return econ.store.TradeItem(ctx, actor.ID, barter.ID, "missing") }},
+				{"store-buy", func() error { return errOnly(econ.store.BuyItem(ctx, actor.ID, sale.StoreID, sale.ID)) }},
+				{"store-trade", func() error {
+					return errOnly(econ.store.TradeItem(ctx, actor.ID, barter.StoreID, barter.ID))
+				}},
 				{"store-list", func() error { _, err := econ.store.ListGoldItem(ctx, actor.ID, "missing", 10); return err }},
 				{"gem-buy", func() error { _, err := econ.gemStore.BuyGem(ctx, actor.ID, "gem_atk_1"); return err }},
 				{"gem-send", func() error { _, err := econ.gemStore.SendGem(ctx, actor.ID, peer.ID, "gem_atk_1"); return err }},
@@ -196,7 +198,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				}},
 				{"guild-create", func() error { _, _, _, err := soc.guild.Create(ctx, actor.ID, "Guild_"+id.New()[:8]); return err }},
 				{"guild-mark", func() error { _, err := soc.guild.ChangeMark(ctx, "missing", actor.ID, "1"); return err }},
-				{"guild-wallpaper", func() error { _, err := soc.guild.ChangeWallpaper(ctx, "missing", actor.ID, "farm.gif"); return err }},
+				{"guild-wallpaper", func() error { _, err := soc.guild.ChangeWallpaper(ctx, "missing", actor.ID, "farm"); return err }},
 				{"customskill", func() error {
 					_, err := combat.customSkill.SetCustomSkill(ctx, actor.ID, "Test", "", [3]string{"gem_atk_1"})
 					return err
@@ -307,7 +309,11 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		granted, err = depot.DeliverRewardItem(txCtx, core.invRepo, econ.depotRepo, locked, "item-002", 1, depot.PolicyTreatOverflowAsLost)
+		inst, instErr := coreitem.NewInstance("item-002", 1)
+		if instErr != nil {
+			return instErr
+		}
+		granted, err = depot.DeliverRewardItemInstance(txCtx, core.invRepo, econ.depotRepo, locked, inst, depot.PolicyTreatOverflowAsLost)
 		return err
 	}); err != nil || granted.DeliveredTo != depot.DeliveredToInventory {
 		t.Fatal("passive item reward did not reach the hand", granted, err)

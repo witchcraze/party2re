@@ -14,7 +14,7 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	t.Parallel()
 	a := newScenarioApp(t)
 	_, _, token, hero := a.registerAccountViaHTTP(true)
-	_, _, peerToken, peer := a.registerAccountViaHTTP(true)
+	_, peerName, peerToken, peer := a.registerAccountViaHTTP(true)
 
 	stored := func(id string) (at int64, baseline bool) {
 		t.Helper()
@@ -62,7 +62,7 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	assert("rejection while waiting", true, false)
 	a.elapseActionWait(hero)
 
-	a.offered(token, hero, depot, "depot_send_money", map[string]any{"amount": 1, "recipient_character_id": peer}, http.StatusOK)
+	a.offered(token, hero, depot, "depot_send_money", map[string]any{"amount": 1, "recipient_name": peerName}, http.StatusOK)
 	assert("transfer", true, false)
 
 	// しらべる shows the target's actual last save and no date for a baseline.

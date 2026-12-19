@@ -552,17 +552,15 @@ func TestValkeyMembersStaleMoveCleanupAfterLeavePreservesReturnToOrigin(t *testi
 
 func TestMembersCleanupFailurePropagates(t *testing.T) {
 	errBoom := errors.New("cleanup boom")
-	failOnCleanup := func(prevPlace string) valkey.Client {
+	failOnRefreshCleanup := func(prevPlace string) valkey.Client {
 		return valkeytest.NewMockClient(
 			valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 				args := cmd.Commands()
 				switch args[0] {
 				case "SET":
 					return valkeytest.MakeStringResult(prevPlace)
-				case "GETDEL":
-					return valkeytest.MakeStringResult(prevPlace)
 				case "EVALSHA", "EVAL":
-					// remove_member.lua has 2 ARGV (len 9); refresh_member.lua has 6 ARGV (len 13).
+					// remove_member.lua has 4 KEYS + 2 ARGV (len 9); refresh_member.lua has 6 ARGV (len 13).
 					if len(args) == 9 {
 						return valkeytest.MakeErrorResult(errBoom)
 					}
@@ -581,17 +579,95 @@ func TestMembersCleanupFailurePropagates(t *testing.T) {
 		)
 	}
 
-	sRefresh := placelog.NewMembers(failOnCleanup("facility:park|tok"), 300*time.Second)
+	sRefresh := placelog.NewMembers(failOnRefreshCleanup("facility:park|tok"), 300*time.Second)
 	err := sRefresh.Refresh(context.Background(), placelog.Place{Kind: placelog.KindFacility, ID: "bank"}, placelog.Member{CharacterID: "c1", Name: "A"}, time.Unix(1_800_000_000, 0))
 	if !errors.Is(err, errBoom) {
 		t.Fatalf("Refresh cleanup error = %v; want %v", err, errBoom)
 	}
 
-	sLeave := placelog.NewMembers(failOnCleanup("facility:park|tok"), 300*time.Second)
-	err = sLeave.Leave(context.Background(), "c1")
-	if !errors.Is(err, errBoom) {
-		t.Fatalf("Leave cleanup error = %v; want %v", err, errBoom)
+	newStatefulLeaveClient := func(pointer string, failRemoveOnce, failClearOnce bool) (valkey.Client, *string, *bool, *int, *int) {
+		ptr := pointer
+		present := true
+		removeCalls := 0
+		clearCalls := 0
+		client := valkeytest.NewMockClient(
+			valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+				args := cmd.Commands()
+				switch args[0] {
+				case "GET":
+					if ptr == "" {
+						return valkeytest.MakeNilResult()
+					}
+					return valkeytest.MakeStringResult(ptr)
+				case "DELIFEQ":
+					clearCalls++
+					if failClearOnce {
+						failClearOnce = false
+						return valkeytest.MakeErrorResult(errBoom)
+					}
+					if len(args) == 3 && ptr == args[2] {
+						ptr = ""
+						return valkeytest.MakeIntResult(1)
+					}
+					return valkeytest.MakeIntResult(0)
+				case "EVALSHA", "EVAL":
+					if len(args) == 9 && args[2] == "4" {
+						removeCalls++
+						if failRemoveOnce {
+							failRemoveOnce = false
+							return valkeytest.MakeErrorResult(errBoom)
+						}
+						present = false
+						return valkeytest.MakeIntResult(1)
+					}
+				}
+				return valkeytest.MakeErrorResult(fmt.Errorf("unexpected command %v", args))
+			}),
+		)
+		return client, &ptr, &present, &removeCalls, &clearCalls
 	}
+
+	t.Run("leave remove failure preserves pointer for retry", func(t *testing.T) {
+		client, ptr, present, removeCalls, clearCalls := newStatefulLeaveClient("home:owner|tok", true, false)
+		s := placelog.NewMembers(client, 300*time.Second)
+
+		if err := s.Leave(context.Background(), "c1"); !errors.Is(err, errBoom) {
+			t.Fatalf("first Leave error = %v; want %v", err, errBoom)
+		}
+		if *ptr != "home:owner|tok" || !*present || *clearCalls != 0 {
+			t.Fatalf("after failed remove: ptr=%q present=%v clearCalls=%d; want pointer and row preserved", *ptr, *present, *clearCalls)
+		}
+		if err := s.Leave(context.Background(), "c1"); err != nil {
+			t.Fatalf("retry Leave error = %v; want nil", err)
+		}
+		if *ptr != "" || *present || *removeCalls != 2 || *clearCalls != 1 {
+			t.Fatalf("after retry: ptr=%q present=%v removeCalls=%d clearCalls=%d", *ptr, *present, *removeCalls, *clearCalls)
+		}
+		if err := s.Leave(context.Background(), "c1"); err != nil {
+			t.Fatalf("repeated Leave error = %v; want nil", err)
+		}
+		if *removeCalls != 2 || *clearCalls != 1 {
+			t.Fatalf("repeated Leave triggered extra cleanup: removeCalls=%d clearCalls=%d", *removeCalls, *clearCalls)
+		}
+	})
+
+	t.Run("leave clear-pointer failure remains retryable", func(t *testing.T) {
+		client, ptr, present, removeCalls, clearCalls := newStatefulLeaveClient("home:owner|tok", false, true)
+		s := placelog.NewMembers(client, 300*time.Second)
+
+		if err := s.Leave(context.Background(), "c1"); !errors.Is(err, errBoom) {
+			t.Fatalf("first Leave error = %v; want %v", err, errBoom)
+		}
+		if *ptr != "home:owner|tok" || *present {
+			t.Fatalf("after failed clear: ptr=%q present=%v; want row removed and pointer retained", *ptr, *present)
+		}
+		if err := s.Leave(context.Background(), "c1"); err != nil {
+			t.Fatalf("retry Leave error = %v; want nil", err)
+		}
+		if *ptr != "" || *removeCalls != 2 || *clearCalls != 2 {
+			t.Fatalf("after retry: ptr=%q removeCalls=%d clearCalls=%d", *ptr, *removeCalls, *clearCalls)
+		}
+	})
 }
 
 func TestValkeyMembersBoundedExpiryCleanupAndReturningOrder(t *testing.T) {
@@ -810,4 +886,156 @@ func TestValkeyMembersStoredKeepsExpiredUntilRefresh(t *testing.T) {
 	if got := stored(); !slices.Equal(got, []string{"B"}) {
 		t.Fatalf("stored rows after a visit = %v", got)
 	}
+}
+
+type leaveScriptInterceptor struct {
+	valkey.Client
+	mu            sync.Mutex
+	failRemoveErr error
+	failClearErr  error
+	gateClearKey  string
+	clearGateOnce sync.Once
+	clearArrived  chan struct{}
+	clearRelease  chan struct{}
+}
+
+func (c *leaveScriptInterceptor) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+	args := cmd.Commands()
+	if len(args) > 0 && (args[0] == "EVALSHA" || args[0] == "EVAL") {
+		if len(args) == 9 && args[2] == "4" {
+			c.mu.Lock()
+			err := c.failRemoveErr
+			c.failRemoveErr = nil
+			c.mu.Unlock()
+			if err != nil {
+				return valkeytest.MakeErrorResult(err)
+			}
+		}
+	}
+	if len(args) == 3 && args[0] == "DELIFEQ" {
+		if c.gateClearKey != "" && args[1] == c.gateClearKey {
+			c.clearGateOnce.Do(func() {
+				close(c.clearArrived)
+				<-c.clearRelease
+			})
+		}
+		c.mu.Lock()
+		err := c.failClearErr
+		c.failClearErr = nil
+		c.mu.Unlock()
+		if err != nil {
+			return valkeytest.MakeErrorResult(err)
+		}
+	}
+	return c.Client.Do(ctx, cmd)
+}
+
+func TestValkeyMembersLeaveRetryAndStalePointerCleanup(t *testing.T) {
+	_, client, p := realMembers(t)
+	_, _, q := realMembers(t)
+	ctx := context.Background()
+	t0 := time.Unix(1_800_000_000, 0)
+	errBoom := errors.New("transient valkey error")
+
+	t.Run("retry clears original row after remove failure", func(t *testing.T) {
+		a := newMember(t, client, "Visitor")
+		intercept := &leaveScriptInterceptor{Client: client, failRemoveErr: errBoom}
+		s := placelog.NewMembers(intercept, 300*time.Second)
+
+		if err := s.Refresh(ctx, p, a, t0); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Leave(ctx, a.CharacterID); !errors.Is(err, errBoom) {
+			t.Fatalf("Leave error = %v; want %v", err, errBoom)
+		}
+		if rows, err := s.Stored(ctx, p); err != nil || len(rows) != 1 || rows[0].CharacterID != a.CharacterID {
+			t.Fatalf("Stored after failed Leave = %+v, %v; want visitor still present", rows, err)
+		}
+		if ptr := readPointerPlace(t, ctx, client, a.CharacterID); ptr != p.Kind+":"+p.ID {
+			t.Fatalf("pointer after failed Leave = %q; want %s:%s", ptr, p.Kind, p.ID)
+		}
+
+		if err := s.Leave(ctx, a.CharacterID); err != nil {
+			t.Fatalf("retry Leave failed: %v", err)
+		}
+		if rows, err := s.Stored(ctx, p); err != nil || len(rows) != 0 {
+			t.Fatalf("Stored after retry Leave = %+v, %v; want empty", rows, err)
+		}
+		if ptr := readPointerPlace(t, ctx, client, a.CharacterID); ptr != "" {
+			t.Fatalf("pointer after retry Leave = %q; want empty", ptr)
+		}
+		assertPlaceMembershipState(t, ctx, client, s, p, t0, a.CharacterID, false)
+
+		if err := s.Leave(ctx, a.CharacterID); err != nil {
+			t.Fatalf("repeated Leave failed: %v", err)
+		}
+	})
+
+	t.Run("retry clears pointer after clear-pointer failure", func(t *testing.T) {
+		a := newMember(t, client, "Visitor")
+		intercept := &leaveScriptInterceptor{Client: client, failClearErr: errBoom}
+		s := placelog.NewMembers(intercept, 300*time.Second)
+
+		if err := s.Refresh(ctx, p, a, t0); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Leave(ctx, a.CharacterID); !errors.Is(err, errBoom) {
+			t.Fatalf("Leave error = %v; want %v", err, errBoom)
+		}
+		if ptr := readPointerPlace(t, ctx, client, a.CharacterID); ptr != p.Kind+":"+p.ID {
+			t.Fatalf("pointer after failed clear = %q; want %s:%s", ptr, p.Kind, p.ID)
+		}
+		assertPlaceMembershipState(t, ctx, client, s, p, t0, a.CharacterID, false)
+
+		if err := s.Leave(ctx, a.CharacterID); err != nil {
+			t.Fatalf("retry Leave failed: %v", err)
+		}
+		if ptr := readPointerPlace(t, ctx, client, a.CharacterID); ptr != "" {
+			t.Fatalf("pointer after retry = %q; want empty", ptr)
+		}
+		assertPlaceMembershipState(t, ctx, client, s, p, t0, a.CharacterID, false)
+	})
+
+	t.Run("stale clear-pointer preserves return to same place", func(t *testing.T) {
+		a := newMember(t, client, "Visitor")
+		intercept := &leaveScriptInterceptor{
+			Client:       client,
+			gateClearKey: "party2:placemember:character:" + a.CharacterID,
+			clearArrived: make(chan struct{}),
+			clearRelease: make(chan struct{}),
+		}
+		s := placelog.NewMembers(intercept, 300*time.Second)
+
+		if err := s.Refresh(ctx, p, a, t0); err != nil {
+			t.Fatal(err)
+		}
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- s.Leave(ctx, a.CharacterID)
+		}()
+		select {
+		case <-intercept.clearArrived:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for Leave to reach clear-pointer boundary")
+		}
+
+		if err := s.Refresh(ctx, q, a, t0.Add(time.Second)); err != nil {
+			close(intercept.clearRelease)
+			t.Fatal(err)
+		}
+		if err := s.Refresh(ctx, p, a, t0.Add(2*time.Second)); err != nil {
+			close(intercept.clearRelease)
+			t.Fatal(err)
+		}
+		close(intercept.clearRelease)
+		if err := <-errCh; err != nil {
+			t.Fatalf("Leave failed: %v", err)
+		}
+
+		if ptr := readPointerPlace(t, ctx, client, a.CharacterID); ptr != p.Kind+":"+p.ID {
+			t.Fatalf("pointer after stale clear = %q; want %s:%s", ptr, p.Kind, p.ID)
+		}
+		assertPlaceMembershipState(t, ctx, client, s, p, t0.Add(2*time.Second), a.CharacterID, true)
+		assertPlaceMembershipState(t, ctx, client, s, q, t0.Add(2*time.Second), a.CharacterID, false)
+	})
 }

@@ -1,13 +1,16 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"slices"
 
-// npcBody is one intrinsic NPC body over the response's damage and defeat
-// ports. validate runs on a private projection; target is the body's first
-// argument, empty outside a custom command.
-func npcBody(
-	validate func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error,
-	apply func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error,
+	"github.com/witchcraze/party2re/internal/core/random"
+)
+
+// npcBodyArgs is one intrinsic NPC body over the response's damage and defeat
+// ports for bodies that shift multiple arguments.
+func npcBodyArgs(
+	validate func(p *LifetimeState, c *DamageContext, args *Arguments, rng random.Generator) error,
+	apply func(s *LifetimeState, c *DamageContext, args *Arguments, rng random.Generator) error,
 ) CallbackDefinition {
 	return CallbackDefinition{
 		Validate: func(s *LifetimeState, f *CallbackContext) error {
@@ -21,18 +24,36 @@ func npcBody(
 			if !s.actor(f.ActorID).NPC {
 				return ErrUnsupportedEffect
 			}
-			p, damage := s.callbackCopy(), *f.Damage
+			p, damage, args := s.callbackCopy(), *f.Damage, Arguments(slices.Clone(f.Arguments))
 			damage.TargetContext, damage.Defeat = f.TargetContext, f.Defeat
-			return validate(&p, &damage, npcFrameTarget(f), rng)
+			return validate(&p, &damage, &args, rng)
 		},
 		Execute: func(s *LifetimeState, f *CallbackContext, rng random.Generator) error {
 			damage, restore := s.ownNPCDamage(f)
 			defer restore()
-			err := apply(s, damage, npcFrameTarget(f), rng)
+			args := Arguments(slices.Clone(f.Arguments))
+			err := apply(s, damage, &args, rng)
 			f.TargetContext = damage.TargetContext // A summoned member joins the response's sides.
 			return err
 		},
 	}
+}
+
+// npcBody is one intrinsic NPC body over the response's damage and defeat
+// ports. validate runs on a private projection; target is the body's first
+// argument, empty outside a custom command.
+func npcBody(
+	validate func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error,
+	apply func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error,
+) CallbackDefinition {
+	return npcBodyArgs(
+		func(p *LifetimeState, c *DamageContext, args *Arguments, rng random.Generator) error {
+			return validate(p, c, args.shift(), rng)
+		},
+		func(s *LifetimeState, c *DamageContext, args *Arguments, rng random.Generator) error {
+			return apply(s, c, args.shift(), rng)
+		},
+	)
 }
 
 // npcStrike is a body of one hit; effect reads the actor when it executes.

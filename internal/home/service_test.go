@@ -11,7 +11,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -342,7 +342,7 @@ func TestHomeService(t *testing.T) {
 	}
 	repo := newMockHomeRepo(chars.chars)
 	fixedTime := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
-	rng := random.NewDeterministic(42)
+	rng := randomtest.NewDeterministic(42)
 	charUpdater := &mockCharUpdater{chars: chars.chars}
 	runner := &mockTransactionRunner{chars: chars.chars}
 
@@ -426,14 +426,14 @@ func TestHomeService(t *testing.T) {
 	})
 
 	t.Run("set character color", func(t *testing.T) {
-		if err := service.SetCharacterColor(ctx, "char-1", "#123456"); err != nil {
+		if _, err := service.SetCharacterColor(ctx, "char-1", "#123456"); err != nil {
 			t.Fatalf("SetCharacterColor failed: %v", err)
 		}
 		if chars.chars["char-1"].Color != "#123456" {
 			t.Errorf("expected color #123456, got %s", chars.chars["char-1"].Color)
 		}
 
-		if err := service.SetCharacterColor(ctx, "char-1", "invalid"); err == nil {
+		if _, err := service.SetCharacterColor(ctx, "char-1", "invalid"); err == nil {
 			t.Errorf("expected error for invalid color")
 		}
 	})
@@ -583,15 +583,15 @@ func TestHomeService(t *testing.T) {
 
 	t.Run("companion phrases teaching and talking", func(t *testing.T) {
 		// Companion talks when no phrases taught -> returns empty phrase
-		talk, err := service.TalkToCompanion(ctx, "char-1")
+		talk, err := service.TalkToCompanion(ctx, "char-1", 1)
 		if err != nil || talk.Phrase != "" || talk.PetName != "ポチ" {
 			t.Errorf("TalkToCompanion failed: %v, talk=%+v", err, talk)
 		}
 
 		// Teach phrase
-		p1, err := service.TeachCompanionPhrase(ctx, "char-1", "クエッ！")
-		if err != nil {
-			t.Fatalf("TeachCompanionPhrase failed: %v", err)
+		p1, err := service.TeachCompanionPhrase(ctx, "char-1", "クエッ！", 1)
+		if err != nil || p1.Resident != "ポチ" {
+			t.Fatalf("TeachCompanionPhrase = %+v, %v", p1, err)
 		}
 
 		// The owner's view lists the phrases.
@@ -601,15 +601,18 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Companion talks taught phrase
-		talk, err = service.TalkToCompanion(ctx, "char-1")
+		talk, err = service.TalkToCompanion(ctx, "char-1", 1)
 		if err != nil || talk.Phrase != "クエッ！" || talk.PetName != "ポチ" {
 			t.Errorf("expected 'クエッ！' from 'ポチ', got %+v", talk)
 		}
 
 		// Forget phrase
-		err = service.ForgetCompanionPhrase(ctx, p1.ID, "char-1")
-		if err != nil {
-			t.Fatalf("ForgetCompanionPhrase failed: %v", err)
+		forgotten, err := service.ForgetCompanionPhrase(ctx, p1.ID, "char-1")
+		if err != nil || forgotten.Phrase != "クエッ！" {
+			t.Fatalf("ForgetCompanionPhrase = %+v, %v", forgotten, err)
+		}
+		if _, err := service.ForgetCompanionPhrase(ctx, p1.ID, "char-1"); !errors.Is(err, ErrPhraseNotFound) {
+			t.Fatalf("forgetting twice: %v", err)
 		}
 
 		if view, _ = service.GetHomeView(ctx, "char-1", "char-1", "player-1"); len(view.Private.Phrases) != 0 {
@@ -619,37 +622,37 @@ func TestHomeService(t *testing.T) {
 
 	t.Run("teach companion phrase validation and NFC normalization", func(t *testing.T) {
 		// Tab rejection
-		_, err := service.TeachCompanionPhrase(ctx, "char-1", "Hello\tWorld")
+		_, err := service.TeachCompanionPhrase(ctx, "char-1", "Hello\tWorld", 1)
 		if !errors.Is(err, validation.ErrControlCharacter) {
 			t.Errorf("expected ErrControlCharacter for tab, got %v", err)
 		}
 
 		// Control character rejection
-		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\x07World")
+		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\x07World", 1)
 		if !errors.Is(err, validation.ErrControlCharacter) {
 			t.Errorf("expected ErrControlCharacter, got %v", err)
 		}
 
 		// Zero-width character rejection
-		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\uFEFFWorld")
+		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\uFEFFWorld", 1)
 		if !errors.Is(err, validation.ErrZeroWidth) {
 			t.Errorf("expected ErrZeroWidth, got %v", err)
 		}
 
 		// Bidi override rejection
-		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\u2066World")
+		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Hello\u2066World", 1)
 		if !errors.Is(err, validation.ErrBidiOverride) {
 			t.Errorf("expected ErrBidiOverride, got %v", err)
 		}
 
 		// Zalgo rejection (outside decode_pt stripped ranges)
-		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Z\u20D0\u20D1\u20D2algo")
+		_, err = service.TeachCompanionPhrase(ctx, "char-1", "Z\u20D0\u20D1\u20D2algo", 1)
 		if !errors.Is(err, validation.ErrZalgo) {
 			t.Errorf("expected ErrZalgo, got %v", err)
 		}
 
 		// decode_pt strips CR/LF and U+0300-U+036F; non-stripped marks NFC normalize
-		cp, err := service.TeachCompanionPhrase(ctx, "char-1", "Cafe\u0301\nか\u3099")
+		cp, err := service.TeachCompanionPhrase(ctx, "char-1", "Cafe\u0301\nか\u3099", 1)
 		if err != nil {
 			t.Fatalf("expected TeachCompanionPhrase to succeed, got %v", err)
 		}
@@ -657,7 +660,9 @@ func TestHomeService(t *testing.T) {
 		if cp.Phrase != expectedPhrase {
 			t.Errorf("expected decode_pt/NFC normalized phrase %q, got %q", expectedPhrase, cp.Phrase)
 		}
-		_ = service.ForgetCompanionPhrase(ctx, cp.ID, "char-1")
+		if _, err := service.ForgetCompanionPhrase(ctx, cp.ID, "char-1"); err != nil {
+			t.Fatalf("cleanup: %v", err)
+		}
 	})
 
 	t.Run("Heaven Wish companion support in home view, talking, teaching", func(t *testing.T) {
@@ -676,13 +681,13 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Teach phrase to Heaven companion
-		_, err = service.TeachCompanionPhrase(ctx, "char-2", "父さんは生きている！")
+		_, err = service.TeachCompanionPhrase(ctx, "char-2", "父さんは生きている！", 1)
 		if err != nil {
 			t.Fatalf("TeachCompanionPhrase failed: %v", err)
 		}
 
 		// Talk to Heaven companion
-		talk, err := service.TalkToCompanion(ctx, "char-2")
+		talk, err := service.TalkToCompanion(ctx, "char-2", 1)
 		if err != nil {
 			t.Fatalf("TalkToCompanion failed: %v", err)
 		}
@@ -692,7 +697,7 @@ func TestHomeService(t *testing.T) {
 	})
 
 	t.Run("TalkToCompanion non-existent character returns ErrCharacterNotFound", func(t *testing.T) {
-		_, err := service.TalkToCompanion(ctx, "non-existent-char")
+		_, err := service.TalkToCompanion(ctx, "non-existent-char", 1)
 		if !errors.Is(err, ErrCharacterNotFound) {
 			t.Errorf("expected ErrCharacterNotFound, got %v", err)
 		}
@@ -701,12 +706,12 @@ func TestHomeService(t *testing.T) {
 	t.Run("0 pets rejection with ErrNoPetsAtHome", func(t *testing.T) {
 		// char-3 has 0 pets
 		chars.chars["char-3"] = corecharacter.Character{ID: "char-3", Name: "Guest"}
-		_, err := service.TeachCompanionPhrase(ctx, "char-3", "こんにちは")
+		_, err := service.TeachCompanionPhrase(ctx, "char-3", "こんにちは", 1)
 		if !errors.Is(err, ErrNoPetsAtHome) {
 			t.Errorf("expected ErrNoPetsAtHome, got %v", err)
 		}
 
-		_, err = service.TalkToCompanion(ctx, "char-3")
+		_, err = service.TalkToCompanion(ctx, "char-3", 1)
 		if !errors.Is(err, ErrNoPetsAtHome) {
 			t.Errorf("expected ErrNoPetsAtHome, got %v", err)
 		}
@@ -787,7 +792,7 @@ func TestTeachCompanionPhraseLimit(t *testing.T) {
 
 			// Capacity is enforced by eviction in the repository, so teaching is never rejected.
 			for range DefaultCompanionPhraseLimit + 1 {
-				if _, err := service.TeachCompanionPhrase(context.Background(), "char-1", "クエッ"); err != nil {
+				if _, err := service.TeachCompanionPhrase(context.Background(), "char-1", "クエッ", 1); err != nil {
 					t.Fatalf("teach rejected: %v", err)
 				}
 			}
@@ -796,6 +801,113 @@ func TestTeachCompanionPhraseLimit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCompanionResidentWeighting(t *testing.T) {
+	t.Parallel()
+
+	pets := []HomePet{
+		{ID: "pet-1", CustomName: "ポチ"},
+		{ID: "pet-2", CustomName: "タマ"},
+	}
+
+	t.Run("TalkToCompanion weights resident 0 by present characters", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name       string
+			characters int
+			wantBound  int
+			wantByDraw []string
+		}{
+			{"two residents and one character", 1, 3, []string{"ポチ", "タマ", "ポチ"}},
+			{"two residents and two characters", 2, 4, []string{"ポチ", "タマ", "ポチ", "ポチ"}},
+			{"zero characters falls back to uniform", 0, 2, []string{"ポチ", "タマ"}},
+			{"negative characters clamped to zero", -1, 2, []string{"ポチ", "タマ"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				for draw, want := range tc.wantByDraw {
+					chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
+					repo := newMockHomeRepo()
+					repo.phrases["char-1"] = []CompanionPhrase{{ID: "p1", CharacterID: "char-1", Phrase: "こんにちは"}}
+					rng := &scriptedRNG{vals: []int{draw, 0}}
+					svc, err := NewService(repo, chars, WithRNG(rng))
+					if err != nil {
+						t.Fatal(err)
+					}
+					svc.SetHomePetReader(&mockPetReader{pets: map[string][]HomePet{"char-1": pets}})
+
+					got, err := svc.TalkToCompanion(t.Context(), "char-1", tc.characters)
+					if err != nil {
+						t.Fatalf("draw=%d: TalkToCompanion failed: %v", draw, err)
+					}
+					if got.PetName != want || got.Phrase != "こんにちは" {
+						t.Errorf("draw=%d: got %+v, want PetName=%q", draw, got, want)
+					}
+					if len(rng.bounds) < 1 || rng.bounds[0] != tc.wantBound {
+						t.Errorf("draw=%d: bounds=%v, want first bound %d", draw, rng.bounds, tc.wantBound)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("TeachCompanionPhrase weights resident 0 by present characters", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name       string
+			characters int
+			wantBound  int
+			wantByDraw []string
+		}{
+			{"two residents and one character", 1, 3, []string{"ポチ", "タマ", "ポチ"}},
+			{"two residents and two characters", 2, 4, []string{"ポチ", "タマ", "ポチ", "ポチ"}},
+			{"zero characters falls back to uniform", 0, 2, []string{"ポチ", "タマ"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				for draw, want := range tc.wantByDraw {
+					chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
+					repo := newMockHomeRepo()
+					rng := &scriptedRNG{vals: []int{draw}}
+					svc, err := NewService(repo, chars, WithRNG(rng))
+					if err != nil {
+						t.Fatal(err)
+					}
+					svc.SetHomePetReader(&mockPetReader{pets: map[string][]HomePet{"char-1": pets}})
+
+					got, err := svc.TeachCompanionPhrase(t.Context(), "char-1", "クエッ", tc.characters)
+					if err != nil {
+						t.Fatalf("draw=%d: TeachCompanionPhrase failed: %v", draw, err)
+					}
+					if got.Resident != want {
+						t.Errorf("draw=%d: Resident=%q, want %q", draw, got.Resident, want)
+					}
+					if len(rng.bounds) != 1 || rng.bounds[0] != tc.wantBound {
+						t.Errorf("draw=%d: bounds=%v, want [%d]", draw, rng.bounds, tc.wantBound)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("no residents still returns ErrNoPetsAtHome even with present characters", func(t *testing.T) {
+		t.Parallel()
+		chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
+		repo := newMockHomeRepo()
+		svc, err := NewService(repo, chars)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.SetHomePetReader(&mockPetReader{pets: map[string][]HomePet{}})
+
+		if _, err := svc.TalkToCompanion(t.Context(), "char-1", 2); !errors.Is(err, ErrNoPetsAtHome) {
+			t.Errorf("TalkToCompanion err=%v, want ErrNoPetsAtHome", err)
+		}
+		if _, err := svc.TeachCompanionPhrase(t.Context(), "char-1", "クエッ", 2); !errors.Is(err, ErrNoPetsAtHome) {
+			t.Errorf("TeachCompanionPhrase err=%v, want ErrNoPetsAtHome", err)
+		}
+	})
 }
 
 func TestRandomPhraseNeedsNoResident(t *testing.T) {
@@ -836,7 +948,7 @@ func TestConcurrentTalkToCompanion(t *testing.T) {
 	service.SetHomePetReader(petReader)
 
 	for i := 0; i < 5; i++ {
-		_, _ = service.TeachCompanionPhrase(ctx, "char-1", fmt.Sprintf("phrase-%d", i))
+		_, _ = service.TeachCompanionPhrase(ctx, "char-1", fmt.Sprintf("phrase-%d", i), 1)
 	}
 
 	const goroutines = 100
@@ -848,7 +960,7 @@ func TestConcurrentTalkToCompanion(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := 0; i < iterations; i++ {
-				res, err := service.TalkToCompanion(ctx, "char-1")
+				res, err := service.TalkToCompanion(ctx, "char-1", 1)
 				if err != nil || res.Phrase == "" || res.PetName != "ポチ" {
 					t.Errorf("unexpected TalkToCompanion result: %v, %+v", err, res)
 				}

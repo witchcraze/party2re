@@ -57,13 +57,6 @@ func WithTransactionProvider(provider TransactionProvider) Option {
 	}
 }
 
-// WithRandomSource configures an explicit random source (useful for deterministic tests).
-func WithRandomSource(r RandomSource) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.randomSource = r
-	}
-}
-
 // WithGemBoxRepository configures the dedicated gem box repository.
 func WithGemBoxRepository(repo GemBoxRepository) Option {
 	return func(s *Service) {

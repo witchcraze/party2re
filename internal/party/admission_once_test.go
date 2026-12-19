@@ -75,7 +75,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	quota := timer.NewOnceQuota(timerSvc)
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
-	leader, err := corecharacter.New("LeadChar")
+	leader, err := corecharacter.NewWithOptions("LeadChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 	leader.Stats.HP = 500
 	leader.Stats.MaxHP = 500
 
-	member, err := corecharacter.New("MembChar")
+	member, err := corecharacter.NewWithOptions("MembChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,8 +118,8 @@ func TestPartyCreation_DailyOnceLock_Lifecycle(t *testing.T) {
 		Name:    "RetryParty",
 		StageID: "stage-26",
 	})
-	if !errors.Is(err, timer.ErrOnceQuotaUsed) {
-		t.Fatalf("expected ErrOnceQuotaUsed on re-create by leader after disband, got: %v", err)
+	if !errors.Is(err, timer.ErrOnceQuotaUsed) || err != timer.ErrOnceQuotaUsed {
+		t.Fatalf("expected plain timer.ErrOnceQuotaUsed on re-create by leader after disband, got: %v", err)
 	}
 
 	// Member CAN create a party for stage-26
@@ -146,7 +146,7 @@ func TestPartyCreation_DailyOnceLock_CreationFailureCompensated(t *testing.T) {
 	timerSvc := timertest.NewMemoryService()
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)))
 
-	leader, err := corecharacter.New("FailChar")
+	leader, err := corecharacter.NewWithOptions("FailChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 
 	svc, _, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(mockTimer)))
 
-	leader, err := corecharacter.New("StorLead")
+	leader, err := corecharacter.NewWithOptions("StorLead", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	quota := timer.NewOnceQuota(timerSvc)
 	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
 
-	char, err := corecharacter.New("Racer")
+	char, err := corecharacter.NewWithOptions("Racer", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +389,7 @@ func TestPartyCreation_DailyOnceLock_RollbackAfterPublicationKeepsQuota(t *testi
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t,
 		WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(&mockTransactionProvider{commitErr: commitErr}))
 
-	leader, err := corecharacter.New("RollChar")
+	leader, err := corecharacter.NewWithOptions("RollChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +421,7 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	tx := &mockTransactionProvider{commitErr: commitErr}
 	svc, partyRepo, charRepo := setupPartyAdventureTestService(t, WithOnceQuota(timer.NewOnceQuota(timerSvc)), WithTransactionProvider(tx))
 
-	leader, err := corecharacter.New("GoneChar")
+	leader, err := corecharacter.NewWithOptions("GoneChar", "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -452,5 +452,38 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	}
 	if !locked {
 		t.Fatal("expected a published lobby to keep the daily-once quota after it was removed")
+	}
+}
+
+func TestPartyCreation_DailyOnceLock_FailsClosedWithoutOnceQuota(t *testing.T) {
+	ctx := context.Background()
+	svc, partyRepo, charRepo := setupPartyAdventureTestService(t)
+
+	leader, err := corecharacter.NewWithOptions("NoQuota", "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leader.Level = 99
+	leader.Stats.HP = 500
+	leader.Stats.MaxHP = 500
+	charRepo.chars[leader.ID] = leader
+
+	if _, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
+		Speed:   18,
+		Name:    "BlockedOnceParty",
+		StageID: "stage-26",
+	}); !errors.Is(err, errOnceQuotaUnavailable) {
+		t.Fatalf("expected errOnceQuotaUnavailable for stage-26 without OnceQuota, got: %v", err)
+	}
+	if _, _, err := partyRepo.GetActivePartyByCharacter(ctx, leader.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected no party persisted on fail-closed once creation, got: %v", err)
+	}
+
+	if detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
+		Speed:   18,
+		Name:    "OrdinaryParty",
+		StageID: "stage-00",
+	}); err != nil || detail.Party.ID == "" {
+		t.Fatalf("expected ordinary stage creation without OnceQuota to succeed, detail=%+v err=%v", detail, err)
 	}
 }

@@ -53,7 +53,7 @@ func (m *mockCharRepo) add(c corecharacter.Character) {
 }
 
 func createTestCharacter(id, name string, money int) corecharacter.Character {
-	char, _ := corecharacter.New(name)
+	char, _ := corecharacter.NewWithOptions(name, "job-01", "m", nil)
 	char.ID = id
 	char.Money = money
 	char.Stats.HP = 100

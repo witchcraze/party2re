@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -52,6 +53,7 @@ func (s *spectatedRunStub) SpectateRoom(_ context.Context, viewer, roomID string
 type spectatedLobbyStub struct {
 	reads int
 	gone  bool
+	room  any
 	err   error
 }
 
@@ -64,7 +66,7 @@ func (s *spectatedLobbyStub) find(_ context.Context, lobbyID string) (*runhost.W
 		return nil, nil
 	}
 	return &runhost.WaitingRoom{Spectation: runhost.Spectation{Kind: "normal", Name: "Waiting", StageID: "stage-00", Speed: 3,
-		Actors: []runhost.ObservedActor{{ID: "lead", Name: "Lead", HP: 5, MaxHP: 10, Leader: true}}}, AllowSpectators: true}, nil
+		Actors: []runhost.ObservedActor{{ID: "lead", Name: "Lead", HP: 5, MaxHP: 10, Leader: true}}, Room: s.room}, AllowSpectators: true}, nil
 }
 
 func TestSpectateEntersConfinedRoomScene(t *testing.T) {
@@ -245,6 +247,26 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		t.Fatalf("lobby scene: %+v %v", obs.Scene, actionIDs(obs.AvailableActions))
 	}
 	assertReads(1, 1)
+	for _, tc := range []struct {
+		name      string
+		room      any
+		wantTitle string
+	}{
+		{"adventure", party.WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}, "はじまりの森 0階"},
+		{"challenge", party.WaitingRoomHeader{Kind: party.KindChallenge, StageName: "最弱逆襲"}, "最弱逆襲 Lv.0"},
+		{"dungeon", party.WaitingRoomHeader{Kind: party.KindDungeon, StageName: "地下迷路", RoundLimit: 20}, "地下迷路 限界ターン 0/20"},
+		{"fallback", nil, "Waiting"},
+	} {
+		t.Run("lobby_title/"+tc.name, func(t *testing.T) {
+			lobbies.room = tc.room
+			status, obs := navigationGET(t, router)
+			if status != 200 || obs.Scene.Title != tc.wantTitle {
+				t.Fatalf("waiting lobby title: %d %q, want %q", status, obs.Scene.Title, tc.wantTitle)
+			}
+			assertReads(1, 1)
+		})
+	}
+	lobbies.room = nil
 	runs.lobbyRun = &run
 	if status, obs := navigationGET(t, router); status != 200 || obs.Scene.Title != "Quest" {
 		t.Fatalf("started lobby: %d %+v", status, obs.Scene)

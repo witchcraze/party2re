@@ -65,11 +65,6 @@ func NormalizeWithDefaults(limit, offset, defaultLimit, maxLimit int) (int, int)
 	return limit, offset
 }
 
-// NewParams creates a validated Params struct with boundary normalization applied.
-func NewParams(limit, offset int) Params { //lint:ignore production-deadcode tracked in #3415
-	return NewParamsWithDefaults(limit, offset, DefaultLimit, MaxLimit)
-}
-
 // NewParamsWithDefaults creates a Params struct normalized with custom defaults.
 func NewParamsWithDefaults(limit, offset, defaultLimit, maxLimit int) Params {
 	l, o := NormalizeWithDefaults(limit, offset, defaultLimit, maxLimit)
@@ -77,11 +72,6 @@ func NewParamsWithDefaults(limit, offset, defaultLimit, maxLimit int) Params {
 		Limit:  l,
 		Offset: o,
 	}
-}
-
-// Parse extracts and validates pagination parameters from string representations.
-func Parse(limitStr, offsetStr string) Params { //lint:ignore production-deadcode tracked in #3415
-	return ParseWithDefaults(limitStr, offsetStr, DefaultLimit, MaxLimit)
 }
 
 // ParseWithDefaults extracts and validates pagination parameters with custom defaults.
@@ -140,36 +130,6 @@ func NewPageWithDefaults[T any](items []T, total, limit, offset, defaultLimit, m
 	}
 }
 
-// SlicePage paginates an in-memory slice according to the specified limit and offset.
-func SlicePage[T any](all []T, limit, offset int) Page[T] { //lint:ignore production-deadcode tracked in #3415
-	total := len(all)
-	limit, offset = Normalize(limit, offset)
-
-	if offset >= total {
-		return Page[T]{
-			Items:  make([]T, 0),
-			Total:  total,
-			Limit:  limit,
-			Offset: offset,
-		}
-	}
-
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-
-	items := make([]T, end-offset)
-	copy(items, all[offset:end])
-
-	return Page[T]{
-		Items:  items,
-		Total:  total,
-		Limit:  limit,
-		Offset: offset,
-	}
-}
-
 // CursorPage is the standardized generic cursor-paginated response container.
 type CursorPage[T any] struct {
 	Items      []T    `json:"items"`
@@ -212,15 +172,6 @@ func DecodeCursor(token string) (time.Time, string, error) {
 	return time.Unix(0, nano).UTC(), parts[1], nil
 }
 
-// EncodeIDCursor encodes a single identifier into an opaque base64 cursor token.
-func EncodeIDCursor(id string) string { //lint:ignore production-deadcode tracked in #3415
-	trimmed := strings.TrimSpace(id)
-	if trimmed == "" {
-		return ""
-	}
-	return base64.RawURLEncoding.EncodeToString([]byte(trimmed))
-}
-
 // DecodeIDCursor decodes a single identifier opaque base64 cursor token.
 func DecodeIDCursor(token string) (string, error) {
 	trimmed := strings.TrimSpace(token)
@@ -255,57 +206,6 @@ func NewCursorPageWithDefaults[T any](items []T, nextCursor, prevCursor string, 
 		Limit:      limit,
 		HasMore:    hasMore,
 	}
-}
-
-// SliceCursorPage paginates an in-memory slice using cursor-based keyset navigation.
-// getCursor extracts the unique cursor string from an item.
-func SliceCursorPage[T any](all []T, limit int, cursor string, getCursor func(item T) string) CursorPage[T] { //lint:ignore production-deadcode tracked in #3415
-	limit, _ = Normalize(limit, 0)
-	if len(all) == 0 {
-		return NewCursorPage([]T{}, "", "", limit, false)
-	}
-
-	startIndex := 0
-	if cursor != "" && getCursor != nil {
-		found := false
-		for i, item := range all {
-			if getCursor(item) == cursor {
-				startIndex = i + 1
-				found = true
-				break
-			}
-		}
-		if !found {
-			return NewCursorPage([]T{}, "", "", limit, false)
-		}
-	}
-
-	if startIndex >= len(all) {
-		return NewCursorPage([]T{}, "", "", limit, false)
-	}
-
-	endIndex := startIndex + limit
-	hasMore := false
-	if endIndex < len(all) {
-		hasMore = true
-	} else {
-		endIndex = len(all)
-	}
-
-	items := make([]T, endIndex-startIndex)
-	copy(items, all[startIndex:endIndex])
-
-	var nextCursor string
-	if hasMore && len(items) > 0 && getCursor != nil {
-		nextCursor = getCursor(items[len(items)-1])
-	}
-
-	var prevCursor string
-	if startIndex > 0 && getCursor != nil {
-		prevCursor = getCursor(all[startIndex-1])
-	}
-
-	return NewCursorPage(items, nextCursor, prevCursor, limit, hasMore)
 }
 
 // DecodeCursorParts decodes an opaque cursor string, attempting compound (time, id) decoding first,
@@ -343,33 +243,4 @@ func BuildCursorPage[T any](rawItems []T, limit int, reqCursor string, getCursor
 	}
 
 	return NewCursorPage(items, nextCursor, reqCursor, limit, hasMore)
-}
-
-// BuildCursorPageWithMapper constructs a CursorPage when raw storage items need to be transformed
-// into a distinct domain or presentation model.
-func BuildCursorPageWithMapper[T any, R any](rawItems []T, limit int, reqCursor string, mapper func(T) R, getCursor func(item T) (time.Time, string)) CursorPage[R] { //lint:ignore production-deadcode tracked in #3415
-	limit, _ = Normalize(limit, 0)
-
-	hasMore := false
-	items := rawItems
-	if len(items) > limit {
-		hasMore = true
-		items = items[:limit]
-	}
-
-	mapped := make([]R, 0, len(items))
-	for _, item := range items {
-		if mapper != nil {
-			mapped = append(mapped, mapper(item))
-		}
-	}
-
-	var nextCursor string
-	if hasMore && len(items) > 0 && getCursor != nil {
-		last := items[len(items)-1]
-		t, id := getCursor(last)
-		nextCursor = EncodeCursor(t, id)
-	}
-
-	return NewCursorPage(mapped, nextCursor, reqCursor, limit, hasMore)
 }

@@ -91,8 +91,8 @@ func (s *LifetimeState) ValidateStatusEntry(c *StatusContext, reset *EquipmentRe
 		}
 		child := *reset
 		child.TargetContext = c.TargetContext
-		for _, a := range s.Actors {
-			if err := s.ValidateEquipmentReset(&child, a.ID, rng); err != nil {
+		for _, memberID := range s.appendMemberIDs(nil) {
+			if err := s.ValidateEquipmentReset(&child, memberID, rng); err != nil {
 				return err
 			}
 		}
@@ -137,12 +137,12 @@ func (s *LifetimeState) ApplyStatusEntry(c *StatusContext, reset *EquipmentReset
 	}
 	if id == "job-35-entry-1" {
 		reset.TargetContext = c.TargetContext
-		for _, member := range s.Actors {
-			tension := s.actor(member.ID).Tension
-			if err := s.ApplyEquipmentReset(reset, member.ID, rng); err != nil {
+		for _, memberID := range s.appendMemberIDs(nil) {
+			tension := s.actor(memberID).Tension
+			if err := s.ApplyEquipmentReset(reset, memberID, rng); err != nil {
 				return nil, err
 			}
-			s.actor(member.ID).Tension = tension
+			s.actor(memberID).Tension = tension
 		}
 		s.Narrate(Narration{Kind: NarrateAllDispelled})
 		return nil, nil

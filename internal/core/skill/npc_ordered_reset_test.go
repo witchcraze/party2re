@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -8,22 +9,40 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func npcOrderedFixture() (corebattle.LifetimeState, *corebattle.NPCOrderedResetContext, BattleDefinitions) {
+func registerNPCJobForTest(d *BattleDefinitions, job int, def func(string) corebattle.CallbackDefinition) {
+	if d.Invocations.Entries == nil {
+		d.Invocations.Entries = map[string]corebattle.CallbackDefinition{}
+	}
+	if d.Invocations.JobTables == nil {
+		d.Invocations.JobTables = map[int]corebattle.CallbackTable{}
+	}
+	entries := corebattle.NPCJobEntries(job)
+	d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
+	for _, entry := range entries {
+		d.Invocations.Entries[entry.ID] = def(entry.ID)
+	}
+}
+
+func npcOrderedFixture() (corebattle.LifetimeState, *corebattle.DamageContext, BattleDefinitions) {
 	s, base, _ := dualAgilityFixture()
+	s.Actors[0].NPC = true
 	s.Actors[0].Defense = 80
 	s.Actors[0].BaseStats = corebattle.BattleBaseStats{Attack: 100, Defense: 80, Agility: 40}
 	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-403", SP: 190, OldJobID: "job-83", OldSP: 35}
 	s.Actors[1].BaseStats = corebattle.BattleBaseStats{Attack: 20, Defense: 30, Agility: 10}
-	c := &corebattle.NPCOrderedResetContext{DamageContext: base.DamageContext,
-		EquipmentReset: &corebattle.EquipmentResetContext{}}
+	c := &base.DamageContext
+	c.ActorNPC = true
+	if c.Defeat == nil {
+		c.Defeat = &corebattle.DefeatContext{}
+	}
 	var d BattleDefinitions
-	d.RegisterNPCOrderedReset(c)
+	registerNPCJobForTest(&d, 403, corebattle.NPCJob403Definition)
 	return s, c, d
 }
 
-func executeNPCOrdered(t *testing.T, s *corebattle.LifetimeState, c *corebattle.NPCOrderedResetContext, d BattleDefinitions, pos int, args []string, draws ...float64) {
+func executeNPCOrdered(t *testing.T, s *corebattle.LifetimeState, c *corebattle.DamageContext, d BattleDefinitions, pos int, args []string, draws ...float64) {
 	t.Helper()
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
 	ids := []string{fmt.Sprintf("npc-job-403-position-%d", pos)}
 	ops, err := d.InvocationAction(s, &f, ids, noArithmeticDraws{t})
 	if err != nil {
@@ -34,7 +53,7 @@ func executeNPCOrdered(t *testing.T, s *corebattle.LifetimeState, c *corebattle.
 		t.Fatal(err)
 	}
 	if rng.used != len(draws) || !reflect.DeepEqual(f.Arguments, args) {
-		t.Fatal(rng.used, draws, f.Arguments, c.Arguments)
+		t.Fatal(rng.used, draws, f.Arguments)
 	}
 }
 
@@ -50,27 +69,27 @@ func TestNPCOrderedResetManifestAndRoles(t *testing.T) {
 		{70, 40, 838, 80, 3, 0, []float64{0, 0, 0, 0, 0}},
 		{130, 76, 550, 80, 1, 0, []float64{0}},
 	} {
-		for _, npc := range []bool{false, true} {
-			t.Run(fmt.Sprintf("position-%d/npc-%t", pos, npc), func(t *testing.T) {
-				s, c, d := npcOrderedFixture()
-				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				entry := d.Invocations.JobTables[403].Variants[0][pos]
-				if entry.ID != fmt.Sprintf("npc-job-403-position-%d", pos) || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended {
-					t.Fatal(entry)
-				}
-				executeNPCOrdered(t, &s, c, d, pos, []string{"enemy", "tail"}, row.draws...)
-				if s.Actors[1].HP != row.enemyHP || s.Actors[0].Defense != row.defense || c.DamageCalls != row.damage || c.AreaDamageCalls != row.area || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
-					t.Fatal(s.Actors, c)
-				}
-				wantArgs := []string{"enemy", "tail"}
-				if pos == 2 {
-					wantArgs = wantArgs[1:]
-				}
-				if !reflect.DeepEqual([]string(c.Arguments), wantArgs) || pos == 1 && s.Actors[0].Temporary != corebattle.TemporaryReduceAttack {
-					t.Fatal(c.Arguments, s.Actors[0])
-				}
-			})
-		}
+		t.Run(fmt.Sprintf("position-%d", pos), func(t *testing.T) {
+			s, c, d := npcOrderedFixture()
+			entry := d.Invocations.JobTables[403].Variants[0][pos]
+			if entry.ID != fmt.Sprintf("npc-job-403-position-%d", pos) || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended {
+				t.Fatal(entry)
+			}
+			executeNPCOrdered(t, &s, c, d, pos, []string{"enemy", "tail"}, row.draws...)
+			if s.Actors[1].HP != row.enemyHP || s.Actors[0].Defense != row.defense || c.DamageCalls != row.damage || c.AreaDamageCalls != row.area || s.Actors[0].MP != 80 || s.Actors[0].CMP != 90 {
+				t.Fatal(s.Actors, c)
+			}
+			if pos == 1 && s.Actors[0].Temporary != corebattle.TemporaryReduceAttack {
+				t.Fatal(s.Actors[0])
+			}
+			// Non-NPC actors are rejected by npcBody.
+			s, c, d = npcOrderedFixture()
+			s.Actors[0].NPC, c.ActorNPC = false, false
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}, Damage: c, Defeat: c.Defeat}
+			if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(err)
+			}
+		})
 	}
 }
 
@@ -138,10 +157,9 @@ func TestNPCOrderedProngsCaptureRandomAndTension(t *testing.T) {
 
 func TestNPCOrderedDirectNPCArgumentsAndHelperRejection(t *testing.T) {
 	s, c, d := npcOrderedFixture()
-	s.Actors[0].NPC, c.ActorNPC = true, true
 	// Direct NPC callbacks start without a target: capture consumes a draw too.
 	executeNPCOrdered(t, &s, c, d, 2, nil, 0, 0, 0, 0, 0, 0)
-	if s.Actors[1].HP != 838 || len(c.Arguments) != 0 {
+	if s.Actors[1].HP != 838 {
 		t.Fatal(s, c)
 	}
 	s, c, d = npcOrderedFixture()
@@ -154,7 +172,6 @@ func TestNPCOrderedDirectNPCArgumentsAndHelperRejection(t *testing.T) {
 	// The wall's untyped stat helper ignores the physical seal and applies
 	// item205's requester-dependent tail before overwriting its temporary.
 	s, c, d = npcOrderedFixture()
-	s.Actors[0].NPC, c.ActorNPC = true, true
 	s.Actors[0].Status = corebattle.StatusPhysicalSeal
 	s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
 	level := 99

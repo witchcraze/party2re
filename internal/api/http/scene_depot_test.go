@@ -82,6 +82,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 		dep: depot.Depot{CharacterID: "hero", Capacity: 5, Items: []item.Instance{
 			{ID: "z", DefinitionID: "weapon-01", Quantity: 1, EnhancementLevel: 6},
 			{ID: "a", DefinitionID: "item-010", Quantity: 8},
+			{ID: "m", DefinitionID: "no-such-definition", Quantity: 1},
 		}}}
 	service, err := depot.NewService(depotSceneRepository{f: f}, depotSceneCharacters{f: f}, &struct{ depot.InventoryRepository }{}, depot.WithRemittanceRepository(depotSceneRemittances{f: f}))
 	if err != nil {
@@ -112,8 +113,16 @@ func TestDepotSceneOwnedFactsAndReadOnlyNavigation(t *testing.T) {
 				t.Fatalf("Depot projection: %d %+v", status, observation)
 			}
 			data := decodeSceneData[DepotSceneData](t, observation)
-			if data.Parent != "town" || data.CharacterID != "hero" || data.Capacity != tc.capacity || data.ExDepot != tc.expanded || data.ItemCount != 2 || len(data.Items) != 2 || data.Items[0].ID != "z" || data.Items[0].DefinitionID != "weapon-01" || data.Items[0].Quantity != 1 || data.Items[0].EnhancementLevel != 6 || data.Items[1].ID != "a" || data.Items[1].Quantity != 8 || data.Items[1].EnhancementLevel != 0 {
+			if data.Parent != "town" || data.CharacterID != "hero" || data.Capacity != tc.capacity || data.ExDepot != tc.expanded || data.ItemCount != 3 || len(data.Items) != 3 || data.Items[0].ID != "z" || data.Items[0].DefinitionID != "weapon-01" || data.Items[0].Quantity != 1 || data.Items[0].EnhancementLevel != 6 || data.Items[1].ID != "a" || data.Items[1].Quantity != 8 || data.Items[1].EnhancementLevel != 0 {
 				t.Fatalf("lost facts or changed reader order: %+v", data)
+			}
+			// Rows are named as the catalog names them, or by definition ID (as the carried hands are).
+			if names := []string{data.Items[0].Name, data.Items[1].Name, data.Items[2].Name}; names[0] != "ヒノキの棒" || names[1] != "薬草の根っこ" || names[2] != "no-such-definition" {
+				t.Fatalf("names: %q", names)
+			}
+			// Each row's payout is what selling it pays (half the unit price per unit); an unknown definition has none.
+			if data.Items[0].Payout == nil || *data.Items[0].Payout != 5 || data.Items[1].Payout == nil || *data.Items[1].Payout != 1000 || data.Items[2].Payout != nil {
+				t.Fatalf("payouts: %v %v %v", data.Items[0].Payout, data.Items[1].Payout, data.Items[2].Payout)
 			}
 			if want := []remittanceResponse{{Amount: 300, Source: "depot_transfer", SenderName: "Ann"}}; !reflect.DeepEqual(data.PendingRemittances, want) {
 				t.Fatalf("held gold: %+v", data.PendingRemittances)
@@ -349,4 +358,27 @@ func TestDepotWordsNameTheSpeakersCapacity(t *testing.T) {
 	if err != nil || len(words) != 8 || words[1] != "{name}は、最大65個まで預けることができるぜ" {
 		t.Fatalf("words %q: %v", words, err)
 	}
+}
+
+// storedDepot is the Depot another scene lists for its commands.
+type storedDepot struct {
+	DepotService
+	items []item.Instance
+	err   error
+}
+
+func (d storedDepot) GetDepot(_ context.Context, actor string) (depot.Depot, error) {
+	if actor != "hero" {
+		return depot.Depot{}, errors.New("wrong Depot owner")
+	}
+	return depot.Depot{CharacterID: actor, Items: d.items}, d.err
+}
+
+// storedRows are more rows than a Depot scene page shows.
+func storedRows() []item.Instance {
+	rows := make([]item.Instance, 25)
+	for i := range rows {
+		rows[i] = item.Instance{ID: fmt.Sprintf("i%d", i), DefinitionID: "item-001", Quantity: 1}
+	}
+	return rows
 }

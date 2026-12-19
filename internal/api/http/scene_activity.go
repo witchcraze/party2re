@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -14,17 +15,23 @@ type ActivitySceneData struct {
 	Activities []playercontext.Activity `json:"activities"`
 	Casino     *CasinoRoomSceneData     `json:"casino,omitempty"`
 	Run        *RunSceneData            `json:"run,omitempty"`
+	Party      *MatchRoomView           `json:"party,omitempty"`
 	PvP        *MatchRoomView           `json:"pvp,omitempty"`
 	GvG        *MatchRoomView           `json:"gvg,omitempty"`
 }
 
-// MatchRoomView is the member's PvP or GvG waiting room, with members shown as
-// in the match's run.
+// MatchRoomView is the member's waiting Party, PvP or GvG room, with members
+// shown as in the room's run.
 type MatchRoomView struct {
 	RoomName     string           `json:"room_name"`
-	TargetWins   int              `json:"target_wins"`
+	Mode         string           `json:"mode,omitempty"`
+	TargetWins   int              `json:"target_wins,omitempty"`
 	Actors       []RunActorView   `json:"actors"`
 	SelfVitality *RunVitalityView `json:"self_vitality,omitempty"`
+	// KickTargets are the other members, for きっく.
+	KickTargets []casino.KickTarget `json:"kick_targets"`
+
+	title string
 }
 
 func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoomView {
@@ -32,7 +39,13 @@ func newMatchRoomView(room *playercontext.MatchRoom, viewerID string) *MatchRoom
 		return nil
 	}
 	actors, self := runActorViews(room.Actors, viewerID)
-	return &MatchRoomView{RoomName: room.Name, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self}
+	targets := []casino.KickTarget{}
+	for _, a := range actors {
+		if a.ID != viewerID {
+			targets = append(targets, casino.KickTarget{CharacterID: a.ID, Name: a.Name})
+		}
+	}
+	return &MatchRoomView{RoomName: room.Name, Mode: room.Mode, TargetWins: room.TargetWins, Actors: actors, SelfVitality: self, KickTargets: targets, title: runTitle(room.Room, 0)}
 }
 
 var activitySceneTitles = map[string]string{
@@ -42,7 +55,6 @@ var activitySceneTitles = map[string]string{
 	"adventure":         "冒険",
 	"pvp":               "対戦部屋",
 	"gvg":               "ギルド戦",
-	"challenge":         "試練",
 	"casino":            "カジノ",
 	"activity_conflict": "活動の状態を確認してください",
 }
@@ -54,6 +66,8 @@ func matchTitle(roomName string, targetWins, round int) string {
 
 func activitySceneTitle(kind string, data ActivitySceneData) string {
 	switch {
+	case kind == "party" && data.Party != nil && data.Party.title != "":
+		return data.Party.title
 	case kind == "pvp" && data.PvP != nil:
 		return matchTitle(data.PvP.RoomName, data.PvP.TargetWins, 0)
 	case kind == "gvg" && data.GvG != nil:
@@ -79,6 +93,8 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 			data.Casino, err = h.casinoActivityData(ctx, result, facts[i])
 		case "adventure":
 			data.Run, err = h.runActivityData(ctx, result)
+		case "party":
+			data.Party = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
 		case "pvp":
 			data.PvP = newMatchRoomView(facts[i].MatchRoom, result.Snapshot.Character.ID)
 		case "gvg":
@@ -90,6 +106,9 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		facts[i].Actions = slices.DeleteFunc(facts[i].Actions, func(id string) bool { return !slices.Contains(result.AvailableActions, id) })
 	}
 	kind := result.Snapshot.LocationID
+	if _, named := activitySceneTitles[kind]; !named {
+		return true, fmt.Errorf("activity location %q has no scene", kind)
+	}
 	scene := SceneSnapshot{Kind: "activity", LocationID: kind, Title: activitySceneTitle(kind, data), Dialogue: "現在の活動を確認してください。", Data: data, Support: SceneSupport{Observation: "details", Actions: []SceneActionSupport{}}, PlaceLog: []PlaceLogEntry{}, Members: []PlaceMember{}}
 	if kind == "activity_conflict" {
 		scene.Kind = "activity_conflict"
@@ -122,24 +141,13 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		}
 		template := make(map[string]any)
 		for _, a := range facts {
-			if a.Kind != def.ActivityKind {
-				continue
-			}
-			for _, field := range []string{"room_id", "party_id", "session_id", "run_id"} {
-				if slices.Contains(def.RequiredParams, field) {
-					template[field] = a.ID
-				}
-			}
-			if slices.Contains(def.RequiredParams, "expected_revision") {
-				template["expected_revision"] = a.Revision
-			}
-			if slices.Contains(def.RequiredParams, "version") {
-				template["version"] = a.Revision
+			if a.Kind == def.ActivityKind {
+				template = activityTemplate(def, a)
 			}
 		}
 		action, err := h.contextAction(ctx, def.ID, template, result)
 		if err == nil {
-			action, err = withEnums(action, data.Run.runInputEnums(def.ID))
+			action, err = data.Run.narrowInputs(action)
 		}
 		if err != nil {
 			return true, err
@@ -148,4 +156,15 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 	}
 	response.Scene = scene
 	return true, nil
+}
+
+// activityTemplate fixes a continuation command's inputs to the observed activity.
+func activityTemplate(def playercontext.ActionDefinition, a playercontext.Activity) map[string]any {
+	template := make(map[string]any)
+	for field, value := range map[string]any{"room_id": a.ID, "party_id": a.ID, "session_id": a.ID, "run_id": a.ID, "expected_revision": a.Revision, "version": a.Revision} {
+		if slices.Contains(def.RequiredParams, field) {
+			template[field] = value
+		}
+	}
+	return template
 }

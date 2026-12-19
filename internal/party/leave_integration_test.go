@@ -258,9 +258,17 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		}
 		t.Cleanup(func() { cleanupKeys(t, created.Party.ID, leader.ID) })
 
+		// Calm lobbies cannot be created yet, so republish this one with the calm mode.
 		p := created.Party
 		p.Mode = adventure.CrawlModeCalm
-		if err := repo.UpdateParty(ctx, p); err != nil {
+		members, err := repo.GetMembers(ctx, p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.DeleteParty(ctx, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.SaveParty(ctx, p, members...); err != nil {
 			t.Fatal(err)
 		}
 

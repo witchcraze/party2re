@@ -1,6 +1,7 @@
 package runhost
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
@@ -17,7 +19,7 @@ func ordinaryTestOperation(t *testing.T, r *State, ctx OperationContext, cmd Com
 	if err != nil {
 		return nil, err
 	}
-	parsed, err := ops.parse(cmd)
+	parsed, err := ops.parseTyped(cmd)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +67,7 @@ func TestOrdinaryFormationUsesMemberScanAndSurvivesReload(t *testing.T) {
 	r.LastActions = map[string]time.Time{"e": now}
 	rng := &fixedRNG{value: .5}
 
-	result, err := applyOrdinaryTestAction(t, r, ctx, Command{ActorID: "d", Input: "＠まえ"}, rng)
+	result, err := applyOrdinaryTestAction(t, r, ctx, Command{ActorID: "d", Action: "front"}, rng)
 	if err != nil || !result.Accepted || !result.ResponseReached || r.Battle.SkillBans["unrelated"] != 1 {
 		t.Fatalf("formation did not reach the ordinary tail: %+v %v", result, err)
 	}
@@ -118,7 +120,11 @@ func TestOrdinarySurvivalUsesSharedHealingAndLateCost(t *testing.T) {
 			if !tc.encounter {
 				r.Actor("c").HP = 0
 			}
-			cmd := Command{ActorID: "a", Input: "＠サバイバル>Bob"}
+			action := "between-encounter-survival"
+			if tc.encounter {
+				action = "job-78-entry-3"
+			}
+			cmd := Command{ActorID: "a", Action: action, TargetID: "b"}
 			parsed, err := r.parseOperation(cmd, ctx, nil)
 			if err != nil || parsed.First.Cost != tc.pay || (parsed.First.EntryID == "job-78-entry-3") != tc.encounter {
 				t.Fatalf("survival binding: %+v %v", parsed, err)
@@ -153,30 +159,18 @@ func TestOrdinarySurvivalUsesSharedHealingAndLateCost(t *testing.T) {
 	}
 }
 
-func TestOrdinarySeparatorIsHiddenButRunsTheTail(t *testing.T) {
+func TestOrdinarySeparatorIsHiddenAndUnselectable(t *testing.T) {
 	r, ctx := operationFixture()
 	a := r.Actor("a")
-	a.Jobs.OldJobID, a.Jobs.OldSP, a.CMPNeedCharge = "job-01", 1, 3
+	a.Jobs.OldJobID, a.Jobs.OldSP = "job-01", 1
 	a.Custom = &corebattle.CustomLoadout{Name: "br", Gems: [3]string{"missing"}}
-	a.Temporary = corebattle.TemporaryDefense
-	cmd := Command{ActorID: "a", Input: "＠br"}
+	cmd := Command{ActorID: "a", Action: "br"}
 	choices, err := r.DiscoverOperations(cmd, ctx, nil)
 	if err != nil || slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "br" || c.Action == "custom" }) {
 		t.Fatalf("separator is visible: %+v %v", choices, err)
 	}
-	comment, err := r.parseOperation(Command{ActorID: "a", Input: "＠unknown"}, ctx, nil)
-	if err != nil || comment.Kind != OperationComment {
-		t.Fatalf("unknown command: %+v %v", comment, err)
-	}
-	result, err := applyOrdinaryTestAction(t, r, ctx, cmd, &fixedRNG{value: .5})
-	if err != nil || !result.Accepted || !result.NormalAction || !result.ResponseReached || r.Actor("a").Temporary != "" || r.Actor("a").CMPCharge != 1 {
-		t.Fatalf("separator did not reach the ordinary tail: %+v %v", result, err)
-	}
-	a = r.Actor("a")
-	a.Abilities = []string{"cursed"}
-	comment, err = r.parseOperation(cmd, ctx, nil)
-	if err != nil || comment.Kind != OperationComment {
-		t.Fatalf("unlisted separator: %+v %v", comment, err)
+	if _, err := r.parseOperation(cmd, ctx, nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("separator selectable: %v", err)
 	}
 }
 
@@ -236,3 +230,175 @@ type fixedRNG struct {
 func (r *fixedRNG) Float64() float64 { r.calls++; return r.value }
 func (r *fixedRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
 func (r *fixedRNG) IntN(n int) int   { return r.Intn(n) }
+
+func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	makeEnemy := func(id, name string, hp int) corebattle.LifetimeActor {
+		return corebattle.LifetimeActor{
+			Participant: corebattle.Participant{
+				ID: id, Name: name, TeamID: "enemy",
+				HP: hp, MaxHP: 500, MP: 50, MaxMP: 50,
+				Attack: 20, Defense: 10, Agility: 10,
+				Gear: &corebattle.BattleGearStats{},
+			},
+			NPC: true, Hit: 95, Tension: 1,
+		}
+	}
+
+	t.Run("rotates fallen head A to tail before pruning to [B C]", func(t *testing.T) {
+		run := &testRun{State: State{
+			ID:        "run-head-rotation",
+			Kind:      "normal",
+			Round:     1,
+			Admission: Admission{Name: "冒険", Speed: 10},
+			LeaderID:  "player",
+			Roster:    []string{"player"},
+			Enemies:   []string{"foe-a", "foe-b", "foe-c"},
+			LastActions: map[string]time.Time{
+				"player": now.Add(-20 * time.Second),
+				"foe-a":  now.Add(-20 * time.Second),
+				"foe-b":  now.Add(-20 * time.Second),
+				"foe-c":  now.Add(-20 * time.Second),
+			},
+			Recipients: map[string]Recipient{
+				"player": {PlayerID: "owner"},
+			},
+			Battle: corebattle.LifetimeState{
+				Actors: []corebattle.LifetimeActor{
+					{
+						Participant: corebattle.Participant{
+							ID: "player", Name: "Alice", TeamID: "party",
+							HP: 500, MaxHP: 500, Attack: 300, Defense: 50, Agility: 50,
+							Gear: &corebattle.BattleGearStats{},
+						},
+						Jobs: corebattle.BattleJobs{JobID: "job-1"},
+						Hit:  95, Tension: 1,
+					},
+					makeEnemy("foe-a", "SlimeA", 1),
+					makeEnemy("foe-b", "SlimeB", 500),
+					makeEnemy("foe-c", "SlimeC", 500),
+				},
+			},
+		}}
+		settled := false
+		room := cursorCombatRoom{combat: RoomCombat{
+			Settle: func(defeated bool) (bool, error) {
+				settled = defeated
+				return false, nil
+			},
+		}}
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{
+				Jobs:  cursorJobProvider{},
+				Clock: fixedClock{now: now},
+				RNG:   &fixedRNG{value: 0.5},
+			},
+			Kind:       "normal",
+			Room:       room,
+			CombatRoom: room,
+		}}
+		requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
+		cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "foe-a"}
+
+		fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+		if err != nil {
+			t.Fatalf("execute failed: %v", err)
+		}
+		if fx.Responder != "SlimeB" {
+			t.Fatalf("Responder = %q, want SlimeB", fx.Responder)
+		}
+		if settled {
+			t.Fatal("settled = true while living enemies remain")
+		}
+		if !slices.Equal(run.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
+			t.Fatalf("pre-prune Enemies = %v, want [foe-b foe-c foe-a]", run.Enemies)
+		}
+
+		run.PruneFallenNPCs("player")
+		if !slices.Equal(run.Enemies, []string{"foe-b", "foe-c"}) {
+			t.Fatalf("post-prune Enemies = %v, want [foe-b foe-c]", run.Enemies)
+		}
+		if run.Actor("foe-a") != nil {
+			t.Fatal("fallen foe-a survived PruneFallenNPCs")
+		}
+		if _, ok := run.LastActions["foe-a"]; ok {
+			t.Fatal("fallen foe-a timestamp survived PruneFallenNPCs")
+		}
+		if !run.LastActions["foe-b"].Equal(now) {
+			t.Fatalf("foe-b LastActions = %v, want %v", run.LastActions["foe-b"], now)
+		}
+		if !run.LivingEnemies() {
+			t.Fatal("LivingEnemies() = false with [foe-b foe-c] alive")
+		}
+	})
+
+	t.Run("sole fallen enemy settles defeat and prunes cleanly", func(t *testing.T) {
+		run := &testRun{State: State{
+			ID:        "run-sole-defeat",
+			Kind:      "normal",
+			Round:     1,
+			Admission: Admission{Name: "冒険", Speed: 10},
+			LeaderID:  "player",
+			Roster:    []string{"player"},
+			Enemies:   []string{"foe-a"},
+			LastActions: map[string]time.Time{
+				"player": now.Add(-20 * time.Second),
+				"foe-a":  now.Add(-20 * time.Second),
+			},
+			Recipients: map[string]Recipient{
+				"player": {PlayerID: "owner"},
+			},
+			Battle: corebattle.LifetimeState{
+				Actors: []corebattle.LifetimeActor{
+					{
+						Participant: corebattle.Participant{
+							ID: "player", Name: "Alice", TeamID: "party",
+							HP: 500, MaxHP: 500, Attack: 300, Defense: 50, Agility: 50,
+							Gear: &corebattle.BattleGearStats{},
+						},
+						Jobs: corebattle.BattleJobs{JobID: "job-1"},
+						Hit:  95, Tension: 1,
+					},
+					makeEnemy("foe-a", "SlimeA", 1),
+				},
+			},
+		}}
+		settled := false
+		room := cursorCombatRoom{combat: RoomCombat{
+			Settle: func(defeated bool) (bool, error) {
+				settled = defeated
+				return false, nil
+			},
+		}}
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{
+				Jobs:  cursorJobProvider{},
+				Clock: fixedClock{now: now},
+				RNG:   &fixedRNG{value: 0.5},
+			},
+			Kind:       "normal",
+			Room:       room,
+			CombatRoom: room,
+		}}
+		requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
+		cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "foe-a"}
+
+		fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+		if err != nil {
+			t.Fatalf("execute failed: %v", err)
+		}
+		if fx.Responder != "" {
+			t.Fatalf("Responder = %q, want empty", fx.Responder)
+		}
+		if !settled {
+			t.Fatal("settled = false after sole enemy fell")
+		}
+		if run.LivingEnemies() {
+			t.Fatal("LivingEnemies() = true after sole enemy fell")
+		}
+		run.PruneFallenNPCs("player")
+		if len(run.Enemies) != 0 || run.Actor("foe-a") != nil {
+			t.Fatalf("post-prune state not empty: enemies=%v actor=%v", run.Enemies, run.Actor("foe-a"))
+		}
+	})
+}

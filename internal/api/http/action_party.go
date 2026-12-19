@@ -3,15 +3,19 @@ package http
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/challenge"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -103,6 +107,91 @@ func leaveEcho(roomID, roomName, newLeader string) commandEcho {
 
 func leaderChangeText(room, leader string) string {
 	return room + "のリーダーが" + leader + "になりました"
+}
+
+func (h *Handler) wireRecoveredLeaveHooks() {
+	if h.placeLog == nil {
+		return
+	}
+	if hook, ok := h.pvp.(interface {
+		SetRecoveredLeaveHook(func(context.Context, pvp.RecoveredLeave))
+	}); ok {
+		hook.SetRecoveredLeaveHook(func(ctx context.Context, left pvp.RecoveredLeave) {
+			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
+		})
+	}
+	if hook, ok := h.pvp.(interface {
+		SetRecoveredKickHook(func(context.Context, pvp.RecoveredKick))
+	}); ok {
+		hook.SetRecoveredKickHook(func(ctx context.Context, kicked pvp.RecoveredKick) {
+			h.appendRecoveredKick(ctx, kicked.RoomID, kicked.RoomName, kicked.LeaderID, kicked.LeaderName, kicked.LeaderColor, kicked.TargetID, kicked.TargetName, kicked.OccurredAt)
+		})
+	}
+	if hook, ok := h.gvg.(interface {
+		SetRecoveredLeaveHook(func(context.Context, gvg.RecoveredLeave))
+	}); ok {
+		hook.SetRecoveredLeaveHook(func(ctx context.Context, left gvg.RecoveredLeave) {
+			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
+		})
+	}
+}
+
+func (h *Handler) appendRecoveredLeave(ctx context.Context, roomID, roomName, actorID, actorName, actorColor, newLeader string, occurredAt time.Time) {
+	if h.placeLog == nil || roomID == "" {
+		return
+	}
+	now := occurredAt.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	rows := []placelog.Entry{{
+		OccurredAt:         now,
+		SpeakerKind:        placelog.SpeakerCharacter,
+		SpeakerCharacterID: actorID,
+		Name:               actorName,
+		Color:              actorColor,
+		Text:               legacyVerb("pvp_leave"),
+	}}
+	if newLeader != "" {
+		rows = append(rows, placelog.Entry{
+			OccurredAt:  now,
+			SpeakerKind: placelog.SpeakerNPC,
+			Name:        "＠",
+			Color:       npcColor,
+			Text:        leaderChangeText(roomName, newLeader),
+		})
+	}
+	place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
+	if err := h.placeLog.Append(ctx, place, rows...); err != nil {
+		slog.WarnContext(ctx, "recovered leave place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
+	}
+}
+
+func (h *Handler) appendRecoveredKick(ctx context.Context, roomID, roomName, leaderID, leaderName, leaderColor, targetID, targetName string, occurredAt time.Time) {
+	if h.placeLog == nil || roomID == "" {
+		return
+	}
+	now := occurredAt.UTC()
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	if targetName != "" {
+		place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
+		row := placelog.Entry{
+			OccurredAt:         now,
+			SpeakerKind:        placelog.SpeakerCharacter,
+			SpeakerCharacterID: leaderID,
+			Name:               leaderName,
+			Color:              leaderColor,
+			Text:               legacyVerb("pvp_kick") + ">" + targetName + " " + kickEcho(targetName).Message,
+		}
+		if err := h.placeLog.Append(ctx, place, row); err != nil {
+			slog.WarnContext(ctx, "recovered kick place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
+		}
+	}
+	if targetID != "" {
+		h.appendKickPlaceLog(ctx, questLobbyPlace, roomName, leaderName, targetID)
+	}
 }
 
 type partyEntryResult struct {
@@ -292,7 +381,7 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet), errors.Is(err, challenge.ErrJobLevelTooLow):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "冒険場所が異常です"}
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: err.Error()}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: onceQuotaUsedMessage}
 	default:
 		return 0, ErrorDetail{}
 	}

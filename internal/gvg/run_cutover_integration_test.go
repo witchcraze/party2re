@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -15,8 +14,8 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
-// mappingDeleteFault fails one mapping deletion, the Lua call on that
-// character's key, once.
+// mappingDeleteFault fails one mapping deletion (DELIFEQ on that character's
+// key) once.
 type mappingDeleteFault struct {
 	valkey.Client
 	key   atomic.Pointer[string]
@@ -25,7 +24,7 @@ type mappingDeleteFault struct {
 
 func (c *mappingDeleteFault) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 	args := cmd.Commands()
-	if key := c.key.Load(); key != nil && (args[0] == "EVALSHA" || args[0] == "EVAL") && slices.Contains(args, *key) && c.fired.CompareAndSwap(false, true) {
+	if key := c.key.Load(); key != nil && len(args) >= 2 && args[0] == "DELIFEQ" && args[1] == *key && c.fired.CompareAndSwap(false, true) {
 		return valkeytest.MakeErrorResult(errors.New("mapping store down"))
 	}
 	return c.Client.Do(ctx, cmd)
@@ -167,6 +166,7 @@ func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 	roomID := room.Room.ID
+	database.RegisterRunCleanup(t, f.db, f.svc.ID("party:"+roomID))
 	t.Cleanup(func() {
 		ctx := context.Background()
 		if err := rooms.DeleteRoom(ctx, roomID); err != nil {

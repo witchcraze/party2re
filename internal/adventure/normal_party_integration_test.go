@@ -99,7 +99,14 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	// admission contract without enabling a production start before #1330.
 	if mode != "normal" {
 		p.Party.Mode = mode
-		if err := repo.UpdateParty(context.Background(), p.Party); err != nil {
+		members, err := repo.GetMembers(context.Background(), p.Party.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.DeleteParty(context.Background(), p.Party.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.SaveParty(context.Background(), p.Party, members...); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -397,3 +397,58 @@ func TestRunMapNarrationLegacyWording(t *testing.T) {
 		}
 	}
 }
+
+// Job-96 puppets keep their legacy `@人形<A–Z>` name (_skill.cgi:7198); run
+// log rendering must not prepend a second `@`.
+func TestRunLogPuppetNPCPrefix(t *testing.T) {
+	puppet := &runhost.LoggedName{Name: "@人形K", NPC: true}
+	slime := &runhost.LoggedName{Name: "スライム", NPC: true}
+	hero := &runhost.LoggedName{Name: "Hero"}
+
+	if got := runLoggedName(puppet); got != "@人形K" {
+		t.Errorf("runLoggedName(puppet) = %q, want %q", got, "@人形K")
+	}
+	if got := runLoggedName(slime); got != "@スライム" {
+		t.Errorf("runLoggedName(slime) = %q, want %q", got, "@スライム")
+	}
+	if got := runLoggedName(hero); got != "Hero" {
+		t.Errorf("runLoggedName(hero) = %q, want %q", got, "Hero")
+	}
+
+	rows := []runhost.LogRow{
+		{
+			Entry: placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "@人形K"},
+			Operation: &runhost.LoggedOperation{
+				First: runhost.LoggedStep{Name: "こうげき", Target: hero},
+			},
+			Narration: []runhost.LoggedNarration{
+				{Kind: corebattle.NarrateDamage, Target: hero, Amount: 10},
+			},
+		},
+		{
+			Entry: placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, Name: "Hero"},
+			Operation: &runhost.LoggedOperation{
+				First: runhost.LoggedStep{Name: "こうげき", Target: puppet},
+			},
+			Narration: []runhost.LoggedNarration{
+				{Kind: corebattle.NarrateDamage, Target: puppet, Amount: 12},
+			},
+		},
+		{
+			Entry: placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "スライム"},
+			Operation: &runhost.LoggedOperation{
+				First: runhost.LoggedStep{Name: "こうげき", Target: puppet},
+			},
+		},
+	}
+	got := runLogEntries(rows)
+	if got[0].Name != "@人形K" {
+		t.Errorf("puppet speaker Name = %q, want %q", got[0].Name, "@人形K")
+	}
+	if got[1].Text != "＠こうげき>@人形K @人形Kに 12 のダメージ！" {
+		t.Errorf("puppet target Text = %q, want %q", got[1].Text, "＠こうげき>@人形K @人形Kに 12 のダメージ！")
+	}
+	if got[2].Name != "@スライム" || got[2].Text != "＠こうげき>@人形K" {
+		t.Errorf("slime speaker row = (%q, %q), want (%q, %q)", got[2].Name, got[2].Text, "@スライム", "＠こうげき>@人形K")
+	}
+}

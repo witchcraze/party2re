@@ -241,10 +241,10 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 	}
 	f.collection.calls = nil
 
-	if err := svc.BuyItem(ctx, buyer.ID, goldSale.ID); err != nil {
+	if _, err := svc.BuyItem(ctx, buyer.ID, goldSale.StoreID, goldSale.ID); err != nil {
 		t.Fatalf("BuyItem failed: %v", err)
 	}
-	if err := svc.BuyItem(ctx, buyer.ID, goldSale.ID); !errors.Is(err, store.ErrListingNotFound) {
+	if _, err := svc.BuyItem(ctx, buyer.ID, goldSale.StoreID, goldSale.ID); !errors.Is(err, store.ErrListingNotFound) {
 		t.Fatalf("repeat BuyItem expected ErrListingNotFound, got %v", err)
 	}
 
@@ -268,7 +268,7 @@ func TestStoreBuildBuyAndTrade_Integration(t *testing.T) {
 		t.Fatalf("remittances = %+v", remittances)
 	}
 
-	if err := svc.TradeItem(ctx, buyer.ID, barterSale.ID, herb.ID); err != nil {
+	if _, err := svc.TradeItem(ctx, buyer.ID, barterSale.StoreID, barterSale.ID); err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
 
@@ -455,7 +455,7 @@ func TestStoreConcurrentPurchasesConserveAssets_Integration(t *testing.T) {
 		fns[i] = func() error {
 			opCtx, opCancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer opCancel()
-			return svc.BuyItem(opCtx, buyerID, sale.ID)
+			return errOnly(svc.BuyItem(opCtx, buyerID, sale.StoreID, sale.ID))
 		}
 	}
 

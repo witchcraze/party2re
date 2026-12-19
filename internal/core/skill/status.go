@@ -34,7 +34,7 @@ func (d BattleDefinitions) StatusAction(s *corebattle.LifetimeState, c *corebatt
 }
 
 func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *corebattle.EquipmentResetContext, id string) corebattle.CallbackDefinition {
-	context := func(frame *corebattle.CallbackContext) corebattle.StatusContext {
+	context := func(frame *corebattle.CallbackContext, copyDefeat bool) corebattle.StatusContext {
 		child := *c
 		if frame.Status != nil {
 			child = *frame.Status
@@ -45,12 +45,19 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 		}
 		child.TargetContext = frame.TargetContext
 		if child.Defeat != nil {
-			defeat := *child.Defeat
-			defeat.TargetContext = frame.TargetContext
-			if frame.Defeat != nil {
-				defeat.Cursor = frame.Defeat.Cursor
+			if copyDefeat {
+				defeat := *child.Defeat
+				defeat.TargetContext = frame.TargetContext
+				if frame.Defeat != nil {
+					defeat.Cursor = frame.Defeat.Cursor
+				}
+				child.Defeat = &defeat
+			} else {
+				child.Defeat.TargetContext = frame.TargetContext
+				if frame.Defeat != nil && frame.Defeat != child.Defeat {
+					child.Defeat.Cursor = frame.Defeat.Cursor
+				}
 			}
-			child.Defeat = &defeat
 		}
 		return child
 	}
@@ -59,17 +66,36 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 			consumeFrameTarget(frame)
 		}
 	}
-	write := func(frame *corebattle.CallbackContext, child corebattle.StatusContext) {
+	write := func(frame *corebattle.CallbackContext, child corebattle.StatusContext, prevDefeatCursor corebattle.TargetCursor) {
 		frame.Status, frame.TargetContext = &child, child.TargetContext
+		if id == "job-35-entry-1" && reset != nil {
+			if child.Defeat != nil {
+				child.Defeat.Cursor = reset.Cursor
+			}
+			if frame.Defeat != nil {
+				frame.Defeat.Cursor = reset.Cursor
+			}
+		}
 		if child.Defeat != nil {
-			frame.Defeat = child.Defeat
+			if frame.Defeat != nil {
+				if frame.Defeat != child.Defeat {
+					*frame.Defeat = *child.Defeat
+				}
+			} else {
+				frame.Defeat = child.Defeat
+			}
 		}
-		damage := corebattle.DamageContext{}
 		if frame.Damage != nil {
-			damage = *frame.Damage
+			frame.Damage.EffectContext = child.EffectContext
+		} else {
+			damage := corebattle.DamageContext{EffectContext: child.EffectContext}
+			frame.Damage = &damage
 		}
-		damage.EffectContext = child.EffectContext
-		frame.Damage = &damage
+		if id == "job-35-entry-1" && reset != nil && reset.Cursor != (corebattle.TargetCursor{}) {
+			frame.Damage.Cursor = reset.Cursor
+		} else if frame.Defeat != nil && frame.Defeat.Cursor != (corebattle.TargetCursor{}) && (frame.Defeat.Cursor != prevDefeatCursor || frame.Damage.Cursor == (corebattle.TargetCursor{})) {
+			frame.Damage.Cursor = frame.Defeat.Cursor
+		}
 		consume(frame)
 	}
 	return corebattle.CallbackDefinition{
@@ -77,7 +103,7 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 			if c == nil {
 				return corebattle.ErrUnsupportedEffect
 			}
-			child := context(frame)
+			child := context(frame, true)
 			_, err := d.StatusAction(s, &child, reset, id, frameTarget(frame), random.Default())
 			return err
 		},
@@ -86,14 +112,28 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 				return corebattle.ErrUnsupportedEffect
 			}
 			rollbackContext(frame, c)
-			*c = context(frame)
+			rollbackContext(frame, c.Defeat)
+			rollbackContext(frame, reset)
+			*c = context(frame, false)
+			var prevDefeatCursor corebattle.TargetCursor
+			if c.Defeat != nil {
+				prevDefeatCursor = c.Defeat.Cursor
+			}
+			if reset != nil {
+				if frame.Damage != nil && frame.Damage.Cursor != (corebattle.TargetCursor{}) {
+					reset.Cursor = frame.Damage.Cursor
+				}
+				if frame.Defeat != nil && frame.Defeat.Cursor != (corebattle.TargetCursor{}) {
+					reset.Cursor = frame.Defeat.Cursor
+				}
+			}
 			target := frameTarget(frame)
 			_, err := d.StatusAction(s, c, reset, id, target, rng)
 			if err != nil {
 				return err
 			}
 			_, err = s.ApplyStatusEntry(c, reset, id, target, rng)
-			write(frame, *c)
+			write(frame, *c, prevDefeatCursor)
 			return err
 		},
 	}

@@ -720,8 +720,8 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 	}
 
 	t.Run("valid color keeps concurrent gold", func(t *testing.T) {
-		if err := svc.SetCharacterColor(ctx, "char-1", "#123456"); err != nil {
-			t.Fatalf("SetCharacterColor failed: %v", err)
+		if applied, err := svc.SetCharacterColor(ctx, "char-1", "＠からー>#123456 "); err != nil || applied != "#123456" {
+			t.Fatalf("SetCharacterColor = %q, %v", applied, err)
 		}
 		got := db["char-1"]
 		if got.Money != 150 {
@@ -734,7 +734,7 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 
 	t.Run("invalid color leaves character unchanged", func(t *testing.T) {
 		before := db["char-1"]
-		if err := svc.SetCharacterColor(ctx, "char-1", "invalid"); !errors.Is(err, corecharacter.ErrInvalidColor) {
+		if _, err := svc.SetCharacterColor(ctx, "char-1", "invalid"); !errors.Is(err, corecharacter.ErrInvalidColor) {
 			t.Fatalf("expected ErrInvalidColor, got %v", err)
 		}
 		if db["char-1"].Money != before.Money || db["char-1"].Color != before.Color {
@@ -756,7 +756,7 @@ func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
-	if err := svc.SetCharacterColor(context.Background(), "char-1", "#123456"); !errors.Is(err, ErrTransactionRunnerRequired) {
+	if _, err := svc.SetCharacterColor(context.Background(), "char-1", "#123456"); !errors.Is(err, ErrTransactionRunnerRequired) {
 		t.Fatalf("expected ErrTransactionRunnerRequired, got %v", err)
 	}
 	if chars["char-1"].Color != corecharacter.DefaultColor {
@@ -776,7 +776,7 @@ func TestSetCharacterColorUnknownCharacter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
-	if err := svc.SetCharacterColor(context.Background(), "missing", "#123456"); !errors.Is(err, ErrCharacterNotFound) {
+	if _, err := svc.SetCharacterColor(context.Background(), "missing", "#123456"); !errors.Is(err, ErrCharacterNotFound) {
 		t.Fatalf("expected ErrCharacterNotFound, got %v", err)
 	}
 }
@@ -871,7 +871,8 @@ func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
 
 	colorErr := make(chan error, 1)
 	go func() {
-		colorErr <- svc.SetCharacterColor(ctx, "char-1", "#123456")
+		_, err := svc.SetCharacterColor(ctx, "char-1", "#123456")
+		colorErr <- err
 	}()
 	select {
 	case <-repo.locked:

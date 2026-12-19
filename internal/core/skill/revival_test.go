@@ -222,3 +222,40 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 		t.Fatal(s, err)
 	}
 }
+
+func TestRevivalInvocationSharedDefeat(t *testing.T) {
+	s, c, d := revivalRegistryFixture()
+	owner := nativeDefeatContext(corebattle.TargetContext{})
+	c.Defeat = owner
+	d.RegisterRevivals(&c)
+	shared := nativeDefeatContext(c.TargetContext)
+	shared.Cursor = corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Defeat: shared, Damage: &corebattle.DamageContext{}}
+	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-32-entry-4"}, {Kind: "entry", EntryID: "reject"}}
+	d.Invocations.Entries["reject"] = corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
+			return corebattle.ErrUnsupportedEffect
+		},
+	}
+	checkOriginal := func() {
+		t.Helper()
+		if c.Defeat != owner || frame.Defeat != shared || owner.ActorID != "" || owner.Cursor.Source != "" || shared.Cursor.ActorID != "enemy" || frame.Damage.Cursor.Source != "" || s.Actors[2].HP != 0 {
+			t.Fatal("revival state leaked")
+		}
+	}
+	if err := s.ValidateInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
+	}
+	checkOriginal()
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
+	}
+	checkOriginal()
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops[:1], noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
+	}
+	if c.Defeat != owner || frame.Defeat != shared || owner.Cursor != shared.Cursor || s.Actors[2].HP != 15 {
+		t.Fatal("revival lost shared defeat or failed to revive")
+	}
+}

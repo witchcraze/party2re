@@ -43,18 +43,31 @@ button[aria-pressed="true"] {
   outline-offset: 2px;
 }
 
-#online-list {
+#online-list,
+#members,
+#screenshot-feed,
+.screenshots,
+.screenshot-members {
   list-style: none;
   padding: 0;
 }
 
-#online-list li {
+#online-list li,
+#members li,
+.screenshot-members li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0;
   overflow-wrap: anywhere;
+}
+
+#members,
+.screenshot-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
 }
 
 #online-list bdi {
@@ -72,4 +85,136 @@ button[aria-pressed="true"] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+form,
+fieldset {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+}
+
+input:not([type="radio"]),
+select {
+  font: inherit;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Layout rules above set display, which would otherwise override the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+#actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+#actions [role="group"],
+#actions fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#actions fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#actions p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+#actions form {
+  grid-auto-flow: row;
+  align-items: end;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: start;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid #3a3a46;
+  text-align: start;
+}
+
+.number {
+  text-align: end;
+}
+
+#timers,
+#place-log,
+.screenshot-log {
+  padding: 0;
+  list-style: none;
+}
+
+#place-log li,
+.screenshot-log li {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #3a3a46;
+  overflow-wrap: anywhere;
+}
+
+#place-log time,
+.screenshot-log time {
+  font-size: 0.75rem;
+}
+
+.whisper {
+  color: #b8b8ff;
+}
+
+meter {
+  vertical-align: middle;
+}
+
+.map {
+  line-height: 1;
+}
+
+.replay > li {
+  border-bottom: 1px solid #3a3a46;
 }

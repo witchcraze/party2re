@@ -4,6 +4,7 @@
 
 - **Active-hand orb scope (`_battle.cgi:316,327,1747–1760`)**: Level-up orb modifiers (`item-152`–`item-157`) inspect only the active combat hand (`$ms{$m}{ite}`), not unequipped or ambiguous bag items.
 - **Request-start Job-49 bound (`party.cgi:11–13`, `_data.cgi:145–153`, `_battle.cgi:314–330`)**: Job 49 (`たまねぎ剣士`) growth bounds (`$m{sp} * 0.02`) are evaluated once when `_data.cgi` loads after `read_user`, so every level gained in that request reuses the fractional request-start SP instead of recomputing after `lv_up` increments `$m{sp}`.
+- **Extended skills omitted from level-up narration (`_battle.cgi:347–355`, `_skill.cgi:57–66`)**: Extended job skills store `'ex_<SP>'` strings that `set_action` parses, while `lv_up` compares `$skills[$i][0] eq $m{sp}` verbatim, so extended skills are never announced on level-up even when holding an extension item.
 
 ## Celestial OverLevel (天界限界突破)
 

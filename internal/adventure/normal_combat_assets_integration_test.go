@@ -400,7 +400,19 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 		a.Jobs, a.MP, a.HP = corebattle.BattleJobs{JobID: "job-50", SP: 200}, 50, 100
 		a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-158")
 	}, runEnemy("foe", 900))
-	rows := seedDepot(t, depots, actor, "item-001", "item-071", "item-085")
+	rows := seedDepot(t, depots, actor, "item-001", "item-001", "item-071", "item-085")
+	checkTools := func(want ...string) {
+		t.Helper()
+		obs, err := f.svc.ObserveRun(t.Context(), cmd.PlayerID, actor)
+		if err != nil || obs == nil {
+			t.Fatalf("observe: %+v, %v", obs, err)
+		}
+		i := slices.IndexFunc(obs.Choices, func(c runhost.OperationChoice) bool { return c.Action == storedAction })
+		if i < 0 || !obs.Choices[i].Submittable || !slices.Equal(obs.Choices[i].StoredToolIDs, want) {
+			t.Fatalf("want tools %v, choices: %+v", want, obs.Choices)
+		}
+	}
+	checkTools("item-001", "item-071")
 	before := readStockRoom(t, f, cmd.RunID)
 	color := runActorByID(before, actor).TeamID
 	draws := rng.calls.Load()
@@ -423,6 +435,7 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 	f.clock.add(time.Hour)
 	cmd.Version = r.Version
 	// Item071 requires the matching gear; its validation error is a selection message.
+	checkTools("item-071")
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "stored-travel", "job-50-entry-7", "item-071", "")); err != nil {
 		t.Fatal(err)
 	}

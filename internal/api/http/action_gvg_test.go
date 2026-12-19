@@ -4,12 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -370,6 +377,211 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 					t.Fatalf("log = %+v, want %+v", log.byPlace, tc.rows)
 				}
 			})
+		}
+	}
+}
+
+type failingSaveGvGRoomRepo struct {
+	*gvg.MemoryRoomRepository
+	failSave atomic.Bool
+}
+
+func (r *failingSaveGvGRoomRepo) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
+	if r.failSave.Load() {
+		return errors.New("injected gvg valkey save failure")
+	}
+	return r.MemoryRoomRepository.SaveRoom(ctx, room, members)
+}
+
+type stubGvGGuildRepo struct {
+	guilds     map[string]guild.Guild
+	charGuilds map[string]string
+}
+
+func (r *stubGvGGuildRepo) GetGuild(_ context.Context, id string) (guild.Guild, []guild.Member, error) {
+	return r.guilds[id], nil, nil
+}
+
+func (r *stubGvGGuildRepo) GetGuildByCharacter(_ context.Context, charID string) (guild.Guild, guild.Member, error) {
+	return r.guilds[r.charGuilds[charID]], guild.Member{CharacterID: charID}, nil
+}
+
+type stubGvGExitClaimRepo struct {
+	claims map[string]gvg.ExitClaimState
+}
+
+func (r *stubGvGExitClaimRepo) FindRoomExitClaim(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
+	st, ok := r.claims[roomID+":"+charID+":"+joinID]
+	st.AlreadyClaimed = ok
+	return st, nil
+}
+
+func (r *stubGvGExitClaimRepo) ClaimRoomExitForUpdate(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
+	key := roomID + ":" + charID + ":" + joinID
+	if st, ok := r.claims[key]; ok {
+		st.AlreadyClaimed = true
+		return st, nil
+	}
+	r.claims[key] = gvg.ExitClaimState{}
+	return gvg.ExitClaimState{}, nil
+}
+
+func (r *stubGvGExitClaimRepo) MarkExitDeliveryDone(_ context.Context, roomID, charID, joinID string) error {
+	key := roomID + ":" + charID + ":" + joinID
+	st := r.claims[key]
+	st.DeliveryDone = true
+	r.claims[key] = st
+	return nil
+}
+
+type stubGvGSettler struct{}
+
+func (stubGvGSettler) ApplyPostBattleResult(context.Context, battle.ApplyPostBattleRequest) (battle.ApplyPostBattleResponse, error) {
+	return battle.ApplyPostBattleResponse{}, nil
+}
+
+func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		recoverByOwn bool
+	}{
+		{name: "recovered by own retry", recoverByOwn: true},
+		{name: "recovered by another command", recoverByOwn: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			gw := newGatewayFixture(t)
+			gw.char.Name, gw.char.PlayerID, gw.char.Color = "Hero", "p-hero", "#FF3333"
+			ally := corecharacter.Character{ID: "ally", PlayerID: "p-ally", Name: "Ally", Color: "#33CCFF", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			rival := corecharacter.Character{ID: "rival", PlayerID: "p-rival", Name: "Rival", Color: "#33FF33", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			store := &pvpKickLogStore{
+				pvpKickWaitStore: &pvpKickWaitStore{
+					gatewayFixture: gw,
+					Service:        timertest.NewMemoryService(),
+					chars:          map[string]corecharacter.Character{"hero": gw.char, "ally": ally, "rival": rival},
+					waits:          make(map[string]time.Time),
+				},
+			}
+			rooms := &failingSaveGvGRoomRepo{MemoryRoomRepository: gvg.NewMemoryRoomRepository()}
+			guilds := &stubGvGGuildRepo{
+				guilds: map[string]guild.Guild{
+					"g1": {ID: "g1", Name: "Crimson", Color: "#FF3333"},
+					"g2": {ID: "g2", Name: "Azure", Color: "#33CCFF"},
+				},
+				charGuilds: map[string]string{"hero": "g1", "ally": "g1", "rival": "g2"},
+			}
+			svc, err := gvg.NewService(
+				rooms, guilds, store,
+				gvg.WithPostBattleSettler(stubGvGSettler{}),
+				gvg.WithExitClaimRepository(&stubGvGExitClaimRepo{claims: map[string]gvg.ExitClaimState{}}),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
+			pc := playercontext.NewService(store, store, timertest.NewMemoryService(),
+				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
+				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
+					detail, err := svc.GetCharacterRoom(ctx, actor)
+					if err != nil {
+						return nil, nil
+					}
+					return []playercontext.Activity{{Kind: "gvg", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: "member", Actions: []string{"gvg_leave", "place_say"}}}, nil
+				}),
+			)
+			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithGvG(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
+			if err != nil {
+				t.Fatal(err)
+			}
+			router := h.Router()
+
+			room, err := svc.CreateRoom(ctx, "hero", gvg.CreateRoomRequest{Name: "ClanWar", MaxMembers: 4, TargetWins: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"ally", "rival"} {
+				if _, err := svc.JoinRoom(ctx, id, room.Room.ID, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			rooms.failSave.Store(true)
+			if status, _ := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"gvg_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil); status != http.StatusInternalServerError {
+				t.Fatalf("expected 500 on SaveRoom failure, got %d", status)
+			}
+			rooms.failSave.Store(false)
+			if len(placeLog.byPlace) != 0 {
+				t.Fatalf("failed gvg_leave logged prematurely: %+v", placeLog.byPlace)
+			}
+
+			if tc.recoverByOwn {
+				if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"gvg_leave","params":{"room_id":"`+room.Room.ID+`"}}`, nil); status != http.StatusOK {
+					t.Fatalf("gvg_leave retry failed: %d %s", status, raw)
+				}
+			} else {
+				if status, raw := gatewayRequest(t, router, "ally", "p-ally", "application/json", `{"action":"place_say","params":{"text":"hello"}}`, nil); status != http.StatusOK {
+					t.Fatalf("place_say recovery failed: %d %s", status, raw)
+				}
+			}
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/ally/context", nil)
+			req.Header.Set("Authorization", "Bearer p-ally")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET context(ally): %d %s", rec.Code, rec.Body.String())
+			}
+			var out PlayerContextResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			got := out.Scene.PlaceLog
+			for i := range got {
+				got[i].OccurredAt = time.Time{}
+			}
+			want := []PlaceLogEntry{
+				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ClanWarのリーダーがAllyになりました"},
+				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠にげる"},
+			}
+			if !tc.recoverByOwn {
+				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Ally", Color: "#33CCFF", Text: "hello"}}, want...)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("scene.place_log = %+v, want %+v", got, want)
+			}
+			// Further retries add nothing.
+			writesBefore := placeLog.writes
+			if _, err := svc.LeaveRoom(ctx, "hero", room.Room.ID); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
+				t.Fatalf("repeated gvg LeaveRoom = %v, want ErrCharacterNotInRoom", err)
+			}
+			if placeLog.writes != writesBefore {
+				t.Fatalf("repeated retry wrote extra place_log rows: %d -> %d", writesBefore, placeLog.writes)
+			}
+		})
+	}
+}
+
+// The creation forms start from the schema defaults, which must be what the services apply to an omitted field
+// (quest.cgi: $min_bet, the preselected maximum members and 1回先勝).
+func TestQuestCreationSchemaDefaultsMatchServiceFallbacks(t *testing.T) {
+	want := map[string]map[string]int{
+		"pvp_create":     {"bet": pvp.MinBet, "max_members": pvp.MaxMembers, "target_wins": pvp.MinTargetWins},
+		"gvg_create":     {"max_members": gvg.MaxMembers, "target_wins": gvg.MinTargetWins},
+		"party_create":   {"max_members": party.MaxPartyMembers},
+		"dungeon_create": {"max_members": party.MaxPartyMembers},
+	}
+	for action, fields := range want {
+		var schema struct {
+			Properties map[string]struct{ Default json.RawMessage }
+		}
+		if err := json.Unmarshal(contextParamsSchemas[action], &schema); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		for name, value := range fields {
+			if got := string(schema.Properties[name].Default); got != strconv.Itoa(value) {
+				t.Errorf("%s.%s default = %q, want %d", action, name, got, value)
+			}
 		}
 	}
 }

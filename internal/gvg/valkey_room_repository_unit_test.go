@@ -385,7 +385,7 @@ func TestValkeyRoomRepository_CharacterRoom(t *testing.T) {
 		t.Fatalf("unexpected DeleteCharacterRoom error: %v", err)
 	}
 	delCmds := clientDel.RecordedCommandStrings()
-	if len(delCmds) != 1 || delCmds[0][0] != "EVALSHA" || !strings.Contains(delCmds[0][3], "char-1") || delCmds[0][4] != "room-gvg-1" {
+	if len(delCmds) != 1 || len(delCmds[0]) != 3 || delCmds[0][0] != "DELIFEQ" || !strings.Contains(delCmds[0][1], "char-1") || delCmds[0][2] != "room-gvg-1" {
 		t.Errorf("unexpected DeleteCharacterRoom command: %v", delCmds)
 	}
 

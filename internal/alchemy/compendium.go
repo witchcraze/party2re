@@ -33,6 +33,7 @@ type CompendiumEntry struct {
 	ResultItemDefinitionID string       `json:"result_item_definition_id,omitempty"`
 	ResultItemName         string       `json:"result_item_name,omitempty"`
 	Ingredients            []Ingredient `json:"ingredients"`
+	IngredientNames        []string     `json:"ingredient_names"`
 	IsLearned              bool         `json:"is_learned"`
 	IsCrafted              bool         `json:"is_crafted"`
 }
@@ -181,9 +182,9 @@ func (s *Service) GetCompendium(ctx context.Context, characterID string) (Compen
 		}
 		entry := CompendiumEntry{
 			RecipeID:    r.ID,
-			Ingredients: r.Ingredients,
-			IsLearned:   true,
-			IsCrafted:   d.IsCrafted,
+			Ingredients: r.Ingredients, IngredientNames: s.ingredientNames(r),
+			IsLearned: true,
+			IsCrafted: d.IsCrafted,
 		}
 		if d.IsCrafted {
 			craftedCount++

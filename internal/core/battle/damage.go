@@ -11,6 +11,8 @@ type DamageContext struct {
 	Defeat                 *DefeatContext
 	Cursor                 TargetCursor
 	ToolCategory           ToolCategoryContext
+	// OnDamage reports each applied damage roll to the caller (never called during validation).
+	OnDamage func(actorID string, amount int)
 	// strikeHolder credits item212's final strike defeat to its holder.
 	strikeHolder string
 	// shareCursor carries Cursor through Defeat both ways, so a nested item159
@@ -217,6 +219,9 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	before := t.HP
 	t.HP -= r.Amount
 	s.Narrate(Narration{Kind: NarrateDamage, Target: t.ID, Amount: r.Amount})
+	if c.OnDamage != nil {
+		c.OnDamage(c.ActorID, r.Amount)
+	}
 	if t.Curse > 0 && r.Amount >= 300 {
 		t.Curse = max(0, t.Curse-r.Amount/300)
 		s.Narrate(Narration{Kind: NarrateCurseWeakened, Target: t.ID})

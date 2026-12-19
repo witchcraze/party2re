@@ -218,6 +218,9 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 	}
 	for _, id := range gone {
 		c, err := s.cfg.Characters.FindByID(ctx, id)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue // a deleted member is skipped (system.cgi regist_you_data)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -240,6 +243,7 @@ func (r *State) removeMembers(ids []string) {
 		p.Disposition, p.Conditional = DispositionRemoved, Earnings{}
 		r.Recipients[id] = p
 		delete(r.LastActions, id)
+		delete(r.Records, id)
 	}
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(ids, id) })
 	r.Battle.Actors = slices.DeleteFunc(r.Battle.Actors, func(a corebattle.LifetimeActor) bool { return slices.Contains(ids, a.ID) })
@@ -261,6 +265,7 @@ func (r *State) releasePuppets() {
 		p.Disposition, p.Conditional = "puppet", Earnings{}
 		r.Recipients[id] = p
 		delete(r.LastActions, id)
+		delete(r.Records, id)
 		gone = append(gone, id)
 	}
 	r.Roster = slices.DeleteFunc(r.Roster, func(id string) bool { return slices.Contains(gone, id) })

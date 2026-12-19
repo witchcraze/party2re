@@ -5,17 +5,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-type SummonAppearanceGemEntry struct {
-	ID                string
-	SourceID, CMPCost int
-}
-
-// SummonAppearanceGemEntries retains intrinsic identities and outer CMP metadata
-// from ff97fc5:_data.cgi:2170,2188–2193. The consumer owns charging.
-func SummonAppearanceGemEntries() []SummonAppearanceGemEntry { //lint:ignore production-deadcode tracked in #3415
-	return []SummonAppearanceGemEntry{{"gem_summon_sky", 82, 18}, {"gem-100-appearance", 100, 0}}
-}
-
 // RegisterSummonAppearanceGems binds the existing bodies.
 // Rebuild operation ports from frozen stage/appearance facts after reload.
 func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.RosterContext, appearance *corebattle.TransformationContext) {

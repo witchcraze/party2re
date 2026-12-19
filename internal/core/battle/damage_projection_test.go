@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestPhysicalCallbackProjectionBoundsAndDefenseGrowth(t *testing.T) {
@@ -54,7 +54,7 @@ func TestPhysicalCallbackProjectionBoundsAndDefenseGrowth(t *testing.T) {
 		// Execution is supplemental to the source-derived numerical bounds.
 		for _, seed := range []uint64{0, 1459, 42, 54} {
 			p, child := s.callbackCopy(), c.DamageContext
-			r, err := p.ApplyDamage(&child, e, random.NewDeterministic(seed))
+			r, err := p.ApplyDamage(&child, e, randomtest.NewDeterministic(seed))
 			if err != nil || r.Amount < row.minimum || r.Amount > row.maximum {
 				t.Fatal(row, seed, r, err)
 			}

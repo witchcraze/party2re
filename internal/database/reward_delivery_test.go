@@ -43,7 +43,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 		Quantity:     1,
 	}
 
-	res1, err := database.DeliverRewardItems(ctx, db, char, []coreitem.Instance{item1}, depot.PolicyDeliverOverCapacity)
+	res1, err := depot.DeliverRewardItems(ctx, invRepo, depotRepo, char, []coreitem.Instance{item1}, depot.PolicyDeliverOverCapacity)
 	if err != nil {
 		t.Fatalf("DeliverRewardItems failed: %v", err)
 	}
@@ -71,7 +71,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 		Quantity:     1,
 	}
 
-	res2, err := database.DeliverRewardItems(ctx, db, char, []coreitem.Instance{item2}, depot.PolicyDeliverOverCapacity)
+	res2, err := depot.DeliverRewardItems(ctx, invRepo, depotRepo, char, []coreitem.Instance{item2}, depot.PolicyDeliverOverCapacity)
 	if err != nil {
 		t.Fatalf("DeliverRewardItems overflow to depot failed: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 		DefinitionID: "item-inv-full",
 		Quantity:     1,
 	}
-	_, err = database.DeliverRewardItems(ctx, db, char2, []coreitem.Instance{fillInvItem}, depot.PolicyDeliverOverCapacity)
+	_, err = depot.DeliverRewardItems(ctx, invRepo, depotRepo, char2, []coreitem.Instance{fillInvItem}, depot.PolicyDeliverOverCapacity)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 		DefinitionID: "item-rare-drop",
 		Quantity:     1,
 	}
-	res3, err := database.DeliverRewardItems(ctx, db, char2, []coreitem.Instance{lostItem}, depot.PolicyTreatOverflowAsLost)
+	res3, err := depot.DeliverRewardItems(ctx, invRepo, depotRepo, char2, []coreitem.Instance{lostItem}, depot.PolicyTreatOverflowAsLost)
 	if err != nil {
 		t.Fatalf("DeliverRewardItems with lost policy failed: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestDeliverRewardItems_Integration(t *testing.T) {
 	}
 
 	// Case 4: NPC delivery appends above capacity and persists the extra slot
-	res4, err := database.DeliverRewardItems(ctx, db, char2, []coreitem.Instance{lostItem}, depot.PolicyDeliverOverCapacity)
+	res4, err := depot.DeliverRewardItems(ctx, invRepo, depotRepo, char2, []coreitem.Instance{lostItem}, depot.PolicyDeliverOverCapacity)
 	if err != nil || len(res4) != 1 || res4[0].DeliveredTo != depot.DeliveredToDepot {
 		t.Fatalf("expected over-capacity depot delivery, got %+v, %v", res4, err)
 	}
@@ -212,7 +212,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 
 	// Vector 1: weapon-01 into full depot with tool held -> DeliveredToLost (not inventory!)
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, char, "weapon-01", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("weapon-01", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -243,7 +247,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 
 	// Vector 2: armor-01 into full depot with tool held -> DeliveredToLost
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, char, "armor-01", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("armor-01", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -290,7 +298,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 
 	// Vector 3: weapon-01 with space -> DeliveredToDepot
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, charSpace, "weapon-01", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("weapon-01", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charSpace, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -305,7 +317,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 
 	// Vector 4: armor-01 with space (now 4/5) -> DeliveredToDepot
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, charSpace, "armor-01", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("armor-01", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charSpace, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -362,7 +378,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	}
 
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, charEmpty, "item-001", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("item-001", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -402,7 +422,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	// Try delivering another item-001: tool hand already holds item-001 -> cannot take hand.
 	// Depot is 5/5 full. Must result in DeliveredToLost, no addition.
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, charEmpty, "item-001", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("item-001", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
@@ -419,7 +443,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 	// Depot already contains item-002, but is 5/5 full.
 	// PolicyTreatOverflowAsLost must forfeit the item even with an eligible stack.
 	err = txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		res, err := depot.DeliverRewardItem(txCtx, invRepo, depotRepo, charEmpty, "item-002", 1, depot.PolicyTreatOverflowAsLost)
+		inst, err := coreitem.NewInstance("item-002", 1)
+		if err != nil {
+			t.Fatalf("NewInstance: %v", err)
+		}
+		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}

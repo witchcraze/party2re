@@ -71,5 +71,10 @@ func (m *mockHomeRepo) ListDeliveryNoticesPage(_ context.Context, actor string, 
 		}
 		return notices[i].CreatedAt.After(notices[j].CreatedAt)
 	})
-	return pagination.SlicePage(notices, limit, offset).Items, nil
+	limit, offset = pagination.Normalize(limit, offset)
+	if offset >= len(notices) {
+		return []DeliveryNotice{}, nil
+	}
+	end := min(offset+limit, len(notices))
+	return append([]DeliveryNotice(nil), notices[offset:end]...), nil
 }

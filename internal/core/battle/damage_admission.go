@@ -451,9 +451,7 @@ func (s *LifetimeState) damageInitialTargetIDs(c *DamageContext, e TargetEffect)
 		if e.TargetID == a.ID && !s.SpecialBossField {
 			ids = append(ids, a.ID)
 		} else {
-			for _, member := range s.Actors {
-				ids = append(ids, member.ID)
-			}
+			ids = s.appendMemberIDs(ids)
 		}
 	}
 	return ids

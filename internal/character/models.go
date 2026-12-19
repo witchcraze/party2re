@@ -60,14 +60,6 @@ var ProfileFields = []string{
 	PersonalityBioKey, "like", "dislike", "like_food", "dislike_food", "goal", "login", "boast", "reference", "message",
 }
 
-// ValidateName verifies character name constraints.
-func ValidateName(name string) error { //lint:ignore production-deadcode tracked in #3415
-	if _, err := validation.ValidateCharacterName(name); err != nil {
-		return ErrInvalidName
-	}
-	return nil
-}
-
 // ValidateAuraEffect verifies that aura effect integer is between 0 and 8.
 func ValidateAuraEffect(effect int) error {
 	if effect < 0 || effect > 8 {
@@ -87,7 +79,7 @@ func ValidateGender(gender string) (string, error) {
 
 // avatarURLPattern is the only non-empty avatar: legacy stores an imgur image ID
 // (5–10 alphanumerics) as this URL (custom_image.cgi:65–70).
-var avatarURLPattern = regexp.MustCompile(`^https://i\.imgur\.com/[A-Za-z0-9]{5,10}\.gif$`)
+var avatarURLPattern = regexp.MustCompile(`^https://i\.imgur\.com/([A-Za-z0-9]{5,10})\.gif$`)
 
 // ValidateAvatarURL accepts "" (no avatar) or the canonical imgur avatar URL, exactly.
 func ValidateAvatarURL(avatarURL string) error {

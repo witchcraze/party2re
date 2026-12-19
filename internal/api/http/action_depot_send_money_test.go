@@ -49,7 +49,7 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, append([]func(*playercontext.Service){playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}, playercontext.SceneDefinition{ID: "auction", Parent: "town"})}, pcOpts...)...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
+	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +57,11 @@ func depotSendMoneyRouterWith(t *testing.T, pcOpts []func(*playercontext.Service
 }
 
 func TestDepotSendMoneyGatewayRejectsInvalidInputsBeforeExecution(t *testing.T) {
-	for _, params := range []string{"", `null`, `{}`, `[]`, `{"amount":1}`, `{"recipient_character_id":"r"}`,
-		`{"amount":null,"recipient_character_id":"r"}`, `{"amount":"1","recipient_character_id":"r"}`, `{"amount":1.5,"recipient_character_id":"r"}`,
-		`{"amount":1,"recipient_character_id":null}`, `{"amount":1,"recipient_character_id":1}`,
-		`{"amount":1,"recipient_character_id":"r","character_id":"other"}`, `{"amount":1,"recipient_character_id":"r","player_id":"other"}`,
-		`{"amount":1,"recipient_character_id":"r","item_id":"one"}`} {
+	for _, params := range []string{"", `null`, `{}`, `[]`, `{"amount":1}`, `{"recipient_name":"Bob"}`,
+		`{"amount":null,"recipient_name":"Bob"}`, `{"amount":"1","recipient_name":"Bob"}`, `{"amount":1.5,"recipient_name":"Bob"}`,
+		`{"amount":1,"recipient_name":null}`, `{"amount":1,"recipient_name":1}`,
+		`{"amount":1,"recipient_name":"Bob","character_id":"other"}`, `{"amount":1,"recipient_name":"Bob","player_id":"other"}`,
+		`{"amount":1,"recipient_name":"Bob","item_id":"one"}`} {
 		t.Run(params, func(t *testing.T) {
 			f := depotSendMoneyRouter(t)
 			status, got := f.send(params)
@@ -82,7 +82,7 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 					f.queryErr = errors.New("private query")
 				}
 			}
-			status, got := f.send(`{"amount":40,"recipient_character_id":" recipient "}`)
+			status, got := f.send(`{"amount":40,"recipient_name":"Bob"}`)
 			var result sendMoneyResponse
 			if err := json.Unmarshal(got["result"], &result); err != nil {
 				t.Fatal(err)
@@ -109,13 +109,13 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 		status int
 		code   string
 	}{
-		{`{"amount":0,"recipient_character_id":"r"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
-		{`{"amount":-1,"recipient_character_id":"r"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
-		{`{"amount":999999999,"recipient_character_id":"r"}`, depot.ErrInsufficientFunds, 400, "DEPOT_INSUFFICIENT_FUNDS"},
-		{`{"amount":1,"recipient_character_id":"hero"}`, depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"},
-		{`{"amount":1,"recipient_character_id":"ghost"}`, depot.ErrRecipientNotFound, 404, "DEPOT_RECIPIENT_NOT_FOUND"},
-		{`{"amount":1,"recipient_character_id":"full"}`, depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"},
-		{`{"amount":1,"recipient_character_id":"r"}`, errors.New("private storage"), 500, "EXECUTION_FAILED"},
+		{`{"amount":0,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
+		{`{"amount":-1,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
+		{`{"amount":999999999,"recipient_name":"Bob"}`, depot.ErrInsufficientFunds, 400, "DEPOT_INSUFFICIENT_FUNDS"},
+		{`{"amount":1,"recipient_name":"Hero"}`, depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"},
+		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
+		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"},
+		{`{"amount":1,"recipient_name":"Bob"}`, errors.New("private storage"), 500, "EXECUTION_FAILED"},
 	} {
 		t.Run(tc.code+tc.params, func(t *testing.T) {
 			f := depotSendMoneyRouter(t)
@@ -132,17 +132,17 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 func TestDepotSendMoneyGatewayGuardsAndDiscovery(t *testing.T) {
 	f := depotSendMoneyRouter(t)
 	f.store.selection.Destination = "bank"
-	if status, got := f.send(`{"amount":1,"recipient_character_id":"r"}`); status != 409 || f.executions != 0 {
+	if status, got := f.send(`{"amount":1,"recipient_name":"Bob"}`); status != 409 || f.executions != 0 {
 		t.Fatalf("outside Depot: %d %s", status, got)
 	}
 	// Auction okuru is the same routine, so the venue offers the same command.
 	f.store.selection.Destination = "auction"
-	if status, got := f.send(`{"amount":1,"recipient_character_id":"r"}`); status != 200 || f.executions != 1 {
+	if status, got := f.send(`{"amount":1,"recipient_name":"Bob"}`); status != 200 || f.executions != 1 {
 		t.Fatalf("auction venue: %d %s", status, got)
 	}
 	f.store.selection.Destination = "depot"
 	f.char.PendingWake = true
-	if status, got := f.send(`{"amount":1,"recipient_character_id":"r"}`); status != 409 || f.executions != 1 {
+	if status, got := f.send(`{"amount":1,"recipient_name":"Bob"}`); status != 409 || f.executions != 1 {
 		t.Fatalf("pending wake: %d %s", status, got)
 	}
 	f.char.PendingWake = false
@@ -160,9 +160,9 @@ func TestDepotSendMoneyGatewayGuardsAndDiscovery(t *testing.T) {
 	if err := json.Unmarshal(a.ParamsSchema, &schema); err != nil {
 		t.Fatal(err)
 	}
-	fields := []string{"amount", "recipient_character_id"}
+	fields := []string{"amount", "recipient_name"}
 	if !slices.Equal(a.RequiredParams, fields) || !slices.Equal(schema.Required, fields) || schema.AdditionalProperties || len(schema.Properties) != 2 ||
-		schema.Properties["amount"].Type != "integer" || schema.Properties["recipient_character_id"].Type != "string" || len(a.ParamsTemplate) != 0 {
+		schema.Properties["amount"].Type != "integer" || schema.Properties["recipient_name"].Type != "string" || len(a.ParamsTemplate) != 0 {
 		t.Fatalf("incorrect params: %+v %s", a, a.ParamsSchema)
 	}
 	f.char.Money = 0
@@ -171,6 +171,21 @@ func TestDepotSendMoneyGatewayGuardsAndDiscovery(t *testing.T) {
 	}
 	if f.executions != 1 || f.store.writes != 0 {
 		t.Fatal("GET mutated state")
+	}
+}
+
+// An unknown name is rejected before the service with the Depot's own line (depot.cgi:345-348).
+func TestDepotSendsRejectAnUnknownRecipientName(t *testing.T) {
+	for action, params := range map[string]string{
+		"depot_send_item":  `{"item_id":"one","recipient_name":"Nobody"}`,
+		"depot_send_money": `{"amount":1,"recipient_name":"Nobody"}`,
+	} {
+		f := depotSendMoneyRouter(t)
+		status, got := gatewayRequest(t, f.router, "hero", "session", "application/json", saleGatewayBody(action, params), nil)
+		if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyというプレイヤーは存在しません") {
+			t.Fatalf("%s: %d %s", action, status, got["error"])
+		}
+		assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
 	}
 }
 
@@ -185,10 +200,10 @@ func TestDepotCommandsEchoIntoThePlaceLog(t *testing.T) {
 		{"depot_deposit", `{"item_id":"one"}`, depot.Receipt{ItemName: "どうのつるぎ"}, "＠あずける>どうのつるぎ", "どうのつるぎをお預かりしました"},
 		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう"}, "＠ひきだす>やくそう", "やくそうをお返しします"},
 		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう", ReturnedName: "どくけし"}, "＠ひきだす>やくそう", "どくけしをお預かりしました。やくそうをお返しします"},
-		{"depot_send_item", `{"item_id":"one","recipient_character_id":"r"}`, depot.Receipt{ItemName: "やくそう", RecipientName: "Ann"}, "＠おくる>やくそう＠あいて>Ann", "やくそうをAnnに送りました"},
-		{"depot_send_money", `{"amount":300,"recipient_character_id":"r"}`, depot.Receipt{RecipientName: "Ann"}, "＠おくる>300G＠あいて>Ann", "300 Gを Ann に送りました"},
+		{"depot_send_item", `{"item_id":"one","recipient_name":"Bob"}`, depot.Receipt{ItemName: "やくそう", RecipientName: "Ann"}, "＠おくる>やくそう＠あいて>Ann", "やくそうをAnnに送りました"},
+		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "Ann"}, "＠おくる>300G＠あいて>Ann", "300 Gを Ann に送りました"},
 		// A name that looks like a placeholder is shown verbatim.
-		{"depot_send_money", `{"amount":300,"recipient_character_id":"r"}`, depot.Receipt{RecipientName: "{name}"}, "＠おくる>300G＠あいて>{name}", "300 Gを {name} に送りました"},
+		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "{name}"}, "＠おくる>300G＠あいて>{name}", "300 Gを {name} に送りました"},
 		{"depot_sort", "", depot.Receipt{}, "＠せいとん", "預かっているアイテムをせいとんした"},
 		{"depot_expand", "", depot.Receipt{}, "＠かくちょう>はい", "Heroの倉庫を拡張しました"},
 		{"depot_sell", `{"item_id":"one"}`, depot.Receipt{Sales: []depot.Sale{{Name: "やくそう", Price: 150}}}, "＠うる>やくそう", "やくそう の買取代の 150 Gです！"},
@@ -237,7 +252,7 @@ func TestAuctionSendMoneyEchoesWithTheAuctionNPC(t *testing.T) {
 	log := &fakePlaceLog{}
 	f := depotSendMoneyRouter(t, WithPlaceLog(log))
 	f.store.selection.Destination, f.char.Money, f.names = "auction", 1000, depot.Receipt{RecipientName: "Ann"}
-	status, raw := f.send(`{"amount":300,"recipient_character_id":"r"}`)
+	status, raw := f.send(`{"amount":300,"recipient_name":"Bob"}`)
 	if status != 200 || len(log.rows) != 2 || log.rows[0].Name != auctionFacility.npc.name || log.rows[0].Text != "300 Gを Ann に送りました" {
 		t.Fatalf("%d %s rows %+v", status, raw["error"], log.rows)
 	}

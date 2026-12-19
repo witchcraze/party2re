@@ -2,6 +2,7 @@ package runhost
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/id"
 )
 
 // StockLevelAction applies saved-EXP stock levels as an operation (system.cgi:49–67).
@@ -29,6 +31,10 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	var runName string
 	var committed func(context.Context)
 	var left []string
+	var kickAttempt string
+	if cmd.Action == "kick" {
+		kickAttempt = id.New()
+	}
 	err := s.cfg.Store.WithRunForUpdate(ctx, cmd.RunID, false, func(ctx context.Context) error {
 		old, err := s.cfg.Store.FindRunReceipt(ctx, cmd.RunID, cmd.ID)
 		if err != nil {
@@ -80,11 +86,19 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			return s.cfg.Store.SaveRunReceipt(ctx, result)
 		}
 		var ids []string
+		var deleted map[string]bool
 		var requester corecharacter.Character
 		var legacyRewardSources map[string]corecharacter.Character
 		ctx = commandContext(ctx, r.ID)
 		if err := economy.LockInOrder(ctx, r.Roster, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)
+			if errors.Is(err, corecharacter.ErrNotFound) && id != cmd.ActorID {
+				if deleted == nil {
+					deleted = make(map[string]bool)
+				}
+				deleted[id] = true
+				return nil // a deleted member is skipped (system.cgi regist_you_data)
+			}
 			if err != nil {
 				return err
 			}
@@ -117,6 +131,7 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		var tames []battle.MonsterTameResult
 		var blockedByStatus string
 		var delivery *DeliveryOutcome
+		var summary *BattleSummary
 		var kick *KickNotice
 		kicked := ""
 		exited := false
@@ -166,6 +181,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if err := r.RecordEarnings(effects.Earnings, s.cfg.Room.Conditional(run)); err != nil {
 				return err
 			}
+			if s.cfg.BattleSummary {
+				if err := r.recordBattle(effects); err != nil {
+					return err
+				}
+				if !s.cfg.Room.Conditional(run) {
+					if err := r.recordBattleEarnings(effects.Earnings); err != nil {
+						return err
+					}
+				}
+			}
 			var retained []RetainedEarnings
 			if releaseStock {
 				recipient := r.Recipients[cmd.ActorID]
@@ -176,6 +201,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 					return err
 				}
 				request.RecipientRewards[cmd.ActorID] = Reward(due)
+			}
+			for id := range deleted {
+				delete(effects.Consumed, id)
 			}
 			if err := s.resolveConsumed(ctx, r, cmd.ActorID, effects.Consumed); err != nil {
 				return err
@@ -228,6 +256,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 						return err
 					}
 				}
+				if s.cfg.BattleSummary {
+					summary = r.exitBattleSummary(cmd.ActorID, now)
+				}
 				if delivery, err = s.finishExit(ctx, run, cmd.ActorID); err != nil {
 					return err
 				}
@@ -270,6 +301,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if r.Recipients[id].Disposition == DispositionRemoved && !slices.Contains(left, id) {
 				continue
 			}
+			if deleted[id] {
+				continue
+			}
+			if !slices.Contains(ids, id) {
+				if _, err := s.cfg.Characters.FindByID(ctx, id); errors.Is(err, corecharacter.ErrNotFound) {
+					continue // a deleted watcher or departed recipient is skipped (system.cgi regist_you_data)
+				} else if err != nil {
+					return err
+				}
+			}
 			if err := s.cfg.Store.SaveRunRecipient(ctx, r.ID, id, r.Recipients[id]); err != nil {
 				return err
 			}
@@ -277,7 +318,11 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 		if err := s.cfg.Store.SaveRun(ctx, *run, cmd.Version); err != nil {
 			return err
 		}
-		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, ReplayCopy: replayCopy, Kick: kick, KickApplied: kick != nil}
+		savedKickAttempt := ""
+		if kick != nil {
+			savedKickAttempt = kickAttempt
+		}
+		result = Receipt{Command: cmd, Version: r.Version, Round: r.Round, Box: box, Recipient: r.Recipients[cmd.ActorID], Disposition: r.Recipients[cmd.ActorID].Disposition, MonsterTames: tames, BlockedByStatus: blockedByStatus, Delivery: delivery, BattleSummary: summary, ReplayCopy: replayCopy, Kick: kick, KickAttempt: savedKickAttempt}
 		return s.cfg.Store.SaveRunReceipt(ctx, result)
 	})
 	if err == nil && len(unsealers) > 0 && s.cfg.Unsealed != nil {
@@ -288,6 +333,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	}
 	result, err = s.resolveReceipt(ctx, cmd, result, err)
 	if err == nil {
+		if kickAttempt != "" && result.Kick != nil && result.KickAttempt == kickAttempt {
+			result.KickApplied = true
+		}
 		s.publishReplay(ctx, &result)
 	}
 	if err == nil && cmd.Action == "cleanup" {

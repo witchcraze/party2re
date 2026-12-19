@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func weaponSealFixture(seal int) (corebattle.LifetimeState, corebattle.DamageContext) {
@@ -156,7 +156,7 @@ func TestWeaponSealReloadAndOuterDebitAfterEffect(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := reloaded.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(1440)); err != nil {
+		if err := reloaded.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1440)); err != nil {
 			t.Fatal(err)
 		}
 		if reloaded.Actors[0].MP != entry.MPCost*2 || c.DamageCalls != 2 || c.AreaDamageCalls != 1 || !reflect.DeepEqual(frame.Arguments, []string{"last", "unused"}) {

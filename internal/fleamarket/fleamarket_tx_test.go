@@ -37,7 +37,7 @@ func TestFleaMarketService_PurchaseListing(t *testing.T) {
 		Money: 2000,
 	}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	inst, _ := coreitem.NewInstance("wea-sword", 1)
 	_ = sellerDepot.AddItem(inst)
@@ -116,14 +116,14 @@ func TestFleaMarketService_PurchaseListing_DepotFullDeliversOverCapacity(t *test
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "Seller", Money: 1000}
 	charRepo.characters[buyerID] = corecharacter.Character{ID: buyerID, Name: "Buyer", Money: 5000}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	inst, _ := coreitem.NewInstance("wea-sword", 1)
 	_ = sellerDepot.AddItem(inst)
 	_ = depotRepo.Save(ctx, sellerDepot)
 
 	// Fill buyer depot to maximum capacity (5 items)
-	buyerDepot, _ := depot.NewDepot(buyerID)
+	buyerDepot, _ := depot.NewDepotWithCapacity(buyerID, 0, 0, 0)
 	buyerDepot.Capacity = 5
 	for i := 0; i < buyerDepot.Capacity; i++ {
 		fillInst, _ := coreitem.NewInstance(fmt.Sprintf("item-fill-%d", i), 1)
@@ -171,7 +171,7 @@ func TestFleaMarketService_CancelListing(t *testing.T) {
 		Money: 100,
 	}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	inst, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(inst)
@@ -224,7 +224,7 @@ func TestFleaMarketService_CancelListing_DepotFullReturnsOverCapacity(t *testing
 	sellerID := "char-seller-cancelfull"
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "SellerCancel"}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 5
 	inst, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(inst)
@@ -266,7 +266,7 @@ func TestFleaMarketService_QueriesAndPagination(t *testing.T) {
 
 	sellerID := "char-seller-p"
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "SellerP"}
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	inst, _ := coreitem.NewInstance("item-herb", 10)
 	_ = sellerDepot.AddItem(inst)
@@ -341,14 +341,14 @@ func TestFleaMarketService_PurchaseListing_HighJobLevel_ExceedsInitialCapacity(t
 	}
 
 	// Seller depot with listing item
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	herbInst, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(herbInst)
 	_ = depotRepo.Save(ctx, sellerDepot)
 
 	// Buyer depot populated with 6 distinct items (exceeds initial capacity of 5)
-	buyerDepot, _ := depot.NewDepot(buyerID)
+	buyerDepot, _ := depot.NewDepotWithCapacity(buyerID, 0, 0, 0)
 	for i := 0; i < 6; i++ {
 		fillInst, _ := coreitem.NewInstance(fmt.Sprintf("item-fill-%d", i), 1)
 		buyerDepot.Items = append(buyerDepot.Items, fillInst)
@@ -405,7 +405,7 @@ func TestFleaMarketService_PurchaseListing_NoBuyerDepot_FindOrCreate(t *testing.
 	}
 
 	// Make sure seller has a depot and the item
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	herbInst, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(herbInst)
@@ -487,7 +487,7 @@ func TestFleaMarketService_CancelListing_HighJobLevel_ExceedsInitialCapacity(t *
 		JobLevel: 20, // dynamic capacity = 105
 	}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	sellerDepot.Capacity = 20
 	herbInst, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(herbInst)
@@ -568,7 +568,7 @@ func TestFleaMarketService_PurchaseListing_AtWalletCap(t *testing.T) {
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "SellerCap", Money: corecharacter.MaxMoney}
 	charRepo.characters[buyerID] = corecharacter.Character{ID: buyerID, Name: "BuyerCap", Money: 1000}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	inst, _ := coreitem.NewInstance("wea-sword", 1)
 	_ = sellerDepot.AddItem(inst)
 	_ = depotRepo.Save(ctx, sellerDepot)
@@ -615,7 +615,7 @@ func TestFleaMarketService_PurchaseListing_PaymentHoldFailureRollsBack(t *testin
 	charRepo.characters[sellerID] = corecharacter.Character{ID: sellerID, Name: "SellerRB", Money: 500}
 	charRepo.characters[buyerID] = corecharacter.Character{ID: buyerID, Name: "BuyerRB", Money: 1000}
 
-	sellerDepot, _ := depot.NewDepot(sellerID)
+	sellerDepot, _ := depot.NewDepotWithCapacity(sellerID, 0, 0, 0)
 	inst, _ := coreitem.NewInstance("wea-sword", 1)
 	_ = sellerDepot.AddItem(inst)
 	_ = depotRepo.Save(ctx, sellerDepot)

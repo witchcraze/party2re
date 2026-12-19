@@ -11,7 +11,8 @@ const (
 	MinJobLevel       = 50
 	RequiredVotes     = 10
 	GuiltySleep       = time.Hour
-	AcquittalSleep    = 5 * 24 * time.Hour
+	AcquittalDays     = 5
+	AcquittalSleep    = AcquittalDays * 24 * time.Hour
 	MaxOpenPetitions  = 3 // compared after incrementing per existing row, so a 4th petition is admitted
 	CancelLockWindow  = 3 * time.Hour
 	MaxCommandLength  = 500

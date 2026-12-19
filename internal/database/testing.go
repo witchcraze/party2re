@@ -32,7 +32,11 @@ func OpenTestDB(t testing.TB) *sql.DB { //lint:ignore production-deadcode shared
 	if os.Getenv("PARTY2_DB_DSN") == "" {
 		t.Skip("PARTY2_DB_DSN is not configured")
 	}
-	db, err := OpenFromEnvironment()
+	cfg, err := ConfigFromEnvironment()
+	if err != nil {
+		t.Fatalf("config test database: %v", err)
+	}
+	db, err := OpenWithConfig(cfg)
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
@@ -63,7 +67,11 @@ func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	source, err := OpenFromEnvironment()
+	sourceCfg, err := ConfigFromEnvironment()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := OpenWithConfig(sourceCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +80,7 @@ func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore 
 			t.Error(err)
 		}
 	})
-	admin, err := Open(adminDSN)
+	admin, err := OpenWithConfig(DefaultConfig(adminDSN))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +102,7 @@ func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore 
 	})
 	cfg.DBName = name
 	cfg.ParseTime = true
-	db, err := Open(cfg.FormatDSN())
+	db, err := OpenWithConfig(DefaultConfig(cfg.FormatDSN()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +237,7 @@ func CreateTestCharacterWithFunds(ctx context.Context, db *sql.DB, name string, 
 			return err
 		}
 		safeName := sanitizeTestName(name, corecharacter.MaxNameLength, "Char")
-		char, err = corecharacter.New(safeName)
+		char, err = corecharacter.NewWithOptions(safeName, "job-01", "m", nil)
 		if err != nil {
 			return err
 		}
@@ -322,7 +330,7 @@ func CreateTestInventoryWithItems(ctx context.Context, db *sql.DB, charID string
 
 // CreateTestDepot creates and persists a depot with initial exDepot and items for a character.
 func CreateTestDepot(ctx context.Context, db *sql.DB, charID string, exDepot int, items []coreitem.Instance) (depot.Depot, error) { //lint:ignore production-deadcode shared database setup for external test packages
-	dep, err := depot.NewDepot(charID)
+	dep, err := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 	if err != nil {
 		return depot.Depot{}, err
 	}
@@ -402,6 +410,23 @@ func RegisterCharacterCleanup(t testing.TB, db *sql.DB, chars ...corecharacter.C
 			}
 			if err := playerRepo.Delete(cleanupCtx, pid); err != nil {
 				t.Errorf("cleanup delete player %s: %v", pid, err)
+			}
+		}
+	})
+}
+
+// RegisterRunCleanup registers a t.Cleanup hook that deletes the specified runs,
+// including empty coordination rows, with their enrollment, recipient and receipt rows.
+func RegisterRunCleanup(t testing.TB, db *sql.DB, runIDs ...string) { //lint:ignore production-deadcode shared database setup for external test packages
+	t.Helper()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		for _, runID := range runIDs {
+			for _, table := range []string{"run_receipts", "run_recipients", "run_enrollments", "runs"} {
+				if _, err := db.ExecContext(ctx, "DELETE FROM "+table+" WHERE run_id = ?", runID); err != nil {
+					t.Errorf("cleanup DELETE %s %s: %v", table, runID, err)
+				}
 			}
 		}
 	})

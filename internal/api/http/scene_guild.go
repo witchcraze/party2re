@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
 // GuildMemberView is one roster row as ＠めんばー lists it: name＠title.
@@ -36,8 +37,8 @@ type GuildAffiliation struct {
 	Title string      `json:"title"`
 }
 
-// GuildWallpaper is one ＠かべがみ choice.
-type GuildWallpaper struct {
+// WallpaperChoice is one ＠かべがみ choice of a guild or store.
+type WallpaperChoice struct {
 	Wallpaper string `json:"wallpaper"`
 	Price     int    `json:"price"`
 }
@@ -51,7 +52,7 @@ type GuildAssociationSceneData struct {
 	Page        ScenePage         `json:"page"`
 	Selected    *GuildView        `json:"selected,omitempty"`
 	Marks       []string          `json:"marks"`
-	Wallpapers  []GuildWallpaper  `json:"wallpapers"`
+	Wallpapers  []WallpaperChoice `json:"wallpapers"`
 }
 
 // GuildRoomSceneData is the actor's own guild room (guild.cgi).
@@ -59,6 +60,8 @@ type GuildRoomSceneData struct {
 	Parent   string    `json:"parent"`
 	View     GuildView `json:"view"`
 	IsLeader bool      `json:"is_leader"`
+	// Assignable are the ＠あたえる choices: the roster without its master (guild.cgi:ataeru), offered to the guild master.
+	Assignable []GuildMemberView `json:"assignable"`
 	// ColorSamples are the ＠からー sample palette, offered to the guild master.
 	ColorSamples []HomeColorSample `json:"color_samples"`
 }
@@ -77,19 +80,20 @@ var guildMarks = func() []string {
 	return marks
 }()
 
-// guildWallpapers lists the ＠かべがみ catalog cheapest first, as legacy sorts it.
-var guildWallpapers = func() []GuildWallpaper {
-	out := make([]GuildWallpaper, 0, len(guild.WallpaperPrices))
-	for name, price := range guild.WallpaperPrices {
-		out = append(out, GuildWallpaper{Wallpaper: name, Price: price})
+// wallpaperChoices lists the ＠かべがみ catalog cheapest first by the base names the
+// guild and store commands take, as legacy does (join_guild.cgi:103–106, store.cgi:598–617).
+var wallpaperChoices = func() []WallpaperChoice {
+	out := make([]WallpaperChoice, 0, len(wallpaper.Prices))
+	for name, price := range wallpaper.Prices {
+		out = append(out, WallpaperChoice{Wallpaper: name, Price: price})
 	}
-	slices.SortFunc(out, func(a, b GuildWallpaper) int {
+	slices.SortFunc(out, func(a, b WallpaperChoice) int {
 		return cmp.Or(cmp.Compare(a.Price, b.Price), strings.Compare(a.Wallpaper, b.Wallpaper))
 	})
 	return out
 }()
 
-// guildView reads a guild with its member names; every read is required.
+// guildView reads a guild with its roster and decorations.
 func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, error) {
 	detail, err := h.guild.Get(ctx, guildID)
 	if err != nil {
@@ -100,11 +104,7 @@ func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, err
 		view.Decorations = []guild.Decoration{}
 	}
 	for _, m := range detail.Members {
-		char, err := h.characters.Get(ctx, m.CharacterID)
-		if err != nil {
-			return GuildView{}, err
-		}
-		view.Members = append(view.Members, GuildMemberView{CharacterID: m.CharacterID, Name: char.Name, Title: m.Title, Role: m.Role, Pending: m.IsPending})
+		view.Members = append(view.Members, GuildMemberView{CharacterID: m.CharacterID, Name: m.CharacterName, Title: m.Title, Role: m.Role, Pending: m.IsPending})
 	}
 	return view, nil
 }
@@ -132,7 +132,7 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 	}
 	limit := cmp.Or(n.Limit, 20)
 	data := GuildAssociationSceneData{Parent: "town", Affiliation: affiliation, Guilds: []guild.Guild{},
-		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarks, Wallpapers: guildWallpapers}
+		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarks, Wallpapers: wallpaperChoices}
 	if n.Subject != (playercontext.Subject{}) {
 		view, err := h.guildView(ctx, n.Subject.ID)
 		if errors.Is(err, guild.ErrGuildNotFound) {
@@ -175,9 +175,10 @@ func (h *Handler) guildRoomSceneData(ctx context.Context, r playercontext.Result
 	if err != nil {
 		return nil, err
 	}
-	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: view.Guild.LeaderCharacterID == actor, ColorSamples: []HomeColorSample{}}
+	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: view.Guild.LeaderCharacterID == actor, Assignable: []GuildMemberView{}, ColorSamples: []HomeColorSample{}}
 	if data.IsLeader {
 		data.ColorSamples = guildColorSamples
+		data.Assignable = slices.DeleteFunc(slices.Clone(view.Members), func(m GuildMemberView) bool { return m.CharacterID == actor })
 	}
 	return data, nil
 }

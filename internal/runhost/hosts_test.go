@@ -81,7 +81,13 @@ func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	waiting := runhost.WaitingRooms(func(_ context.Context, roomID string) (*runhost.WaitingRoom, error) {
 		switch roomID {
 		case "open", "closed", "p":
-			return &runhost.WaitingRoom{Spectation: runhost.Spectation{Name: roomID}, AllowSpectators: roomID != "closed"}, nil
+			return &runhost.WaitingRoom{
+				Spectation: runhost.Spectation{
+					Name:   roomID,
+					Actors: []runhost.ObservedActor{{ID: "member", Name: "Member"}},
+				},
+				AllowSpectators: roomID != "closed",
+			}, nil
 		}
 		return nil, nil
 	})
@@ -103,6 +109,9 @@ func TestHostsRouteSpectatingByRoom(t *testing.T) {
 	}
 	if view, err := rooms.SpectateRoom(ctx, "viewer", "open"); err != nil || view == nil || view.Name != "open" || view.RunID != "" {
 		t.Fatalf("spectate waiting room: %+v %v", view, err)
+	}
+	if view, err := rooms.SpectateRoom(ctx, "member", "open"); err != nil || view != nil {
+		t.Fatalf("member spectated waiting room: %+v %v", view, err)
 	}
 	if view, err := rooms.SpectateRoom(ctx, "viewer", "closed"); err != nil || view != nil {
 		t.Fatalf("spectate closed waiting room: %+v %v", view, err)

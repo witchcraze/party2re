@@ -405,7 +405,7 @@ func TestApplyPostBattleResult_SingleCharacterWithRunner(t *testing.T) {
 	equip.Slots[coreitem.SlotAccessory] = pRing.ID
 	_ = equipRepo.Save(ctx, equip)
 
-	jobDef, _ := job.NewDefinition("job-warrior", "戦士", 10, 5, 3, 3, 2, 1, "unspecified")
+	jobDef := job.Definition{ID: "job-warrior", Name: "戦士", HPGrowth: 10, MPGrowth: 5, AttackGrowth: 3, DefenseGrowth: 3, AgilityGrowth: 2, CMPTier: 1, RequiredGender: "unspecified"}
 	jobProv := mockJobProvider{"job-warrior": jobDef}
 
 	txProv := &mockTxProvider{}

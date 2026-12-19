@@ -121,7 +121,7 @@ func TestUseHomeItem_RewardBag_BothSourcesDeliverAboveCapacity(t *testing.T) {
 			charID := "char-bag"
 			chars := map[string]corecharacter.Character{charID: {ID: charID, Name: "Bag"}}
 			inv, _ := coreinventory.New(charID)
-			dp, _ := depot.NewDepot(charID)
+			dp, _ := depot.NewDepotWithCapacity(charID, 0, 0, 0)
 			bag := coreitem.Instance{ID: "inst-bag", DefinitionID: "item-125", Quantity: 2}
 			if source == "inventory" {
 				inv.Items = []coreitem.Instance{bag} // Preserve partial consumption of a historical stack.
@@ -141,7 +141,7 @@ func TestUseHomeItem_RewardBag_BothSourcesDeliverAboveCapacity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			res, err := svc.UseHomeItem(ctx, charID, "inst-bag", source)
+			res, err := svc.UseHomeItem(ctx, charID, "inst-bag")
 			if err != nil {
 				t.Fatal(err)
 			}

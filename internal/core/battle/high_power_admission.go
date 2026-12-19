@@ -102,8 +102,8 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 		}
 		reset := *c.EquipmentReset
 		reset.TargetContext = c.TargetContext
-		for _, member := range p.Actors {
-			if err := p.ValidateEquipmentReset(&reset, member.ID, rng); err != nil {
+		for _, memberID := range p.appendMemberIDs(nil) {
+			if err := p.ValidateEquipmentReset(&reset, memberID, rng); err != nil {
 				return err
 			}
 		}

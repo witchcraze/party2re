@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestDuelCrownReloadContinuesWithoutReplay(t *testing.T) {
@@ -146,7 +146,7 @@ func TestDuelCrownSeededReplayVectors(t *testing.T) {
 			if err != nil {
 				t.Fatal(seed, crown, err)
 			}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, random.NewDeterministic(seed)); err != nil {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(seed)); err != nil {
 				t.Fatal(seed, crown, err)
 			}
 			if c.DamageCalls < 3 || c.DamageCalls > 6 || s.Actors[0].HP < 1 || s.Actors[0].HP > 1000 || s.Actors[1].HP >= 1000 || s.Actors[0].Attack != 100 {

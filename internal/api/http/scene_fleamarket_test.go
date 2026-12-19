@@ -71,7 +71,7 @@ func fleaMarketSceneRouter(t *testing.T, service FleaMarketService, selection pl
 		playercontext.SceneDefinition{ID: "fleamarket", Parent: "town", Pageable: true}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}
 	if service != nil {
-		options = append(options, WithFleaMarket(service))
+		options = append(options, WithFleaMarket(service), WithDepot(storedDepot{items: storedRows()}))
 	}
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
@@ -122,6 +122,27 @@ func TestFleaMarketSceneEmptyArraysAreNonNull(t *testing.T) {
 	}
 	if string(data["listings"]) != "[]" || string(data["owned_listings"]) != "[]" {
 		t.Fatalf("null arrays: %s", raw)
+	}
+}
+
+// Legacy lists the Depot only while a listing is accepted (free.cgi:66-74).
+func TestFleaMarketSceneListsStoredItemsBelowTheListingLimits(t *testing.T) {
+	for name, tc := range map[string]struct {
+		total, owned, want int
+	}{
+		"open":       {0, fleamarket.MaxListingsPerCharacter - 1, 25},
+		"own limit":  {0, fleamarket.MaxListingsPerCharacter, 0},
+		"full board": {fleamarket.ServerMaxListings, 0, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			service := &fleaMarketSceneService{listings: fleaMarketListings(tc.total), owned: fleaMarketListings(tc.owned)}
+			_, router := fleaMarketSceneRouter(t, service, playercontext.Selection{Destination: "fleamarket"})
+			status, observation := navigationGET(t, router)
+			data := decodeSceneData[FleaMarketSceneData](t, observation)
+			if status != 200 || data.DepotItems == nil || len(data.DepotItems) != tc.want {
+				t.Fatalf("%d %d rows, want %d", status, len(data.DepotItems), tc.want)
+			}
+		})
 	}
 }
 

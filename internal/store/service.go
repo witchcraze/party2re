@@ -29,7 +29,6 @@ type Service struct {
 	collection        CollectionRecorder
 	helper            HelperProvider
 	txProvider        TxProvider
-	idGen             func() string
 	nowFunc           func() time.Time
 }
 
@@ -45,11 +44,13 @@ type StoreCheckResult struct {
 }
 
 type StoreDetails struct {
-	Store     Store      `json:"store"`
-	OwnerName string     `json:"owner_name"`
-	Sales     []Sale     `json:"sales"`
-	Interiors []Interior `json:"interiors"`
-	MaxSales  int        `json:"max_sales"`
+	Store     Store  `json:"store"`
+	OwnerName string `json:"owner_name"`
+	// GoldSales are for store_buy, BarterSales for store_trade, each in legacy order.
+	GoldSales   []Sale     `json:"gold_sales"`
+	BarterSales []Sale     `json:"barter_sales"`
+	Interiors   []Interior `json:"interiors"`
+	MaxSales    int        `json:"max_sales"`
 }
 
 type Option func(*Service)
@@ -86,18 +87,6 @@ func WithInventoryRepository(inv InventoryRepository) Option {
 	}
 }
 
-func WithCollectionRecorder(cr CollectionRecorder) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.collection = cr
-	}
-}
-
-func WithHelperProvider(h HelperProvider) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.helper = h
-	}
-}
-
 func (s *Service) SetCollectionRecorder(cr CollectionRecorder) {
 	s.collection = cr
 }
@@ -106,22 +95,8 @@ func (s *Service) SetHelperProvider(h HelperProvider) {
 	s.helper = h
 }
 
-func WithTxProvider(tx TxProvider) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.txProvider = tx
-	}
-}
-
-func WithIDGen(fn func() string) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.idGen = fn
-	}
-}
-
-func WithNowFunc(fn func() time.Time) Option { //lint:ignore production-deadcode tracked in #3413
-	return func(s *Service) {
-		s.nowFunc = fn
-	}
+func nextStoreID() string {
+	return fmt.Sprintf("store_%d", time.Now().UnixNano())
 }
 
 func NewService(
@@ -138,7 +113,6 @@ func NewService(
 		depotRepo:   depotRepo,
 		itemCatalog: itemCatalog,
 		txProvider:  txProvider,
-		idGen:       func() string { return fmt.Sprintf("store_%d", time.Now().UnixNano()) },
 		nowFunc:     time.Now,
 	}
 	for _, opt := range opts {
@@ -218,7 +192,7 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		// Legacy keeps the name, wallpaper, interiors and listings of an expired store.
 		storeID, storeName, wallpaper := existing.ID, existing.StoreName, existing.Wallpaper
 		if storeID == "" {
-			storeID, storeName, wallpaper = s.idGen(), "@"+char.Name+"の店@", "none"
+			storeID, storeName, wallpaper = nextStoreID(), "@"+char.Name+"の店@", "none"
 		}
 		taken, err := s.repo.ActiveStoreNameExists(txCtx, storeName, now)
 		if err != nil {
@@ -308,23 +282,32 @@ func (s *Service) GetStore(ctx context.Context, storeID string) (*StoreDetails, 
 		return nil, err
 	}
 
-	return &StoreDetails{
-		Store:     st,
-		OwnerName: char.Name,
-		Sales:     append([]Sale{}, sales...),
-		Interiors: append([]Interior{}, interiors...),
-		MaxSales:  MaxListings(char.OverStore),
-	}, nil
+	details := &StoreDetails{
+		Store:       st,
+		OwnerName:   char.Name,
+		GoldSales:   []Sale{},
+		BarterSales: []Sale{},
+		Interiors:   append([]Interior{}, interiors...),
+		MaxSales:    MaxListings(char.OverStore),
+	}
+	for _, sale := range sales {
+		if sale.SaleType == SaleTypeGold {
+			details.GoldSales = append(details.GoldSales, sale)
+		} else {
+			details.BarterSales = append(details.BarterSales, sale)
+		}
+	}
+	return details, nil
 }
 
-// GetTownStores lists all active stores in the specified town.
-func (s *Service) GetTownStores(ctx context.Context, townID string) ([]Store, error) {
+// GetTownStores lists all active stores in the specified town with their owners' names.
+func (s *Service) GetTownStores(ctx context.Context, townID string) ([]TownStore, error) {
 	now := s.nowFunc().UTC()
 	return s.repo.ListActiveStoresInTown(ctx, townID, now)
 }
 
-// sortSalesLegacy applies legacy list_sort: gold before barter, then stored
-// kind and number, then gold price, then listing number.
+// sortSalesLegacy applies legacy list_sort within gold and barter: stored kind
+// and number, then gold price, then listing number.
 func (s *Service) sortSalesLegacy(sales []Sale) error {
 	type key struct{ kind, no int }
 	keys := make(map[string]key, len(sales))
@@ -341,15 +324,8 @@ func (s *Service) sortSalesLegacy(sales []Sale) error {
 	}
 	slices.SortStableFunc(sales, func(a, b Sale) int {
 		ka, kb := keys[a.ID], keys[b.ID]
-		return cmp.Or(cmp.Compare(saleTypeRank(a.SaleType), saleTypeRank(b.SaleType)), cmp.Compare(ka.kind, kb.kind),
+		return cmp.Or(cmp.Compare(ka.kind, kb.kind),
 			cmp.Compare(ka.no, kb.no), cmp.Compare(a.Price, b.Price), cmp.Compare(a.SlotNumber, b.SlotNumber))
 	})
 	return nil
-}
-
-func saleTypeRank(t string) int {
-	if t == SaleTypeGold {
-		return 0
-	}
-	return 1
 }

@@ -26,12 +26,7 @@ func (s *LifetimeState) ValidateSongDanceDrain(c *SongDanceDrainContext, id stri
 		if id == "job-14-entry-6" {
 			power, category = 140, CategoryDance
 		}
-		for _, target := range child.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(target, power, category), rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyHealing(&child.EffectContext, power, category, rng)
 	case "job-13-entry-3", "job-13-entry-5":
 		coefficient, stat := .4, StatDefense
 		if id == "job-13-entry-5" {

@@ -144,8 +144,7 @@ func (s *Service) ChangeMark(ctx context.Context, guildID string, leaderID strin
 	if leaderID == "" {
 		return corecharacter.Character{}, ErrCharacterNotFound
 	}
-	trimmedMark := strings.TrimSpace(mark)
-	if err := ValidateMark(trimmedMark); err != nil {
+	if err := ValidateMark(mark); err != nil {
 		return corecharacter.Character{}, err
 	}
 
@@ -168,7 +167,7 @@ func (s *Service) ChangeMark(ctx context.Context, guildID string, leaderID strin
 			return err
 		}
 
-		updatedChar, err = s.repo.UpdateMark(txCtx, guildID, trimmedMark, MarkChangeFee, leaderID)
+		updatedChar, err = s.repo.UpdateMark(txCtx, guildID, mark, MarkChangeFee, leaderID)
 		if err != nil {
 			return err
 		}

@@ -61,7 +61,7 @@ For a top-level transaction, the runner calls `PublishAsync` after its
 transaction function succeeds. **An ambient outer transaction is a known
 limitation**: success of the inner `RunInTx` means callback completion, not outer
 commit. The current runner has no outer-commit hook, so documentation must not
-promise post-commit delivery in that case. See [the audit](../migration/documentation-audit.md).
+promise post-commit delivery in that case.
 The dispatcher itself cannot detect a SQL commit or provide an atomic outbox.
 
 Auxiliary progression hooks and informational news may be best-effort when

@@ -74,9 +74,9 @@ func newStoreDeliveryFixture(t *testing.T, barter bool) storeDeliveryFixture {
 
 func (f storeDeliveryFixture) claim(ctx context.Context) error {
 	if f.sale.SaleType == store.SaleTypeBarter {
-		return f.econ.store.TradeItem(ctx, f.recipient.ID, f.sale.ID, f.herbID)
+		return errOnly(f.econ.store.TradeItem(ctx, f.recipient.ID, f.sale.StoreID, f.sale.ID))
 	}
-	return f.econ.store.BuyItem(ctx, f.recipient.ID, f.sale.ID)
+	return errOnly(f.econ.store.BuyItem(ctx, f.recipient.ID, f.sale.StoreID, f.sale.ID))
 }
 
 type storeDeliveryState struct {
@@ -312,7 +312,7 @@ func TestStoreWithdrawalSendsNoNotice_Integration(t *testing.T) {
 	// Withdrawal works without the payment/notice port.
 	f.econ.initStore(f.core, f.soc.guildRepo, f.soc.timer, f.valkeyClient, nil)
 	before := f.snapshot(t)
-	if err := f.econ.store.WithdrawListing(context.Background(), f.sender.ID, f.sale.ID); err != nil {
+	if _, err := f.econ.store.WithdrawListing(context.Background(), f.sender.ID, f.sale.ID); err != nil {
 		t.Fatal(err)
 	}
 	after := f.snapshot(t)
@@ -332,3 +332,6 @@ func TestInitStore_PanicsOnNilValkeyClient(t *testing.T) {
 	}()
 	(&econServices{}).initStore(&coreServices{}, nil, nil, nil, nil)
 }
+
+// errOnly keeps the error of a store command whose result the test ignores.
+func errOnly[T any](_ T, err error) error { return err }

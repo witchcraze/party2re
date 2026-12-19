@@ -16,11 +16,11 @@ type fakeDungeonStages struct {
 	calls []string
 }
 
-func (f *fakeDungeonStages) DungeonStageName(id string) (string, error) {
+func (f *fakeDungeonStages) FindDungeonStage(id string) (DungeonStage, error) {
 	if id != "native-map-3" {
-		return "", ErrStageNotFound
+		return DungeonStage{}, ErrStageNotFound
 	}
-	return "幻影の迷宮", nil
+	return DungeonStage{Name: "幻影の迷宮", InitialFloorName: "幻影の迷宮１階", InitialRoundLimit: 30}, nil
 }
 
 func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Character) (bool, error) {
@@ -28,7 +28,7 @@ func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Charac
 	if f.gate != nil {
 		return false, f.gate
 	}
-	_, err := f.DungeonStageName(id)
+	_, err := f.FindDungeonStage(id)
 	return f.once, err
 }
 
@@ -60,6 +60,9 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 	}
 	if summary, err := svc.GetPartySummary(ctx, p.ID); err != nil || summary.Kind != KindDungeon || summary.StageName != "幻影の迷宮" {
 		t.Fatalf("summary = %+v, %v", summary, err)
+	}
+	if room, err := svc.WaitingRoom(ctx, p.ID); err != nil || room == nil || room.Room != (WaitingRoomHeader{Kind: KindDungeon, StageName: "幻影の迷宮１階", RoundLimit: 30}) {
+		t.Fatalf("WaitingRoom dungeon header = %+v, %v", room, err)
 	}
 	stages.gate = errStageGate // a joiner is never gated by the map
 	if _, err := svc.JoinParty(ctx, p.ID, "ally", ""); err != nil {
@@ -124,8 +127,28 @@ func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := create(); !errors.Is(err, timer.ErrOnceQuotaUsed) || !used("lead") {
+	if _, err := create(); err != timer.ErrOnceQuotaUsed || !used("lead") {
 		t.Fatalf("second room: err=%v used=%v", err, used("lead"))
+	}
+}
+
+func TestDungeonLobbyOnceMapFailsClosedWithoutQuota(t *testing.T) {
+	ctx := context.Background()
+	stages := &fakeDungeonStages{}
+	svc, repo, chars, _ := setupTestService(t, WithDungeonStages(stages))
+	chars.chars["lead"] = corecharacter.Character{ID: "lead", Name: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
+
+	stages.once = true
+	if _, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, errOnceQuotaUnavailable) {
+		t.Fatalf("once map without quota: err=%v want %v", err, errOnceQuotaUnavailable)
+	}
+	if _, _, err := repo.GetActivePartyByCharacter(ctx, "lead"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected no dungeon lobby persisted on fail-closed once creation, got: %v", err)
+	}
+
+	stages.once = false
+	if detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); err != nil || detail.Party.ID == "" {
+		t.Fatalf("ordinary map without quota: detail=%+v err=%v", detail, err)
 	}
 }
 

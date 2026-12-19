@@ -43,7 +43,7 @@ func (s *gemStoreSceneService) BuyGem(context.Context, string, string) (gemstore
 	return gemstore.BuyResult{}, nil
 }
 
-func gemStoreSceneRouter(t *testing.T, service GemStoreService, destination string) (*gatewayFixture, *gatewayNavigationStore, http.Handler) {
+func gemStoreSceneRouter(t *testing.T, service GemStoreService, destination string, stored ...storedDepot) (*gatewayFixture, *gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	f := newGatewayFixture(t)
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
@@ -52,7 +52,7 @@ func gemStoreSceneRouter(t *testing.T, service GemStoreService, destination stri
 		playercontext.SceneDefinition{ID: "gemstore", Parent: "town"}))
 	options := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}
 	if service != nil {
-		options = append(options, WithGemStore(service))
+		options = append(options, WithGemStore(service), WithDepot(append(stored, storedDepot{})[0]))
 	}
 	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
@@ -68,7 +68,7 @@ func TestGemStoreSceneObservesOwnedFactsWithoutWrites(t *testing.T) {
 	}
 	service := &gemStoreSceneService{box: gemstore.GemBox{CharacterID: "hero", Capacity: 15, Items: []coreitem.Instance{{ID: "owned-gem", DefinitionID: "gem_atk_1", Quantity: 1}}}}
 	service.recipes = catalog.AllRecipes()
-	f, store, router := gemStoreSceneRouter(t, service, "gemstore")
+	f, store, router := gemStoreSceneRouter(t, service, "gemstore", storedDepot{items: storedRows()})
 	f.char.JobLevel = 30
 	status, observation := navigationGET(t, router)
 	if status != 200 || observation.Scene.Kind != "facility" || observation.Scene.Title != "宝石店" || observation.Scene.Support.Observation != "details" {
@@ -78,6 +78,14 @@ func TestGemStoreSceneObservesOwnedFactsWithoutWrites(t *testing.T) {
 	if data.Parent != "town" || data.GemBox.Capacity != 15 || len(data.GemBox.Items) != 1 || data.GemBox.Items[0].ID != "owned-gem" ||
 		len(data.Catalog) != 1 || len(data.Recipes) != 56 || service.catalogLevel != 30 {
 		t.Fatalf("lost facts: %+v (catalog level %d)", data, service.catalogLevel)
+	}
+	if len(data.DepotItems) != 25 || data.DepotItems[0].ID != "i0" || data.DepotItems[0].Name != "薬草" {
+		t.Fatalf("appraisal choices: %+v", data.DepotItems)
+	}
+	// The list states what a purchase charges and a sale pays, as the original prints them.
+	owned, _ := catalog.FindGemByID("gem_atk_1")
+	if data.Catalog[0].Price != 300 || data.GemBox.Items[0].Payout != owned.Price/2 || data.GemBox.Items[0].Name != owned.Name {
+		t.Fatalf("gem prices: %+v %+v", data.Catalog, data.GemBox)
 	}
 	items, err := coreitem.DefaultCatalog()
 	if err != nil {
@@ -115,9 +123,17 @@ func TestGemStoreSceneObservesOwnedFactsWithoutWrites(t *testing.T) {
 }
 
 func TestGemStoreSceneRequiredReadFailure(t *testing.T) {
-	_, store, router := gemStoreSceneRouter(t, &gemStoreSceneService{boxErr: errors.New("private gem-box failure")}, "gemstore")
-	if status, observation := navigationGET(t, router); status != 500 || observation.Scene.Data != nil || store.writes != 0 {
-		t.Fatalf("partial observation: %d %+v", status, observation)
+	for _, tc := range []struct {
+		service *gemStoreSceneService
+		stored  storedDepot
+	}{
+		{&gemStoreSceneService{boxErr: errors.New("private gem-box failure")}, storedDepot{}},
+		{&gemStoreSceneService{}, storedDepot{err: errors.New("private Depot failure")}},
+	} {
+		_, store, router := gemStoreSceneRouter(t, tc.service, "gemstore", tc.stored)
+		if status, observation := navigationGET(t, router); status != 500 || observation.Scene.Data != nil || store.writes != 0 {
+			t.Fatalf("partial observation: %d %+v", status, observation)
+		}
 	}
 }
 

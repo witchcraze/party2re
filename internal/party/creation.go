@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
+
+var errOnceQuotaUnavailable = errors.New("once quota is not configured")
 
 // CreateParty creates a new party with the creator as leader.
 func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req CreatePartyRequest) (PartyDetail, error) {
@@ -38,11 +39,11 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		maxMembers, req.NeedJoin = cs.MaxMembers, cs.NeedJoin
 	case KindDungeon:
 		// The form chooses the map, cap and join condition (quest.cgi:532–541).
-		name, err := s.dungeonStageName(req.StageID)
+		st, err := s.findDungeonStage(req.StageID)
 		if err != nil {
 			return PartyDetail{}, err
 		}
-		stage = LobbyStage{ID: req.StageID, Name: name}
+		stage = LobbyStage{ID: req.StageID, Name: st.Name}
 	default:
 		return PartyDetail{}, ErrStageNotFound
 	}
@@ -122,12 +123,12 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 				return err
 			}
 		}
-		if once && s.onceQuota != nil {
+		if once {
+			if s.onceQuota == nil {
+				return errOnceQuotaUnavailable
+			}
 			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
 			if err != nil {
-				if errors.Is(err, timer.ErrOnceQuotaUsed) {
-					return fmt.Errorf("%w: %sはすでに本日の限定ダンジョン探索を終えています。自宅で睡眠をとると再度挑戦できます", timer.ErrOnceQuotaUsed, leaderChar.Name)
-				}
 				return err
 			}
 		}

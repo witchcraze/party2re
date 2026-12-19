@@ -344,7 +344,7 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 		} else if err != nil {
 			return err
 		} else {
-			content += fmt.Sprintf("申請者の%sは5日間の眠りの刑となりました。", p.ApplicantName)
+			content += fmt.Sprintf("申請者の%sは%d日間の眠りの刑となりました。", p.ApplicantName, AcquittalDays)
 		}
 	}
 	if err := s.publish(ctx, title, content, now); err != nil {

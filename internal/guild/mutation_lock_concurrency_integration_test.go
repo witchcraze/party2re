@@ -337,13 +337,14 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 
 			var charLockedOnce, opAttemptedOnce sync.Once
 			charLocked := make(chan struct{})
-			opAttempted := make(chan struct{})
+			opThread := make(chan int64, 1)
+			opResult := make(chan error, 1)
 			proceedTxA := make(chan struct{})
 
 			opRepo := &guildGateRepo{
 				GuildRepository: f.repo,
-				beforeLock: func(context.Context) {
-					opAttemptedOnce.Do(func() { close(opAttempted) })
+				beforeLock: func(ctx context.Context) {
+					opAttemptedOnce.Do(func() { opThread <- guildConnectionID(t, ctx, f.db) })
 				},
 			}
 			opService := f.newService(t, opRepo)
@@ -372,14 +373,15 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 
 			// Tx B: runs ChangeMark / ChangeWallpaper, which tries to lock leader character
 			opDone := startGuildWorker(t, ctx, cancel, f.db, 0, mode, func() error {
-				return f.executeOp(ctx, opService, mode)
+				err := f.executeOp(ctx, opService, mode)
+				opResult <- err
+				return err
 			})
 
-			if err := awaitGuildSignal(ctx, opAttempted); err != nil {
-				t.Fatalf("op attempt gate: %v", err)
+			// Tx B's first lock is the leader character, which Tx A holds.
+			if err := awaitGuildLockWait(ctx, f.db, opThread, opResult); err != nil {
+				t.Fatalf("Tx B (%s) character lock wait: %v", mode, err)
 			}
-			// Small buffer to guarantee Tx B is blocked on MariaDB character lock
-			time.Sleep(50 * time.Millisecond)
 
 			// Allow Tx A to proceed with AddPoints and commit (releases character lock)
 			close(proceedTxA)
@@ -407,7 +409,7 @@ func TestGuildMutationLock_CharacterToGuildInterleaving(t *testing.T) {
 				}
 			} else {
 				if gDetail.Mark != "42" {
-					t.Errorf("expected mark '99', got %s", gDetail.Mark)
+					t.Errorf("expected mark '42', got %s", gDetail.Mark)
 				}
 			}
 			expectedMoney := f.initialMoney - fee

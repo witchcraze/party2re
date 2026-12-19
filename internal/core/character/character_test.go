@@ -7,7 +7,7 @@ import (
 )
 
 func TestNewCreatesLevelOneCharacter(t *testing.T) {
-	got, err := New("Alice")
+	got, err := NewWithOptions("Alice", "job-01", "m", nil)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -102,7 +102,7 @@ func TestNewRejectsInvalidNames(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if _, err := New(test.input); !errors.Is(err, ErrInvalidName) {
+			if _, err := NewWithOptions(test.input, "job-01", "m", nil); !errors.Is(err, ErrInvalidName) {
 				t.Fatalf("New(%q) error = %v, want %v", test.input, err, ErrInvalidName)
 			}
 			if _, err := NewWithOptions(test.input, "job-01", "m", nil); !errors.Is(err, ErrInvalidName) {
@@ -125,7 +125,7 @@ func TestNewAcceptsValidBoundaries(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			char, err := New(test.input)
+			char, err := NewWithOptions(test.input, "job-01", "m", nil)
 			if err != nil {
 				t.Fatalf("New(%q) unexpected error = %v", test.input, err)
 			}
@@ -495,7 +495,7 @@ func TestFutureMemorySnapshotAndRestoration(t *testing.T) {
 }
 
 func TestCharacterColor(t *testing.T) {
-	char, err := New("Hero")
+	char, err := NewWithOptions("Hero", "job-01", "m", nil)
 	if err != nil {
 		t.Fatalf("New() failed: %v", err)
 	}

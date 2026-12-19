@@ -62,9 +62,6 @@ func TestCasinoRoomLobby(t *testing.T) {
 			"Z\u20D0\u20D1\u20D2",
 		}
 		for _, name := range invalidNames {
-			if err := casino.ValidateRoomName(name); !errors.Is(err, casino.ErrInvalidRoomName) {
-				t.Errorf("ValidateRoomName(%q) = %v, want ErrInvalidRoomName", name, err)
-			}
 			_, err := svc.CreateRoom(ctx, charLeader, casino.CreateRoomRequest{
 				Name:       name,
 				GameType:   casino.GameTypeIndian,
@@ -77,8 +74,16 @@ func TestCasinoRoomLobby(t *testing.T) {
 			}
 		}
 
-		if err := casino.ValidateRoomName(strings.Repeat("あ", 50)); err != nil {
-			t.Errorf("ValidateRoomName(50 runes) = %v, want nil", err)
+		longNameLeader := "char-50-runes"
+		casinoRepo.accounts[longNameLeader] = casino.Account{CharacterID: longNameLeader, Coins: 500}
+		if _, err := svc.CreateRoom(ctx, longNameLeader, casino.CreateRoomRequest{
+			Name:       strings.Repeat("あ", 50),
+			GameType:   casino.GameTypeIndian,
+			Speed:      casino.SpeedNormal,
+			MaxPlayers: 4,
+			Rate:       10,
+		}); err != nil {
+			t.Errorf("CreateRoom(50 runes) = %v, want nil", err)
 		}
 	})
 

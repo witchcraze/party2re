@@ -29,7 +29,7 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "R_" + player.ID[:6]
-	want, err := corecharacter.New(name)
+	want, err := corecharacter.NewWithOptions(name, "job-01", "m", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 	}
 
 	// Nonexistent character errors
-	nonexistent, _ := corecharacter.New("Nonexist")
+	nonexistent, _ := corecharacter.NewWithOptions("Nonexist", "job-01", "m", nil)
 	if err := repository.Update(ctx, nonexistent); err != corecharacter.ErrNotFound {
 		t.Fatalf("Update(nonexistent) error = %v, want %v", err, corecharacter.ErrNotFound)
 	}

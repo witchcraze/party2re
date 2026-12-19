@@ -309,6 +309,37 @@ func TestStoredToolReturnWingFallsBackOutsideTravelAndUsesTravelPortInAdventure(
 	}
 }
 
+func TestSoloCopyToolSelection(t *testing.T) {
+	s, c, f, _ := jobAssetFixture()
+	s.Actors = s.Actors[:1]
+	f.PartyIDs, f.EnemyIDs, f.Arguments = []string{"self"}, nil, nil
+	c.TargetContext = f.TargetContext
+	var d BattleDefinitions
+	d.RegisterPlayerCallbacks(PlayerCallbackContexts{
+		JobAssets:       c,
+		Transformations: &corebattle.TransformationContext{EffectContext: c.EffectContext},
+	}, 2)
+
+	*s.Actors[0].HeldToolID, *f.Assets.HeldToolID = "item-214", "item-214"
+	ops, err := d.InvocationAction(&s, &f, []string{"tool-214"}, noArithmeticDraws{t})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) ||
+		*s.Actors[0].HeldToolID != "item-214" || *f.Assets.HeldToolID != "item-214" {
+		t.Fatalf("held copy: err=%v assets=%+v", err, f.Assets)
+	}
+
+	row := corebattle.StoredTool{InstanceID: "scroll", DefinitionID: "item-214", Category: item.UsageCategoryCombatOnly}
+	f.Assets.StoredTools = []corebattle.StoredTool{row}
+	f.Assets.StoredItem = row.DefinitionID
+	runStored(t, &s, &f, d)
+	want := []corebattle.StoredToolOutcome{{InstanceID: row.InstanceID, Result: corebattle.StoredToolRetained}}
+	if !f.Assets.SelectionError || !s.StoredToolHistory["party"][row.DefinitionID] || !reflect.DeepEqual(f.Assets.StoredOutcomes, want) {
+		t.Fatalf("stored copy: history=%v assets=%+v", s.StoredToolHistory, f.Assets)
+	}
+}
+
 func TestStoredToolJobRecallSelectionOutcome(t *testing.T) {
 	memory := corebattle.StoredTool{InstanceID: "memory", DefinitionID: "item-168", Category: item.UsageCategoryCombatOnly}
 	setup := func(target string) (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions) {

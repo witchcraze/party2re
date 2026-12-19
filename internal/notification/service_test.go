@@ -3,8 +3,11 @@ package notification
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type mockNewsRepo struct {
@@ -228,6 +231,25 @@ func TestNewsService(t *testing.T) {
 			t.Errorf("expected non-zero total")
 		}
 	})
+
+	t.Run("publish news preserves normalized multiline content and strips single-line fields", func(t *testing.T) {
+		article, err := service.PublishNews(ctx, " update\n ", "Patch\r\n1.2", "First line\r\nSecond line\rThird line", " Admin\n ", time.Time{})
+		if err != nil {
+			t.Fatalf("unexpected error publishing news: %v", err)
+		}
+		if article.Category != "update" {
+			t.Errorf("category = %q, want %q", article.Category, "update")
+		}
+		if article.Title != "Patch1.2" {
+			t.Errorf("title = %q, want %q", article.Title, "Patch1.2")
+		}
+		if article.Content != "First line\nSecond line\nThird line" {
+			t.Errorf("content = %q, want normalized multiline", article.Content)
+		}
+		if article.Author != "Admin" {
+			t.Errorf("author = %q, want %q", article.Author, "Admin")
+		}
+	})
 }
 
 func TestNotificationService(t *testing.T) {
@@ -315,6 +337,44 @@ func TestNotificationService(t *testing.T) {
 		countC, _ := service.GetUnreadCount(ctx, "player-C")
 		if countA != 1 || countB != 1 || countC != 1 {
 			t.Errorf("expected 1 unread each, got A=%d, B=%d, C=%d", countA, countB, countC)
+		}
+	})
+
+	t.Run("notify and broadcast validate link and reject unsafe characters", func(t *testing.T) {
+		n, err := service.NotifyPlayer(ctx, "player-ml", "system\n", "Title\n", "Line 1\r\nLine 2", "/home\n")
+		if err != nil {
+			t.Fatalf("NotifyPlayer failed: %v", err)
+		}
+		if n.Body != "Line 1\nLine 2" || n.Title != "Title" || n.Link != "/home" {
+			t.Errorf("unexpected sanitized notification: %+v", n)
+		}
+
+		if _, err := service.NotifyPlayer(ctx, "player-ml", "system", "Title", "Body", strings.Repeat("x", MaxLinkLen+1)); !errors.Is(err, ErrLinkTooLong) {
+			t.Errorf("expected ErrLinkTooLong, got %v", err)
+		}
+		if _, err := service.NotifyPlayer(ctx, "player-ml", "system", "Title", "Body", "/bad\u202Elink"); !errors.Is(err, validation.ErrBidiOverride) {
+			t.Errorf("expected ErrBidiOverride for link, got %v", err)
+		}
+		if err := service.BroadcastNotification(ctx, []string{"player-X"}, "system", "Bad\x00Title", "Body", ""); !errors.Is(err, validation.ErrControlCharacter) {
+			t.Errorf("expected ErrControlCharacter on broadcast, got %v", err)
+		}
+		if err := service.BroadcastNotification(ctx, []string{"player-X"}, "system", "Title", "Body", strings.Repeat("x", MaxLinkLen+1)); !errors.Is(err, ErrLinkTooLong) {
+			t.Errorf("expected ErrLinkTooLong on broadcast, got %v", err)
+		}
+		if n, err := service.NotifyPlayer(ctx, "player-ml", "system", "Title", "Body", "https://example.com"); err != nil || n.Link != "https://example.com" {
+			t.Errorf("expected https link to be accepted, got %+v, %v", n, err)
+		}
+		for _, link := range []string{"javascript:alert(1)", "//evil.example"} {
+			if _, err := service.NotifyPlayer(ctx, "player-X", "system", "Title", "Body", link); !errors.Is(err, validation.ErrInvalidLink) {
+				t.Errorf("expected ErrInvalidLink for %q, got %v", link, err)
+			}
+			if err := service.BroadcastNotification(ctx, []string{"player-X"}, "system", "Title", "Body", link); !errors.Is(err, validation.ErrInvalidLink) {
+				t.Errorf("expected ErrInvalidLink on broadcast for %q, got %v", link, err)
+			}
+		}
+		countX, _ := service.GetUnreadCount(ctx, "player-X")
+		if countX != 0 {
+			t.Errorf("expected 0 notifications persisted for rejected broadcasts, got %d", countX)
 		}
 	})
 }

@@ -259,10 +259,12 @@ func TestFaithScenesObserveWithoutWrites(t *testing.T) {
 	}
 
 	store.selection.Destination = "wishingwell"
-	f.char.OverLevel = true
+	f.char.OverLevel, f.char.SP = true, 7
+	f.char.Stats.Attack, f.char.Stats.Defense, f.char.Stats.Agility = 11, 12, 13
 	status, observation = navigationGET(t, router)
 	well := decodeSceneData[WishingWellSceneData](t, observation)
 	if status != 200 || observation.Scene.Title != "願いの泉" || well.Parent != "town" || !well.OverLevel || well.CanExchange ||
+		well.StoredStats != (StoredStats{SP: 7, Attack: 11, Defense: 12, Agility: 13}) ||
 		!slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "wishingwell_exchange" }) {
 		t.Fatalf("wishing well projection: %d %+v", status, observation)
 	}

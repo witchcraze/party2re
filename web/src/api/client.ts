@@ -6,6 +6,59 @@ type Schemas = components["schemas"];
 /** Same-origin bindings for every published operation. */
 export const api = createClient<paths>();
 
+// The session secret lives only in this module: never in storage, logs or the DOM, so a reload signs out.
+let session: string | undefined;
+
+export function setSession(token: string | undefined): void {
+  session = token;
+}
+
+api.use({
+  onRequest({ request }) {
+    if (session) request.headers.set("Authorization", `Bearer ${session}`);
+  },
+});
+
+/** An error code from a flat (`{code}`) or structured (`{error: {code}}`) error body. */
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const { code, error } = body as { code?: unknown; error?: unknown };
+  return typeof code === "string" ? code : errorCode(error);
+}
+
+/** A failed request names a dictionary key; status and body are absent when no response arrived. */
+export type Failure = { ok: false; key: string; status?: number; body?: unknown };
+
+/** A 5xx other than maintenance, or no response at all, leaves a mutation's outcome unknown. */
+export function outcomeUnknown(failure: Failure): boolean {
+  return failure.status === undefined || (failure.status >= 500 && failure.key !== "error.MAINTENANCE_MODE");
+}
+
+/** Runs one request, turning every failure (including network errors and unreadable bodies) into a Failure. */
+export async function call<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure> {
+  try {
+    const { data, error, response } = await request();
+    if (response.ok) return { ok: true, data: data as T };
+    // A non-JSON error body (such as a proxy's HTML 502) arrives as a string.
+    const code = errorCode(error);
+    return { ok: false, key: code ? `error.${code}` : `error.http.${response.status}`, status: response.status, body: error };
+  } catch (err) {
+    return { ok: false, key: err instanceof TypeError ? "error.network" : "error.unknown" };
+  }
+}
+
+export type Scene = Schemas["SceneSnapshot"];
+type Named<K, L> = Extract<Scene, { kind: K; location_id: L }>;
+// A kind's variant with location_id: string covers every location no variant names.
+type Unnamed<K> = Scene extends infer S ? (S extends { kind: K; location_id: infer I } ? (string extends I ? S : never) : never) : never;
+/** The published scene variant for a kind and each location, resolved one location at a time. */
+export type SceneAt<K extends Scene["kind"], L extends string> = L extends string ? ([Named<K, L>] extends [never] ? Unnamed<K> : Named<K, L>) : never;
+
+/** Narrows a scene to its published variant, so its data is typed. */
+export function sceneAt<K extends Scene["kind"], L extends string>(scene: Scene, kind: K, locations: readonly L[]): scene is SceneAt<K, L> {
+  return scene.kind === kind && (locations as readonly string[]).includes(scene.location_id);
+}
+
 export type ActionParams = Schemas["GatewayActionParams"];
 export type ActionResults = Schemas["GatewayActionResults"];
 export type ActionSuccess<A extends keyof ActionResults> = Omit<Schemas["CharacterActionSuccess"], "action" | "result"> & {

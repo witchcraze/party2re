@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type sleepRequest struct {
@@ -26,7 +27,6 @@ type homeColorRequest struct {
 
 type homeItemUseRequest struct {
 	InstanceID string `json:"instance_id"`
-	Source     string `json:"source"`
 }
 
 type homePhraseTeachRequest struct {
@@ -35,6 +35,11 @@ type homePhraseTeachRequest struct {
 
 type homePhraseForgetRequest struct {
 	PhraseID string `json:"phrase_id"`
+}
+
+type houseBuildResult struct {
+	*home.TownHouse
+	commandEcho
 }
 
 type homeNoticeAckRequest struct {
@@ -58,6 +63,13 @@ type HomeLetterResult struct {
 // HomeColorResult is the colour ＠からー set.
 type HomeColorResult struct {
 	Color string `json:"color"`
+	commandEcho
+}
+
+// homePhraseTaught is the taught phrase a resident repeats (lib/home.cgi:459–461).
+type homePhraseTaught struct {
+	home.CompanionPhrase
+	commandEcho
 }
 
 // HomeNoticeAckResult lists the notices the owner acknowledged.
@@ -68,6 +80,7 @@ type HomeNoticeAckResult struct {
 // HomeForgetResult names the forgotten phrase, as legacy ＠ことばをわすれさせる.
 type HomeForgetResult struct {
 	PhraseID string `json:"phrase_id"`
+	commandEcho
 }
 
 // WithHome configures the Home scene and its Gateway commands. Owner-only
@@ -76,23 +89,23 @@ func WithHome(service HomeService) Option {
 	return func(h *Handler) {
 		h.homes = service
 		if service == nil {
-			withActionCommand[sleepRequest]("home_sleep", nil, nil)(h)
+			withEchoCommand[sleepRequest, homeSleepResponse]("home_sleep", nil, nil)(h)
 			withActionCommand[struct{}]("home_wake", nil, nil)(h)
-			withActionCommand[houseBuildRequest]("house_build", nil, nil)(h)
-			withActionCommand[homeColorRequest]("home_color", nil, nil)(h)
-			withActionCommand[homeItemUseRequest]("home_item_use", nil, nil)(h)
-			withActionCommand[homePhraseTeachRequest]("home_phrase_teach", nil, nil)(h)
-			withActionCommand[homePhraseForgetRequest]("home_phrase_forget", nil, nil)(h)
+			withEchoCommand[houseBuildRequest, houseBuildResult]("house_build", nil, nil)(h)
+			withEchoCommand[homeColorRequest, HomeColorResult]("home_color", nil, nil)(h)
+			withEchoCommand[homeItemUseRequest, homeItemUseResponse]("home_item_use", nil, nil)(h)
+			withEchoCommand[homePhraseTeachRequest, homePhraseTaught]("home_phrase_teach", nil, nil)(h)
+			withEchoCommand[homePhraseForgetRequest, HomeForgetResult]("home_phrase_forget", nil, nil)(h)
 			withActionCommand[homeNoticeAckRequest]("home_notice_ack", nil, nil)(h)
 			withActionCommand[homeLetterSendRequest]("home_letter_send", nil, nil)(h)
 			withActionCommand[homeLetterRequest]("home_letter_read", nil, nil)(h)
 			withActionCommand[homeLetterRequest]("home_letter_delete", nil, nil)(h)
 			return
 		}
-		withActionCommand("home_sleep", func(ctx context.Context, actor string, p sleepRequest) (any, error) {
+		withEchoCommand("home_sleep", func(ctx context.Context, actor string, p sleepRequest) (homeSleepResponse, error) {
 			value, err := service.Sleep(ctx, actor, p.TargetHomeID)
 			if err != nil {
-				return nil, err
+				return homeSleepResponse{}, err
 			}
 			return newHomeSleepResponse(value), nil
 		}, homeActionRejection)(h)
@@ -103,30 +116,46 @@ func WithHome(service HomeService) Option {
 			}
 			return newWakeResponse(value), nil
 		}, homeActionRejection)(h)
-		withActionCommand("house_build", func(ctx context.Context, actor string, p houseBuildRequest) (any, error) {
-			return service.BuildHouse(ctx, actor, p.TownID, p.HouseStyle)
-		}, homeActionRejection)(h)
-		withActionCommand("home_color", func(ctx context.Context, actor string, p homeColorRequest) (any, error) {
-			if err := service.SetCharacterColor(ctx, actor, p.Color); err != nil {
-				return nil, err
-			}
-			return HomeColorResult{Color: p.Color}, nil
-		}, homeActionRejection)(h)
-		withActionCommand("home_item_use", func(ctx context.Context, actor string, p homeItemUseRequest) (any, error) {
-			value, err := service.UseHomeItem(ctx, actor, p.InstanceID, p.Source)
+		withEchoCommand("house_build", func(ctx context.Context, actor string, p houseBuildRequest) (houseBuildResult, error) {
+			built, err := service.BuildHouse(ctx, actor, p.TownID, p.HouseStyle)
 			if err != nil {
-				return nil, err
+				return houseBuildResult{}, err
+			}
+			return houseBuildResult{built, commandEcho{target: p.HouseStyle,
+				reply: built.OwnerName + " の家を建てました！家の所有期間は " + leaseEnd(built.ExpiresAt) + " までです"}}, nil
+		}, homeActionRejection)(h)
+		// Legacy rows are written after the action, in the colour it just set (lib/home.cgi:205–206).
+		withEchoCommand("home_color", func(ctx context.Context, actor string, p homeColorRequest) (HomeColorResult, error) {
+			color, err := service.SetCharacterColor(ctx, actor, p.Color)
+			if err != nil {
+				return HomeColorResult{}, err
+			}
+			return HomeColorResult{color, commandEcho{target: color, outcome: "カラーを" + color + "に変更しました", color: color}}, nil
+		}, homeActionRejection)(h)
+		withEchoCommand("home_item_use", func(ctx context.Context, actor string, p homeItemUseRequest) (homeItemUseResponse, error) {
+			value, err := service.UseHomeItem(ctx, actor, p.InstanceID)
+			if err != nil {
+				return homeItemUseResponse{}, err
 			}
 			return newHomeItemUseResponse(value), nil
 		}, homeActionRejection)(h)
-		withActionCommand("home_phrase_teach", func(ctx context.Context, actor string, p homePhraseTeachRequest) (any, error) {
-			return service.TeachCompanionPhrase(ctx, actor, p.Phrase)
-		}, homeActionRejection)(h)
-		withActionCommand("home_phrase_forget", func(ctx context.Context, actor string, p homePhraseForgetRequest) (any, error) {
-			if err := service.ForgetCompanionPhrase(ctx, p.PhraseID, actor); err != nil {
-				return nil, err
+		withEchoCommand("home_phrase_teach", func(ctx context.Context, actor string, p homePhraseTeachRequest) (homePhraseTaught, error) {
+			characters, err := h.homeCharacterCount(ctx, actor)
+			if err != nil {
+				return homePhraseTaught{}, err
 			}
-			return HomeForgetResult{PhraseID: p.PhraseID}, nil
+			taught, err := service.TeachCompanionPhrase(ctx, actor, p.Phrase, characters)
+			if err != nil {
+				return homePhraseTaught{}, err
+			}
+			return homePhraseTaught{taught.CompanionPhrase, commandEcho{target: taught.Phrase, speaker: taught.Resident, reply: taught.Phrase}}, nil
+		}, homeActionRejection)(h)
+		withEchoCommand("home_phrase_forget", func(ctx context.Context, actor string, p homePhraseForgetRequest) (HomeForgetResult, error) {
+			forgotten, err := service.ForgetCompanionPhrase(ctx, p.PhraseID, actor)
+			if err != nil {
+				return HomeForgetResult{}, err
+			}
+			return HomeForgetResult{p.PhraseID, commandEcho{target: forgotten.Phrase, reply: forgotten.Phrase + "を忘れさせました！"}}, nil
 		}, homeActionRejection)(h)
 		withActionCommand("home_notice_ack", func(ctx context.Context, actor string, p homeNoticeAckRequest) (any, error) {
 			if err := service.ClearDeliveryNotices(ctx, actor, p.NoticeIDs); err != nil {
@@ -136,23 +165,17 @@ func WithHome(service HomeService) Option {
 		}, homeActionRejection)(h)
 		// Legacy addresses a letter by the recipient's name (send_letter).
 		withActionCommand("home_letter_send", func(ctx context.Context, actor string, p homeLetterSendRequest) (any, error) {
-			if h.characterNames == nil {
-				return nil, errSceneNotConfigured
-			}
-			name, err := validation.ValidateCharacterName(p.RecipientName)
-			if err != nil {
-				return nil, recipientNotFoundError{name: p.RecipientName}
-			}
-			recipient, err := h.characterNames.FindByName(ctx, name)
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return nil, recipientNotFoundError{name: name}
-			}
+			recipient, err := h.recipientByName(ctx, p.RecipientName)
 			if err != nil {
 				return nil, err
 			}
 			letter, err := service.SendLetter(ctx, actor, recipient.ID, p.Content)
 			if isTextValidationError(err) {
 				return nil, invalidLetterError{err}
+			}
+			// SendLetter reports a recipient deleted after the lookup as ErrCharacterNotFound.
+			if errors.Is(err, home.ErrCharacterNotFound) {
+				return nil, recipientNotFoundError{name: recipient.Name}
 			}
 			return letter, err
 		}, homeActionRejection)(h)
@@ -169,10 +192,26 @@ func WithHome(service HomeService) Option {
 // visited home's taught phrases.
 const homeNobodyHere = "しかし、誰もいなかった…"
 
-// homeTalk speaks for a random resident of the observed home. Without phrases
+func (h *Handler) homeCharacterCount(ctx context.Context, ownerID string) (int, error) {
+	if h.placeMembers == nil {
+		return 0, nil
+	}
+	rows, err := h.placeMembers.Read(ctx, placelog.Place{Kind: "home", ID: ownerID}, time.Now())
+	if err != nil {
+		return 0, err
+	}
+	return len(rows), nil
+}
+
+// homeTalk speaks for a weighted resident of the observed home. Without phrases
 // the resident stays silent, as legacy logs no empty $npc_com.
 func homeTalk(h *Handler, ctx context.Context, current playercontext.Result) (NPCResult, error) {
-	talk, err := h.homes.TalkToCompanion(ctx, homeOwner(current.Navigation, current.Snapshot.Character.ID))
+	ownerID := homeOwner(current.Navigation, current.Snapshot.Character.ID)
+	characters, err := h.homeCharacterCount(ctx, ownerID)
+	if err != nil {
+		return NPCResult{}, err
+	}
+	talk, err := h.homes.TalkToCompanion(ctx, ownerID, characters)
 	if errors.Is(err, home.ErrNoPetsAtHome) {
 		return NPCResult{Dialogue: homeNobodyHere, Private: true}, nil
 	}

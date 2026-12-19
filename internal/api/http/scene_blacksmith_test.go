@@ -57,7 +57,7 @@ func blacksmithSceneRouter(t *testing.T, service BlacksmithService) (*gatewayFix
 
 func TestBlacksmithSceneObservesOwnedFactsWithoutMutation(t *testing.T) {
 	service := &blacksmithSceneService{observation: blacksmith.Observation{
-		Crystal: 70, WeaponSealID: 2, AvailableSealIDs: []int{1, 2},
+		Crystal: 70, WeaponSealID: 2, AvailableSeals: blacksmith.Seals[:2],
 		Weapon:   &blacksmith.EquippedItem{ItemDefinitionID: "weapon-01", Name: "名剣", CustomName: "名剣"},
 		Deposits: []blacksmith.StoredWeapon{{Deposit: blacksmith.Deposit{ID: "d", CharacterID: "hero", Slot: 2, ItemDefinitionID: "weapon-02", SealID: 1, CreatedAt: time.Unix(1, 0).UTC()}, Name: "カタログ名"}},
 	}}
@@ -112,7 +112,7 @@ func TestBlacksmithSceneRequiredReadFailureAndGETRecovery(t *testing.T) {
 		t.Fatalf("refresh failure: %s %v", raw, err)
 	}
 	service.err = nil
-	service.observation = blacksmith.Observation{AvailableSealIDs: []int{}, Deposits: []blacksmith.StoredWeapon{}}
+	service.observation = blacksmith.Observation{AvailableSeals: []blacksmith.Seal{}, Deposits: []blacksmith.StoredWeapon{}}
 	if status, _ := navigationGET(t, router); status != 200 || service.mutations != 1 || store.writes != 0 || f.executions != 0 {
 		t.Fatalf("GET recovery replayed: %d", status)
 	}

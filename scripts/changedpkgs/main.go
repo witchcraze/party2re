@@ -228,7 +228,8 @@ func ownersOf(file string, byDir map[string]string, literals map[string][]string
 
 	root, _, nested := strings.Cut(file, "/")
 	switch {
-	case inPackage, !nested && strings.HasSuffix(file, ".md"):
+	// Markdown under docs/ matches only packages naming that file, not OpenAPI readers naming "docs".
+	case inPackage, (!nested || root == "docs") && strings.HasSuffix(file, ".md"):
 		return owners, ""
 	case nested && slices.Contains(scannedRoots, root):
 		return append(owners, literals[root]...), ""

@@ -14,6 +14,7 @@
   ],
   "ordinary": [
     "scene_enter",
+    "scene_home",
     "scene_select",
     "scene_page",
     "scene_back",

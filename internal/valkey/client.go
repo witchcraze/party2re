@@ -91,20 +91,9 @@ func (c Config) ToClientOption() valkeygo.ClientOption {
 	}
 }
 
-// GetConfig returns a valkeygo.ClientOption configured from environment variables.
-// Kept for backward compatibility.
-func GetConfig() valkeygo.ClientOption { //lint:ignore production-deadcode tracked in #3415
-	return ConfigFromEnvironment().ToClientOption()
-}
-
 // NewClientWithConfig creates a new Valkey client using the provided Config struct.
 func NewClientWithConfig(cfg Config) (valkeygo.Client, error) {
 	return valkeygo.NewClient(cfg.ToClientOption())
-}
-
-// NewClient creates a new Valkey client using the environment configuration.
-func NewClient() (valkeygo.Client, error) { //lint:ignore production-deadcode tracked in #3415
-	return NewClientWithConfig(ConfigFromEnvironment())
 }
 
 // Ping verifies connectivity to the Valkey server within the provided context.

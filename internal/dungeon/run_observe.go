@@ -22,7 +22,8 @@ type RoomObservation struct {
 }
 
 // observe projects r for actor. The ちず radius uses the actor's own job and
-// carried items (vs_dungeon.cgi:43,116); another member cannot lend it.
+// carried items (vs_dungeon.cgi:43,116); another member cannot lend it. A
+// spectator, who read each mover's ちず in the log, gets the unwidened one.
 func (room mapRoom) observe(r *Run, actor string) any {
 	obs := RoomObservation{DungeonID: r.Admission.StageID, Round: r.Round, RoundLimit: r.RoundLimit}
 	d, floor, err := room.s.floor(r)
@@ -30,12 +31,13 @@ func (room mapRoom) observe(r *Run, actor string) any {
 		return obs
 	}
 	obs.Floor, obs.FloorName = floor.floorNumber(), d.floorName(floor)
+	var b mapBonus
 	if a := r.Actor(actor); a != nil {
-		b := mapBonus{scout: isScoutingJob(a.Jobs.JobID), goggles: hasScopeGoggles(a.ItemDefinitionIDs),
+		b = mapBonus{scout: isScoutingJob(a.Jobs.JobID), goggles: hasScopeGoggles(a.ItemDefinitionIDs),
 			scoutReason: "Scouting Job (" + a.Jobs.JobID + "): " + a.Name, goggleReason: "Item 197 (Scope Goggles): " + a.Name}
-		if view, err := projectMap(r, floor, b); err == nil {
-			obs.Map = &view
-		}
+	}
+	if view, err := projectMap(r, floor, b); err == nil {
+		obs.Map = &view
 	}
 	if d.disclosure != nil {
 		//lint:ignore error-swallow an undecodable map state leaves the shared target undisclosed

@@ -146,12 +146,32 @@ func TestConfigFromEnv(t *testing.T) {
 	})
 
 	t.Run("PARTY2_PUBLIC_BASE_URL parsing", func(t *testing.T) {
-		for raw, want := range map[string]string{"": "", " https://game.example/ ": "https://game.example", "https://game.example/api": "https://game.example/api"} {
+		for raw, want := range map[string]string{
+			"":                           "",
+			"https://game.example/":      "https://game.example",
+			"https://game.example:8443/": "https://game.example:8443",
+			"https://[::1]:8443":         "https://[::1]:8443",
+			"https://[::1]":              "https://[::1]",
+			"https://game.example:1":     "https://game.example:1",
+			"https://game.example:65535": "https://game.example:65535",
+			"https://game.example/a%27b": "https://game.example/a%27b",
+			"https://xn--r8jz45g.jp":     "https://xn--r8jz45g.jp",
+			"https://game.example/api":   "https://game.example/api",
+			"https://game.example/家":     "https://game.example/%E5%AE%B6",
+		} {
 			if got, err := parsePublicBaseURL(raw); err != nil || got != want {
 				t.Errorf("%q: %q, %v", raw, got, err)
 			}
 		}
-		for _, raw := range []string{"http://game.example", "game.example", "https://", "https://:443", "https://u:p@game.example", "https://game.example/?a=b", "https://game.example/#x", "javascript:alert(1)"} {
+		for _, raw := range []string{
+			"/", "http://game.example", "http://game.example:8443", "game.example", "https://", "https://:443", "https://u:p@game.example",
+			"https://*", "https://*.example", "https://sub.*.example", "https://game.example:", "https://[::1]:", "https://例え.jp",
+			"https://game.example/?a=b", "https://game.example/#x", "javascript:alert(1)",
+			" https://game.example", "https://game.example/ ", "https://game.example/a b",
+			"https://game.example/a\u3000b", "https://game.example/a;b", "https://game.example/a,b",
+			"https://game.example:0", "https://game.example:65536", "https://game.example:99999", "https://game.example:99999999999999999999",
+			"https://[::1%25eth0]", "https://[::1%25eth0]:8443", "https://game.example/a'b",
+		} {
 			if got, err := parsePublicBaseURL(raw); err == nil {
 				t.Errorf("%q accepted as %q", raw, got)
 			}

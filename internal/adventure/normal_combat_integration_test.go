@@ -237,7 +237,9 @@ func TestRunCombatSecondSubmissionUsesPostFirstMP(t *testing.T) {
 			a.Jobs = corebattle.BattleJobs{JobID: "job-33", SP: 30}
 			a.MP, a.MaxMP, a.Extended, a.ExtendedTurns = tc.mp, 50, corebattle.ExtendedAdditional, 2
 		}, runEnemy("foe", 900))
-		if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "pair", "", "", "＠マジックバリア　＠フバーハ")); err != nil {
+		pair := combatCommand(cmd, "pair", "job-33-entry-0", "", "")
+		pair.SecondAction = "job-33-entry-2"
+		if _, err := f.svc.Command(t.Context(), pair); err != nil {
 			t.Fatal(tc.mp, err)
 		}
 		a := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID)
@@ -259,7 +261,9 @@ func TestRunCombatSecondSubmissionAfterFirstDefeat(t *testing.T) {
 			a.Jobs = corebattle.BattleJobs{JobID: "job-33", SP: 160}
 			a.MP, a.MaxMP, a.Extended, a.ExtendedTurns = tc.mp, 50, corebattle.ExtendedAdditional, 2
 		}, runEnemy("foe-a", 5), runEnemy("foe-b", 900))
-		if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "pair", "", "", "＠イオナズン　＠イオラ")); err != nil {
+		pair := combatCommand(cmd, "pair", "job-33-entry-5", "", "")
+		pair.SecondAction = "job-33-entry-1"
+		if _, err := f.svc.Command(t.Context(), pair); err != nil {
 			t.Fatal(tc.mp, err)
 		}
 		r := readStockRoom(t, f, cmd.RunID)

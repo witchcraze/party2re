@@ -46,7 +46,7 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 	if s.jobHistory == nil {
 		return corebattle.LifetimeActor{}, ErrInvalidRequest
 	}
-	p, err := s.buildParticipantFromCharacter(ctx, char, nil)
+	p, inv, err := s.buildParticipantFromCharacter(ctx, char, nil)
 	if err != nil {
 		return corebattle.LifetimeActor{}, err
 	}
@@ -109,10 +109,6 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 		}
 	}
 	if s.invRepo != nil {
-		inv, err := s.invRepo.FindByCharacterID(ctx, char.ID)
-		if err != nil {
-			return corebattle.LifetimeActor{}, err
-		}
 		a.HeldToolID = inv.HeldToolID()
 	}
 	a.JobHistory = make(map[string]*int)
