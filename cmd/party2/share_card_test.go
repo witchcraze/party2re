@@ -224,7 +224,7 @@ func TestHomeShareCardProductionWiring(t *testing.T) {
 	a := newIsolatedScenarioApp(t)
 	a.adminKey = "share-card-test"
 	a.restart()
-	_, _, _, owner := a.registerAccount(false)
+	_, ownerName, _, owner := a.registerAccount(false)
 	_, guestName, guestToken, guest := a.registerAccount(false)
 	get := func() string {
 		t.Helper()
@@ -240,8 +240,7 @@ func TestHomeShareCardProductionWiring(t *testing.T) {
 	if strings.Contains(get(), guestName) {
 		t.Fatal("guest listed before visiting")
 	}
-	a.command(guestToken, guest, "scene_enter", map[string]any{"destination": "home"}, nethttp.StatusOK)
-	a.command(guestToken, guest, "scene_select", map[string]any{"target_kind": "home", "target_id": owner}, nethttp.StatusOK)
+	a.command(guestToken, guest, "scene_home", map[string]any{"owner_name": ownerName}, nethttp.StatusOK)
 	a.command(guestToken, guest, "presence_refresh", map[string]any{}, nethttp.StatusOK)
 	for range 2 {
 		if body := get(); !strings.Contains(body, guestName) || strings.Contains(body, guest) {

@@ -116,7 +116,8 @@ func TestProductionSubjectScenesPublishTheirChoices(t *testing.T) {
 	used := make([]bool, len(lists))
 	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
 	for _, d := range pc.SceneDefinitions() {
-		if d.SubjectKind == "" || d.InheritsSubject || d.Confined {
+		// home is visited by owner name via scene_home, not scene_select.
+		if d.SubjectKind == "" || d.InheritsSubject || d.Confined || d.ID == "home" {
 			continue
 		}
 		if !slices.Contains(kinds, any(d.SubjectKind)) {
@@ -128,9 +129,8 @@ func TestProductionSubjectScenesPublishTheirChoices(t *testing.T) {
 				found, used[i] = true, true
 			}
 		}
-		// #4043 replaces choosing another home by ID with its owner's name.
-		if found == (d.ID == "home") {
-			t.Errorf("%s publishes a list of selectable subjects: %v", d.ID, found)
+		if !found {
+			t.Errorf("%s publishes no list of selectable subjects", d.ID)
 		}
 	}
 	for i, ok := range used {

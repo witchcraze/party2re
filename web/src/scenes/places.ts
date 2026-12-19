@@ -75,9 +75,13 @@ export const contest: SceneView<SceneAt<"facility", "contest">> = {
 };
 
 export const town: SceneView<SceneAt<"facility", Town>> = {
-  controls({ data: { town, store_terms: shop } }, { language }) {
+  controls({ data: { town, store_terms: shop, houses } }, { language, choices }) {
     const terms = (key: MessageKey, { price, cycle_days: days }: { price: number; cycle_days: number }, count: number) => facts(t(language, key, { price, count, days }));
-    return [...terms("fact.houseTerms", town, town.max_houses), ...terms("fact.storeTerms", shop, shop.max_stores)];
+    return [
+      ...terms("fact.houseTerms", town, town.max_houses),
+      ...terms("fact.storeTerms", shop, shop.max_stores),
+      choices("scene_home", houses.map((h) => [h.owner_name, { owner_name: h.owner_name }])),
+    ];
   },
   details({ data }, language) {
     const houses = data.houses.map((h) => [h.owner_name, deadline(h.expires_at, language)]);

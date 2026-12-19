@@ -187,8 +187,7 @@ func TestInheritedSubjectSceneViewsTheParentSubject(t *testing.T) {
 		SceneDefinition{ID: "record", Parent: "home", InheritsSubject: true}))
 	visited := Subject{Kind: "home", ID: "other"}
 	for _, step := range []func() (Selection, error){
-		func() (Selection, error) { return s.Enter(r.ctx, "owner", "hero", "home") },
-		func() (Selection, error) { return s.Select(r.ctx, "owner", "hero", visited) },
+		func() (Selection, error) { return s.EnterHome(r.ctx, "owner", "hero", "other") },
 		func() (Selection, error) { return s.Enter(r.ctx, "owner", "hero", "record") },
 	} {
 		if _, err := step(); err != nil {
@@ -229,4 +228,44 @@ func TestInheritedSubjectRequiresASubjectParent(t *testing.T) {
 	}()
 	r := &queryReaders{ctx: context.Background()}
 	NewService(r, r, r, WithNavigation(&navigationStore{}, SceneDefinition{ID: "town"}, SceneDefinition{ID: "record", Parent: "town", InheritsSubject: true}))
+}
+
+func TestEnterHomeVisitsKnownAndFallsBackToOwn(t *testing.T) {
+	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background()}
+	store := &navigationStore{selection: Selection{Destination: "town"}}
+	var readErr error
+	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"},
+		SceneDefinition{ID: "home", Parent: "town", SubjectKind: "home",
+			SubjectAvailable: func(_ context.Context, _, target string) (bool, error) {
+				return target == "other" || target == "hero", readErr
+			},
+			SubjectOwned: func(_ context.Context, actor, target string) (bool, error) { return actor == target, nil }}))
+	// scene_select is no longer offered or admitted for home.
+	got, err := s.Query(r.ctx, "hero", "owner")
+	if err != nil || !slices.Contains(s.sceneActions(got.Navigation), "scene_home") {
+		t.Fatalf("town should offer scene_home: %v %v", got.Navigation, err)
+	}
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "other"); err != nil || store.selection != (Selection{Destination: "home", Subject: Subject{Kind: "home", ID: "other"}}) {
+		t.Fatalf("known target: %v %+v", err, store.selection)
+	}
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "hero"); err != nil || store.selection != (Selection{Destination: "home"}) {
+		t.Fatalf("own target: %v %+v", err, store.selection)
+	}
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", ""); err != nil || store.selection != (Selection{Destination: "home"}) {
+		t.Fatalf("empty target: %v %+v", err, store.selection)
+	}
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "missing"); err != nil || store.selection != (Selection{Destination: "home"}) {
+		t.Fatalf("missing target: %v %+v", err, store.selection)
+	}
+	if _, err := s.Select(r.ctx, "owner", "hero", Subject{Kind: "home", ID: "other"}); !errors.Is(err, ErrInvalidSelection) {
+		t.Fatalf("Select must reject home: %v", err)
+	}
+	got, err = s.Query(r.ctx, "hero", "owner")
+	if err != nil || slices.Contains(s.sceneActions(got.Navigation), "scene_select") || !slices.Contains(s.sceneActions(got.Navigation), "scene_home") {
+		t.Fatalf("home actions: %v %v", s.sceneActions(got.Navigation), err)
+	}
+	readErr = errors.New("db down")
+	if _, err := s.EnterHome(r.ctx, "owner", "hero", "other"); !errors.Is(err, readErr) {
+		t.Fatalf("subject error hidden: %v", err)
+	}
 }

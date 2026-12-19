@@ -4865,6 +4865,42 @@
               "type": "object",
               "properties": {
                 "action": {
+                  "const": "scene_home"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "owner_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Exact name of the home's owner (legacy ＠ほーむ>name). An unknown name enters the actor's own home.",
+                      "x-source": "player"
+                    }
+                  },
+                  "required": [
+                    "owner_name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "params"
+              ]
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
                   "const": "scene_select"
                 }
               },
@@ -4882,7 +4918,6 @@
                       "type": "string",
                       "enum": [
                         "item",
-                        "home",
                         "room",
                         "store",
                         "party",
@@ -13857,6 +13892,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/SceneEnterResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "scene_home"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/NavigationSelection"
                 }
               }
             }

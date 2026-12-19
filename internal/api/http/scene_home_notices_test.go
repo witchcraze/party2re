@@ -113,7 +113,7 @@ func TestHomeNoticesRejectsSpoofing(t *testing.T) {
 			t.Fatalf("spoof: %d %s", status, raw)
 		}
 	}
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil)
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
 	if status != 200 {
 		t.Fatalf("visit: %d %s", status, raw)
 	}

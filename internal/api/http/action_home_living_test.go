@@ -96,7 +96,7 @@ func TestHomeOwnerLivingCommandsAndVisitorBoundary(t *testing.T) {
 	f.livingErr = nil
 
 	// A visitor keeps Sleep and talk but sees and controls none of the owner's facts.
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil); status != 200 {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil); status != 200 {
 		t.Fatalf("select: %d %s", status, raw)
 	}
 	status, response = navigationGET(t, router)
@@ -122,7 +122,7 @@ func TestHomeOwnerLivingCommandsAndVisitorBoundary(t *testing.T) {
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back"}`, nil); status != 200 {
 		t.Fatalf("back: %d %s", status, raw)
 	}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"hero"}}`, nil); status != 200 {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Hero"}}`, nil); status != 200 {
 		t.Fatalf("select own: %d %s", status, raw)
 	}
 	if _, response = navigationGET(t, router); !hasHomeAction(response, "home_notice_ack") {
@@ -151,7 +151,7 @@ func TestHomeTalkSpeaksForTheObservedHome(t *testing.T) {
 	if got := talk(); got != (NPCResult{}) {
 		t.Fatalf("a resident without phrases stays silent: %+v", got)
 	}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil); status != 200 {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil); status != 200 {
 		t.Fatalf("select: %d %s", status, raw)
 	}
 	if got := talk(); got.NPCName != "タマ" || got.Dialogue != "ニャー" || got.Private {
@@ -192,7 +192,7 @@ func TestHomeCompanionCommandsPassPresentCharacterCount(t *testing.T) {
 	}
 
 	// Visiting other's home lists hero alongside guest-1 and guest-2 (3 characters total).
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"target_kind":"home","target_id":"other"}}`, nil); status != 200 {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil); status != 200 {
 		t.Fatalf("select: %d %s", status, raw)
 	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil); status != 200 {
