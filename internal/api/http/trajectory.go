@@ -21,6 +21,11 @@ type trajectoryMemory struct {
 	CreatedAt time.Time                `json:"created_at"`
 }
 
+type trajectoryEntry struct {
+	trajectoryMemory
+	JobName string `json:"job_name"`
+}
+
 type trajectoryResponse struct {
 	Name            string `json:"name"`
 	CompletionRates struct {
@@ -29,7 +34,7 @@ type trajectoryResponse struct {
 		Item    int `json:"item"`
 		Alchemy int `json:"alchemy"`
 	} `json:"completion_rates"`
-	Memories []trajectoryMemory `json:"memories"`
+	Memories []trajectoryEntry `json:"memories"`
 }
 
 // handleGetCharacterTrajectory returns the public milestone log and collection
@@ -63,9 +68,15 @@ func (h *Handler) fillTrajectory(r *http.Request, charID string, res *trajectory
 	if err != nil {
 		return err
 	}
-	res.Memories = make([]trajectoryMemory, len(memories))
+	res.Memories = make([]trajectoryEntry, len(memories))
+	jobNames := map[string]string{} // up to 999 entries share a few jobs
 	for i, m := range memories {
-		res.Memories[i] = trajectoryMemory(m)
+		name, known := jobNames[m.JobID]
+		if !known {
+			name = h.jobName(m.JobID)
+			jobNames[m.JobID] = name
+		}
+		res.Memories[i] = trajectoryEntry{trajectoryMemory: trajectoryMemory(m), JobName: name}
 	}
 	_, weapon, err := h.collections.GetWeaponCollection(ctx, charID)
 	if err != nil {

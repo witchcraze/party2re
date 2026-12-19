@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 )
 
 type stubCollectionService struct {
@@ -79,7 +80,10 @@ func TestCharacterTrajectory(t *testing.T) {
 		},
 	}
 	h, err := apihttp.NewHandler(&stubPlayerService{}, characters, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithCollection(collections, nil), apihttp.WithAlchemy(trajectoryAlchemy{percent: 120}))
+		apihttp.WithCollection(collections, nil), apihttp.WithAlchemy(trajectoryAlchemy{percent: 120}),
+		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition {
+			return []corejob.Definition{{ID: "job-01", Name: "戦士"}}
+		}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +106,7 @@ func TestCharacterTrajectory(t *testing.T) {
 		"completion_rates": map[string]any{"weapon": 99.0, "armor": 0.0, "item": 100.0, "alchemy": 100.0},
 		"memories": []any{map[string]any{
 			"kind": "job_master", "content": "★ 戦士 Job Master! ★", "name": "Hero", "guild_name": "Knights",
-			"color": "#ffffff", "level": 30.0, "job_id": "job-01", "gender": "m", "sp": 80.0, "created_at": "2026-11-14T01:02:03Z",
+			"color": "#ffffff", "level": 30.0, "job_id": "job-01", "job_name": "戦士", "gender": "m", "sp": 80.0, "created_at": "2026-11-14T01:02:03Z",
 		}},
 	}
 	if !reflect.DeepEqual(got, want) {

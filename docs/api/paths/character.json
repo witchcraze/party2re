@@ -579,6 +579,9 @@
                         "job_id": {
                           "type": "string"
                         },
+                        "job_name": {
+                          "type": "string"
+                        },
                         "kind": {
                           "enum": [
                             "birth",
@@ -616,6 +619,7 @@
                         "color",
                         "level",
                         "job_id",
+                        "job_name",
                         "gender",
                         "sp",
                         "created_at"

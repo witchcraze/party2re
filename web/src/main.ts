@@ -3,6 +3,7 @@ import { initAccount, isSignedIn, renderAccount } from "./account";
 import { api, call } from "./api/client";
 import { initialLanguage, saveLanguage, t, type Language, type MessageKey } from "./i18n";
 import { initNotice, refreshNotice, renderNotice } from "./notice";
+import { initPages, renderPages } from "./pages";
 import { renderPresence, type PresenceState } from "./presence";
 
 let language = initialLanguage();
@@ -21,6 +22,7 @@ function render(): void {
   renderPresence(presence, language);
   renderNotice(language);
   renderAccount(language, presence);
+  renderPages(language);
 }
 
 async function refreshPresence(): Promise<void> {
@@ -46,4 +48,5 @@ async function refreshTop(): Promise<void> {
 
 initNotice(render);
 initAccount(render, refreshTop);
+initPages(render, refreshTop);
 await refreshTop();

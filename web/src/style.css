@@ -46,6 +46,7 @@ button[aria-pressed="true"] {
 #online-list,
 #members,
 #screenshot-feed,
+.entries,
 .screenshots,
 .screenshot-members {
   list-style: none;
@@ -68,6 +69,45 @@ button[aria-pressed="true"] {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1rem;
+}
+
+#online-list a {
+  color: inherit;
+}
+
+#menu,
+#page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+}
+
+#menu a,
+#page-tabs a {
+  padding: 0.5rem 0;
+}
+
+[aria-current="page"] {
+  color: inherit;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+#page-content h3,
+#page-content p,
+.entries li {
+  overflow-wrap: anywhere;
+}
+
+.entries li {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid #3a3a46;
+}
+
+.entries p {
+  margin: 0.25rem 0;
+  white-space: pre-line;
 }
 
 #online-list bdi {
@@ -199,6 +239,7 @@ td {
 }
 
 #place-log time,
+.entries time,
 .screenshot-log time {
   font-size: 0.75rem;
 }
