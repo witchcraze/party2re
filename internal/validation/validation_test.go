@@ -1022,3 +1022,60 @@ func TestValidateMultiLine(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSafeLink(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+		wantErr error
+	}{
+		{name: "root-relative path", input: " /home ", want: "/home"},
+		{name: "root-relative path with query and fragment", input: "/guilds?tab=1#top", want: "/guilds?tab=1#top"},
+		{name: "root path", input: "/", want: "/"},
+		{name: "http URL", input: "http://example.com/a?b=c", want: "http://example.com/a?b=c"},
+		{name: "https URL with port", input: "https://example.com:8443/path", want: "https://example.com:8443/path"},
+		{name: "mixed-case https scheme", input: "HTTPS://example.com", want: "HTTPS://example.com"},
+		{name: "legacy newline stripped before checks", input: "/home\n", want: "/home"},
+		{name: "empty", input: "  ", wantErr: validation.ErrEmpty},
+		{name: "too long", input: "/" + strings.Repeat("a", 64), wantErr: validation.ErrTooLong},
+		{name: "javascript scheme", input: "javascript:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "mixed-case javascript scheme", input: "JaVaScRiPt:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "newline-split javascript scheme", input: "java\nscript:alert(1)", wantErr: validation.ErrInvalidLink},
+		{name: "data scheme", input: "data:text/html,<script>", wantErr: validation.ErrInvalidLink},
+		{name: "vbscript scheme", input: "vbscript:msgbox", wantErr: validation.ErrInvalidLink},
+		{name: "file scheme", input: "file:///etc/passwd", wantErr: validation.ErrInvalidLink},
+		{name: "protocol-relative", input: "//evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "backslash bypass", input: "/\\evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded protocol-relative", input: "/%2F/evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded backslash bypass", input: "/%5Cevil.example", wantErr: validation.ErrInvalidLink},
+		{name: "tab that browsers drop", input: "/\t/evil.example", wantErr: validation.ErrControlCharacter},
+		{name: "stripped combining mark forming protocol-relative", input: "/\u0301/evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "percent-encoded slash later in path", input: "/files/a%2Fb", want: "/files/a%2Fb"},
+		{name: "backslash in authority", input: "https://example.com\\@evil.example", wantErr: validation.ErrInvalidLink},
+		{name: "relative path", input: "home", wantErr: validation.ErrInvalidLink},
+		{name: "http without host", input: "https://", wantErr: validation.ErrInvalidLink},
+		{name: "http with port only", input: "https://:443/x", wantErr: validation.ErrInvalidLink},
+		{name: "opaque http", input: "http:example.com", wantErr: validation.ErrInvalidLink},
+		{name: "userinfo", input: "https://user:pass@example.com", wantErr: validation.ErrInvalidLink},
+		{name: "internal whitespace", input: "/home page", wantErr: validation.ErrInvalidLink},
+		{name: "ideographic space", input: "https://example.com/\u3000x", wantErr: validation.ErrInvalidLink},
+		{name: "malformed escape", input: "/%zz", wantErr: validation.ErrInvalidLink},
+		{name: "control character", input: "/a\x00b", wantErr: validation.ErrControlCharacter},
+		{name: "zero-width character", input: "/a\u200Bb", wantErr: validation.ErrZeroWidth},
+		{name: "bidi override", input: "/a\u202Eb", wantErr: validation.ErrBidiOverride},
+		{name: "zalgo", input: "/z\u20D0\u20D1\u20D2", wantErr: validation.ErrZalgo},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := validation.ValidateSafeLink(tt.input, 64)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("ValidateSafeLink(%q) error = %v, want %v", tt.input, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("ValidateSafeLink(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}

@@ -2,6 +2,7 @@ package validation
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,6 +21,7 @@ var (
 	ErrInternalWhitespace  = errors.New("input contains disallowed whitespace")
 	ErrWhitespace          = ErrInternalWhitespace
 	ErrInvalidGender       = errors.New("gender must be 'm' or 'f'")
+	ErrInvalidLink         = errors.New("input is not a root-relative path or http(s) URL")
 )
 
 // CSPDelimiters separate policies and directives in a Content-Security-Policy header.
@@ -164,6 +166,35 @@ func ValidatePlainLine(input string, maxRunes int) (string, error) {
 		return "", ErrProhibitedCharacter
 	}
 	return sanitized, nil
+}
+
+// ValidateSafeLink applies ValidateSingleLine and accepts only navigable link targets:
+// root-relative in-app paths ("/path", not "//host" even when percent-encoded) and http/https URLs with a host and
+// no userinfo. Backslashes and whitespace are rejected because browsers reinterpret them.
+func ValidateSafeLink(input string, maxRunes int) (string, error) {
+	link, err := ValidateSingleLine(input, maxRunes)
+	if err != nil {
+		return "", err
+	}
+	if ContainsWhitespace(link) || strings.ContainsRune(link, '\\') {
+		return "", ErrInvalidLink
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return "", ErrInvalidLink
+	}
+	switch u.Scheme {
+	case "":
+		// Check the decoded path too, so "/%2F/host" cannot become "//host" in a server-side redirect.
+		if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") && !strings.HasPrefix(u.Path, "//") && !strings.HasPrefix(u.Path, "/\\") {
+			return link, nil
+		}
+	case "http", "https":
+		if u.Hostname() != "" && u.User == nil {
+			return link, nil
+		}
+	}
+	return "", ErrInvalidLink
 }
 
 // ValidateLegacyComment validates chat-style body text like the legacy comment field:
