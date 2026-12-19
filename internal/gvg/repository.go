@@ -28,16 +28,30 @@ type RoomRepository interface {
 	ListRooms(ctx context.Context) ([]RoomSummary, error)
 	GetCharacterRoom(ctx context.Context, characterID string) (string, error)
 	DeleteCharacterRoom(ctx context.Context, characterID string, roomID string) error
-	getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error)
-	saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error
-	admissionRepository
-	idleRepository
+	PublishAdmission(ctx context.Context, detail RoomDetail, member GvGMember) error
 	RoomLockRepository
 }
 
 // ValkeyRoomRepository persists GvG waiting rooms in Valkey.
 type ValkeyRoomRepository struct {
 	client valkey.Client
+}
+
+var _ RoomRepository = (*ValkeyRoomRepository)(nil)
+
+func unwrapRepo[T any](repo RoomRepository) (T, bool) {
+	for repo != nil {
+		if target, ok := repo.(T); ok {
+			return target, true
+		}
+		u, ok := repo.(interface{ Unwrap() RoomRepository })
+		if !ok {
+			break
+		}
+		repo = u.Unwrap()
+	}
+	var zero T
+	return zero, false
 }
 
 type storedRoomDetail struct {

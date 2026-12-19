@@ -12,6 +12,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 )
 
 func TestGvGEndpoints(t *testing.T) {
@@ -122,7 +123,7 @@ func TestGvGRoomListHidesVerifier(t *testing.T) {
 		charGuilds: map[string]string{"c1": "g1", "c2": "g2"},
 	}
 	svc, err := gvg.NewService(
-		gvg.NewMemoryRoomRepository(),
+		gvgtest.NewMemoryRoomRepository(),
 		guildRepo,
 		gvgHTTPCharRepo{chars: chars},
 	)

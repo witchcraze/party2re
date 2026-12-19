@@ -52,7 +52,11 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 	if s.sleep == nil {
 		return ErrInvalidDependencies
 	}
-	ids, err := s.repo.dueRooms(ctx, s.now(), lobbyIdleBatchSize)
+	idleRepo, ok := unwrapRepo[idleRepository](s.repo)
+	if !ok {
+		return ErrInvalidDependencies
+	}
+	ids, err := idleRepo.dueRooms(ctx, s.now(), lobbyIdleBatchSize)
 	if err != nil {
 		return err
 	}
@@ -78,7 +82,11 @@ func (s *Service) deferIdleRoom(ctx context.Context, roomID string, now time.Tim
 		deferCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), idleDeferTimeout)
 		defer cancel()
 	}
-	return s.repo.deferRoom(deferCtx, roomID, now)
+	idleRepo, ok := unwrapRepo[idleRepository](s.repo)
+	if !ok {
+		return ErrInvalidDependencies
+	}
+	return idleRepo.deferRoom(deferCtx, roomID, now)
 }
 
 func (s *Service) sweepRoom(ctx context.Context, roomID string) error {

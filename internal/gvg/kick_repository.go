@@ -9,6 +9,13 @@ import (
 
 const kickReceiptKeyPrefix = "party2:gvg:kick:"
 
+type kickReceiptRepository interface {
+	getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error)
+	saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error
+}
+
+var _ kickReceiptRepository = (*ValkeyRoomRepository)(nil)
+
 func (v *ValkeyRoomRepository) getKickReceipt(ctx context.Context, roomID, targetID string) (kickReceipt, error) {
 	key := kickReceiptKeyPrefix + roomID + ":" + targetID
 	raw, err := v.client.Do(ctx, v.client.B().Get().Key(key).Build()).ToString()

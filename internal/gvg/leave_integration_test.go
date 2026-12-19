@@ -240,6 +240,8 @@ type faultIntegrationRoomRepo struct {
 	deleteCharRoomErr error
 }
 
+func (r *faultIntegrationRoomRepo) Unwrap() gvg.RoomRepository { return r.RoomRepository }
+
 func (r *faultIntegrationRoomRepo) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {
 	if r.getCharErr != nil {
 		return "", r.getCharErr

@@ -27,6 +27,8 @@ type kickFaultRooms struct {
 	lostAck     bool
 }
 
+func (r *kickFaultRooms) Unwrap() gvg.RoomRepository { return r.RoomRepository }
+
 func (r *kickFaultRooms) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
 	if r.save == nil || !r.save() {
 		return r.RoomRepository.SaveRoom(ctx, room, members)
@@ -377,5 +379,38 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	deadline, err := client.Do(ctx, client.B().Pexpiretime().Key(timerKey).Build()).AsInt64()
 	if err != nil || deadline != longer.UnixMilli() {
 		t.Fatalf("recovery changed independent wait: %d %v", deadline, err)
+	}
+}
+
+func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
+	ctx := context.Background()
+	base := gvg.NewMemoryRoomRepository()
+	rooms := &kickFaultRooms{RoomRepository: base, clear: func() bool { return true }}
+	room := gvg.GvGRoom{ID: "g1", Name: "clanwar", Status: gvg.StatusRecruiting, LeaderCharacterID: "hero", LeaderName: "Hero"}
+	members := []gvg.GvGMember{{CharacterID: "hero", CharacterName: "Hero"}, {CharacterID: "ally", CharacterName: "Ally"}}
+	if err := base.SaveRoom(ctx, room, members); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.KickMember(ctx, room.ID, "hero", "ally"); !errors.Is(err, errKickStore) {
+		t.Fatalf("interrupted kick err = %v, want %v", err, errKickStore)
+	}
+	rooms.clear = nil
+	if err := svc.RenewRoom(ctx, room.ID, "hero", nil); err != nil {
+		t.Fatalf("RenewRoom: %v", err)
+	}
+	if err := base.DeleteRoom(ctx, room.ID); err != nil {
+		t.Fatalf("DeleteRoom: %v", err)
+	}
+	first, err := svc.ReplayKick(ctx, room.ID, "hero", "ally")
+	if err != nil || first == nil || first.AlreadyReported || first.PublicLogged || first.TargetName != "Ally" {
+		t.Fatalf("first ReplayKick = %+v, %v", first, err)
+	}
+	second, err := svc.ReplayKick(ctx, room.ID, "hero", "ally")
+	if err != nil || second == nil || !second.AlreadyReported || !second.PublicLogged {
+		t.Fatalf("second ReplayKick = %+v, %v", second, err)
 	}
 }

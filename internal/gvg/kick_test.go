@@ -145,6 +145,8 @@ type failingGvGSaveRepo struct {
 	saveErr           error
 }
 
+func (f *failingGvGSaveRepo) Unwrap() gvg.RoomRepository { return f.RoomRepository }
+
 func (f *failingGvGSaveRepo) SaveRoom(ctx context.Context, room gvg.GvGRoom, members []gvg.GvGMember) error {
 	f.saveCalls++
 	if f.failSaveRemaining > 0 {

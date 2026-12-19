@@ -364,7 +364,7 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 
 			detail.Room.recordGuild(g)
 			if rejection := joinRosterRejection(detail, char, g.Color); rejection != nil {
-				if err := s.repo.publishRejectedJoin(lockedCtx, detail); err != nil {
+				if err := s.publishRejectedJoin(lockedCtx, detail); err != nil {
 					return fmt.Errorf("record guild after rejected gvg join: %w", err)
 				}
 				return rejection

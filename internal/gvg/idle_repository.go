@@ -14,6 +14,8 @@ type idleRepository interface {
 	deferRoom(ctx context.Context, roomID string, now time.Time) error
 }
 
+var _ idleRepository = (*ValkeyRoomRepository)(nil)
+
 func idleCutoff(now time.Time) int64 { return now.Add(-lobbyIdleTimeout).Unix() }
 
 func (v *ValkeyRoomRepository) dueRooms(ctx context.Context, now time.Time, limit int) ([]string, error) {

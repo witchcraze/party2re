@@ -10,9 +10,20 @@ import (
 
 var errAdmissionChanged = errors.New("gvg admission state changed; retry the request")
 
-type admissionRepository interface {
-	PublishAdmission(ctx context.Context, detail RoomDetail, member GvGMember) error
+type rejectedJoinRepository interface {
 	publishRejectedJoin(ctx context.Context, detail RoomDetail) error
+}
+
+var _ rejectedJoinRepository = (*ValkeyRoomRepository)(nil)
+
+func (s *Service) publishRejectedJoin(ctx context.Context, detail RoomDetail) error {
+	if repo, ok := unwrapRepo[rejectedJoinRepository](s.repo); ok {
+		return repo.publishRejectedJoin(ctx, detail)
+	}
+	if _, err := s.repo.GetRoom(ctx, detail.Room.ID); err != nil {
+		return err
+	}
+	return s.repo.SaveRoom(ctx, detail.Room, detail.Members)
 }
 
 // publishRejectedJoin runs under the waiting-lobby lock and preserves the idle deadline.
