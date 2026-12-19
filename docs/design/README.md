@@ -60,6 +60,8 @@ graph TD
 
 ## Canonical Design Document Sitemap
 
+- [Japanese game prose](japanese-game-prose.md) — World tone, NPC voices, narration and notices.
+
 ### Client boundary and scheduling
 - [`action-preconditions.md`](action-preconditions.md) — Gate decisions and legacy HP, sleep and action-wait findings.
 - [Scheduling](../architecture/valkey-keyspace.md#scheduled-work-lifecycle) — unfinished work and terminal recovery.

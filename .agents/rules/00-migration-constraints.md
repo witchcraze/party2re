@@ -12,6 +12,7 @@ This project is currently rebuilding Party2 toward Version 1.0. These are transi
 - Do not copy, port, translate, or mechanically rewrite legacy Perl code.
 - Non-prose game data (map layouts, numeric parameters, tables) MAY be transcribed into native data formats.
 - Write original dialogue, messages, descriptions and narration based on what players need to know. Do not copy or lightly reword legacy prose, including text embedded in data.
+- Authors MUST read the [writing guide](../../docs/design/japanese-game-prose.md) before drafting or editing Japanese game prose and cite the relevant section in the PR with one example of how the change fits its speaker or purpose.
 - Do not preserve the old implementation's architecture merely for compatibility.
 - Reconstruct from the domain model, behavioral requirements and permitted game data only.
 - During reconstruction, the original project's observable behavior is authoritative for game specifications. Current Go code, tests, and documentation MUST NOT be used to justify a conflicting game rule.
