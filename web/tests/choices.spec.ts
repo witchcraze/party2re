@@ -61,7 +61,7 @@ test.describe("Listed choices", () => {
 
     await name.fill("こうげき");
     await submit.click();
-    await expect(page.locator("#play-status")).toHaveText("CUSTOM_SKILL_INVALID_NAME");
+    await expect(page.locator("#play-status")).toHaveText("Enter a valid skill name.");
     await expect(name).toHaveValue("こうげき"); // a rejection keeps what was typed
     await name.fill("おうぎ");
     await submit.click();
@@ -99,7 +99,7 @@ test.describe("Listed choices", () => {
     await form.getByLabel("Recommended site").fill("");
     await form.getByLabel("Proud of").fill("a;b");
     await page.locator("#actions form button").click();
-    await expect(page.locator("#play-status")).toHaveText("PROFILE_FIELD_INVALID");
+    await expect(page.locator("#play-status")).toHaveText("A profile field contains characters that cannot be used.");
     await page.locator("#play-reload").click();
     await expect(page.locator("#play-status")).toBeEmpty();
     await expect(form.getByLabel("Proud of")).toHaveValue("a;b"); // neither a rejection nor a refresh loses the edit
