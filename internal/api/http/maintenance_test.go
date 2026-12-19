@@ -108,6 +108,22 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("POST /admin/maintenance returns 400 for invalid message", func(t *testing.T) {
+		maintSvc.setErr = maintenance.ErrInvalidMessage
+		t.Cleanup(func() { maintSvc.setErr = nil })
+
+		body := `{"enabled": true, "message": "a\u202eb"}`
+		req := httptest.NewRequest(http.MethodPost, "/admin/maintenance", bytes.NewReader([]byte(body)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Admin-Key", "secret-admin-key")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 Bad Request, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("POST /admin/maintenance enables maintenance with valid key", func(t *testing.T) {
 		body := `{"enabled": true, "message": "Emergency maintenance"}`
 		req := httptest.NewRequest(http.MethodPost, "/admin/maintenance", bytes.NewReader([]byte(body)))

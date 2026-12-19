@@ -44,17 +44,9 @@ func NewService(newsRepo NewsRepository, notifRepo NotificationRepository, opts 
 
 // PublishNews creates and publishes a new system-wide news article.
 func (s *Service) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) (NewsArticle, error) {
-	if err := ValidateNewsArticle(category, title, content, author); err != nil {
+	cleanCategory, cleanTitle, cleanContent, cleanAuthor, err := ValidateNewsArticle(category, title, content, author)
+	if err != nil {
 		return NewsArticle{}, err
-	}
-
-	cleanCategory := strings.TrimSpace(category)
-	if cleanCategory == "" {
-		cleanCategory = CategoryAnnouncement
-	}
-	cleanAuthor := strings.TrimSpace(author)
-	if cleanAuthor == "" {
-		cleanAuthor = "System"
 	}
 
 	now := s.nowFunc().UTC()
@@ -67,8 +59,8 @@ func (s *Service) PublishNews(ctx context.Context, category, title, content, aut
 	article := NewsArticle{
 		ID:          id.New(),
 		Category:    cleanCategory,
-		Title:       strings.TrimSpace(title),
-		Content:     strings.TrimSpace(content),
+		Title:       cleanTitle,
+		Content:     cleanContent,
 		Author:      cleanAuthor,
 		PublishedAt: publishedAt,
 		CreatedAt:   now,
@@ -104,23 +96,19 @@ func (s *Service) ListNews(ctx context.Context, limit, offset int) (NewsListResu
 
 // NotifyPlayer dispatches a notification to a specific player's inbox.
 func (s *Service) NotifyPlayer(ctx context.Context, playerID, category, title, body, link string) (PlayerNotification, error) {
-	if err := ValidateNotification(playerID, category, title, body); err != nil {
+	cleanPlayerID, cleanCategory, cleanTitle, cleanBody, cleanLink, err := ValidateNotification(playerID, category, title, body, link)
+	if err != nil {
 		return PlayerNotification{}, err
-	}
-
-	cleanCategory := strings.TrimSpace(category)
-	if cleanCategory == "" {
-		cleanCategory = NotificationCategorySystem
 	}
 
 	now := s.nowFunc().UTC()
 	notif := PlayerNotification{
 		ID:        id.New(),
-		PlayerID:  strings.TrimSpace(playerID),
+		PlayerID:  cleanPlayerID,
 		Category:  cleanCategory,
-		Title:     strings.TrimSpace(title),
-		Body:      strings.TrimSpace(body),
-		Link:      strings.TrimSpace(link),
+		Title:     cleanTitle,
+		Body:      cleanBody,
+		Link:      cleanLink,
 		IsRead:    false,
 		ReadAt:    nil,
 		CreatedAt: now,
@@ -139,13 +127,10 @@ func (s *Service) BroadcastNotification(ctx context.Context, playerIDs []string,
 		return nil
 	}
 
-	cleanCategory := strings.TrimSpace(category)
-	if cleanCategory == "" {
-		cleanCategory = NotificationCategorySystem
+	cleanCategory, cleanTitle, cleanBody, cleanLink, err := validateNotificationContent(category, title, body, link)
+	if err != nil {
+		return err
 	}
-	cleanTitle := strings.TrimSpace(title)
-	cleanBody := strings.TrimSpace(body)
-	cleanLink := strings.TrimSpace(link)
 
 	now := s.nowFunc().UTC()
 	notifs := make([]PlayerNotification, 0, len(playerIDs))

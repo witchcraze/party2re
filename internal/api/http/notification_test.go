@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type mockNotificationService struct {
@@ -268,6 +270,45 @@ func TestNotificationEndpoints(t *testing.T) {
 
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("expected 201 Created, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("POST /news - validation errors return 422", func(t *testing.T) {
+		cases := []struct {
+			name string
+			err  error
+		}{
+			{name: "category too long", err: notification.ErrCategoryTooLong},
+			{name: "author too long", err: notification.ErrAuthorTooLong},
+			{name: "control character", err: validation.ErrControlCharacter},
+			{name: "zero-width character", err: validation.ErrZeroWidth},
+			{name: "bidi override", err: validation.ErrBidiOverride},
+			{name: "zalgo", err: validation.ErrZalgo},
+		}
+
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				notifSvc.publishNewsFn = func(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error) {
+					return notification.NewsArticle{}, tc.err
+				}
+				t.Cleanup(func() { notifSvc.publishNewsFn = nil })
+
+				body, _ := json.Marshal(map[string]string{
+					"category": strings.Repeat("c", notification.MaxCategoryLen+1),
+					"title":    "New Feature",
+					"content":  "Body",
+					"author":   "Admin",
+				})
+				req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("X-Admin-Key", adminKey)
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				if rec.Code != http.StatusUnprocessableEntity {
+					t.Fatalf("expected 422 Unprocessable Entity for %s, got %d: %s", tc.name, rec.Code, rec.Body.String())
+				}
+			})
 		}
 	})
 
