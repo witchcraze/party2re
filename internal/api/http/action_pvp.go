@@ -51,7 +51,7 @@ func pvpRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, pvp.ErrNotDecided):
 		return unprocessable("PVP_NOT_DECIDED", "決着がついていません")
 	case errors.Is(err, pvp.ErrMatchAlreadyStarted):
-		return unprocessable("PVP_MATCH_ALREADY_STARTED", "The match has already started.")
+		return unprocessable("PVP_MATCH_ALREADY_STARTED", "対戦はすでに始まっています")
 	case errors.Is(err, pvp.ErrRoomInactive):
 		return http.StatusConflict, ErrorDetail{Code: "PVP_ROOM_INACTIVE", Message: "PvP room expired due to inactivity."}
 	}
@@ -107,7 +107,7 @@ func pvpKickCommand(service PvPService) Option {
 func pvpLeaveRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, pvp.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "PvP room not found."}
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "闘技場の部屋が見つかりません"}
 	case errors.Is(err, pvp.ErrCharacterNotInRoom):
 		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_IN_ROOM", Message: "Character is not in this PvP room."}
 	case errors.Is(err, pvp.ErrTransitionConflict):
@@ -120,7 +120,7 @@ func pvpLeaveRejection(err error) (int, ErrorDetail) {
 func pvpKickRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, pvp.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "PvP room not found."}
+		return http.StatusNotFound, ErrorDetail{Code: "PVP_ROOM_NOT_FOUND", Message: "闘技場の部屋が見つかりません"}
 	case errors.Is(err, pvp.ErrNotRoomLeader):
 		return http.StatusForbidden, ErrorDetail{Code: "PVP_NOT_LEADER", Message: kickNotLeaderMessage}
 	case errors.Is(err, pvp.ErrCannotKickSelf):

@@ -345,7 +345,11 @@ func TestSleepPreemptsIdleRunExit(t *testing.T) {
 		if status != 409 || len(f.runs.commands) != 0 {
 			t.Fatalf("exit with pending wake %t: %d %s", pending, status, got)
 		}
-		assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+		wantCode := "ACTION_SLEEPING"
+		if pending {
+			wantCode = "ACTION_UNAVAILABLE"
+		}
+		assertGatewayError(t, got, wantCode)
 	}
 	f.char.PendingWake = true
 	if status, got := f.post(router, "run_recover", `{"run_id":"run","version":3,"command_id":"recover"}`); status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "cleanup" {

@@ -315,7 +315,7 @@ func TestGameplayScenario_ChallengeRun(t *testing.T) {
 	}
 	// Only the leader takes the first すすむ (vs_challenge.cgi:38–40).
 	observed := a.runContext(memberToken, member)
-	if early := a.runCommand(memberToken, member, observed, "run_operation", map[string]any{"command_id": "m-advance", "operation": "advance"}, http.StatusForbidden); early.Error.Code != "RUN_FORBIDDEN" || early.Context.Scene.Data.Run.Version != observed.Scene.Data.Run.Version {
+	if early := a.runCommand(memberToken, member, observed, "run_operation", map[string]any{"command_id": "m-advance", "operation": "advance"}, http.StatusForbidden); early.Error.Code != "RUN_NOT_LEADER" || early.Context.Scene.Data.Run.Version != observed.Scene.Data.Run.Version {
 		t.Fatalf("nonleader first advance: %+v", early)
 	}
 	both := map[string]string{leader: leaderToken, member: memberToken}

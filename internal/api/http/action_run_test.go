@@ -594,7 +594,7 @@ func TestRunGatewayJobRecallOptionsAndRejection(t *testing.T) {
 		if err := json.Unmarshal(response["error"], &detail); err != nil {
 			t.Fatal(err)
 		}
-		if status != 422 || detail.Code != "RUN_OPERATION_UNAVAILABLE" || detail.Message != tc.want {
+		if status != 422 || detail.Code != "RUN_JOB_RECALL_UNAVAILABLE" || detail.Message != tc.want {
 			t.Fatalf("rejection: %d, %+v", status, detail)
 		}
 	}

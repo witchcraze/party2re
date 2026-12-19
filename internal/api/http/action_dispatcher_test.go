@@ -597,7 +597,7 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "shared sleeping":
-					f.sleep.Sleeping = true
+					f.sleep.Sleeping, f.sleep.RemainingSeconds = true, 305
 				case "shared pending wake":
 					f.sleep.CanWake = true
 				}
@@ -608,7 +608,19 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 				if status != 409 || f.executions != 0 || f.queryCalls != 2 {
 					t.Fatalf("status=%d response=%s", status, got)
 				}
-				assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+				wantCode := "ACTION_UNAVAILABLE"
+				sleepMessage := map[string]string{
+					"shared sleeping":     "お休み中「Zzz...」 目覚めるまで 5分05秒",
+					"shared pending wake": "お休み中「Zzz...」 目を覚ましてください",
+				}[condition]
+				if sleepMessage != "" {
+					wantCode = "ACTION_SLEEPING"
+					var detail ErrorDetail
+					if err := json.Unmarshal(got["error"], &detail); err != nil || detail.Message != sleepMessage {
+						t.Fatalf("message %q, want %q (%v)", detail.Message, sleepMessage, err)
+					}
+				}
+				assertGatewayError(t, got, wantCode)
 				if refreshFails {
 					if string(got["context"]) != "null" || !strings.Contains(string(got["context_error"]), "CONTEXT_REFRESH_FAILED") {
 						t.Fatalf("lost precondition rejection: %s", got)

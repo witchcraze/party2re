@@ -43,7 +43,7 @@ func gvgRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, gvg.ErrNotDecided):
 		return unprocessable("GVG_NOT_DECIDED", "決着がついていません")
 	case errors.Is(err, gvg.ErrMatchAlreadyStarted):
-		return unprocessable("GVG_MATCH_ALREADY_STARTED", "The match has already started.")
+		return unprocessable("GVG_MATCH_ALREADY_STARTED", "ギルド戦はすでに始まっています")
 	}
 	return gvgLeaveRejection(err)
 }
@@ -133,7 +133,7 @@ func gvgKickRejection(err error) (int, ErrorDetail) {
 func gvgLeaveRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, gvg.ErrRoomNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "GvG room not found."}
+		return http.StatusNotFound, ErrorDetail{Code: "GVG_ROOM_NOT_FOUND", Message: "ギルド戦の部屋が見つかりません"}
 	case errors.Is(err, gvg.ErrCharacterNotInRoom):
 		return http.StatusForbidden, ErrorDetail{Code: "GVG_NOT_IN_ROOM", Message: "Character is not in this GvG room."}
 	default:
