@@ -153,6 +153,7 @@ test.describe("Rooms", () => {
       [409, "RESCUE_ACTIVITY_REMAINING", "Feature activity remains; finish or recover it through its own actions.", "進行中の行動が残っています。それぞれの画面で終了するか、回復を行ってください。"],
       [409, "RUN_BUSY", "A participant has unfinished run work.", "未完了の進行処理が残っているため、今は行えません。"],
       [422, "RUN_NO_TREASURE", "No unopened treasure box remains.", "開けられる宝箱はもう残っていません。"],
+      [422, "RUN_ROSTER_INVALID", "The run roster is not admissible.", "メンバー構成や定員の条件を満たしていないため、行えません。"],
       [404, "SELECTION_NOT_FOUND", "Selected subject is unavailable.", "選んだ対象は見つからないか、今は利用できません。"],
       // Codes whose server messages are already Japanese keep those messages untouched.
       [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ"],

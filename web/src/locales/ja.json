@@ -718,7 +718,7 @@
   "error.RUN_EXHAUSTED": "疲労がたまっているため、休んでから冒険に出てください。",
   "error.RUN_NOT_FOUND": "そのクエストの部屋は見つかりません。",
   "error.RUN_NO_TREASURE": "開けられる宝箱はもう残っていません。",
-  "error.RUN_ROSTER_INVALID": "今のメンバー構成では開始できません。",
+  "error.RUN_ROSTER_INVALID": "メンバー構成や定員の条件を満たしていないため、行えません。",
   "error.RUN_TREASURE_LIMIT": "これ以上は宝箱を開けられません。",
   "error.RUN_UNCONSCIOUS": "倒れている状態では行えません。",
   "error.SECRETSHOP_ACCESS_DENIED": "秘密の店は利用できません。",
