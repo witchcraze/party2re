@@ -169,7 +169,7 @@ func ValidatePlainLine(input string, maxRunes int) (string, error) {
 }
 
 // ValidateSafeLink applies ValidateSingleLine and accepts only navigable link targets:
-// root-relative in-app paths ("/path", not "//host") and http/https URLs with a host and
+// root-relative in-app paths ("/path", not "//host" even when percent-encoded) and http/https URLs with a host and
 // no userinfo. Backslashes and whitespace are rejected because browsers reinterpret them.
 func ValidateSafeLink(input string, maxRunes int) (string, error) {
 	link, err := ValidateSingleLine(input, maxRunes)
@@ -185,7 +185,8 @@ func ValidateSafeLink(input string, maxRunes int) (string, error) {
 	}
 	switch u.Scheme {
 	case "":
-		if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") {
+		// Check the decoded path too, so "/%2F/host" cannot become "//host" in a server-side redirect.
+		if strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//") && !strings.HasPrefix(u.Path, "//") && !strings.HasPrefix(u.Path, "/\\") {
 			return link, nil
 		}
 	case "http", "https":
