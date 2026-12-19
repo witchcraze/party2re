@@ -248,6 +248,7 @@
   "action.gemstore_synthesize": "Craft gem",
   "action.gender_change": "Change gender",
   "action.god_wish": "Make a wish",
+  "action.god_wish.wish_secret_maid": "Hire a maid",
   "action.guild_apply": "Apply to join",
   "action.guild_assign": "Assign role",
   "action.guild_callout": "Call out",

@@ -65,3 +65,25 @@ func TestBrowserNamesEveryActivitySceneTitle(t *testing.T) {
 		}
 	}
 }
+
+// Every NPC offered_action that overrides its command's default label has a
+// template-specialized English label (action.<action>.<param_value>) in en.json.
+func TestBrowserNamesEveryCustomNPCOffer(t *testing.T) {
+	en := loadLocale(t, "en.json")
+
+	for id, fac := range facilities {
+		if fac.npc == nil || fac.npc.offer == nil || fac.npc.offer.label == "" {
+			continue
+		}
+		offer := fac.npc.offer
+		matched := false
+		for _, v := range offer.params {
+			if s, ok := v.(string); ok && strings.TrimSpace(en["action."+offer.action+"."+s]) != "" {
+				matched = true
+			}
+		}
+		if !matched {
+			t.Errorf("facility %s custom npcOffer (%s, %q) lacks action.%s.<param> in en.json", id, offer.action, offer.label, offer.action)
+		}
+	}
+}

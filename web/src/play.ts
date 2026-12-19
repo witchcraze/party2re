@@ -466,11 +466,21 @@ function inForce(schema: Action["params_schema"], chosen: Record<string, unknown
   return Object.fromEntries(Object.entries(inputs).filter((input): input is [string, Property] => Boolean(input[1])));
 }
 
+/** Translates a command label, preferring a template-specialized key (e.g. a hidden NPC offer) before the base command key. */
+function actionLabel(action: Action, template: Record<string, unknown>): string {
+  for (const value of Object.values(template)) {
+    if (typeof value !== "string") continue;
+    const specific = translate(language, `action.${action.action}.${value}`, "");
+    if (specific) return specific;
+  }
+  return translate(language, `action.${action.action}`, action.label);
+}
+
 /** One offered command, built from its params schema; selected constants come from params_template. */
 function control(action: Action): HTMLElement | undefined {
-  const label = translate(language, `action.${action.action}`, action.label);
   const properties = action.params_schema.properties as Record<string, Property>;
   const template = action.params_template ?? {};
+  const label = actionLabel(action, template);
   // A schema constant is sent even when the template omits it; the template still wins.
   const consts = Object.fromEntries(Object.entries(properties).flatMap(([name, p]) => ("const" in p ? [[name, p.const]] : [])));
   const submit = (params: Record<string, unknown>) =>
