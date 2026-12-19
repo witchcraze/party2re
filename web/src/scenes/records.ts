@@ -14,7 +14,9 @@ const profileUrl = /https?:\/\/[A-Za-z0-9_.~/?&=@;#:%+-]+/gi;
 function parseHttpUrl(raw: string): URL | undefined {
   try {
     const url = new URL(raw);
-    return url.protocol === "http:" || url.protocol === "https:" ? url : undefined;
+    if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
+    if (url.username !== "" || url.password !== "") return undefined;
+    return url;
   } catch {
     return undefined;
   }
@@ -32,7 +34,12 @@ function externalLink(label: string | HTMLElement, url?: URL): HTMLAnchorElement
 
 function linkConfirmation(language: Language): { dialog: HTMLDialogElement; open(url: URL): void } {
   const dialog = element("dialog");
+  const warning = element("p", t(language, "record.externalLinkWarning"));
+  warning.id = "profile-link-warning";
   const destination = element("p");
+  destination.id = "profile-link-destination";
+  dialog.setAttribute("aria-labelledby", warning.id);
+  dialog.setAttribute("aria-describedby", destination.id);
   const go = externalLink(t(language, "record.externalLinkOpen"));
   go.addEventListener("click", () => dialog.close());
   const cancel = element("button", t(language, "record.externalLinkCancel"));
@@ -41,7 +48,7 @@ function linkConfirmation(language: Language): { dialog: HTMLDialogElement; open
   const actions = element("div");
   actions.className = "dialog-actions";
   actions.append(go, cancel);
-  dialog.append(element("p", t(language, "record.externalLinkWarning")), destination, actions);
+  dialog.append(warning, destination, actions);
   return {
     dialog,
     open(url: URL) {
@@ -64,6 +71,11 @@ function profileValue(text: string, onOpen: (url: URL) => void): { nodes: HTMLEl
     if (start > cursor) nodes.push(playerText(text.slice(cursor, start)));
     const link = externalLink(playerText(raw), parsed);
     link.addEventListener("click", (event) => {
+      event.preventDefault();
+      onOpen(parsed);
+    });
+    link.addEventListener("auxclick", (event) => {
+      if (event.button !== 1) return;
       event.preventDefault();
       onOpen(parsed);
     });
