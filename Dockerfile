@@ -9,7 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: build
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
