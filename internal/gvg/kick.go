@@ -144,14 +144,14 @@ func (s *Service) getKickReceipt(ctx context.Context, roomID, targetID string) (
 	if repo, ok := unwrapRepo[kickReceiptRepository](s.repo); ok {
 		return repo.getKickReceipt(ctx, roomID, targetID)
 	}
-	return kickReceipt{}, nil
+	return kickReceipt{}, ErrInvalidDependencies
 }
 
 func (s *Service) saveKickReceipt(ctx context.Context, roomID string, receipt kickReceipt) error {
 	if repo, ok := unwrapRepo[kickReceiptRepository](s.repo); ok {
 		return repo.saveKickReceipt(ctx, roomID, receipt)
 	}
-	return nil
+	return ErrInvalidDependencies
 }
 
 // finishKick reports whether this call completed the pending publication.
