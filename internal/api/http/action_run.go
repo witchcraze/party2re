@@ -423,7 +423,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, party.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "RUN_NOT_FOUND", Message: "Run not found."}
 	case errors.Is(err, party.ErrPartyNotRecruiting):
-		return conflict("PARTY_NOT_RECRUITING", "The party is no longer recruiting.")
+		return conflict("PARTY_NOT_RECRUITING", "このパーティーの募集は終了しています")
 	case errors.Is(err, runhost.ErrCharacterUnconscious), errors.Is(err, runhost.ErrActorUnconscious), errors.Is(err, adventure.ErrUnconsciousCharacter), errors.Is(err, party.ErrCharacterUnconscious):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, runhost.ErrCharacterExhausted), errors.Is(err, party.ErrCharacterExhausted):
@@ -442,7 +442,7 @@ func runRejection(err error) (int, ErrorDetail) {
 				message += "\n" + strings.Join(recall.RecordedJobs, " / ")
 			}
 		}
-		return unprocessable("RUN_OPERATION_UNAVAILABLE", message)
+		return unprocessable("RUN_JOB_RECALL_UNAVAILABLE", message)
 	case errors.Is(err, runhost.ErrNoParticipants), errors.Is(err, runhost.ErrRoomFull):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
 	case errors.Is(err, runhost.ErrUnavailable), errors.Is(err, runhost.ErrInvalidAction), errors.Is(err, adventure.ErrInvalidFloorAction), errors.Is(err, corebattle.ErrUnsupportedEffect), errors.Is(err, adventure.ErrInvalidCrawlMode), errors.Is(err, party.ErrStageNotFound), errors.Is(err, party.ErrLobbyKind):

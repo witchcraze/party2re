@@ -328,6 +328,9 @@ func TestBankGatewayGuardsAndReadFailures(t *testing.T) {
 				}
 				if want == 500 {
 					assertGatewayError(t, got, "ACTION_PREFLIGHT_FAILED")
+				} else if condition == "shared sleep" || condition == "shared wake" {
+					assertGatewayError(t, got, "ACTION_SLEEPING")
+					assertGatewayContext(t, got)
 				} else {
 					assertGatewayError(t, got, "ACTION_UNAVAILABLE")
 					assertGatewayContext(t, got)

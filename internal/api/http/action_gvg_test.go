@@ -67,7 +67,7 @@ func TestGvGKickGateway(t *testing.T) {
 		{"not leader", gvg.ErrNotRoomLeader, 403, "リーダーじゃないのできっくできません"},
 		{"kick self", gvg.ErrCannotKickSelf, 422, "自分をきっくすることはできません"},
 		{"started", gvg.ErrMatchAlreadyStarted, 422, "クエスト中はきっくできません"},
-		{"room gone", gvg.ErrRoomNotFound, 404, "GvG room not found."},
+		{"room gone", gvg.ErrRoomNotFound, 404, "ギルド戦の部屋が見つかりません"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)

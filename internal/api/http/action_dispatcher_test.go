@@ -608,7 +608,11 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 				if status != 409 || f.executions != 0 || f.queryCalls != 2 {
 					t.Fatalf("status=%d response=%s", status, got)
 				}
-				assertGatewayError(t, got, "ACTION_UNAVAILABLE")
+				wantCode := "ACTION_UNAVAILABLE"
+				if condition == "shared sleeping" || condition == "shared pending wake" {
+					wantCode = "ACTION_SLEEPING"
+				}
+				assertGatewayError(t, got, wantCode)
 				if refreshFails {
 					if string(got["context"]) != "null" || !strings.Contains(string(got["context_error"]), "CONTEXT_REFRESH_FAILED") {
 						t.Fatalf("lost precondition rejection: %s", got)

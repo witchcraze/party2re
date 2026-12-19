@@ -95,11 +95,11 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrTooManyPartyMembers):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
 	case errors.Is(err, challenge.ErrLeaderOnly):
-		return http.StatusForbidden, ErrorDetail{Code: "RUN_FORBIDDEN", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
+		return http.StatusForbidden, ErrorDetail{Code: "RUN_NOT_LEADER", Message: "一番始めの ＠すすむ をすることができるのはリーダーのみです"}
 	case errors.Is(err, challenge.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, challenge.ErrEnemiesRemain):
-		return unprocessable("RUN_OPERATION_UNAVAILABLE", "※敵を全て倒すまで、次のLv.に進むことはできません")
+		return unprocessable("RUN_ENEMIES_REMAIN", "※敵を全て倒すまで、次のLv.に進むことはできません")
 	default:
 		return 0, ErrorDetail{}
 	}

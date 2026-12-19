@@ -353,7 +353,7 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, party.ErrCharacterNotInParty):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_NOT_MEMBER", Message: "Character is not in this party."}
 	case errors.Is(err, party.ErrNotPartyLeader):
-		return http.StatusForbidden, ErrorDetail{Code: "PARTY_NOT_LEADER", Message: "Only the party leader can do that."}
+		return http.StatusForbidden, ErrorDetail{Code: "PARTY_NOT_LEADER", Message: "この操作を行えるのはパーティーリーダーだけです"}
 	case errors.Is(err, party.ErrCannotKickSelf):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_CANNOT_KICK_SELF", Message: kickSelfMessage}
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrPartyNotRecruiting):

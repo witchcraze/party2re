@@ -284,6 +284,8 @@ func TestSecretShopGatewayGuards(t *testing.T) {
 			}
 			if strings.Contains(condition, "error") {
 				want, code = 500, "ACTION_PREFLIGHT_FAILED"
+			} else if condition == "shared sleep" || condition == "shared wake" {
+				code = "ACTION_SLEEPING"
 			}
 			status, got := f.request(f.router(reader), `{"item_id":"secret_item_herbal_root"}`)
 			if status != want || f.executions != 0 || f.writes != 0 || f.char.Money != 100000 {
