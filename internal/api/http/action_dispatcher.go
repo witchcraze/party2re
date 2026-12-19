@@ -213,8 +213,19 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		if command.replay != nil {
 			result, err := command.replay(r.Context(), player.ID, char.ID, params)
 			if err != nil {
-				if status, detail := command.reject(err); status >= 400 && status < 500 {
-					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
+				if command.reject != nil {
+					status, detail := command.reject(err)
+					if status >= 400 && status < 500 {
+						h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
+						return
+					}
+					if status == http.StatusNotImplemented {
+						writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", cmp.Or(detail.Message, "Action service not configured."), req.Action, err)
+						return
+					}
+				}
+				if errors.Is(err, errSceneNotConfigured) {
+					writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, err)
 					return
 				}
 				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.", req.Action, err)
@@ -339,6 +350,14 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
+				if status == http.StatusNotImplemented {
+					writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", cmp.Or(detail.Message, "Action service not configured."), req.Action, err)
+					return
+				}
+			}
+			if errors.Is(err, errSceneNotConfigured) {
+				writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, err)
+				return
 			}
 			if errors.Is(err, runhost.ErrBusy) && !errors.Is(err, runhost.ErrRecovery) {
 				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: runBusyCode, Message: "A character has unfinished run work."})
