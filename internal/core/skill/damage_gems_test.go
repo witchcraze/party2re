@@ -36,6 +36,29 @@ func damageGemRegistryFixture() (corebattle.LifetimeState, corebattle.DamageCont
 	return s, c, d
 }
 
+func TestDamageGemInvocationSeparateCursor(t *testing.T) {
+	s, owner, d := damageGemRegistryFixture()
+	d.RegisterDamageGems(&owner)
+	before := corebattle.TargetCursor{Source: "item159", ActorID: "self"}
+	after := corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+	shared := owner
+	shared.Cursor = before
+	frame := corebattle.CallbackContext{TargetContext: owner.TargetContext, Arguments: []string{"enemy"}, Damage: &shared}
+	owner.OnDamage = func(string, int) {
+		if owner.Cursor != before {
+			t.Fatalf("gem cursor = %+v, want %+v", owner.Cursor, before)
+		}
+		owner.Cursor = after
+	}
+	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_atk_1"}}
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); err != nil {
+		t.Fatal(err)
+	}
+	if shared.Cursor != after {
+		t.Fatalf("frame cursor = %+v, want %+v", shared.Cursor, after)
+	}
+}
+
 func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 	cases := []struct {
 		id                         string

@@ -37,25 +37,26 @@ func (d BattleDefinitions) RevivalAction(s *corebattle.LifetimeState, c *corebat
 
 // RevivalInvocation preserves naked/explicit target arguments.
 func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id string) corebattle.CallbackDefinition {
-	context := func(frame *corebattle.CallbackContext) corebattle.RevivalContext {
-		child := *c
+	bind := func(child *corebattle.RevivalContext, frame *corebattle.CallbackContext) {
 		child.TargetContext = frame.TargetContext
 		if child.Defeat != nil {
-			defeat := *child.Defeat
-			defeat.TargetContext = frame.TargetContext
+			child.Defeat.TargetContext = frame.TargetContext
 			if frame.Defeat != nil {
-				defeat.Cursor = frame.Defeat.Cursor
+				child.Defeat.Cursor = frame.Defeat.Cursor
 			}
-			child.Defeat = &defeat
 		}
-		return child
 	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil || !d.RevivalSkills[id] {
 				return corebattle.ErrUnsupportedEffect
 			}
-			child := context(frame)
+			child := *c
+			if c.Defeat != nil {
+				defeat := *c.Defeat
+				child.Defeat = &defeat
+			}
+			bind(&child, frame)
 			return s.ValidateRevival(&child, id, frameTarget(frame), random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -63,14 +64,26 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 				return corebattle.ErrUnsupportedEffect
 			}
 			rollbackContext(frame, c)
-			*c = context(frame)
+			rollbackContext(frame, c.Defeat)
+			bind(c, frame)
+			var before corebattle.TargetCursor
+			if c.Defeat != nil {
+				before = c.Defeat.Cursor
+			}
 			r, err := s.ApplyRevival(c, id, frameTarget(frame), rng)
 			if r.TargetConsumed {
 				consumeFrameTarget(frame)
 			}
 			frame.TargetContext = c.TargetContext
 			if c.Defeat != nil {
-				frame.Defeat = c.Defeat
+				if frame.Defeat == nil {
+					frame.Defeat = c.Defeat
+				} else {
+					frame.Defeat.Cursor = c.Defeat.Cursor
+				}
+				if frame.Damage != nil && c.Defeat.Cursor != before {
+					frame.Damage.Cursor = c.Defeat.Cursor
+				}
 			}
 			return err
 		},

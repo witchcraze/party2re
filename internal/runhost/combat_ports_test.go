@@ -500,6 +500,39 @@ func TestRunPortsStatAgilityItem201Damage(t *testing.T) {
 	}
 }
 
+func TestRunPortsItem201PreservesLatestCursor(t *testing.T) {
+	state, frame, defs, cb, damage := effectDamageRunPortsFixture(t, "job-29", []string{"item-201"})
+	frame.Arguments = []string{"player"}
+	before := corebattle.TargetCursor{Source: "item159", ActorID: "player"}
+	damage.Cursor, frame.Defeat.Cursor = before, before
+	var fx Effects
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	enemy := &state.Actors[1]
+	enemy.HP = 1
+	enemy.Gear.AccessoryID = "item-159"
+	enemy.ItemDefinitionIDs = []string{"item-159"}
+	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-29-entry-1"}, {Kind: "entry", EntryID: "reject"}}
+	defs.Invocations.Entries["reject"] = corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
+			return corebattle.ErrUnsupportedEffect
+		},
+	}
+	if err := state.ApplyInvocations(&frame, defs.Invocations, ops, &fixedRNG{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatalf("later slot rejection = %v", err)
+	}
+	if damage.Cursor != before || frame.Defeat.Cursor != before || cb.TimeMixedMagic.Cursor != (corebattle.TargetCursor{}) || state.Actors[1].HP != 1 {
+		t.Fatal("rejected action leaked damage or cursor state")
+	}
+	if err := state.ApplyInvocations(&frame, defs.Invocations, ops[:1], &fixedRNG{}); err != nil {
+		t.Fatal(err)
+	}
+	want := corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}
+	if damage.Cursor != want || frame.Defeat.Cursor != want {
+		t.Fatalf("damage cursor=%+v defeat cursor=%+v, want %+v", damage.Cursor, frame.Defeat.Cursor, want)
+	}
+}
+
 func TestRunPortsJob300StrikeRunFactsDefeatAndDarkness(t *testing.T) {
 	state, frame, defs, callbacks, _ := effectDamageRunPortsFixture(t, "job-300", nil)
 	state.Fields.Default = "darkness"
@@ -1025,7 +1058,7 @@ func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
 		}
 	})
 
-	t.Run("post-status EffectContext.Damage item-159 cursor overrides earlier status cursor", func(t *testing.T) {
+	t.Run("post-revival EffectContext.Damage item-159 cursor overrides earlier status cursor", func(t *testing.T) {
 		state, frame, defs, _, _ := effectDamageRunPortsFixture(t, "job-300", nil)
 		var fx Effects
 		frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
@@ -1037,7 +1070,7 @@ func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
 		enemy.Gear.AccessoryID = "item-159"
 		enemy.ItemDefinitionIDs = []string{"item-159"}
 		// Place enemy before player so slot 1 (job-35-entry-1) ends with cursor=player,
-		// then slot 2 (job-300-strike) defeats enemy and updates cursor=enemy.
+		// then revival carries it until job-300-strike defeats enemy and updates cursor=enemy.
 		state.Actors[0], state.Actors[1] = state.Actors[1], state.Actors[0]
 		rng := &queuedFloatRNG{t: t, floats: []float64{
 			0.5, 0.5, 0.5, // enemy reset item-159
@@ -1049,6 +1082,7 @@ func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
 		facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
 			return state.ApplyInvocations(work, defs.Invocations, []corebattle.CallbackInvocation{
 				{Kind: "entry", EntryID: "job-35-entry-1"},
+				{Kind: "entry", EntryID: "job-32-entry-4"},
 				{Kind: "entry", EntryID: "job-300-strike"},
 			}, rng)
 		})
@@ -1062,4 +1096,77 @@ func TestRunPortsStatusPreservesSharedDamageAndDefeatPointers(t *testing.T) {
 			t.Fatalf("facts.Cursor = %+v, want %+v", facts.Cursor, want)
 		}
 	})
+}
+
+func TestRunPortsCallbackDamageFacts(t *testing.T) {
+	for _, tc := range []struct {
+		job, entry   string
+		second       bool
+		debit, risks int
+	}{
+		{"job-5", "job-5-entry-0", false, 16, 0},
+		{"job-5", "job-5-entry-0", true, 16, 0},
+		{"job-44", "job-44-entry-2", false, 0, 1},
+		{"job-22", "job-22-entry-5", false, 0, 1},
+		{"job-1", "tool-87", false, 0, 0},
+	} {
+		t.Run(tc.entry, func(t *testing.T) {
+			state, frame, defs, cb, damage := effectDamageRunPortsFixture(t, tc.job, nil)
+			switch tc.entry {
+			case "job-22-entry-5":
+				damage.GuaranteedHit = false
+				cb.Fields.SubmittedCommand, cb.Fields.SubmittedTarget = "＠dark-strike", "enemy"
+				cb.Fields.NameKey, cb.Fields.EntryKey = nil, nil
+				cb.Fields.Discovered = corebattle.RecoilDarkStateEntries(22)
+			case "tool-87":
+				reset := frame.Defeat.EquipmentResetContext
+				cb.Tools.EquipmentReset = &reset
+				state.Actors[1].Gear.AccessoryID = "item-159"
+				state.Actors[1].ItemDefinitionIDs = []string{"item-159"}
+			default:
+				state.Fields.Default = "darkness"
+			}
+			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: tc.entry}}
+			if tc.second {
+				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: "job-300-strike"})
+			}
+			facts, err := runFacts(frame, func(work *corebattle.CallbackContext) error {
+				return state.ApplyInvocations(work, defs.Invocations, ops, &fixedRNG{})
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.debit > 0 && (!facts.End.Flush(&state.Actors[0]) || state.Actors[0].HP != 500-tc.debit) {
+				t.Fatalf("expected debit %d, HP=%d", tc.debit, state.Actors[0].HP)
+			}
+			if facts.End.ImmediateRiskCalls != tc.risks || !facts.GuaranteedHit {
+				t.Fatalf("risks=%d guaranteed=%t", facts.End.ImmediateRiskCalls, facts.GuaranteedHit)
+			}
+			if tc.entry == "tool-87" && facts.Cursor != (corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}) {
+				t.Fatalf("cursor=%+v", facts.Cursor)
+			}
+		})
+	}
+}
+
+func TestRunPortsTransformationAreaFacts(t *testing.T) {
+	state, frame, _, cb, damage := effectDamageRunPortsFixture(t, "job-1", nil)
+	state.Fields.Default = "darkness"
+	var fx Effects
+	frame.Defeat.Rewards = defeatRewards(&State{Round: 1}, RoomCombat{}, corecharacter.Character{ID: "player", Level: 20}, "", false, &fixedRNG{value: .5}, &fx)
+	damage.Defeat = nil
+	enemy := &state.Actors[1]
+	enemy.Gear.AccessoryID = "item-159"
+	enemy.ItemDefinitionIDs = []string{"item-159"}
+	for _, power := range []float64{100, 2000} {
+		if err := cb.Transformations.AreaDamage(frame.TargetContext, power, corebattle.CategoryBreath, true, &fixedRNG{}); err != nil {
+			t.Fatal(err)
+		}
+		if damage.End.DarknessDebit == nil || *damage.End.DarknessDebit != 45 {
+			t.Fatalf("end=%+v", damage.End)
+		}
+	}
+	if damage.Cursor != (corebattle.TargetCursor{Source: "item159", ActorID: "enemy"}) {
+		t.Fatalf("cursor=%+v", damage.Cursor)
+	}
 }
