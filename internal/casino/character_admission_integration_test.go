@@ -56,7 +56,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 			}
 			rooms := []string{a.Room.ID, b.Room.ID}
 			defer func() { registerCasinoValkeyCleanup(t, raw, rooms, actors) }()
-			if _, err := svc.JoinRoom(ctx, a.Room.ID, mover, "", 0); err != nil {
+			if _, err := svc.JoinRoom(ctx, a.Room.ID, mover, ""); err != nil {
 				t.Fatal(err)
 			}
 			fault.failCharDel.Store(true)
@@ -131,7 +131,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 			blockedSvc, otherSvc := service(blocked), service(other)
 			errs := testutil.RunRace(
 				func() error {
-					_, err := blockedSvc.JoinRoom(ctx, b.Room.ID, mover, "", 0)
+					_, err := blockedSvc.JoinRoom(ctx, b.Room.ID, mover, "")
 					return err
 				},
 				func() error {
@@ -149,9 +149,9 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 							rooms = append(rooms, created.Room.ID)
 						}
 					case "same-room-retry":
-						_, err = otherSvc.JoinRoom(ctx, b.Room.ID, mover, "", 0)
+						_, err = otherSvc.JoinRoom(ctx, b.Room.ID, mover, "")
 					default:
-						_, err = otherSvc.JoinRoom(ctx, a.Room.ID, mover, "", 0)
+						_, err = otherSvc.JoinRoom(ctx, a.Room.ID, mover, "")
 					}
 					return err
 				},

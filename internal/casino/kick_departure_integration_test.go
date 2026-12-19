@@ -326,7 +326,7 @@ func TestKickDepartureRecovery_RejectsStaleKickAfterNewAdmission(t *testing.T) {
 			if err := raw.Do(ctx, raw.B().Del().Key(keys...).Build()).Error(); err != nil {
 				return err
 			}
-			_, err := joiner.JoinRoom(ctx, target.roomID, mover, "", 0)
+			_, err := joiner.JoinRoom(ctx, target.roomID, mover, "")
 			return err
 		},
 	)
@@ -393,7 +393,7 @@ func TestKickDepartureRecovery_ConcurrentKickAndRejoin(t *testing.T) {
 			return err
 		},
 		func() error {
-			_, joinErr = svc2.JoinRoom(ctx, otherRoom.roomID, peer, "", 0)
+			_, joinErr = svc2.JoinRoom(ctx, otherRoom.roomID, peer, "")
 			if errors.Is(joinErr, casino.ErrAlreadyInRoom) || errors.Is(joinErr, casino.ErrDepartureRecovery) {
 				return nil
 			}

@@ -81,7 +81,7 @@ func TestCasinoAdmissionAndLifetimeRemainServiceOwned(t *testing.T) {
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("GET changed room state or lifetime")
 	}
-	if _, err := f.service.JoinRoom(ctx, "room", "hero", "wrong", 0); !errors.Is(err, casino.ErrInvalidPassword) {
+	if _, err := f.service.JoinRoom(ctx, "room", "hero", "wrong"); !errors.Is(err, casino.ErrInvalidPassword) {
 		t.Fatalf("join password: %v", err)
 	}
 	if _, err := f.service.SpectateRoom(ctx, "room", "hero", "wrong"); !errors.Is(err, casino.ErrInvalidPassword) {

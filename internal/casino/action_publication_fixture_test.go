@@ -189,7 +189,7 @@ func newPublicationFixture(t *testing.T, ctx context.Context, db *sql.DB, raw va
 			}
 		}
 	})
-	if _, err := f.svc.JoinRoom(ctx, f.roomID, f.actors[1], "", 0); err != nil {
+	if _, err := f.svc.JoinRoom(ctx, f.roomID, f.actors[1], ""); err != nil {
 		t.Fatal(err)
 	}
 	switch game {

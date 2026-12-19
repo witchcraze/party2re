@@ -486,7 +486,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 		}
 	})
 
-	if _, err := casinoSvc.JoinRoom(ctx, roomID, peer, "", 0); err != nil {
+	if _, err := casinoSvc.JoinRoom(ctx, roomID, peer, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := casinoSvc.SpectateRoom(ctx, roomID, spec, ""); err != nil {

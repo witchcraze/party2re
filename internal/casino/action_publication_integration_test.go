@@ -261,7 +261,7 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 						}
 					})
 					for _, joiner := range actors[1:] {
-						if _, err := svc.JoinRoom(ctx, roomID, joiner, "", 0); err != nil {
+						if _, err := svc.JoinRoom(ctx, roomID, joiner, ""); err != nil {
 							t.Fatal(err)
 						}
 					}

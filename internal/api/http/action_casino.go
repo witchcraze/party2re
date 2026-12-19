@@ -26,7 +26,7 @@ type casinoRoomService interface {
 	ListRooms(ctx context.Context) ([]casino.RoomSummary, error)
 	CreateRoom(ctx context.Context, characterID string, req casino.CreateRoomRequest) (*casino.RoomDetail, error)
 	GetRoomView(ctx context.Context, roomID, playerID, characterID string) (*casino.RoomView, error)
-	JoinRoom(ctx context.Context, roomID string, characterID string, password string, fatigue int) (*casino.RoomDetail, error)
+	JoinRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	SpectateRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	LeaveRoom(ctx context.Context, roomID string, characterID string) error
 	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (casino.KickResult, error)
@@ -168,11 +168,7 @@ func WithCasino(service CasinoService) Option {
 		}, casinoActionRejection)(h)
 		// ＠さんか drops the typed ＠あいことば before the row is written (casino.cgi:397).
 		withEchoCommand("casino_room_join", func(ctx context.Context, actor string, p casinoRoomEntryParams) (casinoRoomResult, error) {
-			char, err := h.characters.Get(ctx, actor)
-			if err != nil {
-				return casinoRoomResult{}, err
-			}
-			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password, char.Tired)
+			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password)
 			r, err := enter(ctx, actor, room, err)
 			return casinoRoomResult{RoomID: r.ID, commandEcho: commandEcho{target: r.Name}}, err
 		}, casinoActionRejection)(h)

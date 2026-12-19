@@ -22,8 +22,9 @@ func TestCasinoRoomLobby(t *testing.T) {
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := casinotest.NewMemoryRoomRepository()
+	charRepo := newInMemoryCharRepo("char-leader", "char-50-runes", "char-nfc", "char-nfc-2", "char-poor", "char-p2", "char-spec")
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -173,21 +174,23 @@ func TestCasinoRoomLobby(t *testing.T) {
 	casinoRepo.accounts[charP2] = casino.Account{CharacterID: charP2, Coins: 100}
 
 	t.Run("Join Room with Wrong Password", func(t *testing.T) {
-		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "wrong_pass", 0)
+		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "wrong_pass")
 		if !errors.Is(err, casino.ErrInvalidPassword) {
 			t.Errorf("expected ErrInvalidPassword, got %v", err)
 		}
 	})
 
 	t.Run("Join Room Exhausted Character Rejected", func(t *testing.T) {
-		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret", 100)
+		charRepo.chars[charP2] = corecharacter.Character{ID: charP2, Name: charP2, Tired: 100}
+		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret")
 		if !errors.Is(err, casino.ErrCharacterExhausted) {
 			t.Errorf("expected ErrCharacterExhausted, got %v", err)
 		}
+		charRepo.chars[charP2] = corecharacter.Character{ID: charP2, Name: charP2, Tired: 50}
 	})
 
 	t.Run("Join Room Success", func(t *testing.T) {
-		detail, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret", 50)
+		detail, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret")
 		if err != nil {
 			t.Fatalf("JoinRoom error: %v", err)
 		}
@@ -197,7 +200,7 @@ func TestCasinoRoomLobby(t *testing.T) {
 	})
 
 	t.Run("Cannot Join Twice", func(t *testing.T) {
-		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret", 50)
+		_, err := svc.JoinRoom(ctx, createdRoomID, charP2, "secret")
 		if !errors.Is(err, casino.ErrAlreadyInRoom) {
 			t.Errorf("expected ErrAlreadyInRoom, got %v", err)
 		}
@@ -283,13 +286,13 @@ func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	p1 := "u-p1"
+	p2 := "u-p2"
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	p1 := "u-p1"
-	p2 := "u-p2"
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 500}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
 
@@ -301,7 +304,7 @@ func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
 		MaxPlayers: 2,
 		Rate:       10,
 	})
-	_, _ = svc.JoinRoom(ctx, hlRoom.Room.ID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, hlRoom.Room.ID, p2, "")
 
 	startedHL, err := svc.StartGame(ctx, hlRoom.Room.ID, p1)
 	if err != nil {
@@ -327,7 +330,7 @@ func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
 		MaxPlayers: 2,
 		Rate:       20,
 	})
-	_, _ = svc.JoinRoom(ctx, dpRoom.Room.ID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, dpRoom.Room.ID, p2, "")
 
 	startedDP, err := svc.StartGame(ctx, dpRoom.Room.ID, p1)
 	if err != nil {
@@ -385,7 +388,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 	roomID := detail.Room.ID
 
 	// P2 joins as participant
-	if _, err := svc.JoinRoom(ctx, roomID, p2, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, p2, ""); err != nil {
 		t.Fatalf("P2 JoinRoom failed: %v", err)
 	}
 
@@ -438,7 +441,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		room, _ := svc.CreateRoom(ctx, p1, casino.CreateRoomRequest{
 			Name: "IPWins", GameType: casino.GameTypeIndian, Speed: casino.SpeedFast, MaxPlayers: 2, Rate: 10,
 		})
-		_, _ = svc.JoinRoom(ctx, room.Room.ID, p2, "", 0)
+		_, _ = svc.JoinRoom(ctx, room.Room.ID, p2, "")
 		_, _ = svc.StartGame(ctx, room.Room.ID, p1)
 
 		// Set cards so P2 wins (P1=2, P2=12)
@@ -484,8 +487,8 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		room, _ := svc.CreateRoom(ctx, p1, casino.CreateRoomRequest{
 			Name: "HLWins", GameType: casino.GameTypeHighLow, Speed: casino.SpeedFast, MaxPlayers: 3, Rate: 10,
 		})
-		_, _ = svc.JoinRoom(ctx, room.Room.ID, p2, "", 0)
-		_, _ = svc.JoinRoom(ctx, room.Room.ID, p3, "", 0)
+		_, _ = svc.JoinRoom(ctx, room.Room.ID, p2, "")
+		_, _ = svc.JoinRoom(ctx, room.Room.ID, p3, "")
 		_, _ = svc.StartGame(ctx, room.Room.ID, p1)
 
 		// P1 gets high card 12, P2 gets low card 0, P3 gets middle card 5
@@ -536,7 +539,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		room, _ := svc.CreateRoom(ctx, leader, casino.CreateRoomRequest{
 			Name: "DPWins", GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast, MaxPlayers: 2, Rate: 10,
 		})
-		_, _ = svc.JoinRoom(ctx, room.Room.ID, child, "", 0)
+		_, _ = svc.JoinRoom(ctx, room.Room.ID, child, "")
 		_, _ = svc.StartGame(ctx, room.Room.ID, leader)
 
 		// Leader chooses mark 0, child chooses mark 0 -> Child matches and wins!
@@ -584,7 +587,7 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.JoinRoom(ctx, room.Room.ID, "peer", "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, room.Room.ID, "peer", ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -613,7 +616,7 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 	casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
 	casinoRepo.accounts["joiner"] = casino.Account{CharacterID: "joiner", Coins: 500}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo("leader", "joiner", "spectator", "outsider", "outsider-spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -647,7 +650,7 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 	}
 
 	for _, bad := range []string{"", "pw", "wrong", strings.Repeat("a", 73)} {
-		if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", bad, 0); !errors.Is(err, casino.ErrInvalidPassword) {
+		if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", bad); !errors.Is(err, casino.ErrInvalidPassword) {
 			t.Fatalf("JoinRoom(%q) = %v, want ErrInvalidPassword", bad, err)
 		}
 		if _, err := svc.SpectateRoom(ctx, created.Room.ID, "spectator", bad); !errors.Is(err, casino.ErrInvalidPassword) {
@@ -657,7 +660,7 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 	if _, err := svc.SpectateRoom(ctx, created.Room.ID, "spectator", " pw "); err != nil {
 		t.Fatalf("SpectateRoom(exact spaced): %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", " pw ", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, created.Room.ID, "joiner", " pw "); err != nil {
 		t.Fatalf("JoinRoom(exact spaced): %v", err)
 	}
 
@@ -669,11 +672,95 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 		if err := roomRepo.UpdateRoom(ctx, r); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.JoinRoom(ctx, r.ID, "outsider", "", 0); !errors.Is(err, casino.ErrInvalidPassword) {
+		if _, err := svc.JoinRoom(ctx, r.ID, "outsider", ""); !errors.Is(err, casino.ErrInvalidPassword) {
 			t.Fatalf("JoinRoom(broken hash=%q) = %v, want ErrInvalidPassword", brokenHash, err)
 		}
 		if _, err := svc.SpectateRoom(ctx, r.ID, "outsider-spec", ""); !errors.Is(err, casino.ErrInvalidPassword) {
 			t.Fatalf("SpectateRoom(broken hash=%q) = %v, want ErrInvalidPassword", brokenHash, err)
 		}
 	}
+}
+
+func TestJoinRoom_FatigueGate(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	setup := func(t *testing.T) (*casino.Service, *casinotest.MemoryRoomRepository, *inMemoryCharRepo, string) {
+		t.Helper()
+		accounts := newMockPrizeCasinoRepo()
+		rooms := casinotest.NewMemoryRoomRepository()
+		chars := newInMemoryCharRepo("leader", "guest")
+		accounts.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
+		accounts.accounts["guest"] = casino.Account{CharacterID: "guest", Coins: 500}
+		svc, err := casino.NewService(
+			accounts,
+			casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
+			casino.WithRoomRepository(rooms),
+			casino.WithCharacterRepository(chars),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		room, err := svc.CreateRoom(ctx, "leader", casino.CreateRoomRequest{
+			Name: "FatigueTable", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Password: "secret",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return svc, rooms, chars, room.Room.ID
+	}
+
+	t.Run("rejects exhausted character directly at service boundary", func(t *testing.T) {
+		svc, rooms, chars, roomID := setup(t)
+		for _, tired := range []int{100, 120} {
+			chars.chars["guest"] = corecharacter.Character{ID: "guest", Name: "guest", Tired: tired}
+			// Exhaustion takes precedence over wrong password and missing room (party2/lib/casino.cgi:383-407).
+			for _, tc := range []struct {
+				name, id, pass string
+			}{
+				{"matching password", roomID, "secret"},
+				{"wrong password", roomID, "wrong"},
+				{"missing room", "missing-room", ""},
+			} {
+				if _, err := svc.JoinRoom(ctx, tc.id, "guest", tc.pass); !errors.Is(err, casino.ErrCharacterExhausted) {
+					t.Fatalf("tired=%d %s: got %v, want ErrCharacterExhausted", tired, tc.name, err)
+				}
+			}
+		}
+		members, err := rooms.ListMembers(ctx, roomID)
+		if err != nil || len(members) != 1 {
+			t.Fatalf("exhausted guest should not be admitted: members=%+v err=%v", members, err)
+		}
+	})
+
+	t.Run("reads current fatigue after leave pushes tired to 100", func(t *testing.T) {
+		svc, _, chars, roomID := setup(t)
+		chars.chars["guest"] = corecharacter.Character{ID: "guest", Name: "guest", Tired: 99}
+		if _, err := svc.JoinRoom(ctx, roomID, "guest", "secret"); err != nil {
+			t.Fatalf("tired=99 should join: %v", err)
+		}
+		if err := svc.LeaveRoom(ctx, roomID, "guest"); err != nil {
+			t.Fatalf("LeaveRoom: %v", err)
+		}
+		if got, _ := chars.FindByID(ctx, "guest"); got.Tired != 100 {
+			t.Fatalf("expected LeaveRoom to raise Tired to 100, got %d", got.Tired)
+		}
+		if _, err := svc.JoinRoom(ctx, roomID, "guest", "secret"); !errors.Is(err, casino.ErrCharacterExhausted) {
+			t.Fatalf("rejoin after reaching tired=100: got %v, want ErrCharacterExhausted", err)
+		}
+	})
+
+	t.Run("fails closed when character repository or character is missing", func(t *testing.T) {
+		svc, rooms, _, roomID := setup(t)
+		if _, err := svc.JoinRoom(ctx, roomID, "unknown", "secret"); !errors.Is(err, corecharacter.ErrNotFound) {
+			t.Fatalf("unknown character: got %v, want ErrNotFound", err)
+		}
+		noCharRepoSvc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(rooms))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := noCharRepoSvc.JoinRoom(ctx, roomID, "guest", "secret"); err == nil {
+			t.Fatal("expected error when character repository is not configured")
+		}
+	})
 }

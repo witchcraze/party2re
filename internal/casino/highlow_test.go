@@ -48,14 +48,14 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
-	if err != nil {
-		t.Fatalf("failed to create service: %v", err)
-	}
-
 	p1 := "hl-p1"
 	p2 := "hl-p2"
 	p3 := "hl-p3"
+
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2, p3)))
+	if err != nil {
+		t.Fatalf("failed to create service: %v", err)
+	}
 
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 500}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
@@ -76,10 +76,10 @@ func TestMultiplayerHighLow_FullLifecycle(t *testing.T) {
 	roomID := detail.Room.ID
 
 	// 2. P2 and P3 join
-	if _, err := svc.JoinRoom(ctx, roomID, p2, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, p2, ""); err != nil {
 		t.Fatalf("P2 JoinRoom failed: %v", err)
 	}
-	if _, err := svc.JoinRoom(ctx, roomID, p3, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, p3, ""); err != nil {
 		t.Fatalf("P3 JoinRoom failed: %v", err)
 	}
 
@@ -228,13 +228,13 @@ func TestMultiplayerHighLow_TwoPlayer_LowProhibited(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	p1 := "hl-2p1"
+	p2 := "hl-2p2"
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	p1 := "hl-2p1"
-	p2 := "hl-2p2"
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 100}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 100}
 
@@ -246,7 +246,7 @@ func TestMultiplayerHighLow_TwoPlayer_LowProhibited(t *testing.T) {
 		Rate:       10,
 	})
 	roomID := detail.Room.ID
-	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, p2, "")
 	_, _ = svc.StartHighLow(ctx, roomID, p1)
 
 	// Low is prohibited when <= 2 players
@@ -262,13 +262,13 @@ func TestMultiplayerHighLow_SingleWinner_And_AllFold(t *testing.T) {
 	casinoRepo := newMockPrizeCasinoRepo()
 	roomRepo := newMockMemoryRoomRepo()
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo))
+	p1 := "hl-s1"
+	p2 := "hl-s2"
+	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	p1 := "hl-s1"
-	p2 := "hl-s2"
 	casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 100}
 	casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 100}
 
@@ -280,7 +280,7 @@ func TestMultiplayerHighLow_SingleWinner_And_AllFold(t *testing.T) {
 		Rate:       10,
 	})
 	roomID := detail.Room.ID
-	_, _ = svc.JoinRoom(ctx, roomID, p2, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, p2, "")
 	_, _ = svc.StartHighLow(ctx, roomID, p1)
 
 	// Inject cards: P1=10 (Card 9), P2=4 (Card 3)

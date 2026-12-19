@@ -145,7 +145,7 @@ func TestSettlementBoundary_ConcurrencyStress(t *testing.T) {
 			}
 		}()
 
-		if _, err := svc.JoinRoom(ctx, roomID, p.charBID, "", 0); err != nil {
+		if _, err := svc.JoinRoom(ctx, roomID, p.charBID, ""); err != nil {
 			return fmt.Errorf("worker %d op %d JoinRoom failed: %w", workerID, op, err)
 		}
 

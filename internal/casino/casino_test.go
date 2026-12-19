@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"sync"
 	"testing"
 	"time"
 
@@ -284,11 +285,22 @@ func TestCasinoService_Exchanges_WithTransactionRunner(t *testing.T) {
 }
 
 type inMemoryCharRepo struct {
+	mu    sync.RWMutex
 	chars map[string]corecharacter.Character
 }
 
+func newInMemoryCharRepo(ids ...string) *inMemoryCharRepo {
+	chars := make(map[string]corecharacter.Character, len(ids))
+	for _, id := range ids {
+		chars[id] = corecharacter.Character{ID: id, Name: id}
+	}
+	return &inMemoryCharRepo{chars: chars}
+}
+
 func (r *inMemoryCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	r.mu.RLock()
 	c, ok := r.chars[id]
+	r.mu.RUnlock()
 	if !ok {
 		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
@@ -300,7 +312,9 @@ func (r *inMemoryCharRepo) FindByIDForUpdate(ctx context.Context, id string) (co
 }
 
 func (r *inMemoryCharRepo) Update(_ context.Context, character corecharacter.Character) error {
+	r.mu.Lock()
 	r.chars[character.ID] = character
+	r.mu.Unlock()
 	return nil
 }
 

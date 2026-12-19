@@ -7,24 +7,43 @@ import (
 	"time"
 )
 
-// JoinRoom adds a character as an active participant to a room (party2/lib/casino.cgi:410-470).
-func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID string, password string, fatigue int) (*RoomDetail, error) {
+// JoinRoom adds a character as an active participant to a room (party2/lib/casino.cgi:383-470).
+func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID string, password string) (*RoomDetail, error) {
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
 	}
-	if fatigue >= 100 {
-		return nil, ErrCharacterExhausted
-	}
 	if s.roomRepo == nil {
 		return nil, errors.New("room repository is required")
+	}
+	if s.charRepo == nil {
+		return nil, errors.New("character repository is required")
 	}
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
 		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
-			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
+			room, roomErr := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
+			if roomErr != nil && !errors.Is(roomErr, ErrRoomNotFound) {
+				return roomErr
+			}
+			var members []RoomMember
+			if roomErr == nil {
+				var err error
+				members, err = s.roomRepo.ListMembersForUpdate(txCtx, roomID)
+				if err != nil {
+					return err
+				}
+			}
+
+			char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
 			if err != nil {
 				return err
+			}
+			if char.Tired >= 100 {
+				return ErrCharacterExhausted
+			}
+			if roomErr != nil {
+				return roomErr
 			}
 			if room.Status == RoomStatusDisbanded {
 				return ErrRoomNotFound
@@ -39,11 +58,6 @@ func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID strin
 			}
 			if acc.Coins < room.Rate {
 				return ErrInsufficientCoins
-			}
-
-			members, err := s.roomRepo.ListMembersForUpdate(txCtx, roomID)
-			if err != nil {
-				return err
 			}
 
 			activeCount := 0
@@ -71,7 +85,7 @@ func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID strin
 				UpdatedAt:   now,
 			}
 
-			if err := s.checkAdmissionDeparture(txCtx, characterID); err != nil {
+			if err := s.checkPendingDeparture(txCtx, characterID); err != nil {
 				return err
 			}
 			return s.roomRepo.AddMember(txCtx, newMember)

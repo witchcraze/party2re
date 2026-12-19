@@ -123,6 +123,10 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 	repo := casinotest.NewMemoryRoomRepository()
 	cfg := testutil.GetStressConfig()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{}}
+	for worker := range cfg.Workers {
+		id := fmt.Sprintf("joiner-%d", worker)
+		chars.chars[id] = corecharacter.Character{ID: id, Name: id}
+	}
 	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +142,7 @@ func TestRenewRoomRejectsOutsidersAndPreservesConcurrentAdmissions(t *testing.T)
 
 	res := testutil.RunConcurrentStressTest(t, cfg, func(worker, op int) error {
 		if op == 0 {
-			_, err := svc.JoinRoom(ctx, "room", fmt.Sprintf("joiner-%d", worker), "", 0)
+			_, err := svc.JoinRoom(ctx, "room", fmt.Sprintf("joiner-%d", worker), "")
 			return err
 		}
 		return svc.RenewRoom(ctx, "room", "leader", nil)

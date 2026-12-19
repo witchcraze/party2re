@@ -143,7 +143,7 @@ func TestSettlementBoundary_ReproductionIssue1080(t *testing.T) {
 		}
 	})
 
-	if _, err := svc.JoinRoom(ctx, roomID, charB.ID, "", 0); err != nil {
+	if _, err := svc.JoinRoom(ctx, roomID, charB.ID, ""); err != nil {
 		t.Fatalf("JoinRoom charB failed: %v", err)
 	}
 
@@ -321,7 +321,7 @@ func TestSettlementBoundary_IndianPoker_PrePayloadFailureRollback(t *testing.T) 
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartIndianPoker(ctx, roomID, charA.ID)
 
 	mA, _ := roomRepo.GetMember(ctx, roomID, charA.ID)
@@ -440,7 +440,7 @@ func TestSettlementBoundary_IndianPoker_HealthySettlementContrast(t *testing.T) 
 		}
 	})
 
-	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "", 0)
+	_, _ = svc.JoinRoom(ctx, roomID, charB.ID, "")
 	_, _ = svc.StartIndianPoker(ctx, roomID, charA.ID)
 
 	mA, _ := roomRepo.GetMember(ctx, roomID, charA.ID)
