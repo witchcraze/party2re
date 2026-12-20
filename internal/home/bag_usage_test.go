@@ -51,7 +51,7 @@ func expectedBagWeights() map[string]map[int]int {
 
 	treasure := map[int]int{23: 3, 24: 4, 25: 4, 26: 3, 105: 1, 106: 1, 134: 2, 12: 2, 15: 2, 43: 1,
 		147: 2, 150: 1, 151: 2, 168: 1, 193: 3, 196: 1, 215: 2, 238: 1, 249: 1}
-	return map[string]map[int]int{"福袋": fuku, "幸福袋": koufuku, "太古の財宝": treasure}
+	return map[string]map[int]int{"item-125": fuku, "item-126": koufuku, "item-199": treasure}
 }
 
 func TestRewardBag_PoolWeightsAndEndpoints(t *testing.T) {
@@ -60,31 +60,31 @@ func TestRewardBag_PoolWeightsAndEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ends := map[string][2]int{"福袋": {1, 134}, "幸福袋": {129, 136}, "太古の財宝": {23, 249}}
-	totals := map[string]int{"福袋": 83, "幸福袋": 15, "太古の財宝": 37}
-	for name, want := range expectedBagWeights() {
-		bag := rewardBags[name]
+	ends := map[string][2]int{"item-125": {1, 134}, "item-126": {129, 136}, "item-199": {23, 249}}
+	totals := map[string]int{"item-125": 83, "item-126": 15, "item-199": 37}
+	for id, want := range expectedBagWeights() {
+		bag := rewardBags[id]
 		reachable := len(bag.slots) - 1
-		if reachable != totals[name] {
-			t.Fatalf("%s: reachable slots = %d, want %d", name, reachable, totals[name])
+		if reachable != totals[id] {
+			t.Fatalf("%s: reachable slots = %d, want %d", id, reachable, totals[id])
 		}
 		got := map[int]int{}
 		for k := 0; k < reachable; k++ {
 			rng := &scriptedRNG{vals: []int{0, k, 0, 0, 0, 0}}
 			rewards := bag.draw(rng.Intn)
 			if rng.bounds[1] != reachable {
-				t.Fatalf("%s: slot bound = %d, want %d", name, rng.bounds[1], reachable)
+				t.Fatalf("%s: slot bound = %d, want %d", id, rng.bounds[1], reachable)
 			}
 			got[rewards[0]]++
-			if k == 0 && rewards[0] != ends[name][0] || k == reachable-1 && rewards[0] != ends[name][1] {
-				t.Fatalf("%s: index %d gave %d, want endpoints %v", name, k+1, rewards[0], ends[name])
+			if k == 0 && rewards[0] != ends[id][0] || k == reachable-1 && rewards[0] != ends[id][1] {
+				t.Fatalf("%s: index %d gave %d, want endpoints %v", id, k+1, rewards[0], ends[id])
 			}
 			if _, err := cat.FindByID(fmt.Sprintf("item-%03d", rewards[0])); err != nil {
-				t.Fatalf("%s: reward %d not in catalog: %v", name, rewards[0], err)
+				t.Fatalf("%s: reward %d not in catalog: %v", id, rewards[0], err)
 			}
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("%s: weights = %v, want %v", name, got, want)
+			t.Fatalf("%s: weights = %v, want %v", id, got, want)
 		}
 	}
 }
@@ -92,19 +92,19 @@ func TestRewardBag_PoolWeightsAndEndpoints(t *testing.T) {
 func TestRewardBag_CountEndpoints(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name      string
+		id        string
 		countRoll int
 		bound     int
 		want      int
 	}{
-		{"福袋", 0, 1, 1},
-		{"幸福袋", 0, 1, 1},
-		{"太古の財宝", 0, 4, 2},
-		{"太古の財宝", 3, 4, 5},
+		{"item-125", 0, 1, 1},
+		{"item-126", 0, 1, 1},
+		{"item-199", 0, 4, 2},
+		{"item-199", 3, 4, 5},
 	} {
 		rng := &scriptedRNG{vals: []int{tc.countRoll, 0, 0, 0, 0, 0}}
-		if got := len(rewardBags[tc.name].draw(rng.Intn)); got != tc.want || rng.bounds[0] != tc.bound {
-			t.Fatalf("%s roll %d: count=%d bound=%d, want %d/%d", tc.name, tc.countRoll, got, rng.bounds[0], tc.want, tc.bound)
+		if got := len(rewardBags[tc.id].draw(rng.Intn)); got != tc.want || rng.bounds[0] != tc.bound {
+			t.Fatalf("%s roll %d: count=%d bound=%d, want %d/%d", tc.id, tc.countRoll, got, rng.bounds[0], tc.want, tc.bound)
 		}
 	}
 }

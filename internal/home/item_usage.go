@@ -18,21 +18,11 @@ import (
 // has no effect and must not be consumed (e.g. raw crystal with no weapon seal).
 var errNoEffect = errors.New("item had no effect")
 
-const (
-	heavenReinsName     = "天馬のたづな"
-	underworldReinsName = "黒い天馬のたづな"
-	// Items 113/114: Home calls their callbacks without stats and discards the
-	// returned hash, so use consumes one without any stat change.
-	lifeBraceletName = "命のブレスレット"
-	sorceryRingName  = "ソーサリーリング"
-	sacredManaName   = "聖なるマナ"
-)
-
 // orbItems are the legacy items 60..65 (_data.cgi); using one offers it to
 // the Altar of Rebirth from either Home source.
 var orbItems = map[string]rune{
-	"シルバーオーブ": corecharacter.OrbSilver, "レッドオーブ": corecharacter.OrbRed, "ブルーオーブ": corecharacter.OrbBlue,
-	"グリーンオーブ": corecharacter.OrbGreen, "イエローオーブ": corecharacter.OrbYellow, "パープルオーブ": corecharacter.OrbPurple,
+	"item-060": corecharacter.OrbSilver, "item-061": corecharacter.OrbRed, "item-062": corecharacter.OrbBlue,
+	"item-063": corecharacter.OrbGreen, "item-064": corecharacter.OrbYellow, "item-065": corecharacter.OrbPurple,
 }
 
 type InventoryManager interface {
@@ -59,6 +49,13 @@ func (s *Service) randomSource() corecharacter.RandomSource {
 		return nil
 	}
 	return homeRNGAdapter{gen: s.rng}
+}
+
+func (s *Service) itemDefinition(id string) (item.Definition, error) {
+	if s.catalog == nil {
+		return item.Definition{}, item.ErrDefinitionNotFound
+	}
+	return s.catalog.FindByID(id)
 }
 
 // UseHomeItem inspects or consumes an owned item wherever it is kept: held in
@@ -100,14 +97,9 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 		return nil, ErrItemNotFound
 	}
 
-	var def item.Definition
-	if s.catalog != nil {
-		def, err = s.catalog.FindByID(definitionID)
-		if err != nil {
-			def = item.Definition{ID: definitionID, Name: definitionID, Price: 0}
-		}
-	} else {
-		def = item.Definition{ID: definitionID, Name: definitionID, Price: 0}
+	def, err := s.itemDefinition(definitionID)
+	if err != nil {
+		return nil, err
 	}
 
 	kind := def.Kind()
@@ -256,13 +248,12 @@ func charEffect(f func(s *Service, ctx context.Context, c *corecharacter.Charact
 // homeEffectFor is the only list of items Home dispatches; anything else is
 // rejected before a transaction starts.
 func homeEffectFor(def item.Definition) (homeEffect, bool) {
-	name := def.Name
-	if isRecipeScrollItem(name) {
-		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
-			return s.applyRecipeScrollConsumable(ctx, c, d.Name)
+	if pool, ok := recipePools[def.ID]; ok {
+		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+			return s.applyRecipeScrollConsumable(ctx, c, pool)
 		}), true
 	}
-	if bag, ok := rewardBags[name]; ok {
+	if bag, ok := rewardBags[def.ID]; ok {
 		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 			return s.applyRewardBag(ctx, c, bag)
 		}), true
@@ -272,7 +263,7 @@ func homeEffectFor(def item.Definition) (homeEffect, bool) {
 			return s.applyCostumeConsumable(ctx, c, d)
 		}), true
 	}
-	if orb, ok := orbItems[name]; ok {
+	if orb, ok := orbItems[def.ID]; ok {
 		return charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
 			added, err := c.AddOrb(orb)
 			if err != nil {
@@ -284,7 +275,7 @@ func homeEffectFor(def item.Definition) (homeEffect, bool) {
 			return HomeItemOutcome{Effect: HomeItemEffectOrbOffered}, nil
 		}), true
 	}
-	e, ok := homeEffects[name]
+	e, ok := homeEffects[def.ID]
 	return e, ok
 }
 
@@ -333,33 +324,33 @@ func noStatChange(*Service, *economy.TxContext, item.Definition) (HomeItemOutcom
 }
 
 var homeEffects = map[string]homeEffect{
-	"命の木の実":        statGain(4, 3, HomeStatMaxHP, func(st *corecharacter.Stats) *int { return &st.MaxHP }),
-	"不思議な木の実":      statGain(4, 3, HomeStatMaxMP, func(st *corecharacter.Stats) *int { return &st.MaxMP }),
-	"力の種":          statGain(6, 1, HomeStatAttack, func(st *corecharacter.Stats) *int { return &st.Attack }),
-	"守りの種":         statGain(6, 1, HomeStatDefense, func(st *corecharacter.Stats) *int { return &st.Defense }),
-	"素早さの種":        statGain(6, 1, HomeStatAgility, func(st *corecharacter.Stats) *int { return &st.Agility }),
-	"スキルの種":        spGain(func(s *Service) int { return s.randomInt(3) + 1 }),
-	sacredManaName: spGain(func(*Service) int { return 200 }),
-	"幸せの種": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+	"item-016": statGain(4, 3, HomeStatMaxHP, func(st *corecharacter.Stats) *int { return &st.MaxHP }),
+	"item-017": statGain(4, 3, HomeStatMaxMP, func(st *corecharacter.Stats) *int { return &st.MaxMP }),
+	"item-018": statGain(6, 1, HomeStatAttack, func(st *corecharacter.Stats) *int { return &st.Attack }),
+	"item-019": statGain(6, 1, HomeStatDefense, func(st *corecharacter.Stats) *int { return &st.Defense }),
+	"item-020": statGain(6, 1, HomeStatAgility, func(st *corecharacter.Stats) *int { return &st.Agility }),
+	"item-021": spGain(func(s *Service) int { return s.randomInt(3) + 1 }),
+	"item-203": spGain(func(*Service) int { return 200 }),
+	"item-022": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 		if err := progression.ApplyHappySeed(c); err != nil {
 			return HomeItemOutcome{}, err
 		}
 		return HomeItemOutcome{Effect: HomeItemEffectLevelUpReserved}, nil
 	}),
-	"ファイト一発":            resetTired,
-	"気合の霊薬":             resetTired,
-	heavenReinsName:     godReins(corecharacter.GodVisitHeaven),
-	underworldReinsName: godReins(corecharacter.GodVisitUnderworld),
-	lifeBraceletName:    noStatChange,
-	sorceryRingName:     noStatChange,
-	sealedKeyName:       (*Service).openSealedBox,
-	"小さなメダル": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+	"item-057": resetTired,
+	"item-059": godReins(corecharacter.GodVisitHeaven),
+	"item-262": godReins(corecharacter.GodVisitUnderworld),
+	// Home ignores the returned stats from these two callbacks.
+	"item-113": noStatChange,
+	"item-114": noStatChange,
+	"item-259": (*Service).openSealedBox,
+	"item-023": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 		if err := c.AddSmallMedals(1); err != nil {
 			return HomeItemOutcome{}, err
 		}
 		return HomeItemOutcome{Effect: HomeItemEffectSmallMedal}, nil
 	}),
-	"水晶の原石": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+	"item-257": charEffect(func(_ *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 		if c.WeaponSeal <= 0 {
 			return noEffect, errNoEffect // no seal to remove; keep the crystal
 		}
@@ -370,13 +361,13 @@ var homeEffects = map[string]homeEffect{
 		}
 		return HomeItemOutcome{Effect: HomeItemEffectSealRemoved, Amount: refund}, nil
 	}),
-	futureMemoryName: charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
-		return s.applyFutureMemoryConsumable(ctx, *c)
+	"item-207": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
+		return s.applyFutureMemoryConsumable(ctx, *c, d.Name)
 	}),
-	veteranRewardName: charEffect(func(s *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
+	veteranRewardID: charEffect(func(s *Service, _ context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
 		return s.applyVeteranReward(c)
 	}),
-	personalityBookName: charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, _ item.Definition) (HomeItemOutcome, error) {
-		return s.applyPersonalityBook(ctx, c)
+	"item-058": charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
+		return s.applyPersonalityBook(ctx, c, d.Name)
 	}),
 }

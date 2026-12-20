@@ -45,30 +45,15 @@ var advancedRecipePool = []string{
 	"armor-19", "armor-14", "armor-43", "armor-21", "armor-08", "armor-38",
 }
 
-func isRecipeScrollItem(name string) bool {
-	switch name {
-	case "基本錬金レシピ", "応用錬金レシピ", "神の錬金レシピ":
-		return true
-	default:
-		return false
-	}
+var recipePools = map[string][]string{
+	"item-127": basicRecipePool,
+	"item-128": advancedRecipePool,
+	"item-129": nil, // unrestricted
 }
 
-func (s *Service) applyRecipeScrollConsumable(ctx context.Context, char *corecharacter.Character, itemName string) (HomeItemOutcome, error) {
+func (s *Service) applyRecipeScrollConsumable(ctx context.Context, char *corecharacter.Character, pool []string) (HomeItemOutcome, error) {
 	if s.recipeLearner == nil {
 		return HomeItemOutcome{}, ErrRecipeLearnerUnavailable
-	}
-
-	var pool []string
-	switch itemName {
-	case "基本錬金レシピ":
-		pool = basicRecipePool
-	case "応用錬金レシピ":
-		pool = advancedRecipePool
-	case "神の錬金レシピ":
-		pool = nil
-	default:
-		return HomeItemOutcome{}, ItemRefusal{ItemName: itemName}
 	}
 
 	res, err := s.recipeLearner.LearnRecipe(ctx, char.ID, pool)

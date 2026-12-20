@@ -48,13 +48,12 @@ Resident companions combine ranch monsters at home and Heaven Wish NPC companion
 
 #### Legacy dispatch and consumption contract
 
-**Decision (#1124):** retain observable legacy behavior, including the no-stat consumption of 113/114 and the source-dependent missing-box result. Own Home alone registers `つかう`. By name it prefers held weapon, armor, then tool, then the first matching Depot entry (`home.cgi:237–340`); Go uses explicit source and instance IDs instead.
+**Decision (#1124)** Preserve legacy consumption, including items 113/114 granting no stats and the source-dependent missing-box result. Legacy resolves a name in held weapon, armor, tool, then Depot order (`lib/home.cgi:237–340`). Go selects the owned instance by ID.
 
-- **H2/H4 — held tool** (`284–292`): call without arguments; a nonempty `mes` stops consumption, otherwise clear the held tool. The return value is ignored, and changes made before setting `mes` are not undone.
-- **D2 — Depot category 2** (`298–348`): call while scanning the Depot, before removing the row. `mes` returns without removing it.
-- **D4 — Depot category 4** (`330–373`): **pitfall** — keep the row in the first rewrite, call without arguments, then remove the first remaining row of that item number, with no post-callback `mes` check. This is not consume-before-callback or rollback-on-no-effect. Go runs the callback first and commits, consuming the submitted instance even on a no-effect message.
-- Depot capacity never blocks dispatch: `send_item` appends rewards to an existing Depot even when full, without inventory routing, collection registration or a self-delivery notice; `get_depot_c` only counts.
-- **Pitfall — random rewards** (items125/126/199/259): each reward selects slot **1 through N−1** of the N-slot list; slot 0 is unreachable and repeated slots keep their weight. Rewards and consumption commit together.
+- Held tools and Depot category 2 check `mes` after the callback and keep the item on refusal (`284–292, 298–348`). Legacy ignores the held callback’s return value and retains earlier mutations.
+- Depot category 4 skips that check (`330–373`). Legacy removes the first remaining match after the callback. Go consumes the submitted instance even on no effect.
+- `send_item` bypasses Depot capacity, inventory routing, collection registration and self-delivery notices.
+- **Pitfall — random rewards** (items125/126/199/259): each reward selects slot **1 through N−1** of the N-slot list; slot 0 is unreachable and repeated slots keep their weight.
 - **Pitfall — item237:** when d=EXP−98010 is not positive, legacy sets `mes` but keeps executing, still crediting gold and setting EXP=98010, and the item is kept (Go: committed `no_effect`). **Decision:** gold has no lower clamp, so d<0 may leave it negative.
 - **Item058:** legacy always has a profile file, so the profile write and public news are the normal path.
 
