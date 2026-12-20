@@ -50,7 +50,12 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
     // A redraw of the same Replay keeps its scene and focus; only the page its own player asked for continues playback.
     const before = player?.controls[0]!.isConnected && player.copy === copy ? player : undefined;
     const arrived = before && target !== undefined && target >= first && target <= last;
-    const number = arrived ? target! : Math.max(first, Math.min(before?.number ?? first, last));
+    const number =
+      scenes.length === 0
+        ? Math.max(1, Math.min(before?.number ?? first, total))
+        : arrived
+          ? target!
+          : Math.max(first, Math.min(before?.number ?? first, last));
     const own: Player = { controls: [], copy, number, playing: Boolean(arrived && before.playing) };
     if (arrived) target = undefined;
 
@@ -93,7 +98,7 @@ export const replay: SceneView<SceneAt<"facility", "replay">> = {
     };
 
     input.addEventListener("change", () => input.checkValidity() && void show(input.valueAsNumber));
-    own.controls = [input, button("replay.start", () => (input.checkValidity() ? run() : restart())), button("replay.stop", stop), button("replay.restart", restart)];
+    own.controls = [input, button("replay.start", () => (scenes.length > 0 && input.checkValidity() ? run() : restart())), button("replay.stop", stop), button("replay.restart", restart)];
     const focused = before?.controls.indexOf(document.activeElement as HTMLElement) ?? -1;
     if (focused >= 0) queueMicrotask(() => own.controls[focused]!.focus());
     player = own;

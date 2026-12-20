@@ -324,11 +324,29 @@ test.describe("Battle screen", () => {
     expect(commands(calls).map((c) => c.action)).toEqual(["scene_back"]);
   });
 
-  test("a page past the end of a shorter Replay can restart it", async ({ page }) => {
-    const { title, press } = await watch(page, replayAt(21, 20, { total: 3 }), [pageRead(replayAt(1, 3, { total: 3 }))]);
+  test("a page past the end of a shorter Replay clamps its scene number and recovers cleanly", async ({ page }) => {
+    const { title, number, press } = await watch(page, replayAt(21, 20, { total: 3 }), [pageRead(replayAt(1, 3, { total: 3 }))]);
     await expect(title).toHaveCount(0);
+    await expect(number).toHaveValue("3");
+    expect(await number.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
     await press("Start");
     await expect(title).toHaveText("平原 1階");
+    await expect(number).toHaveValue("1");
+  });
+
+  test("an empty trailing Replay page stays valid and recovers via scene selection", async ({ page }) => {
+    const emptyPage = replayAt(6, 5, { total: 5, page: { mode: "offset", offset: 5, limit: 5, next: null } });
+    const firstPage = replayAt(1, 5, { total: 5, page: { mode: "offset", offset: 0, limit: 5, next: null } });
+    const { title, number, calls } = await watch(page, emptyPage, [pageRead(firstPage)]);
+    await expect(title).toHaveCount(0);
+    await expect(number).toHaveValue("5");
+    await expect(number).toHaveAttribute("max", "5");
+    expect(await number.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
+    await number.fill("2");
+    await number.press("Enter");
+    await expect(title).toHaveText("平原 2階");
+    await expect(number).toHaveValue("2");
+    expect(commands(calls)).toEqual([{ action: "scene_page", params: { destination: "replay", offset: 0, limit: 5 } }]);
   });
 
   test("without a Replay the scene says so", async ({ page }) => {
