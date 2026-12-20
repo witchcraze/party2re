@@ -92,6 +92,7 @@
   "page.failed": "Could not load the page.",
   "page.next": "Next page",
   "page.previous": "Previous page",
+  "page.size": "Rows per page",
   "page.updated": "Updated",
   "page.place": "No. {rank}",
   "page.guild": "{count} members, {points} points",

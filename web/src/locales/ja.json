@@ -92,6 +92,7 @@
   "page.failed": "ページを読み込めませんでした。",
   "page.next": "次のページ",
   "page.previous": "前のページ",
+  "page.size": "1ページの表示数",
   "page.updated": "更新日時",
   "page.place": "{rank}位",
   "page.guild": "{count}人 {points}Point",

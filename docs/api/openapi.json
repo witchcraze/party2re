@@ -30246,6 +30246,55 @@
             "schema": {
               "type": "integer"
             }
+          },
+          {
+            "description": "Column to sort the whole list by; without it the list keeps its opening order and order is ignored",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "character_name",
+                "gender",
+                "guild_name",
+                "level",
+                "job_changes",
+                "job_name",
+                "old_job_name",
+                "max_hp",
+                "max_mp",
+                "attack",
+                "defense",
+                "agility",
+                "gold",
+                "coins",
+                "small_medals",
+                "weapon_name",
+                "armor_name",
+                "item_name",
+                "monster_kills",
+                "player_kills",
+                "seal_count",
+                "release_count",
+                "casino_wins",
+                "last_saved_at"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Direction of sort",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -30290,7 +30339,7 @@
           }
         },
         "security": [],
-        "summary": "Get the public player list, by job changes and then level",
+        "summary": "Get the public player list, by job changes and then level unless sorted by a column",
         "tags": [
           "Rankings"
         ]

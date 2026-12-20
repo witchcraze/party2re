@@ -228,6 +228,44 @@ test("the player list shows every column, pages by 50 and links each name to its
   await expect(page.getByRole("heading", { level: 2, name: "Trajectory" })).toBeVisible();
 });
 
+test("the player list's headings sort the whole list, also by keyboard, and its page size keeps the sort", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const asked = await serve(page, {
+    "/rankings/player-list": ({ searchParams: q }: URL) => ({
+      ...board([listed(`${q.get("sort")} ${q.get("order")} ${q.get("offset")}`)], 101, Number(q.get("offset"))),
+      limit: Number(q.get("limit")),
+    }),
+  });
+  await page.goto("/#players");
+  const first = page.locator("#page-content td").first();
+  const sorted = page.locator("#page-content th[aria-sort]");
+  const heading = (name: string) => page.getByRole("columnheader", { name, exact: true });
+  await expect(heading("Job changes")).toHaveAttribute("aria-sort", "descending");
+  await heading("Gold").getByRole("link").click();
+  await expect(first).toHaveText("gold asc 0");
+  await expect(heading("Gold")).toHaveAttribute("aria-sort", "ascending");
+  await expect(heading("Gold").getByRole("link")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(first).toHaveText("gold desc 0");
+  await expect(heading("Gold")).toHaveAttribute("aria-sort", "descending");
+  await expect(sorted).toHaveCount(1);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(first).toHaveText("gold desc 50");
+  await page.getByLabel("Rows per page").selectOption("30");
+  await expect(first).toHaveText("gold desc 0");
+  await expect(page.getByLabel("Rows per page")).toHaveValue("30");
+  await page.goBack();
+  await expect(page.getByLabel("Rows per page")).toHaveValue("50");
+  expect(asked).toEqual([
+    "limit=50&offset=0",
+    "limit=50&offset=0&sort=gold&order=asc",
+    "limit=50&offset=0&sort=gold&order=desc",
+    "limit=50&offset=50&sort=gold&order=desc",
+    "limit=30&offset=0&sort=gold&order=desc",
+    "limit=50&offset=0&sort=gold&order=desc",
+  ].map((query) => `/rankings/player-list?${query}`));
+});
+
 test("the online list opens a character's trajectory, and Back returns to a freshly read top page", async ({ page }) => {
   const online = { id: "char-9", name: "アリス", color: "#ffffff", guild_id: "", guild_name: "", icon_url: "", aura_effect: 0, login_message: "" };
   const calls = await stubApi(page, { "GET /api/v1/presence": { status: 200, json: { observed_at: at, online_count: 1, login_limit: 999, characters: [online] } } });
