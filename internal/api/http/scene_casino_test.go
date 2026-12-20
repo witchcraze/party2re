@@ -28,8 +28,9 @@ import (
 
 // casinoSceneAccounts starts every character with 1000 coins.
 type casinoSceneAccounts struct {
-	err   error
-	coins map[string]int64
+	err          error
+	coins        map[string]int64
+	accountReads int
 }
 
 type casinoActivityProjection struct {
@@ -47,6 +48,7 @@ func (r *casinoActivityProjection) RecoverCharacterDeparture(context.Context, st
 	return nil
 }
 func (r *casinoSceneAccounts) GetAccount(_ context.Context, id string) (casino.Account, error) {
+	r.accountReads++
 	if r.coins == nil {
 		r.coins = map[string]int64{}
 	}
@@ -134,11 +136,12 @@ func (r *casinoSceneCharacters) Update(_ context.Context, c corecharacter.Charac
 
 type casinoSceneReads struct {
 	CasinoService
-	f        *gatewayFixture
-	err      error
-	viewErr  error
-	mutated  func()
-	mutation int
+	f         *gatewayFixture
+	err       error
+	viewErr   error
+	viewReads int
+	mutated   func()
+	mutation  int
 	// missedRecoveries makes that many preflight recoveries see no claim, as when a
 	// concurrent kick commits its departure just after the preflight.
 	missedRecoveries int
@@ -195,6 +198,7 @@ func (r *casinoSceneReads) GetRoomSummary(ctx context.Context, roomID string) (*
 	return r.CasinoService.GetRoomSummary(ctx, roomID)
 }
 func (r *casinoSceneReads) GetRoomView(ctx context.Context, room, owner, actor string) (*casino.RoomView, error) {
+	r.viewReads++
 	r.f.checkContext(ctx)
 	if owner != "owner" || actor != "hero" {
 		r.f.t.Fatal("lost authenticated viewer")
@@ -252,19 +256,7 @@ func (f *casinoSceneFixture) readActivities(ctx context.Context, owner, actor st
 	if f.facts != nil {
 		return f.facts, nil
 	}
-	v, err := f.service.GetCharacterRoomView(ctx, owner, actor)
-	if err != nil || v == nil {
-		return []playercontext.Activity{}, err
-	}
-	acc, err := f.service.GetAccount(ctx, actor)
-	if err != nil {
-		return nil, err
-	}
-	c, err := v.Controls(actor, acc.Coins)
-	if err != nil {
-		return nil, err
-	}
-	return []playercontext.Activity{casino.RoomActivity(v, c)}, nil
+	return playercontext.ActivitySources{f.service}.Read(ctx, owner, actor)
 }
 
 var testCasinoSecretHash = sync.OnceValues(func() (string, error) {
@@ -624,5 +616,116 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 	}
 	if status, _ := navigationGET(t, router); status != 500 {
 		t.Fatalf("expected 500 on unreadable mapping, got %d", status)
+	}
+}
+
+type countingCasinoRoomRepo struct {
+	*casinotest.MemoryRoomRepository
+	charRoomReads int
+	roomReads     int
+	charRoomErr   error
+}
+
+func (r *countingCasinoRoomRepo) GetCharacterRoom(ctx context.Context, characterID string) (string, error) {
+	r.charRoomReads++
+	if r.charRoomErr != nil {
+		return "", r.charRoomErr
+	}
+	return r.MemoryRoomRepository.GetCharacterRoom(ctx, characterID)
+}
+
+func (r *countingCasinoRoomRepo) GetRoom(ctx context.Context, roomID string) (*casino.Room, error) {
+	r.roomReads++
+	return r.MemoryRoomRepository.GetRoom(ctx, roomID)
+}
+
+func TestCasinoContextSharesSingleRoomObservation(t *testing.T) {
+	f := newCasinoSceneFixture(t)
+	countingRooms := &countingCasinoRoomRepo{MemoryRoomRepository: f.rooms}
+	var err error
+	f.service, err = casino.NewService(
+		f.accounts,
+		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
+		casino.WithRoomRepository(countingRooms),
+		casino.WithCharacterRepository(f.characters),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
+	f.room("shared", casino.GameTypeIndian, true)
+	router := f.router()
+
+	// 1. GET /context reads room and account once and skips HTTP fallback GetRoomView.
+	countingRooms.charRoomReads, countingRooms.roomReads, f.accounts.accountReads, f.reads.viewReads = 0, 0, 0, 0
+	status, resp := navigationGET(t, router)
+	if status != http.StatusOK {
+		t.Fatalf("GET status=%d", status)
+	}
+	if countingRooms.charRoomReads != 1 || countingRooms.roomReads != 1 || f.accounts.accountReads != 1 || f.reads.viewReads != 0 {
+		t.Fatalf("GET read counts: charRoom=%d room=%d account=%d fallbackView=%d; want 1,1,1,0",
+			countingRooms.charRoomReads, countingRooms.roomReads, f.accounts.accountReads, f.reads.viewReads)
+	}
+	data := decodeSceneData[ActivitySceneData](t, resp)
+	if data.Casino == nil || data.Casino.View.Room.ID != "shared" || data.Casino.Coins != 1000 || !data.Casino.Controls.CanStart {
+		t.Fatalf("unexpected shared casino data: %+v", data.Casino)
+	}
+	activitiesJSON, err := json.Marshal(data.Activities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(activitiesJSON), "Detail") || strings.Contains(string(activitiesJSON), "coins") {
+		t.Fatalf("Activity JSON leaked Detail: %s", activitiesJSON)
+	}
+
+	// 2. Post-command refresh performs one observation for preflight and one for refresh (zero fallback GetRoomView).
+	countingRooms.charRoomReads, countingRooms.roomReads, f.accounts.accountReads, f.reads.viewReads = 0, 0, 0, 0
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_start","params":{"room_id":"shared"}}`, nil)
+	if status != http.StatusOK || string(raw["success"]) != "true" {
+		t.Fatalf("POST casino_room_start: %d %s", status, raw)
+	}
+	if f.reads.viewReads != 0 {
+		t.Fatalf("POST refresh fell back to h.casino.GetRoomView %d times", f.reads.viewReads)
+	}
+	if countingRooms.charRoomReads != 2 {
+		t.Fatalf("expected 2 character-room reads (preflight + refresh), got %d", countingRooms.charRoomReads)
+	}
+	var refreshed PlayerContextResponse
+	if err := json.Unmarshal(raw["context"], &refreshed); err != nil {
+		t.Fatal(err)
+	}
+	refData := decodeSceneData[ActivitySceneData](t, refreshed)
+	if refData.Casino == nil || refData.Casino.View.Room.Status != casino.RoomStatusInProgress || len(refData.Casino.Controls.Actions) == 0 {
+		t.Fatalf("post-start refreshed casino data: %+v", refData.Casino)
+	}
+
+	// 3. Synthetic Activity without Detail falls back to HTTP GetRoomView and enforces mismatch guard.
+	f.facts = []playercontext.Activity{{
+		Kind: "casino", ID: "shared", Role: playercontext.RoleLeader,
+		Phase: string(casino.RoomStatusWaiting), Round: 0,
+		Actions: []string{"casino_room_leave", "casino_room_start"},
+	}}
+	f.reads.viewReads = 0
+	if status, _ := navigationGET(t, router); status != http.StatusInternalServerError || f.reads.viewReads != 1 {
+		t.Fatalf("fallback mismatch: status=%d viewReads=%d; want 500, 1", status, f.reads.viewReads)
+	}
+	f.facts = nil
+
+	// 4. Room-index / invalid-mapping / account read errors fail the context instead of reporting idle.
+	for _, tc := range []struct {
+		name string
+		fail func()
+		fix  func()
+	}{
+		{"invalid room mapping", func() { countingRooms.charRoomErr = casino.ErrInvalidRoomMapping }, func() { countingRooms.charRoomErr = nil }},
+		{"account read error", func() { f.accounts.err = errors.New("account store down") }, func() { f.accounts.err = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.fail()
+			defer tc.fix()
+			if status, _ := navigationGET(t, router); status != http.StatusInternalServerError {
+				t.Fatalf("%s: got status %d, want 500", tc.name, status)
+			}
+		})
 	}
 }

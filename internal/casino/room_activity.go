@@ -90,6 +90,14 @@ func (s *Service) GetCharacterRoomView(ctx context.Context, playerID, characterI
 	return view, err
 }
 
+// RoomActivitySnapshot carries the authorized room view, coin balance and
+// controls read alongside a casino Activity so HTTP does not re-read them.
+type RoomActivitySnapshot struct {
+	Coins    int64
+	View     RoomView
+	Controls RoomControls
+}
+
 // RoomActivity maps an admitted room view and its controls to Gateway activity facts.
 func RoomActivity(view *RoomView, controls RoomControls) playercontext.Activity {
 	activity := playercontext.Activity{
@@ -134,6 +142,7 @@ func (s *Service) ReadActivity(ctx context.Context, playerID, characterID string
 		return nil, err
 	}
 	a := RoomActivity(view, controls)
+	a.Detail = &RoomActivitySnapshot{Coins: account.Coins, View: *view, Controls: controls}
 	return &a, nil
 }
 
