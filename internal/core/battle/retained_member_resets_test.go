@@ -947,3 +947,108 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 		t.Fatalf("job-78-entry-1 search with valid retained Inspection metadata: err=%v", err)
 	}
 }
+
+func TestGeneratedCallbackSkipsRetainedEnemies(t *testing.T) {
+	s, c, d := invocationFixture()
+	addGeneratedCallback(&d)
+	s.actor("self").Jobs.JobID = "job-82"
+	s.actor("self").Attack = 5 - len(s.Actors)
+	s.actor("self").Defense = 0
+	s.actor("self").Agility = 0
+	s.actor("self").MP = 20
+
+	var executed []string
+	for _, id := range []string{"job5-idx2", "job6-idx0"} {
+		d.Entries[id] = CallbackDefinition{
+			Validate: d.Entries["noop"].Validate,
+			Execute: func(_ *LifetimeState, _ *CallbackContext, _ random.Generator) error {
+				executed = append(executed, id)
+				return nil
+			},
+		}
+	}
+	d.JobTables[5] = invocationTable(
+		CallbackEntry{ID: "noop"},
+		CallbackEntry{ID: "noop"},
+		CallbackEntry{ID: "job5-idx2", Name: "job5", MPCost: 10},
+	)
+	d.JobTables[6] = invocationTable(
+		CallbackEntry{ID: "job6-idx0", Name: "job6", MPCost: 10},
+		CallbackEntry{ID: "noop"},
+		CallbackEntry{ID: "noop"},
+	)
+
+	// Baseline without retained enemy: sum = 5 -> job 5, entry index 5%3 = 2.
+	gotBase, err := s.generatedCallback(&c, d)
+	if err != nil || gotBase.ID != "job5-idx2" {
+		t.Fatalf("baseline generatedCallback: got (%+v, %v), want job5-idx2", gotBase, err)
+	}
+
+	// Control: adding an active enemy shifts sum to 6 -> job 6, entry index 6%3 = 0.
+	addRetainedEnemy(&s, &c.TargetContext)
+	gotActive, err := s.generatedCallback(&c, d)
+	if err != nil || gotActive.ID != "job6-idx0" {
+		t.Fatalf("active enemy generatedCallback: got (%+v, %v), want job6-idx0", gotActive, err)
+	}
+
+	// Marking "old" as retained restores sum = 5 -> job 5, entry index 2.
+	s.RetainedEnemyIDs = []string{"old"}
+	gotRetained, err := s.generatedCallback(&c, d)
+	if err != nil || gotRetained.ID != "job5-idx2" {
+		t.Fatalf("retained enemy generatedCallback: got (%+v, %v), want job5-idx2", gotRetained, err)
+	}
+	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t, draws: []float64{0}}); err != nil {
+		t.Fatalf("ApplyInvocations with retained enemy: %v", err)
+	}
+	if !reflect.DeepEqual(executed, []string{"job5-idx2"}) {
+		t.Fatalf("executed callbacks = %v, want [job5-idx2]", executed)
+	}
+}
+
+func TestEnemySummonCapSkipsRetainedEnemies(t *testing.T) {
+	s, c := rosterFixture()
+	for len(s.Actors) < 9 {
+		id := string(rune('a' + len(s.Actors)))
+		s.Actors = append(s.Actors, LifetimeActor{Participant: Participant{ID: id, TeamID: "party", HP: 1}})
+		c.PartyIDs = append(c.PartyIDs, id)
+	}
+	addRetainedEnemy(&s, &c.TargetContext)
+	s.RetainedEnemyIDs = []string{"old"}
+	if len(s.Actors) != 10 || len(s.appendMemberIDs(nil)) != 9 {
+		t.Fatalf("setup mismatch: len(Actors)=%d, active=%d", len(s.Actors), len(s.appendMemberIDs(nil)))
+	}
+
+	// With 9 active members and 1 retained enemy, admission must not hit the 10-member cap early.
+	c.EnemyPool = nil
+	if err := s.ValidateRoster(&c, "tool-78", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("ValidateRoster with 9 active + 1 retained and empty pool: got %v, want ErrUnsupportedEffect", err)
+	}
+
+	// With a valid EnemyPool, summoning adds the 10th active member instead of emitting NarrateNothing.
+	c.EnemyPool = []LifetimeActor{enemySummonPayload()}
+	if err := s.ValidateRoster(&c, "tool-78", "", &targetRNG{t: t}); err != nil {
+		t.Fatalf("ValidateRoster with 9 active + 1 retained: %v", err)
+	}
+	r, err := s.ApplyRoster(&c, "tool-78", "", &targetRNG{t: t, draws: []float64{0, 0}})
+	if err != nil || !r.Applied || len(s.appendMemberIDs(nil)) != 10 || len(s.Actors) != 11 {
+		t.Fatalf("ApplyRoster with 9 active + 1 retained: r=%+v err=%v active=%d total=%d", r, err, len(s.appendMemberIDs(nil)), len(s.Actors))
+	}
+	for _, n := range s.TakeNarration() {
+		if n.Kind == NarrateNothing {
+			t.Fatalf("unexpected NarrateNothing when summoning 10th active member: %+v", n)
+		}
+	}
+
+	// At 10 active members (plus 1 retained), summoning hits the cap and emits NarrateNothing.
+	c.EnemyPool = nil
+	if err := s.ValidateRoster(&c, "tool-78", "", &targetRNG{t: t}); err != nil {
+		t.Fatalf("ValidateRoster at 10 active members: got %v, want nil", err)
+	}
+	r, err = s.ApplyRoster(&c, "tool-78", "", &targetRNG{t: t})
+	if err != nil || r.Applied || len(s.appendMemberIDs(nil)) != 10 {
+		t.Fatalf("ApplyRoster at 10 active members: r=%+v err=%v active=%d", r, err, len(s.appendMemberIDs(nil)))
+	}
+	if narr := s.TakeNarration(); len(narr) != 1 || narr[0].Kind != NarrateNothing {
+		t.Fatalf("expected NarrateNothing at 10 active members, got %+v", narr)
+	}
+}
