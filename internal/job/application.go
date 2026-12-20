@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
@@ -14,6 +13,7 @@ import (
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/skill"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/notification"
 )
 
 type Repository interface {
@@ -41,17 +41,6 @@ type EquipmentRepository interface {
 
 type SkillProvider interface {
 	SkillsForJob(jobID string) []skill.Definition
-}
-
-// NewsPublisher defines announcement publication contract.
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
 }
 
 // GuildPointAwarder defines optional guild point award operations (job_change.cgi:195).
@@ -86,7 +75,7 @@ type Service struct {
 	inventories    InventoryRepository
 	economy        *economy.Service
 	skills         SkillProvider
-	news           NewsPublisher
+	news           notification.Publisher
 	futureMemories FutureMemoryRepository
 	guildPoints    GuildPointAwarder
 	costume        CostumeResetter
@@ -129,7 +118,7 @@ func WithEconomy(value *economy.Service) Option {
 	}
 }
 
-func WithNewsPublisher(news NewsPublisher) Option {
+func WithNewsPublisher(news notification.Publisher) Option {
 	return func(s *Service) {
 		s.news = news
 	}
@@ -202,8 +191,8 @@ func (s *Service) GetDefinition(id string) (corejob.Definition, error) {
 	return s.catalog.FindByID(id)
 }
 
-// checkAndNotifyCompletion records the first all-jobs completion. Only the
-// trajectory entry is required; news and Hall of Fame stay best-effort.
+// checkAndNotifyCompletion records the first all-jobs completion in the
+// trajectory, the news and the Hall of Fame.
 func (s *Service) checkAndNotifyCompletion(ctx context.Context, charName string, state *corejob.CharacterJob) error {
 	if state == nil {
 		return nil
@@ -212,23 +201,11 @@ func (s *Service) checkAndNotifyCompletion(ctx context.Context, charName string,
 		if err := s.memories.Record(ctx, state.CharacterID, corecharacter.MemoryCompletion, "All Job Complete!!"); err != nil {
 			return err
 		}
-		if s.news != nil {
-			displayName := charName
-			if displayName == "" {
-				displayName = state.CharacterID
-			}
-			//lint:ignore error-swallow best-effort informational news does not invalidate job mastery
-			_ = s.news.PublishNews(
-				ctx,
-				"job",
-				"全ジョブコンプリート",
-				fmt.Sprintf("%sが全ての職業をマスターしました！", displayName),
-				"@システム",
-				time.Now().UTC(),
-			)
+		if err := s.news.PublishNews(ctx, "job", fmt.Sprintf("%sが全ての職業をマスターしました！", charName)); err != nil {
+			return err
 		}
 		if s.legend != nil {
-			_ = s.legend.RecordLegend(ctx, "comp_job", state.CharacterID)
+			return s.legend.RecordLegend(ctx, "comp_job", state.CharacterID)
 		}
 	}
 	return nil

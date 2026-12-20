@@ -3,6 +3,7 @@ package notification
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,7 +62,7 @@ func TestNewsService(t *testing.T) {
 	}
 
 	t.Run("publish and get news", func(t *testing.T) {
-		article, err := service.PublishNews(ctx, CategoryAnnouncement, "Maintenance Notice", "Server will undergo scheduled maintenance.", "Admin", time.Time{})
+		article, err := service.PublishNews(ctx, CategoryAnnouncement, "Maintenance Notice", "Server will undergo scheduled maintenance.")
 		if err != nil {
 			t.Fatalf("unexpected error publishing news: %v", err)
 		}
@@ -71,9 +72,6 @@ func TestNewsService(t *testing.T) {
 		if article.Title != "Maintenance Notice" {
 			t.Errorf("expected title 'Maintenance Notice', got %s", article.Title)
 		}
-		if article.Author != "Admin" {
-			t.Errorf("expected author 'Admin', got %s", article.Author)
-		}
 
 		fetched, err := service.GetNews(ctx, article.ID)
 		if err != nil {
@@ -82,6 +80,19 @@ func TestNewsService(t *testing.T) {
 		if fetched.ID != article.ID {
 			t.Errorf("expected ID %s, got %s", article.ID, fetched.ID)
 		}
+	})
+
+	t.Run("a line quoting the longest exile reason fits", func(t *testing.T) {
+		line := strings.Repeat("あ", 500) + "の追放を申請しました"
+		if err := service.PublishLine(ctx, "exile", line); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range newsRepo.articles {
+			if a.Category == "exile" && a.Title == line && a.Content == line {
+				return
+			}
+		}
+		t.Fatalf("line not stored: %+v", newsRepo.articles)
 	})
 
 	t.Run("get non-existent news", func(t *testing.T) {
@@ -102,7 +113,7 @@ func TestNewsService(t *testing.T) {
 	})
 
 	t.Run("publish news preserves normalized multiline content and strips single-line fields", func(t *testing.T) {
-		article, err := service.PublishNews(ctx, " update\n ", "Patch\r\n1.2", "First line\r\nSecond line\rThird line", " Admin\n ", time.Time{})
+		article, err := service.PublishNews(ctx, " update\n ", "Patch\r\n1.2", "First line\r\nSecond line\rThird line")
 		if err != nil {
 			t.Fatalf("unexpected error publishing news: %v", err)
 		}
@@ -114,9 +125,6 @@ func TestNewsService(t *testing.T) {
 		}
 		if article.Content != "First line\nSecond line\nThird line" {
 			t.Errorf("content = %q, want normalized multiline", article.Content)
-		}
-		if article.Author != "Admin" {
-			t.Errorf("author = %q, want %q", article.Author, "Admin")
 		}
 	})
 }

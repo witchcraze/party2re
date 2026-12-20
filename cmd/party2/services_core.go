@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/character"
@@ -142,10 +141,7 @@ func (c *coreServices) initPlayerAndChar(
 		character.WithTransactionProvider(c.txProvider),
 		character.WithReferralDelivery(referralDelivery),
 		character.WithMemoryRepository(c.memories),
-		character.WithNewsPublisher(character.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := notificationService.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		})),
+		character.WithNewsPublisher(notificationService.PublishLine),
 		character.WithGuildChecker(guildMembership(guildRepo.GetGuildByCharacter)),
 		character.WithFleaMarketChecker(character.FleaMarketCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
 			count, err := fleamarketRepo.CountActiveListingsBySeller(ctx, characterID)

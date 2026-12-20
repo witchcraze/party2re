@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -37,10 +36,7 @@ func TestCharacterJoiningNews_Integration(t *testing.T) {
 			}
 			service, err := character.NewService(chars,
 				character.WithTransactionProvider(database.NewTransactionProvider(db)),
-				character.WithNewsPublisher(character.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, at time.Time) error {
-					_, err := news.PublishNews(ctx, cat, title, content, author, at)
-					return err
-				})),
+				character.WithNewsPublisher(news.PublishLine),
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -123,7 +119,7 @@ func TestCharacterJoiningNews_Integration(t *testing.T) {
 					t.Fatalf("news=%+v err=%v", articles, err)
 				}
 				article := articles.Items[0]
-				if article.Category != "character" || article.Author != "System" || !strings.Contains(article.Content, created.ID) || !strings.Contains(article.Title, "Hero") {
+				if article.Category != "character" || strings.Contains(article.Content, created.ID) || !strings.Contains(article.Title, "Hero") {
 					t.Fatalf("joining news=%+v", article)
 				}
 			}

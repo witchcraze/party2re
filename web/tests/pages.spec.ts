@@ -57,7 +57,7 @@ const record = {
 const pages: { menu: string; tab?: string; answers: Record<string, Answer>; shows: string[]; empty: Record<string, Answer>; none: string }[] = [
   {
     menu: "News",
-    answers: { "/news": { items: [{ id: "1", category: "c", title: markup, content: "first\nsecond", author: "System", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } },
+    answers: { "/news": { items: [{ id: "1", category: "c", title: markup, content: "first\nsecond", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } },
     shows: [markup, "first\nsecond"],
     empty: { "/news": { items: [], total: 0, limit: 20, offset: 0 } },
     none: "None yet.",
@@ -184,7 +184,7 @@ test("pages through a paged route and back", async ({ page }) => {
   const asked = await serve(page, {
     "/news": (url: URL) => {
       const offset = Number(url.searchParams.get("offset"));
-      return { items: [{ id: `${offset}`, category: "c", title: `Story ${offset}`, content: `Story ${offset}`, author: "", published_at: at, created_at: at }], total: 41, limit: 20, offset };
+      return { items: [{ id: `${offset}`, category: "c", title: `Story ${offset}`, content: `Story ${offset}`, published_at: at, created_at: at }], total: 41, limit: 20, offset };
     },
   });
   await page.goto("/#news");
@@ -307,7 +307,7 @@ test("a slow answer for a left page changes nothing", async ({ page }) => {
   await serve(page, { "/guilds": { generated_at: null, guilds: [] } });
   await page.route("**/news?*", async (route) => {
     await held;
-    await route.fulfill({ status: 200, json: { items: [{ id: "1", category: "", title: "late", content: "late", author: "", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } });
+    await route.fulfill({ status: 200, json: { items: [{ id: "1", category: "", title: "late", content: "late", published_at: at, created_at: at }], total: 1, limit: 20, offset: 0 } });
   });
   await page.goto("/#news");
   await openPage(page, "Guild power");

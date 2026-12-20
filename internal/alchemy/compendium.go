@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -236,13 +234,11 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 		return RecipeListResult{}, ErrInvalidCharacterID
 	}
 	var res RecipeListResult
-	var name string
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
 		}
-		name = char.Name
 		// The lock serializes concurrent views so the award happens once.
 		state, err := s.repo.GetSynthesisStateForUpdate(txCtx, characterID)
 		if err != nil {
@@ -264,6 +260,9 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 			if err := s.memories.Record(txCtx, characterID, corecharacter.MemoryCompletion, "Alchemy Complete!!"); err != nil {
 				return fmt.Errorf("record memory: %w", err)
 			}
+			if err := s.news.PublishNews(txCtx, "alchemy", char.Name+"が錬金レシピをコンプリートする！"); err != nil {
+				return fmt.Errorf("publish news: %w", err)
+			}
 			res.CompAlcAwarded = true
 		}
 		res.Compendium, err = s.GetCompendium(txCtx, characterID)
@@ -271,13 +270,6 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 	})
 	if err != nil {
 		return RecipeListResult{}, err
-	}
-	if res.CompAlcAwarded && s.news != nil {
-		msg := name + "が錬金レシピをコンプリートする！"
-		//lint:ignore error-swallow best-effort informational news does not invalidate the committed award
-		if err := s.news.PublishNews(ctx, "alchemy", msg, msg, "System", s.now()); err != nil {
-			slog.WarnContext(ctx, "alchemy completion news failed", "error_type", reflect.TypeOf(err).String())
-		}
 	}
 	return res, nil
 }

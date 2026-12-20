@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -52,27 +53,17 @@ type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
-const newsAuthor = "@追放騎士"
+const newsCategory = "exile"
 
 type Service struct {
 	repo       Repository
 	characters CharacterReader
 	timer      SleepTimer
 	tx         TransactionProvider
-	news       NewsPublisher
+	news       notification.Publisher
 }
 
-func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, tx TransactionProvider, news NewsPublisher) *Service {
+func NewService(repo Repository, characters CharacterReader, sleep SleepTimer, tx TransactionProvider, news notification.Publisher) *Service {
 	return &Service{repo: repo, characters: characters, timer: sleep, tx: tx, news: news}
 }
 
@@ -165,7 +156,7 @@ func (s *Service) Petition(ctx context.Context, actorID, targetName, reason stri
 		if err := s.repo.TouchBoard(ctx, now); err != nil {
 			return err
 		}
-		return s.publish(ctx, fmt.Sprintf("%sが%sを追放申請しました", applicant.Name, target.Name), "理由: "+reason, now)
+		return s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sの追放を申請しました（理由: %s）", applicant.Name, target.Name, reason))
 	})
 	if err != nil {
 		return Petition{}, err
@@ -308,7 +299,7 @@ func (s *Service) apply(ctx context.Context, actor corecharacter.Character, r Vo
 		if err := s.repo.DeletePetition(ctx, p.ID); err != nil {
 			return err
 		}
-		if err := s.publish(ctx, fmt.Sprintf("%sが%sの追放申請を取り消しました", actor.Name, p.TargetName), "追放申請は取り消されました。", now); err != nil {
+		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sの追放申請を取り消しました", actor.Name, p.TargetName)); err != nil {
 			return err
 		}
 	}
@@ -332,35 +323,25 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	if err := s.repo.DeletePetition(ctx, p.ID); err != nil {
 		return err
 	}
-	tally := fmt.Sprintf("賛成 %d 票 / 反対 %d 票", r.Approvals, r.Oppositions)
-	sleeper, sleep := p.TargetID, GuiltySleep
-	title := fmt.Sprintf("【議決】%sは有罪として追放されました", p.TargetName)
-	content := tally + "。"
-	if r.Verdict == VerdictAcquitted {
-		title = fmt.Sprintf("【議決】%sは無罪となりました", p.TargetName)
-		sleeper, sleep = p.ApplicantID, AcquittalSleep
-		if _, err := s.characters.FindByID(ctx, sleeper); errors.Is(err, corecharacter.ErrNotFound) {
-			sleeper = ""
-		} else if err != nil {
+	tally := fmt.Sprintf("賛成 %d 票、反対 %d 票", r.Approvals, r.Oppositions)
+	if r.Verdict != VerdictAcquitted {
+		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【議決】%sは有罪となり、追放されました（%s）", p.TargetName, tally)); err != nil {
 			return err
-		} else {
-			content += fmt.Sprintf("申請者の%sは%d日間の眠りの刑となりました。", p.ApplicantName, AcquittalDays)
 		}
+		return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.TargetID, SleepUntil: now.Add(GuiltySleep)})
 	}
-	if err := s.publish(ctx, title, content, now); err != nil {
+	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【議決】%sは無罪となりました（%s）", p.TargetName, tally)); err != nil {
 		return err
 	}
-	if sleeper == "" {
+	if _, err := s.characters.FindByID(ctx, p.ApplicantID); errors.Is(err, corecharacter.ErrNotFound) {
 		return nil
+	} else if err != nil {
+		return err
 	}
-	return s.repo.SaveSentence(ctx, Sentence{CharacterID: sleeper, SleepUntil: now.Add(sleep)})
-}
-
-func (s *Service) publish(ctx context.Context, title, content string, now time.Time) error {
-	if s.news == nil {
-		return nil
+	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("申請した%sは%d日間の眠りの刑を受けます", p.ApplicantName, AcquittalDays)); err != nil {
+		return err
 	}
-	return s.news.PublishNews(ctx, "exile", title, content, newsAuthor, now)
+	return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.ApplicantID, SleepUntil: now.Add(AcquittalSleep)})
 }
 
 func (s *Service) actor(ctx context.Context, actorID string) (corecharacter.Character, error) {

@@ -73,7 +73,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 	t.Run("partial Adventure leave stages inside tx and publishes after without disposing", func(t *testing.T) {
 		var events []string
 		tx := &mockTransactionProvider{}
-		svc, partyRepo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+		svc, partyRepo, charRepo := setupTestService(t, WithTransactionProvider(tx))
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		seedPartyCharacter(charRepo, "member", "Member")
 		copier := &stubLobbyReplayCopier{events: &events}
@@ -115,7 +115,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 	t.Run("last-member Adventure leave stages before commit and disposes after commit then publishes", func(t *testing.T) {
 		var events []string
 		tx := &mockTransactionProvider{}
-		svc, partyRepo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+		svc, partyRepo, charRepo := setupTestService(t, WithTransactionProvider(tx))
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		copier := &stubLobbyReplayCopier{events: &events}
 		disposed := 0
@@ -154,7 +154,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 	})
 
 	t.Run("empty staged scenes succeed without staging while still resuming publish", func(t *testing.T) {
-		svc, _, charRepo, _ := setupTestService(t)
+		svc, _, charRepo := setupTestService(t)
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		copier := &stubLobbyReplayCopier{emptyScenes: true}
 		svc.SetLobbyReplayCopier(copier)
@@ -175,7 +175,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 
 	t.Run("stage failure rolls back leave without disposing or publishing", func(t *testing.T) {
 		tx := &mockTransactionProvider{}
-		svc, partyRepo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+		svc, partyRepo, charRepo := setupTestService(t, WithTransactionProvider(tx))
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		copier := &stubLobbyReplayCopier{stageErr: errors.New("stage failed")}
 		disposed := 0
@@ -203,7 +203,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 	})
 
 	t.Run("publish failure logs warning and preserves committed leave", func(t *testing.T) {
-		svc, partyRepo, charRepo, _ := setupTestService(t)
+		svc, partyRepo, charRepo := setupTestService(t)
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		copier := &stubLobbyReplayCopier{publishErr: errors.New("publish failed")}
 		svc.SetLobbyReplayCopier(copier)
@@ -227,7 +227,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 
 	t.Run("non-Adventure lobbies and non-members skip replay copy and publish", func(t *testing.T) {
 		for _, kind := range []string{KindDungeon, KindChallenge} {
-			svc, partyRepo, charRepo, _ := setupTestService(t)
+			svc, partyRepo, charRepo := setupTestService(t)
 			seedPartyCharacter(charRepo, "leader", "Leader")
 			copier := &stubLobbyReplayCopier{}
 			svc.SetLobbyReplayCopier(copier)
@@ -254,7 +254,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 		}
 
 		// Non-member rejection skips prepare and publish.
-		svc, _, charRepo, _ := setupTestService(t)
+		svc, _, charRepo := setupTestService(t)
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		seedPartyCharacter(charRepo, "outsider", "Outsider")
 		copier := &stubLobbyReplayCopier{}
@@ -329,7 +329,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 	})
 
 	t.Run("ErrNotFound during pre-read defers to withWaitingLobbyTx", func(t *testing.T) {
-		svc, _, charRepo, _ := setupTestService(t)
+		svc, _, charRepo := setupTestService(t)
 		seedPartyCharacter(charRepo, "leader", "Leader")
 		copier := &stubLobbyReplayCopier{}
 		svc.SetLobbyReplayCopier(copier)

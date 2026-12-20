@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/pagination"
@@ -12,7 +11,7 @@ import (
 
 // NotificationService defines the news operations exposed over HTTP.
 type NotificationService interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error)
+	PublishNews(ctx context.Context, category, title, content string) (notification.NewsArticle, error)
 	GetNews(ctx context.Context, id string) (notification.NewsArticle, error)
 	ListNews(ctx context.Context, limit, offset int) (notification.NewsListResult, error)
 }
@@ -28,7 +27,6 @@ type createNewsRequest struct {
 	Category string `json:"category"`
 	Title    string `json:"title"`
 	Content  string `json:"content"`
-	Author   string `json:"author"`
 }
 
 func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
@@ -83,11 +81,11 @@ func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	article, err := h.notifications.PublishNews(r.Context(), req.Category, req.Title, req.Content, req.Author, time.Time{})
+	article, err := h.notifications.PublishNews(r.Context(), req.Category, req.Title, req.Content)
 	if err != nil {
 		if errors.Is(err, notification.ErrEmptyTitle) || errors.Is(err, notification.ErrTitleTooLong) ||
 			errors.Is(err, notification.ErrEmptyContent) || errors.Is(err, notification.ErrContentTooLong) ||
-			errors.Is(err, notification.ErrCategoryTooLong) || errors.Is(err, notification.ErrAuthorTooLong) ||
+			errors.Is(err, notification.ErrCategoryTooLong) ||
 			isTextValidationError(err) {
 			writeError(w, http.StatusUnprocessableEntity, err)
 			return

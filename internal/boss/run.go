@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -35,16 +36,6 @@ func (r *Run) Host() *runhost.State { return &r.State }
 // RoomObservation identifies the named sealing room in the run snapshot.
 type RoomObservation struct{ Name string }
 
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 // UnsealClockReader reads the persisted demon king unseal timestamp.
 type UnsealClockReader interface {
 	GetUnsealedAt(ctx context.Context) (*time.Time, error)
@@ -57,7 +48,7 @@ type RunConfig struct {
 	runhost.Common
 	Store       runhost.Store[Run]
 	UnsealClock UnsealClockReader
-	News        NewsPublisher
+	News        notification.Publisher
 	// Stages overrides the shipped catalog.
 	Stages []BossStage
 }

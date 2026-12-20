@@ -43,15 +43,12 @@ func (s *RunService) OpenSealingRooms(ctx context.Context, partyName string, uns
 			errs = append(errs, fmt.Errorf("open %s room: %w", stage.ID, err))
 		}
 	}
-	if s.cfg.News != nil {
-		names := make([]string, len(unsealers))
-		for i, a := range unsealers {
-			names[i] = a.Name
-		}
-		msg := fmt.Sprintf("%s(%s) によって封印されし者達の封印が解かれました！", partyName, strings.Join(names, "、"))
-		if err := s.cfg.News.PublishNews(ctx, "boss", msg, msg, "System", s.cfg.Clock.Now()); err != nil {
-			errs = append(errs, fmt.Errorf("publish unseal news: %w", err))
-		}
+	names := make([]string, len(unsealers))
+	for i, a := range unsealers {
+		names[i] = a.Name
+	}
+	if err := s.cfg.News.PublishNews(ctx, "boss", fmt.Sprintf("%s(%s) によって封印されし者達の封印が解かれました！", partyName, strings.Join(names, "、"))); err != nil {
+		errs = append(errs, fmt.Errorf("publish unseal news: %w", err))
 	}
 	return errors.Join(errs...)
 }

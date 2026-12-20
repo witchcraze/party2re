@@ -38,7 +38,7 @@ func (f *fakeChallengeStages) ChallengeRecord(context.Context, string) (int, err
 
 func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
 	stages := &fakeChallengeStages{}
-	svc, repo, chars, _ := setupTestService(t, WithChallengeStages(stages))
+	svc, repo, chars := setupTestService(t, WithChallengeStages(stages))
 	for _, id := range []string{"lead", "ally", "weak", "third"} {
 		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 200}}
 	}
@@ -105,7 +105,7 @@ func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
 }
 
 func TestChallengeLobbyNeedsTheStageCatalog(t *testing.T) {
-	svc, _, chars, _ := setupTestService(t)
+	svc, _, chars := setupTestService(t)
 	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
 	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
 		t.Fatalf("without catalog: %v", err)
@@ -117,7 +117,7 @@ func TestChallengeLobbyNeedsTheStageCatalog(t *testing.T) {
 
 func TestChallengeLobbyRecordReadFailureLeavesNoLobby(t *testing.T) {
 	readErr := errors.New("record unavailable")
-	svc, repo, chars, _ := setupTestService(t, WithChallengeStages(&fakeChallengeStages{recordErr: readErr}))
+	svc, repo, chars := setupTestService(t, WithChallengeStages(&fakeChallengeStages{recordErr: readErr}))
 	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 200}}
 	ctx := context.Background()
 	_, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3})

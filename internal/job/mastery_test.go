@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
@@ -314,6 +313,7 @@ func TestGetJobMastery(t *testing.T) {
 
 type mockLegendInductor struct {
 	calls []legendCall
+	err   error
 }
 
 type legendCall struct {
@@ -323,14 +323,14 @@ type legendCall struct {
 
 func (m *mockLegendInductor) RecordLegend(_ context.Context, category, characterID string) error {
 	m.calls = append(m.calls, legendCall{Category: category, CharacterID: characterID})
-	return nil
+	return m.err
 }
 
 type mockNewsPublisher struct {
 	newsCount int
 }
 
-func (m *mockNewsPublisher) PublishNews(_ context.Context, _, _, _, _ string, _ time.Time) error {
+func (m *mockNewsPublisher) PublishNews(context.Context, string, string) error {
 	m.newsCount++
 	return nil
 }
@@ -348,7 +348,7 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
 		job.WithLegendInductor(legend),
-		job.WithNewsPublisher(news),
+		job.WithNewsPublisher(news.PublishNews),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -373,6 +373,15 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		CurrentJobID: "job-72",
 		MasteredJobs: mastered71,
 	}
+
+	legend.err = errors.New("induction unavailable")
+	if _, _, err := svc.ChangeJob(ctx, "char-legend", "job-01"); !errors.Is(err, legend.err) {
+		t.Fatalf("induction failure must fail the change, got %v", err)
+	}
+	if jobRepo.data["char-legend"].AllJobsMastered {
+		t.Fatal("failed induction left the completion recorded")
+	}
+	legend.err, legend.calls, news.newsCount = nil, nil, 0
 
 	// Departing 72nd job masters it and triggers all-jobs completion.
 	_, state, err := svc.ChangeJob(ctx, "char-legend", "job-01")

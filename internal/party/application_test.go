@@ -290,20 +290,10 @@ func (p *mockStageProvider) CanAccessStage(c corecharacter.Character, stageID st
 	return nil
 }
 
-type mockNewsPublisher struct {
-	published []string
-}
-
-func (m *mockNewsPublisher) PublishNews(_ context.Context, category, title, content, author string, publishedAt time.Time) error {
-	m.published = append(m.published, title)
-	return nil
-}
-
-func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyRepository, *mockCharacterRepository, *mockNewsPublisher) {
+func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyRepository, *mockCharacterRepository) {
 	t.Helper()
 	partyRepo := newMockPartyRepository()
 	charRepo := newMockCharacterRepository()
-	news := &mockNewsPublisher{}
 	stages := &mockStageProvider{
 		stages: map[string]LobbyStage{
 			"forest": {
@@ -312,16 +302,16 @@ func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyReposit
 			},
 		},
 	}
-	serviceOpts := append([]Option{WithNewsPublisher(news), WithRNG(func(n int) int { return 0 })}, opts...)
+	serviceOpts := append([]Option{WithRNG(func(n int) int { return 0 })}, opts...)
 	svc, err := NewService(partyRepo, charRepo, stages, adventure.CalculateExitFatigue, serviceOpts...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return svc, partyRepo, charRepo, news
+	return svc, partyRepo, charRepo
 }
 
 func TestPartyService_CreateAndGet(t *testing.T) {
-	svc, _, charRepo, news := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	// Setup leader character
 	leader := corecharacter.Character{
@@ -350,9 +340,6 @@ func TestPartyService_CreateAndGet(t *testing.T) {
 	}
 	if len(detail.Members) != 1 || !detail.Members[0].IsLeader {
 		t.Fatalf("expected leader member, got: %+v", detail.Members)
-	}
-	if len(news.published) != 1 {
-		t.Fatalf("expected news broadcast, got %d", len(news.published))
 	}
 
 	// 2. Fetch created party
@@ -383,7 +370,7 @@ func TestPartyService_CreateAndGet(t *testing.T) {
 }
 
 func TestPartyService_JoinAndLeave(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	// Setup Leader & Members
 	leader := corecharacter.Character{
@@ -470,7 +457,7 @@ func TestPartyService_JoinAndLeave(t *testing.T) {
 }
 
 func TestPartyService_KickAndLeave(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	leader := corecharacter.Character{ID: "leader", Name: "Leader", Level: 10, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 	m1 := corecharacter.Character{ID: "m1", Name: "M1", Level: 10, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
@@ -533,7 +520,7 @@ func TestPartyService_KickAndLeave(t *testing.T) {
 }
 
 func TestListParties(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	leader := corecharacter.Character{
 		ID:    "char-leader",
@@ -569,7 +556,7 @@ func TestListParties(t *testing.T) {
 }
 
 func TestPartyService_NeedJoinCondition(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	leaderUnder := corecharacter.Character{
 		ID:       "leader-under",
@@ -645,7 +632,7 @@ func TestPartyService_NeedJoinCondition(t *testing.T) {
 }
 
 func TestPartyService_ExhaustedCharacter(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	exhaustedChar := corecharacter.Character{
 		ID:    "tired-char",
@@ -694,7 +681,7 @@ func TestPartyService_ExhaustedCharacter(t *testing.T) {
 }
 
 func TestPartyService_SpeedSettings(t *testing.T) {
-	svc, _, charRepo, _ := setupTestService(t)
+	svc, _, charRepo := setupTestService(t)
 
 	c := corecharacter.Character{
 		ID:    "speed-tester",
@@ -868,7 +855,7 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 			},
 		}
 		tx := &mockTransactionProvider{}
-		svc, repo, charRepo, _ := setupTestService(t, WithLifetimeActorBuilder(builder), WithTransactionProvider(tx))
+		svc, repo, charRepo := setupTestService(t, WithLifetimeActorBuilder(builder), WithTransactionProvider(tx))
 
 		charRepo.chars["leader"] = corecharacter.Character{
 			ID: "leader", Name: "Hero1", Level: 5, Tired: 10,
@@ -927,7 +914,7 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 				},
 			},
 		}
-		svc, repo, charRepo, _ := setupTestService(t, WithLifetimeActorBuilder(builder))
+		svc, repo, charRepo := setupTestService(t, WithLifetimeActorBuilder(builder))
 		charRepo.chars["leader"] = corecharacter.Character{
 			ID: "leader", Name: "Hero1", Level: 5, Tired: 10,
 			Stats: corecharacter.Stats{HP: 60, MaxHP: 100, MP: 12, MaxMP: 30},
@@ -956,7 +943,7 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 
 	t.Run("character write failure preserves lobby membership", func(t *testing.T) {
 		tx := &mockTransactionProvider{}
-		svc, repo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+		svc, repo, charRepo := setupTestService(t, WithTransactionProvider(tx))
 		charRepo.chars["leader"] = corecharacter.Character{
 			ID: "leader", Name: "Hero1", Level: 5, Tired: 7,
 			Stats: corecharacter.Stats{HP: 50, MaxHP: 50, MP: 10, MaxMP: 10},
@@ -1004,7 +991,7 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				tx := &mockTransactionProvider{}
 				settler := &mockTavernExitSettler{resetErr: tc.resetErr, settleErr: tc.settleErr, outcome: tc.outcome}
-				svc, repo, charRepo, _ := setupTestService(t, WithTransactionProvider(tx))
+				svc, repo, charRepo := setupTestService(t, WithTransactionProvider(tx))
 				svc.SetTavernExitSettler(settler)
 				charRepo.chars["leader"] = corecharacter.Character{
 					ID: "leader", Name: "Hero1", Level: 5, Tired: 7,
@@ -1061,7 +1048,7 @@ func (m *mockTavernExitSettler) SettleDelivery(_ context.Context, characterID st
 
 func TestPartyPasswordVerifierContract(t *testing.T) {
 	ctx := context.Background()
-	svc, repo, charRepo, _ := setupTestService(t)
+	svc, repo, charRepo := setupTestService(t)
 	charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Hero1", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 	charRepo.chars["joiner"] = corecharacter.Character{ID: "joiner", Name: "Hero2", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 
@@ -1132,7 +1119,7 @@ func TestPartyPasswordVerifierContract(t *testing.T) {
 func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
 	ctx := context.Background()
 	t.Run("adventure header, MP vitality, and frozen lobby", func(t *testing.T) {
-		svc, repo, charRepo, _ := setupTestService(t, WithLifetimeActorBuilder(&stubLifetimePartyBuilder{
+		svc, repo, charRepo := setupTestService(t, WithLifetimeActorBuilder(&stubLifetimePartyBuilder{
 			actors: map[string]battle.LifetimeActor{
 				"lead": {Participant: battle.Participant{ID: "lead", Name: "Lead", HP: 40, MaxHP: 120, MP: 15, MaxMP: 30}},
 			},
@@ -1179,7 +1166,7 @@ func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
 	})
 
 	t.Run("challenge header", func(t *testing.T) {
-		svc, _, charRepo, _ := setupTestService(t, WithChallengeStages(&fakeChallengeStages{}))
+		svc, _, charRepo := setupTestService(t, WithChallengeStages(&fakeChallengeStages{}))
 		charRepo.chars["lead"] = corecharacter.Character{ID: "lead", Name: "Lead", Level: 5, Stats: corecharacter.Stats{HP: 100, MaxHP: 200}}
 		created, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3})
 		if err != nil {

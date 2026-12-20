@@ -17,21 +17,20 @@ import (
 )
 
 type mockNotificationService struct {
-	publishNewsFn func(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error)
+	publishNewsFn func(ctx context.Context, category, title, content string) (notification.NewsArticle, error)
 	getNewsFn     func(ctx context.Context, id string) (notification.NewsArticle, error)
 	listNewsFn    func(ctx context.Context, limit, offset int) (notification.NewsListResult, error)
 }
 
-func (m *mockNotificationService) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error) {
+func (m *mockNotificationService) PublishNews(ctx context.Context, category, title, content string) (notification.NewsArticle, error) {
 	if m.publishNewsFn != nil {
-		return m.publishNewsFn(ctx, category, title, content, author, publishedAt)
+		return m.publishNewsFn(ctx, category, title, content)
 	}
 	return notification.NewsArticle{
 		ID:          "news-1",
 		Category:    category,
 		Title:       title,
 		Content:     content,
-		Author:      author,
 		PublishedAt: time.Now().UTC(),
 		CreatedAt:   time.Now().UTC(),
 	}, nil
@@ -47,7 +46,6 @@ func (m *mockNotificationService) GetNews(ctx context.Context, id string) (notif
 			Category:    "announcement",
 			Title:       "Server Update",
 			Content:     "Update notes",
-			Author:      "Admin",
 			PublishedAt: time.Now().UTC(),
 			CreatedAt:   time.Now().UTC(),
 		}, nil
@@ -65,7 +63,6 @@ func (m *mockNotificationService) ListNews(ctx context.Context, limit, offset in
 			Category:    "announcement",
 			Title:       "Server Update",
 			Content:     "Update notes",
-			Author:      "Admin",
 			PublishedAt: time.Now().UTC(),
 			CreatedAt:   time.Now().UTC(),
 		},
@@ -135,7 +132,6 @@ func TestNotificationEndpoints(t *testing.T) {
 			"category": "update",
 			"title":    "New Feature",
 			"content":  "News and Notifications implemented",
-			"author":   "Admin",
 		})
 		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -152,7 +148,6 @@ func TestNotificationEndpoints(t *testing.T) {
 			"category": "update",
 			"title":    "New Feature",
 			"content":  "News and Notifications implemented",
-			"author":   "Admin",
 		})
 		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -170,7 +165,6 @@ func TestNotificationEndpoints(t *testing.T) {
 			"category": "update",
 			"title":    "New Feature",
 			"content":  "News and Notifications implemented",
-			"author":   "Admin",
 		})
 		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -188,7 +182,6 @@ func TestNotificationEndpoints(t *testing.T) {
 			"category": "update",
 			"title":    "New Feature",
 			"content":  "News and Notifications implemented",
-			"author":   "Admin",
 		})
 		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
@@ -207,7 +200,6 @@ func TestNotificationEndpoints(t *testing.T) {
 			err  error
 		}{
 			{name: "category too long", err: notification.ErrCategoryTooLong},
-			{name: "author too long", err: notification.ErrAuthorTooLong},
 			{name: "control character", err: validation.ErrControlCharacter},
 			{name: "zero-width character", err: validation.ErrZeroWidth},
 			{name: "bidi override", err: validation.ErrBidiOverride},
@@ -216,7 +208,7 @@ func TestNotificationEndpoints(t *testing.T) {
 
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				notifSvc.publishNewsFn = func(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error) {
+				notifSvc.publishNewsFn = func(ctx context.Context, category, title, content string) (notification.NewsArticle, error) {
 					return notification.NewsArticle{}, tc.err
 				}
 				t.Cleanup(func() { notifSvc.publishNewsFn = nil })
@@ -225,7 +217,6 @@ func TestNotificationEndpoints(t *testing.T) {
 					"category": strings.Repeat("c", notification.MaxCategoryLen+1),
 					"title":    "New Feature",
 					"content":  "Body",
-					"author":   "Admin",
 				})
 				req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader(body))
 				req.Header.Set("Content-Type", "application/json")

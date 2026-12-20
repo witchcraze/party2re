@@ -77,9 +77,6 @@
             "schema": {
               "additionalProperties": false,
               "properties": {
-                "author": {
-                  "type": "string"
-                },
                 "category": {
                   "type": "string"
                 },

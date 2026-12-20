@@ -253,10 +253,10 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		},
 		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback, owned: f.owned}, UnsealClock: sealUnsealClock{at: &t0},
-		News: boss.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
+		News: func(context.Context, string, string) error {
 			f.news.Add(1)
 			return nil
-		}),
+		},
 		Stages: []boss.BossStage{f.stage},
 	}
 	f.restart(t)

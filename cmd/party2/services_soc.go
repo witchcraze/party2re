@@ -151,10 +151,7 @@ func newSocServices(
 		guildRepo,
 		guild.WithCharacterReader(core.charRepo),
 		guild.WithLetterSender(&homeLetterAdapter{home: homeService}),
-		guild.WithNewsPublisher(guild.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := notificationService.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		})),
+		guild.WithNewsPublisher(notificationService.PublishLine),
 		guild.WithTransactionProvider(database.NewTransactionProvider(db)),
 		guild.WithMemoryRecorder(core.memories.AppendMemory),
 	)
@@ -169,10 +166,7 @@ func newSocServices(
 		return nil, err
 	}
 	exileService := exile.NewService(exileRepo, core.charRepo, timerService, database.NewTransactionProvider(db),
-		exile.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := notificationService.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		}))
+		notificationService.PublishLine)
 
 	return &socServices{
 		delivery:     delivery,

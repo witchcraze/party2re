@@ -164,13 +164,13 @@ func newFixture(t *testing.T, voters int) *fixture {
 	for i := range voters {
 		add(fmt.Sprintf("v%02d", i), 50)
 	}
-	news := exile.NewsPublisherFunc(func(_ context.Context, category, title, _, author string, _ time.Time) error {
-		if category != "exile" || author != "@追放騎士" {
-			t.Fatalf("bad news %s %s", category, author)
+	news := func(_ context.Context, category, line string) error {
+		if category != "exile" {
+			t.Fatalf("bad news category %s", category)
 		}
-		f.news = append(f.news, title)
+		f.news = append(f.news, line)
 		return nil
-	})
+	}
 	f.sleeps.now = f.now
 	f.svc = exile.NewService(f.repo, f.chars, f.sleeps, memTx{f.repo, &f.commit}, news)
 	return f
@@ -265,6 +265,9 @@ func TestVoteGuiltyAfterTenApprovals(t *testing.T) {
 	if err != nil || r.Verdict != exile.VerdictGuilty || r.Approvals != 10 || len(f.repo.petitions) != 0 || f.sleeps.set["bad"] != time.Hour || len(f.sleeps.set) != 1 || len(f.repo.sentences) != 0 || !f.chars["bad"].PendingWake {
 		t.Fatalf("guilty verdict: %+v %v %v pending=%v", r, err, f.sleeps.set, f.chars["bad"].PendingWake)
 	}
+	if want := []string{"appがbadの追放を申請しました（理由: 暴言）", "【議決】badは有罪となり、追放されました（賛成 10 票、反対 0 票）"}; !slices.Equal(f.news, want) {
+		t.Fatalf("news = %q, want %q", f.news, want)
+	}
 }
 
 func TestVoteAcquittalSentencesApplicant(t *testing.T) {
@@ -284,6 +287,13 @@ func TestVoteAcquittalSentencesApplicant(t *testing.T) {
 		}
 		if r.Verdict != exile.VerdictAcquitted || r.Oppositions != 10 || r.Approvals != 1 || len(f.repo.petitions) != 0 {
 			t.Fatalf("acquittal: %+v", r)
+		}
+		wantNews := []string{"【議決】badは無罪となりました（賛成 1 票、反対 10 票）"}
+		if !deleted {
+			wantNews = append(wantNews, "申請したappは5日間の眠りの刑を受けます")
+		}
+		if !slices.Equal(f.news[1:], wantNews) {
+			t.Fatalf("news = %q, want %q", f.news[1:], wantNews)
 		}
 		if want := map[string]time.Duration{"app": 5 * 24 * time.Hour}; deleted {
 			if len(f.sleeps.set) != 0 {

@@ -206,10 +206,6 @@ func newCmbtServices(
 		adventureLobbyStages{adventureStages},
 		adventure.CalculateExitFatigue,
 		party.WithTransactionProvider(core.txProvider),
-		party.WithNewsPublisher(party.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		})),
 		party.WithLifetimeActorBuilder(battleAdapter),
 		party.WithOnceQuota(onceQuota),
 		party.WithIdleSweep(partyRepo, soc.timer),
@@ -402,10 +398,7 @@ func newCmbtServices(
 		Common:      withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
 		Store:       bossStore,
 		UnsealClock: bossRepo,
-		News: boss.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		}),
+		News:        soc.notification.PublishLine,
 	})
 	if err != nil {
 		return nil, err

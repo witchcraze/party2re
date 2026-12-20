@@ -16,6 +16,9 @@ func TestService_RecordsMemories(t *testing.T) {
 	ctx := context.Background()
 	var events []string
 	repo := &mockGuildRepo{
+		createGuildFn: func(_ context.Context, g guild.Guild, m guild.Member, _ int) (guild.Guild, guild.Member, corecharacter.Character, error) {
+			return g, m, corecharacter.Character{ID: m.CharacterID, Name: "創設者"}, nil
+		},
 		getGuildFn: func(_ context.Context, guildID string) (guild.Guild, []guild.Member, error) {
 			return guild.Guild{ID: guildID, Name: "Knights", LeaderCharacterID: "leader"}, []guild.Member{
 				{GuildID: guildID, CharacterID: "leader", Role: guild.RoleLeader},
@@ -42,7 +45,10 @@ func TestService_RecordsMemories(t *testing.T) {
 		func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 			events = append(events, id+"|"+string(kind)+"|"+content)
 			return nil
-		}))
+		}), guild.WithNewsPublisher(func(_ context.Context, category, line string) error {
+		events = append(events, category+"|"+line)
+		return nil
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +58,7 @@ func TestService_RecordsMemories(t *testing.T) {
 		want []string
 	}{
 		{"found", func() error { _, _, _, err := svc.Create(ctx, "founder", "Knights"); return err },
-			[]string{"founder|guild_found|新ギルドKnightsを設立！"}},
+			[]string{"founder|guild_found|新ギルドKnightsを設立！", "guild|創設者がギルド『Knights』を立ち上げました"}},
 		{"approved applicant joins", func() error { return assigned(svc.Assign(ctx, "g1", "leader", "applicant", "新人")) },
 			[]string{"applicant|guild_join|Knightsギルドに加入"}},
 		{"leave", func() error { return svc.Leave(ctx, "g1", "member") },
@@ -62,7 +68,7 @@ func TestService_RecordsMemories(t *testing.T) {
 		{"removal with a deleted character", func() error { return svc.RemoveFromGuilds(ctx, "member") },
 			[]string{"remove member"}},
 		{"disband", func() error { return svc.Disband(ctx, "g1", "leader") },
-			[]string{"leader|guild_disband|Knightsを解散させる", "disband"}},
+			[]string{"leader|guild_disband|Knightsを解散させる", "disband", "guild|ギルド『Knights』が解散しました"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			events = nil

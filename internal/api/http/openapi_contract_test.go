@@ -83,7 +83,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /legends/{category}", "/legends/comp_job", "", "", 200},
 		{"GET /maintenance", "", "", "", 200},
 		{"GET /news", "", "", "", 200},
-		{"POST /news", "", "admin", `{"category":"announcement","title":"Update","content":"Update notes","author":"Admin"}`, 201},
+		{"POST /news", "", "admin", `{"category":"announcement","title":"Update","content":"Update notes"}`, 201},
 		{"GET /news/{id}", "/news/news-1", "", "", 200},
 		{"GET /openapi.json", "", "", "", 200},
 		{"GET /player/token", "", "player", "", 200},

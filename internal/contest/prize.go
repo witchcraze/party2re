@@ -141,10 +141,8 @@ func (s *Service) awardPrizes(ctx context.Context, round int, entries []ContestE
 			fmt.Sprintf("★第%d回フォトコンテスト%d位入賞★", round, i+1)); err != nil {
 			return 0, err
 		}
-		if s.news != nil {
-			content := fmt.Sprintf("★第%d回フォトコンテスト%d位 %s★", round, i+1, e.CharacterName)
-			//lint:ignore error-swallow best-effort informational news does not invalidate contest prizes
-			_ = s.news.PublishNews(ctx, "contest", "フォトコンテスト結果発表", content, "ワコール", now)
+		if err := s.news.PublishNews(ctx, "contest", fmt.Sprintf("★第%d回フォトコンテスト%d位 %s★", round, i+1, e.CharacterName)); err != nil {
+			return 0, err
 		}
 	}
 	return votersRewarded, nil
