@@ -18,7 +18,8 @@ const (
 // StatusEffect represents a status ailment affliction during combat resolution.
 type StatusEffect string
 
-// Status ailments supported during combat resolution.
+// Active statuses, including seals in target.go, also serve as string symbols
+// in CallbackPayload and Narration, so their constants stay untyped.
 const (
 	StatusParalyze       = "paralyze"        // 麻痺: 行動不能
 	StatusSleep          = "sleep"           // 眠り: 行動不能

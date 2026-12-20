@@ -187,7 +187,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			faded = string(tmp)
 		}
 		if faded != "" {
-			s.Narrate(Narration{Kind: NarrateArrowLight, Actor: a.ID, Status: string(faded)})
+			s.Narrate(Narration{Kind: NarrateArrowLight, Actor: a.ID, Status: faded})
 		}
 		r, err := s.ResolveEnemyTarget(c.TargetContext, controlSymbol(c.shift(), "arrow", CategoryUntyped), rng)
 		if err != nil {

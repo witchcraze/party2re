@@ -50,15 +50,16 @@ func (s *LifetimeState) ValidateStatus(c *StatusContext, e TargetEffect, chance 
 	if math.IsNaN(chance) || math.IsInf(chance, 0) || chance < 0 || chance > 1e12 {
 		return ErrUnsupportedEffect
 	}
+	// Category conversion can erase a symbol before charging MP.
+	if !death && !StatusEffect(e.Payload.Symbol).Valid() {
+		return ErrUnsupportedEffect
+	}
 	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
 	if err != nil {
 		return err
 	}
 	if len(c.EnemyIDs) == 0 || converted.Payload.Symbol == "" {
 		return nil
-	}
-	if !death && !StatusEffect(converted.Payload.Symbol).Valid() {
-		return ErrUnsupportedEffect
 	}
 	dc := DamageContext{EffectContext: c.EffectContext}
 	// A successful category cure can enable item195's confusion activation.

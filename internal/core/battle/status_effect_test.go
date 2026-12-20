@@ -27,6 +27,33 @@ func TestUnknownStatusRejectedBeforeDraw(t *testing.T) {
 	}
 }
 
+func TestUnknownStatusWithoutEnemies(t *testing.T) {
+	for _, convert := range []bool{false, true} {
+		s, c := statusFixture()
+		s.Actors = s.Actors[:len(c.PartyIDs)]
+		c.EnemyIDs = nil
+		c.Item195Activated = true
+		c.targetResources = func(TargetResolution) { t.Fatal("unexpected resource update") }
+		a := s.actor(c.ActorID)
+		if convert {
+			a.Abilities = []string{"seal_kotowari"}
+			c.symbolicConversion = true
+		}
+		before := a.Clone()
+		e := TargetEffect{Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "unknown"}}
+		rng := &targetRNG{t: t}
+		if _, err := s.ApplyAreaStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Errorf("area status (convert=%t) got %v", convert, err)
+		}
+		if _, err := s.ApplyStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Errorf("single status (convert=%t) got %v", convert, err)
+		}
+		if !reflect.DeepEqual(*a, before) {
+			t.Fatalf("actor changed on rejection (convert=%t)", convert)
+		}
+	}
+}
+
 func statusFixture() (LifetimeState, StatusContext) {
 	s, c := revivalFixture()
 	for i := range s.Actors {
