@@ -98,12 +98,10 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 		CharacterID:      char.ID,
 		SlotNumber:       1,
 		ItemDefinitionID: "wpn_001",
-		ItemName:         "ひのきのぼう",
 		Quantity:         1,
 		EnhancementLevel: 0,
 		SaleType:         store.SaleTypeGold,
 		Price:            1000,
-		WishItemName:     "",
 		CreatedAt:        now,
 	}
 	if err := storeRepo.SaveSale(ctx, sale); err != nil {
@@ -121,6 +119,16 @@ func TestStoreRepositorySaveAndFind(t *testing.T) {
 	}
 	if len(sales) != 1 || sales[0].Price != 1000 {
 		t.Fatalf("GetSalesByStoreID() mismatch: %+v", sales)
+	}
+
+	sale.SaleType, sale.Price = store.SaleTypeBarter, 0
+	sale.WishItemDefinitionID = "item-001"
+	if err := storeRepo.SaveSale(ctx, sale); err != nil {
+		t.Fatal(err)
+	}
+	sales, err = storeRepo.GetSalesByStoreID(ctx, st.ID)
+	if err != nil || len(sales) != 1 || sales[0].WishItemDefinitionID != sale.WishItemDefinitionID {
+		t.Fatalf("barter wish after SaveSale: %+v, %v", sales, err)
 	}
 
 	// Test Interior CRUD

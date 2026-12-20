@@ -364,16 +364,34 @@ func migrateBarterSale(t *testing.T, db *sql.DB) {
 		}
 		return nil
 	}
+	if _, err := db.Exec(`INSERT INTO store_sales (id, store_id, character_id, slot_number, item_definition_id,
+		quantity, sale_type, created_at)
+		VALUES ('by-name', 'other', 'seller', 1, 'weapon-01', 1, 'barter', NOW())`); err != nil {
+		t.Fatal(err)
+	}
 	if err := apply(); err == nil || !strings.Contains(err.Error(), "Unknown store barter wish") {
 		t.Fatalf("unknown wish: %v", err)
 	}
-	if _, err := db.Exec("UPDATE store_sales SET wish_item_name = '薬草' WHERE wish_item_name = 'unknown'"); err != nil {
+	if _, err := db.Exec("UPDATE store_sales SET wish_item_name = '薬草' WHERE id = 'by-name'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE store_sales SET wish_item_definition_id = 'invalid' WHERE wish_item_name = 'unknown'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := apply(); err == nil || !strings.Contains(err.Error(), "Unknown store barter wish") {
+		t.Fatalf("invalid manual ID: %v", err)
+	}
+	if _, err := db.Exec(`UPDATE store_sales SET wish_item_definition_id = 'item-001' WHERE wish_item_name = 'unknown'`); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
 		if err := apply(); err != nil {
 			t.Fatal(err)
 		}
+	}
+	var wish string
+	if err := db.QueryRow("SELECT wish_item_definition_id FROM store_sales WHERE id = 'by-name'").Scan(&wish); err != nil || wish != "item-001" {
+		t.Fatalf("name-based recovery: %q, %v", wish, err)
 	}
 }
 

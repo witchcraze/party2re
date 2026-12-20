@@ -6,406 +6,418 @@ ALTER TABLE store_sales ADD COLUMN IF NOT EXISTS wish_item_definition_id VARCHAR
 BEGIN NOT ATOMIC
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = DATABASE() AND table_name = 'store_sales' AND column_name = 'wish_item_name') THEN
-        UPDATE store_sales SET wish_item_definition_id = CASE BINARY wish_item_name
-            WHEN '祈りの指輪' THEN 'item-012'
-            WHEN '闇のロザリオ' THEN 'item-036'
-            WHEN '水滴のピアス' THEN 'item-090'
-            WHEN '自爆の腕輪' THEN 'item-110'
-            WHEN '命の指輪' THEN 'item-112'
-            WHEN 'ドクロの指輪' THEN 'item-116'
-            WHEN '金のロザリオ' THEN 'item-117'
-            WHEN '金の指輪' THEN 'item-118'
-            WHEN '流星の腕輪' THEN 'item-121'
-            WHEN '力の指輪' THEN 'item-122'
-            WHEN '豪傑の腕輪' THEN 'item-123'
-            WHEN '怪獣の指輪' THEN 'item-124'
-            WHEN '魔性の首飾り' THEN 'item-143'
-            WHEN '激昂の護符' THEN 'item-145'
-            WHEN 'ヒーリングストーン' THEN 'item-146'
-            WHEN '代償の腕輪' THEN 'item-149'
-            WHEN '命の宝珠' THEN 'item-152'
-            WHEN '不思議な宝珠' THEN 'item-153'
-            WHEN '力の宝珠' THEN 'item-154'
-            WHEN '守りの宝珠' THEN 'item-155'
-            WHEN '素早さの宝珠' THEN 'item-156'
-            WHEN 'スキルの宝珠' THEN 'item-157'
-            WHEN 'リインストーン' THEN 'item-159'
-            WHEN '降魔の輝石' THEN 'item-160'
-            WHEN '幸せのブローチ' THEN 'item-167'
-            WHEN 'リフライトストーン' THEN 'item-186'
-            WHEN '暴走の護符' THEN 'item-205'
-            WHEN '仇討の護符' THEN 'item-212'
-            WHEN '見聞絵巻' THEN 'item-214'
-            WHEN '星のタリスマン' THEN 'item-249'
-            WHEN '光る宝珠' THEN 'item-251'
-            WHEN 'ひび割れた宝珠' THEN 'item-252'
-            WHEN '多彩色の宝珠' THEN 'item-253'
-            WHEN '黒ずんだ宝珠' THEN 'item-254'
-            WHEN '妖しい宝珠' THEN 'item-255'
-            WHEN 'ディフラストーン' THEN 'item-256'
-            WHEN '布の服' THEN 'armor-01'
-            WHEN '旅人の服' THEN 'armor-02'
-            WHEN 'ステテコパンツ' THEN 'armor-03'
-            WHEN '皮の鎧' THEN 'armor-04'
-            WHEN '皮の腰巻' THEN 'armor-05'
-            WHEN 'うろこの鎧' THEN 'armor-06'
-            WHEN '鎖かたびら' THEN 'armor-07'
-            WHEN '毛皮のマント' THEN 'armor-08'
-            WHEN '粘体生物の服' THEN 'armor-09'
-            WHEN '青銅の鎧' THEN 'armor-10'
-            WHEN '鉄の鎧' THEN 'armor-11'
-            WHEN '安らぎのローブ' THEN 'armor-12'
-            WHEN '彷徨う鎧' THEN 'armor-13'
-            WHEN '身かわしの服' THEN 'armor-14'
-            WHEN '粘体生物の鎧' THEN 'armor-15'
-            WHEN '鋼鉄の鎧' THEN 'armor-16'
-            WHEN '不死者の鎧' THEN 'armor-17'
-            WHEN '魔法の法衣' THEN 'armor-18'
-            WHEN '銀の胸当て' THEN 'armor-19'
-            WHEN '悪魔の鎧' THEN 'armor-20'
-            WHEN '賢者のローブ' THEN 'armor-21'
-            WHEN '刃の鎧' THEN 'armor-22'
-            WHEN '忍びの服' THEN 'armor-23'
-            WHEN '天使のローブ' THEN 'armor-24'
-            WHEN 'ブラッドメイル' THEN 'armor-25'
-            WHEN 'ドラゴンメイル' THEN 'armor-26'
-            WHEN '水の羽衣' THEN 'armor-27'
-            WHEN '闇の衣' THEN 'armor-28'
-            WHEN '炎の鎧' THEN 'armor-29'
-            WHEN '光の鎧' THEN 'armor-30'
-            WHEN '地獄の鎧' THEN 'armor-31'
-            WHEN '戦士のパジャマ' THEN 'armor-32'
-            WHEN '不思議なボレロ' THEN 'armor-33'
-            WHEN '危ない水着' THEN 'armor-34'
-            WHEN '神秘の鎧' THEN 'armor-35'
-            WHEN 'ドラゴンローブ' THEN 'armor-36'
-            WHEN '天上の聖鎧' THEN 'armor-37'
-            WHEN '魔人の鎧' THEN 'armor-38'
-            WHEN '王者のマント' THEN 'armor-39'
-            WHEN '流銀の鎧' THEN 'armor-40'
-            WHEN '古びた鎧' THEN 'armor-41'
-            WHEN '騎士団の服' THEN 'armor-42'
-            WHEN 'シルバーメイル' THEN 'armor-43'
-            WHEN 'ライトアーマー' THEN 'armor-44'
-            WHEN 'あつでの鎧' THEN 'armor-45'
-            WHEN '金の胸当て' THEN 'armor-46'
-            WHEN 'プラチナメイル' THEN 'armor-47'
-            WHEN '盗賊の衣' THEN 'armor-48'
-            WHEN '紅蓮のローブ' THEN 'armor-49'
-            WHEN 'ドラゴンアーマー' THEN 'armor-50'
-            WHEN '巨人の鎧' THEN 'armor-51'
-            WHEN '王家の霊鎧' THEN 'armor-52'
-            WHEN '伝説の勇者の鎧' THEN 'armor-53'
-            WHEN '竜神の鎧' THEN 'armor-54'
-            WHEN '竜王の聖鎧' THEN 'armor-55'
-            WHEN '薬草' THEN 'item-001'
-            WHEN '上薬草' THEN 'item-002'
-            WHEN '特薬草' THEN 'item-003'
-            WHEN '賢者の石' THEN 'item-004'
-            WHEN '霊樹のしずく' THEN 'item-005'
-            WHEN '霊樹の葉' THEN 'item-006'
-            WHEN '毒消し草' THEN 'item-007'
-            WHEN '満月草' THEN 'item-008'
-            WHEN '天使の鈴' THEN 'item-009'
-            WHEN '薬草の根っこ' THEN 'item-010'
-            WHEN '魔法の聖水' THEN 'item-011'
-            WHEN 'エルフの飲み薬' THEN 'item-013'
-            WHEN '守りの石' THEN 'item-014'
-            WHEN '魔法の鏡' THEN 'item-015'
-            WHEN '命の木の実' THEN 'item-016'
-            WHEN '不思議な木の実' THEN 'item-017'
-            WHEN '力の種' THEN 'item-018'
-            WHEN '守りの種' THEN 'item-019'
-            WHEN '素早さの種' THEN 'item-020'
-            WHEN 'スキルの種' THEN 'item-021'
-            WHEN '幸せの種' THEN 'item-022'
-            WHEN '小さなメダル' THEN 'item-023'
-            WHEN 'モンスター銅貨' THEN 'item-024'
-            WHEN 'モンスター銀貨' THEN 'item-025'
-            WHEN 'モンスター金貨' THEN 'item-026'
-            WHEN '賢者の悟り' THEN 'item-027'
-            WHEN '勇者の証' THEN 'item-028'
-            WHEN '邪神像' THEN 'item-029'
-            WHEN '精霊の守り' THEN 'item-030'
-            WHEN '伯爵の血' THEN 'item-031'
-            WHEN '物真似の心' THEN 'item-032'
-            WHEN '粘体の心' THEN 'item-033'
-            WHEN '流銀の心' THEN 'item-034'
-            WHEN 'ドラゴンの心' THEN 'item-035'
-            WHEN '走鳥の野菜' THEN 'item-037'
-            WHEN '幻獣の実' THEN 'item-038'
-            WHEN 'ギャンブルハート' THEN 'item-039'
-            WHEN '異界の魔細胞' THEN 'item-040'
-            WHEN 'ドラゴン草' THEN 'item-041'
-            WHEN '爆弾石' THEN 'item-042'
-            WHEN 'へんげの杖' THEN 'item-043'
-            WHEN 'ピンクスカート' THEN 'item-044'
-            WHEN 'タンクトップハンマー' THEN 'item-045'
-            WHEN 'チョビヒゲタクシード' THEN 'item-046'
-            WHEN 'ネコミミメイド' THEN 'item-047'
-            WHEN 'ホビット' THEN 'item-048'
-            WHEN 'ハナメガネ' THEN 'item-049'
-            WHEN 'ぬいぐるみ' THEN 'item-050'
-            WHEN '冒険家の衣装' THEN 'item-051'
-            WHEN '騎士団の衣装' THEN 'item-052'
-            WHEN '老人の衣装' THEN 'item-053'
-            WHEN '精霊の衣装' THEN 'item-054'
-            WHEN '聖職者の衣装' THEN 'item-055'
-            WHEN '王族の衣装' THEN 'item-056'
-            WHEN '気合の霊薬' THEN 'item-057'
-            WHEN 'エッチな本' THEN 'item-058'
-            WHEN '天馬のたづな' THEN 'item-059'
-            WHEN 'シルバーオーブ' THEN 'item-060'
-            WHEN 'レッドオーブ' THEN 'item-061'
-            WHEN 'ブルーオーブ' THEN 'item-062'
-            WHEN 'グリーンオーブ' THEN 'item-063'
-            WHEN 'イエローオーブ' THEN 'item-064'
-            WHEN 'パープルオーブ' THEN 'item-065'
-            WHEN '真実の鏡' THEN 'item-066'
-            WHEN 'マダムの招待状' THEN 'item-067'
-            WHEN '宝の地図' THEN 'item-068'
-            WHEN '闇のランプ' THEN 'item-069'
-            WHEN '闇のオーブ' THEN 'item-070'
-            WHEN '身代わり人形' THEN 'item-072'
-            WHEN '身代わり石像' THEN 'item-073'
-            WHEN '身代わり騎士' THEN 'item-074'
-            WHEN '妖精の笛' THEN 'item-075'
-            WHEN '戦いのドラム' THEN 'item-076'
-            WHEN '魔物のエサ' THEN 'item-077'
-            WHEN '銀のたてごと' THEN 'item-078'
-            WHEN '竜のウロコ' THEN 'item-079'
-            WHEN '守りのルビー' THEN 'item-080'
-            WHEN '魔法の粉' THEN 'item-081'
-            WHEN '悪魔の粉' THEN 'item-082'
-            WHEN '帰還の翼' THEN 'item-083'
-            WHEN '魔石のカケラ' THEN 'item-084'
-            WHEN '悪魔のしっぽ' THEN 'item-085'
-            WHEN '不思議なタンバリン' THEN 'item-086'
-            WHEN '時の砂' THEN 'item-087'
-            WHEN '魔銃' THEN 'item-088'
-            WHEN '禁じられた果実' THEN 'item-089'
-            WHEN '飛竜のヒゲ' THEN 'item-091'
-            WHEN '禁断の書' THEN 'item-092'
-            WHEN 'コウモリの羽' THEN 'item-093'
-            WHEN 'マジックマッシュルーム' THEN 'item-094'
-            WHEN '透明マント' THEN 'item-095'
-            WHEN '獣の血' THEN 'item-096'
-            WHEN '死者の骨' THEN 'item-097'
-            WHEN '謎の液体' THEN 'item-098'
-            WHEN 'ヒーローソード' THEN 'item-099'
-            WHEN 'ヒーローソード2' THEN 'item-100'
-            WHEN '小人のパン' THEN 'item-101'
-            WHEN 'リジェネポーション' THEN 'item-102'
-            WHEN '復活の草' THEN 'item-103'
-            WHEN '次元のカケラ' THEN 'item-104'
-            WHEN '幸せのくつ' THEN 'item-105'
-            WHEN '金の鶏' THEN 'item-106'
-            WHEN '宝物庫の鍵' THEN 'item-107'
-            WHEN '走鳥の羽' THEN 'item-108'
-            WHEN 'インテリメガネ' THEN 'item-109'
-            WHEN '幸せの帽子' THEN 'item-111'
-            WHEN '命のブレスレット' THEN 'item-113'
-            WHEN 'ソーサリーリング' THEN 'item-114'
-            WHEN '怒りのタトゥー' THEN 'item-115'
-            WHEN '金のブレスレット' THEN 'item-119'
-            WHEN 'はやてのリング' THEN 'item-120'
-            WHEN '福袋' THEN 'item-125'
-            WHEN '幸福袋' THEN 'item-126'
-            WHEN '基本錬金レシピ' THEN 'item-127'
-            WHEN '応用錬金レシピ' THEN 'item-128'
-            WHEN '神の錬金レシピ' THEN 'item-129'
-            WHEN '馬のフン' THEN 'item-130'
-            WHEN '魔獣の皮' THEN 'item-131'
-            WHEN '魔除けの聖印' THEN 'item-132'
-            WHEN '聖者の灰' THEN 'item-133'
-            WHEN '金塊' THEN 'item-134'
-            WHEN 'キングクラウン' THEN 'item-135'
-            WHEN 'オリハルコン' THEN 'item-136'
-            WHEN '勇者の印' THEN 'item-137'
-            WHEN 'タクシード' THEN 'item-138'
-            WHEN '闇人の衣装' THEN 'item-139'
-            WHEN '英雄の衣装' THEN 'item-140'
-            WHEN '変身の巻物' THEN 'item-141'
-            WHEN '蝶の翅' THEN 'item-142'
-            WHEN 'ダイヤモンドリング' THEN 'item-144'
-            WHEN '伝国の懐刀' THEN 'item-147'
-            WHEN 'ムーサの楽譜' THEN 'item-148'
-            WHEN '転移の魔術書' THEN 'item-150'
-            WHEN '盗賊の心得' THEN 'item-151'
-            WHEN '神秘のアミュレット' THEN 'item-158'
-            WHEN '特攻ハチマキ' THEN 'item-164'
-            WHEN 'テイマー指南書' THEN 'item-165'
-            WHEN '神具の霊鞘' THEN 'item-166'
-            WHEN '記憶のカケラ' THEN 'item-168'
-            WHEN '小回復の魔導書' THEN 'item-169'
-            WHEN '中回復の魔導書' THEN 'item-170'
-            WHEN '全体回復の魔導書' THEN 'item-171'
-            WHEN '治癒の魔導書' THEN 'item-172'
-            WHEN '蘇生の魔導書' THEN 'item-173'
-            WHEN '魔法反射の魔導書' THEN 'item-174'
-            WHEN '防御強化の魔導書' THEN 'item-175'
-            WHEN '全体防御強化の魔導書' THEN 'item-176'
-            WHEN '敏捷強化の魔導書' THEN 'item-177'
-            WHEN '全体敏捷強化の魔導書' THEN 'item-178'
-            WHEN '攻撃強化の魔導書' THEN 'item-179'
-            WHEN '合成の秘薬' THEN 'item-180'
-            WHEN '大戦士の英霊気' THEN 'item-181'
-            WHEN '極上肥料' THEN 'item-182'
-            WHEN '神風ブーツ' THEN 'item-183'
-            WHEN '冬の忘れもの' THEN 'item-184'
-            WHEN '封光鏡' THEN 'item-185'
-            WHEN 'ネイチャーエレメント' THEN 'item-187'
-            WHEN '天使の輪っか' THEN 'item-188'
-            WHEN '彩雲の扇' THEN 'item-189'
-            WHEN '幻月のショール' THEN 'item-190'
-            WHEN '海賊ハット' THEN 'item-191'
-            WHEN 'ワイルドハート' THEN 'item-192'
-            WHEN 'ドクロのお守り' THEN 'item-193'
-            WHEN '廻光鏡' THEN 'item-194'
-            WHEN '幻光鏡' THEN 'item-195'
-            WHEN '完全蘇生の禁書' THEN 'item-196'
-            WHEN 'スコープゴーグル' THEN 'item-197'
-            WHEN '聖銀の手錠' THEN 'item-198'
-            WHEN '太古の財宝' THEN 'item-199'
-            WHEN '鬼神の御面' THEN 'item-200'
-            WHEN 'ジェットブースター' THEN 'item-201'
-            WHEN '聖銀の足枷' THEN 'item-202'
-            WHEN '聖なるマナ' THEN 'item-203'
-            WHEN '無心慧' THEN 'item-204'
-            WHEN '転光鏡' THEN 'item-206'
-            WHEN '未来のカケラ' THEN 'item-207'
-            WHEN 'コネクションユニット' THEN 'item-208'
-            WHEN '智浄衣' THEN 'item-210'
-            WHEN '変身の禁書' THEN 'item-211'
-            WHEN '捕縛ネット' THEN 'item-213'
-            WHEN 'トレジャーポケット' THEN 'item-215'
-            WHEN 'モノリス' THEN 'item-216'
-            WHEN '蛇の抜殻' THEN 'item-217'
-            WHEN '解毒の魔導書' THEN 'item-218'
-            WHEN '麻痺解の魔導書' THEN 'item-219'
-            WHEN '覚醒の魔導書' THEN 'item-220'
-            WHEN '状態回復の魔導書' THEN 'item-221'
-            WHEN '火球の魔導書' THEN 'item-222'
-            WHEN '大火球の魔導書' THEN 'item-223'
-            WHEN '極大火球の魔導書' THEN 'item-224'
-            WHEN '閃光の魔導書' THEN 'item-225'
-            WHEN '大閃光の魔導書' THEN 'item-226'
-            WHEN '極大閃光の魔導書' THEN 'item-227'
-            WHEN '睡眠の魔導書' THEN 'item-228'
-            WHEN '混乱の魔導書' THEN 'item-229'
-            WHEN '沈黙の魔導書' THEN 'item-230'
-            WHEN '宇宙の壁紙' THEN 'item-231'
-            WHEN '蟻地獄の壁紙' THEN 'item-232'
-            WHEN '炎の壁紙' THEN 'item-233'
-            WHEN '墓場の壁紙' THEN 'item-234'
-            WHEN '図書館の壁紙' THEN 'item-235'
-            WHEN '要塞の壁紙' THEN 'item-236'
-            WHEN '歴戦の褒章' THEN 'item-237'
-            WHEN 'オーラスコープ' THEN 'item-238'
-            WHEN '連撃の脇差' THEN 'item-239'
-            WHEN '覚醒の紅玉' THEN 'item-240'
-            WHEN '覚醒の蒼玉' THEN 'item-241'
-            WHEN '覚醒の翠玉' THEN 'item-242'
-            WHEN '陽炎の追憶記' THEN 'item-243'
-            WHEN '不思議なゆきだま' THEN 'item-244'
-            WHEN '雪原の壁紙' THEN 'item-245'
-            WHEN 'クリスタルミラー' THEN 'item-246'
-            WHEN '神木の御香' THEN 'item-247'
-            WHEN '手裏剣' THEN 'item-248'
-            WHEN '全快の禁書' THEN 'item-250'
-            WHEN '水晶の原石' THEN 'item-257'
-            WHEN '異封の箱' THEN 'item-258'
-            WHEN '異封の鍵' THEN 'item-259'
-            WHEN '転生の呪魂符' THEN 'item-260'
-            WHEN '死命の呪魄符' THEN 'item-261'
-            WHEN '黒い天馬のたづな' THEN 'item-262'
-            WHEN '赤の襤褸' THEN 'item-263'
-            WHEN '青の襤褸' THEN 'item-264'
-            WHEN '黄色の襤褸' THEN 'item-265'
-            WHEN '銀の襤褸' THEN 'item-266'
-            WHEN '金の襤褸' THEN 'item-267'
-            WHEN '黒の襤褸' THEN 'item-268'
-            WHEN '天上の盾と兜' THEN 'item-071'
-            WHEN '闘気の盾' THEN 'item-161'
-            WHEN '金剛の盾' THEN 'item-162'
-            WHEN '水晶の盾' THEN 'item-163'
-            WHEN '神聖の盾' THEN 'item-209'
-            WHEN 'ヒノキの棒' THEN 'weapon-01'
-            WHEN '竹の槍' THEN 'weapon-02'
-            WHEN 'こんぼう' THEN 'weapon-03'
-            WHEN 'かしの杖' THEN 'weapon-04'
-            WHEN 'いばらのむち' THEN 'weapon-05'
-            WHEN 'ブロンズナイフ' THEN 'weapon-06'
-            WHEN 'おおきづち' THEN 'weapon-07'
-            WHEN '銅の剣' THEN 'weapon-08'
-            WHEN '鎖がま' THEN 'weapon-09'
-            WHEN '聖なるナイフ' THEN 'weapon-10'
-            WHEN '鉄の斧' THEN 'weapon-11'
-            WHEN 'どくばり' THEN 'weapon-12'
-            WHEN '鋼鉄の剣' THEN 'weapon-13'
-            WHEN 'ルーンスタッフ' THEN 'weapon-14'
-            WHEN '不死殺しの剣' THEN 'weapon-15'
-            WHEN 'チェーンクロス' THEN 'weapon-16'
-            WHEN 'アサシンダガー' THEN 'weapon-17'
-            WHEN '神薙の剣' THEN 'weapon-18'
-            WHEN '聖なる槍' THEN 'weapon-19'
-            WHEN 'バトルアックス' THEN 'weapon-20'
-            WHEN 'モーニングスター' THEN 'weapon-21'
-            WHEN 'ウォーハンマー' THEN 'weapon-22'
-            WHEN 'ドラゴンキラー' THEN 'weapon-23'
-            WHEN '妖精の剣' THEN 'weapon-24'
-            WHEN '悪魔の槍' THEN 'weapon-25'
-            WHEN '竜の鞭' THEN 'weapon-26'
-            WHEN 'ビッグボウガン' THEN 'weapon-27'
-            WHEN '諸刃の剣' THEN 'weapon-28'
-            WHEN '疾風の剣' THEN 'weapon-29'
-            WHEN '奇跡の剣' THEN 'weapon-30'
-            WHEN '必殺のピアス' THEN 'weapon-31'
-            WHEN '正義の算盤' THEN 'weapon-32'
-            WHEN '大地の剣' THEN 'weapon-33'
-            WHEN '理力の杖' THEN 'weapon-34'
-            WHEN '天上の聖剣' THEN 'weapon-35'
-            WHEN '竜神の杖' THEN 'weapon-36'
-            WHEN '魔人の斧' THEN 'weapon-37'
-            WHEN '茨の霊鞭' THEN 'weapon-38'
-            WHEN '破壊の鉄球' THEN 'weapon-39'
-            WHEN '流銀の剣' THEN 'weapon-40'
-            WHEN '古びた剣' THEN 'weapon-41'
-            WHEN '鉄の槍' THEN 'weapon-42'
-            WHEN 'ダガーナイフ' THEN 'weapon-43'
-            WHEN 'おおかなづち' THEN 'weapon-44'
-            WHEN 'ロングスピア' THEN 'weapon-45'
-            WHEN 'バトルフォーク' THEN 'weapon-46'
-            WHEN '金の斧' THEN 'weapon-47'
-            WHEN '山賊の斧' THEN 'weapon-48'
-            WHEN '氷の刃' THEN 'weapon-49'
-            WHEN '吹雪の剣' THEN 'weapon-50'
-            WHEN '疾風の剣・改' THEN 'weapon-51'
-            WHEN '諸刃の剣・改' THEN 'weapon-52'
-            WHEN 'ウォーハンマー・改' THEN 'weapon-53'
-            WHEN '奇跡の剣・改' THEN 'weapon-54'
-            WHEN 'アンデッドバスター' THEN 'weapon-55'
-            WHEN 'ドラゴンスレイヤー' THEN 'weapon-56'
-            WHEN 'バスタードソード' THEN 'weapon-57'
-            WHEN 'ライトシャムール' THEN 'weapon-58'
-            WHEN 'プラチナソード' THEN 'weapon-59'
-            WHEN 'メガトンハンマー' THEN 'weapon-60'
-            WHEN 'ムーンアックス' THEN 'weapon-61'
-            WHEN 'キングアックス' THEN 'weapon-62'
-            WHEN '覇王の斧' THEN 'weapon-63'
-            WHEN '聖銀のレイピア' THEN 'weapon-64'
-            WHEN '堕天使のレイピア' THEN 'weapon-65'
-            WHEN '疾風のレイピア' THEN 'weapon-66'
-            WHEN '王家の霊剣' THEN 'weapon-67'
-            WHEN '伝説の勇者の剣' THEN 'weapon-68'
-            WHEN '竜神の剣' THEN 'weapon-69'
-            WHEN '竜王の聖剣' THEN 'weapon-70'
-            WHEN '聖剣カリバーン' THEN 'weapon-71'
-            ELSE ''
-        END;
-        IF EXISTS (SELECT 1 FROM store_sales WHERE LENGTH(wish_item_name) > 0 AND wish_item_definition_id = '') THEN
-            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Unknown store barter wish. Resolve unmatched wish_item_name values and retry migration 183.';
+        CREATE OR REPLACE TEMPORARY TABLE store_wish_catalog (
+            name VARBINARY(256) PRIMARY KEY,
+            id VARBINARY(64) NOT NULL UNIQUE
+        );
+        INSERT INTO store_wish_catalog (name, id) VALUES
+            ('祈りの指輪', 'item-012'),
+            ('闇のロザリオ', 'item-036'),
+            ('水滴のピアス', 'item-090'),
+            ('自爆の腕輪', 'item-110'),
+            ('命の指輪', 'item-112'),
+            ('ドクロの指輪', 'item-116'),
+            ('金のロザリオ', 'item-117'),
+            ('金の指輪', 'item-118'),
+            ('流星の腕輪', 'item-121'),
+            ('力の指輪', 'item-122'),
+            ('豪傑の腕輪', 'item-123'),
+            ('怪獣の指輪', 'item-124'),
+            ('魔性の首飾り', 'item-143'),
+            ('激昂の護符', 'item-145'),
+            ('ヒーリングストーン', 'item-146'),
+            ('代償の腕輪', 'item-149'),
+            ('命の宝珠', 'item-152'),
+            ('不思議な宝珠', 'item-153'),
+            ('力の宝珠', 'item-154'),
+            ('守りの宝珠', 'item-155'),
+            ('素早さの宝珠', 'item-156'),
+            ('スキルの宝珠', 'item-157'),
+            ('リインストーン', 'item-159'),
+            ('降魔の輝石', 'item-160'),
+            ('幸せのブローチ', 'item-167'),
+            ('リフライトストーン', 'item-186'),
+            ('暴走の護符', 'item-205'),
+            ('仇討の護符', 'item-212'),
+            ('見聞絵巻', 'item-214'),
+            ('星のタリスマン', 'item-249'),
+            ('光る宝珠', 'item-251'),
+            ('ひび割れた宝珠', 'item-252'),
+            ('多彩色の宝珠', 'item-253'),
+            ('黒ずんだ宝珠', 'item-254'),
+            ('妖しい宝珠', 'item-255'),
+            ('ディフラストーン', 'item-256'),
+            ('布の服', 'armor-01'),
+            ('旅人の服', 'armor-02'),
+            ('ステテコパンツ', 'armor-03'),
+            ('皮の鎧', 'armor-04'),
+            ('皮の腰巻', 'armor-05'),
+            ('うろこの鎧', 'armor-06'),
+            ('鎖かたびら', 'armor-07'),
+            ('毛皮のマント', 'armor-08'),
+            ('粘体生物の服', 'armor-09'),
+            ('青銅の鎧', 'armor-10'),
+            ('鉄の鎧', 'armor-11'),
+            ('安らぎのローブ', 'armor-12'),
+            ('彷徨う鎧', 'armor-13'),
+            ('身かわしの服', 'armor-14'),
+            ('粘体生物の鎧', 'armor-15'),
+            ('鋼鉄の鎧', 'armor-16'),
+            ('不死者の鎧', 'armor-17'),
+            ('魔法の法衣', 'armor-18'),
+            ('銀の胸当て', 'armor-19'),
+            ('悪魔の鎧', 'armor-20'),
+            ('賢者のローブ', 'armor-21'),
+            ('刃の鎧', 'armor-22'),
+            ('忍びの服', 'armor-23'),
+            ('天使のローブ', 'armor-24'),
+            ('ブラッドメイル', 'armor-25'),
+            ('ドラゴンメイル', 'armor-26'),
+            ('水の羽衣', 'armor-27'),
+            ('闇の衣', 'armor-28'),
+            ('炎の鎧', 'armor-29'),
+            ('光の鎧', 'armor-30'),
+            ('地獄の鎧', 'armor-31'),
+            ('戦士のパジャマ', 'armor-32'),
+            ('不思議なボレロ', 'armor-33'),
+            ('危ない水着', 'armor-34'),
+            ('神秘の鎧', 'armor-35'),
+            ('ドラゴンローブ', 'armor-36'),
+            ('天上の聖鎧', 'armor-37'),
+            ('魔人の鎧', 'armor-38'),
+            ('王者のマント', 'armor-39'),
+            ('流銀の鎧', 'armor-40'),
+            ('古びた鎧', 'armor-41'),
+            ('騎士団の服', 'armor-42'),
+            ('シルバーメイル', 'armor-43'),
+            ('ライトアーマー', 'armor-44'),
+            ('あつでの鎧', 'armor-45'),
+            ('金の胸当て', 'armor-46'),
+            ('プラチナメイル', 'armor-47'),
+            ('盗賊の衣', 'armor-48'),
+            ('紅蓮のローブ', 'armor-49'),
+            ('ドラゴンアーマー', 'armor-50'),
+            ('巨人の鎧', 'armor-51'),
+            ('王家の霊鎧', 'armor-52'),
+            ('伝説の勇者の鎧', 'armor-53'),
+            ('竜神の鎧', 'armor-54'),
+            ('竜王の聖鎧', 'armor-55'),
+            ('薬草', 'item-001'),
+            ('上薬草', 'item-002'),
+            ('特薬草', 'item-003'),
+            ('賢者の石', 'item-004'),
+            ('霊樹のしずく', 'item-005'),
+            ('霊樹の葉', 'item-006'),
+            ('毒消し草', 'item-007'),
+            ('満月草', 'item-008'),
+            ('天使の鈴', 'item-009'),
+            ('薬草の根っこ', 'item-010'),
+            ('魔法の聖水', 'item-011'),
+            ('エルフの飲み薬', 'item-013'),
+            ('守りの石', 'item-014'),
+            ('魔法の鏡', 'item-015'),
+            ('命の木の実', 'item-016'),
+            ('不思議な木の実', 'item-017'),
+            ('力の種', 'item-018'),
+            ('守りの種', 'item-019'),
+            ('素早さの種', 'item-020'),
+            ('スキルの種', 'item-021'),
+            ('幸せの種', 'item-022'),
+            ('小さなメダル', 'item-023'),
+            ('モンスター銅貨', 'item-024'),
+            ('モンスター銀貨', 'item-025'),
+            ('モンスター金貨', 'item-026'),
+            ('賢者の悟り', 'item-027'),
+            ('勇者の証', 'item-028'),
+            ('邪神像', 'item-029'),
+            ('精霊の守り', 'item-030'),
+            ('伯爵の血', 'item-031'),
+            ('物真似の心', 'item-032'),
+            ('粘体の心', 'item-033'),
+            ('流銀の心', 'item-034'),
+            ('ドラゴンの心', 'item-035'),
+            ('走鳥の野菜', 'item-037'),
+            ('幻獣の実', 'item-038'),
+            ('ギャンブルハート', 'item-039'),
+            ('異界の魔細胞', 'item-040'),
+            ('ドラゴン草', 'item-041'),
+            ('爆弾石', 'item-042'),
+            ('へんげの杖', 'item-043'),
+            ('ピンクスカート', 'item-044'),
+            ('タンクトップハンマー', 'item-045'),
+            ('チョビヒゲタクシード', 'item-046'),
+            ('ネコミミメイド', 'item-047'),
+            ('ホビット', 'item-048'),
+            ('ハナメガネ', 'item-049'),
+            ('ぬいぐるみ', 'item-050'),
+            ('冒険家の衣装', 'item-051'),
+            ('騎士団の衣装', 'item-052'),
+            ('老人の衣装', 'item-053'),
+            ('精霊の衣装', 'item-054'),
+            ('聖職者の衣装', 'item-055'),
+            ('王族の衣装', 'item-056'),
+            ('気合の霊薬', 'item-057'),
+            ('エッチな本', 'item-058'),
+            ('天馬のたづな', 'item-059'),
+            ('シルバーオーブ', 'item-060'),
+            ('レッドオーブ', 'item-061'),
+            ('ブルーオーブ', 'item-062'),
+            ('グリーンオーブ', 'item-063'),
+            ('イエローオーブ', 'item-064'),
+            ('パープルオーブ', 'item-065'),
+            ('真実の鏡', 'item-066'),
+            ('マダムの招待状', 'item-067'),
+            ('宝の地図', 'item-068'),
+            ('闇のランプ', 'item-069'),
+            ('闇のオーブ', 'item-070'),
+            ('身代わり人形', 'item-072'),
+            ('身代わり石像', 'item-073'),
+            ('身代わり騎士', 'item-074'),
+            ('妖精の笛', 'item-075'),
+            ('戦いのドラム', 'item-076'),
+            ('魔物のエサ', 'item-077'),
+            ('銀のたてごと', 'item-078'),
+            ('竜のウロコ', 'item-079'),
+            ('守りのルビー', 'item-080'),
+            ('魔法の粉', 'item-081'),
+            ('悪魔の粉', 'item-082'),
+            ('帰還の翼', 'item-083'),
+            ('魔石のカケラ', 'item-084'),
+            ('悪魔のしっぽ', 'item-085'),
+            ('不思議なタンバリン', 'item-086'),
+            ('時の砂', 'item-087'),
+            ('魔銃', 'item-088'),
+            ('禁じられた果実', 'item-089'),
+            ('飛竜のヒゲ', 'item-091'),
+            ('禁断の書', 'item-092'),
+            ('コウモリの羽', 'item-093'),
+            ('マジックマッシュルーム', 'item-094'),
+            ('透明マント', 'item-095'),
+            ('獣の血', 'item-096'),
+            ('死者の骨', 'item-097'),
+            ('謎の液体', 'item-098'),
+            ('ヒーローソード', 'item-099'),
+            ('ヒーローソード2', 'item-100'),
+            ('小人のパン', 'item-101'),
+            ('リジェネポーション', 'item-102'),
+            ('復活の草', 'item-103'),
+            ('次元のカケラ', 'item-104'),
+            ('幸せのくつ', 'item-105'),
+            ('金の鶏', 'item-106'),
+            ('宝物庫の鍵', 'item-107'),
+            ('走鳥の羽', 'item-108'),
+            ('インテリメガネ', 'item-109'),
+            ('幸せの帽子', 'item-111'),
+            ('命のブレスレット', 'item-113'),
+            ('ソーサリーリング', 'item-114'),
+            ('怒りのタトゥー', 'item-115'),
+            ('金のブレスレット', 'item-119'),
+            ('はやてのリング', 'item-120'),
+            ('福袋', 'item-125'),
+            ('幸福袋', 'item-126'),
+            ('基本錬金レシピ', 'item-127'),
+            ('応用錬金レシピ', 'item-128'),
+            ('神の錬金レシピ', 'item-129'),
+            ('馬のフン', 'item-130'),
+            ('魔獣の皮', 'item-131'),
+            ('魔除けの聖印', 'item-132'),
+            ('聖者の灰', 'item-133'),
+            ('金塊', 'item-134'),
+            ('キングクラウン', 'item-135'),
+            ('オリハルコン', 'item-136'),
+            ('勇者の印', 'item-137'),
+            ('タクシード', 'item-138'),
+            ('闇人の衣装', 'item-139'),
+            ('英雄の衣装', 'item-140'),
+            ('変身の巻物', 'item-141'),
+            ('蝶の翅', 'item-142'),
+            ('ダイヤモンドリング', 'item-144'),
+            ('伝国の懐刀', 'item-147'),
+            ('ムーサの楽譜', 'item-148'),
+            ('転移の魔術書', 'item-150'),
+            ('盗賊の心得', 'item-151'),
+            ('神秘のアミュレット', 'item-158'),
+            ('特攻ハチマキ', 'item-164'),
+            ('テイマー指南書', 'item-165'),
+            ('神具の霊鞘', 'item-166'),
+            ('記憶のカケラ', 'item-168'),
+            ('小回復の魔導書', 'item-169'),
+            ('中回復の魔導書', 'item-170'),
+            ('全体回復の魔導書', 'item-171'),
+            ('治癒の魔導書', 'item-172'),
+            ('蘇生の魔導書', 'item-173'),
+            ('魔法反射の魔導書', 'item-174'),
+            ('防御強化の魔導書', 'item-175'),
+            ('全体防御強化の魔導書', 'item-176'),
+            ('敏捷強化の魔導書', 'item-177'),
+            ('全体敏捷強化の魔導書', 'item-178'),
+            ('攻撃強化の魔導書', 'item-179'),
+            ('合成の秘薬', 'item-180'),
+            ('大戦士の英霊気', 'item-181'),
+            ('極上肥料', 'item-182'),
+            ('神風ブーツ', 'item-183'),
+            ('冬の忘れもの', 'item-184'),
+            ('封光鏡', 'item-185'),
+            ('ネイチャーエレメント', 'item-187'),
+            ('天使の輪っか', 'item-188'),
+            ('彩雲の扇', 'item-189'),
+            ('幻月のショール', 'item-190'),
+            ('海賊ハット', 'item-191'),
+            ('ワイルドハート', 'item-192'),
+            ('ドクロのお守り', 'item-193'),
+            ('廻光鏡', 'item-194'),
+            ('幻光鏡', 'item-195'),
+            ('完全蘇生の禁書', 'item-196'),
+            ('スコープゴーグル', 'item-197'),
+            ('聖銀の手錠', 'item-198'),
+            ('太古の財宝', 'item-199'),
+            ('鬼神の御面', 'item-200'),
+            ('ジェットブースター', 'item-201'),
+            ('聖銀の足枷', 'item-202'),
+            ('聖なるマナ', 'item-203'),
+            ('無心慧', 'item-204'),
+            ('転光鏡', 'item-206'),
+            ('未来のカケラ', 'item-207'),
+            ('コネクションユニット', 'item-208'),
+            ('智浄衣', 'item-210'),
+            ('変身の禁書', 'item-211'),
+            ('捕縛ネット', 'item-213'),
+            ('トレジャーポケット', 'item-215'),
+            ('モノリス', 'item-216'),
+            ('蛇の抜殻', 'item-217'),
+            ('解毒の魔導書', 'item-218'),
+            ('麻痺解の魔導書', 'item-219'),
+            ('覚醒の魔導書', 'item-220'),
+            ('状態回復の魔導書', 'item-221'),
+            ('火球の魔導書', 'item-222'),
+            ('大火球の魔導書', 'item-223'),
+            ('極大火球の魔導書', 'item-224'),
+            ('閃光の魔導書', 'item-225'),
+            ('大閃光の魔導書', 'item-226'),
+            ('極大閃光の魔導書', 'item-227'),
+            ('睡眠の魔導書', 'item-228'),
+            ('混乱の魔導書', 'item-229'),
+            ('沈黙の魔導書', 'item-230'),
+            ('宇宙の壁紙', 'item-231'),
+            ('蟻地獄の壁紙', 'item-232'),
+            ('炎の壁紙', 'item-233'),
+            ('墓場の壁紙', 'item-234'),
+            ('図書館の壁紙', 'item-235'),
+            ('要塞の壁紙', 'item-236'),
+            ('歴戦の褒章', 'item-237'),
+            ('オーラスコープ', 'item-238'),
+            ('連撃の脇差', 'item-239'),
+            ('覚醒の紅玉', 'item-240'),
+            ('覚醒の蒼玉', 'item-241'),
+            ('覚醒の翠玉', 'item-242'),
+            ('陽炎の追憶記', 'item-243'),
+            ('不思議なゆきだま', 'item-244'),
+            ('雪原の壁紙', 'item-245'),
+            ('クリスタルミラー', 'item-246'),
+            ('神木の御香', 'item-247'),
+            ('手裏剣', 'item-248'),
+            ('全快の禁書', 'item-250'),
+            ('水晶の原石', 'item-257'),
+            ('異封の箱', 'item-258'),
+            ('異封の鍵', 'item-259'),
+            ('転生の呪魂符', 'item-260'),
+            ('死命の呪魄符', 'item-261'),
+            ('黒い天馬のたづな', 'item-262'),
+            ('赤の襤褸', 'item-263'),
+            ('青の襤褸', 'item-264'),
+            ('黄色の襤褸', 'item-265'),
+            ('銀の襤褸', 'item-266'),
+            ('金の襤褸', 'item-267'),
+            ('黒の襤褸', 'item-268'),
+            ('天上の盾と兜', 'item-071'),
+            ('闘気の盾', 'item-161'),
+            ('金剛の盾', 'item-162'),
+            ('水晶の盾', 'item-163'),
+            ('神聖の盾', 'item-209'),
+            ('ヒノキの棒', 'weapon-01'),
+            ('竹の槍', 'weapon-02'),
+            ('こんぼう', 'weapon-03'),
+            ('かしの杖', 'weapon-04'),
+            ('いばらのむち', 'weapon-05'),
+            ('ブロンズナイフ', 'weapon-06'),
+            ('おおきづち', 'weapon-07'),
+            ('銅の剣', 'weapon-08'),
+            ('鎖がま', 'weapon-09'),
+            ('聖なるナイフ', 'weapon-10'),
+            ('鉄の斧', 'weapon-11'),
+            ('どくばり', 'weapon-12'),
+            ('鋼鉄の剣', 'weapon-13'),
+            ('ルーンスタッフ', 'weapon-14'),
+            ('不死殺しの剣', 'weapon-15'),
+            ('チェーンクロス', 'weapon-16'),
+            ('アサシンダガー', 'weapon-17'),
+            ('神薙の剣', 'weapon-18'),
+            ('聖なる槍', 'weapon-19'),
+            ('バトルアックス', 'weapon-20'),
+            ('モーニングスター', 'weapon-21'),
+            ('ウォーハンマー', 'weapon-22'),
+            ('ドラゴンキラー', 'weapon-23'),
+            ('妖精の剣', 'weapon-24'),
+            ('悪魔の槍', 'weapon-25'),
+            ('竜の鞭', 'weapon-26'),
+            ('ビッグボウガン', 'weapon-27'),
+            ('諸刃の剣', 'weapon-28'),
+            ('疾風の剣', 'weapon-29'),
+            ('奇跡の剣', 'weapon-30'),
+            ('必殺のピアス', 'weapon-31'),
+            ('正義の算盤', 'weapon-32'),
+            ('大地の剣', 'weapon-33'),
+            ('理力の杖', 'weapon-34'),
+            ('天上の聖剣', 'weapon-35'),
+            ('竜神の杖', 'weapon-36'),
+            ('魔人の斧', 'weapon-37'),
+            ('茨の霊鞭', 'weapon-38'),
+            ('破壊の鉄球', 'weapon-39'),
+            ('流銀の剣', 'weapon-40'),
+            ('古びた剣', 'weapon-41'),
+            ('鉄の槍', 'weapon-42'),
+            ('ダガーナイフ', 'weapon-43'),
+            ('おおかなづち', 'weapon-44'),
+            ('ロングスピア', 'weapon-45'),
+            ('バトルフォーク', 'weapon-46'),
+            ('金の斧', 'weapon-47'),
+            ('山賊の斧', 'weapon-48'),
+            ('氷の刃', 'weapon-49'),
+            ('吹雪の剣', 'weapon-50'),
+            ('疾風の剣・改', 'weapon-51'),
+            ('諸刃の剣・改', 'weapon-52'),
+            ('ウォーハンマー・改', 'weapon-53'),
+            ('奇跡の剣・改', 'weapon-54'),
+            ('アンデッドバスター', 'weapon-55'),
+            ('ドラゴンスレイヤー', 'weapon-56'),
+            ('バスタードソード', 'weapon-57'),
+            ('ライトシャムール', 'weapon-58'),
+            ('プラチナソード', 'weapon-59'),
+            ('メガトンハンマー', 'weapon-60'),
+            ('ムーンアックス', 'weapon-61'),
+            ('キングアックス', 'weapon-62'),
+            ('覇王の斧', 'weapon-63'),
+            ('聖銀のレイピア', 'weapon-64'),
+            ('堕天使のレイピア', 'weapon-65'),
+            ('疾風のレイピア', 'weapon-66'),
+            ('王家の霊剣', 'weapon-67'),
+            ('伝説の勇者の剣', 'weapon-68'),
+            ('竜神の剣', 'weapon-69'),
+            ('竜王の聖剣', 'weapon-70'),
+            ('聖剣カリバーン', 'weapon-71');
+
+        UPDATE store_sales s JOIN store_wish_catalog c ON c.name = BINARY s.wish_item_name
+        SET s.wish_item_definition_id = c.id
+        WHERE s.wish_item_definition_id = '';
+
+        IF EXISTS (
+            SELECT 1 FROM store_sales s
+            LEFT JOIN store_wish_catalog c ON c.id = BINARY s.wish_item_definition_id
+            WHERE LENGTH(s.wish_item_name) > 0 AND c.id IS NULL
+        ) THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Unknown store barter wish. Correct wish_item_name or supply a valid wish_item_definition_id and retry migration 183.';
         END IF;
+        DROP TEMPORARY TABLE store_wish_catalog;
         ALTER TABLE store_sales DROP COLUMN wish_item_name, DROP COLUMN item_name;
     END IF;
 END//
