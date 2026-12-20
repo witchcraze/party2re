@@ -31,7 +31,7 @@ func TestCharacterJoiningNews_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			news, err := notification.NewService(newsRepo, newsRepo)
+			news, err := notification.NewService(newsRepo)
 			if err != nil {
 				t.Fatal(err)
 			}

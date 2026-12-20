@@ -91,7 +91,7 @@ func newSocServices(
 	if err != nil {
 		return nil, err
 	}
-	notificationService, err := notification.NewService(notificationRepo, notificationRepo)
+	notificationService, err := notification.NewService(notificationRepo)
 	if err != nil {
 		return nil, err
 	}

@@ -18,16 +18,11 @@ import (
 // No new unused constants may be added to this map without explicit review;
 // use //lint:ignore <reason> directly on the definition for intentional schema compatibility.
 var knownLegacyUnusedConstants = map[string]string{
-	"notification.MaxCategoryLen":                "schema constraint constant for news categories",
-	"notification.MaxAuthorLen":                  "schema constraint constant for news author",
-	"notification.MaxLinkLen":                    "schema constraint constant for news link",
-	"notification.CategoryMaintenance":           "pre-defined news category",
-	"notification.CategoryEvent":                 "pre-defined news category",
-	"notification.CategoryMilestone":             "pre-defined news category",
-	"notification.NotificationCategoryGuild":     "pre-defined notification category",
-	"notification.NotificationCategoryAdventure": "pre-defined notification category",
-	"notification.NotificationCategoryGift":      "pre-defined notification category",
-	"notification.NotificationCategoryReward":    "pre-defined notification category",
+	"notification.MaxCategoryLen":      "schema constraint constant for news categories",
+	"notification.MaxAuthorLen":        "schema constraint constant for news author",
+	"notification.CategoryMaintenance": "pre-defined news category",
+	"notification.CategoryEvent":       "pre-defined news category",
+	"notification.CategoryMilestone":   "pre-defined news category",
 }
 
 // knownLegacyUnusedStructFields documents existing DTO/API struct fields without active readers/writers.

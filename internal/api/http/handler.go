@@ -49,12 +49,6 @@ func (h *Handler) Router() http.Handler {
 	mux.HandleFunc("GET /news/{id}", h.handleGetNews)
 	mux.HandleFunc("POST /news", h.handleCreateNews)
 
-	mux.HandleFunc("GET /notifications", h.handleListNotifications)
-	mux.HandleFunc("GET /notifications/unread-count", h.handleGetUnreadNotificationCount)
-	mux.HandleFunc("POST /notifications/{id}/read", h.handleMarkNotificationAsRead)
-	mux.HandleFunc("POST /notifications/read-all", h.handleMarkAllNotificationsAsRead)
-	mux.HandleFunc("DELETE /notifications/{id}", h.handleDeleteNotification)
-
 	mux.HandleFunc("GET /homes/{id}", h.handleGetHomeView)
 
 	mux.HandleFunc("GET /rankings/monster-kills", h.handleGetMonsterKillsRanking)

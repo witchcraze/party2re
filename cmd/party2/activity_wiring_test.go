@@ -48,7 +48,7 @@ func TestGameplayActivityProductionWiring(t *testing.T) {
 	a.command(token, hero, "nope", map[string]any{}, http.StatusNotFound)
 	a.call(token, http.MethodPost, "/api/v1/characters/"+peer+"/actions", `{"action":"presence_refresh","params":{}}`, http.StatusForbidden, nil)
 	a.call("invalid", http.MethodPost, "/api/v1/characters/"+hero+"/actions", `{"action":"presence_refresh","params":{}}`, http.StatusUnauthorized, nil)
-	a.call(token, http.MethodGet, "/notifications", "", http.StatusOK, nil)
+	a.call(token, http.MethodGet, "/player/tokens", "", http.StatusOK, nil)
 	assert("reads and refused requests", false, false)
 
 	a.command(token, hero, "presence_refresh", map[string]any{}, http.StatusOK)

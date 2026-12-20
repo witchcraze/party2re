@@ -199,7 +199,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	news, err := notification.NewService(notifRepo, notifRepo)
+	news, err := notification.NewService(notifRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

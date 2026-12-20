@@ -28,7 +28,7 @@ func (n *nopSessionRepo) RevokeOthers(context.Context, string, string) error { r
 
 func registrationIsolatedDB(t *testing.T) (*sql.DB, *database.PlayerRepository) {
 	t.Helper()
-	db := database.CreateTestDatabase(t, []string{"characters", "character_activity", "character_presence_snapshots", "character_depots", "character_profiles", "guild_members", "guilds", "players", "system_maintenance", "player_notifications", "player_api_tokens"}...)
+	db := database.CreateTestDatabase(t, []string{"characters", "character_activity", "character_presence_snapshots", "character_depots", "character_profiles", "guild_members", "guilds", "players", "system_maintenance", "player_api_tokens"}...)
 	repo, err := database.NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)

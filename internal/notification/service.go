@@ -13,28 +13,20 @@ import (
 // NewsListResult is a type alias for standardized generic paginated news articles.
 type NewsListResult = pagination.Page[NewsArticle]
 
-// NotificationListResult is a type alias for standardized generic paginated player notifications.
-type NotificationListResult = pagination.Page[PlayerNotification]
-
 type Service struct {
-	newsRepo  NewsRepository
-	notifRepo NotificationRepository
-	nowFunc   func() time.Time
+	newsRepo NewsRepository
+	nowFunc  func() time.Time
 }
 
 type ServiceOption func(*Service)
 
-func NewService(newsRepo NewsRepository, notifRepo NotificationRepository, opts ...ServiceOption) (*Service, error) {
+func NewService(newsRepo NewsRepository, opts ...ServiceOption) (*Service, error) {
 	if newsRepo == nil {
 		return nil, errors.New("news repository is required")
 	}
-	if notifRepo == nil {
-		return nil, errors.New("notification repository is required")
-	}
 	s := &Service{
-		newsRepo:  newsRepo,
-		notifRepo: notifRepo,
-		nowFunc:   func() time.Time { return time.Now().UTC() },
+		newsRepo: newsRepo,
+		nowFunc:  func() time.Time { return time.Now().UTC() },
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -92,145 +84,4 @@ func (s *Service) ListNews(ctx context.Context, limit, offset int) (NewsListResu
 	}
 
 	return pagination.NewPage(articles, total, limit, offset), nil
-}
-
-// NotifyPlayer dispatches a notification to a specific player's inbox.
-func (s *Service) NotifyPlayer(ctx context.Context, playerID, category, title, body, link string) (PlayerNotification, error) {
-	cleanPlayerID, cleanCategory, cleanTitle, cleanBody, cleanLink, err := ValidateNotification(playerID, category, title, body, link)
-	if err != nil {
-		return PlayerNotification{}, err
-	}
-
-	now := s.nowFunc().UTC()
-	notif := PlayerNotification{
-		ID:        id.New(),
-		PlayerID:  cleanPlayerID,
-		Category:  cleanCategory,
-		Title:     cleanTitle,
-		Body:      cleanBody,
-		Link:      cleanLink,
-		IsRead:    false,
-		ReadAt:    nil,
-		CreatedAt: now,
-	}
-
-	if err := s.notifRepo.CreateNotification(ctx, notif); err != nil {
-		return PlayerNotification{}, err
-	}
-
-	return notif, nil
-}
-
-// BroadcastNotification sends a notification to multiple players simultaneously.
-func (s *Service) BroadcastNotification(ctx context.Context, playerIDs []string, category, title, body, link string) error {
-	if len(playerIDs) == 0 {
-		return nil
-	}
-
-	cleanCategory, cleanTitle, cleanBody, cleanLink, err := validateNotificationContent(category, title, body, link)
-	if err != nil {
-		return err
-	}
-
-	now := s.nowFunc().UTC()
-	notifs := make([]PlayerNotification, 0, len(playerIDs))
-
-	for _, pid := range playerIDs {
-		pid = strings.TrimSpace(pid)
-		if pid == "" {
-			continue
-		}
-		notifs = append(notifs, PlayerNotification{
-			ID:        id.New(),
-			PlayerID:  pid,
-			Category:  cleanCategory,
-			Title:     cleanTitle,
-			Body:      cleanBody,
-			Link:      cleanLink,
-			IsRead:    false,
-			ReadAt:    nil,
-			CreatedAt: now,
-		})
-	}
-
-	if len(notifs) == 0 {
-		return nil
-	}
-
-	return s.notifRepo.CreateBatchNotifications(ctx, notifs)
-}
-
-// GetPlayerNotifications retrieves a paginated list of notifications for a player.
-func (s *Service) GetPlayerNotifications(ctx context.Context, playerID string, unreadOnly bool, limit, offset int) (NotificationListResult, error) {
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return NotificationListResult{}, ErrInvalidPlayerID
-	}
-
-	limit, offset = pagination.Normalize(limit, offset)
-
-	notifs, total, err := s.notifRepo.ListNotificationsByPlayer(ctx, playerID, unreadOnly, limit, offset)
-	if err != nil {
-		return NotificationListResult{}, err
-	}
-
-	return pagination.NewPage(notifs, total, limit, offset), nil
-}
-
-// GetUnreadCount retrieves the count of unread notifications for a player.
-func (s *Service) GetUnreadCount(ctx context.Context, playerID string) (int, error) {
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return 0, ErrInvalidPlayerID
-	}
-	return s.notifRepo.GetUnreadCount(ctx, playerID)
-}
-
-// MarkAsRead marks a single notification as read, validating player ownership.
-func (s *Service) MarkAsRead(ctx context.Context, id, playerID string) error {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return ErrNotificationNotFound
-	}
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return ErrInvalidPlayerID
-	}
-
-	now := s.nowFunc().UTC()
-	return s.notifRepo.MarkAsRead(ctx, id, playerID, now)
-}
-
-// MarkAllAsRead marks all unread notifications for a player as read.
-func (s *Service) MarkAllAsRead(ctx context.Context, playerID string) error {
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return ErrInvalidPlayerID
-	}
-
-	now := s.nowFunc().UTC()
-	return s.notifRepo.MarkAllAsRead(ctx, playerID, now)
-}
-
-// DeleteNotification deletes a notification, validating player ownership.
-func (s *Service) DeleteNotification(ctx context.Context, id, playerID string) error {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return ErrNotificationNotFound
-	}
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return ErrInvalidPlayerID
-	}
-
-	return s.notifRepo.DeleteNotification(ctx, id, playerID)
-}
-
-// PruneExpired deletes notifications older than the given number of retention days.
-func (s *Service) PruneExpired(ctx context.Context, retentionDays int) (int64, error) {
-	if retentionDays <= 0 {
-		retentionDays = 30
-	}
-	threshold := s.nowFunc().UTC().AddDate(0, 0, -retentionDays)
-	return s.notifRepo.DeleteExpiredNotifications(ctx, threshold)
 }

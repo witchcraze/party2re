@@ -159,7 +159,7 @@ func TestPlayerRepositoryListAndBan(t *testing.T) {
 
 func playerIsolatedDB(t *testing.T) (*sql.DB, *PlayerRepository) {
 	t.Helper()
-	db := CreateTestDatabase(t, []string{"players", "system_maintenance", "player_notifications", "player_api_tokens"}...)
+	db := CreateTestDatabase(t, []string{"players", "system_maintenance", "player_api_tokens"}...)
 	repo, err := NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +312,7 @@ func TestPlayerRepositoryUpdatePasswordHash(t *testing.T) {
 }
 
 func TestPlayerRepositoryListExcludesSystemPrincipal(t *testing.T) {
-	db := CreateTestDatabase(t, "players", "characters", "character_depots", "player_notifications", "player_api_tokens")
+	db := CreateTestDatabase(t, "players", "characters", "character_depots", "player_api_tokens")
 	repository, err := NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -399,7 +399,7 @@ func TestPlayerRepositoryListExcludesSystemPrincipal(t *testing.T) {
 }
 
 func TestPlayerRepositoryProtectsSystemPrincipalMutations(t *testing.T) {
-	db := CreateTestDatabase(t, "players", "characters", "player_notifications", "player_api_tokens")
+	db := CreateTestDatabase(t, "players", "characters", "player_api_tokens")
 	repository, err := NewPlayerRepository(db)
 	if err != nil {
 		t.Fatal(err)

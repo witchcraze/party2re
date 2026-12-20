@@ -121,7 +121,7 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	news, err := notification.NewService(notifRepo, notifRepo)
+	news, err := notification.NewService(notifRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

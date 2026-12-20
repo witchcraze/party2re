@@ -75,7 +75,7 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	news, err := notification.NewService(newsRepo, newsRepo)
+	news, err := notification.NewService(newsRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

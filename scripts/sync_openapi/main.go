@@ -517,8 +517,6 @@ func moduleForRoute(route Route) string {
 		return "home"
 	case strings.HasPrefix(p, "/news"):
 		return "news"
-	case strings.HasPrefix(p, "/notifications"):
-		return "notification"
 	case strings.HasPrefix(p, "/rankings"):
 		return "ranking"
 	case p == "/health" || p == "/maintenance" || p == "/openapi.json":
@@ -540,18 +538,17 @@ func moduleForRoute(route Route) string {
 
 func moduleToTagName(module string) string {
 	tagMap := map[string]string{
-		"admin":        "Admin",
-		"auth":         "Auth",
-		"challenge":    "Combat",
-		"character":    "Character",
-		"contest":      "Contest",
-		"home":         "Homes",
-		"news":         "News",
-		"notification": "Notifications",
-		"player":       "Player",
-		"pvp":          "Combat",
-		"ranking":      "Rankings",
-		"system":       "System",
+		"admin":     "Admin",
+		"auth":      "Auth",
+		"challenge": "Combat",
+		"character": "Character",
+		"contest":   "Contest",
+		"home":      "Homes",
+		"news":      "News",
+		"player":    "Player",
+		"pvp":       "Combat",
+		"ranking":   "Rankings",
+		"system":    "System",
 	}
 	if tag, ok := tagMap[module]; ok {
 		return tag

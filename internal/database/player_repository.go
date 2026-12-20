@@ -189,7 +189,6 @@ func (r *PlayerRepository) Delete(ctx context.Context, id string) error {
 	exec := ExecutorFromContext(ctx, r.db)
 
 	queries := []string{
-		`DELETE FROM player_notifications WHERE player_id = ? AND player_id <> ?`,
 		`DELETE FROM player_api_tokens WHERE player_id = ? AND player_id <> ?`,
 		`DELETE FROM players WHERE id = ? AND id <> ?`,
 	}

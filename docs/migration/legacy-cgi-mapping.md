@@ -134,7 +134,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `lib/casino_indian.cgi` | インディアンポーカー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/casino_doppel.cgi` | ドッペルゲンガー | `internal/casino/` | [design/casino.md](../design/casino.md) | |
 | `lib/collection.cgi`, `lib/_add_collection.cgi`, `lib/_add_monster_book.cgi` | 図鑑コレクション | `internal/collection/` | [design/collection.md](../design/collection.md)<br/>[design/home.md](../design/home.md#observation-visibility-and-navigation) | `view_monster.cgi` は管理者用のステージ敵一覧で、図鑑ではない |
-| `news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/notification.json](../api/paths/notification.json) | |
+| `news.cgi` | 新聞ログ | `internal/notification/` | [design/notifications.md](../design/notifications.md)<br/>[api/paths/news.json](../api/paths/news.json) | |
 | `ranking.cgi`, `week_ranking.cgi`, `job_ranking.cgi`, `legend.cgi` | サーバー各種ランキング・殿堂入り | `internal/ranking/` | [design/ranking.md](../design/ranking.md)<br/>[api/paths/ranking.json](../api/paths/ranking.json)<br/>[api/paths/legends.json](../api/paths/legends.json) | |
 | `replay.cgi`, `party.cgi`, `lib/system.cgi` | 個人リプレイ再生 | `internal/replay/`<br/>`internal/api/http/` | [design/replay.md](../design/replay.md) | |
 
