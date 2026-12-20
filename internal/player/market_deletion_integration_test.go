@@ -198,7 +198,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 							_, err := chars.DeleteByPlayerID(ctx, seller.PlayerID, nil)
 							return err
 						}
-						return accounts.DeleteAccount(ctx, seller.PlayerID, "")
+						return accounts.DeletePlayer(ctx, seller.PlayerID)
 					}, func() (err error) {
 						defer func() {
 							if err != nil {

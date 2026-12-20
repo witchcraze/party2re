@@ -45,7 +45,7 @@ func TestDeletionFixtureReclaimsOwnedRecords(t *testing.T) {
 				t.Fatal(err)
 			}
 			if deleted {
-				if err := f.accounts.DeleteAccount(context.Background(), owner.ID, ""); err != nil {
+				if err := f.accounts.DeletePlayer(context.Background(), owner.ID); err != nil {
 					t.Fatal(err)
 				}
 			}

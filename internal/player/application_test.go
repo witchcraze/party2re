@@ -459,10 +459,23 @@ func TestDeleteAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Run("rejects deletion with empty password", func(t *testing.T) {
+		err := service.DeleteAccount(context.Background(), player.ID, "")
+		if !errors.Is(err, coreplayer.ErrAuthentication) {
+			t.Fatalf("expected ErrAuthentication, got %v", err)
+		}
+		if players.value.ID == "" || sessions.value.ID == "" {
+			t.Fatalf("empty password must not delete player or sessions")
+		}
+	})
+
 	t.Run("rejects deletion with invalid password", func(t *testing.T) {
 		err := service.DeleteAccount(context.Background(), player.ID, "wrongpassword")
 		if !errors.Is(err, coreplayer.ErrAuthentication) {
 			t.Fatalf("expected ErrAuthentication, got %v", err)
+		}
+		if players.value.ID == "" || sessions.value.ID == "" {
+			t.Fatalf("invalid password must not delete player or sessions")
 		}
 	})
 
@@ -478,6 +491,30 @@ func TestDeleteAccount(t *testing.T) {
 			t.Errorf("expected player sessions to be cleared from repository")
 		}
 	})
+}
+
+func TestDeletePlayer(t *testing.T) {
+	t.Parallel()
+	player := newPrehashedTestPlayer(t, "frank", time.Now())
+	players := &playerRepositoryStub{value: player}
+	sessions := &sessionRepositoryStub{
+		value: coreplayer.Session{ID: "sess-frank", PlayerID: player.ID},
+	}
+
+	service, err := NewService(players, sessions)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := service.DeletePlayer(context.Background(), "   "); err == nil {
+		t.Fatalf("expected error for blank player ID")
+	}
+	if err := service.DeletePlayer(context.Background(), player.ID); err != nil {
+		t.Fatalf("DeletePlayer failed: %v", err)
+	}
+	if players.value.ID != "" || sessions.value.ID != "" {
+		t.Fatalf("expected player and sessions to be cleared")
+	}
 }
 
 type apiTokenRepositoryStub struct {
@@ -1465,7 +1502,7 @@ func TestAccountPlaceCleanup(t *testing.T) {
 			}
 			switch action {
 			case "delete":
-				err = svc.DeleteAccount(t.Context(), "account", "")
+				err = svc.DeletePlayer(t.Context(), "account")
 			case "expire":
 				err = svc.ExpireAccount(t.Context(), "account", func(context.Context, string) error { return nil })
 			case "ban":
@@ -1503,8 +1540,11 @@ func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := svc.DeleteAccount(ctx, targetID, ""); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+			if err := svc.DeleteAccount(ctx, targetID, testPlayerPassword); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 				t.Fatalf("DeleteAccount(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
+			if err := svc.DeletePlayer(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("DeletePlayer(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
 			if err := svc.BanPlayer(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 				t.Fatalf("BanPlayer(%q) = %v, want ErrPlayerNotFound", targetID, err)

@@ -691,7 +691,8 @@ func (r *raceSafeGatewayChars) DebitCardBet(ctx context.Context, id string, bet 
 func (r *raceSafeGatewayChars) ListPlayers(context.Context, string) ([]coreplayer.Player, error) {
 	return nil, nil
 }
-func (r *raceSafeGatewayChars) BanPlayer(context.Context, string) error { return nil }
+func (r *raceSafeGatewayChars) BanPlayer(context.Context, string) error    { return nil }
+func (r *raceSafeGatewayChars) DeletePlayer(context.Context, string) error { return nil }
 func (r *raceSafeGatewayChars) Register(context.Context, string, string, corecharacter.CreationOptions) (coreplayer.Player, error) {
 	return coreplayer.Player{}, nil
 }

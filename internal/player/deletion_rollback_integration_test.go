@@ -311,7 +311,7 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 			}
 			tc.inject(f, a.ID)
 
-			if err := f.accounts.DeleteAccount(ctx, owner.ID, ""); !errors.Is(err, errInjected) {
+			if err := f.accounts.DeletePlayer(ctx, owner.ID); !errors.Is(err, errInjected) {
 				t.Fatalf("DeleteAccount() = %v, want injected failure", err)
 			}
 			f.assertIntact(t, a, b)
@@ -367,7 +367,7 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := f.accounts.DeleteAccount(ctx, owner.ID, ""); err != nil {
+	if err := f.accounts.DeletePlayer(ctx, owner.ID); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM characters WHERE player_id = ?`, owner.ID); n != 0 {
@@ -376,7 +376,7 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	if f.leader(t, shared.ID) != other.ID || f.count(t, `SELECT COUNT(*) FROM guild_members WHERE guild_id = ?`, shared.ID) != 1 {
 		t.Fatal("shared guild did not pass to the surviving member")
 	}
-	if err := f.accounts.DeleteAccount(ctx, solo.PlayerID, ""); err != nil {
+	if err := f.accounts.DeletePlayer(ctx, solo.PlayerID); err != nil {
 		t.Fatal(err)
 	}
 	if f.leader(t, alone.ID) != "" || f.dissolutionNews(t, alone) != 1 {
@@ -388,7 +388,7 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 
 	// Non-playable account without a character deletes cleanly.
 	noChar := f.player(t)
-	if err := f.accounts.DeleteAccount(ctx, noChar.ID, ""); err != nil {
+	if err := f.accounts.DeletePlayer(ctx, noChar.ID); err != nil {
 		t.Fatalf("DeleteAccount(without character) = %v", err)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, noChar.ID); n != 0 {
@@ -409,7 +409,7 @@ func TestAccountDeletionRacingGuildDeparture(t *testing.T) {
 		g := f.createGuild(t, a, x, y)
 
 		errDelete, errLeave := testutil.RunRace2(
-			func() error { return f.accounts.DeleteAccount(ctx, owner.ID, "") },
+			func() error { return f.accounts.DeletePlayer(ctx, owner.ID) },
 			func() error { return f.guilds.Leave(ctx, g.ID, x.ID) },
 		)
 		if errDelete != nil || errLeave != nil {
@@ -564,7 +564,7 @@ func TestAccountDeletionSerializesWithBanLockOrder(t *testing.T) {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
-		done <- f.accounts.DeleteAccount(ctx, owner.ID, "")
+		done <- f.accounts.DeletePlayer(ctx, owner.ID)
 	}()
 	t.Cleanup(func() {
 		if err := ban.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {

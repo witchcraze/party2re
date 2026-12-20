@@ -37,6 +37,7 @@ type stubPlayerService struct {
 	revokeAPITokenFn func(ctx context.Context, playerID, tokenID string) error
 	listPlayersFn    func(ctx context.Context, sort string) ([]coreplayer.Player, error)
 	banPlayerFn      func(ctx context.Context, playerID string) error
+	deletePlayerFn   func(ctx context.Context, playerID string) error
 }
 
 func (s *stubPlayerService) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
@@ -93,6 +94,12 @@ func (s *stubPlayerService) ListPlayers(ctx context.Context, sort string) ([]cor
 func (s *stubPlayerService) BanPlayer(ctx context.Context, playerID string) error {
 	if s.banPlayerFn != nil {
 		return s.banPlayerFn(ctx, playerID)
+	}
+	return nil
+}
+func (s *stubPlayerService) DeletePlayer(ctx context.Context, playerID string) error {
+	if s.deletePlayerFn != nil {
+		return s.deletePlayerFn(ctx, playerID)
 	}
 	return nil
 }
@@ -777,23 +784,30 @@ func TestCORS_ParseCORSOrigins(t *testing.T) {
 
 func TestPlayerDeletionEndpoints(t *testing.T) {
 	var deletedPlayerID string
+	var adminDeletedPlayerID string
+	var selfDeleteCalls int
 	var attemptedOtherPlayer bool
 	playerSvc := &stubPlayerService{
 		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
-			if sessionID == "valid-session" {
+			if sessionID == "valid-session" || sessionID == "p2_sk_valid_token" {
 				return coreplayer.Player{ID: "player-123"}, nil
 			}
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		},
 		deleteAccountFn: func(ctx context.Context, playerID, password string) error {
-			if playerID == "player-other" {
-				attemptedOtherPlayer = true
-				return errors.Join(errors.New("private storage context"), coreplayer.ErrPlayerNotFound)
-			}
-			if password == "wrongpassword" {
+			selfDeleteCalls++
+			if password == "" || password == "wrongpassword" {
 				return coreplayer.ErrAuthentication
 			}
 			deletedPlayerID = playerID
+			return nil
+		},
+		deletePlayerFn: func(ctx context.Context, playerID string) error {
+			if playerID == "player-missing" {
+				attemptedOtherPlayer = true
+				return errors.Join(errors.New("private storage context"), coreplayer.ErrPlayerNotFound)
+			}
+			adminDeletedPlayerID = playerID
 			return nil
 		},
 	}
@@ -801,20 +815,23 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 	h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
 	router := h.Router()
 
-	t.Run("DELETE /players/me rejects unauthorized request", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/players/me", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
+	assertWrongPassword := func(t *testing.T, rec *httptest.ResponseRecorder) {
+		t.Helper()
 		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("expected 401 Unauthorized, got %d", rec.Code)
+			t.Fatalf("expected 401 Unauthorized, got %d: %s", rec.Code, rec.Body.String())
 		}
-	})
+		var resp apihttp.StructuredErrorResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("expected structured error response, got %q: %v", rec.Body.String(), err)
+		}
+		if resp.Error.Code != "wrong_password" {
+			t.Fatalf("error code = %q, want %q", resp.Error.Code, "wrong_password")
+		}
+	}
 
-	t.Run("DELETE /players/me rejects invalid password", func(t *testing.T) {
-		body := `{"password":"wrongpassword"}`
-		req := httptest.NewRequest(http.MethodDelete, "/players/me", bytes.NewReader([]byte(body)))
-		req.Header.Set("Authorization", "Bearer valid-session")
+	t.Run("DELETE /players/me rejects ended session without wrong_password code", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodDelete, "/players/me", bytes.NewReader([]byte(`{"password":"correctpassword"}`)))
+		req.Header.Set("Authorization", "Bearer expired-session")
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -822,23 +839,81 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("expected 401 Unauthorized, got %d", rec.Code)
 		}
-	})
-
-	t.Run("DELETE /players/me succeeds with valid password", func(t *testing.T) {
-		body := `{"password":"correctpassword"}`
-		req := httptest.NewRequest(http.MethodDelete, "/players/me", bytes.NewReader([]byte(body)))
-		req.Header.Set("Authorization", "Bearer valid-session")
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-		if deletedPlayerID != "player-123" {
-			t.Errorf("expected deleted player player-123, got %s", deletedPlayerID)
+		if strings.Contains(rec.Body.String(), "wrong_password") {
+			t.Fatalf("ended session must not return wrong_password code: %s", rec.Body.String())
 		}
 	})
+
+	for _, auth := range []struct {
+		name  string
+		token string
+	}{
+		{"session", "valid-session"},
+		{"PAT", "p2_sk_valid_token"},
+	} {
+		for _, path := range []string{"/players/me", "/players/player-123"} {
+			t.Run(path+" ("+auth.name+") rejects missing body", func(t *testing.T) {
+				before := selfDeleteCalls
+				req := httptest.NewRequest(http.MethodDelete, path, nil)
+				req.Header.Set("Authorization", "Bearer "+auth.token)
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				if rec.Code != http.StatusUnsupportedMediaType {
+					t.Fatalf("expected 415, got %d: %s", rec.Code, rec.Body.String())
+				}
+				if selfDeleteCalls != before {
+					t.Fatalf("expected no DeleteAccount call, got %d", selfDeleteCalls-before)
+				}
+			})
+
+			t.Run(path+" ("+auth.name+") rejects missing or empty password", func(t *testing.T) {
+				for _, body := range []string{`{}`, `{"password":""}`} {
+					before := selfDeleteCalls
+					req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader([]byte(body)))
+					req.Header.Set("Authorization", "Bearer "+auth.token)
+					req.Header.Set("Content-Type", "application/json")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+
+					assertWrongPassword(t, rec)
+					if selfDeleteCalls != before {
+						t.Fatalf("body %s: expected no DeleteAccount call, got %d", body, selfDeleteCalls-before)
+					}
+				}
+			})
+
+			t.Run(path+" ("+auth.name+") rejects wrong password with wrong_password code", func(t *testing.T) {
+				deletedPlayerID = ""
+				req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader([]byte(`{"password":"wrongpassword"}`)))
+				req.Header.Set("Authorization", "Bearer "+auth.token)
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				assertWrongPassword(t, rec)
+				if deletedPlayerID != "" {
+					t.Fatalf("expected no deletion on wrong password, deleted %q", deletedPlayerID)
+				}
+			})
+
+			t.Run(path+" ("+auth.name+") succeeds with valid password", func(t *testing.T) {
+				deletedPlayerID = ""
+				req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader([]byte(`{"password":"correctpassword"}`)))
+				req.Header.Set("Authorization", "Bearer "+auth.token)
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+				}
+				if deletedPlayerID != "player-123" {
+					t.Errorf("expected deleted player player-123, got %s", deletedPlayerID)
+				}
+			})
+		}
+	}
 
 	t.Run("DELETE /players/{id} rejects non-owner player", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodDelete, "/players/player-other", nil)
@@ -851,18 +926,38 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("DELETE /players/{id} reports missing target to admin", func(t *testing.T) {
+	t.Run("DELETE /players/{id} allows admin without password", func(t *testing.T) {
+		adminDeletedPlayerID = ""
+		beforeSelf := selfDeleteCalls
 		req := httptest.NewRequest(http.MethodDelete, "/players/player-other", nil)
 		req.Header.Set("Authorization", "Bearer valid-session")
 		req.Header.Set("X-Admin-Key", "test-admin")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		var response struct {
-			Error string `json:"error"`
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if rec.Code != http.StatusNotFound || json.Unmarshal(rec.Body.Bytes(), &response) != nil || response.Error != "player not found" {
-			t.Fatalf("missing player: %d %s", rec.Code, rec.Body.String())
+		if adminDeletedPlayerID != "player-other" {
+			t.Errorf("expected admin deleted player-other, got %q", adminDeletedPlayerID)
+		}
+		if selfDeleteCalls != beforeSelf {
+			t.Errorf("admin path must not call DeleteAccount")
+		}
+	})
+
+	t.Run("DELETE /players/{id} reports missing target to admin", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodDelete, "/players/player-missing", nil)
+		req.Header.Set("Authorization", "Bearer valid-session")
+		req.Header.Set("X-Admin-Key", "test-admin")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("expected 404 Not Found, got %d: %s", rec.Code, rec.Body.String())
+		}
+		if strings.Contains(rec.Body.String(), "private storage context") {
+			t.Fatalf("404 response leaked internal error context: %s", rec.Body.String())
 		}
 	})
 }
@@ -883,6 +978,7 @@ func TestDeletionRunConflict(t *testing.T) {
 			return coreplayer.Player{ID: "owner"}, nil
 		},
 		deleteAccountFn: func(context.Context, string, string) error { return busy },
+		deletePlayerFn:  func(context.Context, string) error { return busy },
 	}
 	h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
 	router := h.Router()
@@ -895,11 +991,15 @@ func TestDeletionRunConflict(t *testing.T) {
 		{path: "/players/other", adminKey: "test-admin"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodDelete, tc.path, nil)
-			req.Header.Set("Authorization", "Bearer valid-session")
+			var req *http.Request
 			if tc.adminKey != "" {
+				req = httptest.NewRequest(http.MethodDelete, tc.path, nil)
 				req.Header.Set("X-Admin-Key", tc.adminKey)
+			} else {
+				req = httptest.NewRequest(http.MethodDelete, tc.path, strings.NewReader(`{"password":"correctpassword"}`))
+				req.Header.Set("Content-Type", "application/json")
 			}
+			req.Header.Set("Authorization", "Bearer valid-session")
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, req)
 			var response apihttp.StructuredErrorResponse

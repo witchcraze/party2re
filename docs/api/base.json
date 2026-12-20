@@ -398,11 +398,16 @@
         "additionalProperties": false
       },
       "DeletePlayerRequest": {
+        "additionalProperties": false,
         "properties": {
           "password": {
+            "minLength": 1,
             "type": "string"
           }
         },
+        "required": [
+          "password"
+        ],
         "type": "object"
       },
       "ErrorResponse": {

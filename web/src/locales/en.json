@@ -130,7 +130,7 @@
   "deletion.cancel": "Keep account",
   "account.deleted": "The account was deleted.",
   "account.deleteFailed": "Could not delete the account.",
-  "account.wrongPassword": "Wrong password.",
+  "error.wrong_password": "Wrong password.",
   "account.deleteUnknown": "Could not confirm whether the account was deleted. Log in to check.",
   "tokens.heading": "API tokens",
   "tokens.intro": "Give an agent a token instead of your password, and revoke it when the agent no longer needs it.",
