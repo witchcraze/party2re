@@ -10,7 +10,7 @@ The Event Plaza (`internal/eventplaza`, legacy `lib/event.cgi`) is the town plaz
 
 ## Sealing crowd
 
-Decision ([#1248](https://github.com/witchcraze/party2re/issues/1248)): follow the original. The celebration is only the crowd left in the plaza; there is no toast, reward or separate banquet period. Historical `celebration_banquets` and `banquet_toasts` rows stay untouched and unread.
+Decision ([#1248](https://github.com/witchcraze/party2re/issues/1248)): follow the original. The celebration is only the crowd left in the plaza; there is no toast, reward or separate banquet period.
 
 - **Departure:** generic names replace the original guest and prop names and images (rule 00 §3).
 - The two-hour setting is decremented before use and the ordinary member window is added on top, so a guest leaves 65 to 125 minutes after the victory (`_win_vs_king.cgi:5,56–71`).

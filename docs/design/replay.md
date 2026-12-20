@@ -7,7 +7,6 @@
 - **Recorded modes:** only type-1 adventures (`vs_monster`), solo or party. An adventure's own boss floor belongs to it; Dungeon, Challenge, PvP, GvG and the type-6 sealing battle have no capture or copy path.
 - **No publisher:** `replay.cgi` reads a global replay anonymously, but nothing in the supplied source writes one. Manual screenshots publish to the separate screenshot log (`lib/system.cgi:165–232`); neither they nor a sharing toggle may become a public Replay source, so Replay has no anonymous read.
 - **Decision:** a session replaces the password form. Only the recipient character's owner reads the personal archive; taking part, spectating or sharing a guild grants nothing.
-- **Decision:** historical `battle_replays` rows have no trustworthy recipient, and their stat and turn-log payloads exceed a scene. They stay stored but unreadable; never guess a recipient from combat headers or membership.
 - **Content:** a scene holds only what its submitter's screen shows. The comment window is `_sukusho_mes`'s three rows, not the similarly named five-row `_replay_mes`. Engine turn logs and stat snapshots are not substitutes.
 
 ## Capture and display projection
