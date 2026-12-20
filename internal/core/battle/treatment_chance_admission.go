@@ -88,9 +88,10 @@ func (s *LifetimeState) ValidateTreatmentChance(c *TreatmentChanceContext, id st
 		}
 		return nil
 	case "job-46-entry-3":
-		for _, target := range p.Actors {
+		for _, memberID := range p.appendMemberIDs(nil) {
+			target := p.actor(memberID)
 			if target.HP <= 0 {
-				target = *p.actor(child.ActorID)
+				target = p.actor(child.ActorID)
 			}
 			if target.HP <= 999 && target.Defense <= 999 {
 				if child.Status.Defeat == nil {

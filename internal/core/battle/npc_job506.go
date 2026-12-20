@@ -23,8 +23,8 @@ func NPCJob506Definition(id string) CallbackDefinition {
 	case "npc-job-506-position-1":
 		// The stance clears every member's temporary effect, its own side included.
 		clearAll := func(s *LifetimeState) {
-			for i := range s.Actors {
-				s.Actors[i].Temporary = ""
+			for _, memberID := range s.appendMemberIDs(nil) {
+				s.actor(memberID).Temporary = ""
 			}
 		}
 		return npcBody(

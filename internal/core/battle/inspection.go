@@ -39,9 +39,24 @@ func inspectionEntry(id string) bool {
 	return false
 }
 
-func (s *LifetimeState) validateInspection(c *OrdinaryToolContext) error {
-	for _, a := range s.Actors {
-		if err := c.validateInspectionContent(a.ID); err != nil {
+func (s *LifetimeState) validateInspection(c *OrdinaryToolContext, id string) error {
+	if id == "job-78-entry-1" && len(c.Arguments) > 0 {
+		target := c.Arguments[0]
+		if strings.TrimSpace(target) != "" && !slices.Contains(c.PartyIDs, target) && !c.Inspection[target].Treasure {
+			for _, enemy := range c.EnemyIDs {
+				if err := c.validateInspectionContent(enemy); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if len(c.Arguments) > 0 && s.actor(c.Arguments[0]) != nil {
+		if err := c.validateInspectionContent(c.Arguments[0]); err != nil {
+			return err
+		}
+	}
+	for _, memberID := range s.appendMemberIDs(nil) {
+		if err := c.validateInspectionContent(memberID); err != nil {
 			return err
 		}
 	}
