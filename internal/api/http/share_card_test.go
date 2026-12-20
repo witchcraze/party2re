@@ -11,20 +11,23 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/logging"
 )
 
 type fakeCards struct {
-	card CharacterCard
-	home HomeCard
+	card character.CharacterCard
+	home character.HomeCard
 	err  error
 }
 
-func (f fakeCards) HomeCard(context.Context, string) (HomeCard, error) { return f.home, f.err }
+func (f fakeCards) HomeCard(context.Context, string) (character.HomeCard, error) {
+	return f.home, f.err
+}
 
-func (f fakeCards) CharacterCard(context.Context, string) (CharacterCard, error) {
+func (f fakeCards) CharacterCard(context.Context, string) (character.CharacterCard, error) {
 	return f.card, f.err
 }
 
@@ -34,12 +37,12 @@ func (shareJobs) ListDefinitions() []corejob.Definition {
 	return []corejob.Definition{{ID: "warrior", Name: "戦士"}}
 }
 
-func shareOwner() ShareOwner {
-	return ShareOwner{CharacterID: "hero-1", Name: "ゆうしゃ", LastSavedAt: time.Date(2026, 1, 2, 15, 4, 0, 0, time.UTC)}
+func shareOwner() character.ShareOwner {
+	return character.ShareOwner{CharacterID: "hero-1", Name: "ゆうしゃ", LastSavedAt: time.Date(2026, 1, 2, 15, 4, 0, 0, time.UTC)}
 }
 
-func shareCard() CharacterCard {
-	return CharacterCard{ShareOwner: shareOwner(), Gender: "m", JobID: "warrior", Level: 5,
+func shareCard() character.CharacterCard {
+	return character.CharacterCard{ShareOwner: shareOwner(), Gender: "m", JobID: "warrior", Level: 5,
 		Weapon: "銅の剣", Attack: 11, Defense: 12, Agility: 13, SP: 14, MaxHP: 15, MaxMP: 16, Experience: 1717, Money: 1818}
 }
 
@@ -153,7 +156,7 @@ func TestCharacterShareCardStates(t *testing.T) {
 
 func TestHomeShareCard(t *testing.T) {
 	t.Parallel()
-	card := HomeCard{ShareOwner: shareOwner(), Phrase: `<i>やあ</i>`, Members: []HomeCardMember{
+	card := character.HomeCard{ShareOwner: shareOwner(), Phrase: `<i>やあ</i>`, Members: []character.HomeCardMember{
 		{Name: "スラ"}, {Name: `"><script>x</script>`, Color: "#12abEF", IconURL: "https://i.imgur.com/abcde.gif"},
 	}}
 	w := getShare(t, fakeCards{home: card}, "https://game.example:8443/api", "/share/homes/hero-1")
@@ -179,7 +182,7 @@ func TestHomeShareCard(t *testing.T) {
 		t.Errorf("metadata holds transient facts: %s", head)
 	}
 
-	empty := getShare(t, fakeCards{home: HomeCard{ShareOwner: shareOwner()}}, shareBase, "/share/homes/hero-1").Body.String()
+	empty := getShare(t, fakeCards{home: character.HomeCard{ShareOwner: shareOwner()}}, shareBase, "/share/homes/hero-1").Body.String()
 	if !strings.Contains(empty, `<div class="roster"></div>`+"\n<p>最終更新日") {
 		t.Errorf("empty home: %s", empty)
 	}

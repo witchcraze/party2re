@@ -26,6 +26,12 @@ type GemDefinition struct {
 	MPCost   int
 }
 
+// ResolvedGem is one equipped custom-skill gem with its catalog name.
+type ResolvedGem struct {
+	ID   string
+	Name string
+}
+
 type GemProvider interface {
 	FindGemByID(id string) (GemDefinition, bool)
 }

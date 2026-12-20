@@ -2,6 +2,8 @@ package customskill_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -95,5 +97,55 @@ func TestSetCustomSkillAllowsReturningGemsWhenBoxFullOrOverCapacity(t *testing.T
 	}
 	if len(boxRepo.box.Items) != 7 {
 		t.Fatalf("expected 7 items in GemBox, got %d", len(boxRepo.box.Items))
+	}
+}
+
+func TestGetEquippedGems(t *testing.T) {
+	newService := func(repo *synthesisRepo, gems customskill.GemProvider) *customskill.Service {
+		t.Helper()
+		svc, err := customskill.NewService(repo, &synthesisCharacters{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gems != nil {
+			svc.ConfigureGemSynthesis(gems, nil, nil)
+		}
+		return svc
+	}
+	catalog := synthesisGems{
+		"gem-1": {ID: "gem-1", Name: "炎の宝石"},
+		"gem-3": {ID: "gem-3", Name: "氷の宝石"},
+	}
+
+	got, err := newService(&synthesisRepo{}, catalog).GetEquippedGems(t.Context(), "hero")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("nil skill: %+v, %v", got, err)
+	}
+
+	repo := &synthesisRepo{skill: &customskill.CustomSkill{Gems: [3]string{"gem-1", "", "gem-3"}}}
+	want := []customskill.ResolvedGem{{ID: "gem-1", Name: "炎の宝石"}, {ID: "gem-3", Name: "氷の宝石"}}
+	got, err = newService(repo, catalog).GetEquippedGems(t.Context(), "hero")
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("sparse slots: got %+v, %v; want %+v", got, err, want)
+	}
+
+	repo = &synthesisRepo{skill: &customskill.CustomSkill{Gems: [3]string{"missing"}}}
+	if _, err := newService(repo, catalog).GetEquippedGems(t.Context(), "hero"); !errors.Is(err, customskill.ErrGemNotFound) {
+		t.Fatalf("unresolved gem err = %v, want ErrGemNotFound", err)
+	}
+
+	repo = &synthesisRepo{skill: &customskill.CustomSkill{Gems: [3]string{"gem-1"}}}
+	if _, err := newService(repo, nil).GetEquippedGems(t.Context(), "hero"); !errors.Is(err, customskill.ErrGemDependencies) {
+		t.Fatalf("nil gems with equipped gem err = %v, want ErrGemDependencies", err)
+	}
+
+	repo = &synthesisRepo{skill: &customskill.CustomSkill{}}
+	if got, err := newService(repo, nil).GetEquippedGems(t.Context(), "hero"); err != nil || len(got) != 0 {
+		t.Fatalf("nil gems with empty skill: %+v, %v", got, err)
+	}
+
+	storage := errors.New("storage down")
+	if _, err := newService(&synthesisRepo{err: storage}, catalog).GetEquippedGems(t.Context(), "hero"); !errors.Is(err, storage) {
+		t.Fatalf("repo err = %v, want %v", err, storage)
 	}
 }

@@ -379,6 +379,29 @@ func (s *Service) RandomPhrase(ctx context.Context, characterID string) (string,
 	return phrases[s.randomInt(len(phrases))].Phrase, nil
 }
 
+// GetShareCardData returns the resident display names and one validated phrase
+// for the public Home share card (my2.cgi).
+func (s *Service) GetShareCardData(ctx context.Context, characterID string) (ShareCardData, error) {
+	view, err := s.GetHomeView(ctx, characterID, "", "")
+	if err != nil {
+		return ShareCardData{}, err
+	}
+	phrase, err := s.RandomPhrase(ctx, characterID)
+	if err != nil {
+		return ShareCardData{}, err
+	}
+	if phrase != "" {
+		if err := validation.ValidateVerbatimLine(phrase, MaxPhraseLength); err != nil {
+			return ShareCardData{}, errors.Join(ErrUnsafePhrase, err)
+		}
+	}
+	residents := make([]string, 0, len(view.ResidentPets))
+	for _, pet := range view.ResidentPets {
+		residents = append(residents, pet.DisplayName())
+	}
+	return ShareCardData{ResidentNames: residents, Phrase: phrase}, nil
+}
+
 // pickResident draws from residents plus present characters and falls back to
 // resident 0 when the draw lands on a character, matching legacy's draw over
 // @members (lib/home.cgi:435-436, 459-460).

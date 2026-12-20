@@ -12,6 +12,7 @@ import (
 
 type synthesisRepo struct {
 	skill *customskill.CustomSkill
+	err   error
 }
 
 func (r *synthesisRepo) SaveCustomSkill(_ context.Context, skill customskill.CustomSkill) error {
@@ -19,7 +20,7 @@ func (r *synthesisRepo) SaveCustomSkill(_ context.Context, skill customskill.Cus
 	return nil
 }
 func (r *synthesisRepo) FindCustomSkill(context.Context, string) (*customskill.CustomSkill, error) {
-	return r.skill, nil
+	return r.skill, r.err
 }
 
 type synthesisCharacters struct {

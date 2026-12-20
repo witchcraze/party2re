@@ -3,6 +3,7 @@ package customskill
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,30 @@ import (
 
 func (s *Service) GetCustomSkill(ctx context.Context, characterID string) (*CustomSkill, error) {
 	return s.repo.FindCustomSkill(ctx, characterID)
+}
+
+// GetEquippedGems returns the character's non-empty custom-skill gems with their
+// catalog names, failing if any equipped gem cannot be resolved.
+func (s *Service) GetEquippedGems(ctx context.Context, characterID string) ([]ResolvedGem, error) {
+	skill, err := s.repo.FindCustomSkill(ctx, characterID)
+	if err != nil || skill == nil {
+		return nil, err
+	}
+	var resolved []ResolvedGem
+	for _, gemID := range skill.Gems {
+		if gemID == "" {
+			continue
+		}
+		if s.gems == nil {
+			return nil, ErrGemDependencies
+		}
+		def, ok := s.gems.FindGemByID(gemID)
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", ErrGemNotFound, gemID)
+		}
+		resolved = append(resolved, ResolvedGem{ID: gemID, Name: def.Name})
+	}
+	return resolved, nil
 }
 
 // ChoosableGems lists the definition IDs SetCustomSkill accepts next, one per

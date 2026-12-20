@@ -12,47 +12,18 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const gameTitle = "＠パーティーII"
 
-// ShareOwner is what both anonymous share cards may show about their character.
-type ShareOwner struct {
-	CharacterID, Name, LoginMessage string
-	Online                          bool
-	// LastSavedAt is zero when no gameplay save is known.
-	LastSavedAt time.Time
-}
-
-// CharacterCard is the complete set of facts the character card may show.
-type CharacterCard struct {
-	ShareOwner
-	Gender                              corecharacter.Gender
-	JobID, IconURL                      string
-	Weapon, Armor, Item                 string
-	Level, Attack, Defense, Agility, SP int
-	MaxHP, MaxMP, Experience, Money     int
-}
-
-// HomeCard is the complete set of facts the Home card may show.
-type HomeCard struct {
-	ShareOwner
-	// Phrase is empty when none is taught.
-	Phrase  string
-	Members []HomeCardMember
-}
-
-// HomeCardMember is one local member; a resident has no color of its own.
-type HomeCardMember struct{ Name, Color, IconURL string }
-
 // ShareCardReader returns corecharacter.ErrNotFound for missing and banned identities alike.
 type ShareCardReader interface {
-	CharacterCard(ctx context.Context, characterID string) (CharacterCard, error)
-	HomeCard(ctx context.Context, characterID string) (HomeCard, error)
+	CharacterCard(ctx context.Context, characterID string) (character.CharacterCard, error)
+	HomeCard(ctx context.Context, characterID string) (character.HomeCard, error)
 }
 
 // WithShareCards serves the public share pages under the given public HTTPS base URL.
@@ -177,7 +148,7 @@ func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render 
 // shareView is the page frame both cards share.
 type shareView struct{ Title, Heading, Summary, URL, ImageURL, LastSaved string }
 
-func (h *Handler) shareView(owner ShareOwner, path, heading, summary string) shareView {
+func (h *Handler) shareView(owner character.ShareOwner, path, heading, summary string) shareView {
 	saved := "不明"
 	if !owner.LastSavedAt.IsZero() {
 		saved = owner.LastSavedAt.In(timer.JST).Format("1/2 15:04")
@@ -193,7 +164,7 @@ func (h *Handler) characterCardPage(ctx context.Context, characterID string) ([]
 	}
 	view := struct {
 		shareView
-		CharacterCard
+		character.CharacterCard
 		Icon, GenderLabel, JobName string
 	}{
 		shareView:     h.shareView(card.ShareOwner, "/share/characters/", card.Name, card.Name+"のキャラクターカード"),
@@ -217,7 +188,7 @@ func (h *Handler) homeCardPage(ctx context.Context, characterID string) ([]byte,
 	heading := card.Name + "の家"
 	return renderSharePage(homeCardTemplate, struct {
 		shareView
-		HomeCard
+		character.HomeCard
 	}{h.shareView(card.ShareOwner, "/share/homes/", heading, heading+"のカード"), card})
 }
 
