@@ -51,7 +51,7 @@ func combatRoom(t *testing.T, f *normalFixture, c corecharacter.Character, edit 
 	entry := f.enter(t, adventure.CrawlModeNormal)
 	cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: entry.Command.RunID, Version: entry.Version}
 	editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-		r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+		r.Round = 1
 		for _, e := range enemies {
 			r.Battle.Actors = append(r.Battle.Actors, e)
 			r.Enemies = append(r.Enemies, e.ID)
@@ -119,9 +119,9 @@ func TestRunCombatResumesOneOperationAndReplays(t *testing.T) {
 	}
 	now := f.clock.Now()
 	r := readStockRoom(t, f, cmd.RunID)
-	if runActorByID(r, "foe-a") != nil || !reflect.DeepEqual(r.Enemies, []string{"foe-b"}) || r.Round != 1 || r.FloorsCleared != 0 ||
+	if runActorByID(r, "foe-a") != nil || !reflect.DeepEqual(r.Enemies, []string{"foe-b"}) || r.Round != 1 ||
 		!r.LastActions["foe-b"].Equal(now) || !r.LastActions[cmd.ActorID].Equal(now) || receipt.Version != cmd.Version+1 {
-		t.Fatalf("operation: enemies=%v floor=%d cleared=%d last=%v receipt=%+v", r.Enemies, r.Round, r.FloorsCleared, r.LastActions, receipt)
+		t.Fatalf("operation: enemies=%v floor=%d last=%v receipt=%+v", r.Enemies, r.Round, r.LastActions, receipt)
 	}
 	// The actor row names the felled target as written; the responder's row follows.
 	strikeRow := runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: &runhost.LoggedName{Name: "foe-a", NPC: true}}}
@@ -310,8 +310,8 @@ func TestRunCombatLevelsOnceInTheTail(t *testing.T) {
 				t.Fatalf("level=%d exp=%d err=%v", got.Level, got.Experience, err)
 			}
 			r := readStockRoom(t, f, cmd.RunID)
-			if r.FloorsCleared != 1 || len(r.Enemies) != 0 || r.Round != 1 {
-				t.Fatalf("encounter defeat: cleared=%d enemies=%v floor=%d", r.FloorsCleared, r.Enemies, r.Round)
+			if len(r.Enemies) != 0 || r.Round != 1 {
+				t.Fatalf("encounter defeat: enemies=%v floor=%d", r.Enemies, r.Round)
 			}
 			f.restart(t)
 			if _, err := f.svc.Command(t.Context(), strike); err != nil {
@@ -368,7 +368,7 @@ func TestRunCombatFrenzyDefeatSettlesAfterCMPRecharge(t *testing.T) {
 	r := readStockRoom(t, f, cmd.RunID)
 	a := runActorByID(r, cmd.ActorID)
 	after, err := f.chars.FindByID(t.Context(), cmd.ActorID)
-	if err != nil || a.CMP != 2 || a.CMPCharge != 0 || a.ExtendedTurns != 1 || len(r.Enemies) != 0 || r.FloorsCleared != 1 || after.Money != before.Money+4 {
+	if err != nil || a.CMP != 2 || a.CMPCharge != 0 || a.ExtendedTurns != 1 || len(r.Enemies) != 0 || after.Money != before.Money+4 {
 		t.Fatalf("cmp=%d charge=%d turns=%d enemies=%v money=%d->%d err=%v", a.CMP, a.CMPCharge, a.ExtendedTurns, r.Enemies, before.Money, after.Money, err)
 	}
 }
@@ -382,7 +382,7 @@ func TestRunCombatBossFieldCapsOnAdvance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.Stage, r.Round, r.FloorsCleared, r.EncounterFloor = stage, 9, 9, 9
+		r.Stage, r.Round = stage, 9
 		a := runActorByID(r, f.actors[0].ID)
 		a.MaxHP, a.HP = 2000, 2000
 	})

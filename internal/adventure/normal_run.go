@@ -16,15 +16,12 @@ const normalRunKind = "normal-adventure"
 // stage, floor-progress and encounter fields only Adventure stages use.
 type NormalRun struct {
 	runhost.State
-	Stage            Stage                      `json:"stage"`
-	RecordSeason     string                     `json:"record_season"`
-	Mode             string                     `json:"mode"`
-	FloorsCleared    int                        `json:"floors_cleared"`
-	ClearPending     bool                       `json:"clear_pending"`
-	EXUnlocked       bool                       `json:"ex_unlocked"`
-	EncounterFloor   int                        `json:"encounter_floor"`
-	EncounterStageID string                     `json:"encounter_stage_id"`
-	EncounterPool    []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
+	Stage         Stage                      `json:"stage"`
+	RecordSeason  string                     `json:"record_season"`
+	Mode          string                     `json:"mode"`
+	ClearPending  bool                       `json:"clear_pending"`
+	EXUnlocked    bool                       `json:"ex_unlocked"`
+	EncounterPool []corebattle.LifetimeActor `json:"encounter_pool,omitempty"`
 	// Color is every member's display color: the leader's (quest.cgi add_member).
 	Color string `json:"color,omitempty"`
 }

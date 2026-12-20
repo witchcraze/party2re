@@ -73,7 +73,7 @@ func TestNormalRunAdvanceNotices(t *testing.T) {
 	}
 	f.stage(t, runID, func(r *adventure.NormalRun) {
 		ex11(t, f.actors[0].ID, "stage-23")(r)
-		r.Round, r.EncounterFloor = adventure.BossFloor, adventure.BossFloor
+		r.Round = adventure.BossFloor
 		r.DiscardEncounter()
 		r.Boxes = nil
 	})

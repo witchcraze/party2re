@@ -111,11 +111,8 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		Credited: func(identity string, rng random.Generator) {
 			unlocked = rollRoyalBeeEX(r.Stage, identity, rng) || unlocked
 		},
-		Settle: func(defeated bool) (bool, error) {
+		Settle: func(bool) (bool, error) {
 			r.EXUnlocked = r.EXUnlocked || unlocked
-			if defeated && r.EncounterFloor >= 1 && r.EncounterFloor <= EXBossFloor && !isTreasureFloor(r.EncounterFloor) {
-				r.FloorsCleared = max(r.FloorsCleared, r.EncounterFloor)
-			}
 			return encounter.UnsealDemonKing, nil
 		},
 	}, nil

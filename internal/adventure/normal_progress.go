@@ -134,7 +134,6 @@ func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *Norma
 		}
 		r.ClearPending = false
 	}
-	r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
 	return nil
 }
 

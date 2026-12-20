@@ -37,7 +37,7 @@ func combatParty(t *testing.T, count int, enemies ...corebattle.LifetimeActor) (
 	}
 	cmd := runhost.Command{RunID: entry.Command.RunID, Version: entry.Version}
 	editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-		r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+		r.Round = 1
 		for _, c := range f.actors {
 			a := runActorByID(r, c.ID)
 			a.Attack, a.HP, a.MaxHP = 400, 500, 500

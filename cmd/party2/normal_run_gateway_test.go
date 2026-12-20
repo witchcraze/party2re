@@ -1288,8 +1288,8 @@ func TestNormalRunGatewayCombatTravelWithInput(t *testing.T) {
 			t.Fatalf("accepted stage travel result = %+v", ok.Result)
 		}
 		_, afterOK := a.readNormalRun(runID)
-		if afterOK.Stage.ID != "stage-23" || afterOK.EncounterStageID != "stage-00" || afterOK.Round != 1 {
-			t.Fatalf("stage-23 travel coordinates: stage=%s encounter=%s round=%d", afterOK.Stage.ID, afterOK.EncounterStageID, afterOK.Round)
+		if afterOK.Stage.ID != "stage-23" || afterOK.Round != 1 {
+			t.Fatalf("stage-23 travel coordinates: stage=%s round=%d", afterOK.Stage.ID, afterOK.Round)
 		}
 		if inv := a.queryItemDefs("inventory_items", actor); len(inv) != 0 {
 			t.Fatalf("stage-23 travel did not consume item-184: %v", inv)

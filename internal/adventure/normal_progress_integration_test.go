@@ -41,7 +41,7 @@ func TestNormalRunOrdinaryBossRequiresExplicitTreasureAdvance(t *testing.T) {
 	for floor := 1; floor <= 10; floor++ {
 		f.send(t, runID, 0, "advance", "")
 		r, err := f.store.FindRun(context.Background(), runID)
-		if err != nil || r.Round != floor || r.EncounterFloor != floor || len(r.Enemies) == 0 || len(r.Boxes) != 0 {
+		if err != nil || r.Round != floor || len(r.Enemies) == 0 || len(r.Boxes) != 0 {
 			t.Fatal(r, err)
 		}
 		f.kill(t, runID, 0)

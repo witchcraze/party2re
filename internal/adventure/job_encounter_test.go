@@ -18,20 +18,20 @@ func TestJobEncounterRoomReplacementRetainsRoomFacts(t *testing.T) {
 	for _, variant := range []string{"job-78-entry-2", "job-78-entry-6", "job-78-entry-6@13"} {
 		id, ex := strings.CutSuffix(variant, "@13")
 		s, r, rng, reset := travelFixture(t)
-		r.Round, r.Mode, r.EncounterFloor, r.EncounterStageID = 8, "normal", 8, r.Stage.ID
+		r.Round, r.Mode = 8, "normal"
 		r.Battle.Fields = corebattle.LifetimeFields{Default: "snow", Temporary: "burn", Turns: 5, AntiTurns: 2}
 		r.Actor("a").Status, r.Actor("a").Tension = corebattle.StatusPoison, 5
 		r.Actor("a").Jobs = corebattle.BattleJobs{JobID: "job-78", SP: 200}
 		if id == "job-78-entry-6" {
 			r.Stage, _ = s.cfg.Stages.FindByID("stage-19")
-			r.Round, r.EncounterFloor = 11, 11
+			r.Round = 11
 			r.Boxes = []runhost.TreasureBox{{ID: "old", ItemID: "item-001"}}
 			s.cfg.Clock = &testClock{now: time.Unix(100, 0)}
 		}
 		if ex {
 			// set_monster at 13 recreates EX and fixed chests (_skill.cgi:6201–6208).
 			r.Stage, _ = s.cfg.Stages.FindByID("stage-24")
-			r.Round, r.EncounterFloor, r.EXUnlocked = EXTreasureFloor, EXTreasureFloor, true
+			r.Round, r.EXUnlocked = EXTreasureFloor, true
 			r.Boxes = []runhost.TreasureBox{{ID: "old", ItemID: "item-267", Fixed: true}}
 		}
 		before := r.Recipients["a"]
@@ -58,7 +58,7 @@ func TestJobEncounterRoomReplacementRetainsRoomFacts(t *testing.T) {
 				t.Fatal(r)
 			}
 		} else {
-			if r.Round != r.EncounterFloor || len(r.Boxes) == 0 || r.Boxes[0].ID == "old" || transition.UnsealDemonKing == ex || r.Actor("a").Jobs.SP != 100 || r.Actor("a").Status != corebattle.StatusPoison {
+			if (!ex && r.Round != TreasureRoomFloor) || len(r.Boxes) == 0 || r.Boxes[0].ID == "old" || transition.UnsealDemonKing == ex || r.Actor("a").Jobs.SP != 100 || r.Actor("a").Status != corebattle.StatusPoison {
 				t.Fatal(r, transition)
 			}
 			if ex && (r.Round != EXTreasureFloor || r.Boxes[0].Fixed || !r.Boxes[len(r.Boxes)-1].Fixed) {

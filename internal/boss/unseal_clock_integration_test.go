@@ -224,7 +224,6 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 			return err
 		}
 		r.Round = 10
-		r.EncounterFloor, r.EncounterStageID = 10, r.Stage.ID
 		for i := range r.Battle.Actors {
 			if slices.Contains(r.Enemies, r.Battle.Actors[i].ID) {
 				r.Battle.Actors[i].HP = 0

@@ -57,7 +57,7 @@ func TestNormalRunEXEntryRollbackCommitUnknownReplayAndDefeat(t *testing.T) {
 		t.Fatal(err)
 	}
 	actor := r.Battle.Actors[0]
-	if r.Round != adventure.EXBossFloor || r.EncounterFloor != adventure.EXBossFloor || len(r.Enemies) != 1 || actor.HP != actor.MaxHP || actor.MP != actor.MaxMP || r.Battle.Fields.Default != "snow" || len(r.Boxes) != 0 {
+	if r.Round != adventure.EXBossFloor || len(r.Enemies) != 1 || actor.HP != actor.MaxHP || actor.MP != actor.MaxMP || r.Battle.Fields.Default != "snow" || len(r.Boxes) != 0 {
 		t.Fatalf("EX encounter not persisted: %+v", r)
 	}
 	f.restart(t)
@@ -70,7 +70,7 @@ func TestNormalRunEXEntryRollbackCommitUnknownReplayAndDefeat(t *testing.T) {
 	}
 
 	f.kill(t, runID, 0)
-	if r, err = f.store.FindRun(context.Background(), runID); err != nil || r.FloorsCleared != adventure.EXBossFloor || len(r.Boxes) != 0 {
+	if r, err = f.store.FindRun(context.Background(), runID); err != nil || len(r.Enemies) != 0 || r.Round != adventure.EXBossFloor || len(r.Boxes) != 0 {
 		t.Fatal("EX defeat recorded incorrectly", r, err)
 	}
 	f.stage(t, runID, fall(f.actors[0].ID))
@@ -248,7 +248,7 @@ func TestNormalRunEXTreasureEntryAndSeparateClaims(t *testing.T) {
 	}
 	// Solo: one EX chest from the spring pool and one fixed chest; the allowance reset.
 	want := []runhost.TreasureBox{{ID: "box-1", Name: "普通の宝箱A", ItemID: "item-043"}, {ID: "box-2", Name: "煤けた宝箱A", ItemID: "item-263", Fixed: true}}
-	if !reflect.DeepEqual(r.Boxes, want) || r.Recipients[c.ID].Inspected != 0 || r.EncounterFloor != adventure.EXTreasureFloor {
+	if !reflect.DeepEqual(r.Boxes, want) || r.Recipients[c.ID].Inspected != 0 || r.Round != adventure.EXTreasureFloor {
 		t.Fatalf("EX treasure: %+v %+v", r.Boxes, r.Recipients[c.ID])
 	}
 	f.restart(t)

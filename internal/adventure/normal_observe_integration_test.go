@@ -110,7 +110,7 @@ func TestObserveRunSingleVersionConsistency(t *testing.T) {
 		foe := runEnemy("foe", 5)
 		foe.GoldReward = 12
 		editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			r.Battle.Actors = append(r.Battle.Actors, foe)
 			r.Enemies = append(r.Enemies, foe.ID)
 			a := runActorByID(r, c.ID)
@@ -169,7 +169,7 @@ func TestObserveRunSingleVersionConsistency(t *testing.T) {
 		}
 		cmd := runhost.Command{PlayerID: leader.PlayerID, ActorID: leader.ID, RunID: entry.Command.RunID, Version: entry.Version}
 		editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			foe := runEnemy("foe", 900)
 			r.Battle.Actors = append(r.Battle.Actors, foe)
 			r.Enemies = append(r.Enemies, foe.ID)
@@ -232,7 +232,7 @@ func TestObserveRunSingleVersionConsistency(t *testing.T) {
 		}
 		cmd := runhost.Command{PlayerID: leader.PlayerID, ActorID: leader.ID, RunID: entry.Command.RunID, Version: entry.Version}
 		editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			foe := runEnemy("foe", 900)
 			r.Battle.Actors = append(r.Battle.Actors, foe)
 			r.Enemies = append(r.Enemies, foe.ID)

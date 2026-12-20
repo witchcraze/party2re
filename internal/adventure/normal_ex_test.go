@@ -70,7 +70,7 @@ func TestEXEntryRostersRestorationDefaultFieldAndCaps(t *testing.T) {
 			if err := s.advance(context.Background(), r, "a"); err != nil {
 				t.Fatal(err)
 			}
-			if r.Round != EXBossFloor || r.EncounterFloor != EXBossFloor || r.EncounterStageID != stageID || r.ClearPending || len(r.EncounterPool) != len(r.Stage.Ordinary.MonsterIDs) {
+			if r.Round != EXBossFloor || r.Stage.ID != stageID || r.ClearPending || len(r.EncounterPool) != len(r.Stage.Ordinary.MonsterIDs) {
 				t.Fatalf("%+v", r)
 			}
 			if len(r.Enemies) != len(want) {
@@ -274,7 +274,7 @@ func TestEXTreasureCreationPoolsCountsAndAllowanceReset(t *testing.T) {
 			if !reflect.DeepEqual(r.Boxes, wantBoxes) || !slices.Equal(d.calls, wantCalls) {
 				t.Fatalf("boxes %+v draws %v", r.Boxes, d.calls)
 			}
-			if r.Round != EXTreasureFloor || r.EncounterFloor != EXTreasureFloor || r.Recipients["a"].Inspected != 0 || r.Recipients["b"].Inspected != 0 || r.Recipients["a"].Conditional.Gold != 7 || r.Recipients["a"].Pending.Gold != 0 {
+			if r.Round != EXTreasureFloor || r.Recipients["a"].Inspected != 0 || r.Recipients["b"].Inspected != 0 || r.Recipients["a"].Conditional.Gold != 7 || r.Recipients["a"].Pending.Gold != 0 {
 				t.Fatalf("%+v", r)
 			}
 			if err := s.advance(context.Background(), r, "a"); !errors.Is(err, ErrInvalidFloorAction) {

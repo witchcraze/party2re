@@ -74,7 +74,7 @@ func TestRunCombatRoyalBeeDefeatUnlocksEX(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
-		r.Stage, r.EncounterStageID = stage, stage.ID
+		r.Stage = stage
 	}, bee, runEnemy("guard", 900))
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "sting", "attack", "bee", "")); err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestRunCombatEXJob408AnswersAfterJob407Summons(t *testing.T) {
 	statueCopy := statue.Clone()
 	statueCopy.ID, statueCopy.RosterIdentity = "copy", statue.EncounterIdentity+"-copy-I"
 	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
-		r.Stage, r.EncounterStageID = stage.OrdinarySeason("stage-25"), stage.ID
+		r.Stage = stage.OrdinarySeason("stage-25")
 		a := runActorByID(r, f.actors[0].ID)
 		a.HP, a.MaxHP = 2000, 2000
 		r.EncounterPool = nil
@@ -327,9 +327,9 @@ func TestRunCombatNPCBypassJumpAdvancesFloorOnly(t *testing.T) {
 			r := accepted(t, f, combatCommand(cmd, "defend", "defend", "", ""))
 			// The reset clears the requester's fresh defend (reset_status).
 			defended := runActorByID(r, cmd.ActorID).Temporary != ""
-			if r.Round != tc.floor || r.EncounterFloor != 1 || !slices.Equal(r.Enemies, []string{foe.ID}) ||
+			if r.Round != tc.floor || !slices.Equal(r.Enemies, []string{foe.ID}) ||
 				runActorByID(r, foe.ID).MP != 40 || defended != (tc.floor == 1) {
-				t.Fatalf("floor %d encounter %d enemies %v NPC MP %d defended %v", r.Round, r.EncounterFloor, r.Enemies, runActorByID(r, foe.ID).MP, defended)
+				t.Fatalf("floor %d enemies %v NPC MP %d defended %v", r.Round, r.Enemies, runActorByID(r, foe.ID).MP, defended)
 			}
 			// npc_turn drops the stage-advance notice (_npc_action.cgi:139).
 			want := corebattle.NarratePassageMissing
