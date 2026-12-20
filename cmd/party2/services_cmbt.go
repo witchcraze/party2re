@@ -254,21 +254,21 @@ func newCmbtServices(
 
 	// Each match run's entry gate omits its own lobby, which the first かいし hands off.
 	pvpLobbyBusy := func(ctx context.Context, actor string) error {
-		pv, err := pvpService.GetCharacterRoom(ctx, actor)
-		if err != nil && !errors.Is(err, pvp.ErrRoomNotFound) {
+		pv, err := pvpService.LiveCharacterRoom(ctx, actor)
+		if err != nil {
 			return err
 		}
-		if err == nil && pv.Room.Status != pvp.StatusDisbanded {
+		if pv != nil {
 			return party.ErrMemberBusy
 		}
 		return nil
 	}
 	gvgLobbyBusy := func(ctx context.Context, actor string) error {
-		gv, err := gvgService.GetCharacterRoom(ctx, actor)
-		if err != nil && !errors.Is(err, gvg.ErrRoomNotFound) {
+		gv, err := gvgService.LiveCharacterRoom(ctx, actor)
+		if err != nil {
 			return err
 		}
-		if err == nil && gv.Room.Status != gvg.StatusDisbanded {
+		if gv != nil {
 			return party.ErrMemberBusy
 		}
 		return nil

@@ -254,3 +254,104 @@ func TestSleepPreemptsSingleLiveActivityAndRestoresOnWake(t *testing.T) {
 		t.Fatalf("recovery actions = %v", actions)
 	}
 }
+
+type stubActivitySource struct {
+	fact *Activity
+	err  error
+}
+
+func (s stubActivitySource) ReadActivity(context.Context, string, string) (*Activity, error) {
+	return s.fact, s.err
+}
+
+type stubSpectating struct {
+	room *runhost.Spectation
+	err  error
+}
+
+func (s stubSpectating) SpectateRoom(context.Context, string, string) (*runhost.Spectation, error) {
+	return s.room, s.err
+}
+
+func (s stubSpectating) AdmitSpectator(context.Context, string, string) error { return nil }
+
+func TestActivityHubCompositionAndErrorPropagation(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	hub := ActivityHub{
+		Runs: func(context.Context, string, string) (*runhost.Observation, error) {
+			return &runhost.Observation{ActorRun: runhost.ActorRun{RunID: "run-1", Role: RoleLeader}}, nil
+		},
+		Sources: ActivitySources{
+			nil,
+			stubActivitySource{fact: nil},
+			stubActivitySource{fact: &Activity{Kind: "party", ID: "p1", Role: RoleMember}},
+			stubActivitySource{fact: &Activity{Kind: "casino", ID: "c1", Role: RoleSpectator}},
+		},
+	}
+
+	other, err := hub.ReadOther(ctx, "owner", "hero")
+	if err != nil || len(other) != 2 || other[0].Kind != "party" || other[1].Kind != "casino" {
+		t.Fatalf("ReadOther = %+v %v", other, err)
+	}
+	kinds, err := hub.ActivityKinds(ctx, "owner", "hero")
+	if err != nil || !slices.Equal(kinds, []string{"adventure", "party", "casino"}) {
+		t.Fatalf("ActivityKinds = %v %v", kinds, err)
+	}
+
+	runErr := errors.New("run reader down")
+	hub.Runs = func(context.Context, string, string) (*runhost.Observation, error) { return nil, runErr }
+	if _, err := hub.ActivityKinds(ctx, "owner", "hero"); !errors.Is(err, runErr) {
+		t.Fatalf("run error not propagated: %v", err)
+	}
+
+	sourceErr := errors.New("source down")
+	hub.Runs = nil
+	hub.Sources = ActivitySources{
+		stubActivitySource{fact: &Activity{Kind: "party", ID: "p1"}},
+		stubActivitySource{err: sourceErr},
+	}
+	if facts, err := hub.ReadOther(ctx, "owner", "hero"); facts != nil || !errors.Is(err, sourceErr) {
+		t.Fatalf("source error not propagated: %+v %v", facts, err)
+	}
+}
+
+func TestPublicActivitySourcesEvaluateEveryRequiredSource(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	want := errors.New("later source failed")
+	hub := ActivityHub{
+		Public: PublicActivitySources{
+			nil,
+			PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return true, nil }),
+			PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, want }),
+		},
+	}
+	if active, err := hub.HasPublicActivity(ctx, "hero"); active || !errors.Is(err, want) {
+		t.Fatalf("public error masked by earlier active source: active=%v err=%v", active, err)
+	}
+
+	hub.Public = PublicActivitySources{
+		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, nil }),
+		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return true, nil }),
+	}
+	if active, err := hub.HasPublicActivity(ctx, "hero"); err != nil || !active {
+		t.Fatalf("active=%v err=%v", active, err)
+	}
+}
+
+func TestObserveSpectatedRoom(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	room := &runhost.Spectation{Name: "arena"}
+	if got, err := ObserveSpectatedRoom(stubSpectating{room: room})(ctx, "hero", "r1"); err != nil || got != room {
+		t.Fatalf("present: %+v %v", got, err)
+	}
+	if got, err := ObserveSpectatedRoom(stubSpectating{})(ctx, "hero", "r1"); err != nil || got != nil {
+		t.Fatalf("absent: %+v %v", got, err)
+	}
+	want := errors.New("spectate down")
+	if got, err := ObserveSpectatedRoom(stubSpectating{err: want})(ctx, "hero", "r1"); got != nil || !errors.Is(err, want) {
+		t.Fatalf("error: %+v %v", got, err)
+	}
+}

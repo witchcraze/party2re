@@ -13,6 +13,39 @@ type PublicLocation struct {
 	HomeOwnerName        string `json:"home_owner_name,omitempty"`
 }
 
+// PublicActivitySource reports whether a character has viewer-independent
+// public activity in one feature.
+type PublicActivitySource interface {
+	HasPublicActivity(ctx context.Context, characterID string) (bool, error)
+}
+
+// PublicActivitySourceFunc adapts a function to PublicActivitySource.
+type PublicActivitySourceFunc func(ctx context.Context, characterID string) (bool, error)
+
+func (f PublicActivitySourceFunc) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
+	return f(ctx, characterID)
+}
+
+// PublicActivitySources evaluates every required public activity source and
+// fails the whole read if any source fails.
+type PublicActivitySources []PublicActivitySource
+
+// HasPublicActivity reports whether any source reports public activity.
+func (sources PublicActivitySources) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
+	active := false
+	for _, source := range sources {
+		if source == nil {
+			continue
+		}
+		ok, err := source.HasPublicActivity(ctx, characterID)
+		if err != nil {
+			return false, err
+		}
+		active = active || ok
+	}
+	return active, nil
+}
+
 // PublicActivityReader reveals admission only, without an owner identity or run details.
 type PublicActivityReader func(context.Context, string) (bool, error)
 

@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -12,6 +14,67 @@ import (
 // refreshing ready timers, or consulting historical adventure logs.
 func (s *Service) GetActiveParty(ctx context.Context, characterID string) (Party, Member, error) {
 	return s.repo.GetActivePartyByCharacter(ctx, characterID)
+}
+
+// ReadActivity observes the character's active party lobby as a PlayerContext activity.
+func (s *Service) ReadActivity(ctx context.Context, _, characterID string) (*playercontext.Activity, error) {
+	p, member, err := s.GetActiveParty(ctx, characterID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("party activity: %w", err)
+	}
+	if member.CharacterID != characterID || member.PartyID != p.ID {
+		return nil, errors.New("party activity membership mismatch")
+	}
+	a := playercontext.Activity{
+		Kind:    "party",
+		ID:      p.ID,
+		Phase:   p.Status,
+		Role:    playercontext.RoleMember,
+		Actions: []string{"party_leave"},
+	}
+	if member.IsLeader && p.LeaderCharacterID == characterID {
+		a.Role = playercontext.RoleLeader
+	}
+	if p.Status == StatusRecruiting {
+		room, err := s.WaitingRoom(ctx, p.ID)
+		if err != nil {
+			return nil, fmt.Errorf("party waiting room: %w", err)
+		}
+		if room != nil {
+			a.MatchRoom = &playercontext.MatchRoom{Name: room.Name, Mode: room.Mode, Actors: room.Actors, Room: room.Room}
+		}
+		a.Actions = append(a.Actions, "party_invite")
+		a.Actions = append(a.Actions, playercontext.WaitingRoomTalkActions()...)
+	}
+	if p.Status == StatusRecruiting && a.Role == playercontext.RoleLeader {
+		start := "party_start"
+		switch p.Kind {
+		case KindChallenge:
+			start = "challenge_party_start"
+		case KindDungeon:
+			start = "dungeon_party_start"
+		}
+		a.Actions = append(a.Actions, start, "party_kick")
+	}
+	return &a, nil
+}
+
+// HasPublicActivity reports whether the character is currently in a live party lobby.
+func (s *Service) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
+	p, member, err := s.GetActiveParty(ctx, characterID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("public party activity: %w", err)
+	}
+	if member.CharacterID != characterID || member.PartyID != p.ID {
+		return false, errors.New("public party membership mismatch")
+	}
+	return true, nil
 }
 
 // WaitingRoomHeader holds the round-0 stage facts of a waiting Party, Challenge

@@ -1,5 +1,7 @@
 package casino
 
+import "github.com/witchcraze/party2re/internal/playercontext"
+
 // KickTarget is a room member the leader may remove.
 type KickTarget struct {
 	CharacterID string `json:"character_id"`
@@ -17,17 +19,17 @@ type RoomControls struct {
 
 // coins is the actor's balance, which gates the High & Low call.
 func (v RoomView) Controls(characterID string, coins int64) (RoomControls, error) {
-	c := RoomControls{Role: "member", Actions: []string{}, KickTargets: []KickTarget{}}
+	c := RoomControls{Role: playercontext.RoleMember, Actions: []string{}, KickTargets: []KickTarget{}}
 	for _, m := range v.Members {
 		if m.CharacterID != characterID {
 			continue
 		}
 		if m.IsSpectator {
-			c.Role = "spectator"
+			c.Role = playercontext.RoleSpectator
 			return c, nil
 		}
 		if v.Room.LeaderCharacterID == characterID {
-			c.Role = "leader"
+			c.Role = playercontext.RoleLeader
 			if v.Room.Round == 0 && v.Room.Status == RoomStatusWaiting {
 				c.CanStart = true
 				for _, target := range v.Members {

@@ -48,12 +48,11 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	f := &activityFixtures{}
-	readers := contextActivityReaders{party: f, pvp: service, gvg: &gvgActivityFixture{}, casino: f}
+	activities := newContextActivities(&cmbtServices{pvp: service}, nil)
 	state := pvpRecoveryRescueState{}
 	rescues := rescue.NewService(state, chars, state, nil, state)
-	rescues.SetActivityReader(readers)
-	facts, err := readers.read(ctx, "owner", "hero")
+	rescues.SetActivityReader(activities)
+	facts, err := activities.ReadAll(ctx, "owner", "hero")
 	if err != nil || len(facts) != 1 || facts[0].Phase != "recovery_pending" || !slices.Equal(facts[0].Actions, []string{"pvp_leave"}) {
 		t.Fatalf("missing recovery: %+v %v", facts, err)
 	}
@@ -63,7 +62,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	if _, err := service.LeaveRoom(ctx, "hero", room.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	if facts, err := readers.read(ctx, "owner", "hero"); err != nil || len(facts) != 0 {
+	if facts, err := activities.ReadAll(ctx, "owner", "hero"); err != nil || len(facts) != 0 {
 		t.Fatalf("context still active: %+v %v", facts, err)
 	}
 	if record, err := rescues.EmergencyRescue(ctx, "hero", "stuck", time.Now()); err != nil || record.PenaltySeconds != 0 || record.ID != "" {

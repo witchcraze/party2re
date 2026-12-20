@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
@@ -295,5 +297,79 @@ func TestRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 		if pubCalls != beforePub {
 			t.Fatalf("%s called publish: before=%d after=%d", state, beforePub, pubCalls)
 		}
+	}
+}
+
+func TestRoomActivityAndServicePorts(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name      string
+		status    casino.RoomStatus
+		round     int
+		role      string
+		game      casino.GameType
+		action    casino.MemberAction
+		wantActs  []string
+		wantStart bool
+	}{
+		{"waiting leader", casino.RoomStatusWaiting, 0, playercontext.RoleLeader, casino.GameTypeIndian, "", []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_start", "casino_room_kick", "casino_room_invite"}, true},
+		{"waiting member", casino.RoomStatusWaiting, 0, playercontext.RoleMember, casino.GameTypeIndian, "", []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_invite"}, false},
+		{"waiting spectator", casino.RoomStatusWaiting, 0, playercontext.RoleSpectator, casino.GameTypeIndian, "", []string{"casino_room_leave", "place_say", "place_screenshot"}, false},
+		{"in progress indian turn", casino.RoomStatusInProgress, 1, playercontext.RoleMember, casino.GameTypeIndian, "", []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_action"}, false},
+		{"in progress indian decided", casino.RoomStatusInProgress, 1, playercontext.RoleMember, casino.GameTypeIndian, "call", []string{"casino_room_leave", "place_say", "place_screenshot"}, false},
+		{"in progress highlow turn", casino.RoomStatusInProgress, 1, playercontext.RoleMember, casino.GameTypeHighLow, "", []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_action"}, false},
+		{"in progress highlow decided", casino.RoomStatusInProgress, 1, playercontext.RoleMember, casino.GameTypeHighLow, "high", []string{"casino_room_leave", "place_say", "place_screenshot"}, false},
+		{"in progress doppel mark", casino.RoomStatusInProgress, 1, playercontext.RoleMember, casino.GameTypeDoppel, "★", []string{"casino_room_leave", "place_say", "place_screenshot", "casino_room_action"}, false},
+		{"in progress spectator", casino.RoomStatusInProgress, 1, playercontext.RoleSpectator, casino.GameTypeIndian, "", []string{"casino_room_leave", "place_say", "place_screenshot"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			leaderID := "other"
+			if tc.role == playercontext.RoleLeader {
+				leaderID = "hero"
+			}
+			view := &casino.RoomView{
+				Room: casino.RoomObservation{
+					RoomSummary: casino.RoomSummary{ID: "c1", Status: tc.status, GameType: tc.game, Speed: casino.SpeedFast},
+					Round:       tc.round, LeaderCharacterID: leaderID, StartingPlayerCount: 2,
+				},
+				Members: []casino.MemberObservation{{CharacterID: "hero", IsSpectator: tc.role == playercontext.RoleSpectator, Action: tc.action}},
+			}
+			controls, err := view.Controls("hero", 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := casino.RoomActivity(view, controls)
+			if got.Kind != "casino" || got.ID != "c1" || got.Role != tc.role || got.Pace != time.Duration(casino.SpeedFast)*time.Second || !slices.Equal(got.Actions, tc.wantActs) {
+				t.Fatalf("got=%+v wantRole=%s wantActs=%v", got, tc.role, tc.wantActs)
+			}
+		})
+	}
+
+	repo := casinotest.NewMemoryRoomRepository()
+	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"hero": {ID: "hero", PlayerID: "owner"}}}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if act, err := svc.ReadActivity(ctx, "owner", "hero"); err != nil || act != nil {
+		t.Fatalf("absent ReadActivity = %+v %v", act, err)
+	}
+	if active, err := svc.HasPublicActivity(ctx, "hero"); err != nil || active {
+		t.Fatalf("absent HasPublicActivity = %v %v", active, err)
+	}
+	if err := repo.CreateRoom(ctx, casino.Room{
+		ID: "c1", Status: casino.RoomStatusWaiting, GameType: casino.GameTypeIndian, Speed: casino.SpeedFast, LeaderCharacterID: "hero", UpdatedAt: time.Now(),
+	}, casino.RoomMember{RoomID: "c1", CharacterID: "hero", CharacterName: "Hero"}); err != nil {
+		t.Fatal(err)
+	}
+	act, err := svc.ReadActivity(ctx, "owner", "hero")
+	if err != nil || act == nil || act.ID != "c1" || act.Role != playercontext.RoleLeader || !slices.Contains(act.Actions, "casino_room_start") {
+		t.Fatalf("admitted ReadActivity = %+v %v", act, err)
+	}
+	if active, err := svc.HasPublicActivity(ctx, "hero"); err != nil || !active {
+		t.Fatalf("admitted HasPublicActivity = %v %v", active, err)
 	}
 }

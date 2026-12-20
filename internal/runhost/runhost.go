@@ -173,6 +173,12 @@ type Command struct {
 	FollowUpTargetID string `json:"follow_up_target_id,omitempty"`
 }
 
+const (
+	RoleLeader    = "leader"
+	RoleMember    = "member"
+	RoleSpectator = "spectator"
+)
+
 type ActorRun struct {
 	RunID        string
 	PartyID      string

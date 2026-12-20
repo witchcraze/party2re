@@ -90,7 +90,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},
 		playercontext.SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
-			ObserveSubject: ObserveSpectatedRoom(rooms)},
+			ObserveSubject: playercontext.ObserveSpectatedRoom(rooms)},
 	))
 	names := func(id, name string) func(string) string {
 		return func(stageID string) string {

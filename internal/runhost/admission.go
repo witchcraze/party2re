@@ -382,12 +382,12 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 }
 
 func actorRun(r *State, actor string, now time.Time) *ActorRun {
-	role := "member"
+	role := RoleMember
 	switch {
 	case r.Watching(actor):
-		role = "spectator"
+		role = RoleSpectator
 	case r.LeaderID == actor:
-		role = "leader"
+		role = RoleLeader
 	}
 	return &ActorRun{
 		RunID:        r.ID,

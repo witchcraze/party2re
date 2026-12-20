@@ -264,7 +264,7 @@ func (f *casinoSceneFixture) readActivities(ctx context.Context, owner, actor st
 	if err != nil {
 		return nil, err
 	}
-	return []playercontext.Activity{CasinoRoomActivity(v, c)}, nil
+	return []playercontext.Activity{casino.RoomActivity(v, c)}, nil
 }
 
 var testCasinoSecretHash = sync.OnceValues(func() (string, error) {

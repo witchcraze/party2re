@@ -229,7 +229,7 @@ func (h *Handler) runActivityData(ctx context.Context, result playercontext.Resu
 		Recipient: runRecipient(obs.Recipient), title: runTitle(obs.Room, obs.Round), log: runLogEntries(obs.Log),
 		RunRoomFacts: runRoomFacts(obs.Mode, obs.Field, obs.Room), secondOperation: obs.SecondOperation}
 	viewerID := result.Snapshot.Character.ID
-	if obs.Role == "spectator" {
+	if obs.Role == runhost.RoleSpectator {
 		viewerID = ""
 	}
 	data.Actors, data.SelfVitality = runActorViews(obs.Actors, viewerID)
