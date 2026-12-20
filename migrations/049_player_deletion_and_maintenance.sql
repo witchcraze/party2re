@@ -11,3 +11,5 @@ CREATE TABLE IF NOT EXISTS system_maintenance (
 
 INSERT IGNORE INTO system_maintenance (id, is_enabled, message, estimated_end_time, updated_at)
 VALUES ('global', FALSE, 'System is operating normally.', NULL, UTC_TIMESTAMP());
+
+INSERT IGNORE INTO schema_migrations (version) VALUES ('049_player_deletion_and_maintenance');
