@@ -12,12 +12,11 @@ import (
 	"log/slog"
 )
 
-func TestNewJSONWritesStructuredOperationAndCorrelationFields(t *testing.T) {
+func TestNewJSONWritesStructuredOperationFields(t *testing.T) {
 	var output bytes.Buffer
 	logger := NewJSON(&output, slog.LevelInfo)
-	ctx := WithCorrelationID(context.Background(), "request-123")
 
-	logger.Info(ctx, "player.register", slog.String("username", "alice"))
+	logger.Info(context.Background(), "player.register", slog.String("username", "alice"))
 
 	var record map[string]any
 	if err := json.Unmarshal(output.Bytes(), &record); err != nil {
@@ -25,9 +24,6 @@ func TestNewJSONWritesStructuredOperationAndCorrelationFields(t *testing.T) {
 	}
 	if record["operation"] != "player.register" {
 		t.Fatalf("operation = %#v", record["operation"])
-	}
-	if record["correlation_id"] != "request-123" {
-		t.Fatalf("correlation_id = %#v", record["correlation_id"])
 	}
 	if record["username"] != "alice" {
 		t.Fatalf("username = %#v", record["username"])
@@ -287,7 +283,7 @@ func TestNewJSONHandlerRedactsProcessWideSlogErrorsUnlessDebug(t *testing.T) {
 	}
 }
 
-func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.T) {
+func TestNewJSONHandlerHonorsLevelGroupingAndSensitiveFiltering(t *testing.T) {
 	var output bytes.Buffer
 	_, h := NewJSONWithHandler(&output, slog.LevelWarn)
 	l := slog.New(h).With(
@@ -295,7 +291,7 @@ func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.
 		slog.String("component", "test"),
 	)
 
-	ctx := WithCorrelationID(t.Context(), "corr-42")
+	ctx := t.Context()
 	l.InfoContext(ctx, "ignored info", slog.String("key", "val"))
 	if output.Len() != 0 {
 		t.Fatalf("expected Info to be filtered at LevelWarn, got %s", output.String())
@@ -303,6 +299,7 @@ func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.
 
 	var typedNil *typedNilError
 	l.WithGroup("credentials").WarnContext(ctx, "sensitive group", slog.String("user", "hidden-user"))
+	l.WithGroup("request").WarnContext(ctx, "safe group", slog.String("route", "/health"), slog.String("token", "grouped-secret"))
 	l.WarnContext(ctx, "kept warn",
 		slog.String("token", "token-val"),
 		slog.String("details", "dsn=dsn-secret"),
@@ -310,19 +307,19 @@ func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.
 	)
 
 	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("expected 2 log lines, got %d: %s", len(lines), output.String())
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 log lines, got %d: %s", len(lines), output.String())
 	}
 	if strings.Contains(lines[0], "hidden-user") {
 		t.Fatalf("sensitive group leaked value: %s", lines[0])
 	}
+	if strings.Contains(lines[1], "grouped-secret") || !strings.Contains(lines[1], `"route":"/health"`) {
+		t.Fatalf("safe group mismatch: %s", lines[1])
+	}
 
 	var record map[string]any
-	if err := json.Unmarshal([]byte(lines[1]), &record); err != nil {
+	if err := json.Unmarshal([]byte(lines[2]), &record); err != nil {
 		t.Fatalf("decode warn record: %v", err)
-	}
-	if record["correlation_id"] != "corr-42" {
-		t.Errorf("correlation_id = %#v, want corr-42", record["correlation_id"])
 	}
 	if record["component"] != "test" {
 		t.Errorf("component = %#v, want test", record["component"])
@@ -331,8 +328,8 @@ func TestNewJSONHandlerHonorsLevelCorrelationIDAndSensitiveFiltering(t *testing.
 		t.Errorf("typed nil error = %#v, want <nil>", record["error"])
 	}
 	for _, secret := range []string{"attached-secret", "token-val", "dsn-secret"} {
-		if strings.Contains(lines[1], secret) {
-			t.Fatalf("secret %q leaked: %s", secret, lines[1])
+		if strings.Contains(lines[2], secret) {
+			t.Fatalf("secret %q leaked: %s", secret, lines[2])
 		}
 	}
 
