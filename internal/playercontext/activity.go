@@ -2,12 +2,35 @@ package playercontext
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
+
+// Activity roles exposed in context responses and shared across features.
+const (
+	RoleLeader    = runhost.RoleLeader
+	RoleMember    = runhost.RoleMember
+	RoleSpectator = runhost.RoleSpectator
+	RoleActor     = "actor"
+)
+
+// Shared activity phases owned by PlayerContext.
+const (
+	PhaseActive          = "active"
+	PhaseIdleDue         = "idle_due"
+	PhaseRecoveryPending = "recovery_pending"
+	PhaseSleeping        = "sleeping"
+)
+
+// WaitingRoomTalkActions returns the log actions every member of a round-0
+// Party, PvP or GvG room may use (_skill.cgi:163–168, party.cgi:20–27).
+func WaitingRoomTalkActions() []string {
+	return []string{"place_say", "place_whisper", "place_screenshot"}
+}
 
 // Activity is a whitelist of owned membership/run facts, never raw feature state.
 // Actions are service-verified continuation candidates, not execution approval.
@@ -38,6 +61,104 @@ type MatchRoom struct {
 	Room       any
 }
 
+// ActivitySource reads one feature's owned activity without leaking raw state.
+// A nil Activity with a nil error means the character has no activity in this feature.
+type ActivitySource interface {
+	ReadActivity(ctx context.Context, playerID, characterID string) (*Activity, error)
+}
+
+// ActivitySources composes feature activity sources in registration order.
+type ActivitySources []ActivitySource
+
+// Read returns all active feature facts for the character, failing fast on error.
+func (sources ActivitySources) Read(ctx context.Context, playerID, characterID string) ([]Activity, error) {
+	facts := []Activity{}
+	for _, source := range sources {
+		if source == nil {
+			continue
+		}
+		fact, err := source.ReadActivity(ctx, playerID, characterID)
+		if err != nil {
+			return nil, err
+		}
+		if fact != nil {
+			facts = append(facts, *fact)
+		}
+	}
+	return facts, nil
+}
+
+// ActivityHub composes the run observer and feature activity sources for
+// PlayerContext queries, public inspection and rescue checks.
+type ActivityHub struct {
+	Runs    RunObserver
+	Sources ActivitySources
+	Public  PublicActivitySources
+}
+
+// ObserveRun reads the character's active run of any routed kind.
+func (h ActivityHub) ObserveRun(ctx context.Context, playerID, characterID string) (*runhost.Observation, error) {
+	if h.Runs == nil {
+		return nil, nil
+	}
+	run, err := h.Runs(ctx, playerID, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("run activity: %w", err)
+	}
+	return run, nil
+}
+
+// ReadOther returns all non-run feature activities.
+func (h ActivityHub) ReadOther(ctx context.Context, playerID, characterID string) ([]Activity, error) {
+	return h.Sources.Read(ctx, playerID, characterID)
+}
+
+// ReadAll returns the active run (when any) followed by all other feature activities.
+func (h ActivityHub) ReadAll(ctx context.Context, playerID, characterID string) ([]Activity, error) {
+	facts := []Activity{}
+	run, err := h.ObserveRun(ctx, playerID, characterID)
+	if err != nil {
+		return nil, err
+	}
+	if run != nil {
+		facts = append(facts, RunActivity(run))
+	}
+	other, err := h.ReadOther(ctx, playerID, characterID)
+	if err != nil {
+		return nil, err
+	}
+	return append(facts, other...), nil
+}
+
+// ActivityKinds adapts the full activity observation to rescue's activity port.
+func (h ActivityHub) ActivityKinds(ctx context.Context, playerID, characterID string) ([]string, error) {
+	facts, err := h.ReadAll(ctx, playerID, characterID)
+	if err != nil {
+		return nil, err
+	}
+	kinds := make([]string, 0, len(facts))
+	for _, f := range facts {
+		kinds = append(kinds, f.Kind)
+	}
+	return kinds, nil
+}
+
+// HasPublicActivity evaluates every required public activity source.
+func (h ActivityHub) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
+	return h.Public.HasPublicActivity(ctx, characterID)
+}
+
+// ObserveSpectatedRoom adapts a runhost.Spectating source to SceneDefinition.ObserveSubject.
+func ObserveSpectatedRoom(rooms runhost.Spectating) func(context.Context, string, string) (any, error) {
+	return func(ctx context.Context, actor, roomID string) (any, error) {
+		room, err := rooms.SpectateRoom(ctx, actor, roomID)
+		if err != nil || room == nil {
+			return nil, err
+		}
+		return room, nil
+	}
+}
+
 // ActivityReader adapts public feature services at the composition root.
 // The query verifies ownership before invoking this required, read-only port.
 type ActivityReader func(ctx context.Context, playerID, actorID string) ([]Activity, error)
@@ -57,12 +178,12 @@ func WithRunObserver(observe RunObserver) func(*Service) {
 
 // RunActivity maps an owned run observation to whitelisted activity facts.
 func RunActivity(run *runhost.Observation) Activity {
-	a := Activity{Kind: "adventure", ID: run.RunID, Revision: run.Version, PartyID: run.PartyID, Role: run.Role, Phase: "active", Round: run.Round, BlocksWake: run.Recipient.TimerPending, Actions: []string{}}
+	a := Activity{Kind: "adventure", ID: run.RunID, Revision: run.Version, PartyID: run.PartyID, Role: run.Role, Phase: PhaseActive, Round: run.Round, BlocksWake: run.Recipient.TimerPending, Actions: []string{}}
 	if run.IdleDue {
-		a.Phase = "idle_due"
+		a.Phase = PhaseIdleDue
 	}
 	if run.Recipient.TimerPending {
-		a.Phase = "recovery_pending"
+		a.Phase = PhaseRecoveryPending
 	}
 	for _, c := range run.Choices {
 		id := "run_operation"
@@ -97,15 +218,15 @@ func (s Snapshot) ActiveActivities() []Activity {
 		facts[i].Actions = append([]string{}, facts[i].Actions...)
 	}
 	if s.Sleeping {
-		phase := "sleeping"
+		phase := PhaseSleeping
 		if s.CanWake {
-			phase = "recovery_pending"
+			phase = PhaseRecoveryPending
 		}
-		facts = append(facts, Activity{Kind: "sleep", ID: "sleep", Role: "actor", Phase: phase, Actions: []string{}})
+		facts = append(facts, Activity{Kind: "sleep", ID: "sleep", Role: RoleActor, Phase: phase, Actions: []string{}})
 	}
 	for _, a := range s.OngoingActions {
 		if a.State == scheduling.StatePending || a.State == scheduling.StateProcessing {
-			facts = append(facts, Activity{Kind: "scheduled", ID: a.ID, Role: "actor", Phase: string(a.State), Actions: []string{}})
+			facts = append(facts, Activity{Kind: "scheduled", ID: a.ID, Role: RoleActor, Phase: string(a.State), Actions: []string{}})
 		}
 	}
 	return facts
@@ -158,8 +279,8 @@ func (s *Snapshot) AllowsSleepRecovery(action ActionDefinition, location string)
 	}
 	return slices.ContainsFunc(s.Activities, func(a Activity) bool {
 		return a.Kind == action.ActivityKind && slices.Contains(a.Actions, action.ID) &&
-			(location == "activity_conflict" || a.Phase == "recovery_pending" ||
-				(a.Phase == "idle_due" && action.ID == "run_recover"))
+			(location == "activity_conflict" || a.Phase == PhaseRecoveryPending ||
+				(a.Phase == PhaseIdleDue && action.ID == "run_recover"))
 	})
 }
 

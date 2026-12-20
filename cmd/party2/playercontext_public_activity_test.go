@@ -2,84 +2,79 @@ package main
 
 import (
 	"context"
-	"errors"
 	"testing"
+	"time"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/casino"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
-	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
-type publicNormalActivity struct {
-	active bool
-	err    error
-}
+func TestNewContextActivitiesPublicWiring(t *testing.T) {
+	ctx := context.Background()
+	chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{"hero": {ID: "hero", PlayerID: "owner"}}}
+	accounts := &casinoActivityAccountStub{accounts: map[string]casino.Account{"hero": {CharacterID: "hero", Coins: 500}}}
 
-func (f publicNormalActivity) HasActiveRun(_ context.Context, actor string) (bool, error) {
-	if actor != "hero" {
-		return false, errors.New("wrong public target")
-	}
-	return f.active, f.err
-}
-
-func (f publicNormalActivity) ObserveRun(context.Context, string, string) (*runhost.Observation, error) {
-	panic("public inspection must not read the owned run")
-}
-
-func TestPublicActivityReaders(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		setup  func(*contextActivityReaders)
+		setup  func(*partyWiringRepoStub, *pvptest.MemoryRoomRepository, *pvptest.MemoryTransitionRepository, *gvgtest.MemoryRoomRepository, *casinotest.MemoryRoomRepository)
 		active bool
 	}{
-		{"idle", func(*contextActivityReaders) {}, false},
-		{"run of any kind", func(r *contextActivityReaders) { r.normal = publicNormalActivity{active: true} }, true},
-		{"party lobby", func(r *contextActivityReaders) {
-			r.party = &activityFixtures{party: party.Party{ID: "private", Status: party.StatusRecruiting}, member: party.Member{CharacterID: "hero", PartyID: "private"}}
+		{"idle", func(*partyWiringRepoStub, *pvptest.MemoryRoomRepository, *pvptest.MemoryTransitionRepository, *gvgtest.MemoryRoomRepository, *casinotest.MemoryRoomRepository) {
+		}, false},
+		{"party lobby", func(pr *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
+			pr.lobby = party.Party{ID: "p1", Status: party.StatusRecruiting}
+			pr.members = []party.Member{{PartyID: "p1", CharacterID: "hero"}}
 		}, true},
-		{"pvp room", func(r *contextActivityReaders) {
-			r.pvp = &pvpActivityFixture{room: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "private", Status: pvp.StatusRecruiting}, Members: []pvp.RoomMember{{CharacterID: "hero"}}}}
+		{"pvp room", func(_ *partyWiringRepoStub, pvr *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
+			_ = pvr.SaveRoom(ctx, pvp.ColosseumRoom{ID: "pv1", Status: pvp.StatusRecruiting, MaxMembers: 4}, []pvp.RoomMember{{RoomID: "pv1", CharacterID: "hero"}})
+			_ = pvr.SetCharacterRoom(ctx, "hero", "pv1")
 		}, true},
-		{"pvp claim after room loss", func(r *contextActivityReaders) { r.pvp = &pvpActivityFixture{claim: "private"} }, true},
-		{"gvg room", func(r *contextActivityReaders) {
-			r.gvg = &gvgActivityFixture{room: gvg.RoomDetail{Room: gvg.GvGRoom{ID: "private", Status: gvg.StatusRecruiting}, Members: []gvg.GvGMember{{CharacterID: "hero"}}}}
+		{"pvp claim after room loss", func(_ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, pvt *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
+			_ = pvt.CommitTransition(ctx, pvp.Transition{
+				Version: 1, Kind: "create", ActorID: "hero", AddedID: "hero",
+				Detail: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pv2", Status: pvp.StatusRecruiting}},
+			}, func(context.Context) error { return nil })
 		}, true},
-		{"casino", func(r *contextActivityReaders) { r.casino = &activityFixtures{casino: &casino.RoomView{}} }, true},
+		{"gvg room", func(_ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, gvr *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
+			_ = gvr.SaveRoom(ctx, gvg.GvGRoom{ID: "gv1", Status: gvg.StatusRecruiting, MaxMembers: 8}, []gvg.GvGMember{{RoomID: "gv1", CharacterID: "hero"}})
+		}, true},
+		{"casino room", func(_ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, cr *casinotest.MemoryRoomRepository) {
+			_ = cr.CreateRoom(ctx, casino.Room{ID: "c1", Status: casino.RoomStatusWaiting, GameType: casino.GameTypeIndian, UpdatedAt: time.Now()}, casino.RoomMember{RoomID: "c1", CharacterID: "hero"})
+		}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, casino: f}
-			tc.setup(&r)
-			if active, err := r.publicActivity(context.Background(), "hero"); err != nil || active != tc.active {
-				t.Fatalf("active=%v err=%v", active, err)
+			partyRepo := &partyWiringRepoStub{}
+			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "s"}, adventure.CalculateExitFatigue)
+			if err != nil {
+				t.Fatal(err)
 			}
-		})
-	}
-}
+			pvpRooms := pvptest.NewMemoryRoomRepository()
+			pvpTrans := pvptest.NewMemoryTransitionRepository()
+			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvpTrans))
+			if err != nil {
+				t.Fatal(err)
+			}
+			gvgRooms := gvgtest.NewMemoryRoomRepository()
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars)
+			if err != nil {
+				t.Fatal(err)
+			}
+			casinoRooms := casinotest.NewMemoryRoomRepository()
+			casinoSvc, err := casino.NewService(accounts, casino.WithRoomRepository(casinoRooms), casino.WithCharacterRepository(chars))
+			if err != nil {
+				t.Fatal(err)
+			}
 
-func TestPublicActivitySourceFailures(t *testing.T) {
-	want := errors.New("required read failed")
-	for _, source := range []string{"normal", "party", "pvp", "pvp claim", "gvg", "casino"} {
-		t.Run(source, func(t *testing.T) {
-			f := &activityFixtures{}
-			r := contextActivityReaders{normal: publicNormalActivity{active: true}, party: f, pvp: &pvpActivityFixture{}, gvg: &gvgActivityFixture{}, casino: f}
-			switch source {
-			case "normal":
-				r.normal = publicNormalActivity{err: want}
-			case "party":
-				r.party = &activityFixtures{err: want}
-			case "pvp":
-				r.pvp = &pvpActivityFixture{err: want}
-			case "pvp claim":
-				r.pvp = &pvpActivityFixture{claimErr: want}
-			case "gvg":
-				r.gvg = &gvgActivityFixture{err: want}
-			case "casino":
-				r.casino = &activityFixtures{err: want}
-			}
-			if active, err := r.publicActivity(context.Background(), "hero"); active || !errors.Is(err, want) {
+			tc.setup(partyRepo, pvpRooms, pvpTrans, gvgRooms, casinoRooms)
+			hub := newContextActivities(&cmbtServices{party: partySvc, pvp: pvpSvc, gvg: gvgSvc}, &miscServices{casino: casinoSvc})
+			if active, err := hub.HasPublicActivity(ctx, "hero"); err != nil || active != tc.active {
 				t.Fatalf("active=%v err=%v", active, err)
 			}
 		})

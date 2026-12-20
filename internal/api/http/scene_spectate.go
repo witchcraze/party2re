@@ -95,17 +95,6 @@ func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateP
 	return result, nil
 }
 
-// ObserveSpectatedRoom supplies the public view that establishes availability.
-func ObserveSpectatedRoom(rooms runhost.Spectating) func(context.Context, string, string) (any, error) {
-	return func(ctx context.Context, actor, roomID string) (any, error) {
-		room, err := rooms.SpectateRoom(ctx, actor, roomID)
-		if err != nil || room == nil {
-			return nil, err
-		}
-		return room, nil
-	}
-}
-
 func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room *runhost.Spectation) (*SpectateSceneData, error) {
 	data := &SpectateSceneData{Parent: "quest", RoomID: roomID, Name: room.Name, Operations: []RunOperationView{},
 		title: cmp.Or(runTitle(room.Room, room.Round), room.Name)}

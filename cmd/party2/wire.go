@@ -104,7 +104,7 @@ func wireHooks(
 	soc *socServices,
 ) {
 	cmbt.boss.SetBanquet(buildVictoryBanquetHook(misc.eventplaza))
-	misc.rescue.SetActivityReader(newContextActivityReaders(cmbt, misc))
+	misc.rescue.SetActivityReader(newContextActivities(cmbt, misc))
 
 	if misc.collection != nil {
 		econ.depot.SetCollectionRecorder(misc.collection)

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/blackmarket"
 	"github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -88,7 +87,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 			return err == nil, err
 		}},
 		// ＠けんがく: run_spectate confines the actor to a room it may watch.
-		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: http.ObserveSpectatedRoom(cmbt.spectatedRooms())},
+		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: playercontext.ObserveSpectatedRoom(cmbt.spectatedRooms())},
 		// The exit result's [> Replay window (_battle.cgi:1269-1277).
 		{ID: "replay", Parent: "quest", Pageable: true},
 		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
@@ -146,6 +145,6 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 			},
 		})
 	}
-	readers := newContextActivityReaders(cmbt, misc)
-	return playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append([]func(*playercontext.Service){playercontext.WithNavigation(core.navigation, scenes...), playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit), playercontext.WithRunObserver(readers.observeRun), playercontext.WithActivities(readers.readOther), playercontext.WithPublicActivities(readers.publicActivity)}, options...)...)
+	activities := newContextActivities(cmbt, misc)
+	return playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append([]func(*playercontext.Service){playercontext.WithNavigation(core.navigation, scenes...), playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit), playercontext.WithRunObserver(activities.ObserveRun), playercontext.WithActivities(activities.ReadOther), playercontext.WithPublicActivities(activities.HasPublicActivity)}, options...)...)
 }

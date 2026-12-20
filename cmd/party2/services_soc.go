@@ -6,7 +6,6 @@ import (
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
-	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -47,7 +46,7 @@ type socServices struct {
 	notification *notification.Service
 	sched        *scheduling.Service
 	schedRepo    *scheduling.ValkeyRepository
-	limiter      http.RateLimiter
+	limiter      *ratelimit.ValkeyLimiter
 	worker       *scheduling.Worker
 	timer        timer.Service
 	placeLog     *placelog.Log

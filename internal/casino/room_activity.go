@@ -3,10 +3,13 @@ package casino
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
 var ErrInvalidRoomMapping = errors.New("casino character room mapping is invalid")
@@ -85,6 +88,62 @@ func (s *Service) GetCharacterRoomView(ctx context.Context, playerID, characterI
 		return nil, nil
 	}
 	return view, err
+}
+
+// RoomActivity maps an admitted room view and its controls to Gateway activity facts.
+func RoomActivity(view *RoomView, controls RoomControls) playercontext.Activity {
+	activity := playercontext.Activity{
+		Kind:  "casino",
+		ID:    view.Room.ID,
+		Phase: string(view.Room.Status),
+		Round: view.Room.Round,
+		Role:  controls.Role,
+		// Rooms register no ＠ささやき (_casino.cgi:10–33).
+		Actions: []string{"casino_room_leave", "place_say", "place_screenshot"},
+		// Room commands use the room speed as their wait (_casino.cgi:57,114).
+		Pace: time.Duration(view.Room.Speed) * time.Second,
+	}
+	if controls.CanStart {
+		activity.Actions = append(activity.Actions, "casino_room_start", "casino_room_kick")
+	}
+	// The invitation is a pregame command for participants (_casino.cgi:11–27).
+	if view.Room.Round == 0 && controls.Role != playercontext.RoleSpectator {
+		activity.Actions = append(activity.Actions, "casino_room_invite")
+	}
+	if len(controls.Actions) > 0 {
+		activity.Actions = append(activity.Actions, "casino_room_action")
+	}
+	return activity
+}
+
+// ReadActivity observes the character's admitted casino room as a PlayerContext activity.
+func (s *Service) ReadActivity(ctx context.Context, playerID, characterID string) (*playercontext.Activity, error) {
+	view, err := s.GetCharacterRoomView(ctx, playerID, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("casino activity: %w", err)
+	}
+	if view == nil {
+		return nil, nil
+	}
+	account, err := s.GetAccount(ctx, characterID)
+	if err != nil {
+		return nil, fmt.Errorf("casino activity: %w", err)
+	}
+	controls, err := view.Controls(characterID, account.Coins)
+	if err != nil {
+		return nil, err
+	}
+	a := RoomActivity(view, controls)
+	return &a, nil
+}
+
+// HasPublicActivity reports whether the character is admitted to a live casino room.
+func (s *Service) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
+	active, err := s.HasCharacterRoom(ctx, characterID)
+	if err != nil {
+		return false, fmt.Errorf("public casino activity: %w", err)
+	}
+	return active, nil
 }
 
 // RenewRoom validates room admission under the room lock, runs publish (when

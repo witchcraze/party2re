@@ -16,20 +16,21 @@ const internalPrefix = "github.com/witchcraze/party2re/internal/"
 // sharedFoundationPackages defines packages that provide universal cross-cutting contracts
 // and may be legitimately imported by domain feature packages.
 var sharedFoundationPackages = map[string]bool{
-	"internal/id":           true, // Centralized cryptographic ID generation
-	"internal/pagination":   true, // Keyset and page pagination primitives
-	"internal/validation":   true, // Text and value format validation
-	"internal/economy":      true, // TransactionRunner and single-character transaction orchestration
-	"internal/logging":      true, // Structured logging with credential masking
-	"internal/ratelimit":    true, // Generic rate limiters
-	"internal/town":         true, // Pure town value objects
-	"internal/depot":        true, // Universal depot item storage and capacity system
-	"internal/battle":       true, // Battle Adapter service (ParticipantBuilder and ApplyPostBattleResult)
-	"internal/runhost":      true, // Mode-neutral run host that room libraries (Adventure, Challenge) consume
-	"internal/notification": true, // News line port; every producer writes news through it
-	"internal/placelog":     true, // Place log row shape and viewer filter, reused by the run host's room log
-	"internal/stagedata":    true, // Legacy stage transcription shared by Adventure and Dungeon
-	"internal/wallpaper":    true, // Legacy wallpaper price catalog shared by Guild and Store
+	"internal/id":            true, // Centralized cryptographic ID generation
+	"internal/pagination":    true, // Keyset and page pagination primitives
+	"internal/validation":    true, // Text and value format validation
+	"internal/economy":       true, // TransactionRunner and single-character transaction orchestration
+	"internal/logging":       true, // Structured logging with credential masking
+	"internal/ratelimit":     true, // Generic rate limiters
+	"internal/town":          true, // Pure town value objects
+	"internal/depot":         true, // Universal depot item storage and capacity system
+	"internal/battle":        true, // Battle Adapter service (ParticipantBuilder and ApplyPostBattleResult)
+	"internal/runhost":       true, // Mode-neutral run host that room libraries (Adventure, Challenge) consume
+	"internal/playercontext": true, // Shared player activity/context observation contracts and role/phase constants
+	"internal/notification":  true, // News line port; every producer writes news through it
+	"internal/placelog":      true, // Place log row shape and viewer filter, reused by the run host's room log
+	"internal/stagedata":     true, // Legacy stage transcription shared by Adventure and Dungeon
+	"internal/wallpaper":     true, // Legacy wallpaper price catalog shared by Guild and Store
 }
 
 // compositionRoots defines packages responsible for system wiring and infrastructure assembly.

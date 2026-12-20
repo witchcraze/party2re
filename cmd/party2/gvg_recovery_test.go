@@ -72,9 +72,8 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			f := &activityFixtures{}
-			readers := contextActivityReaders{party: f, pvp: &pvpActivityFixture{}, gvg: service, casino: f}
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(readers.read))
+			activities := newContextActivities(&cmbtServices{gvg: service}, nil)
+			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadAll))
 			h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars},
 				&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithGvG(service), apihttp.WithPlayerContext(pc))
 			if err != nil {
