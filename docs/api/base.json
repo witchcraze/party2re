@@ -14550,6 +14550,15 @@
             "type": "string",
             "maxLength": 50
           },
+          "leader_name": {
+            "type": "string"
+          },
+          "member_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "game_type": {
             "type": "string",
             "enum": [
@@ -14600,6 +14609,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",
@@ -14621,6 +14632,15 @@
           "name": {
             "type": "string",
             "maxLength": 50
+          },
+          "leader_name": {
+            "type": "string"
+          },
+          "member_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "game_type": {
             "type": "string",
@@ -14700,6 +14720,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",
@@ -16068,6 +16090,15 @@
             "type": "string",
             "maxLength": 50
           },
+          "leader_name": {
+            "type": "string"
+          },
+          "member_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "game_type": {
             "type": "string",
             "enum": [
@@ -16121,6 +16152,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
@@ -67,6 +68,45 @@ func (r *CharacterRepository) Save(ctx context.Context, value corecharacter.Char
 		VALUES (?, 0, ?)
 	`, value.ID, initCap)
 	return err
+}
+
+func (r *CharacterRepository) FindNamesByIDs(ctx context.Context, ids []string) (map[string]string, error) {
+	if len(ids) == 0 {
+		return map[string]string{}, nil
+	}
+	args := make([]any, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		args = append(args, id)
+	}
+	if len(args) == 0 {
+		return map[string]string{}, nil
+	}
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(
+		ctx,
+		`SELECT id, name FROM characters WHERE id IN (?`+strings.Repeat(",?", len(args)-1)+`)`,
+		args...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := make(map[string]string, len(args))
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		names[id] = name
+	}
+	return names, rows.Err()
 }
 
 func (r *CharacterRepository) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {

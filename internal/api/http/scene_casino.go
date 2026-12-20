@@ -59,35 +59,35 @@ func (h *Handler) casinoSceneData(ctx context.Context, r playercontext.Result) (
 		return nil, err
 	}
 	menu := CasinoMenu{Coins: account.Coins, GoldPerCoin: casino.GoldPerCoin, SlotBetRates: casino.SlotBetRates(r.Snapshot.Character.JobID), Prizes: casino.GetPrizes()}
-	rooms, err := h.casino.ListRooms(ctx)
-	if err != nil {
-		return nil, err
-	}
 	n := r.Navigation.Selection
 	if n.Subject != (playercontext.Subject{}) {
-		for _, room := range rooms {
-			if room.ID != n.Subject.ID {
-				continue
-			}
-			data := CasinoSelectedSceneData{Parent: "town", Menu: menu, Room: room, JoinParams: CasinoRoomParams{RoomID: room.ID}}
-			if room.AllowSpectators {
-				data.SpectateParams = &CasinoRoomParams{RoomID: room.ID}
-			}
-			return data, nil
+		room, err := h.casino.GetRoomSummary(ctx, n.Subject.ID)
+		if errors.Is(err, casino.ErrRoomNotFound) {
+			return nil, playercontext.ErrSelectionNotFound
 		}
-		return nil, playercontext.ErrSelectionNotFound
+		if err != nil {
+			return nil, err
+		}
+		data := CasinoSelectedSceneData{Parent: "town", Menu: menu, Room: *room, JoinParams: CasinoRoomParams{RoomID: room.ID}}
+		if room.AllowSpectators {
+			data.SpectateParams = &CasinoRoomParams{RoomID: room.ID}
+		}
+		return data, nil
 	}
 	limit := n.Limit
 	if limit == 0 {
 		limit = 20
 	}
-	start, end := min(n.Offset, len(rooms)), min(n.Offset+limit, len(rooms))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(rooms) {
-		page.Next = &playercontext.PageParams{Destination: "casino", Offset: end, Limit: limit}
+	rooms, hasNext, err := h.casino.ListRoomPage(ctx, n.Offset, limit)
+	if err != nil {
+		return nil, err
 	}
-	rows := make([]CasinoLobbyRoom, 0, end-start)
-	for _, room := range rooms[start:end] {
+	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
+	if hasNext {
+		page.Next = &playercontext.PageParams{Destination: "casino", Offset: n.Offset + len(rooms), Limit: limit}
+	}
+	rows := make([]CasinoLobbyRoom, 0, len(rooms))
+	for _, room := range rooms {
 		rows = append(rows, CasinoLobbyRoom{RoomSummary: room, SelectParams: playercontext.Subject{Kind: "room", ID: room.ID}})
 	}
 	return CasinoLobbySceneData{Parent: "town", Menu: menu, Rooms: rows, Page: page, WindowLimit: 100}, nil

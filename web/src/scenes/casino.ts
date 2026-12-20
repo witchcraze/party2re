@@ -14,7 +14,7 @@ const coins = (amount: number, language: Language) => t(language, "unit.coin", {
 const wallet = ({ menu }: { menu: Schemas["CasinoMenu"] }, language: Language) =>
   facts(t(language, "fact.coins", { coins: menu.coins }), t(language, "fact.coinRate", { gold: menu.gold_per_coin }));
 
-/** A room as the original's list prints it: name, game, speed, stake and seats (casino.cgi casino_html). */
+/** A room as the original's list prints it: name, game, speed, stake, seats and participants (casino.cgi casino_html). */
 function terms(room: Room, language: Language): string {
   return [
     room.name,
@@ -24,6 +24,7 @@ function terms(room: Room, language: Language): string {
     t(language, "play.roomMembers", { members: room.participant_count, max: room.max_players }),
     room.status === "in_progress" && t(language, "fact.inProgress"),
     !room.allow_spectators && t(language, "play.closed"),
+    room.member_names.join(" / "),
   ]
     .filter(Boolean)
     .join(" ");
