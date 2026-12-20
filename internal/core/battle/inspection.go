@@ -7,6 +7,8 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
+const emptyChestSearchTarget = "からっぽ"
+
 // InspectionContent freezes the encounter owner's resolved reward definition
 // and source treasure predicate.
 // Empty is independent of treasure status; ordinary enemies also have rewards.
@@ -128,7 +130,7 @@ func (s *LifetimeState) ApplyInspection(c *OrdinaryToolContext, id string, rng r
 			n.Target, n.Item = target, ""
 		}
 		for _, enemy := range c.EnemyIDs {
-			if content := c.Inspection[enemy]; !content.Empty && content.DefinitionID == target {
+			if content := c.Inspection[enemy]; (content.Empty && target == emptyChestSearchTarget) || (!content.Empty && content.DefinitionID == target) {
 				n.Kind = NarrateSearchFound
 				break
 			}

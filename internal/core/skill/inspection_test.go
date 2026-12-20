@@ -223,3 +223,39 @@ func TestInspectionCallbackContextEmptyPlaceholderPreservesExistingRewards(t *te
 		t.Fatalf("explicit empty chest overlay did not apply: %+v", got)
 	}
 }
+
+func TestInspectionSearchEmptyTarget(t *testing.T) {
+	// Missing when no EnemyIDs entry is empty.
+	s, c, d := ordinaryToolFixture()
+	c.Inspection["enemy"] = corebattle.InspectionContent{Treasure: true, DefinitionID: "weapon-1", Price: 100}
+	if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"からっぽ"}); !slices.Equal(got, []corebattle.Narration{{Kind: corebattle.NarrateSearchMissing, Item: "からっぽ"}}) {
+		t.Fatalf("expected missing when no entry is empty, got %+v", got)
+	}
+
+	// Found when an empty treasure chest or drop-less enemy is present in EnemyIDs;
+	// non-empty DefinitionID on an empty entry still does not match item search.
+	for _, tc := range []struct {
+		name    string
+		content corebattle.InspectionContent
+	}{
+		{"empty chest", corebattle.InspectionContent{Treasure: true, Empty: true, DefinitionID: "weapon-1"}},
+		{"drop-less enemy", corebattle.InspectionContent{Treasure: false, Empty: true, DefinitionID: "weapon-1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c, d := ordinaryToolFixture()
+			other := s.Actors[1]
+			other.ID = "other"
+			s.Actors = append(s.Actors, other)
+			c.EnemyIDs = append(c.EnemyIDs, "other")
+			c.Inspection["enemy"] = corebattle.InspectionContent{DefinitionID: "item-1", Price: 50}
+			c.Inspection["other"] = tc.content
+
+			if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"からっぽ"}); !slices.Equal(got, []corebattle.Narration{{Kind: corebattle.NarrateSearchFound, Item: "からっぽ"}}) {
+				t.Fatalf("expected found for からっぽ, got %+v", got)
+			}
+			if got := executeOrdinaryTool(t, &s, c, d, "job-78-entry-1", []string{"weapon-1"}); !slices.Equal(got, []corebattle.Narration{{Kind: corebattle.NarrateSearchMissing, Item: "weapon-1"}}) {
+				t.Fatalf("expected empty entry DefinitionID not to match, got %+v", got)
+			}
+		})
+	}
+}
