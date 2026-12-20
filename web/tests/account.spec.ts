@@ -511,24 +511,25 @@ test("a failed token check is reported and can be repeated", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Check again" })).toBeHidden();
 });
 
-test("logging out is offered beside the scene's commands, asleep or waiting too, but not during an activity", async ({ page }) => {
-  const at = (overrides: Parameters<typeof town>[0]): Reply => ({ status: 200, json: town(overrides) });
-  await stubApi(page, {
-    ...signedIn,
-    "GET /api/v1/characters/char-1/context": [
-      at({ scene: { kind: "activity", location_id: "casino" } }),
-      at({ character: { is_sleeping: true } }),
-      at({ character: { action_wait_ms: 60_000 } }),
-    ],
-  });
+test("logging out is offered beside the scene's commands, asleep or waiting too, but not in a battle or Casino room", async ({ page }) => {
+  const lobby = { room_name: "たんけん", mode: "calm", actors: [], kick_targets: [] };
+  const observed: [offered: boolean, overrides: NonNullable<Parameters<typeof town>[0]>][] = [
+    [false, { scene: { kind: "activity", location_id: "casino" } }],
+    [true, { character: { is_sleeping: true }, scene: { kind: "activity", location_id: "sleep", data: { activities: [] } } }],
+    [false, { scene: { kind: "subject", location_id: "spectate", data: { operations: [], lobby } } }],
+    [true, { character: { action_wait_ms: 60_000 } }],
+    [false, { scene: { kind: "activity", location_id: "casino" } }],
+    [true, { scene: { kind: "activity", location_id: "scheduled", data: { activities: [] } } }],
+  ];
+  await stubApi(page, { ...signedIn, "GET /api/v1/characters/char-1/context": observed.map(([, o]) => ({ status: 200, json: town({ ...o, scene: { title: "", ...o.scene } }) })) });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   const logout = page.locator("#scene").getByRole("button", { name: "Log out" });
   await expect(logout).toBeVisible();
-  await page.locator("#play-reload").click();
-  await expect(logout).toBeHidden();
-  for (let i = 0; i < 2; i++) {
+  for (const [offered] of observed) {
+    const read = page.waitForResponse((r) => r.url().endsWith("/context"));
     await page.locator("#play-reload").click();
-    await expect(logout).toBeVisible();
+    await read;
+    await expect(logout).toBeVisible({ visible: offered });
   }
 });
