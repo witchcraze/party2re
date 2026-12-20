@@ -61,11 +61,6 @@ func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
 	if _, err := app.db.ExecContext(ctx, `UPDATE characters SET monster_kills = 999 WHERE id = ?`, char.ID); err != nil {
 		t.Fatal(err)
 	}
-	rawAct, rawErr := app.valkey.Do(ctx, app.valkey.B().Get().Key("party2:scheduled:action:test-refresh-appearance").Build()).ToString()
-	t.Logf("action state=%s err=%v", rawAct, rawErr)
-	repoCheck, _ := database.NewRankingRepository(app.db)
-	snapCheck, snapErr := repoCheck.GetSnapshot(ctx, ranking.RankingTypeMonsterKills)
-	t.Logf("snapshot after ProcessAction: total=%d data=%s err=%v", snapCheck.TotalCount, snapCheck.SnapshotData, snapErr)
 	var mkPage ranking.RankingPage[ranking.CharacterRankingEntry]
 	app.call("", http.MethodGet, "/rankings/kill_m?snapshot=false", "", http.StatusOK, &mkPage)
 	if !mkPage.IsSnapshot {

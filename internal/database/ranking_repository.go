@@ -48,17 +48,24 @@ func NewRankingRepository(db *sql.DB, opts ...RankingRepositoryOption) (*Ranking
 	return r, nil
 }
 
+func (r *RankingRepository) readWornAppearance(ctx context.Context, characterID string) (string, error) {
+	if r.costumes == nil || strings.TrimSpace(characterID) == "" {
+		return "", nil
+	}
+	active, err := r.costumes.GetActiveCostume(ctx, characterID)
+	if err != nil || active == nil {
+		return "", err
+	}
+	return strings.TrimSpace(active.Icon), nil
+}
+
 func (r *RankingRepository) resolveAppearance(ctx context.Context, characterID, jobID, gender string) (string, error) {
-	if r.costumes != nil && characterID != "" {
-		active, err := r.costumes.GetActiveCostume(ctx, characterID)
-		if err != nil {
-			return "", err
-		}
-		if active != nil {
-			if worn := strings.TrimSpace(active.Icon); worn != "" {
-				return worn, nil
-			}
-		}
+	worn, err := r.readWornAppearance(ctx, characterID)
+	if err != nil {
+		return "", err
+	}
+	if worn != "" {
+		return worn, nil
 	}
 	return corecharacter.JobAppearance(jobID, corecharacter.Gender(gender)), nil
 }
@@ -119,15 +126,26 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, ex
 		if err := rows.Scan(&e.CharacterID, &e.CharacterName, &e.GuildName, &e.Color, &jobID, &gender, &e.Message, &e.Score); err != nil {
 			return nil, err
 		}
-		icon, err := r.resolveAppearance(ctx, e.CharacterID, jobID, gender)
-		if err != nil {
-			return nil, err
-		}
-		e.Icon = icon
+		e.Icon = corecharacter.JobAppearance(jobID, corecharacter.Gender(gender))
 		e.Rank = len(entries) + 1
 		entries = append(entries, e)
 	}
-	return entries, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_ = rows.Close()
+	if r.costumes != nil {
+		for i := range entries {
+			worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
+			if err != nil {
+				return nil, err
+			}
+			if worn != "" {
+				entries[i].Icon = worn
+			}
+		}
+	}
+	return entries, nil
 }
 
 func (r *RankingRepository) GetJobPopularityRanking(ctx context.Context) ([]ranking.JobPopularityEntry, error) {

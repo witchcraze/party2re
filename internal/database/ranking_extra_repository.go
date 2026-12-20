@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -13,6 +14,10 @@ import (
 // character with count 0 and no guild, color or icon; each later one adds 1 and
 // records them as they are after the change.
 func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, characterID, jobID string) error {
+	wornIcon, err := r.readWornAppearance(ctx, characterID)
+	if err != nil {
+		return err
+	}
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		if err := r.ensureWeeklyJobChangeSnapshotRow(txCtx); err != nil {
 			return err
@@ -35,15 +40,15 @@ func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, charact
 		`, characterID).Scan(&guildName, &color, &gender); err != nil {
 			return err
 		}
-		icon, err := r.resolveAppearance(txCtx, characterID, jobID, gender)
-		if err != nil {
-			return err
+		icon := wornIcon
+		if icon == "" {
+			icon = corecharacter.JobAppearance(jobID, corecharacter.Gender(gender))
 		}
 		query := `
 			INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, 0)
 			ON DUPLICATE KEY UPDATE change_count = change_count + 1, guild_name = ?, color = ?, icon = ?
 		`
-		_, err = ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID, guildName, color, icon)
+		_, err := ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID, guildName, color, icon)
 		return err
 	})
 }
