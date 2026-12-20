@@ -127,9 +127,13 @@ An operation stays outside the owned-character Gateway only when it must not dep
 
 ### Input and execution boundary
 
+**Decision (2026-12-20, [#4091](https://github.com/witchcraze/party2re/issues/4091))**
+Give each command one UI-independent service operation. Sequencing effects in HTTP would split responsibility for commit and recovery between adapters and services.
+HTTP still coordinates workflows such as speech and scene entry (see the sub-issues of #4091).
+
 - **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
 - **Admission** belongs to PlayerContext, including [action preconditions](../design/action-preconditions.md), [scene eligibility](#entry-and-continuation) and claiming and releasing the action wait. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
-- **Execution** goes through one UI-independent service operation per command. HTTP passes observed IDs and targets directly to the service and renders the result without calling REST handlers. The service owns game rules and sequences effects so execution and recovery agree on what committed. It groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
+- **Execution**. HTTP passes observed IDs and targets directly to the service and renders the result without calling REST handlers. The service enforces game rules, groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
 
 ### Normal-run commands and recovery
 
