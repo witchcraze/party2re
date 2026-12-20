@@ -508,3 +508,442 @@ func TestDuelFallbackSkipsRetainedEnemies(t *testing.T) {
 		}
 	})
 }
+
+type seqDrawRNG struct {
+	vals []float64
+	idx  int
+}
+
+func (r *seqDrawRNG) Float64() float64 {
+	if r.idx >= len(r.vals) {
+		return 0
+	}
+	v := r.vals[r.idx]
+	r.idx++
+	return v
+}
+func (r *seqDrawRNG) Intn(int) int   { return 0 }
+func (r *seqDrawRNG) IntN(n int) int { return r.Intn(n) }
+
+func TestFiniteChaosSkipsRetainedEnemies(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		draws []float64
+		setup func(*LifetimeState)
+		check func(t *testing.T, a *LifetimeActor)
+	}{
+		{
+			name:  "branch 0 temporary",
+			draws: []float64{0.1, 0.0},
+			setup: func(s *LifetimeState) {
+				for i := range s.Actors {
+					s.Actors[i].HP, s.Actors[i].Temporary = 50, ""
+				}
+			},
+			check: func(t *testing.T, a *LifetimeActor) {
+				if a.Temporary != TemporaryDouble {
+					t.Fatalf("actor %s Temporary = %q, want %q", a.ID, a.Temporary, TemporaryDouble)
+				}
+			},
+		},
+		{
+			name:  "branch 1 status and tension",
+			draws: []float64{0.9, 0.1, 0.0},
+			setup: func(s *LifetimeState) {
+				for i := range s.Actors {
+					s.Actors[i].HP, s.Actors[i].Status, s.Actors[i].Tension = 50, "", 3
+				}
+			},
+			check: func(t *testing.T, a *LifetimeActor) {
+				if a.Status != StatusConfusion || a.Tension != 1 {
+					t.Fatalf("actor %s Status=%q Tension=%v, want confusion/1", a.ID, a.Status, a.Tension)
+				}
+			},
+		},
+		{
+			name:  "branch 2 full heal and revival",
+			draws: []float64{0.9, 0.9, 0.1},
+			setup: func(s *LifetimeState) {
+				for i := range s.Actors {
+					s.Actors[i].HP, s.Actors[i].MaxHP = 0, 100
+				}
+			},
+			check: func(t *testing.T, a *LifetimeActor) {
+				if a.HP != a.MaxHP {
+					t.Fatalf("actor %s HP = %d, want %d", a.ID, a.HP, a.MaxHP)
+				}
+			},
+		},
+		{
+			name:  "branch 3 agility zero",
+			draws: []float64{0.9, 0.9, 0.9, 0.1},
+			setup: func(s *LifetimeState) {
+				for i := range s.Actors {
+					s.Actors[i].Agility = 40
+				}
+			},
+			check: func(t *testing.T, a *LifetimeActor) {
+				if a.Agility != 0 {
+					t.Fatalf("actor %s Agility = %d, want 0", a.ID, a.Agility)
+				}
+			},
+		},
+		{
+			name:  "branch 4 hp to 1",
+			draws: []float64{0.9, 0.9, 0.9, 0.9, 0.1},
+			setup: func(s *LifetimeState) {
+				for i := range s.Actors {
+					s.Actors[i].HP, s.Actors[i].MaxHP = 50, 100
+				}
+			},
+			check: func(t *testing.T, a *LifetimeActor) {
+				if a.HP != 1 {
+					t.Fatalf("actor %s HP = %d, want 1", a.ID, a.HP)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, base := statusFixture()
+			addRetainedEnemy(&s, &base.TargetContext)
+			tc.setup(&s)
+
+			control := s.callbackCopy()
+			control.applyFiniteChaos(&seqDrawRNG{vals: tc.draws})
+			tc.check(t, control.actor("old"))
+
+			s.RetainedEnemyIDs = []string{"old"}
+			before := s.callbackCopy()
+			s.applyFiniteChaos(&seqDrawRNG{vals: tc.draws})
+			if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+				t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+			}
+			for _, id := range []string{"ally", "enemy"} {
+				tc.check(t, s.actor(id))
+			}
+		})
+	}
+}
+
+func TestArithmeticSkipsRetainedEnemies(t *testing.T) {
+	t.Run("ValidateArithmetic skips retained enemy when Defeat is nil", func(t *testing.T) {
+		s, base := statusFixture()
+		for i := range s.Actors {
+			s.Actors[i].MP = 7 // not divisible by 5
+		}
+		old := s.actor("enemy").Clone()
+		old.ID, old.HP, old.MP = "old", 50, 10
+		s.Actors = append(s.Actors, old)
+		base.EnemyIDs = append(base.EnemyIDs, old.ID)
+		c := ArithmeticContext{TargetContext: base.TargetContext}
+
+		if err := s.ValidateArithmetic(&c, "job-31-death", "", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Fatalf("member eligible without Defeat: got %v, want ErrUnsupportedEffect", err)
+		}
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		if err := s.ValidateArithmetic(&c, "job-31-death", "", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("retained enemy must be skipped by ValidateArithmetic without mutation: err=%v", err)
+		}
+	})
+
+	t.Run("ApplyArithmetic skips retained enemy on revive", func(t *testing.T) {
+		s, base := statusFixture()
+		s.actor("ally").HP, s.actor("ally").MaxHP, s.actor("ally").MP = 0, 100, 9
+		old := s.actor("enemy").Clone()
+		old.ID, old.HP, old.MaxHP, old.MP = "old", 0, 100, 9
+		s.Actors = append(s.Actors, old)
+		base.EnemyIDs = append(base.EnemyIDs, old.ID)
+		c := ArithmeticContext{TargetContext: base.TargetContext, Divisor: 3}
+
+		control := s.callbackCopy()
+		res, err := control.ApplyArithmetic(&c, "job-72-revive", "", randomtest.NewDeterministic(1))
+		if err != nil || control.actor("old").HP != 100 {
+			t.Fatalf("control expected old revived: err=%v hp=%d res=%+v", err, control.actor("old").HP, res)
+		}
+
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		res, err = s.ApplyArithmetic(&c, "job-72-revive", "", randomtest.NewDeterministic(1))
+		if err != nil {
+			t.Fatalf("ApplyArithmetic: %v", err)
+		}
+		if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+			t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+		}
+		if s.actor("ally").HP != 100 {
+			t.Fatalf("active ally HP = %d, want 100", s.actor("ally").HP)
+		}
+		for _, app := range res.Applications {
+			if app.TargetID == "old" {
+				t.Fatalf("retained enemy appeared in Applications: %+v", res.Applications)
+			}
+		}
+	})
+}
+
+func TestDeathRouletteSkipsRetainedEnemies(t *testing.T) {
+	setup := func() (LifetimeState, TargetContext) {
+		s, base := statusFixture()
+		actor := s.actor(base.ActorID).Clone()
+		actor.HP, actor.MaxHP, actor.Defense = 1000, 1000, 1000
+		ally := s.actor("ally").Clone()
+		ally.HP, ally.MaxHP, ally.Defense = 1000, 1000, 1000
+		old := s.actor("enemy").Clone()
+		old.ID, old.HP, old.MaxHP, old.Defense = "old", 50, 50, 10
+		// Place "old" at index 0 so draw 0 selects it in control, and actor when retained.
+		s.Actors = []LifetimeActor{old, actor, ally}
+		tc := TargetContext{
+			ActorID:  actor.ID,
+			PartyIDs: []string{actor.ID, ally.ID},
+			EnemyIDs: []string{old.ID},
+		}
+		return s, tc
+	}
+
+	t.Run("job-31-entry-1 admission and execution", func(t *testing.T) {
+		s, tc := setup()
+		cNoDefeat := TimeMixedMagicContext{DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: tc}}}
+		if err := s.ValidateTimeMixedMagic(&cNoDefeat, "job-31-entry-1", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Fatalf("control admission without Defeat: got %v, want ErrUnsupportedEffect", err)
+		}
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		if err := s.ValidateTimeMixedMagic(&cNoDefeat, "job-31-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("retained admission mutated or failed: err=%v", err)
+		}
+
+		control, _ := setup()
+		defeat := DefeatContext{
+			EquipmentResetContext: EquipmentResetContext{TargetContext: tc},
+			Rewards: &DefeatRewards{
+				Validate: func(*LifetimeState, TargetContext, string) error { return nil },
+				Apply:    func(*LifetimeState, TargetContext, string) error { return nil },
+			},
+		}
+		cControl := TimeMixedMagicContext{DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: tc}, Defeat: &defeat}}
+		if err := control.ApplyTimeMixedMagic(&cControl, "job-31-entry-1", &fixedDrawRNG{val: 0}); err != nil {
+			t.Fatalf("control apply: %v", err)
+		}
+		if control.actor("old").HP != 0 {
+			t.Fatalf("control expected old defeated, got HP=%d", control.actor("old").HP)
+		}
+
+		if err := s.ApplyTimeMixedMagic(&cNoDefeat, "job-31-entry-1", &fixedDrawRNG{val: 0}); err != nil {
+			t.Fatalf("retained apply: %v", err)
+		}
+		if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+			t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+		}
+	})
+
+	t.Run("job-46-entry-3 admission and execution", func(t *testing.T) {
+		s, tc := setup()
+		cNoDefeat := TreatmentChanceContext{
+			DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: tc}},
+			Status:        StatusContext{EffectContext: EffectContext{TargetContext: tc}},
+		}
+		if err := s.ValidateTreatmentChance(&cNoDefeat, "job-46-entry-3", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Fatalf("control admission without Defeat: got %v, want ErrUnsupportedEffect", err)
+		}
+		s.RetainedEnemyIDs = []string{"old"}
+		before := s.callbackCopy()
+		if err := s.ValidateTreatmentChance(&cNoDefeat, "job-46-entry-3", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+			t.Fatalf("retained admission mutated or failed: err=%v", err)
+		}
+
+		if err := s.ApplyTreatmentChance(&cNoDefeat, "job-46-entry-3", &fixedDrawRNG{val: 0}); err != nil {
+			t.Fatalf("retained apply: %v", err)
+		}
+		if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+			t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+		}
+	})
+}
+
+func TestNPCJob506ClearAllSkipsRetainedEnemies(t *testing.T) {
+	s, base := statusFixture()
+	addRetainedEnemy(&s, &base.TargetContext)
+	for i := range s.Actors {
+		s.Actors[i].Temporary = TemporaryDefense
+	}
+	s.actor(base.ActorID).NPC = true
+	dmg := DamageContext{EffectContext: base.EffectContext}
+	dmg.ActorNPC = true
+	def := NPCJob506Definition("npc-job-506-position-1")
+	cc := CallbackContext{TargetContext: base.TargetContext, Damage: &dmg}
+
+	control := s.callbackCopy()
+	if err := def.Execute(&control, &cc, randomtest.NewDeterministic(1)); err != nil {
+		t.Fatalf("control execute: %v", err)
+	}
+	if control.actor("old").Temporary != "" {
+		t.Fatalf("control expected old temporary cleared, got %q", control.actor("old").Temporary)
+	}
+
+	s.RetainedEnemyIDs = []string{"old"}
+	before := s.callbackCopy()
+	if err := def.Validate(&s, &cc); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("admission mutated or failed: err=%v", err)
+	}
+	if err := def.Execute(&s, &cc, randomtest.NewDeterministic(1)); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if got, want := s.actor("old").Temporary, TemporaryDefense; got != want {
+		t.Fatalf("retained enemy Temporary = %q, want %q", got, want)
+	}
+	for _, id := range []string{"ally", "enemy"} {
+		if got := s.actor(id).Temporary; got != "" {
+			t.Fatalf("active member %s Temporary = %q, want empty", id, got)
+		}
+	}
+}
+
+func TestNPCJob404ShadowCallAdmissionSkipsRetainedEnemies(t *testing.T) {
+	s, base := statusFixture()
+	old := s.actor("enemy").Clone()
+	old.ID, old.HP = "old", 0
+	old.Jobs.SP = -1 // invalid helper SP rejects validateHelper
+	s.Actors = append(s.Actors, old)
+	base.EnemyIDs = append(base.EnemyIDs, old.ID)
+	s.actor(base.ActorID).NPC = true
+	reqLevel := 10
+	dmg := DamageContext{EffectContext: base.EffectContext}
+	dmg.ActorNPC = true
+	dmg.RequesterLevel = &reqLevel
+	roster := RosterContext{DamageContext: dmg}
+	def := NPCJob404Definition("npc-job-404-shadow-call", &roster)
+	cc := CallbackContext{TargetContext: base.TargetContext, Damage: &dmg}
+
+	if err := def.Validate(&s, &cc); !errors.Is(err, ErrInvalidParticipant) {
+		t.Fatalf("member with invalid Jobs.SP: got %v, want ErrInvalidParticipant", err)
+	}
+	s.RetainedEnemyIDs = []string{"old"}
+	before := s.callbackCopy()
+	if err := def.Validate(&s, &cc); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("retained enemy must be skipped on random fallback without mutation: err=%v", err)
+	}
+	// Explicit retained target still resolves via actor(target) in execution, so admission must reject it.
+	ccExplicit := CallbackContext{TargetContext: base.TargetContext, Damage: &dmg, Arguments: []string{"old"}}
+	if err := def.Validate(&s, &ccExplicit); !errors.Is(err, ErrInvalidParticipant) {
+		t.Fatalf("explicit retained target with invalid Jobs.SP: got %v, want ErrInvalidParticipant", err)
+	}
+}
+
+func TestNPCJob405MembersSkipsRetainedEnemies(t *testing.T) {
+	s, base := statusFixture()
+	addRetainedEnemy(&s, &base.TargetContext)
+
+	controlCount := s.npc405Members(base.ActorID)
+	s.RetainedEnemyIDs = []string{"old"}
+	retainedCount := s.npc405Members(base.ActorID)
+
+	if controlCount != len(s.Actors)-1 || retainedCount != controlCount-1 {
+		t.Fatalf("npc405Members control=%d retained=%d, want %d and %d", controlCount, retainedCount, len(s.Actors)-1, len(s.Actors)-2)
+	}
+}
+
+func TestRecoveryGem69SkipsRetainedEnemies(t *testing.T) {
+	s, base := statusFixture()
+	addRetainedEnemy(&s, &base.TargetContext)
+	for i := range s.Actors {
+		s.Actors[i].Tension = 5
+	}
+
+	control := s.callbackCopy()
+	if _, err := control.ApplyRecoveryStatGem(69, &base.EffectContext, "", randomtest.NewDeterministic(1)); err != nil {
+		t.Fatalf("control apply: %v", err)
+	}
+	if control.actor("old").Tension != 1 {
+		t.Fatalf("control expected old tension reset to 1, got %v", control.actor("old").Tension)
+	}
+
+	s.RetainedEnemyIDs = []string{"old"}
+	before := s.callbackCopy()
+	if err := s.ValidateRecoveryStatGems([]int{69}, &base.EffectContext, "", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("admission mutated or failed: err=%v", err)
+	}
+	apps, err := s.ApplyRecoveryStatGem(69, &base.EffectContext, "", randomtest.NewDeterministic(1))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if got, want := *s.actor("old"), *before.actor("old"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("retained enemy changed:\n got %+v\nwant %+v", got, want)
+	}
+	for _, app := range apps {
+		if app.TargetID == "old" {
+			t.Fatalf("retained enemy appeared in Applications: %+v", apps)
+		}
+	}
+	for _, id := range []string{"ally", "enemy"} {
+		if got := s.actor(id).Tension; got != 1 {
+			t.Fatalf("active member %s Tension = %v, want 1", id, got)
+		}
+	}
+
+	t.Run("ValidateRecoveryStatGems case 69 skips retained enemy projection", func(t *testing.T) {
+		s2, base2 := statusFixture()
+		addRetainedEnemy(&s2, &base2.TargetContext)
+		s2.actor("old").HP, s2.actor("old").Tension = 50, 5
+		// Act from the enemy side so case 74 can target same-team "old" directly.
+		ec := EffectContext{TargetContext: TargetContext{
+			ActorID:  "enemy",
+			PartyIDs: base2.EnemyIDs,
+			EnemyIDs: base2.PartyIDs,
+		}}
+		// Control: while "old" is a member, case 69 resets its projected tension to 1 so follow-up 74 succeeds without RequesterLevel.
+		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("control admission [69, 74]: got %v, want nil", err)
+		}
+		s2.RetainedEnemyIDs = []string{"old"}
+		before2 := s2.callbackCopy()
+		// With "old" retained, case 69 leaves its projected tension at 5 so follow-up 74 rejects without RequesterLevel.
+		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before2, s2) {
+			t.Fatalf("retained admission [69, 74]: got %v, want ErrUnsupportedEffect without mutation", err)
+		}
+	})
+}
+
+func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
+	s, base := statusFixture()
+	inspection := make(map[string]InspectionContent, len(s.Actors))
+	for _, a := range s.Actors {
+		inspection[a.ID] = InspectionContent{Empty: true}
+	}
+	addRetainedEnemy(&s, &base.TargetContext)
+	c := OrdinaryToolContext{
+		DamageContext: DamageContext{EffectContext: base.EffectContext},
+		Inspection:    inspection,
+	}
+
+	if err := s.ValidateOrdinaryTool(&c, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("member missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
+	s.RetainedEnemyIDs = []string{"old"}
+	before := s.callbackCopy()
+	if err := s.ValidateOrdinaryTool(&c, "job-7-entry-4", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("retained enemy must be skipped by validateInspection without mutation: err=%v", err)
+	}
+	// Explicit retained target still resolves via actor(target) in inspectMember, so admission must reject it.
+	cExplicit := c
+	cExplicit.Arguments = []string{"old"}
+	if err := s.ValidateOrdinaryTool(&cExplicit, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("explicit retained target missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
+	// job-78-entry-1 fallback path (empty target) skips retained enemies, while item-name search inspects all c.EnemyIDs.
+	if err := s.ValidateOrdinaryTool(&c, "job-78-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("job-78-entry-1 fallback must skip retained enemy without mutation: err=%v", err)
+	}
+	cSearch := c
+	cSearch.Arguments = []string{"item-1"}
+	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("job-78-entry-1 search with missing retained Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
+	cSearch.Inspection = map[string]InspectionContent{"old": {Empty: true}}
+	for k, v := range c.Inspection {
+		cSearch.Inspection[k] = v
+	}
+	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("job-78-entry-1 search with valid retained Inspection metadata: err=%v", err)
+	}
+}

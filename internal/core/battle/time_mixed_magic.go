@@ -147,7 +147,7 @@ func (s *LifetimeState) deathRoulette(c *DamageContext, spaced bool, rng random.
 	if err != nil || !allowed {
 		return err
 	}
-	t := &s.Actors[int(rng.Float64()*float64(len(s.Actors)))]
+	t := s.actor(s.randomMember(rng))
 	if t.HP <= 0 {
 		t = a
 	}

@@ -43,9 +43,10 @@ func (s *LifetimeState) ValidateTimeMixedMagic(c *TimeMixedMagicContext, id stri
 	case "job-31-entry-5":
 		return p.ValidatePartyHealing(&child.EffectContext, float64(a.HP), CategoryMagic, rng)
 	case "job-31-entry-1":
-		for _, t := range p.Actors {
+		for _, memberID := range p.appendMemberIDs(nil) {
+			t := p.actor(memberID)
 			if t.HP <= 0 {
-				t = *a
+				t = a
 			}
 			if t.HP <= 999 && t.Defense <= 999 && child.Defeat == nil {
 				return ErrUnsupportedEffect
