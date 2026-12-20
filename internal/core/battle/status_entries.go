@@ -29,7 +29,7 @@ func StatusEntries() []StatusEntry {
 		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_act", Name: "area-immobilization"}, SourceID: 79, CMP: 6, TargetScope: TargetScopeAllEnemies},
 		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_atk", Name: "area-physical-seal"}, SourceID: 80, CMP: 6, TargetScope: TargetScopeAllEnemies},
 		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_magic", Name: "area-magic-seal"}, SourceID: 81, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "job-35-entry-1", Name: "effect-dispel", RequiredSP: 30, MPCost: 30}, TargetScope: "all_members"},
+		{CallbackEntry: MustJobEntry(CounterResetEntries(35), "job-35-entry-1"), TargetScope: "all_members"},
 	}
 }
 
