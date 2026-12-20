@@ -536,7 +536,7 @@ func TestValkeyRoomRenewal_PreservesAdmissionDiscoveryAcrossOriginalDeadline(t *
 
 	// 4. RemoveMember (extra leaving) renews remaining members and removes extra's mapping.
 	shortenMappings(leader, peer, spec)
-	if err := svc.LeaveRoom(ctx, roomID, extra); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomID, extra); err != nil {
 		t.Fatal(err)
 	}
 	assertRenewedBeyondOriginalDeadline("RemoveMember", leader, peer, spec)
@@ -639,7 +639,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 
 	// 2. A failed departure mapping deletion stays pending until the next command repairs it.
 	faultClient.failCharDel.Store(true)
-	leaveErr := svc.LeaveRoom(ctx, roomA, peerA)
+	_, leaveErr := svc.LeaveRoom(ctx, roomA, peerA)
 	faultClient.failCharDel.Store(false)
 	if !errors.Is(leaveErr, casino.ErrSecondarySync) {
 		t.Fatalf("expected ErrSecondarySync on failed DEL, got %v", leaveErr)
@@ -1014,7 +1014,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		t.Fatal(err)
 	}
 	if mapped == roomB {
-		if err := svc.LeaveRoom(ctx, roomB, mover); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomB, mover); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := svc.JoinRoom(ctx, roomA, mover, ""); err != nil {
@@ -1026,7 +1026,8 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 	pauseDeleteOnRoomA.Store(true)
 	raceErrs = testutil.RunRace(
 		func() error {
-			return hookSvc.LeaveRoom(ctx, roomA, mover)
+			_, err := hookSvc.LeaveRoom(ctx, roomA, mover)
+			return err
 		},
 		func() error {
 			<-deletePaused
@@ -1046,7 +1047,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 	if err := assertRosterAndMappingInvariant(); err != nil {
 		t.Fatalf("after deterministic leave-vs-join race: %v", err)
 	}
-	if err := svc.LeaveRoom(ctx, roomB, mover); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomB, mover); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1100,7 +1101,7 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		// 2. Leave currentRoom and immediately join otherRoom while concurrent renewals run on both rooms.
 		errs = testutil.RunRace(
 			func() error {
-				if err := svc.LeaveRoom(ctx, currentRoom, mover); err != nil {
+				if _, err := svc.LeaveRoom(ctx, currentRoom, mover); err != nil {
 					return err
 				}
 				_, err := svc.JoinRoom(ctx, otherRoom, mover, "")
@@ -1125,7 +1126,8 @@ func TestValkeyRoomRenewal_CrossRoomConcurrentSameCharacterInvariants(t *testing
 		// 3. Leave otherRoom while concurrent renewals run on both rooms; mapping must not be resurrected.
 		errs = testutil.RunRace(
 			func() error {
-				return svc.LeaveRoom(ctx, otherRoom, mover)
+				_, err := svc.LeaveRoom(ctx, otherRoom, mover)
+				return err
 			},
 			func() error {
 				return repo.UpdateMember(ctx, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, Action: casino.MemberWaiting, UpdatedAt: time.Now().UTC()})

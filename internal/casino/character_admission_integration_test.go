@@ -60,7 +60,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 				t.Fatal(err)
 			}
 			fault.failCharDel.Store(true)
-			if err := svc.LeaveRoom(ctx, a.Room.ID, mover); !errors.Is(err, casino.ErrSecondarySync) {
+			if _, err := svc.LeaveRoom(ctx, a.Room.ID, mover); !errors.Is(err, casino.ErrSecondarySync) {
 				t.Fatalf("leave=%v", err)
 			}
 			fault.failCharDel.Store(false)
@@ -71,7 +71,7 @@ func TestCharacterAdmission_StaleMappingRejoin(t *testing.T) {
 				t.Fatalf("stale mapping=%q, %v", mapped, err)
 			}
 			// Finish the durable departure, then seed a stale pointer for the admission race itself.
-			if err := svc.LeaveRoom(ctx, a.Room.ID, mover); err != nil {
+			if _, err := svc.LeaveRoom(ctx, a.Room.ID, mover); err != nil {
 				t.Fatal(err)
 			}
 			if err := raw.Do(ctx, raw.B().Set().Key(casino.DefaultCharacterKeyPrefix+mover).Value(a.Room.ID).Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil {
@@ -204,7 +204,8 @@ func TestCharacterAdmission_ConcurrentCreateAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := casino.NewService(accounts, casino.WithRoomRepository(repo))
+	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{mover: {ID: mover}}}
+	svc, err := casino.NewService(accounts, casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}

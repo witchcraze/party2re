@@ -47,7 +47,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 		return nil, ErrInvalidAction
 	}
 
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, out *RoundOutcome) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_indian.cgi:66-70).
 		if member.Action != MemberUndecided {
 			return nil, time.Time{}, ErrAlreadyActed
@@ -69,6 +69,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 			return nil, time.Time{}, err
 		}
 		room.Pot += room.CurrentBet
+		out.Paid = room.CurrentBet
 
 		member.Action = MemberAction(effectiveAction)
 		member.UpdatedAt = time.Now().UTC()
@@ -87,7 +88,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 		}
 
 		now := time.Now().UTC()
-		if err := s.evaluateIndianPokerRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
+		if err := s.evaluateIndianPokerRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins, out); err != nil {
 			return nil, time.Time{}, err
 		}
 		return members, now, nil
@@ -95,7 +96,7 @@ func (s *Service) PlayIndianPokerAction(ctx context.Context, roomID string, char
 }
 
 // evaluateIndianPokerRound mirrors next_round and battle (party2/lib/casino_indian.cgi:109-176).
-func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, members *[]RoomMember, actorCoins int64, now time.Time, creditWins creditWinsFunc) error {
+func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, members *[]RoomMember, actorCoins int64, now time.Time, creditWins creditWinsFunc, out *RoundOutcome) error {
 	if room.Round <= 0 || room.Status != RoomStatusInProgress {
 		return nil
 	}
@@ -140,6 +141,7 @@ func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, me
 		} else {
 			room.Round++
 			room.CurrentBet += room.Rate
+			out.RaisedBet = room.CurrentBet
 			for _, m := range participants {
 				if m.Action != MemberAction(ActionFold) && m.Action != MemberWaiting {
 					m.Action = MemberUndecided
@@ -171,6 +173,7 @@ func (s *Service) evaluateIndianPokerRound(txCtx context.Context, room *Room, me
 			return err
 		}
 		winnerIDs = []string{winnerID}
+		out.Payouts = []Payout{{Name: memberName(*members, winnerID), Coins: room.Pot}}
 	}
-	return s.finalizeShowdown(txCtx, room, members, winnerIDs, now, creditWins)
+	return s.finalizeShowdown(txCtx, room, members, winnerIDs, now, creditWins, out)
 }

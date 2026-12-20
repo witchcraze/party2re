@@ -287,10 +287,10 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 	}
 
 	// 6. Leave room (both members leave)
-	if err := svc.LeaveRoom(ctx, roomID, charGuest); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomID, charGuest); err != nil {
 		t.Fatalf("unexpected Guest LeaveRoom error: %v", err)
 	}
-	if err := svc.LeaveRoom(ctx, roomID, charLeader); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomID, charLeader); err != nil {
 		t.Fatalf("unexpected Leader LeaveRoom error: %v", err)
 	}
 
@@ -612,7 +612,7 @@ func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
 	assertBounds(svc1, "after mid-game join")
 
 	// Mid-game departure keeps starting count fixed at 3.
-	if err := svc2.LeaveRoom(ctx, roomID, "dp-p3"); err != nil {
+	if _, err := svc2.LeaveRoom(ctx, roomID, "dp-p3"); err != nil {
 		t.Fatal(err)
 	}
 	assertBounds(svc1, "after mid-game leave")

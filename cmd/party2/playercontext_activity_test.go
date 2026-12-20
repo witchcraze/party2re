@@ -533,10 +533,10 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 	if facts, err := readers.read(ctx, "owner-"+spec, spec); err != nil || len(facts) != 0 {
 		t.Fatalf("kicked spectator activity: %+v err=%v", facts, err)
 	}
-	if err := casinoSvc.LeaveRoom(ctx, roomID, peer); err != nil {
+	if _, err := casinoSvc.LeaveRoom(ctx, roomID, peer); err != nil {
 		t.Fatal(err)
 	}
-	if err := casinoSvc.LeaveRoom(ctx, roomID, leader); err != nil {
+	if _, err := casinoSvc.LeaveRoom(ctx, roomID, leader); err != nil {
 		t.Fatal(err)
 	}
 	for _, actor := range []string{leader, peer} {

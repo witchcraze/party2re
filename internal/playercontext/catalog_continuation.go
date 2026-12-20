@@ -26,10 +26,10 @@ var continuationCatalog = []ActionDefinition{
 	{ID: "run_exit", Label: "にげる", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "version", "command_id"}, ActivityKind: "adventure", WaitExempt: WaitActivityPacing, Recovery: true},
 	{ID: "run_invite", Label: "冒険者をさそう", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id"}, ActivityKind: "adventure", WaitExempt: WaitWhisper, LegacyVerb: "さそう"},
 	{ID: "run_recover", Label: "放置された冒険を片付ける", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"run_id", "version", "command_id"}, ActivityKind: "adventure", WaitExempt: WaitActivityPacing, Recovery: true},
-	{ID: "casino_room_start", Label: "ゲームを始める", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
-	{ID: "casino_room_leave", Label: "カジノ部屋を離れる", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing, Recovery: true},
-	{ID: "casino_room_action", Label: "ゲームの行動を選ぶ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "action"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
+	{ID: "casino_room_start", LegacyVerb: "かいし", Label: "ゲームを始める", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
+	{ID: "casino_room_leave", LegacyVerb: "にげる", Label: "カジノ部屋を離れる", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing, Recovery: true},
+	{ID: "casino_room_action", LegacyVerb: "{declaration}", Label: "ゲームの行動を選ぶ", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "action"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
 	// ＠さそう whispers into the casino lobby log with act_time = 0 (_casino.cgi:122-133).
 	{ID: "casino_room_invite", Label: "ロビーの人をさそう", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id"}, ActivityKind: "casino", WaitExempt: WaitWhisper, LegacyVerb: "さそう"},
-	{ID: "casino_room_kick", Label: "部屋のメンバーを外す", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "target_character_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
+	{ID: "casino_room_kick", LegacyVerb: "きっく", Label: "部屋のメンバーを外す", Category: "social", OperationID: "executeCharacterAction", RequiredParams: []string{"room_id", "target_character_id"}, ActivityKind: "casino", WaitExempt: WaitActivityPacing},
 }

@@ -116,7 +116,7 @@ func TestDepartureRecovery_AdmissionAfterEmptyPreflight(t *testing.T) {
 						case <-ctx.Done():
 							return ctx.Err()
 						}
-						leaveErr = leaver.LeaveRoom(ctx, source.roomID, source.actors[0])
+						_, leaveErr = leaver.LeaveRoom(ctx, source.roomID, source.actors[0])
 						return nil
 					},
 				)
@@ -208,7 +208,7 @@ func TestDepartureRecovery_RejectsClaimAfterNewAdmission(t *testing.T) {
 	joiner := departureService(t, database.OpenTestDB(t), raw, nil)
 	mover := source.actors[0]
 	leaveErr, joinErr := testutil.RunRace2(
-		func() error { return leaver.LeaveRoom(ctx, source.roomID, mover) },
+		func() error { _, err := leaver.LeaveRoom(ctx, source.roomID, mover); return err },
 		func() error {
 			defer close(pause.resume)
 			select {

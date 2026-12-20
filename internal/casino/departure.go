@@ -141,26 +141,30 @@ func (s *Service) checkPendingDeparture(ctx context.Context, characterID string)
 
 // The caller's transaction holds this lock through admission, excluding new departure claims.
 func (s *Service) checkAdmissionDeparture(ctx context.Context, characterID string) error {
+	if s.charRepo == nil {
+		return errors.New("character repository is required")
+	}
 	if s.departures == nil {
 		return nil
 	}
-	if s.charRepo != nil {
-		if _, err := s.charRepo.FindByIDForUpdate(ctx, characterID); err != nil {
-			return err
-		}
+	if _, err := s.charRepo.FindByIDForUpdate(ctx, characterID); err != nil {
+		return err
 	}
 	return s.checkPendingDeparture(ctx, characterID)
 }
 
 // LeaveRoom commits fatigue and the complete departure before any room publication.
-func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) error {
+// The outcome is nil when the room hears nothing: a spectator or the last
+// participant left (_casino.cgi:209–228), or the departure was already committed.
+func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) (*RoundOutcome, error) {
 	if characterID == "" {
-		return ErrInvalidCharacterID
+		return nil, ErrInvalidCharacterID
 	}
 	if s.roomRepo == nil || s.departures == nil {
-		return errors.New("room and departure repositories are required")
+		return nil, errors.New("room and departure repositories are required")
 	}
-	return s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
+	var outcome *RoundOutcome
+	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
 		previous, err := s.departures.FindDeparture(lockedCtx, roomID)
 		if err != nil {
 			return err
@@ -191,33 +195,42 @@ func (s *Service) LeaveRoom(ctx context.Context, roomID, characterID string) err
 			return ErrDepartureRecovery
 		}
 		claimed := departureClaimedIDs(members)
-		leaderCard := -1
+		leader := RoomMember{Card: -1}
 		for _, m := range members {
 			if m.CharacterID == room.LeaderCharacterID {
-				leaderCard = m.Card
+				leader = m
 				break
 			}
 		}
 		remaining := slices.Delete(members, index, index+1)
 		evalRound := !member.IsSpectator && room.Round > 0 && room.Status == RoomStatusInProgress &&
 			slices.ContainsFunc(remaining, func(m RoomMember) bool { return !m.IsSpectator })
+		var departed RoundOutcome
 		if !member.IsSpectator && !evalRound {
 			firstActive := slices.IndexFunc(remaining, func(m RoomMember) bool { return !m.IsSpectator })
 			if firstActive < 0 {
 				room.Status = RoomStatusDisbanded
 			} else if room.LeaderCharacterID == characterID {
 				room.LeaderCharacterID = remaining[firstActive].CharacterID
+				departed.NewLeader = remaining[firstActive].CharacterName
 			}
 		}
 		room.UpdatedAt = time.Now().UTC()
 		room.DepartureVersion = previous.Version + 1
-		d := Departure{Version: room.DepartureVersion, Member: member, Detail: RoomDetail{Room: *room, Members: remaining},
+		d := Departure{Version: room.DepartureVersion, Member: member, Detail: RoomDetail{Room: *room, Members: remaining, Outcome: departed},
 			PasswordHash: room.PasswordHash, ClaimedIDs: claimed, Pending: true}
-		if err := s.commitDeparture(lockedCtx, &d, !member.IsSpectator, evalRound, leaderCard); err != nil {
+		if err := s.commitDeparture(lockedCtx, &d, !member.IsSpectator, evalRound, leader); err != nil {
 			return err
 		}
-		return s.publishDeparture(lockedCtx, d)
+		if err := s.publishDeparture(lockedCtx, d); err != nil {
+			return err
+		}
+		if !member.IsSpectator && d.Detail.Room.Status != RoomStatusDisbanded {
+			outcome = &d.Detail.Outcome
+		}
+		return nil
 	})
+	return outcome, err
 }
 
 func departureClaimedIDs(members []RoomMember) []string {
@@ -228,40 +241,38 @@ func departureClaimedIDs(members []RoomMember) []string {
 	return claimed
 }
 
-func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue bool, evalRound bool, leaderCard int) error {
+func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue bool, evalRound bool, leader RoomMember) error {
+	if s.charRepo == nil {
+		return errors.New("character repository is required")
+	}
 	roomID := d.Detail.Room.ID
 	characterID := d.Member.CharacterID
 	if err := s.departures.CommitDeparture(ctx, d, func(txCtx context.Context) error {
 		return s.runInTx(txCtx, func(txCtx context.Context) error {
 			lockedChars := make(map[string]corecharacter.Character)
-			if s.charRepo != nil {
-				if err := economy.LockInOrder(txCtx, d.ClaimedIDs, func(txCtx context.Context, actorID string) error {
-					locked, err := s.charRepo.FindByIDForUpdate(txCtx, actorID)
-					if err != nil {
-						return err
-					}
-					lockedChars[actorID] = locked
-					currentRoom, err := s.roomRepo.GetCharacterRoom(txCtx, actorID)
-					if errors.Is(err, ErrRoomNotFound) {
-						return nil
-					}
-					if err != nil {
-						return err
-					}
-					if currentRoom != roomID {
-						return ErrDepartureRecovery
-					}
-					return nil
-				}); err != nil {
+			if err := economy.LockInOrder(txCtx, d.ClaimedIDs, func(txCtx context.Context, actorID string) error {
+				locked, err := s.charRepo.FindByIDForUpdate(txCtx, actorID)
+				if err != nil {
 					return err
 				}
+				lockedChars[actorID] = locked
+				currentRoom, err := s.roomRepo.GetCharacterRoom(txCtx, actorID)
+				if errors.Is(err, ErrRoomNotFound) {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				if currentRoom != roomID {
+					return ErrDepartureRecovery
+				}
+				return nil
+			}); err != nil {
+				return err
 			}
 
 			dirtyChars := make(map[string]bool)
 			creditWins := func(_ context.Context, winnerIDs []string) error {
-				if s.charRepo == nil {
-					return nil
-				}
 				for _, winnerID := range winnerIDs {
 					ch, ok := lockedChars[winnerID]
 					if !ok {
@@ -275,7 +286,7 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 			}
 
 			if evalRound {
-				if err := s.evaluateDepartureRound(txCtx, &d.Detail.Room, &d.Detail.Members, characterID, leaderCard, creditWins); err != nil {
+				if err := s.evaluateDepartureRound(txCtx, &d.Detail.Room, &d.Detail.Members, characterID, leader, creditWins, &d.Detail.Outcome); err != nil {
 					return err
 				}
 				firstActive := slices.IndexFunc(d.Detail.Members, func(m RoomMember) bool { return !m.IsSpectator })
@@ -283,12 +294,11 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 					d.Detail.Room.Status = RoomStatusDisbanded
 				} else if d.Detail.Room.LeaderCharacterID == characterID {
 					d.Detail.Room.LeaderCharacterID = d.Detail.Members[firstActive].CharacterID
+					// The handover replaces the round's announcement (_casino.cgi:235 assigns $npc_com).
+					d.Detail.Outcome = RoundOutcome{NewLeader: d.Detail.Members[firstActive].CharacterName}
 				}
 			}
 
-			if s.charRepo == nil {
-				return nil
-			}
 			if addFatigue {
 				ch := lockedChars[characterID]
 				ch.AddTired(1)
@@ -313,7 +323,7 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 	return nil
 }
 
-func (s *Service) evaluateDepartureRound(txCtx context.Context, room *Room, members *[]RoomMember, leaverID string, leaderCard int, creditWins creditWinsFunc) error {
+func (s *Service) evaluateDepartureRound(txCtx context.Context, room *Room, members *[]RoomMember, leaverID string, leader RoomMember, creditWins creditWinsFunc, out *RoundOutcome) error {
 	now := time.Now().UTC()
 	switch room.GameType {
 	case GameTypeIndian:
@@ -321,15 +331,15 @@ func (s *Service) evaluateDepartureRound(txCtx context.Context, room *Room, memb
 		if err != nil {
 			return err
 		}
-		return s.evaluateIndianPokerRound(txCtx, room, members, leaverAcc.Coins, now, creditWins)
+		return s.evaluateIndianPokerRound(txCtx, room, members, leaverAcc.Coins, now, creditWins, out)
 	case GameTypeHighLow:
 		leaverAcc, err := s.repo.GetAccount(txCtx, leaverID)
 		if err != nil {
 			return err
 		}
-		return s.evaluateHighLowRound(txCtx, room, members, leaverAcc.Coins, now, creditWins)
+		return s.evaluateHighLowRound(txCtx, room, members, leaverAcc.Coins, now, creditWins, out)
 	case GameTypeDoppel:
-		return s.evaluateDoppelRound(txCtx, room, members, leaderCard, now, creditWins)
+		return s.evaluateDoppelRound(txCtx, room, members, leader, now, creditWins, out)
 	default:
 		return nil
 	}

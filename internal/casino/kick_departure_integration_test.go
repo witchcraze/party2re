@@ -186,7 +186,7 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 				t.Fatalf("target assets/fatigue corrupted: %+v %v", targetChar, err)
 			}
 			// Voluntary leave after a kick must still reject as ErrMemberNotFound.
-			if err := restarted.LeaveRoom(ctx, f.roomID, target); !errors.Is(err, casino.ErrMemberNotFound) {
+			if _, err := restarted.LeaveRoom(ctx, f.roomID, target); !errors.Is(err, casino.ErrMemberNotFound) {
 				t.Fatalf("LeaveRoom after kick returned %v, want ErrMemberNotFound", err)
 			}
 		})

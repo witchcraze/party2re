@@ -64,7 +64,7 @@ func (s *Service) StartDoppel(ctx context.Context, roomID string, leaderID strin
 // Transaction: RunInTx for SQL, with a separate staged Valkey publication boundary.
 // Locks: room coordination, atomic account mutations, then winner characters (rank 2).
 func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, characterID string, markIndex int) (*RoomDetail, error) {
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, out *RoundOutcome) ([]RoomMember, time.Time, error) {
 		// A mid-game entrant (待機中) gets no marks (casino_doppel.cgi:11-12,41-42).
 		if member.Action == MemberWaiting {
 			return nil, time.Time{}, ErrAlreadyActed
@@ -86,6 +86,7 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 				return nil, time.Time{}, err
 			}
 			room.Pot += room.Rate
+			out.Paid = room.Rate
 		}
 
 		now := time.Now().UTC()
@@ -93,17 +94,17 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 		member.Action = MemberAction(AuthenticDoppelMarks[markIndex])
 		member.UpdatedAt = now
 		member.LastActionAt = now
-		leaderCard := -1
+		leader := RoomMember{Card: -1}
 		for i := range members {
 			if members[i].CharacterID == characterID {
 				members[i] = *member
 			}
 			if members[i].CharacterID == room.LeaderCharacterID {
-				leaderCard = members[i].Card
+				leader = members[i]
 			}
 		}
 
-		if err := s.evaluateDoppelRound(txCtx, room, &members, leaderCard, now, s.incrementCasinoWins); err != nil {
+		if err := s.evaluateDoppelRound(txCtx, room, &members, leader, now, s.incrementCasinoWins, out); err != nil {
 			return nil, time.Time{}, err
 		}
 		return members, now, nil
@@ -111,7 +112,7 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 }
 
 // evaluateDoppelRound mirrors next_round, is_all_select, and battle (party2/lib/casino_doppel.cgi:85-146).
-func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members *[]RoomMember, leaderCard int, now time.Time, creditWins creditWinsFunc) error {
+func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members *[]RoomMember, leader RoomMember, now time.Time, creditWins creditWinsFunc, out *RoundOutcome) error {
 	if room.Round <= 0 || room.Status != RoomStatusInProgress {
 		return nil
 	}
@@ -142,11 +143,15 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 		if m.CharacterID == room.LeaderCharacterID || m.Action == MemberWaiting {
 			continue
 		}
-		if m.Card == leaderCard {
+		if m.Card == leader.Card {
 			matchedChildren = append(matchedChildren, m.CharacterID)
 		}
 	}
 
+	out.DoppelParent = leader.CharacterName
+	if leader.Card >= 0 {
+		out.ParentMark = AuthenticDoppelMarks[leader.Card]
+	}
 	var showdownWinners []string
 	if len(matchedChildren) >= 1 {
 		payout := room.Pot / int64(len(matchedChildren))
@@ -166,13 +171,18 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 		} else {
 			room.LeaderCharacterID = matchedChildren[0]
 		}
+		out.NewLeader = memberName(*members, room.LeaderCharacterID)
+		for _, childID := range matchedChildren {
+			out.Payouts = append(out.Payouts, Payout{Name: memberName(*members, childID), Coins: payout})
+		}
 	} else {
 		if _, err := s.repo.DeductBetAndCreditPayout(txCtx, room.LeaderCharacterID, 0, room.Pot); err != nil {
 			return err
 		}
+		out.Payouts = []Payout{{Name: leader.CharacterName, Coins: room.Pot}}
 		// The legacy parent payout does not record a win.
-		return s.finalizeShowdown(txCtx, room, members, []string{room.LeaderCharacterID}, now, nil)
+		return s.finalizeShowdown(txCtx, room, members, []string{room.LeaderCharacterID}, now, nil, out)
 	}
 
-	return s.finalizeShowdown(txCtx, room, members, showdownWinners, now, creditWins)
+	return s.finalizeShowdown(txCtx, room, members, showdownWinners, now, creditWins, out)
 }

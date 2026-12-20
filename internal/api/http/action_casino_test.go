@@ -571,7 +571,7 @@ func TestCasinoKickWaitFailureAndRecovery(t *testing.T) {
 		if err := f.rooms.AddMember(ctx, casino.RoomMember{RoomID: "room", CharacterID: "peer2", JoinedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.service.LeaveRoom(ctx, "room", "peer2"); err != nil {
+		if _, err := f.service.LeaveRoom(ctx, "room", "peer2"); err != nil {
 			t.Fatal(err)
 		}
 		if err := waits.ReleaseLock(ctx, timer.CategoryActionWait, "hero"); err != nil {
@@ -595,13 +595,13 @@ type pausedLeaveCasinoService struct {
 	pausedOnce   atomic.Bool
 }
 
-func (s *pausedLeaveCasinoService) LeaveRoom(ctx context.Context, roomID, characterID string) error {
+func (s *pausedLeaveCasinoService) LeaveRoom(ctx context.Context, roomID, characterID string) (*casino.RoundOutcome, error) {
 	if (s.target == "" || characterID == s.target) && s.pausedOnce.CompareAndSwap(false, true) {
 		close(s.leaveEntered)
 		select {
 		case <-s.leaveProceed:
 		case <-ctx.Done():
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
 	}
 	return s.CasinoService.LeaveRoom(ctx, roomID, characterID)
@@ -1032,7 +1032,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			t.Fatalf("rejected kick wrote log %+v", placeLog.byPlace)
 		}
 
-		// Valid kick appends private NPC notice to the casino lobby place log only.
+		// Valid kick sends the private NPC notice to the lobby and logs the command in the room.
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"peer"}}`, nil)
 		if status != http.StatusOK {
 			t.Fatalf("kick failed: %d %s", status, raw)
@@ -1049,10 +1049,10 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		if otherStatus, otherCtx := contextGET(t, router, "other", "other-session"); otherStatus != http.StatusOK || len(otherCtx.Scene.PlaceLog) != 0 {
 			t.Fatalf("kick notice leaked to third-party viewer: (%d) %+v", otherStatus, otherCtx.Scene.PlaceLog)
 		}
-		if heroStatus, heroCtx := contextGET(t, router, "hero", "session"); heroStatus != http.StatusOK || len(heroCtx.Scene.PlaceLog) != 0 {
-			t.Fatalf("kick notice leaked into room place_log: (%d) %+v", heroStatus, heroCtx.Scene.PlaceLog)
+		if heroStatus, heroCtx := contextGET(t, router, "hero", "session"); heroStatus != http.StatusOK || !slices.Equal(logTexts(heroCtx.Scene.PlaceLog), []string{"＠きっく>Peer 部屋から外しました。"}) {
+			t.Fatalf("room place_log after kick: (%d) %+v", heroStatus, heroCtx.Scene.PlaceLog)
 		}
-		if len(placeLog.byPlace[roomPlace]) != 0 || len(placeLog.byPlace[casinoPlace]) != 1 {
+		if len(placeLog.byPlace[roomPlace]) != 1 || len(placeLog.byPlace[casinoPlace]) != 1 {
 			t.Fatalf("unexpected placeLog buckets: %+v", placeLog.byPlace)
 		}
 
@@ -1063,8 +1063,8 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"peer"}}`, nil); status != http.StatusOK {
 			t.Fatalf("idempotent retry failed: %d %s", status, raw)
 		}
-		if len(placeLog.byPlace[casinoPlace]) != 1 {
-			t.Fatalf("idempotent retry duplicated notice: %+v", placeLog.byPlace[casinoPlace])
+		if len(placeLog.byPlace[roomPlace]) != 1 || len(placeLog.byPlace[casinoPlace]) != 1 {
+			t.Fatalf("idempotent retry duplicated a row: %+v", placeLog.byPlace)
 		}
 
 		// Best-effort append failure does not fail a committed kick.
