@@ -313,13 +313,41 @@ func guildRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "GUILD_COLOR_TAKEN", Message: "Another guild already uses that color."}
 	case errors.Is(err, home.ErrLetterThrottled):
 		return http.StatusTooManyRequests, ErrorDetail{Code: "GUILD_LETTER_THROTTLED", Message: "Letters are being sent too quickly."}
-	case errors.Is(err, guild.ErrInvalidGuildName), errors.Is(err, guild.ErrInvalidGuildID), errors.Is(err, guild.ErrInvalidColorFormat),
-		errors.Is(err, guild.ErrInvalidMark), errors.Is(err, guild.ErrInvalidWallpaper), errors.Is(err, guild.ErrInvalidRoleTitle),
-		errors.Is(err, guild.ErrRoleTitleTooLong), errors.Is(err, guild.ErrReservedRoleTitle), errors.Is(err, guild.ErrEmptyCalloutMessage),
-		errors.Is(err, guild.ErrCalloutMessageTooLong), errors.Is(err, guild.ErrNoticeTooLong), errors.Is(err, guild.ErrInvalidNotice),
-		errors.Is(err, home.ErrContentTooLong), isTextValidationError(err):
-		return http.StatusBadRequest, ErrorDetail{Code: "GUILD_INVALID_INPUT", Message: err.Error()}
-	default:
-		return 0, ErrorDetail{}
 	}
+	if message := guildInputMessage(err); message != "" {
+		return http.StatusBadRequest, ErrorDetail{Code: "GUILD_INVALID_INPUT", Message: message}
+	}
+	return 0, ErrorDetail{}
+}
+
+func guildInputMessage(err error) string {
+	switch {
+	case errors.Is(err, guild.ErrInvalidGuildName):
+		return "guild name must be between 1 and 16 characters"
+	case errors.Is(err, guild.ErrInvalidGuildID):
+		return "invalid guild ID"
+	case errors.Is(err, guild.ErrInvalidColorFormat):
+		return "invalid color format, expected #RRGGBB hex code"
+	case errors.Is(err, guild.ErrInvalidMark):
+		return "invalid guild mark"
+	case errors.Is(err, guild.ErrInvalidWallpaper):
+		return "invalid wallpaper"
+	case errors.Is(err, guild.ErrInvalidRoleTitle):
+		return "invalid role title"
+	case errors.Is(err, guild.ErrRoleTitleTooLong):
+		return "role title exceeds maximum allowed length of 6 full-width or 12 half-width characters"
+	case errors.Is(err, guild.ErrReservedRoleTitle):
+		return "reserved role title cannot be used"
+	case errors.Is(err, guild.ErrEmptyCalloutMessage):
+		return "callout message cannot be empty"
+	case errors.Is(err, guild.ErrCalloutMessageTooLong):
+		return "callout message exceeds maximum allowed length"
+	case errors.Is(err, guild.ErrNoticeTooLong):
+		return "guild notice exceeds maximum allowed length"
+	case errors.Is(err, guild.ErrInvalidNotice):
+		return "guild notice must be nonempty and contain none of , ; \" ' & < >"
+	case errors.Is(err, home.ErrContentTooLong):
+		return "letter content exceeds the maximum length"
+	}
+	return textValidationMessage(err)
 }

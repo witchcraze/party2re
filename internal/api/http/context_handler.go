@@ -128,16 +128,16 @@ type ContextAction struct {
 func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request) {
 	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(player coreplayer.Player, char corecharacter.Character) {
 		if h.playerContext == nil {
-			writeError(w, http.StatusNotImplemented, errors.New("player context service not configured"))
+			writeServerError(w, http.StatusNotImplemented, errors.New("player context service not configured"))
 			return
 		}
 		result, err := h.playerContext.Query(r.Context(), char.ID, player.ID)
 		if err != nil {
-			status := http.StatusInternalServerError
 			if errors.Is(err, playercontext.ErrNavigationForbidden) {
-				status = http.StatusForbidden
+				writeError(w, http.StatusForbidden, "navigation actor is not owned")
+			} else {
+				writeServerError(w, http.StatusInternalServerError, err)
 			}
-			writeError(w, status, err)
 			return
 		}
 		response, err := h.playerContextResponse(r.Context(), offeredTo(r, result), time.Now().UTC())
@@ -146,7 +146,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 			if errors.Is(err, errSceneNotConfigured) {
 				status = http.StatusNotImplemented
 			}
-			writeError(w, status, err)
+			writeServerError(w, status, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, response)

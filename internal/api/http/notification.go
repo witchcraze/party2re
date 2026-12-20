@@ -31,7 +31,7 @@ type createNewsRequest struct {
 
 func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
 	if h.notifications == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
 		return
 	}
 
@@ -39,7 +39,7 @@ func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.notifications.ListNews(r.Context(), params.Limit, params.Offset)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -48,7 +48,7 @@ func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
 	if h.notifications == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
 		return
 	}
 
@@ -56,10 +56,10 @@ func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
 	article, err := h.notifications.GetNews(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, notification.ErrNewsNotFound) {
-			writeError(w, http.StatusNotFound, err)
+			writeError(w, http.StatusNotFound, "news article not found")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -68,7 +68,7 @@ func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
 	if h.notifications == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
 		return
 	}
 
@@ -83,16 +83,29 @@ func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
 
 	article, err := h.notifications.PublishNews(r.Context(), req.Category, req.Title, req.Content)
 	if err != nil {
-		if errors.Is(err, notification.ErrEmptyTitle) || errors.Is(err, notification.ErrTitleTooLong) ||
-			errors.Is(err, notification.ErrEmptyContent) || errors.Is(err, notification.ErrContentTooLong) ||
-			errors.Is(err, notification.ErrCategoryTooLong) ||
-			isTextValidationError(err) {
-			writeError(w, http.StatusUnprocessableEntity, err)
+		if message := newsInputMessage(err); message != "" {
+			writeError(w, http.StatusUnprocessableEntity, message)
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
 	writeJSON(w, http.StatusCreated, article)
+}
+
+func newsInputMessage(err error) string {
+	switch {
+	case errors.Is(err, notification.ErrEmptyTitle):
+		return "title cannot be empty"
+	case errors.Is(err, notification.ErrTitleTooLong):
+		return "title exceeds maximum length of 600 characters"
+	case errors.Is(err, notification.ErrEmptyContent):
+		return "content cannot be empty"
+	case errors.Is(err, notification.ErrContentTooLong):
+		return "content exceeds maximum length of 10000 characters"
+	case errors.Is(err, notification.ErrCategoryTooLong):
+		return "category exceeds maximum length of 50 characters"
+	}
+	return textValidationMessage(err)
 }

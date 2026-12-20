@@ -66,12 +66,12 @@ func preparePresenceEnter(presence PresenceService) func(json.RawMessage) (func(
 // handleGetPresence is the legacy top page's online list (index.cgi:17-25).
 func (h *Handler) handleGetPresence(w http.ResponseWriter, r *http.Request) {
 	if h.presence == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("presence service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("presence service not configured"))
 		return
 	}
 	observation, err := h.presence.Observe(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

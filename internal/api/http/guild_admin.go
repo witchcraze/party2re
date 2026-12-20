@@ -18,7 +18,7 @@ type adminDecayGuildPointsResponse struct {
 
 func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Request) {
 	if h.guild == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
 		return
 	}
 
@@ -38,12 +38,12 @@ func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Req
 		factor = guild.DefaultPointDecayFactor
 	}
 	if factor > 1.0 {
-		writeError(w, http.StatusBadRequest, guild.ErrInvalidDecayFactor)
+		writeError(w, http.StatusBadRequest, "decay factor must be greater than 0 and less than or equal to 1")
 		return
 	}
 
 	if err := h.guild.DecayGuildPoints(r.Context(), factor); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -56,12 +56,12 @@ func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Req
 // handleGetGuildListing serves the anonymous public guild list (guild_list.cgi).
 func (h *Handler) handleGetGuildListing(w http.ResponseWriter, r *http.Request) {
 	if h.guild == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
 		return
 	}
 	listing, err := h.guild.Listing(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, listing)

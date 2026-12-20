@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,16 +147,23 @@ func TestAdminListPlayers(t *testing.T) {
 	})
 }
 
+func assertAdminError(t *testing.T, rec *httptest.ResponseRecorder, status int, body string) {
+	t.Helper()
+	if rec.Code != status || strings.TrimSpace(rec.Body.String()) != body {
+		t.Fatalf("got %d %s, want %d %s", rec.Code, rec.Body, status, body)
+	}
+}
+
 func TestAdminUnstuckCharacter(t *testing.T) {
 	adminKey := "test-admin-secret"
 	var unstuckCharID string
 	rescueService := &mockRescueService{
 		unstuckFn: func(ctx context.Context, characterID string) error {
 			if characterID == "unknown" {
-				return corecharacter.ErrNotFound
+				return fmt.Errorf("lookup: %w", corecharacter.ErrNotFound)
 			}
 			if characterID == "err" {
-				return errors.New("internal error")
+				return errors.New("storage configuration not found")
 			}
 			if characterID == "busy" {
 				return fmt.Errorf("%w: dungeon", rescue.ErrActivityRemaining)
@@ -229,9 +237,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404 NotFound, got %d", rec.Code)
-		}
+		assertAdminError(t, rec, http.StatusNotFound, `{"error":"character not found"}`)
 	})
 
 	t.Run("409 Conflict while feature activity remains", func(t *testing.T) {
@@ -240,8 +246,9 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusConflict || unstuckCharID == "busy" {
-			t.Fatalf("expected 409 Conflict, got %d", rec.Code)
+		assertAdminError(t, rec, http.StatusConflict, `{"error":"character still has unrecovered feature activity"}`)
+		if unstuckCharID == "busy" {
+			t.Fatal("cleared a character with remaining activity")
 		}
 	})
 
@@ -251,9 +258,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusInternalServerError {
-			t.Fatalf("expected 500 InternalServerError, got %d", rec.Code)
-		}
+		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":"internal server error"}`)
 	})
 }
 
@@ -263,10 +268,10 @@ func TestAdminBanPlayer(t *testing.T) {
 	pService := &stubPlayerService{
 		banPlayerFn: func(ctx context.Context, playerID string) error {
 			if playerID == "unknown" {
-				return coreplayer.ErrPlayerNotFound
+				return fmt.Errorf("lookup: %w", coreplayer.ErrPlayerNotFound)
 			}
 			if playerID == "err" {
-				return errors.New("internal disk error")
+				return errors.New("storage configuration not found")
 			}
 			bannedPlayerID = playerID
 			return nil
@@ -336,9 +341,7 @@ func TestAdminBanPlayer(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("expected 404 NotFound, got %d", rec.Code)
-		}
+		assertAdminError(t, rec, http.StatusNotFound, `{"error":"player not found"}`)
 	})
 
 	t.Run("500 InternalServerError on unexpected error", func(t *testing.T) {
@@ -347,9 +350,7 @@ func TestAdminBanPlayer(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusInternalServerError {
-			t.Fatalf("expected 500 InternalServerError, got %d", rec.Code)
-		}
+		assertAdminError(t, rec, http.StatusInternalServerError, `{"error":"internal server error"}`)
 	})
 }
 

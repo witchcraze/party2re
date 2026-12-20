@@ -3,7 +3,6 @@ package http
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -27,7 +26,7 @@ func (h *Handler) writeRateLimitExceeded(w http.ResponseWriter, res ratelimit.Re
 		retrySec = 1
 	}
 	w.Header().Set("Retry-After", strconv.FormatInt(retrySec, 10))
-	writeError(w, http.StatusTooManyRequests, errors.New("rate limit exceeded"))
+	writeError(w, http.StatusTooManyRequests, "rate limit exceeded")
 }
 
 // rateLimitMiddleware applies distributed / in-memory rate limiting to incoming HTTP requests.

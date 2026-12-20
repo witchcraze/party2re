@@ -57,17 +57,17 @@ type HomeService interface {
 
 func (h *Handler) handleGetHomeView(w http.ResponseWriter, r *http.Request) {
 	if h.homes == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("home service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("home service not configured"))
 		return
 	}
 
 	view, err := h.homes.GetHomeView(r.Context(), r.PathValue("id"), "", "")
 	if err != nil {
 		if errors.Is(err, home.ErrCharacterNotFound) || errors.Is(err, corecharacter.ErrNotFound) {
-			writeError(w, http.StatusNotFound, err)
+			writeError(w, http.StatusNotFound, "character not found")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -75,10 +75,23 @@ func (h *Handler) handleGetHomeView(w http.ResponseWriter, r *http.Request) {
 }
 
 func isTextValidationError(err error) bool {
-	return errors.Is(err, validation.ErrControlCharacter) ||
-		errors.Is(err, validation.ErrZeroWidth) ||
-		errors.Is(err, validation.ErrBidiOverride) ||
-		errors.Is(err, validation.ErrZalgo) ||
-		errors.Is(err, validation.ErrEmpty) ||
-		errors.Is(err, validation.ErrTooLong)
+	return textValidationMessage(err) != ""
+}
+
+func textValidationMessage(err error) string {
+	switch {
+	case errors.Is(err, validation.ErrControlCharacter):
+		return "input contains disallowed control characters"
+	case errors.Is(err, validation.ErrZeroWidth):
+		return "input contains invisible or zero-width formatting characters"
+	case errors.Is(err, validation.ErrBidiOverride):
+		return "input contains bidirectional override characters"
+	case errors.Is(err, validation.ErrZalgo):
+		return "input contains excessive combining diacritical marks"
+	case errors.Is(err, validation.ErrEmpty):
+		return "input must not be empty or whitespace only"
+	case errors.Is(err, validation.ErrTooLong):
+		return "input exceeds maximum allowed length"
+	}
+	return ""
 }

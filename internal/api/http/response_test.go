@@ -4,14 +4,33 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/logging"
 )
+
+func TestRejectionMessages(t *testing.T) {
+	for _, tc := range []struct {
+		reject        func(error) (int, ErrorDetail)
+		err           error
+		code, message string
+	}{
+		{casinoActionRejection, casino.ErrInvalidAmount, "CASINO_INVALID_INPUT", "amount must be positive"},
+		{guildRejection, guild.ErrInvalidMark, "GUILD_INVALID_INPUT", "invalid guild mark"},
+	} {
+		status, detail := tc.reject(fmt.Errorf("private lookup: %w", tc.err))
+		if status != http.StatusBadRequest || detail.Code != tc.code || detail.Message != tc.message {
+			t.Errorf("rejection = %d %+v", status, detail)
+		}
+	}
+}
 
 func TestWriteAppError(t *testing.T) {
 	t.Run("writes structured error with code and message", func(t *testing.T) {
@@ -48,8 +67,8 @@ func TestWriteError(t *testing.T) {
 		response string
 		logged   string
 	}{
-		{http.StatusBadRequest, "save 'secret-value': invalid", ""},
-		{http.StatusUnprocessableEntity, "save 'secret-value': invalid", ""},
+		{http.StatusBadRequest, "invalid request", ""},
+		{http.StatusUnprocessableEntity, "invalid request", ""},
 		{http.StatusInternalServerError, "internal server error", "save '[REDACTED]': invalid"},
 		{http.StatusNotImplemented, "internal server error", "save '[REDACTED]': invalid"},
 		{http.StatusServiceUnavailable, "internal server error", "save '[REDACTED]': invalid"},
@@ -59,7 +78,11 @@ func TestWriteError(t *testing.T) {
 			h := &Handler{logger: logging.NewJSON(&output, slog.LevelInfo)}
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, r *http.Request) {
-				writeError(w, tt.status, errors.New("save 'secret-value': invalid"))
+				if tt.status >= http.StatusInternalServerError {
+					writeServerError(w, tt.status, errors.New("save 'secret-value': invalid"))
+				} else {
+					writeError(w, tt.status, "invalid request")
+				}
 			})
 			rec := httptest.NewRecorder()
 			h.failureLogMiddleware(mux).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/things/private-id?token=secret-value", nil))
