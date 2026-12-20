@@ -166,14 +166,8 @@ func restContractRankings(now time.Time) *mockHTTPRankingService {
 	}
 	category := ranking.LegendCategoryJobMastery
 	return &mockHTTPRankingService{
-		monsterKillsPage: page(ranking.RankingTypeMonsterKills),
-		maoCountPage:     page(ranking.RankingTypeMaoCount),
-		heroCountPage:    page(ranking.RankingTypeHeroCount),
-		pvpVictoryPage:   page(ranking.RankingTypePvPVictory),
-		helperPage:       page(ranking.RankingTypeHelper),
-		casinoWinsPage:   page(ranking.RankingTypeCasinoWins),
-		alchemyPage:      page(ranking.RankingTypeAlchemy),
-		weeklyJobPage:    page(ranking.RankingTypeWeeklyJobChange),
+		pvpVictoryPage: page(ranking.RankingTypePvPVictory),
+		weeklyJobPage:  page(ranking.RankingTypeWeeklyJobChange),
 		playerListPage: ranking.RankingPage[ranking.PlayerListEntry]{
 			RankingType: ranking.RankingTypePlayerList, Total: 1, Limit: 20, CalculatedAt: now, IsSnapshot: true,
 			Entries: []ranking.PlayerListEntry{{CharacterID: "c1", CharacterName: "Hero", LastSavedAt: &now}},

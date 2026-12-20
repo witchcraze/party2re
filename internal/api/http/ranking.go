@@ -11,13 +11,7 @@ import (
 
 // RankingService defines leaderboard and ranking queries exposed over HTTP.
 type RankingService interface {
-	GetMonsterKillsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
-	GetMaoCountRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
-	GetHeroCountRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetJobPopularityRanking(ctx context.Context) (ranking.RankingPage[ranking.JobPopularityEntry], error)
-	GetHelperRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
-	GetCasinoWinsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
-	GetAlchemyRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetPlayerList(ctx context.Context, column string, descending bool, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error)
 	GetLegends(ctx context.Context) ([]ranking.LegendCategoryInfo, error)
@@ -49,48 +43,6 @@ func parsePaginationParams(r *http.Request) (limit int, offset int) {
 		}
 	}
 	return ranking.NormalizePagination(limit, offset)
-}
-
-func (h *Handler) handleGetMonsterKillsRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetMonsterKillsRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
-}
-
-func (h *Handler) handleGetMaoCountRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetMaoCountRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
-}
-
-func (h *Handler) handleGetHeroCountRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetHeroCountRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
 }
 
 func (h *Handler) handleGetJobPopularityRanking(w http.ResponseWriter, r *http.Request) {
@@ -164,48 +116,6 @@ func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 			WeaponName: itemName(e.WeaponID), ArmorName: itemName(e.ArmorID), ItemName: itemName(e.ItemID),
 		}
 	}))
-}
-
-func (h *Handler) handleGetHelperRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetHelperRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
-}
-
-func (h *Handler) handleGetCasinoWinsRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetCasinoWinsRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
-}
-
-func (h *Handler) handleGetAlchemyRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
-	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetAlchemyRanking(r.Context(), limit, offset)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, page)
 }
 
 func (h *Handler) handleGetWeeklyJobChangeRanking(w http.ResponseWriter, r *http.Request) {
