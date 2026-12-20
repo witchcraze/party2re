@@ -33,7 +33,7 @@ func (stageRoom) Responds(r *NormalRun) bool { return !isTreasureFloor(r.Round) 
 
 // Combat binds the stage's travel tools, job78 room and defeat modifiers.
 // Travel and room transitions stay operation-local; Settle records the
-// EX marker and floor progress.
+// EX marker and returns the unseal flag.
 func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, reset *corebattle.EquipmentResetContext, stored bool) (runhost.RoomCombat, error) {
 	s := room.s
 	held := &combatTravelTransition{}
