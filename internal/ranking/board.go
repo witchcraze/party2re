@@ -108,21 +108,9 @@ func (s *Service) loadPairedBoards(ctx context.Context, leaderQuery, dependentQu
 	return leaders, filterDependentBoard(leaders, candidates), nil
 }
 
-// loadSingleBoard computes an independent ranking.cgi board from current data.
-func (s *Service) loadSingleBoard(ctx context.Context, query boardQuery) ([]CharacterRankingEntry, error) {
-	entries, err := query(ctx, boardSize)
-	if err != nil {
-		return nil, err
-	}
-	if entries == nil {
-		entries = []CharacterRankingEntry{}
-	}
-	return entries, nil
-}
-
 // getBoard pages a ranking.cgi board strictly from its published snapshot.
 func (s *Service) getBoard(ctx context.Context, t RankingType, limit, offset int) (RankingPage[CharacterRankingEntry], error) {
-	return s.getCharacterRankingPage(ctx, t, limit, offset)
+	return snapshotPage[CharacterRankingEntry](ctx, s, t, limit, offset)
 }
 
 // GetPvPVictoryRanking returns the 王者 board (kill_p) by strong-opponent PvP defeats.

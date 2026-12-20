@@ -18,6 +18,10 @@ const (
 	RankingTypeMonsterKills    RankingType = "monster_kills"
 	RankingTypeMaoCount        RankingType = "mao_count"
 	RankingTypeHeroCount       RankingType = "hero_count"
+	// RankingTypePlayerList is the snapshot of every character, read through GetPlayerList.
+	// shortcut: one MEDIUMTEXT row (16 MiB) holds the list; split it into rows before
+	// PARTY2_MAX_PLAYERS (default 999) lets about 20,000 characters register.
+	RankingTypePlayerList RankingType = "player_list"
 )
 
 var (
@@ -108,7 +112,8 @@ func IsValidRankingType(t RankingType) bool {
 		RankingTypeWeeklyJobChange,
 		RankingTypeMonsterKills,
 		RankingTypeMaoCount,
-		RankingTypeHeroCount:
+		RankingTypeHeroCount,
+		RankingTypePlayerList:
 		return true
 	default:
 		return false

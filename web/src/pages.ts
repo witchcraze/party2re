@@ -28,7 +28,7 @@ function reads<T>(read: (tab: string, offset: number) => Promise<Reply<T>>, draw
       ok: true,
       draw: (language) => draw(result.data, language, tab),
       next: limit > 0 && offset + limit < total ? offset + limit : undefined,
-      previous: offset > 0 ? Math.max(0, offset - pageSize) : undefined,
+      previous: offset > 0 ? Math.max(0, offset - limit) : undefined,
     };
   };
 }
@@ -184,6 +184,38 @@ const weekly = reads(
   ],
 );
 
+/** Every character as of the last publication (login.cgi write_player_list_html), 50 to a page as in the original. */
+const players = reads(
+  (_, offset) => api.GET("/rankings/player-list", { params: { query: { limit: 50, offset } } }),
+  ({ entries, calculated_at, is_snapshot }, language) => {
+    const job = (id: string, name: string, sp: number) => id && `${translate(language, `job.${id}`, name)}(${sp})`;
+    const list = table(
+      t(language, "menu.players"),
+      [
+        "record.name", "field.gender", "record.guild", "record.level", "record.jobChanges", "field.job", "record.oldJob",
+        "stat.mhp", "stat.mmp", "stat.at", "stat.df", "stat.ag", "record.gold", "param.coins", "record.medals",
+        "held.weapon", "held.armor", "held.item", "record.monsterKills", "record.playerKills",
+        "record.seals", "record.releases", "record.casinoWins", "record.lastSaved",
+      ],
+      entries.map((e) => {
+        const link = element("a");
+        link.href = `#player/${e.character_id}`;
+        link.append(coloredName(e.character_name, e.color));
+        return [
+          link, translate(language, `gender.${e.gender}`, e.gender), e.guild_name, e.level, e.job_changes,
+          job(e.job_id, e.job_name, e.sp), job(e.old_job_id, e.old_job_name, e.old_sp),
+          e.max_hp, e.max_mp, e.attack, e.defense, e.agility, e.gold, e.coins, e.small_medals,
+          e.weapon_name, e.armor_name, e.item_name, e.monster_kills, e.player_kills,
+          e.seal_count, e.release_count, e.casino_wins, e.last_saved_at && moment(e.last_saved_at, language),
+        ];
+      }),
+      language,
+    );
+    list.classList.add("wide");
+    return [...(is_snapshot ? [line(t(language, "page.updated"), " ", moment(calculated_at, language))] : []), list];
+  },
+);
+
 const jobs = reads(
   () => api.GET("/rankings/job-popularity"),
   ({ entries }, language) => {
@@ -225,7 +257,7 @@ const legends = reads(
   ],
 );
 
-/** A character's milestones (player.cgi), opened from the online list; the tab is the character. */
+/** A character's milestones (player.cgi), opened from the online and player lists; the tab is the character. */
 const trajectory = reads(
   (id) => api.GET("/characters/{id}/trajectory", { params: { path: { id } } }),
   ({ name, completion_rates: rates, memories }, language) => [
@@ -251,6 +283,7 @@ const pages: Record<string, Page> = {
     tabs: { now: "page.contest.now", past: "page.contest.past", legends: "page.contest.legends" },
     open: (tab, offset) => contest[tab]!(tab, offset),
   },
+  players: { title: "menu.players", open: players },
   guilds: { title: "menu.guilds", open: guilds },
   challenge: { title: "menu.challenge", open: challenge },
   rankings: { title: "menu.rankings", tabs: boards, open: rankings },

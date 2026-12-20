@@ -174,6 +174,10 @@ func restContractRankings(now time.Time) *mockHTTPRankingService {
 		casinoWinsPage:   page(ranking.RankingTypeCasinoWins),
 		alchemyPage:      page(ranking.RankingTypeAlchemy),
 		weeklyJobPage:    page(ranking.RankingTypeWeeklyJobChange),
+		playerListPage: ranking.RankingPage[ranking.PlayerListEntry]{
+			RankingType: ranking.RankingTypePlayerList, Total: 1, Limit: 20, CalculatedAt: now, IsSnapshot: true,
+			Entries: []ranking.PlayerListEntry{{CharacterID: "c1", CharacterName: "Hero", LastSavedAt: &now}},
+		},
 		jobPopularityPage: ranking.RankingPage[ranking.JobPopularityEntry]{
 			RankingType: ranking.RankingTypeJobPopularity, Total: 1, Limit: 20, CalculatedAt: now,
 			Entries: []ranking.JobPopularityEntry{{Rank: 1, JobID: "job-01", TotalCount: 1, MaleCount: 1, Percentage: 100}},

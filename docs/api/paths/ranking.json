@@ -476,9 +476,80 @@
       ]
     }
   },
+  "/rankings/player-list": {
+    "get": {
+      "operationId": "getPlayerList",
+      "parameters": [
+        {
+          "description": "Limit",
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "description": "Offset",
+          "in": "query",
+          "name": "offset",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankingPageRankingPlayerListEntry"
+              }
+            }
+          },
+          "description": "Characters as of the last daily publication; empty before the first one",
+          "headers": {
+            "X-RateLimit-Limit": {
+              "$ref": "#/components/headers/X-RateLimit-Limit"
+            },
+            "X-RateLimit-Remaining": {
+              "$ref": "#/components/headers/X-RateLimit-Remaining"
+            },
+            "X-RateLimit-Reset": {
+              "$ref": "#/components/headers/X-RateLimit-Reset"
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error",
+          "description": "Bad request - invalid input or JSON syntax"
+        },
+        "429": {
+          "$ref": "#/components/responses/RateLimitExceeded"
+        },
+        "500": {
+          "$ref": "#/components/responses/Error",
+          "description": "Internal server error"
+        },
+        "501": {
+          "$ref": "#/components/responses/Error",
+          "description": "Not Implemented"
+        },
+        "503": {
+          "$ref": "#/components/responses/ServiceUnavailable"
+        }
+      },
+      "security": [],
+      "summary": "Get the public player list, by job changes and then level",
+      "tags": [
+        "Rankings"
+      ]
+    }
+  },
   "/rankings/refresh": {
     "post": {
-      "description": "Refreshes all 8 daily-published ranking snapshots when ranking_type is omitted. When ranking_type targets either board of a cross-board exclusion pair (pvp_victory/monster_kills or mao_count/hero_count, including legacy aliases), both boards of that pair are refreshed atomically from the same leader rows. weekly_job_change is managed exclusively by the weekly rotation.",
+      "description": "Refreshes every daily-published snapshot, including the player list (player_list), when ranking_type is omitted. When ranking_type targets either board of a cross-board exclusion pair (pvp_victory/monster_kills or mao_count/hero_count, including legacy aliases), both boards of that pair are refreshed atomically from the same leader rows. weekly_job_change is managed exclusively by the weekly rotation.",
       "operationId": "refreshRankings",
       "requestBody": {
         "content": {

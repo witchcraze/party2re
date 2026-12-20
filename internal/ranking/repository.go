@@ -33,6 +33,11 @@ type CharacterRankingRepository interface {
 	ActivityRankingRepository
 }
 
+// PlayerListRepository reads every listed character in publication order.
+type PlayerListRepository interface {
+	GetPlayerList(ctx context.Context) ([]PlayerListEntry, error)
+}
+
 // SnapshotRepository defines persistence and retrieval operations for ranking snapshots.
 type SnapshotRepository interface {
 	SaveSnapshot(ctx context.Context, snapshot RankingSnapshot) error
@@ -60,6 +65,7 @@ type WeeklyJobChangeRepository interface {
 // Repository composes leaderboard queries, snapshot persistence, and hall of fame operations.
 type Repository interface {
 	CharacterRankingRepository
+	PlayerListRepository
 	SnapshotRepository
 	LegendRepository
 	WeeklyJobChangeRepository

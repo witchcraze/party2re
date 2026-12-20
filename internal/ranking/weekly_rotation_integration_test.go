@@ -408,7 +408,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 	}
 
 	t.Run("daily_refresh", func(t *testing.T) {
-		dailyDB := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_alchemy", "guilds", "guild_members", "job_popularity_stats", "ranking_snapshots", "weekly_job_changes"}...)
+		dailyDB := database.CreateTestDatabase(t, []string{"players", "characters", "character_depots", "character_alchemy", "guilds", "guild_members", "job_popularity_stats", "ranking_snapshots", "weekly_job_changes", "casino_accounts", "inventory_items", "character_activity"}...)
 		dailyRepo, err := database.NewRankingRepository(dailyDB)
 		if err != nil {
 			t.Fatal(err)

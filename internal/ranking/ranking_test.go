@@ -15,6 +15,7 @@ func TestIsValidRankingType(t *testing.T) {
 		{"monster_kills", ranking.RankingTypeMonsterKills, true},
 		{"mao_count", ranking.RankingTypeMaoCount, true},
 		{"hero_count", ranking.RankingTypeHeroCount, true},
+		{"player_list", ranking.RankingTypePlayerList, true},
 		{"pvp_victory", ranking.RankingTypePvPVictory, true},
 		{"job_popularity", ranking.RankingTypeJobPopularity, true},
 		{"helper", ranking.RankingTypeHelper, true},

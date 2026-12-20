@@ -46,23 +46,28 @@ func (s *Service) buildPairSnapshots(ctx context.Context, pair pairedBoardDef, n
 }
 
 func (s *Service) buildStandaloneSnapshot(ctx context.Context, rankingType RankingType, now time.Time) (preparedSnapshot, error) {
-	if rankingType == RankingTypeJobPopularity {
-		entries, err := s.repo.GetJobPopularityRanking(ctx)
-		if err != nil {
-			return preparedSnapshot{}, fmt.Errorf("calculate ranking snapshot %s: %w", rankingType, err)
-		}
-		if entries == nil {
-			entries = []JobPopularityEntry{}
-		}
-		return makePreparedSnapshot(rankingType, entries, len(entries), now)
+	switch rankingType {
+	case RankingTypeJobPopularity:
+		return prepareList(ctx, rankingType, now, s.repo.GetJobPopularityRanking)
+	case RankingTypePlayerList:
+		return prepareList(ctx, rankingType, now, s.repo.GetPlayerList)
 	}
 	query, ok := s.standaloneBoardQuery(rankingType)
 	if !ok {
 		return preparedSnapshot{}, fmt.Errorf("calculate ranking snapshot %s: %w", rankingType, ErrInvalidRankingType)
 	}
-	entries, err := s.loadSingleBoard(ctx, query)
+	return prepareList(ctx, rankingType, now, func(ctx context.Context) ([]CharacterRankingEntry, error) {
+		return query(ctx, boardSize)
+	})
+}
+
+func prepareList[T any](ctx context.Context, rankingType RankingType, now time.Time, load func(context.Context) ([]T, error)) (preparedSnapshot, error) {
+	entries, err := load(ctx)
 	if err != nil {
 		return preparedSnapshot{}, fmt.Errorf("calculate ranking snapshot %s: %w", rankingType, err)
+	}
+	if entries == nil {
+		entries = []T{}
 	}
 	return makePreparedSnapshot(rankingType, entries, len(entries), now)
 }
@@ -144,6 +149,7 @@ var dailyRefreshTypes = []RankingType{
 	RankingTypeMonsterKills,
 	RankingTypeMaoCount,
 	RankingTypeHeroCount,
+	RankingTypePlayerList,
 }
 
 var standaloneDailyRefreshTypes = []RankingType{
@@ -151,6 +157,7 @@ var standaloneDailyRefreshTypes = []RankingType{
 	RankingTypeHelper,
 	RankingTypeCasinoWins,
 	RankingTypeAlchemy,
+	RankingTypePlayerList,
 }
 
 // RefreshAllSnapshots recalculates and updates snapshots for all daily-published ranking types.

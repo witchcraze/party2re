@@ -122,18 +122,20 @@ func (s *Service) GetRankingByType(ctx context.Context, rankingType RankingType,
 func unmarshalSnapshotData(t RankingType, raw string) (any, error) {
 	switch t {
 	case RankingTypeJobPopularity:
-		var list []JobPopularityEntry
-		if err := json.Unmarshal([]byte(raw), &list); err != nil {
-			return nil, err
-		}
-		return list, nil
+		return unmarshalList[JobPopularityEntry](raw)
+	case RankingTypePlayerList:
+		return unmarshalList[PlayerListEntry](raw)
 	default:
-		var list []CharacterRankingEntry
-		if err := json.Unmarshal([]byte(raw), &list); err != nil {
-			return nil, err
-		}
-		return list, nil
+		return unmarshalList[CharacterRankingEntry](raw)
 	}
+}
+
+func unmarshalList[T any](raw string) (any, error) {
+	var list []T
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return nil, err
+	}
+	return list, nil
 }
 
 func pairCacheKey(pair boardPairSpec) string {
@@ -392,11 +394,12 @@ func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (a
 	return loaded.data, loaded.total, loaded.calculatedAt, nil
 }
 
-func (s *Service) getCharacterRankingPage(ctx context.Context, t RankingType, limit, offset int) (RankingPage[CharacterRankingEntry], error) {
+// snapshotPage pages a published list; it is empty before the first publication.
+func snapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int) (RankingPage[T], error) {
 	limit, offset = NormalizePagination(limit, offset)
-	page := RankingPage[CharacterRankingEntry]{
+	page := RankingPage[T]{
 		RankingType: t,
-		Entries:     []CharacterRankingEntry{},
+		Entries:     []T{},
 		Limit:       limit,
 		Offset:      offset,
 	}
@@ -405,11 +408,11 @@ func (s *Service) getCharacterRankingPage(ctx context.Context, t RankingType, li
 		if errors.Is(err, ErrSnapshotNotFound) {
 			return page, nil
 		}
-		return RankingPage[CharacterRankingEntry]{}, err
+		return RankingPage[T]{}, err
 	}
-	list, ok := data.([]CharacterRankingEntry)
+	list, ok := data.([]T)
 	if !ok {
-		return RankingPage[CharacterRankingEntry]{}, fmt.Errorf("unexpected snapshot data type %T for %s", data, t)
+		return RankingPage[T]{}, fmt.Errorf("unexpected snapshot data type %T for %s", data, t)
 	}
 	page.Entries, page.Total, page.CalculatedAt, page.IsSnapshot = paginateSlice(list, limit, offset), total, calcTime, true
 	return page, nil

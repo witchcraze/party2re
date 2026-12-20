@@ -204,6 +204,10 @@ dd {
   margin-bottom: 1rem;
 }
 
+.wide table {
+  white-space: nowrap;
+}
+
 table {
   border-collapse: collapse;
 }

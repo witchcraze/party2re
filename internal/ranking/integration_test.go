@@ -13,7 +13,7 @@ import (
 )
 
 func TestRankingServiceIntegration(t *testing.T) {
-	db := database.CreateTestDatabase(t, "players", "characters", "character_alchemy", "job_popularity_stats", "ranking_snapshots", "legend_records", "guilds", "guild_members")
+	db := database.CreateTestDatabase(t, "players", "characters", "character_alchemy", "job_popularity_stats", "ranking_snapshots", "legend_records", "guilds", "guild_members", "casino_accounts", "inventory_items", "character_activity")
 
 	ctx := context.Background()
 

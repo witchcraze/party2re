@@ -19,6 +19,7 @@ type RankingService interface {
 	GetCasinoWinsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetAlchemyRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
+	GetPlayerList(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error)
 	GetLegends(ctx context.Context) ([]ranking.LegendCategoryInfo, error)
 	GetLegendCategory(ctx context.Context, category ranking.LegendCategory) (ranking.LegendCategoryPage, error)
 	GetRankingByType(ctx context.Context, rankingType ranking.RankingType, limit, offset int) (any, error)
@@ -112,14 +113,48 @@ type jobPopularityEntry struct {
 
 // namedJobPopularity adds the job names job_ranking.cgi prints to the published counts.
 func (h *Handler) namedJobPopularity(page ranking.RankingPage[ranking.JobPopularityEntry]) ranking.RankingPage[jobPopularityEntry] {
-	entries := make([]jobPopularityEntry, len(page.Entries))
+	return mapRankingPage(page, func(entry ranking.JobPopularityEntry) jobPopularityEntry {
+		return jobPopularityEntry{JobPopularityEntry: entry, JobName: h.jobName(entry.JobID)}
+	})
+}
+
+func mapRankingPage[T, U any](page ranking.RankingPage[T], present func(T) U) ranking.RankingPage[U] {
+	entries := make([]U, len(page.Entries))
 	for i, entry := range page.Entries {
-		entries[i] = jobPopularityEntry{JobPopularityEntry: entry, JobName: h.jobName(entry.JobID)}
+		entries[i] = present(entry)
 	}
-	return ranking.RankingPage[jobPopularityEntry]{
+	return ranking.RankingPage[U]{
 		RankingType: page.RankingType, Entries: entries, Total: page.Total, Limit: page.Limit,
 		Offset: page.Offset, CalculatedAt: page.CalculatedAt, IsSnapshot: page.IsSnapshot,
 	}
+}
+
+type playerListEntry struct {
+	ranking.PlayerListEntry
+	JobName    string `json:"job_name"`
+	OldJobName string `json:"old_job_name"`
+	WeaponName string `json:"weapon_name"`
+	ArmorName  string `json:"armor_name"`
+	ItemName   string `json:"item_name"`
+}
+
+func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
+	if h.rankings == nil {
+		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		return
+	}
+	limit, offset := parsePaginationParams(r)
+	page, err := h.rankings.GetPlayerList(r.Context(), limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, mapRankingPage(page, func(e ranking.PlayerListEntry) playerListEntry {
+		return playerListEntry{
+			PlayerListEntry: e, JobName: h.jobName(e.JobID), OldJobName: h.jobName(e.OldJobID),
+			WeaponName: itemName(e.WeaponID), ArmorName: itemName(e.ArmorID), ItemName: itemName(e.ItemID),
+		}
+	}))
 }
 
 func (h *Handler) handleGetHelperRanking(w http.ResponseWriter, r *http.Request) {
