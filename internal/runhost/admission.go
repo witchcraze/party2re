@@ -136,6 +136,7 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 		}
 		return result, err
 	}
+	// Pre-read before WithRoster because WithLobbyRoster opens WithWaitingLobby's SQL lock before calling enter.
 	var adoptScenes func(context.Context, string) error
 	if s.cfg.WaitingScenes != nil {
 		adoptScenes, err = s.cfg.WaitingScenes(ctx, partyID)

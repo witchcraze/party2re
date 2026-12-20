@@ -454,11 +454,15 @@ func (c waitingScenesChars) FindByIDForUpdate(ctx context.Context, id string) (c
 }
 
 type waitingScenesLobby struct {
-	events *[]string
+	events    *[]string
+	rosterErr error
 }
 
 func (l waitingScenesLobby) WithRoster(ctx context.Context, actor, partyID string, start func(context.Context, Admission) error) error {
 	*l.events = append(*l.events, "with_roster")
+	if l.rosterErr != nil {
+		return l.rosterErr
+	}
 	return start(ctx, Admission{
 		Generation:   "party:" + partyID,
 		PartyID:      partyID,
@@ -574,6 +578,81 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		}
 		if len(events) != 1 || events[0] != "preread" {
 			t.Fatalf("events = %v, want [preread]", events)
+		}
+	})
+
+	t.Run("committed admission retry skips WaitingScenes pre-read", func(t *testing.T) {
+		var events []string
+		store := &waitingScenesStore{events: &events}
+		preReadCalls := 0
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events},
+			Room:   waitingScenesRoom{},
+			WaitingScenes: func(context.Context, string) (func(context.Context, string) error, error) {
+				preReadCalls++
+				return nil, nil
+			},
+		}}
+		first, err := svc.EnterParty(ctx, "p1", "hero", "party-4")
+		if err != nil {
+			t.Fatalf("first EnterParty: %v", err)
+		}
+		retry, err := svc.EnterParty(ctx, "p1", "hero", "party-4")
+		if err != nil {
+			t.Fatalf("retry EnterParty: %v", err)
+		}
+		if retry.Command.RunID != first.Command.RunID {
+			t.Fatalf("retry RunID = %q, want %q", retry.Command.RunID, first.Command.RunID)
+		}
+		if preReadCalls != 1 {
+			t.Fatalf("preReadCalls = %d, want 1 (skipped on committed retry)", preReadCalls)
+		}
+	})
+
+	t.Run("WithRoster failure recovery with committed admission skips adoptScenes", func(t *testing.T) {
+		var events []string
+		store := &waitingScenesStore{events: &events}
+		seedSvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events},
+			Room:   waitingScenesRoom{},
+		}}
+		committed, err := seedSvc.EnterParty(ctx, "p1", "hero", "party-5")
+		if err != nil {
+			t.Fatalf("seed EnterParty: %v", err)
+		}
+		// Simulate initial FindAdmission returning nil (race), then WithRoster failing after commit.
+		savedAdmission := store.admission
+		store.admission = nil
+		adoptCalls := 0
+		recoverySvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events, rosterErr: errors.New("lobby vanished")},
+			Room:   waitingScenesRoom{},
+			WaitingScenes: func(context.Context, string) (func(context.Context, string) error, error) {
+				store.admission = savedAdmission
+				return func(context.Context, string) error {
+					adoptCalls++
+					return nil
+				}, nil
+			},
+		}}
+		recovered, err := recoverySvc.EnterParty(ctx, "p1", "hero", "party-5")
+		if err != nil {
+			t.Fatalf("recovery EnterParty: %v", err)
+		}
+		if recovered.Command.RunID != committed.Command.RunID {
+			t.Fatalf("recovered RunID = %q, want %q", recovered.Command.RunID, committed.Command.RunID)
+		}
+		if adoptCalls != 0 {
+			t.Fatalf("adoptCalls = %d, want 0 on committed recovery", adoptCalls)
 		}
 	})
 }
