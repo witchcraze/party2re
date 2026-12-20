@@ -207,11 +207,6 @@ func TestHelperProductionGuildWiring_GPUpdateErrorRollsBack(t *testing.T) {
 		t.Fatalf("failed to save guildQuest: %v", err)
 	}
 
-	monsterRepo, err := database.NewMonsterRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	prodGuildAdapter := &helperGuildAdapter{guild: soc.guild}
 	faultyAdapter := &faultyGuildPointAdapter{inner: prodGuildAdapter}
 
@@ -221,7 +216,6 @@ func TestHelperProductionGuildWiring_GPUpdateErrorRollsBack(t *testing.T) {
 		faultyAdapter,
 		core.txProvider,
 		helperquest.WithMonsterLookup(testutil.MonsterNameLookup(t)), helperquest.WithDepotRepository(econ.depotRepo),
-		helperquest.WithFarmRepository(&helperFarmAdapter{repo: monsterRepo}),
 	)
 
 	_, err = helperService.CompleteQuest(ctx, leader.ID, guildQuest.ID, now)
