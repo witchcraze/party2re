@@ -19,8 +19,8 @@ or URLs: reloading signs out, and ending play drops the revealed token. Follow t
 for the public list, login notice and safe text and image rendering.
 
 Owned context drives the status header, scene, log and controls. The browser
-offers only the context's commands, builds their inputs from `params_schema`,
-sends `params_template` unchanged and adds no availability rules of its own. Beyond the
+offers only the context's commands, builds inputs from their schemas,
+and submits server-fixed inputs unchanged. Beyond the
 offered commands it sends only `scene_page` offsets: the previous page's and the Replay player's.
 Each submission mints its own `command_id`; the browser never resends one, so
 an unknown outcome is only read by GET and a run's version check rejects a
@@ -36,27 +36,16 @@ replace the basic commands for members and spectators (`set_action` in `lib/syst
 page of the original links to `delete.cgi`.
 
 **Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
-every command input declares its source** in `x-source`, unless its schema already limits
-it to fixed values: `template` (only `params_template` gives it), `player` (the player's
-own words and amounts), or published lists. A list names its path in the context (`*` is
-every child), the row field sent as `value` (a row without one is the value) and the
-fields that name and price it. `player` beside lists makes their rows samples. The server lists only
-eligible rows, so a client filters nothing. An object input has one entry per listed row, keyed by
-`value` and starting from the row's `current` field; any other input starts from the value at its
-`x-current` path. Three checks guarantee that every feature is
-usable:
+every command input declares its source** unless the schema fixes its choices.
+The server supplies eligible choices. Clients may also accept player input where declared.
+Static schema checks cover even rarely offered commands, including renderability and
+the availability of each choice list. Every scene needs a browser view or an explicit
+controls-only designation. One planned browser test against the real server
+([#4052](https://github.com/witchcraze/party2re/issues/4052)) will cover the wiring mocks assume.
 
-- A test over the schemas alone rejects an input without a source, an input the browser
-  cannot render, and a declared list missing from a scene that offers the command. It needs
-  no game state, so a command offered only under rare conditions is checked like any other.
-- The browser type check requires a view, or an explicit "controls only", for every scene
-  OpenAPI names.
-- One browser run against a real server is to cover the wiring that mocked browser tests
-  assume ([#4052](https://github.com/witchcraze/party2re/issues/4052)).
-
-Rejected: real-server runs for every feature need fixtures for every condition and still
-miss what nobody thought to open; choices resolved by the server per request need code per
-command and can only be checked at run time.
+Real-server runs for every feature would need fixtures for every condition and still
+miss unvisited paths. Resolving choices per request would require command-specific
+code that can only be checked at run time.
 
 ---
 
@@ -66,7 +55,6 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Invariants
 
-- **Entry eligibility**: catalog gating is action-specific. HP=0 excludes combat entries, but permits legacy noncombat town actions. Free prayer, crystal-funded sealing, and coin games do not require wallet gold. Exact prices, amounts, alternative currencies, items, and game state remain validated by the execution service.
 - **Unfinished work**: Pending/Processing entries remain visible and block applicable actions after ExecuteAt. `is_ready` denotes deadline arrival, never successful settlement. Refresh context with bounded retry delays for overdue work; do not infer completed mutations from a countdown.
 - **Sleep recovery**: active sleep exposes rescue; expired sleep with recovery pending exposes wake and rescue. The sleep observation remains until explicit wake recovery clears it, with `is_ready: true` and zero remaining seconds.
 - **Failure boundary**: session and ownership errors return 401/403 (missing characters return 404). Query, profile and carried-hand read errors return 500 without partial context. An unconfigured query service or selected-scene adapter returns 501 after authentication. Query rechecks the owned viewer before selection or facility reads; enrichment checks profile ownership again.
@@ -84,9 +72,16 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Approved navigation and progressive observation contract
 
-Navigation derives choices from the current facility, selected subject, and actual activity.
+**Decision (2026-12-20, [#4090](https://github.com/witchcraze/party2re/issues/4090))**
+Assign the scene graph to `playercontext`. Features provide read-only checks for entry,
+subject availability and ownership. `cmd/party2` should only wire these checks and catalogs.
+Per-feature registration would scatter cross-facility transitions, while keeping the
+graph in `cmd/party2` would require wiring edits for navigation changes alone.
 
-- **Two client operations**: GET observes the current interaction without a view selector; POST changes location/selection or executes a feature operation using explicit IDs (`params_template` supplies previously selected constants, and a submitted value differing from the observed selection is rejected instead of redirected).
+The graph and some checks still live in `cmd/party2`
+([#4375](https://github.com/witchcraze/party2re/issues/4375)).
+
+- **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command with explicit IDs.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
 - **Valkey selection storage**: `playercontext` owns ordinary facility/subject/page selection behind a small repository contract using the existing Valkey deployment ([keyspace](valkey-keyspace.md#current-key-inventory)). It stores one bounded character-scoped record with a 7-day TTL renewed only on successful navigation/selection writes (no background refresher, no SQL navigation table, history stack, or global revision). Missing/expired selection defaults to `town`; selection loss does not terminate an activity, and concurrent navigation is last-write-wins across clients of one character.
 - **Activity authority**: sleep, unfinished scheduling, and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read (never historical records or direct private store reads). `scene.location_id` identifies the observed interaction, not an invented character location.
@@ -98,13 +93,15 @@ Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435
 
 #### Selection commands and typed discovery
 
-Shared navigation commands (`scene_enter`, `scene_home`, `scene_select`, `scene_page`, `scene_back`) and their schemas live in [OpenAPI](../api/openapi.json). Navigation commands have no price, fatigue, cooldown, or implicit feature mutation (aside from explicit entry delivery noted below, and clearing a recorded god visit upon leaving [God](../design/god.md#visit)).
+Navigation costs no currency, fatigue or cooldown. Its only feature effects are the
+[entry effects](#entry-and-continuation) and clearing a recorded visit on leaving [God](../design/god.md#visit).
 
-- **Hierarchy and visibility**: `ParentOnly` destinations are omitted from `scene_enter` schemas and entered only via `npc_inspect`'s `offered_action` ([NPC interaction](place-log.md#npc-interaction)). `InheritsSubject` scenes keep their parent's subject on entry and back without their own subject selection. Entering `home` observes the actor; `scene_home` resolves an `owner_name` from any non-confined scene to visit that character's Home while keeping the actor/viewer unchanged (falling back to the actor's own Home when the name is unknown or their own); owner-only Home sub-scenes require entry from one's own Home ([Home](../design/home.md#observation-visibility-and-navigation), [Shops](../design/shops.md), [Store](../design/store.md#town-scenes-and-commands)).
-- **Subject and target safety**: the authenticated path character is always actor and viewer; public DTOs whitelist fields rather than serializing raw aggregates, and feature owners validate subjects via public read contracts.
+- **Hierarchy and visibility**. Destinations restricted to an [NPC offer](place-log.md#npc-interaction) are hidden from direct entry. A child that inherits its parent's subject keeps it on entry and return without a separate selection.
+- **Home visits**. Ordinary entry opens the actor's [Home](../design/home.md#observation-visibility-and-navigation). From any unconfined scene a visitor may also name an owner. Unknown names and the visitor's own name lead home. Owner-only children require entry from one's own Home.
+- **Subject safety**. The authenticated character remains actor and viewer. Public responses expose only allowlisted fields.
 - **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection); unconfigured adapters return 501.
-- **Composer and templates**: offered actions copy their OpenAPI `params_schema` with selected constants and explicit `params_template` (e.g., Home controls carry `target_home_id`, never inferring owner-private fields). Without a configured navigation store, entry discovery remains usable.
+- **Discovery**. Entry discovery remains usable without a configured navigation store.
 
 #### Entry and continuation
 
@@ -133,7 +130,7 @@ Service adapters preserve existing game rules and persistence while HTTP owns pa
 ### Input and execution boundary
 
 - **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
-- **Preflight & sleep**: Gateway rechecks [action wait](place-log.md#action-wait), [entry eligibility](#entry-and-continuation) and Sleep/CanWake (`rescue_request` bypasses ordinary entry and Sleep/CanWake gates without guaranteeing sleep removal; early Wake reaches the service for its known rejection without restoring vitality; expired sleep stays blocked until explicit Wake; awake Wake is entry-ineligible).
+- **Preflight**. The Gateway rechecks applicable [action preconditions](../design/action-preconditions.md) and [scene eligibility](#entry-and-continuation). Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
 - **Service boundary**: adapters call domain services directly and reuse HTTP result composition (never invoking REST handlers via internal HTTP or duplicating business rules). Services remain authoritative for prices, currencies, items, and state; callers send explicit observed IDs and targets.
 
 ### Normal-run commands and recovery
