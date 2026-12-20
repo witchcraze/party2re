@@ -1071,6 +1071,7 @@
   "error.IMAGE_AVATAR_INVALID": "The avatar is an imgur image ID of 5 to 10 letters or digits.",
   "error.IMAGE_EFFECT_INVALID": "Choose an effect from 0 to 8.",
   "error.IMAGE_LOCKED": "This image setting is not unlocked yet.",
+  "error.SESSION_REQUIRED": "Sign in to do this. An API token cannot be used for this action.",
   "error.TOKEN_EXPIRATION_INVALID": "Choose an expiration in the future.",
   "error.INVALID_SELECTION": "Invalid scene, subject or page.",
   "error.JOB_FUTURE_MEMORY_NOT_FOUND": "Choose one of the observed future memories.",

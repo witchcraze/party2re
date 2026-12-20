@@ -28,7 +28,8 @@ and jobs; and waiting for the manifest, because new code would keep adding paths
 
 Review each name under [rule 00 §3](../../.agents/rules/00-migration-constraints.md#3-asset-and-intellectual-property-rules).
 Keep ordinary words, descriptive phrases, loanwords and mythological names.
-Use one neutral Japanese replacement consistently for each distinctive term.
+Use a neutral replacement for each distinctive term. One Japanese name serves
+[both browser locales](client-agent-api.md#browser-contract).
 
 **Decision (2026-12-20, [#4084](https://github.com/witchcraze/party2re/issues/4084)):
 a name is defined once, beside the definition it names**, and domain results may
