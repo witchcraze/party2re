@@ -1,8 +1,5 @@
 # Place log, action wait and NPC interaction
 
-> **Status:** approved on 2026-11-08 under
-> [#1937](https://github.com/witchcraze/party2re/issues/1937).
-
 This contract governs per-place shared logs, the action wait, NPC `はなす`/`しらべる` and per-place member lists across fixed facilities, towns, homes, stores, guilds, casino rooms and [quest rooms](#quest-rooms). Legacy references are to `party2/`; legacy values come from `0713fcc^:party2/config.cgi`.
 
 ## Contract
@@ -36,8 +33,8 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 ### Action wait
 
-- Wait rejection, `action_wait_ms` observation, per-action exemptions (including rescue, wake, speech and reload) and separation from the ScheduledAction cooldown gate live in the [Gateway contract](client-agent-api.md#input-and-execution-boundary), [action preconditions](../design/action-preconditions.md) and [environment variables](../development/environment-variables.md).
-- A wait-starting command claims the wait atomically (`SET NX EX` with a token) before running, counting from request start (`lib/system.cgi:159,637-655`), intentionally closing legacy's unlocked `read_user`/`write_user` concurrency race; concurrent losers get `ACTION_WAIT`.
+- [Command admission](client-agent-api.md#input-and-execution-boundary) applies the [wait rules](../design/action-preconditions.md) and [configured duration](../development/environment-variables.md).
+- The wait counts from request start (`lib/system.cgi:159,637-655`). An atomic claim before execution closes legacy's unlocked `read_user`/`write_user` race. Concurrent losers get `ACTION_WAIT`.
 - Rejected, unknown or private-`$mes` outcomes release their own token claim (failed release is logged and expires with TTL); a failed timer read or claim fails preflight.
 - Remaining time is read in whole seconds (matching legacy `int($m{wt} - $time)`), so `action_wait_ms` and non-starting gates may open up to ~1 s early; wait-starting commands are serialized by the claim key.
 
