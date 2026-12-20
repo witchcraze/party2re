@@ -41,7 +41,7 @@ func TestDeletionFixtureReclaimsOwnedRecords(t *testing.T) {
 					t.Fatalf("fixture player %s does not exist before teardown", playerID)
 				}
 			}
-			if _, _, err := f.accounts.CreateAPIToken(context.Background(), owner.ID, "cleanup", nil); err != nil {
+			if _, _, err := f.accounts.IssueAPIToken(context.Background(), owner.ID, nil); err != nil {
 				t.Fatal(err)
 			}
 			if deleted {

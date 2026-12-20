@@ -32,9 +32,8 @@ type stubPlayerService struct {
 	authenticateFn   func(ctx context.Context, sessionID string) (coreplayer.Player, error)
 	deleteAccountFn  func(ctx context.Context, playerID, password string) error
 	changePasswordFn func(ctx context.Context, playerID, keepSessionID, current, next string) error
-	createAPITokenFn func(ctx context.Context, playerID, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error)
-	listAPITokensFn  func(ctx context.Context, playerID string) ([]coreplayer.APIToken, error)
-	revokeAPITokenFn func(ctx context.Context, playerID, tokenID string) error
+	getAPITokenFn    func(ctx context.Context, playerID string) (coreplayer.APIToken, error)
+	revokeAPITokenFn func(ctx context.Context, playerID string) error
 	listPlayersFn    func(ctx context.Context, sort string) ([]coreplayer.Player, error)
 	banPlayerFn      func(ctx context.Context, playerID string) error
 	deletePlayerFn   func(ctx context.Context, playerID string) error
@@ -67,21 +66,18 @@ func (s *stubPlayerService) ChangePassword(ctx context.Context, playerID, keepSe
 	}
 	return nil
 }
-func (s *stubPlayerService) CreateAPIToken(ctx context.Context, playerID, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error) {
-	if s.createAPITokenFn != nil {
-		return s.createAPITokenFn(ctx, playerID, name, expiresAt)
-	}
+func (s *stubPlayerService) IssueAPIToken(context.Context, string, *time.Time) (coreplayer.APIToken, string, error) {
 	return coreplayer.APIToken{}, "", nil
 }
-func (s *stubPlayerService) ListAPITokens(ctx context.Context, playerID string) ([]coreplayer.APIToken, error) {
-	if s.listAPITokensFn != nil {
-		return s.listAPITokensFn(ctx, playerID)
+func (s *stubPlayerService) GetAPIToken(ctx context.Context, playerID string) (coreplayer.APIToken, error) {
+	if s.getAPITokenFn != nil {
+		return s.getAPITokenFn(ctx, playerID)
 	}
-	return nil, nil
+	return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
 }
-func (s *stubPlayerService) RevokeAPIToken(ctx context.Context, playerID, tokenID string) error {
+func (s *stubPlayerService) RevokeAPIToken(ctx context.Context, playerID string) error {
 	if s.revokeAPITokenFn != nil {
-		return s.revokeAPITokenFn(ctx, playerID, tokenID)
+		return s.revokeAPITokenFn(ctx, playerID)
 	}
 	return nil
 }

@@ -149,13 +149,13 @@ test("a session that ends during a pending logout stays signed out when the logo
   const ending = page.waitForResponse((r) => r.url().endsWith("/context"));
   endSession();
   await ending;
-  const tokens = count(calls, "GET /player/tokens");
+  const tokens = count(calls, "GET /player/token");
   failLogout();
   await page.waitForResponse((r) => r.request().method() === "DELETE");
   await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");
   await expect(page.getByRole("heading", { name: "Playing" })).toBeHidden();
   await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
-  expect(count(calls, "GET /player/tokens")).toBe(tokens);
+  expect(count(calls, "GET /player/token")).toBe(tokens);
 });
 
 test("a deadline read that came due during a failed logout runs once the play view returns", async ({ page }) => {
@@ -365,31 +365,41 @@ test("an unknown registration outcome sends the player to log in instead of rese
 });
 
 const secret = "p2_sk_0123456789abcdef";
-const agentToken = { id: "tok-1", name: "<b>agent</b>", created_at: "2026-12-16T00:00:00Z", last_used_at: null };
+const held = { created_at: "2026-12-16T00:00:00Z", last_used_at: null };
+const actions = "POST /api/v1/characters/char-1/actions";
+const metadata = (token: typeof held | null): Reply => ({ status: 200, json: { token } });
 
-async function createToken(page: Page, name: string): Promise<void> {
-  await page.getByLabel("Token name").fill(name);
-  await page.getByRole("button", { name: "Create token" }).click();
-}
+/** The player's own home, which offers the command that issues the token. */
+const home = town({
+  scene: { kind: "facility", location_id: "home" },
+  available_actions: [
+    {
+      action: "home_token_issue", label: "とーくん", category: "home", style: "secondary", required_params: [],
+      params_schema: { type: "object", additionalProperties: false, properties: { expires_at: { type: "string", format: "date-time", "x-source": "player" } }, required: [] },
+    },
+  ],
+});
+const atHome: Handlers = { ...signedIn, "GET /api/v1/characters/char-1/context": { status: 200, json: home } };
+const enterPlay: Reply = { status: 200, json: { success: true, action: "presence_enter", result: {}, context: home } };
+const issued: Reply = { status: 200, json: { success: true, action: "home_token_issue", result: { secret, created_at: held.created_at }, context: home } };
+const issue = (page: Page) => page.getByRole("button", { name: "Issue API token" }).click();
 
-test("a created token is revealed once, copied only on request, and cleared on leaving", async ({ page, context: browser }) => {
+test("a token issued at home is revealed once, copied only on request, and cleared on leaving", async ({ page, context: browser }) => {
   await browser.grantPermissions(["clipboard-read", "clipboard-write"]);
   const logs: string[] = [];
   page.on("console", (message) => logs.push(message.text()));
-  const calls = await stubApi(page, {
-    ...signedIn,
-    "GET /player/tokens": [{ status: 200, json: { tokens: [] } }, { status: 200, json: { tokens: [agentToken] } }],
-    "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } },
-  });
+  const calls = await stubApi(page, { ...atHome, "GET /player/token": [metadata(null), metadata(held)], [actions]: [enterPlay, issued, issued, enterPlay] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await expect(page.locator("#token-empty")).toBeVisible();
-  expect(count(calls, "POST /player/tokens")).toBe(0); // entering lists but never creates
+  await expect(page.getByRole("button", { name: "Issue API token" })).toBeVisible();
+  await expect(page.locator("#tokens")).toBeHidden(); // nothing to manage until a token is held
 
-  await createToken(page, "<b>agent</b>");
+  await page.getByLabel("Expires (blank for never)").fill("2099-01-02T03:04");
+  await issue(page);
   await expect(page.locator("#token-secret")).toHaveValue(secret);
-  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
-  expect(calls.find((r) => r.method() === "POST" && r.url().endsWith("/player/tokens"))!.postDataJSON()).toEqual({ name: "<b>agent</b>" });
+  const sent = calls.filter((r) => r.method() === "POST" && r.url().endsWith("/actions")).at(-1)!.postDataJSON();
+  expect(sent).toEqual({ action: "home_token_issue", params: { expires_at: await page.evaluate(() => new Date(2099, 0, 2, 3, 4).toISOString()) } });
+  await expect(page.locator("#token-meta")).toContainText("last used never.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).not.toBe(secret);
 
   await page.getByRole("button", { name: "Copy" }).click();
@@ -405,12 +415,12 @@ test("a created token is revealed once, copied only on request, and cleared on l
   await expect(page.locator("#token-created")).toBeHidden();
   await expect(page.locator("#token-secret")).toHaveValue("");
 
-  await createToken(page, "again");
+  await issue(page);
   await expect(page.locator("#token-secret")).toHaveValue(secret);
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page.locator("#token-secret")).toHaveValue(""); // leaving drops the secret
   await login(page, "ゆうしゃ", "");
-  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await expect(page.locator("#token-held")).toBeVisible();
   await expect(page.locator("#token-created")).toBeHidden();
 });
 
@@ -418,10 +428,10 @@ test("a failed copy selects the token for a manual copy", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("denied")) } });
   });
-  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } } });
+  await stubApi(page, { ...atHome, [actions]: [enterPlay, issued] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await createToken(page, "agent");
+  await issue(page);
   await page.getByRole("button", { name: "Copy" }).click();
   await expect(page.locator("#token-status")).toHaveText("Could not copy. Select the token and copy it yourself.");
   await expect(page.locator("#token-secret")).toBeFocused();
@@ -434,10 +444,10 @@ test("a copy that finishes after the token is dismissed reports nothing", async 
     const writeText = () => new Promise<void>((_, reject) => (w.finishCopy = () => reject(new Error("denied"))));
     Object.defineProperty(navigator, "clipboard", { value: { writeText } });
   });
-  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 201, json: { ...agentToken, token: secret } } });
+  await stubApi(page, { ...atHome, [actions]: [enterPlay, issued] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await createToken(page, "agent");
+  await issue(page);
   await page.getByRole("button", { name: "Copy" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.evaluate(() => (window as unknown as { finishCopy: () => void }).finishCopy());
@@ -446,104 +456,92 @@ test("a copy that finishes after the token is dismissed reports nothing", async 
   await expect(page.locator("#token-secret")).not.toBeFocused();
 });
 
-test("a lost creation response is recovered by listing, never by creating again", async ({ page }) => {
-  const calls = await stubApi(page, {
-    ...signedIn,
-    "GET /player/tokens": [{ status: 200, json: { tokens: [] } }, { status: 200, json: { tokens: [agentToken] } }],
-    "POST /player/tokens": "abort",
-  });
+test("a lost reissue is never resent and hides the secret it may have replaced", async ({ page }) => {
+  const calls = await stubApi(page, { ...atHome, "GET /player/token": [metadata(null), metadata(held)], [actions]: [enterPlay, issued, "abort"] });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await createToken(page, "agent");
-  await expect(page.locator("#token-status")).toHaveText(
-    "Could not confirm whether the token was created. Revoke any listed token you did not receive. Cannot reach the server.",
-  );
-  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await issue(page);
+  await expect(page.locator("#token-secret")).toHaveValue(secret);
+  await issue(page);
+  await expect(page.locator("#play-status")).toHaveText("Could not confirm the result of the command. Cannot reach the server.");
   await expect(page.locator("#token-created")).toBeHidden();
-  expect(count(calls, "POST /player/tokens")).toBe(1);
+  await expect(page.locator("#token-held")).toBeVisible(); // what is held now can be revoked
+  expect(count(calls, actions)).toBe(3);
 });
 
-test("an invalid name stays on the form with its reason", async ({ page }) => {
-  await stubApi(page, { ...signedIn, "POST /player/tokens": { status: 400, json: { error: { code: "invalid_token_name", message: "x" } } } });
-  await page.goto("/");
-  await login(page, "ゆうしゃ", "");
-  await createToken(page, "agent");
-  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
-  await expect(page.getByLabel("Token name")).toHaveValue("agent");
-});
-
-test("a blank name is refused before sending", async ({ page }) => {
-  const calls = await stubApi(page, signedIn);
-  await page.goto("/");
-  await login(page, "ゆうしゃ", "");
-  await createToken(page, "   "); // passes the field's required check, but trims to nothing like the server
-  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
-  expect(count(calls, "POST /player/tokens")).toBe(0);
-});
-
-test("a name over 64 characters is refused before sending, counted like the server", async ({ page }) => {
+test("a held token can be revoked from any scene, asleep too, until the server confirms it", async ({ page }) => {
   const calls = await stubApi(page, {
     ...signedIn,
-    "GET /player/tokens": { status: 200, json: { tokens: [] } },
-    "POST /player/tokens": { status: 201, json: { ...agentToken, token: "p2_sk_x" } },
+    "GET /api/v1/characters/char-1/context": { status: 200, json: town({ character: { is_sleeping: true }, scene: { kind: "activity", location_id: "sleep" } }) },
+    "GET /player/token": metadata(held),
+    "DELETE /player/token": [{ status: 500, json: { error: "internal server error" } }, "abort", { status: 204 }],
   });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await createToken(page, "😀".repeat(65));
-  await expect(page.locator("#token-status")).toHaveText("Token names are 1 to 64 characters without control or invisible characters.");
-  expect(count(calls, "POST /player/tokens")).toBe(0);
-  await createToken(page, ` ${"😀".repeat(64)} `); // 128 UTF-16 units, but 64 characters once trimmed
-  await expect.poll(() => count(calls, "POST /player/tokens")).toBe(1);
-});
-
-test("revocation refreshes the list; a failure stays visible and a lost response is settled by listing", async ({ page }) => {
-  const calls = await stubApi(page, {
-    ...signedIn,
-    "GET /player/tokens": [
-      { status: 200, json: { tokens: [agentToken] } },
-      { status: 200, json: { tokens: [agentToken] } },
-      { status: 200, json: { tokens: [agentToken] } },
-      { status: 200, json: { tokens: [] } },
-    ],
-    "DELETE /player/tokens/tok-1": [{ status: 500, json: { error: "internal server error" } }, "abort", { status: 404, json: { error: "api token not found" } }],
-  });
-  await page.goto("/");
-  await login(page, "ゆうしゃ", "");
-  const revoke = page.getByRole("button", { name: "Revoke <b>agent</b>" });
+  const revoke = page.getByRole("button", { name: "Revoke" });
 
   await revoke.click();
   await expect(page.locator("#token-status")).toHaveText("Could not revoke the token. Please reload in a moment.");
-  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
-
   await revoke.click();
   await expect(page.locator("#token-status")).toHaveText("Could not revoke the token. Cannot reach the server.");
-
-  await revoke.click(); // already gone after the lost response
-  await expect(page.locator("#token-empty")).toBeVisible();
-  await expect(page.locator("#token-status")).toHaveText("");
-  expect(count(calls, "DELETE /player/tokens/tok-1")).toBe(3);
-  expect(count(calls, "POST /player/tokens")).toBe(0);
+  await revoke.click();
+  await expect(page.locator("#tokens")).toBeHidden();
+  expect(count(calls, "DELETE /player/token")).toBe(3);
 });
 
-test("an ended session while managing tokens signs out", async ({ page }) => {
-  await stubApi(page, { ...signedIn, "GET /player/tokens": { status: 401, json: { error: "invalid session" } } });
+test("an ended session while checking the token signs out", async ({ page }) => {
+  await stubApi(page, { ...signedIn, "GET /player/token": { status: 401, json: { error: "invalid session" } } });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
   await expect(page.locator("#account-status")).toHaveText("Your login has expired. Please log in again.");
   await expect(page.locator("#login-form")).toBeVisible();
 });
 
-test("a failed list keeps a refresh that reads by GET", async ({ page }) => {
+test("a failed token check is reported and can be repeated", async ({ page }) => {
   await stubApi(page, {
     ...signedIn,
-    "GET /player/tokens": [{ status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, { status: 200, json: { tokens: [agentToken] } }],
+    "GET /player/token": [{ status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, metadata(held)],
   });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await expect(page.locator("#token-status")).toHaveText("Could not load the tokens. The game is under maintenance.");
-  await page.getByRole("button", { name: "Refresh tokens" }).click();
-  await expect(page.locator("#token-list bdi")).toHaveText(["<b>agent</b>"]);
+  await expect(page.locator("#token-status")).toHaveText("Could not check your API token. The game is under maintenance.");
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
   await expect(page.locator("#token-status")).toHaveText("");
+  await expect(page.getByRole("button", { name: "Check again" })).toBeHidden();
+});
+
+test("a failed token check after issuing keeps a way to repeat it, also once the secret is dismissed", async ({ page }) => {
+  await stubApi(page, { ...atHome, "GET /player/token": [metadata(null), { status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, metadata(held)], [actions]: [enterPlay, issued] });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await issue(page);
+  await expect(page.locator("#token-status")).toHaveText("Could not check your API token. The game is under maintenance.");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
+});
+
+test("a token check answered late does not undo a newer one", async ({ page }) => {
+  await stubApi(page, { ...atHome, "GET /player/token": metadata(held), [actions]: [enterPlay, issued] });
+  let answerFirst = (): void => {};
+  await page.route(
+    "**/player/token",
+    async (route) => {
+      await new Promise<void>((resolve) => (answerFirst = resolve));
+      await route.fulfill({ json: { token: null } });
+    },
+    { times: 1 },
+  );
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await issue(page);
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
+  const late = page.waitForResponse((r) => r.url().endsWith("/player/token"));
+  answerFirst();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50))); // let the page handle it
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
 });
 
 test("logging out is offered beside the scene's commands, asleep or waiting too, but not in a battle or Casino room", async ({ page }) => {

@@ -5,6 +5,7 @@ import { t, translate, type EnglishKey, type Language, type MessageKey } from ".
 import { characterItem, logLine, playerText } from "./presence";
 import { viewOf, type Entry } from "./scenes";
 import { offeredActionOf, resultLines, type Outcome } from "./scenes/run";
+import { tokenIssued } from "./tokens";
 
 type Schemas = components["schemas"];
 type Context = Schemas["PlayerContextResponse"];
@@ -149,7 +150,9 @@ async function execute(action: string, params: Record<string, unknown>): Promise
     }),
   );
   if (!result) return;
-  outcome = result.ok ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
+  const issue = action === "home_token_issue";
+  if (issue && (result.ok || outcomeUnknown(result))) tokenIssued(result.ok ? (result.data.result as Schemas["HomeTokenIssueResult"]).secret : undefined);
+  outcome = result.ok && !issue ? ({ action: result.data.action || action, result: result.data.result } as Outcome) : undefined;
   if (result.ok) {
     offered = undefined; // the command took effect, so its form starts over
     if (result.data.context) {
@@ -387,6 +390,10 @@ function typed({ property, required }: Input): [HTMLInputElement, Field["read"]]
   if (property.type === "boolean") {
     Object.assign(field, { type: "checkbox", checked: start === true });
     return [field, () => field.checked];
+  }
+  if (property.format === "date-time") {
+    Object.assign(field, { type: "datetime-local", required });
+    return [field, () => (field.value === "" ? undefined : new Date(field.value).toISOString())];
   }
   const numeric = property.type === "integer" || property.type === "number";
   if (!numeric && property.type !== "string") return undefined;

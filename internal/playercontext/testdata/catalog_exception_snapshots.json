@@ -42,6 +42,7 @@
     "home_letter_read",
     "home_letter_delete",
     "home_notice_ack",
+    "home_token_issue",
     "npc_talk",
     "npc_inspect",
     "place_say",

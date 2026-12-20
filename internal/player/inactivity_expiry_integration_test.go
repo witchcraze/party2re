@@ -89,7 +89,7 @@ func TestInactivityExpiryDeletesOnlyExpiredAccounts(t *testing.T) {
 	if _, err := f.db.ExecContext(ctx, `UPDATE characters SET level = 50 WHERE id = ?`, peer.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "expire", nil)
+	_, token, err := f.accounts.IssueAPIToken(ctx, owner.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

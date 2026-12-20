@@ -89,6 +89,7 @@ func TestCatalog_GatewayContracts(t *testing.T) {
 		{"home_phrase_teach", "phrase", "string", true},
 		{"home_phrase_forget", "phrase_id", "string", true},
 		{"home_notice_ack", "notice_ids", "array", true},
+		{"home_token_issue", "expires_at", "string", false},
 		{"depot_expand", "", "", false},
 		{"depot_sort", "", "", false},
 		{"secretshop_puffpuff", "", "", false},

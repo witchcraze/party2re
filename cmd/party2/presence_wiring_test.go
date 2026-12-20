@@ -73,7 +73,7 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 	}
 	// Reads, refused requests and invalid messages publish nothing.
 	a.context(token, hero)
-	a.call(token, http.MethodGet, "/player/tokens", "", http.StatusOK, nil)
+	a.call(token, http.MethodGet, "/player/token", "", http.StatusOK, nil)
 	enter("invalid", `{}`, http.StatusUnauthorized)
 	enter(peerToken, `{"login_message":"hijack"}`, http.StatusForbidden)
 	enter(token, `{"login_message":"a\nb"}`, http.StatusBadRequest)
@@ -103,20 +103,19 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 	}
 
 	// A PAT enters like a session; an omitted message is kept and "" clears it.
-	var pat struct{ Token string }
-	a.call(token, http.MethodPost, "/player/tokens", `{"name":"bot"}`, http.StatusCreated, &pat)
-	for _, credential := range []string{token, pat.Token} {
+	pat := a.issueToken(token, hero)
+	for _, credential := range []string{token, pat} {
 		var owned struct{ ID string }
 		a.call(credential, http.MethodGet, "/players/me/character", "", http.StatusOK, &owned)
 		if owned.ID != hero {
 			t.Fatalf("resolved character %q, want %q", owned.ID, hero)
 		}
 	}
-	enter(pat.Token, `{}`, http.StatusOK)
+	enter(pat, `{}`, http.StatusOK)
 	if row := a.presence().find(hero); row["login_message"] != message {
 		t.Fatalf("omitted message: %+v", row)
 	}
-	enter(pat.Token, `{"login_message":""}`, http.StatusOK)
+	enter(pat, `{"login_message":""}`, http.StatusOK)
 	if row := a.presence().find(hero); row["login_message"] != "" {
 		t.Fatalf("cleared message: %+v", row)
 	}

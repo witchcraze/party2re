@@ -28,9 +28,9 @@ type PlayerService interface {
 	Authenticate(ctx context.Context, sessionID string) (coreplayer.Player, error)
 	DeleteAccount(ctx context.Context, playerID, password string) error
 	ChangePassword(ctx context.Context, playerID, keepSessionID, current, next string) error
-	CreateAPIToken(ctx context.Context, playerID, name string, expiresAt *time.Time) (coreplayer.APIToken, string, error)
-	ListAPITokens(ctx context.Context, playerID string) ([]coreplayer.APIToken, error)
-	RevokeAPIToken(ctx context.Context, playerID, tokenID string) error
+	IssueAPIToken(ctx context.Context, playerID string, expiresAt *time.Time) (coreplayer.APIToken, string, error)
+	GetAPIToken(ctx context.Context, playerID string) (coreplayer.APIToken, error)
+	RevokeAPIToken(ctx context.Context, playerID string) error
 }
 
 type registerPlayerRequest struct {

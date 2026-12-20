@@ -45,6 +45,8 @@ type gatewayFixture struct {
 	sleep                                            home.SleepStatus
 	afterExecute                                     func()
 	lastReason                                       string
+	issued                                           []string // players a token was issued to
+	issueErr                                         error
 	expectedContext                                  context.Context
 	t                                                *testing.T
 }
@@ -83,10 +85,17 @@ func (f *gatewayFixture) checkContext(ctx context.Context) {
 
 func (f *gatewayFixture) Authenticate(ctx context.Context, token string) (coreplayer.Player, error) {
 	f.checkContext(ctx)
-	if token != "session" {
+	if token != "session" && token != gatewayAPIToken {
 		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 	return coreplayer.Player{ID: "owner"}, nil
+}
+
+const gatewayAPIToken = coreplayer.APITokenPrefix + "agent"
+
+func (f *gatewayFixture) IssueAPIToken(_ context.Context, playerID string, expiresAt *time.Time) (coreplayer.APIToken, string, error) {
+	f.issued = append(f.issued, playerID)
+	return coreplayer.APIToken{PlayerID: playerID, CreatedAt: time.Unix(1, 0).UTC(), ExpiresAt: expiresAt}, coreplayer.APITokenPrefix + "new-secret", f.issueErr
 }
 
 func (f *gatewayFixture) Get(ctx context.Context, id string) (corecharacter.Character, error) {

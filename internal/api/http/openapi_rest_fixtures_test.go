@@ -25,7 +25,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 	now := time.Date(2026, time.November, 1, 12, 0, 0, 0, time.UTC)
 	expires := now.Add(time.Hour)
 	player := coreplayer.Player{ID: "p1", Username: "alice", CreatedAt: now, UpdatedAt: now, LastIP: "192.0.2.1"}
-	token := coreplayer.APIToken{ID: "token-1", PlayerID: player.ID, Name: "Contract test", CreatedAt: now, LastUsedAt: &now, ExpiresAt: &expires}
+	token := coreplayer.APIToken{PlayerID: player.ID, CreatedAt: now, LastUsedAt: &now, ExpiresAt: &expires}
 	char := corecharacter.Character{ID: "c1", PlayerID: player.ID, Name: "Hero", Level: 10, Gender: "m"}
 
 	players := &stubPlayerService{
@@ -36,11 +36,8 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		loginFn: func(context.Context, string, string) (coreplayer.Session, error) {
 			return coreplayer.Session{ID: "s1", PlayerID: player.ID, CreatedAt: now, ExpiresAt: expires}, nil
 		},
-		logoutFn: func(context.Context, string) error { return nil },
-		createAPITokenFn: func(context.Context, string, string, *time.Time) (coreplayer.APIToken, string, error) {
-			return token, "p2_sk_test", nil
-		},
-		listAPITokensFn: func(context.Context, string) ([]coreplayer.APIToken, error) { return []coreplayer.APIToken{token}, nil },
+		logoutFn:      func(context.Context, string) error { return nil },
+		getAPITokenFn: func(context.Context, string) (coreplayer.APIToken, error) { return token, nil },
 		listPlayersFn: func(context.Context, string) ([]coreplayer.Player, error) {
 			banned := coreplayer.Player{ID: "p2", Username: "bob", CreatedAt: now, UpdatedAt: now, BannedAt: &now}
 			return []coreplayer.Player{player, banned}, nil

@@ -51,9 +51,8 @@ type SessionRepository interface {
 type APITokenRepository interface {
 	Save(context.Context, coreplayer.APIToken) error
 	FindByTokenHash(context.Context, string) (coreplayer.APIToken, error)
-	FindByPlayerID(context.Context, string) ([]coreplayer.APIToken, error)
+	FindByPlayerID(context.Context, string) (coreplayer.APIToken, error)
 	TouchLastUsed(context.Context, string, time.Time) error
-	Revoke(context.Context, string, string) error
 	DeleteByPlayerID(context.Context, string) error
 }
 
@@ -261,7 +260,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 		return coreplayer.Player{}, coreplayer.ErrAuthentication
 	}
 
-	var playerID, apiTokenID string
+	var playerID, apiTokenHash string
 	if strings.HasPrefix(token, coreplayer.APITokenPrefix) {
 		if s.apiTokens == nil {
 			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "api_tokens_unsupported"))
@@ -275,7 +274,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 			s.logger.Warn(ctx, "player.authenticate", slog.String("reason", "api_token_invalid_or_expired"))
 			return coreplayer.Player{}, coreplayer.ErrAuthentication
 		}
-		playerID, apiTokenID = apiToken.PlayerID, apiToken.ID
+		playerID, apiTokenHash = apiToken.PlayerID, apiToken.TokenHash
 	} else {
 		session, err := s.sessions.FindByID(ctx, token)
 		if err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
@@ -308,9 +307,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (coreplayer.Pl
 		s.logger.Warn(ctx, "player.authenticate", slog.String("player_id", value.ID), slog.String("reason", "player_banned"))
 		return coreplayer.Player{}, coreplayer.ErrPlayerBanned
 	}
-	if apiTokenID != "" {
+	if apiTokenHash != "" {
 		//lint:ignore error-swallow usage metadata is best-effort after authentication succeeds
-		_ = s.apiTokens.TouchLastUsed(ctx, apiTokenID, s.now())
+		_ = s.apiTokens.TouchLastUsed(ctx, apiTokenHash, s.now())
 	}
 	return value, nil
 }

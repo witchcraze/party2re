@@ -40,7 +40,7 @@ type constTarget struct {
 }
 
 type fieldTarget struct {
-	Key        string // e.g. "http.CreateAPITokenRequest.Name"
+	Key        string // e.g. "http.APITokenResponse.Token"
 	Pkg        string
 	StructName string
 	FieldName  string

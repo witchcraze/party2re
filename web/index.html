@@ -115,9 +115,8 @@
             <ol id="place-log"></ol>
           </section>
         </section>
-        <section id="tokens" aria-labelledby="tokens-heading">
+        <section id="tokens" aria-labelledby="tokens-heading" hidden>
           <h3 id="tokens-heading" data-i18n="tokens.heading"></h3>
-          <p data-i18n="tokens.intro"></p>
           <p id="token-status" role="status"></p>
           <div id="token-created" hidden>
             <label><span data-i18n="tokens.secret"></span><input id="token-secret" readonly autocomplete="off" spellcheck="false"></label>
@@ -125,12 +124,11 @@
             <button type="button" id="token-copy" data-i18n="tokens.copy"></button>
             <button type="button" id="token-done" data-i18n="tokens.done"></button>
           </div>
-          <form id="token-form">
-            <label><span data-i18n="tokens.name"></span><input name="name" required autocomplete="off"></label>
-            <button type="submit" id="token-create" data-i18n="tokens.create"></button>
-          </form>
-          <ul id="token-list"></ul>
-          <p id="token-empty" hidden data-i18n="tokens.empty"></p>
+          <div id="token-held" hidden>
+            <p id="token-meta"></p>
+            <p data-i18n="tokens.intro"></p>
+            <button type="button" id="token-revoke" data-i18n="tokens.revoke"></button>
+          </div>
           <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
         </section>
       </section>

@@ -706,13 +706,13 @@ func (r *raceSafeGatewayChars) DeleteAccount(context.Context, string, string) er
 func (r *raceSafeGatewayChars) ChangePassword(context.Context, string, string, string, string) error {
 	return nil
 }
-func (r *raceSafeGatewayChars) CreateAPIToken(context.Context, string, string, *time.Time) (coreplayer.APIToken, string, error) {
+func (r *raceSafeGatewayChars) IssueAPIToken(context.Context, string, *time.Time) (coreplayer.APIToken, string, error) {
 	return coreplayer.APIToken{}, "", nil
 }
-func (r *raceSafeGatewayChars) ListAPITokens(context.Context, string) ([]coreplayer.APIToken, error) {
-	return nil, nil
+func (r *raceSafeGatewayChars) GetAPIToken(context.Context, string) (coreplayer.APIToken, error) {
+	return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
 }
-func (r *raceSafeGatewayChars) RevokeAPIToken(context.Context, string, string) error { return nil }
+func (r *raceSafeGatewayChars) RevokeAPIToken(context.Context, string) error { return nil }
 
 func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoService) CasinoService) (router http.Handler, waits timer.Service, chars *raceSafeGatewayChars, heroID, peerID, roomID string) {
 	t.Helper()

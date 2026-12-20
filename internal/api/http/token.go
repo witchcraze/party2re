@@ -1,131 +1,109 @@
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
-type CreateAPITokenRequest struct {
-	Name      string     `json:"name"`
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-}
-
 type APITokenDTO struct {
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 }
 
-type CreateAPITokenResponse struct {
-	APITokenDTO
-	Token string `json:"token"`
+// APITokenResponse holds null when the player has no token.
+type APITokenResponse struct {
+	Token *APITokenDTO `json:"token"`
 }
 
-type APITokensResponse struct {
-	Tokens []APITokenDTO `json:"tokens"`
+type homeTokenIssueRequest struct {
+	ExpiresAt *time.Time `json:"expires_at"`
 }
 
-type RevokeAPITokenResponse struct {
-	Revoked bool   `json:"revoked"`
-	TokenID string `json:"token_id"`
+// HomeTokenIssueResult is the only place the secret appears; it carries no place-log echo.
+type HomeTokenIssueResult struct {
+	Secret    string     `json:"secret"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
-func (h *Handler) handleCreateAPIToken(w http.ResponseWriter, r *http.Request) {
-	player, ok := h.authenticatePlayer(w, r)
-	if !ok || !requireSession(w, r) {
-		return
-	}
+var errSessionRequired = errors.New("a login session is required")
 
-	var req CreateAPITokenRequest
-	if !decodeJSON(w, r, &req) {
-		return
-	}
-
-	token, plaintext, err := h.players.CreateAPIToken(r.Context(), player.ID, req.Name, req.ExpiresAt)
-	if err != nil {
-		switch {
-		case errors.Is(err, coreplayer.ErrInvalidAPITokenName):
-			writeAppError(w, http.StatusBadRequest, "invalid_token_name", "トークン名は1〜64文字で、制御文字や見えない文字は使えません")
-		case errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration):
-			writeAppError(w, http.StatusBadRequest, "invalid_token_expiration", "有効期限は未来の日時を指定してください")
-		default:
-			writeError(w, http.StatusInternalServerError, err)
-		}
-		return
-	}
-
-	writeJSON(w, http.StatusCreated, CreateAPITokenResponse{
-		APITokenDTO: APITokenDTO{
-			ID:         token.ID,
-			Name:       token.Name,
-			CreatedAt:  token.CreatedAt,
-			LastUsedAt: token.LastUsedAt,
-			ExpiresAt:  token.ExpiresAt,
-		},
-		Token: plaintext,
-	})
-}
-
-func (h *Handler) handleListAPITokens(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleGetAPIToken(w http.ResponseWriter, r *http.Request) {
 	player, ok := h.authenticatePlayer(w, r)
 	if !ok {
 		return
 	}
-
-	tokens, err := h.players.ListAPITokens(r.Context(), player.ID)
+	token, err := h.players.GetAPIToken(r.Context(), player.ID)
+	if errors.Is(err, coreplayer.ErrAPITokenNotFound) {
+		writeJSON(w, http.StatusOK, APITokenResponse{})
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-
-	dtos := make([]APITokenDTO, 0, len(tokens))
-	for _, t := range tokens {
-		dtos = append(dtos, APITokenDTO{
-			ID:         t.ID,
-			Name:       t.Name,
-			CreatedAt:  t.CreatedAt,
-			LastUsedAt: t.LastUsedAt,
-			ExpiresAt:  t.ExpiresAt,
-		})
-	}
-
-	writeJSON(w, http.StatusOK, APITokensResponse{Tokens: dtos})
+	writeJSON(w, http.StatusOK, APITokenResponse{Token: &APITokenDTO{CreatedAt: token.CreatedAt, LastUsedAt: token.LastUsedAt, ExpiresAt: token.ExpiresAt}})
 }
 
+// handleRevokeAPIToken stays outside the Gateway: an agent could keep the character away from home, asleep or in a run.
 func (h *Handler) handleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
 	player, ok := h.authenticatePlayer(w, r)
 	if !ok || !requireSession(w, r) {
 		return
 	}
-
-	tokenID := strings.TrimSpace(r.PathValue("id"))
-	if tokenID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("token ID is required"))
-		return
-	}
-
-	if err := h.players.RevokeAPIToken(r.Context(), player.ID, tokenID); err != nil {
-		if errors.Is(err, database.ErrAPITokenNotFound) {
-			writeError(w, http.StatusNotFound, err)
-			return
-		}
-		if errors.Is(err, database.ErrAPITokenForbidden) {
-			writeError(w, http.StatusForbidden, err)
-			return
-		}
+	if err := h.players.RevokeAPIToken(r.Context(), player.ID); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
+	w.WriteHeader(http.StatusNoContent)
+}
 
-	writeJSON(w, http.StatusOK, RevokeAPITokenResponse{
-		Revoked: true,
-		TokenID: tokenID,
-	})
+// offeredTo withholds the command that refuses the caller's credential, so an agent is offered only what it can run.
+func offeredTo(r *http.Request, result playercontext.Result) playercontext.Result {
+	if strings.HasPrefix(sessionIDFromRequest(r), coreplayer.APITokenPrefix) {
+		result.AvailableActions = slices.DeleteFunc(slices.Clone(result.AvailableActions), func(id string) bool { return id == homeTokenIssue })
+	}
+	return result
+}
+
+const homeTokenIssue = "home_token_issue"
+
+// withHomeTokenIssue registers the approved addition to the original's own-home commands.
+func withHomeTokenIssue(h *Handler) {
+	withActionCommand(homeTokenIssue, func(ctx context.Context, actor string, p homeTokenIssueRequest) (any, error) {
+		if credential, _ := ctx.Value(callerSessionKey{}).(string); credential == "" || strings.HasPrefix(credential, coreplayer.APITokenPrefix) {
+			return nil, errSessionRequired
+		}
+		char, err := h.characters.Get(ctx, actor)
+		if err != nil {
+			return nil, err
+		}
+		token, secret, err := h.players.IssueAPIToken(ctx, char.PlayerID, p.ExpiresAt)
+		if err != nil {
+			return nil, err
+		}
+		return HomeTokenIssueResult{Secret: secret, CreatedAt: token.CreatedAt, ExpiresAt: token.ExpiresAt}, nil
+	}, homeTokenRejection)(h)
+	command := h.actionCommands[homeTokenIssue]
+	command.callerSession = true
+	h.actionCommands[homeTokenIssue] = command
+}
+
+func homeTokenRejection(err error) (int, ErrorDetail) {
+	switch {
+	case errors.Is(err, errSessionRequired):
+		return http.StatusForbidden, ErrorDetail{Code: "SESSION_REQUIRED", Message: sessionRequiredMessage}
+	case errors.Is(err, coreplayer.ErrInvalidAPITokenExpiration):
+		return http.StatusBadRequest, ErrorDetail{Code: "TOKEN_EXPIRATION_INVALID", Message: "有効期限は未来の日時を指定してください"}
+	default:
+		return 0, ErrorDetail{}
+	}
 }
