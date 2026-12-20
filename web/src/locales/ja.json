@@ -837,6 +837,7 @@
   "error.IMAGE_AVATAR_INVALID": "アイコンには5〜10文字の半角英数字の imgur 画像IDを入力してください。",
   "error.IMAGE_EFFECT_INVALID": "オーラは0〜8から選んでください。",
   "error.IMAGE_LOCKED": "このイメージ設定はまだ解放されていません。",
+  "error.SESSION_REQUIRED": "ログインしてから操作してください。APIトークンでは実行できません。",
   "error.TOKEN_EXPIRATION_INVALID": "有効期限には未来の日時を指定してください。",
   "error.INVALID_SELECTION": "行き先や対象、ページの指定が正しくありません。",
   "error.JOB_FUTURE_MEMORY_NOT_FOUND": "表示されている未来の記憶から選んでください。",

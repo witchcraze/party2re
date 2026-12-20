@@ -5,10 +5,16 @@
 The browser and agents use the same Gateway. The server embeds the static TypeScript
 client from [`web/`](../../web/package.json) and serves it same-origin at `/`. Its types
 and HTTP bindings are generated from [OpenAPI](../api/openapi.json) at build time, never
-copied. Use Japanese and English dictionaries for controls,
-error codes and known IDs; the [type check](../../web/src/play.ts) requires an English label
-for every command and dictionary labels for every input and word-valued choice. Start with the browser locale and allow switching.
-Keep player text verbatim and fall back to source labels for untranslated content.
+copied. Start with the browser locale and allow switching.
+
+Localize controls, commands, input labels, protocol choices and displayed error
+codes in both Japanese and English. Gateway clients branch on `code`. The public
+`message` is a safe English explanation independent of locale. During migration,
+some codes still rely on a Japanese server fallback.
+
+Both views use [catalog names](content-data.md#display-names) unchanged. Game
+prose stays in Japanese, including dialogue, results, news, letters and logs.
+Keep player text verbatim.
 
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
 keeps one login form with an optional message. One submission authenticates,
