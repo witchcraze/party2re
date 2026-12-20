@@ -65,12 +65,12 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		t.Errorf("book count = %d, progress = %+v", len(book), progress)
 	}
 
-	// 4. Record Items
-	_ = svc.RecordItemDiscovered(ctx, char.ID, "wea_excalibur", "Holy Excalibur", "WEAPON")
-	_ = svc.RecordItemDiscovered(ctx, char.ID, "arm_aegis", "Aegis Shield", "SHIELD")
+	for _, id := range []string{"weapon-01", "armor-01"} {
+		if err := svc.RecordItemDiscovered(ctx, char.ID, id); err != nil {
+			t.Fatal(err)
+		}
+	}
 
-	// 5. Get Item Collection
-	// Querying "item" category should have 0 items even though weapon and armor were recorded
 	itemsOnly, itemProgressOnly, err := svc.GetItemCollection(ctx, char.ID, "item")
 	if err != nil {
 		t.Fatalf("GetItemCollection (item) failed: %v", err)
@@ -79,8 +79,9 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		t.Errorf("expected 0 items, got len=%d discovered=%d", len(itemsOnly), itemProgressOnly.DiscoveredCount)
 	}
 
-	// Record an item
-	_ = svc.RecordItemDiscovered(ctx, char.ID, "itm_potion", "Potion", "ITEM")
+	if err := svc.RecordItemDiscovered(ctx, char.ID, "item-001"); err != nil {
+		t.Fatal(err)
+	}
 
 	// Now "item" category should have 1 item
 	itemsOnly, itemProgressOnly, err = svc.GetItemCollection(ctx, char.ID, "item")

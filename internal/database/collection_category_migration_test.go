@@ -252,10 +252,10 @@ func TestCorrectItemKindCollectionCategoriesMigration(t *testing.T) {
 		t.Fatalf("charCompletion items = (%d, %+v), want 141 completed", len(compItems), compItemProg)
 	}
 
-	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-012", "祈りの指輪", "item"); err != nil {
+	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-012"); err != nil {
 		t.Fatalf("rediscover item-012 failed: %v", err)
 	}
-	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-142", "Extra Item", "item"); err != nil {
+	if err := svc.RecordItemDiscovered(ctx, charCompletion.ID, "item-142"); err != nil {
 		t.Fatalf("discover item-142 failed: %v", err)
 	}
 	if legendCalls != 0 || memoryCalls != 0 {

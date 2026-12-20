@@ -12,7 +12,7 @@ import (
 
 type failingRecorder struct{ err error }
 
-func (r failingRecorder) RecordItemDiscovered(context.Context, string, string, string, string) error {
+func (r failingRecorder) RecordItemDiscovered(context.Context, string, string) error {
 	return r.err
 }
 

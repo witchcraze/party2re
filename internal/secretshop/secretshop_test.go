@@ -113,19 +113,15 @@ type mockCollectionRecorder struct {
 type recordedItem struct {
 	CharacterID string
 	ItemID      string
-	ItemName    string
-	Category    string
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName, category string) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID string) error {
 	if m.err != nil {
 		return m.err
 	}
 	m.calls = append(m.calls, recordedItem{
 		CharacterID: characterID,
 		ItemID:      itemID,
-		ItemName:    itemName,
-		Category:    category,
 	})
 	return nil
 }
@@ -502,12 +498,6 @@ func TestPurchaseItem_RecordsCollectionDiscovery(t *testing.T) {
 	if record.ItemID != "item-010" {
 		t.Errorf("expected item ID item-010, got %s", record.ItemID)
 	}
-	if record.ItemName != "薬草の根っこ" {
-		t.Errorf("expected item name 薬草の根っこ, got %s", record.ItemName)
-	}
-	if record.Category != "consumable" && record.Category != "item" {
-		t.Errorf("expected category consumable or item, got %s", record.Category)
-	}
 }
 
 func TestPurchaseItem_DepotTransferDoesNotRecordCollection(t *testing.T) {
@@ -585,7 +575,7 @@ func TestService_SetCollectionRecorder(t *testing.T) {
 	}
 }
 
-func TestPurchaseItem_ShieldAndAccessoryRecordAsItem(t *testing.T) {
+func TestPurchaseItem_RecordsShieldAndAccessoryIDs(t *testing.T) {
 	catalogJSON := []byte(`[
 		{"id":"secret_shield","item_definition_id":"item-071","name":"天上の盾と兜","category":"armor","price":15000,"description":"shield"},
 		{"id":"secret_ring","item_definition_id":"item-012","name":"祈りの指輪","category":"armor","price":6000,"description":"accessory"}
@@ -593,10 +583,6 @@ func TestPurchaseItem_ShieldAndAccessoryRecordAsItem(t *testing.T) {
 	secretCat, err := secretshop.LoadCatalog(catalogJSON)
 	if err != nil {
 		t.Fatalf("LoadCatalog failed: %v", err)
-	}
-	itemCat, err := coreitem.DefaultCatalog()
-	if err != nil {
-		t.Fatalf("DefaultCatalog failed: %v", err)
 	}
 
 	charRepo := newMockCharacterRepo()
@@ -609,7 +595,6 @@ func TestPurchaseItem_ShieldAndAccessoryRecordAsItem(t *testing.T) {
 		invRepo,
 		secretCat,
 		secretshop.WithDepotRepository(depotRepo),
-		secretshop.WithItemDefinitionProvider(itemCat),
 		secretshop.WithCollectionRecorder(recorder),
 		secretshop.WithTransactionProvider(&mockTxProvider{}),
 	)
@@ -631,8 +616,8 @@ func TestPurchaseItem_ShieldAndAccessoryRecordAsItem(t *testing.T) {
 			t.Fatalf("PurchaseItem(%s) failed: %v", tc.secretID, err)
 		}
 		last := recorder.calls[len(recorder.calls)-1]
-		if last.ItemID != tc.wantID || last.Category != "item" {
-			t.Errorf("recorded = %+v, want ItemID=%s Category=item", last, tc.wantID)
+		if last.ItemID != tc.wantID {
+			t.Errorf("recorded = %+v, want ItemID=%s", last, tc.wantID)
 		}
 	}
 }

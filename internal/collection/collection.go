@@ -89,13 +89,13 @@ type Repository interface {
 	GetMonsterBook(ctx context.Context, characterID string) ([]MonsterBookEntry, error)
 	GetMonsterBookCount(ctx context.Context, characterID string) (int, error)
 
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error
 	GetItemCollection(ctx context.Context, characterID, category string) ([]ItemCollectionEntry, error)
 
 	// MarkCompleted records 100% completion milestone for a collection kind (e.g. "monster_book", "item").
 	// Returns true if this was the initial completion (rows affected == 1).
-	MarkCompleted(ctx context.Context, characterID, kind string) (bool, error)
-	IsCompleted(ctx context.Context, characterID, kind string) (bool, error)
+	MarkCompleted(ctx context.Context, characterID string, kind CompletionKind) (bool, error)
+	IsCompleted(ctx context.Context, characterID string, kind CompletionKind) (bool, error)
 }
 
 type CharacterRepository interface {
@@ -129,7 +129,7 @@ func WithMemoryRecorder(recorder corecharacter.MemoryRecorder) Option {
 	}
 }
 
-// WithItemDefinitionProvider sets the item catalog used when resolving held hand items.
+// WithItemDefinitionProvider sets the item catalog used for item discoveries.
 func WithItemDefinitionProvider(provider item.DefinitionProvider) Option {
 	return func(s *Service) {
 		s.itemDefs = provider
@@ -249,32 +249,40 @@ func (s *Service) GetMonsterBook(ctx context.Context, characterID string) ([]Mon
 	return entries, progress, nil
 }
 
-func normalizeCategory(cat string) string {
-	switch strings.ToLower(strings.TrimSpace(cat)) {
-	case "weapon", "main-hand":
-		return "weapon"
-	case "armor", "shield", "body":
-		return "armor"
-	default:
-		return "item"
-	}
-}
-
-func (s *Service) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error {
+func (s *Service) RecordItemDiscovered(ctx context.Context, characterID, itemID string) error {
 	if characterID == "" {
 		return ErrInvalidCharacterID
 	}
 	if itemID == "" {
 		return ErrInvalidItemID
 	}
-	normCat := normalizeCategory(category)
-	if err := s.repo.RecordItemDiscovered(ctx, characterID, itemID, itemName, normCat); err != nil {
+	catalog, err := s.itemCatalog()
+	if err != nil {
 		return err
 	}
-	switch normCat {
-	case "weapon":
+	def, err := catalog.FindByID(itemID)
+	if err != nil {
+		return err
+	}
+	return s.recordItem(ctx, characterID, itemID, def.Name, def.LegacyHandKind())
+}
+
+func (s *Service) itemCatalog() (item.DefinitionProvider, error) {
+	if s.itemDefs != nil {
+		return s.itemDefs, nil
+	}
+	return item.DefaultCatalog()
+}
+
+func (s *Service) recordItem(ctx context.Context, characterID, itemID, name string, handKind int) error {
+	category := item.LegacyCollectionCategory(handKind)
+	if err := s.repo.RecordItemDiscovered(ctx, characterID, itemID, name, category); err != nil {
+		return err
+	}
+	switch category {
+	case item.CollectionWeapon:
 		return s.checkWeaponCollectionCompletion(ctx, characterID)
-	case "armor":
+	case item.CollectionArmor:
 		return s.checkArmorCollectionCompletion(ctx, characterID)
 	default:
 		return s.checkItemCollectionCompletion(ctx, characterID)

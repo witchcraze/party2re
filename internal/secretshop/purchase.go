@@ -76,13 +76,7 @@ func (s *Service) PurchaseItem(ctx context.Context, characterID string, itemID s
 			})
 
 			if s.collectionRecorder != nil {
-				handKind := coreitem.LegacyHandKindByID(shopItem.ItemDefinitionID)
-				if s.itemDefProvider != nil {
-					if def, err := s.itemDefProvider.FindByID(shopItem.ItemDefinitionID); err == nil {
-						handKind = def.LegacyHandKind()
-					}
-				}
-				if err := s.collectionRecorder.RecordItemDiscovered(tc, tc.Character.ID, shopItem.ItemDefinitionID, shopItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.collectionRecorder.RecordItemDiscovered(tc, tc.Character.ID, shopItem.ItemDefinitionID); err != nil {
 					return err
 				}
 			}

@@ -77,9 +77,6 @@ func newMiscServices(
 	if econ.depotRepo != nil {
 		plazaOpts = append(plazaOpts, eventplaza.WithDepotRepository(econ.depotRepo))
 	}
-	if core.itemCatalog != nil {
-		plazaOpts = append(plazaOpts, eventplaza.WithItemDefinitionProvider(core.itemCatalog))
-	}
 	eventplazaService, err := eventplaza.NewService(
 		eventplaza.NewValkeyPresenceTracker(valkeyClient),
 		func(ctx context.Context) (int, error) {
@@ -150,7 +147,6 @@ func newMiscServices(
 		secretshopCatalog,
 		secretshop.WithTransactionProvider(core.txProvider),
 		secretshop.WithDepotRepository(econ.depotRepo),
-		secretshop.WithItemDefinitionProvider(core.itemCatalog),
 		secretshop.WithHelperFilter(secretShopHelperAdapter{helper: helperService}),
 	)
 	if err != nil {

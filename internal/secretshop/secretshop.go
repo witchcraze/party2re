@@ -9,7 +9,6 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -48,10 +47,6 @@ type DepotRepository interface {
 	Save(ctx context.Context, value depot.Depot) error
 }
 
-type ItemDefinitionProvider interface {
-	FindByID(id string) (coreitem.Definition, error)
-}
-
 type HelperQuestFilter interface {
 	GetActiveHelperItemIDs(ctx context.Context) ([]string, error)
 }
@@ -61,7 +56,7 @@ type TransactionProvider interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
 }
 
 type Option func(*Service)
@@ -84,12 +79,6 @@ func WithDepotRepository(repo DepotRepository) Option {
 	}
 }
 
-func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
-	return func(s *Service) {
-		s.itemDefProvider = provider
-	}
-}
-
 type Service struct {
 	characterRepo      CharacterRepository
 	catalog            *Catalog
@@ -97,7 +86,6 @@ type Service struct {
 	txProvider         TransactionProvider
 	economy            *economy.Service
 	depotRepo          DepotRepository
-	itemDefProvider    ItemDefinitionProvider
 	collectionRecorder CollectionRecorder
 }
 

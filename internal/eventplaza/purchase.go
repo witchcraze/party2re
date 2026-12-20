@@ -46,13 +46,7 @@ func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID st
 			})
 
 			if s.recorder != nil {
-				handKind := coreitem.LegacyHandKindByID(targetItem.ItemID)
-				if s.itemDefProvider != nil {
-					if def, err := s.itemDefProvider.FindByID(targetItem.ItemID); err == nil {
-						handKind = def.LegacyHandKind()
-					}
-				}
-				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, targetItem.ItemID, targetItem.Name, coreitem.LegacyCollectionCategory(handKind)); err != nil {
+				if err := s.recorder.RecordItemDiscovered(tc, tc.Character.ID, targetItem.ItemID); err != nil {
 					return err
 				}
 			}

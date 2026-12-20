@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/witchcraze/party2re/internal/collection"
+	"github.com/witchcraze/party2re/internal/core/item"
 )
 
 type CollectionRepository struct {
@@ -70,7 +71,7 @@ func (r *CollectionRepository) GetMonsterBookCount(ctx context.Context, characte
 	return count, err
 }
 
-func (r *CollectionRepository) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error {
+func (r *CollectionRepository) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error {
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT IGNORE INTO character_item_collection (
 			character_id, item_id, item_name, category, discovered_at
@@ -109,7 +110,7 @@ func (r *CollectionRepository) GetItemCollection(ctx context.Context, characterI
 	return entries, rows.Err()
 }
 
-func (r *CollectionRepository) MarkCompleted(ctx context.Context, characterID, kind string) (bool, error) {
+func (r *CollectionRepository) MarkCompleted(ctx context.Context, characterID string, kind collection.CompletionKind) (bool, error) {
 	res, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT IGNORE INTO character_collection_completions (
 			character_id, kind, completed_at
@@ -125,7 +126,7 @@ func (r *CollectionRepository) MarkCompleted(ctx context.Context, characterID, k
 	return rows > 0, nil
 }
 
-func (r *CollectionRepository) IsCompleted(ctx context.Context, characterID, kind string) (bool, error) {
+func (r *CollectionRepository) IsCompleted(ctx context.Context, characterID string, kind collection.CompletionKind) (bool, error) {
 	var exists int
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
 		SELECT 1 FROM character_collection_completions WHERE character_id = ? AND kind = ?

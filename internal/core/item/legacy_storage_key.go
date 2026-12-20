@@ -85,15 +85,23 @@ func LegacyHandKindByID(definitionID string) int {
 	return 3
 }
 
+type CollectionCategory string
+
+const (
+	CollectionWeapon CollectionCategory = "weapon"
+	CollectionArmor  CollectionCategory = "armor"
+	CollectionItem   CollectionCategory = "item"
+)
+
 // LegacyCollectionCategory maps a legacy hand kind (1 = weapon, 2 = armor, 3 = item)
 // to its character_item_collection category.
-func LegacyCollectionCategory(handKind int) string {
+func LegacyCollectionCategory(handKind int) CollectionCategory {
 	switch handKind {
 	case 1:
-		return "weapon"
+		return CollectionWeapon
 	case 2:
-		return "armor"
+		return CollectionArmor
 	default:
-		return "item"
+		return CollectionItem
 	}
 }

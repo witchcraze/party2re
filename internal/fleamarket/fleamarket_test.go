@@ -189,11 +189,11 @@ func (noopCollectionRepo) GetItemCollection(context.Context, string, string) ([]
 	return nil, nil
 }
 
-func (noopCollectionRepo) MarkCompleted(context.Context, string, string) (bool, error) {
+func (noopCollectionRepo) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
-func (noopCollectionRepo) IsCompleted(context.Context, string, string) (bool, error) {
+func (noopCollectionRepo) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
@@ -221,7 +221,7 @@ func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID str
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName string, category coreitem.CollectionCategory) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -234,7 +234,7 @@ func (m *mockCollectionRecorder) RecordItemDiscovered(ctx context.Context, chara
 		charID:   characterID,
 		itemID:   itemID,
 		itemName: itemName,
-		category: category,
+		category: string(category),
 	})
 	return nil
 }

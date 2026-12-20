@@ -103,23 +103,18 @@ func (m *mockItemDefProvider) FindByID(id string) (coreitem.Definition, error) {
 	return def, nil
 }
 
-type recordedAltarCollection struct {
-	itemID   string
-	category string
-}
-
 type mockCollector struct {
 	recorded []string
-	calls    []recordedAltarCollection
+	calls    []string
 	err      error
 }
 
-func (m *mockCollector) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName, category string) error {
+func (m *mockCollector) RecordItemDiscovered(_ context.Context, characterID, itemID string) error {
 	if m.err != nil {
 		return m.err
 	}
 	m.recorded = append(m.recorded, itemID)
-	m.calls = append(m.calls, recordedAltarCollection{itemID: itemID, category: category})
+	m.calls = append(m.calls, itemID)
 	return nil
 }
 
@@ -534,7 +529,7 @@ func TestWish_PropagatesCollectionError(t *testing.T) {
 	}
 }
 
-func TestWish_RecordsLegacyCollectionCategory(t *testing.T) {
+func TestWish_RecordsItemID(t *testing.T) {
 	svc, charRepo, _, _, _, collector := setupTestService(t)
 	ctx := context.Background()
 
@@ -547,7 +542,7 @@ func TestWish_RecordsLegacyCollectionCategory(t *testing.T) {
 	if _, err := svc.Wish(ctx, "char-1", ItemMirrorOfTruth); err != nil {
 		t.Fatalf("Wish failed: %v", err)
 	}
-	if len(collector.calls) != 1 || collector.calls[0].itemID != ItemMirrorOfTruth || collector.calls[0].category != "item" {
-		t.Fatalf("recorded = %+v, want itemID=%s category=item", collector.calls, ItemMirrorOfTruth)
+	if len(collector.calls) != 1 || collector.calls[0] != ItemMirrorOfTruth {
+		t.Fatalf("recorded = %+v, want itemID=%s", collector.calls, ItemMirrorOfTruth)
 	}
 }

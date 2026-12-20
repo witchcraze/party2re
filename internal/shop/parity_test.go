@@ -24,7 +24,7 @@ type mockCollectionRecorder struct {
 	recorded []string
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, name, cat string) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID string) error {
 	m.recorded = append(m.recorded, itemID)
 	return nil
 }

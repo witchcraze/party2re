@@ -173,26 +173,21 @@ func (c *memoryItemCatalog) FindByID(id string) (item.Definition, error) {
 	return def, nil
 }
 
-type recordedCollectionCall struct {
-	itemID   string
-	category string
-}
-
 type memoryCollectionRecorder struct {
 	mu       sync.Mutex
 	recorded []string
-	calls    []recordedCollectionCall
+	calls    []string
 	err      error
 }
 
-func (m *memoryCollectionRecorder) RecordItemDiscovered(_ context.Context, _, itemID, _, category string) error {
+func (m *memoryCollectionRecorder) RecordItemDiscovered(_ context.Context, _, itemID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.err != nil {
 		return m.err
 	}
 	m.recorded = append(m.recorded, itemID)
-	m.calls = append(m.calls, recordedCollectionCall{itemID: itemID, category: category})
+	m.calls = append(m.calls, itemID)
 	return nil
 }
 
@@ -1064,7 +1059,7 @@ func (e *errDepotFinder) FindByCharacterIDForUpdate(_ context.Context, _ string)
 	return Depot{}, e.err
 }
 
-func TestWithdrawItem_RecordsLegacyCollectionCategory(t *testing.T) {
+func TestWithdrawItem_RecordsItemID(t *testing.T) {
 	ctx := context.Background()
 	catalog, err := item.DefaultCatalog()
 	if err != nil {
@@ -1085,14 +1080,13 @@ func TestWithdrawItem_RecordsLegacyCollectionCategory(t *testing.T) {
 	}
 
 	for _, tc := range []struct {
-		charID  string
-		itemID  string
-		wantCat string
+		charID string
+		itemID string
 	}{
-		{"char-shield", "item-071", "item"},
-		{"char-ring", "item-012", "item"},
-		{"char-weapon", "weapon-01", "weapon"},
-		{"char-armor", "armor-01", "armor"},
+		{"char-shield", "item-071"},
+		{"char-ring", "item-012"},
+		{"char-weapon", "weapon-01"},
+		{"char-armor", "armor-01"},
 	} {
 		char, _ := corecharacter.NewWithOptions(tc.charID, "job-01", "m", nil)
 		char.ID = tc.charID
@@ -1111,8 +1105,8 @@ func TestWithdrawItem_RecordsLegacyCollectionCategory(t *testing.T) {
 			t.Fatalf("WithdrawItem(%s) failed: %v", tc.itemID, err)
 		}
 		last := collector.calls[len(collector.calls)-1]
-		if last.itemID != tc.itemID || last.category != tc.wantCat {
-			t.Errorf("%s recorded %+v, want category %q", tc.itemID, last, tc.wantCat)
+		if last != tc.itemID {
+			t.Errorf("recorded %s, want %s", last, tc.itemID)
 		}
 	}
 }

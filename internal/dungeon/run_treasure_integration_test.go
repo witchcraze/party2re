@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/collection"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
+	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -45,11 +46,11 @@ func (c *collectionLog) GetItemCollection(context.Context, string, string) ([]co
 	return nil, nil
 }
 
-func (c *collectionLog) MarkCompleted(context.Context, string, string) (bool, error) {
+func (c *collectionLog) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
-func (c *collectionLog) IsCompleted(context.Context, string, string) (bool, error) {
+func (c *collectionLog) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
@@ -61,7 +62,7 @@ func (c *collectionLog) RecordHeldItems(ctx context.Context, charID string, inv 
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _, _ string) error {
+func (c *collectionLog) RecordItemDiscovered(_ context.Context, characterID, itemID, _ string, _ item.CollectionCategory) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.fail {
