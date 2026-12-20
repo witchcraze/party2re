@@ -5,7 +5,7 @@
 [Manual deletion](../api/paths/player.json) and enabled expiry remove the login
 identity and its sole character together, freeing the registration place
 (`party2/delete.cgi:48–58`, `login.cgi:190–223,246`). Guild succession or dissolution
-and its news share the [transaction](../architecture/cross-domain-primitives.md#43-lock-acquisition-and-ambient-transactions).
+and its news share the [transaction](../architecture/cross-domain-primitives.md#lock-acquisition-and-ambient-transactions).
 Other players keep their [letter copies](home.md#2-player-to-player-letters).
 
 Deletion locks the player before shared market rows to serialize with bans.

@@ -42,8 +42,8 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 - Split large files into peer files by responsibility within the same package; add packages only for real layer boundaries.
 
 ## 10. Runtime Primitives
-- Single-character money/medal/inventory mutations MUST use `economy.TransactionRunner` (`ExecuteTransaction`).
-- P2P and multi-aggregate operations MUST take an injected `TransactionProvider` (`RunInTx(ctx, fn)`) and follow the lock order in `05-database-and-caching.md`.
+- Single-character wallet (`Money`) or medal (`SmallMedals`) mutations—including when the same operation writes that character's own feature or depot rows inside the callback—MUST use `economy.TransactionRunner` (`ExecuteTransaction`).
+- Multi-character (P2P), shared-aggregate (e.g. `guilds`, Rank-0 shared locks), and multi-aggregate dispatcher (`god`) operations MUST take an injected `TransactionProvider` (`RunInTx(ctx, fn)`) following `05-database-and-caching.md` (Rank-0 operations MAY nest `ExecuteTransaction` inside `RunInTx` after taking the Rank-0 lock). Operations that do not mutate wallet or medals (e.g. inventory-plus-feature writes) MAY use either `TransactionProvider` or `TransactionRunner`.
 - Feature packages MUST NOT call raw `database.RunInTx` or hold `*sql.DB` (`tx_runner_lint_test.go`, `lock_hierarchy_lint_test.go`).
 - Domain events use `internal/core/event.Dispatcher` two-phase dispatch ([`cross-domain-primitives.md`](../../docs/architecture/cross-domain-primitives.md)).
 
