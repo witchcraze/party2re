@@ -8,7 +8,6 @@ import (
 )
 
 const (
-	sealedKeyName  = "異封の鍵"
 	sealedBoxID    = "item-258"
 	sealedBoxPrize = 59 // always delivered first; slot 0 of the pool, so never drawn
 )

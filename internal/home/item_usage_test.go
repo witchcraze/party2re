@@ -3,6 +3,8 @@ package home
 import (
 	"context"
 	"errors"
+	"iter"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -135,16 +137,15 @@ func TestItemUsage(t *testing.T) {
 		defs: map[string]coreitem.Definition{
 			"weapon-08":   {ID: "weapon-08", Name: "銅の剣", Price: 100, Slot: coreitem.SlotMainHand, Power: 14, Weight: 9},
 			"item-arm":    {ID: "item-arm", Name: "革の鎧", Price: 150, Slot: coreitem.SlotBody, Power: 12, Weight: 4},
-			"item-seed1":  {ID: "item-seed1", Name: "命の木の実", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-seed2":  {ID: "item-seed2", Name: "不思議な木の実", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-seed3":  {ID: "item-seed3", Name: "力の種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-seed4":  {ID: "item-seed4", Name: "守りの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-seed5":  {ID: "item-seed5", Name: "素早さの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-seed6":  {ID: "item-seed6", Name: "スキルの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-happy":  {ID: "item-happy", Name: "幸せの種", Price: 3000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-fight":  {ID: "item-fight", Name: "ファイト一発", Price: 3000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-fight2": {ID: "item-fight2", Name: "気合の霊薬", Price: 3000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
-			"item-medal":  {ID: "item-medal", Name: "小さなメダル", Price: 0, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-016":    {ID: "item-016", Name: "命の木の実", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-017":    {ID: "item-017", Name: "不思議な木の実", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-018":    {ID: "item-018", Name: "力の種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-019":    {ID: "item-019", Name: "守りの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-020":    {ID: "item-020", Name: "素早さの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-021":    {ID: "item-021", Name: "スキルの種", Price: 50, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-022":    {ID: "item-022", Name: "幸せの種", Price: 3000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-057":    {ID: "item-057", Name: "renamed tonic", Price: 3000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
+			"item-023":    {ID: "item-023", Name: "小さなメダル", Price: 0, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryAnytime},
 			"item-herb":   {ID: "item-herb", Name: "薬草", Price: 8, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryCombatOnly},
 			"item-potion": {ID: "item-potion", Name: "特薬草", Price: 250, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryCombatOnly},
 			"item-drop":   {ID: "item-drop", Name: "世界樹のしずく", Price: 5000, Slot: coreitem.SlotNone, UsageCategory: coreitem.UsageCategoryCombatOnly},
@@ -168,13 +169,13 @@ func TestItemUsage(t *testing.T) {
 		}
 		invMgr.invs[charID] = inv
 	}
-	seedHand(t, "char-1", "inst-seed1")
+	seedHand(t, "char-1", "inst-016")
 
 	dp, _ := depot.NewDepotWithCapacity("char-1", 0, 0, 0)
 	dp.Items = append(dp.Items,
 		coreitem.Instance{ID: "inst-arm", DefinitionID: "item-arm", Quantity: 1},
-		coreitem.Instance{ID: "inst-seed2", DefinitionID: "item-seed2", Quantity: 1},
-		coreitem.Instance{ID: "inst-medal", DefinitionID: "item-medal", Quantity: 1},
+		coreitem.Instance{ID: "inst-017", DefinitionID: "item-017", Quantity: 1},
+		coreitem.Instance{ID: "inst-023", DefinitionID: "item-023", Quantity: 1},
 	)
 	depotMgr.depots["char-1"] = dp
 
@@ -252,8 +253,8 @@ func TestItemUsage(t *testing.T) {
 	t.Run("consume seeds and medals", func(t *testing.T) {
 		oldMaxHP := chars["char-1"].Stats.MaxHP
 		oldHP := chars["char-1"].Stats.HP
-		seedHand(t, "char-1", "inst-seed1")
-		resSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed1")
+		seedHand(t, "char-1", "inst-016")
+		resSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-016")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed failed: %v", err)
 		}
@@ -270,7 +271,7 @@ func TestItemUsage(t *testing.T) {
 		// Consume 不思議な木の実 from depot
 		oldMaxMP := chars["char-1"].Stats.MaxMP
 		oldMP := chars["char-1"].Stats.MP
-		resMPSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-seed2")
+		resMPSeed, err := svc.UseHomeItem(ctx, "char-1", "inst-017")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed2 failed: %v", err)
 		}
@@ -285,7 +286,7 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// Consume small medal from depot
-		resMedal, err := svc.UseHomeItem(ctx, "char-1", "inst-medal")
+		resMedal, err := svc.UseHomeItem(ctx, "char-1", "inst-023")
 		if err != nil {
 			t.Fatalf("UseHomeItem medal failed: %v", err)
 		}
@@ -299,8 +300,8 @@ func TestItemUsage(t *testing.T) {
 
 	t.Run("consume 幸せの種 sets exp to level * level * 10", func(t *testing.T) {
 		// Hero is level 5, level * level * 10 = 250
-		seedHand(t, "char-1", "inst-happy")
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-happy")
+		seedHand(t, "char-1", "inst-022")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-022")
 		if err != nil {
 			t.Fatalf("UseHomeItem 幸せの種 failed: %v", err)
 		}
@@ -315,14 +316,14 @@ func TestItemUsage(t *testing.T) {
 		}
 	})
 
-	t.Run("consume ファイト一発 resets fatigue", func(t *testing.T) {
+	t.Run("consume renamed tonic resets fatigue", func(t *testing.T) {
 		if chars["char-1"].Tired == 0 {
 			t.Fatal("expected non-zero fatigue before using fight item")
 		}
-		seedHand(t, "char-1", "inst-fight")
-		res, err := svc.UseHomeItem(ctx, "char-1", "inst-fight")
+		seedHand(t, "char-1", "inst-057")
+		res, err := svc.UseHomeItem(ctx, "char-1", "inst-057")
 		if err != nil {
-			t.Fatalf("UseHomeItem ファイト一発 failed: %v", err)
+			t.Fatalf("UseHomeItem renamed tonic failed: %v", err)
 		}
 		if res.Action != "consumed" || !res.Consumed {
 			t.Errorf("expected consumed, got %+v", res)
@@ -334,29 +335,14 @@ func TestItemUsage(t *testing.T) {
 			t.Errorf("unexpected outcome: %+v", got)
 		}
 
-		// Also verify 気合の霊薬
-		charHero := chars["char-1"]
-		charHero.Tired = 75
-		chars["char-1"] = charHero
-		seedHand(t, "char-1", "inst-fight2")
-		res2, err := svc.UseHomeItem(ctx, "char-1", "inst-fight2")
-		if err != nil {
-			t.Fatalf("UseHomeItem 気合の霊薬 failed: %v", err)
-		}
-		if chars["char-1"].Tired != 0 {
-			t.Errorf("expected fatigue 0 after 気合の霊薬, got %d", chars["char-1"].Tired)
-		}
-		if got := outcomeOf(res2); got.Effect != HomeItemEffectTiredReset {
-			t.Errorf("unexpected outcome: %+v", got)
-		}
 	})
 
 	t.Run("overlevel characters receive 0 stat increase from stat seeds", func(t *testing.T) {
 		oldStats := chars["char-over"].Stats
 
 		// 命の木の実
-		seedHand(t, "char-over", "inst-over-seed1")
-		resHP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed1")
+		seedHand(t, "char-over", "inst-over-016")
+		resHP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-016")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed1 failed: %v", err)
 		}
@@ -368,8 +354,8 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// 不思議な木の実
-		seedHand(t, "char-over", "inst-over-seed2")
-		resMP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed2")
+		seedHand(t, "char-over", "inst-over-017")
+		resMP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-017")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed2 failed: %v", err)
 		}
@@ -381,8 +367,8 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// 力の種
-		seedHand(t, "char-over", "inst-over-seed3")
-		resAtk, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed3")
+		seedHand(t, "char-over", "inst-over-018")
+		resAtk, err := svc.UseHomeItem(ctx, "char-over", "inst-over-018")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed3 failed: %v", err)
 		}
@@ -394,8 +380,8 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// 守りの種
-		seedHand(t, "char-over", "inst-over-seed4")
-		resDef, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed4")
+		seedHand(t, "char-over", "inst-over-019")
+		resDef, err := svc.UseHomeItem(ctx, "char-over", "inst-over-019")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed4 failed: %v", err)
 		}
@@ -407,8 +393,8 @@ func TestItemUsage(t *testing.T) {
 		}
 
 		// 素早さの種
-		seedHand(t, "char-over", "inst-over-seed5")
-		resAgi, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed5")
+		seedHand(t, "char-over", "inst-over-020")
+		resAgi, err := svc.UseHomeItem(ctx, "char-over", "inst-over-020")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed5 failed: %v", err)
 		}
@@ -421,8 +407,8 @@ func TestItemUsage(t *testing.T) {
 
 		// スキルの種 is NOT clamped by OverLevel
 		oldSP := chars["char-over"].SP
-		seedHand(t, "char-over", "inst-over-seed6")
-		resSP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-seed6")
+		seedHand(t, "char-over", "inst-over-021")
+		resSP, err := svc.UseHomeItem(ctx, "char-over", "inst-over-021")
 		if err != nil {
 			t.Fatalf("UseHomeItem seed6 failed: %v", err)
 		}
@@ -1517,11 +1503,11 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 	t.Parallel()
 	chars := map[string]corecharacter.Character{"c": {ID: "c", Name: "c"}}
 	inv, _ := coreinventory.New("c")
-	_ = inv.Add(coreitem.Instance{ID: "seed", DefinitionID: "item-seed6", Quantity: 1})
+	_ = inv.Add(coreitem.Instance{ID: "seed", DefinitionID: "item-021", Quantity: 1})
 	invs := map[string]coreinventory.Inventory{"c": inv}
 	catalog := &mockCatalog{defs: map[string]coreitem.Definition{
-		"item-seed6": {ID: "item-seed6", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
-		"item-x":     {ID: "item-x", Name: "未対応の品", UsageCategory: coreitem.UsageCategoryAnytime},
+		"item-021": {ID: "item-021", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
+		"item-x":   {ID: "item-x", Name: "スキルの種", UsageCategory: coreitem.UsageCategoryAnytime},
 	}}
 	newSvc := func(opts ...ServiceOption) *Service {
 		opts = append(opts, WithInventoryManager(&mockInventoryManager{invs: invs}), WithItemCatalog(catalog))
@@ -1548,6 +1534,11 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, ErrCannotUseHere) || runner.calls != 0 {
 		t.Fatalf("want rejection before the runner, got %v (calls=%d)", err, runner.calls)
 	}
+	delete(catalog.defs, "item-x")
+	if _, err := newSvc(WithTransactionRunner(runner)).UseHomeItem(context.Background(), "c", "x"); !errors.Is(err, coreitem.ErrDefinitionNotFound) || runner.calls != 0 {
+		t.Fatalf("unknown definition: %v (calls=%d)", err, runner.calls)
+	}
+
 }
 
 // outcomeOf returns the callback outcome, or the zero outcome for inspections.
@@ -1556,4 +1547,37 @@ func outcomeOf(res *UseHomeItemResult) HomeItemOutcome {
 		return HomeItemOutcome{}
 	}
 	return *res.Outcome
+}
+
+func TestHomeWithoutItemCatalog(t *testing.T) {
+	s := &Service{invMgr: &mockInventoryManager{invs: map[string]coreinventory.Inventory{
+		"c": {Items: []coreitem.Instance{{ID: "held", DefinitionID: "item-016", Quantity: 1}}},
+	}}, charReader: &mockCharReader{chars: map[string]corecharacter.Character{"c": {ID: "c"}}}}
+	items, err := s.ListHomeItems(context.Background(), "c")
+	if err != nil || len(items) != 1 || items[0].Name != "item-016" {
+		t.Fatalf("listing without catalog: %v, %v", items, err)
+	}
+	if _, err := s.UseHomeItem(context.Background(), "c", "held"); !errors.Is(err, coreitem.ErrDefinitionNotFound) {
+		t.Fatalf("use without catalog: %v", err)
+	}
+}
+
+func TestHomeEffectIDs(t *testing.T) {
+	catalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ids := range []iter.Seq[string]{maps.Keys(homeEffects), maps.Keys(orbItems), maps.Keys(rewardBags), maps.Keys(recipePools)} {
+		for id := range ids {
+			def, err := catalog.FindByID(id)
+			if err != nil {
+				t.Errorf("%s: %v", id, err)
+				continue
+			}
+			def.Name = "renamed"
+			if _, ok := homeEffectFor(def); !ok {
+				t.Errorf("%s lost its effect after rename", id)
+			}
+		}
+	}
 }

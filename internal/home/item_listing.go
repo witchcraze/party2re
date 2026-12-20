@@ -33,7 +33,7 @@ func (s *Service) ListHomeItems(ctx context.Context, characterID string) ([]Home
 
 func (s *Service) homeUsableItem(inst item.Instance, source string) HomeUsableItem {
 	out := HomeUsableItem{InstanceID: inst.ID, DefinitionID: inst.DefinitionID, Name: inst.DefinitionID, Kind: 3, Quantity: inst.Quantity, Source: source}
-	def, err := s.catalog.FindByID(inst.DefinitionID)
+	def, err := s.itemDefinition(inst.DefinitionID)
 	if err != nil {
 		return out
 	}

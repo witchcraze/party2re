@@ -9,7 +9,6 @@ import (
 
 // Legacy item 058 (lib/_data.cgi:929–955).
 const (
-	personalityBookName    = "エッチな本"
 	personalityBookTrait   = "ムッツリスケベ"
 	personalityBookMessage = "性格：" + personalityBookTrait
 )
@@ -27,9 +26,9 @@ func (s *Service) SetPersonalityRecorder(r PersonalityRecorder) { s.personality 
 
 // applyPersonalityBook changes the login message, profile personality (with its
 // news) and appearance inside the item transaction.
-func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.Character) (HomeItemOutcome, error) {
+func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.Character, name string) (HomeItemOutcome, error) {
 	if s.personality == nil {
-		return HomeItemOutcome{}, ItemRefusal{ItemName: personalityBookName}
+		return HomeItemOutcome{}, ItemRefusal{ItemName: name}
 	}
 	if err := s.personality.SetLoginMessage(ctx, char.PlayerID, char.ID, personalityBookMessage); err != nil {
 		return HomeItemOutcome{}, err

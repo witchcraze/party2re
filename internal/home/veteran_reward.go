@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	veteranRewardName = "歴戦の褒章"
+	veteranRewardID = "item-237"
 	// veteranRewardEXP is the level-99 EXP that item 237 restores (legacy _data.cgi:1994).
 	veteranRewardEXP = 98010
 )
@@ -18,7 +18,7 @@ var noEffect = HomeItemOutcome{Effect: HomeItemEffectNoEffect}
 // homeItemKept reports whether a dispatched callback keeps its item after
 // committing its mutations; legacy sets mes after mutating for item 237 at d<=0.
 func homeItemKept(def item.Definition, char corecharacter.Character) bool {
-	return def.Name == veteranRewardName && char.Level >= progression.MaxLevel && char.Experience <= veteranRewardEXP
+	return def.ID == veteranRewardID && char.Level >= progression.MaxLevel && char.Experience <= veteranRewardEXP
 }
 
 // applyVeteranReward converts EXP above veteranRewardEXP into gold (legacy
