@@ -18,6 +18,9 @@ type runPorts struct {
 	// requesterID names the player whose request an NPC response answers;
 	// `%m` (its held item) stays the requester's during npc_turn.
 	requesterID string
+	// requesterIcon is the requester's resolved appearance ($m{icon}), worn
+	// costume when active or job appearance otherwise.
+	requesterIcon string
 }
 
 // field is the operation's field at load; a player's kill under fortress heals
@@ -86,10 +89,16 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	d := *damage
 	actor := findActor(state.Actors, d.ActorID)
 	held := ""
-	// The requester's own appearance ($m{icon}), not the actor's current form;
-	// shortcut: entry builds every player actor with the default icon, read the
-	// requester's avatar here once entry adopts it.
-	icon := battle.DefaultActorIcon
+	// The requester's own appearance ($m{icon}), not the actor's current form.
+	icon := p.requesterIcon
+	if icon == "" {
+		if requester != nil {
+			icon = corecharacter.JobAppearance(requester.JobID, requester.Gender)
+		}
+		if icon == "" {
+			icon = battle.DefaultActorIcon
+		}
+	}
 	holder := actor
 	if p.requesterID != "" {
 		holder = findActor(state.Actors, p.requesterID)

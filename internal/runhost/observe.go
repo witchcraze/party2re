@@ -60,6 +60,10 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	if err != nil {
 		return nil, err
 	}
+	requesterIcon, err := battle.ResolveActorAppearance(ctx, s.cfg.Appearances, *requester)
+	if err != nil {
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -83,6 +87,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	}
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
+	su.ports.requesterIcon = requesterIcon
 	su.ports.damage.Defeat = su.ports.defeat
 	if s.cfg.BattleSummary && fx != nil {
 		su.ports.damage.OnDamage = func(actorID string, amount int) {

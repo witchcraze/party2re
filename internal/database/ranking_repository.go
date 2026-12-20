@@ -4,24 +4,70 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/ranking"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/costume"
+	"github.com/witchcraze/party2re/internal/ranking"
 )
 
+// ActiveCostumeReader reads a character's currently worn appearance (costume or wish).
+type ActiveCostumeReader interface {
+	GetActiveCostume(ctx context.Context, characterID string) (*costume.ActiveCostume, error)
+}
+
+// RankingRepositoryOption configures optional dependencies on RankingRepository.
+type RankingRepositoryOption func(*RankingRepository)
+
+// WithRankingCostumeReader wires the worn-appearance reader used for boards,
+// the player list, the Hall of Fame, and weekly job-change rows.
+func WithRankingCostumeReader(reader ActiveCostumeReader) RankingRepositoryOption {
+	return func(r *RankingRepository) {
+		r.costumes = reader
+	}
+}
+
 type RankingRepository struct {
-	db *sql.DB
+	db       *sql.DB
+	costumes ActiveCostumeReader
 }
 
 var _ ranking.Repository = (*RankingRepository)(nil)
 
-func NewRankingRepository(db *sql.DB) (*RankingRepository, error) {
+func NewRankingRepository(db *sql.DB, opts ...RankingRepositoryOption) (*RankingRepository, error) {
 	if db == nil {
 		return nil, errors.New("database is nil")
 	}
-	return &RankingRepository{db: db}, nil
+	r := &RankingRepository{db: db}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(r)
+		}
+	}
+	return r, nil
+}
+
+func (r *RankingRepository) readWornAppearance(ctx context.Context, characterID string) (string, error) {
+	if r.costumes == nil || strings.TrimSpace(characterID) == "" {
+		return "", nil
+	}
+	active, err := r.costumes.GetActiveCostume(ctx, characterID)
+	if err != nil || active == nil {
+		return "", err
+	}
+	return strings.TrimSpace(active.Icon), nil
+}
+
+func (r *RankingRepository) resolveAppearance(ctx context.Context, characterID, jobID, gender string) (string, error) {
+	worn, err := r.readWornAppearance(ctx, characterID)
+	if err != nil {
+		return "", err
+	}
+	if worn != "" {
+		return worn, nil
+	}
+	return corecharacter.JobAppearance(jobID, corecharacter.Gender(gender)), nil
 }
 
 func (r *RankingRepository) GetPvPVictoryRanking(ctx context.Context, limit int) ([]ranking.CharacterRankingEntry, error) {
@@ -80,11 +126,26 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, ex
 		if err := rows.Scan(&e.CharacterID, &e.CharacterName, &e.GuildName, &e.Color, &jobID, &gender, &e.Message, &e.Score); err != nil {
 			return nil, err
 		}
-		e.Icon = legacyJobIcon(jobID, gender)
+		e.Icon = corecharacter.JobAppearance(jobID, corecharacter.Gender(gender))
 		e.Rank = len(entries) + 1
 		entries = append(entries, e)
 	}
-	return entries, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_ = rows.Close()
+	if r.costumes != nil {
+		for i := range entries {
+			worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
+			if err != nil {
+				return nil, err
+			}
+			if worn != "" {
+				entries[i].Icon = worn
+			}
+		}
+	}
+	return entries, nil
 }
 
 func (r *RankingRepository) GetJobPopularityRanking(ctx context.Context) ([]ranking.JobPopularityEntry, error) {

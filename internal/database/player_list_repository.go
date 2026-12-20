@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -45,7 +46,7 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 			&e.MonsterKills, &e.PlayerKills, &e.SealCount, &e.ReleaseCount, &e.CasinoWins, &saved); err != nil {
 			return nil, err
 		}
-		e.Icon = legacyJobIcon(e.JobID, e.Gender)
+		e.Icon = corecharacter.JobAppearance(e.JobID, corecharacter.Gender(e.Gender))
 		if held.Valid { // the inventory is the three hands
 			for id := range strings.SplitSeq(held.String, ",") {
 				switch item.LegacyHandKindByID(id) {
@@ -64,5 +65,20 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 		}
 		entries = append(entries, e)
 	}
-	return entries, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	_ = rows.Close()
+	if r.costumes != nil {
+		for i := range entries {
+			worn, err := r.readWornAppearance(ctx, entries[i].CharacterID)
+			if err != nil {
+				return nil, err
+			}
+			if worn != "" {
+				entries[i].Icon = worn
+			}
+		}
+	}
+	return entries, nil
 }

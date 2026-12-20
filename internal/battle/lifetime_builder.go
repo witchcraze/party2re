@@ -20,9 +20,39 @@ func WithJobHistoryRepository(repo JobHistoryRepository) Option {
 	return func(s *Service) { s.jobHistory = repo }
 }
 
-// DefaultActorIcon is the appearance every player actor enters a run with when
-// the consumer supplies none.
+// AppearanceProvider reads a character's currently worn appearance asset ID.
+// An empty string with nil error means no costume or wish appearance is worn.
+type AppearanceProvider interface {
+	GetActiveAppearance(ctx context.Context, characterID string) (string, error)
+}
+
+// WithAppearanceProvider configures the worn-appearance reader used when
+// building run actors.
+func WithAppearanceProvider(provider AppearanceProvider) Option {
+	return func(s *Service) { s.appearances = provider }
+}
+
+// DefaultActorIcon is the fallback appearance used when neither a worn
+// appearance nor a job appearance can be derived.
 const DefaultActorIcon = "assets/images/placeholders/character/character-default.svg"
+
+// ResolveActorAppearance returns char's worn appearance asset ID when active,
+// otherwise its job appearance asset ID, falling back to DefaultActorIcon.
+func ResolveActorAppearance(ctx context.Context, provider AppearanceProvider, char corecharacter.Character) (string, error) {
+	if provider != nil && strings.TrimSpace(char.ID) != "" {
+		worn, err := provider.GetActiveAppearance(ctx, char.ID)
+		if err != nil {
+			return "", err
+		}
+		if trimmed := strings.TrimSpace(worn); trimmed != "" {
+			return trimmed, nil
+		}
+	}
+	if jobIcon := corecharacter.JobAppearance(char.JobID, char.Gender); jobIcon != "" {
+		return jobIcon, nil
+	}
+	return DefaultActorIcon, nil
+}
 
 // BuildLifetimeActor shares the equipment-aware participant builder. The
 // consumer supplies the original appearance identity reference, and retains
@@ -61,7 +91,10 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 		return corebattle.LifetimeActor{}, ErrInvalidRequest
 	}
 	if icon == "" {
-		icon = DefaultActorIcon
+		icon, err = ResolveActorAppearance(ctx, s.appearances, char)
+		if err != nil {
+			return corebattle.LifetimeActor{}, err
+		}
 	}
 	p.Icon = icon
 	// Explicit effects inspect equipped identities, never bag contents. The

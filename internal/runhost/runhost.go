@@ -376,6 +376,7 @@ type Common struct {
 	CheckEntry  func(context.Context, string) error
 	ExitEffects func(context.Context, string) (*DeliveryOutcome, error)
 	Blessings   battle.BlessingProvider
+	Appearances battle.AppearanceProvider
 
 	// The requester's asset session for combat callbacks (job50/job78/job86);
 	// without a runner, combat runs without one. JobAssetEquipment keeps

@@ -359,3 +359,54 @@ func TestLifetimeHistoryIgnoresMigratedPointsWithoutRecords(t *testing.T) {
 		}
 	}
 }
+
+type stubAppearanceProvider struct {
+	icons map[string]string
+	err   error
+}
+
+func (s *stubAppearanceProvider) GetActiveAppearance(_ context.Context, characterID string) (string, error) {
+	if s.err != nil {
+		return "", s.err
+	}
+	return s.icons[characterID], nil
+}
+
+func TestBuildLifetimeActor_ResolvesWornAndJobAppearance(t *testing.T) {
+	chars := newMockCharRepo()
+	worn := corecharacter.Character{ID: "char-worn", JobID: "job-01", Gender: corecharacter.GenderMale, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+	unworn := corecharacter.Character{ID: "char-unworn", JobID: "job-03", Gender: corecharacter.GenderFemale, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+	noGender := corecharacter.Character{ID: "char-nogender", JobID: "job-01", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+	chars.characters[worn.ID] = worn
+	chars.characters[unworn.ID] = unworn
+	chars.characters[noGender.ID] = noGender
+
+	appearances := &stubAppearanceProvider{icons: map[string]string{worn.ID: "chr_012"}}
+	svc := battle.NewService(
+		battle.WithCharacterRepository(chars),
+		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
+		battle.WithAppearanceProvider(appearances),
+	)
+
+	a, err := svc.BuildLifetimeActor(context.Background(), worn.ID, "")
+	if err != nil || a.Icon != "chr_012" {
+		t.Fatalf("worn actor icon = %q, err = %v; want chr_012", a.Icon, err)
+	}
+	a, err = svc.BuildLifetimeActor(context.Background(), unworn.ID, "")
+	if err != nil || a.Icon != "job_3_f" {
+		t.Fatalf("unworn actor icon = %q, err = %v; want job_3_f", a.Icon, err)
+	}
+	a, err = svc.BuildLifetimeActor(context.Background(), noGender.ID, "")
+	if err != nil || a.Icon != battle.DefaultActorIcon {
+		t.Fatalf("no-gender actor icon = %q, err = %v; want %q", a.Icon, err, battle.DefaultActorIcon)
+	}
+	a, err = svc.BuildLifetimeActor(context.Background(), worn.ID, "chr_050")
+	if err != nil || a.Icon != "chr_050" {
+		t.Fatalf("explicit actor icon = %q, err = %v; want chr_050", a.Icon, err)
+	}
+
+	appearances.err = errors.New("valkey error")
+	if _, err := svc.BuildLifetimeActor(context.Background(), worn.ID, ""); !errors.Is(err, appearances.err) {
+		t.Fatalf("failing appearance provider err = %v, want %v", err, appearances.err)
+	}
+}

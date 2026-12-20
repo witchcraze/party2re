@@ -3,11 +3,9 @@ package database
 import (
 	"context"
 	"database/sql"
-	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -16,6 +14,10 @@ import (
 // character with count 0 and no guild, color or icon; each later one adds 1 and
 // records them as they are after the change.
 func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, characterID, jobID string) error {
+	wornIcon, err := r.readWornAppearance(ctx, characterID)
+	if err != nil {
+		return err
+	}
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		if err := r.ensureWeeklyJobChangeSnapshotRow(txCtx); err != nil {
 			return err
@@ -38,11 +40,15 @@ func (r *RankingRepository) IncrementJobChangeCount(ctx context.Context, charact
 		`, characterID).Scan(&guildName, &color, &gender); err != nil {
 			return err
 		}
+		icon := wornIcon
+		if icon == "" {
+			icon = corecharacter.JobAppearance(jobID, corecharacter.Gender(gender))
+		}
 		query := `
 			INSERT INTO weekly_job_changes (character_id, change_count) VALUES (?, 0)
 			ON DUPLICATE KEY UPDATE change_count = change_count + 1, guild_name = ?, color = ?, icon = ?
 		`
-		_, err := ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID, guildName, color, legacyJobIcon(jobID, gender))
+		_, err := ExecutorFromContext(txCtx, r.db).ExecContext(txCtx, query, characterID, guildName, color, icon)
 		return err
 	})
 }
@@ -139,7 +145,11 @@ func (r *RankingRepository) RecordLegend(ctx context.Context, entry ranking.Lege
 				entry.GuildName = guildName.String
 			}
 			if entry.Icon == "" {
-				entry.Icon = legacyJobIcon(jobID.String, gender.String)
+				icon, err := r.resolveAppearance(ctx, entry.CharacterID, jobID.String, gender.String)
+				if err != nil {
+					return false, err
+				}
+				entry.Icon = icon
 			}
 			if entry.Message == "" && loginMessage.Valid && loginMessage.String != "" {
 				entry.Message = loginMessage.String
@@ -181,25 +191,6 @@ func (r *RankingRepository) RecordLegend(ctx context.Context, entry ranking.Lege
 		return false, err
 	}
 	return affected > 0, nil
-}
-
-// legacyJobIcon derives the default legacy character icon ("job/<n>_<sex>.gif") from job_id and gender.
-func legacyJobIcon(jobID, gender string) string {
-	trimmedJob := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(jobID)), "job-")
-	num, err := strconv.Atoi(trimmedJob)
-	if err != nil || num <= 0 {
-		return ""
-	}
-	var sex string
-	switch strings.ToLower(strings.TrimSpace(gender)) {
-	case "m", "male":
-		sex = "m"
-	case "f", "female":
-		sex = "f"
-	default:
-		return ""
-	}
-	return fmt.Sprintf("job/%d_%s.gif", num, sex)
 }
 
 // GetLegendInductees returns chronological inductees for a Hall of Fame category.

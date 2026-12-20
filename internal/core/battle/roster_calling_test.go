@@ -286,3 +286,26 @@ func TestDuplicateHelperCopiesSpeciesID(t *testing.T) {
 		t.Fatalf("duplicated helper: Icon=%q SpeciesID=%q, want mon/042.gif and monster-042", dup.Icon, dup.SpeciesID)
 	}
 }
+
+func TestCallingLookupAndArcherMatchCanonicalJobAppearance(t *testing.T) {
+	s, c := rosterFixture()
+	s.Actors = append(s.Actors,
+		LifetimeActor{Participant: Participant{ID: "ally-39", TeamID: "party", HP: 100, Icon: "job_39_f"}},
+		LifetimeActor{Participant: Participant{ID: "ally-55-m", TeamID: "party", HP: 100, Icon: "job_55_m"}},
+	)
+	c.PartyIDs = append(c.PartyIDs, "ally-39", "ally-55-m")
+
+	if got := s.FindCallingHelper(c.TargetContext, 59); got != "ally-39" {
+		t.Fatalf("FindCallingHelper(59) = %q, want ally-39", got)
+	}
+	if got := s.FindCallingHelper(c.TargetContext, 80); got != "ally-55-m" {
+		t.Fatalf("FindCallingHelper(80) = %q, want ally-55-m", got)
+	}
+	if s.CallingRandomReachable(c.TargetContext) {
+		t.Fatal("CallingRandomReachable must be false for job_55_m archer appearance")
+	}
+	s.actor("ally-55-m").Icon = "job_55_f"
+	if !s.CallingRandomReachable(c.TargetContext) {
+		t.Fatal("CallingRandomReachable must be true for job_55_f non-archer appearance")
+	}
+}

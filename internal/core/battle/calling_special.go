@@ -21,7 +21,7 @@ func callingArcher(h *LifetimeActor) bool {
 	if form == 0 || form == 2 {
 		return true
 	}
-	return strings.HasPrefix(h.Icon, nativeFormIcon("job-55", "m"))
+	return strings.HasPrefix(h.Icon, nativeFormIcon("job-55", "m")) || strings.HasPrefix(h.Icon, "job_55_m")
 }
 
 // CallingRandomReachable is the source's living-helper/appearance guard, before

@@ -86,6 +86,7 @@ type Service struct {
 	skillProvider      SkillProvider
 	customSkills       CustomSkillRepository
 	jobHistory         JobHistoryRepository
+	appearances        AppearanceProvider
 	txRunner           economy.TransactionRunner
 	txProvider         TransactionProvider
 	rng                corecharacter.RandomSource

@@ -2,6 +2,9 @@ package character
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
+	"strings"
 )
 
 const (
@@ -59,4 +62,24 @@ func (c *Character) ClearArmorCustomization() {
 		return
 	}
 	c.ArmorCustomName = ""
+}
+
+// JobAppearance derives the default job appearance asset ID ("job_<n>_<sex>")
+// from jobID and gender (docs/architecture/content-data.md).
+func JobAppearance(jobID string, gender Gender) string {
+	trimmedJob := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(jobID)), "job-")
+	num, err := strconv.Atoi(trimmedJob)
+	if err != nil || num <= 0 {
+		return ""
+	}
+	var sex string
+	switch strings.ToLower(strings.TrimSpace(string(gender))) {
+	case "m", "male":
+		sex = "m"
+	case "f", "female":
+		sex = "f"
+	default:
+		return ""
+	}
+	return fmt.Sprintf("job_%d_%s", num, sex)
 }

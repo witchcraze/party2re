@@ -172,7 +172,7 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE characters SET color = '#654321' WHERE id = ?`, charID); err != nil {
 		t.Fatal(err)
 	}
-	if e := weekly(); e.Score != 1 || e.GuildName != g.Name || e.Color != c.Color || e.Icon != "job/4_m.gif" || e.Message != "" {
+	if e := weekly(); e.Score != 1 || e.GuildName != g.Name || e.Color != c.Color || e.Icon != "job_4_m" || e.Message != "" {
 		t.Fatalf("second change = %+v, want count 1 with the values at that change", e)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE characters SET color = ? WHERE id = ?`, c.Color, charID); err != nil {
@@ -306,8 +306,8 @@ func TestRankingExtraRepository_Integration(t *testing.T) {
 	for _, ind := range monInductees {
 		if ind.CharacterID == charID {
 			foundMon = true
-			if ind.CharacterName != c.Name || ind.Color != c.Color || ind.Icon != "job/12_f.gif" || ind.Message != "Hello Hall!" {
-				t.Fatalf("expected auto-enriched name/color/icon/message %s/%s/job/12_f.gif/Hello Hall!, got %s/%s/%s/%s",
+			if ind.CharacterName != c.Name || ind.Color != c.Color || ind.Icon != "job_12_f" || ind.Message != "Hello Hall!" {
+				t.Fatalf("expected auto-enriched name/color/icon/message %s/%s/job_12_f/Hello Hall!, got %s/%s/%s/%s",
 					c.Name, c.Color, ind.CharacterName, ind.Color, ind.Icon, ind.Message)
 			}
 			break
