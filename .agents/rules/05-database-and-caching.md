@@ -30,7 +30,7 @@ Rationale and examples: [`cross-domain-primitives.md`](../../docs/architecture/c
 ## 2. Migrations
 Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to MariaDB:
 - MUST NOT use `-- +migrate Up/Down` annotations.
-- Each file MUST end with `INSERT IGNORE INTO schema_migrations (version) VALUES ('<file-name>');`.
+- Each file MUST end with `INSERT IGNORE INTO schema_migrations (version) VALUES ('<file-name>');` (`migration_lint_test.go`).
 
 ## 3. Storage authority
 - MariaDB is the sole authority for durable wealth, inventory, progression and audit records. Mutation frequency alone never justifies Valkey.

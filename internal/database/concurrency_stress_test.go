@@ -190,9 +190,6 @@ func TestConcurrencyStressShopStockDepletion(t *testing.T) {
 	suffix := id.New()[:8]
 	itemDefID := "stress_item_" + suffix
 	itemPrice := 100
-	if _, err := db.ExecContext(ctx, "INSERT INTO item_definitions (id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)", itemDefID, "Limited Edition Stress Relic"); err != nil {
-		t.Fatal(err)
-	}
 
 	initialStock := 5
 	var currentStock int64 = int64(initialStock)

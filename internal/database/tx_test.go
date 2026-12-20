@@ -58,11 +58,7 @@ func TestMultiModuleTransactionOrchestrationCommitAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Define item definition for test
 	itemDefID := "test_tx_item_" + id.New()
-	if _, err := db.ExecContext(ctx, "INSERT INTO item_definitions (id, name) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)", itemDefID, "Orchestration Test Item"); err != nil {
-		t.Fatal(err)
-	}
 
 	t.Run("MultiModuleAtomicCommit", func(t *testing.T) {
 		suffix := fmt.Sprintf("%d", time.Now().UnixNano())

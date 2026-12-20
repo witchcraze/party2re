@@ -23,3 +23,5 @@ CREATE TABLE IF NOT EXISTS blackmarket_market_state (
 INSERT INTO blackmarket_market_state (id, condition_name, price_multiplier, sell_multiplier, risk_level)
 VALUES (1, 'Quiet', 1.00, 1.00, 'Low')
 ON DUPLICATE KEY UPDATE id=id;
+
+INSERT IGNORE INTO schema_migrations (version) VALUES ('040_blackmarket');
