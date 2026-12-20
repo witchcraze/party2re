@@ -1,35 +1,25 @@
 # Cross-Domain Application Runtime Primitives
 
-## TransactionRunner
+Primitive selection between `economy.TransactionRunner` and `TransactionProvider`
+is owned by [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives).
+Feature services own prices and game rules; the
+[transaction runner](../../internal/economy/runner.go) applies costs, grants,
+and single-character wallet/inventory locking.
 
-Feature services own prices and other game rules. They pass nonnegative costs
-and grants to the [transaction runner](../../internal/economy/runner.go), which
-applies them to one character's wallet, medals, and inventory under lock. An
-exact balance covers a cost. Errors from the callback or required writes abort
-the operation.
+## Lock acquisition and ambient transactions
 
-## Transaction scopes
-
-| Scope | Boundary and responsibilities |
-|---|---|
-| One character's wallet, medals, or inventory | `TransactionRunner` owns the transaction boundary |
-| Multiple characters, shared rows, or other aggregates such as depot and gem box | The feature coordinates locks and writes through an injected `TransactionProvider` |
-
-### 4.3 Lock acquisition and ambient transactions
-
-Repositories obtain the executor from the context. `database.RunInTx` reuses
-an ambient transaction; nested calls are not independent commits or savepoints.
-External compensations register on the transaction context via
-[`economy.OnRollback`](../../internal/economy/runner.go) within a
-[`WithRollbackScope`](../../internal/economy/runner.go): succeeding nested
-scopes promote their hooks to the enclosing scope so pre-commit failures and
-pre-commit context cancellations run compensations in LIFO order while the root
-SQL transaction still holds its row locks, before SQL rollback releases them.
-Root commit errors propagate without compensation because the outcome may be
-indeterminate and the locks may already be released. The default
-`READ COMMITTED` isolation avoids secondary-index range gap locks and stale
-snapshots under MariaDB InnoDB. The [lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking)
-applies to acquisition. Writes can reuse locks already held.
+`database.RunInTx` reuses an ambient transaction; nested calls are not
+independent commits or savepoints. External compensations register on the
+transaction context via [`economy.OnRollback`](../../internal/economy/runner.go)
+within a [`WithRollbackScope`](../../internal/economy/runner.go): succeeding
+nested scopes promote their hooks to the enclosing scope so pre-commit failures
+and pre-commit context cancellations run compensations in LIFO order while the
+root SQL transaction still holds its row locks, before SQL rollback releases
+them. Root commit errors propagate without compensation because the outcome may
+be indeterminate and the locks may already be released. Default `READ COMMITTED`
+isolation avoids secondary-index range gap locks and stale snapshots under
+MariaDB InnoDB. The [lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking)
+applies to acquisition; writes can reuse locks already held.
 
 If character deletion's shared market rows change before seller locking,
 [`database.RunInTx`](../../internal/database/tx.go) can restart the root
