@@ -134,14 +134,21 @@ func TestCalculateTreasureCount_BlessingBonus(t *testing.T) {
 		t.Errorf("gotNotTriggered = %d, want 4", gotNotTriggered)
 	}
 
-	// HasTreasureBlessing = false: does not trigger even if rng returns 0
+	// HasTreasureBlessing = false: still consumes rng(5), does not trigger even if rng returns 0
+	var disabledCalls []int
 	gotDisabled := adventure.CalculateTreasureCount(adventure.TreasureCalculationInput{
 		AliveMembers: 4, TotalMembers: 4,
 		HasTreasureBlessing: false,
-		Rng:                 func(n int) int { return 0 },
+		Rng: func(n int) int {
+			disabledCalls = append(disabledCalls, n)
+			return 0
+		},
 	})
 	if gotDisabled != 4 {
 		t.Errorf("gotDisabled = %d, want 4", gotDisabled)
+	}
+	if !slices.Equal(disabledCalls, []int{5}) {
+		t.Errorf("disabledCalls = %v, want [5]", disabledCalls)
 	}
 }
 

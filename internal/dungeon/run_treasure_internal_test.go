@@ -105,15 +105,15 @@ func TestRunMap0TreasureCountWithJob78AndBlessing(t *testing.T) {
 func TestRunPlaceTreasurePicksStageAndKeepsEmptyEntries(t *testing.T) {
 	s, r := map0Treasure([2]int{100, 100})
 	src := *nativeMap0().Variants[0].events['C'].action.(treasureEvent).draw('C', &seqDraws{ints: []int{1}}) // stage 1
-	// name, Sunday orb, tool kind (v=4), the first tool entry.
-	s.cfg.RNG = &seqDraws{ints: []int{0, 0, 3, 0}}
+	// bonus roll (unblessed), name, Sunday orb, tool kind (v=4), the first tool entry.
+	s.cfg.RNG = &seqDraws{ints: []int{0, 0, 0, 3, 0}}
 	if err := s.placeTreasure(context.Background(), r, "a", src, 1); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.Boxes) != 1 || r.Boxes[0].ItemID != "" || r.Boxes[0].AllowanceKey != "2" {
 		t.Fatal(r.Boxes)
 	}
-	s.cfg.RNG = &seqDraws{ints: []int{0, 0, 3, 1}}
+	s.cfg.RNG = &seqDraws{ints: []int{0, 0, 0, 3, 1}}
 	if err := s.placeTreasure(context.Background(), r, "a", src, 1); err != nil || r.Boxes[0].ItemID != "item-001" {
 		t.Fatal(r.Boxes, err)
 	}
@@ -456,4 +456,76 @@ func TestNativeMap17SwitchTreasureDrawsOuterTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.checkPoolsOrOrb(t, nm17OuterTreasure.pools[0], r.Boxes[0].ItemID)
+}
+
+type errBlessing struct{ err error }
+
+func (b errBlessing) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.BlessingNone, b.err
+}
+
+type recordingDraws struct {
+	ints  []int
+	calls []int
+}
+
+func (d *recordingDraws) Intn(n int) int {
+	d.calls = append(d.calls, n)
+	if len(d.ints) == 0 {
+		return 0
+	}
+	v := d.ints[0]
+	d.ints = d.ints[1:]
+	return v % n
+}
+func (d *recordingDraws) IntN(n int) int   { return d.Intn(n) }
+func (d *recordingDraws) Float64() float64 { return 0 }
+
+func TestRunPlaceTreasureBonusDrawOrderAndExemptions(t *testing.T) {
+	t.Run("ordinary unblessed consumes bonus draw before box selection", func(t *testing.T) {
+		s, r := map0Treasure([2]int{100, 100})
+		pools := runhost.TreasurePools{Items: []string{"item-001"}}
+		draws := &recordingDraws{ints: []int{0, 1, 0, 2, 0}}
+		s.cfg.RNG = draws
+		if err := s.placeTreasure(context.Background(), r, "a", nativeTreasure{key: "2", pools: &pools}, 1); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Boxes) != 1 || r.Boxes[0].Name != "大きい宝箱A" || r.Boxes[0].ItemID != "item-001" {
+			t.Fatalf("boxes = %+v", r.Boxes)
+		}
+		if !slices.Equal(draws.calls, []int{5, 7, 6, 4, 2}) {
+			t.Fatalf("calls = %v, want [5 7 6 4 2]", draws.calls)
+		}
+	})
+
+	t.Run("fixed treasure skips bonus draw and blessing lookup", func(t *testing.T) {
+		s, r := map0Treasure([2]int{100, 100})
+		s.cfg.Blessings = errBlessing{err: errors.New("should not read blessing")}
+		draws := &recordingDraws{ints: []int{1}}
+		s.cfg.RNG = draws
+		if err := s.placeTreasure(context.Background(), r, "a", nativeTreasure{key: "z", fixed: true, item: "item-265"}, 1); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Boxes) != 1 || r.Boxes[0].Name != "金の宝箱A" || r.Boxes[0].ItemID != "item-265" || !r.Boxes[0].Fixed {
+			t.Fatalf("boxes = %+v", r.Boxes)
+		}
+		if !slices.Equal(draws.calls, []int{2}) {
+			t.Fatalf("calls = %v, want [2]", draws.calls)
+		}
+	})
+
+	t.Run("blessing lookup error aborts before drawing", func(t *testing.T) {
+		wantErr := errors.New("blessing read failure")
+		s, r := map0Treasure([2]int{100, 100})
+		s.cfg.Blessings = errBlessing{err: wantErr}
+		pools := runhost.TreasurePools{Items: []string{"item-001"}}
+		draws := &recordingDraws{}
+		s.cfg.RNG = draws
+		if err := s.placeTreasure(context.Background(), r, "a", nativeTreasure{key: "2", pools: &pools}, 1); !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+		if len(r.Boxes) != 0 || len(draws.calls) != 0 {
+			t.Fatalf("boxes = %+v, calls = %v", r.Boxes, draws.calls)
+		}
+	})
 }

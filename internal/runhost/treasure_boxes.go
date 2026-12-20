@@ -19,14 +19,15 @@ type TreasurePools struct {
 }
 
 // TreasureCount is add_treasure's chest count (_npc_action.cgi:499–505,519):
-// a zero room count falls back to $#partys (total−1), the treasure blessing
-// adds one on a 1/5 roll, each fallen member removes one, and the loop
-// 0..count is inclusive. total and fallen count @partys, fallen included.
+// a zero room count falls back to $#partys (total−1), a 1/5 roll runs for
+// every actor and adds one with the treasure blessing, each fallen member
+// removes one, and the loop 0..count is inclusive. total and fallen count
+// @partys, fallen included.
 func TreasureCount(count, total, fallen int, blessed bool, rng func(int) int) int {
 	if count == 0 {
 		count = total - 1
 	}
-	if blessed && rng(5) == 0 {
+	if rng(5) == 0 && blessed {
 		count++
 	}
 	return max(count-fallen+1, 0)

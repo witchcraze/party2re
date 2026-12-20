@@ -66,8 +66,8 @@ func TestNativeMap16TreasureSources(t *testing.T) {
 			cell := string(nativeMap16Floors[c.variant-1][c.y][c.x])
 			var got [3]string
 			for k, i := range []int{0, c.n - 1, c.n} {
-				// Past nothing and the monster, the site kept; Sunday: name, orb, tool kind, entry.
-				r := map16Dig(t, c.variant, c.x, c.y, c.site, &seqDraws{ints: []int{0, 0, 3, i}, floats: []float64{0.5, 0.5, 0.99}}, [2]int{100, 100})
+				// Past nothing and the monster, the site kept; bonus roll, then Sunday: name, orb, tool kind, entry.
+				r := map16Dig(t, c.variant, c.x, c.y, c.site, &seqDraws{ints: []int{0, 0, 0, 3, i}, floats: []float64{0.5, 0.5, 0.99}}, [2]int{100, 100})
 				if len(r.Boxes) != 1 || r.Boxes[0].AllowanceKey != cell {
 					t.Fatalf("chests keyed %s: %+v", cell, r.Boxes)
 				}
@@ -80,7 +80,7 @@ func TestNativeMap16TreasureSources(t *testing.T) {
 			last := len(c.retry.pools[0].Items) - 1
 			r := map16Dig(t, c.variant, c.x, c.y, c.site, &seqDraws{floats: []float64{0.5, 0.5, 0.99}}, [2]int{100, 100})
 			s := adapterService(nativeMap16())
-			s.cfg.RNG = &seqDraws{ints: []int{0, 0, 3, last}}
+			s.cfg.RNG = &seqDraws{ints: []int{0, 0, 0, 3, last}}
 			if err := s.treasureRetry(context.Background(), r, "a").Apply("job-78-entry-6"); err != nil {
 				t.Fatal(err)
 			}

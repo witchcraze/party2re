@@ -258,7 +258,7 @@ func TestEXTreasureCreationPoolsCountsAndAllowanceReset(t *testing.T) {
 			n := len(want.pool)
 			// Roster a (alive) and b (fallen) plus a living helper: $#partys=2, minus one fallen,
 			// so two EX chests; fixed chests count real members only, fallen included.
-			values, wantCalls := []int{3, n - 1, 0, 1}, []int{7, n, 7, n}
+			values, wantCalls := []int{0, 3, n - 1, 0, 1}, []int{5, 7, n, 7, n}
 			if want.fixed != "" {
 				values, wantCalls = append(values, 1, 0), append(wantCalls, 2, 2)
 			}
@@ -383,5 +383,26 @@ func TestStageTraitsPinLegacyStageSets(t *testing.T) {
 		if s := st.ForSeason(season); !slices.Equal(s.exTreasureItems(), s.TreasureItems) || s.EX.Marker != markerRoomCreation {
 			t.Errorf("%s EX pool %v", season, s.exTreasureItems())
 		}
+	}
+}
+
+func TestNormalTreasureConsumesUnblessedBonusDraw(t *testing.T) {
+	s, r, _ := exFixture(t, "stage-22")
+	r.Round = BossFloor
+	r.Actor("helper").HP = 0
+	r.PruneFallenNPCs("a")
+	s.cfg.Clock = &testClock{now: time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC)} // Monday
+	// Bonus draw 0 (unblessed, ignored), then chest name 1 (大きい宝箱A), tool category 2, item index 0.
+	d := &exDraws{values: []int{0, 1, 2, 0}}
+	s.cfg.RNG = d
+	if err := s.advance(context.Background(), r, "a"); err != nil {
+		t.Fatal(err)
+	}
+	wantCalls := []int{5, 7, 4, len(r.Stage.TreasureItems) + 1}
+	if len(r.Boxes) != 1 || r.Boxes[0].Name != "大きい宝箱A" || r.Boxes[0].ItemID != r.Stage.TreasureItems[0] {
+		t.Fatalf("boxes = %+v", r.Boxes)
+	}
+	if !slices.Equal(d.calls, wantCalls) {
+		t.Fatalf("draws = %v, want %v", d.calls, wantCalls)
 	}
 }

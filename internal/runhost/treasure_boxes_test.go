@@ -154,10 +154,10 @@ func TestGenerateTreasureBoxesPools_EmptyEntryStaysEmpty(t *testing.T) {
 	}
 }
 
-// add_treasure without a room count (Challenge): $#partys, the 1/5 blessing
-// roll, then one fewer per fallen member; the loop 0..count is inclusive.
+// add_treasure without a room count (Challenge): $#partys, the 1/5 bonus draw
+// (evaluated before checking the blessing), then one fewer per fallen member;
+// the loop 0..count is inclusive.
 func TestTreasureCountDefaultsToPartyMinusOne(t *testing.T) {
-	never := func(int) int { t.Fatal("unplanned draw"); return 0 }
 	for _, tc := range []struct {
 		name                 string
 		count, total, fallen int
@@ -167,22 +167,45 @@ func TestTreasureCountDefaultsToPartyMinusOne(t *testing.T) {
 		{name: "solo", total: 1, want: 1},
 		{name: "party of four", total: 4, want: 4},
 		{name: "fallen members remove boxes", total: 4, fallen: 2, want: 2},
+		{name: "unblessed hit still draws without bonus", total: 2, blessed: false, roll: 0, want: 2},
+		{name: "unblessed miss", total: 2, blessed: false, roll: 1, want: 2},
 		{name: "blessing hit", total: 2, blessed: true, roll: 0, want: 3},
 		{name: "blessing miss", total: 2, blessed: true, roll: 1, want: 2},
 		{name: "room count kept", count: 6, total: 2, want: 7},
 		{name: "never negative", total: 1, fallen: 3},
 	} {
-		rng := never
-		if tc.blessed {
-			rng = func(n int) int {
-				if n != 5 {
-					t.Fatalf("draw rand(%d), want rand(5)", n)
-				}
-				return tc.roll
-			}
+		var calls []int
+		rng := func(n int) int {
+			calls = append(calls, n)
+			return tc.roll
 		}
 		if got := TreasureCount(tc.count, tc.total, tc.fallen, tc.blessed, rng); got != tc.want {
 			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
 		}
+		if !slices.Equal(calls, []int{5}) {
+			t.Errorf("%s: draws = %v, want [5]", tc.name, calls)
+		}
+	}
+}
+
+func TestTreasureCountConsumesBonusDrawBeforeBoxSelection(t *testing.T) {
+	stream := []int{0, 1, 2, 0}
+	var calls []int
+	rng := func(n int) int {
+		calls = append(calls, n)
+		v := stream[0]
+		stream = stream[1:]
+		return v
+	}
+	count := TreasureCount(0, 1, 0, false, rng)
+	if count != 1 {
+		t.Fatalf("count = %d, want 1", count)
+	}
+	boxes := GenerateTreasureBoxes(count, TreasurePools{Items: []string{"item-001"}}, time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC), rng)
+	if len(boxes) != 1 || boxes[0].Name != "大きい宝箱A" || boxes[0].ItemID != "item-001" {
+		t.Fatalf("boxes = %+v", boxes)
+	}
+	if !slices.Equal(calls, []int{5, 7, 4, 2}) || len(stream) != 0 {
+		t.Fatalf("calls = %v, leftover = %v", calls, stream)
 	}
 }
