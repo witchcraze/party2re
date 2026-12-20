@@ -9,7 +9,6 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -81,11 +80,7 @@ type HelperProvider interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
-}
-
-type ItemDefinitionProvider interface {
-	FindByID(id string) (coreitem.Definition, error)
+	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
 }
 
 type TransactionProvider interface {
@@ -108,7 +103,6 @@ type Service struct {
 	depotRepo       DepotRepository
 	helper          HelperProvider
 	recorder        CollectionRecorder
-	itemDefProvider ItemDefinitionProvider
 	txProvider      TransactionProvider
 	clock           Clock
 	bazaarCatalog   []BazaarItem
@@ -127,12 +121,6 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 func WithDepotRepository(depotRepo DepotRepository) Option {
 	return func(s *Service) {
 		s.depotRepo = depotRepo
-	}
-}
-
-func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
-	return func(s *Service) {
-		s.itemDefProvider = provider
 	}
 }
 

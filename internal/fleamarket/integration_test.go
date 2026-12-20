@@ -36,7 +36,7 @@ func (r *testFleaCollectionRecorder) RecordHeldItems(ctx context.Context, charID
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName, category string) error {
+func (r *testFleaCollectionRecorder) RecordItemDiscovered(_ context.Context, characterID, itemID, itemName string, category item.CollectionCategory) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.err != nil {

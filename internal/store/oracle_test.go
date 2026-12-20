@@ -75,11 +75,11 @@ func (m *mockCollectionRecorder) GetItemCollection(context.Context, string, stri
 	return nil, nil
 }
 
-func (m *mockCollectionRecorder) MarkCompleted(context.Context, string, string) (bool, error) {
+func (m *mockCollectionRecorder) MarkCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
-func (m *mockCollectionRecorder) IsCompleted(context.Context, string, string) (bool, error) {
+func (m *mockCollectionRecorder) IsCompleted(context.Context, string, collection.CompletionKind) (bool, error) {
 	return false, nil
 }
 
@@ -95,13 +95,13 @@ func (m *mockCollectionRecorder) RecordHeldItems(ctx context.Context, charID str
 	return svc.RecordHeldItems(ctx, charID, inv, fallbackNames...)
 }
 
-func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName, category string) error {
+func (m *mockCollectionRecorder) RecordItemDiscovered(_ context.Context, charID, itemID, itemName string, category coreitem.CollectionCategory) error {
 	m.records = append(m.records, fmt.Sprintf("%s:%s:%s", charID, itemID, category))
 	m.calls = append(m.calls, collectionRecordCall{
 		CharacterID: charID,
 		ItemID:      itemID,
 		ItemName:    itemName,
-		Category:    category,
+		Category:    string(category),
 	})
 	return m.err
 }

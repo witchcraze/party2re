@@ -20,15 +20,14 @@ func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv c
 	if len(inv.Items) == 0 {
 		return nil
 	}
-	catalog := s.itemDefs
-	if catalog == nil {
-		var err error
-		catalog, err = item.DefaultCatalog()
-		if err != nil {
-			return err
-		}
+	catalog, err := s.itemCatalog()
+	if err != nil {
+		return err
 	}
 	for _, held := range inv.Items {
+		if held.DefinitionID == "" {
+			return ErrInvalidItemID
+		}
 		itemName := held.DefinitionID
 		handKind := item.LegacyHandKindByID(held.DefinitionID)
 		if def, err := catalog.FindByID(held.DefinitionID); err == nil {
@@ -42,7 +41,7 @@ func (s *Service) RecordHeldItems(ctx context.Context, characterID string, inv c
 				}
 			}
 		}
-		if err := s.RecordItemDiscovered(ctx, characterID, held.DefinitionID, itemName, item.LegacyCollectionCategory(handKind)); err != nil {
+		if err := s.recordItem(ctx, characterID, held.DefinitionID, itemName, handKind); err != nil {
 			return err
 		}
 	}

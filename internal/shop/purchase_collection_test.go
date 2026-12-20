@@ -14,23 +14,8 @@ type errCollectionRecorder struct {
 	err error
 }
 
-func (m *errCollectionRecorder) RecordItemDiscovered(_ context.Context, _, _, _, _ string) error {
+func (m *errCollectionRecorder) RecordItemDiscovered(_ context.Context, _, _ string) error {
 	return m.err
-}
-
-type categoryCollectionRecorder struct {
-	calls []struct {
-		itemID   string
-		category string
-	}
-}
-
-func (m *categoryCollectionRecorder) RecordItemDiscovered(_ context.Context, _, itemID, _, category string) error {
-	m.calls = append(m.calls, struct {
-		itemID   string
-		category string
-	}{itemID: itemID, category: category})
-	return nil
 }
 
 func TestPurchase_PropagatesCollectionError(t *testing.T) {
@@ -56,7 +41,7 @@ func TestPurchase_PropagatesCollectionError(t *testing.T) {
 	}
 }
 
-func TestPurchase_RecordsLegacyCollectionCategory(t *testing.T) {
+func TestPurchase_RecordsItemID(t *testing.T) {
 	ctx := context.Background()
 	catalog, err := item.DefaultCatalog()
 	if err != nil {
@@ -65,7 +50,7 @@ func TestPurchase_RecordsLegacyCollectionCategory(t *testing.T) {
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
-	recorder := &categoryCollectionRecorder{}
+	recorder := &mockCollectionRecorder{}
 
 	svc, err := shop.NewService(
 		charRepo,
@@ -89,35 +74,25 @@ func TestPurchase_RecordsLegacyCollectionCategory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Weapon -> "weapon", Armor -> "armor", Accessory (SlotAccessory) -> "item"
 	for _, tc := range []struct {
 		shopType shop.ShopType
 		itemID   string
-		wantCat  string
 	}{
-		{shop.ShopTypeWeapon, "weapon-01", "weapon"},
-		{shop.ShopTypeArmor, "armor-01", "armor"},
-		{shop.ShopTypeAccessory, "item-145", "item"},
+		{shop.ShopTypeWeapon, "weapon-01"},
+		{shop.ShopTypeArmor, "armor-01"},
+		{shop.ShopTypeAccessory, "item-145"},
 	} {
 		if _, err := svc.PurchaseInShop(ctx, char.ID, tc.shopType, tc.itemID); err != nil {
 			t.Fatalf("PurchaseInShop(%s, %s) failed: %v", tc.shopType, tc.itemID, err)
 		}
 	}
 
-	if len(recorder.calls) != 3 {
-		t.Fatalf("expected 3 collection calls, got %+v", recorder.calls)
+	if len(recorder.recorded) != 3 {
+		t.Fatalf("expected 3 collection calls, got %+v", recorder.recorded)
 	}
-	want := []struct {
-		itemID   string
-		category string
-	}{
-		{"weapon-01", "weapon"},
-		{"armor-01", "armor"},
-		{"item-145", "item"},
-	}
-	for i, w := range want {
-		if recorder.calls[i] != w {
-			t.Errorf("call[%d] = %+v, want %+v", i, recorder.calls[i], w)
+	for i, want := range []string{"weapon-01", "armor-01", "item-145"} {
+		if recorder.recorded[i] != want {
+			t.Errorf("call[%d] = %s, want %s", i, recorder.recorded[i], want)
 		}
 	}
 }

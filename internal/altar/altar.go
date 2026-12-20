@@ -128,7 +128,7 @@ type ItemDefinitionProvider interface {
 }
 
 type CollectionRecorder interface {
-	RecordItemDiscovered(ctx context.Context, characterID, itemID, itemName, category string) error
+	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
 }
 
 type Option func(*Service)

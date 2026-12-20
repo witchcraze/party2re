@@ -7,12 +7,21 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
+type CompletionKind string
+
+const (
+	CompletionMonsterBook CompletionKind = "monster_book"
+	CompletionWeapon      CompletionKind = "weapon"
+	CompletionArmor       CompletionKind = "armor"
+	CompletionItem        CompletionKind = "item"
+)
+
 // completeMilestone executes the atomic completion induction boundary for a collection category.
 // The Hall of Fame induction (LegendInductor) is a mandatory persistent milestone and must succeed
 // before marking completion. If legend induction fails, completion is not finalized and the error
 // is returned to the caller so the failure is never masked as success.
 // The trajectory entry and news are written only when newly completed.
-func (s *Service) completeMilestone(ctx context.Context, characterID, kind, legendCategory, formatMsg string) error {
+func (s *Service) completeMilestone(ctx context.Context, characterID string, kind CompletionKind, legendCategory, formatMsg string) error {
 	s.milestoneMu.Lock()
 	defer s.milestoneMu.Unlock()
 
@@ -50,11 +59,11 @@ func (s *Service) completeMilestone(ctx context.Context, characterID, kind, lege
 }
 
 // completionMemories are the legacy trajectory lines per completion kind.
-var completionMemories = map[string]string{
-	"monster_book": "MonsterBook Complete!!",
-	"weapon":       "Weapon Complete!!",
-	"armor":        "Armor Complete!!",
-	"item":         "Item Complete!!",
+var completionMemories = map[CompletionKind]string{
+	CompletionMonsterBook: "MonsterBook Complete!!",
+	CompletionWeapon:      "Weapon Complete!!",
+	CompletionArmor:       "Armor Complete!!",
+	CompletionItem:        "Item Complete!!",
 }
 
 func (s *Service) checkMonsterBookCompletion(ctx context.Context, characterID string) error {
@@ -68,7 +77,7 @@ func (s *Service) checkMonsterBookCompletion(ctx context.Context, characterID st
 	if count < s.totalMonsters {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, "monster_book", "comp_mon", "%sがモンスターブックをコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionMonsterBook, "comp_mon", "%sがモンスターブックをコンプリートしました！")
 }
 
 func (s *Service) checkWeaponCollectionCompletion(ctx context.Context, characterID string) error {
@@ -82,7 +91,7 @@ func (s *Service) checkWeaponCollectionCompletion(ctx context.Context, character
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, "weapon", "comp_wea", "%sが武器図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionWeapon, "comp_wea", "%sが武器図鑑をコンプリートしました！")
 }
 
 func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterID string) error {
@@ -96,7 +105,7 @@ func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterI
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, "armor", "comp_arm", "%sが防具図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionArmor, "comp_arm", "%sが防具図鑑をコンプリートしました！")
 }
 
 func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID string) error {
@@ -110,7 +119,7 @@ func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, "item", "comp_ite", "%sがアイテム図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sがアイテム図鑑をコンプリートしました！")
 }
 
 // RecoverMissingLegends inspects all 4 collection milestone completions for a character and re-inducts
@@ -124,13 +133,13 @@ func (s *Service) RecoverMissingLegends(ctx context.Context, characterID string)
 		return nil
 	}
 	milestones := []struct {
-		kind     string
+		kind     CompletionKind
 		category string
 	}{
-		{"monster_book", "comp_mon"},
-		{"weapon", "comp_wea"},
-		{"armor", "comp_arm"},
-		{"item", "comp_ite"},
+		{CompletionMonsterBook, "comp_mon"},
+		{CompletionWeapon, "comp_wea"},
+		{CompletionArmor, "comp_arm"},
+		{CompletionItem, "comp_ite"},
 	}
 	for _, m := range milestones {
 		completed, err := s.repo.IsCompleted(ctx, characterID, m.kind)

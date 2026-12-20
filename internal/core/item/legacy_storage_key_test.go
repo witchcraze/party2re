@@ -116,7 +116,7 @@ func TestLegacyHandKind(t *testing.T) {
 func TestLegacyCollectionCategory(t *testing.T) {
 	tests := []struct {
 		kind int
-		want string
+		want CollectionCategory
 	}{
 		{1, "weapon"},
 		{2, "armor"},

@@ -301,7 +301,7 @@ func (s *Service) WithdrawItem(ctx context.Context, characterID string, itemInst
 			return err
 		}
 		if s.collector != nil {
-			if err := s.collector.RecordItemDiscovered(tc.Context, characterID, def.ID, def.Name, item.LegacyCollectionCategory(kind)); err != nil {
+			if err := s.collector.RecordItemDiscovered(tc.Context, characterID, def.ID); err != nil {
 				return err
 			}
 		}
