@@ -20,6 +20,7 @@ Core holds only shared concepts (Player, Character, Stats, Progression, Items, T
 Features own their rules and state and MAY use public contracts of core and domain components (e.g. Battle). Feature packages MUST NOT import peer features or `internal/database`; communicate through public contracts, `core/event.Dispatcher` or the composition root (`cmd/party2/`), and persist through repository interfaces. Enforced by `package_boundary_lint_test.go`.
 
 ## 5. UI and API Layer Boundary
+- Scenes MUST take game choices from the domain that validates them. HTTP may label and order them. Keep intentional differences between offered and accepted values explicit in the domain and test both boundaries.
 - Handlers and UI MUST NOT contain game logic, math or complex validation; operations go through the UI-independent service layer. Authorization is also enforced at the service boundary (`06-security.md` §2).
 - Handlers and middleware MUST propagate `r.Context()`/`ctx`, never `context.Background()`/`TODO()` (`context_lint_test.go`).
 - Domain services (`internal/*` except `internal/api/http`) MUST return structured data—never HTML, NPC dialogue, display formatting, or Japanese literals in errors, comparisons, `switch` cases, or map keys; `cmd/party2` MUST NOT embed Japanese literals (`presentation_lint_test.go`; `//lint:ignore presentation <reason>` for persisted text). HTTP MUST format responses and map client messages without forwarding error text ([lint](../../internal/architecture/http_error_lint_test.go)).
