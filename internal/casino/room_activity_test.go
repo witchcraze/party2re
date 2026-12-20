@@ -2,10 +2,12 @@ package casino_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -368,6 +370,17 @@ func TestRoomActivityAndServicePorts(t *testing.T) {
 	act, err := svc.ReadActivity(ctx, "owner", "hero")
 	if err != nil || act == nil || act.ID != "c1" || act.Role != playercontext.RoleLeader || !slices.Contains(act.Actions, "casino_room_start") {
 		t.Fatalf("admitted ReadActivity = %+v %v", act, err)
+	}
+	snap, ok := act.Detail.(*casino.RoomActivitySnapshot)
+	if !ok || snap == nil || snap.View.Room.ID != "c1" || snap.Controls.Role != playercontext.RoleLeader || !snap.Controls.CanStart {
+		t.Fatalf("missing shared RoomActivitySnapshot: %#v", act.Detail)
+	}
+	raw, err := json.Marshal(act)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "Detail") || strings.Contains(string(raw), "coins") || strings.Contains(string(raw), "members") {
+		t.Fatalf("Detail leaked into Activity JSON: %s", raw)
 	}
 	if active, err := svc.HasPublicActivity(ctx, "hero"); err != nil || !active {
 		t.Fatalf("admitted HasPublicActivity = %v %v", active, err)

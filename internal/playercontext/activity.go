@@ -48,6 +48,9 @@ type Activity struct {
 	Pace time.Duration `json:"-"`
 	// MatchRoom is the waiting Party, PvP or GvG room the fact was read from.
 	MatchRoom *MatchRoom `json:"-"`
+	// Detail carries an optional, already-authorized presentation snapshot
+	// read by the owning feature alongside this fact, never serialized directly.
+	Detail any `json:"-"`
 }
 
 // MatchRoom is what every member of a waiting Party, PvP or GvG room sees. An

@@ -115,6 +115,8 @@ func TestCasinoDetailFailuresAndChangingPhase(t *testing.T) {
 	f := newCasinoSceneFixture(t)
 	f.room("room", casino.GameTypeIndian, true)
 	router := f.router()
+	// Synthetic Activity without Detail exercises the HTTP fallback GetRoomView error boundary.
+	f.facts = []playercontext.Activity{{Kind: "casino", ID: "room", Role: playercontext.RoleLeader, Phase: string(casino.RoomStatusWaiting), Round: 0, Actions: []string{"casino_room_leave", "casino_room_start", "casino_room_kick", "casino_room_invite"}}}
 	for _, failure := range []error{errors.New("storage/enrichment failed"), casino.ErrRoomNotFound, casino.ErrRoomViewForbidden} {
 		f.reads.viewErr = failure
 		if status, _ := navigationGET(t, router); status != 500 {
@@ -122,7 +124,7 @@ func TestCasinoDetailFailuresAndChangingPhase(t *testing.T) {
 		}
 	}
 	f.reads.viewErr = nil
-	f.facts = []playercontext.Activity{{Kind: "casino", ID: "room", Role: "leader", Phase: "in_progress", Round: 1, Actions: []string{"casino_room_leave", "casino_room_action"}}}
+	f.facts = []playercontext.Activity{{Kind: "casino", ID: "room", Role: playercontext.RoleLeader, Phase: "in_progress", Round: 1, Actions: []string{"casino_room_leave", "casino_room_action"}}}
 	if status, _ := navigationGET(t, router); status != 500 {
 		t.Fatal("mixed phase observation")
 	}

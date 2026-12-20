@@ -104,23 +104,33 @@ func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.R
 	if h.casino == nil {
 		return nil, errSceneNotConfigured
 	}
-	actor := result.Snapshot.Character
-	account, err := h.casino.GetAccount(ctx, actor.ID)
-	if err != nil {
-		return nil, err
-	}
-	view, err := h.casino.GetRoomView(ctx, fact.ID, actor.PlayerID, actor.ID)
-	if err != nil {
-		return nil, err
-	}
-	controls, err := view.Controls(actor.ID, account.Coins)
-	if err != nil {
-		return nil, err
-	}
-	// Membership/phase can change between the activity query and detail read.
-	// Fail the observation instead of combining stale eligibility with new facts.
-	if view.Room.ID != fact.ID || string(view.Room.Status) != fact.Phase || view.Room.Round != fact.Round || controls.Role != fact.Role || controls.CanStart != slices.Contains(fact.Actions, "casino_room_start") || (len(controls.Actions) > 0) != slices.Contains(fact.Actions, "casino_room_action") {
-		return nil, errors.New("casino activity changed during observation")
+	var coins int64
+	var view casino.RoomView
+	var controls casino.RoomControls
+	if obs, ok := fact.Detail.(*casino.RoomActivitySnapshot); ok && obs != nil {
+		coins, view, controls = obs.Coins, obs.View, obs.Controls
+		controls.Actions = append([]string{}, controls.Actions...)
+		controls.KickTargets = append([]casino.KickTarget{}, controls.KickTargets...)
+	} else {
+		actor := result.Snapshot.Character
+		account, err := h.casino.GetAccount(ctx, actor.ID)
+		if err != nil {
+			return nil, err
+		}
+		v, err := h.casino.GetRoomView(ctx, fact.ID, actor.PlayerID, actor.ID)
+		if err != nil {
+			return nil, err
+		}
+		c, err := v.Controls(actor.ID, account.Coins)
+		if err != nil {
+			return nil, err
+		}
+		// Membership/phase can change between the activity query and detail read.
+		// Fail the observation instead of combining stale eligibility with new facts.
+		if v.Room.ID != fact.ID || string(v.Room.Status) != fact.Phase || v.Room.Round != fact.Round || c.Role != fact.Role || c.CanStart != slices.Contains(fact.Actions, "casino_room_start") || (len(c.Actions) > 0) != slices.Contains(fact.Actions, "casino_room_action") {
+			return nil, errors.New("casino activity changed during observation")
+		}
+		coins, view, controls = account.Coins, *v, c
 	}
 	if !slices.Contains(result.AvailableActions, "casino_room_start") {
 		controls.CanStart = false
@@ -129,7 +139,7 @@ func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.R
 	if !slices.Contains(result.AvailableActions, "casino_room_action") {
 		controls.Actions = []string{}
 	}
-	return &CasinoRoomSceneData{Coins: account.Coins, View: *view, Controls: controls}, nil
+	return &CasinoRoomSceneData{Coins: coins, View: view, Controls: controls}, nil
 }
 
 var casinoFacility = facility{
