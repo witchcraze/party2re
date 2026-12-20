@@ -224,7 +224,8 @@ func (s *LifetimeState) FindCallingHelper(c TargetContext, job int) string {
 		if a == nil || id == c.ActorID || strings.Contains(a.Icon, "mix") {
 			continue
 		}
-		if strings.HasPrefix(a.Icon, strings.TrimSuffix(nativeFormIcon("job-"+strconv.Itoa(prefix), ""), "-")) {
+		if strings.HasPrefix(a.Icon, strings.TrimSuffix(nativeFormIcon("job-"+strconv.Itoa(prefix), ""), "-")) ||
+			strings.HasPrefix(a.Icon, "job_"+strconv.Itoa(prefix)) {
 			return id
 		}
 	}
