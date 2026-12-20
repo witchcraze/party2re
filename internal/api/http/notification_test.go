@@ -11,21 +11,15 @@ import (
 	"time"
 
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type mockNotificationService struct {
-	publishNewsFn            func(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error)
-	getNewsFn                func(ctx context.Context, id string) (notification.NewsArticle, error)
-	listNewsFn               func(ctx context.Context, limit, offset int) (notification.NewsListResult, error)
-	getPlayerNotificationsFn func(ctx context.Context, playerID string, unreadOnly bool, limit, offset int) (notification.NotificationListResult, error)
-	getUnreadCountFn         func(ctx context.Context, playerID string) (int, error)
-	markAsReadFn             func(ctx context.Context, id, playerID string) error
-	markAllAsReadFn          func(ctx context.Context, playerID string) error
-	deleteNotificationFn     func(ctx context.Context, id, playerID string) error
+	publishNewsFn func(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error)
+	getNewsFn     func(ctx context.Context, id string) (notification.NewsArticle, error)
+	listNewsFn    func(ctx context.Context, limit, offset int) (notification.NewsListResult, error)
 }
 
 func (m *mockNotificationService) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) (notification.NewsArticle, error) {
@@ -78,74 +72,8 @@ func (m *mockNotificationService) ListNews(ctx context.Context, limit, offset in
 	}, 1, limit, offset), nil
 }
 
-func (m *mockNotificationService) GetPlayerNotifications(ctx context.Context, playerID string, unreadOnly bool, limit, offset int) (notification.NotificationListResult, error) {
-	if m.getPlayerNotificationsFn != nil {
-		return m.getPlayerNotificationsFn(ctx, playerID, unreadOnly, limit, offset)
-	}
-	return pagination.NewPage([]notification.PlayerNotification{
-		{
-			ID:        "notif-1",
-			PlayerID:  playerID,
-			Category:  "system",
-			Title:     "Reward",
-			Body:      "You received 100 gold",
-			IsRead:    false,
-			CreatedAt: time.Now().UTC(),
-		},
-	}, 1, limit, offset), nil
-}
-
-func (m *mockNotificationService) GetUnreadCount(ctx context.Context, playerID string) (int, error) {
-	if m.getUnreadCountFn != nil {
-		return m.getUnreadCountFn(ctx, playerID)
-	}
-	return 1, nil
-}
-
-func (m *mockNotificationService) MarkAsRead(ctx context.Context, id, playerID string) error {
-	if m.markAsReadFn != nil {
-		return m.markAsReadFn(ctx, id, playerID)
-	}
-	if id == "notif-not-found" {
-		return notification.ErrNotificationNotFound
-	}
-	if id == "notif-other" {
-		return notification.ErrForbidden
-	}
-	return nil
-}
-
-func (m *mockNotificationService) MarkAllAsRead(ctx context.Context, playerID string) error {
-	if m.markAllAsReadFn != nil {
-		return m.markAllAsReadFn(ctx, playerID)
-	}
-	return nil
-}
-
-func (m *mockNotificationService) DeleteNotification(ctx context.Context, id, playerID string) error {
-	if m.deleteNotificationFn != nil {
-		return m.deleteNotificationFn(ctx, id, playerID)
-	}
-	if id == "notif-not-found" {
-		return notification.ErrNotificationNotFound
-	}
-	if id == "notif-other" {
-		return notification.ErrForbidden
-	}
-	return nil
-}
-
 func TestNotificationEndpoints(t *testing.T) {
-	player := coreplayer.Player{ID: "player-1", Username: "user1"}
-
-	players := &stubPlayerService{
-		authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
-			if sessionID == "valid-session" {
-				return player, nil
-			}
-			return coreplayer.Player{}, coreplayer.ErrAuthentication
-		},
-	}
+	players := &stubPlayerService{}
 	chars := &stubCharacterService{}
 	advs := &stubAdventureService{}
 	shops := &stubShopService{}
@@ -309,100 +237,6 @@ func TestNotificationEndpoints(t *testing.T) {
 					t.Fatalf("expected 422 Unprocessable Entity for %s, got %d: %s", tc.name, rec.Code, rec.Body.String())
 				}
 			})
-		}
-	})
-
-	t.Run("GET /notifications - unauthorized", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/notifications", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusUnauthorized {
-			t.Fatalf("expected 401 Unauthorized, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("GET /notifications - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/notifications?unread_only=true", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-		var res notification.NotificationListResult
-		if err := json.NewDecoder(rec.Body).Decode(&res); err != nil {
-			t.Fatalf("failed to decode response: %v", err)
-		}
-		if res.Total != 1 || len(res.Items) != 1 {
-			t.Errorf("unexpected notification list result: %+v", res)
-		}
-	})
-
-	t.Run("GET /notifications/unread-count - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/notifications/unread-count", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /notifications/{id}/read - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/notifications/notif-1/read", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("expected 204 No Content, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /notifications/{id}/read - forbidden", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/notifications/notif-other/read", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("POST /notifications/read-all - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/notifications/read-all", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("expected 204 No Content, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("DELETE /notifications/{id} - success", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/notifications/notif-1", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNoContent {
-			t.Fatalf("expected 204 No Content, got %d: %s", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("DELETE /notifications/{id} - forbidden", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodDelete, "/notifications/notif-other", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("expected 403 Forbidden, got %d: %s", rec.Code, rec.Body.String())
 		}
 	})
 }

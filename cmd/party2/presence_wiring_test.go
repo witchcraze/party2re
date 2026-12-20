@@ -73,7 +73,7 @@ func TestPublicPresenceProductionWiring(t *testing.T) {
 	}
 	// Reads, refused requests and invalid messages publish nothing.
 	a.context(token, hero)
-	a.call(token, http.MethodGet, "/notifications", "", http.StatusOK, nil)
+	a.call(token, http.MethodGet, "/player/tokens", "", http.StatusOK, nil)
 	enter("invalid", `{}`, http.StatusUnauthorized)
 	enter(peerToken, `{"login_message":"hijack"}`, http.StatusForbidden)
 	enter(token, `{"login_message":"a\nb"}`, http.StatusBadRequest)

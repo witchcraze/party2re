@@ -2,7 +2,6 @@ package database_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -25,7 +24,6 @@ func TestNotificationRepository_Database(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Test News Articles
 	t.Run("news articles CRUD", func(t *testing.T) {
 		articleID := fmt.Sprintf("news_%d", time.Now().UnixNano())
 		if len(articleID) > 32 {
@@ -72,128 +70,6 @@ func TestNotificationRepository_Database(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("created article not found in list")
-		}
-	})
-
-	// 2. Test Player Notifications
-	t.Run("player notifications lifecycle", func(t *testing.T) {
-		player1, err := database.CreateTestPlayer(ctx, db)
-		if err != nil {
-			t.Fatal(err)
-		}
-		player2, err := database.CreateTestPlayer(ctx, db)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		now := time.Now().UTC().Truncate(time.Microsecond)
-		notif1ID := fmt.Sprintf("notif1_%d", time.Now().UnixNano())
-		if len(notif1ID) > 32 {
-			notif1ID = notif1ID[:32]
-		}
-		notif2ID := fmt.Sprintf("notif2_%d", time.Now().UnixNano())
-		if len(notif2ID) > 32 {
-			notif2ID = notif2ID[:32]
-		}
-
-		n1 := notification.PlayerNotification{
-			ID:        notif1ID,
-			PlayerID:  player1.ID,
-			Category:  notification.NotificationCategorySystem,
-			Title:     "Welcome Player 1",
-			Body:      "Enjoy the game!",
-			Link:      "/welcome",
-			IsRead:    false,
-			CreatedAt: now,
-		}
-		n2 := notification.PlayerNotification{
-			ID:        notif2ID,
-			PlayerID:  player1.ID,
-			Category:  notification.NotificationCategoryGuild,
-			Title:     "Guild Joined",
-			Body:      "You joined a guild.",
-			Link:      "/guilds",
-			IsRead:    false,
-			CreatedAt: now,
-		}
-
-		// Batch create
-		err = repo.CreateBatchNotifications(ctx, []notification.PlayerNotification{n1, n2})
-		if err != nil {
-			t.Fatalf("CreateBatchNotifications failed: %v", err)
-		}
-
-		// Get unread count
-		count, err := repo.GetUnreadCount(ctx, player1.ID)
-		if err != nil {
-			t.Fatalf("GetUnreadCount failed: %v", err)
-		}
-		if count != 2 {
-			t.Errorf("expected unread count 2, got %d", count)
-		}
-
-		// List notifications
-		list, total, err := repo.ListNotificationsByPlayer(ctx, player1.ID, false, 10, 0)
-		if err != nil {
-			t.Fatalf("ListNotificationsByPlayer failed: %v", err)
-		}
-		if total != 2 || len(list) != 2 {
-			t.Errorf("expected 2 notifications, got total=%d len=%d", total, len(list))
-		}
-
-		// Get single notification
-		fetched, err := repo.GetNotificationByID(ctx, n1.ID)
-		if err != nil {
-			t.Fatalf("GetNotificationByID failed: %v", err)
-		}
-		if fetched.Title != n1.Title {
-			t.Errorf("expected title %s, got %s", n1.Title, fetched.Title)
-		}
-
-		// Mark n1 as read by player2 -> should fail with ErrForbidden
-		err = repo.MarkAsRead(ctx, n1.ID, player2.ID, now)
-		if !errors.Is(err, notification.ErrForbidden) {
-			t.Errorf("expected ErrForbidden when player2 marks player1's notif, got %v", err)
-		}
-
-		// Mark n1 as read by player1
-		err = repo.MarkAsRead(ctx, n1.ID, player1.ID, now)
-		if err != nil {
-			t.Fatalf("MarkAsRead failed: %v", err)
-		}
-
-		count, _ = repo.GetUnreadCount(ctx, player1.ID)
-		if count != 1 {
-			t.Errorf("expected unread count 1, got %d", count)
-		}
-
-		// Mark all as read
-		err = repo.MarkAllAsRead(ctx, player1.ID, now)
-		if err != nil {
-			t.Fatalf("MarkAllAsRead failed: %v", err)
-		}
-
-		count, _ = repo.GetUnreadCount(ctx, player1.ID)
-		if count != 0 {
-			t.Errorf("expected unread count 0, got %d", count)
-		}
-
-		// Delete notification with wrong player
-		err = repo.DeleteNotification(ctx, n1.ID, player2.ID)
-		if !errors.Is(err, notification.ErrForbidden) {
-			t.Errorf("expected ErrForbidden when deleting other player's notif, got %v", err)
-		}
-
-		// Delete notification with owner
-		err = repo.DeleteNotification(ctx, n1.ID, player1.ID)
-		if err != nil {
-			t.Fatalf("DeleteNotification failed: %v", err)
-		}
-
-		// Verify deleted
-		_, err = repo.GetNotificationByID(ctx, n1.ID)
-		if !errors.Is(err, notification.ErrNotificationNotFound) {
-			t.Errorf("expected ErrNotificationNotFound, got %v", err)
 		}
 	})
 }

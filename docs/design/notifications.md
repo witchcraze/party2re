@@ -1,6 +1,6 @@
-# News & Player Notifications Design
+# News Design
 
-`internal/notification` provides global server news broadcasts (`party2/news.cgi`) and account-scoped player notification inboxes. Validation limits, categories, pagination, persistence schema, and transport shapes are owned by `internal/notification/`, [migrations](../../migrations/), and [OpenAPI](../api/openapi.json).
+`internal/notification` provides global server news broadcasts (`party2/news.cgi`). Validation limits, categories, pagination, persistence schema, and transport shapes are owned by `internal/notification/`, [migrations](../../migrations/), and [OpenAPI](../api/openapi.json).
 
 ## Character joining news
 

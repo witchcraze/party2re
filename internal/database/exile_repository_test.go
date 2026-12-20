@@ -197,7 +197,7 @@ func TestExileSelfPetitionAfterApplicantRename_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newsService, err := notification.NewService(newsRepo, newsRepo)
+	newsService, err := notification.NewService(newsRepo)
 	if err != nil {
 		t.Fatal(err)
 	}

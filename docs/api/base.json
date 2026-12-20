@@ -33,10 +33,6 @@
       "name": "News"
     },
     {
-      "description": "Player notification inbox and unread tracking",
-      "name": "Notifications"
-    },
-    {
       "description": "Private home customizations, companion interactions, and delivery notices",
       "name": "Homes"
     },
@@ -629,36 +625,6 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/NewsItem"
-            },
-            "type": "array"
-          },
-          "limit": {
-            "description": "Page size limit",
-            "type": "integer"
-          },
-          "offset": {
-            "description": "Offset from beginning of result set",
-            "type": "integer"
-          },
-          "total": {
-            "description": "Total number of records matching the query",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "PageNotification": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Notification"
             },
             "type": "array"
           },
@@ -16789,53 +16755,6 @@
         "type": "object",
         "additionalProperties": false
       },
-      "Notification": {
-        "properties": {
-          "body": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "is_read": {
-            "type": "boolean"
-          },
-          "link": {
-            "type": "string"
-          },
-          "player_id": {
-            "type": "string"
-          },
-          "read_at": {
-            "format": "date-time",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "player_id",
-          "category",
-          "title",
-          "body",
-          "is_read",
-          "created_at"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
       "ItemInstance": {
         "properties": {
           "DefinitionID": {
@@ -19436,18 +19355,6 @@
           "character_id",
           "character_name",
           "inducted_at"
-        ],
-        "type": "object",
-        "additionalProperties": false
-      },
-      "UnreadCountResponse": {
-        "properties": {
-          "unread_count": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "unread_count"
         ],
         "type": "object",
         "additionalProperties": false

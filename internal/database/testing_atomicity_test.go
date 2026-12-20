@@ -15,7 +15,7 @@ import (
 
 func factoryIsolatedDB(t *testing.T, extraTables ...string) *sql.DB {
 	t.Helper()
-	tables := append([]string{"players", "system_maintenance", "player_notifications", "player_api_tokens"}, extraTables...)
+	tables := append([]string{"players", "system_maintenance", "player_api_tokens"}, extraTables...)
 	return CreateTestDatabase(t, tables...)
 }
 

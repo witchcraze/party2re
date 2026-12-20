@@ -171,7 +171,7 @@ func ValidatePlainLine(input string, maxRunes int) (string, error) {
 // ValidateSafeLink applies ValidateSingleLine and accepts only navigable link targets:
 // root-relative in-app paths ("/path", not "//host" even when percent-encoded) and http/https URLs with a host and
 // no userinfo. Backslashes and whitespace are rejected because browsers reinterpret them.
-func ValidateSafeLink(input string, maxRunes int) (string, error) {
+func ValidateSafeLink(input string, maxRunes int) (string, error) { //lint:ignore production-deadcode shared navigable-link validator prescribed by 06-security.md §6
 	link, err := ValidateSingleLine(input, maxRunes)
 	if err != nil {
 		return "", err

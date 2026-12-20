@@ -517,8 +517,6 @@ func moduleForRoute(route Route) string {
 		return "home"
 	case strings.HasPrefix(p, "/news"):
 		return "news"
-	case strings.HasPrefix(p, "/notifications"):
-		return "notification"
 	case strings.HasPrefix(p, "/rankings"):
 		return "ranking"
 	case p == "/health" || p == "/maintenance" || p == "/openapi.json":
