@@ -106,6 +106,7 @@
           <ul id="play-result" aria-live="polite"></ul>
           <ul id="timers"></ul>
           <div id="actions"></div>
+          <button type="button" id="logout" data-i18n="playing.logout"></button>
           <button type="button" id="play-reload" data-i18n="account.retry"></button>
           <label><span data-i18n="play.refresh"></span> <select id="play-refresh"></select></label>
           <div id="scene-details"></div>
@@ -114,7 +115,6 @@
             <ol id="place-log"></ol>
           </section>
         </section>
-        <button type="button" id="logout" data-i18n="playing.logout"></button>
         <section id="tokens" aria-labelledby="tokens-heading">
           <h3 id="tokens-heading" data-i18n="tokens.heading"></h3>
           <p data-i18n="tokens.intro"></p>
@@ -132,16 +132,6 @@
           <ul id="token-list"></ul>
           <p id="token-empty" hidden data-i18n="tokens.empty"></p>
           <button type="button" id="token-refresh" data-i18n="tokens.refresh"></button>
-        </section>
-        <section aria-labelledby="deletion-heading">
-          <h3 id="deletion-heading" data-i18n="deletion.heading"></h3>
-          <button type="button" id="deletion-open" data-i18n="deletion.open"></button>
-          <form id="deletion-form" hidden>
-            <p data-i18n="deletion.warning"></p>
-            <label><span data-i18n="field.password"></span><input id="deletion-password" name="password" type="password" required autocomplete="current-password"></label>
-            <button type="submit" data-i18n="deletion.submit"></button>
-            <button type="button" id="deletion-cancel" data-i18n="deletion.cancel"></button>
-          </form>
         </section>
       </section>
       <section id="online" aria-labelledby="online-heading">

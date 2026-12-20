@@ -38,7 +38,6 @@ function show(next: View, ...keys: string[]): void {
     if (next.kind !== "login") byId<HTMLFormElement>("login-form").reset();
     if (next.kind !== "register") byId<HTMLFormElement>("register-form").reset();
   }
-  if (next.kind !== "playing") closeDeletion();
   if (next.kind === "playing") {
     openTokens();
     openPlay(next.character.id, next.context);
@@ -109,32 +108,6 @@ async function logout(): Promise<void> {
   if (view.kind === "busy") show(previous, "account.logoutFailed", result.key);
 }
 
-function closeDeletion(): void {
-  const form = byId<HTMLFormElement>("deletion-form");
-  form.reset(); // a closed form keeps no password
-  form.hidden = true;
-}
-
-/** Deletes once per confirmation. A lost reply may have deleted, so a read of the session decides it. */
-async function deleteAccount(password: string): Promise<void> {
-  const previous = view;
-  show({ kind: "busy" });
-  holdPlay(true);
-  const result = await call(() => api.DELETE("/players/me", { body: { password } }));
-  if (view.kind !== "busy") return;
-  if (result.ok) return signOut("account.deleted");
-  if (result.status === 401 && result.key !== "error.wrong_password") return signOut("account.sessionEnded");
-  let reason = result.key;
-  if (outcomeUnknown(result)) {
-    const session = await call(() => api.GET("/players/me/character"));
-    if (view.kind !== "busy") return;
-    if (!session.ok && session.status === 401) return signOut("account.deleteUnknown");
-    if (!session.ok) reason = "account.deleteUnknown";
-  }
-  holdPlay(false); // first, as in logout
-  if (view.kind === "busy") show(previous, "account.deleteFailed", reason);
-}
-
 async function register(form: HTMLFormElement): Promise<void> {
   const data = new FormData(form);
   const username = String(data.get("username"));
@@ -182,24 +155,12 @@ export function initAccount(onRender: () => void, onSignedOut: () => Promise<voi
     if (view.kind === "stalled") void view.retry();
   });
   byId("logout").addEventListener("click", () => void logout());
-  byId("deletion-open").addEventListener("click", () => {
-    byId("deletion-form").hidden = false;
-    byId("deletion-password").focus();
-  });
-  byId("deletion-cancel").addEventListener("click", () => {
-    closeDeletion();
-    byId("deletion-open").focus();
-  });
-  byId<HTMLFormElement>("deletion-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    void deleteAccount(byId<HTMLInputElement>("deletion-password").value);
-  });
 }
 
 export function renderAccount(language: Language, presence: PresenceState): void {
   const status = byId("account-status");
   status.textContent = notice.map((key) => translate(language, key, t(language, "error.unknown"))).join(" ");
-  status.classList.toggle("error", notice.length > 0 && notice[0] !== "register.done" && notice[0] !== "account.deleted");
+  status.classList.toggle("error", notice.length > 0 && notice[0] !== "register.done");
   if (view.kind === "busy") status.textContent = t(language, "account.busy");
 
   // The server publishes the threshold but never gates login, so an unknown count keeps the form.

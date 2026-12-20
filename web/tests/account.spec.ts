@@ -546,56 +546,25 @@ test("a failed list keeps a refresh that reads by GET", async ({ page }) => {
   await expect(page.locator("#token-status")).toHaveText("");
 });
 
-const deletion = "DELETE /players/me";
-
-async function confirmDeletion(page: Page, password: string): Promise<void> {
-  await page.getByRole("button", { name: "Delete account" }).click();
-  await expect(page.locator("#deletion-form")).toContainText("cannot be undone");
-  await page.locator("#deletion-password").fill(password);
-  await page.getByRole("button", { name: "Delete permanently" }).click();
-}
-
-test("account deletion sends the password only after confirmation and returns to the top page", async ({ page }) => {
-  const calls = await stubApi(page, { ...signedIn, [deletion]: { status: 200, json: { deleted: true, player_id: "player-1" } } });
+test("logging out is offered beside the scene's commands, asleep or waiting too, but not in a battle or Casino room", async ({ page }) => {
+  const lobby = { room_name: "たんけん", mode: "calm", actors: [], kick_targets: [] };
+  const observed: [offered: boolean, overrides: NonNullable<Parameters<typeof town>[0]>][] = [
+    [false, { scene: { kind: "activity", location_id: "casino" } }],
+    [true, { character: { is_sleeping: true }, scene: { kind: "activity", location_id: "sleep", data: { activities: [] } } }],
+    [false, { scene: { kind: "subject", location_id: "spectate", data: { operations: [], lobby } } }],
+    [true, { character: { action_wait_ms: 60_000 } }],
+    [false, { scene: { kind: "activity", location_id: "casino" } }],
+    [true, { scene: { kind: "activity", location_id: "scheduled", data: { activities: [] } } }],
+  ];
+  await stubApi(page, { ...signedIn, "GET /api/v1/characters/char-1/context": observed.map(([, o]) => ({ status: 200, json: town({ ...o, scene: { title: "", ...o.scene } }) })) });
   await page.goto("/");
   await login(page, "ゆうしゃ", "");
-  await page.getByRole("button", { name: "Delete account" }).click();
-  await page.locator("#deletion-password").fill("typed");
-  await page.getByRole("button", { name: "Keep account" }).click();
-  await expect(page.locator("#deletion-form")).toBeHidden();
-  await expect(page.locator("#deletion-password")).toHaveValue("");
-  expect(count(calls, deletion)).toBe(0);
-
-  await confirmDeletion(page, "correct horse battery");
-  await expect(page.locator("#account-status")).toHaveText("The account was deleted.");
-  await expect(page.locator("#account-status")).not.toHaveClass(/error/);
-  await expect(page.getByRole("button", { name: "@Log in" })).toBeVisible();
-  expect(count(calls, deletion)).toBe(1);
-  expect(calls.find((r) => r.method() === "DELETE")!.postDataJSON()).toEqual({ password: "correct horse battery" });
+  const logout = page.locator("#scene").getByRole("button", { name: "Log out" });
+  await expect(logout).toBeVisible();
+  for (const [offered] of observed) {
+    const read = page.waitForResponse((r) => r.url().endsWith("/context"));
+    await page.locator("#play-reload").click();
+    await read;
+    await expect(logout).toBeVisible({ visible: offered });
+  }
 });
-
-const character = "GET /players/me/character";
-const found: Reply = { status: 200, json: hero };
-const ended: Reply = { status: 401, json: { error: "invalid session" } };
-const refusals: [string, Reply, Reply, string, boolean, number][] = [
-  ["unfinished activity", { status: 409, json: { error: { code: "RUN_BUSY", message: "x" } } }, found, "Could not delete the account. A participant has unfinished run work.", true, 1],
-  ["a wrong password", { status: 401, json: { error: { code: "wrong_password", message: "x" } } }, found, "Could not delete the account. Wrong password.", true, 1],
-  ["an ended session", ended, ended, "Your login has expired. Please log in again.", false, 1],
-  ["a lost reply that deleted nothing", { status: 500, json: { error: "x" } }, found, "Could not delete the account. Please reload in a moment.", true, 2],
-  ["a lost reply that may have deleted", "abort", ended, "Could not confirm whether the account was deleted. Log in to check.", false, 2],
-  ["a lost reply and an unreadable session", "abort", "abort", "Could not delete the account. Could not confirm whether the account was deleted. Log in to check.", true, 2],
-];
-for (const [name, reply, session, message, playing, characterCalls] of refusals) {
-  test(`account deletion with ${name} ${playing ? "keeps the session usable" : "signs out"}`, async ({ page }) => {
-    const calls = await stubApi(page, { ...signedIn, [deletion]: reply, [character]: [found, session] });
-    await page.goto("/");
-    await login(page, "ゆうしゃ", "");
-    await confirmDeletion(page, "guess");
-    await expect(page.locator("#account-status")).toHaveText(message);
-    await expect(page.locator("#account-status")).toHaveClass(/error/);
-    await expect(page.locator("#playing")).toBeVisible({ visible: playing });
-    await expect(page.locator("#deletion-password")).toHaveValue("");
-    expect(count(calls, deletion)).toBe(1);
-    expect(count(calls, character)).toBe(characterCalls);
-  });
-}
