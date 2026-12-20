@@ -94,7 +94,7 @@ func TestPartyFallbackAndRevival(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := targetFixture()
-			s.SpecialBossField, s.Actors[0].Status = tc.boss, tc.status
+			s.SpecialBossField, s.Actors[0].Status = tc.boss, StatusEffect(tc.status)
 			rng := &targetRNG{t: t, draws: tc.draws}
 			r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: tc.target, Category: CategoryMagic, Payload: CallbackPayload{Symbol: tc.symbol}}, rng)
 			if err != nil || !r.Resolved || r.TargetID != tc.want {
@@ -110,7 +110,7 @@ func TestCategorySealAndActivationOrder(t *testing.T) {
 		for _, status := range []string{StatusPhysicalSeal, StatusMagicSeal, StatusDanceSeal, "song_seal"} {
 			matching := (category == CategoryPhysical && status == StatusPhysicalSeal) || (category == CategoryMagic && status == StatusMagicSeal) || (category == CategoryDance && status == StatusDanceSeal)
 			for _, draw := range []float64{0.2499, 0.25} {
-				a := LifetimeActor{Participant: Participant{Status: status}}
+				a := LifetimeActor{Participant: Participant{Status: StatusEffect(status)}}
 				rng := &targetRNG{t: t}
 				if matching {
 					rng.draws = []float64{draw}

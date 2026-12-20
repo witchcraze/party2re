@@ -104,7 +104,7 @@ func NPCJob405Definition(id string) CallbackDefinition {
 						t.Status = npc405Statuses[int(rng.Float64()*4)]
 					}
 					// The line names the status the target ends with.
-					s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
+					s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: string(t.Status)})
 				}
 				seal(first)
 				if rng.Float64()*1.5 < 1 {

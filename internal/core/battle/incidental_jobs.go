@@ -100,7 +100,7 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 		return err
 	case "job-8-entry-2", "job-8-entry-3", "job-8-entry-4":
 		t := s.actor(s.randomMember(rng))
-		t.Status = map[string]string{"job-8-entry-2": StatusParalyze, "job-8-entry-3": StatusDofuu, "job-8-entry-4": StatusDeadlyPoison}[id]
+		t.Status = map[string]StatusEffect{"job-8-entry-2": StatusParalyze, "job-8-entry-3": StatusDofuu, "job-8-entry-4": StatusDeadlyPoison}[id]
 		t.Tension = 1
 		kind := map[string]NarrationKind{"job-8-entry-2": NarrateBlownKiss, "job-8-entry-3": NarrateLured, "job-8-entry-4": NarrateDangerousPlay}[id]
 		s.Narrate(Narration{Kind: kind, Actor: a.ID, Target: t.ID})

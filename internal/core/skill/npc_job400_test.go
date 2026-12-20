@@ -146,13 +146,13 @@ func TestNPC400MistAndApocalypse(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s, f, d := npc50xFixture(t)
-			s.Actors[0].Status = row.sealed
+			s.Actors[0].Status = battle.StatusEffect(row.sealed)
 			for _, i := range []int{1, 3} {
 				s.Actors[i].Status, s.Actors[i].Tension = battle.StatusPoison, 3
 			}
 			executeNPC408(t, &s, &f, d, "npc-job-400-position-4", row.draws...)
 			a, b := s.Actors[1], s.Actors[3]
-			if [2]int{2000 - a.HP, 2000 - b.HP} != row.damage || [2]string{a.Status, b.Status} != row.status || [2]float64{a.Tension, b.Tension} != row.tension {
+			if [2]int{2000 - a.HP, 2000 - b.HP} != row.damage || [2]string{string(a.Status), string(b.Status)} != row.status || [2]float64{a.Tension, b.Tension} != row.tension {
 				t.Fatalf("HP %d/%d status %q/%q tension %v/%v", a.HP, b.HP, a.Status, b.Status, a.Tension, b.Tension)
 			}
 		})

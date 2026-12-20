@@ -186,7 +186,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 				return result, err
 			}
 		}
-		result.blockedByStatus = status
+		result.blockedByStatus = string(status)
 	}
 	result.Consumed = addConsumed(result.Consumed, su.state, consumed)
 	result.narrate(r, &su.state, names, s.cfg.Jobs)

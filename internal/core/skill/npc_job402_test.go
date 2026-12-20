@@ -114,7 +114,7 @@ func TestNPC402CrossUsesReturnedTargetsAndIndependentStatusDraws(t *testing.T) {
 		c.EnemyIDs = append(c.EnemyIDs, "other")
 		s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
 		executeNPC402(t, &s, c, d, 2, []string{"enemy", "other", "tail"}, 0, 0, row.first, row.second)
-		if s.Actors[0].HP != 957 || s.Actors[1].HP != 1000 || s.Actors[3].HP != 955 || s.Actors[0].Status != row.wantFirst || s.Actors[3].Status != row.wantSecond {
+		if s.Actors[0].HP != 957 || s.Actors[1].HP != 1000 || s.Actors[3].HP != 955 || string(s.Actors[0].Status) != row.wantFirst || string(s.Actors[3].Status) != row.wantSecond {
 			t.Fatal(row, s.Actors)
 		}
 	}

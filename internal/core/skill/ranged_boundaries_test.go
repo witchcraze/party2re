@@ -35,7 +35,7 @@ func TestRangedCollapseThresholdAndDirectPoison(t *testing.T) {
 				if success {
 					wantHP, wantState = 225, corebattle.StatusDeadlyPoison
 				}
-				if s.Actors[1].HP != wantHP || s.Actors[1].Status != wantState || s.Actors[1].Tension != 5 {
+				if s.Actors[1].HP != wantHP || string(s.Actors[1].Status) != wantState || s.Actors[1].Tension != 5 {
 					t.Fatal(hp, df, draw, s.Actors[1])
 				}
 			}
@@ -122,7 +122,7 @@ func TestRangedStatusRatesAndDeathBoundary(t *testing.T) {
 				if (s.Actors[1].HP == 0) != success {
 					t.Fatal(row, draw, s)
 				}
-			} else if (s.Actors[1].Status == row.symbol) != success {
+			} else if (string(s.Actors[1].Status) == row.symbol) != success {
 				t.Fatal(row, draw, s)
 			}
 		}

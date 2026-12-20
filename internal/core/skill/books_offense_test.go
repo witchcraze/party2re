@@ -65,14 +65,14 @@ func TestBookOffenseCureManifest(t *testing.T) {
 			if _, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(row.line, "MP below listed cost", err)
 			}
-			s.Actors[0].Status = row.status
+			s.Actors[0].Status = corebattle.StatusEffect(row.status)
 			target := "self"
 			if row.damage > 0 || row.draws != nil {
 				target = "enemy"
 			}
 			executeBook(t, &s, c, d, row.id, []string{target, "tail"}, row.draws...)
 			a, e := s.Actors[0], s.Actors[1]
-			if 900-e.HP != row.damage || e.Status != row.enemyState || a.MP != row.mp-1 || a.HP != 500 {
+			if 900-e.HP != row.damage || string(e.Status) != row.enemyState || a.MP != row.mp-1 || a.HP != 500 {
 				t.Fatal(row.line, a, e)
 			}
 			if a.Status != "" && row.status != "" {
@@ -118,7 +118,7 @@ func TestBookOffenseItem249Costs(t *testing.T) {
 func TestBookCureVariantsAndNoEffect(t *testing.T) {
 	for _, status := range []string{corebattle.StatusPoison, corebattle.StatusVirulentPoison, corebattle.StatusDeadlyPoison} {
 		s, c, d := bookFixture()
-		s.Actors[0].Status = status
+		s.Actors[0].Status = corebattle.StatusEffect(status)
 		executeBook(t, &s, c, d, "book-218", []string{"self"})
 		if s.Actors[0].Status != "" {
 			t.Fatal(status, s.Actors[0], c)

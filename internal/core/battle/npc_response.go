@@ -225,7 +225,7 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 
 func (s *LifetimeState) validateNPCResponse(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, frame *CallbackContext, plan NPCActionPlan, rng random.Generator) error {
 	a := s.actor(c.ActorID)
-	validateChoice := func(status string) error {
+	validateChoice := func(status StatusEffect) error {
 		return s.validateNPCChoiceState(frame, plan, status, rng, func(state *LifetimeState, projected *CallbackContext) error {
 			child := *c
 			if projected.Damage != nil {
@@ -263,7 +263,7 @@ func (s *LifetimeState) validateNPCResponse(c *EquipmentTailContext, field *Name
 				return err
 			}
 		case StatusSabaku:
-			for _, outcome := range []string{status, ""} {
+			for _, outcome := range []StatusEffect{status, ""} {
 				if err := s.validateNPCIdleTails(c, field, tail, outcome, rng); err != nil {
 					return err
 				}
@@ -273,7 +273,7 @@ func (s *LifetimeState) validateNPCResponse(c *EquipmentTailContext, field *Name
 	return validateChoice(status)
 }
 
-func (s *LifetimeState) validateNPCChoiceState(frame *CallbackContext, plan NPCActionPlan, status string, rng random.Generator, after func(*LifetimeState, *CallbackContext) error) error {
+func (s *LifetimeState) validateNPCChoiceState(frame *CallbackContext, plan NPCActionPlan, status StatusEffect, rng random.Generator, after func(*LifetimeState, *CallbackContext) error) error {
 	p := s.callbackCopy()
 	a := p.actor(frame.ActorID)
 	a.Status = status
@@ -345,7 +345,7 @@ func (s *LifetimeState) validateNPCKinju(c *EquipmentTailContext, field *NamedFi
 
 // Check tails on a known continuation. Each runtime owner rechecks the
 // actual state reached after recovery, random callbacks and roster changes.
-func (s *LifetimeState) validateNPCIdleTails(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, status string, rng random.Generator) error {
+func (s *LifetimeState) validateNPCIdleTails(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, status StatusEffect, rng random.Generator) error {
 	p := s.callbackCopy()
 	a := p.actor(c.ActorID)
 	a.Status = status

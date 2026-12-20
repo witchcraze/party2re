@@ -157,7 +157,7 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		return err
 	case "job-33-entry-7":
 		if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
-			_, err := s.ApplyCure(sc, controlSymbol(c.ActorID, a.Status, CategoryUntyped), rng)
+			_, err := s.ApplyCure(sc, controlSymbol(c.ActorID, string(a.Status), CategoryUntyped), rng)
 			return err
 		}); err != nil {
 			return err

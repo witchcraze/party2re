@@ -91,7 +91,7 @@ func TestAdvancedMagicAreaStatusChanceAndImmunityBoundaries(t *testing.T) {
 				if s.Actors[1].HP != 0 {
 					t.Fatal(row.id, s)
 				} // Inclusive death threshold.
-			} else if (s.Actors[1].Status == row.status) == upper {
+			} else if (string(s.Actors[1].Status) == row.status) == upper {
 				t.Fatal(row.id, upper, s)
 			}
 		}

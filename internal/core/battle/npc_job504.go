@@ -46,14 +46,14 @@ func (p *LifetimeState) admitNPCRandomArea(c *DamageContext, lower, upper float6
 // npcAreaStatus is _st_ds with the bypass flag, sharing c's effect counters.
 func (s *LifetimeState) npcAreaStatus(c *DamageContext, status StatusEffect, category CallbackCategory, chance float64, rng random.Generator) error {
 	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
-		_, err := s.ApplyAreaStatus(sc, controlSymbol("", status, category), chance, true, false, rng)
+		_, err := s.ApplyAreaStatus(sc, controlSymbol("", string(status), category), chance, true, false, rng)
 		return err
 	})
 }
 
 func (p *LifetimeState) validateNPCAreaStatus(c *DamageContext, status StatusEffect, category CallbackCategory, chance float64, rng random.Generator) error {
 	return withStatus(&c.EffectContext, c.Defeat, func(sc *StatusContext) error {
-		return p.ValidateAreaStatus(sc, controlSymbol("", status, category), chance, true, false, rng)
+		return p.ValidateAreaStatus(sc, controlSymbol("", string(status), category), chance, true, false, rng)
 	})
 }
 
@@ -111,7 +111,7 @@ func applyNPCPoisonShower(s *LifetimeState, c *DamageContext, _ string, rng rand
 }
 
 func npcNetCure(s *LifetimeState, c *DamageContext) TargetEffect {
-	return controlSymbol(c.ActorID, s.actor(c.ActorID).Status, CategoryUntyped)
+	return controlSymbol(c.ActorID, string(s.actor(c.ActorID).Status), CategoryUntyped)
 }
 
 func validateNPCScatterNet(p *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {

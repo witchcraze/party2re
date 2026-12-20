@@ -41,7 +41,7 @@ func TestLateSongBreathAndDanceGuards(t *testing.T) {
 			s.Actors[2].ID, s.Actors[2].HP, c.PartyIDs[1] = "ally", 10, "ally"
 		}
 		executeLateSong(t, &s, c, d, "job-84-entry-3", []string{row.target}, row.draw)
-		if c.TensionCalls != row.calls || len(c.Arguments) != row.remaining || s.Actors[0].Status != row.status {
+		if c.TensionCalls != row.calls || len(c.Arguments) != row.remaining || string(s.Actors[0].Status) != row.status {
 			t.Fatal(row, s, c)
 		}
 		if row.target == "ally" && s.Actors[2].Tension != 1.7 {

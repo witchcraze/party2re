@@ -77,7 +77,7 @@ func TestCallingSpecialBranches(t *testing.T) {
 			}
 			rng.done()
 			a, e, h := s.actor("player"), s.actor("enemy"), s.actor(helper)
-			if e.HP != row.enemyHP || a.HP != row.selfHP || a.MP != row.selfMP || h.HP != row.helperHP || h.Attack != row.helperAT || e.Status != row.status {
+			if e.HP != row.enemyHP || a.HP != row.selfHP || a.MP != row.selfMP || h.HP != row.helperHP || h.Attack != row.helperAT || string(e.Status) != row.status {
 				t.Fatal(a, e, h, c)
 			}
 			if row.name == "80-form3-random-boundary" && r.Delegation.Kind != "random" {

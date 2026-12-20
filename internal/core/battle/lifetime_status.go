@@ -27,7 +27,7 @@ func (a *LifetimeActor) CheckPlayerIncapacitation(rng random.Generator) (StatusD
 	}
 	var cured []Narration
 	if a.Status != "" && hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .25 {
-		cured = []Narration{{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status}}
+		cured = []Narration{{Kind: NarrateStatusCured, Target: a.ID, Status: string(a.Status)}}
 		a.Status = ""
 	}
 	decision, err := a.CheckIncapacitation(IncapacitationContext{Bypass: hasItem(a.ItemDefinitionIDs, "item-204")}, rng)
@@ -64,7 +64,7 @@ func (a *LifetimeActor) checkIncapacitation(c IncapacitationContext, rng random.
 	if a.Status == StatusKinju && rng.Float64() < 0.25 && !c.Bypass {
 		damage := a.poisonDamage(rng)
 		a.HP = max(0, a.HP-damage)
-		n := []Narration{{Kind: NarrateStatusDamage, Target: a.ID, Status: a.Status, Amount: damage}}
+		n := []Narration{{Kind: NarrateStatusDamage, Target: a.ID, Status: string(a.Status), Amount: damage}}
 		a.Status = ""
 		if a.HP == 0 {
 			n = append(n, say(NarrateFell)...)
@@ -135,7 +135,7 @@ func (a *LifetimeActor) ApplyPoison(rng random.Generator) (StatusDecision, error
 	}
 	damage := a.poisonDamage(rng)
 	a.HP = max(0, a.HP-damage)
-	n := []Narration{{Kind: NarrateStatusDamage, Target: a.ID, Status: a.Status, Amount: damage}}
+	n := []Narration{{Kind: NarrateStatusDamage, Target: a.ID, Status: string(a.Status), Amount: damage}}
 	if a.HP == 0 {
 		return StatusDecision{NeedsDefeat: true, Narration: append(n, Narration{Kind: NarrateFell, Target: a.ID})}, nil
 	}

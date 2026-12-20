@@ -76,7 +76,7 @@ func TestNPCStatusAllPositions(t *testing.T) {
 			}
 			c.Defeat = nativeDefeatContext(c.TargetContext)
 			executeNPCStatus(t, &s, c, d, row.job, row.pos, []string{"enemy", "tail"}, row.draws...)
-			if s.Actors[1].HP != row.hp || s.Actors[1].Status != row.status || s.Actors[0].CMP != 90 {
+			if s.Actors[1].HP != row.hp || string(s.Actors[1].Status) != row.status || s.Actors[0].CMP != 90 {
 				t.Fatal(s.Actors, c)
 			}
 			if row.job == 94 && row.pos == 0 {

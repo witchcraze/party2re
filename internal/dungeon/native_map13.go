@@ -376,7 +376,7 @@ var (
 			Participant:   corebattle.Participant{MP: 10000, CMP: 100},
 			Jobs:          corebattle.BattleJobs{JobID: "job-45", SP: 9999, OldJobID: "job-71", OldSP: 10},
 			CrystalReward: 5,
-			Temporary:     corebattle.TemporaryEffect("evil"),
+			Temporary:     corebattle.TemporaryEvil,
 			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_1.cgi:144", CustomName: "ごくあくコンビネーション",
 				Gems: [3]string{"gem_call_summon", "gem_order_finisher", "gem_order_finisher"}, GemCosts: [3]int{15, 20, 20}},
 		}),

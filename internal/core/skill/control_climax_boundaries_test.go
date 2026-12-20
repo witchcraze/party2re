@@ -161,7 +161,7 @@ func TestControlStatusBoundaries(t *testing.T) {
 		for i, status := range row.statuses {
 			s, c, d := controlFixture()
 			executeControl(t, &s, c, d, row.id, nil, float64(i)/3, 0)
-			if s.Actors[1].Status != status {
+			if string(s.Actors[1].Status) != status {
 				t.Fatal(row, i, s)
 			}
 		}
@@ -279,7 +279,7 @@ func TestControlArrowConsumptionAndAlias(t *testing.T) {
 		{"", corebattle.TemporaryNullMagic, corebattle.TemporaryDouble, nil, 900, 500, ""},
 	} {
 		s, c, d := controlFixture()
-		s.Actors[0].Status, s.Actors[0].Temporary = row.status, row.current
+		s.Actors[0].Status, s.Actors[0].Temporary = corebattle.StatusEffect(row.status), row.current
 		c.PriorTemporary = map[string]corebattle.TemporaryEffect{"self": row.prior}
 		executeControl(t, &s, c, d, "job-58-entry-6", []string{"enemy", "tail"}, row.draws...)
 		if s.Actors[0].HP != row.selfHP || s.Actors[1].HP != row.hp || s.Actors[0].Temporary != row.want || s.Actors[0].Status != "" || c.Arguments[0] != "tail" {
@@ -328,7 +328,7 @@ func TestControlClimaxBranches(t *testing.T) {
 			s.Actors[0].BaseStats.Agility = row.ag
 			s.Actors[1].HP, s.Actors[1].Temporary = row.hp, row.tmp
 			executeControl(t, &s, c, d, "job-70-entry-4", []string{"enemy"}, row.draws...)
-			if s.Actors[1].HP != row.enemyHP || s.Actors[0].HP != row.selfHP || s.Actors[0].Agility != row.selfAG || c.AreaDamageCalls != row.area || c.PartyHealCalls != row.heals || s.Actors[1].Status != row.status {
+			if s.Actors[1].HP != row.enemyHP || s.Actors[0].HP != row.selfHP || s.Actors[0].Agility != row.selfAG || c.AreaDamageCalls != row.area || c.PartyHealCalls != row.heals || string(s.Actors[1].Status) != row.status {
 				t.Fatal(s, c)
 			}
 			want := row.tmp

@@ -51,7 +51,7 @@ type TargetContext struct {
 	PhantomTargetID  string
 	PhantomEnemyIDs  []string
 	// DefeatedStatus preserves the target's status before the defeat reset for reward Apply.
-	DefeatedStatus string
+	DefeatedStatus StatusEffect
 	// A duel reply or job405's opponent healing swaps the source arrays (the
 	// duel even when its fallback chose an ally). Transient provenance set only
 	// by those intrinsic bodies; it names the actor whose sides were swapped.

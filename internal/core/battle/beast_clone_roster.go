@@ -47,7 +47,7 @@ func (s *LifetimeState) applyCoverClone(c *BeastCloneContext, rng random.Generat
 	h.Temporary, a.Temporary = TemporaryCovering, TemporaryCover
 	s.Narrate(Narration{Kind: NarrateCloneMade, Actor: a.ID})
 	if a.Status != "" {
-		s.Narrate(Narration{Kind: NarrateCloneStatus, Actor: a.ID, Status: a.Status})
+		s.Narrate(Narration{Kind: NarrateCloneStatus, Actor: a.ID, Status: string(a.Status)})
 	}
 	h.Status, a.Status = a.Status, ""
 	return nil

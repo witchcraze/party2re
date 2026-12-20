@@ -193,7 +193,7 @@ func TestBeastStatusProbabilityBoundaries(t *testing.T) {
 					if (s.Actors[1].HP == 0) != success {
 						t.Fatal(s)
 					}
-				} else if (s.Actors[1].Status == row.status) != success {
+				} else if (string(s.Actors[1].Status) == row.status) != success {
 					t.Fatal(s)
 				}
 			})

@@ -106,7 +106,7 @@ func (s *LifetimeState) applyBurnField(actorID string, tail NamedFieldTail) {
 		damage := min(200, a.MaxHP/10)
 		a.HP = max(1, a.HP-damage)
 		s.Narrate(Narration{Kind: NarrateDamage, Target: a.ID, Amount: damage})
-		for _, effect := range []string{string(a.Temporary), a.Status, string(a.Extended)} {
+		for _, effect := range []string{string(a.Temporary), string(a.Status), string(a.Extended)} {
 			if effect != "" {
 				s.Narrate(Narration{Kind: NarrateBurntOut, Target: a.ID, Status: effect})
 			}

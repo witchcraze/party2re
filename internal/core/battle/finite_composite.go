@@ -13,12 +13,12 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 		}
 	}
 	tmp := TemporaryEffect("")
-	status := ""
+	var status StatusEffect
 	if branch == 0 {
 		tmp = []TemporaryEffect{TemporaryDouble, TemporaryReflectAttack, TemporaryReflectMagic, TemporaryDeflect}[int(rng.Float64()*4)]
 	}
 	if branch == 1 {
-		status = []string{StatusConfusion, StatusSleep, StatusParalyze, StatusDeadlyPoison}[int(rng.Float64()*4)]
+		status = []StatusEffect{StatusConfusion, StatusSleep, StatusParalyze, StatusDeadlyPoison}[int(rng.Float64()*4)]
 	}
 	for _, memberID := range s.appendMemberIDs(nil) {
 		a := s.actor(memberID)
@@ -46,7 +46,7 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 			}
 		}
 	}
-	s.Narrate([]Narration{{Kind: NarrateAllTemporary, Status: string(tmp)}, {Kind: NarrateAllStatus, Status: status},
+	s.Narrate([]Narration{{Kind: NarrateAllTemporary, Status: string(tmp)}, {Kind: NarrateAllStatus, Status: string(status)},
 		{Kind: NarrateAllHealed}, {Kind: NarrateAllHeavy}, {Kind: NarrateAllDying}, {Kind: NarrateNothingAtAll}}[branch])
 }
 
@@ -68,7 +68,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 			stat = StatAgility
 			if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
 				for _, id := range c.PartyIDs {
-					if _, err := s.ApplyCure(sc, controlSymbol(id, s.actor(id).Status, CategoryUntyped), rng); err != nil {
+					if _, err := s.ApplyCure(sc, controlSymbol(id, string(s.actor(id).Status), CategoryUntyped), rng); err != nil {
 						return err
 					}
 				}
@@ -110,7 +110,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 
 func (s *LifetimeState) validateRainbow(c *NamedFieldContext, rng random.Generator) error {
 	for _, id := range c.PartyIDs {
-		for _, e := range []TargetEffect{controlEffect(id, 500, CategoryUntyped), controlSymbol(id, s.actor(id).Status, CategoryUntyped)} {
+		for _, e := range []TargetEffect{controlEffect(id, 500, CategoryUntyped), controlSymbol(id, string(s.actor(id).Status), CategoryUntyped)} {
 			if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
 				return err
 			}

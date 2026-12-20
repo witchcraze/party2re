@@ -236,7 +236,7 @@ func (s *LifetimeState) applyPlayerNormalAction(op *PlayerOperation, defeat func
 	if err := s.ApplyPartyPoison(c.ActorID, c.PartyIDs, defeat, rng); err != nil {
 		return false, err
 	}
-	poison := func(statuses ...string) error {
+	poison := func(statuses ...StatusEffect) error {
 		if !slices.Contains(statuses, s.actor(c.ActorID).Status) {
 			return nil
 		}

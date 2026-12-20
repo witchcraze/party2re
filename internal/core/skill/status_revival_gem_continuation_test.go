@@ -88,7 +88,7 @@ func TestStatusGemChanceBoundaries(t *testing.T) {
 						wantHP = 0
 					}
 				}
-				if s.Actors[1].Status != wantStatus || s.Actors[1].HP != wantHP {
+				if string(s.Actors[1].Status) != wantStatus || s.Actors[1].HP != wantHP {
 					t.Fatal(s.Actors[1], success)
 				}
 				if tc.death {
@@ -111,7 +111,7 @@ func TestCureGemStatusCMP(t *testing.T) {
 	} {
 		t.Run(tc.id+tc.status, func(t *testing.T) {
 			s, revival, d := revivalRegistryFixture()
-			s.Actors[0].Status, s.Actors[0].CMP = tc.status, 10
+			s.Actors[0].Status, s.Actors[0].CMP = corebattle.StatusEffect(tc.status), 10
 			c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: revival.TargetContext}}
 			d.RegisterStatuses(&c, nil)
 			d.RegisterResources(&corebattle.DamageContext{})

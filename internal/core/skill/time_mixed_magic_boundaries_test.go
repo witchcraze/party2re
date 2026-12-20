@@ -27,7 +27,7 @@ func TestTimeMixedMagicEveryPositionMagicSealBoundary(t *testing.T) {
 			if id == "job-31-entry-0" {
 				wantHP, wantStatus = 0, "" // The caster's defeat resets its status.
 			}
-			if s.Actors[0].HP != wantHP || s.Actors[1].HP != 900 || s.Actors[0].Status != wantStatus || c.DamageCalls != 0 || c.HealCalls != 0 {
+			if s.Actors[0].HP != wantHP || s.Actors[1].HP != 900 || string(s.Actors[0].Status) != wantStatus || c.DamageCalls != 0 || c.HealCalls != 0 {
 				t.Fatal(s, c)
 			}
 			if (s.Actors[0].Temporary == corebattle.TemporaryReduceMagic) != (id == "job-31-entry-3") {
@@ -63,7 +63,7 @@ func TestTimeMixedMagicRouletteRawRosterAndBoundaries(t *testing.T) {
 			if defeated == "self" {
 				status = "" // The caster's defeat resets its status.
 			}
-			if defeated != row.want || c.DamageCalls != 0 || s.Actors[0].Status != status {
+			if defeated != row.want || c.DamageCalls != 0 || string(s.Actors[0].Status) != status {
 				t.Fatal(defeated, row, s)
 			}
 		})

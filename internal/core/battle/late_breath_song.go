@@ -189,7 +189,7 @@ func (s *LifetimeState) applyExactLateBreathSong(c *LateBreathSongContext, id st
 			t = a
 		}
 		if t.Status != "" {
-			s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: t.Status})
+			s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: string(t.Status)})
 		}
 		if t.Temporary != "" {
 			s.Narrate(Narration{Kind: NarrateEffectReleased, Target: t.ID, Status: string(t.Temporary)})

@@ -26,7 +26,7 @@ func TestRevivalTargetHooksAndAbsorptionBeforeMPFormula(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := revivalFixture()
-			s.actor("self").Status = tc.status
+			s.actor("self").Status = StatusEffect(tc.status)
 			s.actor("fallen").Temporary = tc.tmp
 			if tc.name == "den absorption" {
 				s.Fields.Default = "den"

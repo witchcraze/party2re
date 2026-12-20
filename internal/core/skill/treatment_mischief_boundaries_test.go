@@ -114,7 +114,7 @@ func TestTreatmentMischiefFreshStatusChoiceAndProbabilityBoundary(t *testing.T) 
 		if roll < .5 {
 			first, second = corebattle.StatusConfusion, corebattle.StatusSleep
 		}
-		if s.Actors[1].Status != first || s.Actors[3].Status != second {
+		if string(s.Actors[1].Status) != first || string(s.Actors[3].Status) != second {
 			t.Fatal(s.Actors, c.Status)
 		}
 	}

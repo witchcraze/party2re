@@ -83,7 +83,7 @@ func TestCounterResetManifest(t *testing.T) {
 			}
 			executeCounterReset(t, &s, c, d, id, args, row.draws...)
 			a, e := s.Actors[0], s.Actors[1]
-			if a.MP != 80 || a.CMP != 90 || a.HP != row.selfHP || e.HP != row.enemyHP || a.Temporary != row.temporary || e.Status != row.status {
+			if a.MP != 80 || a.CMP != 90 || a.HP != row.selfHP || e.HP != row.enemyHP || a.Temporary != row.temporary || string(e.Status) != row.status {
 				t.Fatal(a, e)
 			}
 			wantArgs := args

@@ -102,7 +102,7 @@ func TestEquipmentResetAll117SourceAccessoriesLivingAndFallen(t *testing.T) {
 				if definition.ID == "item-197" {
 					wantHit = 99
 				}
-				if (BattleBaseStats{a.Attack, a.Defense, a.Agility}) != want || a.Status != wantStatus || a.Temporary != wantTmp || a.HP != wantHP || a.MP != wantMP || a.Hit != wantHit || a.Tension != 1 {
+				if (BattleBaseStats{a.Attack, a.Defense, a.Agility}) != want || string(a.Status) != wantStatus || a.Temporary != wantTmp || a.HP != wantHP || a.MP != wantMP || a.Hit != wantHit || a.Tension != 1 {
 					t.Fatal(a, want, wantStatus, wantTmp)
 				}
 				if definition.ID == "item-247" && hp > 0 {

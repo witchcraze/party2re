@@ -49,7 +49,7 @@ func TestValidatePartyStat(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := recoveryFixture()
-			s.actor(c.ActorID).Status = tc.status
+			s.actor(c.ActorID).Status = StatusEffect(tc.status)
 			s.actor("fallen").ItemDefinitionIDs = []string{"item-166"}
 			c.DamageCalls, c.HealCalls, c.TensionCalls = 2, 3, 4
 			if tc.prepare != nil {
@@ -135,7 +135,7 @@ func TestStatUpAdmissionFollowsReachableTargets(t *testing.T) {
 			t.Run(item+"/"+tc.name, func(t *testing.T) {
 				s, c := recoveryFixture()
 				s.actor(tc.holder).ItemDefinitionIDs = []string{item}
-				s.actor("self").Status = tc.status
+				s.actor("self").Status = StatusEffect(tc.status)
 				s.actor("ally").Temporary = tc.tmp
 				if tc.tmp == TemporaryCover && tc.holder != "enemy" {
 					s.actor("self").Temporary = TemporaryCovering

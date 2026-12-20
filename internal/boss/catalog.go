@@ -33,24 +33,24 @@ type BossStage struct {
 
 // BossMonster is one @bosses row with its legacy keys.
 type BossMonster struct {
-	Name     string `json:"name"`
-	HP       int    `json:"hp"`
-	MP       int    `json:"mp"`
-	MaxMP    int    `json:"mmp"`
-	Attack   int    `json:"at"`
-	Defense  int    `json:"df"`
-	Agility  int    `json:"ag"`
-	EXP      int    `json:"get_exp"`
-	Gold     int    `json:"get_money"`
-	Crystals int    `json:"get_crystal"`
-	Icon     string `json:"icon"`
-	Hit      int    `json:"hit"`
-	Job      int    `json:"job"`
-	SP       int    `json:"sp"`
-	OldJob   int    `json:"old_job"`
-	OldSP    int    `json:"old_sp"`
-	TMP      string `json:"tmp"`
-	State    string `json:"state"`
+	Name     string                     `json:"name"`
+	HP       int                        `json:"hp"`
+	MP       int                        `json:"mp"`
+	MaxMP    int                        `json:"mmp"`
+	Attack   int                        `json:"at"`
+	Defense  int                        `json:"df"`
+	Agility  int                        `json:"ag"`
+	EXP      int                        `json:"get_exp"`
+	Gold     int                        `json:"get_money"`
+	Crystals int                        `json:"get_crystal"`
+	Icon     string                     `json:"icon"`
+	Hit      int                        `json:"hit"`
+	Job      int                        `json:"job"`
+	SP       int                        `json:"sp"`
+	OldJob   int                        `json:"old_job"`
+	OldSP    int                        `json:"old_sp"`
+	TMP      corebattle.TemporaryEffect `json:"tmp"`
+	State    corebattle.StatusEffect    `json:"state"`
 	// RandomCrystal is get_crystal => int(rand(2)), drawn at each stage-file load.
 	RandomCrystal bool `json:"random_crystal"`
 }
@@ -95,25 +95,6 @@ func SpeciesEntries() ([]stagedata.SpeciesEntry, error) {
 	return entries, nil
 }
 
-// temporaries maps @bosses tmp names (%tmp_tip, _data.cgi:2247–2270) to
-// battle effects; a name without a handler (するぞ, 100倍) stays inert.
-var temporaries = map[string]corebattle.TemporaryEffect{
-	"防御": corebattle.TemporaryDefense, "大防御": corebattle.TemporaryStrongDefense, "単発防御": corebattle.TemporaryOneHitDefense,
-	"攻軽減": corebattle.TemporaryReduceAttack, "魔軽減": corebattle.TemporaryReduceMagic, "息軽減": corebattle.TemporaryReduceBreath,
-	"攻無効": corebattle.TemporaryNullAttack, "魔無効": corebattle.TemporaryNullMagic, "息無効": corebattle.TemporaryNullBreath,
-	"攻反撃": corebattle.TemporaryReflectAttack, "魔反撃": corebattle.TemporaryReflectMagic, "息反撃": corebattle.TemporaryReflectBreath,
-	"踊反撃": corebattle.TemporaryReflectDance, "２倍": corebattle.TemporaryDouble, "受流し": corebattle.TemporaryDeflect,
-	"魔吸収": corebattle.TemporaryAbsorbMagic, "回復": corebattle.TemporaryRegeneration, "復活": corebattle.TemporaryRevival,
-	"激昂": corebattle.TemporaryRage, "朧幻": corebattle.TemporaryPhantom,
-}
-
-func temporary(tmp string) corebattle.TemporaryEffect {
-	if e, ok := temporaries[tmp]; ok {
-		return e
-	}
-	return corebattle.TemporaryEffect(tmp)
-}
-
 func legacyJobID(n int) string {
 	if n == 0 {
 		return "starter"
@@ -130,7 +111,7 @@ func (b BossMonster) payload(id string) corebattle.LifetimeActor {
 			Attack: b.Attack, Defense: b.Defense, Agility: b.Agility,
 			Gear: &corebattle.BattleGearStats{}, Status: b.State, Icon: b.Icon, ExperienceReward: b.EXP, GoldReward: b.Gold,
 		},
-		Jobs: jobs, OriginalJobs: jobs, NPC: true, Hit: b.Hit, Temporary: temporary(b.TMP),
+		Jobs: jobs, OriginalJobs: jobs, NPC: true, Hit: b.Hit, Temporary: b.TMP,
 		EncounterIdentity: id, SpeciesID: stagedata.SpeciesIDFromIcon(b.Icon), CrystalReward: b.Crystals,
 	}
 }

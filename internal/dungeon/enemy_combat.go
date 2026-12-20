@@ -8,6 +8,9 @@ import (
 // enemyCombat applies legacy defaults before a source template is used.
 // Maxima stay unset unless the source gives them; spawn fills the rest.
 func enemyCombat(a corebattle.LifetimeActor) *corebattle.LifetimeActor {
+	if !a.Status.Valid() || !a.Temporary.Valid() {
+		panic("dungeon: invalid enemy effects " + string(a.Status) + "/" + string(a.Temporary))
+	}
 	p := stagedata.Monster{
 		ID: a.ID, Name: a.Name, SpeciesID: a.SpeciesID, EncounterIdentity: a.EncounterIdentity,
 		HP: a.HP, MP: a.MP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility, CMP: a.CMP,

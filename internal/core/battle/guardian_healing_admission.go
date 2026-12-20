@@ -53,7 +53,7 @@ func (s *LifetimeState) validateRestorationStrike(c *GuardianHealingContext, rng
 	a := s.actor(c.ActorID)
 	a.Tension = 1
 	status := a.Status
-	states := []string{status}
+	states := []StatusEffect{status}
 	if a.categorySealed(CategoryMagic) {
 		states = append(states, "")
 	}

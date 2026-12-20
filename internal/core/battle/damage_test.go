@@ -28,14 +28,14 @@ func TestImmediateRecoilBoundaries(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := recoveryFixture()
 			a := s.actor("self")
-			a.HP, a.Status, s.Fields.Default = tc.hp, tc.status, tc.field
+			a.HP, a.Status, s.Fields.Default = tc.hp, StatusEffect(tc.status), tc.field
 			if tc.item {
 				a.ItemDefinitionIDs = []string{"item-160"}
 			}
 			end := EndProcessing{}
 			rng := &targetRNG{t: t, draws: tc.draws}
 			_, err := s.ApplyRecoil(&c, &end, tc.power, rng)
-			if err != nil || a.HP != tc.wantHP || a.Attack != tc.wantAT || a.Status != tc.wantStatus || end.ImmediateRiskCalls != tc.calls {
+			if err != nil || a.HP != tc.wantHP || a.Attack != tc.wantAT || string(a.Status) != tc.wantStatus || end.ImmediateRiskCalls != tc.calls {
 				t.Fatal(err, a, end)
 			}
 			rng.done()

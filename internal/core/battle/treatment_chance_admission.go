@@ -32,7 +32,7 @@ func (s *LifetimeState) ValidateTreatmentChance(c *TreatmentChanceContext, id st
 		}
 		for _, candidate := range p.partyTargetCandidates(child.TargetContext, e, nil) {
 			t := p.actor(candidate.TargetID)
-			if err := p.validatePartyTarget(child.TargetContext, controlSymbol(t.ID, t.Status, CategoryMagic), rng); err != nil {
+			if err := p.validatePartyTarget(child.TargetContext, controlSymbol(t.ID, string(t.Status), CategoryMagic), rng); err != nil {
 				return err
 			}
 		}

@@ -61,9 +61,9 @@ func TestSongDanceDrainEntryGuards(t *testing.T) {
 func TestSongDanceDrainCategoriesAndProbabilities(t *testing.T) {
 	for _, seal := range []string{corebattle.StatusMagicSeal, corebattle.StatusDanceSeal, corebattle.StatusPhysicalSeal} {
 		s, c, d := songDanceFixture()
-		s.Actors[0].Status = seal
+		s.Actors[0].Status = corebattle.StatusEffect(seal)
 		executeSongDance(t, &s, c, d, "job-13-entry-1", nil, 0, 0)
-		if s.Actors[0].HP != 554 || s.Actors[0].Status != seal {
+		if s.Actors[0].HP != 554 || string(s.Actors[0].Status) != seal {
 			t.Fatal(seal, s)
 		}
 	}

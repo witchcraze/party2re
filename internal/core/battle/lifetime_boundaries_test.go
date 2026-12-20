@@ -61,7 +61,7 @@ func TestLifetimeOperationAdmissionAndTails(t *testing.T) {
 func TestLifetimeStatusPlayerNPC(t *testing.T) {
 	for _, npc := range []bool{false, true} {
 		for _, status := range []string{StatusDofuu, StatusParalyze, StatusSleep, StatusSabaku, StatusKinju, StatusConfusion} {
-			s := LifetimeState{Actors: []LifetimeActor{{Participant: Participant{ID: "actor", HP: 100, MaxHP: 100, Status: status}, Temporary: TemporaryDefense}}}
+			s := LifetimeState{Actors: []LifetimeActor{{Participant: Participant{ID: "actor", HP: 100, MaxHP: 100, Status: StatusEffect(status)}, Temporary: TemporaryDefense}}}
 			s = reloadLifetime(t, s)
 			decision, err := s.Actors[0].CheckIncapacitation(IncapacitationContext{NPC: npc}, fixedFloatRNG{val: 0})
 			if err != nil {

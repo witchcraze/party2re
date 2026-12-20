@@ -33,11 +33,11 @@ var nm12Bosses = map[byte][]DungeonMonster{
 		},
 		{ID: "nm12-bomber", Name: "ボマー", SpeciesID: "monster-652", HP: 9000, Attack: 600, Defense: 500, Agility: 200, ExpReward: 1000, GoldReward: 1,
 			combat: enemyCombat(corebattle.LifetimeActor{
-				Participant:   corebattle.Participant{MP: 999, Status: "大爆発"},
+				Participant:   corebattle.Participant{MP: 999, Status: corebattle.StatusExplosion},
 				Jobs:          corebattle.BattleJobs{JobID: "job-95", SP: 999, OldJobID: "job-08", OldSP: 999},
 				Hit:           500,
 				CrystalReward: 20,
-				Temporary:     "するぞ",
+				Temporary:     corebattle.TemporaryWarning,
 			}),
 		},
 	},

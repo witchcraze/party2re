@@ -53,9 +53,9 @@ func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng rando
 			a.Temporary = TemporaryRevival
 			s.Narrate(Narration{Kind: NarrateThumb, Amount: 1}, Narration{Kind: NarrateAngelGuard, Target: c.ActorID})
 		} else {
-			a.Status = []string{StatusDeadlyPoison, StatusDofuu}[int(rng.Float64()*2)]
+			a.Status = []StatusEffect{StatusDeadlyPoison, StatusDofuu}[int(rng.Float64()*2)]
 			a.Tension = 1
-			s.Narrate(Narration{Kind: NarrateThumb}, Narration{Kind: NarrateStatus, Target: c.ActorID, Status: a.Status})
+			s.Narrate(Narration{Kind: NarrateThumb}, Narration{Kind: NarrateStatus, Target: c.ActorID, Status: string(a.Status)})
 		}
 	case "job-74-entry-5":
 		return s.applyCrownFlurry(c, rng)

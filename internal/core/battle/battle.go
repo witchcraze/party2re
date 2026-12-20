@@ -25,7 +25,7 @@ type Participant struct {
 	Gear              *BattleGearStats
 	OverLevel         bool
 	Abilities         []string
-	Status            string
+	Status            StatusEffect
 	ItemDefinitionIDs []string
 	Icon              string
 	ExperienceReward  int

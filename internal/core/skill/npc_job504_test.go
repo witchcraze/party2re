@@ -104,7 +104,7 @@ func TestNPC504VirulentFog(t *testing.T) {
 			s, f, d := npc50xFixture(t)
 			s.Actors[0].HP = row.casterHP
 			a := &s.Actors[1]
-			a.HP, a.Status, a.Temporary = row.hp[0], row.status, row.temporary
+			a.HP, a.Status, a.Temporary = row.hp[0], battle.StatusEffect(row.status), row.temporary
 			s.Actors[3].HP = row.hp[1]
 			s.TakeNarration()
 			executeNPC408(t, &s, &f, d, "npc-job-504-position-2", row.draws...)
@@ -136,7 +136,7 @@ func TestNPC504DeathCurse(t *testing.T) {
 			s.Actors[1].HP, s.Actors[3].HP, s.Actors[3].NPC = row.hp[0], row.hp[1], row.npc
 			executeNPC408(t, &s, &f, d, "npc-job-504-position-3", row.draws...)
 			a, b := s.Actors[1], s.Actors[3]
-			if [2]int{a.HP, b.HP} != row.want || [2]string{a.Status, b.Status} != row.status {
+			if [2]int{a.HP, b.HP} != row.want || [2]string{string(a.Status), string(b.Status)} != row.status {
 				t.Fatalf("HP %d/%d status %q/%q", a.HP, b.HP, a.Status, b.Status)
 			}
 		})
@@ -202,7 +202,7 @@ func TestNPC504UnsupportedResetRejectsWholeBody(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			s, f, d := npc50xFixture(t)
 			a := &s.Actors[1]
-			a.HP, a.Status, a.Gear.AccessoryID = row.hp, row.status, "item-110"
+			a.HP, a.Status, a.Gear.AccessoryID = row.hp, battle.StatusEffect(row.status), "item-110"
 			before, _ := json.Marshal(s)
 			err := d.Invocations.Entries[row.id].Validate(&s, &f)
 			if row.reject != errors.Is(err, battle.ErrUnsupportedEffect) || (!row.reject && err != nil) {

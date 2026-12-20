@@ -165,7 +165,7 @@ func TestNPCOperationConfusionChoiceAndExpiryDrawOrder(t *testing.T) {
 				return nil
 			})
 			d.Invocations.Entries["two"] = responseCallback(func(s *battle.LifetimeState, _ *battle.CallbackContext, _ random.Generator) error {
-				if a := s.Actors[0]; a.Status != row.status || a.Temporary != "" {
+				if a := s.Actors[0]; string(a.Status) != row.status || a.Temporary != "" {
 					t.Fatalf("callback saw status %q and temporary %q", a.Status, a.Temporary)
 				}
 				return nil
@@ -185,7 +185,7 @@ func TestNPCOperationPoisonAndRegeneration(t *testing.T) {
 	}{{battle.StatusDeadlyPoison, 850, []float64{0, .9, 0}}, {battle.StatusPoison, 810, []float64{0, .9, 0, .9}}} {
 		s, op := runNPCFixture(t)
 		a := &s.Actors[0]
-		a.HP, a.MaxHP, a.Status, a.Temporary = 850, 900, row.status, battle.TemporaryRegeneration
+		a.HP, a.MaxHP, a.Status, a.Temporary = 850, 900, battle.StatusEffect(row.status), battle.TemporaryRegeneration
 		rng := &npcJobRNG{t: t, draws: row.draws}
 		got, err := ApplyNPCOperation(&s, op, []battle.CallbackBinding{responseBinding("pass")}, func(d *BattleDefinitions, w *battle.LifetimeState, f *battle.CallbackContext) {
 			registerNPCFixture(d, w, f)

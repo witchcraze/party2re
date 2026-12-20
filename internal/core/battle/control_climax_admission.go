@@ -100,9 +100,9 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 			return err
 		}
 		for _, target := range targets {
-			statuses := []string{""}
+			statuses := []StatusEffect{""}
 			if status {
-				statuses = []string{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}
+				statuses = []StatusEffect{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}
 			}
 			for _, seal := range statuses {
 				q, nested := p.callbackCopy(), child
@@ -134,7 +134,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 }
 
 func (s *LifetimeState) validateControlStatuses(c *DamageContext, statuses []string, category CallbackCategory, chance float64, rng random.Generator) error {
-	actorStates := []string{s.actor(c.ActorID).Status}
+	actorStates := []StatusEffect{s.actor(c.ActorID).Status}
 	for _, target := range c.EnemyIDs {
 		next := slices.Clone(actorStates)
 		for _, state := range actorStates {
@@ -173,8 +173,8 @@ func (s *LifetimeState) validateControlStatuses(c *DamageContext, statuses []str
 					continue
 				}
 				for _, status := range statuses {
-					if !slices.Contains(next, status) {
-						next = append(next, status)
+					if !slices.Contains(next, StatusEffect(status)) {
+						next = append(next, StatusEffect(status))
 					}
 				}
 			}

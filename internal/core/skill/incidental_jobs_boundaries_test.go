@@ -69,7 +69,7 @@ func TestIncidentalJobEveryPositionBoundary(t *testing.T) {
 					case "job-8-entry-2", "job-8-entry-3", "job-8-entry-4":
 						if i == 2 {
 							want.Tension = 1
-							want.Status = map[string]string{"job-8-entry-2": corebattle.StatusParalyze, "job-8-entry-3": corebattle.StatusDofuu, "job-8-entry-4": corebattle.StatusDeadlyPoison}[entry.ID]
+							want.Status = map[string]corebattle.StatusEffect{"job-8-entry-2": corebattle.StatusParalyze, "job-8-entry-3": corebattle.StatusDofuu, "job-8-entry-4": corebattle.StatusDeadlyPoison}[entry.ID]
 						}
 					case "job-8-entry-8":
 						if i == 1 {

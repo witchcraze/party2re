@@ -59,7 +59,7 @@ func TestNPCNormalBlockPoisonAndRegenerationOrder(t *testing.T) {
 		s, c := equipmentTailFixture(true, 1)
 		a := s.actor("self")
 		a.MaxHP, a.HP = 900, 850
-		a.Status, a.Temporary = row.status, TemporaryRegeneration
+		a.Status, a.Temporary = StatusEffect(row.status), TemporaryRegeneration
 		rng := &targetRNG{t: t, draws: row.draws}
 		if err := s.FinishNPCNormalAction(&c, rng); err != nil || a.HP != row.want {
 			t.Fatal(row, a, err)

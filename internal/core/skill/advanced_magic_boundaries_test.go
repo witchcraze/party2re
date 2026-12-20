@@ -71,7 +71,7 @@ func TestAdvancedMagicPoisonOrderedRecipientAndGuards(t *testing.T) {
 				draws = []float64{0}
 			}
 			executeAdvancedMagic(t, &s, c, d, "job-15-entry-0", []string{"enemy"}, draws...)
-			if s.Actors[0].HP != row.selfHP || s.Actors[1].HP != row.enemyHP || s.Actors[1].Status != row.status || (row.tmp == corebattle.TemporaryReflectMagic && s.Actors[0].Status != corebattle.StatusDeadlyPoison) {
+			if s.Actors[0].HP != row.selfHP || s.Actors[1].HP != row.enemyHP || string(s.Actors[1].Status) != row.status || (row.tmp == corebattle.TemporaryReflectMagic && s.Actors[0].Status != corebattle.StatusDeadlyPoison) {
 				t.Fatal(s, c.Status)
 			}
 		})

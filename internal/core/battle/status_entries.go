@@ -167,7 +167,7 @@ func (s *LifetimeState) ApplyStatusEntry(c *StatusContext, reset *EquipmentReset
 			}
 			c.targetResources(target)
 			e.TargetID = target.TargetID
-			e.Payload.Symbol = s.actor(target.TargetID).Status
+			e.Payload.Symbol = string(s.actor(target.TargetID).Status)
 			r, err := s.ApplyCure(c, e, rng)
 			return []StatusApplication{r}, err
 		case entry.SourceID < 70:

@@ -257,7 +257,7 @@ func target(id string) func(*corebattle.LifetimeState, *corebattle.CallbackConte
 
 func afflict(status corebattle.StatusEffect) func(*corebattle.LifetimeState, *corebattle.CallbackContext) {
 	return func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) {
-		s.Actors[2].Status, f.Arguments = string(status), []string{"ally"}
+		s.Actors[2].Status, f.Arguments = corebattle.StatusEffect(status), []string{"ally"}
 	}
 }
 

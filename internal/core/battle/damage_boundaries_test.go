@@ -50,7 +50,7 @@ func TestDamageModifierBoundaries(t *testing.T) {
 			s, c := damageFixture()
 			a, target := s.actor("self"), s.actor("enemy")
 			a.ItemDefinitionIDs, a.Extended = tc.items, tc.extended
-			target.ItemDefinitionIDs, target.Temporary, target.Status = tc.targetItems, tc.tmp, tc.status
+			target.ItemDefinitionIDs, target.Temporary, target.Status = tc.targetItems, tc.tmp, StatusEffect(tc.status)
 			s.Fields.Default = tc.field
 			c.DamageCalls, c.AreaDamageCalls = tc.calls, tc.area
 			rng := &targetRNG{t: t, draws: tc.draws}
@@ -81,7 +81,7 @@ func TestDamageHitStrictBoundaryAndCounters(t *testing.T) {
 			s, c := damageFixture()
 			admitDamage(&c)
 			s.actor("enemy").HP = 1000
-			s.actor("enemy").Status = tc.status
+			s.actor("enemy").Status = StatusEffect(tc.status)
 			if tc.weapon {
 				s.actor("self").ItemDefinitionIDs = []string{"weapon-63"}
 			}

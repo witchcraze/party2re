@@ -90,7 +90,7 @@ func TestAdvancedMagicManifest(t *testing.T) {
 			args := []string{target, "tail"}
 			executeAdvancedMagic(t, &s, c, d, id, args, row.draws...)
 			a, e := s.Actors[0], s.Actors[1]
-			if a.HP != row.hp || a.MP != row.selfMP || a.CMP != 90 || a.Temporary != row.tmp || e.HP != row.enemyHP || e.Status != row.status || s.Actors[2].HP != 0 {
+			if a.HP != row.hp || a.MP != row.selfMP || a.CMP != 90 || a.Temporary != row.tmp || e.HP != row.enemyHP || string(e.Status) != row.status || s.Actors[2].HP != 0 {
 				t.Fatal(a, e, c)
 			}
 			want := args[1:]

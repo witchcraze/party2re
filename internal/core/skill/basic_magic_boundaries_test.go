@@ -109,7 +109,7 @@ func TestBasicMagicHealingAndPoisonTargets(t *testing.T) {
 		for _, hp := range []int{0, 1} {
 			s, c, d := basicMagicFixture()
 			s.Actors[0].Status = corebattle.StatusPoison
-			s.Actors[2].HP, s.Actors[2].Status = hp, status
+			s.Actors[2].HP, s.Actors[2].Status = hp, corebattle.StatusEffect(status)
 			executeBasicMagic(t, &s, c, d, "job-5-entry-2", []string{"fallen"})
 			wantSelf, wantAlly := corebattle.StatusPoison, status
 			if hp == 0 {
@@ -117,7 +117,7 @@ func TestBasicMagicHealingAndPoisonTargets(t *testing.T) {
 			} else if status != corebattle.StatusSleep {
 				wantAlly = ""
 			}
-			if s.Actors[0].Status != wantSelf || s.Actors[2].Status != wantAlly {
+			if string(s.Actors[0].Status) != wantSelf || string(s.Actors[2].Status) != wantAlly {
 				t.Fatal(status, hp, s, c)
 			}
 		}
@@ -155,7 +155,7 @@ func TestBasicMagicStatAndSleepBoundaries(t *testing.T) {
 	}{{.649999, corebattle.StatusSleep}, {.65, ""}, {.999999, ""}} {
 		s, c, d := basicMagicFixture()
 		executeBasicMagic(t, &s, c, d, "job-6-entry-6", []string{"enemy"}, row.draw)
-		if s.Actors[1].Status != row.want {
+		if string(s.Actors[1].Status) != row.want {
 			t.Fatal(s, c)
 		}
 	}

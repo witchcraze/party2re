@@ -56,7 +56,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 		switch id {
 		case "job-43-entry-4":
 			return withStatusContext(&c.EffectContext, &c.Status, func(sc *StatusContext) error {
-				_, err := s.ApplyCure(sc, controlSymbol(t.ID, t.Status, CategoryMagic), rng)
+				_, err := s.ApplyCure(sc, controlSymbol(t.ID, string(t.Status), CategoryMagic), rng)
 				return err
 			})
 		case "job-45-entry-0":

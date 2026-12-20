@@ -60,7 +60,7 @@ func (s *LifetimeState) beginNPCAction(c *EquipmentTailContext, rng random.Gener
 		}
 	}
 	if a.Status != "" && ((hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .5) || a.Extended == ExtendedPurification) {
-		s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status})
+		s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: string(a.Status)})
 		a.Status = ""
 	}
 	decision, err := a.CheckIncapacitation(IncapacitationContext{NPC: true, Bypass: bypass, SpecialBossField: s.SpecialBossField, PhantomField: s.Fields.Current() == "phantom"}, rng)

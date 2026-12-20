@@ -59,7 +59,7 @@ func TestDefenseBranchesComposeRegisteredSealOutcomes(t *testing.T) {
 				if cured {
 					wantStatus, wantTemporary = "", corebattle.TemporaryReflectMagic
 				}
-				if s.Actors[0].Status != wantStatus || s.Actors[2].Temporary != wantTemporary || s.Actors[2].ExtendedTurns != 8 || s.Actors[0].CMP != 200 || !reflect.DeepEqual(frame.Arguments, []string{"ally", "frozen-tail"}) {
+				if string(s.Actors[0].Status) != wantStatus || s.Actors[2].Temporary != wantTemporary || s.Actors[2].ExtendedTurns != 8 || s.Actors[0].CMP != 200 || !reflect.DeepEqual(frame.Arguments, []string{"ally", "frozen-tail"}) {
 					t.Fatal(npc, cured, reload, s, frame)
 				}
 				facts, err := json.Marshal(s)

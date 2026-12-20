@@ -111,7 +111,7 @@ func TestDuelCrownVerdictGuardsAndProvoke(t *testing.T) {
 		s.Actors[0].HP, s.Actors[0].Tension = 0, 5
 		s.Actors[0].Temporary = corebattle.TemporaryDefense
 		executeDuel(t, &s, c, d, "job-74-entry-4", []string{"untouched"}, tc.draws...)
-		if s.Actors[0].Status != tc.status || (s.Actors[0].Temporary == corebattle.TemporaryRevival) != tc.revival || s.Actors[0].HP != 0 {
+		if string(s.Actors[0].Status) != tc.status || (s.Actors[0].Temporary == corebattle.TemporaryRevival) != tc.revival || s.Actors[0].HP != 0 {
 			t.Fatal(s)
 		}
 		wantTen := 1.0
