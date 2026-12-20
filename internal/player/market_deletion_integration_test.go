@@ -97,6 +97,14 @@ func allTestTables(t *testing.T) []string {
 
 func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 	db := database.CreateTestDatabase(t, allTestTables(t)...)
+	catalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	armor, err := catalog.FindByID("armor-01")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, market := range []string{"flea", "gold", "barter"} {
 		for _, mode := range []string{"character", "account", "account rollback"} {
 			for iteration := range testutil.GetStressConfig().OpsPerWorker {
@@ -136,7 +144,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					wish, err := coreitem.NewInstanceWithEnhancement("armor-01", 1, 2)
+					wish, err := coreitem.NewInstanceWithEnhancement(armor.ID, 1, 2)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -166,7 +174,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 						CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
 						t.Fatal(err)
 					}
-					shop := store.NewService(storeRepo, f.chars, depots, nil, tx,
+					shop := store.NewService(storeRepo, f.chars, depots, catalog, tx,
 						store.WithDeliveryService(deletionStoreDelivery{depots}))
 					r := &marketDeletionRepo{failingCharacterRepo: f.chars, sellerID: seller.ID,
 						discovered: make(chan struct{}), purchaseLocked: make(chan struct{}), purchaseVerified: make(chan struct{})}
@@ -218,7 +226,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 							if market == "gold" {
 								sale, err = shop.ListGoldItem(ctx, seller.ID, item.ID, 100)
 							} else {
-								sale, err = shop.ListBarterItem(ctx, seller.ID, item.ID, wish.DefinitionID)
+								sale, err = shop.ListBarterItem(ctx, seller.ID, item.ID, armor.Name)
 							}
 							if err == nil {
 								listingID, storeID = sale.ID, sale.StoreID
