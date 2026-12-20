@@ -20,7 +20,7 @@
       "name": "news",
       "target_module": "notification",
       "relation_type": "contract_interface",
-      "source_ref": "internal/boss/run.go#NewsPublisher"
+      "source_ref": "internal/notification/notification.go#Publisher"
     }
   ],
   "transaction_boundaries": [

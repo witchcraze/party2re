@@ -49,12 +49,11 @@ func TestCharacterJoiningNewsProductionWiring(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	created, err := core.charService.Create(ctx, player.ID, name)
-	if err != nil {
+	if _, err := core.charService.Create(ctx, player.ID, name); err != nil {
 		t.Fatal(err)
 	}
 	var count int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_articles WHERE content LIKE ?", "%"+created.ID+"%").Scan(&count); err != nil {
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_articles WHERE title = ?", title).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 {

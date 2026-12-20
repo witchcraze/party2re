@@ -64,7 +64,7 @@ commit. The current runner has no outer-commit hook, so documentation must not
 promise post-commit delivery in that case.
 The dispatcher itself cannot detect a SQL commit or provide an atomic outbox.
 
-Auxiliary progression hooks and informational news may be best-effort when
-their owning service explicitly accepts missing records during failures. Their
+Auxiliary progression hooks may be best-effort when their owning service
+explicitly accepts missing records during failures. Their
 failure cannot turn an already applied action into a retryable failure.
 Required rewards and milestones still need durable persistence.

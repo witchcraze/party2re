@@ -480,17 +480,18 @@ func (m *mockGuildService) AddPoints(ctx context.Context, guildID string, points
 type mockNewsPublisher struct {
 	mu   sync.Mutex
 	news []string
+	err  error
 }
 
 func newMockNewsPublisher() *mockNewsPublisher {
 	return &mockNewsPublisher{}
 }
 
-func (m *mockNewsPublisher) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
+func (m *mockNewsPublisher) PublishNews(_ context.Context, _, line string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.news = append(m.news, content)
-	return nil
+	m.news = append(m.news, line)
+	return m.err
 }
 
 // Tests
@@ -944,7 +945,7 @@ func TestSettlementAndPrizeDistribution(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithGuildService(guildSvc),
-		contest.WithNewsPublisher(newsPub),
+		contest.WithNewsPublisher(newsPub.PublishNews),
 		contest.WithPrizeDelivery(prizes),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
@@ -1075,9 +1076,30 @@ func TestSettlementAndPrizeDistribution(t *testing.T) {
 		t.Errorf("expected Round 3 preparing, got %s", r3.Status)
 	}
 
-	// Verify news announcement
-	if len(newsPub.news) == 0 {
-		t.Error("expected news announcement to be published")
+	if want := fmt.Sprintf("★第1回フォトコンテスト1位 %s★", entries[0].CharacterName); len(newsPub.news) != 3 || newsPub.news[0] != want {
+		t.Errorf("news = %q, want 3 lines from %q", newsPub.news, want)
+	}
+}
+
+func TestSettlementFailsWhenNewsFails(t *testing.T) {
+	ctx := context.Background()
+	charRepo, contestRepo, newsPub := newMockCharRepo(), newMockContestRepo(), newMockNewsPublisher()
+	newsPub.err = errors.New("news unavailable")
+	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	svc, _ := contest.NewService(charRepo, contestRepo,
+		contest.WithGuildService(newMockGuildService()),
+		contest.WithNewsPublisher(newsPub.PublishNews),
+		contest.WithPrizeDelivery(&mockPrizes{}),
+		contest.WithNowFunc(func() time.Time { return now }),
+	)
+	contestRepo.SaveRound(ctx, contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-11 * 24 * time.Hour), EndTime: now.Add(-time.Hour)})
+	for i := range 5 {
+		c := corecharacter.Character{ID: fmt.Sprintf("char-%d", i), Name: fmt.Sprintf("Player%d", i)}
+		charRepo.Update(ctx, c)
+		contestRepo.SaveEntry(ctx, contest.ContestEntry{ID: fmt.Sprintf("entry-%d", i), Round: 1, CharacterID: c.ID, CharacterName: c.Name, Votes: 5 - i, CreatedAt: now})
+	}
+	if _, err := svc.SettleContest(ctx, false); !errors.Is(err, newsPub.err) {
+		t.Fatalf("err = %v, want %v", err, newsPub.err)
 	}
 }
 

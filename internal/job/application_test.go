@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -18,11 +17,12 @@ import (
 
 type mockNewsPublisher struct {
 	published []string
+	err       error
 }
 
-func (m *mockNewsPublisher) PublishNews(_ context.Context, category, title, content, author string, _ time.Time) error {
-	m.published = append(m.published, fmt.Sprintf("%s|%s|%s|%s", category, title, content, author))
-	return nil
+func (m *mockNewsPublisher) PublishNews(_ context.Context, category, line string) error {
+	m.published = append(m.published, category+"|"+line)
+	return m.err
 }
 
 type futureMemoryRepoStub struct {
@@ -607,7 +607,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 		repo,
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}),
-		WithNewsPublisher(newsPub),
+		WithNewsPublisher(newsPub.PublishNews),
 		WithMemoryRecorder(func(_ context.Context, _ string, kind corecharacter.MemoryKind, _ string) error {
 			if kind == corecharacter.MemoryCompletion {
 				completionMemories++
@@ -618,6 +618,12 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	newsPub.err = errors.New("news unavailable")
+	if _, _, err := svc.ChangeJob(ctx, char.ID, "job-01"); !errors.Is(err, newsPub.err) || repo.value.AllJobsMastered {
+		t.Fatalf("news failure must fail the change without completion, got %v", err)
+	}
+	newsPub.err, newsPub.published, completionMemories = nil, nil, 0
 
 	// Departing 72nd completion job with sufficient SP completes all jobs.
 	_, _, err = svc.ChangeJob(ctx, char.ID, "job-01")
@@ -631,8 +637,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	if len(newsPub.published) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(newsPub.published))
 	}
-	expectedContent := "Heroが全ての職業をマスターしました！"
-	if newsPub.published[0] != fmt.Sprintf("job|全ジョブコンプリート|%s|@システム", expectedContent) {
+	if newsPub.published[0] != "job|Heroが全ての職業をマスターしました！" {
 		t.Fatalf("unexpected news article: %s", newsPub.published[0])
 	}
 	if completionMemories != 1 {

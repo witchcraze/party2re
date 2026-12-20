@@ -79,7 +79,7 @@ func TestChangeJob_TransactionFailure_DoesNotTriggerSideEffects(t *testing.T) {
 		WithEquipmentRepository(equipRepo),
 		WithEconomy(ecoSvc),
 		WithLegendInductor(legend),
-		WithNewsPublisher(news),
+		WithNewsPublisher(news.PublishNews),
 		WithJobPopularityTracker(popTracker),
 	)
 	if err != nil {
@@ -145,7 +145,7 @@ func TestChangeJob_TransactionSuccess_TriggersSideEffectsExactlyOnce(t *testing.
 		WithInventoryRepository(invRepo),
 		WithEconomy(ecoSvc),
 		WithLegendInductor(legend),
-		WithNewsPublisher(news),
+		WithNewsPublisher(news.PublishNews),
 		WithJobPopularityTracker(popTracker),
 		WithMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 			memories = append(memories, id+"|"+string(kind)+"|"+content)
@@ -224,7 +224,7 @@ func TestChangeJob_NearCompleteMasteryNotifiesNewsAndLegend(t *testing.T) {
 		WithInventoryRepository(invRepo),
 		WithEconomy(ecoSvc),
 		WithLegendInductor(legend),
-		WithNewsPublisher(news),
+		WithNewsPublisher(news.PublishNews),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestChangeJob_StalePreflight_ActiveJobMemoryUnderLock(t *testing.T) {
 				WithEquipmentRepository(equipRepo),
 				WithEconomy(ecoSvc),
 				WithLegendInductor(legend),
-				WithNewsPublisher(news),
+				WithNewsPublisher(news.PublishNews),
 				WithJobPopularityTracker(popTracker),
 				WithJobChangeTracker(tracker),
 				WithGuildPointAwarder(guildAwarder),

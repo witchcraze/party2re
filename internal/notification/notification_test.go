@@ -14,7 +14,6 @@ func TestValidateNewsArticle(t *testing.T) {
 		category  string
 		title     string
 		content   string
-		author    string
 		expectErr error
 	}{
 		{
@@ -22,7 +21,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     "Version 1.0 Released",
 			content:   "The game has officially entered version 1.0.",
-			author:    "System",
 			expectErr: nil,
 		},
 		{
@@ -30,7 +28,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     "   ",
 			content:   "Some content",
-			author:    "System",
 			expectErr: ErrEmptyTitle,
 		},
 		{
@@ -38,7 +35,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     strings.Repeat("a", MaxTitleLength+1),
 			content:   "Some content",
-			author:    "System",
 			expectErr: ErrTitleTooLong,
 		},
 		{
@@ -46,7 +42,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     "Title",
 			content:   "   ",
-			author:    "System",
 			expectErr: ErrEmptyContent,
 		},
 		{
@@ -54,7 +49,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     "Title",
 			content:   strings.Repeat("a", MaxContentLength+1),
-			author:    "System",
 			expectErr: ErrContentTooLong,
 		},
 		{
@@ -62,7 +56,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  "",
 			title:     "Title",
 			content:   "Some content",
-			author:    "System",
 			expectErr: nil,
 		},
 		{
@@ -70,7 +63,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryUpdate,
 			title:     "Patch Notes",
 			content:   "Line 1\r\nLine 2\nLine 3",
-			author:    "Admin",
 			expectErr: nil,
 		},
 		{
@@ -78,23 +70,13 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  strings.Repeat("c", MaxCategoryLen+1),
 			title:     "Title",
 			content:   "Content",
-			author:    "System",
 			expectErr: ErrCategoryTooLong,
-		},
-		{
-			name:      "author too long",
-			category:  CategoryAnnouncement,
-			title:     "Title",
-			content:   "Content",
-			author:    strings.Repeat("a", MaxAuthorLen+1),
-			expectErr: ErrAuthorTooLong,
 		},
 		{
 			name:      "control character in title",
 			category:  CategoryAnnouncement,
 			title:     "Bad\x00Title",
 			content:   "Content",
-			author:    "System",
 			expectErr: validation.ErrControlCharacter,
 		},
 		{
@@ -102,7 +84,6 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  CategoryAnnouncement,
 			title:     "Title",
 			content:   "Line 1\nBad\u200BContent",
-			author:    "System",
 			expectErr: validation.ErrZeroWidth,
 		},
 		{
@@ -110,22 +91,20 @@ func TestValidateNewsArticle(t *testing.T) {
 			category:  "ann\u202Eouncement",
 			title:     "Title",
 			content:   "Content",
-			author:    "System",
 			expectErr: validation.ErrBidiOverride,
 		},
 		{
-			name:      "zalgo in author",
+			name:      "zalgo in title",
 			category:  CategoryAnnouncement,
-			title:     "Title",
 			content:   "Content",
-			author:    "Z\u20D0\u20D1\u20D2algo",
+			title:     "Z\u20D0\u20D1\u20D2algo",
 			expectErr: validation.ErrZalgo,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, _, _, _, err := ValidateNewsArticle(tt.category, tt.title, tt.content, tt.author)
+			_, _, _, err := ValidateNewsArticle(tt.category, tt.title, tt.content)
 			if tt.expectErr != nil {
 				if !errors.Is(err, tt.expectErr) {
 					t.Fatalf("expected error %v, got %v", tt.expectErr, err)

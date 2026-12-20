@@ -18937,9 +18937,6 @@
       "NewsItem": {
         "additionalProperties": false,
         "properties": {
-          "author": {
-            "type": "string"
-          },
           "category": {
             "type": "string"
           },
@@ -18966,7 +18963,6 @@
           "category",
           "title",
           "content",
-          "author",
           "published_at",
           "created_at"
         ],
@@ -28917,9 +28913,6 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "author": {
-                    "type": "string"
-                  },
                   "category": {
                     "type": "string"
                   },

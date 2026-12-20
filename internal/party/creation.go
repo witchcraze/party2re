@@ -3,7 +3,6 @@ package party
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -206,18 +205,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		return PartyDetail{}, err
 	}
 	committed = true
-
-	if s.news != nil {
-		//lint:ignore error-swallow best-effort informational news after party creation commits
-		_ = s.news.PublishNews(
-			ctx,
-			"party",
-			fmt.Sprintf("パーティー『%s』が結成されました！", createdParty.Name),
-			fmt.Sprintf("冒険場所：%s、募集人数：%d人", stage.Name, createdParty.MaxMembers),
-			createdMember.CharacterName,
-			time.Now().UTC(),
-		)
-	}
 
 	return PartyDetail{
 		Party:     createdParty,

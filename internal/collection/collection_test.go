@@ -169,24 +169,12 @@ type mockNewsPublisher struct {
 	articles []newsArticle
 }
 
-type newsArticle struct {
-	Category    string
-	Title       string
-	Content     string
-	Author      string
-	PublishedAt time.Time
-}
+type newsArticle struct{ Category, Title string }
 
-func (p *mockNewsPublisher) PublishNews(_ context.Context, category, title, content, author string, publishedAt time.Time) error {
+func (p *mockNewsPublisher) PublishNews(_ context.Context, category, line string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.articles = append(p.articles, newsArticle{
-		Category:    category,
-		Title:       title,
-		Content:     content,
-		Author:      author,
-		PublishedAt: publishedAt,
-	})
+	p.articles = append(p.articles, newsArticle{category, line})
 	return nil
 }
 
@@ -335,25 +323,15 @@ func TestCollectionService_MonsterBook(t *testing.T) {
 	}
 }
 
-func TestCollectionService_CompletionNewsFailureIsBestEffort(t *testing.T) {
+func TestCollectionService_CompletionNewsFailureFailsTheDefeat(t *testing.T) {
 	repo := &mockCollectionRepo{completions: make(map[string]bool)}
-	legend := &mockLegendInductor{}
-	calls := 0
-	pub := collection.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
-		calls++
-		return errors.New("news unavailable")
-	})
-	svc, err := collection.NewService(repo, 1, 0, collection.WithNewsPublisher(pub), collection.WithLegendInductor(legend))
+	errNews := errors.New("news unavailable")
+	svc, err := collection.NewService(repo, 1, 0, collection.WithNewsPublisher(func(context.Context, string, string) error { return errNews }))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 2; i++ {
-		if err := svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if !repo.completions["hero:monster_book"] || len(legend.inductions) != 1 || calls != 1 {
-		t.Fatalf("lost completion or replayed notification: completions=%v legends=%d news=%d", repo.completions, len(legend.inductions), calls)
+	if err := svc.RecordMonsterDefeat(context.Background(), "hero", collection.DefeatedMonsterRecord{MonsterID: "monster"}); !errors.Is(err, errNews) {
+		t.Fatalf("err = %v, want %v", err, errNews)
 	}
 }
 
@@ -377,7 +355,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 		repo,
 		2,
 		141,
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 	)
@@ -412,8 +390,8 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
 	expectedMsg := "勇者アベルがモンスターブックをコンプリートしました！"
-	if pub.articles[0].Content != expectedMsg {
-		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Content)
+	if pub.articles[0].Title != expectedMsg {
+		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
 	if pub.articles[0].Category != "collection" {
 		t.Errorf("expected category collection, got %q", pub.articles[0].Category)
@@ -466,7 +444,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 		repo,
 		180,
 		2,
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 	)
@@ -493,8 +471,8 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
 	expectedMsg := "コレクターがアイテム図鑑をコンプリートしました！"
-	if pub.articles[0].Content != expectedMsg {
-		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Content)
+	if pub.articles[0].Title != expectedMsg {
+		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
 	if len(legend.inductions) != 1 {
 		t.Fatalf("expected 1 legend induction, got %d", len(legend.inductions))
@@ -561,7 +539,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 		180,
 		141,
 		collection.WithTotalWeapons(2),
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 	)
@@ -585,8 +563,8 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
 	expectedMsg := "勇者アベルが武器図鑑をコンプリートしました！"
-	if pub.articles[0].Content != expectedMsg {
-		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Content)
+	if pub.articles[0].Title != expectedMsg {
+		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
 	if len(legend.inductions) != 1 {
 		t.Fatalf("expected 1 legend induction, got %d", len(legend.inductions))
@@ -628,7 +606,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 		180,
 		141,
 		collection.WithTotalArmors(2),
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 	)
@@ -652,8 +630,8 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
 	expectedMsg := "勇者アベルが防具図鑑をコンプリートしました！"
-	if pub.articles[0].Content != expectedMsg {
-		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Content)
+	if pub.articles[0].Title != expectedMsg {
+		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
 	if len(legend.inductions) != 1 {
 		t.Fatalf("expected 1 legend induction, got %d", len(legend.inductions))
@@ -713,7 +691,7 @@ func TestCollectionService_WeaponAndArmorDiscoveriesDoNotTriggerItemCompletion(t
 		repo,
 		collection.DefaultTotalMonsters,
 		collection.DefaultTotalItems,
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 	)

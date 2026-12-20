@@ -25,16 +25,16 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 
 	cases := []struct {
 		name          string
-		setupSvc      func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error)
+		setupSvc      func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error)
 		triggerRecord func(svc *collection.Service) error
 		kind          string
 		legendCat     string
 	}{
 		{
 			name: "monster_book",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 1, 10,
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -50,10 +50,10 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		},
 		{
 			name: "weapon",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalWeapons(1),
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -65,10 +65,10 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		},
 		{
 			name: "armor",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalArmors(1),
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -80,9 +80,9 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 		},
 		{
 			name: "item",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 1,
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -152,16 +152,16 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 
 	cases := []struct {
 		name          string
-		setupSvc      func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error)
+		setupSvc      func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error)
 		triggerRecord func(svc *collection.Service, id string) error
 		kind          string
 		legendCat     string
 	}{
 		{
 			name: "monster_book",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 1, 10,
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -177,10 +177,10 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		},
 		{
 			name: "weapon",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalWeapons(1),
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -192,10 +192,10 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		},
 		{
 			name: "armor",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalArmors(1),
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -207,9 +207,9 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 		},
 		{
 			name: "item",
-			setupSvc: func(repo collection.Repository, pub collection.NewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
+			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 1,
-					collection.WithNewsPublisher(pub),
+					collection.WithNewsPublisher(pub.PublishNews),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -311,7 +311,7 @@ func TestCompletionInduction_RecoverMissingLegends(t *testing.T) {
 		legend := &mockLegendInductor{}
 
 		svc, err := collection.NewService(repo, 180, 141,
-			collection.WithNewsPublisher(pub),
+			collection.WithNewsPublisher(pub.PublishNews),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {
@@ -526,7 +526,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 		legend := &mockLegendInductor{}
 
 		svc, err := collection.NewService(repo, 1, 10,
-			collection.WithNewsPublisher(pub),
+			collection.WithNewsPublisher(pub.PublishNews),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {
@@ -582,7 +582,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 
 		svc, err := collection.NewService(repo, 10, 10,
 			collection.WithTotalWeapons(1),
-			collection.WithNewsPublisher(pub),
+			collection.WithNewsPublisher(pub.PublishNews),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {
@@ -639,7 +639,7 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 	svc, err := collection.NewService(repo, 1, 1,
 		collection.WithTotalWeapons(1),
 		collection.WithTotalArmors(1),
-		collection.WithNewsPublisher(pub),
+		collection.WithNewsPublisher(pub.PublishNews),
 		collection.WithCharacterRepository(charRepo),
 		collection.WithLegendInductor(legend),
 		collection.WithMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
@@ -715,8 +715,8 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 		"伝説の勇者がアイテム図鑑をコンプリートしました！",
 	}
 	for i, expected := range expectedTitles {
-		if articles[i].Content != expected {
-			t.Errorf("article %d: expected content %q, got %q", i, expected, articles[i].Content)
+		if articles[i].Title != expected {
+			t.Errorf("article %d: expected line %q, got %q", i, expected, articles[i].Title)
 		}
 		if articles[i].Category != "collection" {
 			t.Errorf("article %d: expected category collection, got %q", i, articles[i].Category)

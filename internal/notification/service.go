@@ -34,34 +34,30 @@ func NewService(newsRepo NewsRepository, opts ...ServiceOption) (*Service, error
 	return s, nil
 }
 
+// PublishLine is the Publisher of the game's own news.
+func (s *Service) PublishLine(ctx context.Context, category, line string) error {
+	_, err := s.PublishNews(ctx, category, line, line)
+	return err
+}
+
 // PublishNews creates and publishes a new system-wide news article.
-func (s *Service) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) (NewsArticle, error) {
-	cleanCategory, cleanTitle, cleanContent, cleanAuthor, err := ValidateNewsArticle(category, title, content, author)
+func (s *Service) PublishNews(ctx context.Context, category, title, content string) (NewsArticle, error) {
+	category, title, content, err := ValidateNewsArticle(category, title, content)
 	if err != nil {
 		return NewsArticle{}, err
 	}
-
 	now := s.nowFunc().UTC()
-	if publishedAt.IsZero() {
-		publishedAt = now
-	} else {
-		publishedAt = publishedAt.UTC()
-	}
-
 	article := NewsArticle{
 		ID:          id.New(),
-		Category:    cleanCategory,
-		Title:       cleanTitle,
-		Content:     cleanContent,
-		Author:      cleanAuthor,
-		PublishedAt: publishedAt,
+		Category:    category,
+		Title:       title,
+		Content:     content,
+		PublishedAt: now,
 		CreatedAt:   now,
 	}
-
 	if err := s.newsRepo.CreateNews(ctx, article); err != nil {
 		return NewsArticle{}, err
 	}
-
 	return article, nil
 }
 

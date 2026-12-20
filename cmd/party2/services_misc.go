@@ -171,13 +171,7 @@ func newMiscServices(
 		job.WithFutureMemoryRepository(futureMemoryRepo),
 		job.WithGuildPointAwarder(soc.guild),
 		job.WithMemoryRecorder(core.memories.AppendMemory),
-		job.WithNewsPublisher(job.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			if soc.notification != nil {
-				_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
-				return err
-			}
-			return nil
-		})),
+		job.WithNewsPublisher(soc.notification.PublishLine),
 	)
 	if err != nil {
 		return nil, err
@@ -204,10 +198,7 @@ func newMiscServices(
 		colOpts = append(colOpts, collection.WithCharacterRepository(core.charRepo))
 	}
 	if soc.notification != nil {
-		colOpts = append(colOpts, collection.WithNewsPublisher(collection.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		})))
+		colOpts = append(colOpts, collection.WithNewsPublisher(soc.notification.PublishLine))
 	}
 	collectionService, err := collection.NewService(collectionRepo, collection.DefaultTotalMonsters, collection.DefaultTotalItems, colOpts...)
 	if err != nil {
@@ -345,10 +336,7 @@ func newMiscServices(
 		contest.WithGuildService(contestGuildAdapter{guild: soc.guild}),
 		contest.WithMemoryRecorder(core.memories.AppendMemory),
 		contest.WithPrizeDelivery(soc.delivery),
-		contest.WithNewsPublisher(contest.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, pubAt time.Time) error {
-			_, err := soc.notification.PublishNews(ctx, cat, title, content, author, pubAt)
-			return err
-		})),
+		contest.WithNewsPublisher(soc.notification.PublishLine),
 	}
 	if soc.sched != nil {
 		contestOpts = append(contestOpts, contest.WithServiceScheduler(soc.sched))

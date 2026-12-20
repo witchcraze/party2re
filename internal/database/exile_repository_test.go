@@ -201,10 +201,7 @@ func TestExileSelfPetitionAfterApplicantRename_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	news := exile.NewsPublisherFunc(func(ctx context.Context, category, title, content, author string, at time.Time) error {
-		_, err := newsService.PublishNews(ctx, category, title, content, author, at)
-		return err
-	})
+	news := newsService.PublishLine
 	tx := database.NewTransactionProvider(db)
 	names, err := character.NewService(charRepo, character.WithTransactionProvider(tx), character.WithExileChecker(repo), character.WithNewsPublisher(news))
 	if err != nil {

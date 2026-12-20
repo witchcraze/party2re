@@ -238,17 +238,6 @@ type StageProvider interface {
 	CanAccessStage(c corecharacter.Character, stageID string) error
 }
 
-// NewsPublisher broadcasts announcements.
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 // TransactionProvider executes atomic transactional operations.
 type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(txCtx context.Context) error) error

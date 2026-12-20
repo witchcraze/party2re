@@ -234,17 +234,6 @@ type GuildService interface {
 	AddPoints(ctx context.Context, guildID string, points int64) error
 }
 
-// NewsPublisher defines interface for publishing announcements.
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 // PhotoRepository defines photo storage operations for the photo contest venue.
 type PhotoRepository interface {
 	SavePhoto(ctx context.Context, photo Photo) error

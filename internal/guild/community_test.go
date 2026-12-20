@@ -876,7 +876,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.RemoveFromGuilds(ctx, "c1"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -887,11 +887,8 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
 		expectedTitle := "ギルド『ひとりギルド』が解散しました"
-		if news.calls[0].Title != expectedTitle {
-			t.Errorf("news Title = %s, want %s", news.calls[0].Title, expectedTitle)
-		}
-		if news.calls[0].Author != "System" {
-			t.Errorf("news Author = %s, want System", news.calls[0].Author)
+		if news.calls[0].Line != expectedTitle {
+			t.Errorf("news Title = %s, want %s", news.calls[0].Line, expectedTitle)
 		}
 	})
 
@@ -1008,7 +1005,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1211,7 +1208,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.Leave(ctx, "g1", "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1243,7 +1240,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.Leave(ctx, "g1", "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1254,8 +1251,8 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
 		expectedTitle := "ギルド『ひとりギルド』が解散しました"
-		if news.calls[0].Title != expectedTitle {
-			t.Errorf("news Title = %s, want %s", news.calls[0].Title, expectedTitle)
+		if news.calls[0].Line != expectedTitle {
+			t.Errorf("news Title = %s, want %s", news.calls[0].Line, expectedTitle)
 		}
 	})
 
@@ -1276,7 +1273,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1352,7 +1349,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		err := svc.Leave(ctx, "g1", "leader")
 		if !errors.Is(err, disbandErr) {
 			t.Fatalf("expected error %v, got %v", disbandErr, err)
@@ -1427,7 +1424,7 @@ func TestService_DisbandInactiveGuilds(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)
@@ -1446,11 +1443,8 @@ func TestService_DisbandInactiveGuilds(t *testing.T) {
 	}
 	expectedTitle1 := "ギルド『GhostGuild1』が解散しました"
 	expectedTitle2 := "ギルド『GhostGuild2』が解散しました"
-	if news.calls[0].Title != expectedTitle1 || news.calls[1].Title != expectedTitle2 {
-		t.Errorf("news titles = [%s, %s], want [%s, %s]", news.calls[0].Title, news.calls[1].Title, expectedTitle1, expectedTitle2)
-	}
-	if !news.calls[0].PublishedAt.Equal(now) || !news.calls[1].PublishedAt.Equal(now) {
-		t.Errorf("news PublishedAt expected %v", now)
+	if news.calls[0].Line != expectedTitle1 || news.calls[1].Line != expectedTitle2 {
+		t.Errorf("news titles = [%s, %s], want [%s, %s]", news.calls[0].Line, news.calls[1].Line, expectedTitle1, expectedTitle2)
 	}
 }
 
@@ -1481,7 +1475,7 @@ func TestService_DisbandInactiveGuilds_ReactivatedGuildPreserved(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)
@@ -1522,7 +1516,7 @@ func TestService_DisbandInactiveGuilds_ConcurrentNotFound(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)

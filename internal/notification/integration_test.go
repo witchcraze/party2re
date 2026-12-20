@@ -3,7 +3,6 @@ package notification_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/notification"
@@ -24,7 +23,7 @@ func TestNotificationServiceIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	article, err := svc.PublishNews(ctx, notification.CategoryUpdate, "Grand Opening", "Welcome to Party2 Reconstructed!", "Admin", time.Now().UTC())
+	article, err := svc.PublishNews(ctx, notification.CategoryUpdate, "Grand Opening", "Welcome to Party2 Reconstructed!")
 	if err != nil {
 		t.Fatalf("PublishNews failed: %v", err)
 	}

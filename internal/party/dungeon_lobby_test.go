@@ -37,7 +37,7 @@ func (f *fakeDungeonStages) AdmitDungeonLeader(id string, c corecharacter.Charac
 // Dungeon start takes the roster.
 func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 	stages := &fakeDungeonStages{}
-	svc, repo, chars, _ := setupTestService(t, WithDungeonStages(stages))
+	svc, repo, chars := setupTestService(t, WithDungeonStages(stages))
 	for _, id := range []string{"lead", "ally", "third"} {
 		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 200}}
 	}
@@ -92,7 +92,7 @@ func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 	ctx := context.Background()
 	quota := timer.NewOnceQuota(timertest.NewMemoryService())
 	stages := &fakeDungeonStages{}
-	svc, _, chars, _ := setupTestService(t, WithDungeonStages(stages), WithOnceQuota(quota))
+	svc, _, chars := setupTestService(t, WithDungeonStages(stages), WithOnceQuota(quota))
 	for _, id := range []string{"lead", "ally"} {
 		chars.chars[id] = corecharacter.Character{ID: id, Name: id, Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
 	}
@@ -135,7 +135,7 @@ func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 func TestDungeonLobbyOnceMapFailsClosedWithoutQuota(t *testing.T) {
 	ctx := context.Background()
 	stages := &fakeDungeonStages{}
-	svc, repo, chars, _ := setupTestService(t, WithDungeonStages(stages))
+	svc, repo, chars := setupTestService(t, WithDungeonStages(stages))
 	chars.chars["lead"] = corecharacter.Character{ID: "lead", Name: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
 
 	stages.once = true
@@ -153,7 +153,7 @@ func TestDungeonLobbyOnceMapFailsClosedWithoutQuota(t *testing.T) {
 }
 
 func TestDungeonLobbyNeedsTheMapCatalog(t *testing.T) {
-	svc, _, chars, _ := setupTestService(t)
+	svc, _, chars := setupTestService(t)
 	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
 	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
 		t.Fatalf("without catalog: %v", err)

@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -16,7 +17,7 @@ type Service struct {
 	repo          Repository
 	charReader    CharacterReader
 	letterSender  LetterSender
-	newsPub       NewsPublisher
+	newsPub       notification.Publisher
 	memories      corecharacter.MemoryRecorder
 	txProvider    TransactionProvider
 	nowFunc       func() time.Time
@@ -113,7 +114,10 @@ func (s *Service) Create(ctx context.Context, creatorCharID string, name string)
 		if cErr != nil {
 			return cErr
 		}
-		return s.memories.Record(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "新ギルド"+validName+"を設立！")
+		if err := s.memories.Record(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "新ギルド"+validName+"を設立！"); err != nil {
+			return err
+		}
+		return s.newsPub.PublishNews(txCtx, newsCategory, updatedChar.Name+"がギルド『"+validName+"』を立ち上げました")
 	})
 	if err != nil {
 		return Guild{}, Member{}, corecharacter.Character{}, err

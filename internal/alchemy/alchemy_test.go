@@ -207,11 +207,14 @@ func (m *mockLegendInductor) RecordLegend(_ context.Context, category, character
 	return m.err
 }
 
-type mockNews struct{ titles []string }
+type mockNews struct {
+	titles []string
+	err    error
+}
 
-func (m *mockNews) PublishNews(_ context.Context, category, title, _, _ string, _ time.Time) error {
-	m.titles = append(m.titles, category+":"+title)
-	return nil
+func (m *mockNews) PublishNews(_ context.Context, category, line string) error {
+	m.titles = append(m.titles, category+":"+line)
+	return m.err
 }
 
 func setupTestService(t *testing.T, simTime *time.Time) (*Service, *memoryCharRepo, *memoryDepotRepo, *memoryAlchemyRepo, *corecharacter.Character) {
@@ -715,7 +718,7 @@ func TestViewRecipes_AwardsCompAlcOnceOnFirstCompleteView(t *testing.T) {
 	legend := &mockLegendInductor{}
 	news := &mockNews{}
 	svc.SetLegendInductor(legend)
-	svc.SetNewsPublisher(news)
+	svc.SetNewsPublisher(news.PublishNews)
 	var memories []string
 	svc.SetMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
 		memories = append(memories, id+"|"+string(kind)+"|"+content)
@@ -772,7 +775,7 @@ func TestViewRecipes_LegendFailure_PropagatesWithoutAward(t *testing.T) {
 	errLegendInjected := errors.New("legend injection error")
 	news := &mockNews{}
 	svc.SetLegendInductor(&mockLegendInductor{err: errLegendInjected})
-	svc.SetNewsPublisher(news)
+	svc.SetNewsPublisher(news.PublishNews)
 	craftAll(t, svc, depotRepo, char.ID)
 
 	if _, err := svc.ViewRecipes(ctx, char.ID); !errors.Is(err, errLegendInjected) {
@@ -780,6 +783,18 @@ func TestViewRecipes_LegendFailure_PropagatesWithoutAward(t *testing.T) {
 	}
 	if len(news.titles) != 0 {
 		t.Fatalf("failed award must not publish news: %v", news.titles)
+	}
+}
+
+func TestViewRecipes_NewsFailureFailsTheView(t *testing.T) {
+	now := time.Now().UTC()
+	svc, _, depotRepo, _, char := setupTestService(t, &now)
+	errNews := errors.New("news injection error")
+	svc.SetNewsPublisher((&mockNews{err: errNews}).PublishNews)
+	craftAll(t, svc, depotRepo, char.ID)
+
+	if _, err := svc.ViewRecipes(context.Background(), char.ID); !errors.Is(err, errNews) {
+		t.Fatalf("err = %v, want %v", err, errNews)
 	}
 }
 

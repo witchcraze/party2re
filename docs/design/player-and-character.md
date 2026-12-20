@@ -28,7 +28,7 @@ only at registration, independently of online presence.
 
 One registration creates the account and its only character under the same
 name (`new_entry.cgi:130–131,155–206`). The first save, depot, birth memory,
-[joining news](notifications.md#character-joining-news) and referral commit together.
+[joining news](notifications.md) and referral commit together.
 Development databases require an explicit rebuild from empty. Existing accounts
 are not migrated.
 

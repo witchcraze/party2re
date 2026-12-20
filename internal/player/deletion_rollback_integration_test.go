@@ -126,13 +126,13 @@ func newDeletionFixtureWithDB(t *testing.T, db *sql.DB) *deletionFixture {
 		t.Fatal(err)
 	}
 	f.guilds, err = guild.NewService(guildRepo, guild.WithTransactionProvider(tx),
-		guild.WithNewsPublisher(newsFunc(func(ctx context.Context, cat, title, content, author string, at time.Time) error {
-			n, err := news.PublishNews(ctx, cat, title, content, author, at)
+		guild.WithNewsPublisher(func(ctx context.Context, cat, line string) error {
+			n, err := news.PublishNews(ctx, cat, line, line)
 			if err == nil {
 				f.newsIDs = append(f.newsIDs, n.ID)
 			}
 			return err
-		})))
+		}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,12 +178,6 @@ func (f *deletionFixture) player(t *testing.T) coreplayer.Player {
 	}
 	f.playerIDs = append(f.playerIDs, p.ID)
 	return p
-}
-
-type newsFunc func(ctx context.Context, cat, title, content, author string, at time.Time) error
-
-func (f newsFunc) PublishNews(ctx context.Context, cat, title, content, author string, at time.Time) error {
-	return f(ctx, cat, title, content, author, at)
 }
 
 // character creates a funded character, optionally owned by an existing player.

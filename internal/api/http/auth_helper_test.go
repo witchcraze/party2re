@@ -312,7 +312,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 		router := h.Router()
 
-		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Admin-Key", "secret-key")
 		rec := httptest.NewRecorder()
@@ -332,7 +332,7 @@ func TestAdminAuth(t *testing.T) {
 		router := h.Router()
 
 		// Missing credentials -> 401
-		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req := httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -341,7 +341,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Whitespace-only Bearer -> 401
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer   ")
 		rec = httptest.NewRecorder()
@@ -351,7 +351,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Whitespace-only X-Admin-Key does not fall back to Bearer -> 401
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Admin-Key", "   ")
 		req.Header.Set("Authorization", "Bearer "+adminKey)
@@ -362,7 +362,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Invalid X-Admin-Key -> 403
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Admin-Key", "wrong-key")
 		rec = httptest.NewRecorder()
@@ -372,7 +372,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Invalid Bearer token -> 403
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer wrong-key")
 		rec = httptest.NewRecorder()
@@ -382,7 +382,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Valid X-Admin-Key -> 201
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Admin-Key", adminKey)
 		rec = httptest.NewRecorder()
@@ -392,7 +392,7 @@ func TestAdminAuth(t *testing.T) {
 		}
 
 		// Valid Bearer token -> 201
-		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system","author":"A"}`)))
+		req = httptest.NewRequest(http.MethodPost, "/news", bytes.NewReader([]byte(`{"title":"T","content":"C","category":"system"}`)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+adminKey)
 		rec = httptest.NewRecorder()

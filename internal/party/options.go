@@ -37,13 +37,6 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	}
 }
 
-// WithNewsPublisher configures the news publisher.
-func WithNewsPublisher(news NewsPublisher) Option {
-	return func(s *Service) {
-		s.news = news
-	}
-}
-
 // LifetimeActorBuilder constructs a battle LifetimeActor snapshot from a character ID.
 type LifetimeActorBuilder interface {
 	BuildLifetimeActor(ctx context.Context, characterID, icon string) (battle.LifetimeActor, error)

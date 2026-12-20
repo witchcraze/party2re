@@ -206,10 +206,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 	tx := database.NewTransactionProvider(db)
 	chars, err := character.NewService(failingProfiles{f.charRepo, fail.profileSave},
 		character.WithTransactionProvider(tx),
-		character.WithNewsPublisher(character.NewsPublisherFunc(func(ctx context.Context, cat, title, content, author string, at time.Time) error {
-			_, err := news.PublishNews(ctx, cat, title, content, author, at)
-			return err
-		})))
+		character.WithNewsPublisher(news.PublishLine))
 	if err != nil {
 		t.Fatal(err)
 	}

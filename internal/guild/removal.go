@@ -189,7 +189,7 @@ func (s *Service) departOne(ctx context.Context, guildID, characterID string, lo
 	}
 	candidates := slices.Concat(titled, others)
 	if len(candidates) == 0 {
-		return s.disband(ctx, g)
+		return s.dissolve(ctx, g)
 	}
 	if self.Role != RoleLeader {
 		return s.removeMember(ctx, guildID, characterID)
@@ -223,7 +223,7 @@ func (s *Service) departOne(ctx context.Context, guildID, characterID string, lo
 		}
 		return s.removeMember(ctx, guildID, characterID)
 	}
-	return s.disband(ctx, g)
+	return s.dissolve(ctx, g)
 }
 
 func (s *Service) removeMember(ctx context.Context, guildID, characterID string) error {
@@ -231,14 +231,5 @@ func (s *Service) removeMember(ctx context.Context, guildID, characterID string)
 		return err
 	}
 	s.touchActive(ctx, guildID)
-	return nil
-}
-
-// disband dissolves the guild and publishes its news through the same transaction context.
-func (s *Service) disband(ctx context.Context, g Guild) error {
-	if err := s.repo.DisbandGuild(ctx, g.ID); err != nil {
-		return err
-	}
-	s.publishDissolutionNews(ctx, g.Name, s.nowFunc())
 	return nil
 }

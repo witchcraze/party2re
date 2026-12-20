@@ -5,6 +5,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/notification"
 )
 
 type CharacterReader interface {
@@ -13,16 +14,6 @@ type CharacterReader interface {
 
 type LetterSender interface {
 	SendLetter(ctx context.Context, senderID, recipientID, content string) error
-}
-
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
 }
 
 // TransactionProvider executes functions within atomic database transactions.
@@ -44,7 +35,7 @@ func WithLetterSender(ls LetterSender) ServiceOption {
 	}
 }
 
-func WithNewsPublisher(np NewsPublisher) ServiceOption {
+func WithNewsPublisher(np notification.Publisher) ServiceOption {
 	return func(s *Service) {
 		s.newsPub = np
 	}

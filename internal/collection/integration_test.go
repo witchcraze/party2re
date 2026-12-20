@@ -3,7 +3,6 @@ package collection_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -212,10 +211,10 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 			memories++
 			return nil
 		}),
-		collection.WithNewsPublisher(collection.NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
+		collection.WithNewsPublisher(func(context.Context, string, string) error {
 			news++
 			return nil
-		})),
+		}),
 	)
 	if err != nil {
 		t.Fatal(err)

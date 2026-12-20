@@ -405,6 +405,14 @@ func TestService_Create_Validation(t *testing.T) {
 		}
 	})
 
+	t.Run("News failure fails the founding", func(t *testing.T) {
+		news := &mockNewsPublisher{err: errors.New("news unavailable")}
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithNewsPublisher(news.PublishNews))
+		if _, _, _, err := svc.Create(ctx, "char1", "Knights"); !errors.Is(err, news.err) {
+			t.Errorf("err = %v, want %v", err, news.err)
+		}
+	})
+
 	t.Run("Character already in a guild", func(t *testing.T) {
 		repo := &mockGuildRepo{
 			getGuildByCharFn: func(_ context.Context, charID string) (guild.Guild, guild.Member, error) {
@@ -533,31 +541,16 @@ func TestService_ExistingLongGuildNamePreserved(t *testing.T) {
 	}
 }
 
+type newsCall struct{ Category, Line string }
+
 type mockNewsPublisher struct {
-	calls []struct {
-		Category    string
-		Title       string
-		Content     string
-		Author      string
-		PublishedAt time.Time
-	}
+	calls []newsCall
+	err   error
 }
 
-func (m *mockNewsPublisher) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	m.calls = append(m.calls, struct {
-		Category    string
-		Title       string
-		Content     string
-		Author      string
-		PublishedAt time.Time
-	}{
-		Category:    category,
-		Title:       title,
-		Content:     content,
-		Author:      author,
-		PublishedAt: publishedAt,
-	})
-	return nil
+func (m *mockNewsPublisher) PublishNews(_ context.Context, category, line string) error {
+	m.calls = append(m.calls, newsCall{category, line})
+	return m.err
 }
 
 func TestService_Leave(t *testing.T) {
@@ -640,7 +633,7 @@ func TestService_Leave(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		if err := svc.Leave(ctx, "g1", "leader1"); err != nil {
 			t.Fatalf("Leave() unexpected error: %v", err)
 		}
@@ -650,16 +643,8 @@ func TestService_Leave(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		call := news.calls[0]
-		if call.Category != "guild" {
-			t.Errorf("news Category = %s, want guild", call.Category)
-		}
-		expectedMsg := "ギルド『孤独なギルド』が解散しました"
-		if call.Title != expectedMsg || call.Content != expectedMsg {
-			t.Errorf("news Title/Content = %s, want %s", call.Title, expectedMsg)
-		}
-		if call.Author != "System" {
-			t.Errorf("news Author = %s, want System", call.Author)
+		if want := (newsCall{"guild", "ギルド『孤独なギルド』が解散しました"}); news.calls[0] != want {
+			t.Errorf("news = %+v, want %+v", news.calls[0], want)
 		}
 	})
 
@@ -1064,7 +1049,7 @@ func TestService_Disband(t *testing.T) {
 
 	t.Run("successful disband publishes news", func(t *testing.T) {
 		news := &mockNewsPublisher{}
-		svcWithNews, _ := guild.NewService(repo, guild.WithNewsPublisher(news))
+		svcWithNews, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
 		err := svcWithNews.Disband(ctx, "g1", "leader")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -1075,18 +1060,12 @@ func TestService_Disband(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		if news.calls[0].Category != "guild" {
-			t.Errorf("news Category = %s, want guild", news.calls[0].Category)
+		if want := (newsCall{"guild", "ギルド『解散ギルド』が解散しました"}); news.calls[0] != want {
+			t.Errorf("news = %+v, want %+v", news.calls[0], want)
 		}
-		expectedTitle := "ギルド『解散ギルド』が解散しました"
-		if news.calls[0].Title != expectedTitle {
-			t.Errorf("news Title = %s, want %s", news.calls[0].Title, expectedTitle)
-		}
-		if news.calls[0].Content != expectedTitle {
-			t.Errorf("news Content = %s, want %s", news.calls[0].Content, expectedTitle)
-		}
-		if news.calls[0].Author != "System" {
-			t.Errorf("news Author = %s, want System", news.calls[0].Author)
+		news.err = errors.New("news unavailable")
+		if err := svcWithNews.Disband(ctx, "g1", "leader"); !errors.Is(err, news.err) {
+			t.Errorf("news failure must fail the disband, got %v", err)
 		}
 	})
 }

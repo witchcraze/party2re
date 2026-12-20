@@ -137,20 +137,6 @@ type ExileChecker interface {
 	IsInvolved(ctx context.Context, characterID string) (bool, error)
 }
 
-// NewsPublisher defines announcement publication contract.
-// Creation news must join the supplied transaction without external side effects
-// or independent commits, so publication errors roll back creation as a whole.
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-// NewsPublisherFunc adapts a standalone function to NewsPublisher.
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 // ProfileRepository defines persistence operations for character profiles.
 type ProfileRepository interface {
 	GetProfile(ctx context.Context, characterID string) (Profile, error)

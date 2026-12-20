@@ -19,7 +19,6 @@ import (
 // use //lint:ignore <reason> directly on the definition for intentional schema compatibility.
 var knownLegacyUnusedConstants = map[string]string{
 	"notification.MaxCategoryLen":      "schema constraint constant for news categories",
-	"notification.MaxAuthorLen":        "schema constraint constant for news author",
 	"notification.CategoryMaintenance": "pre-defined news category",
 	"notification.CategoryEvent":       "pre-defined news category",
 	"notification.CategoryMilestone":   "pre-defined news category",

@@ -12,6 +12,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -97,16 +98,6 @@ type Repository interface {
 	IsCompleted(ctx context.Context, characterID, kind string) (bool, error)
 }
 
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 type CharacterRepository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 }
@@ -118,7 +109,7 @@ type LegendInductor interface {
 
 type Option func(*Service)
 
-func WithNewsPublisher(pub NewsPublisher) Option {
+func WithNewsPublisher(pub notification.Publisher) Option {
 	return func(s *Service) {
 		s.newsPub = pub
 	}
@@ -151,7 +142,7 @@ type Service struct {
 	totalWeapons  int
 	totalArmors   int
 	itemDefs      item.DefinitionProvider
-	newsPub       NewsPublisher
+	newsPub       notification.Publisher
 	charRepo      CharacterRepository
 	legend        LegendInductor
 	memories      corecharacter.MemoryRecorder

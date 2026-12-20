@@ -97,11 +97,7 @@ func (s *Service) SetPersonality(ctx context.Context, characterID, personality s
 		if err := s.profileRepo.SaveProfile(ctx, profile); err != nil {
 			return err
 		}
-		if s.news == nil {
-			return nil
-		}
-		msg := fmt.Sprintf("%sが%sになりました！", char.Name, personality)
-		return s.news.PublishNews(ctx, "character", msg, msg, char.Name, time.Now().UTC())
+		return s.news.PublishNews(ctx, "character", fmt.Sprintf("%sが%sになりました！", char.Name, personality))
 	})
 }
 

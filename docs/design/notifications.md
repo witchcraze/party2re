@@ -1,9 +1,8 @@
 # News Design
 
-`internal/notification` provides global server news broadcasts (`party2/news.cgi`). Validation limits, categories, pagination, persistence schema, and transport shapes are owned by `internal/notification/`, [migrations](../../migrations/), and [OpenAPI](../api/openapi.json).
+`internal/notification` keeps the global news (`party2/news.cgi`).
 
-## Character joining news
-
-Character creation publishes one joining article through the injected `character.NewsPublisher`, after saving the character, initial depot and any eligible [referral delivery](player-and-character.md#210-registration-referral-delivery) in the same SQL transaction. The publisher must propagate that transaction context without independent commits or external side effects. News becomes visible when the enclosing transaction commits; save/publication failures and outer rollback leave no joining article, referral grant or partially created character.
-
-Joining articles use category `character`, author `System`, and plain-text title/content containing the new character's name and ID, without account identity or legacy HTML. Ordinary character saves and updates do not emit joining news. This is a global feed entry; the character's own birth entry belongs to its [trajectory](player-and-character.md#214-trajectory-軌跡).
+- **Decision:** the action that makes news passes one finished plain-text line without HTML, which is stored as is, like a [trajectory](player-and-character.md#214-trajectory-軌跡) entry. News has no author: legacy `write_news` stores only the line and its date.
+- **Decision:** news, and a letter that reports an action, are written in that action's transaction, so a failed write fails the action. The [transaction runner](../architecture/cross-domain-primitives.md#domain-events-and-commit-limitations) has no outer-commit hook, so a best-effort write would have to ignore database errors inside the transaction. Guild membership letters do not follow this yet ([#4327](https://github.com/witchcraze/party2re/issues/4327)).
+- **Exception:** the unsealing news follows the opening of the sealing rooms, which runs after the unseal commits; its failure is only logged.
+- **Exception:** a letter refused by the wait between consecutive letters is skipped and the action stands. Legacy `send_letter` only sets `$mes` there.

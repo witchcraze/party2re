@@ -11,6 +11,9 @@ import (
 	"github.com/witchcraze/party2re/internal/wallpaper"
 )
 
+// newsCategory groups the guild lines in the news.
+const newsCategory = "guild"
+
 type Role string
 
 const (

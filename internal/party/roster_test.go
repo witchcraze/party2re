@@ -20,7 +20,7 @@ func TestRosterConsent(t *testing.T) {
 		{"nonleader", "member", "p", ErrNotPartyLeader},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			svc, repo, _, _ := setupTestService(t)
+			svc, repo, _ := setupTestService(t)
 			repo.parties["p"] = Party{ID: "p", LeaderCharacterID: "leader", Status: StatusRecruiting}
 			repo.members["p"] = map[string]Member{
 				"leader": {PartyID: "p", CharacterID: "leader"},
@@ -56,7 +56,7 @@ func TestRosterRejectsCorruptMembership(t *testing.T) {
 		{{PartyID: "other", CharacterID: "leader"}},
 		{{PartyID: "p", CharacterID: "outsider"}},
 	} {
-		svc, repo, _, _ := setupTestService(t)
+		svc, repo, _ := setupTestService(t)
 		repo.parties["p"] = Party{ID: "p", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		svc.repo = corruptRoster{Repository: repo, members: members}
 		err := svc.WithLobbyRoster(context.Background(), "", "leader", "p", func(context.Context, Party, []Member) error { t.Fatal("corrupt roster reached start"); return nil })
@@ -67,7 +67,7 @@ func TestRosterRejectsCorruptMembership(t *testing.T) {
 }
 
 func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
-	svc, repo, _, _ := setupTestService(t)
+	svc, repo, _ := setupTestService(t)
 	repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", StageID: "stage-01", Mode: "normal", Speed: 3, MaxMembers: 3, NeedJoin: "hp_100_o", Status: StatusRecruiting}
 	repo.members["p"] = map[string]Member{
 		"member": {
@@ -115,7 +115,7 @@ func (r failingMemberRead) GetMember(context.Context, string, string) (Member, e
 }
 
 func TestKickMemberPropagatesLobbyReadFailure(t *testing.T) {
-	svc, repo, _, _ := setupTestService(t)
+	svc, repo, _ := setupTestService(t)
 	repo.parties["p"] = Party{ID: "p", LeaderCharacterID: "leader", Status: StatusRecruiting}
 	down := errors.New("valkey down")
 	svc.repo = failingMemberRead{Repository: repo, err: down}
@@ -172,7 +172,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 
 	t.Run("success imposes 60s wait before removing member and returns notice names", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
 		repo.parties["p"] = Party{ID: "p", Name: "冒険の旅", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -205,7 +205,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 
 	t.Run("non-recruiting rejection skips wait", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
 		repo.parties["p"] = Party{ID: "p", Name: "Active", LeaderCharacterID: "leader", Status: "in_progress"}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -222,7 +222,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("wait write failure leaves lobby intact without remove or compensatory add", func(t *testing.T) {
 		waitErr := errors.New("timer down")
 		waits := &recordingKickWait{err: waitErr}
-		svc, repo, charRepo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, charRepo := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
 		charRepo.chars["member"] = corecharacter.Character{ID: "member", Name: "Member", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting, MaxMembers: 4}
 		repo.parties["p2"] = Party{ID: "p2", Name: "Other", LeaderCharacterID: "other", Status: StatusRecruiting, MaxMembers: 4}
@@ -259,7 +259,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("remove failure keeps target in lobby without double membership", func(t *testing.T) {
 		removeErr := errors.New("lobby write down")
 		waits := &recordingKickWait{}
-		svc, repo, _, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -312,7 +312,7 @@ func TestJoinPartyPreservesAppliedMembershipWhenPostWriteRosterReadFails(t *test
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 
 	t.Run("applied join succeeds and keeps membership when post-write roster read fails", func(t *testing.T) {
-		svc, baseRepo, charRepo, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc, baseRepo, charRepo := setupTestService(t, WithClock(func() time.Time { return now }))
 		charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Leader", JobID: "job-01", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 		charRepo.chars["joiner"] = corecharacter.Character{ID: "joiner", Name: "Joiner", JobID: "job-02", Level: 4, Stats: corecharacter.Stats{HP: 40, MaxHP: 40}}
 
@@ -352,7 +352,7 @@ func TestJoinPartyPreservesAppliedMembershipWhenPostWriteRosterReadFails(t *test
 	})
 
 	t.Run("failed AddMember propagates error without adding membership", func(t *testing.T) {
-		svc, baseRepo, charRepo, _ := setupTestService(t, WithClock(func() time.Time { return now }))
+		svc, baseRepo, charRepo := setupTestService(t, WithClock(func() time.Time { return now }))
 		charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Leader", JobID: "job-01", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 		charRepo.chars["joiner"] = corecharacter.Character{ID: "joiner", Name: "Joiner", JobID: "job-02", Level: 4, Stats: corecharacter.Stats{HP: 40, MaxHP: 40}}
 
@@ -410,7 +410,7 @@ func TestLobbyEntryPropagatesActivePartyLookupErrors(t *testing.T) {
 
 	for _, testErr := range []error{lookupErr, ErrCharacterNotInParty} {
 		t.Run(testErr.Error(), func(t *testing.T) {
-			svc, baseRepo, charRepo, _ := setupTestService(t)
+			svc, baseRepo, charRepo := setupTestService(t)
 			charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Leader", JobID: "job-01", Level: 5, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 			charRepo.chars["joiner"] = corecharacter.Character{ID: "joiner", Name: "Joiner", JobID: "job-02", Level: 4, Stats: corecharacter.Stats{HP: 40, MaxHP: 40}}
 

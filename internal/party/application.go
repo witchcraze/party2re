@@ -20,7 +20,6 @@ type Service struct {
 	charRepo             CharacterRepository
 	stages               StageProvider
 	exitFatigue          func(round int, mode string) int
-	news                 NewsPublisher
 	txProvider           TransactionProvider
 	lifetimeActorBuilder LifetimeActorBuilder
 	onceQuota            *timer.OnceQuota

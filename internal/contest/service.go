@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -19,7 +20,7 @@ type Service struct {
 	characters        CharacterRepository
 	contests          ContestRepository
 	guilds            GuildService
-	news              NewsPublisher
+	news              notification.Publisher
 	memories          corecharacter.MemoryRecorder
 	prizes            PrizeDelivery
 	scheduler         core_scheduling.Scheduler
@@ -64,7 +65,7 @@ func WithGuildService(gs GuildService) Option {
 	}
 }
 
-func WithNewsPublisher(np NewsPublisher) Option {
+func WithNewsPublisher(np notification.Publisher) Option {
 	return func(s *Service) {
 		s.news = np
 	}

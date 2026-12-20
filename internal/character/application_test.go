@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
@@ -174,11 +173,12 @@ func (m *mockFleaChecker) HasActiveListings(_ context.Context, _ string) (bool, 
 
 type mockNewsPublisher struct {
 	published []string
+	err       error
 }
 
-func (m *mockNewsPublisher) PublishNews(_ context.Context, category, title, content, author string, publishedAt time.Time) error {
-	m.published = append(m.published, title)
-	return nil
+func (m *mockNewsPublisher) PublishNews(_ context.Context, _, line string) error {
+	m.published = append(m.published, line)
+	return m.err
 }
 
 func TestService_CreateAndGet(t *testing.T) {
@@ -314,7 +314,7 @@ func TestService_ChangeName(t *testing.T) {
 	inExile := false
 
 	service, err := NewService(repo,
-		WithNewsPublisher(news),
+		WithNewsPublisher(news.PublishNews),
 		WithGuildChecker(guildChecker),
 		WithFleaMarketChecker(fleaChecker),
 		WithExileChecker(exileCheckerFunc(func(context.Context, string) (bool, error) { return inExile, nil })),
@@ -340,9 +340,18 @@ func TestService_ChangeName(t *testing.T) {
 	if renamed.Money != 100000 {
 		t.Fatalf("expected remaining money 100000, got %d", renamed.Money)
 	}
-	if len(news.published) != 1 {
-		t.Fatalf("expected news broadcast, got %d", len(news.published))
+	if want := []string{"冒険者 OldHero が新しい名『NewHero』を授かりました"}; !slices.Equal(news.published, want) {
+		t.Fatalf("news = %q, want %q", news.published, want)
 	}
+	news.err = errors.New("news unavailable")
+	renamed.Money = 600000
+	_ = repo.Update(context.Background(), renamed)
+	if _, err := service.ChangeName(context.Background(), char.ID, "FailHero"); !errors.Is(err, news.err) {
+		t.Fatalf("news failure must fail the rename, got %v", err)
+	}
+	news.err = nil
+	renamed.Money = 100000
+	_ = repo.Update(context.Background(), renamed)
 
 	// 3. Same name rejection
 	if _, err := service.ChangeName(context.Background(), char.ID, "NewHero"); !errors.Is(err, ErrSameName) {
@@ -936,10 +945,10 @@ func TestService_SetPersonality(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepository()
 	news := 0
-	service, _ := NewService(repo, WithNewsPublisher(NewsPublisherFunc(func(context.Context, string, string, string, string, time.Time) error {
+	service, _ := NewService(repo, WithNewsPublisher(func(context.Context, string, string) error {
 		news++
 		return nil
-	})))
+	}))
 	char, _ := service.Create(ctx, "player-1", "Hero")
 	news = 0
 

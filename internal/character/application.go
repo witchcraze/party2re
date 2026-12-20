@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -60,7 +60,7 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 }
 
 // WithNewsPublisher sets the news announcement publisher.
-func WithNewsPublisher(news NewsPublisher) Option {
+func WithNewsPublisher(news notification.Publisher) Option {
 	return func(s *Service) {
 		s.news = news
 	}
@@ -113,7 +113,7 @@ func WithJobDefinitionProvider(provider corejob.DefinitionProvider) Option {
 type Service struct {
 	repository       Repository
 	txProvider       TransactionProvider
-	news             NewsPublisher
+	news             notification.Publisher
 	guildChecker     GuildMembershipChecker
 	fleaChecker      FleaMarketChecker
 	exileChecker     ExileChecker
@@ -204,13 +204,8 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 		if err := s.recordMemory(txCtx, value.ID, corecharacter.MemoryBirth, fmt.Sprintf("冒険者 %s 誕生！", value.Name)); err != nil {
 			return err
 		}
-		if s.news != nil {
-			if err := s.news.PublishNews(txCtx, "character",
-				fmt.Sprintf("冒険者 %s が参加しました", value.Name),
-				fmt.Sprintf("冒険者 %s (character_id: %s) が参加しました。", value.Name, value.ID),
-				"System", time.Now().UTC()); err != nil {
-				return err
-			}
+		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("冒険者 %s が参加しました", value.Name)); err != nil {
+			return err
 		}
 		// Registration is a save even inside the account transaction (new_entry.cgi:204).
 		return s.repository.RecordFirstSave(txCtx, value.ID)
@@ -340,6 +335,9 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryNameChange, newName+" に名前を変更する"); err != nil {
 			return err
 		}
+		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
+			return err
+		}
 
 		result = char
 		return nil
@@ -347,14 +345,6 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 
 	if err != nil {
 		return corecharacter.Character{}, err
-	}
-
-	// 7. Publish news announcement
-	if s.news != nil {
-		title := fmt.Sprintf("%sが %s と名前を変更", oldName, newName)
-		content := fmt.Sprintf("冒険者 %s が命名の館にて新しい名『%s』を授かりました。", oldName, newName)
-		//lint:ignore error-swallow best-effort informational news after the name change commits
-		_ = s.news.PublishNews(ctx, "character", title, content, "@命名師", time.Now().UTC())
 	}
 
 	return result, nil

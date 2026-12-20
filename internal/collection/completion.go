@@ -3,9 +3,6 @@ package collection
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"reflect"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
@@ -14,7 +11,7 @@ import (
 // The Hall of Fame induction (LegendInductor) is a mandatory persistent milestone and must succeed
 // before marking completion. If legend induction fails, completion is not finalized and the error
 // is returned to the caller so the failure is never masked as success.
-// News publishing is an informational broadcast (best-effort) and only fires when newly completed.
+// The trajectory entry and news are written only when newly completed.
 func (s *Service) completeMilestone(ctx context.Context, characterID, kind, legendCategory, formatMsg string) error {
 	s.milestoneMu.Lock()
 	defer s.milestoneMu.Unlock()
@@ -39,13 +36,8 @@ func (s *Service) completeMilestone(ctx context.Context, characterID, kind, lege
 		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
 			return fmt.Errorf("record %s memory: %w", kind, err)
 		}
-	}
-	if newlyCompleted && s.newsPub != nil {
-		charName := s.resolveCharacterName(ctx, characterID)
-		msg := fmt.Sprintf(formatMsg, charName)
-		//lint:ignore error-swallow best-effort informational news does not invalidate collection completion
-		if err := s.newsPub.PublishNews(ctx, "collection", msg, msg, "System", time.Now().UTC()); err != nil {
-			slog.WarnContext(ctx, "collection news failed", "error_type", reflect.TypeOf(err).String())
+		if err := s.newsPub.PublishNews(ctx, "collection", fmt.Sprintf(formatMsg, s.resolveCharacterName(ctx, characterID))); err != nil {
+			return fmt.Errorf("publish %s news: %w", kind, err)
 		}
 	}
 	return nil

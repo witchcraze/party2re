@@ -69,14 +69,11 @@ func (room sealingRoom) Act(ctx context.Context, r *Run, cmd runhost.Command) (r
 	if err := room.addTreasure(ctx, r, stage, actor); err != nil {
 		return runhost.Effects{}, err
 	}
-	now := s.cfg.Clock.Now()
 	// delete_all_field(1) removes the temporary field only (_battle.cgi:1560–1566).
 	r.Battle.Fields.Temporary, r.Battle.Fields.Turns = "", 0
 	msg := fmt.Sprintf("勇者%sが%sを封印する", strings.Join(names, "、"), stage.Name)
-	fx := runhost.Effects{NPCComment: true, ResponseDisabled: true}
-	if s.cfg.News != nil {
-		fx.Settled = func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg, msg, "System", now) }
-	}
+	fx := runhost.Effects{NPCComment: true, ResponseDisabled: true,
+		Settled: func(ctx context.Context) error { return s.cfg.News.PublishNews(ctx, "boss", msg) }}
 	if s.banquet != nil {
 		fx.Committed = func(ctx context.Context) {
 			if err := s.banquet(ctx); err != nil {

@@ -12,6 +12,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/notification"
 )
 
 var (
@@ -91,17 +92,6 @@ type LegendInductor interface {
 	RecordLegend(ctx context.Context, category, characterID string) error
 }
 
-// NewsPublisher broadcasts the first completion; failures never undo the award.
-type NewsPublisher interface {
-	PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-}
-
-type NewsPublisherFunc func(ctx context.Context, category, title, content, author string, publishedAt time.Time) error
-
-func (f NewsPublisherFunc) PublishNews(ctx context.Context, category, title, content, author string, publishedAt time.Time) error {
-	return f(ctx, category, title, content, author, publishedAt)
-}
-
 type Option func(*Service)
 
 func WithTransactionProvider(txProvider TransactionProvider) Option {
@@ -118,7 +108,7 @@ type Service struct {
 	recipes    *RecipeCatalog
 	items      coreitem.DefinitionProvider
 	legend     LegendInductor
-	news       NewsPublisher
+	news       notification.Publisher
 	memories   corecharacter.MemoryRecorder
 	nowFunc    func() time.Time
 	rngMu      sync.Mutex
@@ -150,7 +140,7 @@ func NewService(
 	return s, nil
 }
 
-func (s *Service) SetNewsPublisher(news NewsPublisher) {
+func (s *Service) SetNewsPublisher(news notification.Publisher) {
 	s.news = news
 }
 

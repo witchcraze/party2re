@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
@@ -139,16 +138,6 @@ func TestService_ConfigAndCatalog(t *testing.T) {
 	svc.SetCostumeResetter(costumeResetter)
 	if svc.costume != costumeResetter {
 		t.Fatal("expected costume resetter to be set")
-	}
-
-	// NewsPublisherFunc
-	var newsCalled bool
-	var publisher NewsPublisher = NewsPublisherFunc(func(_ context.Context, _, _, _, _ string, _ time.Time) error {
-		newsCalled = true
-		return nil
-	})
-	if err := publisher.PublishNews(context.Background(), "cat", "title", "content", "author", time.Now()); err != nil || !newsCalled {
-		t.Fatalf("expected NewsPublisherFunc to succeed: %v", err)
 	}
 }
 
@@ -492,7 +481,7 @@ func TestChangeJob_GuildPointsAndNews(t *testing.T) {
 		WithCharacterRepository(charRepo),
 		WithInventoryRepository(&inventoryRepoStub{}),
 		WithGuildPointAwarder(awarder),
-		WithNewsPublisher(news),
+		WithNewsPublisher(news.PublishNews),
 	)
 	if err != nil {
 		t.Fatal(err)

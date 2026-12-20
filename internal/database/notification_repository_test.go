@@ -36,7 +36,6 @@ func TestNotificationRepository_Database(t *testing.T) {
 			Category:    notification.CategoryUpdate,
 			Title:       "Big Update Released",
 			Content:     "New dungeons and items available!",
-			Author:      "Admin",
 			PublishedAt: now,
 			CreatedAt:   now,
 		}

@@ -10,11 +10,9 @@ Guilds (`guild.cgi`, `join_guild.cgi`) are social organizations ranked by Guild 
 
 Letters go to every roster row in order, **including pending applicants** and the sender, under the shared [letter rules](home.md#letter-settings). A throttled or failed recipient stops the broadcast (`lib/guild.cgi:50–57`); earlier deliveries stay, and no point is awarded or activity recorded.
 
-### Guild Master Succession & Dissolution News
+### Guild Master Succession
 
 **Decision (#993, 2026-10-04):** restore legacy pending-inclusive roster survival and succession (`delete_guild_member`, 「原典方式へ戻す（再構築方針に沿う推奨案）」) — pending rows count toward survival and can inherit leadership; the `参加申請中` filter in `lib/join_guild.cgi:340–347` belongs to renaming (`kaimei`), not succession. **Legacy pitfall & departure:** `delete_guild_member` (`lib/system.cgi:1154–1168`) updates the roster and guild master record without updating the successor's personal affiliation (`$m{guild}`), unlike approval (`lib/guild.cgi:235`). Go keeps affiliation solely in the membership relation, so a promoted applicant becomes active without an approval letter (and candidates affiliated elsewhere are skipped) rather than reproducing that inconsistency.
-
-Dissolution news is published only if dissolution commits: member removal writes it in the same transaction so caller rollbacks undo it, while manual and inactivity disbandment publish it after commit.
 
 ## Decorations
 

@@ -16778,9 +16778,6 @@
       },
       "NewsItem": {
         "properties": {
-          "author": {
-            "type": "string"
-          },
           "category": {
             "type": "string"
           },
@@ -16807,7 +16804,6 @@
           "category",
           "title",
           "content",
-          "author",
           "published_at",
           "created_at"
         ],
