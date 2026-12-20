@@ -902,4 +902,10 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 	if err := s.ValidateOrdinaryTool(&c, "job-7-entry-4", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
 		t.Fatalf("retained enemy must be skipped by validateInspection without mutation: err=%v", err)
 	}
+	// Explicit retained target still resolves via actor(target) in inspectMember, so admission must reject it.
+	cExplicit := c
+	cExplicit.Arguments = []string{"old"}
+	if err := s.ValidateOrdinaryTool(&cExplicit, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("explicit retained target missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
 }

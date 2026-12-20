@@ -40,6 +40,11 @@ func inspectionEntry(id string) bool {
 }
 
 func (s *LifetimeState) validateInspection(c *OrdinaryToolContext) error {
+	if len(c.Arguments) > 0 && s.actor(c.Arguments[0]) != nil {
+		if err := c.validateInspectionContent(c.Arguments[0]); err != nil {
+			return err
+		}
+	}
 	for _, memberID := range s.appendMemberIDs(nil) {
 		if err := c.validateInspectionContent(memberID); err != nil {
 			return err
