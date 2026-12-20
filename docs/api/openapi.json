@@ -14809,13 +14809,8 @@
             "type": "string"
           },
           "icon": {
+            "description": "Asset ID of the worn appearance, for example chr_012.",
             "type": "string"
-          },
-          "item_name": {
-            "type": "string"
-          },
-          "item_no": {
-            "type": "integer"
           },
           "rented_at": {
             "format": "date-time",
@@ -14824,8 +14819,6 @@
         },
         "required": [
           "character_id",
-          "item_no",
-          "item_name",
           "icon",
           "rented_at"
         ],
@@ -25870,9 +25863,6 @@
           "category": {
             "type": "string"
           },
-          "icon": {
-            "type": "string"
-          },
           "item_no": {
             "type": "integer"
           },
@@ -25887,7 +25877,6 @@
           "item_no",
           "name",
           "price",
-          "icon",
           "category"
         ],
         "type": "object"

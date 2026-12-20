@@ -24,7 +24,6 @@ type OracleItem struct {
 	ItemNo   int    `json:"item_no"`
 	Name     string `json:"name"`
 	Price    int    `json:"price"`
-	Icon     string `json:"icon"`
 	Category string `json:"category"`
 }
 
@@ -61,35 +60,10 @@ type CostumeResetter interface {
 	ResetCostume(ctx context.Context, characterID string) error
 }
 
-// rawOracleItems maps legacy item No to name, base price, and icon.
-var rawOracleItems = map[int]struct {
-	name  string
-	price int
-	icon  string
-}{
-	44:  {name: "ピンクスカート", price: 300, icon: "chr/001.gif"},
-	45:  {name: "タンクトップハンマー", price: 300, icon: "chr/005.gif"},
-	46:  {name: "チョビヒゲタクシード", price: 300, icon: "chr/012.gif"},
-	47:  {name: "ネコミミメイド", price: 300, icon: "chr/004.gif"},
-	48:  {name: "ホビット", price: 300, icon: "chr/014.gif"},
-	49:  {name: "ハナメガネ", price: 300, icon: "chr/021.gif"},
-	50:  {name: "ぬいぐるみ", price: 300, icon: "chr/023.gif"},
-	51:  {name: "冒険家の衣装", price: 300, icon: "chr/003.gif"},
-	52:  {name: "騎士団の衣装", price: 300, icon: "chr/015.gif"},
-	53:  {name: "老人の衣装", price: 300, icon: "chr/013.gif"},
-	54:  {name: "精霊の衣装", price: 300, icon: "chr/011.gif"},
-	55:  {name: "聖職者の衣装", price: 400, icon: "chr/016.gif"},
-	56:  {name: "王族の衣装", price: 500, icon: "chr/002.gif"},
-	138: {name: "タクシード", price: 500, icon: "chr/027.gif"},
-	139: {name: "闇人の衣装", price: 600, icon: "chr/025.gif"},
-	140: {name: "英雄の衣装", price: 700, icon: "chr/034.gif"},
-	141: {name: "変身の巻物", price: 1500, icon: "chr/001.gif"},
-}
-
 // AvailableCostumes returns the list of available costume items according to legacy goods.cgi gating rules:
 // - Base pool: items 44..56 if job_lv > 10, else items 44..(45 + job_lv)
 // - Extended pool: push items 138..141 if job_lv > 15
-func AvailableCostumes(jobLevel int) []OracleItem {
+func AvailableCostumes(catalog ItemCatalog, jobLevel int) ([]OracleItem, error) {
 	if jobLevel < 0 {
 		jobLevel = 0
 	}
@@ -111,19 +85,15 @@ func AvailableCostumes(jobLevel int) []OracleItem {
 		itemNos = append(itemNos, 138, 139, 140, 141)
 	}
 
-	var results []OracleItem
+	costumes := make([]OracleItem, 0, len(itemNos))
 	for _, no := range itemNos {
-		if raw, ok := rawOracleItems[no]; ok {
-			results = append(results, OracleItem{
-				ItemNo:   no,
-				Name:     raw.name,
-				Price:    raw.price,
-				Icon:     raw.icon,
-				Category: "costume",
-			})
+		def, err := catalog.FindByID(fmt.Sprintf("item-%03d", no))
+		if err != nil {
+			return nil, err
 		}
+		costumes = append(costumes, OracleItem{ItemNo: no, Name: def.Name, Price: def.Price, Category: "costume"})
 	}
-	return results
+	return costumes, nil
 }
 
 // GetOracleStatus retrieves the current status, catalog, wallpapers, and active costume.
@@ -133,7 +103,10 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 		return nil, err
 	}
 
-	costumes := AvailableCostumes(char.JobLevel)
+	costumes, err := AvailableCostumes(s.itemCatalog, char.JobLevel)
+	if err != nil {
+		return nil, err
+	}
 	if s.helper != nil {
 		activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(ctx, s.nowFunc().UTC())
 		if err != nil {
@@ -201,7 +174,10 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return err
 		}
 
-		available := AvailableCostumes(char.JobLevel)
+		available, err := AvailableCostumes(s.itemCatalog, char.JobLevel)
+		if err != nil {
+			return err
+		}
 		var selected *OracleItem
 		for _, it := range available {
 			if it.ItemNo == itemNo {
@@ -276,7 +252,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 // ApplyCostume applies an active costume state to the character until rest or job change.
 // The returned undo restores the previous costume only while this one is still
 // current, for callers whose surrounding transaction rolls back.
-func (s *Service) ApplyCostume(ctx context.Context, characterID string, itemNo int, itemName, icon string) (func(context.Context) error, error) {
+func (s *Service) ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error) {
 	noop := func(context.Context) error { return nil }
 	if s.costumeRepo == nil {
 		return noop, nil
@@ -288,8 +264,6 @@ func (s *Service) ApplyCostume(ctx context.Context, characterID string, itemNo i
 	}
 	applied := ActiveCostume{
 		CharacterID: characterID,
-		ItemNo:      itemNo,
-		ItemName:    itemName,
 		Icon:        icon,
 		RentedAt:    now,
 	}

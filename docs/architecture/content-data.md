@@ -8,8 +8,21 @@ protocol value.
 Apply the same test to individual fields. A skill's cost belongs in JSON
 even when its effect requires a Go callback. Keep eligibility, calculations
 and execution in Go so content changes can be reviewed independently.
-Exclude executable expressions, legacy source structure, legacy image paths
-and copied assets from catalogs.
+Exclude executable expressions, legacy source structure and copied assets from
+catalogs.
+
+## Appearance references
+
+**Decision (2026-12-20, [#4086](https://github.com/witchcraze/party2re/issues/4086)):
+code, catalogs and saved data name an image by its asset ID**, `<category>_<subject>`
+such as `chr_012`, never by a path, file extension, theme or URL. Where the original
+numbers its images, the subject is that number, because some items draw one at random.
+Only the asset layer ([#654](https://github.com/witchcraze/party2re/issues/654),
+[#729](https://github.com/witchcraze/party2re/issues/729)) turns an ID into a URL.
+Identify a monster or job by its own ID, never by parsing an appearance.
+
+Rejected: bare numbers mapped in HTTP, because saved columns mix characters, monsters
+and jobs; and waiting for the manifest, because new code would keep adding paths.
 
 ## Display names
 

@@ -143,23 +143,3 @@ func (r *HomeMemberRepository) AddMember(ctx context.Context, member god.HomeMem
 	`, member.ID, member.CharacterID, member.IsNPC, member.Name, member.Icon, member.Color, member.CreatedAt)
 	return err
 }
-
-// UpdateBgimg updates the background image of the character's home.
-func (r *HomeMemberRepository) UpdateBgimg(ctx context.Context, characterID string, bgimg string) error {
-	executor := ExecutorFromContext(ctx, r.db)
-	_, err := executor.ExecContext(ctx, `
-		UPDATE character_homes SET bgimg = ? WHERE character_id = ?
-	`, bgimg, characterID)
-	return err
-}
-
-// UpdateAvatar updates the character profile avatar URL.
-func (r *HomeMemberRepository) UpdateAvatar(ctx context.Context, characterID string, avatarURL string) error {
-	executor := ExecutorFromContext(ctx, r.db)
-	_, err := executor.ExecContext(ctx, `
-		INSERT INTO character_profiles (character_id, avatar_url)
-		VALUES (?, ?)
-		ON DUPLICATE KEY UPDATE avatar_url = VALUES(avatar_url)
-	`, characterID, avatarURL)
-	return err
-}

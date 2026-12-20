@@ -22,9 +22,7 @@ func TestMemoryCostumeRepository(t *testing.T) {
 	now := time.Now().UTC()
 	active := costume.ActiveCostume{
 		CharacterID: "char-1",
-		ItemNo:      46,
-		ItemName:    "チョビヒゲタクシード",
-		Icon:        "chr/012.gif",
+		Icon:        "chr_012",
 		RentedAt:    now.Add(-48 * time.Hour),
 	}
 	if err := repo.SaveActiveCostume(ctx, active); err != nil {
@@ -35,7 +33,7 @@ func TestMemoryCostumeRepository(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("expected costume, got nil or error: %v", err)
 	}
-	if got.CharacterID != "char-1" || got.ItemNo != 46 {
+	if got.CharacterID != "char-1" || got.Icon != "chr_012" {
 		t.Fatalf("unexpected costume data: %+v", got)
 	}
 
@@ -55,8 +53,7 @@ func TestMemoryCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 
 	active := costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "cat-ears",
+		Icon:        "chr_012",
 	}
 	_ = repo.SaveActiveCostume(ctx, active)
 
@@ -69,7 +66,7 @@ func TestMemoryCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 		t.Errorf("expected reset=false when claimExecutor is nil")
 	}
 	got, _ := repo.GetActiveCostume(ctx, "c1")
-	if got == nil || got.ItemNo != 46 {
+	if got == nil || got.Icon != "chr_012" {
 		t.Fatalf("costume should not be deleted when claimExecutor is nil")
 	}
 
@@ -95,7 +92,7 @@ func TestMemoryCostumeRepository_ClearActiveCostumeWithClaim(t *testing.T) {
 		t.Errorf("expected reset=false on token mismatch")
 	}
 	got, _ = repo.GetActiveCostume(ctx, "c1")
-	if got == nil || got.ItemNo != 46 {
+	if got == nil || got.Icon != "chr_012" {
 		t.Fatalf("costume should NOT be deleted on token mismatch")
 	}
 

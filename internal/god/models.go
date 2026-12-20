@@ -150,12 +150,13 @@ type HomeMemberRepository interface {
 	AddMember(ctx context.Context, member HomeMember) error
 }
 
-// ProfileRepository provides avatar updates for wishes.
-type ProfileRepository interface {
-	UpdateAvatar(ctx context.Context, characterID string, avatarURL string) error
+// CostumeApplier puts an appearance on until sleep or a job change and returns
+// its undo.
+type CostumeApplier interface {
+	ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error)
 }
 
 // HomeRepository provides home background updates for wishes.
 type HomeRepository interface {
-	UpdateBgimg(ctx context.Context, characterID string, bgimg string) error
+	UpdateHomeWallpaper(ctx context.Context, characterID string, wallpaper string) error
 }

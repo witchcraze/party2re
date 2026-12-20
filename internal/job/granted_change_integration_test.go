@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"sync"
@@ -208,11 +209,11 @@ type hookedHomeCostume struct {
 	onApply func(characterID string)
 }
 
-func (h *hookedHomeCostume) ApplyCostume(ctx context.Context, characterID string, itemNo int, itemName, icon string) (func(context.Context) error, error) {
+func (h *hookedHomeCostume) ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error) {
 	if h.onApply != nil {
 		h.onApply(characterID)
 	}
-	return h.store.ApplyCostume(ctx, characterID, itemNo, itemName, icon)
+	return h.store.ApplyCostume(ctx, characterID, icon)
 }
 
 func newTestHomeService(t *testing.T, db *sql.DB, chars economy.CharacterRepository, invRepo *database.InventoryRepository, tx *database.DefaultTransactionProvider, applier home.CostumeApplier) *home.Service {
@@ -255,9 +256,7 @@ func seedActiveCostume(t *testing.T, repo costume.Repository, charID string) cos
 	now := time.Now().UTC().Truncate(time.Second)
 	prior := costume.ActiveCostume{
 		CharacterID: charID,
-		ItemNo:      44,
-		ItemName:    "ピンクスカート",
-		Icon:        "chr/001.gif",
+		Icon:        "chr_001",
 		RentedAt:    now.Add(-time.Minute),
 	}
 	if err := repo.SaveActiveCostume(ctx, prior); err != nil {
@@ -274,8 +273,6 @@ func seedActiveCostume(t *testing.T, repo costume.Repository, charID string) cos
 func sameCostume(got *costume.ActiveCostume, want costume.ActiveCostume) bool {
 	return got != nil &&
 		got.CharacterID == want.CharacterID &&
-		got.ItemNo == want.ItemNo &&
-		got.ItemName == want.ItemName &&
 		got.Icon == want.Icon &&
 		got.RentedAt.Equal(want.RentedAt)
 }
@@ -370,7 +367,7 @@ func TestChangeJob_CostumeResetContract(t *testing.T) {
 		if _, err := homeSvc.UseHomeItem(ctx, char.ID, costumeInst.ID); err != nil {
 			t.Fatalf("UseHomeItem after ChangeJob failed: %v", err)
 		}
-		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.ItemNo != 45 {
+		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.Icon != "chr_005" {
 			t.Fatalf("subsequent home costume not persisted: got=%+v err=%v", got, err)
 		}
 	})
@@ -649,7 +646,7 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 		if _, err := homeSvc.UseHomeItem(ctx, char.ID, homeInst.ID); err != nil {
 			t.Fatalf("UseHomeItem after GrantWish failed: %v", err)
 		}
-		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.ItemNo != 45 {
+		if got, err := costumeRepo.GetActiveCostume(ctx, char.ID); err != nil || got == nil || got.Icon != "chr_005" {
 			t.Fatalf("home costume not saved after wish reset: got=%+v err=%v", got, err)
 		}
 	})
@@ -726,6 +723,79 @@ func TestCelestialWish_CostumeResetContract(t *testing.T) {
 			})
 		}
 	})
+}
+
+// The new-world wish (god.cgi:68–78) changes the wearer's appearance and home
+// background, never the profile avatar, and works without a built home.
+func TestNewWorldWish_Appearance(t *testing.T) {
+	db := database.OpenTestDB(t)
+	ctx := context.Background()
+	costumeRepo := testCostumeRepoFromEnv(t)
+	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
+	chars, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	homes, err := database.NewHomeRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	walls, err := database.NewStoreRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	godSvc, err := god.NewService(chars, god.WithTransactionProvider(database.NewTransactionProvider(db)),
+		god.WithCostumeApplier(storeSvc), god.WithHomeRepository(walls))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rollback=%v", fail), func(t *testing.T) {
+			char, err := database.CreateTestCharacter(ctx, db, "NewWorld")
+			if err != nil {
+				t.Fatal(err)
+			}
+			char.GodVisit = string(god.RealmHeaven)
+			if err := chars.Update(ctx, char); err != nil {
+				t.Fatal(err)
+			}
+			prior := seedActiveCostume(t, costumeRepo, char.ID)
+			sentinel := errors.New("rolled back")
+			err = database.RunInTx(ctx, db, func(txCtx context.Context) error {
+				if _, err := godSvc.GrantWish(txCtx, char.ID, god.WishGodOfNewWorld); err != nil {
+					return err
+				}
+				if fail {
+					return sentinel
+				}
+				return nil
+			})
+			if fail != errors.Is(err, sentinel) || !fail && err != nil {
+				t.Fatal(err)
+			}
+			got, err := costumeRepo.GetActiveCostume(ctx, char.ID)
+			if err != nil || got == nil {
+				t.Fatalf("costume = %+v, %v", got, err)
+			}
+			homeState, err := homes.GetHome(ctx, char.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fail {
+				if !sameCostume(got, prior) || homeState.BgImg != "" {
+					t.Fatalf("not rolled back: %+v background %q", got, homeState.BgImg)
+				}
+				return
+			}
+			if got.Icon != "chr_052" || homeState.BgImg != "god.gif" {
+				t.Fatalf("icon %q background %q", got.Icon, homeState.BgImg)
+			}
+			var avatars int
+			if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM character_profiles WHERE character_id = ? AND avatar_url <> ''`, char.ID).Scan(&avatars); err != nil || avatars != 0 {
+				t.Fatalf("the wish touched the avatar: %d %v", avatars, err)
+			}
+		})
+	}
 }
 
 func TestJobMemoryAndFutureRecall_CostumeResetContract(t *testing.T) {

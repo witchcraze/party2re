@@ -112,6 +112,10 @@ type Definition struct {
 	UsageCategory UsageCategory `json:"usage_category,omitempty"`
 	Power         int           `json:"power,omitempty"`
 	Weight        int           `json:"weight,omitempty"`
+	// Appearance is the asset ID a costume puts on its wearer;
+	// FemaleAppearance is set only where it differs.
+	Appearance       string `json:"appearance,omitempty"`
+	FemaleAppearance string `json:"female_appearance,omitempty"`
 }
 
 // IsUsableAtHome returns whether the item definition can be actively consumed at Home.

@@ -54,9 +54,9 @@ func WithHomeMemberRepository(repo HomeMemberRepository) Option {
 	}
 }
 
-func WithProfileRepository(repo ProfileRepository) Option {
+func WithCostumeApplier(applier CostumeApplier) Option {
 	return func(s *Service) {
-		s.profiles = repo
+		s.appearance = applier
 	}
 }
 
@@ -88,7 +88,7 @@ type Service struct {
 	lottery     LotteryRepository
 	guilds      GuildRepository
 	homeMembers HomeMemberRepository
-	profiles    ProfileRepository
+	appearance  CostumeApplier
 	homes       HomeRepository
 	jobs        JobChanger
 	memories    corecharacter.MemoryRecorder

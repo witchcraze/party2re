@@ -37,7 +37,7 @@ test.describe("Town facilities", () => {
   const pet: Schemas["MonsterMonsterInstance"] = { id: "m1", character_id: "char-1", custom_name: "ぷるん", monster_id: "mon-1", location: "box", created_at: at, updated_at: at };
   const ranch: Schemas["FarmSceneData"] = { ...town_, box_count: 1, box_capacity: 30, home_count: 0, home_capacity: 30, box_monsters: [pet], home_monsters: [] };
   const oracle: Schemas["OracleSceneData"] = {
-    ...town_, character_id: "char-1", active_costume: null, available_costumes: [{ item_no: 44, name: "うさみみ", price: 900, icon: "", category: "costume" }], available_wallpapers: [{ name: "森", price: 300 }],
+    ...town_, character_id: "char-1", active_costume: null, available_costumes: [{ item_no: 44, name: "うさみみ", price: 900, category: "costume" }], available_wallpapers: [{ name: "森", price: 300 }],
   };
   const medals: Schemas["MedalSceneData"] = { ...town_, small_medals: 4, rewards: [{ cost: 3, item_id: "arm-32", item_name: "みかわしのふく" }] };
   const quests: Schemas["HelperSceneData"] = {
