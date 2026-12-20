@@ -138,6 +138,53 @@ test.describe("Home records", () => {
       await popup.close();
     });
 
+    test("profile URLs trim trailing sentence punctuation while keeping dots inside hostnames and paths", async ({ page }) => {
+      const punctuatedProfile: Schemas["HomeProfileSceneData"] = {
+        ...home,
+        fields: [
+          { key: "site", label: "オススメサイト", value: "See https://example.com." },
+          { key: "hobby", label: "趣味", value: "Visit https://sub.example.com/a.html; or https://example.com/q?a=1: is it https://example.com? Wait https://example.com..." },
+          { key: "message", label: "何か一言", value: "Broken https://... stays text" },
+        ],
+      };
+
+      await play(page, record("home_profile", punctuatedProfile, visited));
+      await inert(page);
+      await expect(page.locator("#scene-details dd")).toHaveText([
+        "See https://example.com.",
+        "Visit https://sub.example.com/a.html; or https://example.com/q?a=1: is it https://example.com? Wait https://example.com...",
+        "Broken https://... stays text",
+      ]);
+
+      const links = page.locator("#scene-details dd a");
+      await expect(links).toHaveCount(5);
+      await expect(links).toHaveText([
+        "https://example.com",
+        "https://sub.example.com/a.html",
+        "https://example.com/q?a=1",
+        "https://example.com",
+        "https://example.com",
+      ]);
+      const expectedHrefs = [
+        "https://example.com/",
+        "https://sub.example.com/a.html",
+        "https://example.com/q?a=1",
+        "https://example.com/",
+        "https://example.com/",
+      ];
+      for (const [i, href] of expectedHrefs.entries()) {
+        await expect(links.nth(i)).toHaveAttribute("href", href);
+      }
+
+      await links.first().click();
+      const dialog = page.locator("#scene-details dialog");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator("#profile-link-destination")).toHaveText("https://example.com/");
+      await expect(dialog.getByRole("link", { name: "Open in new tab" })).toHaveAttribute("href", "https://example.com/");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+    });
+
     test("an item collection lists what each kind shows, unknown catalog facts left blank", async ({ page }) => {
       await play(page, record("home_collection", collection, visited));
       await expect(page.locator("#scene-details h4")).toHaveText(`${markup}'s Item Collection`);
