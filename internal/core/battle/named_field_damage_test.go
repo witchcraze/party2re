@@ -35,7 +35,7 @@ func TestNamedFieldAntlionIndependentRollsAndZeroSkips(t *testing.T) {
 		s.actor("enemy").HP = 1000
 		s.Fields.Default = "antlion"
 		rng := &targetRNG{t: t, draws: []float64{0, row.state, row.defense}}
-		if _, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect("enemy", 100, CategoryMagic, true), rng); err != nil || s.actor("self").Status != row.wantState || s.actor("self").Defense != row.wantDF {
+		if _, err := s.ApplyDamage(&c.DamageContext, dualAgilityEffect("enemy", 100, CategoryMagic, true), rng); err != nil || string(s.actor("self").Status) != row.wantState || s.actor("self").Defense != row.wantDF {
 			t.Fatal(row, err, s)
 		}
 		rng.done()

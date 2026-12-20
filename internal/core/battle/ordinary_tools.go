@@ -167,7 +167,7 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 				}
 				c.targetResources(r)
 				if r.Resolved {
-					e.TargetID, e.Payload.Symbol = r.TargetID, s.actor(r.TargetID).Status
+					e.TargetID, e.Payload.Symbol = r.TargetID, string(s.actor(r.TargetID).Status)
 				}
 			}
 			if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {

@@ -63,7 +63,7 @@ func TestCounterResetSealCuresAndIndependentComposition(t *testing.T) {
 		{"job-37-entry-4", corebattle.StatusMagicSeal, []float64{0}, corebattle.TemporaryReflectMagic},
 	} {
 		s, c, d := counterResetFixture()
-		s.Actors[0].Status = row.seal
+		s.Actors[0].Status = corebattle.StatusEffect(row.seal)
 		executeCounterReset(t, &s, c, d, row.id, []string{"self"}, row.draws...)
 		if s.Actors[0].Status != "" || s.Actors[0].Temporary != row.tmp {
 			t.Fatal(row, s)
@@ -101,7 +101,7 @@ func TestCounterResetStatusProbabilityBoundaries(t *testing.T) {
 					if (s.Actors[1].HP == 0) != success {
 						t.Fatal(s)
 					}
-				} else if (s.Actors[1].Status == row.status) != success {
+				} else if (string(s.Actors[1].Status) == row.status) != success {
 					t.Fatal(s)
 				}
 			})

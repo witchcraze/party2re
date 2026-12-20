@@ -163,7 +163,7 @@ func modifyDefeatEarnings(e Earnings, gear *corebattle.BattleGearStats, room Roo
 
 // win is legacy $win: a strong kill counts as a PvP win and capture never
 // rolls (_battle.cgi:232–241).
-func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habitat string, strength int, strong bool, blessing battle.Blessing, win bool, rng random.Generator) battle.ExplicitDefeat {
+func defeatFact(actor, target *corebattle.LifetimeActor, status corebattle.StatusEffect, identity, habitat string, strength int, strong bool, blessing battle.Blessing, win bool, rng random.Generator) battle.ExplicitDefeat {
 	fact := battle.ExplicitDefeat{Monster: battle.DefeatedMonsterRecord{
 		MonsterID: battle.ParseDefeatedMonsterID(strings.TrimRight(identity, "ABCDEFGH")), MonsterName: battle.CleanMonsterName(target.Name),
 		SpeciesID: target.SpeciesID,
@@ -180,7 +180,7 @@ func defeatFact(actor, target *corebattle.LifetimeActor, status, identity, habit
 		}
 		food := foodID == "item-077" || foodID == "item-77"
 		dragonSet := actor.Gear != nil && actor.Gear.WeaponID == "weapon-36" && actor.Gear.ArmorID == "armor-39"
-		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, blessing == battle.BlessingMonster, dragonSet, status == "capture")
+		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, blessing == battle.BlessingMonster, dragonSet, status == corebattle.StatusCapture)
 		fact.Capture = rng.Float64()*200 < chance && !strings.HasPrefix(target.Icon, "upload/")
 	}
 	return fact

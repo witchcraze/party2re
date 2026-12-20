@@ -86,7 +86,7 @@ func TestHybridBreathStatusChanceBoundaries(t *testing.T) {
 			if delta < 0 {
 				want, tension = row.status, 1
 			}
-			if s.Actors[1].Status != want || s.Actors[1].Tension != tension {
+			if string(s.Actors[1].Status) != want || s.Actors[1].Tension != tension {
 				t.Fatal(row, delta, s)
 			}
 		}

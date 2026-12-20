@@ -66,7 +66,7 @@ func TestGuardianHealingManifest(t *testing.T) {
 			if id == "job-18-entry-2" {
 				status = corebattle.StatusSleep
 			}
-			s.Actors[0].Status = status
+			s.Actors[0].Status = corebattle.StatusEffect(status)
 			args := []string{"self", "tail"}
 			if row.pos == 7 {
 				args[0] = "enemy"

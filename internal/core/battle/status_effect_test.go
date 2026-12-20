@@ -1,10 +1,58 @@
 package battle
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
 )
+
+func TestActorEffectDecoding(t *testing.T) {
+	var a LifetimeActor
+	for _, data := range []string{`{"Status":"defense"}`, `{"temporary":"sleep"}`} {
+		if err := json.Unmarshal([]byte(data), &a); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Errorf("decoding %s got %v", data, err)
+		}
+	}
+	if err := json.Unmarshal([]byte(`{"Status":"confusion","temporary":"evil"}`), &a); err != nil || a.Status != StatusConfusion || a.Temporary != TemporaryEvil {
+		t.Fatalf("restored status %q, temporary %q, err %v", a.Status, a.Temporary, err)
+	}
+}
+
+func TestUnknownStatusRejectedBeforeDraw(t *testing.T) {
+	s, c := statusFixture()
+	e := TargetEffect{TargetID: "enemy", Payload: CallbackPayload{Symbol: "unknown"}}
+	if _, err := s.ApplyStatus(&c, e, 100, false, false, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("unknown status got %v", err)
+	}
+}
+
+func TestUnknownStatusWithoutEnemies(t *testing.T) {
+	for _, convert := range []bool{false, true} {
+		s, c := statusFixture()
+		s.Actors = s.Actors[:len(c.PartyIDs)]
+		c.EnemyIDs = nil
+		c.Item195Activated = true
+		c.targetResources = func(TargetResolution) { t.Fatal("unexpected resource update") }
+		a := s.actor(c.ActorID)
+		if convert {
+			a.Abilities = []string{"seal_kotowari"}
+			c.symbolicConversion = true
+		}
+		before := a.Clone()
+		e := TargetEffect{Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "unknown"}}
+		rng := &targetRNG{t: t}
+		if _, err := s.ApplyAreaStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Errorf("area status (convert=%t) got %v", convert, err)
+		}
+		if _, err := s.ApplyStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
+			t.Errorf("single status (convert=%t) got %v", convert, err)
+		}
+		if !reflect.DeepEqual(*a, before) {
+			t.Fatalf("actor changed on rejection (convert=%t)", convert)
+		}
+	}
+}
 
 func statusFixture() (LifetimeState, StatusContext) {
 	s, c := revivalFixture()
@@ -70,7 +118,7 @@ func TestStatusUnavailableDefeatRejectsBeforeDrawsOrMutation(t *testing.T) {
 func TestAbilityCureSpecificThenGeneralAndPoisonVariants(t *testing.T) {
 	for _, status := range []string{StatusPoison, StatusDeadlyPoison, StatusVirulentPoison, StatusParalyze, StatusSleep, StatusConfusion, StatusDofuu, StatusPhysicalSeal, StatusMagicSeal, StatusDanceSeal} {
 		for _, specific := range []bool{false, true} {
-			a := LifetimeActor{Participant: Participant{Status: status, Abilities: []string{"poison1", "paralysis1", "sleep1", "confusion1", "sealed1", "attack_sealed1", "magic_sealed1", "state1"}}}
+			a := LifetimeActor{Participant: Participant{Status: StatusEffect(status), Abilities: []string{"poison1", "paralysis1", "sleep1", "confusion1", "sealed1", "attack_sealed1", "magic_sealed1", "state1"}}}
 			draws := []float64{.5, .199}
 			if specific {
 				draws = []float64{.499}

@@ -184,7 +184,7 @@ func (s *LifetimeState) applyEquipment208(c *EquipmentTailContext, rng random.Ge
 					previous := sc.targetResources
 					sc.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
 					defer func() { sc.targetResources = previous }()
-					_, err := s.ApplyCure(sc, controlSymbol(id, t.Status, CategoryUntyped), rng)
+					_, err := s.ApplyCure(sc, controlSymbol(id, string(t.Status), CategoryUntyped), rng)
 					return err
 				}); err != nil {
 					return err

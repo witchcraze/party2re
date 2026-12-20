@@ -261,7 +261,7 @@ func TestSharedRoutinesNarrateEachBranch(t *testing.T) {
 		{"status immune as an additional effect", func(s *LifetimeState, c *EffectContext) {
 			s.actor("enemy").MaxHP, c.AdditionalEffect = 5000, true
 		}, status, nil},
-		{"cure", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Status = string(StatusSleep) }, cure, []NarrationKind{NarrateStatusCured}},
+		{"cure", func(s *LifetimeState, _ *EffectContext) { s.actor("ally").Status = StatusSleep }, cure, []NarrationKind{NarrateStatusCured}},
 		{"cure of nothing", func(*LifetimeState, *EffectContext) {}, cure, []NarrationKind{NarrateNoEffect}},
 		{"cure of nothing as an additional effect", func(_ *LifetimeState, c *EffectContext) { c.AdditionalEffect = true }, cure, nil},
 	} {

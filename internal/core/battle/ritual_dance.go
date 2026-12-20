@@ -100,12 +100,12 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 				status, target := t.Status, s.randomMember(rng)
 				t.Status = ""
 				s.actor(target).Status = status
-				s.Narrate(Narration{Kind: NarrateCurseReturned, Target: target, Status: status})
+				s.Narrate(Narration{Kind: NarrateCurseReturned, Target: target, Status: string(status)})
 			}
 		case "job-76-entry-4":
 			if t.Status != "" {
 				return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
-					_, err := s.ApplyCure(sc, controlSymbol(t.ID, t.Status, CategoryUntyped), rng)
+					_, err := s.ApplyCure(sc, controlSymbol(t.ID, string(t.Status), CategoryUntyped), rng)
 					return err
 				})
 			}
@@ -130,8 +130,8 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 		t := s.actor(r.TargetID)
 		landed := false
 		if rng.Float64() < .5 {
-			t.Status, t.Tension, landed = []string{StatusKinju, StatusDofuu}[int(rng.Float64()*2)], 1, true
-			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
+			t.Status, t.Tension, landed = []StatusEffect{StatusKinju, StatusDofuu}[int(rng.Float64()*2)], 1, true
+			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: string(t.Status)})
 		}
 		if rng.Float64() < .5 {
 			t.Temporary, landed = TemporaryDouble, true

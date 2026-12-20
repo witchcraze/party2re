@@ -35,7 +35,7 @@ func (s *LifetimeState) ApplyRecoil(c *EffectContext, end *EndProcessing, power 
 		s.Narrate(Narration{Kind: NarrateHealed, Target: a.ID, Stat: StatHP, Amount: r.Amount})
 		if a.Status != "" && rng.Float64() < .5 {
 			raise := int(float64(a.BaseStats.Attack) * .7)
-			s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status}, Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: raise})
+			s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: string(a.Status)}, Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: raise})
 			a.Status = ""
 			a.Attack = min(999, a.Attack+raise)
 		}

@@ -86,7 +86,7 @@ func NPCJob402Definition(id string) CallbackDefinition {
 							t.Status = StatusMagicSeal
 						}
 						// The line names the status the target ends with.
-						s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
+						s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: string(t.Status)})
 					}
 				}
 				return nil

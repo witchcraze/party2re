@@ -116,7 +116,7 @@ func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, 
 				return err
 			}
 			if err := withStatus(&c.EffectContext, c.StatusDefeat, func(sc *StatusContext) error {
-				_, err := s.ApplyCure(sc, controlSymbol(target, s.actor(target).Status, CategoryUntyped), rng)
+				_, err := s.ApplyCure(sc, controlSymbol(target, string(s.actor(target).Status), CategoryUntyped), rng)
 				return err
 			}); err != nil {
 				return err

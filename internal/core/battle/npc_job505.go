@@ -74,7 +74,7 @@ func NPCJob505Definition(id string, roster *RosterContext) CallbackDefinition {
 					t := s.actor(r.TargetID)
 					if r.Applied && t.HP > 0 && t.TeamID != a.TeamID && rng.Float64() >= .5 {
 						t.Status = StatusMagicSeal
-						s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: t.Status})
+						s.Narrate(Narration{Kind: NarrateStatusBecame, Target: t.ID, Status: string(t.Status)})
 					}
 				}
 				return nil

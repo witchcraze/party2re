@@ -177,7 +177,7 @@ func TestTensionGemRegisteredSealCureAlternatives(t *testing.T) {
 			draws, want, status = []float64{0}, 3, ""
 		}
 		rng := &queuedRecoveryGemRNG{t: t, draws: draws}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil || len(rng.draws) != 0 || s.Actors[0].Tension != want || s.Actors[0].Status != status || c.TensionCalls != 2 {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil || len(rng.draws) != 0 || s.Actors[0].Tension != want || string(s.Actors[0].Status) != status || c.TensionCalls != 2 {
 			t.Fatal(cure, err, s, c, rng.draws)
 		}
 	}

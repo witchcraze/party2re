@@ -59,7 +59,7 @@ func TestDefenseGemTargetAndLifetimeBoundaries(t *testing.T) {
 		{52, "ally", "", "self", TemporaryReflectAttack, nil},
 	} {
 		s, c := targetFixture()
-		s.actor("self").Status = tc.status
+		s.actor("self").Status = StatusEffect(tc.status)
 		s.actor("ally").Temporary = tc.tmp
 		rng := &targetRNG{t: t, draws: tc.draws}
 		r, err := s.ApplyDefenseGems([]int{tc.id}, c, tc.target, rng)
@@ -111,7 +111,7 @@ func TestDefenseGemFiniteAdmissionExecutionAgreement(t *testing.T) {
 	for i := 0; i < 66; i++ {
 		s, c := targetFixture()
 		c.Custom, c.Item195Activated = true, i%2 == 0
-		s.actor("self").Status = []string{"", StatusMagicSeal, StatusPhysicalSeal, StatusConfusion}[i%4]
+		s.actor("self").Status = []StatusEffect{"", StatusMagicSeal, StatusPhysicalSeal, StatusConfusion}[i%4]
 		s.actor("ally").Temporary = []TemporaryEffect{TemporaryCover, TemporaryReflectMagic, TemporaryAbsorbMagic, TemporaryDeflect, TemporaryNullMagic, TemporaryPhantom}[i%6]
 		s.actor("self").Temporary = TemporaryCovering
 		ids := []int{entries[i%22].SourceID, entries[(i*7+3)%22].SourceID, entries[(i*13+5)%22].SourceID}

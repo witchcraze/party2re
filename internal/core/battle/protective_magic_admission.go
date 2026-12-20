@@ -40,7 +40,7 @@ func (s *LifetimeState) ValidateProtectiveMagic(c *ProtectiveMagicContext, id st
 	case "job-33-entry-4":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), 1, CategoryMagic), StatAttack, rng)
 	case "job-33-entry-7":
-		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.ActorID, p.actor(child.ActorID).Status, CategoryUntyped), rng)
+		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.ActorID, string(p.actor(child.ActorID).Status), CategoryUntyped), rng)
 	case "job-34-entry-0":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "cover", CategoryPhysical), rng)
 	case "job-34-entry-2":

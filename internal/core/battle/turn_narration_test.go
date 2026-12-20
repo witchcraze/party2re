@@ -33,7 +33,7 @@ func TestIncapacitationNarratesStatusHandling(t *testing.T) {
 		{"ability cure", StatusSleep, nil, []string{"sleep1"}, []float64{0}, true, []NarrationKind{NarrateStatusCured}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := LifetimeActor{Participant: Participant{ID: "a", HP: 5, MaxHP: 100, Status: tc.status, ItemDefinitionIDs: tc.items, Abilities: tc.abilities}}
+			a := LifetimeActor{Participant: Participant{ID: "a", HP: 5, MaxHP: 100, Status: StatusEffect(tc.status), ItemDefinitionIDs: tc.items, Abilities: tc.abilities}}
 			rng := &targetRNG{t: t, draws: tc.draws}
 			d, err := a.CheckPlayerIncapacitation(rng)
 			if err != nil || d.NormalAction != tc.normal {

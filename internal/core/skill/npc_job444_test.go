@@ -74,7 +74,7 @@ func TestNPC444DystopiaStripsBindsAndKills(t *testing.T) {
 			s.Actors[1].Temporary, s.Actors[3].Temporary = battle.TemporaryOneHitDefense, battle.TemporaryRevival
 			executeNPC408(t, &s, &f, d, "npc-job-444-position-0", row.draws...)
 			a, b := s.Actors[1], s.Actors[3]
-			if [2]int{a.HP, b.HP} != row.hp || [2]string{a.Status, b.Status} != row.status || a.Temporary != "" || b.Temporary != "" {
+			if [2]int{a.HP, b.HP} != row.hp || [2]string{string(a.Status), string(b.Status)} != row.status || a.Temporary != "" || b.Temporary != "" {
 				t.Fatalf("HP %d/%d status %q/%q temporary %q/%q", a.HP, b.HP, a.Status, b.Status, a.Temporary, b.Temporary)
 			}
 			if f.Damage.AdditionalEffect {
@@ -118,7 +118,7 @@ func TestNPC444CalamityMarksAndCurses(t *testing.T) {
 				t.Fatal(err)
 			}
 			a, b := s.Actors[1], s.Actors[3]
-			if [2]int{a.HP, b.HP} != row.want || [2]battle.TemporaryEffect{a.Temporary, b.Temporary} != row.marks || [2]string{a.Status, b.Status} != row.status || s.Actors[0].Tension != row.tension {
+			if [2]int{a.HP, b.HP} != row.want || [2]battle.TemporaryEffect{a.Temporary, b.Temporary} != row.marks || [2]string{string(a.Status), string(b.Status)} != row.status || s.Actors[0].Tension != row.tension {
 				t.Fatalf("HP %d/%d temporary %q/%q status %q/%q tension %v", a.HP, b.HP, a.Temporary, b.Temporary, a.Status, b.Status, s.Actors[0].Tension)
 			}
 		})

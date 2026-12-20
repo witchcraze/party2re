@@ -109,7 +109,7 @@ func TestRunPortsVenomAppliesStatusToOrdinaryEnemy(t *testing.T) {
 		name       string
 		statusPick float64
 		statusDraw float64
-		wantStatus string
+		wantStatus corebattle.StatusEffect
 		wantKind   corebattle.NarrationKind
 	}{
 		{

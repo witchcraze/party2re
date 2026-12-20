@@ -114,7 +114,7 @@ func TestRecoilDarkManifest(t *testing.T) {
 				}
 			case "job-21-entry-2", "job-22-entry-2", "job-38-entry-4":
 				symbol := map[int]string{21: corebattle.StatusDofuu, 22: corebattle.StatusConfusion, 38: corebattle.StatusSleep}[row.job]
-				if e.Status != symbol {
+				if string(e.Status) != symbol {
 					t.Fatal(e, c)
 				}
 			}

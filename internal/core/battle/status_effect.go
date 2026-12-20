@@ -50,6 +50,10 @@ func (s *LifetimeState) ValidateStatus(c *StatusContext, e TargetEffect, chance 
 	if math.IsNaN(chance) || math.IsInf(chance, 0) || chance < 0 || chance > 1e12 {
 		return ErrUnsupportedEffect
 	}
+	// Category conversion can erase a symbol before charging MP.
+	if !death && !StatusEffect(e.Payload.Symbol).Valid() {
+		return ErrUnsupportedEffect
+	}
 	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
 	if err != nil {
 		return err
@@ -163,8 +167,8 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 			s.Narrate(Narration{Kind: NarrateShieldRaise, Target: t.ID, Item: "item-161"}, Narration{Kind: NarrateDeathImmune, Target: t.ID})
 			return r, nil
 		}
-		t.Status, t.Tension = target.Payload.Symbol, 1
-		s.Narrate(Narration{Kind: NarrateStatus, Target: t.ID, Status: t.Status})
+		t.Status, t.Tension = StatusEffect(target.Payload.Symbol), 1
+		s.Narrate(Narration{Kind: NarrateStatus, Target: t.ID, Status: string(t.Status)})
 	} else {
 		s.Narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext
@@ -276,8 +280,8 @@ func (s *LifetimeState) ApplyCure(c *StatusContext, e TargetEffect, rng random.G
 		return r, nil
 	}
 	r.Returned = true
-	if t.Status == target.Payload.Symbol || (target.Payload.Symbol == StatusDeadlyPoison && (t.Status == StatusPoison || t.Status == StatusVirulentPoison)) {
-		s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: t.Status})
+	if string(t.Status) == target.Payload.Symbol || (target.Payload.Symbol == StatusDeadlyPoison && (t.Status == StatusPoison || t.Status == StatusVirulentPoison)) {
+		s.Narrate(Narration{Kind: NarrateStatusCured, Target: t.ID, Status: string(t.Status)})
 		t.Status = ""
 		r.Applied = true
 	} else if !c.AdditionalEffect {
@@ -332,7 +336,7 @@ func (a *LifetimeActor) ApplyAbilityCure(rng random.Generator) ([]Narration, err
 	}
 	var cured []Narration
 	cure := func() {
-		cured = append(cured, Narration{Kind: NarrateStatusCured, Target: a.ID, Status: a.Status})
+		cured = append(cured, Narration{Kind: NarrateStatusCured, Target: a.ID, Status: string(a.Status)})
 		a.Status = ""
 	}
 	if specific := a.statusCureAbility(); specific != "" && hasAbility(a.Abilities, specific) && rng.Float64() < .5 {

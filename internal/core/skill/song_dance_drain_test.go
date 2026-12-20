@@ -98,7 +98,7 @@ func TestSongDanceDrainManifest(t *testing.T) {
 				if id == "job-20-entry-4" {
 					want = corebattle.StatusConfusion
 				}
-				if e.Status != want {
+				if string(e.Status) != want {
 					t.Fatal(e, c.Status)
 				}
 			case "job-13-entry-5":

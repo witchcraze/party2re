@@ -35,6 +35,22 @@ func (r *drawRNG) Intn(n int) int {
 // rollMax is the largest rand() value.
 var rollMax = math.Nextafter(1, 0)
 
+func TestDungeonRejectsUnknownEnemyEffects(t *testing.T) {
+	for _, a := range []corebattle.LifetimeActor{
+		{Participant: corebattle.Participant{Status: "unknown"}},
+		{Temporary: "unknown"},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("accepted status %q, temporary %q", a.Status, a.Temporary)
+				}
+			}()
+			enemyCombat(a)
+		}()
+	}
+}
+
 func TestDungeonEnemyCombatPayload(t *testing.T) {
 	stage6 := stagePool(6).Bosses[0]
 	if a := stage6.combat; a == nil || a.Hit != 150 || a.Temporary != corebattle.TemporaryDouble || a.CrystalReward != 3 ||

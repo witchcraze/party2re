@@ -109,7 +109,7 @@ func (projected *LifetimeState) admitDamageHitWith(context *DamageContext, effec
 type damageSurvivalKey struct {
 	dead                     bool
 	attack, defense, agility int
-	status                   string
+	status                   StatusEffect
 	temporary                TemporaryEffect
 	extended                 ExtendedEffect
 	extendedTurns            int

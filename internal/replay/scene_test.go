@@ -87,12 +87,12 @@ func TestProjectStateSupersedesTension(t *testing.T) {
 		return a
 	}
 	s, _ := project(t, baseFacts(
-		high(func(a *corebattle.LifetimeActor) { a.Status = "毒" }),
+		high(func(a *corebattle.LifetimeActor) { a.Status = corebattle.StatusPoison }),
 		high(func(a *corebattle.LifetimeActor) { a.Extended, a.ExtendedTurns = "ext", 3 }),
 		high(func(*corebattle.LifetimeActor) {}),
 		member("rest", ally, 1, 1),
 	))
-	if m := s.Members[0]; m.Status != "毒" || m.Tension != 0 {
+	if m := s.Members[0]; m.Status != corebattle.StatusPoison || m.Tension != 0 {
 		t.Fatalf("state member = %+v", m)
 	}
 	if m := s.Members[1]; m.Extended != "ext" || m.ExtendedTurns != 3 || m.Tension != 0 {

@@ -30,7 +30,7 @@ func TestNormalRunFallenSelfRevivalAndReceiptIntegration(t *testing.T) {
 		amulet             bool
 		wantErr            error
 		wantHP, wantHelper int
-		wantStatus         string
+		wantStatus         corebattle.StatusEffect
 		wantBan            int
 	}{
 		{name: "missing helper", namedHP: -1, iconHP: -1, amulet: true},

@@ -117,7 +117,7 @@ func TestCureExactAndPoisonVariantsAndReturnedTuple(t *testing.T) {
 	for _, cure := range []string{StatusPoison, StatusDeadlyPoison, StatusSleep} {
 		for _, status := range []string{StatusPoison, StatusDeadlyPoison, StatusVirulentPoison, StatusSleep} {
 			s, c := statusFixture()
-			s.actor("ally").Status = status
+			s.actor("ally").Status = StatusEffect(status)
 			r, err := s.ApplyCure(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Symbol: cure}}, &targetRNG{t: t})
 			want := cure == status || (cure == StatusDeadlyPoison && (status == StatusPoison || status == StatusVirulentPoison))
 			if err != nil || !r.Returned || r.Applied != want || (s.actor("ally").Status == "") != want {

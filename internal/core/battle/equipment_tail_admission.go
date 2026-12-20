@@ -107,7 +107,7 @@ func (s *LifetimeState) projectEquipment208Cures(c *EquipmentTailContext, rng ra
 				next = appendDefeatState(next, state)
 				continue
 			}
-			e := controlSymbol(id, t.Status, CategoryUntyped)
+			e := controlSymbol(id, string(t.Status), CategoryUntyped)
 			if err := state.validatePartyTarget(c.TargetContext, e, rng); err != nil {
 				return nil, err
 			}
@@ -116,7 +116,7 @@ func (s *LifetimeState) projectEquipment208Cures(c *EquipmentTailContext, rng ra
 				for _, candidate := range ready.partyTargetCandidates(selection, e, nil) {
 					p := ready.callbackCopy()
 					target := p.actor(candidate.TargetID)
-					if target.HP > 0 && (target.Status == candidate.Payload.Symbol || candidate.Payload.Symbol == StatusDeadlyPoison && (target.Status == StatusPoison || target.Status == StatusVirulentPoison)) {
+					if target.HP > 0 && (string(target.Status) == candidate.Payload.Symbol || candidate.Payload.Symbol == StatusDeadlyPoison && (target.Status == StatusPoison || target.Status == StatusVirulentPoison)) {
 						target.Status = ""
 					}
 					next = appendDefeatState(next, p)

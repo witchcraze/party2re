@@ -330,7 +330,7 @@ func (s *LifetimeState) ApplyBook(c *BookContext, id string, rng random.Generato
 				if !r.Resolved {
 					return nil
 				}
-				e.TargetID, e.Payload.Symbol = r.TargetID, s.actor(r.TargetID).Status
+				e.TargetID, e.Payload.Symbol = r.TargetID, string(s.actor(r.TargetID).Status)
 				_, err = s.ApplyCure(sc, e, rng)
 				return err
 			}

@@ -71,13 +71,13 @@ func TestGuardianCoverBarrierReflectionAndCureBoundaries(t *testing.T) {
 	}
 	for _, status := range []string{corebattle.StatusPoison, corebattle.StatusDeadlyPoison, corebattle.StatusVirulentPoison, corebattle.StatusSleep} {
 		s, c, d := guardianFixture()
-		s.Actors[2].HP, s.Actors[2].Status = 100, status
+		s.Actors[2].HP, s.Actors[2].Status = 100, corebattle.StatusEffect(status)
 		executeGuardian(t, &s, c, d, "job-18-entry-0", []string{"fallen"})
 		want := ""
 		if status == corebattle.StatusSleep {
 			want = status
 		}
-		if s.Actors[2].Status != want {
+		if string(s.Actors[2].Status) != want {
 			t.Fatal(s, c)
 		}
 	}

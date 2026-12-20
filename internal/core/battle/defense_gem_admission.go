@@ -70,7 +70,7 @@ func (s LifetimeState) defenseGemTransitions(e DefenseGemEntry, c TargetContext,
 		}
 		return append(next, s), nil
 	}
-	statuses := []string{s.actor(c.ActorID).Status}
+	statuses := []StatusEffect{s.actor(c.ActorID).Status}
 	if c.Item195Activated && statuses[0] == "" {
 		statuses = append(statuses, StatusConfusion)
 	}

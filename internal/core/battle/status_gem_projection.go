@@ -98,7 +98,7 @@ func (s *LifetimeState) projectGemStatus(c StatusContext, e TargetEffect, chance
 				}
 				continue
 			}
-			t.Status, t.Tension = r.Payload.Symbol, 1
+			t.Status, t.Tension = StatusEffect(r.Payload.Symbol), 1
 			if err := results.add(p, child); err != nil {
 				return nil, err
 			}

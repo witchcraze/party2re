@@ -151,7 +151,7 @@ func TestResourceStatusCMPBoundaries(t *testing.T) {
 			for _, cmp := range []int{0, 2, 3, 9, 10} {
 				s, c := damageFixture()
 				a := s.actor("self")
-				a.Status, a.CMP = status, cmp
+				a.Status, a.CMP = StatusEffect(status), cmp
 				debit := 3
 				if id == "gem_status_cmp_10" {
 					debit = 10
@@ -164,7 +164,7 @@ func TestResourceStatusCMPBoundaries(t *testing.T) {
 					if _, err := s.ApplyResource(&c, id, "", &targetRNG{t: t}); err != nil {
 						t.Fatal(err)
 					}
-					if a.CMP != want || a.Status != status {
+					if a.CMP != want || string(a.Status) != status {
 						t.Fatal(id, cmp, status, *a)
 					}
 				}

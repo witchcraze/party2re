@@ -14,11 +14,12 @@ import (
 func TestNormalRoomActionIncapacitation(t *testing.T) {
 	for _, action := range []string{"advance", "chest"} {
 		for _, tc := range []struct {
-			name, status, wantStatus string
-			draws                    []float64
-			hp, wantHP               int
-			item                     string
-			blocked                  bool
+			name               string
+			status, wantStatus corebattle.StatusEffect
+			draws              []float64
+			hp, wantHP         int
+			item               string
+			blocked            bool
 		}{
 			{"action seal", corebattle.StatusDofuu, "", nil, 100, 100, "", true},
 			{"paralysis remains", corebattle.StatusParalyze, corebattle.StatusParalyze, []float64{0.5}, 100, 100, "", true},
@@ -68,7 +69,7 @@ func TestNormalRoomActionIncapacitation(t *testing.T) {
 					t.Fatalf("action timing or receipt version: %v %+v", after.LastActions, receipt)
 				}
 				if tc.blocked {
-					if after.Round != before.Round || !reflect.DeepEqual(after.Boxes, before.Boxes) || receipt.Box != nil || receipt.Recipient != before.Recipients[actor] || receipt.BlockedByStatus != tc.status {
+					if after.Round != before.Round || !reflect.DeepEqual(after.Boxes, before.Boxes) || receipt.Box != nil || receipt.Recipient != before.Recipients[actor] || receipt.BlockedByStatus != string(tc.status) {
 						t.Fatalf("blocked command dispatched: round %d, boxes %+v, receipt %+v", after.Round, after.Boxes, receipt)
 					}
 					if tc.wantHP > 0 && a.Temporary != corebattle.TemporaryDefense {

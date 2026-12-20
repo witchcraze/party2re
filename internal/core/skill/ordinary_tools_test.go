@@ -132,7 +132,7 @@ func TestOrdinaryToolCuresAndTemporaries(t *testing.T) {
 		{"tool-8", corebattle.StatusParalyze}, {"tool-9", corebattle.StatusConfusion}, {"tool-10", corebattle.StatusMagicSeal},
 	} {
 		s, c, d := ordinaryToolFixture()
-		s.Actors[0].Status = row.status
+		s.Actors[0].Status = corebattle.StatusEffect(row.status)
 		// A second living ally keeps confusion's two successive cure targets stable.
 		ally := s.Actors[0]
 		ally.ID = "ally"

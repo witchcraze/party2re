@@ -49,7 +49,7 @@ func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	member := ObservedActor{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP,
 		MP: new(a.MP), MaxMP: new(a.MaxMP), NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Header: ObserveHeader(&a)}
 	if a.Status != "" || a.Temporary != "" || a.Extended != "" {
-		member.ObservedState = ObservedState{Status: a.Status, Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns}
+		member.ObservedState = ObservedState{Status: string(a.Status), Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns}
 	} else if a.Tension != 1 {
 		member.Tension = a.Tension
 	}

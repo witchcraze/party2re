@@ -35,7 +35,7 @@ func TestLifetimeNPCExtraCuresAndBypassDraw(t *testing.T) {
 	for _, status := range []string{StatusParalyze, StatusSleep, StatusConfusion} {
 		for _, special := range []bool{false, true} {
 			rng := &lifetimeSequenceRNG{values: []float64{0.9, 0.9, 0.1}}
-			a := LifetimeActor{Participant: Participant{Status: status}}
+			a := LifetimeActor{Participant: Participant{Status: StatusEffect(status)}}
 			decision, err := a.CheckIncapacitation(IncapacitationContext{NPC: true, SpecialBossField: special, PhantomField: true}, rng)
 			if err != nil {
 				t.Fatal(err)

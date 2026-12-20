@@ -1,6 +1,7 @@
 package boss
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -72,7 +73,22 @@ func TestCatalogBossRows(t *testing.T) {
 	}
 }
 
+func TestCatalogRejectsUnknownEffects(t *testing.T) {
+	for _, data := range []string{
+		`[{"bosses":[{"tmp":"unknown"}]}]`,
+		`[{"monsters":[{"state":"unknown"}]}]`,
+	} {
+		var stages []BossStage
+		if err := json.Unmarshal([]byte(data), &stages); err == nil {
+			t.Errorf("accepted unknown catalog label in %s", data)
+		}
+	}
+}
+
 func TestCatalogSummonPool(t *testing.T) {
+	if got := stage(t, "king3").summonPool(fixedRNG(0))[6].Status; got != corebattle.StatusConfusion {
+		t.Errorf("king3 summon status = %q, want confusion", got)
+	}
 	st := stage(t, "king10")
 	if len(st.Monsters) != 7 || !st.Monsters[0].RandomCrystal {
 		t.Fatalf("king10 pool = %+v", st.Monsters)

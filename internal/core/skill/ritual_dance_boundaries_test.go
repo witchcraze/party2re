@@ -79,7 +79,7 @@ func TestRitualDanceCurseBranchesAndGuards(t *testing.T) {
 		s, c, d := ritualDanceFixture()
 		s.Actors[1].HP, s.Actors[1].BaseStats.Defense, s.Actors[1].Tension = 5000, 5000, 5
 		executeRitualDance(t, &s, c, d, "job-75-entry-6", []string{"enemy"}, 0, row.status, row.weak)
-		if s.Actors[1].Status != row.want || s.Actors[1].Tension != 1 || (row.weak == 0) != (s.Actors[1].Temporary == corebattle.TemporaryDouble) {
+		if string(s.Actors[1].Status) != row.want || s.Actors[1].Tension != 1 || (row.weak == 0) != (s.Actors[1].Temporary == corebattle.TemporaryDouble) {
 			t.Fatal(row, s)
 		}
 	}
@@ -103,7 +103,7 @@ func TestRitualDanceCurseBranchesAndGuards(t *testing.T) {
 	for i, status := range []string{corebattle.StatusMagicSeal, corebattle.StatusPhysicalSeal, corebattle.StatusKinju} {
 		s, c, d := ritualDanceFixture()
 		executeRitualDance(t, &s, c, d, "job-75-entry-0", nil, (float64(i)+.1)/3, .749)
-		if s.Actors[1].Status != status {
+		if string(s.Actors[1].Status) != status {
 			t.Fatal(s, c)
 		}
 	}

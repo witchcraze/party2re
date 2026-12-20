@@ -196,7 +196,7 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 			return nil
 		}
 		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
-			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryUntyped), rng)
+			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, string(s.actor(r.TargetID).Status), CategoryUntyped), rng)
 			return err
 		})
 	case "job-49-entry-1", "job-52-entry-1":

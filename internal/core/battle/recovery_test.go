@@ -291,7 +291,7 @@ func TestValidatePartyHealing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := recoveryFixture()
-			s.actor(c.ActorID).Status = tc.status
+			s.actor(c.ActorID).Status = StatusEffect(tc.status)
 			c.DamageCalls, c.HealCalls, c.PartyHealCalls, c.TensionCalls = 2, 3, 4, 5
 			if tc.prepare != nil {
 				tc.prepare(&s, &c)

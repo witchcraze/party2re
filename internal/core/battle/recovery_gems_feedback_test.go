@@ -69,7 +69,7 @@ func TestRecoveryGemRepeatedSealFailuresRejectWholeSequence(t *testing.T) {
 		s, c := recoveryFixture()
 		s.actor("self").Attack = 200
 		s.actor("self").Tension = 3
-		s.actor("self").Status = tc.seal
+		s.actor("self").Status = StatusEffect(tc.seal)
 		s.actor("enemy").Temporary = TemporaryReflectAttack
 		before, contextBefore := reloadLifetime(t, s), c
 		rng := &targetRNG{t: t}

@@ -96,7 +96,7 @@ func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id strin
 			return err
 		}
 		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
-			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, s.actor(r.TargetID).Status, CategoryMagic), rng)
+			_, err := s.ApplyCure(sc, controlSymbol(r.TargetID, string(s.actor(r.TargetID).Status), CategoryMagic), rng)
 			return err
 		})
 	case "job-82-entry-3":

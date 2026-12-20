@@ -47,8 +47,8 @@ func TestEveryStatusGemConcreteCoefficientCategoryRoleAndCost(t *testing.T) {
 				draws := []float64{}
 				if tc.source < 70 {
 					target = "ally"
-					s.actor("ally").Status = tc.status
-					s.actor("fallen").Status = tc.status
+					s.actor("ally").Status = StatusEffect(tc.status)
+					s.actor("fallen").Status = StatusEffect(tc.status)
 				} else if success {
 					draws = []float64{(tc.chance - .01) / 100}
 				} else {
@@ -62,7 +62,7 @@ func TestEveryStatusGemConcreteCoefficientCategoryRoleAndCost(t *testing.T) {
 				}
 				rng.done()
 				if tc.source < 70 {
-					if s.actor("ally").Status != "" || s.actor("fallen").Status != tc.status {
+					if s.actor("ally").Status != "" || string(s.actor("fallen").Status) != tc.status {
 						t.Fatal(s)
 					}
 				} else {
@@ -72,7 +72,7 @@ func TestEveryStatusGemConcreteCoefficientCategoryRoleAndCost(t *testing.T) {
 					if success && tc.source < 75 && s.actor("enemy").HP != 0 {
 						t.Fatal(s)
 					}
-					if success && tc.source >= 75 && s.actor("enemy").Status != tc.status {
+					if success && tc.source >= 75 && string(s.actor("enemy").Status) != tc.status {
 						t.Fatal(s)
 					}
 					if r[0].Category != tc.category {

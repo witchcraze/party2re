@@ -181,7 +181,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			}
 		}
 	case "job-58-entry-6":
-		faded := a.Status
+		faded := string(a.Status)
 		status, tmp := s.consumeArrow(c)
 		if !status {
 			faded = string(tmp)
@@ -199,8 +199,8 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			target = r.TargetID
 		}
 		if status {
-			s.actor(target).Status = []string{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*3)]
-			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: s.actor(target).Status})
+			s.actor(target).Status = []StatusEffect{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*3)]
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: string(s.actor(target).Status)})
 		}
 		if tmp != "" {
 			s.actor(target).Temporary = tmp

@@ -307,7 +307,7 @@ func TestPlayerOperationCertifiesReachableSecondAndRestoresExecutionRejection(t 
 	}{{"strict_mp_boundary", 9, ""}, {"paralyzed", 10, StatusParalyze}} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, op, calls := playerOperationFixture()
-			s.Actors[0].MP, s.Actors[0].Status, s.Actors[0].Extended, s.Actors[0].ExtendedTurns = tc.mp, tc.status, ExtendedAdditional, 2
+			s.Actors[0].MP, s.Actors[0].Status, s.Actors[0].Extended, s.Actors[0].ExtendedTurns = tc.mp, StatusEffect(tc.status), ExtendedAdditional, 2
 			op.First.Cost, op.First.Whitelisted = 3, true
 			d := newCatalog(false)
 			f := CallbackContext{TargetContext: op.Tail.TargetContext}

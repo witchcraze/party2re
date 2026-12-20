@@ -30,7 +30,34 @@ const (
 	TemporaryDeathMark TemporaryEffect = "death_mark"
 	// TemporaryNullBreath (息無効) has no legacy tmp handler; only its presence counts.
 	TemporaryNullBreath TemporaryEffect = "null_breath"
+	// These markers retain their original serialized values and normal expiry.
+	TemporaryWarning     TemporaryEffect = "するぞ"
+	TemporaryHundredfold TemporaryEffect = "100倍"
+	TemporaryEvil        TemporaryEffect = "evil"
 )
+
+func (e TemporaryEffect) Valid() bool {
+	switch e {
+	case "", TemporaryDefense, TemporaryStrongDefense, TemporaryOneHitDefense,
+		TemporaryReflectAttack, TemporaryReflectMagic, TemporaryReflectBreath, TemporaryReflectDance,
+		TemporaryCover, TemporaryCovering, TemporaryRevival, TemporaryRegeneration,
+		TemporaryReduceAttack, TemporaryReduceMagic, TemporaryReduceBreath, TemporaryDouble,
+		TemporaryDeflect, TemporaryAbsorbMagic, TemporaryNullAttack, TemporaryNullMagic,
+		TemporaryPhantom, TemporaryRage, TemporaryDeathMark, TemporaryNullBreath,
+		TemporaryWarning, TemporaryHundredfold, TemporaryEvil:
+		return true
+	}
+	return false
+}
+
+func (e *TemporaryEffect) UnmarshalText(text []byte) error {
+	v := TemporaryEffect(text)
+	if !v.Valid() {
+		return ErrUnsupportedEffect
+	}
+	*e = v
+	return nil
+}
 
 func (e TemporaryEffect) reflection() bool {
 	return e == TemporaryReflectAttack || e == TemporaryReflectMagic || e == TemporaryReflectBreath || e == TemporaryReflectDance
@@ -97,7 +124,7 @@ func (a *LifetimeActor) ResetEffects(equipment LifetimeReset) {
 // LifetimeReset contains the result of equipment reapplication, never code.
 // Hit is optional because zero is a meaningful accuracy override.
 type LifetimeReset struct {
-	Status                   string
+	Status                   StatusEffect
 	Attack, Defense, Agility int
 	Temporary                TemporaryEffect
 	Extended                 ExtendedEffect
