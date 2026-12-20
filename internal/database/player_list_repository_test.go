@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -47,6 +48,9 @@ func TestRankingRepository_PlayerList(t *testing.T) {
 	full := create("full", 2, 20)
 	banned := create("banned", 9, 99)
 	exec(`UPDATE players SET banned_at = UTC_TIMESTAMP(6) WHERE id = ?`, banned.PlayerID)
+	system := create("system", 9, 99) // a row that migration 015 gave to the reserved principal
+	exec(`INSERT IGNORE INTO players (id, password_hash, created_at, updated_at) VALUES (?, "", UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`, coreplayer.SystemPlayerID)
+	exec(`UPDATE characters SET player_id = ? WHERE id = ?`, coreplayer.SystemPlayerID, system.ID)
 
 	exec(`UPDATE characters SET color = '#123456', gender = 'f', job_id = 'job-03', sp = 4, old_job_id = 'job-02', old_sp = 6,
 		max_hp = 101, max_mp = 102, attack = 103, defense = 104, agility = 105, money = 106, small_medals = 107,
@@ -89,7 +93,9 @@ func TestRankingRepository_PlayerList(t *testing.T) {
 	}
 
 	board, err := repo.GetCasinoWinsRanking(ctx, 10)
-	if err != nil || len(board) != 3 || slices.ContainsFunc(board, func(e ranking.CharacterRankingEntry) bool { return e.CharacterID == banned.ID }) {
-		t.Fatalf("board lists a banned character: %+v, %v", board, err)
+	if err != nil || len(board) != 3 || slices.ContainsFunc(board, func(e ranking.CharacterRankingEntry) bool {
+		return e.CharacterID == banned.ID || e.CharacterID == system.ID
+	}) {
+		t.Fatalf("board lists a banned or system character: %+v, %v", board, err)
 	}
 }

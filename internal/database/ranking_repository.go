@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
@@ -58,14 +59,14 @@ func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, ex
 	query := `
 		SELECT c.id, c.name, COALESCE(g.name, ''), c.color, c.job_id, c.gender, c.login_message, ` + score + ` AS board_score
 		FROM characters c
-		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL AND p.id <> ?
 		LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
 		LEFT JOIN guilds g ON gm.guild_id = g.id
 		` + extraJoin + `
 		ORDER BY board_score DESC, c.level DESC, c.id ASC
 		LIMIT ?
 	`
-	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, limit)
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, coreplayer.SystemPlayerID, limit)
 	if err != nil {
 		return nil, err
 	}

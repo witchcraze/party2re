@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/item"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
 )
 
-// GetPlayerList reads every character of an account that is not banned, by job changes
+// GetPlayerList reads every playable character of an account that is not banned, by job changes
 // and then level, the order the original page opens with.
 func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.PlayerListEntry, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
@@ -20,12 +21,12 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 			(SELECT GROUP_CONCAT(i.definition_id ORDER BY i.id DESC) FROM inventory_items i WHERE i.character_id = c.id),
 			c.monster_kills, COALESCE(c.pvp_wins, 0), c.hero_count, c.mao_count, c.casino_wins, a.last_gameplay_at
 		FROM characters c
-		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL AND p.id <> ?
 		LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
 		LEFT JOIN guilds g ON gm.guild_id = g.id
 		LEFT JOIN casino_accounts ca ON ca.character_id = c.id
 		LEFT JOIN character_activity a ON a.character_id = c.id AND NOT a.is_baseline
-		ORDER BY c.job_level DESC, c.level DESC, c.id ASC`)
+		ORDER BY c.job_level DESC, c.level DESC, c.id ASC`, coreplayer.SystemPlayerID)
 	if err != nil {
 		return nil, err
 	}
@@ -45,14 +46,16 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 			return nil, err
 		}
 		e.Icon = legacyJobIcon(e.JobID, e.Gender)
-		for id := range strings.SplitSeq(held.String, ",") { // the inventory is the three hands
-			switch item.LegacyHandKindByID(id) {
-			case 1:
-				e.WeaponID = id
-			case 2:
-				e.ArmorID = id
-			default:
-				e.ItemID = id
+		if held.Valid { // the inventory is the three hands
+			for id := range strings.SplitSeq(held.String, ",") {
+				switch item.LegacyHandKindByID(id) {
+				case 1:
+					e.WeaponID = id
+				case 2:
+					e.ArmorID = id
+				default:
+					e.ItemID = id
+				}
 			}
 		}
 		if saved.Valid {
