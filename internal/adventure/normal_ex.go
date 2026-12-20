@@ -48,7 +48,6 @@ func (r *NormalRun) markEXOnAdvance(actor string) {
 }
 
 func (r *NormalRun) markEncounterCreated() {
-	r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
 	if r.Round == BossFloor {
 		r.ClearPending = true
 		if r.Stage.exMarker() == markerBossEncounter {
@@ -138,6 +137,5 @@ func (s *NormalRunService) createEXTreasure(r *NormalRun, actorID string, blessi
 			r.Boxes = append(r.Boxes, runhost.TreasureBox{ID: fmt.Sprintf("box-%d", len(r.Boxes)+1), Name: name, ItemID: fixed, Fixed: true})
 		}
 	}
-	r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
 	return nil
 }

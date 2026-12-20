@@ -39,7 +39,6 @@ func setJobEncounterRoom(t *testing.T, f *normalFixture, run, action string) {
 			r.Round = 11
 			r.Boxes = []runhost.TreasureBox{{ID: "owned-box", ItemID: "item-001"}}
 		}
-		r.EncounterFloor, r.EncounterStageID = r.Round, r.Stage.ID
 		for i := range r.Battle.Actors {
 			a := &r.Battle.Actors[i]
 			a.Jobs = corebattle.BattleJobs{JobID: "job-78", SP: 250, OldJobID: "job-78", OldSP: 230}
@@ -148,14 +147,14 @@ func TestJobEncounterSQLTreasureNoticeSkipsReadyNPC(t *testing.T) {
 		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
 	})
 	before := readStockRoom(t, f, run)
-	if before.Round != adventure.BossFloor || before.EncounterFloor != adventure.TreasureRoomFloor ||
+	if before.Round != adventure.BossFloor ||
 		len(before.Boxes) != 1 || !before.Boxes[0].IsUnopened() || before.NextNPC(f.clock.Now()) != "ready-foe" {
 		t.Fatal("fixture needs an unopened chest and a ready NPC outside the treasure floor")
 	}
 
 	f.send(t, run, 0, "job-78-entry-6", before.Boxes[0].ID)
 	after := readStockRoom(t, f, run)
-	if after.EncounterFloor != adventure.BossFloor || len(after.Boxes) != 0 || after.Actor("ready-foe") != nil || len(after.Enemies) == 0 {
+	if after.Round != adventure.BossFloor || len(after.Boxes) != 0 || after.Actor("ready-foe") != nil || len(after.Enemies) == 0 {
 		t.Fatal("treasure retry did not generate the encounter")
 	}
 	for _, enemy := range after.Enemies {

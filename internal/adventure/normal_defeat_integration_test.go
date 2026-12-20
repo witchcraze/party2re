@@ -158,7 +158,7 @@ func TestNormalRunStage26DefeatAdjustsRowEXP(t *testing.T) {
 			enemy.NPC = false // Keep the fallen row observable in the saved run.
 			enemy.Status, enemy.ExperienceReward, enemy.GoldReward = corebattle.StatusKinju, 24, 10
 			cmd := combatRoom(t, f, actor, func(r *adventure.NormalRun) {
-				r.Stage, r.EncounterStageID = stage, stage.ID
+				r.Stage = stage
 				a := r.Actor(actor.ID)
 				a.SetHeldTool("item-167")
 				helper := runEnemy("fallen-helper", 0)

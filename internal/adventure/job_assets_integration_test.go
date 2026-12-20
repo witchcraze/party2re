@@ -81,7 +81,7 @@ func seedAssetEncounter(t *testing.T, f *normalFixture, run string) {
 		npc.ID, npc.TeamID, npc.NPC = "asset-npc", "enemy", true
 		r.Battle.Actors = append(r.Battle.Actors, npc)
 		r.Enemies = []string{npc.ID}
-		r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+		r.Round = 1
 		// The enemy cannot answer, so effects stay the operation's own.
 		r.LastActions[npc.ID] = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 		r.Version++

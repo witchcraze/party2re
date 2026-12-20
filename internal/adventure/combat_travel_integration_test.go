@@ -160,7 +160,7 @@ func TestCombatTravelSQLNPCSummonsFromCurrentStage(t *testing.T) {
 			summoner.Jobs.JobID, summoner.MP, summoner.MaxMP = "job-95", 50, 50
 			guard := runEnemy("guard", 5000)
 			cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
-				r.Stage, r.EncounterStageID = stage, stage.ID
+				r.Stage = stage
 				r.EncounterPool = pool
 				r.Actor(f.actors[0].ID).CMPNeedCharge = 9
 				if tc.delayed {
@@ -186,8 +186,8 @@ func TestCombatTravelSQLNPCSummonsFromCurrentStage(t *testing.T) {
 			}
 			f.restart(t)
 			r := readStockRoom(t, f, cmd.RunID)
-			if r.Stage.ID != tc.stage || r.EncounterStageID != stage.ID || r.Round != 1 || r.EncounterFloor != 1 {
-				t.Fatalf("unexpected coordinates: stage=%s floor=%d encounter=%s/%d", r.Stage.ID, r.Round, r.EncounterStageID, r.EncounterFloor)
+			if r.Stage.ID != tc.stage || r.Round != 1 {
+				t.Fatalf("unexpected coordinates: stage=%s floor=%d", r.Stage.ID, r.Round)
 			}
 			if again, err := f.svc.Command(t.Context(), use); err != nil || !reflect.DeepEqual(again, receipt) {
 				t.Fatalf("tool receipt replay: %+v %v", again, err)
@@ -247,7 +247,7 @@ func TestCombatTravelSQL150KeepsGeneratedEncounter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Actor(before.Enemies[0]) != nil || !r.ClearPending || r.EncounterFloor != 10 || r.Round != 10 || len(r.Enemies) == 0 || len(r.EncounterPool) == 0 {
+	if r.Actor(before.Enemies[0]) != nil || !r.ClearPending || r.Round != 10 || len(r.Enemies) == 0 || len(r.EncounterPool) == 0 {
 		t.Fatal("wrong persisted roster/generation flags", r)
 	}
 	npc := r.Log[len(r.Log)-1]
@@ -491,8 +491,8 @@ func TestCombatTravelSQL150TemporaryFieldUsesOriginalEnemies(t *testing.T) {
 			if r.Battle.Fields.Temporary != tc.wantField || r.Battle.Fields.Turns != tc.wantTurns {
 				t.Fatalf("fields=%+v, want temp=%q turns=%d", r.Battle.Fields, tc.wantField, tc.wantTurns)
 			}
-			if len(r.Enemies) == 0 || r.Round != 1 || r.EncounterFloor != 1 {
-				t.Fatalf("generated encounter not saved: round=%d floor=%d enemies=%v", r.Round, r.EncounterFloor, r.Enemies)
+			if len(r.Enemies) == 0 || r.Round != 1 {
+				t.Fatalf("generated encounter not saved: round=%d enemies=%v", r.Round, r.Enemies)
 			}
 			for _, enemy := range r.Enemies {
 				if !r.LastActions[enemy].IsZero() {

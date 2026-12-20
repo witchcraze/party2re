@@ -200,7 +200,7 @@ func TestCombatTravel150ReplacementAndReload(t *testing.T) {
 	for _, state := range []string{"absent", "ready", "collision", "treasure", "enemy-helper"} {
 		t.Run(state, func(t *testing.T) {
 			s, r, rng, reset := travelFixture(t)
-			r.Round, r.EncounterFloor, r.EncounterStageID = 2, 2, "stage-00"
+			r.Round = 2
 			if state == "treasure" {
 				r.Round = 11
 			}

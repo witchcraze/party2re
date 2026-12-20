@@ -49,7 +49,7 @@ func TestOrdinaryAdvanceFreezesCompleteEncounterAndCaps(t *testing.T) {
 	if err := s.advance(context.Background(), &r, "a"); err != nil {
 		t.Fatal(err)
 	}
-	if r.Round != 10 || r.EncounterFloor != 10 || len(r.Enemies) != 3 || len(r.EncounterPool) != 6 || !r.Battle.SpecialBossField {
+	if r.Round != 10 || len(r.Enemies) != 3 || len(r.EncounterPool) != 6 || !r.Battle.SpecialBossField {
 		t.Fatalf("%+v", r)
 	}
 	if r.Actor("helper").MaxHP != 999 || r.Actor("helper").Attack != 255 || r.Actor(r.Enemies[0]).HP != 5000 {

@@ -69,7 +69,7 @@ func TestCombatTravel150BossClearMarker(t *testing.T) {
 	if _, err := s.applyCombatTravel(context.Background(), r, "a", "item-150", combatTravelInput{Floor: 10}, &reset); err != nil {
 		t.Fatal(err)
 	}
-	if !r.EXUnlocked || !r.ClearPending || !r.Battle.SpecialBossField || r.EncounterFloor != 10 || r.EncounterStageID != "stage-24" {
+	if !r.EXUnlocked || !r.ClearPending || !r.Battle.SpecialBossField || r.Round != 10 || r.Stage.ID != "stage-24" {
 		t.Fatal("boss creation effects missing", r)
 	}
 	if r.Actor("a").MaxHP != 999 || r.Actor("a").HP != 500 {

@@ -370,7 +370,7 @@ func TestRunCombatDarknessGuaranteedHitReachesSameCommandResponse(t *testing.T) 
 		foe := runEnemy("foe", 900)
 		foe.Attack, foe.BaseStats.Attack, foe.Hit = 60, 60, 1
 		editStockRoom(t, f, &cmd, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			r.Battle.Actors = append(r.Battle.Actors, foe)
 			r.Enemies = append(r.Enemies, foe.ID)
 			p0, p1 := runActorByID(r, leader.ID), runActorByID(r, ally.ID)

@@ -33,7 +33,7 @@ func (stageRoom) Responds(r *NormalRun) bool { return !isTreasureFloor(r.Round) 
 
 // Combat binds the stage's travel tools, job78 room and defeat modifiers.
 // Travel and room transitions stay operation-local; Settle records the
-// EX marker and floor progress.
+// EX marker and returns the unseal flag.
 func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, reset *corebattle.EquipmentResetContext, stored bool) (runhost.RoomCombat, error) {
 	s := room.s
 	held := &combatTravelTransition{}
@@ -111,11 +111,8 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		Credited: func(identity string, rng random.Generator) {
 			unlocked = rollRoyalBeeEX(r.Stage, identity, rng) || unlocked
 		},
-		Settle: func(defeated bool) (bool, error) {
+		Settle: func(bool) (bool, error) {
 			r.EXUnlocked = r.EXUnlocked || unlocked
-			if defeated && r.EncounterFloor >= 1 && r.EncounterFloor <= EXBossFloor && !isTreasureFloor(r.EncounterFloor) {
-				r.FloorsCleared = max(r.FloorsCleared, r.EncounterFloor)
-			}
 			return encounter.UnsealDemonKing, nil
 		},
 	}, nil

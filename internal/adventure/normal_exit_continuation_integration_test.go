@@ -32,7 +32,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		runID := entry.Command.RunID
 		f.speak(t, runID, a, "before exit", "")
 		f.stage(t, runID, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			enemy := runEnemy("ready", 900)
 			r.Battle.Actors = append(r.Battle.Actors, enemy)
 			r.Enemies = append(r.Enemies, enemy.ID)
@@ -128,7 +128,7 @@ func TestLivingExitContinuation(t *testing.T) {
 				runID := entry.Command.RunID
 				exiter := f.actors[tc.exiterIndex]
 				f.stage(t, runID, func(r *adventure.NormalRun) {
-					r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+					r.Round = 1
 					enemy := runEnemy("ready", 900)
 					r.Battle.Actors = append(r.Battle.Actors, enemy)
 					r.Enemies = append(r.Enemies, enemy.ID)
@@ -214,7 +214,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		runID := entry.Command.RunID
 		f.stage(t, runID, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			enemy := runEnemy("ready", 900)
 			r.Battle.Actors = append(r.Battle.Actors, enemy)
 			r.Enemies = append(r.Enemies, enemy.ID)
@@ -262,7 +262,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		runID := entry.Command.RunID
 		f.stage(t, runID, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			enemy := runEnemy("ready", 900)
 			r.Battle.Actors = append(r.Battle.Actors, enemy)
 			r.Enemies = append(r.Enemies, enemy.ID)
@@ -323,7 +323,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		runID := entry.Command.RunID
 		f.stage(t, runID, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			enemy := runEnemy("weak", 1)
 			enemy.ExperienceReward = 50
 			r.Battle.Actors = append(r.Battle.Actors, enemy)
@@ -372,7 +372,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		runID2 := entry2.Command.RunID
 		f2.stage(t, runID2, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			act := r.Actor(a2.ID)
 			act.Gear = &corebattle.BattleGearStats{AccessoryID: "item-105"}
 			act.ItemDefinitionIDs = []string{"item-105"}
@@ -415,7 +415,7 @@ func TestLivingExitContinuation(t *testing.T) {
 		}
 		runID := entry.Command.RunID
 		f.stage(t, runID, func(r *adventure.NormalRun) {
-			r.Round, r.EncounterFloor, r.EncounterStageID = 1, 1, r.Stage.ID
+			r.Round = 1
 			act := r.Actor(a.ID)
 			act.HP, act.MaxHP, act.Status = 10, 100, corebattle.StatusPoison
 			r.LastActions[a.ID] = f.clock.Now()
