@@ -16047,7 +16047,7 @@
           "coins": {
             "type": "integer",
             "format": "int64",
-            "description": "Casino coin balance. Card-game bets can leave a negative balance."
+            "description": "Casino coin balance."
           },
           "gold_per_coin": {
             "const": 20
@@ -16295,7 +16295,7 @@
           "coins": {
             "type": "integer",
             "format": "int64",
-            "description": "Casino coin balance. Card-game bets can leave a negative balance."
+            "description": "Casino coin balance."
           }
         },
         "required": [

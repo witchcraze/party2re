@@ -10,7 +10,7 @@ test.describe("Casino", () => {
   test.use({ locale: "en-US" });
 
   const menu: Schemas["CasinoMenu"] = {
-    coins: -5,
+    coins: 60,
     gold_per_coin: 20,
     slot_bet_rates: [1, 10, 50, 100],
     prizes: [
@@ -43,10 +43,10 @@ test.describe("Casino", () => {
       summary("r-2", "まる", { game_type: "doppel", speed: 12, rate: 30, participant_count: 2, max_players: 2, status: "in_progress", allow_spectators: false, leader_name: "あるじ", member_names: ["あるじ", "あいて"] }),
     ];
     const open = lobby(rooms, offerAll("casino_slot", "スロット"), offerAll("casino_exchange", "両替"), offerAll("casino_prize_exchange", "交換"), select);
-    const spin: Schemas["CasinoSlotResult"] = { bet_coins: 50, reels: ["Note", "Star", "Note"], is_win: false, multiplier: 0, payout_coins: 0, net_coins: -50, coins: -55, message: "はずれ" };
+    const spin: Schemas["CasinoSlotResult"] = { bet_coins: 50, reels: ["Note", "Star", "Note"], is_win: false, multiplier: 0, payout_coins: 0, net_coins: -50, coins: 10, message: "はずれ" };
     const calls = await play(page, open, { [actionKey]: [ok("casino_slot", open, spin), ok("casino_exchange", open), ok("casino_prize_exchange", open), ok("scene_select", chosen(rooms[0]!))] });
 
-    await expect(page.locator("#actions > p")).toHaveText("-5 coins / 1 coin for 20G");
+    await expect(page.locator("#actions > p")).toHaveText("60 coins / 1 coin for 20G");
     await expect(group(page, "Play slots").getByRole("button")).toHaveText(["1 coins", "10 coins", "50 coins", "100 coins"]);
     await expect(form(page, "Exchange prize").locator("option")).toHaveText(["賢者の石 100 coins", "祈りの指輪 300 coins"]);
     await expect(group(page, "Choose").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
