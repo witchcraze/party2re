@@ -128,9 +128,10 @@ func TestSpawnTreasureRoom(t *testing.T) {
 		}
 	}
 
-	// A hit at the highest threshold: one box per member, Monday's orb joins
+	// A hit at the highest threshold: the unblessed bonus roll (0) is consumed
+	// without adding a box, then one box per member is drawn; Monday's orb joins
 	// the tool table and the empty weapon table falls back to tools.
-	r := spawnRun(t, "7", 50, &scriptRNG{t: t, floats: []float64{20.5 / 21, 0.0999}, ints: []int{1, 0, 0}})
+	r := spawnRun(t, "7", 50, &scriptRNG{t: t, floats: []float64{20.5 / 21, 0.0999}, ints: []int{0, 1, 0, 0}})
 	if len(r.Enemies) != 0 || len(r.Boxes) != 1 || r.Boxes[0].Name != "大きい宝箱A" || r.Boxes[0].ItemID != "item-005" {
 		t.Fatalf("treasure = %+v enemies %v", r.Boxes, r.Enemies)
 	}

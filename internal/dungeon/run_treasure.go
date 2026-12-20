@@ -80,9 +80,10 @@ type treasureHolder interface {
 	treasure() (treasureEvent, bool)
 }
 
-// placeTreasure replaces the room's boxes with count chests of t, adding the
-// treasure blessing's 1/5 extra chest for an ordinary treasure (add_treasure).
-// Contents are drawn now and stay hidden in the run.
+// placeTreasure replaces the room's boxes with count chests of t, rolling the
+// 1/5 bonus draw for every ordinary treasure (add_treasure) and adding one
+// chest when the actor holds the treasure blessing. Contents are drawn now and
+// stay hidden in the run.
 func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, t nativeTreasure, count int) error {
 	rng := s.cfg.RNG.Intn
 	if !t.fixed {
@@ -90,7 +91,7 @@ func (s *RunService) placeTreasure(ctx context.Context, r *Run, actorID string, 
 		if err != nil {
 			return err
 		}
-		if blessing == battle.BlessingTreasure && rng(5) == 0 {
+		if rng(5) == 0 && blessing == battle.BlessingTreasure {
 			count++
 		}
 	}
