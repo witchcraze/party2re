@@ -365,3 +365,51 @@ func TestLearnRecipe_TwoStageRandomDistribution(t *testing.T) {
 		t.Errorf("expected two-stage selection base frequency ~0.5, got %d/%d (%.2f)", weapon07Count, trials, ratio)
 	}
 }
+
+type stubItemProvider map[string]coreitem.Definition
+
+func (p stubItemProvider) FindByID(id string) (coreitem.Definition, error) {
+	if def, ok := p[id]; ok {
+		return def, nil
+	}
+	return coreitem.Definition{}, coreitem.ErrDefinitionNotFound
+}
+
+func (p stubItemProvider) All() []coreitem.Definition { return nil }
+
+func TestRecipeIngredientPair(t *testing.T) {
+	items := stubItemProvider{
+		"weapon-01":  {ID: "weapon-01", Name: "ヒノキの棒", Price: 10},
+		"item-002":   {ID: "item-002", Name: "上薬草", Price: 20},
+		"item-006":   {ID: "item-006", Name: "霊樹の葉", Price: 30},
+		"empty-name": {ID: "empty-name", Name: "", Price: 5},
+	}
+	recipes, err := NewRecipeCatalog([]Recipe{{ID: "r", Name: "Test", ResultItemDefinitionID: "item-002", ResultQuantity: 1, Ingredients: []Ingredient{{DefinitionID: "weapon-01", Quantity: 1}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), recipes, items)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name         string
+		ingredients  []Ingredient
+		wantBase     string
+		wantMaterial string
+	}{
+		{"two catalog ingredients", []Ingredient{{DefinitionID: "weapon-01", Quantity: 1}, {DefinitionID: "item-006", Quantity: 1}}, "ヒノキの棒", "霊樹の葉"},
+		{"single ingredient duplicates base", []Ingredient{{DefinitionID: "item-002", Quantity: 2}}, "上薬草", "上薬草"},
+		{"missing catalog falls back to ID", []Ingredient{{DefinitionID: "unknown-base", Quantity: 1}, {DefinitionID: "unknown-material", Quantity: 1}}, "unknown-base", "unknown-material"},
+		{"empty item name falls back to ID", []Ingredient{{DefinitionID: "empty-name", Quantity: 1}}, "empty-name", "empty-name"},
+		{"no ingredients", nil, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gotBase, gotMaterial := svc.RecipeIngredientPair(Recipe{Ingredients: tc.ingredients})
+			if gotBase != tc.wantBase || gotMaterial != tc.wantMaterial {
+				t.Fatalf("RecipeIngredientPair() = (%q, %q), want (%q, %q)", gotBase, gotMaterial, tc.wantBase, tc.wantMaterial)
+			}
+		})
+	}
+}

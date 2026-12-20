@@ -115,6 +115,15 @@ func (s *Service) GetBlessing(ctx context.Context, characterID string) (Characte
 	return s.repo.GetBlessing(ctx, characterID)
 }
 
+// HasCasinoBlessing reports whether the character holds the casino blessing (Wish 5).
+func (s *Service) HasCasinoBlessing(ctx context.Context, characterID string) (bool, error) {
+	b, err := s.GetBlessing(ctx, characterID)
+	if err != nil {
+		return false, err
+	}
+	return b.ActiveBlessing == BlessingCasino, nil
+}
+
 func (s *Service) SelectBlessing(ctx context.Context, characterID string, blessing BlessingType) (CharacterBlessing, error) {
 	if characterID == "" {
 		return CharacterBlessing{}, ErrInvalidCharacterID

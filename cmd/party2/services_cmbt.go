@@ -304,14 +304,10 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	helperRepo, err := database.NewHelperRepository(db)
-	if err != nil {
-		return nil, err
-	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
 		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
-		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
+		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	if soc.placeLog != nil {
 		// A waiting room's log opens its run's log (_battle.cgi:20).
@@ -320,8 +316,11 @@ func newCmbtServices(
 		}
 		shared.LogLimit = soc.placeLog.Limit()
 	}
+	if misc != nil && misc.helper != nil {
+		shared.JobAssetHelpers = misc.helper.ActiveItemNumbers
+	}
 	if misc != nil && misc.tavern != nil {
-		shared.ExitEffects = buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *runhost.DeliveryOutcome {
+		shared.ExitEffects = buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *runhost.DeliveryOutcome {
 			return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
 		})
 	}

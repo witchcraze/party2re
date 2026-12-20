@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -139,9 +138,9 @@ func (m *mockSchedRepo) CancelByActorID(_ context.Context, _ string) (int, error
 type mockTavernService struct {
 	resetFullnessCalled bool
 	resetFullnessErr    error
-	claimedCharID       string
-	claimResult         tavern.OrderResult
-	claimErr            error
+	settledCharID       string
+	settleOutcome       *tavern.DeliveryOutcome
+	settleErr           error
 }
 
 func (m *mockTavernService) ResetFullness(ctx context.Context, characterID string) error {
@@ -149,27 +148,27 @@ func (m *mockTavernService) ResetFullness(ctx context.Context, characterID strin
 	return m.resetFullnessErr
 }
 
-func (m *mockTavernService) ClaimDelivery(ctx context.Context, characterID string) (tavern.OrderResult, error) {
-	m.claimedCharID = characterID
-	return m.claimResult, m.claimErr
+func (m *mockTavernService) SettleDelivery(ctx context.Context, characterID string) (*tavern.DeliveryOutcome, error) {
+	m.settledCharID = characterID
+	return m.settleOutcome, m.settleErr
 }
 
 func TestWirePartyTavernExitAdapter(t *testing.T) {
-	claimErr := errors.New("delivery storage unavailable")
+	settleErr := errors.New("delivery storage unavailable")
 	for _, tt := range []struct {
 		name    string
-		result  tavern.OrderResult
+		outcome *tavern.DeliveryOutcome
 		err     error
 		want    *party.DeliveryOutcome
 		wantErr error
 	}{
-		{"delivered", tavern.OrderResult{Item: tavern.MenuItem{Name: "スープ"}}, nil, &party.DeliveryOutcome{ItemName: "スープ", Paid: true}, nil},
-		{"insufficient funds", tavern.OrderResult{}, fmt.Errorf("claim: %w", tavern.UnaffordableDeliveryError{ItemName: "スープ"}), &party.DeliveryOutcome{ItemName: "スープ", Paid: false}, nil},
-		{"no reservation", tavern.OrderResult{}, tavern.ErrNoActiveDelivery, nil, nil},
-		{"storage failure", tavern.OrderResult{}, claimErr, nil, claimErr},
+		{"delivered", &tavern.DeliveryOutcome{ItemName: "スープ", Paid: true}, nil, &party.DeliveryOutcome{ItemName: "スープ", Paid: true}, nil},
+		{"insufficient funds", &tavern.DeliveryOutcome{ItemName: "スープ", Paid: false}, nil, &party.DeliveryOutcome{ItemName: "スープ", Paid: false}, nil},
+		{"no reservation", nil, nil, nil, nil},
+		{"storage failure", nil, settleErr, nil, settleErr},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			tavernMock := &mockTavernService{claimResult: tt.result, claimErr: tt.err}
+			tavernMock := &mockTavernService{settleOutcome: tt.outcome, settleErr: tt.err}
 			adapter := partyTavernExitAdapter{tavern: tavernMock}
 			if err := adapter.ResetFullness(context.Background(), "hero"); err != nil {
 				t.Fatalf("ResetFullness err=%v", err)
@@ -181,8 +180,19 @@ func TestWirePartyTavernExitAdapter(t *testing.T) {
 			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
 				t.Fatalf("outcome=%+v, want %+v", got, tt.want)
 			}
-			if !tavernMock.resetFullnessCalled || tavernMock.claimedCharID != "hero" {
-				t.Fatalf("fullness reset or delivery claim missing: %+v", tavernMock)
+			if !tavernMock.resetFullnessCalled || tavernMock.settledCharID != "hero" {
+				t.Fatalf("fullness reset or delivery settle missing: %+v", tavernMock)
+			}
+
+			hook := buildRoomExitHook(tavernMock.SettleDelivery, func(itemName string, paid bool) *party.DeliveryOutcome {
+				return &party.DeliveryOutcome{ItemName: itemName, Paid: paid}
+			})
+			hookGot, hookErr := hook(context.Background(), "hero")
+			if !errors.Is(hookErr, tt.wantErr) {
+				t.Fatalf("hook err=%v, want %v", hookErr, tt.wantErr)
+			}
+			if (hookGot == nil) != (tt.want == nil) || (hookGot != nil && *hookGot != *tt.want) {
+				t.Fatalf("hook outcome=%+v, want %+v", hookGot, tt.want)
 			}
 		})
 	}
@@ -1062,13 +1072,11 @@ func TestAlchemyRecipeLearnerAdapter(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		ingredients []alchemy.Ingredient
-		items       coreitem.DefinitionProvider
 		want        home.LearnedRecipe
 	}{
-		{"catalog names", []alchemy.Ingredient{{DefinitionID: "weapon-01", Quantity: 1}, {DefinitionID: "item-006", Quantity: 1}}, items, home.LearnedRecipe{BaseName: "ヒノキの棒", MaterialName: "霊樹の葉"}},
-		{"single ingredient", []alchemy.Ingredient{{DefinitionID: "item-002", Quantity: 2}}, items, home.LearnedRecipe{BaseName: "上薬草", MaterialName: "上薬草"}},
-		{"missing catalog entries", []alchemy.Ingredient{{DefinitionID: "unknown-base", Quantity: 1}, {DefinitionID: "unknown-material", Quantity: 1}}, items, home.LearnedRecipe{BaseName: "unknown-base", MaterialName: "unknown-material"}},
-		{"nil catalog", []alchemy.Ingredient{{DefinitionID: "weapon-18", Quantity: 1}}, nil, home.LearnedRecipe{BaseName: "weapon-18", MaterialName: "weapon-18"}},
+		{"catalog names", []alchemy.Ingredient{{DefinitionID: "weapon-01", Quantity: 1}, {DefinitionID: "item-006", Quantity: 1}}, home.LearnedRecipe{BaseName: "ヒノキの棒", MaterialName: "霊樹の葉"}},
+		{"single ingredient", []alchemy.Ingredient{{DefinitionID: "item-002", Quantity: 2}}, home.LearnedRecipe{BaseName: "上薬草", MaterialName: "上薬草"}},
+		{"missing catalog entries", []alchemy.Ingredient{{DefinitionID: "unknown-base", Quantity: 1}, {DefinitionID: "unknown-material", Quantity: 1}}, home.LearnedRecipe{BaseName: "unknown-base", MaterialName: "unknown-material"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			recipes, err := alchemy.NewRecipeCatalog([]alchemy.Recipe{{ID: "recipe", Name: "Test", ResultItemDefinitionID: "item-003", ResultQuantity: 1, Ingredients: tc.ingredients}})
@@ -1080,7 +1088,7 @@ func TestAlchemyRecipeLearnerAdapter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			adapter := alchemyRecipeLearnerAdapter{alchemy: svc, items: tc.items}
+			adapter := alchemyRecipeLearnerAdapter{alchemy: svc}
 			got, err := adapter.LearnRecipe(ctx, "hero", nil)
 			if err != nil || got != tc.want {
 				t.Fatalf("conversion = %+v, %v; want %+v", got, err, tc.want)

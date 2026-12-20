@@ -39,7 +39,8 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 		}
 	}
 	for alias, want := range map[string]string{
-		"ordinary-00-monster-38": "monster-002",
+		"ordinary-00-monster-29": "monster-001",
+		"ordinary-00-monster-38": "ordinary-00-monster-38", // shared with generated job-39
 		"nm6-slime":              "monster-002",
 		"nm9-white-knight":       "monster-501",
 		"nm9-cyclops-a":          "monster-565",

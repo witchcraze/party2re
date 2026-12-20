@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -21,6 +22,10 @@ var (
 
 const (
 	DefaultBaseSleepDuration = 300 * time.Second
+	maxSleepMultiplier       = 3
+	// MaxBaseSleepDuration is the largest base sleep duration whose maximum
+	// population-scaled timer remains representable as time.Duration.
+	MaxBaseSleepDuration = time.Duration(math.MaxInt64 / maxSleepMultiplier)
 
 	// sleepRollbackTimeout bounds best-effort SQL/Valkey cleanup when Sleep fails
 	// even if the caller's request context was canceled or timed out.
@@ -53,7 +58,7 @@ func CalculateSleepDuration(base time.Duration, onlineCount int) time.Duration {
 		base = DefaultBaseSleepDuration
 	}
 	if onlineCount >= 30 {
-		return base * 3
+		return base * maxSleepMultiplier
 	}
 	if onlineCount >= 20 {
 		return base * 2

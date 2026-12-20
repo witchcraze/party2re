@@ -153,6 +153,22 @@ func (s *Service) LearnRecipe(ctx context.Context, characterID string, allowedBa
 	return chosen, nil
 }
 
+// RecipeIngredientPair returns the display names of a recipe's base and
+// material ingredients, duplicating the base name for single-ingredient
+// recipes and falling back to definition IDs when missing from the catalog.
+func (s *Service) RecipeIngredientPair(r Recipe) (baseName, materialName string) {
+	if len(r.Ingredients) == 0 {
+		return "", ""
+	}
+	baseName = s.itemName(r.Ingredients[0].DefinitionID)
+	if len(r.Ingredients) > 1 {
+		materialName = s.itemName(r.Ingredients[1].DefinitionID)
+	} else {
+		materialName = baseName
+	}
+	return baseName, materialName
+}
+
 func (s *Service) GetCompendium(ctx context.Context, characterID string) (Compendium, error) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {

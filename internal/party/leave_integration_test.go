@@ -26,17 +26,11 @@ func (a testTavernExitAdapter) ResetFullness(ctx context.Context, characterID st
 }
 
 func (a testTavernExitAdapter) SettleDelivery(ctx context.Context, characterID string) (*party.DeliveryOutcome, error) {
-	res, err := a.svc.ClaimDelivery(ctx, characterID)
-	if errors.Is(err, tavern.ErrNoActiveDelivery) {
-		return nil, nil
-	}
-	if unpaid, ok := errors.AsType[tavern.UnaffordableDeliveryError](err); ok {
-		return &party.DeliveryOutcome{ItemName: unpaid.ItemName, Paid: false}, nil
-	}
-	if err != nil {
+	res, err := a.svc.SettleDelivery(ctx, characterID)
+	if err != nil || res == nil {
 		return nil, err
 	}
-	return &party.DeliveryOutcome{ItemName: res.Item.Name, Paid: true}, nil
+	return &party.DeliveryOutcome{ItemName: res.ItemName, Paid: res.Paid}, nil
 }
 
 type failingUpdateCharRepo struct {

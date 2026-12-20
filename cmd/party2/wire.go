@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
-	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/home"
@@ -145,21 +144,18 @@ func wireHooks(
 			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
 		}
 		if cmbt.gvg != nil {
-			cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *gvg.DeliveryOutcome {
+			cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *gvg.DeliveryOutcome {
 				return &gvg.DeliveryOutcome{ItemName: itemName, Paid: paid}
 			}))
 		}
 		if cmbt.pvp != nil {
-			cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern, func(itemName string, paid bool) *pvp.DeliveryOutcome {
+			cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *pvp.DeliveryOutcome {
 				return &pvp.DeliveryOutcome{ItemName: itemName, Paid: paid}
 			}))
 		}
 	}
-	if misc.monsterRepo != nil || misc.homeMemberRepo != nil {
-		soc.home.SetHomePetReader(&homePetAdapter{
-			monsterRepo:    misc.monsterRepo,
-			homeMemberRepo: misc.homeMemberRepo,
-		})
+	if misc.monster != nil {
+		soc.home.SetHomePetReader(&homePetAdapter{monsters: misc.monster})
 	}
 	if misc.chapel != nil {
 		soc.home.SetBlessingCleaner(misc.chapel)
@@ -168,7 +164,6 @@ func wireHooks(
 		soc.home.SetAlchemyCompleter(econ.alchemy)
 		soc.home.SetRecipeLearner(alchemyRecipeLearnerAdapter{
 			alchemy: econ.alchemy,
-			items:   core.itemCatalog,
 		})
 	}
 	if econ.store != nil {
@@ -360,7 +355,6 @@ func (a legendInductorAdapter) RecordLegend(ctx context.Context, category, chara
 
 type alchemyRecipeLearnerAdapter struct {
 	alchemy *alchemy.Service
-	items   coreitem.DefinitionProvider
 }
 
 func (a alchemyRecipeLearnerAdapter) LearnRecipe(ctx context.Context, characterID string, pool []string) (home.LearnedRecipe, error) {
@@ -374,31 +368,7 @@ func (a alchemyRecipeLearnerAdapter) LearnRecipe(ctx context.Context, characterI
 		}
 		return home.LearnedRecipe{}, err
 	}
-	baseName := ""
-	materialName := ""
-	if len(r.Ingredients) > 0 {
-		if a.items != nil {
-			if def, err := a.items.FindByID(r.Ingredients[0].DefinitionID); err == nil {
-				baseName = def.Name
-			}
-		}
-		if baseName == "" {
-			baseName = r.Ingredients[0].DefinitionID
-		}
-
-		if len(r.Ingredients) > 1 {
-			if a.items != nil {
-				if def, err := a.items.FindByID(r.Ingredients[1].DefinitionID); err == nil {
-					materialName = def.Name
-				}
-			}
-			if materialName == "" {
-				materialName = r.Ingredients[1].DefinitionID
-			}
-		} else {
-			materialName = baseName
-		}
-	}
+	baseName, materialName := a.alchemy.RecipeIngredientPair(r)
 	return home.LearnedRecipe{
 		BaseName:     baseName,
 		MaterialName: materialName,

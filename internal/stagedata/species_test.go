@@ -107,3 +107,28 @@ func TestSpeciesCatalogWith(t *testing.T) {
 		}
 	}
 }
+
+func TestSpeciesCatalogWithoutAliases(t *testing.T) {
+	base, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	excluded := base.WithoutAliases("ordinary-00-monster-38")
+	if got := base.CanonicalID("ordinary-00-monster-38"); got != "monster-002" {
+		t.Fatalf("WithoutAliases mutated base catalog: %q", got)
+	}
+	if got := excluded.CanonicalID("ordinary-00-monster-38"); got != "ordinary-00-monster-38" {
+		t.Fatalf("excluded alias canonicalized to %q", got)
+	}
+	readded := excluded.With(stagedata.SpeciesEntry{
+		SpeciesID: "monster-002",
+		Name:      "スライム",
+		Aliases:   []string{"ordinary-00-monster-38"},
+	})
+	if got := readded.CanonicalID("ordinary-00-monster-38"); got != "ordinary-00-monster-38" {
+		t.Fatalf("With overrode WithoutAliases exclusion: %q", got)
+	}
+	if got := excluded.CanonicalID("ordinary-00-monster-29"); got != "monster-001" {
+		t.Fatalf("unrelated alias affected by WithoutAliases: %q", got)
+	}
+}

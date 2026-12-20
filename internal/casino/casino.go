@@ -77,12 +77,6 @@ type BlessingProvider interface {
 	HasCasinoBlessing(ctx context.Context, characterID string) (bool, error)
 }
 
-type BlessingProviderFunc func(ctx context.Context, characterID string) (bool, error)
-
-func (f BlessingProviderFunc) HasCasinoBlessing(ctx context.Context, characterID string) (bool, error) {
-	return f(ctx, characterID)
-}
-
 type Service struct {
 	mutationCheck    func(context.Context, string) error
 	repo             Repository

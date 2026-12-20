@@ -1546,3 +1546,15 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		}
 	})
 }
+
+func TestMaxBaseSleepDuration(t *testing.T) {
+	if MaxBaseSleepDuration <= 0 {
+		t.Fatalf("MaxBaseSleepDuration = %v, want > 0", MaxBaseSleepDuration)
+	}
+	if got := CalculateSleepDuration(MaxBaseSleepDuration, 30); got <= 0 {
+		t.Fatalf("CalculateSleepDuration(MaxBaseSleepDuration, 30) overflowed: %v", got)
+	}
+	if got := MaxBaseSleepDuration / time.Second; got != 3074457345 {
+		t.Fatalf("MaxBaseSleepDuration/time.Second = %d, want 3074457345", got)
+	}
+}

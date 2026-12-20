@@ -12,6 +12,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 type mockCharacterRepo struct {
@@ -151,6 +152,7 @@ func (tp *mockTxProvider) RunInTx(ctx context.Context, fn func(txCtx context.Con
 type mockHomeCompanionStore struct {
 	mu         sync.Mutex
 	companions map[string]monster.HomeCompanion
+	listErr    error
 	deleteErr  error
 }
 
@@ -163,6 +165,9 @@ func newMockHomeCompanionStore() *mockHomeCompanionStore {
 func (s *mockHomeCompanionStore) ListHomeCompanions(_ context.Context, characterID string) ([]monster.HomeCompanion, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
 	var res []monster.HomeCompanion
 	for _, c := range s.companions {
 		if c.CharacterID == characterID {
@@ -972,5 +977,81 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 	}
 	if got := boxIDs("bob"); !slices.Equal(got, beforeFull) {
 		t.Fatalf("order changed after full self gift: %v != %v", got, beforeFull)
+	}
+}
+
+func TestListBoxMonsters_CanonicalizesIDs(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharacterRepo()
+	monsterRepo := newMockMonsterRepo()
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "m1", CharacterID: "hero", MonsterID: "ordinary-00-monster-29", Location: monster.LocationBox})
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "m2", CharacterID: "hero", MonsterID: "ordinary-00-monster-38", Location: monster.LocationBox})
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "m3", CharacterID: "hero", MonsterID: "unknown-id", Location: monster.LocationBox})
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "m4", CharacterID: "hero", MonsterID: "ordinary-00-monster-29", Location: monster.LocationHome})
+
+	base, err := stagedata.LoadSpeciesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	species := base.WithoutAliases("ordinary-00-monster-38")
+
+	svc := monster.NewService(charRepo, monsterRepo, monster.WithSpeciesCatalog(species))
+	got, err := svc.ListBoxMonsters(ctx, "hero")
+	if err != nil {
+		t.Fatalf("ListBoxMonsters failed: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("len = %d, want 3 (%+v)", len(got), got)
+	}
+	wantIDs := []string{"monster-001", "ordinary-00-monster-38", "unknown-id"}
+	for i, want := range wantIDs {
+		if got[i].MonsterID != want {
+			t.Errorf("got[%d].MonsterID = %q, want %q", i, got[i].MonsterID, want)
+		}
+	}
+
+	// Zero species catalog preserves stored IDs as-is.
+	zeroSvc := monster.NewService(charRepo, monsterRepo)
+	zeroGot, err := zeroSvc.ListBoxMonsters(ctx, "hero")
+	if err != nil {
+		t.Fatalf("ListBoxMonsters (zero catalog) failed: %v", err)
+	}
+	if zeroGot[0].MonsterID != "ordinary-00-monster-29" {
+		t.Errorf("zero catalog changed ID to %q", zeroGot[0].MonsterID)
+	}
+}
+
+func TestListHomeMonsters(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharacterRepo()
+	monsterRepo := newMockMonsterRepo()
+	companions := newMockHomeCompanionStore()
+	now := time.Now().UTC()
+
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "box-1", CharacterID: "hero", MonsterID: "slime", Location: monster.LocationBox})
+	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "home-1", CharacterID: "hero", MonsterID: "dragon", CustomName: "Draco", Location: monster.LocationHome, CreatedAt: now, UpdatedAt: now})
+	companions.companions["comp-1"] = monster.HomeCompanion{ID: "comp-1", CharacterID: "hero", MonsterID: "npc-icon", CustomName: "Ortega", CreatedAt: now}
+
+	svc := monster.NewService(charRepo, monsterRepo, monster.WithHomeCompanionStore(companions))
+	got, err := svc.ListHomeMonsters(ctx, "hero")
+	if err != nil {
+		t.Fatalf("ListHomeMonsters failed: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != "home-1" || got[1].ID != "comp-1" || got[1].CustomName != "Ortega" || got[1].MonsterID != "npc-icon" || got[1].Location != monster.LocationHome {
+		t.Fatalf("ListHomeMonsters = %+v", got)
+	}
+
+	// Nil companion store still returns home monsters.
+	noCompSvc := monster.NewService(charRepo, monsterRepo)
+	gotNoComp, err := noCompSvc.ListHomeMonsters(ctx, "hero")
+	if err != nil || len(gotNoComp) != 1 || gotNoComp[0].ID != "home-1" {
+		t.Fatalf("ListHomeMonsters (no companions) = %+v, %v", gotNoComp, err)
+	}
+
+	// Companion store error propagates.
+	wantErr := errors.New("companion read failed")
+	companions.listErr = wantErr
+	if _, err := svc.ListHomeMonsters(ctx, "hero"); !errors.Is(err, wantErr) {
+		t.Fatalf("expected %v, got %v", wantErr, err)
 	}
 }

@@ -30,13 +30,13 @@ func buildVictoryBanquetHook(plaza victoryPlaza) boss.VictoryBanquetHook {
 	}
 }
 
-type postAdventureTavern interface {
+type partyTavernSettler interface {
 	ResetFullness(ctx context.Context, characterID string) error
-	ClaimDelivery(ctx context.Context, characterID string) (tavern.OrderResult, error)
+	SettleDelivery(ctx context.Context, characterID string) (*tavern.DeliveryOutcome, error)
 }
 
 type partyTavernExitAdapter struct {
-	tavern postAdventureTavern
+	tavern partyTavernSettler
 }
 
 func (a partyTavernExitAdapter) ResetFullness(ctx context.Context, characterID string) error {
@@ -44,33 +44,21 @@ func (a partyTavernExitAdapter) ResetFullness(ctx context.Context, characterID s
 }
 
 func (a partyTavernExitAdapter) SettleDelivery(ctx context.Context, characterID string) (*party.DeliveryOutcome, error) {
-	return settleExitDelivery(ctx, a.tavern, characterID, func(itemName string, paid bool) *party.DeliveryOutcome {
-		return &party.DeliveryOutcome{ItemName: itemName, Paid: paid}
-	})
-}
-
-// settleExitDelivery claims a standing Tavern delivery as the feature's outcome type; nil when none stands.
-func settleExitDelivery[T any](ctx context.Context, t postAdventureTavern, characterID string, outcome func(itemName string, paid bool) *T) (*T, error) {
-	result, err := t.ClaimDelivery(ctx, characterID)
-	if errors.Is(err, tavern.ErrNoActiveDelivery) {
-		return nil, nil
-	}
-	if unpaid, ok := errors.AsType[tavern.UnaffordableDeliveryError](err); ok {
-		return outcome(unpaid.ItemName, false), nil
-	}
-	if err != nil {
+	res, err := a.tavern.SettleDelivery(ctx, characterID)
+	if err != nil || res == nil {
 		return nil, err
 	}
-	return outcome(result.Item.Name, true), nil
+	return &party.DeliveryOutcome{ItemName: res.ItemName, Paid: res.Paid}, nil
 }
 
-// buildRoomExitHook resets fullness and settles the standing delivery when a participant exits a room or run.
-func buildRoomExitHook[T any](t postAdventureTavern, outcome func(itemName string, paid bool) *T) func(context.Context, string) (*T, error) {
+// buildRoomExitHook translates Tavern's exit settlement into a room feature's outcome type.
+func buildRoomExitHook[T any](settle func(context.Context, string) (*tavern.DeliveryOutcome, error), outcome func(itemName string, paid bool) *T) func(context.Context, string) (*T, error) {
 	return func(ctx context.Context, characterID string) (*T, error) {
-		if err := t.ResetFullness(ctx, characterID); err != nil {
+		res, err := settle(ctx, characterID)
+		if err != nil || res == nil {
 			return nil, err
 		}
-		return settleExitDelivery(ctx, t, characterID, outcome)
+		return outcome(res.ItemName, res.Paid), nil
 	}
 }
 
@@ -128,43 +116,21 @@ func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, cha
 }
 
 type homePetAdapter struct {
-	monsterRepo    *database.MonsterRepository
-	homeMemberRepo *database.HomeMemberRepository
+	monsters *monster.Service
 }
 
 func (a *homePetAdapter) ListHomePets(ctx context.Context, characterID string) ([]home.HomePet, error) {
-	var res []home.HomePet
-
-	if a.monsterRepo != nil {
-		monsters, err := a.monsterRepo.ListByCharacterIDAndLocation(ctx, characterID, monster.LocationHome)
-		if err != nil {
-			return nil, err
-		}
-		for _, m := range monsters {
-			res = append(res, home.HomePet{
-				ID:         m.ID,
-				CustomName: m.CustomName,
-				MonsterID:  m.MonsterID,
-			})
+	monsters, err := a.monsters.ListHomeMonsters(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]home.HomePet, len(monsters))
+	for i, m := range monsters {
+		res[i] = home.HomePet{
+			ID:         m.ID,
+			CustomName: m.CustomName,
+			MonsterID:  m.MonsterID,
 		}
 	}
-
-	if a.homeMemberRepo != nil {
-		members, err := a.homeMemberRepo.FindByCharacterID(ctx, characterID)
-		if err != nil {
-			return nil, err
-		}
-		for _, m := range members {
-			if !m.IsNPC {
-				continue
-			}
-			res = append(res, home.HomePet{
-				ID:         m.ID,
-				CustomName: m.Name,
-				MonsterID:  m.Icon,
-			})
-		}
-	}
-
 	return res, nil
 }

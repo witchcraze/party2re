@@ -8,6 +8,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestRosterConsent(t *testing.T) {
@@ -438,5 +439,40 @@ func TestLobbyEntryPropagatesActivePartyLookupErrors(t *testing.T) {
 				t.Fatalf("JoinParty error = %v, want %v", err, testErr)
 			}
 		})
+	}
+}
+
+func TestLobbyStateFromAdmission(t *testing.T) {
+	snapshot := runhost.Admission{
+		PartyID:      "p-123",
+		ActorID:      "leader",
+		CharacterIDs: []string{"leader", "ally"},
+	}
+	state := lobbyStateFromAdmission(snapshot)
+	if state.Party.ID != "p-123" || state.Party.LeaderCharacterID != "leader" {
+		t.Fatalf("unexpected party header: %+v", state.Party)
+	}
+	if len(state.Members) != 2 ||
+		state.Members[0].PartyID != "p-123" || state.Members[0].CharacterID != "leader" ||
+		state.Members[1].PartyID != "p-123" || state.Members[1].CharacterID != "ally" {
+		t.Fatalf("unexpected members: %+v", state.Members)
+	}
+	repo := NewMemoryRepository()
+	if err := repo.SaveParty(context.Background(), Party{ID: "p-123", LeaderCharacterID: "leader", Status: StatusRecruiting},
+		Member{PartyID: "p-123", CharacterID: "leader", IsLeader: true},
+		Member{PartyID: "p-123", CharacterID: "ally"},
+	); err != nil {
+		t.Fatalf("SaveParty failed: %v", err)
+	}
+	if err := repo.CleanupParty(context.Background(), state); err != nil {
+		t.Fatalf("CleanupParty failed: %v", err)
+	}
+	for _, charID := range snapshot.CharacterIDs {
+		if _, _, err := repo.GetActivePartyByCharacter(context.Background(), charID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("character %q still in party after CleanupParty: %v", charID, err)
+		}
+	}
+	if _, err := repo.GetParty(context.Background(), "p-123"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("party still present after CleanupParty: %v", err)
 	}
 }
