@@ -115,7 +115,7 @@ func (stageRoom) Conditional(*Run) bool { return false }
 func (stageRoom) Choices(r *Run, _ string) []runhost.Choice {
 	var choices []runhost.Choice
 	if hasBoxes(r) {
-		choices = append(choices, runhost.Choice{Action: "chest", Source: "しらべる"})
+		choices = append(choices, runhost.ChestChoice)
 	}
 	if !r.LivingEnemies() {
 		choices = append(choices, runhost.Choice{Action: "advance", Source: "すすむ"})

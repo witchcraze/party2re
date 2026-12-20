@@ -17,9 +17,18 @@ Review each name under [rule 00 §3](../../.agents/rules/00-migration-constraint
 Keep ordinary words, descriptive phrases, loanwords and mythological names.
 Use one neutral Japanese replacement consistently for each distinctive term.
 
-Look up combat labels by native entry ID. Use source-name keys for equality
-so renaming a label cannot change command matching. Fixed run actions retain
-their legacy text.
+**Decision (2026-12-20, [#4084](https://github.com/witchcraze/party2re/issues/4084)):
+a name is defined once, beside the definition it names**, and domain results may
+carry it. This covers catalog entries, Gateway and run commands, PvP team colours
+and raffle balls. HTTP composes the text around names and words the codes that
+have none, such as stats, statuses and outcomes
+([rule 03 §5](../../.agents/rules/03-architecture.md#5-ui-and-api-layer-boundary)).
+Run logs and tallies save the names as shown, so a later rename leaves past rows
+unchanged. Rejected: saving IDs and naming them in HTTP, because custom skills
+and NPC custom commands have names but no catalog ID, and a second table could drift.
+
+Match on IDs or source-name keys, never on a display name. Fixed run commands
+keep their legacy words, which are also their keys.
 
 ## Catalog validation
 

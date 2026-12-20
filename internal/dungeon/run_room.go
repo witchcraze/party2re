@@ -122,7 +122,7 @@ func (room mapRoom) Choices(r *Run, actor string) []runhost.Choice {
 		return []runhost.Choice{{Action: actionAdvance, Source: "すすむ"}}
 	}
 	if !room.Responds(r) {
-		return []runhost.Choice{{Action: "chest", Source: "しらべる"}}
+		return []runhost.Choice{runhost.ChestChoice}
 	}
 	if r.blocked() {
 		return nil
