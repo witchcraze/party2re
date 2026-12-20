@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
@@ -389,4 +390,190 @@ func TestWithWaitingLobbyTimeoutMarker(t *testing.T) {
 	if !errors.Is(err, ErrLobbyTimedOut) || !errors.Is(err, ErrBusy) || called {
 		t.Fatalf("after timeout: err=%v called=%v", err, called)
 	}
+}
+
+type waitingScenesStore struct {
+	Store[testRun]
+	events     *[]string
+	inTx       bool
+	admission  *Admission
+	receipt    *Receipt
+	savedRunID string
+}
+
+func (s *waitingScenesStore) FindAdmission(context.Context, string) (*Admission, error) {
+	return s.admission, nil
+}
+
+func (s *waitingScenesStore) WithRunForUpdate(ctx context.Context, _ string, _ bool, fn func(context.Context) error) error {
+	*s.events = append(*s.events, "tx_begin")
+	s.inTx = true
+	defer func() {
+		s.inTx = false
+		*s.events = append(*s.events, "tx_end")
+	}()
+	return fn(ctx)
+}
+
+func (s *waitingScenesStore) FindRunReceipt(context.Context, string, string) (*Receipt, error) {
+	return s.receipt, nil
+}
+
+func (s *waitingScenesStore) FindActorRun(context.Context, string) (*testRun, error) {
+	return nil, nil
+}
+
+func (s *waitingScenesStore) EnrollRun(_ context.Context, st *State) error {
+	a := st.Admission
+	s.admission = &a
+	return nil
+}
+
+func (s *waitingScenesStore) SaveRun(_ context.Context, r testRun, _ int) error {
+	s.savedRunID = r.ID
+	return nil
+}
+
+func (s *waitingScenesStore) SaveRunReceipt(_ context.Context, r Receipt) error {
+	cp := r
+	s.receipt = &cp
+	return nil
+}
+
+type waitingScenesChars struct {
+	Characters
+	player string
+}
+
+func (c waitingScenesChars) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	return corecharacter.Character{ID: id, PlayerID: c.player, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}, nil
+}
+
+func (c waitingScenesChars) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	return c.FindByID(ctx, id)
+}
+
+type waitingScenesLobby struct {
+	events *[]string
+}
+
+func (l waitingScenesLobby) WithRoster(ctx context.Context, actor, partyID string, start func(context.Context, Admission) error) error {
+	*l.events = append(*l.events, "with_roster")
+	return start(ctx, Admission{
+		Generation:   "party:" + partyID,
+		PartyID:      partyID,
+		ActorID:      actor,
+		CharacterIDs: []string{actor},
+		Speed:        3,
+		MaxMembers:   4,
+		Actors:       []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: actor, Name: "Hero"}}},
+	})
+}
+
+func (l waitingScenesLobby) CleanupLobby(context.Context, Admission) error { return nil }
+func (l waitingScenesLobby) CheckSoloAdmission(context.Context, string) error {
+	return nil
+}
+
+type waitingScenesRoom struct {
+	Room[testRun]
+}
+
+func (waitingScenesRoom) Prepare(*Admission) error                            { return nil }
+func (waitingScenesRoom) AdmitMember(context.Context, *testRun, string) error { return nil }
+func (waitingScenesRoom) Open(context.Context, *testRun) (func(context.Context) error, error) {
+	return nil, nil
+}
+
+func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+	t.Run("pre-reads outside tx and runs SQL-only closure inside WithRunForUpdate", func(t *testing.T) {
+		var events []string
+		store := &waitingScenesStore{events: &events}
+		var adoptedRunID string
+		var adoptedInTx bool
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events},
+			Room:   waitingScenesRoom{},
+			WaitingScenes: func(_ context.Context, partyID string) (func(context.Context, string) error, error) {
+				if store.inTx {
+					t.Fatal("WaitingScenes pre-read ran inside SQL transaction")
+				}
+				if partyID != "party-1" {
+					t.Fatalf("partyID = %q, want party-1", partyID)
+				}
+				events = append(events, "preread")
+				return func(_ context.Context, runID string) error {
+					adoptedInTx = store.inTx
+					adoptedRunID = runID
+					events = append(events, "adopt")
+					return nil
+				}, nil
+			},
+		}}
+
+		receipt, err := svc.EnterParty(ctx, "p1", "hero", "party-1")
+		if err != nil {
+			t.Fatalf("EnterParty: %v", err)
+		}
+		if !adoptedInTx || adoptedRunID != receipt.Command.RunID || adoptedRunID != store.savedRunID {
+			t.Fatalf("adoptedInTx=%v adoptedRunID=%q receiptRunID=%q savedRunID=%q", adoptedInTx, adoptedRunID, receipt.Command.RunID, store.savedRunID)
+		}
+		want := []string{"preread", "with_roster", "tx_begin", "adopt", "tx_end"}
+		if len(events) != len(want) {
+			t.Fatalf("events = %v, want %v", events, want)
+		}
+		for i := range want {
+			if events[i] != want[i] {
+				t.Fatalf("events = %v, want %v", events, want)
+			}
+		}
+	})
+
+	t.Run("nil closure from WaitingScenes is a no-op", func(t *testing.T) {
+		var events []string
+		store := &waitingScenesStore{events: &events}
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events},
+			Room:   waitingScenesRoom{},
+			WaitingScenes: func(context.Context, string) (func(context.Context, string) error, error) {
+				events = append(events, "preread")
+				return nil, nil
+			},
+		}}
+		if _, err := svc.EnterParty(ctx, "p1", "hero", "party-2"); err != nil {
+			t.Fatalf("EnterParty: %v", err)
+		}
+	})
+
+	t.Run("WaitingScenes error fails closed before WithRoster or SQL transaction", func(t *testing.T) {
+		var events []string
+		store := &waitingScenesStore{events: &events}
+		readErr := errors.New("valkey unavailable")
+		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
+			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Kind:   "normal",
+			Store:  store,
+			Lobby:  waitingScenesLobby{events: &events},
+			Room:   waitingScenesRoom{},
+			WaitingScenes: func(context.Context, string) (func(context.Context, string) error, error) {
+				events = append(events, "preread")
+				return nil, readErr
+			},
+		}}
+		if _, err := svc.EnterParty(ctx, "p1", "hero", "party-3"); !errors.Is(err, readErr) {
+			t.Fatalf("EnterParty err = %v, want %v", err, readErr)
+		}
+		if len(events) != 1 || events[0] != "preread" {
+			t.Fatalf("events = %v, want [preread]", events)
+		}
+	})
 }

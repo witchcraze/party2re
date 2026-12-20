@@ -110,8 +110,29 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// Nil lobby store returns (nil, nil).
+	adoptFn, err := svc.PrepareAdoptLobbyScenes(ctx, "party-1")
+	if err != nil || adoptFn != nil {
+		t.Fatalf("nil lobby PrepareAdoptLobbyScenes = (%v, %v), want (nil, nil)", adoptFn != nil, err)
+	}
+
 	lobby := replay.NewMemoryLobbySceneStore()
 	svc.SetLobbyScenes(lobby)
+
+	// Blank partyID returns ErrInvalidReplay.
+	if _, err := svc.PrepareAdoptLobbyScenes(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
+		t.Fatalf("blank partyID err = %v, want ErrInvalidReplay", err)
+	}
+
+	// Empty lobby returns (nil, nil) without touching repo.
+	adoptFn, err = svc.PrepareAdoptLobbyScenes(ctx, "empty-party")
+	if err != nil || adoptFn != nil {
+		t.Fatalf("empty lobby PrepareAdoptLobbyScenes = (%v, %v), want (nil, nil)", adoptFn != nil, err)
+	}
+	if len(repo.appended) != 0 {
+		t.Fatalf("repo touched on empty lobby: %v", repo.appended)
+	}
 
 	facts := runhost.SceneFacts{
 		CommandID: "cmd-1",
@@ -125,18 +146,26 @@ func TestArchiveServiceStageAndAdoptLobbyScenes(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("StageLobbyScene = (%v, %v), want (true, nil)", ok, err)
 	}
-	if err := svc.AdoptLobbyScenes(ctx, "party-1", "run-1"); err != nil {
-		t.Fatalf("AdoptLobbyScenes: %v", err)
+	adoptFn, err = svc.PrepareAdoptLobbyScenes(ctx, "party-1")
+	if err != nil || adoptFn == nil {
+		t.Fatalf("PrepareAdoptLobbyScenes = (%v, %v), want non-nil closure", adoptFn != nil, err)
 	}
-	if len(repo.appended) != 1 || repo.appended[0] != "run-1:cmd-1" {
-		t.Fatalf("adopted = %v, want [run-1:cmd-1]", repo.appended)
-	}
+	// Delete staged scenes before invoking adoptFn to confirm the closure performs no lobby Read I/O.
 	if err := svc.DeleteLobbyScenes(ctx, "party-1"); err != nil {
 		t.Fatalf("DeleteLobbyScenes: %v", err)
 	}
 	left, err := lobby.Read(ctx, "party-1")
 	if err != nil || len(left) != 0 {
 		t.Fatalf("remaining lobby scenes = (%v, %v), want empty", left, err)
+	}
+	if err := adoptFn(ctx, " "); !errors.Is(err, replay.ErrInvalidReplay) {
+		t.Fatalf("blank runID err = %v, want ErrInvalidReplay", err)
+	}
+	if err := adoptFn(ctx, "run-1"); err != nil {
+		t.Fatalf("adoptFn: %v", err)
+	}
+	if len(repo.appended) != 1 || repo.appended[0] != "run-1:cmd-1" {
+		t.Fatalf("adopted = %v, want [run-1:cmd-1]", repo.appended)
 	}
 }
 

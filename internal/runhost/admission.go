@@ -71,7 +71,7 @@ func (s *Service[R, P]) Enroll(ctx context.Context, player, key string, a Admiss
 		return Receipt{}, err
 	}
 	a.PasswordHash, a.Password = hash, ""
-	return s.enter(ctx, player, soloAdmission(a, key))
+	return s.enter(ctx, player, soloAdmission(a, key), nil)
 }
 
 func validSoloKey(key string) bool {
@@ -130,11 +130,18 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 		if a.ActorID != actor {
 			return Receipt{}, ErrForbidden
 		}
-		result, err := s.enter(ctx, player, *a)
+		result, err := s.enter(ctx, player, *a, nil)
 		if err == nil {
 			err = s.cfg.Lobby.CleanupLobby(ctx, *a)
 		}
 		return result, err
+	}
+	var adoptScenes func(context.Context, string) error
+	if s.cfg.WaitingScenes != nil {
+		adoptScenes, err = s.cfg.WaitingScenes(ctx, partyID)
+		if err != nil {
+			return Receipt{}, err
+		}
 	}
 	var result Receipt
 	err = s.cfg.Lobby.WithRoster(ctx, actor, partyID, func(ctx context.Context, a Admission) error {
@@ -142,7 +149,7 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 			return ErrConflict
 		}
 		var err error
-		result, err = s.enter(ctx, player, a)
+		result, err = s.enter(ctx, player, a, adoptScenes)
 		return err
 	})
 	if err != nil {
@@ -156,7 +163,7 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 		if committed.ActorID != actor {
 			return Receipt{}, ErrForbidden
 		}
-		result, err = s.enter(ctx, player, *committed)
+		result, err = s.enter(ctx, player, *committed, nil)
 		if err != nil {
 			return Receipt{}, err
 		}
@@ -171,7 +178,7 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 	return result, s.cfg.Lobby.CleanupLobby(ctx, *a)
 }
 
-func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (Receipt, error) {
+func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, adoptScenes func(context.Context, string) error) (Receipt, error) {
 	a.AllowSpectatorsOmitted = false
 	if err := s.cfg.Room.Prepare(&a); err != nil {
 		return Receipt{}, err
@@ -332,8 +339,8 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission) (
 		if err := s.cfg.Store.SaveRun(ctx, run, 0); err != nil {
 			return err
 		}
-		if a.PartyID != "" && s.cfg.WaitingScenes != nil {
-			if err := s.cfg.WaitingScenes(ctx, a.PartyID, cmd.RunID); err != nil {
+		if a.PartyID != "" && adoptScenes != nil {
+			if err := adoptScenes(ctx, cmd.RunID); err != nil {
 				return err
 			}
 		}

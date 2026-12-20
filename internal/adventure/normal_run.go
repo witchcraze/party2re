@@ -42,7 +42,7 @@ type NormalRunConfig struct {
 	Stages        *StageCatalog
 	Monsters      *MonsterCatalog
 	Admission     runhost.Lobby
-	WaitingScenes func(context.Context, string, string) error
+	WaitingScenes func(context.Context, string) (func(context.Context, string) error, error)
 	OnceQuota     *timer.OnceQuota
 	// Unsealed runs after a command's stage19 treasure creation commits.
 	Unsealed UnsealHook

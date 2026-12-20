@@ -401,7 +401,7 @@ type Config[R any] struct {
 	MaxMembers    int
 	Store         Store[R]
 	Lobby         Lobby
-	WaitingScenes func(context.Context, string, string) error
+	WaitingScenes func(context.Context, string) (func(context.Context, string) error, error)
 	Room          Room[R]
 	// ObserveRoom projects mode-specific facts from the owned snapshot for the
 	// observing actor.
