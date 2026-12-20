@@ -222,7 +222,9 @@ func WithCasino(service CasinoService) Option {
 			if outcome == nil {
 				return casinoUnloggedResult{RoomID: p.RoomID}, nil
 			}
-			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{speaker: casinoRoomSpeaker, reply: casinoOutcomeText(*outcome)}}, nil
+			// Recovery offers the exit from an activity conflict, whose scene is not the room.
+			place := placelog.Place{Kind: placeKindCasinoRoom, ID: p.RoomID}
+			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{place: place, speaker: casinoRoomSpeaker, reply: casinoOutcomeText(*outcome)}}, nil
 		}, casinoActionRejection)(h)
 	}
 }

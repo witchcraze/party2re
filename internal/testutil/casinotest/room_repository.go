@@ -21,7 +21,7 @@ type MemoryRoomRepository struct {
 	mu         sync.RWMutex
 	rooms      map[string]casino.Room
 	idleScores map[string]int64
-	members    map[string]map[string]casino.RoomMember
+	members    map[string][]casino.RoomMember // in joining order, as the Valkey adapter keeps them
 	charRooms  map[string]string
 	roomLocks  map[string]*sync.Mutex
 	lockMu     sync.Mutex
@@ -34,7 +34,7 @@ func NewMemoryRoomRepository() *MemoryRoomRepository {
 	return &MemoryRoomRepository{
 		rooms:      make(map[string]casino.Room),
 		idleScores: make(map[string]int64),
-		members:    make(map[string]map[string]casino.RoomMember),
+		members:    make(map[string][]casino.RoomMember),
 		charRooms:  make(map[string]string),
 		roomLocks:  make(map[string]*sync.Mutex),
 	}
@@ -45,8 +45,19 @@ func (m *MemoryRoomRepository) isCharacterAdmittedInLiveRoomLocked(roomID, chara
 	if !ok || r.Status == casino.RoomStatusDisbanded || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().UTC().Add(-casino.DefaultLobbyTTL))) {
 		return false
 	}
-	_, admitted := m.members[roomID][characterID]
-	return admitted
+	return m.memberIndexLocked(roomID, characterID) >= 0
+}
+
+func (m *MemoryRoomRepository) memberIndexLocked(roomID, characterID string) int {
+	return slices.IndexFunc(m.members[roomID], func(member casino.RoomMember) bool { return member.CharacterID == characterID })
+}
+
+func (m *MemoryRoomRepository) putMemberLocked(roomID string, member casino.RoomMember) {
+	if i := m.memberIndexLocked(roomID, member.CharacterID); i >= 0 {
+		m.members[roomID][i] = member
+	} else {
+		m.members[roomID] = append(m.members[roomID], member)
+	}
 }
 
 func (m *MemoryRoomRepository) checkCharacterAdmissionAvailableLocked(roomID, characterID string) error {
@@ -73,10 +84,7 @@ func (m *MemoryRoomRepository) CreateRoom(_ context.Context, room casino.Room, l
 
 	m.rooms[room.ID] = room
 	m.syncIdleScoreLocked(room)
-	if m.members[room.ID] == nil {
-		m.members[room.ID] = make(map[string]casino.RoomMember)
-	}
-	m.members[room.ID][leader.CharacterID] = leader
+	m.putMemberLocked(room.ID, leader)
 	m.charRooms[leader.CharacterID] = room.ID
 	return nil
 }
@@ -119,12 +127,7 @@ func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]casino.Room
 	cutoff := time.Now().Add(-casino.IdleRoomTimeout)
 	for _, r := range m.rooms {
 		if r.Status != casino.RoomStatusDisbanded && !r.UpdatedAt.Before(cutoff) {
-			memsMap := m.members[r.ID]
-			var mems []casino.RoomMember
-			for _, mem := range memsMap {
-				mems = append(mems, mem)
-			}
-			list = append(list, casino.RoomDetail{Room: r, Members: mems})
+			list = append(list, casino.RoomDetail{Room: r, Members: slices.Clone(m.members[r.ID])})
 		}
 	}
 	return list, nil
@@ -153,7 +156,8 @@ func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail casino
 	if _, exists := m.rooms[detail.Room.ID]; !exists {
 		return casino.ErrRoomNotFound
 	}
-	for charID := range m.members[detail.Room.ID] {
+	for _, previous := range m.members[detail.Room.ID] {
+		charID := previous.CharacterID
 		if detail.Room.Status == casino.RoomStatusDisbanded || !slices.ContainsFunc(detail.Members, func(member casino.RoomMember) bool { return member.CharacterID == charID }) {
 			if m.charRooms[charID] == detail.Room.ID {
 				delete(m.charRooms, charID)
@@ -162,10 +166,7 @@ func (m *MemoryRoomRepository) UpdateRoomDetail(_ context.Context, detail casino
 	}
 	m.rooms[detail.Room.ID] = detail.Room
 	m.syncIdleScoreLocked(detail.Room)
-	m.members[detail.Room.ID] = make(map[string]casino.RoomMember, len(detail.Members))
-	for _, member := range detail.Members {
-		m.members[detail.Room.ID][member.CharacterID] = member
-	}
+	m.members[detail.Room.ID] = slices.Clone(detail.Members)
 	return nil
 }
 
@@ -299,11 +300,7 @@ func (m *MemoryRoomRepository) GetRoomForPurge(_ context.Context, roomID string)
 	if !ok {
 		return nil, casino.ErrRoomNotFound
 	}
-	detail := &casino.RoomDetail{Room: room}
-	for _, member := range m.members[roomID] {
-		detail.Members = append(detail.Members, member)
-	}
-	return detail, nil
+	return &casino.RoomDetail{Room: room, Members: slices.Clone(m.members[roomID])}, nil
 }
 
 func (m *MemoryRoomRepository) AddMember(_ context.Context, member casino.RoomMember) error {
@@ -313,10 +310,7 @@ func (m *MemoryRoomRepository) AddMember(_ context.Context, member casino.RoomMe
 	if err := m.checkCharacterAdmissionAvailableLocked(member.RoomID, member.CharacterID); err != nil {
 		return err
 	}
-	if m.members[member.RoomID] == nil {
-		m.members[member.RoomID] = make(map[string]casino.RoomMember)
-	}
-	m.members[member.RoomID][member.CharacterID] = member
+	m.putMemberLocked(member.RoomID, member)
 	m.charRooms[member.CharacterID] = member.RoomID
 	return nil
 }
@@ -325,15 +319,11 @@ func (m *MemoryRoomRepository) GetMember(_ context.Context, roomID string, chara
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	mems, ok := m.members[roomID]
-	if !ok {
+	i := m.memberIndexLocked(roomID, characterID)
+	if i < 0 {
 		return nil, casino.ErrMemberNotFound
 	}
-	mem, ok := mems[characterID]
-	if !ok {
-		return nil, casino.ErrMemberNotFound
-	}
-	cpy := mem
+	cpy := m.members[roomID][i]
 	return &cpy, nil
 }
 
@@ -345,15 +335,7 @@ func (m *MemoryRoomRepository) ListMembers(_ context.Context, roomID string) ([]
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	mems, ok := m.members[roomID]
-	if !ok {
-		return nil, nil
-	}
-	var list []casino.RoomMember
-	for _, v := range mems {
-		list = append(list, v)
-	}
-	return list, nil
+	return slices.Clone(m.members[roomID]), nil
 }
 
 func (m *MemoryRoomRepository) ListMembersForUpdate(ctx context.Context, roomID string) ([]casino.RoomMember, error) {
@@ -365,7 +347,7 @@ func (m *MemoryRoomRepository) UpdateMember(_ context.Context, member casino.Roo
 	defer m.mu.Unlock()
 
 	if m.members[member.RoomID] != nil {
-		m.members[member.RoomID][member.CharacterID] = member
+		m.putMemberLocked(member.RoomID, member)
 	}
 	return nil
 }
@@ -374,8 +356,8 @@ func (m *MemoryRoomRepository) RemoveMember(_ context.Context, roomID string, ch
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if m.members[roomID] != nil {
-		delete(m.members[roomID], characterID)
+	if i := m.memberIndexLocked(roomID, characterID); i >= 0 {
+		m.members[roomID] = slices.Delete(m.members[roomID], i, i+1)
 	}
 	if m.charRooms[characterID] == roomID {
 		delete(m.charRooms, characterID)

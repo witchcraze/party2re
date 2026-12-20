@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -154,6 +155,25 @@ func TestCasinoRoomLogRejectionAndAppendFailure(t *testing.T) {
 	}
 	if m, err := f.rooms.GetMember(context.Background(), "room", "hero"); err != nil || m.Action != casino.MemberAction(casino.ActionCall) || f.accounts.coins["hero"] != 990 {
 		t.Fatalf("append failure undid the declaration: %+v %v %v", m, f.accounts.coins, err)
+	}
+}
+
+// An exit offered by an activity conflict still writes to the room it leaves.
+func TestCasinoExitFromActivityConflictLogsInTheRoom(t *testing.T) {
+	f, log, router := casinoTable(t, casino.GameTypeIndian)
+	f.facts = []playercontext.Activity{
+		{Kind: "casino", ID: "room", Role: "leader", Phase: string(casino.RoomStatusWaiting), Actions: []string{"casino_room_leave", "casino_room_start"}},
+		{Kind: "pvp", ID: "arena", Role: "member", Phase: "recruiting"},
+	}
+	if status, response := navigationGET(t, router); status != 200 || response.Scene.Kind != "activity_conflict" {
+		t.Fatalf("scene before the exit: %d %s", status, response.Scene.Kind)
+	}
+	if status := casinoCommand(t, router, "casino_room_leave", ""); status != 200 {
+		t.Fatalf("leave: %d", status)
+	}
+	rows := log.byPlace[casinoRoomPlace("room")]
+	if len(log.byPlace) != 1 || len(rows) != 2 || rows[1].Text != "＠にげる" || rows[0].Text != "新しいリーダーはPeerさんです。" {
+		t.Fatalf("rows: %+v", log.byPlace)
 	}
 }
 

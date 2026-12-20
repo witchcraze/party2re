@@ -94,7 +94,7 @@ func (s *Service) PlayDoppelAction(ctx context.Context, roomID string, character
 		member.Action = MemberAction(AuthenticDoppelMarks[markIndex])
 		member.UpdatedAt = now
 		member.LastActionAt = now
-		var leader RoomMember
+		leader := RoomMember{Card: -1}
 		for i := range members {
 			if members[i].CharacterID == characterID {
 				members[i] = *member
