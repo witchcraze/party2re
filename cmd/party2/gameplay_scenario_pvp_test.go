@@ -240,7 +240,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	a.assertSpectatesRun(watcherToken, watcher, runID)
 	for _, deletion := range []struct{ token, path, body string }{
 		{leaderToken, "/players/me", `{"password":"scenario-pass-1"}`},
-		{rivalToken, "/players/me", ""},
+		{rivalToken, "/players/me", `{"password":"testpassword123"}`},
 	} {
 		var rejected apihttp.StructuredErrorResponse
 		a.call(deletion.token, http.MethodDelete, deletion.path, deletion.body, http.StatusConflict, &rejected)
@@ -388,7 +388,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 			t.Fatalf("%s money=%d err=%v; want %d", want.id, money, err, want.money)
 		}
 	}
-	a.call(rivalToken, http.MethodDelete, "/players/me", "", http.StatusOK, nil)
+	a.call(rivalToken, http.MethodDelete, "/players/me", `{"password":"testpassword123"}`, http.StatusOK, nil)
 	a.assertRowCount(`SELECT COUNT(*) FROM characters WHERE id = ?`, rival, 0)
 	a.assertRowCount(`SELECT COUNT(*) FROM players WHERE id = ?`, rivalPlayer, 0)
 }

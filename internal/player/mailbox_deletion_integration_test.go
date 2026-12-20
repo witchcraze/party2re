@@ -131,12 +131,12 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		gone(t, fromB.ID)
 
 		// Removing the second owner purges whatever both owners have left.
-		if err := f.accounts.DeleteAccount(ctx, b.PlayerID, ""); err != nil {
+		if err := f.accounts.DeletePlayer(ctx, b.PlayerID); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, toBRead.ID)
 		gone(t, toBHiddenForA.ID)
-		if err := f.accounts.DeleteAccount(ctx, c.PlayerID, ""); err != nil {
+		if err := f.accounts.DeletePlayer(ctx, c.PlayerID); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, unrelated.ID)
@@ -146,7 +146,7 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		run(t, func(corecharacter.Character) error { return f.sweep() })
 	})
 	t.Run("account deletion", func(t *testing.T) {
-		run(t, func(a corecharacter.Character) error { return f.accounts.DeleteAccount(ctx, a.PlayerID, "") })
+		run(t, func(a corecharacter.Character) error { return f.accounts.DeletePlayer(ctx, a.PlayerID) })
 	})
 }
 

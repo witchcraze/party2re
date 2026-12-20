@@ -142,7 +142,7 @@
   "deletion.cancel": "やめる",
   "account.deleted": "アカウントを削除しました。",
   "account.deleteFailed": "アカウントを削除できませんでした。",
-  "account.wrongPassword": "パスワードが違います。",
+  "error.wrong_password": "パスワードが違います。",
   "account.deleteUnknown": "アカウントが削除されたか確認できませんでした。ログインして確認してください。",
   "tokens.heading": "APIトークン",
   "tokens.intro": "エージェントにはパスワードの代わりにトークンを渡し、不要になったら無効にしてください。",

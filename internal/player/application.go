@@ -357,11 +357,20 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 		return err
 	}
 
-	if password != "" && !p.Authenticate(password) {
+	if !p.Authenticate(password) {
 		s.logger.Warn(ctx, "player.delete", slog.String("player_id", playerID), slog.String("reason", "authentication_failed"))
 		return coreplayer.ErrAuthentication
 	}
 
+	return s.deleteAccount(ctx, playerID, nil)
+}
+
+// DeletePlayer deletes a player and their character on behalf of an administrator without verifying the player's password.
+func (s *Service) DeletePlayer(ctx context.Context, playerID string) error {
+	playerID = strings.TrimSpace(playerID)
+	if playerID == "" {
+		return errors.New("player ID is required")
+	}
 	return s.deleteAccount(ctx, playerID, nil)
 }
 

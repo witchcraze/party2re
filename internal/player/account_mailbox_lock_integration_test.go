@@ -97,12 +97,12 @@ func TestAccountDeletionCrossedMailboxLocks(t *testing.T) {
 			}
 			// Release A once B is waiting for the same mailbox rows.
 			errs := testutil.RunRace(func() error {
-				return accounts.DeleteAccount(ctx, ownerA.ID, "")
+				return accounts.DeletePlayer(ctx, ownerA.ID)
 			}, func() error {
 				if err := waitMarketDeletion(ctx, r.deletedA); err != nil {
 					return err
 				}
-				return accounts.DeleteAccount(ctx, ownerB.ID, "")
+				return accounts.DeletePlayer(ctx, ownerB.ID)
 			}, func() error {
 				defer close(r.release)
 				var thread int64

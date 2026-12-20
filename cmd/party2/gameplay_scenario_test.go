@@ -327,7 +327,7 @@ func (a *scenarioApp) registerAccount(autoCleanup bool) (playerID, name, token, 
 	if autoCleanup {
 		a.t.Cleanup(func() {
 			a.resetRateLimits(sess.ID) // a failed journey may have spent the window
-			a.call(sess.ID, http.MethodDelete, "/players/me", "{}", http.StatusOK, nil)
+			a.call(sess.ID, http.MethodDelete, "/players/me", `{"password":"testpassword123"}`, http.StatusOK, nil)
 		})
 	}
 	return hero.PlayerID, hero.Name, sess.ID, hero.ID

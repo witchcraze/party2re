@@ -14809,11 +14809,16 @@
         "type": "object"
       },
       "DeletePlayerRequest": {
+        "additionalProperties": false,
         "properties": {
           "password": {
+            "minLength": 1,
             "type": "string"
           }
         },
+        "required": [
+          "password"
+        ],
         "type": "object"
       },
       "DepotRemittance": {
@@ -29502,7 +29507,7 @@
               }
             }
           },
-          "required": false
+          "required": true
         },
         "responses": {
           "200": {
@@ -29544,8 +29549,41 @@
             "description": "Bad Request"
           },
           "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "$ref": "#/components/schemas/ActionErrorDetail"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid or expired session, or wrong password (`wrong_password`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/Error",
@@ -29666,6 +29704,7 @@
               }
             }
           },
+          "description": "Required when deleting one's own account; optional for administrators.",
           "required": false
         },
         "responses": {
@@ -29708,8 +29747,41 @@
             "description": "Bad Request"
           },
           "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "error": {
+                          "$ref": "#/components/schemas/ActionErrorDetail"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Invalid or expired session, or wrong password (`wrong_password`).",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
           },
           "403": {
             "$ref": "#/components/responses/Error",

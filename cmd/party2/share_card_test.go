@@ -262,7 +262,7 @@ func TestHomeShareCardProductionWiring(t *testing.T) {
 	if body := get(); !strings.Contains(body, guestName) || !strings.Contains(body, otherName) {
 		t.Fatal("missing visitors before account changes")
 	}
-	a.call(guestToken, nethttp.MethodDelete, "/players/me", "{}", nethttp.StatusOK, nil)
+	a.call(guestToken, nethttp.MethodDelete, "/players/me", `{"password":"testpassword123"}`, nethttp.StatusOK, nil)
 	if body := get(); strings.Contains(body, guestName) || !strings.Contains(body, otherName) {
 		t.Error("deletion should remove only the deleted visitor")
 	}

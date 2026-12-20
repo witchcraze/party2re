@@ -115,7 +115,7 @@ function closeDeletion(): void {
   form.hidden = true;
 }
 
-/** Deletes once per confirmation. A wrong password and an ended session share 401, and a lost reply may have deleted, so a read of the session decides both. */
+/** Deletes once per confirmation. A lost reply may have deleted, so a read of the session decides it. */
 async function deleteAccount(password: string): Promise<void> {
   const previous = view;
   show({ kind: "busy" });
@@ -123,14 +123,13 @@ async function deleteAccount(password: string): Promise<void> {
   const result = await call(() => api.DELETE("/players/me", { body: { password } }));
   if (view.kind !== "busy") return;
   if (result.ok) return signOut("account.deleted");
-  const lost = outcomeUnknown(result);
+  if (result.status === 401 && result.key !== "error.wrong_password") return signOut("account.sessionEnded");
   let reason = result.key;
-  if (lost || result.status === 401) {
+  if (outcomeUnknown(result)) {
     const session = await call(() => api.GET("/players/me/character"));
     if (view.kind !== "busy") return;
-    if (!session.ok && session.status === 401) return signOut(lost ? "account.deleteUnknown" : "account.sessionEnded");
-    if (!lost) reason = "account.wrongPassword";
-    else if (!session.ok) reason = "account.deleteUnknown";
+    if (!session.ok && session.status === 401) return signOut("account.deleteUnknown");
+    if (!session.ok) reason = "account.deleteUnknown";
   }
   holdPlay(false); // first, as in logout
   if (view.kind === "busy") show(previous, "account.deleteFailed", reason);

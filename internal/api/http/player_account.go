@@ -16,6 +16,7 @@ import (
 type AdminPlayerService interface {
 	ListPlayers(ctx context.Context, sort string) ([]coreplayer.Player, error)
 	BanPlayer(ctx context.Context, playerID string) error
+	DeletePlayer(ctx context.Context, playerID string) error
 }
 
 // PlayerService defines the player account operations exposed over HTTP.
@@ -146,7 +147,7 @@ func (h *Handler) handleDeletePlayerMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.deletePlayerAccount(w, r, player.ID)
+	h.deleteOwnAccount(w, r, player.ID)
 }
 
 func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request) {
@@ -161,24 +162,44 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if player.ID != targetID && !h.isAdminRequest(r) {
+	admin := h.isAdminRequest(r)
+	if player.ID != targetID && !admin {
 		writeError(w, http.StatusForbidden, errors.New("forbidden: cannot delete another player"))
 		return
 	}
+	if admin {
+		h.deletePlayerByAdmin(w, r, targetID)
+		return
+	}
 
-	h.deletePlayerAccount(w, r, targetID)
+	h.deleteOwnAccount(w, r, targetID)
 }
 
-func (h *Handler) deletePlayerAccount(w http.ResponseWriter, r *http.Request, targetID string) {
+func (h *Handler) deleteOwnAccount(w http.ResponseWriter, r *http.Request, targetID string) {
+	var req deletePlayerRequest
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.Password == "" {
+		writeAppError(w, http.StatusUnauthorized, "wrong_password", "パスワードが違います")
+		return
+	}
+	h.writeDeleteAccountResult(w, targetID, h.players.DeleteAccount(r.Context(), targetID, req.Password))
+}
+
+func (h *Handler) deletePlayerByAdmin(w http.ResponseWriter, r *http.Request, targetID string) {
 	var req deletePlayerRequest
 	if !decodeOptionalJSON(w, r, &req) {
 		return
 	}
+	h.writeDeleteAccountResult(w, targetID, h.players.DeletePlayer(r.Context(), targetID))
+}
 
-	if err := h.players.DeleteAccount(r.Context(), targetID, req.Password); err != nil {
+func (h *Handler) writeDeleteAccountResult(w http.ResponseWriter, targetID string, err error) {
+	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrAuthentication):
-			writeError(w, http.StatusUnauthorized, errors.New("invalid password"))
+			writeAppError(w, http.StatusUnauthorized, "wrong_password", "パスワードが違います")
 		case errors.Is(err, coreplayer.ErrPlayerNotFound):
 			writeError(w, http.StatusNotFound, coreplayer.ErrPlayerNotFound)
 		default:
