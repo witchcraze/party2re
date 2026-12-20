@@ -149,6 +149,9 @@ func (r *wiringWeeklyRankingRepo) GetCasinoWinsRanking(context.Context, int) ([]
 func (r *wiringWeeklyRankingRepo) GetAlchemyRanking(context.Context, int) ([]ranking.CharacterRankingEntry, error) {
 	return nil, nil
 }
+func (r *wiringWeeklyRankingRepo) GetPlayerList(context.Context) ([]ranking.PlayerListEntry, error) {
+	return nil, nil
+}
 func (r *wiringWeeklyRankingRepo) GetJobPopularityRanking(context.Context) ([]ranking.JobPopularityEntry, error) {
 	return nil, nil
 }

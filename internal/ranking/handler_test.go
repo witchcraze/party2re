@@ -64,8 +64,8 @@ func TestRefreshHandler_HandleAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAllSnapshots: %v", err)
 	}
-	if len(snapshots) != 8 {
-		t.Errorf("expected 8 snapshots, got %d", len(snapshots))
+	if len(snapshots) != 9 {
+		t.Errorf("expected 9 snapshots, got %d", len(snapshots))
 	}
 	if sched.writes != 1 || len(sched.actions) != 1 {
 		t.Fatalf("expected 1 scheduled next daily refresh, got writes=%d len=%d", sched.writes, len(sched.actions))
@@ -118,7 +118,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("Reconcile at 00:00 JST: %v", err)
 	}
-	if repo.saveSnapshotCalls != 8 {
+	if repo.saveSnapshotCalls != 9 {
 		t.Fatalf("expected 8 snapshot saves during Reconcile, got %d", repo.saveSnapshotCalls)
 	}
 	calcAt := repo.snapshots[ranking.RankingTypeMonsterKills].CalculatedAt
@@ -130,7 +130,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 			t.Fatalf("Handle(%s): %v", act.ID, err)
 		}
 	}
-	if repo.saveSnapshotCalls != 8 {
+	if repo.saveSnapshotCalls != 9 {
 		t.Fatalf("expected no duplicate refresh after Reconcile, got saveSnapshotCalls=%d", repo.saveSnapshotCalls)
 	}
 	if !repo.snapshots[ranking.RankingTypeMonsterKills].CalculatedAt.Equal(calcAt) {
@@ -142,7 +142,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	if err := freshHandler.Handle(ctx, sched.actions[0]); err != nil {
 		t.Fatalf("freshHandler.Handle: %v", err)
 	}
-	if repo.saveSnapshotCalls != 8 {
+	if repo.saveSnapshotCalls != 9 {
 		t.Fatalf("expected cross-instance Handle to see today's persisted snapshots and skip, got saveSnapshotCalls=%d", repo.saveSnapshotCalls)
 	}
 
@@ -151,8 +151,8 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	if err := svc.RefreshAllSnapshots(ctx); err != nil {
 		t.Fatalf("explicit RefreshAllSnapshots: %v", err)
 	}
-	if repo.saveSnapshotCalls != 16 {
-		t.Fatalf("expected explicit RefreshAllSnapshots to save 8 snapshots, got %d", repo.saveSnapshotCalls)
+	if repo.saveSnapshotCalls != 18 {
+		t.Fatalf("expected explicit RefreshAllSnapshots to save 9 snapshots, got %d", repo.saveSnapshotCalls)
 	}
 	now = now.Add(time.Minute)
 	if err := handler.Handle(ctx, core_scheduling.ScheduledAction{
@@ -163,8 +163,8 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	}); err != nil {
 		t.Fatalf("explicit non-daily Handle: %v", err)
 	}
-	if repo.saveSnapshotCalls != 24 {
-		t.Fatalf("expected non-daily Handle to save 8 snapshots, got %d", repo.saveSnapshotCalls)
+	if repo.saveSnapshotCalls != 27 {
+		t.Fatalf("expected non-daily Handle to save 9 snapshots, got %d", repo.saveSnapshotCalls)
 	}
 }
 
@@ -227,11 +227,11 @@ func TestRefreshHandler_ReconcileLifecycle(t *testing.T) {
 	sched := &weeklyScheduler{}
 	handler := ranking.NewRefreshHandler(svc, ranking.WithRefreshScheduler(sched))
 
-	// 1. Cold start: publishes all 8 boards and schedules next JST midnight.
+	// 1. Cold start: publishes every daily snapshot and schedules next JST midnight.
 	if err := handler.Reconcile(ctx); err != nil {
 		t.Fatalf("cold Reconcile: %v", err)
 	}
-	if len(repo.snapshots) != 8 || sched.writes != 1 {
+	if len(repo.snapshots) != 9 || sched.writes != 1 {
 		t.Fatalf("cold start snapshots=%d writes=%d", len(repo.snapshots), sched.writes)
 	}
 	firstCalc := repo.snapshots[ranking.RankingTypeMonsterKills].CalculatedAt

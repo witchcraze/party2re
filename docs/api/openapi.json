@@ -21077,6 +21077,192 @@
         ],
         "type": "object"
       },
+      "RankingPageRankingPlayerListEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/RankingPlayerListEntry"
+            },
+            "type": "array"
+          },
+          "is_snapshot": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "ranking_type": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ranking_type",
+          "entries",
+          "total",
+          "limit",
+          "offset",
+          "calculated_at",
+          "is_snapshot"
+        ],
+        "type": "object"
+      },
+      "RankingPlayerListEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "agility": {
+            "type": "integer"
+          },
+          "armor_id": {
+            "type": "string"
+          },
+          "armor_name": {
+            "type": "string"
+          },
+          "attack": {
+            "type": "integer"
+          },
+          "casino_wins": {
+            "type": "integer"
+          },
+          "character_id": {
+            "type": "string"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "coins": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "defense": {
+            "type": "integer"
+          },
+          "gender": {
+            "type": "string"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "guild_name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "job_changes": {
+            "type": "integer"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "job_name": {
+            "type": "string"
+          },
+          "last_saved_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "monster_kills": {
+            "type": "integer"
+          },
+          "old_job_id": {
+            "type": "string"
+          },
+          "old_job_name": {
+            "type": "string"
+          },
+          "old_sp": {
+            "type": "integer"
+          },
+          "player_kills": {
+            "type": "integer"
+          },
+          "release_count": {
+            "description": "解放 (mao_c)",
+            "type": "integer"
+          },
+          "seal_count": {
+            "description": "封印 (hero_c)",
+            "type": "integer"
+          },
+          "small_medals": {
+            "type": "integer"
+          },
+          "sp": {
+            "type": "integer"
+          },
+          "weapon_id": {
+            "type": "string"
+          },
+          "weapon_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "color",
+          "icon",
+          "gender",
+          "guild_name",
+          "level",
+          "job_changes",
+          "job_id",
+          "sp",
+          "old_job_id",
+          "old_sp",
+          "max_hp",
+          "max_mp",
+          "attack",
+          "defense",
+          "agility",
+          "gold",
+          "coins",
+          "small_medals",
+          "weapon_id",
+          "armor_id",
+          "item_id",
+          "monster_kills",
+          "player_kills",
+          "seal_count",
+          "release_count",
+          "casino_wins",
+          "job_name",
+          "old_job_name",
+          "weapon_name",
+          "armor_name",
+          "item_name"
+        ],
+        "type": "object"
+      },
       "RecordEntryResult": {
         "additionalProperties": false,
         "properties": {
@@ -30472,9 +30658,80 @@
         ]
       }
     },
+    "/rankings/player-list": {
+      "get": {
+        "operationId": "getPlayerList",
+        "parameters": [
+          {
+            "description": "Limit",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Offset",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingPageRankingPlayerListEntry"
+                }
+              }
+            },
+            "description": "Characters as of the last daily publication; empty before the first one",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request - invalid input or JSON syntax"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not Implemented"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [],
+        "summary": "Get the public player list, by job changes and then level",
+        "tags": [
+          "Rankings"
+        ]
+      }
+    },
     "/rankings/refresh": {
       "post": {
-        "description": "Refreshes all 8 daily-published ranking snapshots when ranking_type is omitted. When ranking_type targets either board of a cross-board exclusion pair (pvp_victory/monster_kills or mao_count/hero_count, including legacy aliases), both boards of that pair are refreshed atomically from the same leader rows. weekly_job_change is managed exclusively by the weekly rotation.",
+        "description": "Refreshes every daily-published snapshot, including the player list (player_list), when ranking_type is omitted. When ranking_type targets either board of a cross-board exclusion pair (pvp_victory/monster_kills or mao_count/hero_count, including legacy aliases), both boards of that pair are refreshed atomically from the same leader rows. weekly_job_change is managed exclusively by the weekly rotation.",
         "operationId": "refreshRankings",
         "requestBody": {
           "content": {

@@ -28,7 +28,7 @@ func NextSundayMidnightJST(t time.Time) time.Time {
 
 // GetWeeklyJobChangeRanking returns the finalized previous-week job change ranking snapshot.
 func (s *Service) GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (RankingPage[CharacterRankingEntry], error) {
-	return s.getCharacterRankingPage(ctx, RankingTypeWeeklyJobChange, limit, offset)
+	return snapshotPage[CharacterRankingEntry](ctx, s, RankingTypeWeeklyJobChange, limit, offset)
 }
 
 // RecordJobChange records a character's change to jobID in the active week.

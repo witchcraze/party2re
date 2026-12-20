@@ -18,6 +18,7 @@ type mockRankingRepository struct {
 	pvpRankings              []ranking.CharacterRankingEntry
 	jobPopularityRankings    []ranking.JobPopularityEntry
 	helperRankings           []ranking.CharacterRankingEntry
+	playerList               []ranking.PlayerListEntry
 	casinoWinsRankings       []ranking.CharacterRankingEntry
 	alchemyRankings          []ranking.CharacterRankingEntry
 	weeklyJobChangeRankings  []ranking.CharacterRankingEntry
@@ -133,6 +134,10 @@ func (m *mockRankingRepository) GetHelperRanking(ctx context.Context, limit int)
 		return nil, m.err
 	}
 	return paginateSlice(m.helperRankings, limit, 0), nil
+}
+
+func (m *mockRankingRepository) GetPlayerList(context.Context) ([]ranking.PlayerListEntry, error) {
+	return m.playerList, m.err
 }
 
 func (m *mockRankingRepository) SaveSnapshot(ctx context.Context, snapshot ranking.RankingSnapshot) error {
@@ -399,8 +404,8 @@ func TestService_RefreshAllSnapshots(t *testing.T) {
 		t.Fatalf("unexpected error refreshing all snapshots: %v", err)
 	}
 
-	if len(repo.snapshots) != 8 {
-		t.Fatalf("expected 8 snapshots saved in repository, got %d", len(repo.snapshots))
+	if len(repo.snapshots) != 9 {
+		t.Fatalf("expected 9 snapshots saved in repository, got %d", len(repo.snapshots))
 	}
 }
 

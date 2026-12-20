@@ -55,9 +55,6 @@ standalone deployment and would require co-location for Cluster.
 | `party2:casino:lock:room:<room_id>` | Valkey Master | `String` | 10-second safety TTL | Lock token | `internal/casino` | Serializes turns and room member mutations. Acquisition uses the caller's deadline or a 5-second fallback. Reentrant within locked contexts. Release requires the owning token. |
 | `party2:casino:lock:character:<character_id>` | Valkey Master | `String` | 10 seconds (`10s`) safety TTL | Lock token | `internal/casino` | Serializes create/join/spectate admission for one character across rooms (lock order: destination room then character; never acquires another room lock). Released on completion or cancellation, with TTL as crash cleanup. |
 
-`party2:ranking:refresh` is a scheduled **action type**, not a separately stored
-Valkey key.
-
 ## Scheduled work lifecycle
 
 - **Discovery.** Registration indexes actor-owned work before enqueueing it.

@@ -2,15 +2,15 @@
 
 ## Overview
 
-Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ranking.cgi`, `legend.cgi`) cover leaderboards, the hall of fame and the weekly job-change ranking. Categories, columns, ordering, pagination and caching are owned by code and [OpenAPI](../api/openapi.json); schemas by the migrations.
+Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ranking.cgi`, `legend.cgi`) cover leaderboards, the hall of fame, the weekly job-change ranking and the public player list (`html/player_list.html`). Categories, columns, ordering, pagination and caching are owned by code and [OpenAPI](../api/openapi.json); schemas by the migrations.
 
-**Known gap ([#1837](https://github.com/witchcraze/party2re/issues/1837), [#1924](https://github.com/witchcraze/party2re/issues/1924)):** board and Hall of Fame icons are derived from job and gender; temporary costume and God-wish appearance overrides are not yet applied until appearance persistence is unified.
+**Known gap ([#1837](https://github.com/witchcraze/party2re/issues/1837), [#1924](https://github.com/witchcraze/party2re/issues/1924)):** board, Hall of Fame and player list icons are derived from job and gender; temporary costume and God-wish appearance overrides are not yet applied until appearance persistence is unified.
 
-## `ranking.cgi` boards
+## Boards and player list
 
-**Decision (#2540): legacy board content.** Each board holds up to 10 characters. `kill_m` excludes characters on `kill_p`, and `hero_c` excludes characters on `mao_c`. Legacy ties follow unspecified directory-read order, so Go's tie order is a native choice. Refreshing either board publishes the pair atomically.
+**Decision (#2540): ties.** Legacy ties follow unspecified directory-read order, so Go's tie order is a native choice.
 
-**Decision (#2801): daily JST midnight publication.** Legacy `party2/login.cgi:11,112–114` republishes the boards on login when `player_list.html` is at least one day old (`$update_cycle_day = 1`) and `ranking.cgi` reads only those files. Go deliberately departs from the login-driven trigger by publishing once a day at **00:00 JST** via `party2:ranking:refresh` (reconciling missing or pre-boundary snapshots on startup/recovery). Public reads return only published snapshots (empty before initial publication) and never query live counters.
+**Decision (#2801): daily JST midnight publication.** Legacy `party2/login.cgi:11,112–114` republishes the boards and the player list on login when `player_list.html` is at least one day old (`$update_cycle_day = 1`), and both pages read only those files. Go deliberately departs from the login-driven trigger by publishing once a day at **00:00 JST** via `party2:ranking:refresh` (reconciling missing or pre-boundary snapshots on startup/recovery). Public reads return only published snapshots (empty before initial publication) and never query live counters.
 
 ## Weekly job-change ranking
 

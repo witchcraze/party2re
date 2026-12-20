@@ -105,6 +105,7 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /rankings/job-popularity", "", "", "", 200},
 		{"GET /rankings/mao-count", "", "", "", 200},
 		{"GET /rankings/monster-kills", "", "", "", 200},
+		{"GET /rankings/player-list", "", "", "", 200},
 		{"POST /rankings/refresh", "", "admin", "", 200},
 		{"GET /rankings/weekly-job-change", "", "", "", 200},
 		{"GET /rankings/{type}", "/rankings/pvp_victory", "", "", 200},

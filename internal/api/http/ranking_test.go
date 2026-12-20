@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -27,6 +29,8 @@ type mockHTTPRankingService struct {
 	casinoWinsPage    ranking.RankingPage[ranking.CharacterRankingEntry]
 	alchemyPage       ranking.RankingPage[ranking.CharacterRankingEntry]
 	weeklyJobPage     ranking.RankingPage[ranking.CharacterRankingEntry]
+	playerListPage    ranking.RankingPage[ranking.PlayerListEntry]
+	err               error
 	legends           []ranking.LegendCategoryInfo
 	legendPages       map[ranking.LegendCategory]ranking.LegendCategoryPage
 	refreshedTypes    []ranking.RankingType
@@ -63,6 +67,10 @@ func (m *mockHTTPRankingService) GetAlchemyRanking(ctx context.Context, limit, o
 }
 func (m *mockHTTPRankingService) GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
 	return m.weeklyJobPage, nil
+}
+func (m *mockHTTPRankingService) GetPlayerList(_ context.Context, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error) {
+	m.lastLimit, m.lastOffset = limit, offset
+	return m.playerListPage, m.err
 }
 func (m *mockHTTPRankingService) GetLegends(ctx context.Context) ([]ranking.LegendCategoryInfo, error) {
 	return m.legends, nil
@@ -677,3 +685,46 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 var (
 	_ = coreplayer.Player{}
 )
+
+// The list is public, so the exact response fields are pinned: no account ID or login name.
+func TestPlayerListRoute(t *testing.T) {
+	saved := time.Date(2026, 12, 1, 2, 3, 4, 0, time.UTC)
+	svc := &mockHTTPRankingService{playerListPage: ranking.RankingPage[ranking.PlayerListEntry]{
+		RankingType: ranking.RankingTypePlayerList, Total: 1, Limit: 50, Offset: 100, CalculatedAt: saved, IsSnapshot: true,
+		Entries: []ranking.PlayerListEntry{{CharacterID: "c1", CharacterName: "Hero", JobID: "job-01", WeaponID: "weapon-01", LastSavedAt: &saved}},
+	}}
+	router := setupRankingHandler(svc).Router()
+	get := func() *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		router.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/rankings/player-list?limit=50&offset=100", nil))
+		return rr
+	}
+
+	rr := get()
+	if rr.Code != http.StatusOK || svc.lastLimit != 50 || svc.lastOffset != 100 {
+		t.Fatalf("%d %s, limit %d offset %d", rr.Code, rr.Body, svc.lastLimit, svc.lastOffset)
+	}
+	var page struct {
+		Entries []map[string]any `json:"entries"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &page); err != nil || len(page.Entries) != 1 {
+		t.Fatalf("%s, %v", rr.Body, err)
+	}
+	want := []string{
+		"agility", "armor_id", "armor_name", "attack", "casino_wins", "character_id", "character_name", "coins", "color", "defense",
+		"gender", "gold", "guild_name", "icon", "item_id", "item_name", "job_changes", "job_id", "job_name", "last_saved_at", "level",
+		"max_hp", "max_mp", "monster_kills", "old_job_id", "old_job_name", "old_sp", "player_kills", "release_count", "seal_count",
+		"small_medals", "sp", "weapon_id", "weapon_name",
+	}
+	if got := slices.Sorted(maps.Keys(page.Entries[0])); !slices.Equal(got, want) {
+		t.Fatalf("fields %v, want %v", got, want)
+	}
+	if name := page.Entries[0]["weapon_name"]; name == "" || name == "weapon-01" {
+		t.Fatalf("weapon name %q", name)
+	}
+
+	svc.err = errors.New("down")
+	if rr := get(); rr.Code != http.StatusInternalServerError {
+		t.Fatalf("failed read: %d", rr.Code)
+	}
+}

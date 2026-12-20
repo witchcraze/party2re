@@ -12,6 +12,12 @@ const at = "2026-12-18T15:00:00Z";
 const capture: Schemas["ScreenshotCapture"] = { title: "Plaza", members: [{ kind: "character", name: markup, color: "red", icon_url: "", aura_effect: 0 }], logs: [{ occurred_at: at, speaker_kind: "character", name: "a", color: "", text: markup }] };
 const board = (entries: object[], total = entries.length, offset = 0) => ({ ranking_type: "x", entries, total, limit: 20, offset, calculated_at: at, is_snapshot: true });
 const ranked = (rank: number, name: string, extra = {}) => ({ rank, character_id: `c${rank}`, character_name: name, guild_name: "", color: "#ff0000", icon: "job/1_m.gif", score: 10, ...extra });
+const listed = (name: string, extra = {}) => ({
+  character_id: "char-9", character_name: name, color: "#ff0000", icon: "job/1_m.gif", gender: "m", guild_name: "", level: 5, job_changes: 2,
+  job_id: "job-01", job_name: "", sp: 3, old_job_id: "", old_job_name: "", old_sp: 0, max_hp: 31, max_mp: 32, attack: 33, defense: 34, agility: 35,
+  gold: 36, coins: 37, small_medals: 38, weapon_id: "", weapon_name: "", armor_id: "", armor_name: "", item_id: "", item_name: "",
+  monster_kills: 41, player_kills: 42, seal_count: 43, release_count: 44, casino_wins: 45, ...extra,
+});
 const round = { round: 7, status: "active", start_time: at, end_time: at, created_at: at, updated_at: at };
 const failure = (status: number) => ({ status });
 
@@ -83,6 +89,13 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
     shows: [`Contest no. 6: ${markup}, 8 votes, by Aki`],
     empty: { "/contest/legends": { items: [], total: 0, limit: 20, offset: 0 } },
     none: "None yet.",
+  },
+  {
+    menu: "Player list",
+    answers: { "/rankings/player-list": board([listed(markup, { guild_name: markup })]) },
+    shows: [markup, "Warrior(3)"],
+    empty: { "/rankings/player-list": { ...board([]), is_snapshot: false } },
+    none: "Nothing recorded yet.",
   },
   {
     menu: "Guild power",
@@ -187,6 +200,32 @@ test("pages through a paged route and back", async ({ page }) => {
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(content).toContainText("Story 20");
   expect(asked).toEqual([0, 20, 40, 20].map((offset) => `/news?limit=20&offset=${offset}`));
+});
+
+test("the player list shows every column, pages by 50 and links each name to its trajectory", async ({ page }) => {
+  await stubApi(page, { "GET /api/v1/presence": presence(0) });
+  const gear = { weapon_name: "銅の剣", armor_name: "布の服", item_name: "薬草", old_job_id: "job-99", old_job_name: "旧職", old_sp: 6, last_saved_at: at };
+  const asked = await serve(page, {
+    "/rankings/player-list": (url: URL) => {
+      const offset = Number(url.searchParams.get("offset"));
+      return { ...board([listed(offset ? "Ben" : "Aki", { guild_name: "Knights", ...gear })], 51, offset), limit: 50 };
+    },
+    "/characters/char-9/trajectory": { name: "Ben", completion_rates: { weapon: 0, armor: 0, item: 0, alchemy: 0 }, memories: [] },
+  });
+  await page.goto("/#players");
+  const cells = page.locator("#page-content tr").nth(1).locator("td");
+  const saved = await page.evaluate((time) => new Date(time).toLocaleString("en"), at);
+  const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${from + i}`);
+  await expect(cells).toHaveText(["Aki", "Male", "Knights", "5", "2", "Warrior(3)", "旧職(6)", ...numbers(31, 38), "銅の剣", "布の服", "薬草", ...numbers(41, 45), saved]);
+  await expect(page.locator("#page-content th")).toHaveCount(await cells.count());
+  await expect(page.locator("#page-content")).toContainText(`Updated ${saved}`);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(cells.first()).toHaveText("Ben");
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect(cells.first()).toHaveText("Aki");
+  expect(asked).toEqual([0, 50, 0].map((offset) => `/rankings/player-list?limit=50&offset=${offset}`));
+  await page.getByRole("link", { name: "Aki" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Trajectory" })).toBeVisible();
 });
 
 test("the online list opens a character's trajectory, and Back returns to a freshly read top page", async ({ page }) => {

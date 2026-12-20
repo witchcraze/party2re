@@ -26331,6 +26331,192 @@
           "floor_name",
           "map"
         ]
+      },
+      "RankingPageRankingPlayerListEntry": {
+        "properties": {
+          "calculated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/RankingPlayerListEntry"
+            },
+            "type": "array"
+          },
+          "is_snapshot": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "ranking_type": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ranking_type",
+          "entries",
+          "total",
+          "limit",
+          "offset",
+          "calculated_at",
+          "is_snapshot"
+        ],
+        "type": "object",
+        "additionalProperties": false
+      },
+      "RankingPlayerListEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "agility": {
+            "type": "integer"
+          },
+          "armor_id": {
+            "type": "string"
+          },
+          "armor_name": {
+            "type": "string"
+          },
+          "attack": {
+            "type": "integer"
+          },
+          "casino_wins": {
+            "type": "integer"
+          },
+          "character_id": {
+            "type": "string"
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "coins": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "string"
+          },
+          "defense": {
+            "type": "integer"
+          },
+          "gender": {
+            "type": "string"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "guild_name": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "item_name": {
+            "type": "string"
+          },
+          "job_changes": {
+            "type": "integer"
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "job_name": {
+            "type": "string"
+          },
+          "last_saved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "max_hp": {
+            "type": "integer"
+          },
+          "max_mp": {
+            "type": "integer"
+          },
+          "monster_kills": {
+            "type": "integer"
+          },
+          "old_job_id": {
+            "type": "string"
+          },
+          "old_job_name": {
+            "type": "string"
+          },
+          "old_sp": {
+            "type": "integer"
+          },
+          "player_kills": {
+            "type": "integer"
+          },
+          "release_count": {
+            "type": "integer",
+            "description": "解放 (mao_c)"
+          },
+          "seal_count": {
+            "type": "integer",
+            "description": "封印 (hero_c)"
+          },
+          "small_medals": {
+            "type": "integer"
+          },
+          "sp": {
+            "type": "integer"
+          },
+          "weapon_id": {
+            "type": "string"
+          },
+          "weapon_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "color",
+          "icon",
+          "gender",
+          "guild_name",
+          "level",
+          "job_changes",
+          "job_id",
+          "sp",
+          "old_job_id",
+          "old_sp",
+          "max_hp",
+          "max_mp",
+          "attack",
+          "defense",
+          "agility",
+          "gold",
+          "coins",
+          "small_medals",
+          "weapon_id",
+          "armor_id",
+          "item_id",
+          "monster_kills",
+          "player_kills",
+          "seal_count",
+          "release_count",
+          "casino_wins",
+          "job_name",
+          "old_job_name",
+          "weapon_name",
+          "armor_name",
+          "item_name"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {

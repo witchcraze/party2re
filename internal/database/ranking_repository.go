@@ -52,11 +52,13 @@ func (r *RankingRepository) GetAlchemyRanking(ctx context.Context, limit int) ([
 }
 
 // queryBoard accepts only repository-defined SQL fragments. Like login.cgi's
-// write_ranking, it reads each character's display values at publication.
+// write_ranking, it reads each character's display values at publication and leaves
+// out removed players: a ban replaces the original's deletion.
 func (r *RankingRepository) queryBoard(ctx context.Context, limit int, score, extraJoin string) ([]ranking.CharacterRankingEntry, error) {
 	query := `
 		SELECT c.id, c.name, COALESCE(g.name, ''), c.color, c.job_id, c.gender, c.login_message, ` + score + ` AS board_score
 		FROM characters c
+		JOIN players p ON p.id = c.player_id AND p.banned_at IS NULL
 		LEFT JOIN guild_members gm ON c.id = gm.character_id AND gm.is_pending = FALSE
 		LEFT JOIN guilds g ON gm.guild_id = g.id
 		` + extraJoin + `
