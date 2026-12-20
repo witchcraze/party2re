@@ -966,10 +966,12 @@ func TestGetShareCardData(t *testing.T) {
 		t.Fatalf("empty share card data: %+v, %v", data, err)
 	}
 
-	repo = newMockHomeRepo()
-	repo.phrases["owner"] = []CompanionPhrase{{Phrase: "a\u2066b"}}
-	if _, err := newService(repo, nil).GetShareCardData(t.Context(), "owner"); !errors.Is(err, ErrUnsafePhrase) {
-		t.Fatalf("unsafe phrase err = %v, want ErrUnsafePhrase", err)
+	for _, bad := range []string{"a\nb", "a\u2066b"} {
+		repo = newMockHomeRepo()
+		repo.phrases["owner"] = []CompanionPhrase{{Phrase: bad}}
+		if _, err := newService(repo, nil).GetShareCardData(t.Context(), "owner"); !errors.Is(err, ErrUnsafePhrase) {
+			t.Fatalf("unsafe phrase %q err = %v, want ErrUnsafePhrase", bad, err)
+		}
 	}
 
 	if _, err := newService(newMockHomeRepo(), nil).GetShareCardData(t.Context(), "missing"); !errors.Is(err, ErrCharacterNotFound) {

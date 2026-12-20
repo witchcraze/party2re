@@ -83,6 +83,9 @@ func (s ShareCardService) owner(ctx context.Context, characterID string) (Profil
 	fail := func(err error) (ProfileView, ShareOwner, error) {
 		return ProfileView{}, ShareOwner{}, err
 	}
+	if s.Profiles == nil || s.Players == nil || s.Presence == nil || s.Activity == nil {
+		return fail(errors.New("share card owner dependencies are required"))
+	}
 	view, err := s.Profiles.GetProfile(ctx, characterID)
 	if err != nil {
 		return fail(err)
@@ -116,6 +119,9 @@ func (s ShareCardService) owner(ctx context.Context, characterID string) (Profil
 
 // CharacterCard returns the public facts for my.cgi.
 func (s ShareCardService) CharacterCard(ctx context.Context, characterID string) (CharacterCard, error) {
+	if s.Equipment == nil {
+		return CharacterCard{}, errors.New("character share card dependencies are required")
+	}
 	view, owner, err := s.owner(ctx, characterID)
 	if err != nil {
 		return CharacterCard{}, err

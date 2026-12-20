@@ -170,7 +170,20 @@ func TestShareCardService(t *testing.T) {
 		}
 	}
 
+	if _, err := (ShareCardService{}).CharacterCard(t.Context(), "hero"); err == nil {
+		t.Error("unconfigured CharacterCard must fail instead of panicking")
+	}
 	if _, err := (ShareCardService{}).HomeCard(t.Context(), "hero"); err == nil {
 		t.Error("unconfigured HomeCard must fail instead of panicking")
+	}
+	missingEquip := service(sources())
+	missingEquip.Equipment = nil
+	if _, err := missingEquip.CharacterCard(t.Context(), "hero"); err == nil {
+		t.Error("CharacterCard with nil Equipment must fail instead of panicking")
+	}
+	missingOwner := service(sources())
+	missingOwner.Profiles = nil
+	if _, err := missingOwner.HomeCard(t.Context(), "hero"); err == nil {
+		t.Error("HomeCard with nil Profiles must fail instead of panicking")
 	}
 }

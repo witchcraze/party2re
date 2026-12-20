@@ -391,7 +391,7 @@ func (s *Service) GetShareCardData(ctx context.Context, characterID string) (Sha
 		return ShareCardData{}, err
 	}
 	if phrase != "" {
-		if err := ValidatePhrase(phrase); err != nil {
+		if err := validation.ValidateVerbatimLine(phrase, MaxPhraseLength); err != nil {
 			return ShareCardData{}, errors.Join(ErrUnsafePhrase, err)
 		}
 	}
