@@ -363,7 +363,7 @@ func collectFileStringBindings(file *ast.File) map[*ast.Object]string {
 					if i >= len(vs.Values) || ident.Obj == nil {
 						continue
 					}
-					if val := evalStringExpr(vs.Values[i], bindings); val != "" {
+					if val, ok := evalStringExpr(vs.Values[i], bindings); ok {
 						bindings[ident.Obj] = val
 					}
 				}
@@ -373,27 +373,30 @@ func collectFileStringBindings(file *ast.File) map[*ast.Object]string {
 	return bindings
 }
 
-func evalStringExpr(expr ast.Expr, bindings map[*ast.Object]string) string {
+func evalStringExpr(expr ast.Expr, bindings map[*ast.Object]string) (string, bool) {
 	switch e := expr.(type) {
 	case *ast.BasicLit:
 		if e.Kind == token.STRING {
 			if unq, err := strconv.Unquote(e.Value); err == nil {
-				return unq
+				return unq, true
 			}
-			return e.Value
+			return e.Value, true
 		}
 	case *ast.ParenExpr:
 		return evalStringExpr(e.X, bindings)
 	case *ast.BinaryExpr:
 		if e.Op == token.ADD {
-			return evalStringExpr(e.X, bindings) + evalStringExpr(e.Y, bindings)
+			x, xOK := evalStringExpr(e.X, bindings)
+			y, yOK := evalStringExpr(e.Y, bindings)
+			return x + y, xOK && yOK
 		}
 	case *ast.Ident:
 		if bindings != nil && e.Obj != nil {
-			return bindings[e.Obj]
+			val, ok := bindings[e.Obj]
+			return val, ok
 		}
 	}
-	return ""
+	return "", false
 }
 
 func isErrorConstructorCall(call *ast.CallExpr) bool {
@@ -467,17 +470,25 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 				if isErrorConstructorCall(x) {
 					for _, arg := range x.Args {
 						argLine := fset.Position(arg.Pos()).Line
-						if text := evalStringExpr(arg, bindings); containsKanaOrKanji(text) {
-							record("error", text, argLine, callLine)
-						} else if text == "" {
+						if text, ok := evalStringExpr(arg, bindings); ok {
+							if containsKanaOrKanji(text) {
+								record("error", text, argLine, callLine)
+							}
+						} else {
 							ast.Inspect(arg, func(inner ast.Node) bool {
-								lit, ok := inner.(*ast.BasicLit)
-								if !ok || lit.Kind != token.STRING {
-									return true
-								}
-								val := evalStringExpr(lit, nil)
-								if containsKanaOrKanji(val) {
-									record("error", val, fset.Position(lit.Pos()).Line, argLine, callLine)
+								switch y := inner.(type) {
+								case *ast.BasicLit:
+									if y.Kind == token.STRING {
+										if val, ok := evalStringExpr(y, nil); ok && containsKanaOrKanji(val) {
+											record("error", val, fset.Position(y.Pos()).Line, argLine, callLine)
+										}
+									}
+								case *ast.Ident:
+									if y.Obj != nil {
+										if val, ok := bindings[y.Obj]; ok && containsKanaOrKanji(val) {
+											record("error", val, fset.Position(y.Pos()).Line, argLine, callLine)
+										}
+									}
 								}
 								return true
 							})
@@ -485,7 +496,7 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 					}
 				} else if isDeleteCall(x) {
 					key := x.Args[1]
-					if text := evalStringExpr(key, nil); containsKanaOrKanji(text) {
+					if text, ok := evalStringExpr(key, nil); ok && containsKanaOrKanji(text) {
 						record("comparison", text, fset.Position(key.Pos()).Line, callLine)
 					}
 				}
@@ -493,7 +504,7 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 				if x.Op == token.EQL || x.Op == token.NEQ {
 					binLine := fset.Position(x.Pos()).Line
 					for _, side := range []ast.Expr{x.X, x.Y} {
-						if text := evalStringExpr(side, nil); containsKanaOrKanji(text) {
+						if text, ok := evalStringExpr(side, nil); ok && containsKanaOrKanji(text) {
 							record("comparison", text, fset.Position(side.Pos()).Line, binLine)
 						}
 					}
@@ -502,25 +513,43 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 				ccLine := fset.Position(x.Pos()).Line
 				for _, expr := range x.List {
 					exprLine := fset.Position(expr.Pos()).Line
-					if text := evalStringExpr(expr, nil); containsKanaOrKanji(text) {
-						record("comparison", text, exprLine, ccLine)
+					if text, ok := evalStringExpr(expr, nil); ok {
+						if containsKanaOrKanji(text) {
+							record("comparison", text, exprLine, ccLine)
+						}
 						continue
 					}
+					skip := map[ast.Node]bool{}
 					ast.Inspect(expr, func(inner ast.Node) bool {
+						if skip[inner] {
+							return false
+						}
 						switch y := inner.(type) {
 						case *ast.BinaryExpr:
 							if y.Op == token.EQL || y.Op == token.NEQ {
-								return false
+								for _, side := range []ast.Expr{y.X, y.Y} {
+									if text, ok := evalStringExpr(side, nil); ok && containsKanaOrKanji(text) {
+										skip[side] = true
+									}
+								}
 							}
-						case *ast.IndexExpr, *ast.KeyValueExpr:
-							return false
+						case *ast.IndexExpr:
+							if text, ok := evalStringExpr(y.Index, nil); ok && containsKanaOrKanji(text) {
+								skip[y.Index] = true
+							}
+						case *ast.KeyValueExpr:
+							if text, ok := evalStringExpr(y.Key, nil); ok && containsKanaOrKanji(text) {
+								skip[y.Key] = true
+							}
 						case *ast.CallExpr:
 							if isDeleteCall(y) {
-								return false
+								if text, ok := evalStringExpr(y.Args[1], nil); ok && containsKanaOrKanji(text) {
+									skip[y.Args[1]] = true
+								}
 							}
 						case *ast.BasicLit:
 							if y.Kind == token.STRING {
-								if val := evalStringExpr(y, nil); containsKanaOrKanji(val) {
+								if val, ok := evalStringExpr(y, nil); ok && containsKanaOrKanji(val) {
 									record("comparison", val, fset.Position(y.Pos()).Line, ccLine)
 								}
 							}
@@ -529,11 +558,11 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 					})
 				}
 			case *ast.KeyValueExpr:
-				if text := evalStringExpr(x.Key, nil); containsKanaOrKanji(text) {
+				if text, ok := evalStringExpr(x.Key, nil); ok && containsKanaOrKanji(text) {
 					record("comparison", text, fset.Position(x.Key.Pos()).Line, fset.Position(x.Pos()).Line)
 				}
 			case *ast.IndexExpr:
-				if text := evalStringExpr(x.Index, nil); containsKanaOrKanji(text) {
+				if text, ok := evalStringExpr(x.Index, nil); ok && containsKanaOrKanji(text) {
 					record("comparison", text, fset.Position(x.Index.Pos()).Line, fset.Position(x.Pos()).Line)
 				}
 			}
@@ -550,8 +579,8 @@ func collectJapaneseLiteralFindings(repoRoot string) ([]presentationLiteralFindi
 			if !ok || lit.Kind != token.STRING {
 				return true
 			}
-			val := evalStringExpr(lit, nil)
-			if containsKanaOrKanji(val) {
+			val, ok := evalStringExpr(lit, nil)
+			if ok && containsKanaOrKanji(val) {
 				line := fset.Position(lit.Pos()).Line
 				if !hasPresentationIgnore(node.Comments, fset, line) {
 					findings = append(findings, presentationLiteralFinding{

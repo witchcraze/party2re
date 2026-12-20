@@ -70,6 +70,18 @@ func TestPresentationLiterals_Errors(t *testing.T) {
 			want: "prohibited Japanese literal in error (\"日本語 %d\")",
 		},
 		{
+			name: "ascii prefix concatenated with dynamic fmt.Sprintf fails",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nimport (\"errors\"; \"fmt\")\nvar _ = errors.New(\"prefix: \" + fmt.Sprintf(\"日本語 %d\", 1))\n",
+			want: "prohibited Japanese literal in error (\"日本語 %d\")",
+		},
+		{
+			name: "ascii prefix concatenated with dynamic fmt.Sprintf referencing japanese const fails",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nimport (\"errors\"; \"fmt\")\nconst msg = \"日本語\"\nvar _ = errors.New(\"prefix: \" + fmt.Sprintf(\"%s\", msg))\n",
+			want: "prohibited Japanese literal in error (\"日本語\")",
+		},
+		{
 			name: "ignore directive inline passes",
 			file: "internal/sample/sample.go",
 			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\") //lint:ignore presentation persisted legacy value\n",
@@ -178,6 +190,30 @@ func TestPresentationLiterals_Comparisons(t *testing.T) {
 			file: "internal/sample/sample.go",
 			src:  "package sample\nfunc f(s string) { switch { case s == \"ギルマス\": } }\n",
 			want: "prohibited Japanese literal in comparison (\"ギルマス\")",
+		},
+		{
+			name: "tagless switch case inequality wrapping call fails",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nimport \"strings\"\nfunc f(s string) { switch { case strings.Index(s, \"ギルマス\") != -1: } }\n",
+			want: "prohibited Japanese literal in comparison (\"ギルマス\")",
+		},
+		{
+			name: "tagless switch case equality wrapping call fails",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nimport \"strings\"\nfunc f(s string) { switch { case strings.Count(s, \"ギルマス\") == 1: } }\n",
+			want: "prohibited Japanese literal in comparison (\"ギルマス\")",
+		},
+		{
+			name: "tagless switch case equality wrapping dynamic map index fails",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nfunc fn(s string) string { return s }\nfunc f(m map[string]int) { switch { case m[fn(\"待機中\")] == 1: } }\n",
+			want: "prohibited Japanese literal in comparison (\"待機中\")",
+		},
+		{
+			name: "tagless switch case equality wrapping literal map index reported once",
+			file: "internal/sample/sample.go",
+			src:  "package sample\nfunc f(m map[string]int) { switch { case m[\"待機中\"] == 1: } }\n",
+			want: "prohibited Japanese literal in comparison (\"待機中\")",
 		},
 		{
 			name: "map literal key fails",
