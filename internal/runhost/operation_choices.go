@@ -133,9 +133,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 		if ops.actor != nil {
 			return nil, ErrForbidden
 		}
-		ops.addSpecial("whisper", "ささやき", OperationWhisper)
-		ops.addSpecial("exit", exitLabel, OperationRoom)
-		ops.addSpecial("screenshot", "すくしょ", OperationScreenshot)
+		ops.addShared()
 		return ops, nil
 	}
 	a := ops.actor
@@ -186,9 +184,7 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 		ops.addBattle("front", "まえ", "front")
 		ops.addBattle("back", "うしろ", "back")
 	}
-	ops.addSpecial("whisper", "ささやき", OperationWhisper)
-	ops.addSpecial("exit", exitLabel, OperationRoom)
-	ops.addSpecial("screenshot", "すくしょ", OperationScreenshot)
+	ops.addShared()
 	if r.Round == 0 {
 		ops.addSpecial("invite", "さそう", OperationRoom)
 		if r.kickable(actorID) {
@@ -243,6 +239,13 @@ func (r *State) operations(cmd Command, ctx OperationContext, room []Choice) (*o
 func (o *operations) add(c candidate) {
 	o.order = append(o.order, c.key)
 	o.byKey[c.key] = c
+}
+
+// addShared lists the commands spectators get too (_skill.cgi:26–29,155–160).
+func (o *operations) addShared() {
+	o.addSpecial("whisper", "ささやき", OperationWhisper)
+	o.addSpecial("exit", exitLabel, OperationRoom)
+	o.addSpecial("screenshot", "すくしょ", OperationScreenshot)
 }
 
 func (o *operations) addSpecial(action, source string, kind OperationKind) {

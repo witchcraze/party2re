@@ -207,8 +207,16 @@ func TestSetCustomSkillRejectsInvalidNameAndLimits(t *testing.T) {
 		"c": {ID: "c", SlotCost: 1, MPCost: 3},
 	}, boxRepo, nil)
 
-	if _, err := service.SetCustomSkill(context.Background(), "char-1", "こうげき", "", [3]string{}); err != customskill.ErrInvalidSkillName {
-		t.Fatalf("expected reserved name rejection, got %v", err)
+	// The original reserves these seven words and no other command (custom_skill.cgi:18).
+	for _, name := range []string{"こうげき", "ぼうぎょ", "てんしょん", "ささやき", "にげる", "すくしょ", "すすむ"} {
+		if _, err := service.SetCustomSkill(context.Background(), "char-1", name, "", [3]string{}); err != customskill.ErrInvalidSkillName {
+			t.Errorf("%s: expected reserved name rejection, got %v", name, err)
+		}
+	}
+	for _, name := range []string{"まえ", "うしろ", "さそう", "きっく", "すとっく", "どうぐ"} {
+		if _, err := service.SetCustomSkill(context.Background(), "char-1", name, "", [3]string{}); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 	if _, err := service.SetCustomSkill(context.Background(), "char-1", "valid", "", [3]string{"a", "a", ""}); err != customskill.ErrTooManyGemSlots {
 		t.Fatalf("expected slot rejection, got %v", err)

@@ -21,6 +21,9 @@ type Choice struct {
 	Fallen bool
 }
 
+// ChestChoice is しらべる, which the host runs; a room only decides when to offer it.
+var ChestChoice = Choice{Action: "chest", Source: "しらべる"}
+
 // CombatRoom supplies a room library's branches of the shared battle routines
 // (legacy `$m{lib}`). Without one the host keeps legacy's non-vs_monster
 // branch: NPCs respond, job78 finds no passage or chest room, nothing travels

@@ -163,7 +163,7 @@ func (sealingRoom) Banish(_ *Run, c *corecharacter.Character) error {
 func (sealingRoom) Choices(r *Run, _ string) []runhost.Choice {
 	switch {
 	case r.Round == sealedRound:
-		return []runhost.Choice{{Action: "chest", Source: "しらべる"}}
+		return []runhost.Choice{runhost.ChestChoice}
 	case !r.LivingEnemies():
 		return []runhost.Choice{{Action: "seal", Source: "ふういん"}}
 	}

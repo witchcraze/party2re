@@ -3,6 +3,7 @@ package customskill
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -148,6 +149,11 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 	return result, nil
 }
 
+// reservedNames is the original's whole list (custom_skill.cgi:18). It leaves out
+// other run commands such as まえ: a custom skill with such a name is accepted but
+// hidden while the command is listed (_skill.cgi:290).
+var reservedNames = []string{"こうげき", "ぼうぎょ", "てんしょん", "ささやき", "にげる", "すくしょ", "すすむ"}
+
 func validateText(value string, name bool) error {
 	value = validation.StripLegacyText(value)
 	if utf8.RuneCountInString(value) > 60 || strings.ContainsAny(value, validation.TagChars) {
@@ -160,10 +166,8 @@ func validateText(value string, name bool) error {
 		if value == "" || validation.ContainsWhitespace(value) {
 			return ErrInvalidSkillName
 		}
-		for _, blocked := range []string{"こうげき", "ぼうぎょ", "てんしょん", "ささやき", "にげる", "すくしょ", "すすむ"} {
-			if value == blocked {
-				return ErrInvalidSkillName
-			}
+		if slices.Contains(reservedNames, value) {
+			return ErrInvalidSkillName
 		}
 	}
 	if err := validation.CheckText(value); err != nil {

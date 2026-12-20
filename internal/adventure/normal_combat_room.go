@@ -14,7 +14,7 @@ import (
 func (stageRoom) Choices(r *NormalRun, _ string) []runhost.Choice {
 	var choices []runhost.Choice
 	if isTreasureFloor(r.Round) {
-		choices = append(choices, runhost.Choice{Action: "chest", Source: "しらべる"})
+		choices = append(choices, runhost.ChestChoice)
 	}
 	if !r.LivingEnemies() {
 		choices = append(choices, runhost.Choice{Action: "advance", Source: "すすむ", Check: func(string) error {
