@@ -16,6 +16,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
@@ -59,6 +60,21 @@ func (c customSkillGemCatalog) FindGemByID(id string) (customskill.GemDefinition
 	}, true
 }
 
+type costumeAppearanceAdapter struct {
+	repo costume.Repository
+}
+
+func (a costumeAppearanceAdapter) GetActiveAppearance(ctx context.Context, characterID string) (string, error) {
+	if a.repo == nil {
+		return "", nil
+	}
+	active, err := a.repo.GetActiveCostume(ctx, characterID)
+	if err != nil || active == nil {
+		return "", err
+	}
+	return active.Icon, nil
+}
+
 type productionRandomSource struct{}
 
 func (productionRandomSource) Intn(max int) (int, error) {
@@ -89,7 +105,12 @@ func newCmbtServices(
 		return nil, err
 	}
 
+	var appearances battle.AppearanceProvider
+	if valkeyClient != nil {
+		appearances = costumeAppearanceAdapter{repo: costume.NewValkeyCostumeRepository(valkeyClient)}
+	}
 	battleAdapter := battle.NewService(
+		battle.WithAppearanceProvider(appearances),
 		battle.WithCharacterRepository(normalWriter(core)),
 		battle.WithInventoryRepository(core.invRepo),
 		battle.WithEquipmentRepository(econ.equipRepo),
@@ -289,7 +310,7 @@ func newCmbtServices(
 		return nil, err
 	}
 	shared := runhost.Common{
-		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter,
+		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
 		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetHelpers: helperToolNumbers(helperRepo), JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}

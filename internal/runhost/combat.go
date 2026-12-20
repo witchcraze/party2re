@@ -210,7 +210,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 func (s *Service[R, P]) answerNPC(run *R, npc string, cmd Command, requester *corecharacter.Character, su *combatSetup, assets *corebattle.JobAssets, result corebattle.PlayerOperationResult, now time.Time, fx *Effects) error {
 	r := P(run).Host()
 	fx.Responder = r.Actor(npc).Name
-	converted, err := s.respond(run, npc, cmd.ActorID, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, result.Cursor, su.room, fx)
+	converted, err := s.respond(run, npc, cmd.ActorID, su.ports.requesterIcon, requester, &su.level, &su.seals, su.rewards, assets, result.ArithmeticDivisor, result.GuaranteedHit, result.Cursor, su.room, fx)
 	if err != nil {
 		return err
 	}
@@ -224,7 +224,7 @@ func (s *Service[R, P]) answerNPC(run *R, npc string, cmd Command, requester *co
 // respond runs the selected NPC's response on the saved state. Its opponents
 // are the living members of other teams in member order. It returns the
 // members the response converted to the NPC's side.
-func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, cursor corebattle.TargetCursor, room RoomCombat, fx *Effects) ([]string, error) {
+func (s *Service[R, P]) respond(run *R, npc, requesterID, requesterIcon string, requester *corecharacter.Character, level *int, seals *corebattle.WeaponSealTable, rewards *corebattle.DefeatRewards, assets *corebattle.JobAssets, divisor int, guaranteedHit bool, cursor corebattle.TargetCursor, room RoomCombat, fx *Effects) ([]string, error) {
 	r := P(run).Host()
 	team := r.Actor(npc).TeamID
 	frame := corebattle.TargetContext{ActorID: npc}
@@ -252,7 +252,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID string, requester *core
 	}
 	burn := false
 	register := func(d *skill.BattleDefinitions, work *corebattle.LifetimeState, f *corebattle.CallbackContext) {
-		p := runPorts{damage: *f.Damage, defeat: f.Defeat, status: &corebattle.StatusContext{EffectContext: f.Damage.EffectContext, Defeat: f.Defeat}, requesterID: requesterID}
+		p := runPorts{damage: *f.Damage, defeat: f.Defeat, status: &corebattle.StatusContext{EffectContext: f.Damage.EffectContext, Defeat: f.Defeat}, requesterID: requesterID, requesterIcon: requesterIcon}
 		// Boxes are not projected into a response, so every member is empty.
 		inspection := make(map[string]corebattle.InspectionContent, len(work.Actors))
 		for _, a := range work.Actors {

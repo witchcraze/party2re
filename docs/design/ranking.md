@@ -4,8 +4,6 @@
 
 Rankings (`internal/ranking`; legacy `ranking.cgi`, `job_ranking.cgi`, `week_ranking.cgi`, `legend.cgi`) cover leaderboards, the hall of fame, the weekly job-change ranking and the public player list (`html/player_list.html`). Categories, columns, ordering, pagination and caching are owned by code and [OpenAPI](../api/openapi.json); schemas by the migrations.
 
-**Known gap ([#4336](https://github.com/witchcraze/party2re/issues/4336)):** board, Hall of Fame and player list icons are derived from job and gender; a worn costume or wish appearance is not shown.
-
 ## Boards and player list
 
 **Decision (#2540): ties.** Legacy ties follow unspecified directory-read order, so Go's tie order is a native choice.

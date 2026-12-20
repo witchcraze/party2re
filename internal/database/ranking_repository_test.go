@@ -111,8 +111,8 @@ func TestRankingRepository_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := [2]ranking.CharacterRankingEntry{
-		{CharacterID: c1.ID, CharacterName: c1.Name, GuildName: guildName, Color: "#123456", Icon: "job/1_m.gif", Message: "yo"},
-		{CharacterID: c2.ID, CharacterName: c2.Name, Color: c2.Color, Icon: "job/2_f.gif"},
+		{CharacterID: c1.ID, CharacterName: c1.Name, GuildName: guildName, Color: "#123456", Icon: "job_1_m", Message: "yo"},
+		{CharacterID: c2.ID, CharacterName: c2.Name, Color: c2.Color, Icon: "job_2_f"},
 	}
 
 	for _, tc := range []struct {

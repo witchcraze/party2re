@@ -9,6 +9,7 @@ import (
 	"time"
 
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/ranking"
@@ -60,6 +61,11 @@ func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
 	if _, err := app.db.ExecContext(ctx, `UPDATE characters SET monster_kills = 999 WHERE id = ?`, char.ID); err != nil {
 		t.Fatal(err)
 	}
+	rawAct, rawErr := app.valkey.Do(ctx, app.valkey.B().Get().Key("party2:scheduled:action:test-refresh-appearance").Build()).ToString()
+	t.Logf("action state=%s err=%v", rawAct, rawErr)
+	repoCheck, _ := database.NewRankingRepository(app.db)
+	snapCheck, snapErr := repoCheck.GetSnapshot(ctx, ranking.RankingTypeMonsterKills)
+	t.Logf("snapshot after ProcessAction: total=%d data=%s err=%v", snapCheck.TotalCount, snapCheck.SnapshotData, snapErr)
 	var mkPage ranking.RankingPage[ranking.CharacterRankingEntry]
 	app.call("", http.MethodGet, "/rankings/kill_m?snapshot=false", "", http.StatusOK, &mkPage)
 	if !mkPage.IsSnapshot {
@@ -278,5 +284,67 @@ func TestRankingWeeklyPeriodicReconciliationWired(t *testing.T) {
 	}
 	if got := repo.lockCalls.Load(); got != 1 {
 		t.Fatalf("worker recovery re-entered SQL lock: lockCalls = %d, want 1", got)
+	}
+}
+
+func TestProductionWiring_WornAppearanceOnBoardsAndAdapter(t *testing.T) {
+	t.Parallel()
+	app := newIsolatedScenarioApp(t)
+	ctx := context.Background()
+
+	worn, err := database.CreateTestCharacter(ctx, app.db, "WornWire")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unworn, err := database.CreateTestCharacter(ctx, app.db, "RawWire")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.ExecContext(ctx, `UPDATE characters SET job_id = 'job-01', gender = 'm', pvp_wins = 500 WHERE id = ?`, worn.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.ExecContext(ctx, `UPDATE characters SET job_id = 'job-02', gender = 'f', pvp_wins = 400 WHERE id = ?`, unworn.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	costumes := costume.NewValkeyCostumeRepository(app.valkey)
+	t.Cleanup(func() {
+		_ = costumes.ClearActiveCostume(context.Background(), worn.ID)
+	})
+	if err := costumes.SaveActiveCostume(ctx, costume.ActiveCostume{
+		CharacterID: worn.ID,
+		Icon:        "chr_012",
+		RentedAt:    time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("SaveActiveCostume: %v", err)
+	}
+
+	// Trigger ranking snapshot refresh through the production worker wired to newSocServices.
+	now := time.Now().UTC()
+	app.worker.ProcessAction(ctx, core_scheduling.ScheduledAction{
+		ID:          "test-refresh-appearance",
+		ActionType:  ranking.RankingActionTypeRefresh,
+		ActorID:     "test:ranking:refresh",
+		ScheduledAt: now,
+		ExecuteAt:   now,
+		State:       core_scheduling.StatePending,
+	})
+
+	var mkPage ranking.RankingPage[ranking.CharacterRankingEntry]
+	app.call("", http.MethodGet, "/rankings/kill_p", "", http.StatusOK, &mkPage)
+	icons := make(map[string]string, len(mkPage.Entries))
+	for _, e := range mkPage.Entries {
+		icons[e.CharacterID] = e.Icon
+	}
+	if icons[worn.ID] != "chr_012" || icons[unworn.ID] != "job_2_f" {
+		t.Fatalf("published board icons = worn:%q unworn:%q (total=%d entries=%+v), want chr_012 / job_2_f", icons[worn.ID], icons[unworn.ID], mkPage.Total, mkPage.Entries)
+	}
+
+	adapter := costumeAppearanceAdapter{repo: costumes}
+	if got, err := adapter.GetActiveAppearance(ctx, worn.ID); err != nil || got != "chr_012" {
+		t.Fatalf("GetActiveAppearance(worn) = %q, %v; want chr_012", got, err)
+	}
+	if got, err := adapter.GetActiveAppearance(ctx, unworn.ID); err != nil || got != "" {
+		t.Fatalf("GetActiveAppearance(unworn) = %q, %v; want empty", got, err)
 	}
 }

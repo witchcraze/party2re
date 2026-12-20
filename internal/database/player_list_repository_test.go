@@ -84,7 +84,7 @@ func TestRankingRepository_PlayerList(t *testing.T) {
 	}
 	got.LastSavedAt = nil
 	if want := (ranking.PlayerListEntry{
-		CharacterID: full.ID, CharacterName: full.Name, Color: "#123456", Icon: "job/3_f.gif", Gender: "f", Level: 20, JobChanges: 2,
+		CharacterID: full.ID, CharacterName: full.Name, Color: "#123456", Icon: "job_3_f", Gender: "f", Level: 20, JobChanges: 2,
 		JobID: "job-03", SP: 4, OldJobID: "job-02", OldSP: 6, MaxHP: 101, MaxMP: 102, Attack: 103, Defense: 104, Agility: 105,
 		Gold: 106, Coins: 113, SmallMedals: 107, WeaponID: "weapon-03", ArmorID: "armor-02", ItemID: "item-001",
 		MonsterKills: 108, PlayerKills: 109, SealCount: 110, ReleaseCount: 111, CasinoWins: 112,

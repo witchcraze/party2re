@@ -45,7 +45,11 @@ func (r *RankingRepository) GetPlayerList(ctx context.Context) ([]ranking.Player
 			&e.MonsterKills, &e.PlayerKills, &e.SealCount, &e.ReleaseCount, &e.CasinoWins, &saved); err != nil {
 			return nil, err
 		}
-		e.Icon = legacyJobIcon(e.JobID, e.Gender)
+		icon, err := r.resolveAppearance(ctx, e.CharacterID, e.JobID, e.Gender)
+		if err != nil {
+			return nil, err
+		}
+		e.Icon = icon
 		if held.Valid { // the inventory is the three hands
 			for id := range strings.SplitSeq(held.String, ",") {
 				switch item.LegacyHandKindByID(id) {

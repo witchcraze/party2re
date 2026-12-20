@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/exile"
@@ -77,7 +78,11 @@ func newSocServices(
 		return nil, err
 	}
 
-	rankingRepo, err := database.NewRankingRepository(db)
+	var rankingOpts []database.RankingRepositoryOption
+	if valkeyClient != nil {
+		rankingOpts = append(rankingOpts, database.WithRankingCostumeReader(costume.NewValkeyCostumeRepository(valkeyClient)))
+	}
+	rankingRepo, err := database.NewRankingRepository(db, rankingOpts...)
 	if err != nil {
 		return nil, err
 	}
