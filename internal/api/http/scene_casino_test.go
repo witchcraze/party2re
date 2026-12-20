@@ -101,7 +101,9 @@ func (r *casinoSceneCharacters) FindByIDForUpdate(ctx context.Context, id string
 	return r.FindByID(ctx, id)
 }
 func (r *casinoSceneCharacters) Update(_ context.Context, c corecharacter.Character) error {
-	r.f.char = c
+	if c.ID == "hero" {
+		r.f.char = c
+	}
 	return nil
 }
 
@@ -141,8 +143,9 @@ func (r *casinoSceneReads) StartGame(ctx context.Context, room, actor string) (*
 	detail, err := r.CasinoService.StartGame(ctx, room, actor)
 	return detail, r.afterMutation(err)
 }
-func (r *casinoSceneReads) LeaveRoom(ctx context.Context, room, actor string) error {
-	return r.afterMutation(r.CasinoService.LeaveRoom(ctx, room, actor))
+func (r *casinoSceneReads) LeaveRoom(ctx context.Context, room, actor string) (*casino.RoundOutcome, error) {
+	outcome, err := r.CasinoService.LeaveRoom(ctx, room, actor)
+	return outcome, r.afterMutation(err)
 }
 
 func (r *casinoSceneReads) ListRooms(ctx context.Context) ([]casino.RoomSummary, error) {

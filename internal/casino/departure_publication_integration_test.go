@@ -175,7 +175,7 @@ func TestDepartureRecovery_InterruptionWindows(t *testing.T) {
 			}
 			client.enabled.Store(true)
 			svc := departureService(t, db, client, evidence)
-			if err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
+			if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
 				t.Fatalf("interruption hidden: %v", err)
 			}
 			client.enabled.Store(false)
@@ -238,7 +238,7 @@ func TestDepartureRecovery_InterruptionWindows(t *testing.T) {
 			t.Cleanup(freshClient.Close)
 			restarted := departureService(t, database.OpenTestDB(t), freshClient, nil)
 			for range 3 {
-				if err := restarted.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+				if _, err := restarted.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -293,13 +293,13 @@ func TestDepartureRecovery_RolesAndDisband(t *testing.T) {
 				client := &departureWriteFault{Client: raw, roomID: f.roomID, command: "mapping"}
 				client.enabled.Store(interrupted)
 				svc := departureService(t, db, client, nil)
-				err := svc.LeaveRoom(ctx, f.roomID, f.actors[actor])
+				_, err := svc.LeaveRoom(ctx, f.roomID, f.actors[actor])
 				if interrupted != errors.Is(err, errDepartureFault) {
 					t.Fatalf("unexpected outcome: %v", err)
 				}
 				client.enabled.Store(false)
 				for range 2 {
-					if err := svc.LeaveRoom(ctx, f.roomID, f.actors[actor]); err != nil {
+					if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[actor]); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -350,8 +350,8 @@ func TestDepartureRecovery_ConcurrentDuplicateAndRejoin(t *testing.T) {
 	t.Cleanup(client.Close)
 	other := departureService(t, database.OpenTestDB(t), client, nil)
 	errs := testutil.RunRace(
-		func() error { return f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]) },
-		func() error { return other.LeaveRoom(ctx, f.roomID, f.actors[0]) },
+		func() error { _, err := f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]); return err },
+		func() error { _, err := other.LeaveRoom(ctx, f.roomID, f.actors[0]); return err },
 	)
 	for _, err := range errs {
 		if err != nil {
@@ -362,7 +362,7 @@ func TestDepartureRecovery_ConcurrentDuplicateAndRejoin(t *testing.T) {
 	if _, err := other.JoinRoom(ctx, f.roomID, f.actors[0], ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := other.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+	if _, err := other.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
 		t.Fatal(err)
 	}
 	second := assertDeparture(t, ctx, f, 0, 2)
@@ -396,7 +396,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 				mode = "expired"
 			}
 			svc := departureService(t, db, raw, departureEvidenceFault{DepartureRepository: f.accounts, commitMode: mode})
-			if err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, errDepartureFault) {
+			if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, errDepartureFault) {
 				t.Fatal(err)
 			}
 			// Lose only this fixture's live state, preserving SQL and unrelated rooms.
@@ -418,7 +418,7 @@ func TestDepartureRecovery_LostValkeyAndExpiry(t *testing.T) {
 				t.Fatalf("command failed to recover lost room: %v", err)
 			}
 			for range 2 {
-				if err := restarted.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+				if _, err := restarted.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -466,11 +466,11 @@ func TestDepartureRecovery_PersistentFailureDoesNotBlockOtherRooms(t *testing.T)
 	client.enabled.Store(true)
 	svc := departureService(t, db, client, nil)
 	for range 2 {
-		if err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, casino.ErrDepartureRecovery) {
+		if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, casino.ErrDepartureRecovery) {
 			t.Fatal(err)
 		}
 	}
-	if err := svc.LeaveRoom(ctx, other.roomID, other.actors[0]); err != nil {
+	if _, err := svc.LeaveRoom(ctx, other.roomID, other.actors[0]); err != nil {
 		t.Fatal(err)
 	}
 	assertDeparture(t, ctx, other, 0, 1)
@@ -483,7 +483,7 @@ func TestDepartureRecovery_PersistentFailureDoesNotBlockOtherRooms(t *testing.T)
 		t.Fatalf("persistent failure discarded evidence: %+v %v", d, err)
 	}
 	client.enabled.Store(false)
-	if err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+	if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
 		t.Fatal(err)
 	}
 	assertDeparture(t, ctx, f, 0, 1)
@@ -498,12 +498,13 @@ func TestDepartureRecovery_RejectsAmbientTransactionAndStaleRoom(t *testing.T) {
 	f := departureFixture(t, ctx, db, raw)
 	before := f.state(t, ctx)
 	if err := database.RunInTx(ctx, db, func(txCtx context.Context) error {
-		return f.svc.LeaveRoom(txCtx, f.roomID, f.actors[0])
+		_, err := f.svc.LeaveRoom(txCtx, f.roomID, f.actors[0])
+		return err
 	}); !errors.Is(err, casino.ErrDepartureRecovery) {
 		t.Fatalf("published within ambient transaction: %v", err)
 	}
 	f.assertUnchanged(t, ctx, before)
-	if err := f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+	if _, err := f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
 		t.Fatal(err)
 	}
 	assertDeparture(t, ctx, f, 0, 1)
@@ -511,7 +512,7 @@ func TestDepartureRecovery_RejectsAmbientTransactionAndStaleRoom(t *testing.T) {
 	if err := f.rooms.UpdateRoomDetail(ctx, casino.RoomDetail{Room: before.room, Members: before.members}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, casino.ErrDepartureRecovery) {
+	if _, err := f.svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, casino.ErrDepartureRecovery) {
 		t.Fatalf("stale admission accepted: %v", err)
 	}
 	assertDeparture(t, ctx, f, 0, 1)
@@ -545,7 +546,7 @@ func TestDepartureRecovery_SettlingDeparture(t *testing.T) {
 			client.enabled.Store(true)
 
 			svc := departureService(t, db, client, evidence)
-			if err := svc.LeaveRoom(ctx, f.roomID, f.actors[1]); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
+			if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[1]); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
 				t.Fatalf("interruption hidden: %v", err)
 			}
 			client.enabled.Store(false)
@@ -577,7 +578,7 @@ func TestDepartureRecovery_SettlingDeparture(t *testing.T) {
 			t.Cleanup(fresh.Close)
 			restarted := departureService(t, database.OpenTestDB(t), fresh, nil)
 			for range 3 {
-				if err := restarted.LeaveRoom(ctx, f.roomID, f.actors[1]); err != nil {
+				if _, err := restarted.LeaveRoom(ctx, f.roomID, f.actors[1]); err != nil {
 					t.Fatal(err)
 				}
 			}

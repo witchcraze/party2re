@@ -28,7 +28,7 @@ type casinoRoomService interface {
 	GetRoomView(ctx context.Context, roomID, playerID, characterID string) (*casino.RoomView, error)
 	JoinRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	SpectateRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
-	LeaveRoom(ctx context.Context, roomID string, characterID string) error
+	LeaveRoom(ctx context.Context, roomID string, characterID string) (*casino.RoundOutcome, error)
 	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (casino.KickResult, error)
 	RecoverCharacterDeparture(ctx context.Context, characterID string) error
 	StartGame(ctx context.Context, roomID string, leaderID string) (*casino.RoomDetail, error)
@@ -80,6 +80,13 @@ type casinoRoomResult struct {
 	RoomID  string `json:"room_id"`
 	Message string `json:"message,omitempty"`
 	commandEcho
+}
+
+// casinoUnloggedResult is a room command that writes no row but keeps its wait:
+// an empty commandEcho would release it, while nigeru's reload sets it even
+// when $mes is private (_casino.cgi:209–228, lib/system.cgi:438–440).
+type casinoUnloggedResult struct {
+	RoomID string `json:"room_id"`
 }
 
 type casinoSlotResult struct {
@@ -182,10 +189,17 @@ func WithCasino(service CasinoService) Option {
 			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "を見学します"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
-			return casinoRoom(service.StartGame(ctx, p.RoomID, actor))
+			if _, err := service.StartGame(ctx, p.RoomID, actor); err != nil {
+				return nil, err
+			}
+			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{speaker: casinoRoomSpeaker, reply: "ゲームが始まりました。"}}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_action", func(ctx context.Context, actor string, p casinoRoomPlayParams) (any, error) {
-			return casinoRoom(service.PlayRoomAction(ctx, p.RoomID, actor, p.Action))
+			room, err := service.PlayRoomAction(ctx, p.RoomID, actor, p.Action)
+			if err != nil {
+				return nil, err
+			}
+			return casinoRoomResult{RoomID: p.RoomID, commandEcho: casinoPlayEcho(room.Room, p.Action, room.Outcome)}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_kick", func(ctx context.Context, actor string, p casinoRoomKickParams) (any, error) {
 			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
@@ -193,19 +207,22 @@ func WithCasino(service CasinoService) Option {
 				return nil, err
 			}
 			h.appendKickPlaceLog(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, res.RoomName, res.LeaderName, p.TargetCharacterID)
-			return casinoRoomResult{RoomID: p.RoomID}, nil
+			if res == (casino.KickResult{}) {
+				return casinoUnloggedResult{RoomID: p.RoomID}, nil
+			}
+			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{speaker: casinoRoomSpeaker, target: res.TargetName, outcome: "部屋から外しました。"}}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_leave", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
-			return casinoRoomResult{RoomID: p.RoomID}, service.LeaveRoom(ctx, p.RoomID, actor)
+			outcome, err := service.LeaveRoom(ctx, p.RoomID, actor)
+			if err != nil {
+				return nil, err
+			}
+			if outcome == nil {
+				return casinoUnloggedResult{RoomID: p.RoomID}, nil
+			}
+			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{speaker: casinoRoomSpeaker, reply: casinoOutcomeText(*outcome)}}, nil
 		}, casinoActionRejection)(h)
 	}
-}
-
-func casinoRoom(room *casino.RoomDetail, err error) (any, error) {
-	if err != nil {
-		return nil, err
-	}
-	return casinoRoomResult{RoomID: room.Room.ID}, nil
 }
 
 var (

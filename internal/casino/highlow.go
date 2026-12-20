@@ -52,7 +52,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 	if !action.Valid(MaxPartyCount) {
 		return nil, ErrInvalidHighLowAction
 	}
-	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error) {
+	return s.runRoomAction(ctx, roomID, characterID, func(txCtx context.Context, room *Room, member *RoomMember, out *RoundOutcome) ([]RoomMember, time.Time, error) {
 		// 待機中 (joined mid-game) is a declared action too (casino_highlow.cgi:83-86).
 		if member.Action != MemberUndecided {
 			return nil, time.Time{}, ErrAlreadyActed
@@ -92,6 +92,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 			return nil, time.Time{}, err
 		}
 		room.Pot += room.CurrentBet
+		out.Paid = room.CurrentBet
 
 		now := time.Now().UTC()
 		member.Action = MemberAction(action)
@@ -104,7 +105,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 			}
 		}
 
-		if err := s.evaluateHighLowRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins); err != nil {
+		if err := s.evaluateHighLowRound(txCtx, room, &members, acc.Coins, now, s.incrementCasinoWins, out); err != nil {
 			return nil, time.Time{}, err
 		}
 		return members, now, nil
@@ -112,7 +113,7 @@ func (s *Service) PlayHighLowAction(ctx context.Context, roomID string, characte
 }
 
 // evaluateHighLowRound mirrors next_round and battle (party2/lib/casino_highlow.cgi:130-224).
-func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, members *[]RoomMember, actorCoins int64, now time.Time, creditWins creditWinsFunc) error {
+func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, members *[]RoomMember, actorCoins int64, now time.Time, creditWins creditWinsFunc, out *RoundOutcome) error {
 	if room.Round <= 0 || room.Status != RoomStatusInProgress {
 		return nil
 	}
@@ -159,6 +160,7 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 		} else {
 			room.Round++
 			room.CurrentBet += room.Rate
+			out.RaisedBet = room.CurrentBet
 			for _, m := range participants {
 				if m.Action != MemberAction(HighLowActionFold) && m.Action != MemberWaiting {
 					m.Action = MemberUndecided
@@ -191,6 +193,13 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 		}
 	}
 
+	highPayout := func(coins int64) Payout {
+		return Payout{Name: memberName(*members, higher), Coins: coins, Call: HighLowActionHigh, Card: AuthenticCardNames[maxCard]}
+	}
+	lowPayout := func(coins int64) Payout {
+		return Payout{Name: memberName(*members, lower), Coins: coins, Call: HighLowActionLow, Card: AuthenticCardNames[minCard]}
+	}
+
 	var showdownWinners []string
 	if totalParticipants > 2 && higher != "" && lower != "" {
 		halfPot := room.Pot / 2
@@ -203,17 +212,20 @@ func (s *Service) evaluateHighLowRound(txCtx context.Context, room *Room, member
 			}
 		}
 		showdownWinners = []string{higher, lower}
+		out.Payouts = []Payout{highPayout(halfPot), lowPayout(halfPot)}
 	} else if higher != "" {
 		if _, err := s.repo.DeductBetAndCreditPayout(txCtx, higher, 0, room.Pot); err != nil {
 			return err
 		}
 		showdownWinners = []string{higher}
+		out.Payouts = []Payout{highPayout(room.Pot)}
 	} else if lower != "" {
 		if _, err := s.repo.DeductBetAndCreditPayout(txCtx, lower, 0, room.Pot); err != nil {
 			return err
 		}
 		showdownWinners = []string{lower}
+		out.Payouts = []Payout{lowPayout(room.Pot)}
 	}
 
-	return s.finalizeShowdown(txCtx, room, members, showdownWinners, now, creditWins)
+	return s.finalizeShowdown(txCtx, room, members, showdownWinners, now, creditWins, out)
 }

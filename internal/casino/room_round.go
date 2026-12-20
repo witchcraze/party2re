@@ -113,7 +113,7 @@ func (s *Service) runRoomAction(
 	ctx context.Context,
 	roomID string,
 	characterID string,
-	apply func(txCtx context.Context, room *Room, member *RoomMember) ([]RoomMember, time.Time, error),
+	apply func(txCtx context.Context, room *Room, member *RoomMember, out *RoundOutcome) ([]RoomMember, time.Time, error),
 ) (*RoomDetail, error) {
 	if characterID == "" {
 		return nil, ErrInvalidCharacterID
@@ -123,6 +123,7 @@ func (s *Service) runRoomAction(
 	}
 
 	var detail *RoomDetail
+	var outcome RoundOutcome
 	var readErr error
 	var secondarySyncErr error
 
@@ -144,7 +145,7 @@ func (s *Service) runRoomAction(
 				return ErrSpectatorCannot
 			}
 
-			members, updatedAt, err := apply(txCtx, room, member)
+			members, updatedAt, err := apply(txCtx, room, member, &outcome)
 			if err != nil {
 				return err
 			}
@@ -175,14 +176,18 @@ func (s *Service) runRoomAction(
 		return nil, readErr
 	}
 
+	detail.Outcome = outcome
 	return detail, nil
 }
 
 type creditWinsFunc func(ctx context.Context, winnerIDs []string) error
 
 func (s *Service) incrementCasinoWins(txCtx context.Context, winnerIDs []string) error {
-	if s.charRepo == nil || len(winnerIDs) == 0 {
+	if len(winnerIDs) == 0 {
 		return nil
+	}
+	if s.charRepo == nil {
+		return errors.New("character repository is required")
 	}
 	ids := slices.Clone(winnerIDs)
 	slices.Sort(ids)
@@ -199,13 +204,14 @@ func (s *Service) incrementCasinoWins(txCtx context.Context, winnerIDs []string)
 	return nil
 }
 
-func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[]RoomMember, winnerIDs []string, now time.Time, creditWins creditWinsFunc) error {
+func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[]RoomMember, winnerIDs []string, now time.Time, creditWins creditWinsFunc, out *RoundOutcome) error {
 	if creditWins != nil && len(winnerIDs) > 0 {
 		if err := creditWins(txCtx, winnerIDs); err != nil {
 			return err
 		}
 	}
 
+	out.Settled = true
 	room.Round = 0
 	room.Status = RoomStatusWaiting
 	room.CurrentBet = room.Rate
@@ -230,8 +236,10 @@ func (s *Service) finalizeShowdown(txCtx context.Context, room *Room, members *[
 		}
 		if pAcc.Coins <= 0 {
 			eliminated = append(eliminated, m.CharacterID)
+			out.Eliminated = append(out.Eliminated, m.CharacterName)
 			if room.LeaderCharacterID == m.CharacterID && primaryWinner != "" {
 				room.LeaderCharacterID = primaryWinner
+				out.NewLeader = memberName(*members, primaryWinner)
 			}
 		} else {
 			if room.GameType != GameTypeHighLow {

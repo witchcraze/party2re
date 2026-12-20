@@ -216,7 +216,11 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			return ErrDepartureRecovery
 		}
 
-		leaderName, err := s.resolveLeaderName(lockedCtx, members, leaderID)
+		leaderName, err := s.resolveMemberName(lockedCtx, members, leaderID)
+		if err != nil {
+			return err
+		}
+		targetName, err := s.resolveMemberName(lockedCtx, members, targetID)
 		if err != nil {
 			return err
 		}
@@ -242,13 +246,13 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			LeaderID:     leaderID,
 			WaitUntil:    now.Add(KickActionWait),
 		}
-		if err := s.commitDeparture(lockedCtx, &d, false, false, -1); err != nil {
+		if err := s.commitDeparture(lockedCtx, &d, false, false, RoomMember{}); err != nil {
 			return err
 		}
 		if err := s.publishDeparture(lockedCtx, d); err != nil {
 			return err
 		}
-		result = KickResult{RoomName: room.Name, LeaderName: leaderName}
+		result = KickResult{RoomName: room.Name, LeaderName: leaderName, TargetName: targetName}
 		return nil
 	})
 	if err != nil {
@@ -257,16 +261,16 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 	return result, nil
 }
 
-func (s *Service) resolveLeaderName(ctx context.Context, members []RoomMember, leaderID string) (string, error) {
+func (s *Service) resolveMemberName(ctx context.Context, members []RoomMember, characterID string) (string, error) {
 	for _, m := range members {
-		if m.CharacterID == leaderID && m.CharacterName != "" {
+		if m.CharacterID == characterID && m.CharacterName != "" {
 			return m.CharacterName, nil
 		}
 	}
 	if s.charRepo == nil {
 		return "", nil
 	}
-	ch, err := s.charRepo.FindByID(ctx, leaderID)
+	ch, err := s.charRepo.FindByID(ctx, characterID)
 	if err != nil {
 		return "", err
 	}

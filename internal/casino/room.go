@@ -163,12 +163,16 @@ type RoomMember struct {
 type RoomDetail struct {
 	Room    Room         `json:"room"`
 	Members []RoomMember `json:"members"`
+	// Outcome is what the game action that returned this detail did; it is never stored.
+	Outcome RoundOutcome `json:"-"`
 }
 
-// KickResult carries the room and leader display names for the lobby notice.
+// KickResult carries the display names for the lobby and room notices. It is
+// zero when the kick had already been committed.
 type KickResult struct {
 	RoomName   string
 	LeaderName string
+	TargetName string
 }
 
 type CreateRoomRequest struct {

@@ -64,7 +64,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 		svc, _, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeIndian, nil)
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "call")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -86,7 +86,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 		svc, casinoRepo, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeIndian, map[string]int64{"p3": 0})
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "call")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -104,7 +104,7 @@ func TestLeaveRoom_IndianPokerRoundReevaluation(t *testing.T) {
 		svc, casinoRepo, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeIndian, nil)
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "fold")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -127,7 +127,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 		svc, _, roomRepo, _, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeHighLow, nil)
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "call")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -140,7 +140,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 		svc, casinoRepo, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeHighLow, map[string]int64{"p3": 0})
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "call")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -158,7 +158,7 @@ func TestLeaveRoom_HighLowRoundReevaluation(t *testing.T) {
 		svc, casinoRepo, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeHighLow, nil)
 		play(t, svc, roomID, "p1", "high")
 		play(t, svc, roomID, "p2", "low")
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -181,7 +181,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 
 	t.Run("mark range stays at starting count after departure and settles on last unacted leaver", func(t *testing.T) {
 		svc, casinoRepo, roomRepo, charRepo, roomID := setupThreePlayerDepartureRoom(t, casino.GameTypeDoppel, nil)
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		// Started with 3 players -> marks 0..3 stay valid after p3 leaves; index 4 is rejected.
@@ -228,7 +228,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		if _, err := svc.PlayDoppelAction(ctx, roomID, "p2", 2); err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p3"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -250,7 +250,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		if _, err := svc.PlayDoppelAction(ctx, roomID, "p3", 1); err != nil {
 			t.Fatal(err)
 		}
-		if err := svc.LeaveRoom(ctx, roomID, "p1"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "p1"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)
@@ -271,7 +271,7 @@ func TestLeaveRoom_DoppelMarkRangeAndRoundReevaluation(t *testing.T) {
 		}
 		play(t, svc, roomID, "p1", "call")
 		play(t, svc, roomID, "p2", "call")
-		if err := svc.LeaveRoom(ctx, roomID, "spec"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "spec"); err != nil {
 			t.Fatal(err)
 		}
 		room, _ := roomRepo.GetRoom(ctx, roomID)

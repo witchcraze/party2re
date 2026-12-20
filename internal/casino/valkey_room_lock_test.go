@@ -400,7 +400,7 @@ func TestValkeyRoomLock_GameDispatchRecoversDeparture(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := departureFixture(t, ctx, db, raw)
 			fault := departureEvidenceFault{DepartureRepository: f.accounts, commitMode: "lost-ack"}
-			if err := departureService(t, db, raw, fault).LeaveRoom(ctx, f.roomID, f.actors[1]); !errors.Is(err, errDepartureFault) {
+			if _, err := departureService(t, db, raw, fault).LeaveRoom(ctx, f.roomID, f.actors[1]); !errors.Is(err, errDepartureFault) {
 				t.Fatalf("leave must leave pending SQL evidence: %v", err)
 			}
 			if roomID, err := f.accounts.FindPendingDeparture(ctx, f.actors[0]); err != nil || roomID != f.roomID {

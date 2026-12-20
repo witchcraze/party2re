@@ -252,7 +252,7 @@ func TestCasinoRoomLobby(t *testing.T) {
 
 	// 7. Leave room and leader transfer
 	t.Run("Leader leaves room -> transfers leader", func(t *testing.T) {
-		err := svc.LeaveRoom(ctx, createdRoomID, charLeader)
+		_, err := svc.LeaveRoom(ctx, createdRoomID, charLeader)
 		if err != nil {
 			t.Fatalf("LeaveRoom error: %v", err)
 		}
@@ -266,7 +266,7 @@ func TestCasinoRoomLobby(t *testing.T) {
 	})
 
 	t.Run("Last member leaves room -> disbands room", func(t *testing.T) {
-		err := svc.LeaveRoom(ctx, createdRoomID, charP2)
+		_, err := svc.LeaveRoom(ctx, createdRoomID, charP2)
 		if err != nil {
 			t.Fatalf("LeaveRoom error: %v", err)
 		}
@@ -403,7 +403,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 	}
 
 	// 1. Spectator leaves active room -> fatigue must remain unchanged
-	if err := svc.LeaveRoom(ctx, roomID, spec); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomID, spec); err != nil {
 		t.Fatalf("Spec LeaveRoom failed: %v", err)
 	}
 	specChar, _ := charRepo.FindByID(ctx, spec)
@@ -412,7 +412,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 	}
 
 	// 2. Participant P2 leaves active room -> fatigue must increment by 1
-	if err := svc.LeaveRoom(ctx, roomID, p2); err != nil {
+	if _, err := svc.LeaveRoom(ctx, roomID, p2); err != nil {
 		t.Fatalf("P2 LeaveRoom failed: %v", err)
 	}
 	p2Char, _ := charRepo.FindByID(ctx, p2)
@@ -739,7 +739,7 @@ func TestJoinRoom_FatigueGate(t *testing.T) {
 		if _, err := svc.JoinRoom(ctx, roomID, "guest", "secret"); err != nil {
 			t.Fatalf("tired=99 should join: %v", err)
 		}
-		if err := svc.LeaveRoom(ctx, roomID, "guest"); err != nil {
+		if _, err := svc.LeaveRoom(ctx, roomID, "guest"); err != nil {
 			t.Fatalf("LeaveRoom: %v", err)
 		}
 		if got, _ := chars.FindByID(ctx, "guest"); got.Tired != 100 {
