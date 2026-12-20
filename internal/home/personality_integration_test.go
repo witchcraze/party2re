@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -964,7 +965,7 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 		t.Fatalf("expected 0 rollback hook invocations on commit error, got %d", undoCalls.Load())
 	}
 	got := f.costume.active(t, c.ID)
-	if got == nil {
+	if got == nil || !strings.Contains(got.Icon, "#job-08-") {
 		t.Fatalf("expected Valkey appearance retained on committed SQL + commit error, got %+v", got)
 	}
 	st, err := f.presence.State(ctx, c.ID)
