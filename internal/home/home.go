@@ -31,6 +31,7 @@ var (
 	ErrItemNotFound              = errors.New("item not found")
 	ErrCannotUseHere             = errors.New("cannot use item here")
 	ErrNoPetsAtHome              = errors.New("no pets at home")
+	ErrUnsafePhrase              = errors.New("stored companion phrase failed safety checks")
 )
 
 // ItemRefusal is a legacy ＠つかう refusal; it matches ErrCannotUseHere.
@@ -68,6 +69,12 @@ func (p HomePet) DisplayName() string {
 type TaughtPhrase struct {
 	CompanionPhrase
 	Resident string `json:"-"`
+}
+
+// ShareCardData is the Home-owned content published on the Home share card (my2.cgi).
+type ShareCardData struct {
+	ResidentNames []string
+	Phrase        string
 }
 
 type CompanionTalkResult struct {

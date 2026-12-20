@@ -46,9 +46,13 @@ func (m *mockCharUpdater) Update(ctx context.Context, char corecharacter.Charact
 
 type mockPetReader struct {
 	pets map[string][]HomePet
+	err  error
 }
 
 func (m *mockPetReader) ListHomePets(ctx context.Context, characterID string) ([]HomePet, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
 	return m.pets[characterID], nil
 }
 
@@ -61,6 +65,7 @@ type mockHomeRepo struct {
 	letterLogLimit int
 	getHomeErr     error
 	saveHomeErr    error
+	listPhrasesErr error
 	phraseLimit    int
 }
 
@@ -294,6 +299,9 @@ func (m *mockHomeRepo) DeleteCompanionPhrase(ctx context.Context, id, characterI
 }
 
 func (m *mockHomeRepo) ListCompanionPhrases(ctx context.Context, characterID string) ([]CompanionPhrase, error) {
+	if m.listPhrasesErr != nil {
+		return nil, m.listPhrasesErr
+	}
 	return m.phrases[characterID], nil
 }
 
@@ -923,6 +931,63 @@ func TestRandomPhraseNeedsNoResident(t *testing.T) {
 	}
 	if got, err := service.RandomPhrase(t.Context(), "untaught"); err != nil || got != "" {
 		t.Errorf("untaught: %q, %v", got, err)
+	}
+}
+
+func TestGetShareCardData(t *testing.T) {
+	t.Parallel()
+	newService := func(repo *mockHomeRepo, pets *mockPetReader) *Service {
+		t.Helper()
+		svc, err := NewService(repo, &mockCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner", Name: "家主"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pets != nil {
+			svc.SetHomePetReader(pets)
+		}
+		return svc
+	}
+
+	repo := newMockHomeRepo()
+	repo.phrases["owner"] = []CompanionPhrase{{Phrase: "やあ"}}
+	pets := &mockPetReader{pets: map[string][]HomePet{"owner": {
+		{CustomName: "スラ"},
+		{MonsterID: "dragon"},
+		{},
+	}}}
+	data, err := newService(repo, pets).GetShareCardData(t.Context(), "owner")
+	if err != nil || data.Phrase != "やあ" || !slices.Equal(data.ResidentNames, []string{"スラ", "dragon", DefaultCompanionName}) {
+		t.Fatalf("share card data: %+v, %v", data, err)
+	}
+
+	repo = newMockHomeRepo()
+	data, err = newService(repo, nil).GetShareCardData(t.Context(), "owner")
+	if err != nil || data.Phrase != "" || len(data.ResidentNames) != 0 {
+		t.Fatalf("empty share card data: %+v, %v", data, err)
+	}
+
+	repo = newMockHomeRepo()
+	repo.phrases["owner"] = []CompanionPhrase{{Phrase: "a\u2066b"}}
+	if _, err := newService(repo, nil).GetShareCardData(t.Context(), "owner"); !errors.Is(err, ErrUnsafePhrase) {
+		t.Fatalf("unsafe phrase err = %v, want ErrUnsafePhrase", err)
+	}
+
+	if _, err := newService(newMockHomeRepo(), nil).GetShareCardData(t.Context(), "missing"); !errors.Is(err, ErrCharacterNotFound) {
+		t.Fatalf("missing char err = %v, want ErrCharacterNotFound", err)
+	}
+
+	storage := errors.New("storage down")
+	for name, tc := range map[string]struct {
+		repo *mockHomeRepo
+		pets *mockPetReader
+	}{
+		"home":    {repo: &mockHomeRepo{getHomeErr: storage}},
+		"pets":    {repo: newMockHomeRepo(), pets: &mockPetReader{err: storage}},
+		"phrases": {repo: &mockHomeRepo{listPhrasesErr: storage}},
+	} {
+		if _, err := newService(tc.repo, tc.pets).GetShareCardData(t.Context(), "owner"); !errors.Is(err, storage) {
+			t.Errorf("%s error = %v, want %v", name, err, storage)
+		}
 	}
 }
 

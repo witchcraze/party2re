@@ -10,139 +10,40 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
 
-// cardSources fakes every owning feature; fail names the read that breaks.
-type cardSources struct {
-	view    character.ProfileView
-	owner   coreplayer.Player
-	sampled time.Time
-	pets    []home.HomePet
-	rows    []placelog.Member
-	phrase  string
-	fail    string
-	err     error
+type stubHomeShareCard struct {
+	data home.ShareCardData
+	err  error
 }
 
-func (s cardSources) GetHomeView(context.Context, string, string, string) (home.HomeView, error) {
-	return home.HomeView{ResidentPets: s.pets}, s.read("home")
+func (s stubHomeShareCard) GetShareCardData(context.Context, string) (home.ShareCardData, error) {
+	return s.data, s.err
 }
 
-func (s cardSources) RandomPhrase(context.Context, string) (string, error) {
-	return s.phrase, s.read("phrase")
-}
-
-func (s cardSources) Stored(context.Context, placelog.Place) ([]placelog.Member, error) {
-	return s.rows, s.read("members")
-}
-
-func (s cardSources) read(name string) error {
-	if s.fail == name {
-		return s.err
-	}
-	return nil
-}
-
-func (s cardSources) GetProfile(context.Context, string) (character.ProfileView, error) {
-	return s.view, s.read("profile")
-}
-
-func (s cardSources) FindByID(context.Context, string) (coreplayer.Player, error) {
-	return s.owner, s.read("player")
-}
-
-func (s cardSources) Inspect(context.Context, string, string, string) (character.InspectResult, error) {
-	return character.InspectResult{Weapon: &character.EquippedItemInfo{Name: "銅の剣", CustomName: "private"}}, s.read("equipment")
-}
-
-func (s cardSources) State(context.Context, string) (character.PresenceState, error) {
-	return character.PresenceState{SampledAt: s.sampled}, s.read("presence")
-}
-
-func (s cardSources) LastSave(context.Context, string) (time.Time, error) {
-	return time.Time{}, s.read("activity")
-}
-
-func TestShareCardAdapter(t *testing.T) {
+func TestHomeShareCardSource(t *testing.T) {
 	t.Parallel()
-	now := time.Unix(1_700_000_000, 0)
-	adapter := func(s cardSources) shareCardAdapter {
-		return shareCardAdapter{profiles: s, players: s, equipment: s, presence: s, activity: s, homes: s, members: s, now: func() time.Time { return now }}
+	residents, phrase, err := homeShareCardSource{homes: stubHomeShareCard{
+		data: home.ShareCardData{ResidentNames: []string{"スラ"}, Phrase: "やあ"},
+	}}.HomeCardData(t.Context(), "hero")
+	if err != nil || phrase != "やあ" || !slices.Equal(residents, []string{"スラ"}) {
+		t.Fatalf("passthrough: %v, %q, %v", residents, phrase, err)
 	}
-	sources := func() cardSources {
-		return cardSources{view: character.ProfileView{Character: corecharacter.Character{ID: "hero", Name: "Hero"}}}
-	}
-	for _, tc := range []struct {
-		sampled time.Time
-		online  bool
-	}{{time.Time{}, false}, {now.Add(-899 * time.Second), true}, {now.Add(-900 * time.Second), false}} {
-		s := sources()
-		s.sampled = tc.sampled
-		card, err := adapter(s).CharacterCard(t.Context(), "hero")
-		if err != nil || card.Online != tc.online || card.Weapon != "銅の剣" || !card.LastSavedAt.IsZero() {
-			t.Errorf("sampled %v: %+v, %v", tc.sampled, card, err)
-		}
-	}
-
-	s := sources()
-	s.view.Profile.AvatarURL = "javascript:alert(1)"
-	if card, err := adapter(s).CharacterCard(t.Context(), "hero"); err != nil || card.IconURL != "" {
-		t.Errorf("unsafe avatar: %+v, %v", card, err)
-	}
-	s = sources()
-	s.view.Character.Name = "a‮b"
-	if _, err := adapter(s).CharacterCard(t.Context(), "hero"); !errors.Is(err, character.ErrUnsafePresenceData) {
-		t.Errorf("unsafe name: %v", err)
-	}
-	s = sources()
-	s.owner.BannedAt = &now
-	if _, err := adapter(s).CharacterCard(t.Context(), "hero"); !errors.Is(err, corecharacter.ErrNotFound) {
-		t.Errorf("banned: %v", err)
-	}
-	s = sources()
-	s.fail, s.err = "player", coreplayer.ErrPlayerNotFound
-	if _, err := adapter(s).CharacterCard(t.Context(), "hero"); !errors.Is(err, corecharacter.ErrNotFound) {
-		t.Errorf("deleted owner: %v", err)
-	}
-	for _, fail := range []string{"profile", "player", "equipment", "presence", "activity"} {
-		s := sources()
-		s.fail, s.err = fail, errors.New("store down")
-		if _, err := adapter(s).CharacterCard(t.Context(), "hero"); !errors.Is(err, s.err) {
-			t.Errorf("%s failure: %v", fail, err)
-		}
-	}
-
-	s = sources()
-	s.phrase = "やあ"
-	s.pets = []home.HomePet{{CustomName: "スラ"}, {CustomName: "ドラ"}}
-	s.rows = []placelog.Member{{CharacterID: "guest", Name: "Guest", Color: "#ffffff", IconURL: "javascript:x"}, {Name: "Fourth"}}
-	card, err := adapter(s).HomeCard(t.Context(), "hero")
-	want := []http.HomeCardMember{{Name: "スラ"}, {Name: "ドラ"}, {Name: "Guest", Color: "#ffffff"}}
-	if err != nil || card.Phrase != "やあ" || !slices.Equal(card.Members, want) {
-		t.Errorf("home card: %+v, %v", card, err)
-	}
-	s.pets, s.rows = nil, nil
-	if card, err := adapter(s).HomeCard(t.Context(), "hero"); err != nil || card.Phrase != "やあ" || len(card.Members) != 0 {
-		t.Errorf("phrase without members: %+v, %v", card, err)
-	}
-	for _, row := range []placelog.Member{{Name: "a\u202eb", Color: "#ffffff"}, {Name: "Guest", Color: "red;x"}} {
-		s := sources()
-		s.rows = []placelog.Member{row}
-		if _, err := adapter(s).HomeCard(t.Context(), "hero"); !errors.Is(err, character.ErrUnsafePresenceData) {
-			t.Errorf("unsafe member %+v: %v", row, err)
-		}
-	}
-	for _, fail := range []string{"profile", "player", "presence", "activity", "home", "members", "phrase"} {
-		s := sources()
-		s.fail, s.err = fail, errors.New("store down")
-		if _, err := adapter(s).HomeCard(t.Context(), "hero"); !errors.Is(err, s.err) {
-			t.Errorf("%s failure: %v", fail, err)
+	storage := errors.New("store down")
+	for name, tc := range map[string]struct {
+		in   error
+		want error
+	}{
+		"missing home":  {home.ErrCharacterNotFound, corecharacter.ErrNotFound},
+		"unsafe phrase": {home.ErrUnsafePhrase, character.ErrUnsafePresenceData},
+		"storage error": {storage, storage},
+	} {
+		if _, _, err := (homeShareCardSource{homes: stubHomeShareCard{err: tc.in}}).HomeCardData(t.Context(), "hero"); !errors.Is(err, tc.want) {
+			t.Errorf("%s: got %v, want %v", name, err, tc.want)
 		}
 	}
 }

@@ -60,6 +60,19 @@ type PresenceState struct {
 	SampledAt    time.Time
 }
 
+// Online reports whether the sampled save is within the inclusive presence window
+// (now <= sampled + 900s), matching legacy shiraberu and get_login_member
+// (lib/system.cgi:335,1397).
+func (s PresenceState) Online(now time.Time) bool {
+	return !s.SampledAt.IsZero() && !now.After(s.SampledAt.Add(PresenceWindowSeconds*time.Second))
+}
+
+// ShareCardOnline reports whether the sampled save is within the strict share-card
+// window (now < sampled + 900s), matching legacy my.cgi:21 and my2.cgi:21.
+func (s PresenceState) ShareCardOnline(now time.Time) bool {
+	return !s.SampledAt.IsZero() && now.Before(s.SampledAt.Add(PresenceWindowSeconds*time.Second))
+}
+
 // PresenceRepository persists login messages and public snapshots. Write methods join
 // the ambient transaction carried by ctx. Samples are published by the gameplay save
 // itself (Activity), not through this contract.

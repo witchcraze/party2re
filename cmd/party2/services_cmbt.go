@@ -30,7 +30,6 @@ import (
 )
 
 type cmbtServices struct {
-	gems        customskill.GemProvider
 	pvp         *pvp.Service
 	pvpRuns     *pvp.RunService
 	gvg         *gvg.Service
@@ -467,7 +466,6 @@ func newCmbtServices(
 	dungeonStages.runs = dungeonRuns
 
 	return &cmbtServices{
-		gems:        customSkillGemCatalog{catalog: gemCatalog},
 		pvp:         pvpService,
 		pvpRuns:     pvpRuns,
 		gvgRuns:     gvgRuns,

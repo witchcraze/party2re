@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/api/http"
@@ -23,7 +22,7 @@ type playerInspectAdapter struct {
 		GetByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, error)
 	}
 	skills interface {
-		GetCustomSkill(ctx context.Context, characterID string) (*customskill.CustomSkill, error)
+		GetEquippedGems(ctx context.Context, characterID string) ([]customskill.ResolvedGem, error)
 	}
 	presence interface {
 		State(ctx context.Context, characterID string) (character.PresenceState, error)
@@ -32,8 +31,7 @@ type playerInspectAdapter struct {
 	location interface {
 		InspectLocation(context.Context, string) (playercontext.PublicLocation, error)
 	}
-	gems customskill.GemProvider
-	now  func() time.Time
+	now func() time.Time
 }
 
 func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, targetName string) (http.PlayerInspection, error) {
@@ -49,30 +47,20 @@ func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, target
 	case !errors.Is(err, guild.ErrCharacterNotInGuild):
 		return http.PlayerInspection{}, err
 	}
-	skill, err := a.skills.GetCustomSkill(ctx, status.CharacterID)
+	gems, err := a.skills.GetEquippedGems(ctx, status.CharacterID)
 	if err != nil {
 		return http.PlayerInspection{}, err
 	}
-	if skill != nil {
-		for _, gem := range skill.Gems {
-			if gem != "" {
-				definition, ok := a.gems.FindGemByID(gem)
-				if !ok {
-					return http.PlayerInspection{}, fmt.Errorf("inspect unresolved gem %q", gem)
-				}
-				out.Gems = append(out.Gems, gem)
-				out.GemNames = append(out.GemNames, definition.Name)
-			}
-		}
+	for _, gem := range gems {
+		out.Gems = append(out.Gems, gem.ID)
+		out.GemNames = append(out.GemNames, gem.Name)
 	}
 	state, err := a.presence.State(ctx, status.CharacterID)
 	if err != nil {
 		return http.PlayerInspection{}, err
 	}
 	out.LoginMessage = state.LoginMessage
-	if !state.SampledAt.IsZero() {
-		out.Online = a.now().Sub(state.SampledAt) <= character.PresenceWindowSeconds*time.Second
-	}
+	out.Online = state.Online(a.now())
 	saved, err := a.activity.LastSave(ctx, status.CharacterID)
 	if err != nil {
 		return http.PlayerInspection{}, err

@@ -75,14 +75,11 @@ entry snapshot never resets a running clock. Session and PAT play are the same. 
 - Logout or token expiry does not remove a snapshot, and sleeping or dead characters
   stay eligible. Banned accounts leave at once; unban alone records no activity. A
   rollout baseline is not activity.
-- [Home Sleep](home.md#5-resting--sleeping-sleepcgi-homecgi) consumes this count.
 
 **Message and safety.** The explicitly approved departure in #1104 permits spaces and
 the punctuation legacy forbids and keeps safe combining marks, so the message is stored
 verbatim; unsafe input (line breaks, controls, invisible formatting, bidi overrides,
-excessive combining marks) is rejected rather than stripped. Besides entry, Home item 058
-sets the message without publishing a snapshot
-([Home dispatch](home.md#legacy-dispatch-and-consumption-contract)).
+excessive combining marks) is rejected rather than stripped.
 
 Stored public text and image URLs are rechecked on output, and malformed data fails the
 whole observation instead of leaking partial content; only an avatar outside the
@@ -103,8 +100,9 @@ the [delivery contract](../architecture/client-agent-api.md#external-share-and-e
 Wallet gold, experience and Home visitors are intentionally public. Player IDs, usernames,
 network data, credentials, biography, letters, inventory, bank balance and timers are not.
 
-- Online is `now < sampled_save_at + 900s`, unlike the inclusive §2.12 list, and ignores list
-  snapshots and pruning. The offline date is the last [gameplay save](player-deletion.md#gameplay-save-clock);
+- Online is `now < sampled_save_at + 900s` (`my.cgi:21`, `my2.cgi:21`), unlike the inclusive
+  §2.12 list and inspection window (`lib/system.cgi:335,1397`), and ignores list snapshots and
+  pruning. The offline date is the last [gameplay save](player-deletion.md#gameplay-save-clock);
   account login and profile edits are not substitutes.
 - `my2.cgi:39–47` reads the member file directly, so a visitor whose stay timed out remains on
   the card until the next command in that Home. Its phrase is independent of any speaker or
@@ -125,7 +123,7 @@ Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) 
 
 ### 2.15 Player Inspection (しらべる)
 
-`しらべる` on a player is the common `system.cgi` `shiraberu`, available in every place, and is the scene-independent `player_inspect` command. An omitted or nonexistent target shows the actor's own status (`system.cgi:385`); the actor's self-only facts (money, coins, medals, next-level experience) are already in its context.
+`しらべる` on a player is the common `system.cgi` `shiraberu`, available in every place, and is the scene-independent `player_inspect` command. An omitted or nonexistent target shows the actor's own status; the actor's self-only facts (money, coins, medals, next-level experience) are already in its context.
 
 - **Finding:** legacy never shows another player's money, so the "落札金" that the Auction venue words say can be checked cannot be.
 - **Decision:** legacy prints armor only `if $p{wea}` (`system.cgi:373,402`), a copy of the weapon condition; armor is shown whenever equipped.
