@@ -80,13 +80,26 @@ query to observe unfinished actions. See the [scheduled work lifecycle](valkey-k
 
 ### Run host
 
-**Responsibility:** The mode-neutral durable run (`internal/runhost`): enrollment, the versioned snapshot, one SQL transaction per command, receipts, recipient ledgers, treasure inspection, the explicit combat executor, individual exit and recoverable idle cleanup. Room libraries embed its state in their snapshot and supply mode rules through its room port and combat seams; the [durable run boundary](transient-run-state.md#run-host-durable-command-boundary-1325) owns persistence and recovery.
+`internal/runhost` owns the mode-neutral durable run lifecycle (enrollment,
+combat execution, receipts, recipient ledgers, individual exit and idle cleanup)
+and the cross-feature combat admission gate. Room libraries supply mode rules
+through its room and combat ports; persistence and recovery live in the
+[durable run boundary](transient-run-state.md#run-host-durable-command-boundary-1325).
+
+**Ownership decisions (#4089):** `internal/runhost` composes feature busy checks
+into the combat admission gate—skipping a caller's own lobby kind at handoff and
+returning `runhost.ErrBusy`—so `cmd/party2` stays wiring-only and read-only
+`PlayerContext` does not enter write transactions. `internal/home` owns merging
+durable sleep-penalty sources (latest deadline and OR'd pending flag) with the
+sleep timer, and each penalty-applying package writes the sleep timer category
+directly.
 
 ### Adventure / Quest
 
-Adventure supplies stage rules for normal runs. Party owns waiting lobbies and
-takes stage facts through lobby ports wired at startup. The run host owns durable
-execution after the [lobby handoff](transient-run-state.md#authority-and-ownership).
+Adventure supplies stage rules for normal runs. Party owns waiting lobbies,
+resolves each lobby kind's handoff boundary, and takes stage facts through lobby
+ports wired at startup. The run host owns durable execution after the
+[lobby handoff](transient-run-state.md#authority-and-ownership).
 
 ### Common Foundation Packages
 
