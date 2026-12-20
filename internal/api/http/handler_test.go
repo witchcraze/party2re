@@ -926,25 +926,27 @@ func TestPlayerDeletionEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("DELETE /players/{id} allows admin without password", func(t *testing.T) {
-		adminDeletedPlayerID = ""
-		beforeSelf := selfDeleteCalls
-		req := httptest.NewRequest(http.MethodDelete, "/players/player-other", nil)
-		req.Header.Set("Authorization", "Bearer valid-session")
-		req.Header.Set("X-Admin-Key", "test-admin")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
+	for _, targetID := range []string{"player-other", "player-123"} {
+		t.Run("DELETE /players/"+targetID+" allows admin without password", func(t *testing.T) {
+			adminDeletedPlayerID = ""
+			beforeSelf := selfDeleteCalls
+			req := httptest.NewRequest(http.MethodDelete, "/players/"+targetID, nil)
+			req.Header.Set("Authorization", "Bearer valid-session")
+			req.Header.Set("X-Admin-Key", "test-admin")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
 
-		if rec.Code != http.StatusOK {
-			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
-		}
-		if adminDeletedPlayerID != "player-other" {
-			t.Errorf("expected admin deleted player-other, got %q", adminDeletedPlayerID)
-		}
-		if selfDeleteCalls != beforeSelf {
-			t.Errorf("admin path must not call DeleteAccount")
-		}
-	})
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if adminDeletedPlayerID != targetID {
+				t.Errorf("expected admin deleted %s, got %q", targetID, adminDeletedPlayerID)
+			}
+			if selfDeleteCalls != beforeSelf {
+				t.Errorf("admin path must not call DeleteAccount")
+			}
+		})
+	}
 
 	t.Run("DELETE /players/{id} reports missing target to admin", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodDelete, "/players/player-missing", nil)

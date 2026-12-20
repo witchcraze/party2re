@@ -312,7 +312,7 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 			tc.inject(f, a.ID)
 
 			if err := f.accounts.DeletePlayer(ctx, owner.ID); !errors.Is(err, errInjected) {
-				t.Fatalf("DeleteAccount() = %v, want injected failure", err)
+				t.Fatalf("DeletePlayer() = %v, want injected failure", err)
 			}
 			f.assertIntact(t, a, b)
 			if f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, owner.ID) != 1 ||
@@ -389,7 +389,7 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	// Non-playable account without a character deletes cleanly.
 	noChar := f.player(t)
 	if err := f.accounts.DeletePlayer(ctx, noChar.ID); err != nil {
-		t.Fatalf("DeleteAccount(without character) = %v", err)
+		t.Fatalf("DeletePlayer(without character) = %v", err)
 	}
 	if n := f.count(t, `SELECT COUNT(*) FROM players WHERE id = ?`, noChar.ID); n != 0 {
 		t.Fatalf("player without character survived deletion: %d", n)
@@ -582,7 +582,7 @@ func TestAccountDeletionSerializesWithBanLockOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := <-done; err != nil {
-		t.Fatalf("DeleteAccount: %v", err)
+		t.Fatalf("DeletePlayer: %v", err)
 	}
 }
 
