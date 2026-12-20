@@ -3,9 +3,9 @@ package home
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -13,7 +13,7 @@ import (
 type CostumeApplier interface {
 	// ApplyCostume stores the costume and returns an undo that restores the
 	// previous one only while this costume is still current.
-	ApplyCostume(ctx context.Context, characterID string, itemNo int, itemName, icon string) (func(context.Context) error, error)
+	ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error)
 }
 
 // SetCostumeApplier registers a cross-domain costume application hook.
@@ -21,108 +21,28 @@ func (s *Service) SetCostumeApplier(a CostumeApplier) {
 	s.costumeApplier = a
 }
 
-func isCostumeItem(name string) bool {
-	switch name {
-	case "ピンクスカート", "タンクトップハンマー", "チョビヒゲタクシード", "ネコミミメイド",
-		"ホビット", "ハナメガネ", "ぬいぐるみ", "冒険家の衣装", "騎士団の衣装",
-		"老人の衣装", "精霊の衣装", "聖職者の衣装", "王族の衣装",
-		"タクシード", "闇人の衣装", "英雄の衣装", "変身の巻物", "モシャスの巻物":
-		return true
-	default:
-		return false
+// transformScrollID is legacy item 141, whose appearance is drawn on each use.
+const transformScrollID = "item-141"
+
+func (s *Service) applyCostumeConsumable(ctx context.Context, char *corecharacter.Character, def item.Definition) (HomeItemOutcome, error) {
+	effect, icon := HomeItemEffectCostume, def.Appearance
+	switch {
+	case def.ID == transformScrollID:
+		effect, icon = HomeItemEffectTransformScroll, fmt.Sprintf("chr_%03d", s.randomInt(40)+1)
+	case def.FemaleAppearance != "" && appearanceGender(char.Gender) == "f":
+		icon = def.FemaleAppearance
 	}
-}
-
-func (s *Service) applyCostumeConsumable(ctx context.Context, char *corecharacter.Character, itemName string) (HomeItemOutcome, error) {
-	var itemNo int
-	var icon string
-	effect := HomeItemEffectCostume
-
-	isMale := !strings.HasPrefix(strings.ToLower(strings.TrimSpace(char.Gender)), "f") && char.Gender != "2"
-
-	switch itemName {
-	case "ピンクスカート":
-		itemNo = 44
-		icon = "chr/001.gif"
-	case "タンクトップハンマー":
-		itemNo = 45
-		icon = "chr/005.gif"
-	case "チョビヒゲタクシード":
-		itemNo = 46
-		if isMale {
-			icon = "chr/012.gif"
-		} else {
-			icon = "chr/007.gif"
-		}
-	case "ネコミミメイド":
-		itemNo = 47
-		icon = "chr/004.gif"
-	case "ホビット":
-		itemNo = 48
-		icon = "chr/014.gif"
-	case "ハナメガネ":
-		itemNo = 49
-		icon = "chr/021.gif"
-	case "ぬいぐるみ":
-		itemNo = 50
-		icon = "chr/023.gif"
-	case "冒険家の衣装":
-		itemNo = 51
-		icon = "chr/003.gif"
-	case "騎士団の衣装":
-		itemNo = 52
-		icon = "chr/015.gif"
-	case "老人の衣装":
-		itemNo = 53
-		icon = "chr/013.gif"
-	case "精霊の衣装":
-		itemNo = 54
-		icon = "chr/011.gif"
-	case "聖職者の衣装":
-		itemNo = 55
-		if isMale {
-			icon = "chr/016.gif"
-		} else {
-			icon = "chr/017.gif"
-		}
-	case "王族の衣装":
-		itemNo = 56
-		if isMale {
-			icon = "chr/002.gif"
-		} else {
-			icon = "chr/018.gif"
-		}
-	case "タクシード":
-		itemNo = 138
-		icon = "chr/027.gif"
-	case "闇人の衣装":
-		itemNo = 139
-		icon = "chr/025.gif"
-	case "英雄の衣装":
-		itemNo = 140
-		if isMale {
-			icon = "chr/034.gif"
-		} else {
-			icon = "chr/028.gif"
-		}
-	case "変身の巻物", "モシャスの巻物":
-		itemNo = 141
-		roll := s.randomInt(40) + 1
-		icon = fmt.Sprintf("chr/%03d.gif", roll)
-		effect = HomeItemEffectTransformScroll
-	}
-
-	if err := s.wearAppearance(ctx, char.ID, itemNo, itemName, icon); err != nil {
+	if err := s.wearAppearance(ctx, char.ID, icon); err != nil {
 		return HomeItemOutcome{}, err
 	}
 	return HomeItemOutcome{Effect: effect}, nil
 }
 
-func (s *Service) wearAppearance(ctx context.Context, characterID string, itemNo int, itemName, icon string) error {
+func (s *Service) wearAppearance(ctx context.Context, characterID, icon string) error {
 	if s.costumeApplier == nil {
 		return nil
 	}
-	undo, err := s.costumeApplier.ApplyCostume(ctx, characterID, itemNo, itemName, icon)
+	undo, err := s.costumeApplier.ApplyCostume(ctx, characterID, icon)
 	if err != nil {
 		return err
 	}

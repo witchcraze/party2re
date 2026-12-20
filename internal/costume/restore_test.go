@@ -21,9 +21,9 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 		}
 	})
 	now := time.Now().UTC().Truncate(time.Second)
-	prev := costume.ActiveCostume{CharacterID: char, ItemNo: 44, ItemName: "prev", Icon: "a", RentedAt: now}
-	applied := costume.ActiveCostume{CharacterID: char, ItemNo: 58, ItemName: "book", Icon: "b", RentedAt: now}
-	newer := costume.ActiveCostume{CharacterID: char, ItemNo: 45, ItemName: "newer", Icon: "c", RentedAt: now}
+	prev := costume.ActiveCostume{CharacterID: char, Icon: "a", RentedAt: now}
+	applied := costume.ActiveCostume{CharacterID: char, Icon: "b", RentedAt: now}
+	newer := costume.ActiveCostume{CharacterID: char, Icon: "c", RentedAt: now}
 	save := func(c costume.ActiveCostume) {
 		if err := repo.SaveActiveCostume(ctx, c); err != nil {
 			t.Fatal(err)
@@ -42,7 +42,7 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 	if ok, err := repo.RestoreActiveCostume(ctx, applied, &prev); err != nil || !ok {
 		t.Fatalf("restore current: %v %v", ok, err)
 	}
-	if got := get(); got == nil || got.ItemNo != prev.ItemNo || got.Icon != prev.Icon {
+	if got := get(); got == nil || got.Icon != prev.Icon {
 		t.Fatalf("previous not restored: %+v", got)
 	}
 
@@ -51,7 +51,7 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 	if ok, err := repo.RestoreActiveCostume(ctx, applied, &prev); err != nil || ok {
 		t.Fatalf("restore over newer: %v %v", ok, err)
 	}
-	if got := get(); got == nil || got.ItemNo != newer.ItemNo {
+	if got := get(); got == nil || got.Icon != newer.Icon {
 		t.Fatalf("newer overwritten: %+v", got)
 	}
 
@@ -72,7 +72,7 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 	if ok, err := repo.RestoreActiveCostume(ctx, cleared, &prev); err != nil || !ok {
 		t.Fatalf("restore cleared: %v %v", ok, err)
 	}
-	if got := get(); got == nil || got.ItemNo != prev.ItemNo || got.Icon != prev.Icon {
+	if got := get(); got == nil || got.Icon != prev.Icon {
 		t.Fatalf("previous not restored after reset: %+v", got)
 	}
 
@@ -83,7 +83,7 @@ func restoreContract(t *testing.T, repo costume.Repository) {
 	if ok, err := repo.RestoreActiveCostume(ctx, cleared, &prev); err != nil || ok {
 		t.Fatalf("restore reset over newer: %v %v", ok, err)
 	}
-	if got := get(); got == nil || got.ItemNo != newer.ItemNo {
+	if got := get(); got == nil || got.Icon != newer.Icon {
 		t.Fatalf("newer overwritten by reset undo: %+v", got)
 	}
 

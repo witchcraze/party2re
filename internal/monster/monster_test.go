@@ -772,7 +772,7 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	compStore.companions["comp-ortega"] = monster.HomeCompanion{
 		ID:          "comp-ortega",
 		CharacterID: "c1",
-		MonsterID:   "chr/029.gif",
+		MonsterID:   "chr_029",
 		CustomName:  "オルテガ",
 		CreatedAt:   createdAt,
 	}
@@ -861,7 +861,7 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DepositToBox comp-ortega failed: %v", err)
 	}
-	if deposited.ID != "comp-ortega" || deposited.CharacterID != "c1" || deposited.MonsterID != "chr/029.gif" || deposited.CustomName != "オルテガ" || deposited.Location != monster.LocationBox || !deposited.CreatedAt.Equal(createdAt) {
+	if deposited.ID != "comp-ortega" || deposited.CharacterID != "c1" || deposited.MonsterID != "chr_029" || deposited.CustomName != "オルテガ" || deposited.Location != monster.LocationBox || !deposited.CreatedAt.Equal(createdAt) {
 		t.Fatalf("unexpected deposited companion: %+v", deposited)
 	}
 	if _, ok := compStore.companions["comp-ortega"]; ok {
@@ -873,7 +873,7 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BringToHome comp-ortega failed: %v", err)
 	}
-	if broughtBack.ID != "comp-ortega" || broughtBack.CharacterID != "c1" || broughtBack.MonsterID != "chr/029.gif" || broughtBack.CustomName != "オルテガ" || broughtBack.Location != monster.LocationHome {
+	if broughtBack.ID != "comp-ortega" || broughtBack.CharacterID != "c1" || broughtBack.MonsterID != "chr_029" || broughtBack.CustomName != "オルテガ" || broughtBack.Location != monster.LocationHome {
 		t.Fatalf("unexpected broughtBack companion: %+v", broughtBack)
 	}
 }

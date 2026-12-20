@@ -249,79 +249,95 @@
     "id": "item-044",
     "name": "ピンクスカート",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_001"
   },
   {
     "id": "item-045",
     "name": "タンクトップハンマー",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_005"
   },
   {
     "id": "item-046",
     "name": "チョビヒゲタクシード",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_012",
+    "female_appearance": "chr_007"
   },
   {
     "id": "item-047",
     "name": "ネコミミメイド",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_004"
   },
   {
     "id": "item-048",
     "name": "ホビット",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_014"
   },
   {
     "id": "item-049",
     "name": "ハナメガネ",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_021"
   },
   {
     "id": "item-050",
     "name": "ぬいぐるみ",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_023"
   },
   {
     "id": "item-051",
     "name": "冒険家の衣装",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_003"
   },
   {
     "id": "item-052",
     "name": "騎士団の衣装",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_015"
   },
   {
     "id": "item-053",
     "name": "老人の衣装",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_013"
   },
   {
     "id": "item-054",
     "name": "精霊の衣装",
     "price": 300,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_011"
   },
   {
     "id": "item-055",
     "name": "聖職者の衣装",
     "price": 400,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_016",
+    "female_appearance": "chr_017"
   },
   {
     "id": "item-056",
     "name": "王族の衣装",
     "price": 500,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_002",
+    "female_appearance": "chr_018"
   },
   {
     "id": "item-057",
@@ -747,19 +763,23 @@
     "id": "item-138",
     "name": "タクシード",
     "price": 500,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_027"
   },
   {
     "id": "item-139",
     "name": "闇人の衣装",
     "price": 600,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_025"
   },
   {
     "id": "item-140",
     "name": "英雄の衣装",
     "price": 700,
-    "usage_category": 2
+    "usage_category": 2,
+    "appearance": "chr_034",
+    "female_appearance": "chr_028"
   },
   {
     "id": "item-141",

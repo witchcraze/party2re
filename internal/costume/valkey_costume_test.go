@@ -49,9 +49,7 @@ func TestValkeyCostumeRepository_GetActiveCostume(t *testing.T) {
 	// 3. Valid JSON active costume
 	active := costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "チョビヒゲタクシード",
-		Icon:        "chr/012.gif",
+		Icon:        "chr_012",
 		RentedAt:    time.Now().Add(-48 * time.Hour).UTC(),
 	}
 	raw, _ := json.Marshal(active)
@@ -63,18 +61,18 @@ func TestValkeyCostumeRepository_GetActiveCostume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if got == nil || got.CharacterID != "c1" || got.ItemNo != 46 {
+	if got == nil || got.CharacterID != "c1" || got.Icon != "chr_012" {
 		t.Fatalf("unexpected costume returned: %+v", got)
 	}
 
 	// 4. Legacy payload with past expires_at still loads as active (no time-based expiry)
-	rawLegacy := `{"character_id":"c1","item_no":44,"item_name":"ピンクスカート","icon":"chr/001.gif","rented_at":"2026-01-01T00:00:00Z","expires_at":"2026-01-01T15:00:00Z"}`
+	rawLegacy := `{"character_id":"c1","item_no":44,"item_name":"ピンクスカート","icon":"chr_001","rented_at":"2026-01-01T00:00:00Z","expires_at":"2026-01-01T15:00:00Z"}`
 	clientLegacy := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeStringResult(rawLegacy)
 	}))
 	repoLegacy := costume.NewValkeyCostumeRepository(clientLegacy)
 	gotLegacy, err := repoLegacy.GetActiveCostume(ctx, "c1")
-	if err != nil || gotLegacy == nil || gotLegacy.ItemNo != 44 {
+	if err != nil || gotLegacy == nil || gotLegacy.Icon != "chr_001" {
 		t.Fatalf("expected legacy payload without time expiry to stay active, got: %+v, %v", gotLegacy, err)
 	}
 
@@ -101,8 +99,6 @@ func TestValkeyCostumeRepository_SaveActiveCostume(t *testing.T) {
 
 	active := costume.ActiveCostume{
 		CharacterID: "char-123",
-		ItemNo:      55,
-		ItemName:    "水着",
 		Icon:        "m55.gif",
 	}
 	err := repo.SaveActiveCostume(ctx, active)
@@ -183,8 +179,8 @@ func TestValkeyCostumeRepository_RestoreActiveCostume_NativeCommands(t *testing.
 	ctx := context.Background()
 	key := "party2:costume:active:char-1"
 	now := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
-	prev := costume.ActiveCostume{CharacterID: "char-1", ItemNo: 44, ItemName: "prev", Icon: "a", RentedAt: now}
-	applied := costume.ActiveCostume{CharacterID: "char-1", ItemNo: 58, ItemName: "book", Icon: "b", RentedAt: now}
+	prev := costume.ActiveCostume{CharacterID: "char-1", Icon: "a", RentedAt: now}
+	applied := costume.ActiveCostume{CharacterID: "char-1", Icon: "b", RentedAt: now}
 	cleared := costume.ActiveCostume{CharacterID: "char-1"}
 	prevRaw, _ := json.Marshal(prev)
 	appliedRaw, _ := json.Marshal(applied)

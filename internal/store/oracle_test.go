@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -129,7 +130,22 @@ func (m *mockHomeWallpaperRepo) UpdateHomeWallpaper(_ context.Context, charID st
 	return nil
 }
 
+// oracleCatalog is a mutable copy of the production item catalog.
+func oracleCatalog(t *testing.T) *mockCatalog {
+	t.Helper()
+	catalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := make(map[string]coreitem.Definition)
+	for _, def := range catalog.Definitions() {
+		items[def.ID] = def
+	}
+	return &mockCatalog{items: items}
+}
+
 func TestAvailableCostumes_LegacyGatingParity(t *testing.T) {
+	catalog := oracleCatalog(t)
 	tests := []struct {
 		name      string
 		jobLevel  int
@@ -197,7 +213,10 @@ func TestAvailableCostumes_LegacyGatingParity(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := store.AvailableCostumes(tt.jobLevel)
+			got, err := store.AvailableCostumes(catalog, tt.jobLevel)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if len(got) != tt.wantCount {
 				t.Fatalf("AvailableCostumes(%d) returned %d items, want %d", tt.jobLevel, len(got), tt.wantCount)
 			}
@@ -240,7 +259,7 @@ func TestOracleService_GetOracleStatus(t *testing.T) {
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
-		&mockCatalog{items: make(map[string]coreitem.Definition)},
+		oracleCatalog(t),
 		&mockTxProvider{},
 		store.WithCostumeRepository(costumeRepo),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
@@ -295,7 +314,7 @@ func TestOracleService_GetOracleStatusPropagatesCostumeReadErrors(t *testing.T) 
 	charRepo := &mockCharRepo{chars: make(map[string]corecharacter.Character)}
 	_ = charRepo.Save(ctx, corecharacter.Character{ID: "char-1", JobLevel: 16})
 	svc := store.NewService(newMockStoreRepo(), charRepo, &mockDepotRepo{depots: make(map[string]depot.Depot)},
-		&mockCatalog{items: make(map[string]coreitem.Definition)}, &mockTxProvider{},
+		oracleCatalog(t), &mockTxProvider{},
 		store.WithCostumeRepository(failingCostumeRepo{costume.NewMemoryCostumeRepository()}))
 	if status, err := svc.GetOracleStatus(ctx, "char-1"); err == nil || status != nil {
 		t.Fatalf("costume read failure hidden: %+v %v", status, err)
@@ -318,7 +337,7 @@ func TestOracleService_GetOracleStatus_HelperScenarios(t *testing.T) {
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
-		&mockCatalog{items: make(map[string]coreitem.Definition)},
+		oracleCatalog(t),
 		&mockTxProvider{},
 		store.WithHelperProvider(helper),
 	)
@@ -385,7 +404,7 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 
 	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
-	catalog := &mockCatalog{items: make(map[string]coreitem.Definition)}
+	catalog := oracleCatalog(t)
 	collector := &mockCollectionRecorder{catalog: catalog}
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
 
@@ -547,11 +566,12 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 		Money:    2000,
 	})
 
-	catalog := &mockCatalog{items: map[string]coreitem.Definition{
+	catalog := oracleCatalog(t)
+	maps.Copy(catalog.items, map[string]coreitem.Definition{
 		"weapon-02": {ID: "weapon-02", Name: "どうのつるぎ", Slot: coreitem.SlotMainHand},
 		"armor-01":  {ID: "armor-01", Name: "ぬののふく", Slot: coreitem.SlotBody},
 		"item-071":  {ID: "item-071", Name: "天上の盾と兜", Slot: coreitem.SlotOffHand},
-	}}
+	})
 
 	invRepo := &mockInvRepo{inventories: make(map[string]coreinventory.Inventory)}
 	heldInv, _ := coreinventory.New("char-held")
@@ -631,7 +651,7 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
-		&mockCatalog{items: make(map[string]coreitem.Definition)},
+		oracleCatalog(t),
 		&mockTxProvider{},
 		store.WithHomeWallpaperRepository(wallpaperRepo),
 	)
@@ -675,7 +695,7 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 
 	// 1. Without costumeRepo (nil safe)
 	svcNoRepo := store.NewService(nil, nil, nil, nil, nil)
-	if _, err := svcNoRepo.ApplyCostume(ctx, "char-1", 46, "チョビヒゲタクシード", "chr/012.gif"); err != nil {
+	if _, err := svcNoRepo.ApplyCostume(ctx, "char-1", "chr_012"); err != nil {
 		t.Errorf("expected nil error on nil costumeRepo apply, got %v", err)
 	}
 	if err := svcNoRepo.ResetCostume(ctx, "char-1"); err != nil {
@@ -692,13 +712,13 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
-		&mockCatalog{items: make(map[string]coreitem.Definition)},
+		oracleCatalog(t),
 		&mockTxProvider{},
 		store.WithCostumeRepository(costumeRepo),
 		store.WithNowFunc(func() time.Time { return now }),
 	)
 
-	_, err := svcWithRepo.ApplyCostume(ctx, "char-1", 46, "チョビヒゲタクシード", "chr/012.gif")
+	_, err := svcWithRepo.ApplyCostume(ctx, "char-1", "chr_012")
 	if err != nil {
 		t.Fatalf("ApplyCostume failed: %v", err)
 	}
@@ -709,8 +729,8 @@ func TestOracleService_ApplyAndResetCostume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetOracleStatus failed: %v", err)
 	}
-	if status.ActiveCostume == nil || status.ActiveCostume.ItemNo != 46 {
-		t.Fatalf("expected active costume item 46 to survive midnight JST, got %+v", status.ActiveCostume)
+	if status.ActiveCostume == nil || status.ActiveCostume.Icon != "chr_012" {
+		t.Fatalf("expected the active costume to survive midnight JST, got %+v", status.ActiveCostume)
 	}
 
 	// Test ResetCostume
@@ -729,7 +749,7 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 	// 1. Without timer: refuses unsafe deletion
 	costumeRepo := costume.NewMemoryCostumeRepository()
 	svcNoTimer := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo))
-	_, _ = svcNoTimer.ApplyCostume(ctx, "char-1", 46, "costume-46", "icon")
+	_, _ = svcNoTimer.ApplyCostume(ctx, "char-1", "icon")
 	reset, err := svcNoTimer.ResetCostumeWithClaim(ctx, "char-1", "waking", "any-token")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -738,7 +758,7 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 		t.Errorf("expected ResetCostumeWithClaim to return false when timer is nil")
 	}
 	active, _ := costumeRepo.GetActiveCostume(ctx, "char-1")
-	if active == nil || active.ItemNo != 46 {
+	if active == nil || active.Icon != "icon" {
 		t.Fatalf("costume should not be deleted when timer is nil")
 	}
 
@@ -758,7 +778,7 @@ func TestOracleService_ResetCostumeWithClaim(t *testing.T) {
 		t.Errorf("expected ResetCostumeWithClaim to return false on token mismatch")
 	}
 	active, _ = costumeRepo.GetActiveCostume(ctx, "char-1")
-	if active == nil || active.ItemNo != 46 {
+	if active == nil || active.Icon != "icon" {
 		t.Fatalf("costume should NOT be cleared on token mismatch")
 	}
 
@@ -796,7 +816,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 		svc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
 
 		// 1. Initial costume
-		_, _ = svc.ApplyCostume(ctx, "c1", 46, "old-costume", "icon")
+		_, _ = svc.ApplyCostume(ctx, "c1", "icon")
 
 		// 2. Setup claim
 		const oldToken = "old-token-123"
@@ -846,8 +866,7 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 		// Successor registers new costume
 		_ = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 			CharacterID: "c1",
-			ItemNo:      99,
-			ItemName:    "new-costume",
+			Icon:        "new",
 		})
 
 		// 4. Old Wake resumes
@@ -863,8 +882,8 @@ func TestOracleService_ResetCostumeWithClaim_PauseAfterOwnershipVerification(t *
 		if err != nil {
 			t.Fatalf("GetActiveCostume failed: %v", err)
 		}
-		if active == nil || active.ItemNo != 99 {
-			t.Fatalf("expected successor's new costume (item 99) to be preserved, got: %+v", active)
+		if active == nil || active.Icon != "new" {
+			t.Fatalf("expected successor's new costume to be preserved, got: %+v", active)
 		}
 	})
 
@@ -931,7 +950,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 				newMockStoreRepo(),
 				charRepo,
 				&mockDepotRepo{depots: make(map[string]depot.Depot)},
-				&mockCatalog{items: make(map[string]coreitem.Definition)},
+				oracleCatalog(t),
 				&mockTxProvider{},
 				store.WithHomeWallpaperRepository(wallpaperRepo),
 			)
@@ -985,7 +1004,7 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			newMockStoreRepo(),
 			charRepo,
 			&mockDepotRepo{depots: make(map[string]depot.Depot)},
-			&mockCatalog{items: make(map[string]coreitem.Definition)},
+			oracleCatalog(t),
 			&mockTxProvider{},
 			store.WithHomeWallpaperRepository(wallpaperRepo),
 		)
@@ -1005,15 +1024,21 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 	})
 }
 
-func TestOracleCostumeNamesMatchTheItemCatalog(t *testing.T) {
-	catalog, err := coreitem.InitialCatalog()
+// Every costume on sale is an item that changes the wearer's appearance.
+func TestOracleCostumesAreWearableItems(t *testing.T) {
+	catalog := oracleCatalog(t)
+	costumes, err := store.AvailableCostumes(catalog, 99)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range store.AvailableCostumes(99) {
-		def, err := catalog.FindByID(fmt.Sprintf("item-%03d", c.ItemNo))
-		if err != nil || def.Name != c.Name {
-			t.Errorf("item %d: oracle %q, catalog %q (%v)", c.ItemNo, c.Name, def.Name, err)
+	for _, c := range costumes {
+		def := catalog.items[fmt.Sprintf("item-%03d", c.ItemNo)]
+		if c.Price <= 0 || def.Appearance == "" && c.ItemNo != 141 { // 141 draws its appearance on use
+			t.Errorf("item %d is not a priced costume: %+v %+v", c.ItemNo, c, def)
 		}
+	}
+	delete(catalog.items, "item-044")
+	if _, err := store.AvailableCostumes(catalog, 0); !errors.Is(err, coreitem.ErrDefinitionNotFound) {
+		t.Errorf("missing costume item: got %v", err)
 	}
 }

@@ -132,7 +132,7 @@ Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) 
 
 ### 2.16 Profile, Avatar & Image Departures
 
-- **Avatar URL (`lib/custom_image.cgi:65–70`):** Empty or `https://i.imgur.com/<5–10 ASCII alphanumerics>.gif`; other external services are deferred to [#1923](https://github.com/witchcraze/party2re/issues/1923). Known gap: the God new-world wish still writes `chr/052.gif` here although legacy changes `$m{icon}`, not `$m{avatar}` ([#1924](https://github.com/witchcraze/party2re/issues/1924)).
+- **Avatar URL (`lib/custom_image.cgi:65–70`):** Empty or `https://i.imgur.com/<5–10 ASCII alphanumerics>.gif`; other external services are deferred to [#1923](https://github.com/witchcraze/party2re/issues/1923).
 - **Aura Effect (`lib/custom_image.cgi:71`):** Approved departure — Go validates `0`–`8`, whereas legacy stores the submitted `effect1` value unchecked.
 - **Pre-unlock avatar retention (`lib/custom_image.cgi:54,68–70`):** Approved departure — before the avatar unlock, own-Home `いめーじ` keeps an already-stored avatar instead of overwriting `$m{avatar}` with empty.
 - **Public bio entries (`lib/profile.cgi:58–78`):** Non-obvious finding — editable `job` and `sex` profile entries are player-written text, not the character's actual job or gender.

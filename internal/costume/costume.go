@@ -8,8 +8,6 @@ import (
 // ActiveCostume models a character's currently active costume appearance.
 type ActiveCostume struct {
 	CharacterID string    `json:"character_id"`
-	ItemNo      int       `json:"item_no"`
-	ItemName    string    `json:"item_name"`
 	Icon        string    `json:"icon"`
 	RentedAt    time.Time `json:"rented_at"`
 }

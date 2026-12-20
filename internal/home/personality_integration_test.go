@@ -42,7 +42,7 @@ type bookCostume struct {
 	wrapUndo func(characterID string, undo func(context.Context) error) func(context.Context) error
 }
 
-func (c *bookCostume) ApplyCostume(ctx context.Context, characterID string, itemNo int, itemName, icon string) (func(context.Context) error, error) {
+func (c *bookCostume) ApplyCostume(ctx context.Context, characterID, icon string) (func(context.Context) error, error) {
 	c.calls.Add(1)
 	if c.fail {
 		return nil, errInjectedAppearance
@@ -54,7 +54,7 @@ func (c *bookCostume) ApplyCostume(ctx context.Context, characterID string, item
 	if onApply != nil {
 		onApply(characterID)
 	}
-	undo, err := c.store.ApplyCostume(ctx, characterID, itemNo, itemName, icon)
+	undo, err := c.store.ApplyCostume(ctx, characterID, icon)
 	if err != nil {
 		return undo, err
 	}
@@ -76,8 +76,6 @@ func (c *bookCostume) active(t *testing.T, characterID string) *costume.ActiveCo
 func sameCostume(a *costume.ActiveCostume, b costume.ActiveCostume) bool {
 	return a != nil &&
 		a.CharacterID == b.CharacterID &&
-		a.ItemNo == b.ItemNo &&
-		a.ItemName == b.ItemName &&
 		a.Icon == b.Icon &&
 		a.RentedAt.Equal(b.RentedAt)
 }
@@ -384,7 +382,7 @@ func TestPersonalityBook_BothSourcesAndProfiles(t *testing.T) {
 		if f.newsCount(t, c) != 1 {
 			t.Fatalf("%s: want exactly one news article, got %d", tc.source, f.newsCount(t, c))
 		}
-		if got := f.costume.active(t, c.ID); got == nil || got.ItemNo != 58 || got.Icon != "assets/images/placeholders/job/appearance.svg#job-08-"+tc.gender {
+		if got := f.costume.active(t, c.ID); got == nil || got.Icon != "assets/images/placeholders/job/appearance.svg#job-08-"+tc.gender {
 			t.Fatalf("%s: appearance %+v", tc.source, got)
 		}
 	}
@@ -428,7 +426,7 @@ func TestItemAppearance_RestoredWhenTransactionFails(t *testing.T) {
 		f := newBookFixture(t, tc.fail)
 		for _, def := range []string{bookDefinition, "item-044"} {
 			c := f.character(t, "f")
-			before := costume.ActiveCostume{CharacterID: c.ID, ItemNo: 51, ItemName: "previous", Icon: "chr/003.gif",
+			before := costume.ActiveCostume{CharacterID: c.ID, Icon: "chr_003",
 				RentedAt: time.Now().UTC().Add(-time.Minute)}
 			if err := f.costume.repo.SaveActiveCostume(ctx, before); err != nil {
 				t.Fatal(err)
@@ -458,7 +456,7 @@ func TestItemAppearance_UndoKeepsNewerChange(t *testing.T) {
 	f := newBookFixture(t, bookFailures{depotConsume: true})
 	ctx := context.Background()
 	c := f.character(t, "m")
-	newer := costume.ActiveCostume{CharacterID: c.ID, ItemNo: 52, ItemName: "newer", Icon: "chr/015.gif",
+	newer := costume.ActiveCostume{CharacterID: c.ID, Icon: "chr_015",
 		RentedAt: time.Now().UTC()}
 	f.beforeDepotFail = func(id string) {
 		if err := f.costume.repo.SaveActiveCostume(ctx, newer); err != nil {
@@ -558,7 +556,7 @@ func TestItemAppearance_OverlappingFailedUsesPreservePriorState(t *testing.T) {
 					t.Fatalf("seed prior costume: %v", err)
 				}
 				priorCostume = f.costume.active(t, c.ID)
-				if priorCostume == nil || priorCostume.ItemNo != 44 {
+				if priorCostume == nil || priorCostume.Icon != "chr_001" {
 					t.Fatalf("unexpected seeded costume: %+v", priorCostume)
 				}
 				f.charSaveFail.Store(true)
@@ -966,7 +964,7 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 		t.Fatalf("expected 0 rollback hook invocations on commit error, got %d", undoCalls.Load())
 	}
 	got := f.costume.active(t, c.ID)
-	if got == nil || got.ItemNo != 58 {
+	if got == nil {
 		t.Fatalf("expected Valkey appearance retained on committed SQL + commit error, got %+v", got)
 	}
 	st, err := f.presence.State(ctx, c.ID)

@@ -72,7 +72,7 @@ func (s *RunService) recordEntry(r *Run, team string, requester corecharacter.Ch
 }
 
 // fallenIcon is the record icon of a fallen member.
-const fallenIcon = "chr/099.gif"
+const fallenIcon = "chr_099"
 
 // spawn is set_monster (vs_challenge.cgi:57–70). Loading the stage file draws
 // the treasure threshold, then a random job once for the whole wave; the

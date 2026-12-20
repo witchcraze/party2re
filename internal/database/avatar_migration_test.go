@@ -21,7 +21,7 @@ func TestAvatarImgurOnlyMigrationClearsOnlyNonCanonical(t *testing.T) {
 		"https://i.imgur.com/abcd.gif":       "",
 		"https://example.com/a.png":          "",
 		"data:image/png;base64,iVBORw0KGgo=": "",
-		"chr/052.gif":                        "chr/052.gif", // God wish appearance, fixed separately
+		"chr/052.gif":                        "chr/052.gif", // God wish appearance, cleared by migration 182
 	}
 	ids := map[string]string{}
 	for in := range values {

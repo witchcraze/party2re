@@ -2,6 +2,7 @@ package home
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,187 +12,91 @@ import (
 )
 
 type mockCostumeApplier struct {
-	applied []appliedCostume
+	icons []string
 }
 
-type appliedCostume struct {
-	characterID string
-	itemNo      int
-	itemName    string
-	icon        string
-}
-
-func (m *mockCostumeApplier) ApplyCostume(_ context.Context, charID string, itemNo int, itemName, icon string) (func(context.Context) error, error) {
-	m.applied = append(m.applied, appliedCostume{
-		characterID: charID,
-		itemNo:      itemNo,
-		itemName:    itemName,
-		icon:        icon,
-	})
+func (m *mockCostumeApplier) ApplyCostume(_ context.Context, _, icon string) (func(context.Context) error, error) {
+	m.icons = append(m.icons, icon)
 	return func(context.Context) error { return nil }, nil
 }
 
+// Appearances of legacy items 44–56 and 138–141 (_data.cgi:800–919,1543–1580).
 func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-
-	tests := []struct {
-		name       string
-		itemName   string
-		gender     string
-		wantItemNo int
-		wantIcon   string
-		wantEffect HomeItemEffect
-	}{
-		{
-			name:       "Pink skirt (44)",
-			itemName:   "ピンクスカート",
-			gender:     "female",
-			wantItemNo: 44,
-			wantIcon:   "chr/001.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Butler costume (46) - Male",
-			itemName:   "チョビヒゲタクシード",
-			gender:     "male",
-			wantItemNo: 46,
-			wantIcon:   "chr/012.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Maid costume (46) - Female",
-			itemName:   "チョビヒゲタクシード",
-			gender:     "female",
-			wantItemNo: 46,
-			wantIcon:   "chr/007.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Cleric costume (55) - Male",
-			itemName:   "聖職者の衣装",
-			gender:     "m",
-			wantItemNo: 55,
-			wantIcon:   "chr/016.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Cleric costume (55) - Female",
-			itemName:   "聖職者の衣装",
-			gender:     "f",
-			wantItemNo: 55,
-			wantIcon:   "chr/017.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Royal costume (56) - Male",
-			itemName:   "王族の衣装",
-			gender:     "m",
-			wantItemNo: 56,
-			wantIcon:   "chr/002.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Royal costume (56) - Female",
-			itemName:   "王族の衣装",
-			gender:     "f",
-			wantItemNo: 56,
-			wantIcon:   "chr/018.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Hero costume (140) - Male",
-			itemName:   "英雄の衣装",
-			gender:     "male",
-			wantItemNo: 140,
-			wantIcon:   "chr/034.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Hero costume (140) - Female",
-			itemName:   "英雄の衣装",
-			gender:     "female",
-			wantItemNo: 140,
-			wantIcon:   "chr/028.gif",
-			wantEffect: HomeItemEffectCostume,
-		},
-		{
-			name:       "Transformation scroll (141)",
-			itemName:   "変身の巻物",
-			gender:     "male",
-			wantItemNo: 141,
-			wantIcon:   "chr/", // prefix matches random roll
-			wantEffect: HomeItemEffectTransformScroll,
-		},
+	catalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
 	}
-
+	tests := []struct{ itemID, male, female string }{
+		{"item-044", "chr_001", "chr_001"},
+		{"item-045", "chr_005", "chr_005"},
+		{"item-046", "chr_012", "chr_007"},
+		{"item-047", "chr_004", "chr_004"},
+		{"item-048", "chr_014", "chr_014"},
+		{"item-049", "chr_021", "chr_021"},
+		{"item-050", "chr_023", "chr_023"},
+		{"item-051", "chr_003", "chr_003"},
+		{"item-052", "chr_015", "chr_015"},
+		{"item-053", "chr_013", "chr_013"},
+		{"item-054", "chr_011", "chr_011"},
+		{"item-055", "chr_016", "chr_017"},
+		{"item-056", "chr_002", "chr_018"},
+		{"item-138", "chr_027", "chr_027"},
+		{"item-139", "chr_025", "chr_025"},
+		{"item-140", "chr_034", "chr_028"},
+		{"item-141", "", ""}, // drawn: any of 1–40
+	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			char := corecharacter.Character{
-				ID:     "char-1",
-				Name:   "テストキャラ",
-				Gender: tt.gender,
-			}
-			charsMap := map[string]corecharacter.Character{"char-1": char}
-			charReader := &mockCharReader{chars: charsMap}
-			charUpdater := &mockCharUpdater{chars: charsMap}
-			homeRepo := &mockHomeRepo{
-				homes: make(map[string]CharacterHome),
-			}
-			applier := &mockCostumeApplier{}
+		for gender, want := range map[string]string{"m": tt.male, "male": tt.male, "f": tt.female, "female": tt.female} {
+			t.Run(tt.itemID+"/"+gender, func(t *testing.T) {
+				t.Parallel()
+				chars := map[string]corecharacter.Character{"char-1": {ID: "char-1", Gender: gender}}
+				reader := &mockCharReader{chars: chars}
+				inst, err := coreitem.NewInstance(tt.itemID, 1)
+				if err != nil {
+					t.Fatal(err)
+				}
+				inv, err := coreinventory.New("char-1")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := inv.Add(inst); err != nil {
+					t.Fatal(err)
+				}
+				invs := map[string]coreinventory.Inventory{"char-1": inv}
+				applier := &mockCostumeApplier{}
+				svc, err := NewService(
+					&mockHomeRepo{homes: make(map[string]CharacterHome)},
+					reader,
+					WithCharacterUpdater(&mockCharUpdater{chars: chars}),
+					WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invs}),
+					WithInventoryManager(&mockInventoryManager{invs: invs}),
+					WithItemCatalog(catalog),
+				)
+				if err != nil {
+					t.Fatal(err)
+				}
+				svc.SetCostumeApplier(applier)
 
-			defID := "item-test"
-			catalog := &mockCatalog{defs: map[string]coreitem.Definition{
-				defID: {
-					ID:            defID,
-					Name:          tt.itemName,
-					UsageCategory: coreitem.UsageCategoryAnytime,
-				},
-			}}
-
-			invMgr := &mockInventoryManager{
-				invs: make(map[string]coreinventory.Inventory),
-			}
-			inv, _ := coreinventory.New("char-1")
-			inst, _ := coreitem.NewInstance(defID, 1)
-			_ = inv.Add(inst)
-			invMgr.invs["char-1"] = inv
-
-			svc, err := NewService(
-				homeRepo,
-				charReader,
-				WithCharacterUpdater(charUpdater),
-				WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
-				WithInventoryManager(invMgr),
-				WithItemCatalog(catalog),
-			)
-			if err != nil {
-				t.Fatalf("NewService failed: %v", err)
-			}
-			svc.SetCostumeApplier(applier)
-
-			res, err := svc.UseHomeItem(ctx, "char-1", inst.ID)
-			if err != nil {
-				t.Fatalf("UseHomeItem failed: %v", err)
-			}
-
-			if !res.Consumed {
-				t.Errorf("expected item to be consumed")
-			}
-			if got := outcomeOf(res); got.Effect != tt.wantEffect {
-				t.Errorf("effect = %q, want %q", got.Effect, tt.wantEffect)
-			}
-
-			if len(applier.applied) != 1 {
-				t.Fatalf("expected 1 applied costume, got %d", len(applier.applied))
-			}
-			applied := applier.applied[0]
-			if applied.itemNo != tt.wantItemNo {
-				t.Errorf("expected itemNo %d, got %d", tt.wantItemNo, applied.itemNo)
-			}
-			if !strings.HasPrefix(applied.icon, tt.wantIcon) {
-				t.Errorf("expected icon prefix %q, got %q", tt.wantIcon, applied.icon)
-			}
-		})
+				res, err := svc.UseHomeItem(context.Background(), "char-1", inst.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !res.Consumed || len(applier.icons) != 1 {
+					t.Fatalf("consumed=%v icons=%v", res.Consumed, applier.icons)
+				}
+				effect, icon := outcomeOf(res).Effect, applier.icons[0]
+				if want != "" {
+					if effect != HomeItemEffectCostume || icon != want {
+						t.Errorf("effect=%q icon=%q, want icon %q", effect, icon, want)
+					}
+					return
+				}
+				no, err := strconv.Atoi(strings.TrimPrefix(icon, "chr_"))
+				if effect != HomeItemEffectTransformScroll || err != nil || len(icon) != 7 || no < 1 || no > 40 {
+					t.Errorf("effect=%q icon=%q, want chr_001–chr_040", effect, icon)
+				}
+			})
+		}
 	}
 }

@@ -93,6 +93,11 @@ func TestCatalogRejectsDuplicatesInvalidDefinitionsAndUnknownIDs(t *testing.T) {
 		t.Fatalf("NewCatalog(invalid slot) error = %v, want %v", err, ErrInvalidDefinition)
 	}
 
+	invalidCostume := Definition{ID: "bad-costume", Name: "Bad Costume", FemaleAppearance: "chr_001"}
+	if _, err := NewCatalog([]Definition{invalidCostume}); !errors.Is(err, ErrInvalidDefinition) {
+		t.Fatalf("NewCatalog(female appearance alone) error = %v, want %v", err, ErrInvalidDefinition)
+	}
+
 	catalog, err := NewCatalog([]Definition{valid})
 	if err != nil {
 		t.Fatal(err)

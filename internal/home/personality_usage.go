@@ -10,7 +10,6 @@ import (
 // Legacy item 058 (lib/_data.cgi:929–955).
 const (
 	personalityBookName    = "エッチな本"
-	personalityBookItemNo  = 58
 	personalityBookTrait   = "ムッツリスケベ"
 	personalityBookMessage = "性格：" + personalityBookTrait
 )
@@ -40,7 +39,7 @@ func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.
 	}
 	// shortcut: placeholder job-08 art until production job images exist (IMG-006).
 	icon := "assets/images/placeholders/job/appearance.svg#job-08-" + appearanceGender(char.Gender)
-	if err := s.wearAppearance(ctx, char.ID, personalityBookItemNo, personalityBookName, icon); err != nil {
+	if err := s.wearAppearance(ctx, char.ID, icon); err != nil {
 		return HomeItemOutcome{}, err
 	}
 	return HomeItemOutcome{Effect: HomeItemEffectPersonality, Personality: personalityBookTrait}, nil

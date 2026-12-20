@@ -1066,7 +1066,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		now := time.Now().UTC()
 		if err := costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 			CharacterID: char.ID,
-			ItemNo:      42,
+			Icon:        "old",
 			RentedAt:    now,
 		}); err != nil {
 			t.Fatal(err)
@@ -1150,7 +1150,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		// 2. Player resumes play and rents a costume in real Valkey
 		if err := costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 			CharacterID: char.ID,
-			ItemNo:      99,
+			Icon:        "new",
 			RentedAt:    now,
 		}); err != nil {
 			t.Fatalf("failed to rent costume: %v", err)
@@ -1173,7 +1173,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if newCostume == nil || newCostume.ItemNo != 99 {
+		if newCostume == nil || newCostume.Icon != "new" {
 			t.Fatalf("player's costume in real Valkey was corrupted: %+v", newCostume)
 		}
 

@@ -906,9 +906,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 	// 3. Player resumes play and rents a costume in MemoryCostumeRepository
 	err = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "cat-ears",
-		Icon:        "icon",
+		Icon:        "chr_012",
 	})
 	if err != nil {
 		t.Fatalf("failed to save successor active costume: %v", err)
@@ -931,7 +929,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if activeCostume == nil || activeCostume.ItemNo != 46 {
+	if activeCostume == nil || activeCostume.Icon != "chr_012" {
 		t.Fatalf("player's active costume in MemoryCostumeRepository was erroneously deleted by old hook: %+v", activeCostume)
 	}
 
@@ -969,9 +967,7 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 	// Pre-seed active costume
 	_ = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "cat-ears",
-		Icon:        "icon",
+		Icon:        "chr_012",
 	})
 
 	res, err := svc.Wake(ctx, "c1")
@@ -1013,9 +1009,7 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 
 	_ = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "cat-ears",
-		Icon:        "icon",
+		Icon:        "chr_012",
 	})
 
 	_, err = svc.Wake(ctx, "c1")
@@ -1025,7 +1019,7 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 
 	// Active costume must remain intact in MemoryCostumeRepository
 	active, err := costumeRepo.GetActiveCostume(ctx, "c1")
-	if err != nil || active == nil || active.ItemNo != 46 {
+	if err != nil || active == nil || active.Icon != "chr_012" {
 		t.Fatalf("costume in MemoryCostumeRepository was erroneously deleted when timer was nil")
 	}
 }
@@ -1095,11 +1089,10 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 	}
 
 	costumeRepo := costume.NewMemoryCostumeRepository()
-	// Pre-seed initial costume (item 46)
+	// Pre-seed initial costume
 	_ = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      46,
-		ItemName:    "old-cat-ears",
+		Icon:        "old",
 	})
 
 	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
@@ -1145,11 +1138,10 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 	c.Tired = 0
 	repo.chars["c1"] = c
 
-	// 3. Player resumes play and registers a NEW costume (item 99)
+	// 3. Player resumes play and registers a NEW costume
 	err = costumeRepo.SaveActiveCostume(ctx, costume.ActiveCostume{
 		CharacterID: "c1",
-		ItemNo:      99,
-		ItemName:    "new-dragon-wings",
+		Icon:        "new",
 	})
 	if err != nil {
 		t.Fatalf("failed to save successor new costume: %v", err)
@@ -1172,8 +1164,8 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if activeCostume == nil || activeCostume.ItemNo != 99 {
-		t.Fatalf("successor's new costume (item 99) was corrupted by resumed old Wake: %+v", activeCostume)
+	if activeCostume == nil || activeCostume.Icon != "new" {
+		t.Fatalf("successor's new costume was corrupted by resumed old Wake: %+v", activeCostume)
 	}
 }
 

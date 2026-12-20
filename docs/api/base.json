@@ -19614,13 +19614,8 @@
             "type": "string"
           },
           "icon": {
-            "type": "string"
-          },
-          "item_name": {
-            "type": "string"
-          },
-          "item_no": {
-            "type": "integer"
+            "type": "string",
+            "description": "Asset ID of the worn appearance, for example chr_012."
           },
           "rented_at": {
             "format": "date-time",
@@ -19629,8 +19624,6 @@
         },
         "required": [
           "character_id",
-          "item_no",
-          "item_name",
           "icon",
           "rented_at"
         ],
@@ -19640,9 +19633,6 @@
       "StoreOracleItem": {
         "properties": {
           "category": {
-            "type": "string"
-          },
-          "icon": {
             "type": "string"
           },
           "item_no": {
@@ -19659,7 +19649,6 @@
           "item_no",
           "name",
           "price",
-          "icon",
           "category"
         ],
         "type": "object",

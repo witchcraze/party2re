@@ -106,23 +106,20 @@ func (m *mockHomeMemberRepo) AddMember(_ context.Context, member god.HomeMember)
 	return nil
 }
 
-type mockProfileRepo struct {
-	avatars map[string]string
+type mockCostumes struct {
+	icons map[string]string
 }
 
-func (m *mockProfileRepo) UpdateAvatar(_ context.Context, charID string, avatarURL string) error {
-	if m.avatars == nil {
-		m.avatars = make(map[string]string)
-	}
-	m.avatars[charID] = avatarURL
-	return nil
+func (m *mockCostumes) ApplyCostume(_ context.Context, charID, icon string) (func(context.Context) error, error) {
+	m.icons[charID] = icon
+	return func(context.Context) error { delete(m.icons, charID); return nil }, nil
 }
 
 type mockHomeRepo struct {
 	bgimgs map[string]string
 }
 
-func (m *mockHomeRepo) UpdateBgimg(_ context.Context, charID string, bgimg string) error {
+func (m *mockHomeRepo) UpdateHomeWallpaper(_ context.Context, charID string, bgimg string) error {
 	if m.bgimgs == nil {
 		m.bgimgs = make(map[string]string)
 	}
@@ -130,7 +127,7 @@ func (m *mockHomeRepo) UpdateBgimg(_ context.Context, charID string, bgimg strin
 	return nil
 }
 
-func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mockCasinoRepo, *mockLotteryRepo, *mockGuildRepo, *mockHomeMemberRepo, *mockProfileRepo, *mockHomeRepo) {
+func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mockCasinoRepo, *mockLotteryRepo, *mockGuildRepo, *mockHomeMemberRepo, *mockCostumes, *mockHomeRepo) {
 	charRepo := newMockCharacterRepo()
 	depotRepo := newMockDepotRepo()
 	casinoRepo := &mockCasinoRepo{coins: make(map[string]int64)}
@@ -140,7 +137,7 @@ func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mo
 		members: make(map[string]guild.Member),
 	}
 	homeMemberRepo := &mockHomeMemberRepo{members: make(map[string][]god.HomeMember)}
-	profileRepo := &mockProfileRepo{avatars: make(map[string]string)}
+	costumes := &mockCostumes{icons: make(map[string]string)}
 	homeRepo := &mockHomeRepo{bgimgs: make(map[string]string)}
 
 	svc, _ := god.NewService(
@@ -150,13 +147,13 @@ func setupHeavenService() (*god.Service, *mockCharacterRepo, *mockDepotRepo, *mo
 		god.WithLotteryRepository(lotteryRepo),
 		god.WithGuildRepository(guildRepo),
 		god.WithHomeMemberRepository(homeMemberRepo),
-		god.WithProfileRepository(profileRepo),
+		god.WithCostumeApplier(costumes),
 		god.WithHomeRepository(homeRepo),
 		god.WithJobChanger(fakeJobChanger{}),
 	)
 
 	charRepo.admit = god.RealmHeaven
-	return svc, charRepo, depotRepo, casinoRepo, lotteryRepo, guildRepo, homeMemberRepo, profileRepo, homeRepo
+	return svc, charRepo, depotRepo, casinoRepo, lotteryRepo, guildRepo, homeMemberRepo, costumes, homeRepo
 }
 
 func TestGod_HeavenWishResultMatchesCatalog(t *testing.T) {
@@ -506,8 +503,8 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 		}
 	})
 
-	t.Run("wish_god_of_new_world updates avatar and home bgimg", func(t *testing.T) {
-		svc, charRepo, _, _, _, _, _, profileRepo, homeRepo := setupHeavenService()
+	t.Run("wish_god_of_new_world changes the appearance and home wallpaper", func(t *testing.T) {
+		svc, charRepo, _, _, _, _, _, costumes, homeRepo := setupHeavenService()
 		char := corecharacter.Character{ID: "char-god-new-world", Name: "Light"}
 		charRepo.characters[char.ID] = char
 
@@ -515,8 +512,8 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if profileRepo.avatars[char.ID] != "chr/052.gif" {
-			t.Errorf("expected avatar chr/052.gif, got %s", profileRepo.avatars[char.ID])
+		if costumes.icons[char.ID] != "chr_052" {
+			t.Errorf("expected appearance chr_052, got %s", costumes.icons[char.ID])
 		}
 		if homeRepo.bgimgs[char.ID] != "god.gif" {
 			t.Errorf("expected home bgimg god.gif, got %s", homeRepo.bgimgs[char.ID])
@@ -562,8 +559,8 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 			if len(members) != i {
 				t.Fatalf("expected %d home members, got %+v", i, members)
 			}
-			if m := members[i-1]; m.Name != "メイド" || m.Icon != "chr/026.gif" || !m.IsNPC {
-				t.Errorf("expected an NPC メイド with chr/026.gif, got %+v", m)
+			if m := members[i-1]; m.Name != "メイド" || m.Icon != "chr_026" || !m.IsNPC {
+				t.Errorf("expected an NPC メイド with chr_026, got %+v", m)
 			}
 			want := god.Wish{
 				ID: god.WishSecretMaid, Name: "メイドを雇いたい", Realm: god.RealmHeaven,

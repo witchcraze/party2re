@@ -249,7 +249,7 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	}
 	compID := id.New()
 	if err := homeMemberRepo.AddMember(ctx, god.HomeMember{
-		ID: compID, CharacterID: bob.ID, IsNPC: true, Name: "白猫", Icon: "chr/030.gif", Color: "#ffffff", CreatedAt: olderTime,
+		ID: compID, CharacterID: bob.ID, IsNPC: true, Name: "白猫", Icon: "chr_030", Color: "#ffffff", CreatedAt: olderTime,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -726,7 +726,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 		CharacterID: c1.ID,
 		IsNPC:       true,
 		Name:        "オルテガ",
-		Icon:        "chr/029.gif",
+		Icon:        "chr_029",
 		Color:       "#ffffff",
 		CreatedAt:   now,
 	}); err != nil {
@@ -738,7 +738,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 		CharacterID: c1.ID,
 		IsNPC:       false,
 		Name:        "同居人",
-		Icon:        "chr/001.gif",
+		Icon:        "chr_001",
 		Color:       "#ffffff",
 		CreatedAt:   now,
 	}); err != nil {
@@ -868,7 +868,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DepositToBox ortega: %v", err)
 	}
-	if deposited.ID != ortegaID || deposited.CharacterID != c1.ID || deposited.MonsterID != "chr/029.gif" || deposited.CustomName != "オルテガ" || deposited.Location != monster.LocationBox {
+	if deposited.ID != ortegaID || deposited.CharacterID != c1.ID || deposited.MonsterID != "chr_029" || deposited.CustomName != "オルテガ" || deposited.Location != monster.LocationBox {
 		t.Fatalf("unexpected deposited ortega: %+v", deposited)
 	}
 	companionsAfterDeposit, err := homeMemberRepo.ListHomeCompanions(ctx, c1.ID)
@@ -890,7 +890,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BringToHome ortega: %v", err)
 	}
-	if broughtHome.ID != ortegaID || broughtHome.CharacterID != c1.ID || broughtHome.MonsterID != "chr/029.gif" || broughtHome.CustomName != "オルテガ" || broughtHome.Location != monster.LocationHome {
+	if broughtHome.ID != ortegaID || broughtHome.CharacterID != c1.ID || broughtHome.MonsterID != "chr_029" || broughtHome.CustomName != "オルテガ" || broughtHome.Location != monster.LocationHome {
 		t.Fatalf("unexpected broughtHome ortega: %+v", broughtHome)
 	}
 }
@@ -933,7 +933,7 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 		CharacterID: unrelated.ID,
 		IsNPC:       true,
 		Name:        "無関係仲間",
-		Icon:        "chr/001.gif",
+		Icon:        "chr_001",
 		Color:       "#ffffff",
 		CreatedAt:   now,
 	}); err != nil {
@@ -966,7 +966,7 @@ func TestMonsterFixtureCleanup(t *testing.T) {
 			CharacterID: charID,
 			IsNPC:       true,
 			Name:        "削除仲間",
-			Icon:        "chr/029.gif",
+			Icon:        "chr_029",
 			Color:       "#ffffff",
 			CreatedAt:   now,
 		}); err != nil {

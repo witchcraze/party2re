@@ -144,7 +144,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 
 	// Consumable item logic. Legacy words only the held combat-only refusal
 	// differently; a Depot one gets the generic refusal (lib/home.cgi:283–293,334–335).
-	effect, ok := homeEffectFor(def.Name)
+	effect, ok := homeEffectFor(def)
 	if def.UsageCategory == item.UsageCategoryCombatOnly || !ok || (def.UsageCategory != item.UsageCategoryNone && !def.UsageCategory.IsUsableAtHome()) {
 		return nil, ItemRefusal{ItemName: def.Name, CombatOnly: def.UsageCategory == item.UsageCategoryCombatOnly && source == "inventory"}
 	}
@@ -255,7 +255,8 @@ func charEffect(f func(s *Service, ctx context.Context, c *corecharacter.Charact
 
 // homeEffectFor is the only list of items Home dispatches; anything else is
 // rejected before a transaction starts.
-func homeEffectFor(name string) (homeEffect, bool) {
+func homeEffectFor(def item.Definition) (homeEffect, bool) {
+	name := def.Name
 	if isRecipeScrollItem(name) {
 		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
 			return s.applyRecipeScrollConsumable(ctx, c, d.Name)
@@ -266,9 +267,9 @@ func homeEffectFor(name string) (homeEffect, bool) {
 			return s.applyRewardBag(ctx, c, bag)
 		}), true
 	}
-	if isCostumeItem(name) {
+	if def.Appearance != "" || def.ID == transformScrollID {
 		return charEffect(func(s *Service, ctx context.Context, c *corecharacter.Character, d item.Definition) (HomeItemOutcome, error) {
-			return s.applyCostumeConsumable(ctx, c, d.Name)
+			return s.applyCostumeConsumable(ctx, c, d)
 		}), true
 	}
 	if orb, ok := orbItems[name]; ok {

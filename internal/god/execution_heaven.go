@@ -9,6 +9,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/guild"
 )
 
@@ -103,13 +104,15 @@ func (s *Service) executeHeavenWish(
 		char.OverLevel = wasOverLevel
 
 	case WishGodOfNewWorld:
-		if s.profiles != nil {
-			if err := s.profiles.UpdateAvatar(ctx, char.ID, "chr/052.gif"); err != nil {
+		if s.appearance != nil {
+			undo, err := s.appearance.ApplyCostume(ctx, char.ID, "chr_052")
+			if err != nil {
 				return err
 			}
+			economy.OnRollback(ctx, undo)
 		}
 		if s.homes != nil {
-			if err := s.homes.UpdateBgimg(ctx, char.ID, "god.gif"); err != nil {
+			if err := s.homes.UpdateHomeWallpaper(ctx, char.ID, "god.gif"); err != nil {
 				return err
 			}
 		}
@@ -120,7 +123,7 @@ func (s *Service) executeHeavenWish(
 				CharacterID: char.ID,
 				IsNPC:       true,
 				Name:        "オルテガ",
-				Icon:        "chr/029.gif",
+				Icon:        "chr_029",
 			})
 			if err != nil {
 				return err
@@ -133,7 +136,7 @@ func (s *Service) executeHeavenWish(
 				CharacterID: char.ID,
 				IsNPC:       true,
 				Name:        "メイド",
-				Icon:        "chr/026.gif",
+				Icon:        "chr_026",
 			})
 			if err != nil {
 				return err
@@ -142,10 +145,10 @@ func (s *Service) executeHeavenWish(
 
 	case WishCat:
 		catName := "白猫"
-		catIcon := "chr/030.gif"
+		catIcon := "chr_030"
 		if s.randFloat() >= 0.5 {
 			catName = "黒猫"
-			catIcon = "chr/031.gif"
+			catIcon = "chr_031"
 		}
 		if s.homeMembers != nil {
 			err := s.homeMembers.AddMember(ctx, HomeMember{

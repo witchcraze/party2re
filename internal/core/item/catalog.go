@@ -29,7 +29,8 @@ func NewCatalog(definitions []Definition) (*Catalog, error) {
 	for _, definition := range definitions {
 		id := strings.TrimSpace(definition.ID)
 		name := strings.TrimSpace(definition.Name)
-		if id == "" || name == "" || definition.Price < 0 || !IsValidSlot(definition.Slot) || !IsValidUsageCategory(definition.UsageCategory) {
+		if id == "" || name == "" || definition.Price < 0 || !IsValidSlot(definition.Slot) || !IsValidUsageCategory(definition.UsageCategory) ||
+			definition.Appearance == "" && definition.FemaleAppearance != "" {
 			return nil, ErrInvalidDefinition
 		}
 		if _, exists := catalog.definitions[id]; exists {

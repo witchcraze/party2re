@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
@@ -57,8 +58,16 @@ func (f *oracleFixture) router(t *testing.T, destination string, options ...Opti
 }
 
 func newOracleFixture(t *testing.T) *oracleFixture {
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	costumes, err := store.AvailableCostumes(items, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
 	f := &oracleFixture{gatewayFixture: newGatewayFixture(t), deliveredTo: string(depot.DeliveredToInventory),
-		status: store.OracleStatus{CharacterID: "hero", AvailableCostumes: store.AvailableCostumes(3), AvailableWallpapers: []store.WallpaperInfo{{Name: "goods", Price: 1000}}}}
+		status: store.OracleStatus{CharacterID: "hero", AvailableCostumes: costumes, AvailableWallpapers: []store.WallpaperInfo{{Name: "goods", Price: 1000}}}}
 	f.char.Name = "勇者"
 	return f
 }
