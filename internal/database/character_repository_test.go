@@ -146,3 +146,53 @@ func TestCharacterRepositoryPersistsAndLoadsCharacter(t *testing.T) {
 		t.Fatalf("FindByID() after Delete() = %v, want %v", err, corecharacter.ErrNotFound)
 	}
 }
+
+func TestCharacterRepositoryFindNamesByIDs(t *testing.T) {
+	db := OpenTestDB(t)
+	ctx := context.Background()
+	repo, err := NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := repo.FindNamesByIDs(ctx, []string{"", ""})
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("FindNamesByIDs(empty) = (%v, %v), want empty map", empty, err)
+	}
+
+	p1, err := CreateTestPlayer(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := CreateTestPlayer(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, err := corecharacter.NewWithOptions("A_"+p1.ID[:6], "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1.PlayerID = p1.ID
+	c2, err := corecharacter.NewWithOptions("B_"+p2.ID[:6], "job-01", "f", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2.PlayerID = p2.ID
+	if err := repo.Save(ctx, c1); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(ctx, c2); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = repo.Delete(context.Background(), c1.ID)
+		_ = repo.Delete(context.Background(), c2.ID)
+	})
+
+	got, err := repo.FindNamesByIDs(ctx, []string{c1.ID, c2.ID, c1.ID, "", "missing-id"})
+	if err != nil {
+		t.Fatalf("FindNamesByIDs() error = %v", err)
+	}
+	if len(got) != 2 || got[c1.ID] != c1.Name || got[c2.ID] != c2.Name {
+		t.Fatalf("FindNamesByIDs() = %v, want {%s:%s, %s:%s}", got, c1.ID, c1.Name, c2.ID, c2.Name)
+	}
+}

@@ -82,19 +82,44 @@ func (r *casinoSceneAccounts) DebitCardBet(ctx context.Context, id string, bet i
 
 type casinoSceneCharacters struct {
 	casino.CharacterRepository
-	f   *gatewayFixture
-	err error
+	f           *gatewayFixture
+	err         error
+	batchReads  int
+	singleReads int
+}
+
+func (r *casinoSceneCharacters) displayName(id string) string {
+	if id == "hero" {
+		return r.f.char.Name
+	}
+	return "Display:" + strings.TrimPrefix(id, "peer-")
 }
 
 func (r *casinoSceneCharacters) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
 	r.f.checkContext(ctx)
+	if id != "hero" {
+		r.singleReads++
+	}
 	if r.err != nil {
 		return corecharacter.Character{}, r.err
 	}
 	if id == "hero" {
 		return r.f.char, nil
 	}
-	return corecharacter.Character{ID: id, PlayerID: "peer-owner", Name: id}, nil
+	return corecharacter.Character{ID: id, PlayerID: "peer-owner", Name: r.displayName(id)}, nil
+}
+
+func (r *casinoSceneCharacters) FindNamesByIDs(ctx context.Context, ids []string) (map[string]string, error) {
+	r.f.checkContext(ctx)
+	r.batchReads++
+	if r.err != nil {
+		return nil, r.err
+	}
+	names := make(map[string]string, len(ids))
+	for _, id := range ids {
+		names[id] = r.displayName(id)
+	}
+	return names, nil
 }
 
 func (r *casinoSceneCharacters) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -151,6 +176,20 @@ func (r *casinoSceneReads) ListRooms(ctx context.Context) ([]casino.RoomSummary,
 		return nil, r.err
 	}
 	return r.CasinoService.ListRooms(ctx)
+}
+func (r *casinoSceneReads) ListRoomPage(ctx context.Context, offset, limit int) ([]casino.RoomSummary, bool, error) {
+	r.f.checkContext(ctx)
+	if r.err != nil {
+		return nil, false, r.err
+	}
+	return r.CasinoService.ListRoomPage(ctx, offset, limit)
+}
+func (r *casinoSceneReads) GetRoomSummary(ctx context.Context, roomID string) (*casino.RoomSummary, error) {
+	r.f.checkContext(ctx)
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.CasinoService.GetRoomSummary(ctx, roomID)
 }
 func (r *casinoSceneReads) GetRoomView(ctx context.Context, room, owner, actor string) (*casino.RoomView, error) {
 	r.f.checkContext(ctx)
@@ -256,14 +295,30 @@ func TestCasinoLobbySelectionPagingAndMenus(t *testing.T) {
 	for i := range 23 {
 		f.room(fmt.Sprintf("room-%02d", i), casino.GameTypeHighLow, false)
 	}
+	if err := f.rooms.AddMember(context.Background(), casino.RoomMember{RoomID: "room-00", CharacterID: "peer-guest-00", Card: 5, Action: "call"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.rooms.AddMember(context.Background(), casino.RoomMember{RoomID: "room-00", CharacterID: "peer-spec-00", IsSpectator: true, Card: -1}); err != nil {
+		t.Fatal(err)
+	}
 	router := f.router()
+	f.characters.batchReads, f.characters.singleReads = 0, 0
 	status, response := navigationGET(t, router)
 	data := decodeSceneData[CasinoLobbySceneData](t, response)
 	if status != 200 || response.Scene.Support.Observation != "details" || len(data.Rooms) != 20 || data.Page.Next == nil || data.WindowLimit != 100 || data.Menu.Coins != 1000 || data.Menu.GoldPerCoin != 20 || len(data.Menu.Prizes) != 18 || !reflect.DeepEqual(data.Menu.SlotBetRates, []int64{1, 10, 50, 100}) {
 		t.Fatalf("lobby: %d %+v", status, data)
 	}
+	if f.characters.batchReads != 1 || f.characters.singleReads != 0 {
+		t.Fatalf("lobby page name reads = (batch=%d, single=%d), want (1, 0)", f.characters.batchReads, f.characters.singleReads)
+	}
 	for i, row := range data.Rooms {
-		if row.ID != fmt.Sprintf("room-%02d", i) || row.SelectParams != (playercontext.Subject{Kind: "room", ID: row.ID}) {
+		wantID := fmt.Sprintf("room-%02d", i)
+		wantLeader := "Display:" + wantID
+		wantMembers := []string{wantLeader}
+		if i == 0 {
+			wantMembers = append(wantMembers, "Display:guest-00")
+		}
+		if row.ID != wantID || row.LeaderName != wantLeader || !reflect.DeepEqual(row.MemberNames, wantMembers) || row.SelectParams != (playercontext.Subject{Kind: "room", ID: row.ID}) {
 			t.Fatalf("row: %+v", row)
 		}
 	}
@@ -284,16 +339,20 @@ func TestCasinoLobbySelectionPagingAndMenus(t *testing.T) {
 	if err := json.Unmarshal(raw["context"], &refreshed); err != nil {
 		t.Fatal(err)
 	}
+	f.characters.batchReads, f.characters.singleReads = 0, 0
 	_, response = navigationGET(t, router)
 	selected := decodeSceneData[CasinoSelectedSceneData](t, response)
-	if !reflect.DeepEqual(refreshed.Scene, response.Scene) || response.Scene.Kind != "subject" || selected.Room.ID != "room-00" || selected.JoinParams.RoomID != "room-00" || selected.SpectateParams == nil || f.store.writes != 2 {
+	if !reflect.DeepEqual(refreshed.Scene, response.Scene) || response.Scene.Kind != "subject" || selected.Room.ID != "room-00" || selected.Room.LeaderName != "Display:room-00" || !reflect.DeepEqual(selected.Room.MemberNames, []string{"Display:room-00", "Display:guest-00"}) || selected.JoinParams.RoomID != "room-00" || selected.SpectateParams == nil || f.store.writes != 2 {
 		t.Fatalf("selection: %+v", response)
+	}
+	if f.characters.batchReads != 1 || f.characters.singleReads != 0 {
+		t.Fatalf("selected room name reads = (batch=%d, single=%d), want (1, 0)", f.characters.batchReads, f.characters.singleReads)
 	}
 	serialized, err := json.Marshal(response.Scene.Data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{"members", "card", "pot", "leader_character_id", "peer-room-00"} {
+	for _, secret := range []string{"members", "card", "pot", "leader_character_id", "peer-room-00", "peer-guest-00", "peer-spec-00", "Display:spec-00"} {
 		if strings.Contains(string(serialized), secret) {
 			t.Fatalf("selected summary leaked: %s", serialized)
 		}

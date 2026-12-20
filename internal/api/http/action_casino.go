@@ -24,6 +24,8 @@ type CasinoService interface {
 
 type casinoRoomService interface {
 	ListRooms(ctx context.Context) ([]casino.RoomSummary, error)
+	ListRoomPage(ctx context.Context, offset, limit int) ([]casino.RoomSummary, bool, error)
+	GetRoomSummary(ctx context.Context, roomID string) (*casino.RoomSummary, error)
 	CreateRoom(ctx context.Context, characterID string, req casino.CreateRoomRequest) (*casino.RoomDetail, error)
 	GetRoomView(ctx context.Context, roomID, playerID, characterID string) (*casino.RoomView, error)
 	JoinRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)

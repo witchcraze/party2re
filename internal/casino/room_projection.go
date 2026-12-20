@@ -6,14 +6,19 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 var ErrRoomViewForbidden = errors.New("casino room viewer is not an owned admitted character")
 
 // RoomSummary is the explicit public lobby whitelist. No member turn data is included.
 type RoomSummary struct {
-	ID               string     `json:"id"`
-	Name             string     `json:"name"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	LeaderName string `json:"leader_name"`
+	// MemberNames lists the leader first, then other participants in join order (party2/lib/casino.cgi casino_html).
+	MemberNames      []string   `json:"member_names"`
 	GameType         GameType   `json:"game_type"`
 	Speed            RoomSpeed  `json:"speed"`
 	MaxPlayers       int        `json:"max_players"`
@@ -51,17 +56,174 @@ type RoomView struct {
 	Members []MemberObservation `json:"members"`
 }
 
-func summarizeRoom(detail RoomDetail) RoomSummary {
+type characterNameBatchReader interface {
+	FindNamesByIDs(ctx context.Context, ids []string) (map[string]string, error)
+}
+
+func summarizeRoom(detail RoomDetail, names map[string]string) RoomSummary {
 	r := detail.Room
-	summary := RoomSummary{ID: r.ID, Name: r.Name, GameType: r.GameType, Speed: r.Speed, MaxPlayers: r.MaxPlayers, Rate: r.Rate, HasPassword: r.HasPassword, AllowSpectators: r.AllowSpectators, Status: r.Status}
+	summary := RoomSummary{
+		ID: r.ID, Name: r.Name, GameType: r.GameType, Speed: r.Speed,
+		MaxPlayers: r.MaxPlayers, Rate: r.Rate, HasPassword: r.HasPassword,
+		AllowSpectators: r.AllowSpectators, Status: r.Status,
+		MemberNames: make([]string, 0, len(detail.Members)),
+	}
+	resolve := func(id, stored string) string {
+		if stored != "" {
+			return stored
+		}
+		return names[id]
+	}
 	for _, m := range detail.Members {
 		if m.IsSpectator {
 			summary.SpectatorCount++
-		} else {
-			summary.ParticipantCount++
+			continue
+		}
+		summary.ParticipantCount++
+		if m.CharacterID == r.LeaderCharacterID {
+			summary.LeaderName = resolve(m.CharacterID, m.CharacterName)
+		}
+	}
+	if summary.LeaderName == "" && r.LeaderCharacterID != "" {
+		summary.LeaderName = names[r.LeaderCharacterID]
+	}
+	if summary.LeaderName != "" {
+		summary.MemberNames = append(summary.MemberNames, summary.LeaderName)
+	}
+	others := make([]RoomMember, 0, len(detail.Members))
+	for _, m := range detail.Members {
+		if m.IsSpectator || m.CharacterID == r.LeaderCharacterID {
+			continue
+		}
+		others = append(others, m)
+	}
+	slices.SortStableFunc(others, func(a, b RoomMember) int { return a.JoinedAt.Compare(b.JoinedAt) })
+	for _, m := range others {
+		if name := resolve(m.CharacterID, m.CharacterName); name != "" {
+			summary.MemberNames = append(summary.MemberNames, name)
 		}
 	}
 	return summary
+}
+
+func (s *Service) activeRoomDetails(ctx context.Context) ([]RoomDetail, error) {
+	if s.roomRepo == nil {
+		return nil, errors.New("room repository is required")
+	}
+	rooms, err := s.roomRepo.ListActiveRooms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]RoomDetail, 0, len(rooms))
+	for _, detail := range rooms {
+		if detail.Room.Status == RoomStatusDisbanded {
+			continue
+		}
+		filtered = append(filtered, detail)
+	}
+	slices.SortFunc(filtered, func(a, b RoomDetail) int { return strings.Compare(a.Room.ID, b.Room.ID) })
+	return filtered[:min(100, len(filtered))], nil
+}
+
+func (s *Service) resolveParticipantNames(ctx context.Context, rooms []RoomDetail) (map[string]string, error) {
+	if s.charRepo == nil || len(rooms) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]struct{})
+	ids := make([]string, 0, len(rooms)*2)
+	add := func(id string) {
+		if id == "" {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	for _, detail := range rooms {
+		leaderNamed := false
+		for _, m := range detail.Members {
+			if m.IsSpectator {
+				continue
+			}
+			if m.CharacterName != "" {
+				if m.CharacterID == detail.Room.LeaderCharacterID {
+					leaderNamed = true
+				}
+				continue
+			}
+			add(m.CharacterID)
+		}
+		if !leaderNamed {
+			add(detail.Room.LeaderCharacterID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if batch, ok := s.charRepo.(characterNameBatchReader); ok {
+		return batch.FindNamesByIDs(ctx, ids)
+	}
+	names := make(map[string]string, len(ids))
+	for _, id := range ids {
+		ch, err := s.charRepo.FindByID(ctx, id)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		names[id] = ch.Name
+	}
+	return names, nil
+}
+
+// ListRoomPage returns one lobby page of active room summaries, resolving participant names
+// for only the returned page in one batch read.
+func (s *Service) ListRoomPage(ctx context.Context, offset, limit int) ([]RoomSummary, bool, error) {
+	details, err := s.activeRoomDetails(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	start, end := min(offset, len(details)), min(offset+limit, len(details))
+	pageDetails := details[start:end]
+	names, err := s.resolveParticipantNames(ctx, pageDetails)
+	if err != nil {
+		return nil, false, err
+	}
+	result := make([]RoomSummary, 0, len(pageDetails))
+	for _, detail := range pageDetails {
+		result = append(result, summarizeRoom(detail, names))
+	}
+	return result, end < len(details), nil
+}
+
+// GetRoomSummary returns the public summary for one active room, resolving its participant names
+// in one batch read.
+func (s *Service) GetRoomSummary(ctx context.Context, roomID string) (*RoomSummary, error) {
+	details, err := s.activeRoomDetails(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, detail := range details {
+		if detail.Room.ID != roomID {
+			continue
+		}
+		names, err := s.resolveParticipantNames(ctx, []RoomDetail{detail})
+		if err != nil {
+			return nil, err
+		}
+		summary := summarizeRoom(detail, names)
+		return &summary, nil
+	}
+	return nil, ErrRoomNotFound
 }
 
 // GetRoomView authorizes both ownership and live admission at the service boundary.
@@ -102,7 +264,7 @@ func (s *Service) GetRoomView(ctx context.Context, roomID, playerID, characterID
 			return ErrRoomViewForbidden
 		}
 		r := detail.Room
-		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, StartingPlayerCount: r.StartingPlayerCount, WinnerCharacterIDs: r.WinnerCharacterIDs}, Members: make([]MemberObservation, 0, len(detail.Members))}
+		view = &RoomView{Room: RoomObservation{RoomSummary: summarizeRoom(*detail, nil), LeaderCharacterID: r.LeaderCharacterID, Round: r.Round, CurrentBet: r.CurrentBet, MaxBet: r.MaxBet, Pot: r.Pot, StartingPlayerCount: r.StartingPlayerCount, WinnerCharacterIDs: r.WinnerCharacterIDs}, Members: make([]MemberObservation, 0, len(detail.Members))}
 		for _, m := range detail.Members {
 			view.Members = append(view.Members, MemberObservation{CharacterID: m.CharacterID, CharacterName: m.CharacterName, IsSpectator: m.IsSpectator, Action: m.Action, Card: m.Card, CardDisplay: m.CardDisplay})
 		}

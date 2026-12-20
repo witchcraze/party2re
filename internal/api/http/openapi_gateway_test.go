@@ -548,7 +548,8 @@ func TestOpenAPICasinoRoomObservation(t *testing.T) {
 	schema := schemas["CasinoRoomObservation"].(map[string]any)
 	base := casino.RoomObservation{
 		RoomSummary: casino.RoomSummary{
-			ID: "r1", Name: "table", GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast,
+			ID: "r1", Name: "table", LeaderName: "Hero", MemberNames: []string{"Hero", "Peer"},
+			GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast,
 			MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusWaiting, ParticipantCount: 2,
 		},
 		LeaderCharacterID: "hero",
