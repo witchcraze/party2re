@@ -41,13 +41,13 @@ type trajectoryResponse struct {
 // completion rates of a character (legacy player.cgi).
 func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Request) {
 	if h.collections == nil || h.alchemy == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("trajectory is not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("trajectory is not configured"))
 		return
 	}
 	ctx, charID := r.Context(), r.PathValue("id")
 	char, err := h.characters.Get(ctx, charID)
 	if errors.Is(err, corecharacter.ErrNotFound) {
-		writeError(w, http.StatusNotFound, corecharacter.ErrNotFound)
+		writeError(w, http.StatusNotFound, "character not found")
 		return
 	}
 	var res trajectoryResponse
@@ -56,7 +56,7 @@ func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Re
 		err = h.fillTrajectory(r, charID, &res)
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, res)

@@ -39,7 +39,7 @@ func (h *Handler) handleGetMaintenance(w http.ResponseWriter, r *http.Request) {
 
 	status, err := h.maintenance.GetStatus(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, status)
@@ -52,7 +52,7 @@ func (h *Handler) handleAdminSetMaintenance(w http.ResponseWriter, r *http.Reque
 	}
 
 	if h.maintenance == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("maintenance service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("maintenance service not configured"))
 		return
 	}
 
@@ -64,10 +64,10 @@ func (h *Handler) handleAdminSetMaintenance(w http.ResponseWriter, r *http.Reque
 	status, err := h.maintenance.SetMaintenance(r.Context(), req.Enabled, req.Message, req.EstimatedEndTime)
 	if err != nil {
 		if errors.Is(err, maintenance.ErrInvalidMessage) {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "maintenance message is invalid or exceeds 500 characters")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -420,7 +421,7 @@ func TestHandleLogin_Success(t *testing.T) {
 func TestHandleLogin_AuthFailed(t *testing.T) {
 	ps := &stubPlayerService{
 		loginFn: func(_ context.Context, username, password string) (coreplayer.Session, error) {
-			return coreplayer.Session{}, coreplayer.ErrAuthentication
+			return coreplayer.Session{}, fmt.Errorf("private lookup: %w", coreplayer.ErrAuthentication)
 		},
 	}
 	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
@@ -430,6 +431,9 @@ func TestHandleLogin_AuthFailed(t *testing.T) {
 
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+	}
+	if strings.TrimSpace(rec.Body.String()) != `{"error":"authentication failed"}` {
+		t.Errorf("unexpected login rejection: %s", rec.Body)
 	}
 }
 

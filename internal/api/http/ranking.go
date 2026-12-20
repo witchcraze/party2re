@@ -47,12 +47,12 @@ func parsePaginationParams(r *http.Request) (limit int, offset int) {
 
 func (h *Handler) handleGetJobPopularityRanking(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	page, err := h.rankings.GetJobPopularityRanking(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, h.namedJobPopularity(page))
@@ -92,22 +92,22 @@ type playerListEntry struct {
 
 func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	order := r.URL.Query().Get("order")
 	if order != "" && order != "asc" && order != "desc" {
-		writeError(w, http.StatusBadRequest, errors.New("invalid order"))
+		writeError(w, http.StatusBadRequest, "invalid order")
 		return
 	}
 	limit, offset := parsePaginationParams(r)
 	page, err := h.rankings.GetPlayerList(r.Context(), r.URL.Query().Get("sort"), order == "desc", limit, offset)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidPlayerListColumn) {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "invalid player list column")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, mapRankingPage(page, func(e ranking.PlayerListEntry) playerListEntry {
@@ -120,13 +120,13 @@ func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleGetWeeklyJobChangeRanking(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	limit, offset := parsePaginationParams(r)
 	page, err := h.rankings.GetWeeklyJobChangeRanking(r.Context(), limit, offset)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, page)
@@ -134,12 +134,12 @@ func (h *Handler) handleGetWeeklyJobChangeRanking(w http.ResponseWriter, r *http
 
 func (h *Handler) handleGetLegends(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	legends, err := h.rankings.GetLegends(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, legends)
@@ -147,22 +147,22 @@ func (h *Handler) handleGetLegends(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleGetLegendCategory(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	catStr := r.PathValue("category")
 	category := ranking.LegendCategory(catStr)
 	if !ranking.IsValidLegendCategory(category) {
-		writeError(w, http.StatusBadRequest, ranking.ErrInvalidLegendCategory)
+		writeError(w, http.StatusBadRequest, "invalid legend category")
 		return
 	}
 	page, err := h.rankings.GetLegendCategory(r.Context(), category)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidLegendCategory) {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "invalid legend category")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, page)
@@ -170,13 +170,13 @@ func (h *Handler) handleGetLegendCategory(w http.ResponseWriter, r *http.Request
 
 func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 	typeStr := r.PathValue("type")
 	rankingType := ranking.RankingType(typeStr)
 	if !ranking.IsValidRankingType(rankingType) {
-		writeError(w, http.StatusBadRequest, ranking.ErrInvalidRankingType)
+		writeError(w, http.StatusBadRequest, "invalid ranking type")
 		return
 	}
 
@@ -184,10 +184,10 @@ func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request)
 	page, err := h.rankings.GetRankingByType(r.Context(), rankingType, limit, offset)
 	if err != nil {
 		if errors.Is(err, ranking.ErrInvalidRankingType) {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "invalid ranking type")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	if popularity, ok := page.(ranking.RankingPage[ranking.JobPopularityEntry]); ok {
@@ -202,7 +202,7 @@ type refreshRankingsRequest struct {
 
 func (h *Handler) handleRefreshRankings(w http.ResponseWriter, r *http.Request) {
 	if h.rankings == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
 
@@ -220,16 +220,16 @@ func (h *Handler) handleRefreshRankings(w http.ResponseWriter, r *http.Request) 
 	if req.RankingType != "" {
 		rt := ranking.RankingType(req.RankingType)
 		if !ranking.IsValidRankingType(rt) {
-			writeError(w, http.StatusBadRequest, ranking.ErrInvalidRankingType)
+			writeError(w, http.StatusBadRequest, "invalid ranking type")
 			return
 		}
 		if err := h.rankings.RefreshSnapshot(r.Context(), rt); err != nil {
-			writeError(w, http.StatusInternalServerError, err)
+			writeServerError(w, http.StatusInternalServerError, err)
 			return
 		}
 	} else {
 		if err := h.rankings.RefreshAllSnapshots(r.Context()); err != nil {
-			writeError(w, http.StatusInternalServerError, err)
+			writeServerError(w, http.StatusInternalServerError, err)
 			return
 		}
 	}

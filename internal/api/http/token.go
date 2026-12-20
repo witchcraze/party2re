@@ -47,7 +47,7 @@ func (h *Handler) handleGetAPIToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, APITokenResponse{Token: &APITokenDTO{CreatedAt: token.CreatedAt, LastUsedAt: token.LastUsedAt, ExpiresAt: token.ExpiresAt}})
@@ -60,7 +60,7 @@ func (h *Handler) handleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.players.RevokeAPIToken(r.Context(), player.ID); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

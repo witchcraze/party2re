@@ -186,7 +186,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if req == nil || strings.TrimSpace(req.Action) == "" {
-			writeError(w, http.StatusBadRequest, errors.New("missing action"))
+			writeError(w, http.StatusBadRequest, "missing action")
 			return
 		}
 		if _, known := actionDefinition(req.Action); !known {
@@ -270,7 +270,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		}
 		if err != nil {
 			if errors.Is(err, playercontext.ErrNavigationForbidden) {
-				writeError(w, http.StatusForbidden, err)
+				writeError(w, http.StatusForbidden, "navigation actor is not owned")
 				return
 			}
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)

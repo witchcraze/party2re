@@ -20,18 +20,18 @@ import (
 // Returns true if authenticated, or writes 401/403 and returns false.
 func (h *Handler) authenticateAdmin(w http.ResponseWriter, r *http.Request) bool {
 	if strings.TrimSpace(h.adminAPIKey) == "" {
-		writeError(w, http.StatusForbidden, errors.New("forbidden: admin operations disabled (no admin key configured)"))
+		writeError(w, http.StatusForbidden, "forbidden: admin operations disabled (no admin key configured)")
 		return false
 	}
 
 	providedKey := adminAPIKeyFromRequest(r)
 	if providedKey == "" {
-		writeError(w, http.StatusUnauthorized, errors.New("missing admin authorization credentials"))
+		writeError(w, http.StatusUnauthorized, "missing admin authorization credentials")
 		return false
 	}
 
 	if subtle.ConstantTimeCompare([]byte(providedKey), []byte(h.adminAPIKey)) != 1 {
-		writeError(w, http.StatusForbidden, errors.New("forbidden: invalid admin credentials"))
+		writeError(w, http.StatusForbidden, "forbidden: invalid admin credentials")
 		return false
 	}
 
@@ -49,7 +49,7 @@ func adminAPIKeyFromRequest(r *http.Request) string {
 func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (coreplayer.Player, bool) {
 	sessionID := sessionIDFromRequest(r)
 	if sessionID == "" {
-		writeError(w, http.StatusUnauthorized, errors.New("missing session"))
+		writeError(w, http.StatusUnauthorized, "missing session")
 		return coreplayer.Player{}, false
 	}
 	player, err := h.players.Authenticate(r.Context(), sessionID)
@@ -57,11 +57,11 @@ func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (co
 	case err == nil:
 		return player, true
 	case errors.Is(err, coreplayer.ErrAuthentication):
-		writeError(w, http.StatusUnauthorized, errors.New("invalid session"))
+		writeError(w, http.StatusUnauthorized, "invalid session")
 	case errors.Is(err, coreplayer.ErrPlayerBanned):
-		writeError(w, http.StatusForbidden, coreplayer.ErrPlayerBanned)
+		writeError(w, http.StatusForbidden, "player account is banned")
 	default:
-		writeError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "authentication lookup failed (backend message redacted)"))
+		writeServerError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "authentication lookup failed (backend message redacted)"))
 	}
 	return coreplayer.Player{}, false
 }
@@ -93,21 +93,21 @@ func redactBearerError(err error, credential, redactedCause string) error {
 func (h *Handler) authorizeCharacter(w http.ResponseWriter, r *http.Request, playerID, characterID string) (corecharacter.Character, bool) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("missing character_id parameter"))
+		writeError(w, http.StatusBadRequest, "missing character_id parameter")
 		return corecharacter.Character{}, false
 	}
 
 	char, err := h.characters.Get(r.Context(), characterID)
 	if err != nil {
 		if errors.Is(err, corecharacter.ErrNotFound) {
-			writeError(w, http.StatusNotFound, err)
+			writeError(w, http.StatusNotFound, "character not found")
 			return corecharacter.Character{}, false
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return corecharacter.Character{}, false
 	}
 	if char.PlayerID != playerID {
-		writeError(w, http.StatusForbidden, errors.New("forbidden: character belongs to another player"))
+		writeError(w, http.StatusForbidden, "forbidden: character belongs to another player")
 		return corecharacter.Character{}, false
 	}
 	return char, true

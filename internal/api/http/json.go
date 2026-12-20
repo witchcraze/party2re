@@ -25,7 +25,7 @@ const maxRequestBodyBytes = 64 * 1024
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	ct := r.Header.Get("Content-Type")
 	if ct != "application/json" {
-		writeError(w, http.StatusUnsupportedMediaType, errors.New("Content-Type must be application/json"))
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
 		return false
 	}
 	server := w
@@ -34,7 +34,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	}
 	r.Body = http.MaxBytesReader(server, r.Body, maxRequestBodyBytes)
 	if err := jsonv2.UnmarshalRead(r.Body, dst, jsonv2.RejectUnknownMembers(true)); err != nil {
-		writeError(w, http.StatusBadRequest, errors.New("invalid JSON body"))
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return false
 	}
 	return true
@@ -58,7 +58,7 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 			return true
 		}
 		if err != nil && n == 0 {
-			writeError(w, http.StatusBadRequest, errors.New("invalid request body"))
+			writeError(w, http.StatusBadRequest, "invalid request body")
 			return false
 		}
 		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(buf[:n]), r.Body))

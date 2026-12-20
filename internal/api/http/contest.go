@@ -60,19 +60,19 @@ func newSettleContestResponse(result contest.SettlementResult, warning string) s
 
 func (h *Handler) handleGetContestVenue(w http.ResponseWriter, r *http.Request) {
 	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
 	// The public venue page self-heals the settlement schedule, as legacy
 	// contest.cgi settled on page load; the owned scene observation does not.
 	if err := h.contest.ReconcileSettlementSchedule(r.Context()); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	overview, err := h.contest.GetOverview(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	if overview.IsPostponed {
@@ -83,13 +83,13 @@ func (h *Handler) handleGetContestVenue(w http.ResponseWriter, r *http.Request) 
 
 func (h *Handler) handleGetContestPast(w http.ResponseWriter, r *http.Request) {
 	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
 	round, entries, err := h.contest.GetPastResults(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *Handler) handleGetContestPast(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleGetContestLegends(w http.ResponseWriter, r *http.Request) {
 	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
@@ -110,7 +110,7 @@ func (h *Handler) handleGetContestLegends(w http.ResponseWriter, r *http.Request
 
 	legends, err := h.contest.GetLegends(r.Context(), params.Limit, params.Offset)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -123,7 +123,7 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
@@ -141,16 +141,16 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case errors.Is(err, contest.ErrContestNotFound):
-			writeError(w, http.StatusNotFound, err)
+			writeError(w, http.StatusNotFound, "contest round not found")
 		case errors.Is(err, contest.ErrContestNotReadyToSettle):
 			// Opportunistically reconcile schedule for the unready round to recover missing reservations
 			if recErr := h.contest.ReconcileSettlementSchedule(r.Context()); recErr != nil {
-				writeError(w, http.StatusInternalServerError, recErr)
+				writeServerError(w, http.StatusInternalServerError, recErr)
 				return
 			}
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "contest round is still active and has not reached its end time")
 		default:
-			writeError(w, http.StatusInternalServerError, err)
+			writeServerError(w, http.StatusInternalServerError, err)
 		}
 		return
 	}
@@ -160,14 +160,14 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleListScreenshots(w http.ResponseWriter, r *http.Request) {
 	if h.contest == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
 	params := pagination.ParseRequest(r)
 	feed, err := h.contest.ListScreenshotFeed(r.Context(), params.Limit, params.Offset)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 

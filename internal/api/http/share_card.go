@@ -129,7 +129,7 @@ func (h *Handler) handleShareHome(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render func(context.Context, string) ([]byte, error)) {
 	if h.shareCards == nil || h.publicBaseURL == "" {
-		writeError(w, http.StatusNotImplemented, errors.New("share pages are not configured"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("share pages are not configured"))
 		return
 	}
 	w.Header().Set("Content-Security-Policy", fmt.Sprintf(shareCSPFormat, h.publicBaseURL+sharePreviewPath))

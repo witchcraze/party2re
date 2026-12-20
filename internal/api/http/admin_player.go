@@ -44,7 +44,7 @@ func (h *Handler) handleAdminListPlayers(w http.ResponseWriter, r *http.Request)
 	sort := r.URL.Query().Get("sort")
 	players, err := h.players.ListPlayers(r.Context(), sort)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -74,16 +74,16 @@ func (h *Handler) handleAdminBanPlayer(w http.ResponseWriter, r *http.Request) {
 
 	playerID := strings.TrimSpace(r.PathValue("id"))
 	if playerID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("player id is required"))
+		writeError(w, http.StatusBadRequest, "player id is required")
 		return
 	}
 
 	if err := h.players.BanPlayer(r.Context(), playerID); err != nil {
-		if errors.Is(err, coreplayer.ErrInvalidPlayer) || errors.Is(err, coreplayer.ErrPlayerNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
-			writeError(w, http.StatusNotFound, err)
+		if errors.Is(err, coreplayer.ErrInvalidPlayer) || errors.Is(err, coreplayer.ErrPlayerNotFound) {
+			writeError(w, http.StatusNotFound, "player not found")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -100,29 +100,29 @@ func (h *Handler) handleAdminUnstuckCharacter(w http.ResponseWriter, r *http.Req
 
 	characterID := strings.TrimSpace(r.PathValue("id"))
 	if characterID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("character id is required"))
+		writeError(w, http.StatusBadRequest, "character id is required")
 		return
 	}
 
 	if h.rescues == nil {
-		writeError(w, http.StatusNotImplemented, errors.New("rescue service not available"))
+		writeServerError(w, http.StatusNotImplemented, errors.New("rescue service not available"))
 		return
 	}
 
 	if err := h.rescues.Unstuck(r.Context(), characterID); err != nil {
 		if errors.Is(err, rescue.ErrInvalidCharacterID) {
-			writeError(w, http.StatusBadRequest, err)
+			writeError(w, http.StatusBadRequest, "invalid character ID")
 			return
 		}
 		if errors.Is(err, rescue.ErrActivityRemaining) {
-			writeError(w, http.StatusConflict, err)
+			writeError(w, http.StatusConflict, "character still has unrecovered feature activity")
 			return
 		}
-		if errors.Is(err, corecharacter.ErrNotFound) || strings.Contains(strings.ToLower(err.Error()), "not found") {
-			writeError(w, http.StatusNotFound, err)
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "character not found")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 

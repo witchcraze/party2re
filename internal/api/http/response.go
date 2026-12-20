@@ -75,13 +75,13 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-func writeError(w http.ResponseWriter, status int, err error) {
-	if status >= http.StatusInternalServerError {
-		recordFailure(w, status, err, "")
-		writeJSON(w, status, errorResponse{Error: "internal server error"})
-		return
-	}
-	writeJSON(w, status, errorResponse{Error: err.Error()})
+func writeServerError(w http.ResponseWriter, status int, err error) {
+	recordFailure(w, status, err, "")
+	writeError(w, status, "internal server error")
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, errorResponse{Error: message})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

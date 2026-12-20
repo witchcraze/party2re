@@ -152,10 +152,10 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 	rescueService := &mockRescueService{
 		unstuckFn: func(ctx context.Context, characterID string) error {
 			if characterID == "unknown" {
-				return corecharacter.ErrNotFound
+				return fmt.Errorf("lookup: %w", corecharacter.ErrNotFound)
 			}
 			if characterID == "err" {
-				return errors.New("internal error")
+				return errors.New("storage configuration not found")
 			}
 			if characterID == "busy" {
 				return fmt.Errorf("%w: dungeon", rescue.ErrActivityRemaining)
@@ -263,10 +263,10 @@ func TestAdminBanPlayer(t *testing.T) {
 	pService := &stubPlayerService{
 		banPlayerFn: func(ctx context.Context, playerID string) error {
 			if playerID == "unknown" {
-				return coreplayer.ErrPlayerNotFound
+				return fmt.Errorf("lookup: %w", coreplayer.ErrPlayerNotFound)
 			}
 			if playerID == "err" {
-				return errors.New("internal disk error")
+				return errors.New("storage configuration not found")
 			}
 			bannedPlayerID = playerID
 			return nil

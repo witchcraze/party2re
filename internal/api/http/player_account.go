@@ -84,7 +84,7 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, corecharacter.ErrInvalidStarterJob):
 			writeAppError(w, http.StatusUnprocessableEntity, "invalid_starter_job", "職業が異常です")
 		default:
-			writeError(w, http.StatusInternalServerError, err)
+			writeServerError(w, http.StatusInternalServerError, err)
 		}
 		return
 	}
@@ -115,14 +115,14 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 	session, err := h.players.Login(r.Context(), req.Username, req.Password, clientIP)
 	if err != nil {
 		if errors.Is(err, coreplayer.ErrAuthentication) {
-			writeError(w, http.StatusUnauthorized, err)
+			writeError(w, http.StatusUnauthorized, "authentication failed")
 			return
 		}
 		if errors.Is(err, coreplayer.ErrPlayerBanned) {
-			writeError(w, http.StatusForbidden, err)
+			writeError(w, http.StatusForbidden, "player account is banned")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, sessionResponse{
@@ -135,15 +135,15 @@ func (h *Handler) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	sessionID := sessionIDFromRequest(r)
 	if sessionID == "" {
-		writeError(w, http.StatusUnauthorized, errors.New("missing session"))
+		writeError(w, http.StatusUnauthorized, "missing session")
 		return
 	}
 	if err := h.players.Logout(r.Context(), sessionID); err != nil {
 		if errors.Is(err, coreplayer.ErrInvalidSession) {
-			writeError(w, http.StatusUnauthorized, coreplayer.ErrInvalidSession)
+			writeError(w, http.StatusUnauthorized, "session is invalid")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "session revocation failed (backend message redacted)"))
+		writeServerError(w, http.StatusInternalServerError, redactBearerError(err, sessionID, "session revocation failed (backend message redacted)"))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -170,13 +170,13 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 
 	targetID := r.PathValue("id")
 	if targetID == "" {
-		writeError(w, http.StatusBadRequest, errors.New("missing player id"))
+		writeError(w, http.StatusBadRequest, "missing player id")
 		return
 	}
 
 	admin := h.isAdminRequest(r)
 	if player.ID != targetID && !admin {
-		writeError(w, http.StatusForbidden, errors.New("forbidden: cannot delete another player"))
+		writeError(w, http.StatusForbidden, "forbidden: cannot delete another player")
 		return
 	}
 	if admin {
@@ -213,7 +213,7 @@ func (h *Handler) writeDeleteAccountResult(w http.ResponseWriter, targetID strin
 		case errors.Is(err, coreplayer.ErrAuthentication):
 			writeAppError(w, http.StatusUnauthorized, "wrong_password", "パスワードが違います")
 		case errors.Is(err, coreplayer.ErrPlayerNotFound):
-			writeError(w, http.StatusNotFound, coreplayer.ErrPlayerNotFound)
+			writeError(w, http.StatusNotFound, "player not found")
 		default:
 			writeDeletionError(w, err)
 		}
@@ -231,5 +231,5 @@ func writeDeletionError(w http.ResponseWriter, err error) {
 		writeAppError(w, http.StatusConflict, runBusyCode, "A character has unfinished run work.")
 		return
 	}
-	writeError(w, http.StatusInternalServerError, err)
+	writeServerError(w, http.StatusInternalServerError, err)
 }
