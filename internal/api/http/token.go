@@ -39,7 +39,7 @@ type RevokeAPITokenResponse struct {
 
 func (h *Handler) handleCreateAPIToken(w http.ResponseWriter, r *http.Request) {
 	player, ok := h.authenticatePlayer(w, r)
-	if !ok {
+	if !ok || !requireSession(w, r) {
 		return
 	}
 
@@ -101,7 +101,7 @@ func (h *Handler) handleListAPITokens(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
 	player, ok := h.authenticatePlayer(w, r)
-	if !ok {
+	if !ok || !requireSession(w, r) {
 		return
 	}
 

@@ -216,6 +216,42 @@ func TestTokenEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("API tokens cannot create or revoke tokens", func(t *testing.T) {
+		changed := false
+		guarded := *players
+		guarded.createAPITokenFn = func(context.Context, string, string, *time.Time) (coreplayer.APIToken, string, error) {
+			changed = true
+			return coreplayer.APIToken{}, "", nil
+		}
+		guarded.revokeAPITokenFn = func(context.Context, string, string) error {
+			changed = true
+			return nil
+		}
+		router := newTestHandler(t, &guarded, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}).Router()
+		for _, tc := range []struct {
+			method, path, credential string
+			status                   int
+		}{
+			{http.MethodPost, "/player/tokens", "p2_sk_validtoken", http.StatusForbidden},
+			{http.MethodDelete, "/player/tokens/tok-1", "p2_sk_validtoken", http.StatusForbidden},
+			{http.MethodPost, "/player/tokens", "p2_sk_expired", http.StatusUnauthorized},
+			{http.MethodDelete, "/player/tokens/tok-1", "p2_sk_expired", http.StatusUnauthorized},
+		} {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"name":"minted"}`))
+			req.Header.Set("Authorization", "Bearer "+tc.credential)
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			coded := strings.Contains(rec.Body.String(), `"code":"session_required"`)
+			if rec.Code != tc.status || coded != (tc.status == http.StatusForbidden) {
+				t.Errorf("%s with %s: got %d: %s", tc.method, tc.credential, rec.Code, rec.Body.String())
+			}
+		}
+		if changed {
+			t.Error("an API token reached the token service")
+		}
+	})
+
 	t.Run("Dual authentication - authenticate with API token", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/player/tokens", nil)
 		req.Header.Set("Authorization", "Bearer p2_sk_validtoken")

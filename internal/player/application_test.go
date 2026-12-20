@@ -1518,13 +1518,13 @@ func TestAccountPlaceCleanup(t *testing.T) {
 func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	for _, targetID := range []string{"system", " system ", "SYSTEM"} {
+	for _, targetID := range []string{coreplayer.SystemPlayerID, " system ", "SYSTEM"} {
 		t.Run(targetID, func(t *testing.T) {
 			t.Parallel()
-			players := &playerRepositoryStub{value: coreplayer.Player{ID: "system"}}
-			sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: "system"}}
+			players := &playerRepositoryStub{value: coreplayer.Player{ID: coreplayer.SystemPlayerID}}
+			sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: coreplayer.SystemPlayerID}}
 			tokens := newAPITokenRepositoryStub()
-			tokens.tokens["t1"] = coreplayer.APIToken{ID: "t1", PlayerID: "system"}
+			tokens.tokens["t1"] = coreplayer.APIToken{ID: "t1", PlayerID: coreplayer.SystemPlayerID}
 			chars := &charServiceStub{char: &corecharacter.Character{ID: "c1"}}
 			guildCleaner := &guildMembershipCleanerStub{}
 			tx := &txProviderStub{}
@@ -1556,7 +1556,7 @@ func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
 				t.Fatalf("ExpireAccount(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
 
-			if players.value.ID != "system" || players.value.BannedAt != nil {
+			if players.value.ID != coreplayer.SystemPlayerID || players.value.BannedAt != nil {
 				t.Fatalf("system player was mutated or deleted: %+v", players.value)
 			}
 			if sessions.value.ID == "" || len(tokens.tokens) != 1 {
@@ -1616,12 +1616,18 @@ func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
 			if _, _, err := svc.CreateAPIToken(ctx, targetID, "new-token", nil); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 				t.Fatalf("CreateAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
+			if listed, err := svc.ListAPITokens(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) || listed != nil {
+				t.Fatalf("ListAPITokens(%q) = %v, %v, want ErrPlayerNotFound", targetID, listed, err)
+			}
+			if err := svc.RevokeAPIToken(ctx, targetID, apiToken.ID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("RevokeAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			}
 			if err := svc.ChangePassword(ctx, targetID, "sys-session", testPlayerPassword, "brand-new-password-123"); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 				t.Fatalf("ChangePassword(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
 
 			if len(tokens.tokens) != 1 {
-				t.Fatalf("CreateAPIToken persisted unexpected token: got %d tokens, want 1", len(tokens.tokens))
+				t.Fatalf("stored tokens changed: got %d, want 1", len(tokens.tokens))
 			}
 			if players.value.PasswordHash != origHash {
 				t.Fatal("ChangePassword unexpectedly mutated system password hash")

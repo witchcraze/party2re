@@ -89,6 +89,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 		{"GET /player/tokens", "", "player", "", 200},
 		{"POST /player/tokens", "", "player", `{"name":"Contract test"}`, 201},
 		{"DELETE /player/tokens/{id}", "/player/tokens/token-1", "player", "", 200},
+		{"POST /player/tokens", "", "pat", `{"name":"Contract test"}`, 403},
+		{"DELETE /player/tokens/{id}", "/player/tokens/token-1", "pat", "", 403},
 		{"POST /players", "", "", `{"username":"alice","password":"some-long-secret","job_id":"job-01","gender":"m"}`, 201},
 		{"DELETE /players/me", "", "player", `{"password":"test-password"}`, 200},
 		{"GET /players/me/character", "", "player", "", 200},
@@ -129,6 +131,8 @@ func TestOpenAPIResponsesMatchHandlers(t *testing.T) {
 			switch tc.auth {
 			case "player":
 				req.Header.Set("Authorization", "Bearer contract-session")
+			case "pat":
+				req.Header.Set("Authorization", "Bearer "+coreplayer.APITokenPrefix+"contract")
 			case "admin":
 				req.Header.Set("X-Admin-Key", contractAdminKey)
 			}
