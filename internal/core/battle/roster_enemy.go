@@ -3,7 +3,7 @@ package battle
 import "github.com/witchcraze/party2re/internal/core/random"
 
 func (s *LifetimeState) validateEnemySummon(c *RosterContext, id string) error {
-	if c.NoEnemySummon || len(s.Actors) >= 10 || id == "gem_summon_sky" && len(c.EnemyIDs) > 1 {
+	if c.NoEnemySummon || len(s.appendMemberIDs(nil)) >= 10 || id == "gem_summon_sky" && len(c.EnemyIDs) > 1 {
 		return nil
 	}
 	if len(c.EnemyPool) == 0 || c.EnemyTeamID == "" || c.ReloadDraws < 0 {
@@ -63,7 +63,7 @@ func (s *LifetimeState) summonEnemy(c *RosterContext, id string, rng random.Gene
 	if id == "gem_summon_sky" && len(c.EnemyIDs) > 1 {
 		return r, nil
 	}
-	if c.NoEnemySummon || len(s.Actors) >= 10 {
+	if c.NoEnemySummon || len(s.appendMemberIDs(nil)) >= 10 {
 		s.Narrate(Narration{Kind: NarrateNothing})
 		return r, nil
 	}

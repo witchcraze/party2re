@@ -242,7 +242,7 @@ func (s *LifetimeState) callbackTable(c *CallbackContext, d CallbackCatalog, job
 
 func (s *LifetimeState) generatedCallback(c *CallbackContext, d CallbackCatalog) (callbackSelection, error) {
 	a := s.actor(c.ActorID)
-	sum := a.Attack + a.Defense + a.Agility + len(s.Actors)
+	sum := a.Attack + a.Defense + a.Agility + len(s.appendMemberIDs(nil))
 	job := sum % 87
 	if job <= 0 || job == 73 || job == 82 {
 		job = 8
