@@ -27,8 +27,6 @@ type mockHTTPRankingService struct {
 	heroCountPage     ranking.RankingPage[ranking.CharacterRankingEntry]
 	jobPopularityPage ranking.RankingPage[ranking.JobPopularityEntry]
 	helperPage        ranking.RankingPage[ranking.CharacterRankingEntry]
-	casinoWinsPage    ranking.RankingPage[ranking.CharacterRankingEntry]
-	alchemyPage       ranking.RankingPage[ranking.CharacterRankingEntry]
 	weeklyJobPage     ranking.RankingPage[ranking.CharacterRankingEntry]
 	playerListPage    ranking.RankingPage[ranking.PlayerListEntry]
 	err               error
@@ -40,31 +38,8 @@ type mockHTTPRankingService struct {
 	lastOffset        int
 }
 
-func (m *mockHTTPRankingService) GetMonsterKillsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.monsterKillsPage, nil
-}
-func (m *mockHTTPRankingService) GetMaoCountRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.maoCountPage, nil
-}
-func (m *mockHTTPRankingService) GetHeroCountRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.heroCountPage, nil
-}
 func (m *mockHTTPRankingService) GetJobPopularityRanking(ctx context.Context) (ranking.RankingPage[ranking.JobPopularityEntry], error) {
 	return m.jobPopularityPage, nil
-}
-func (m *mockHTTPRankingService) GetHelperRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	m.lastLimit = limit
-	m.lastOffset = offset
-	page := m.helperPage
-	page.Limit = limit
-	page.Offset = offset
-	return page, nil
-}
-func (m *mockHTTPRankingService) GetCasinoWinsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.casinoWinsPage, nil
-}
-func (m *mockHTTPRankingService) GetAlchemyRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
-	return m.alchemyPage, nil
 }
 func (m *mockHTTPRankingService) GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
 	return m.weeklyJobPage, nil
@@ -97,10 +72,6 @@ func (m *mockHTTPRankingService) GetRankingByType(ctx context.Context, rankingTy
 		return m.jobPopularityPage, nil
 	case ranking.RankingTypeHelper:
 		return m.helperPage, nil
-	case ranking.RankingTypeCasinoWins:
-		return m.casinoWinsPage, nil
-	case ranking.RankingTypeAlchemy:
-		return m.alchemyPage, nil
 	case ranking.RankingTypeWeeklyJobChange:
 		return m.weeklyJobPage, nil
 	case ranking.RankingTypeMonsterKills:
@@ -112,6 +83,8 @@ func (m *mockHTTPRankingService) GetRankingByType(ctx context.Context, rankingTy
 		return m.maoCountPage, nil
 	case ranking.RankingTypeHeroCount:
 		return m.heroCountPage, nil
+	case ranking.RankingTypeCasinoWins, ranking.RankingTypeAlchemy:
+		return ranking.RankingPage[ranking.CharacterRankingEntry]{}, nil
 	default:
 		return nil, ranking.ErrInvalidRankingType
 	}
@@ -242,9 +215,9 @@ func TestRankingEndpoints(t *testing.T) {
 		checkBody  func(*testing.T, *httptest.ResponseRecorder)
 	}{
 		{
-			name:       "GET /rankings/monster-kills (snapshot=false ignored)",
+			name:       "GET /rankings/kill_m (legacy alias, snapshot=false ignored)",
 			method:     http.MethodGet,
-			url:        "/rankings/monster-kills?limit=10&offset=0&snapshot=false",
+			url:        "/rankings/kill_m?limit=10&offset=0&snapshot=false",
 			wantStatus: http.StatusOK,
 			checkBody: func(t *testing.T, rr *httptest.ResponseRecorder) {
 				var res ranking.RankingPage[ranking.CharacterRankingEntry]
@@ -257,18 +230,6 @@ func TestRankingEndpoints(t *testing.T) {
 			},
 		},
 		{
-			name:       "GET /rankings/mao-count",
-			method:     http.MethodGet,
-			url:        "/rankings/mao-count",
-			wantStatus: http.StatusOK,
-		},
-		{
-			name:       "GET /rankings/hero-count",
-			method:     http.MethodGet,
-			url:        "/rankings/hero-count",
-			wantStatus: http.StatusOK,
-		},
-		{
 			name:       "GET /rankings/job-popularity",
 			method:     http.MethodGet,
 			url:        "/rankings/job-popularity",
@@ -276,19 +237,10 @@ func TestRankingEndpoints(t *testing.T) {
 			checkBody:  checkNamedJob,
 		},
 		{
-			name:       "GET /rankings/helpers (limit and offset)",
+			name:       "GET /rankings/help_c (legacy alias)",
 			method:     http.MethodGet,
-			url:        "/rankings/helpers?limit=5&offset=2",
+			url:        "/rankings/help_c",
 			wantStatus: http.StatusOK,
-			checkBody: func(t *testing.T, rr *httptest.ResponseRecorder) {
-				var res ranking.RankingPage[ranking.CharacterRankingEntry]
-				if err := json.NewDecoder(rr.Body).Decode(&res); err != nil {
-					t.Fatalf("decode failed: %v", err)
-				}
-				if res.Limit != 5 || res.Offset != 2 || mock.lastLimit != 5 || mock.lastOffset != 2 {
-					t.Fatalf("expected limit=5 offset=2, got page=(%d,%d) mock=(%d,%d)", res.Limit, res.Offset, mock.lastLimit, mock.lastOffset)
-				}
-			},
 		},
 		{
 			name:       "GET /rankings/pvp_victory (dynamic route)",
@@ -323,12 +275,6 @@ func TestRankingEndpoints(t *testing.T) {
 					t.Fatalf("expected limit=3 offset=4, got page=(%d,%d) mock=(%d,%d)", res.Limit, res.Offset, mock.lastLimit, mock.lastOffset)
 				}
 			},
-		},
-		{
-			name:       "GET /rankings/kill_m (legacy alias dynamic route)",
-			method:     http.MethodGet,
-			url:        "/rankings/kill_m",
-			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "GET /rankings/mao_count (dynamic route)",
@@ -395,18 +341,6 @@ func TestRankingEndpoints(t *testing.T) {
 			method:     http.MethodGet,
 			url:        "/rankings/unknown_type",
 			wantStatus: http.StatusBadRequest,
-		},
-		{
-			name:       "GET /rankings/casino-wins",
-			method:     http.MethodGet,
-			url:        "/rankings/casino-wins",
-			wantStatus: http.StatusOK,
-		},
-		{
-			name:       "GET /rankings/alchemy",
-			method:     http.MethodGet,
-			url:        "/rankings/alchemy",
-			wantStatus: http.StatusOK,
 		},
 		{
 			name:       "GET /rankings/weekly-job-change",
@@ -553,7 +487,7 @@ func TestRankingEndpoints_NotConfigured(t *testing.T) {
 	h := setupRankingHandler(nil)
 	router := h.Router()
 
-	req := httptest.NewRequest(http.MethodGet, "/rankings/monster-kills", nil)
+	req := httptest.NewRequest(http.MethodGet, "/rankings/kill_m", nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 
@@ -598,7 +532,6 @@ func (r *snapshotReadTestRepo) GetAllSnapshots(ctx context.Context) (map[ranking
 
 func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 	endpoints := []string{
-		"/rankings/monster-kills",
 		"/rankings/job-popularity",
 		"/rankings/weekly-job-change",
 		"/rankings/pvp_victory",

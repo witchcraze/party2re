@@ -61,7 +61,7 @@ func TestRankingDailyPublicationAndSnapshotOnlyHTTPWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mkPage ranking.RankingPage[ranking.CharacterRankingEntry]
-	app.call("", http.MethodGet, "/rankings/monster-kills?snapshot=false", "", http.StatusOK, &mkPage)
+	app.call("", http.MethodGet, "/rankings/kill_m?snapshot=false", "", http.StatusOK, &mkPage)
 	if !mkPage.IsSnapshot {
 		t.Fatalf("expected published snapshot even with snapshot=false, got %+v", mkPage)
 	}
