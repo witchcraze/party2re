@@ -31,7 +31,8 @@ type ShareOwner struct {
 // CharacterCard is the complete set of facts the character card may show.
 type CharacterCard struct {
 	ShareOwner
-	Gender, JobID, IconURL              string
+	Gender                              corecharacter.Gender
+	JobID, IconURL                      string
 	Weapon, Armor, Item                 string
 	Level, Attack, Defense, Agility, SP int
 	MaxHP, MaxMP, Experience, Money     int

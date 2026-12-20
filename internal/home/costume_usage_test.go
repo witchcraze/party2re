@@ -50,7 +50,7 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 		for gender, want := range map[string]string{"m": tt.male, "male": tt.male, "f": tt.female, "female": tt.female} {
 			t.Run(tt.itemID+"/"+gender, func(t *testing.T) {
 				t.Parallel()
-				chars := map[string]corecharacter.Character{"char-1": {ID: "char-1", Gender: gender}}
+				chars := map[string]corecharacter.Character{"char-1": {ID: "char-1", Gender: corecharacter.Gender(gender)}}
 				reader := &mockCharReader{chars: chars}
 				inst, err := coreitem.NewInstance(tt.itemID, 1)
 				if err != nil {

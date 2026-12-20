@@ -45,8 +45,8 @@ func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.
 }
 
 // appearanceGender matches the costume gender branch.
-func appearanceGender(gender string) string {
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(gender)), "f") || gender == "2" {
+func appearanceGender(gender corecharacter.Gender) string {
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(gender))), "f") || gender == "2" {
 		return "f"
 	}
 	return "m"

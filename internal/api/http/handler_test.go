@@ -118,7 +118,7 @@ func (s *stubCharacterService) Get(ctx context.Context, id string) (corecharacte
 func (s *stubCharacterService) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
 	return corecharacter.Character{ID: characterID, Name: newName}, nil
 }
-func (s *stubCharacterService) ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
+func (s *stubCharacterService) ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error) {
 	return corecharacter.Character{ID: characterID, Gender: newGender}, nil
 }
 func (s *stubCharacterService) Trajectory(ctx context.Context, characterID string) ([]character.Memory, error) {
@@ -313,7 +313,7 @@ func TestHandleRegisterPlayer_Success(t *testing.T) {
 	h := newTestHandler(t, ps, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{})
 
 	rec := httptest.NewRecorder()
-	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"some-long-secret","job_id":"job-12","gender":"f","referrer_character_id":"ref"}`)
+	req := jsonRequest(t, http.MethodPost, "/players", `{"username":"alice","password":"some-long-secret","job_id":"job-12","gender":" Female ","referrer_character_id":"ref"}`)
 	h.Router().ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusCreated {

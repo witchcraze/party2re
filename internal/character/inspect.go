@@ -90,7 +90,7 @@ func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetNam
 	// Legacy shows armor only when a weapon is equipped ("if $p{wea}"), a copy
 	// defect; armor is shown whenever equipped.
 	return InspectResult{
-		CharacterID: char.ID, Name: char.Name, Gender: char.Gender, Level: char.Level,
+		CharacterID: char.ID, Name: char.Name, Gender: string(char.Gender), Level: char.Level,
 		JobID: char.JobID, SP: char.SP, OldJobID: char.OldJobID, OldSP: char.OldSP,
 		Tired: char.Tired, MaxHP: char.Stats.MaxHP, MaxMP: char.Stats.MaxMP,
 		Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility,

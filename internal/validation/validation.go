@@ -20,7 +20,6 @@ var (
 	ErrProhibitedCharacter = errors.New("input contains prohibited characters")
 	ErrInternalWhitespace  = errors.New("input contains disallowed whitespace")
 	ErrWhitespace          = ErrInternalWhitespace
-	ErrInvalidGender       = errors.New("gender must be 'm' or 'f'")
 	ErrInvalidLink         = errors.New("input is not a root-relative path or http(s) URL")
 )
 
@@ -350,20 +349,6 @@ const LastMatchStage = 27
 // ValidMatchStage reports whether a PvP or GvG creator may choose stage (quest.cgi:543–548).
 func ValidMatchStage(stage, jobLevel int) bool {
 	return stage >= 0 && stage <= LastMatchStage && stage <= jobLevel+2
-}
-
-// ValidateGender verifies and normalizes character gender.
-// Rejects fictional values (unspecified, other).
-func ValidateGender(gender string) (string, error) {
-	normalized := strings.ToLower(strings.TrimSpace(gender))
-	switch normalized {
-	case "m", "male", "男":
-		return "m", nil
-	case "f", "female", "女":
-		return "f", nil
-	default:
-		return "", ErrInvalidGender
-	}
 }
 
 // checkSafeRune is the shared safety predicate: it rejects control, invisible,

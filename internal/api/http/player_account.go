@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
@@ -47,13 +48,24 @@ type playerResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+func registrationGender(input string) corecharacter.Gender {
+	switch strings.ToLower(strings.TrimSpace(input)) {
+	case "m", "male", "男":
+		return corecharacter.GenderMale
+	case "f", "female", "女":
+		return corecharacter.GenderFemale
+	default:
+		return ""
+	}
+}
+
 func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 	var req registerPlayerRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}
 	p, err := h.players.Register(r.Context(), req.Username, req.Password, corecharacter.CreationOptions{
-		JobID: req.JobID, Gender: req.Gender, ReferrerCharacterID: req.ReferrerCharacterID,
+		JobID: req.JobID, Gender: registrationGender(req.Gender), ReferrerCharacterID: req.ReferrerCharacterID,
 	})
 	if err != nil {
 		switch {

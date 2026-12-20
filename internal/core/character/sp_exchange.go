@@ -2,7 +2,6 @@ package character
 
 import (
 	"errors"
-	"strings"
 )
 
 // SPExchangeStat identifies which base stat will be increased by sacrificing SP.
@@ -24,25 +23,6 @@ var (
 	ErrInvalidTargetStat   = errors.New("invalid target stat for sp exchange")
 )
 
-// ParseSPExchangeStat parses and normalizes a stat name/alias to canonical SPExchangeStat.
-// Accepts canonical legacy keys ("mhp", "mmp", "at", "df", "ag") and common aliases ("hp", "max_hp", etc.).
-func ParseSPExchangeStat(s string) (SPExchangeStat, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "mhp", "hp", "max_hp", "maxhp", "たいりょく", "体力", "ｈｐ":
-		return SPExchangeMaxHP, nil
-	case "mmp", "mp", "max_mp", "maxmp", "まりょく", "魔力", "ｍｐ":
-		return SPExchangeMaxMP, nil
-	case "at", "atk", "attack", "こうげき", "攻撃", "攻撃力":
-		return SPExchangeAttack, nil
-	case "df", "def", "defense", "ぼうぎょ", "防御", "守備力":
-		return SPExchangeDefense, nil
-	case "ag", "agi", "agility", "すばやさ", "素早さ":
-		return SPExchangeAgility, nil
-	default:
-		return "", ErrInvalidTargetStat
-	}
-}
-
 // SPExchangeRate returns the multiplier for stat increase per 1 SP.
 // Legacy parity: MHP = 2, MMP = 2, AT = 1, DF = 1, AG = 1.
 func SPExchangeRate(stat SPExchangeStat) int {
@@ -53,24 +33,6 @@ func SPExchangeRate(stat SPExchangeStat) int {
 		return 1
 	default:
 		return 0
-	}
-}
-
-// JapaneseName returns the authentic Japanese display name for the stat (%e2j in legacy Party2).
-func (s SPExchangeStat) JapaneseName() string {
-	switch s {
-	case SPExchangeMaxHP:
-		return "ＨＰ"
-	case SPExchangeMaxMP:
-		return "ＭＰ"
-	case SPExchangeAttack:
-		return "攻撃力"
-	case SPExchangeDefense:
-		return "守備力"
-	case SPExchangeAgility:
-		return "素早さ"
-	default:
-		return string(s)
 	}
 }
 

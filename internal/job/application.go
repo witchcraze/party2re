@@ -60,7 +60,7 @@ type JobChangeTracker interface {
 
 // JobPopularityTracker records cumulative job popularity points from job changes (job_ranking.cgi).
 type JobPopularityTracker interface {
-	RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error
+	RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error
 }
 
 // LegendInductor defines permanent Hall of Fame induction contract (legend.cgi).

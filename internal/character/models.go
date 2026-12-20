@@ -29,7 +29,7 @@ var (
 	ErrExileInvolvedDisallowed   = errors.New("cannot change name while involved in an exile vote")
 	ErrSameName                  = errors.New("new name is identical to current name")
 	ErrSameGender                = errors.New("new gender is identical to current gender")
-	ErrInvalidGender             = errors.New("invalid gender: must be m or f")
+	ErrInvalidGender             = corecharacter.ErrInvalidGender
 	ErrGenderIncompatibleWithJob = errors.New("gender is incompatible with current job")
 	ErrUnknownBioField           = errors.New("unknown profile field")
 	ErrBioValueInvalid           = errors.New("profile field contains ; < or >")
@@ -66,15 +66,6 @@ func ValidateAuraEffect(effect int) error {
 		return ErrInvalidAuraEffect
 	}
 	return nil
-}
-
-// ValidateGender checks that gender is among allowed values ('m' or 'f').
-func ValidateGender(gender string) (string, error) {
-	val, err := validation.ValidateGender(gender)
-	if err != nil {
-		return "", ErrInvalidGender
-	}
-	return val, nil
 }
 
 // avatarURLPattern is the only non-empty avatar: legacy stores an imgur image ID

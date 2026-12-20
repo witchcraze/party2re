@@ -3,12 +3,14 @@ package ranking
 import (
 	"context"
 	"time"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 // ProgressionRankingRepository defines queries for job popularity tracking and leaderboards.
 type ProgressionRankingRepository interface {
 	GetJobPopularityRanking(ctx context.Context) ([]JobPopularityEntry, error)
-	RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error
+	RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error
 }
 
 // CombatRankingRepository defines queries for battle, PvP, and boss-sealing leaderboards.

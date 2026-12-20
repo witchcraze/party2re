@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 type mockRankingRepository struct {
@@ -99,13 +101,13 @@ func (m *mockRankingRepository) GetJobPopularityRanking(ctx context.Context) ([]
 	return m.jobPopularityRankings, nil
 }
 
-func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error {
+func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error {
 	if m.err != nil {
 		return m.err
 	}
 	for i := range m.jobPopularityRankings {
 		if m.jobPopularityRankings[i].JobID == jobID {
-			if gender == "m" || gender == "male" {
+			if gender == corecharacter.GenderMale {
 				m.jobPopularityRankings[i].MaleCount += points
 			} else {
 				m.jobPopularityRankings[i].FemaleCount += points
@@ -115,7 +117,7 @@ func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID s
 		}
 	}
 	var maleCount, femaleCount int
-	if gender == "m" || gender == "male" {
+	if gender == corecharacter.GenderMale {
 		maleCount = points
 	} else {
 		femaleCount = points

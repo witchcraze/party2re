@@ -99,7 +99,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	}
 	gender := ""
 	if requester != nil {
-		gender = requester.Gender
+		gender = string(requester.Gender)
 	}
 	var summons Summons
 	if room.Summons != nil {
@@ -116,7 +116,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 	for _, a := range state.Actors {
 		prior[a.ID] = a.Temporary
 	}
-	burn := actor != nil && requester != nil && actor.LateBreathSongBurn(state.Fields.Current(), requester.Gender)
+	burn := actor != nil && requester != nil && actor.LateBreathSongBurn(state.Fields.Current(), string(requester.Gender))
 	reset := &p.defeat.EquipmentResetContext
 	roster := &corebattle.RosterContext{
 		DamageContext: d, RequesterItemID: held, EnemyTeamID: enemyTeam,

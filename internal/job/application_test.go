@@ -920,7 +920,7 @@ func TestServiceChangeJob_JobTrackerErrorPropagates(t *testing.T) {
 
 type jobPopularityRecord struct {
 	jobID  string
-	gender string
+	gender corecharacter.Gender
 	points int
 }
 
@@ -929,7 +929,7 @@ type jobPopularityStub struct {
 	err     error
 }
 
-func (s *jobPopularityStub) RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error {
+func (s *jobPopularityStub) RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error {
 	if s.err != nil {
 		return s.err
 	}
@@ -948,7 +948,7 @@ func TestServiceChangeJobRecordsJobPopularityPoints(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    "m",
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -976,7 +976,7 @@ func TestServiceChangeJobRecordsJobPopularityPoints(t *testing.T) {
 	if rec.jobID != "starter" {
 		t.Errorf("expected old job starter, got %s", rec.jobID)
 	}
-	if rec.gender != "male" {
+	if rec.gender != "m" {
 		t.Errorf("expected gender male, got %s", rec.gender)
 	}
 	if rec.points != 10 {

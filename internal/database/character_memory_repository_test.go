@@ -60,7 +60,7 @@ func TestCharacterMemoryRepository(t *testing.T) {
 	first, second := got[1], got[0]
 	if first.Kind != corecharacter.MemoryGuildFound || first.Name != leader.Name || first.GuildName != g.Name ||
 		first.Color != leader.Color || first.Level != leader.Level || first.JobID != leader.JobID ||
-		first.Gender != leader.Gender || first.SP != leader.SP || first.CreatedAt.IsZero() {
+		first.Gender != string(leader.Gender) || first.SP != leader.SP || first.CreatedAt.IsZero() {
 		t.Fatalf("first entry does not snapshot the character at write time: %+v (character %+v, guild %q)", first, leader, g.Name)
 	}
 	if second.Level != renamed.Level || second.SP != renamed.SP {

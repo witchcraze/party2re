@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 // GetJobPopularityRanking returns distribution statistics for all jobs from the published snapshot.
@@ -37,7 +39,7 @@ func (s *Service) GetJobPopularityRanking(ctx context.Context) (RankingPage[JobP
 }
 
 // RecordJobPopularity increments cumulative popularity points for a job from a job change.
-func (s *Service) RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error {
+func (s *Service) RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error {
 	if jobID == "" {
 		return errors.New("job ID required")
 	}

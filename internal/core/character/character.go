@@ -46,7 +46,7 @@ type Character struct {
 	PlayerID         string
 	Name             string
 	JobID            string
-	Gender           string
+	Gender           Gender
 	Stats            Stats
 	Money            int
 	Level            int
@@ -138,20 +138,20 @@ func (cryptoRandomSource) Intn(max int) (int, error) {
 
 type CreationOptions struct {
 	JobID               string
-	Gender              string
+	Gender              Gender
 	ReferrerCharacterID string
 }
 
 // Validate checks gender before the starter job, as in new_entry.cgi:119–128.
 func (o CreationOptions) Validate() error {
-	if _, err := validateGender(o.Gender); err != nil {
-		return err
+	if !o.Gender.Valid() {
+		return ErrInvalidGender
 	}
 	_, err := validateStarterJob(o.JobID)
 	return err
 }
 
-func NewWithOptions(name, jobID, gender string, random RandomSource) (Character, error) {
+func NewWithOptions(name, jobID string, gender Gender, random RandomSource) (Character, error) {
 	if !utf8.ValidString(name) {
 		return Character{}, ErrInvalidName
 	}
@@ -169,9 +169,8 @@ func NewWithOptions(name, jobID, gender string, random RandomSource) (Character,
 	if err != nil {
 		return Character{}, err
 	}
-	validGender, err := validateGender(gender)
-	if err != nil {
-		return Character{}, err
+	if !gender.Valid() {
+		return Character{}, ErrInvalidGender
 	}
 	if random == nil {
 		random = cryptoRandomSource{}
@@ -186,7 +185,7 @@ func NewWithOptions(name, jobID, gender string, random RandomSource) (Character,
 		ID:     id.New(),
 		Name:   name,
 		JobID:  validJob,
-		Gender: validGender,
+		Gender: gender,
 		Stats:  stats,
 		Money:  InitialMoney,
 		Level:  InitialLevel,
@@ -214,18 +213,6 @@ func validateStarterJob(jobID string) (string, error) {
 		}
 	}
 	return "", ErrInvalidStarterJob
-}
-
-func validateGender(gender string) (string, error) {
-	normalized := strings.ToLower(strings.TrimSpace(gender))
-	switch normalized {
-	case "m", "male", "男":
-		return "m", nil
-	case "f", "female", "女":
-		return "f", nil
-	default:
-		return "", ErrInvalidGender
-	}
 }
 
 func initialStats(random RandomSource) (Stats, error) {
@@ -394,3 +381,12 @@ func (c *Character) SetColor(input string) error {
 	c.Color = code
 	return nil
 }
+
+type Gender string
+
+const (
+	GenderMale   Gender = "m"
+	GenderFemale Gender = "f"
+)
+
+func (g Gender) Valid() bool { return g == GenderMale || g == GenderFemale }

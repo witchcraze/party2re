@@ -7,6 +7,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -67,7 +68,7 @@ func TestRunCombatControlMPDrain(t *testing.T) {
 // enemy in order, then the winged form; an invalid requester gender gates the
 // action.
 func TestRunCombatTransformationBreath(t *testing.T) {
-	for _, gender := range []string{"", "m"} {
+	for _, gender := range []corecharacter.Gender{"", "m"} {
 		f := combatFixture(t, 1)
 		f.actors[0].Gender = gender
 		cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {

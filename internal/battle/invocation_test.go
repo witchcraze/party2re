@@ -38,11 +38,11 @@ func TestInvocationUsesAdapterRunJobsAndRealTransformationOwner(t *testing.T) {
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{{ID: id, RequiredSP: 999, MPCost: 999}}}}
 		d.Invocations.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, c *corebattle.CallbackContext) error {
-				ctx := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}, RequesterGender: char.Gender}
+				ctx := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}, RequesterGender: string(char.Gender)}
 				return s.ValidateTransformation(&ctx, id, "", rng)
 			},
 			Execute: func(s *corebattle.LifetimeState, c *corebattle.CallbackContext, rng random.Generator) error {
-				ctx := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}, RequesterGender: char.Gender}
+				ctx := corebattle.TransformationContext{EffectContext: corebattle.EffectContext{TargetContext: c.TargetContext}, RequesterGender: string(char.Gender)}
 				_, err := s.ApplyTransformation(&ctx, id, "", rng)
 				return err
 			},

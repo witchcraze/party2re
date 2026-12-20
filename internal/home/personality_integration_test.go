@@ -261,7 +261,7 @@ func (f *bookFixture) character(t *testing.T, gender string) corecharacter.Chara
 	if _, err := f.db.Exec(`UPDATE characters SET gender = ? WHERE id = ?`, gender, c.ID); err != nil {
 		t.Fatal(err)
 	}
-	c.Gender = gender
+	c.Gender = corecharacter.Gender(gender)
 	t.Cleanup(func() {
 		if err := f.costume.repo.ClearActiveCostume(context.Background(), c.ID); err != nil {
 			t.Errorf("cleanup ClearActiveCostume %s: %v", c.ID, err)
