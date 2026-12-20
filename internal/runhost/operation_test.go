@@ -640,8 +640,9 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"job-78-entry-1", "job-81-entry-1", "job-78-entry-6", "tool"} {
-		if !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == action && !c.Gated }) {
-			t.Fatalf("expected ungated %s in treasure choices: %+v", action, choices)
+		wantTyped := action == "job-78-entry-1"
+		if !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == action && !c.Gated && c.TypedTarget == wantTyped }) {
+			t.Fatalf("expected ungated %s (typedTarget=%v) in treasure choices: %+v", action, wantTyped, choices)
 		}
 	}
 
@@ -650,10 +651,14 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 		wantErr                                            error
 	}{
 		{"valuation by box ID", "job-78-entry-1", "box-1", "", "job-78-entry-1", "box-1", nil},
+		{"valuation by party member ID", "job-78-entry-1", "a", "", "job-78-entry-1", "a", nil},
+		{"valuation with empty target", "job-78-entry-1", "", "", "job-78-entry-1", "", nil},
 		{"reward search by item ID", "job-78-entry-1", "item-001", "", "job-78-entry-1", "item-001", nil},
-		{"valuation rejects opened box", "job-78-entry-1", "box-2", "", "", "", ErrConflict},
-		{"valuation rejects unknown ID", "job-78-entry-1", "foreign", "", "", "", ErrConflict},
+		{"reward search by typed item name", "job-78-entry-1", itemName("item-001"), "", "job-78-entry-1", "item-001", nil},
+		{"reward search keeps unknown typed name", "job-78-entry-1", "ないもの", "", "job-78-entry-1", "ないもの", nil},
+		{"reward search treats opened box ID as unmatched text", "job-78-entry-1", "box-2", "", "job-78-entry-1", "box-2", nil},
 		{"content inspection by box ID", "job-81-entry-1", "box-1", "", "job-81-entry-1", "box-1", nil},
+		{"content inspection rejects opened box", "job-81-entry-1", "box-2", "", "", "", ErrConflict},
 		{"tool151 inspection", "tool", "", "", "tool-151", "", nil},
 		{"job78.6 by box ID", "job-78-entry-6", "box-1", "", "job-78-entry-6", "box-1", nil},
 	} {

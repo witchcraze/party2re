@@ -201,6 +201,36 @@ test.describe("Listed choices", () => {
     await expect.poll(() => commands(calls)).toEqual([{ action: "run_operation", params: { operation: skill, target_id: "item-001", input: "ally" } }]);
   });
 
+  test("a typed-target operation lets the player type an item name while other operations choose from the list", async ({ page }) => {
+    const sense = "job-78-entry-1";
+    const source = [
+      { list: "/scene/data/run/actors", value: "id", label: ["name"] },
+      { list: "/scene/data/run/boxes", value: "id", label: ["name"] },
+      "player",
+    ];
+    const act = offer("run_operation", "行動する", { operation: { ...text, enum: ["attack", sense] }, target_id: { ...text, "x-source": source } }, ["operation"]);
+    Object.assign(act.params_schema, {
+      allOf: [{ if: { properties: { operation: { enum: [sense] } } }, else: { properties: { target_id: { enum: ["hero", "box-1"] } } } }],
+    });
+    const scene = at("adventure", {
+      run: {
+        actors: [{ id: "hero", name: "Hero" }],
+        boxes: [{ id: "box-1", name: "普通の宝箱A" }],
+        operations: [{ operation: "attack", name: "Attack" }, { operation: sense, name: "トレハンのかん" }],
+      },
+    }, act);
+    const calls = await play(page, scene, { [actionKey]: ok(scene) });
+    await expect(page.locator("select[name=target_id] option")).toHaveText(["", "Hero", "普通の宝箱A"]);
+    await page.locator("select[name=operation]").selectOption(sense);
+    const target = page.locator("#actions input[name=target_id]");
+    await expect(page.locator("#actions datalist option")).toHaveCount(2);
+    await target.fill("薬草");
+    await page.locator("#actions form button").click();
+    await expect.poll(() => commands(calls)).toEqual([{ action: "run_operation", params: { operation: sense, target_id: "薬草" } }]);
+    await page.locator("select[name=operation]").selectOption("attack");
+    await expect(page.locator("select[name=target_id]")).toHaveCount(1);
+  });
+
   test("an operation's text is typed, with the listed values as samples", async ({ page }) => {
     const act = offer("run_operation", "行動する", { operation: { type: "string", enum: ["ＭＰ５"] }, input: text }, ["operation"]);
     const run = (inputs?: unknown[]) => at("adventure", { run: { operations: [{ operation: "ＭＰ５", name: "ＭＰ５", inputs }] } }, act);

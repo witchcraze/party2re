@@ -39,6 +39,8 @@ type OperationChoice struct {
 	StoredTools []StoredToolChoice
 	// NoTarget marks an operation that takes no target, and no input beside Inputs.
 	NoTarget bool
+	// TypedTarget marks an operation whose target may also be typed text.
+	TypedTarget bool
 	// FollowUp marks the operation that may name another one to continue with.
 	FollowUp bool
 	// Submittable marks an ungated choice that Command, talk (Kind.Talk) or
@@ -104,7 +106,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 			choice = candidate.OperationChoice
 			// Without a book ネレス returns before it asks for anyone (_skill.cgi:6871–6874).
 			idle := choice.Action == "job-86-entry-5" && !ops.state.BookSkillRuns(ops.actor.ID, choice.Action, ops.ctx.Callback.Assets)
-			choice.FollowUp, choice.NoTarget = choice.Action == darknessAction, idle || toolSelector(candidate.heldTool)
+			choice.FollowUp, choice.NoTarget, choice.TypedTarget = choice.Action == darknessAction, idle || toolSelector(candidate.heldTool), choice.Action == "job-78-entry-1"
 			if !idle {
 				choice.Inputs = ops.inputChoices(candidate, candidate.heldTool, "")
 			}
