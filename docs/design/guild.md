@@ -2,7 +2,7 @@
 
 ## Overview
 
-Guilds (`guild.cgi`, `join_guild.cgi`) are social organizations ranked by Guild Points. Legacy Party2 has **no guild levels, donation EXP or capacity scaling**. Fees, name and title validation, point awards and transport are owned by code and [OpenAPI](../api/openapi.json). Renaming (`＠かいめい`) is commented out of the legacy dispatch (`lib/join_guild.cgi:55,63`), so it is unreachable and not reconstructed.
+Legacy guilds have **no levels, donation EXP or capacity scaling**. Renaming (`＠かいめい`) is commented out of the legacy dispatch (`lib/join_guild.cgi:55,63`), so it is unreachable and not reconstructed.
 
 ## Membership
 
@@ -12,7 +12,9 @@ Letters go to every roster row in order, **including pending applicants** and th
 
 ### Guild Master Succession
 
-**Decision (#993, 2026-10-04):** restore legacy pending-inclusive roster survival and succession (`delete_guild_member`, 「原典方式へ戻す（再構築方針に沿う推奨案）」) — pending rows count toward survival and can inherit leadership; the `参加申請中` filter in `lib/join_guild.cgi:340–347` belongs to renaming (`kaimei`), not succession. **Legacy pitfall & departure:** `delete_guild_member` (`lib/system.cgi:1154–1168`) updates the roster and guild master record without updating the successor's personal affiliation (`$m{guild}`), unlike approval (`lib/guild.cgi:235`). Go keeps affiliation solely in the membership relation, so a promoted applicant becomes active without an approval letter (and candidates affiliated elsewhere are skipped) rather than reproducing that inconsistency.
+Only the current leader's role grants authority. Keep the title field's two legacy uses (`party2/lib/guild.cgi:165–177,197–247`). Exact `追放` rejects an applicant or expels a member. Exact `ギルマス` and `参加申請中` are reserved, but a title containing `ギルマス`, such as `副ギルマス`, gives succession priority in roster order (`party2/lib/system.cgi:1147–1168`).
+
+Applicants count toward survival and can inherit. The pending filter in `lib/join_guild.cgi:340–347` belongs to renaming. Legacy succession leaves personal affiliation stale, unlike approval (`lib/guild.cgi:235`). Go uses membership as the sole affiliation record, so promotion activates an applicant without an approval letter and skips candidates active elsewhere.
 
 ## Decorations
 
