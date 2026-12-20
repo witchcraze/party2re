@@ -37,14 +37,6 @@ func WithRedactedCause(err error, cause string) error {
 	return redactedError{originalType: reflect.TypeOf(err), cause: cause}
 }
 
-type correlationIDKey struct{}
-
-// WithCorrelationID associates a request or workflow identifier with logs
-// written using ctx.
-func WithCorrelationID(ctx context.Context, id string) context.Context { //lint:ignore production-deadcode correlation ID context seam for cross-package logging tests (internal/player)
-	return context.WithValue(ctx, correlationIDKey{}, id)
-}
-
 // NewJSONWithHandler creates a structured logger and its underlying sanitizing
 // slog.Handler writing JSON records at or above level to w. Sharing the handler
 // with slog.SetDefault enforces the same format, level, and redaction policy
@@ -56,14 +48,12 @@ func NewJSONWithHandler(w io.Writer, level slog.Level) (Logger, slog.Handler) {
 		w = io.Discard
 	}
 	debug := level <= slog.LevelDebug
-	h := &sanitizingHandler{
-		next: slog.NewJSONHandler(w, &slog.HandlerOptions{
-			Level: level,
-			ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
-				return sanitizeAttr(groups, attr, debug)
-			},
-		}),
-	}
+	h := slog.NewJSONHandler(w, &slog.HandlerOptions{
+		Level: level,
+		ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
+			return sanitizeAttr(groups, attr, debug)
+		},
+	})
 	return &slogLogger{logger: slog.New(h)}, h
 }
 
@@ -78,30 +68,6 @@ func NewJSON(w io.Writer, level slog.Level) Logger {
 // Nop creates a logger that discards records.
 func Nop() Logger {
 	return NewJSON(io.Discard, slog.LevelInfo)
-}
-
-type sanitizingHandler struct {
-	next slog.Handler
-}
-
-func (h *sanitizingHandler) Enabled(ctx context.Context, level slog.Level) bool {
-	return h.next.Enabled(ctx, level)
-}
-
-func (h *sanitizingHandler) Handle(ctx context.Context, r slog.Record) error {
-	if correlationID, ok := ctx.Value(correlationIDKey{}).(string); ok && correlationID != "" {
-		r = r.Clone()
-		r.AddAttrs(slog.String("correlation_id", correlationID))
-	}
-	return h.next.Handle(ctx, r)
-}
-
-func (h *sanitizingHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &sanitizingHandler{next: h.next.WithAttrs(attrs)}
-}
-
-func (h *sanitizingHandler) WithGroup(name string) slog.Handler {
-	return &sanitizingHandler{next: h.next.WithGroup(name)}
 }
 
 type slogLogger struct {

@@ -234,8 +234,7 @@ func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ctx := logging.WithCorrelationID(context.Background(), "request-123")
-	if _, err := service.Register(ctx, "alice", "password-value!", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); err != nil {
+	if _, err := service.Register(context.Background(), "alice", "password-value!", corecharacter.CreationOptions{JobID: "job-01", Gender: "m"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -245,9 +244,6 @@ func TestRegisterLogsStructuredSafeOperation(t *testing.T) {
 	}
 	if record["operation"] != "player.register" {
 		t.Fatalf("operation = %#v", record["operation"])
-	}
-	if record["correlation_id"] != "request-123" {
-		t.Fatalf("correlation_id = %#v", record["correlation_id"])
 	}
 	if record["username"] != "alice" {
 		t.Fatalf("username = %#v", record["username"])
