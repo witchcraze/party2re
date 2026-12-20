@@ -57,6 +57,7 @@ Commands, budgets and examples: [`docs/development/testing.md`](../../docs/devel
 - **By change type:**
   - pure/unit logic: focused and affected-package tests on host Go; no services needed;
   - DB/Valkey: services up (`make up`), migrations applied (`make db-migrate`), connection variables set (`PARTY2_DB_DSN`, `PARTY2_TEST_DB_ADMIN_DSN`, `PARTY2_VALKEY_ADDR`), and the isolation rules below;
+  - browser client (`web/`) or Gateway schema changes that alter the generated bindings: build the client and run the affected browser tests, then all of them, as [`testing.md` §2](../../docs/development/testing.md#2-tiered-verification-strategy) describes; the pre-push hook runs no `npm` step;
   - documentation only: check changed claims, links and examples against sources; no services or runtime suites.
 - **Inner loop:** write or update tests with the code, implement the smallest passing change, run `go test -count=1 ./<package> -run '<test>'`, then the affected packages. MUST NOT run the full suite on every edit.
 - **Before PR:** `make fmt`. The pre-push hook checks formatting, `go vet` and OpenAPI sync and runs the affected-package tests (`make check-changed`). CI's full suite on the PR head is the merge gate; MUST NOT present local checks as CI results. `make check` (full local run) is optional, for example after migration or shared test-infrastructure changes; run it with a command limit above its 30-minute test deadline or in the background, and never treat an agent timeout as a result.
