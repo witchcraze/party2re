@@ -1,9 +1,5 @@
 # Player Store Design
 
-## Overview
-
-Player stores (`store.cgi`) are boutiques built in the four towns, listing [Depot items](depot.md#delivery-capacity-by-caller) for gold or for barter, with signboard, wallpaper and furniture customization. Prices, limits and transport are owned by code and [OpenAPI](../api/openapi.json).
-
 ## Town scenes and commands
 
 **Decision (2026-11-11):** the user asked that the client experience follow the original. As in `_town.cgi`, stores are found, built (`みせ`, `store_build`) and entered inside the town where they stand: each of `town1`..`town4` is a scene under the town hub, and selecting a store (`scene_select`, `target_kind:store`) is legacy `はいる`, `いどう` back is `scene_back`, and `みる` is the store scene observation. A store from another town, or an expired one, is unavailable. The selected store offers the owner or visitor action set of `store.cgi:33–64`, and visitors act only on that store's listings (`store.cgi:25`).
@@ -14,7 +10,7 @@ Legacy `なづける` renames every interior with the given name, because its st
 
 - **Construction** (`_town.cgi:89–127`): `＠みせ` takes only a house style. The name is the owner's registered name, otherwise `@<name>の店@`; rejection order is funds, town capacity, already-owned store. Expiry removes only the town entry, so a rebuilt store keeps its name, wallpaper, furniture and listings, and neither the owner nor visitors can act in it until it stands again.
 - **Signboard name** (`store.cgi:298`): `is_build_store` compares against every town member name, so the owner's current name is also rejected. Signboard names forbid ASCII `@`, `/` and `\`; interior names allow them (`store.cgi:672–684`).
-- **Barter wish** (`store.cgi:208`): an empty wish passes validation and creates a listing that no visitor item can match, so it is never traded; the owner can still withdraw it.
+- **Barter wish** (`store.cgi:208`): an empty wish creates a withdrawal-only listing. For nonempty wishes we bind the item at listing so a rename cannot redirect the trade (legacy compares names at exchange, `store.cgi:836–853`).
 
 ## Customization charges (#1146)
 

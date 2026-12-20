@@ -537,7 +537,7 @@ func TestGetStore_LegacySaleOrder(t *testing.T) {
 }
 
 func TestStoreSalesAndTrading(t *testing.T) {
-	svc, _, charRepo, depotRepo, _ := setupTestService(t)
+	svc, _, charRepo, depotRepo, catalog := setupTestService(t)
 	ctx := context.Background()
 
 	// Build store for c1
@@ -613,6 +613,11 @@ func TestStoreSalesAndTrading(t *testing.T) {
 		t.Errorf("expected ErrTradeItemMissing, got %v", err)
 	}
 
+	// The previously purchased weapon now has the old wish name.
+	catalog.items["wpn_001"] = coreitem.Definition{ID: "wpn_001", Name: "やくそう"}
+	catalog.items["itm_001"] = coreitem.Definition{ID: "itm_001", Name: "new herb"}
+	catalog.items["wpn_002"] = coreitem.Definition{ID: "wpn_002", Name: "new sword"}
+
 	// Add herb to c2 depot
 	dep2.Items = append(dep2.Items, coreitem.Instance{ID: "c2_herb", DefinitionID: "itm_001", Quantity: 1, EnhancementLevel: 1}, coreitem.Instance{ID: "c2_herb2", DefinitionID: "itm_001", Quantity: 1})
 	_ = depotRepo.Save(ctx, dep2)
@@ -626,7 +631,7 @@ func TestStoreSalesAndTrading(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TradeItem failed: %v", err)
 	}
-	if traded.WishItemName != "やくそう" || traded.ID != barterSale.ID {
+	if traded.WishItemName != "new herb" || traded.ItemName != "new sword" || traded.ID != barterSale.ID {
 		t.Errorf("TradeItem lost the traded listing: %+v", traded)
 	}
 

@@ -39,7 +39,7 @@
       "methods": [
         "RunInTx"
       ],
-      "source_ref": "internal/store/repository.go#TxProvider"
+      "source_ref": "internal/store/repository.go#TransactionProvider"
     },
     {
       "module": "depot",
