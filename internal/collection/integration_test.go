@@ -203,10 +203,15 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 	legend := &countingLegendInductor{}
 	memories := 0
 	news := 0
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := collection.NewService(
 		collectionRepo,
 		2,
 		10,
+		collection.WithCharacterRepository(charRepo),
 		collection.WithMemoryRecorder(func(context.Context, string, corecharacter.MemoryKind, string) error {
 			memories++
 			return nil

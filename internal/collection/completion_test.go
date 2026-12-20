@@ -35,6 +35,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 1, 10,
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -54,6 +55,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalWeapons(1),
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -69,6 +71,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalArmors(1),
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -83,6 +86,7 @@ func TestCompletionInduction_LegendFailureNotTreatedAsSuccess(t *testing.T) {
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 1,
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -162,6 +166,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 1, 10,
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -181,6 +186,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalWeapons(1),
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -196,6 +202,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 				return collection.NewService(repo, 10, 10,
 					collection.WithTotalArmors(1),
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -210,6 +217,7 @@ func TestCompletionInduction_ReprocessingRecoversMissingLegendOnce(t *testing.T)
 			setupSvc: func(repo collection.Repository, pub *mockNewsPublisher, legend collection.LegendInductor) (*collection.Service, error) {
 				return collection.NewService(repo, 10, 1,
 					collection.WithNewsPublisher(pub.PublishNews),
+					collection.WithCharacterRepository(namedCharacters),
 					collection.WithLegendInductor(legend),
 				)
 			},
@@ -312,6 +320,7 @@ func TestCompletionInduction_RecoverMissingLegends(t *testing.T) {
 
 		svc, err := collection.NewService(repo, 180, 141,
 			collection.WithNewsPublisher(pub.PublishNews),
+			collection.WithCharacterRepository(namedCharacters),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {
@@ -527,6 +536,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 
 		svc, err := collection.NewService(repo, 1, 10,
 			collection.WithNewsPublisher(pub.PublishNews),
+			collection.WithCharacterRepository(namedCharacters),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {
@@ -583,6 +593,7 @@ func TestCompletionInduction_ConcurrentCompletion(t *testing.T) {
 		svc, err := collection.NewService(repo, 10, 10,
 			collection.WithTotalWeapons(1),
 			collection.WithNewsPublisher(pub.PublishNews),
+			collection.WithCharacterRepository(namedCharacters),
 			collection.WithLegendInductor(legend),
 		)
 		if err != nil {

@@ -109,6 +109,7 @@ type LegendInductor interface {
 
 type Option func(*Service)
 
+// WithNewsPublisher announces completions by character name, so it needs WithCharacterRepository.
 func WithNewsPublisher(pub notification.Publisher) Option {
 	return func(s *Service) {
 		s.newsPub = pub
@@ -168,6 +169,9 @@ func NewService(repo Repository, totalMonsters, totalItems int, opts ...Option) 
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.newsPub != nil && s.charRepo == nil {
+		return nil, errors.New("character repository is required to publish news")
 	}
 	if s.totalWeapons <= 0 {
 		s.totalWeapons = DefaultTotalWeapons
@@ -426,13 +430,4 @@ func (s *Service) GetArmorCollection(ctx context.Context, characterID string) ([
 	}
 	sortByCatalogNumber(entries)
 	return entries, progress, nil
-}
-
-func (s *Service) resolveCharacterName(ctx context.Context, characterID string) string {
-	if s.charRepo != nil {
-		if c, err := s.charRepo.FindByID(ctx, characterID); err == nil && c.Name != "" {
-			return c.Name
-		}
-	}
-	return characterID
 }

@@ -36,7 +36,13 @@ func (s *Service) completeMilestone(ctx context.Context, characterID, kind, lege
 		if err := s.memories.Record(ctx, characterID, corecharacter.MemoryCompletion, completionMemories[kind]); err != nil {
 			return fmt.Errorf("record %s memory: %w", kind, err)
 		}
-		if err := s.newsPub.PublishNews(ctx, "collection", fmt.Sprintf(formatMsg, s.resolveCharacterName(ctx, characterID))); err != nil {
+	}
+	if newlyCompleted && s.newsPub != nil {
+		char, err := s.charRepo.FindByID(ctx, characterID)
+		if err != nil {
+			return fmt.Errorf("find character for %s news: %w", kind, err)
+		}
+		if err := s.newsPub.PublishNews(ctx, "collection", fmt.Sprintf(formatMsg, char.Name)); err != nil {
 			return fmt.Errorf("publish %s news: %w", kind, err)
 		}
 	}
