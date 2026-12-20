@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
 type APITokenDTO struct {
@@ -64,10 +66,19 @@ func (h *Handler) handleRevokeAPIToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// offeredTo withholds the command that refuses the caller's credential, so an agent is offered only what it can run.
+func offeredTo(r *http.Request, result playercontext.Result) playercontext.Result {
+	if strings.HasPrefix(sessionIDFromRequest(r), coreplayer.APITokenPrefix) {
+		result.AvailableActions = slices.DeleteFunc(slices.Clone(result.AvailableActions), func(id string) bool { return id == homeTokenIssue })
+	}
+	return result
+}
+
+const homeTokenIssue = "home_token_issue"
+
 // withHomeTokenIssue registers the approved addition to the original's own-home commands.
 func withHomeTokenIssue(h *Handler) {
-	const id = "home_token_issue"
-	withActionCommand(id, func(ctx context.Context, actor string, p homeTokenIssueRequest) (any, error) {
+	withActionCommand(homeTokenIssue, func(ctx context.Context, actor string, p homeTokenIssueRequest) (any, error) {
 		if credential, _ := ctx.Value(callerSessionKey{}).(string); credential == "" || strings.HasPrefix(credential, coreplayer.APITokenPrefix) {
 			return nil, errSessionRequired
 		}
@@ -81,9 +92,9 @@ func withHomeTokenIssue(h *Handler) {
 		}
 		return HomeTokenIssueResult{Secret: secret, CreatedAt: token.CreatedAt, ExpiresAt: token.ExpiresAt}, nil
 	}, homeTokenRejection)(h)
-	command := h.actionCommands[id]
+	command := h.actionCommands[homeTokenIssue]
 	command.callerSession = true
-	h.actionCommands[id] = command
+	h.actionCommands[homeTokenIssue] = command
 }
 
 func homeTokenRejection(err error) (int, ErrorDetail) {

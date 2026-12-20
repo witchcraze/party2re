@@ -3,6 +3,9 @@ package http
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,5 +50,31 @@ func TestHomeTokenIssue(t *testing.T) {
 				t.Fatalf("%d, issued to %v", status, f.issued)
 			}
 		})
+	}
+}
+
+func TestHomeTokenIssueIsOfferedOnlyToASession(t *testing.T) {
+	_, store, router := homeSceneRouter(t)
+	store.selection = playercontext.Selection{Destination: "home"}
+	offered := func(raw []byte) bool {
+		t.Helper()
+		var observation PlayerContextResponse
+		if err := json.Unmarshal(raw, &observation); err != nil || len(observation.AvailableActions) == 0 {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		return slices.ContainsFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "home_token_issue" })
+	}
+	for token, want := range map[string]bool{"session": true, gatewayAPIToken: false} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if got := offered(rec.Body.Bytes()); got != want {
+			t.Errorf("%s observes the command: %t, want %t", token, got, want)
+		}
+		_, raw := gatewayRequest(t, router, "hero", token, "application/json", `{"action":"home_token_issue","params":{}}`, nil)
+		if got := offered(raw["context"]); got != want {
+			t.Errorf("%s is offered the command after another: %t, want %t", token, got, want)
+		}
 	}
 }

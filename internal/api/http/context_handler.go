@@ -140,7 +140,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 			writeError(w, status, err)
 			return
 		}
-		response, err := h.playerContextResponse(r.Context(), result, time.Now().UTC())
+		response, err := h.playerContextResponse(r.Context(), offeredTo(r, result), time.Now().UTC())
 		if err != nil {
 			status := http.StatusInternalServerError
 			if errors.Is(err, errSceneNotConfigured) {

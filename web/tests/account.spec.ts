@@ -511,6 +511,39 @@ test("a failed token check is reported and can be repeated", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Check again" })).toBeHidden();
 });
 
+test("a failed token check after issuing keeps a way to repeat it, also once the secret is dismissed", async ({ page }) => {
+  await stubApi(page, { ...atHome, "GET /player/token": [metadata(null), { status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, metadata(held)], [actions]: [enterPlay, issued] });
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await issue(page);
+  await expect(page.locator("#token-status")).toHaveText("Could not check your API token. The game is under maintenance.");
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
+});
+
+test("a token check answered late does not undo a newer one", async ({ page }) => {
+  await stubApi(page, { ...atHome, "GET /player/token": metadata(held), [actions]: [enterPlay, issued] });
+  let answerFirst = (): void => {};
+  await page.route(
+    "**/player/token",
+    async (route) => {
+      await new Promise<void>((resolve) => (answerFirst = resolve));
+      await route.fulfill({ json: { token: null } });
+    },
+    { times: 1 },
+  );
+  await page.goto("/");
+  await login(page, "ゆうしゃ", "");
+  await issue(page);
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
+  const late = page.waitForResponse((r) => r.url().endsWith("/player/token"));
+  answerFirst();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50))); // let the page handle it
+  await expect(page.getByRole("button", { name: "Revoke" })).toBeVisible();
+});
+
 test("logging out is offered beside the scene's commands, asleep or waiting too, but not in a battle or Casino room", async ({ page }) => {
   const lobby = { room_name: "たんけん", mode: "calm", actors: [], kick_targets: [] };
   const observed: [offered: boolean, overrides: NonNullable<Parameters<typeof town>[0]>][] = [

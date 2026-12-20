@@ -6,18 +6,19 @@ import { t, translate, type Language } from "./i18n";
 type Token = paths["/player/token"]["get"]["responses"][200]["content"]["application/json"]["token"];
 
 let open = false;
-let epoch = 0; // bumped on close, so a response for a left view changes nothing
+let epoch = 0; // bumped by every request and on close, so only the newest response changes the view
 let busy = false;
 let token: Token | undefined; // null while the player holds none, undefined until it is known
+let stale = false; // the last read failed, so what is held now is uncertain
 // The issued secret lives only here and in the read-only field, and is dropped when the view closes.
 let secret: string | undefined;
 let notice: string[] = [];
 let render = (): void => {};
 let sessionEnded = (): void => {};
 
-/** Runs one request for the open view; undefined means the view closed or the session ended. */
+/** Runs one request for the open view; undefined means the view closed, a newer request started or the session ended. */
 async function run<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<{ ok: true; data: T } | Failure | undefined> {
-  const current = epoch;
+  const current = ++epoch;
   busy = true;
   render();
   const result = await call(request);
@@ -34,6 +35,7 @@ async function run<T>(request: () => Promise<{ data?: T; error?: unknown; respon
 async function reload(...keys: string[]): Promise<void> {
   const result = await run(() => api.GET("/player/token"));
   if (!result) return;
+  stale = !result.ok;
   if (result.ok) token = result.data.token;
   notice = !result.ok ? [...keys, "tokens.loadFailed", result.key] : token ? keys : [];
   render();
@@ -51,6 +53,7 @@ async function revoke(): Promise<void> {
   if (!result) return;
   if (!result.ok) return reload("tokens.revokeFailed", result.key);
   token = null;
+  stale = false;
   notice = [];
   render();
 }
@@ -58,14 +61,13 @@ async function revoke(): Promise<void> {
 async function copy(): Promise<void> {
   const target = secret;
   if (!target) return;
-  const current = epoch;
   let copied = true;
   try {
     await navigator.clipboard.writeText(target);
   } catch {
     copied = false;
   }
-  if (current !== epoch || secret !== target) return; // the view closed or the reveal was dismissed meanwhile
+  if (secret !== target) return; // the view closed or the reveal was dismissed meanwhile
   notice = [copied ? "tokens.copied" : "tokens.copyFailed"];
   render();
   if (!copied) byId<HTMLInputElement>("token-secret").select(); // ready for a manual copy
@@ -82,6 +84,7 @@ export function closeTokens(): void {
   epoch++;
   busy = false;
   token = undefined;
+  stale = false;
   secret = undefined;
   notice = [];
   byId<HTMLInputElement>("token-secret").value = "";
@@ -108,7 +111,7 @@ function facts(language: Language, held: NonNullable<Token>): string {
 }
 
 export function renderTokens(language: Language): void {
-  byId("tokens").hidden = !token && secret === undefined && notice.length === 0;
+  byId("tokens").hidden = !token && secret === undefined && !stale && notice.length === 0;
   const status = byId("token-status");
   status.textContent = notice.map((key) => translate(language, key, t(language, "error.unknown"))).join(" ");
   status.classList.toggle("error", notice.length > 0 && notice[0] !== "tokens.copied");
@@ -116,6 +119,6 @@ export function renderTokens(language: Language): void {
   byId<HTMLInputElement>("token-secret").value = secret ?? "";
   byId("token-held").hidden = !token;
   byId("token-meta").textContent = token ? facts(language, token) : "";
-  byId("token-refresh").hidden = token !== undefined;
+  byId("token-refresh").hidden = !stale;
   for (const id of ["token-revoke", "token-refresh"]) byId<HTMLButtonElement>(id).disabled = busy;
 }
