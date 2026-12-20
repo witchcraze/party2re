@@ -19,7 +19,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		if id == "job-9-entry-6" || id == "job-16-entry-1" {
 			return nil
 		}
-		return s.validateInspection(c)
+		return s.validateInspection(c, id)
 	}
 	found := false
 	for _, entry := range OrdinaryToolEntries() {

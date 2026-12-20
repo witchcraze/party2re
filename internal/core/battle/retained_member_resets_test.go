@@ -880,6 +880,28 @@ func TestRecoveryGem69SkipsRetainedEnemies(t *testing.T) {
 			t.Fatalf("active member %s Tension = %v, want 1", id, got)
 		}
 	}
+
+	t.Run("ValidateRecoveryStatGems case 69 skips retained enemy projection", func(t *testing.T) {
+		s2, base2 := statusFixture()
+		addRetainedEnemy(&s2, &base2.TargetContext)
+		s2.actor("old").HP, s2.actor("old").Tension = 50, 5
+		// Act from the enemy side so case 74 can target same-team "old" directly.
+		ec := EffectContext{TargetContext: TargetContext{
+			ActorID:  "enemy",
+			PartyIDs: base2.EnemyIDs,
+			EnemyIDs: base2.PartyIDs,
+		}}
+		// Control: while "old" is a member, case 69 resets its projected tension to 1 so follow-up 74 succeeds without RequesterLevel.
+		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); err != nil {
+			t.Fatalf("control admission [69, 74]: got %v, want nil", err)
+		}
+		s2.RetainedEnemyIDs = []string{"old"}
+		before2 := s2.callbackCopy()
+		// With "old" retained, case 69 leaves its projected tension at 5 so follow-up 74 rejects without RequesterLevel.
+		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before2, s2) {
+			t.Fatalf("retained admission [69, 74]: got %v, want ErrUnsupportedEffect without mutation", err)
+		}
+	})
 }
 
 func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
@@ -907,5 +929,21 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 	cExplicit.Arguments = []string{"old"}
 	if err := s.ValidateOrdinaryTool(&cExplicit, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatalf("explicit retained target missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
+	// job-78-entry-1 fallback path (empty target) skips retained enemies, while item-name search inspects all c.EnemyIDs.
+	if err := s.ValidateOrdinaryTool(&c, "job-78-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("job-78-entry-1 fallback must skip retained enemy without mutation: err=%v", err)
+	}
+	cSearch := c
+	cSearch.Arguments = []string{"item-1"}
+	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatalf("job-78-entry-1 search with missing retained Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	}
+	cSearch.Inspection = map[string]InspectionContent{"old": {Empty: true}}
+	for k, v := range c.Inspection {
+		cSearch.Inspection[k] = v
+	}
+	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
+		t.Fatalf("job-78-entry-1 search with valid retained Inspection metadata: err=%v", err)
 	}
 }
