@@ -354,12 +354,13 @@ A gameplay scenario plays one continuous journey through the public routes of `w
 
 Scenarios follow these rules:
 
-- Use public registration and login for account lifecycle and first-save scenarios. Other scenarios may seed a character, prehashed account and Valkey session. Issue only destinations, commands and parameters that the preceding observation or outcome offered.
+- Use public registration and login for account lifecycle and first-save scenarios. Others may seed a character, prehashed account and Valkey session.
+- Use only destinations and commands offered by the preceding observation or outcome. For successful commands, select list values from that offer and fail if a required ID is missing. Supply free text directly and keep deliberate rejection inputs explicit.
 - Take expected values from legacy rules and invariants such as asset conservation and ownership, not from the response under test.
 - State that no connected command can produce yet may be written to the store as explicit setup. Such setup does not certify the command that will produce it, and a mode without Gateway commands has no scenario until its owner connects them.
 - Expire game timers through their store rather than sleeping or disabling them, so the wait itself stays under test.
 - Keep one mode per scenario, and remove its accounts through account deletion.
-- Scenarios are ordinary DB-backed tests: they run in `make check` and the CI shards and skip without connection settings. There is no separate runner, directory or CI tier.
+- Run deterministic journeys in the existing DB suite. A client seed cannot reproduce server draws, and an offered value can legitimately fail validation.
 
 The Issue that connects a mode's commands to the Gateway adds or extends that mode's scenario.
 
