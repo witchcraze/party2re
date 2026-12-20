@@ -44,6 +44,9 @@ func (s *Service) ListAPITokens(ctx context.Context, playerID string) ([]corepla
 	if s.apiTokens == nil {
 		return nil, errors.New("api token repository not configured")
 	}
+	if coreplayer.IsReservedPlayerID(playerID) {
+		return nil, coreplayer.ErrPlayerNotFound
+	}
 	return s.apiTokens.FindByPlayerID(ctx, playerID)
 }
 
@@ -51,6 +54,9 @@ func (s *Service) ListAPITokens(ctx context.Context, playerID string) ([]corepla
 func (s *Service) RevokeAPIToken(ctx context.Context, playerID, tokenID string) error {
 	if s.apiTokens == nil {
 		return errors.New("api token repository not configured")
+	}
+	if coreplayer.IsReservedPlayerID(playerID) {
+		return coreplayer.ErrPlayerNotFound
 	}
 	if err := s.apiTokens.Revoke(ctx, playerID, tokenID); err != nil {
 		s.logger.Warn(ctx, "player.revoke_token", slog.String("player_id", playerID), slog.String("pat_id", tokenID), slog.String("reason", "revoke_failed"))

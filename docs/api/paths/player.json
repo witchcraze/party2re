@@ -228,8 +228,7 @@
           "description": "Unauthorized"
         },
         "403": {
-          "$ref": "#/components/responses/Error",
-          "description": "Forbidden"
+          "$ref": "#/components/responses/SessionRequired"
         },
         "415": {
           "$ref": "#/components/responses/Error",
@@ -315,8 +314,8 @@
           "description": "Unauthorized"
         },
         "403": {
-          "$ref": "#/components/responses/Error",
-          "description": "Forbidden"
+          "$ref": "#/components/responses/SessionRequired",
+          "description": "The token belongs to another player, the player is banned, or an API token was used (`session_required`)."
         },
         "404": {
           "$ref": "#/components/responses/Error",

@@ -146,6 +146,43 @@
             "$ref": "#/components/headers/X-RateLimit-Reset"
           }
         }
+      },
+      "SessionRequired": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/ActionErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "Banned player, or an API token was used where a login session is required (`session_required`).",
+        "headers": {
+          "X-RateLimit-Limit": {
+            "$ref": "#/components/headers/X-RateLimit-Limit"
+          },
+          "X-RateLimit-Remaining": {
+            "$ref": "#/components/headers/X-RateLimit-Remaining"
+          },
+          "X-RateLimit-Reset": {
+            "$ref": "#/components/headers/X-RateLimit-Reset"
+          }
+        }
       }
     },
     "schemas": {
@@ -29226,8 +29263,7 @@
             "description": "Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
+            "$ref": "#/components/responses/SessionRequired"
           },
           "415": {
             "$ref": "#/components/responses/Error",
@@ -29313,8 +29349,8 @@
             "description": "Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/Error",
-            "description": "Forbidden"
+            "$ref": "#/components/responses/SessionRequired",
+            "description": "The token belongs to another player, the player is banned, or an API token was used (`session_required`)."
           },
           "404": {
             "$ref": "#/components/responses/Error",
