@@ -94,8 +94,7 @@ export async function stubApi(page: Page, handlers: Handlers): Promise<Request[]
   await page.route("**/players", handle);
   await page.route("**/players/**", handle);
   await page.route("**/sessions", handle);
-  await page.route("**/player/tokens", handle);
-  await page.route("**/player/tokens/**", handle);
+  await page.route("**/player/token", handle);
   return calls;
 }
 
@@ -110,7 +109,7 @@ export const signedIn: Handlers = {
   "POST /api/v1/characters/char-1/actions": { status: 200, json: { success: true, action: "presence_enter", result: {}, context } },
   "GET /api/v1/characters/char-1/context": { status: 200, json: context },
   "DELETE /sessions": { status: 204 },
-  "GET /player/tokens": { status: 200, json: { tokens: [] } },
+  "GET /player/token": { status: 200, json: { token: null } },
 };
 
 export const count = (calls: Request[], key: string) => calls.filter((r) => `${r.method()} ${new URL(r.url()).pathname}` === key).length;

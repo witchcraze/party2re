@@ -100,8 +100,10 @@ func WithHome(service HomeService) Option {
 			withActionCommand[homeLetterSendRequest]("home_letter_send", nil, nil)(h)
 			withActionCommand[homeLetterRequest]("home_letter_read", nil, nil)(h)
 			withActionCommand[homeLetterRequest]("home_letter_delete", nil, nil)(h)
+			withActionCommand[homeTokenIssueRequest]("home_token_issue", nil, nil)(h)
 			return
 		}
+		withHomeTokenIssue(h)
 		withEchoCommand("home_sleep", func(ctx context.Context, actor string, p sleepRequest) (homeSleepResponse, error) {
 			value, err := service.Sleep(ctx, actor, p.TargetHomeID)
 			if err != nil {

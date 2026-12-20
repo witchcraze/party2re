@@ -182,6 +182,8 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{ID: "home_letter_delete", WaitExempt: WaitPrivate, Label: "てがみをすてる", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"letter_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Legacy shows delivery notices while rendering the own home and clears them then (home.cgi:49-68).
 	{ID: "home_notice_ack", Label: "おしらせを確認する", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{"notice_ids"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitReload},
+	// Not in the original; its result holds a secret, so it never writes the place log.
+	{ID: "home_token_issue", WaitExempt: WaitPrivate, Label: "とーくん", Category: "home", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// Shared NPC interaction in the current facility (docs/architecture/place-log.md).
 	{ID: "npc_talk", Label: "はなす", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "はなす"},
 	{ID: "npc_inspect", Label: "しらべる", Category: "npc", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitPrivate, LegacyVerb: "しらべる"},

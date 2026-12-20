@@ -518,20 +518,17 @@ func TestDeletePlayer(t *testing.T) {
 }
 
 type apiTokenRepositoryStub struct {
-	tokens         map[string]coreplayer.APIToken
-	tokensByHash   map[string]coreplayer.APIToken
+	tokens         map[string]coreplayer.APIToken // by player
 	lastUsedCalls  map[string]time.Time
 	deletedPlayers []string
 	saveErr        error
 	findErr        error
-	revokeErr      error
 	deleteErr      error
 }
 
 func newAPITokenRepositoryStub() *apiTokenRepositoryStub {
 	return &apiTokenRepositoryStub{
 		tokens:        make(map[string]coreplayer.APIToken),
-		tokensByHash:  make(map[string]coreplayer.APIToken),
 		lastUsedCalls: make(map[string]time.Time),
 	}
 }
@@ -540,8 +537,7 @@ func (r *apiTokenRepositoryStub) Save(_ context.Context, t coreplayer.APIToken) 
 	if r.saveErr != nil {
 		return r.saveErr
 	}
-	r.tokens[t.ID] = t
-	r.tokensByHash[t.TokenHash] = t
+	r.tokens[t.PlayerID] = t
 	return nil
 }
 
@@ -549,41 +545,23 @@ func (r *apiTokenRepositoryStub) FindByTokenHash(_ context.Context, hash string)
 	if r.findErr != nil {
 		return coreplayer.APIToken{}, r.findErr
 	}
-	t, ok := r.tokensByHash[hash]
-	if !ok {
-		return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
-	}
-	return t, nil
-}
-
-func (r *apiTokenRepositoryStub) FindByPlayerID(_ context.Context, playerID string) ([]coreplayer.APIToken, error) {
-	var list []coreplayer.APIToken
 	for _, t := range r.tokens {
-		if t.PlayerID == playerID {
-			list = append(list, t)
+		if t.TokenHash == hash {
+			return t, nil
 		}
 	}
-	return list, nil
+	return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
 }
 
-func (r *apiTokenRepositoryStub) TouchLastUsed(_ context.Context, id string, lastUsed time.Time) error {
-	r.lastUsedCalls[id] = lastUsed
-	return nil
+func (r *apiTokenRepositoryStub) FindByPlayerID(_ context.Context, playerID string) (coreplayer.APIToken, error) {
+	if t, ok := r.tokens[playerID]; ok {
+		return t, nil
+	}
+	return coreplayer.APIToken{}, coreplayer.ErrAPITokenNotFound
 }
 
-func (r *apiTokenRepositoryStub) Revoke(_ context.Context, playerID, tokenID string) error {
-	if r.revokeErr != nil {
-		return r.revokeErr
-	}
-	t, ok := r.tokens[tokenID]
-	if !ok {
-		return errors.New("token not found")
-	}
-	if t.PlayerID != playerID {
-		return errors.New("forbidden")
-	}
-	delete(r.tokens, tokenID)
-	delete(r.tokensByHash, t.TokenHash)
+func (r *apiTokenRepositoryStub) TouchLastUsed(_ context.Context, hash string, lastUsed time.Time) error {
+	r.lastUsedCalls[hash] = lastUsed
 	return nil
 }
 
@@ -592,12 +570,7 @@ func (r *apiTokenRepositoryStub) DeleteByPlayerID(_ context.Context, playerID st
 		return r.deleteErr
 	}
 	r.deletedPlayers = append(r.deletedPlayers, playerID)
-	for id, t := range r.tokens {
-		if t.PlayerID == playerID {
-			delete(r.tokens, id)
-			delete(r.tokensByHash, t.TokenHash)
-		}
-	}
+	delete(r.tokens, playerID)
 	return nil
 }
 
@@ -621,18 +594,15 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	ctx := context.Background()
 
 	// 1. Create Token
-	token, plaintext, err := service.CreateAPIToken(ctx, player.ID, "Agent Token", nil)
+	token, plaintext, err := service.IssueAPIToken(ctx, player.ID, nil)
 	if err != nil {
-		t.Fatalf("CreateAPIToken error: %v", err)
+		t.Fatalf("IssueAPIToken error: %v", err)
 	}
 	if !strings.HasPrefix(plaintext, "p2_sk_") {
 		t.Errorf("expected plaintext to start with p2_sk_, got %q", plaintext)
 	}
-	if token.Name != "Agent Token" {
-		t.Errorf("expected name 'Agent Token', got %q", token.Name)
-	}
-	if !strings.Contains(logs.String(), token.ID) || strings.Contains(logs.String(), plaintext) {
-		t.Errorf("token log must hold the ID and not the secret: %s", logs.String())
+	if !strings.Contains(logs.String(), player.ID) || strings.Contains(logs.String(), plaintext) || strings.Contains(logs.String(), token.TokenHash) {
+		t.Errorf("token log must hold the player and neither the secret nor its digest: %s", logs.String())
 	}
 
 	// 2. Dual Authenticate with API Token
@@ -643,7 +613,7 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	if authPlayer.ID != player.ID {
 		t.Errorf("Authenticate player ID mismatch: got %q, want %q", authPlayer.ID, player.ID)
 	}
-	if _, ok := tokenRepo.lastUsedCalls[token.ID]; !ok {
+	if _, ok := tokenRepo.lastUsedCalls[token.TokenHash]; !ok {
 		t.Error("expected TouchLastUsed to be called for active API token")
 	}
 
@@ -662,29 +632,45 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	}
 
 	// 5. Authenticate with expired API token
-	past := now.Add(-10 * time.Minute)
-	expiredTok, expiredPlaintext, err := coreplayer.NewAPIToken(player.ID, "Expired", &past, now.Add(-1*time.Hour))
-	if err == nil {
-		_ = tokenRepo.Save(ctx, expiredTok)
-		if _, err := service.Authenticate(ctx, expiredPlaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
-			t.Errorf("expected ErrAuthentication for expired token, got %v", err)
-		}
-	}
-
-	// 6. List Tokens
-	list, err := service.ListAPITokens(ctx, player.ID)
+	expires := now.Add(time.Minute)
+	expired, expiredPlaintext, err := coreplayer.NewAPIToken("expired-owner", &expires, now)
 	if err != nil {
-		t.Fatalf("ListAPITokens failed: %v", err)
+		t.Fatal(err)
 	}
-	if len(list) < 1 {
-		t.Errorf("expected at least 1 token in list, got %d", len(list))
+	tokenRepo.tokens[expired.PlayerID] = expired
+	service.now = func() time.Time { return expires }
+	if _, err := service.Authenticate(ctx, expiredPlaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
+		t.Errorf("expected ErrAuthentication for expired token, got %v", err)
 	}
+	service.now = func() time.Time { return now }
 
-	// 7. Revoke Token
-	if err := service.RevokeAPIToken(ctx, player.ID, token.ID); err != nil {
-		t.Fatalf("RevokeAPIToken failed: %v", err)
+	// 6. A failed issue keeps the held token; a successful one replaces it
+	tokenRepo.saveErr = errors.New("storage")
+	if _, _, err := service.IssueAPIToken(ctx, player.ID, nil); err == nil {
+		t.Fatal("issue succeeded without storage")
+	}
+	tokenRepo.saveErr = nil
+	if _, err := service.Authenticate(ctx, plaintext); err != nil {
+		t.Fatalf("a failed issue ended the held token: %v", err)
+	}
+	second, secondPlaintext, err := service.IssueAPIToken(ctx, player.ID, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, err := service.Authenticate(ctx, plaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
+		t.Errorf("replaced token still authenticates: %v", err)
+	}
+	if got, err := service.GetAPIToken(ctx, player.ID); err != nil || got.TokenHash != second.TokenHash {
+		t.Errorf("GetAPIToken = %+v, %v; want the new token", got, err)
+	}
+
+	// 7. Revoke, also when no token is left
+	for range 2 {
+		if err := service.RevokeAPIToken(ctx, player.ID); err != nil {
+			t.Fatalf("RevokeAPIToken failed: %v", err)
+		}
+	}
+	if _, err := service.Authenticate(ctx, secondPlaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
 		t.Errorf("expected ErrAuthentication after revocation, got %v", err)
 	}
 
@@ -1039,7 +1025,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 				players.value.Ban(now)
 			}
 			tokens := newAPITokenRepositoryStub()
-			tok, plaintext, err := coreplayer.NewAPIToken("player-1", "Test", nil, now)
+			tok, plaintext, err := coreplayer.NewAPIToken("player-1", nil, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1075,70 +1061,35 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 	t.Run("methods return error when repository is nil", func(t *testing.T) {
 		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
 
-		_, _, err := svc.CreateAPIToken(ctx, "p1", "token", nil)
+		_, _, err := svc.IssueAPIToken(ctx, "p1", nil)
 		if err == nil || !strings.Contains(err.Error(), "not configured") {
 			t.Fatalf("expected not configured error, got %v", err)
 		}
 
-		_, err = svc.ListAPITokens(ctx, "p1")
+		_, err = svc.GetAPIToken(ctx, "p1")
 		if err == nil || !strings.Contains(err.Error(), "not configured") {
 			t.Fatalf("expected not configured error, got %v", err)
 		}
 
-		err = svc.RevokeAPIToken(ctx, "p1", "t1")
+		err = svc.RevokeAPIToken(ctx, "p1")
 		if err == nil || !strings.Contains(err.Error(), "not configured") {
 			t.Fatalf("expected not configured error, got %v", err)
-		}
-	})
-
-	t.Run("CreateAPIToken invalid input returns error", func(t *testing.T) {
-		tokens := newAPITokenRepositoryStub()
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens))
-
-		_, _, err := svc.CreateAPIToken(ctx, "p1", "", nil)
-		if err == nil {
-			t.Fatal("expected error for empty token name, got nil")
-		}
-		// REST callers strip legacy text at the service boundary (rule 06 §6).
-		if _, _, err := svc.CreateAPIToken(ctx, "p1", "\r\n", nil); !errors.Is(err, coreplayer.ErrInvalidAPITokenName) {
-			t.Fatalf("stripped-empty name: got %v, want ErrInvalidAPITokenName", err)
-		}
-		token, _, err := svc.CreateAPIToken(ctx, "p1", " agent\r\n1 ", nil)
-		if err != nil || token.Name != "agent1" {
-			t.Fatalf("stripped name: got %q, %v; want agent1", token.Name, err)
-		}
-		for _, name := range []string{"bot\x00name", "bot\x1bname", "bot\u200bname", "bot\u202ename"} {
-			if _, _, err := svc.CreateAPIToken(ctx, "p1", name, nil); !errors.Is(err, coreplayer.ErrInvalidAPITokenName) {
-				t.Fatalf("unsafe name %q: got %v, want ErrInvalidAPITokenName", name, err)
-			}
-		}
-	})
-
-	t.Run("CreateAPIToken repository save error", func(t *testing.T) {
-		expectedErr := errors.New("save failure")
-		tokens := newAPITokenRepositoryStub()
-		tokens.saveErr = expectedErr
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens))
-
-		_, _, err := svc.CreateAPIToken(ctx, "p1", "valid-name", nil)
-		if !errors.Is(err, expectedErr) {
-			t.Fatalf("expected %v, got %v", expectedErr, err)
 		}
 	})
 
 	t.Run("RevokeAPIToken repository revoke error", func(t *testing.T) {
 		expectedErr := errors.New("revoke 'secret-value'")
 		tokens := newAPITokenRepositoryStub()
-		tokens.revokeErr = expectedErr
+		tokens.deleteErr = expectedErr
 		var logs bytes.Buffer
 		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
 
-		err := svc.RevokeAPIToken(ctx, "p1", "t1")
+		err := svc.RevokeAPIToken(ctx, "p1")
 		if !errors.Is(err, expectedErr) {
 			t.Fatalf("expected %v, got %v", expectedErr, err)
 		}
-		if !strings.Contains(logs.String(), `"pat_id":"t1"`) || strings.Contains(logs.String(), "secret-value") {
-			t.Errorf("revoke log must hold the ID and not the error text: %s", logs.String())
+		if !strings.Contains(logs.String(), `"player_id":"p1"`) || strings.Contains(logs.String(), "secret-value") {
+			t.Errorf("revoke log must hold the player and not the error text: %s", logs.String())
 		}
 	})
 }
@@ -1273,11 +1224,10 @@ func TestService_BanPlayer_And_BannedLogin(t *testing.T) {
 	}
 
 	// Create API Token for testing banned authentication
-	token, rawKey, err := svc.CreateAPIToken(ctx, p.ID, "test-pat", nil)
+	token, rawKey, err := svc.IssueAPIToken(ctx, p.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = token
 
 	// Authenticate succeeds before ban
 	sessions.value = sess
@@ -1524,7 +1474,7 @@ func TestService_RejectsSystemPrincipalMutations(t *testing.T) {
 			players := &playerRepositoryStub{value: coreplayer.Player{ID: coreplayer.SystemPlayerID}}
 			sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: coreplayer.SystemPlayerID}}
 			tokens := newAPITokenRepositoryStub()
-			tokens.tokens["t1"] = coreplayer.APIToken{ID: "t1", PlayerID: coreplayer.SystemPlayerID}
+			tokens.tokens[coreplayer.SystemPlayerID] = coreplayer.APIToken{PlayerID: coreplayer.SystemPlayerID}
 			chars := &charServiceStub{char: &corecharacter.Character{ID: "c1"}}
 			guildCleaner := &guildMembershipCleanerStub{}
 			tx := &txProviderStub{}
@@ -1592,11 +1542,11 @@ func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
 				},
 			}
 			tokens := newAPITokenRepositoryStub()
-			apiToken, plaintext, err := coreplayer.NewAPIToken(targetID, "seeded", nil, now)
+			apiToken, plaintext, err := coreplayer.NewAPIToken(targetID, nil, now)
 			if err != nil {
 				t.Fatal(err)
 			}
-			tokens.tokens[apiToken.ID] = apiToken
+			tokens.tokens[targetID] = apiToken
 
 			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens))
 			if err != nil {
@@ -1613,13 +1563,13 @@ func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
 			if _, err := svc.Authenticate(ctx, plaintext); !errors.Is(err, coreplayer.ErrAuthentication) {
 				t.Fatalf("Authenticate(PAT %q) = %v, want ErrAuthentication", targetID, err)
 			}
-			if _, _, err := svc.CreateAPIToken(ctx, targetID, "new-token", nil); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
-				t.Fatalf("CreateAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
+			if _, _, err := svc.IssueAPIToken(ctx, targetID, nil); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("IssueAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
-			if listed, err := svc.ListAPITokens(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) || listed != nil {
-				t.Fatalf("ListAPITokens(%q) = %v, %v, want ErrPlayerNotFound", targetID, listed, err)
+			if _, err := svc.GetAPIToken(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+				t.Fatalf("GetAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
-			if err := svc.RevokeAPIToken(ctx, targetID, apiToken.ID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
+			if err := svc.RevokeAPIToken(ctx, targetID); !errors.Is(err, coreplayer.ErrPlayerNotFound) {
 				t.Fatalf("RevokeAPIToken(%q) = %v, want ErrPlayerNotFound", targetID, err)
 			}
 			if err := svc.ChangePassword(ctx, targetID, "sys-session", testPlayerPassword, "brand-new-password-123"); !errors.Is(err, coreplayer.ErrPlayerNotFound) {

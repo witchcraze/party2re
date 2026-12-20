@@ -3843,6 +3843,38 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "home_token_issue",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "params": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "expires_at": {
+                      "description": "Optional future expiration (RFC 3339); without it the token does not expire.",
+                      "format": "date-time",
+                      "type": "string",
+                      "x-source": "player"
+                    }
+                  },
+                  "required": [],
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "home_letter_send",
                   "type": "string"
                 }
@@ -13095,6 +13127,27 @@
             "if": {
               "properties": {
                 "action": {
+                  "const": "home_token_issue"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            "then": {
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeTokenIssueResult"
+                }
+              },
+              "type": "object"
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
                   "const": "home_phrase_forget"
                 }
               },
@@ -17773,6 +17826,29 @@
           "home_character_id",
           "character_name",
           "message"
+        ],
+        "type": "object"
+      },
+      "HomeTokenIssueResult": {
+        "additionalProperties": false,
+        "description": "The player's only personal access token, which replaced the one they held. Issuing needs a login session (`SESSION_REQUIRED`).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "secret": {
+            "description": "Plaintext token, returned only here.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "created_at"
         ],
         "type": "object"
       },
@@ -29034,9 +29110,54 @@
         ]
       }
     },
-    "/player/tokens": {
+    "/player/token": {
+      "delete": {
+        "operationId": "revokePlayerAPIToken",
+        "responses": {
+          "204": {
+            "description": "The player has no token, whether or not one existed",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/SessionRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitExceeded"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Internal server error"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Revoke the player's personal access token",
+        "tags": [
+          "Player"
+        ]
+      },
       "get": {
-        "operationId": "listPlayerAPITokens",
+        "operationId": "getPlayerAPIToken",
         "responses": {
           "200": {
             "content": {
@@ -29044,53 +29165,43 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "tokens": {
-                      "items": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "created_at": {
-                            "format": "date-time",
-                            "type": "string"
-                          },
-                          "expires_at": {
-                            "format": "date-time",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "last_used_at": {
-                            "format": "date-time",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "name": {
-                            "type": "string"
-                          }
+                    "token": {
+                      "oneOf": [
+                        {
+                          "type": "null"
                         },
-                        "required": [
-                          "id",
-                          "name",
-                          "created_at"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "created_at": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "expires_at": {
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "last_used_at": {
+                              "format": "date-time",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "created_at"
+                          ],
+                          "type": "object"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "tokens"
+                    "token"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "List of active player tokens",
+            "description": "Token metadata, or null when the player has none",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -29127,252 +29238,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "List player personal access tokens",
-        "tags": [
-          "Player"
-        ]
-      },
-      "post": {
-        "operationId": "createPlayerAPIToken",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "expires_at": {
-                    "description": "Optional expiration timestamp (RFC 3339)",
-                    "format": "date-time",
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "name": {
-                    "description": "Descriptive name for the API token, counted in characters after trimming; control, zero-width and bidi-override characters are rejected",
-                    "maxLength": 64,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "created_at": {
-                      "format": "date-time",
-                      "type": "string"
-                    },
-                    "expires_at": {
-                      "format": "date-time",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "last_used_at": {
-                      "format": "date-time",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "token": {
-                      "description": "Plaintext secret token. Only returned once upon creation.",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "created_at",
-                    "token"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Personal access token created successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/ErrorResponse"
-                    },
-                    {
-                      "additionalProperties": false,
-                      "properties": {
-                        "error": {
-                          "$ref": "#/components/schemas/ActionErrorDetail"
-                        }
-                      },
-                      "required": [
-                        "error"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Malformed body, or invalid field: `invalid_token_name` or `invalid_token_expiration`.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/SessionRequired"
-          },
-          "415": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unsupported Media Type"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Create personal access token",
-        "tags": [
-          "Player"
-        ]
-      }
-    },
-    "/player/tokens/{id}": {
-      "delete": {
-        "operationId": "revokePlayerAPIToken",
-        "parameters": [
-          {
-            "description": "Token ID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "revoked": {
-                      "type": "boolean"
-                    },
-                    "token_id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "revoked",
-                    "token_id"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Token revoked successfully",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/Error",
-            "description": "Bad request"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error",
-            "description": "Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/SessionRequired",
-            "description": "The token belongs to another player, the player is banned, or an API token was used (`session_required`)."
-          },
-          "404": {
-            "$ref": "#/components/responses/Error",
-            "description": "Token not found"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimitExceeded"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Internal server error"
-          },
-          "503": {
-            "$ref": "#/components/responses/ServiceUnavailable"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Revoke personal access token",
+        "summary": "Get the player's personal access token",
         "tags": [
           "Player"
         ]

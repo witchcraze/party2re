@@ -4577,6 +4577,38 @@
               "properties": {
                 "action": {
                   "type": "string",
+                  "const": "home_token_issue"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Optional future expiration (RFC 3339); without it the token does not expire.",
+                      "x-source": "player"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": []
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
                   "const": "home_letter_send"
                 }
               },
@@ -13827,6 +13859,27 @@
               "properties": {
                 "result": {
                   "$ref": "#/components/schemas/HomeNoticeAckResult"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "home_token_issue"
+                }
+              },
+              "required": [
+                "action"
+              ]
+            },
+            "then": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/HomeTokenIssueResult"
                 }
               }
             }
@@ -25723,6 +25776,29 @@
         },
         "required": [
           "notice_ids"
+        ]
+      },
+      "HomeTokenIssueResult": {
+        "type": "object",
+        "description": "The player's only personal access token, which replaced the one they held. Issuing needs a login session (`SESSION_REQUIRED`).",
+        "additionalProperties": false,
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "Plaintext token, returned only here."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "secret",
+          "created_at"
         ]
       },
       "HomeSleepResult": {

@@ -66,11 +66,13 @@ func (h *Handler) authenticatePlayer(w http.ResponseWriter, r *http.Request) (co
 	return coreplayer.Player{}, false
 }
 
+const sessionRequiredMessage = "この操作にはログインが必要です。APIトークンでは実行できません"
+
 // requireSession refuses API tokens on routes that manage credentials, after authenticatePlayer accepted the
 // caller, so revoking the token given to an agent ends all of that agent's access.
 func requireSession(w http.ResponseWriter, r *http.Request) bool {
 	if strings.HasPrefix(sessionIDFromRequest(r), coreplayer.APITokenPrefix) {
-		writeAppError(w, http.StatusForbidden, "session_required", "この操作にはログインが必要です。APIトークンでは実行できません")
+		writeAppError(w, http.StatusForbidden, "session_required", sessionRequiredMessage)
 		return false
 	}
 	return true

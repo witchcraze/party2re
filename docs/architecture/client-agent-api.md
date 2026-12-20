@@ -13,7 +13,7 @@ Keep player text verbatim and fall back to source labels for untranslated conten
 The [single-character design](../design/player-and-character.md#29-character-creation-and-joining-news)
 keeps one login form with an optional message. One submission authenticates,
 resolves the caller's character and explicitly enters play. The session token
-and a newly created personal access token stay in page memory, never in storage
+and a newly issued personal access token stay in page memory, never in storage
 or URLs: reloading signs out, and ending play drops the revealed token. Follow the
 [presence policy](../design/player-and-character.md#212-public-presence-and-login-message)
 for the public list, login notice and safe text and image rendering.
@@ -121,7 +121,7 @@ Legacy dispatches by room library (`quest.cgi:189–199,1047–1075`, `vs_dungeo
 
 #### Route retirement and deliberate exceptions
 
-An operation stays outside the owned-character Gateway only when it must not depend on the character's scene, sleep and action wait, which the Gateway enforces: registration, login and the owned-character lookup run before a character is known; logout, account deletion (the original's separate `delete.cgi`) and API tokens end the account or manage its credentials; system and admin routes and approved anonymous projections serve no acting character. Anything else the original offers in the game is a Gateway command, even when it changes the account, such as the Naming Hall's `password_change`. Logout keeps `＠ろぐあうと`'s departure from the place's member list (`lib/system.cgi:944–946`) without its gates, because ending a session never waits for gameplay. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. [OpenAPI](../api/openapi.json) owns the route inventory.
+An operation stays outside the owned-character Gateway only when it must not depend on the character's scene, sleep and action wait, which the Gateway enforces: registration, login and the owned-character lookup run before a character is known; logout, account deletion (the original's separate `delete.cgi`) and [API token](interfaces.md#personal-access-tokens-and-dual-authentication) revocation end access; system and admin routes and approved anonymous projections serve no acting character. Anything else the original offers in the game is a Gateway command, even when it changes the account, such as the Naming Hall's `password_change`. Logout keeps `＠ろぐあうと`'s departure from the place's member list (`lib/system.cgi:944–946`) without its gates, because ending a session never waits for gameplay. The public guild list is one such projection. Guild medal displays are read through the authenticated Gateway. [OpenAPI](../api/openapi.json) owns the route inventory.
 
 ---
 

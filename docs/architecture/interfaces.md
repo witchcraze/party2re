@@ -55,9 +55,13 @@ safe identifiers and outcome categories.
 
 ## Personal Access Tokens and dual authentication
 
-Creation reveals the secret once; storage keeps only its digest. Creating and
-revoking tokens require a login session, so that revoking the token given to an
-agent ends all of its access. Other player routes accept either credential,
-except logout, which ends a session. See the OpenAPI
+A player holds at most one token, for an agent to use instead of the password.
+Issuing it is an approved addition to the original, offered as a command only in
+the player's own home: it replaces the held token and reveals the secret once,
+to the caller alone. Storage keeps only the digest. Revoking is a player route
+instead, because an agent can keep the character asleep, waiting or away from
+home. Both require a login session, so that revoking the token ends all of the
+agent's access. Other player routes accept either credential, except logout,
+which ends a session. See the OpenAPI
 [bearer authentication contract](../api/base.json) and
 [player operations](../api/paths/player.json).

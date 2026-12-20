@@ -122,7 +122,7 @@ func TestMarketCreatedAfterDeletionDiscovery(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, _, err := f.accounts.CreateAPIToken(ctx, seller.PlayerID, "market", nil); err != nil {
+					if _, _, err := f.accounts.IssueAPIToken(ctx, seller.PlayerID, nil); err != nil {
 						t.Fatal(err)
 					}
 					if mode == "account rollback" {

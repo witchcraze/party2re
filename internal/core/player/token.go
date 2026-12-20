@@ -8,27 +8,19 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 var (
 	ErrAPITokenNotFound          = errors.New("api token not found")
-	ErrInvalidAPITokenName       = errors.New("api token name is invalid")
 	ErrInvalidAPITokenExpiration = errors.New("api token expiration must be in the future")
 )
 
-const (
-	APITokenPrefix = "p2_sk_"
-	// MaxAPITokenNameLen counts characters (code points), so every script gets the same length.
-	MaxAPITokenNameLen = 64
-)
+const APITokenPrefix = "p2_sk_"
 
-// APIToken represents a persistent, hashed Personal Access Token (API Key).
+// APIToken is a player's only Personal Access Token, stored as a digest.
 type APIToken struct {
-	ID         string     `json:"id"`
 	PlayerID   string     `json:"player_id"`
 	TokenHash  string     `json:"token_hash"`
-	Name       string     `json:"name"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
@@ -36,7 +28,7 @@ type APIToken struct {
 
 // Active returns true if the token has not expired.
 func (t APIToken) Active(now time.Time) bool {
-	if t.ID == "" || t.PlayerID == "" || t.TokenHash == "" {
+	if t.PlayerID == "" || t.TokenHash == "" {
 		return false
 	}
 	if t.ExpiresAt != nil && !now.Before(*t.ExpiresAt) {
@@ -48,15 +40,10 @@ func (t APIToken) Active(now time.Time) bool {
 // NewAPIToken generates a new APIToken and its plaintext credential string.
 // The plaintext token begins with "p2_sk_" followed by 32 cryptographically secure random bytes (64 hex characters).
 // Only the SHA-256 hex digest is stored on the APIToken struct.
-func NewAPIToken(playerID string, name string, expiresAt *time.Time, now time.Time) (APIToken, string, error) {
+func NewAPIToken(playerID string, expiresAt *time.Time, now time.Time) (APIToken, string, error) {
 	playerID = strings.TrimSpace(playerID)
 	if playerID == "" {
 		return APIToken{}, "", ErrInvalidPlayer
-	}
-
-	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > MaxAPITokenNameLen {
-		return APIToken{}, "", ErrInvalidAPITokenName
 	}
 
 	now = now.UTC()
@@ -66,11 +53,6 @@ func NewAPIToken(playerID string, name string, expiresAt *time.Time, now time.Ti
 			return APIToken{}, "", ErrInvalidAPITokenExpiration
 		}
 		expiresAt = &expUTC
-	}
-
-	tokenID, err := randomID()
-	if err != nil {
-		return APIToken{}, "", fmt.Errorf("generate api token id: %w", err)
 	}
 
 	// Generate 32 bytes of cryptographic randomness for the key secret
@@ -83,10 +65,8 @@ func NewAPIToken(playerID string, name string, expiresAt *time.Time, now time.Ti
 	tokenHash := HashAPIToken(plaintext)
 
 	token := APIToken{
-		ID:        tokenID,
 		PlayerID:  playerID,
 		TokenHash: tokenHash,
-		Name:      name,
 		CreatedAt: now,
 		ExpiresAt: expiresAt,
 	}

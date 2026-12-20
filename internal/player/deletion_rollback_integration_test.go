@@ -306,7 +306,7 @@ func TestAccountDeletionRollsBackOnFailure(t *testing.T) {
 				}
 				letters = append(letters, letter)
 			}
-			if _, _, err := f.accounts.CreateAPIToken(ctx, owner.ID, "keep", nil); err != nil {
+			if _, _, err := f.accounts.IssueAPIToken(ctx, owner.ID, nil); err != nil {
 				t.Fatal(err)
 			}
 			tc.inject(f, a.ID)
@@ -362,7 +362,7 @@ func TestAccountDeletionSucceedsAcrossSharedGuild(t *testing.T) {
 	other, solo := f.character(t, ""), f.character(t, "")
 	shared := f.createGuild(t, a, other)
 	alone := f.createGuild(t, solo)
-	_, token, err := f.accounts.CreateAPIToken(ctx, owner.ID, "gone", nil)
+	_, token, err := f.accounts.IssueAPIToken(ctx, owner.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
