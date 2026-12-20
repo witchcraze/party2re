@@ -37,7 +37,10 @@ func reject(err error) {
  msg := err.Error()
  writeAppError(w, 400, code, msg)
  slog.String("error", err.Error())
- if strings.Contains(strings.ToLower(err.Error()), "missing") { return }
+ if strings.Contains(strings.ToLower(err.Error()), "not found") { return }
+}
+func redactBearerError(err error, credential string) {
+ if strings.Contains(err.Error(), credential) { return }
 }
 func (e refusal) Error() string { return e.err.Error() }`
 	fset := token.NewFileSet()
@@ -46,11 +49,12 @@ func (e refusal) Error() string { return e.err.Error() }`
 		t.Fatal(err)
 	}
 	got := httpErrorText(file)
-	if len(got) != 3 {
-		t.Fatalf("want 3 unsafe calls, got %v", got)
+	want := []int{3, 4, 5, 8}
+	if len(got) != len(want) {
+		t.Fatalf("want violations on lines %v, got %v", want, got)
 	}
 	for i, pos := range got {
-		if line := fset.Position(pos).Line; line != i+3 {
+		if line := fset.Position(pos).Line; line != want[i] {
 			t.Errorf("unexpected violation on line %d", line)
 		}
 	}
@@ -62,6 +66,9 @@ func httpErrorText(file *ast.File) []token.Pos {
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncDecl:
+			if n.Recv == nil && n.Name.Name == "redactBearerError" {
+				return false
+			}
 			if n.Recv != nil && n.Name.Name == "Error" {
 				return false
 			}
@@ -70,10 +77,8 @@ func httpErrorText(file *ast.File) []token.Pos {
 			if !ok {
 				return true
 			}
-			if pkg, ok := sel.X.(*ast.Ident); ok {
-				if pkg.Name == "slog" && sel.Sel.Name == "String" || pkg.Name == "strings" && sel.Sel.Name == "Contains" {
-					return false
-				}
+			if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "slog" && sel.Sel.Name == "String" {
+				return false
 			}
 			if sel.Sel.Name == "Error" && len(n.Args) == 0 {
 				violations = append(violations, n.Pos())
