@@ -35,17 +35,10 @@ replace the basic commands for members and spectators (`set_action` in `lib/syst
 `lib/_skill.cgi` and `lib/_casino.cgi`). The browser offers no account deletion, because no
 page of the original links to `delete.cgi`.
 
-**Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
-every command input declares its source** unless the schema fixes its choices.
-The server supplies eligible choices. Clients may also accept player input where declared.
-Static schema checks cover even rarely offered commands, including renderability and
-the availability of each choice list. Every scene needs a browser view or an explicit
-controls-only designation. One planned browser test against the real server
-([#4052](https://github.com/witchcraze/party2re/issues/4052)) will cover the wiring mocks assume.
-
-Real-server runs for every feature would need fixtures for every condition and still
-miss unvisited paths. Resolving choices per request would require command-specific
-code that can only be checked at run time.
+Unless the schema fixes the choices, [declare each input's source](https://github.com/witchcraze/party2re/issues/4030).
+Submit the server's choice value and accept typed input only where declared.
+Static checks verify rendering and choice sources even for commands browser tests
+never reach. Every scene needs a view or an explicit controls-only designation.
 
 ---
 
@@ -81,7 +74,7 @@ graph in `cmd/party2` would require wiring edits for navigation changes alone.
 The graph and some checks still live in `cmd/party2`
 ([#4375](https://github.com/witchcraze/party2re/issues/4375)).
 
-- **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command with explicit IDs.
+- **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
 - **Valkey selection storage**: `playercontext` owns ordinary facility/subject/page selection behind a small repository contract using the existing Valkey deployment ([keyspace](valkey-keyspace.md#current-key-inventory)). It stores one bounded character-scoped record with a 7-day TTL renewed only on successful navigation/selection writes (no background refresher, no SQL navigation table, history stack, or global revision). Missing/expired selection defaults to `town`; selection loss does not terminate an activity, and concurrent navigation is last-write-wins across clients of one character.
 - **Activity authority**: sleep, unfinished scheduling, and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read (never historical records or direct private store reads). `scene.location_id` identifies the observed interaction, not an invented character location.
@@ -127,13 +120,16 @@ An operation stays outside the owned-character Gateway only when it must not dep
 
 ### Input and execution boundary
 
-**Decision (2026-12-20, [#4091](https://github.com/witchcraze/party2re/issues/4091))**
-Give each command one UI-independent service operation. Sequencing effects in HTTP would split responsibility for commit and recovery between adapters and services.
-HTTP still coordinates workflows such as speech and scene entry (see the sub-issues of #4091).
+Give each command [one UI-independent service operation](https://github.com/witchcraze/party2re/issues/4091)
+so commit and recovery have one owner. Keep [name resolution](https://github.com/witchcraze/party2re/issues/4092)
+inside that operation because valid choices can depend on the actor's history.
+Where an input accepts IDs and names, the feature resolves names explicitly on entry.
+Never retry a failed ID lookup as a display name. Through Version 1.0, core battle
+still interprets embedded command text because matching it affects skill execution.
 
 - **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
 - **Admission** belongs to PlayerContext, including [action preconditions](../design/action-preconditions.md), [scene eligibility](#entry-and-continuation) and claiming and releasing the action wait. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
-- **Execution**. HTTP passes observed IDs and targets directly to the service and renders the result without calling REST handlers. The service enforces game rules, groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
+- **Execution**. HTTP passes declared inputs to the service and renders the result. The service enforces game rules, groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
 
 ### Normal-run commands and recovery
 
