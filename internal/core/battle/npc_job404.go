@@ -55,12 +55,11 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 					return ErrUnsupportedEffect
 				}
 				child := RosterContext{DamageContext: *c}
-				for i := range p.Actors {
-					a := &p.Actors[i]
-					if p.actor(target) != nil && a.ID != target {
-						continue
-					}
-					if err := p.validateHelper(&child, npcPhantomOf(a), rng); err != nil {
+				if a := p.actor(target); a != nil {
+					return p.validateHelper(&child, npcPhantomOf(a), rng)
+				}
+				for _, memberID := range p.appendMemberIDs(nil) {
+					if err := p.validateHelper(&child, npcPhantomOf(p.actor(memberID)), rng); err != nil {
 						return err
 					}
 				}

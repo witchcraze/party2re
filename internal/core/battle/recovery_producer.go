@@ -68,10 +68,7 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 	case 54, 69:
 		ids := c.PartyIDs
 		if sourceID == 69 {
-			ids = make([]string, len(s.Actors))
-			for i, a := range s.Actors {
-				ids[i] = a.ID
-			}
+			ids = s.appendMemberIDs(nil)
 		}
 		var results []EffectApplication
 		for _, id := range ids {

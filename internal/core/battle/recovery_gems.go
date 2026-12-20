@@ -186,9 +186,9 @@ func (s *LifetimeState) ValidateRecoveryStatGems(ids []int, c *EffectContext, ta
 		case 54:
 			continue
 		case 69:
-			for i := range projected.Actors {
-				projected.Actors[i].Tension = 1
-				minimumTension[projected.Actors[i].ID] = 1
+			for _, memberID := range projected.appendMemberIDs(nil) {
+				projected.actor(memberID).Tension = 1
+				minimumTension[memberID] = 1
 			}
 			admission.powerMayChange = false
 			continue

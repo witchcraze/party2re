@@ -16,8 +16,8 @@ var npc405Statuses = [...]StatusEffect{StatusMagicSeal, StatusPhysicalSeal, Stat
 // npc405Members counts every other battle member, on both sides and fallen.
 func (s *LifetimeState) npc405Members(actorID string) int {
 	n := 0
-	for _, a := range s.Actors {
-		if a.ID != actorID {
+	for _, memberID := range s.appendMemberIDs(nil) {
+		if memberID != actorID {
 			n++
 		}
 	}

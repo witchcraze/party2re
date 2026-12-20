@@ -20,8 +20,8 @@ func (s *LifetimeState) applyFiniteChaos(rng random.Generator) {
 	if branch == 1 {
 		status = []string{StatusConfusion, StatusSleep, StatusParalyze, StatusDeadlyPoison}[int(rng.Float64()*4)]
 	}
-	for i := range s.Actors {
-		a := &s.Actors[i]
+	for _, memberID := range s.appendMemberIDs(nil) {
+		a := s.actor(memberID)
 		switch branch {
 		case 0:
 			if a.HP > 0 {

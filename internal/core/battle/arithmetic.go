@@ -134,8 +134,8 @@ func (s *LifetimeState) ValidateArithmetic(c *ArithmeticContext, id, targetID st
 	if callback == "" {
 		return nil
 	}
-	for i := range s.Actors {
-		a := &s.Actors[i]
+	for _, memberID := range s.appendMemberIDs(nil) {
+		a := s.actor(memberID)
 		if !arithmeticEligible(a, callback, divisor) {
 			continue
 		}
@@ -186,11 +186,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 		return s.reverseHP(c, targetID, rng)
 	}
 	// Snapshot order, then re-read eligibility after every defeat/reset hook.
-	ids := make([]string, len(s.Actors))
-	for i, a := range s.Actors {
-		ids[i] = a.ID
-	}
-	for _, targetID := range ids {
+	for _, targetID := range s.appendMemberIDs(nil) {
 		a := s.actor(targetID)
 		if a == nil || !arithmeticEligible(a, callback, divisor) {
 			continue
