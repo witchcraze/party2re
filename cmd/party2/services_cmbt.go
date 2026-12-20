@@ -336,7 +336,7 @@ func newCmbtServices(
 		Common: withEntry(admission.busy), Store: normalRepo, History: adventureRepo,
 		Stages: adventureStages, Monsters: adventureMonsters,
 		Admission:     lobbyAdmissionAdapter{service: partyService, store: partyRepo, onCleanup: replayArchive.DeleteLobbyScenes},
-		WaitingScenes: replayArchive.AdoptLobbyScenes,
+		WaitingScenes: replayArchive.PrepareAdoptLobbyScenes,
 		OnceQuota:     onceQuota, Unsealed: unseal, Scenes: replayArchive,
 	})
 	if err != nil {

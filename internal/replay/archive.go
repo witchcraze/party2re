@@ -90,24 +90,35 @@ func (s *ArchiveService) StageLobbyScene(ctx context.Context, partyID string, f 
 	return s.lobby.Append(ctx, partyID, LobbyScene{CommandID: f.CommandID, ActorID: f.ActorID, SceneJSON: encoded}, MaxSourceBytes)
 }
 
-// AdoptLobbyScenes copies staged pre-run scenes into the run's Replay source inside the caller's start transaction.
-func (s *ArchiveService) AdoptLobbyScenes(ctx context.Context, partyID, runID string) error {
+// PrepareAdoptLobbyScenes reads staged pre-run scenes for partyID from the lobby store
+// (Valkey I/O only, outside SQL locks) and returns a closure that copies them into the
+// run's Replay source inside the caller's start transaction. Returns (nil, nil) when no
+// lobby store is configured or no scenes are staged.
+func (s *ArchiveService) PrepareAdoptLobbyScenes(ctx context.Context, partyID string) (func(context.Context, string) error, error) {
 	if s.lobby == nil {
-		return nil
+		return nil, nil
 	}
-	if blank(partyID, runID) {
-		return ErrInvalidReplay
+	if blank(partyID) {
+		return nil, ErrInvalidReplay
 	}
 	scenes, err := s.lobby.Read(ctx, partyID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, sc := range scenes {
-		if _, err := s.repo.AppendScene(ctx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
-			return err
+	if len(scenes) == 0 {
+		return nil, nil
+	}
+	return func(txCtx context.Context, runID string) error {
+		if blank(runID) {
+			return ErrInvalidReplay
 		}
-	}
-	return nil
+		for _, sc := range scenes {
+			if _, err := s.repo.AppendScene(txCtx, runID, sc.CommandID, sc.ActorID, sc.SceneJSON, MaxSourceBytes); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, nil
 }
 
 // DeleteLobbyScenes removes staged pre-run scenes on lobby disposal or post-handoff cleanup.
