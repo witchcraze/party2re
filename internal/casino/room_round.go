@@ -149,6 +149,17 @@ func (s *Service) runRoomAction(
 			if err != nil {
 				return err
 			}
+			// A bet may overdraw the actor only until the request saves them, after
+			// any settlement it caused (party2/lib/system.cgi:70).
+			acc, err := s.repo.GetAccount(txCtx, characterID)
+			if err != nil {
+				return err
+			}
+			if acc.Coins < 0 {
+				if _, err := s.repo.AdjustCoins(txCtx, characterID, -acc.Coins); err != nil {
+					return err
+				}
+			}
 
 			room.UpdatedAt = updatedAt
 			if err := s.roomRepo.UpdateRoomDetail(txCtx, RoomDetail{Room: *room, Members: members}); err != nil {

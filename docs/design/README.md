@@ -112,7 +112,7 @@ graph TD
 - [`guild.md`](guild.md) — Guild founding, dynamic GP, custom roles, hex colors, broadcast callouts, and inactivity auto-disbandment.
 - [`exile.md`](exile.md) — Player-run exile petitions, eligibility, and vote verdicts, reproduced with the original's quirks.
 - [`eventplaza.md`](eventplaza.md) — How the plaza count attracts the traveling merchant, and the crowd after a king sealing.
-- [`casino.md`](casino.md) — Idle-room sleep, card-wager debt and the Doppel win counter.
+- [`casino.md`](casino.md) — Idle-room sleep and the Doppel win counter.
 - [`lottery.md`](lottery.md) — Takarakuji prize-lineup and winner-selection departures from legacy.
 - [`photo-contest.md`](photo-contest.md) — contest lifecycle rationale, prize decisions, and screenshot findings.
 - [`collection.md`](collection.md) — Illustrated monster encyclopedia and item discovery compendium with auto-record.

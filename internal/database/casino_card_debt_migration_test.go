@@ -63,4 +63,13 @@ func TestCasinoCardDebtMigration(t *testing.T) {
 	if acc, err := repo.DebitCardBet(ctx, "player", 1); err != nil || acc.Coins != -1 {
 		t.Fatalf("forward migration did not restore support for debt: %+v, %v", acc, err)
 	}
+
+	exec("INSERT INTO characters (id) VALUES ('solvent')")
+	exec("INSERT INTO casino_accounts (character_id, coins) VALUES ('solvent', 7)")
+	apply("178_clear_casino_card_debt.sql")
+	for id, want := range map[string]int64{"player": 0, "solvent": 7} {
+		if acc, err := repo.GetAccount(ctx, id); err != nil || acc.Coins != want {
+			t.Fatalf("%s after clearing debt: %+v, %v; want %d", id, acc, err, want)
+		}
+	}
 }

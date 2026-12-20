@@ -189,23 +189,68 @@ func TestCasinoPrizeDepotDatabaseIntegration(t *testing.T) {
 		t.Errorf("expected item-004 to be in depot, got items: %+v", dep.Items)
 	}
 
-	if acc, err := casinoRepo.DebitCardBet(ctx, char.ID, 405); err != nil || acc.Coins != -5 {
-		t.Fatalf("card wager: coins=%d err=%v, want -5", acc.Coins, err)
-	}
-	if acc, err := svc.GetAccount(ctx, char.ID); err != nil || acc.Coins != -5 {
-		t.Fatalf("persisted coins=%d err=%v, want -5", acc.Coins, err)
+	if acc, err := casinoRepo.DebitCardBet(ctx, char.ID, 400); err != nil || acc.Coins != 0 {
+		t.Fatalf("card wager: coins=%d err=%v, want 0", acc.Coins, err)
 	}
 	if _, _, err := svc.SpinSlot(ctx, char.ID, 1); !errors.Is(err, casino.ErrInsufficientCoins) {
-		t.Errorf("slot spin on debt: %v, want ErrInsufficientCoins", err)
+		t.Errorf("slot spin without coins: %v, want ErrInsufficientCoins", err)
 	}
 	if _, err := svc.ExchangePrize(ctx, char.ID, 100, 1); !errors.Is(err, casino.ErrInsufficientCoins) {
-		t.Errorf("prize exchange on debt: %v, want ErrInsufficientCoins", err)
+		t.Errorf("prize exchange without coins: %v, want ErrInsufficientCoins", err)
 	}
 	if _, _, err := svc.ExchangeGoldToCoins(ctx, char.ID, 11); !errors.Is(err, casino.ErrInsufficientGold) {
 		t.Errorf("coin exchange without gold: %v, want ErrInsufficientGold", err)
 	}
-	if acc, ch, err := svc.ExchangeGoldToCoins(ctx, char.ID, 3); err != nil || acc.Coins != -2 || ch.Money != 140 {
-		t.Fatalf("coin exchange: coins=%d gold=%d err=%v, want -2 and 140", acc.Coins, ch.Money, err)
+	if acc, ch, err := svc.ExchangeGoldToCoins(ctx, char.ID, 3); err != nil || acc.Coins != 3 || ch.Money != 140 {
+		t.Fatalf("coin exchange: coins=%d gold=%d err=%v, want 3 and 140", acc.Coins, ch.Money, err)
+	}
+}
+
+// The overdraft of a card-game bet is never committed.
+func TestCardGameOverdraftIsNotPersisted(t *testing.T) {
+	t.Parallel()
+	db := database.OpenTestDB(t)
+	ctx := t.Context()
+	accounts, err := database.NewCasinoRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	characters, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms := casinotest.NewMemoryRoomRepository()
+	svc, err := casino.NewService(accounts, casino.WithCharacterRepository(characters), casino.WithTransactionProvider(database.NewTransactionProvider(db)), casino.WithRoomRepository(rooms))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := database.CreateTestCharacter(ctx, db, "DebtHost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, err := database.CreateTestCharacter(ctx, db, "DebtShort")
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.RegisterCharacterCleanup(t, db, host, short)
+	for id, coins := range map[string]int64{host.ID: 100, short.ID: 5} {
+		if _, err := accounts.AdjustCoins(ctx, id, coins); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const roomID = "debt"
+	if err := rooms.CreateRoom(ctx, casino.Room{ID: roomID, GameType: casino.GameTypeIndian, Status: casino.RoomStatusWaiting, LeaderCharacterID: host.ID, Rate: 10, MaxPlayers: 2}, casino.RoomMember{RoomID: roomID, CharacterID: host.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rooms.AddMember(ctx, casino.RoomMember{RoomID: roomID, CharacterID: short.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.StartGame(ctx, roomID, host.ID); err != nil {
+		t.Fatal(err)
+	}
+	detail := play(t, svc, roomID, short.ID, "showdown")
+	if acc, err := accounts.GetAccount(ctx, short.ID); err != nil || acc.Coins != 0 || detail.Room.Pot != 10 {
+		t.Fatalf("coins=%d pot=%d err=%v, want 0 and 10", acc.Coins, detail.Room.Pot, err)
 	}
 }
 

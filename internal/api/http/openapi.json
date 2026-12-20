@@ -1672,7 +1672,7 @@
         "additionalProperties": false,
         "properties": {
           "coins": {
-            "description": "Casino coin balance. Card-game bets can leave a negative balance.",
+            "description": "Casino coin balance.",
             "format": "int64",
             "type": "integer"
           },
@@ -1953,7 +1953,7 @@
         "additionalProperties": false,
         "properties": {
           "coins": {
-            "description": "Casino coin balance. Card-game bets can leave a negative balance.",
+            "description": "Casino coin balance.",
             "format": "int64",
             "type": "integer"
           },
