@@ -216,3 +216,33 @@ type UnaffordableDeliveryError struct{ ItemName string }
 
 func (e UnaffordableDeliveryError) Error() string { return ErrInsufficientFunds.Error() }
 func (e UnaffordableDeliveryError) Unwrap() error { return ErrInsufficientFunds }
+
+// DeliveryOutcome records the result of settling a standing delivery on exit.
+type DeliveryOutcome struct {
+	ItemName string
+	Paid     bool
+}
+
+// SettleDelivery claims any standing delivery, returning nil when none stands
+// and Paid=false when the character cannot afford it.
+func (s *Service) SettleDelivery(ctx context.Context, characterID string) (*DeliveryOutcome, error) {
+	result, err := s.ClaimDelivery(ctx, characterID)
+	if errors.Is(err, ErrNoActiveDelivery) {
+		return nil, nil
+	}
+	if unpaid, ok := errors.AsType[UnaffordableDeliveryError](err); ok {
+		return &DeliveryOutcome{ItemName: unpaid.ItemName, Paid: false}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &DeliveryOutcome{ItemName: result.Item.Name, Paid: true}, nil
+}
+
+// SettleExit resets fullness and settles any standing delivery on room or run exit.
+func (s *Service) SettleExit(ctx context.Context, characterID string) (*DeliveryOutcome, error) {
+	if err := s.ResetFullness(ctx, characterID); err != nil {
+		return nil, err
+	}
+	return s.SettleDelivery(ctx, characterID)
+}

@@ -119,6 +119,18 @@ func (c SpeciesCatalog) With(entries ...SpeciesEntry) SpeciesCatalog {
 	return out
 }
 
+// WithoutAliases returns a copy of the catalog where the listed historical
+// capture IDs stay uncanonicalized because another combatant shares them.
+func (c SpeciesCatalog) WithoutAliases(aliases ...string) SpeciesCatalog {
+	out := c.clone()
+	for _, alias := range aliases {
+		if alias != "" {
+			out.aliases[alias] = ""
+		}
+	}
+	return out
+}
+
 func (c SpeciesCatalog) Name(id string) (string, bool) {
 	name, ok := c.names[id]
 	return name, ok

@@ -183,14 +183,14 @@ func parseInactivityRetention(rawEnabled, rawDays string) (time.Duration, error)
 	return time.Duration(days) * day, nil
 }
 
-// parseSleepBase fails startup on invalid input (#1123) because the 3x sleep timer must stay representable.
+// parseSleepBase fails startup on invalid input (#1123) because scaled sleep timers must stay representable.
 func parseSleepBase(raw string) (time.Duration, error) {
 	val := strings.TrimSpace(raw)
 	if val == "" {
 		return home.DefaultBaseSleepDuration, nil
 	}
 	n, err := strconv.ParseInt(val, 10, 64)
-	if err != nil || n <= 0 || n > math.MaxInt64/int64(3*time.Second) {
+	if err != nil || n <= 0 || n > int64(home.MaxBaseSleepDuration/time.Second) {
 		return 0, fmt.Errorf("invalid PARTY2_HOME_SLEEP_BASE_SECONDS %q: want a positive integer number of seconds", val)
 	}
 	return time.Duration(n) * time.Second, nil

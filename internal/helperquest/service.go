@@ -4,6 +4,8 @@ package helperquest
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -133,6 +135,27 @@ func (s *Service) GetActiveHelperItemIDs(ctx context.Context, _ time.Time) ([]st
 		ids = append(ids, q.TargetID)
 	}
 	return ids, nil
+}
+
+// ActiveItemNumbers returns the legacy item numbers of uncompleted item requests
+// (system.cgi:1424–1438, get_helper_item(3)) for scavenging exclusion.
+func (s *Service) ActiveItemNumbers(ctx context.Context) ([]int, error) {
+	quests, err := s.quests.ListUncompleted(ctx)
+	if err != nil {
+		return nil, err
+	}
+	numbers := []int{}
+	for _, q := range quests {
+		if q.Kind != KindItem {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimPrefix(q.TargetID, "item-"))
+		if err != nil {
+			return nil, err
+		}
+		numbers = append(numbers, n)
+	}
+	return numbers, nil
 }
 
 // CompleteQuest completes the target regardless of its deadline and exchanges expired

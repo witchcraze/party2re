@@ -24,6 +24,32 @@ type HomeCompanionStore interface {
 	DeleteHomeCompanion(ctx context.Context, characterID, id string) error
 }
 
+// ListHomeMonsters returns monsters staying at home followed by NPC companions.
+func (s *Service) ListHomeMonsters(ctx context.Context, characterID string) ([]MonsterInstance, error) {
+	home, err := s.monsters.ListByCharacterIDAndLocation(ctx, characterID, LocationHome)
+	if err != nil {
+		return nil, err
+	}
+	if s.companions != nil {
+		companions, err := s.companions.ListHomeCompanions(ctx, characterID)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range companions {
+			home = append(home, MonsterInstance{
+				ID:          c.ID,
+				CharacterID: c.CharacterID,
+				MonsterID:   c.MonsterID,
+				CustomName:  c.CustomName,
+				Location:    LocationHome,
+				CreatedAt:   c.CreatedAt,
+				UpdatedAt:   c.CreatedAt,
+			})
+		}
+	}
+	return home, nil
+}
+
 // BringToHome transfers a monster from Monster Grandpa's box into the player's home as a pet.
 func (s *Service) BringToHome(ctx context.Context, characterID, instanceID string) (MonsterInstance, error) {
 	var updated MonsterInstance

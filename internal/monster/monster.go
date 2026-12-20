@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -85,6 +86,7 @@ type Service struct {
 	characters    CharacterRepository
 	monsters      MonsterRepository
 	companions    HomeCompanionStore
+	species       stagedata.SpeciesCatalog
 	txProvider    TransactionProvider
 }
 
@@ -99,6 +101,12 @@ func WithTransactionProvider(tp TransactionProvider) Option {
 func WithHomeCompanionStore(store HomeCompanionStore) Option {
 	return func(s *Service) {
 		s.companions = store
+	}
+}
+
+func WithSpeciesCatalog(catalog stagedata.SpeciesCatalog) Option {
+	return func(s *Service) {
+		s.species = catalog
 	}
 }
 
@@ -144,6 +152,19 @@ func ValidateMonsterName(name string) error {
 		return ErrNameTooLong
 	}
 	return nil
+}
+
+// ListBoxMonsters returns boxed monsters with historical capture IDs resolved
+// through the configured species catalog.
+func (s *Service) ListBoxMonsters(ctx context.Context, characterID string) ([]MonsterInstance, error) {
+	monsters, err := s.monsters.ListByCharacterIDAndLocation(ctx, characterID, LocationBox)
+	if err != nil {
+		return nil, err
+	}
+	for i := range monsters {
+		monsters[i].MonsterID = s.species.CanonicalID(monsters[i].MonsterID)
+	}
+	return monsters, nil
 }
 
 // GetSummary retrieves the box and home monsters with their counts.

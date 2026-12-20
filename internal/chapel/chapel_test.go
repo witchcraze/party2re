@@ -12,6 +12,7 @@ import (
 
 type mockChapelRepo struct {
 	blessing chapel.CharacterBlessing
+	getErr   error
 	nowFunc  func() time.Time
 }
 
@@ -23,6 +24,9 @@ func (m *mockChapelRepo) now() time.Time {
 }
 
 func (m *mockChapelRepo) GetBlessing(_ context.Context, charID string) (chapel.CharacterBlessing, error) {
+	if m.getErr != nil {
+		return chapel.CharacterBlessing{}, m.getErr
+	}
 	if m.blessing.CharacterID == "" {
 		return chapel.CharacterBlessing{
 			CharacterID:    charID,
@@ -318,5 +322,40 @@ func TestIsSameJSTDay(t *testing.T) {
 	}
 	if chapel.IsSameJSTDay(time.Time{}, t1) {
 		t.Errorf("expected zero time to return false")
+	}
+}
+
+func TestService_HasCasinoBlessing(t *testing.T) {
+	ctx := context.Background()
+	repoErr := errors.New("chapel repo failure")
+
+	for _, tc := range []struct {
+		name     string
+		charID   string
+		blessing chapel.BlessingType
+		repoErr  error
+		want     bool
+		wantErr  error
+	}{
+		{"casino blessing active", "char1", chapel.BlessingCasino, nil, true, nil},
+		{"gold blessing inactive for casino", "char1", chapel.BlessingGold, nil, false, nil},
+		{"none blessing inactive", "char1", chapel.BlessingNone, nil, false, nil},
+		{"empty character ID", "", chapel.BlessingCasino, nil, false, chapel.ErrInvalidCharacterID},
+		{"repository error propagated", "char1", chapel.BlessingNone, repoErr, false, repoErr},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockChapelRepo{
+				blessing: chapel.CharacterBlessing{CharacterID: tc.charID, ActiveBlessing: tc.blessing},
+				getErr:   tc.repoErr,
+			}
+			svc, err := chapel.NewService(repo)
+			if err != nil {
+				t.Fatalf("NewService failed: %v", err)
+			}
+			got, err := svc.HasCasinoBlessing(ctx, tc.charID)
+			if !errors.Is(err, tc.wantErr) || got != tc.want {
+				t.Fatalf("HasCasinoBlessing(%q) = (%v, %v), want (%v, %v)", tc.charID, got, err, tc.want, tc.wantErr)
+			}
+		})
 	}
 }

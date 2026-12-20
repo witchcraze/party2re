@@ -416,7 +416,7 @@ func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
 			},
 		}
 
-		blessingProvider := casino.BlessingProviderFunc(func(_ context.Context, _ string) (bool, error) {
+		blessingProvider := stubBlessingProvider(func(_ context.Context, _ string) (bool, error) {
 			return hasWish5, nil
 		})
 
@@ -776,4 +776,10 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 			t.Errorf("LastSave unexpectedly called for spectator")
 		}
 	}
+}
+
+type stubBlessingProvider func(context.Context, string) (bool, error)
+
+func (f stubBlessingProvider) HasCasinoBlessing(ctx context.Context, characterID string) (bool, error) {
+	return f(ctx, characterID)
 }

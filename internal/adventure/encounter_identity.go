@@ -1,5 +1,7 @@
 package adventure
 
+import "slices"
+
 // Generated job names can collide with ordinary NPC source names. These native
 // aliases certify equality only, retaining no original names or user input.
 // Evidence: ff97fc5:_data.cgi @jobs; stage15:47–73; ordinary NPC source positions.
@@ -23,13 +25,13 @@ func generatedEncounterIdentity(job string) string {
 	return "generated-job:" + job
 }
 
-// IsGeneratedEncounterAlias reports whether a past capture ID is shared by a
-// generated combatant with a job icon.
-func IsGeneratedEncounterAlias(id string) bool {
+// GeneratedEncounterAliases returns historical capture IDs shared by generated
+// combatants with job icons, which must not be canonicalized to one monster species.
+func GeneratedEncounterAliases() []string {
+	aliases := make([]string, 0, len(generatedEncounterAliases))
 	for _, alias := range generatedEncounterAliases {
-		if id == alias {
-			return true
-		}
+		aliases = append(aliases, alias)
 	}
-	return false
+	slices.Sort(aliases)
+	return aliases
 }

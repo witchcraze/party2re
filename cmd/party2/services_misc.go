@@ -108,11 +108,16 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
+	species, err := loadSpeciesCatalog()
+	if err != nil {
+		return nil, err
+	}
 	monsterService := monster.NewService(
 		core.charRepo,
 		monsterRepo,
 		monster.WithTransactionProvider(core.txProvider),
 		monster.WithHomeCompanionStore(homeMemberRepo),
+		monster.WithSpeciesCatalog(species),
 	)
 
 	helperRepo, err := database.NewHelperRepository(db)
@@ -123,17 +128,13 @@ func newMiscServices(
 	if soc != nil && soc.guild != nil {
 		helperGuild = &helperGuildAdapter{guild: soc.guild}
 	}
-	species, err := loadSpeciesCatalog()
-	if err != nil {
-		return nil, err
-	}
 	helperService := helperquest.NewService(
 		helperRepo,
 		normalWriter(core),
 		helperGuild,
 		core.txProvider,
 		helperquest.WithDepotRepository(econ.depotRepo),
-		helperquest.WithFarmRepository(&helperFarmAdapter{repo: monsterRepo, species: species}),
+		helperquest.WithFarmRepository(&helperFarmAdapter{monsters: monsterService, repo: monsterRepo}),
 		helperquest.WithMonsterLookup(species.Name),
 	)
 
@@ -293,13 +294,7 @@ func newMiscServices(
 		casino.WithIdleRoomSleep(func(ctx context.Context, characterID string, until time.Time) error {
 			return soc.timer.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until)
 		}),
-		casino.WithBlessingProvider(casino.BlessingProviderFunc(func(ctx context.Context, characterID string) (bool, error) {
-			b, err := chapelRepo.GetBlessing(ctx, characterID)
-			if err != nil {
-				return false, err
-			}
-			return b.ActiveBlessing == chapel.BlessingCasino, nil
-		})),
+		casino.WithBlessingProvider(chapelService),
 	)
 	if err != nil {
 		return nil, err
@@ -422,28 +417,24 @@ func loadSpeciesCatalog() (stagedata.SpeciesCatalog, error) {
 	if err != nil {
 		return stagedata.SpeciesCatalog{}, err
 	}
-	return species.With(dungeon.SpeciesEntries()...).With(bossEntries...), nil
+	return species.With(dungeon.SpeciesEntries()...).With(bossEntries...).WithoutAliases(adventure.GeneratedEncounterAliases()...), nil
 }
 
 type helperFarmAdapter struct {
-	repo    *database.MonsterRepository
-	species stagedata.SpeciesCatalog
+	monsters *monster.Service
+	repo     *database.MonsterRepository
 }
 
 func (a *helperFarmAdapter) ListRanchMonsters(ctx context.Context, characterID string) ([]helperquest.FarmMonster, error) {
-	monsters, err := a.repo.ListByCharacterIDAndLocation(ctx, characterID, monster.LocationBox)
+	monsters, err := a.monsters.ListBoxMonsters(ctx, characterID)
 	if err != nil {
 		return nil, err
 	}
 	res := make([]helperquest.FarmMonster, len(monsters))
 	for i, m := range monsters {
-		monsterID := m.MonsterID
-		if !adventure.IsGeneratedEncounterAlias(monsterID) {
-			monsterID = a.species.CanonicalID(monsterID)
-		}
 		res[i] = helperquest.FarmMonster{
 			ID:        m.ID,
-			MonsterID: monsterID,
+			MonsterID: m.MonsterID,
 		}
 	}
 	return res, nil

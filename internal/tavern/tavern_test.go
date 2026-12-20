@@ -1016,3 +1016,88 @@ func TestTavern_ClaimDelivery_RecoversZeroHPSurvivor(t *testing.T) {
 		t.Errorf("persisted HP = %d, want 40", got.Stats.HP)
 	}
 }
+
+func TestTavern_SettleDelivery(t *testing.T) {
+	ctx := context.Background()
+	claimErr := errors.New("delivery storage unavailable")
+
+	t.Run("no active delivery returns nil", func(t *testing.T) {
+		svc, charRepo, _, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 500}
+		got, err := svc.SettleDelivery(ctx, "hero")
+		if err != nil || got != nil {
+			t.Fatalf("SettleDelivery = (%+v, %v), want (nil, nil)", got, err)
+		}
+	})
+
+	t.Run("affordable delivery returns paid outcome", func(t *testing.T) {
+		svc, charRepo, _, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 500, Stats: corecharacter.Stats{HP: 50, MaxHP: 100}}
+		res, err := svc.ReserveDelivery(ctx, "hero", "tavern_water")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.SettleDelivery(ctx, "hero")
+		if err != nil || got == nil || !got.Paid || got.ItemName != res.ItemName {
+			t.Fatalf("SettleDelivery = (%+v, %v), want paid %q", got, err, res.ItemName)
+		}
+	})
+
+	t.Run("unaffordable delivery returns unpaid outcome without error", func(t *testing.T) {
+		svc, charRepo, _, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 0}
+		res, err := svc.ReserveDelivery(ctx, "hero", "tavern_water")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.SettleDelivery(ctx, "hero")
+		if err != nil || got == nil || got.Paid || got.ItemName != res.ItemName {
+			t.Fatalf("SettleDelivery = (%+v, %v), want unpaid %q", got, err, res.ItemName)
+		}
+	})
+
+	t.Run("storage error propagates", func(t *testing.T) {
+		svc, _, tavernRepo, _ := setupTestService(t)
+		tavernRepo.getDeliveryErr = claimErr
+		if _, err := svc.SettleDelivery(ctx, "hero"); !errors.Is(err, claimErr) {
+			t.Fatalf("SettleDelivery error = %v, want %v", err, claimErr)
+		}
+	})
+}
+
+func TestTavern_SettleExit(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("resets fullness before settling delivery", func(t *testing.T) {
+		svc, charRepo, tavernRepo, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 500}
+		tavernRepo.statuses["hero"] = tavern.TavernCharacterStatus{CharacterID: "hero", IsFull: true}
+		res, err := svc.ReserveDelivery(ctx, "hero", "tavern_water")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.SettleExit(ctx, "hero")
+		if err != nil || got == nil || !got.Paid || got.ItemName != res.ItemName {
+			t.Fatalf("SettleExit = (%+v, %v), want paid %q", got, err, res.ItemName)
+		}
+		if tavernRepo.statuses["hero"].IsFull || tavernRepo.resetStatusCalls != 1 {
+			t.Fatalf("fullness not reset: status=%+v calls=%d", tavernRepo.statuses["hero"], tavernRepo.resetStatusCalls)
+		}
+	})
+
+	t.Run("reset fullness failure stops before delivery claim", func(t *testing.T) {
+		svc, charRepo, tavernRepo, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 500}
+		if _, err := svc.ReserveDelivery(ctx, "hero", "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		resetErr := errors.New("reset failed")
+		tavernRepo.resetFullnessErr = resetErr
+		if _, err := svc.SettleExit(ctx, "hero"); !errors.Is(err, resetErr) {
+			t.Fatalf("SettleExit error = %v, want %v", err, resetErr)
+		}
+		if charRepo.chars["hero"].Money != 500 {
+			t.Fatalf("delivery claimed despite ResetFullness failure: money=%d", charRepo.chars["hero"].Money)
+		}
+	})
+}

@@ -37,11 +37,7 @@ func (a lobbyAdmissionAdapter) WithRoster(ctx context.Context, actor, partyID st
 }
 
 func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhost.Admission) error {
-	state := party.LobbyState{Party: party.Party{ID: snapshot.PartyID, LeaderCharacterID: snapshot.ActorID}}
-	for _, id := range snapshot.CharacterIDs {
-		state.Members = append(state.Members, party.Member{PartyID: snapshot.PartyID, CharacterID: id})
-	}
-	if err := a.store.CleanupParty(ctx, state); err != nil {
+	if err := a.store.CleanupAdmission(ctx, snapshot); err != nil {
 		return err
 	}
 	if a.onCleanup != nil {

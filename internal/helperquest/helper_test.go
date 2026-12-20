@@ -390,3 +390,69 @@ func TestService_SetRandomSource(t *testing.T) {
 		t.Fatalf("expected randomSource to be updated")
 	}
 }
+
+type errListQuestRepo struct {
+	*stubQuestRepo
+	err error
+}
+
+func (r *errListQuestRepo) ListUncompleted(_ context.Context) ([]Quest, error) {
+	return nil, r.err
+}
+
+func TestActiveItemNumbers(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 8, 27, 12, 0, 0, 0, time.UTC)
+
+	t.Run("empty board returns non-nil empty slice", func(t *testing.T) {
+		svc := NewService(newStubQuestRepo(), &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		got, err := svc.ActiveItemNumbers(ctx)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Fatalf("ActiveItemNumbers() = (%#v, %v), want empty non-nil slice", got, err)
+		}
+	})
+
+	t.Run("filters uncompleted item requests including expired", func(t *testing.T) {
+		questRepo := newStubQuestRepo()
+		for _, q := range []Quest{
+			{ID: "live-item", Kind: KindItem, TargetID: "item-003", ExpiresAt: now.Add(time.Hour)},
+			{ID: "expired-item", Kind: KindItem, TargetID: "item-127", ExpiresAt: now.Add(-time.Hour)},
+			{ID: "done-item", Kind: KindItem, TargetID: "item-008", ExpiresAt: now.Add(time.Hour), CompletedAt: &now},
+			{ID: "weapon", Kind: KindWeapon, TargetID: "weapon-05", ExpiresAt: now.Add(time.Hour)},
+			{ID: "armor", Kind: KindArmor, TargetID: "armor-01", ExpiresAt: now.Add(time.Hour)},
+			{ID: "monster", Kind: KindMonster, TargetID: "monster-001", ExpiresAt: now.Add(time.Hour)},
+		} {
+			if err := questRepo.Save(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		got, err := svc.ActiveItemNumbers(ctx)
+		if err != nil {
+			t.Fatalf("ActiveItemNumbers failed: %v", err)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, []int{3, 127}) {
+			t.Fatalf("ActiveItemNumbers() = %v, want [3 127]", got)
+		}
+	})
+
+	t.Run("invalid item target ID returns parse error", func(t *testing.T) {
+		questRepo := newStubQuestRepo()
+		if err := questRepo.Save(ctx, Quest{ID: "bad", Kind: KindItem, TargetID: "item-notanumber", ExpiresAt: now.Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		svc := NewService(questRepo, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		if _, err := svc.ActiveItemNumbers(ctx); err == nil {
+			t.Fatal("expected parse error for invalid item target ID")
+		}
+	})
+
+	t.Run("repository error propagates", func(t *testing.T) {
+		repoErr := errors.New("quest read failed")
+		svc := NewService(&errListQuestRepo{stubQuestRepo: newStubQuestRepo(), err: repoErr}, &stubCharRepo{}, &stubGuildRepo{}, &stubTransactionProvider{})
+		if _, err := svc.ActiveItemNumbers(ctx); !errors.Is(err, repoErr) {
+			t.Fatalf("ActiveItemNumbers error = %v, want %v", err, repoErr)
+		}
+	})
+}
