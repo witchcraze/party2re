@@ -19,10 +19,14 @@ Verify a case once, at the lowest layer that can detect its defect. A lower laye
 | Dispatcher fixture | Dispatcher and context refresh; stores doubled | Injected storage or refresh failures, known outcomes that survive them, recovery by GET | Anything that needs a real store | A failure can be injected only through a double |
 | Composition | Production service groups and adapters | Each hook and adapter reaches the service it is meant to | Feature behavior, to the feature's own layers | Wiring defects exist only in the composition root |
 | [Gameplay scenario](#55-gameplay-scenarios) | Everything behind the router | Journeys and rejections that exist only when everything is composed | Feature-specific cases, injected failures and numeric boundaries | Sessions, ownership, restart and state carried between features cannot be assembled lower |
+| Client contract | OpenAPI schemas, the [input source test](../../internal/api/http/openapi_source_test.go) and the [scene view registry](../../web/src/scenes/index.ts) type check | Every command input declares a source the browser can render, and every published scene has a view or an explicit controls-only designation | What a view shows, to browser tests | Holds for commands and scenes that no play or test reaches |
+| Browser | The built client in Chromium, desktop and mobile; the API [stubbed per case](../../web/tests/support.ts) | Rendering scene data and player text safely, offering only the context's commands, building inputs from their schemas and sources, submitting server-fixed inputs unchanged, following the [outcome table](../architecture/client-agent-api.md#outcome-responses), reading by GET when a wait comes due, session and token handling, both locales | Rules, rejections and parameter validation, to the server layers; agreement with what the real server sends, to the [real-server run](../architecture/client-agent-api.md#browser-contract) | Only a page shows what the player sees and sends |
 | [Architecture checks](#6-mechanical-ast-static-analysis-linters) | Source | Structural rules | Runtime behavior | A structural rule holds for code no test executes |
 | [Benchmarks](#7-continuous-performance-verification--benchmarking) | Timing | Throughput and latency regressions | Correctness | Wall-clock assertions are unstable in functional tests |
 
 [Battle test selection](#53-battle-test-selection) subdivides the domain and service layers for combat.
+
+Gameplay scenarios and browser tests both follow journeys, on opposite sides of the Gateway. A scenario owns what the server does across requests and features; a browser test owns what the page shows and sends for a given observation or outcome, with the server stubbed. A server journey never needs the browser, and a browser test never replays a scenario.
 
 A reproducible bug receives a failing regression test before the fix, at the lowest layer that can detect it. When a higher layer caught a defect that a lower layer could have detected, add the missing case there; a defect that exists only through composition keeps its test at the higher layer.
 
@@ -79,8 +83,8 @@ The [Makefile](../../Makefile) owns local verification and service targets. Non-
 
 The browser client in [`web/`](../../web/package.json) has its own checks, which CI
 always runs: `npm run build` regenerates the bindings from OpenAPI and type-checks
-them, catching schema drift, and `npm test` runs the browser tests against the built
-page (install a browser once with `npx playwright install chromium`).
+them, including the scene view registry of the [client contract](#11-layers-and-the-cases-each-owns), catching schema drift, and `npm test` runs the
+[browser tests](#11-layers-and-the-cases-each-owns) against the built page (install a browser once with `npx playwright install chromium`).
 
 Environment reset/disposal is described in [development-environment.md](development-environment.md#database-initialization-and-migration).
 
