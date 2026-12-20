@@ -74,30 +74,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
+      # No layer cache: transferring it took longer than the downloads it saved and filled the 10 GB Actions cache.
       - name: Build production image (smoke test)
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile
-          load: true
-          tags: party2re:ci-smoke
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        run: docker build -f Dockerfile -t party2re:ci-smoke .
 
       - name: Run production image smoke test
         run: ./scripts/docker_smoke.sh party2re:ci-smoke
 
       - name: Build development image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile.dev
-          load: false
-          cache-from: type=gha,scope=dev
-          cache-to: type=gha,scope=dev,mode=max
+        run: docker build -f Dockerfile.dev .
 
   verify-shard:
     name: verify-shard-${{ matrix.shard }}
