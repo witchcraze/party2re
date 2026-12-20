@@ -634,7 +634,9 @@ export function renderPlay(current: Language): void {
   byId<HTMLButtonElement>("play-reload").disabled = busy;
   for (const option of byId<HTMLSelectElement>("play-refresh").options) option.text = option.value === "0" ? t(language, "play.refreshOff") : t(language, "play.seconds", { seconds: option.value });
   if (!context) return;
-  byId("logout").hidden = context.scene.kind === "activity"; // battle and Casino rooms replace the original's basic commands
+  // Battle and Casino rooms replace the original's basic commands, for a spectator too; a sleeper keeps the logout button.
+  const { kind, location_id } = context.scene;
+  byId("logout").hidden = location_id === "spectate" || (kind === "activity" && !["sleep", "scheduled"].includes(location_id));
   const offer = offeredActionOf(outcome);
   // Rebuilding only for a new observation keeps typed input across unrelated renders.
   if (drawn?.context !== context || drawn.language !== language || drawn.offer !== offer) {
