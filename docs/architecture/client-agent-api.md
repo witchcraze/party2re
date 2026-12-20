@@ -40,7 +40,8 @@ every command input declares its source** unless the schema fixes its choices.
 The server supplies eligible choices. Clients may also accept player input where declared.
 Static schema checks cover even rarely offered commands, including renderability and
 the availability of each choice list. Every scene needs a browser view or an explicit
-controls-only designation. Use a real-server browser test to cover the wiring mocks assume.
+controls-only designation. One planned browser test against the real server
+([#4052](https://github.com/witchcraze/party2re/issues/4052)) will cover the wiring mocks assume.
 
 Real-server runs for every feature would need fixtures for every condition and still
 miss unvisited paths. Resolving choices per request would require command-specific
@@ -71,10 +72,14 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 ### Approved navigation and progressive observation contract
 
-The scene graph belongs in `playercontext` so reviewers can trace transitions across
-facilities in one place. Each feature supplies read-only checks for entry, subject
-availability and ownership. `cmd/party2` connects these checks and catalogs. A change
-to the graph alone should require no wiring changes.
+**Decision (2026-12-20, [#4090](https://github.com/witchcraze/party2re/issues/4090))**
+Assign the scene graph to `playercontext`. Features provide read-only checks for entry,
+subject availability and ownership. `cmd/party2` should only wire these checks and catalogs.
+Per-feature registration would scatter cross-facility transitions, while keeping the
+graph in `cmd/party2` would require wiring edits for navigation changes alone.
+
+The graph and some checks still live in `cmd/party2`
+([#4375](https://github.com/witchcraze/party2re/issues/4375)).
 
 - **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command with explicit IDs.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
