@@ -1,6 +1,6 @@
 import { isSignedIn } from "./account";
 import { api, call, type Failure } from "./api/client";
-import type { components } from "./api/schema.gen";
+import type { components, operations } from "./api/schema.gen";
 import { byId, element } from "./dom";
 import { t, translate, type Language, type MessageKey } from "./i18n";
 import { coloredName, phraseWith, playerText, screenshot } from "./presence";
@@ -184,19 +184,38 @@ const weekly = reads(
   ],
 );
 
-/** Every character as of the last publication (login.cgi write_player_list_html), 50 to a page as in the original. */
+type PlayerColumn = NonNullable<NonNullable<operations["getPlayerList"]["parameters"]["query"]>["sort"]>;
+const playerColumns: [PlayerColumn, MessageKey][] = [
+  ["character_name", "record.name"], ["gender", "field.gender"], ["guild_name", "record.guild"], ["level", "record.level"],
+  ["job_changes", "record.jobChanges"], ["job_name", "field.job"], ["old_job_name", "record.oldJob"],
+  ["max_hp", "stat.mhp"], ["max_mp", "stat.mmp"], ["attack", "stat.at"], ["defense", "stat.df"], ["agility", "stat.ag"],
+  ["gold", "record.gold"], ["coins", "param.coins"], ["small_medals", "record.medals"],
+  ["weapon_name", "held.weapon"], ["armor_name", "held.armor"], ["item_name", "held.item"],
+  ["monster_kills", "record.monsterKills"], ["player_kills", "record.playerKills"],
+  ["seal_count", "record.seals"], ["release_count", "record.releases"], ["casino_wins", "record.casinoWins"], ["last_saved_at", "record.lastSaved"],
+];
+const playerPageSizes = [30, 50, 100];
+
+/** The player list's tab is "column.order.rows"; the original opens by job changes, 50 to a page. */
+function playerView(tab: string) {
+  const [sort = "", order = "", rows = ""] = tab.split(".");
+  return { sort: sort as PlayerColumn | "", order: order === "desc" ? ("desc" as const) : ("asc" as const), rows: playerPageSizes.includes(Number(rows)) ? Number(rows) : 50 };
+}
+
+/** Every character as of the last publication (login.cgi write_player_list_html). */
 const players = reads(
-  (_, offset) => api.GET("/rankings/player-list", { params: { query: { limit: 50, offset } } }),
-  ({ entries, calculated_at, is_snapshot }, language) => {
+  (tab, offset) => {
+    const { sort, order, rows } = playerView(tab);
+    return api.GET("/rankings/player-list", { params: { query: { limit: rows, offset, ...(sort && { sort, order }) } } });
+  },
+  ({ entries, calculated_at, is_snapshot }, language, tab) => {
+    const view = playerView(tab);
+    const sorted = view.sort || "job_changes";
+    const descending = view.sort ? view.order === "desc" : true;
     const job = (id: string, name: string, sp: number) => id && `${translate(language, `job.${id}`, name)}(${sp})`;
     const list = table(
       t(language, "menu.players"),
-      [
-        "record.name", "field.gender", "record.guild", "record.level", "record.jobChanges", "field.job", "record.oldJob",
-        "stat.mhp", "stat.mmp", "stat.at", "stat.df", "stat.ag", "record.gold", "param.coins", "record.medals",
-        "held.weapon", "held.armor", "held.item", "record.monsterKills", "record.playerKills",
-        "record.seals", "record.releases", "record.casinoWins", "record.lastSaved",
-      ],
+      playerColumns.map(([, label]) => label),
       entries.map((e) => {
         const link = element("a");
         link.href = `#player/${e.character_id}`;
@@ -212,7 +231,21 @@ const players = reads(
       language,
     );
     list.classList.add("wide");
-    return [...(is_snapshot ? [line(t(language, "page.updated"), " ", moment(calculated_at, language))] : []), list];
+    list.querySelectorAll("th").forEach((heading, i) => {
+      const [column] = playerColumns[i]!;
+      const link = element("a", heading.textContent);
+      link.id = `sort-${column}`;
+      link.href = `#players/${column}.${column === sorted && !descending ? "desc" : "asc"}.${view.rows}`;
+      if (column === sorted) heading.ariaSort = descending ? "descending" : "ascending";
+      heading.replaceChildren(link);
+    });
+    const rows = element("select");
+    rows.id = "player-rows";
+    rows.append(...playerPageSizes.map((size) => new Option(`${size}`, `${size}`, false, size === view.rows)));
+    rows.addEventListener("change", () => (location.hash = `players/${view.sort}.${view.order}.${rows.value}`));
+    const label = element("label");
+    label.append(element("span", t(language, "page.size")), rows);
+    return [...(is_snapshot ? [line(t(language, "page.updated"), " ", moment(calculated_at, language))] : []), label, list];
   },
 );
 
@@ -301,6 +334,7 @@ let offset = 0;
 let state: State = { kind: "loading" };
 let generation = 0; // a newer read or another page discards the ones before it
 let drawn: { state: State; language: Language } | undefined;
+let focused = ""; // the control whose use is redrawing the content it sits in
 let render = (): void => {};
 
 /** The page the fragment names; anything unknown is the top page. */
@@ -378,7 +412,13 @@ export function renderPages(language: Language): void {
     : "kind" in state ? t(language, "online.loading")
     : "";
   const shown = "draw" in state ? state : undefined;
-  byId("page-content").replaceChildren(...(shown?.draw(language) ?? []));
+  const content = byId("page-content");
+  if (content.contains(document.activeElement)) focused = document.activeElement!.id;
+  content.replaceChildren(...(shown?.draw(language) ?? []));
+  if (shown) {
+    if (focused && document.activeElement === document.body) document.getElementById(focused)?.focus();
+    focused = "";
+  }
   byId("page-retry").hidden = !failure;
   byId("page-next").hidden = shown?.next === undefined;
   byId("page-previous").hidden = shown?.previous === undefined;

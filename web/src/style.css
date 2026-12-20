@@ -225,6 +225,18 @@ td {
   text-align: start;
 }
 
+th a {
+  color: inherit;
+}
+
+[aria-sort="ascending"] a::after {
+  content: " ▲" / "";
+}
+
+[aria-sort="descending"] a::after {
+  content: " ▼" / "";
+}
+
 .number {
   text-align: end;
 }

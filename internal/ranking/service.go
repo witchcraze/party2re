@@ -396,6 +396,11 @@ func (s *Service) getOrLoadSingleSnapshot(ctx context.Context, t RankingType) (a
 
 // snapshotPage pages a published list; it is empty before the first publication.
 func snapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int) (RankingPage[T], error) {
+	return arrangedSnapshotPage(ctx, s, t, limit, offset, func(list []T) []T { return list })
+}
+
+// arrangedSnapshotPage pages what arrange makes of the published list, which it must not change.
+func arrangedSnapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, offset int, arrange func([]T) []T) (RankingPage[T], error) {
 	limit, offset = NormalizePagination(limit, offset)
 	page := RankingPage[T]{
 		RankingType: t,
@@ -414,7 +419,7 @@ func snapshotPage[T any](ctx context.Context, s *Service, t RankingType, limit, 
 	if !ok {
 		return RankingPage[T]{}, fmt.Errorf("unexpected snapshot data type %T for %s", data, t)
 	}
-	page.Entries, page.Total, page.CalculatedAt, page.IsSnapshot = paginateSlice(list, limit, offset), total, calcTime, true
+	page.Entries, page.Total, page.CalculatedAt, page.IsSnapshot = paginateSlice(arrange(list), limit, offset), total, calcTime, true
 	return page, nil
 }
 

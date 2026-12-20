@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func (m *mockHTTPRankingService) GetAlchemyRanking(ctx context.Context, limit, o
 func (m *mockHTTPRankingService) GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error) {
 	return m.weeklyJobPage, nil
 }
-func (m *mockHTTPRankingService) GetPlayerList(_ context.Context, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error) {
+func (m *mockHTTPRankingService) GetPlayerList(_ context.Context, _ string, _ bool, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error) {
 	m.lastLimit, m.lastOffset = limit, offset
 	return m.playerListPage, m.err
 }
@@ -726,5 +727,63 @@ func TestPlayerListRoute(t *testing.T) {
 	svc.err = errors.New("down")
 	if rr := get(); rr.Code != http.StatusInternalServerError {
 		t.Fatalf("failed read: %d", rr.Code)
+	}
+}
+
+type unpublishedRankings struct{ ranking.Repository }
+
+func (unpublishedRankings) GetSnapshot(context.Context, ranking.RankingType) (ranking.RankingSnapshot, error) {
+	return ranking.RankingSnapshot{}, ranking.ErrSnapshotNotFound
+}
+
+// Every response column the original sorts is documented and accepted; anything else is refused.
+func TestPlayerListRoute_SortParameters(t *testing.T) {
+	svc, err := ranking.NewService(unpublishedRankings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := setupRankingHandler(svc).Router()
+	status := func(query string) int {
+		rr := httptest.NewRecorder()
+		router.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/rankings/player-list?"+query, nil))
+		return rr.Code
+	}
+
+	raw, err := os.ReadFile("openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			Parameters []struct {
+				Name   string `json:"name"`
+				Schema struct {
+					Enum []string `json:"enum"`
+				} `json:"schema"`
+			} `json:"parameters"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		t.Fatal(err)
+	}
+	columns := 0
+	for _, p := range spec.Paths["/rankings/player-list"]["get"].Parameters {
+		if p.Name != "sort" {
+			continue
+		}
+		for _, column := range p.Schema.Enum {
+			columns++
+			if code := status("order=desc&sort=" + column); code != http.StatusOK {
+				t.Errorf("sort=%s: %d", column, code)
+			}
+		}
+	}
+	if columns != 24 {
+		t.Errorf("%d documented columns, want the original's 24", columns)
+	}
+	for _, query := range []string{"sort=character_id", "sort=Gold", "sort=gold&order=down"} {
+		if code := status(query); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", query, code)
+		}
 	}
 }

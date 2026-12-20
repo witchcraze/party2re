@@ -19,7 +19,7 @@ type RankingService interface {
 	GetCasinoWinsRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetAlchemyRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
 	GetWeeklyJobChangeRanking(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.CharacterRankingEntry], error)
-	GetPlayerList(ctx context.Context, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error)
+	GetPlayerList(ctx context.Context, column string, descending bool, limit, offset int) (ranking.RankingPage[ranking.PlayerListEntry], error)
 	GetLegends(ctx context.Context) ([]ranking.LegendCategoryInfo, error)
 	GetLegendCategory(ctx context.Context, category ranking.LegendCategory) (ranking.LegendCategoryPage, error)
 	GetRankingByType(ctx context.Context, rankingType ranking.RankingType, limit, offset int) (any, error)
@@ -143,9 +143,18 @@ func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
 		return
 	}
+	order := r.URL.Query().Get("order")
+	if order != "" && order != "asc" && order != "desc" {
+		writeError(w, http.StatusBadRequest, errors.New("invalid order"))
+		return
+	}
 	limit, offset := parsePaginationParams(r)
-	page, err := h.rankings.GetPlayerList(r.Context(), limit, offset)
+	page, err := h.rankings.GetPlayerList(r.Context(), r.URL.Query().Get("sort"), order == "desc", limit, offset)
 	if err != nil {
+		if errors.Is(err, ranking.ErrInvalidPlayerListColumn) {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
