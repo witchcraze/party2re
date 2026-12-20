@@ -10,6 +10,7 @@ type Home<L extends string> = SceneAt<"facility" | "subject", L>;
 type Cell = string | number | HTMLElement | undefined;
 
 const profileUrl = /https?:\/\/[A-Za-z0-9_.~/?&=@;#:%+-]+/gi;
+const trailingPunctuation = /[.,;:!?]+$/;
 
 function parseHttpUrl(raw: string): URL | undefined {
   try {
@@ -64,7 +65,7 @@ function profileValue(text: string, onOpen: (url: URL) => void): { nodes: HTMLEl
   let cursor = 0;
   let linked = false;
   for (const match of text.matchAll(profileUrl)) {
-    const raw = match[0];
+    const raw = match[0].replace(trailingPunctuation, "");
     const parsed = parseHttpUrl(raw);
     if (!parsed) continue;
     const start = match.index ?? 0;
