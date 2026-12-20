@@ -19,7 +19,7 @@ test.describe("Casino", () => {
     ],
   };
   const summary = (id: string, name: string, more: Partial<Schemas["CasinoRoomSummary"]> = {}): Schemas["CasinoRoomSummary"] => ({
-    id, name, game_type: "indian", speed: 18, max_players: 4, rate: 10, has_password: false, allow_spectators: true, status: "waiting", participant_count: 1, spectator_count: 0, ...more,
+    id, name, leader_name: "あるじ", member_names: ["あるじ"], game_type: "indian", speed: 18, max_players: 4, rate: 10, has_password: false, allow_spectators: true, status: "waiting", participant_count: 1, spectator_count: 0, ...more,
   });
   const select = offerAll("scene_select", "選ぶ");
   const lobby = (rooms: Schemas["CasinoRoomSummary"][] = [], ...actions: Action[]): Context => {
@@ -39,8 +39,8 @@ test.describe("Casino", () => {
 
   test("the lobby shows coins, the exchange rate, slot stakes, prizes and each room's terms", async ({ page }) => {
     const rooms = [
-      summary("r-1", markup, { has_password: true }),
-      summary("r-2", "まる", { game_type: "doppel", speed: 12, rate: 30, participant_count: 2, max_players: 2, status: "in_progress", allow_spectators: false }),
+      summary("r-1", markup, { has_password: true, leader_name: "ゆうしゃ", member_names: ["ゆうしゃ"] }),
+      summary("r-2", "まる", { game_type: "doppel", speed: 12, rate: 30, participant_count: 2, max_players: 2, status: "in_progress", allow_spectators: false, leader_name: "あるじ", member_names: ["あるじ", "あいて"] }),
     ];
     const open = lobby(rooms, offerAll("casino_slot", "スロット"), offerAll("casino_exchange", "両替"), offerAll("casino_prize_exchange", "交換"), select);
     const spin: Schemas["CasinoSlotResult"] = { bet_coins: 50, reels: ["Note", "Star", "Note"], is_win: false, multiplier: 0, payout_coins: 0, net_coins: -50, coins: -55, message: "はずれ" };
@@ -49,7 +49,7 @@ test.describe("Casino", () => {
     await expect(page.locator("#actions > p")).toHaveText("-5 coins / 1 coin for 20G");
     await expect(group(page, "Play slots").getByRole("button")).toHaveText(["1 coins", "10 coins", "50 coins", "100 coins"]);
     await expect(form(page, "Exchange prize").locator("option")).toHaveText(["賢者の石 100 coins", "祈りの指輪 300 coins"]);
-    await expect(group(page, "Choose").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4]`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors)"]);
+    await expect(group(page, "Choose").getByRole("button")).toHaveText([`${markup} Indian Relaxed Rate 10 [1/4] ゆうしゃ`, "まる Doppel Brisk Wager 30 [2/2] In play (no visitors) あるじ / あいて"]);
 
     await group(page, "Play slots").getByRole("button", { name: "50 coins" }).click();
     await expect(page.locator("#play-result")).toHaveText("はずれ");
@@ -70,10 +70,11 @@ test.describe("Casino", () => {
   });
 
   test("a chosen room is joined while a seat is free and watched where allowed, with its password", async ({ page }) => {
-    const locked = summary("r-1", "ひみつ", { has_password: true });
+    const locked = summary("r-1", "ひみつ", { has_password: true, leader_name: "あるじ", member_names: ["あるじ", "あいて"], participant_count: 2 });
     const full = chosen(summary("r-2", "まんいん", { participant_count: 4 }));
     const closed = chosen(summary("r-3", "うちわ", { allow_spectators: false }));
     const calls = await play(page, chosen(locked), { [actionKey]: [ok("casino_room_join", chosen(locked)), ok("casino_room_spectate", full), ok("casino_room_spectate", closed), ok("casino_room_join", closed)] });
+    await expect(group(page, "Join a room").getByRole("button")).toHaveText("ひみつ Indian Relaxed Rate 10 [2/4] あるじ / あいて");
     await group(page, "Join a room").getByLabel("Password for ひみつ").fill("door");
     await group(page, "Join a room").getByRole("button").click();
     await settle(page);

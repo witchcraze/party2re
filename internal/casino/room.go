@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
@@ -353,24 +351,17 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 
 const IdleRoomTimeout = 1800 * time.Second // 30 minutes (party2/lib/casino.cgi:38)
 
-// ListRooms returns public summaries of active rooms without changing them.
+// ListRooms returns public summaries of active rooms without changing them or resolving names.
 func (s *Service) ListRooms(ctx context.Context) ([]RoomSummary, error) {
-	if s.roomRepo == nil {
-		return nil, errors.New("room repository is required")
-	}
-	rooms, err := s.roomRepo.ListActiveRooms(ctx)
+	rooms, err := s.activeRoomDetails(ctx)
 	if err != nil {
 		return nil, err
 	}
 	result := make([]RoomSummary, 0, len(rooms))
 	for _, detail := range rooms {
-		if detail.Room.Status == RoomStatusDisbanded {
-			continue
-		}
-		result = append(result, summarizeRoom(detail))
+		result = append(result, summarizeRoom(detail, nil))
 	}
-	slices.SortFunc(result, func(a, b RoomSummary) int { return strings.Compare(a.ID, b.ID) })
-	return result[:min(100, len(result))], nil
+	return result, nil
 }
 
 // StartGame starts the round for the room's configured GameType (party2/lib/_casino.cgi:24-32).

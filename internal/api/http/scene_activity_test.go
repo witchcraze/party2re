@@ -51,7 +51,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 			if kind == "casino" {
 				opts = append(opts, WithCasino(&casinoActivityProjection{view: &casino.RoomView{
 					Room: casino.RoomObservation{RoomSummary: casino.RoomSummary{
-						ID: "active", Name: "卓", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusInProgress,
+						ID: "active", Name: "卓", LeaderName: "Hero", MemberNames: []string{"Hero"}, GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusInProgress,
 					}},
 					Members: []casino.MemberObservation{{CharacterID: "hero", Action: "fold"}},
 				}}))

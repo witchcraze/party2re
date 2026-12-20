@@ -1516,10 +1516,19 @@
           "id": {
             "type": "string"
           },
+          "leader_name": {
+            "type": "string"
+          },
           "max_players": {
             "maximum": 8,
             "minimum": 2,
             "type": "integer"
+          },
+          "member_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "maxLength": 50,
@@ -1559,6 +1568,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",
@@ -1819,6 +1830,9 @@
           "leader_character_id": {
             "type": "string"
           },
+          "leader_name": {
+            "type": "string"
+          },
           "max_bet": {
             "type": "integer"
           },
@@ -1826,6 +1840,12 @@
             "maximum": 8,
             "minimum": 2,
             "type": "integer"
+          },
+          "member_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "maxLength": 50,
@@ -1881,6 +1901,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",
@@ -1969,10 +1991,19 @@
           "id": {
             "type": "string"
           },
+          "leader_name": {
+            "type": "string"
+          },
           "max_players": {
             "maximum": 8,
             "minimum": 2,
             "type": "integer"
+          },
+          "member_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "maxLength": 50,
@@ -2009,6 +2040,8 @@
         "required": [
           "id",
           "name",
+          "leader_name",
+          "member_names",
           "game_type",
           "speed",
           "max_players",

@@ -215,3 +215,173 @@ func TestRoomViewExpiredAndEmptyLobby(t *testing.T) {
 		t.Fatalf("expired detail: %v", err)
 	}
 }
+
+type countingBatchCharRepo struct {
+	chars       map[string]corecharacter.Character
+	batchReads  int
+	singleReads int
+	lastIDs     []string
+	err         error
+}
+
+func (r *countingBatchCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	r.singleReads++
+	if r.err != nil {
+		return corecharacter.Character{}, r.err
+	}
+	ch, ok := r.chars[id]
+	if !ok {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return ch, nil
+}
+
+func (r *countingBatchCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	return r.FindByID(ctx, id)
+}
+
+func (r *countingBatchCharRepo) Update(_ context.Context, ch corecharacter.Character) error {
+	r.chars[ch.ID] = ch
+	return nil
+}
+
+func (r *countingBatchCharRepo) FindNamesByIDs(_ context.Context, ids []string) (map[string]string, error) {
+	r.batchReads++
+	r.lastIDs = append([]string(nil), ids...)
+	if r.err != nil {
+		return nil, r.err
+	}
+	out := make(map[string]string, len(ids))
+	for _, id := range ids {
+		if ch, ok := r.chars[id]; ok {
+			out[id] = ch.Name
+		}
+	}
+	return out, nil
+}
+
+func TestListRoomPageAndSummaryResolveNamesInOneRead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := casinotest.NewMemoryRoomRepository()
+	now := time.Now().UTC()
+
+	// Room 1: leader is not first in member slice, plus another participant and a spectator.
+	if err := repo.CreateRoom(ctx, casino.Room{
+		ID: "r1", Name: "Alpha", GameType: casino.GameTypeIndian, Speed: casino.SpeedNormal,
+		MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusWaiting, LeaderCharacterID: "cid-leader-1",
+		PasswordHash: "secret", HasPassword: true, AllowSpectators: true, UpdatedAt: now,
+	}, casino.RoomMember{RoomID: "r1", CharacterID: "cid-peer-1", Card: 3, Action: "call", JoinedAt: now.Add(time.Second)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []casino.RoomMember{
+		{RoomID: "r1", CharacterID: "cid-leader-1", Card: 5, Action: "showdown", JoinedAt: now},
+		{RoomID: "r1", CharacterID: "cid-spec-1", IsSpectator: true, Card: -1},
+		{RoomID: "r1", CharacterID: "cid-peer-2", Card: 7, Action: "fold", JoinedAt: now.Add(2 * time.Second)},
+		{RoomID: "r1", CharacterID: "cid-deleted", Card: -1},
+	} {
+		if err := repo.AddMember(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Room 2 and Room 3 so page size 2 leaves Room 3 off the first page.
+	if err := repo.CreateRoom(ctx, casino.Room{
+		ID: "r2", Name: "Beta", GameType: casino.GameTypeHighLow, Speed: casino.SpeedFast,
+		MaxPlayers: 4, Rate: 20, Status: casino.RoomStatusWaiting, LeaderCharacterID: "cid-leader-2",
+		UpdatedAt: now,
+	}, casino.RoomMember{RoomID: "r2", CharacterID: "cid-leader-2", Card: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.CreateRoom(ctx, casino.Room{
+		ID: "r3", Name: "Gamma", GameType: casino.GameTypeDoppel, Speed: casino.SpeedSlow,
+		MaxPlayers: 4, Rate: 30, Status: casino.RoomStatusWaiting, LeaderCharacterID: "cid-leader-3",
+		UpdatedAt: now,
+	}, casino.RoomMember{RoomID: "r3", CharacterID: "cid-leader-3", Card: 2}); err != nil {
+		t.Fatal(err)
+	}
+
+	chars := &countingBatchCharRepo{chars: map[string]corecharacter.Character{
+		"cid-leader-1": {ID: "cid-leader-1", Name: "Alice"},
+		"cid-peer-1":   {ID: "cid-peer-1", Name: "Bob"},
+		"cid-peer-2":   {ID: "cid-peer-2", Name: "Carol"},
+		"cid-spec-1":   {ID: "cid-spec-1", Name: "SpectatorDave"},
+		"cid-leader-2": {ID: "cid-leader-2", Name: "Eve"},
+		"cid-leader-3": {ID: "cid-leader-3", Name: "Frank"},
+	}}
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Selection check (ListRooms) does not query character names.
+	if _, err := svc.ListRooms(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if chars.batchReads != 0 || chars.singleReads != 0 {
+		t.Fatalf("ListRooms queried character repo: batch=%d single=%d", chars.batchReads, chars.singleReads)
+	}
+
+	// Page 1 (2 rooms): resolves all participants on the page in exactly 1 batch read.
+	page, hasNext, err := svc.ListRoomPage(ctx, 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasNext || len(page) != 2 {
+		t.Fatalf("page = (%d, hasNext=%t), want (2, true)", len(page), hasNext)
+	}
+	if chars.batchReads != 1 || chars.singleReads != 0 {
+		t.Fatalf("page 1 reads: batch=%d single=%d, want 1/0", chars.batchReads, chars.singleReads)
+	}
+	for _, id := range chars.lastIDs {
+		if id == "cid-spec-1" || id == "cid-leader-3" {
+			t.Fatalf("page 1 resolved out-of-page or spectator ID %q: %v", id, chars.lastIDs)
+		}
+	}
+	if page[0].LeaderName != "Alice" || !reflect.DeepEqual(page[0].MemberNames, []string{"Alice", "Bob", "Carol"}) {
+		t.Fatalf("r1 summary names = (%q, %v), want (Alice, [Alice Bob Carol])", page[0].LeaderName, page[0].MemberNames)
+	}
+	if page[1].LeaderName != "Eve" || !reflect.DeepEqual(page[1].MemberNames, []string{"Eve"}) {
+		t.Fatalf("r2 summary names = (%q, %v), want (Eve, [Eve])", page[1].LeaderName, page[1].MemberNames)
+	}
+	data, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"cid-", "SpectatorDave", "card", "action", "secret", "pot", `"members"`} {
+		if strings.Contains(string(data), forbidden) {
+			t.Fatalf("page JSON leaked %s: %s", forbidden, data)
+		}
+	}
+
+	// Empty page makes 0 DB reads.
+	chars.batchReads = 0
+	empty, hasNext, err := svc.ListRoomPage(ctx, 10, 2)
+	if err != nil || hasNext || len(empty) != 0 || chars.batchReads != 0 {
+		t.Fatalf("empty page = (%v, %t, %v, reads=%d)", empty, hasNext, err, chars.batchReads)
+	}
+
+	// Selected room resolves only that room in 1 batch read.
+	chars.batchReads = 0
+	selected, err := svc.GetRoomSummary(ctx, "r1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chars.batchReads != 1 || chars.singleReads != 0 {
+		t.Fatalf("selected reads: batch=%d single=%d, want 1/0", chars.batchReads, chars.singleReads)
+	}
+	if selected.LeaderName != "Alice" || !reflect.DeepEqual(selected.MemberNames, []string{"Alice", "Bob", "Carol"}) {
+		t.Fatalf("selected summary = %+v", selected)
+	}
+	if _, err := svc.GetRoomSummary(ctx, "missing"); !errors.Is(err, casino.ErrRoomNotFound) {
+		t.Fatalf("missing summary err = %v, want ErrRoomNotFound", err)
+	}
+
+	// Name-read failure propagates.
+	chars.err = errors.New("db unavailable")
+	if _, _, err := svc.ListRoomPage(ctx, 0, 2); !errors.Is(err, chars.err) {
+		t.Fatalf("ListRoomPage error = %v, want %v", err, chars.err)
+	}
+	if _, err := svc.GetRoomSummary(ctx, "r1"); !errors.Is(err, chars.err) {
+		t.Fatalf("GetRoomSummary error = %v, want %v", err, chars.err)
+	}
+}
