@@ -47,7 +47,7 @@ Submit the server's choice value and accept typed input only where declared.
 never reach. Every scene needs a view or an explicit controls-only designation.
 Browser tests stub the API by hand, so they share the client's assumptions and cannot
 show that it agrees with what the real server sends. One browser run of the core loop
-against the real server owns that wiring ([#4052](https://github.com/witchcraze/party2re/issues/4052)); runs per feature would need
+against the real server is assigned that wiring ([#4052](https://github.com/witchcraze/party2re/issues/4052)); runs per feature would need
 fixtures for every condition and still miss paths no one plays.
 
 ---
