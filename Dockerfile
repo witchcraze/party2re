@@ -17,8 +17,6 @@ ARG TARGETARCH
 WORKDIR /build
 
 # Download dependencies before copying source to leverage Docker layer cache.
-# Keep downloaded modules in the builder layer rather than a BuildKit cache mount
-# so CI layer caches (type=gha) retain them across runners.
 COPY go.mod go.sum ./
 RUN go mod download
 
