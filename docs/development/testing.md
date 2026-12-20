@@ -34,12 +34,14 @@ Verification is scoped by change type:
 
 - **Pure / Unit changes** (domain logic, battle calculations, algorithms, or pure helpers without database/cache dependencies): do not require starting local backing services or running all packages. Execute focused tests (`go test -count=1 ./<package> -run '<test>'`) or affected-package tests directly on host Go.
 - **DB / Valkey changes**: require live services (`make up`) and applied schema migrations (`make db-migrate`). Run affected-package tests with connection settings (`PARTY2_DB_DSN`, `PARTY2_TEST_DB_ADMIN_DSN`, `PARTY2_VALKEY_ADDR`). Tests requiring dedicated database isolation must have an admin account configured (`PARTY2_TEST_DB_ADMIN_DSN`; see [Dedicated Database Setup](#52-dedicated-database-setup)).
+- **Browser client or Gateway schema changes** (anything under `web/`, or `docs/api/` sources that change the generated bindings): run `npm --prefix web ci` once, then `npm --prefix web run build`, which regenerates the bindings and type-checks the client against them. Browser tests serve the built `dist/`, so rebuild after changing `web/src`; iterate with `npx playwright test tests/<feature>.spec.ts` from `web/`, then run `npm --prefix web test` before the PR. Install Chromium once with `npx playwright install chromium`. No backing services are needed, because the API is stubbed.
 - **Documentation-only changes**: inspect changed requirements, local links/anchors, and examples against their sources. Backing services and full runtime test suites are not required solely for prose; a bounded existing test or fault-injection experiment can substantiate a testing-policy claim. Configured pre-push hooks and CI will run their automated checks.
 
 | Stage | Verification |
 | --- | --- |
 | TDD iteration | `go test -count=1 ./<package> -run '<test>'` |
 | Change ready | `go test -count=1 ./<package>` for affected packages |
+| Browser client or Gateway schema change ready | `npm --prefix web run build`, then `npm --prefix web test` |
 | Optional check of dependents | `make check-changed` |
 | Push | The [pre-push hook](../../.githooks/pre-push) checks formatting, `go vet` and OpenAPI synchronization, then runs [`make check-changed`](#21-testing-only-what-a-change-can-affect) |
 | Ready to merge | CI passes on the PR head: full suite on shards and the smoke image |
