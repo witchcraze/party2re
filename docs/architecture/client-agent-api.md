@@ -29,6 +29,11 @@ repeat. It follows the
 [unfinished work](#invariants) comes due or at the original's optional refresh
 interval, and never wakes a character automatically.
 
+Account controls follow the original's pages. Logout stands beside the scene's commands,
+asleep or waiting included, and is absent during an activity, whose rooms replace the basic
+commands (`set_action` in `lib/system.cgi`, `lib/_battle.cgi` and `lib/_casino.cgi`). The
+browser offers no account deletion, because no page of the original links to `delete.cgi`.
+
 **Decision (2026-12-18, [#4030](https://github.com/witchcraze/party2re/issues/4030)):
 every command input declares its source** in `x-source`, unless its schema already limits
 it to fixed values: `template` (only `params_template` gives it), `player` (the player's
