@@ -6,37 +6,19 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// RepresentativeDefinitions returns the certified representative player-job skill
-// definitions (#1188 / #1409):
-// 5.3 single-ally magic heal30 (SP6/MP3),
-// 6.1 fixed single-enemy magic damage20 (SP1/MP2), and
-// 6.3 fixed all-enemy magic damage25 (SP8/MP5).
+// RepresentativeDefinitions binds the basic magic entries to their effects.
 func RepresentativeDefinitions() []Definition {
+	define := func(job string, entry corebattle.CallbackEntry, effect corebattle.Effect) Definition {
+		return Definition{
+			ID: entry.ID, Name: entry.Name, RequiredJobIDs: []string{job},
+			RequiredSP: entry.RequiredSP, MPCost: entry.MPCost, Effect: effect,
+		}
+	}
+	heals, attacks := corebattle.BasicMagicEntries(5), corebattle.BasicMagicEntries(6)
 	return []Definition{
-		{
-			ID:             "job-5-entry-3",
-			Name:           "heal-30",
-			RequiredJobIDs: []string{"job-05"},
-			RequiredSP:     6,
-			MPCost:         3,
-			Effect:         corebattle.Effect{Kind: corebattle.ActionKindHeal, Power: 30},
-		},
-		{
-			ID:             "job-6-entry-1",
-			Name:           "magic-20",
-			RequiredJobIDs: []string{"job-06"},
-			RequiredSP:     1,
-			MPCost:         2,
-			Effect:         corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 20},
-		},
-		{
-			ID:             "job-6-entry-3",
-			Name:           "magic-wave-25",
-			RequiredJobIDs: []string{"job-06"},
-			RequiredSP:     8,
-			MPCost:         5,
-			Effect:         corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 25},
-		},
+		define("job-05", corebattle.MustJobEntry(heals, "job-5-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindHeal, Power: 30}),
+		define("job-06", corebattle.MustJobEntry(attacks, "job-6-entry-1"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 20}),
+		define("job-06", corebattle.MustJobEntry(attacks, "job-6-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 25}),
 	}
 }
 

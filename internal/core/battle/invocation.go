@@ -481,3 +481,13 @@ func callingMatch(entry CallbackEntry, name string) bool {
 	}
 	return !entry.Extended
 }
+
+// MustJobEntry resolves a fixed catalog reference. A missing ID is a programming error.
+func MustJobEntry(entries []CallbackEntry, id string) CallbackEntry {
+	for _, entry := range entries {
+		if entry.ID == id {
+			return entry
+		}
+	}
+	panic("missing job entry: " + id)
+}

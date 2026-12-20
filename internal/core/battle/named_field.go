@@ -30,14 +30,14 @@ type NamedFieldContext struct {
 // NamedFieldEntries certifies positions, independently of complete job tables.
 func NamedFieldEntries() []CallbackEntry {
 	return []CallbackEntry{
-		{ID: "job-22-entry-5", Name: "darkness-field", RequiredSP: 140, MPCost: 7, Extended: true},
-		{ID: "job-29-entry-7", Name: "cosmic-field", RequiredSP: 150, MPCost: 1, Extended: true},
-		{ID: "job-53-entry-6", Name: "trap-field", RequiredSP: 120, MPCost: 1, Extended: true},
-		{ID: "job-55-entry-7", Name: "rainbow-light", RequiredSP: 80, MPCost: 24, Extended: true},
-		{ID: "job-56-entry-3", Name: "finite-random", RequiredSP: 46, MPCost: 10},
-		{ID: "job-64-grave", Name: "grave", RequiredSP: 150, MPCost: 1, Extended: true},
-		{ID: "job-84-entry-4", Name: "burn-field", RequiredSP: 140, MPCost: 35},
-		{ID: "job-86-entry-1", Name: "library-field", RequiredSP: 5, MPCost: 10},
+		MustJobEntry(RecoilDarkStateEntries(22), "job-22-entry-5"),
+		MustJobEntry(TimeMixedMagicEntries(29), "job-29-entry-7"),
+		MustJobEntry(ControlClimaxEntries(53), "job-53-entry-6"),
+		MustJobEntry(TreatmentMischiefEntries(55), "job-55-entry-7"),
+		MustJobEntry(TreatmentMischiefEntries(56), "job-56-entry-3"),
+		MustJobEntry(RosterEntries(64), "job-64-grave"),
+		MustJobEntry(LateBreathSongEntries(84), "job-84-entry-4"),
+		MustJobEntry(LateBreathSongEntries(86), "job-86-entry-1"),
 	}
 }
 

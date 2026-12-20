@@ -23,12 +23,12 @@ type InspectionContent struct {
 // job tables. The full ordered tables belong to the job-table assembly owner.
 func InspectionEntries() []CallbackEntry {
 	return []CallbackEntry{
-		{ID: "job-7-entry-4", Name: "member-content-inspection", RequiredSP: 20},
-		{ID: "job-9-entry-4", Name: "member-content-inspection", RequiredSP: 20},
-		{ID: "job-9-entry-6", Name: "member-stat-inspection", RequiredSP: 50, MPCost: 1},
-		{ID: "job-16-entry-1", Name: "member-stat-inspection", RequiredSP: 10, MPCost: 2},
-		{ID: "job-78-entry-1", Name: "reward-valuation-inspection", RequiredSP: 15},
-		{ID: "job-81-entry-1", Name: "member-content-inspection", RequiredSP: 30},
+		MustJobEntry(IncidentalJobEntries(7), "job-7-entry-4"),
+		MustJobEntry(IncidentalJobEntries(9), "job-9-entry-4"),
+		MustJobEntry(IncidentalJobEntries(9), "job-9-entry-6"),
+		MustJobEntry(AdvancedMagicEntries(16), "job-16-entry-1"),
+		MustJobEntry(TreatmentMischiefEntries(78), "job-78-entry-1"),
+		MustJobEntry(FamiliarEntries(), "job-81-entry-1"),
 	}
 }
 
