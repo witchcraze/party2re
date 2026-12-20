@@ -322,7 +322,7 @@ func (o *operations) addBinding(binding corebattle.CallbackBinding, sp int) {
 	if entry.RequiredSP > sp {
 		return
 	}
-	burn := o.ctx.Requester != nil && o.actor.LateBreathSongBurn(o.run.Battle.Fields.Current(), o.ctx.Requester.Gender)
+	burn := o.ctx.Requester != nil && o.actor.LateBreathSongBurn(o.run.Battle.Fields.Current(), string(o.ctx.Requester.Gender))
 	key, label := skill.BindingSourceKey(binding, burn), skill.BindingLabel(binding, burn)
 	if key == "" {
 		key, label = "unavailable:"+entry.ID, entry.ID

@@ -39,7 +39,7 @@ func (f *namingFixture) ChangeName(ctx context.Context, actor, name string) (cor
 	return f.char, nil
 }
 
-func (f *namingFixture) ChangeGender(ctx context.Context, actor, gender string) (corecharacter.Character, error) {
+func (f *namingFixture) ChangeGender(ctx context.Context, actor string, gender corecharacter.Gender) (corecharacter.Character, error) {
 	if _, err := f.execute(ctx, actor, 0); err != nil {
 		return corecharacter.Character{}, err
 	}

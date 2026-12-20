@@ -96,9 +96,6 @@ func TestWishingWell_Exchange_Success(t *testing.T) {
 	if res.Stat != corecharacter.SPExchangeMaxHP {
 		t.Errorf("got stat %s, want %s", res.Stat, corecharacter.SPExchangeMaxHP)
 	}
-	if res.StatName != "ＨＰ" {
-		t.Errorf("got stat name %s, want ＨＰ", res.StatName)
-	}
 	if res.SPConsumed != 5 {
 		t.Errorf("got sp consumed %d, want 5", res.SPConsumed)
 	}
@@ -116,7 +113,7 @@ func TestWishingWell_Exchange_Success(t *testing.T) {
 	initialAT := res.Character.Stats.Attack
 	resAT, err := svc.Exchange(context.Background(), wishingwell.ExchangeRequest{
 		CharacterID: char.ID,
-		Stat:        "attack",
+		Stat:        corecharacter.SPExchangeAttack,
 		SP:          3,
 	})
 	if err != nil {

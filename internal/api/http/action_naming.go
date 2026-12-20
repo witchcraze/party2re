@@ -15,14 +15,14 @@ import (
 // namingNPCName is a clean-room name; the original's belongs to another game (rule 00 §3).
 const namingNPCName = "@命名師"
 
-var genderLabels = map[string]string{"m": "男", "f": "女"}
+var genderLabels = map[corecharacter.Gender]string{corecharacter.GenderMale: "男", corecharacter.GenderFemale: "女"}
 
 type nameChangeRequest struct {
 	Name string `json:"name"`
 }
 
 type genderChangeRequest struct {
-	Gender string `json:"gender"`
+	Gender corecharacter.Gender `json:"gender"`
 }
 
 type passwordChangeRequest struct {
@@ -43,18 +43,18 @@ const passwordChangedReply = "ログインするときのパスワードを新�
 
 // NamingHallSceneData is the actor's gender and the fees of ＠なまえ and ＠せいてんかん.
 type NamingHallSceneData struct {
-	Parent           string `json:"parent"`
-	Gender           string `json:"gender"`
-	NameChangeCost   int    `json:"name_change_cost"`
-	GenderChangeCost int    `json:"gender_change_cost"`
+	Parent           string               `json:"parent"`
+	Gender           corecharacter.Gender `json:"gender"`
+	NameChangeCost   int                  `json:"name_change_cost"`
+	GenderChangeCost int                  `json:"gender_change_cost"`
 }
 
 // NamingResult is the actor after the change and the NPC's reply.
 type NamingResult struct {
-	Name    string `json:"name"`
-	Gender  string `json:"gender"`
-	Gold    int    `json:"gold"`
-	Message string `json:"message"`
+	Name    string               `json:"name"`
+	Gender  corecharacter.Gender `json:"gender"`
+	Gold    int                  `json:"gold"`
+	Message string               `json:"message"`
 	commandEcho
 }
 

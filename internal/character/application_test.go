@@ -467,7 +467,7 @@ func TestService_ChangeGender(t *testing.T) {
 	}
 
 	// 2. Same gender rejection (f -> f)
-	if _, err := service.ChangeGender(context.Background(), char.ID, "female"); !errors.Is(err, ErrSameGender) {
+	if _, err := service.ChangeGender(context.Background(), char.ID, "f"); !errors.Is(err, ErrSameGender) {
 		t.Fatalf("expected ErrSameGender, got %v", err)
 	}
 	// Check money unchanged

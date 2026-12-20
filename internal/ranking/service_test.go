@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 type mockRankingRepository struct {
@@ -99,13 +101,16 @@ func (m *mockRankingRepository) GetJobPopularityRanking(ctx context.Context) ([]
 	return m.jobPopularityRankings, nil
 }
 
-func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error {
+func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error {
 	if m.err != nil {
 		return m.err
 	}
+	if !gender.Valid() {
+		return corecharacter.ErrInvalidGender
+	}
 	for i := range m.jobPopularityRankings {
 		if m.jobPopularityRankings[i].JobID == jobID {
-			if gender == "m" || gender == "male" {
+			if gender == corecharacter.GenderMale {
 				m.jobPopularityRankings[i].MaleCount += points
 			} else {
 				m.jobPopularityRankings[i].FemaleCount += points
@@ -115,7 +120,7 @@ func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID s
 		}
 	}
 	var maleCount, femaleCount int
-	if gender == "m" || gender == "male" {
+	if gender == corecharacter.GenderMale {
 		maleCount = points
 	} else {
 		femaleCount = points
@@ -553,6 +558,12 @@ func TestService_RecordJobPopularity(t *testing.T) {
 	if err := svc.RecordJobPopularity(ctx, "", "m", 10); err == nil {
 		t.Error("expected error for empty job ID")
 	}
+
+	repo.err = errors.New("invalid gender reached the repository")
+	if err := svc.RecordJobPopularity(ctx, "job-01", "unknown", 10); !errors.Is(err, corecharacter.ErrInvalidGender) {
+		t.Fatalf("unknown gender: got %v, want ErrInvalidGender", err)
+	}
+	repo.err = nil
 
 	// Negative points clamped to 0
 	if err := svc.RecordJobPopularity(ctx, "job-01", "m", -5); err != nil {

@@ -4,10 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 type RankingRepository struct {
@@ -125,7 +126,7 @@ func (r *RankingRepository) GetJobPopularityRanking(ctx context.Context) ([]rank
 	return entries, nil
 }
 
-func (r *RankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender string, points int) error {
+func (r *RankingRepository) RecordJobPopularity(ctx context.Context, jobID string, gender corecharacter.Gender, points int) error {
 	if jobID == "" {
 		return errors.New("job ID required")
 	}
@@ -133,14 +134,15 @@ func (r *RankingRepository) RecordJobPopularity(ctx context.Context, jobID strin
 		points = 0
 	}
 
-	normGender := strings.ToLower(strings.TrimSpace(gender))
 	var malePoints, femalePoints int
-	if normGender == "m" || normGender == "male" || normGender == "男" {
+	switch gender {
+	case corecharacter.GenderMale:
 		malePoints = points
-	} else {
+	case corecharacter.GenderFemale:
 		femalePoints = points
+	default:
+		return corecharacter.ErrInvalidGender
 	}
-
 	query := `
 		INSERT INTO job_popularity_stats (job_id, male_points, female_points, total_points)
 		VALUES (?, ?, ?, ?)

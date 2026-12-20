@@ -1,5 +1,7 @@
 package job
 
+import corecharacter "github.com/witchcraze/party2re/internal/core/character"
+
 // legacyItemRequirements contains the catalog IDs used by special jobs. The
 // IDs are stable content identifiers; callers still verify ownership through
 // the inventory domain before consuming them.
@@ -64,7 +66,7 @@ func (d Definition) MasteryThreshold() int {
 // necessary to evaluate legacy job requirements (_data.cgi @jobs conditions).
 type ChangeContext struct {
 	Level            int
-	Gender           string
+	Gender           corecharacter.Gender
 	CurrentJobID     string
 	OldJobID         string
 	SP               int

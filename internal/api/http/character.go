@@ -15,7 +15,7 @@ type CharacterService interface {
 	Get(ctx context.Context, id string) (corecharacter.Character, error)
 	GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error)
 	ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
-	ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error)
+	ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error)
 	GetProfile(ctx context.Context, characterID string) (character.ProfileView, error)
 	UpdateProfile(ctx context.Context, characterID string, bio map[string]string) (character.Profile, error)
 	Trajectory(ctx context.Context, characterID string) ([]character.Memory, error)
@@ -59,16 +59,16 @@ func (h *Handler) handleGetCharacterProfile(w http.ResponseWriter, r *http.Reque
 }
 
 type characterResponse struct {
-	ID         string        `json:"id"`
-	PlayerID   string        `json:"player_id"`
-	Name       string        `json:"name"`
-	JobID      string        `json:"job_id"`
-	Gender     string        `json:"gender"`
-	Level      int           `json:"level"`
-	Experience int           `json:"experience"`
-	Money      int           `json:"money"`
-	SP         int           `json:"sp"`
-	Stats      statsResponse `json:"stats"`
+	ID         string               `json:"id"`
+	PlayerID   string               `json:"player_id"`
+	Name       string               `json:"name"`
+	JobID      string               `json:"job_id"`
+	Gender     corecharacter.Gender `json:"gender"`
+	Level      int                  `json:"level"`
+	Experience int                  `json:"experience"`
+	Money      int                  `json:"money"`
+	SP         int                  `json:"sp"`
+	Stats      statsResponse        `json:"stats"`
 }
 
 type statsResponse struct {

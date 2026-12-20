@@ -54,8 +54,8 @@ func (f *faithGatewayFixture) Wish(ctx context.Context, actor, itemID string) (a
 func (f *faithGatewayFixture) Exchange(ctx context.Context, req wishingwell.ExchangeRequest) (wishingwell.ExchangeResult, error) {
 	f.inputs = []any{req.CharacterID, req.Stat, req.SP}
 	_, err := f.execute(ctx, req.CharacterID, 0)
-	stat := corecharacter.SPExchangeStat(req.Stat)
-	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, Stat: stat, StatName: stat.JapaneseName(), SPConsumed: req.SP, StatIncrease: req.SP * corecharacter.SPExchangeRate(stat), Character: f.char}, err
+	stat := req.Stat
+	return wishingwell.ExchangeResult{CharacterID: req.CharacterID, Stat: stat, SPConsumed: req.SP, StatIncrease: req.SP * corecharacter.SPExchangeRate(stat), Character: f.char}, err
 }
 
 func (f *faithGatewayFixture) router(t *testing.T, destination string, options ...Option) (*gatewayNavigationStore, http.Handler) {
@@ -156,11 +156,17 @@ func TestWishingWellStatVerbs(t *testing.T) {
 	for _, tc := range []struct {
 		stat, verb string
 		gain       int
-	}{{"mmp", "ＭＰ", 4}, {"at", "攻撃力", 2}, {"df", "守備力", 2}, {"ag", "素早さ", 2}} {
+	}{{" ＨＰ ", "ＨＰ", 4}, {"mmp", "ＭＰ", 4}, {"at", "攻撃力", 2}, {"df", "守備力", 2}, {"ag", "素早さ", 2}} {
 		log := &fakePlaceLog{}
 		_, router := newFaithFixture(t).router(t, "wishingwell", WithPlaceLog(log))
 		params := fmt.Sprintf(`{"stat":%q,"sp":2}`, tc.stat)
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("wishingwell_exchange", params), nil)
+		var result struct {
+			StatName string `json:"stat_name"`
+		}
+		if err := json.Unmarshal(raw["result"], &result); err != nil || result.StatName != tc.verb {
+			t.Fatalf("stat_name: %s, %v", raw["result"], err)
+		}
 		assertEcho(t, log, status, raw, echoCase{action: tc.stat, actor: "＠" + tc.verb + ">2", reply: fmt.Sprintf("SP 2 のかわりに %s を %d あたえましょう", tc.verb, tc.gain)})
 	}
 }
@@ -340,5 +346,45 @@ func TestMikoWordsFollowOrbState(t *testing.T) {
 		if strings.Contains(line, "ラーミァ") || strings.Contains(line, "ラーミア") {
 			t.Fatalf("legacy phoenix name remained in altar text: %q", line)
 		}
+	}
+}
+
+func TestParseSPExchangeStat(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected corecharacter.SPExchangeStat
+		wantErr  bool
+	}{
+		{"mhp", corecharacter.SPExchangeMaxHP, false},
+		{"hp", corecharacter.SPExchangeMaxHP, false},
+		{"max_hp", corecharacter.SPExchangeMaxHP, false},
+		{"たいりょく", corecharacter.SPExchangeMaxHP, false},
+		{"mmp", corecharacter.SPExchangeMaxMP, false},
+		{"mp", corecharacter.SPExchangeMaxMP, false},
+		{"max_mp", corecharacter.SPExchangeMaxMP, false},
+		{"まりょく", corecharacter.SPExchangeMaxMP, false},
+		{"at", corecharacter.SPExchangeAttack, false},
+		{"attack", corecharacter.SPExchangeAttack, false},
+		{"こうげき", corecharacter.SPExchangeAttack, false},
+		{"df", corecharacter.SPExchangeDefense, false},
+		{"defense", corecharacter.SPExchangeDefense, false},
+		{"ぼうぎょ", corecharacter.SPExchangeDefense, false},
+		{"ag", corecharacter.SPExchangeAgility, false},
+		{"agility", corecharacter.SPExchangeAgility, false},
+		{"すばやさ", corecharacter.SPExchangeAgility, false},
+		{"unknown", "", true},
+		{"", "", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, err := parseSPExchangeStat(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ParseSPExchangeStat(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if got != tt.expected {
+				t.Errorf("ParseSPExchangeStat(%q) = %v, want %v", tt.input, got, tt.expected)
+			}
+		})
 	}
 }

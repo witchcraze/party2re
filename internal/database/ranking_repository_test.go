@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -145,6 +146,11 @@ func TestRankingRepository_Integration(t *testing.T) {
 	// === Test Job Popularity Ranking ===
 	popJobA := fmt.Sprintf("%s_job_a", prefix)
 	popJobB := fmt.Sprintf("%s_job_b", prefix)
+	for _, gender := range []corecharacter.Gender{"unknown", "male", ""} {
+		if err := rankingRepo.RecordJobPopularity(ctx, popJobA, gender, 10); !errors.Is(err, corecharacter.ErrInvalidGender) {
+			t.Fatalf("RecordJobPopularity(%q) = %v, want invalid gender", gender, err)
+		}
+	}
 	if err := rankingRepo.RecordJobPopularity(ctx, popJobA, "m", 10); err != nil {
 		t.Fatalf("RecordJobPopularity male failed: %v", err)
 	}

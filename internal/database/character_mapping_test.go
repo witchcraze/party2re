@@ -54,7 +54,7 @@ func TestScanCharacterRow_SuccessfulScan(t *testing.T) {
 			*dest[1].(*string) = "player-1"
 			*dest[2].(*string) = "Alice"
 			*dest[3].(*string) = "hero"
-			*dest[4].(*string) = "FEMALE"
+			*dest[4].(*corecharacter.Gender) = "FEMALE"
 			*dest[5].(*int) = 150
 			*dest[6].(*int) = 50
 			*dest[7].(*int) = 140
@@ -106,7 +106,7 @@ func TestScanCharacterRow_SuccessfulScan(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if char.ID != "char-1" || char.PlayerID != "player-1" || char.Name != "Alice" {
+	if char.ID != "char-1" || char.PlayerID != "player-1" || char.Name != "Alice" || char.Gender != "FEMALE" {
 		t.Errorf("unexpected identity: %+v", char)
 	}
 	if char.Stats.MaxHP != 150 || char.Stats.MaxMP != 50 || char.Stats.HP != 140 || char.Stats.MP != 45 {

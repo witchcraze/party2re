@@ -497,45 +497,6 @@ func TestValidateCharacterRename(t *testing.T) {
 	}
 }
 
-func TestValidateGender(t *testing.T) {
-	tests := []struct {
-		name       string
-		input      string
-		wantGender string
-		wantErr    error
-	}{
-		{name: "m", input: "m", wantGender: "m", wantErr: nil},
-		{name: "male", input: "male", wantGender: "m", wantErr: nil},
-		{name: "japanese male", input: "男", wantGender: "m", wantErr: nil},
-		{name: "f", input: "f", wantGender: "f", wantErr: nil},
-		{name: "female", input: "female", wantGender: "f", wantErr: nil},
-		{name: "japanese female", input: "女", wantGender: "f", wantErr: nil},
-		{name: "unspecified disallowed", input: "unspecified", wantGender: "", wantErr: validation.ErrInvalidGender},
-		{name: "other disallowed", input: "other", wantGender: "", wantErr: validation.ErrInvalidGender},
-		{name: "japanese other disallowed", input: "その他", wantGender: "", wantErr: validation.ErrInvalidGender},
-		{name: "empty disallowed", input: "", wantGender: "", wantErr: validation.ErrInvalidGender},
-		{name: "whitespace disallowed", input: "   ", wantGender: "", wantErr: validation.ErrInvalidGender},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := validation.ValidateGender(tc.input)
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("ValidateGender(%q) error = %v; want %v", tc.input, err, tc.wantErr)
-				}
-			} else {
-				if err != nil {
-					t.Fatalf("ValidateGender(%q) unexpected error = %v", tc.input, err)
-				}
-				if got != tc.wantGender {
-					t.Errorf("ValidateGender(%q) = %q; want %q", tc.input, got, tc.wantGender)
-				}
-			}
-		})
-	}
-}
-
 func TestValidateGuildName(t *testing.T) {
 	tests := []struct {
 		name       string

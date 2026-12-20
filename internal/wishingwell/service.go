@@ -38,11 +38,9 @@ func NewService(characters CharacterRepository, opts ...Option) (*Service, error
 
 // Exchange sacrifices character SP for a permanent stat increase according to legacy rates.
 func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (ExchangeResult, error) {
-	stat, err := corecharacter.ParseSPExchangeStat(req.Stat)
-	if err != nil {
-		return ExchangeResult{}, err
+	if corecharacter.SPExchangeRate(req.Stat) == 0 {
+		return ExchangeResult{}, ErrInvalidTargetStat
 	}
-
 	var result ExchangeResult
 
 	run := func(txCtx context.Context) error {
@@ -52,7 +50,7 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (ExchangeRe
 			return err
 		}
 
-		increase, err := char.ApplySPExchange(stat, req.SP)
+		increase, err := char.ApplySPExchange(req.Stat, req.SP)
 		if err != nil {
 			return err
 		}
@@ -61,11 +59,9 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (ExchangeRe
 			return err
 		}
 
-		statName := stat.JapaneseName()
 		result = ExchangeResult{
 			CharacterID:  char.ID,
-			Stat:         stat,
-			StatName:     statName,
+			Stat:         req.Stat,
 			SPConsumed:   req.SP,
 			StatIncrease: increase,
 			RemainingSP:  char.SP,

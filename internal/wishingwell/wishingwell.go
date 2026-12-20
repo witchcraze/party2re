@@ -47,16 +47,15 @@ func StatusOf(char corecharacter.Character) WishingWellStatus {
 
 // ExchangeRequest specifies which stat to raise and how much SP to spend.
 type ExchangeRequest struct {
-	CharacterID string `json:"character_id"`
-	Stat        string `json:"stat"`
-	SP          int    `json:"sp"`
+	CharacterID string                       `json:"character_id"`
+	Stat        corecharacter.SPExchangeStat `json:"stat"`
+	SP          int                          `json:"sp"`
 }
 
 // ExchangeResult reports the outcome of the SP offering.
 type ExchangeResult struct {
 	CharacterID  string                       `json:"character_id"`
 	Stat         corecharacter.SPExchangeStat `json:"stat"`
-	StatName     string                       `json:"stat_name"`
 	SPConsumed   int                          `json:"sp_consumed"`
 	StatIncrease int                          `json:"stat_increase"`
 	RemainingSP  int                          `json:"remaining_sp"`

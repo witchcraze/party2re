@@ -51,7 +51,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 			}}, nil
 		},
 		trajectoryFn: func(context.Context, string) ([]character.Memory, error) {
-			return []character.Memory{{Kind: corecharacter.MemoryBirth, Name: char.Name, Gender: char.Gender, CreatedAt: now}}, nil
+			return []character.Memory{{Kind: corecharacter.MemoryBirth, Name: char.Name, Gender: string(char.Gender), CreatedAt: now}}, nil
 		},
 	}
 	adventures := &stubAdventureService{}

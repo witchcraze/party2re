@@ -37,7 +37,7 @@ func (r *sequenceRandom) Intn(_ int) (int, error) {
 }
 
 func TestNewWithOptionsUsesInitialValuesAndSelectedIdentity(t *testing.T) {
-	got, err := NewWithOptions("Alice", "job-02", "female", &sequenceRandom{
+	got, err := NewWithOptions("Alice", "job-02", "f", &sequenceRandom{
 		values: []int{2, 1, 0, 2, 1},
 	})
 	if err != nil {
@@ -64,7 +64,9 @@ func TestNewWithOptionsRejectsInvalidStarterJobsAndGenders(t *testing.T) {
 		t.Fatal("expected error for empty job, got nil")
 	}
 
-	// Disallowed gender
+	if _, err := NewWithOptions("Alice", "job-01", "female", nil); err != ErrInvalidGender {
+		t.Fatalf("gender alias: %v", err)
+	}
 	if _, err := NewWithOptions("Alice", "job-01", "unspecified", nil); err == nil {
 		t.Fatal("expected error for fictional unspecified gender, got nil")
 	}
@@ -428,7 +430,7 @@ func TestFutureMemorySnapshotAndRestoration(t *testing.T) {
 		Experience: 8900,
 		SP:         80,
 		OldSP:      50,
-		Gender:     "male",
+		Gender:     "m",
 		OverLevel:  true,
 		OverFuture: 1, // capacity for 1 + 1 = 2 snapshots (index 0, 1)
 		Stats: Stats{

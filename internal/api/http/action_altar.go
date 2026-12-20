@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/witchcraze/party2re/internal/altar"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -73,6 +74,7 @@ type AltarWishResult struct {
 
 type WishingWellExchangeResult struct {
 	wishingwell.ExchangeResult
+	StatName  string            `json:"stat_name"`
 	Character characterResponse `json:"character"`
 	Message   string            `json:"message"`
 }
@@ -99,10 +101,12 @@ func altarWishReply(res altar.WishResult) AltarWishResult {
 }
 
 func wishingWellExchangeReply(res wishingwell.ExchangeResult) WishingWellExchangeResult {
+	name := spStatNames[res.Stat]
 	return WishingWellExchangeResult{
+		StatName:       name,
 		ExchangeResult: res,
 		Character:      toCharacterResponse(res.Character),
-		Message:        fmt.Sprintf("SP %d のかわりに %s を %d あたえましょう", res.SPConsumed, res.StatName, res.StatIncrease),
+		Message:        fmt.Sprintf("SP %d のかわりに %s を %d あたえましょう", res.SPConsumed, name, res.StatIncrease),
 	}
 }
 
@@ -140,7 +144,11 @@ func WithWishingWell(service WishingWellService) Option {
 			return
 		}
 		withEchoCommand("wishingwell_exchange", func(ctx context.Context, actor string, p wishingWellExchangeRequest) (WishingWellExchangeResult, error) {
-			res, err := service.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor, Stat: p.Stat, SP: p.SP})
+			stat, err := parseSPExchangeStat(p.Stat)
+			if err != nil {
+				return WishingWellExchangeResult{}, err
+			}
+			res, err := service.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor, Stat: stat, SP: p.SP})
 			if err != nil {
 				return WishingWellExchangeResult{}, err
 			}
@@ -258,4 +266,29 @@ var wishingWellWords = []string{
 	"スキルポイントのお礼に、{name}のステータスを上げてあげましょう",
 	"一度ささげたスキルポイントを戻すことはできません",
 	"スキルポイントは、その職業のスキルを習得するのに必要です",
+}
+
+func parseSPExchangeStat(s string) (corecharacter.SPExchangeStat, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "mhp", "hp", "max_hp", "maxhp", "たいりょく", "体力", "ｈｐ":
+		return corecharacter.SPExchangeMaxHP, nil
+	case "mmp", "mp", "max_mp", "maxmp", "まりょく", "魔力", "ｍｐ":
+		return corecharacter.SPExchangeMaxMP, nil
+	case "at", "atk", "attack", "こうげき", "攻撃", "攻撃力":
+		return corecharacter.SPExchangeAttack, nil
+	case "df", "def", "defense", "ぼうぎょ", "防御", "守備力":
+		return corecharacter.SPExchangeDefense, nil
+	case "ag", "agi", "agility", "すばやさ", "素早さ":
+		return corecharacter.SPExchangeAgility, nil
+	default:
+		return "", corecharacter.ErrInvalidTargetStat
+	}
+}
+
+var spStatNames = map[corecharacter.SPExchangeStat]string{
+	corecharacter.SPExchangeMaxHP:   "ＨＰ",
+	corecharacter.SPExchangeMaxMP:   "ＭＰ",
+	corecharacter.SPExchangeAttack:  "攻撃力",
+	corecharacter.SPExchangeDefense: "守備力",
+	corecharacter.SPExchangeAgility: "素早さ",
 }

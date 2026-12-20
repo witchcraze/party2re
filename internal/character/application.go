@@ -351,21 +351,20 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 }
 
 // ChangeGender changes a character's gender/appearance at the Naming Hall for 10,000 G.
-func (s *Service) ChangeGender(ctx context.Context, characterID, newGender string) (corecharacter.Character, error) {
-	validatedGender, err := ValidateGender(newGender)
-	if err != nil {
-		return corecharacter.Character{}, err
+func (s *Service) ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error) {
+	if !newGender.Valid() {
+		return corecharacter.Character{}, ErrInvalidGender
 	}
 
 	var result corecharacter.Character
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.runInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.findForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
 		}
 
-		if char.Gender == validatedGender {
+		if char.Gender == newGender {
 			return ErrSameGender
 		}
 
@@ -378,7 +377,7 @@ func (s *Service) ChangeGender(ctx context.Context, characterID, newGender strin
 			if err != nil && !errors.Is(err, corejob.ErrDefinitionNotFound) {
 				return err
 			}
-			if err == nil && jobDef.RequiredGender != "" && jobDef.RequiredGender != validatedGender {
+			if err == nil && jobDef.RequiredGender != "" && jobDef.RequiredGender != newGender {
 				return ErrGenderIncompatibleWithJob
 			}
 		}
@@ -386,13 +385,13 @@ func (s *Service) ChangeGender(ctx context.Context, characterID, newGender strin
 		if err := char.DeductMoney(GenderChangeCost); err != nil {
 			return ErrInsufficientGold
 		}
-		char.Gender = validatedGender
+		char.Gender = newGender
 
 		if err := s.repository.Update(txCtx, char); err != nil {
 			return err
 		}
 		content := "男をやめて女として生まれ変わる"
-		if validatedGender == "m" {
+		if newGender == corecharacter.GenderMale {
 			content = "女をやめて男として生まれ変わる"
 		}
 		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryGenderChange, content); err != nil {

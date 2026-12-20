@@ -207,7 +207,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				{"plantation", func() error { _, err := econ.plantation.Sow(ctx, actor.ID, "red"); return err }},
 				{"depot-send-item", func() error { _, err := econ.depot.SendItem(ctx, actor.ID, peer.ID, inv.Items[0].ID); return err }},
 				{"wishingwell", func() error {
-					_, err := misc.wishingwell.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor.ID, Stat: "hp", SP: 1})
+					_, err := misc.wishingwell.Exchange(ctx, wishingwell.ExchangeRequest{CharacterID: actor.ID, Stat: corecharacter.SPExchangeMaxHP, SP: 1})
 					return err
 				}},
 			}

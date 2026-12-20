@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 var (
@@ -40,18 +42,18 @@ func IsCompletionJob(jobID string) bool {
 }
 
 type Definition struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	HPGrowth       int      `json:"hp_growth"`
-	MPGrowth       int      `json:"mp_growth"`
-	AttackGrowth   int      `json:"attack_growth"`
-	DefenseGrowth  int      `json:"defense_growth"`
-	AgilityGrowth  int      `json:"agility_growth"`
-	RequiredGender string   `json:"required_gender,omitempty"`
-	RequiredJobIDs []string `json:"required_job_ids,omitempty"`
-	RequiredItemID string   `json:"required_item_id,omitempty"`
-	MasterySP      int      `json:"mastery_sp,omitempty"`
-	CMPTier        int      `json:"c_mp_tier"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	HPGrowth       int                  `json:"hp_growth"`
+	MPGrowth       int                  `json:"mp_growth"`
+	AttackGrowth   int                  `json:"attack_growth"`
+	DefenseGrowth  int                  `json:"defense_growth"`
+	AgilityGrowth  int                  `json:"agility_growth"`
+	RequiredGender corecharacter.Gender `json:"required_gender,omitempty"`
+	RequiredJobIDs []string             `json:"required_job_ids,omitempty"`
+	RequiredItemID string               `json:"required_item_id,omitempty"`
+	MasterySP      int                  `json:"mastery_sp,omitempty"`
+	CMPTier        int                  `json:"c_mp_tier"`
 }
 
 type Change struct {
@@ -124,7 +126,7 @@ func NewCharacterJob(characterID, currentJobID string) (CharacterJob, error) {
 	return CharacterJob{CharacterID: characterID, CurrentJobID: currentJobID, MasteredJobSP: make(map[string]int)}, nil
 }
 
-func (c *CharacterJob) ChangeTo(target Definition, level int, gender string) error {
+func (c *CharacterJob) ChangeTo(target Definition, level int, gender corecharacter.Gender) error {
 	if c == nil || c.CharacterID == "" || c.CurrentJobID == "" {
 		return ErrInvalidCharacter
 	}

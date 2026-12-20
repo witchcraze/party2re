@@ -191,7 +191,7 @@ func (su *combatSetup) narrateLearned(b *corebattle.LifetimeState, requester *co
 	if err != nil {
 		return // A job without a callback table teaches nothing.
 	}
-	burn := a.LateBreathSongBurn(b.Fields.Current(), requester.Gender)
+	burn := a.LateBreathSongBurn(b.Fields.Current(), string(requester.Gender))
 	for _, entry := range entries {
 		if entry.Extended || entry.ID == "job-73-gear-current" || entry.ID == "job-73-gear-previous" {
 			continue
