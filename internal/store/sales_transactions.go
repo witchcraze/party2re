@@ -89,12 +89,11 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID
 			return err
 		}
 
-		buyerDepot.Deliver(coreitem.Instance{
-			ID:               nextStoreID(),
-			DefinitionID:     sale.ItemDefinitionID,
-			Quantity:         sale.Quantity,
-			EnhancementLevel: sale.EnhancementLevel,
-		})
+		delivered, err := sale.newItem()
+		if err != nil {
+			return err
+		}
+		buyerDepot.Deliver(delivered)
 		if err := s.depotRepo.Save(txCtx, *buyerDepot); err != nil {
 			return err
 		}
@@ -112,6 +111,7 @@ func (s *Service) BuyItem(ctx context.Context, buyerCharacterID, storeID, saleID
 	if err != nil {
 		return nil, err
 	}
+	s.setSaleNames(&sold)
 	return &sold, nil
 }
 
@@ -177,13 +177,7 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 		}
 
 		wished := slices.IndexFunc(buyerDepot.Items, func(it coreitem.Instance) bool {
-			name := it.DefinitionID
-			if s.itemCatalog != nil {
-				if def, err := s.itemCatalog.FindByID(it.DefinitionID); err == nil {
-					name = def.Name
-				}
-			}
-			return name == sale.WishItemName
+			return sale.WishItemDefinitionID != "" && it.DefinitionID == sale.WishItemDefinitionID
 		})
 		if wished < 0 {
 			return ErrTradeItemMissing
@@ -193,18 +187,13 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 			return ErrTradeItemMissing
 		}
 
-		toSeller := coreitem.Instance{
-			ID:               nextStoreID(),
-			DefinitionID:     tradedItem.DefinitionID,
-			Quantity:         1,
-			EnhancementLevel: tradedItem.EnhancementLevel,
+		toSeller, err := coreitem.NewInstanceWithEnhancement(tradedItem.DefinitionID, 1, tradedItem.EnhancementLevel)
+		if err != nil {
+			return err
 		}
-
-		toBuyer := coreitem.Instance{
-			ID:               nextStoreID(),
-			DefinitionID:     sale.ItemDefinitionID,
-			Quantity:         sale.Quantity,
-			EnhancementLevel: sale.EnhancementLevel,
+		toBuyer, err := sale.newItem()
+		if err != nil {
+			return err
 		}
 
 		return depot.DeliverItems(txCtx, s.depotRepo, func() error {
@@ -229,6 +218,7 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 	if err != nil {
 		return nil, err
 	}
+	s.setSaleNames(&traded)
 	return &traded, nil
 }
 

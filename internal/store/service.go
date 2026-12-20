@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/town"
 )
 
@@ -28,7 +29,7 @@ type Service struct {
 	invRepo           InventoryRepository
 	collection        CollectionRecorder
 	helper            HelperProvider
-	txProvider        TxProvider
+	txProvider        TransactionProvider
 	nowFunc           func() time.Time
 }
 
@@ -95,16 +96,12 @@ func (s *Service) SetHelperProvider(h HelperProvider) {
 	s.helper = h
 }
 
-func nextStoreID() string {
-	return fmt.Sprintf("store_%d", time.Now().UnixNano())
-}
-
 func NewService(
 	repo StoreRepository,
 	charRepo CharacterRepository,
 	depotRepo DepotRepository,
 	itemCatalog ItemCatalog,
-	txProvider TxProvider,
+	txProvider TransactionProvider,
 	opts ...Option,
 ) *Service {
 	s := &Service{
@@ -192,7 +189,7 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 		// Legacy keeps the name, wallpaper, interiors and listings of an expired store.
 		storeID, storeName, wallpaper := existing.ID, existing.StoreName, existing.Wallpaper
 		if storeID == "" {
-			storeID, storeName, wallpaper = nextStoreID(), "@"+char.Name+"の店@", "none"
+			storeID, storeName, wallpaper = id.New(), "@"+char.Name+"の店@", "none"
 		}
 		taken, err := s.repo.ActiveStoreNameExists(txCtx, storeName, now)
 		if err != nil {
@@ -291,6 +288,7 @@ func (s *Service) GetStore(ctx context.Context, storeID string) (*StoreDetails, 
 		MaxSales:    MaxListings(char.OverStore),
 	}
 	for _, sale := range sales {
+		s.setSaleNames(&sale)
 		if sale.SaleType == SaleTypeGold {
 			details.GoldSales = append(details.GoldSales, sale)
 		} else {

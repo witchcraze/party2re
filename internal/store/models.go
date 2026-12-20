@@ -79,18 +79,19 @@ type TownStore struct {
 }
 
 type Sale struct {
-	ID               string    `json:"id"`
-	StoreID          string    `json:"store_id"`
-	CharacterID      string    `json:"character_id"`
-	SlotNumber       int       `json:"slot_number"`
-	ItemDefinitionID string    `json:"item_definition_id"`
-	ItemName         string    `json:"item_name"`
-	Quantity         int       `json:"quantity"`
-	EnhancementLevel int       `json:"enhancement_level"`
-	SaleType         string    `json:"sale_type"`
-	Price            int       `json:"price"`
-	WishItemName     string    `json:"wish_item_name"`
-	CreatedAt        time.Time `json:"created_at"`
+	ID                   string    `json:"id"`
+	StoreID              string    `json:"store_id"`
+	CharacterID          string    `json:"character_id"`
+	SlotNumber           int       `json:"slot_number"`
+	ItemDefinitionID     string    `json:"item_definition_id"`
+	ItemName             string    `json:"item_name"`
+	Quantity             int       `json:"quantity"`
+	EnhancementLevel     int       `json:"enhancement_level"`
+	SaleType             string    `json:"sale_type"`
+	Price                int       `json:"price"`
+	WishItemDefinitionID string    `json:"-"`
+	WishItemName         string    `json:"wish_item_name"`
+	CreatedAt            time.Time `json:"created_at"`
 }
 
 type Interior struct {

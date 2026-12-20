@@ -7,18 +7,45 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/id"
 )
 
 // ListGoldItem lists an item from the character's depot for gold sale.
-// Transaction: RunInTx.
+// Transaction: delegates to listItem (RunInTx).
 // Lock Order: characters(2) -> inventory_items(3) -> character_depots/depot_items(5).
 func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstanceID string, price int) (*Sale, error) {
 	if price < 1 || price > 999999 {
 		return nil, ErrInvalidPrice
 	}
 
+	return s.listItem(ctx, depotItemInstanceID, Sale{CharacterID: characterID, SaleType: SaleTypeGold, Price: price})
+}
+
+// ListBarterItem lists an item from the character's depot for barter exchange with a desired item.
+// Transaction: delegates to listItem (RunInTx).
+// Lock Order: characters(2) -> inventory_items(3) -> character_depots/depot_items(5).
+func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInstanceID, wishItemName string) (*Sale, error) {
+	// Legacy validates only a non-empty wish (store.cgi:208); an empty one
+	// lists a barter no visitor can complete.
+	var wish coreitem.Definition
+	if wishItemName != "" {
+		wishItemName = strings.TrimSpace(wishItemName)
+		if s.itemCatalog == nil || wishItemName == "" {
+			return nil, ErrItemNotFound
+		}
+		var err error
+		wish, err = s.itemCatalog.FindByName(wishItemName)
+		if err != nil {
+			return nil, ErrItemNotFound
+		}
+	}
+
+	return s.listItem(ctx, depotItemInstanceID, Sale{CharacterID: characterID, SaleType: SaleTypeBarter, WishItemDefinitionID: wish.ID})
+}
+
+func (s *Service) listItem(ctx context.Context, depotItemInstanceID string, sale Sale) (*Sale, error) {
+	characterID := sale.CharacterID
 	now := s.nowFunc().UTC()
-	var createdSale *Sale
 
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
@@ -62,13 +89,6 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 		itemInst, err := dep.ConsumeOne(depotItemInstanceID)
 		if err != nil {
 			return ErrItemNotFound
-		}
-
-		itemName := itemInst.DefinitionID
-		if s.itemCatalog != nil {
-			if def, err := s.itemCatalog.FindByID(itemInst.DefinitionID); err == nil {
-				itemName = def.Name
-			}
 		}
 
 		if err := s.depotRepo.Save(txCtx, dep); err != nil {
@@ -85,21 +105,14 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 			slotNumber++
 		}
 
-		saleObj := Sale{
-			ID:               nextStoreID(),
-			StoreID:          st.ID,
-			CharacterID:      characterID,
-			SlotNumber:       slotNumber,
-			ItemDefinitionID: itemInst.DefinitionID,
-			ItemName:         itemName,
-			Quantity:         1,
-			EnhancementLevel: itemInst.EnhancementLevel,
-			SaleType:         SaleTypeGold,
-			Price:            price,
-			WishItemName:     "",
-			CreatedAt:        now,
-		}
-		if err := s.repo.SaveSale(txCtx, saleObj); err != nil {
+		sale.ID = id.New()
+		sale.StoreID = st.ID
+		sale.SlotNumber = slotNumber
+		sale.ItemDefinitionID = itemInst.DefinitionID
+		sale.Quantity = 1
+		sale.EnhancementLevel = itemInst.EnhancementLevel
+		sale.CreatedAt = now
+		if err := s.repo.SaveSale(txCtx, sale); err != nil {
 			return err
 		}
 		if s.collection != nil {
@@ -108,132 +121,13 @@ func (s *Service) ListGoldItem(ctx context.Context, characterID, depotItemInstan
 			}
 		}
 
-		createdSale = &saleObj
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return createdSale, nil
-}
-
-// ListBarterItem lists an item from the character's depot for barter exchange with a desired item.
-// Transaction: RunInTx.
-// Lock Order: characters(2) -> inventory_items(3) -> character_depots/depot_items(5).
-func (s *Service) ListBarterItem(ctx context.Context, characterID, depotItemInstanceID, wishItemName string) (*Sale, error) {
-	// Legacy validates only a non-empty wish (store.cgi:208); an empty one
-	// lists a barter no visitor can complete.
-	resolvedWishName := strings.TrimSpace(wishItemName)
-	if wishItemName != "" {
-		if resolvedWishName == "" {
-			return nil, ErrItemNotFound
-		}
-		if s.itemCatalog != nil {
-			def, err := s.itemCatalog.FindByName(resolvedWishName)
-			if err != nil {
-				return nil, ErrItemNotFound
-			}
-			resolvedWishName = def.Name
-		}
-	}
-
-	now := s.nowFunc().UTC()
-	var createdSale *Sale
-
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		var inv coreinventory.Inventory
-		if s.collection != nil && s.invRepo != nil {
-			inv, err = s.invRepo.FindByCharacterIDForUpdate(txCtx, characterID)
-			if err != nil {
-				return err
-			}
-		}
-
-		dep, err := depot.FindOrCreate(txCtx, s.depotRepo, char)
-		if err != nil {
-			return err
-		}
-
-		st, err := s.repo.GetStoreByCharacterID(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if !st.IsActive(now) {
-			return ErrStoreExpired
-		}
-
-		sales, err := s.repo.GetSalesByStoreID(txCtx, st.ID)
-		if err != nil {
-			return err
-		}
-		if len(sales) >= MaxListings(char.OverStore) {
-			return ErrMaxListingsReached
-		}
-
-		// Withdraw 1 from depot
-		itemInst, err := dep.ConsumeOne(depotItemInstanceID)
-		if err != nil {
-			return ErrItemNotFound
-		}
-
-		itemName := itemInst.DefinitionID
-		if s.itemCatalog != nil {
-			if def, err := s.itemCatalog.FindByID(itemInst.DefinitionID); err == nil {
-				itemName = def.Name
-			}
-		}
-
-		if err := s.depotRepo.Save(txCtx, dep); err != nil {
-			return err
-		}
-
-		usedSlots := make(map[int]bool)
-		for _, sale := range sales {
-			usedSlots[sale.SlotNumber] = true
-		}
-		slotNumber := 1
-		for usedSlots[slotNumber] {
-			slotNumber++
-		}
-
-		saleObj := Sale{
-			ID:               nextStoreID(),
-			StoreID:          st.ID,
-			CharacterID:      characterID,
-			SlotNumber:       slotNumber,
-			ItemDefinitionID: itemInst.DefinitionID,
-			ItemName:         itemName,
-			Quantity:         1,
-			EnhancementLevel: itemInst.EnhancementLevel,
-			SaleType:         SaleTypeBarter,
-			Price:            0,
-			WishItemName:     resolvedWishName,
-			CreatedAt:        now,
-		}
-		if err := s.repo.SaveSale(txCtx, saleObj); err != nil {
-			return err
-		}
-		if s.collection != nil {
-			if err := s.collection.RecordHeldItems(txCtx, characterID, inv); err != nil {
-				return err
-			}
-		}
-
-		createdSale = &saleObj
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return createdSale, nil
+	s.setSaleNames(&sale)
+	return &sale, nil
 }
 
 // WithdrawListing withdraws a listed item back to the owner's depot and
@@ -274,12 +168,11 @@ func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID strin
 			return err
 		}
 
-		dep.Deliver(coreitem.Instance{
-			ID:               nextStoreID(),
-			DefinitionID:     sale.ItemDefinitionID,
-			Quantity:         sale.Quantity,
-			EnhancementLevel: sale.EnhancementLevel,
-		})
+		delivered, err := sale.newItem()
+		if err != nil {
+			return err
+		}
+		dep.Deliver(delivered)
 		if err := s.depotRepo.Save(txCtx, dep); err != nil {
 			return err
 		}
@@ -290,5 +183,24 @@ func (s *Service) WithdrawListing(ctx context.Context, characterID, saleID strin
 	if err != nil {
 		return nil, err
 	}
+	s.setSaleNames(&withdrawn)
 	return &withdrawn, nil
+}
+
+func (s *Service) setSaleNames(sale *Sale) {
+	sale.ItemName = s.itemName(sale.ItemDefinitionID)
+	sale.WishItemName = s.itemName(sale.WishItemDefinitionID)
+}
+
+func (s *Service) itemName(definitionID string) string {
+	if definitionID != "" && s.itemCatalog != nil {
+		if def, err := s.itemCatalog.FindByID(definitionID); err == nil {
+			return def.Name
+		}
+	}
+	return definitionID
+}
+
+func (sale Sale) newItem() (coreitem.Instance, error) {
+	return coreitem.NewInstanceWithEnhancement(sale.ItemDefinitionID, sale.Quantity, sale.EnhancementLevel)
 }

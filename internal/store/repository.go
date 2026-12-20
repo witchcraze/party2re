@@ -70,7 +70,7 @@ type TimerService interface {
 	ExecuteWithClaim(ctx context.Context, category, targetID, token string, fn func() error) (bool, error)
 }
 
-type TxProvider interface {
+type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 

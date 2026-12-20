@@ -165,7 +165,7 @@ func (r *StoreRepository) DeleteStore(ctx context.Context, storeID string) error
 
 func (r *StoreRepository) GetSalesByStoreID(ctx context.Context, storeID string) ([]store.Sale, error) {
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, `
-		SELECT id, store_id, character_id, slot_number, item_definition_id, item_name, quantity, enhancement_level, sale_type, price, wish_item_name, created_at
+		SELECT id, store_id, character_id, slot_number, item_definition_id, quantity, enhancement_level, sale_type, price, wish_item_definition_id, created_at
 		FROM store_sales
 		WHERE store_id = ?
 		ORDER BY slot_number ASC
@@ -184,12 +184,11 @@ func (r *StoreRepository) GetSalesByStoreID(ctx context.Context, storeID string)
 			&s.CharacterID,
 			&s.SlotNumber,
 			&s.ItemDefinitionID,
-			&s.ItemName,
 			&s.Quantity,
 			&s.EnhancementLevel,
 			&s.SaleType,
 			&s.Price,
-			&s.WishItemName,
+			&s.WishItemDefinitionID,
 			&s.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -208,7 +207,7 @@ func (r *StoreRepository) GetSalesByStoreID(ctx context.Context, storeID string)
 func (r *StoreRepository) GetSaleByIDForUpdate(ctx context.Context, saleID string) (store.Sale, error) {
 	var s store.Sale
 	err := ExecutorFromContext(ctx, r.db).QueryRowContext(ctx, `
-		SELECT id, store_id, character_id, slot_number, item_definition_id, item_name, quantity, enhancement_level, sale_type, price, wish_item_name, created_at
+		SELECT id, store_id, character_id, slot_number, item_definition_id, quantity, enhancement_level, sale_type, price, wish_item_definition_id, created_at
 		FROM store_sales
 		WHERE id = ?
 		FOR UPDATE
@@ -218,12 +217,11 @@ func (r *StoreRepository) GetSaleByIDForUpdate(ctx context.Context, saleID strin
 		&s.CharacterID,
 		&s.SlotNumber,
 		&s.ItemDefinitionID,
-		&s.ItemName,
 		&s.Quantity,
 		&s.EnhancementLevel,
 		&s.SaleType,
 		&s.Price,
-		&s.WishItemName,
+		&s.WishItemDefinitionID,
 		&s.CreatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -238,18 +236,17 @@ func (r *StoreRepository) GetSaleByIDForUpdate(ctx context.Context, saleID strin
 func (r *StoreRepository) SaveSale(ctx context.Context, sale store.Sale) error {
 	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
 		INSERT INTO store_sales (
-			id, store_id, character_id, slot_number, item_definition_id, item_name, quantity, enhancement_level, sale_type, price, wish_item_name, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			id, store_id, character_id, slot_number, item_definition_id, quantity, enhancement_level, sale_type, price, wish_item_definition_id, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON DUPLICATE KEY UPDATE
 			slot_number = VALUES(slot_number),
 			item_definition_id = VALUES(item_definition_id),
-			item_name = VALUES(item_name),
 			quantity = VALUES(quantity),
 			enhancement_level = VALUES(enhancement_level),
 			sale_type = VALUES(sale_type),
 			price = VALUES(price),
-			wish_item_name = VALUES(wish_item_name)
-	`, sale.ID, sale.StoreID, sale.CharacterID, sale.SlotNumber, sale.ItemDefinitionID, sale.ItemName, sale.Quantity, sale.EnhancementLevel, sale.SaleType, sale.Price, sale.WishItemName, sale.CreatedAt)
+			wish_item_definition_id = VALUES(wish_item_definition_id)
+	`, sale.ID, sale.StoreID, sale.CharacterID, sale.SlotNumber, sale.ItemDefinitionID, sale.Quantity, sale.EnhancementLevel, sale.SaleType, sale.Price, sale.WishItemDefinitionID, sale.CreatedAt)
 	return err
 }
 

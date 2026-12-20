@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/wallpaper"
 )
@@ -142,7 +143,7 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 		}
 
 		interiorObj := Interior{
-			ID:          nextStoreID(),
+			ID:          id.New(),
 			StoreID:     st.ID,
 			CharacterID: characterID,
 			FurnitureID: furnitureID,
