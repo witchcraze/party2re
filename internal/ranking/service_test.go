@@ -105,6 +105,9 @@ func (m *mockRankingRepository) RecordJobPopularity(ctx context.Context, jobID s
 	if m.err != nil {
 		return m.err
 	}
+	if !gender.Valid() {
+		return corecharacter.ErrInvalidGender
+	}
 	for i := range m.jobPopularityRankings {
 		if m.jobPopularityRankings[i].JobID == jobID {
 			if gender == corecharacter.GenderMale {
@@ -555,6 +558,12 @@ func TestService_RecordJobPopularity(t *testing.T) {
 	if err := svc.RecordJobPopularity(ctx, "", "m", 10); err == nil {
 		t.Error("expected error for empty job ID")
 	}
+
+	repo.err = errors.New("invalid gender reached the repository")
+	if err := svc.RecordJobPopularity(ctx, "job-01", "unknown", 10); !errors.Is(err, corecharacter.ErrInvalidGender) {
+		t.Fatalf("unknown gender: got %v, want ErrInvalidGender", err)
+	}
+	repo.err = nil
 
 	// Negative points clamped to 0
 	if err := svc.RecordJobPopularity(ctx, "job-01", "m", -5); err != nil {

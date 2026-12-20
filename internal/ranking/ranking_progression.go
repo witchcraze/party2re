@@ -43,6 +43,9 @@ func (s *Service) RecordJobPopularity(ctx context.Context, jobID string, gender 
 	if jobID == "" {
 		return errors.New("job ID required")
 	}
+	if !gender.Valid() {
+		return corecharacter.ErrInvalidGender
+	}
 	if points < 0 {
 		points = 0
 	}
