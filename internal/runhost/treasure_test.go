@@ -248,12 +248,20 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 	if err != nil {
 		t.Fatalf("parse enemy reward search failed: %v", err)
 	}
+	typedFoundCmd, err := r.parseOperation(Command{ActorID: "a", Action: "job-78-entry-1", TargetID: itemName("item-001")}, opCtx, nil)
+	if err != nil {
+		t.Fatalf("parse typed item search failed: %v", err)
+	}
+	typedUnknownCmd, err := r.parseOperation(Command{ActorID: "a", Action: "job-78-entry-1", TargetID: "ないもの"}, opCtx, nil)
+	if err != nil {
+		t.Fatalf("parse unknown typed name search failed: %v", err)
+	}
 	boxCmd, err := r.parseOperation(Command{ActorID: "a", Action: "job-78-entry-1", TargetID: "box-1"}, opCtx, nil)
 	if err != nil {
 		t.Fatalf("parse box valuation failed: %v", err)
 	}
 
-	for _, parsed := range []parsedOperation{searchCmd, boxCmd} {
+	for _, parsed := range []parsedOperation{searchCmd, typedFoundCmd, typedUnknownCmd, boxCmd} {
 		cb := corebattle.CallbackContext{
 			TargetContext: frame,
 			Arguments:     parsed.First.Arguments,
@@ -268,13 +276,19 @@ func TestNormalRunMixedEnemyAndTreasureInspectionPreservesEnemyReward(t *testing
 	}
 
 	facts := loggedNarration(&state, nil, nil)
-	if len(facts) != 2 {
+	if len(facts) != 4 {
 		t.Fatalf("unexpected inspection facts: %+v", facts)
 	}
 	if f := facts[0]; f.Kind != corebattle.NarrateSearchFound || f.Item != itemName("weapon-01") || f.Item == "weapon-01" {
 		t.Fatalf("ordinary enemy reward lost during mixed inspection: %+v", f)
 	}
-	if f := facts[1]; f.Kind != corebattle.NarrateInspectValue || *f.Target != (LoggedName{Name: "普通の宝箱A", NPC: true}) {
+	if f := facts[1]; f.Kind != corebattle.NarrateSearchFound || f.Item != itemName("item-001") {
+		t.Fatalf("typed item name chest search failed: %+v", f)
+	}
+	if f := facts[2]; f.Kind != corebattle.NarrateSearchMissing || f.Item != "ないもの" {
+		t.Fatalf("unknown typed item name search failed: %+v", f)
+	}
+	if f := facts[3]; f.Kind != corebattle.NarrateInspectValue || *f.Target != (LoggedName{Name: "普通の宝箱A", NPC: true}) {
 		t.Fatalf("projected box valuation failed: %+v", f)
 	}
 	if got := tools.Inspection["enemy-1"]; got.DefinitionID != "weapon-01" || got.Empty {

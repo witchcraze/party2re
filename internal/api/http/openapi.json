@@ -4619,7 +4619,7 @@
                       ]
                     },
                     "target_id": {
-                      "description": "Use item_id for an operation with stored_tools and input for the tool's target. Otherwise use an encounter actor or box ID. Omit for the default.",
+                      "description": "Use item_id for an operation with stored_tools and input for the tool's target. Otherwise use an encounter actor or box ID, or a typed item name when the observed schema allows it. Omit for the default.",
                       "type": "string",
                       "x-source": [
                         {
@@ -4642,7 +4642,8 @@
                           ],
                           "list": "/scene/data/run/boxes",
                           "value": "id"
-                        }
+                        },
+                        "player"
                       ]
                     },
                     "version": {

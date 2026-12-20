@@ -304,16 +304,18 @@ func (o *operations) parseEntry(c candidate, target, input string) (parsedAction
 	switch rule.target {
 	case targetChest:
 		target = o.chestTargetID(target)
-	case targetParticipant, targetParticipantOrItem:
+	case targetParticipant:
 		if target != "" {
-			resolved := o.participantID(target)
-			if resolved == "" && rule.target == targetParticipantOrItem {
-				resolved = o.catalogItemID(target)
-			}
-			if resolved == "" {
+			target = o.participantID(target)
+			if target == "" {
 				return parsedAction{}, ErrConflict
 			}
-			target = resolved
+		}
+	case targetParticipantOrItem:
+		if target != "" && o.participantID(target) == "" {
+			if resolved := o.catalogItemID(target); resolved != "" {
+				target = resolved
+			}
 		}
 	}
 	if input != "" && (rule.input == inputParticipant || rule.input == inputParticipantUnlessSelectorTool && !toolSelector(target)) {
@@ -379,11 +381,13 @@ func (o *operations) catalogItemID(target string) string {
 	if err != nil {
 		return ""
 	}
-	def, err := catalog.FindByID(target)
-	if err != nil {
-		return ""
+	if def, err := catalog.FindByID(target); err == nil {
+		return def.ID
 	}
-	return def.ID
+	if def, err := catalog.FindByName(target); err == nil {
+		return def.ID
+	}
+	return ""
 }
 
 func (o *operations) registered(c candidate) bool {

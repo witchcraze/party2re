@@ -195,12 +195,12 @@ type RunOperationView struct {
 	Inputs      []RunInputChoice `json:"inputs,omitempty"`
 	StoredTools []RunStoredTool  `json:"stored_tools,omitzero"`
 
-	followUp, noTarget bool
+	followUp, noTarget, typedTarget bool
 }
 
 func runOperationView(o runhost.OperationChoice) RunOperationView {
 	view := RunOperationView{Operation: o.Action, Name: o.Name, Kind: string(o.Kind), MPCost: o.MPCost,
-		Submittable: o.Submittable, Inputs: runInputChoices(o.Inputs), followUp: o.FollowUp, noTarget: o.NoTarget}
+		Submittable: o.Submittable, Inputs: runInputChoices(o.Inputs), followUp: o.FollowUp, noTarget: o.NoTarget, typedTarget: o.TypedTarget}
 	if o.StoredTools != nil {
 		view.StoredTools = make([]RunStoredTool, len(o.StoredTools))
 		for i, tool := range o.StoredTools {
@@ -336,7 +336,7 @@ func (d *RunSceneData) narrowInputs(action ContextAction) (ContextAction, error)
 // narrowOperation narrows run_operation's inputs and returns the conditions
 // under which an operation takes other values or none.
 func (d *RunSceneData) narrowOperation(properties map[string]any, targets []string) []any {
-	var operations, battles, storing, tools, listed []string
+	var operations, battles, storing, tools, listed, typedTargets []string
 	var conditions []any
 	whenever := func(tested, then, otherwise map[string]any) {
 		condition := map[string]any{"if": tested}
@@ -393,6 +393,9 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 		} else if len(o.Inputs) > 0 {
 			when(map[string]any{"input": limited(o.Inputs)}, nil, o.Operation)
 		}
+		if o.typedTarget {
+			typedTargets = append(typedTargets, o.Operation)
+		}
 		if o.noTarget || len(o.Inputs) > 0 || o.StoredTools != nil {
 			listed = append(listed, o.Operation)
 		}
@@ -401,14 +404,18 @@ func (d *RunSceneData) narrowOperation(properties map[string]any, targets []stri
 			when(nil, map[string]any{"follow_up_operation": false, "follow_up_target_id": false}, o.Operation)
 		}
 	}
-	if len(storing) > 0 {
-		when(nil, map[string]any{"target_id": enumOf(targets...)}, storing...)
+	if len(storing) > 0 || len(typedTargets) > 0 {
+		when(nil, map[string]any{"target_id": enumOf(targets...)}, slices.Concat(storing, typedTargets)...)
 	}
 	if len(listed) > 0 { // The listed values are no samples for another operation's own words.
 		when(nil, map[string]any{"input": map[string]any{"x-source": "player"}}, listed...)
 	}
-	restrictInputs(properties, map[string][]string{"operation": operations, "second_operation": battles, "follow_up_operation": operations,
-		"target_id": slices.Concat(targets, tools), "second_target_id": targets, "follow_up_target_id": targets})
+	enums := map[string][]string{"operation": operations, "second_operation": battles, "follow_up_operation": operations,
+		"second_target_id": targets, "follow_up_target_id": targets}
+	if len(typedTargets) == 0 {
+		enums["target_id"] = slices.Concat(targets, tools)
+	}
+	restrictInputs(properties, enums)
 	if !d.secondOperation || len(battles) == 0 {
 		delete(properties, "second_operation")
 		delete(properties, "second_target_id")

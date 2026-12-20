@@ -585,6 +585,34 @@ func TestRunGatewayListsSharedStoredToolOnce(t *testing.T) {
 	}
 }
 
+// An operation with a typed target leaves target_id unenumerated so the player
+// can type an item name, while keeping other operations limited to actors and unopened boxes.
+func TestRunGatewayOffersTypedTargetForTreasureSense(t *testing.T) {
+	f := newRunGatewayFixture(t)
+	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{
+		Action: "job-78-entry-1", Name: "トレハンのかん", Kind: runhost.OperationBattle, Submittable: true, TypedTarget: true,
+	})
+	router := f.router()
+	_, observed := navigationGET(t, router)
+	properties, conditions := offeredOperation(t, observed)
+	if properties["target_id"] == nil || properties["target_id"]["enum"] != nil {
+		t.Fatalf("typed target_id should not have top-level enum: %+v", properties["target_id"])
+	}
+	want := []any{
+		map[string]any{
+			"if":   map[string]any{"properties": map[string]any{"operation": map[string]any{"enum": []any{"job-78-entry-1"}}}},
+			"else": map[string]any{"properties": map[string]any{"target_id": map[string]any{"enum": []any{"hero", "foe", "box-closed"}}}},
+		},
+	}
+	if !reflect.DeepEqual(conditions, want) {
+		t.Fatalf("conditions: %+v want %+v", conditions, want)
+	}
+	status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"sense","operation":"job-78-entry-1","target_id":"薬草"}`)
+	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0].Action != "job-78-entry-1" || f.runs.commands[0].TargetID != "薬草" {
+		t.Fatalf("typed target submission: %d %s %+v", status, got, f.runs.commands)
+	}
+}
+
 // A held tool takes a listed value and no target, a skill that also takes a
 // participant keeps its target, and any other operation the player's own words.
 func TestRunGatewayLimitsInputsPerOperation(t *testing.T) {
