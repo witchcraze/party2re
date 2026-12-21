@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/google/uuid v1.6.0
-	github.com/valkey-io/valkey-go v1.0.80
-	golang.org/x/crypto v0.61.0
+	github.com/valkey-io/valkey-go v1.0.81
+	golang.org/x/crypto v0.62.0
 	golang.org/x/text v0.45.0
 )
 
