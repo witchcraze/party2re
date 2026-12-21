@@ -52,8 +52,13 @@ func TestDecayDailyGuildPoints_Integration(t *testing.T) {
 		return listing
 	}
 
+	// Separate services per call simulate multi-instance SQL contention on guild_point_decay_runs.
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(int, int) error {
-		return svc.DecayDailyGuildPoints(ctx)
+		peer, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now.UTC() }))
+		if err != nil {
+			return err
+		}
+		return peer.DecayDailyGuildPoints(ctx)
 	})
 	if stress.Successes != stress.TotalOps || stress.Deadlocks != 0 {
 		t.Fatalf("concurrent daily decay: %+v", stress)

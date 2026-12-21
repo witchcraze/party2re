@@ -228,16 +228,22 @@ func TestService_DecayDailyGuildPoints(t *testing.T) {
 		}
 
 		const workers = 16
-		var wg sync.WaitGroup
+		var ready, wg sync.WaitGroup
+		start := make(chan struct{})
+		ready.Add(workers)
 		wg.Add(workers)
 		for range workers {
 			go func() {
 				defer wg.Done()
+				ready.Done()
+				<-start
 				if err := svc.DecayDailyGuildPoints(ctx); err != nil {
 					t.Errorf("DecayDailyGuildPoints failed: %v", err)
 				}
 			}()
 		}
+		ready.Wait()
+		close(start)
 		wg.Wait()
 
 		if got := calls.Load(); got != 1 {
