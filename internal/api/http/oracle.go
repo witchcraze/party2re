@@ -52,7 +52,7 @@ type HiddenEntryResult struct {
 	Message   string                  `json:"message"`
 }
 
-// oracleGoldShort carries the actor's name for goods.cgi's "$mよ…ゴールドが足らん".
+// oracleGoldShort carries the actor's name for the keeper's insufficient-gold reply.
 type oracleGoldShort struct{ name string }
 
 func (e oracleGoldShort) Error() string { return store.ErrInsufficientFunds.Error() }
@@ -79,9 +79,9 @@ func WithOracleShop(service OracleShopService) Option {
 			if err != nil {
 				return OracleBuyResult{}, err
 			}
-			msg := res.ItemName + "は" + name + "の預かり所に送っておいたよん"
+			msg := res.ItemName + "は" + name + "の預かり所へ届けておいたよん"
 			if res.DeliveredTo == string(depot.DeliveredToInventory) {
-				msg = res.ItemName + "だな。ほい、どうぞ"
+				msg = res.ItemName + "だね。さあ、受け取りな"
 			}
 			return OracleBuyResult{*res, commandEcho{target: res.ItemName, reply: msg}, msg}, nil
 		}, oracleRejection)(h)
@@ -97,7 +97,7 @@ func WithOracleShop(service OracleShopService) Option {
 			if err != nil {
 				return OracleWallpaperResult{}, err
 			}
-			msg := name + "の家の壁紙を " + p.Wallpaper + " に、張り替えておいたよん"
+			msg := name + "の自宅の壁紙を「" + p.Wallpaper + "」に仕上げておいたよん"
 			return OracleWallpaperResult{res.Wallpaper, msg, commandEcho{target: p.Wallpaper, reply: msg}}, nil
 		}, oracleRejection)(h)
 	}
@@ -119,8 +119,8 @@ func (h *Handler) actorName(ctx context.Context, actor string) (string, error) {
 type hiddenEntry struct{ action, destination, message string }
 
 var hiddenEntries = []hiddenEntry{
-	{"oracle_blackmarket", "blackmarket", "闇市場を見つけました！"}, // goods.cgi yamiichiba
-	{"shop_secretshop", "secretshop", "秘密の店を見つけました！"},    // item.cgi himitsunomise
+	{"oracle_blackmarket", "blackmarket", "闇市場への入り口を見つけました。"}, // goods.cgi yamiichiba
+	{"shop_secretshop", "secretshop", "秘密の店への入り口を見つけました。"},    // item.cgi himitsunomise
 }
 
 func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
@@ -154,7 +154,7 @@ func oracleRejection(err error) (int, ErrorDetail) {
 	var short oracleGoldShort
 	switch {
 	case errors.As(err, &short):
-		return http.StatusConflict, ErrorDetail{Code: "ORACLE_INSUFFICIENT_GOLD", Message: short.name + "よ…ゴールドが足らん"}
+		return http.StatusConflict, ErrorDetail{Code: "ORACLE_INSUFFICIENT_GOLD", Message: short.name + "よ、手持ちのゴールドが足りないようじゃな"}
 	case errors.Is(err, store.ErrCostumeNotAvailable), errors.Is(err, store.ErrItemUnavailableInHelperQuest):
 		return http.StatusBadRequest, ErrorDetail{Code: "ORACLE_COSTUME_UNAVAILABLE", Message: "Choose one of the observed costumes."}
 	case errors.Is(err, store.ErrInvalidWallpaper):
@@ -173,10 +173,10 @@ var oracleFacility = facility{
 		return scenePresentation{hide: []string{"oracle_blackmarket"}}
 	},
 	npc: &npcProfile{name: "@ラクル", words: []string{
-		"おっ！久しぶりのお客だ！よく来たよく来た！ここはオラクル屋だよ",
-		"＠かべがみでそなたの家をオシャレにすることができるよん",
-		"壁紙は買ってしばらくしたら、こちらで勝手に張り替えておくよん。すぐ確認したい人は自分の家で更新ボタンを押すといいよ",
-		"衣装は着た時からその日限りのレンタルだよ、次の日には返してもらうよ",
-		"衣装は転職するときにも返してもらうよ",
-	}, inspect: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」", offer: &npcOffer{action: "oracle_blackmarket"}},
+		"おお、珍しくお客が来たな！ようこそオラクル屋へ、ゆっくりしていきなよ",
+		"＠かべがみを使えば、そなたの自宅の雰囲気をがらりと変えられるよん",
+		"買った壁紙はしばらくすると張り替えておくよん。すぐ見たいときは自宅で画面を更新するといいよ",
+		"ここで扱う衣装は着た日かぎりの貸し出しだよ、翌日になったら返してもらうよ",
+		"衣装を着たまま転職したときも、その場で返してもらう決まりだよ",
+	}, inspect: "@ラクル「ほほう、何か探し物かの？わしは裏の噂など知らんよ」", offer: &npcOffer{action: "oracle_blackmarket"}},
 }

@@ -32,7 +32,7 @@ type BankWithdrawResult struct {
 	commandEcho
 }
 
-const bankDepositLimitReply = "これ以上お預かりできません"
+const bankDepositLimitReply = "お預かり上限に達しているため、今回はお受けできません。"
 
 // WithBank configures the BankService and its deposit/withdraw Gateway commands.
 func WithBank(service BankService) Option {
@@ -61,7 +61,7 @@ func bankDepositCommand(service BankService) Option {
 		if err != nil {
 			return BankDepositResult{}, err
 		}
-		reply := fmt.Sprintf("%d Gお預かりいたしました", res.Amount)
+		reply := fmt.Sprintf("%d Gを確かに承りました。", res.Amount)
 		return BankDepositResult{res, reply, commandEcho{target: target, reply: reply}}, nil
 	}, bankActionRejection)
 }
@@ -75,7 +75,7 @@ func bankWithdrawCommand(service BankService) Option {
 		if err != nil {
 			return BankWithdrawResult{}, err
 		}
-		reply := fmt.Sprintf("%d Gお返しいたします", res.Amount)
+		reply := fmt.Sprintf("%d Gをお渡しいたします。", res.Amount)
 		return BankWithdrawResult{res, reply, commandEcho{target: fmt.Sprintf("%dG", res.Amount), reply: reply}}, nil
 	}, bankActionRejection)
 }

@@ -119,9 +119,9 @@ func TestOracleTownListOmitsTheBlackMarket(t *testing.T) {
 
 func TestOraclePurchaseReplies(t *testing.T) {
 	for _, tc := range []struct{ action, params, deliveredTo, actor, want string }{
-		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだな。ほい、どうぞ"},
-		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "＠かう>ネコミミメイド", "ネコミミメイドは勇者の預かり所に送っておいたよん"},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "＠かべがみ>goods", "勇者の家の壁紙を goods に、張り替えておいたよん"},
+		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToInventory), "＠かう>ネコミミメイド", "ネコミミメイドだね。さあ、受け取りな"},
+		{"oracle_buy", `{"item_no":47}`, string(depot.DeliveredToDepot), "＠かう>ネコミミメイド", "ネコミミメイドは勇者の預かり所へ届けておいたよん"},
+		{"oracle_wallpaper", `{"wallpaper":"goods"}`, "", "＠かべがみ>goods", "勇者の自宅の壁紙を「goods」に仕上げておいたよん"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			f := newOracleFixture(t)
@@ -145,8 +145,8 @@ func TestOracleCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"oracle_buy", `{"item_no":47}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ…ゴールドが足らん", 409},
-		{"oracle_wallpaper", `{"wallpaper":"goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ…ゴールドが足らん", 409},
+		{"oracle_buy", `{"item_no":47}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ、手持ちのゴールドが足りないようじゃな", 409},
+		{"oracle_wallpaper", `{"wallpaper":"goods"}`, store.ErrInsufficientFunds, "ORACLE_INSUFFICIENT_GOLD", "勇者よ、手持ちのゴールドが足りないようじゃな", 409},
 		{"oracle_buy", `{"item_no":141}`, store.ErrCostumeNotAvailable, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_buy", `{"item_no":47}`, store.ErrItemUnavailableInHelperQuest, "ORACLE_COSTUME_UNAVAILABLE", "", 400},
 		{"oracle_wallpaper", `{"wallpaper":"x"}`, store.ErrInvalidWallpaper, "ORACLE_INVALID_WALLPAPER", "", 400},
@@ -170,7 +170,7 @@ func TestOracleBlackMarketMovesQualifiedCharacters(t *testing.T) {
 	f.char.JobLevel = 15
 	store, router := f.router(t, "oracle")
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("oracle_blackmarket", `{}`), nil)
-	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "闇市場を見つけました！" ||
+	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "闇市場への入り口を見つけました。" ||
 		got.Selection.Destination != "blackmarket" || store.selection.Destination != "blackmarket" {
 		t.Fatalf("black market move: %d %+v", status, got)
 	}

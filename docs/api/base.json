@@ -148,7 +148,7 @@
             "type": "string"
           },
           "message": {
-            "example": "…はやぶさの剣…か…。レアだな…。いいだろう…。お前のレアポイントを加算しておこう…",
+            "example": "ほう、はやぶさの剣か……確かに珍しい品だ。レアポイントを加えておこう",
             "type": "string"
           },
           "rare_points_gained": {
@@ -208,7 +208,7 @@
             "type": "string"
           },
           "message": {
-            "example": "取引成立だ…。時の砂 はお前の預かり所に送っておいた…",
+            "example": "取引は終わった……時の砂はお前の預かり所へ回しておいた",
             "type": "string"
           },
           "prize_id": {
@@ -21901,7 +21901,7 @@
               "pvp_prize",
               "contest_prize"
             ],
-            "description": "Why the gold is held; clients render the receipt message. For fleamarket_payment, render <sender_name>からフリーマーケットの支払い; for store_payment, render <sender_name>から店の支払い; for contest_prize, render <sender_name>の賞金."
+            "description": "Why the gold is held; clients localize the receipt reason from this code and sender_name."
           },
           "sender_name": {
             "type": "string",

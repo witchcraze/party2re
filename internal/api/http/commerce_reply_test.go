@@ -18,11 +18,11 @@ func TestCommerceReplyBranches(t *testing.T) {
 		},
 		"black market u-rare": {
 			blackMarketSacrificeReply(&blackmarket.SacrificeResult{ItemName: "x", URarePointsGained: 2}).Message,
-			"これは……! ……いいだろう…。お前の特別なレアポイントを2加算しておこう…",
+			"これは……ただの品ではないな。裏レアポイントを2刻んでおこう",
 		},
 		"gem store item": {
 			gemStoreAppraiseReply(gemstore.AppraiseResult{Character: corecharacter.Character{Name: "Hero"}, IdentifiedName: "鉄の剣"}).Message,
-			"これは… 鉄の剣ですね",
+			"拝見しました……こちらは鉄の剣ですね。",
 		},
 	} {
 		if tc.got != tc.want {

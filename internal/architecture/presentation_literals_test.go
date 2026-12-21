@@ -33,12 +33,12 @@ func TestPresentationLiterals_Errors(t *testing.T) {
 		{
 			name: "japanese error in http passes",
 			file: "internal/api/http/sample.go",
-			src:  "package http\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package http\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n",
 		},
 		{
 			name: "japanese error in test file passes",
 			file: "internal/sample/sample_test.go",
-			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n",
 		},
 		{
 			name: "local parameter shadowing package japanese const passes",
@@ -48,8 +48,8 @@ func TestPresentationLiterals_Errors(t *testing.T) {
 		{
 			name: "inline errors.New fails",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
-			want: "prohibited Japanese literal in error (\"これ以上お預かりできません\")",
+			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n",
+			want: "prohibited Japanese literal in error (\"この操作は実行できません\")",
 		},
 		{
 			name: "inline fmt.Errorf fails",
@@ -84,35 +84,35 @@ func TestPresentationLiterals_Errors(t *testing.T) {
 		{
 			name: "ignore directive inline passes",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\") //lint:ignore presentation persisted legacy value\n",
+			src:  "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\") //lint:ignore presentation persisted legacy value\n",
 		},
 		{
 			name: "ignore directive preceding line passes",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation persisted legacy value\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation persisted legacy value\nvar _ = errors.New(\"この操作は実行できません\")\n",
 		},
 		{
 			name: "ignore directive missing reason fails",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation\nvar _ = errors.New(\"この操作は実行できません\")\n",
 			want: "prohibited Japanese literal in error",
 		},
 		{
 			name: "ignore directive blank reason fails",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation   \nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation   \nvar _ = errors.New(\"この操作は実行できません\")\n",
 			want: "prohibited Japanese literal in error",
 		},
 		{
 			name: "wrong ignore directive fails",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\n//lint:ignore error-swallow persisted\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\n//lint:ignore error-swallow persisted\nvar _ = errors.New(\"この操作は実行できません\")\n",
 			want: "prohibited Japanese literal in error",
 		},
 		{
 			name: "ignore directive on unrelated earlier line fails",
 			file: "internal/sample/sample.go",
-			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation persisted\nvar ok = 1\nvar _ = errors.New(\"これ以上お預かりできません\")\n",
+			src:  "package sample\nimport \"errors\"\n//lint:ignore presentation persisted\nvar ok = 1\nvar _ = errors.New(\"この操作は実行できません\")\n",
 			want: "prohibited Japanese literal in error",
 		},
 	} {
@@ -326,11 +326,11 @@ func TestPresentationLiterals_CmdParty2(t *testing.T) {
 }
 
 func TestPresentationLiterals_AllowlistRatchet(t *testing.T) {
-	site := presentationLiteralSite{Kind: "error", File: "internal/sample/sample.go", Literal: "これ以上お預かりできません"}
+	site := presentationLiteralSite{Kind: "error", File: "internal/sample/sample.go", Literal: "この操作は実行できません"}
 
 	t.Run("exact match passes", func(t *testing.T) {
 		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\")\n")
+		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n")
 		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "#1234"})
 		if err != nil {
 			t.Fatal(err)
@@ -354,7 +354,7 @@ func TestPresentationLiterals_AllowlistRatchet(t *testing.T) {
 
 	t.Run("duplicate occurrence fails", func(t *testing.T) {
 		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar a = errors.New(\"これ以上お預かりできません\")\nvar b = errors.New(\"これ以上お預かりできません\")\n")
+		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar a = errors.New(\"この操作は実行できません\")\nvar b = errors.New(\"この操作は実行できません\")\n")
 		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "#1234"})
 		if err != nil {
 			t.Fatal(err)
@@ -366,7 +366,7 @@ func TestPresentationLiterals_AllowlistRatchet(t *testing.T) {
 
 	t.Run("invalid issue reference fails", func(t *testing.T) {
 		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"これ以上お預かりできません\")\n")
+		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n")
 		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "1234"})
 		if err != nil {
 			t.Fatal(err)

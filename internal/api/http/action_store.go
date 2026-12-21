@@ -148,7 +148,7 @@ func WithStore(service StoreService) Option {
 				return storeListingResult{}, err
 			}
 			return storeListingResult{sale, commandEcho{target: fmt.Sprintf("%s＠ねだん>%d", sale.ItemName, sale.Price),
-				reply: fmt.Sprintf("%sを%d Gで出品します", sale.ItemName, sale.Price)}}, nil
+				reply: fmt.Sprintf("%sを%d Gで店頭に並べました。", sale.ItemName, sale.Price)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_list_barter", func(ctx context.Context, actor string, p storeListBarterRequest) (storeListingResult, error) {
 			sale, err := service.ListBarterItem(ctx, actor, p.ItemID, p.WishItemName)
@@ -156,38 +156,40 @@ func WithStore(service StoreService) Option {
 				return storeListingResult{}, err
 			}
 			target := sale.ItemName
+			reply := fmt.Sprintf("%sを交換希望なしで並べました。", sale.ItemName)
 			if sale.WishItemName != "" {
 				target += "＠きぼう>" + sale.WishItemName
+				reply = fmt.Sprintf("%sを希望品「%s」の交換品として並べました。", sale.ItemName, sale.WishItemName)
 			}
-			return storeListingResult{sale, commandEcho{target: target, reply: fmt.Sprintf("%sを%sと交換で出品します", sale.ItemName, sale.WishItemName)}}, nil
+			return storeListingResult{sale, commandEcho{target: target, reply: reply}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_withdraw", func(ctx context.Context, actor string, p storeSaleRequest) (storeSaleResult, error) {
 			sale, err := service.WithdrawListing(ctx, actor, p.SaleID)
 			if err != nil {
 				return storeSaleResult{}, err
 			}
-			return storeSaleEcho(sale, sale.ItemName+"を預り所に戻しました"), nil
+			return storeSaleEcho(sale, sale.ItemName+"の出品を取り下げ、預かり所へ戻しました。"), nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_buy", func(ctx context.Context, actor string, p storeVisitRequest) (storeSaleResult, error) {
 			sale, err := service.BuyItem(ctx, actor, p.StoreID, p.SaleID)
 			if err != nil {
 				return storeSaleResult{}, err
 			}
-			return storeSaleEcho(sale, sale.ItemName+"を買いました"), nil
+			return storeSaleEcho(sale, sale.ItemName+"を購入しました。"), nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_trade", func(ctx context.Context, actor string, p storeVisitRequest) (storeSaleResult, error) {
 			sale, err := service.TradeItem(ctx, actor, p.StoreID, p.SaleID)
 			if err != nil {
 				return storeSaleResult{}, err
 			}
-			return storeSaleEcho(sale, fmt.Sprintf("%s と %sを交換しました", sale.ItemName, sale.WishItemName)), nil
+			return storeSaleEcho(sale, fmt.Sprintf("%sと%sの交換が成立しました。", sale.ItemName, sale.WishItemName)), nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_rename", func(ctx context.Context, actor string, p storeRenameRequest) (storeRenameResult, error) {
-			return storeRenameResult{p, commandEcho{target: p.StoreName, reply: fmt.Sprintf("店名を %s に変更しました", p.StoreName)}},
+			return storeRenameResult{p, commandEcho{target: p.StoreName, reply: fmt.Sprintf("店の看板を「%s」に掛け替えました。", p.StoreName)}},
 				service.ChangeStoreName(ctx, actor, p.StoreName)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_wallpaper", func(ctx context.Context, actor string, p storeWallpaperRequest) (storeWallpaperResult, error) {
-			return storeWallpaperResult{p, commandEcho{target: p.Wallpaper, reply: fmt.Sprintf("の店の壁紙を %s に、張り替えました", p.Wallpaper), actorFirst: true}},
+			return storeWallpaperResult{p, commandEcho{target: p.Wallpaper, reply: fmt.Sprintf("の店の壁紙を「%s」に替えました。", p.Wallpaper), actorFirst: true}},
 				service.ChangeWallpaper(ctx, actor, p.Wallpaper)
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_add", func(ctx context.Context, actor string, p storeInteriorAddRequest) (storeInteriorResult, error) {
@@ -195,17 +197,17 @@ func WithStore(service StoreService) Option {
 			if err != nil {
 				return storeInteriorResult{}, err
 			}
-			return storeInteriorResult{interior, commandEcho{target: interior.FurnitureID, reply: fmt.Sprintf("インテリア %s を置きました", interior.FurnitureID)}}, nil
+			return storeInteriorResult{interior, commandEcho{target: interior.FurnitureID, reply: fmt.Sprintf("インテリア「%s」を店内に配置しました。", interior.FurnitureID)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_rename", func(ctx context.Context, actor string, p storeInteriorRenameRequest) (storeInteriorRenameResult, error) {
 			old, err := service.RenameInterior(ctx, actor, p.InteriorID, p.Name)
 			if err != nil {
 				return storeInteriorRenameResult{}, err
 			}
-			return storeInteriorRenameResult{p, commandEcho{target: old + "＠なまえ>" + p.Name, reply: fmt.Sprintf("%sを%sと名づけました", old, p.Name)}}, nil
+			return storeInteriorRenameResult{p, commandEcho{target: old + "＠なまえ>" + p.Name, reply: fmt.Sprintf("インテリア「%s」の名前を「%s」にしました。", old, p.Name)}}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_interior_clean", func(ctx context.Context, actor string, _ struct{}) (storeCleanResult, error) {
-			return storeCleanResult{commandEcho{reply: "インテリアを片付けました"}}, service.CleanInteriors(ctx, actor)
+			return storeCleanResult{commandEcho{reply: "店内のインテリアをすべて片付けました。"}}, service.CleanInteriors(ctx, actor)
 		}, storeActionRejection)(h)
 	}
 }

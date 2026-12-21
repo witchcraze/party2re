@@ -148,14 +148,14 @@ func TestTavernOrderRepliesLikeLegacy(t *testing.T) {
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_course"}`), nil)
 	got := tavernResult[TavernOrderResult](t, raw)
 	if status != 200 || got.Full || got.ItemName != "ラーメン" || got.TicketsAwarded != 15 ||
-		got.Message != "おまたせ、ラーメンよ♪勇者のＨＰが回復した！勇者のＭＰが回復した！福引券を15枚もらった！" {
+		got.Message != "お待たせしました、ラーメンをどうぞ。勇者のHPが戻った！勇者のMPが戻った！福引券を15枚受け取った！" {
 		t.Fatalf("order: %d %+v", status, got)
 	}
 	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>ラーメン", reply: got.Message})
 	log.rows = nil
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_water"}`), nil)
 	got = tavernResult[TavernOrderResult](t, raw)
-	if status != 200 || got.Message != "おまたせ、癒しの湧き水よ♪勇者のＨＰが回復した！福引券を1枚もらった！" {
+	if status != 200 || got.Message != "お待たせしました、癒しの湧き水をどうぞ。勇者のHPが戻った！福引券を1枚受け取った！" {
 		t.Fatalf("drink order: %d %+v", status, got)
 	}
 	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>癒しの湧き水", reply: got.Message})
@@ -164,7 +164,7 @@ func TestTavernOrderRepliesLikeLegacy(t *testing.T) {
 	f.executionErr = fmt.Errorf("wrapped: %w", tavern.ErrAlreadyFull)
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_order", `{"item_id":"tavern_water"}`), nil)
 	got = tavernResult[TavernOrderResult](t, raw)
-	if status != 200 || !got.Full || got.Message != "そんなに飲み食いするとお腹がこわれちゃうわよ？" {
+	if status != 200 || !got.Full || got.Message != "もうお腹いっぱいじゃない？無理に食べると体をこわしてしまうわよ" {
 		t.Fatalf("already full: %d %+v", status, got)
 	}
 	assertEcho(t, log, status, raw, echoCase{actor: "＠ちゅうもん>癒しの湧き水", reply: got.Message})
@@ -186,13 +186,13 @@ func TestTavernOrderWithEmptyWallet(t *testing.T) {
 				t.Fatalf("order did not reach the service at 0G: %d %s", status, raw)
 			}
 			if tc.name == "full" {
-				if got := tavernResult[TavernOrderResult](t, raw); status != 200 || !got.Full || got.Message != "そんなに飲み食いするとお腹がこわれちゃうわよ？" {
+				if got := tavernResult[TavernOrderResult](t, raw); status != 200 || !got.Full || got.Message != "もうお腹いっぱいじゃない？無理に食べると体をこわしてしまうわよ" {
 					t.Fatalf("full at 0G: %d %+v", status, got)
 				}
 				return
 			}
 			assertGatewayError(t, raw, "TAVERN_INSUFFICIENT_FUNDS")
-			if status != 409 || !strings.Contains(string(raw["error"]), "お金が足りないみたいね") {
+			if status != 409 || !strings.Contains(string(raw["error"]), "あら、お代が少し足りないみたいよ") {
 				t.Fatalf("hungry at 0G: %d %s", status, raw)
 			}
 		})
@@ -215,14 +215,14 @@ func TestTavernDeliveryCommands(t *testing.T) {
 	_, router := f.router(t, "tavern", WithPlaceLog(log))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_delivery_reserve", `{"item_id":"tavern_course"}`), nil)
 	got := tavernResult[TavernDeliveryResult](t, raw)
-	if status != 200 || got.Delivery == nil || got.Message != "冒険が終わったらフルコース料理が届くようにしたわ" {
+	if status != 200 || got.Delivery == nil || got.Message != "冒険から戻るころにフルコース料理を届けておくわね" {
 		t.Fatalf("reserve: %d %+v", status, got)
 	}
 	assertEcho(t, log, status, raw, echoCase{actor: "＠でりばりー>フルコース料理", reply: got.Message})
 	log.rows = nil
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("tavern_delivery_cancel", `{}`), nil)
 	got = tavernResult[TavernDeliveryResult](t, raw)
-	if status != 200 || got.Delivery != nil || got.Message != "でりばりーをキャンセルしたわ" {
+	if status != 200 || got.Delivery != nil || got.Message != "デリバリーの予約を取り消しておいたわ" {
 		t.Fatalf("cancel: %d %+v", status, got)
 	}
 	assertEcho(t, log, status, raw, echoCase{actor: "＠でりばりー>キャンセル", reply: got.Message})
@@ -276,7 +276,7 @@ func TestTavernCommandsRequireTheTavern(t *testing.T) {
 func TestTavernWordsNameACatalogDish(t *testing.T) {
 	words, _ := tavernWords(nil, context.Background(), corecharacter.Character{})
 	line := words[1]
-	if !slices.ContainsFunc(tavernDishes, func(d string) bool { return line == "{name}さんは"+d+"は好きかしら？" }) {
+	if !slices.ContainsFunc(tavernDishes, func(d string) bool { return line == "{name}さん、"+d+"はお口に合うかしら？" }) {
 		t.Fatalf("dish line %q names no catalog dish", line)
 	}
 }

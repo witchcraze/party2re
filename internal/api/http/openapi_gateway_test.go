@@ -99,7 +99,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 	})
 
 	t.Run("bank, depot, fleamarket and store conditions", func(t *testing.T) {
-		withdraw := decodeGatewayFixture(t, `{"success":true,"action":"bank_withdraw","result":{"character_id":"hero","money":999999,"deposit":500,"amount":100,"actual_withdrawn":10,"refunded":90,"message":"100 Gお返しいたします"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		withdraw := decodeGatewayFixture(t, `{"success":true,"action":"bank_withdraw","result":{"character_id":"hero","money":999999,"deposit":500,"amount":100,"actual_withdrawn":10,"refunded":90,"message":"100 Gをお渡しいたします。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, withdraw); err != nil {
 			t.Fatalf("valid bank_withdraw result: %v", err)
 		}
@@ -168,7 +168,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on GemStoreSynthesizeResult")
 		}
 
-		shopSynth := decodeGatewayFixture(t, `{"success":true,"action":"shop_synthesize","result":{"recipe":{"id":"recipe-01","target":"t","product_name":"P","product_definition_id":"item-152","material1_name":"M1","material1_definition_id":"item-016","material2_name":"M2","material2_definition_id":"item-064","success_rate":30},"success":false,"used_hiyaku":false,"consumed_materials":null,"depot":{"character_id":"","ex_depot":0,"capacity":0,"items":null},"npc_message":"預り所にないみたいよ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		shopSynth := decodeGatewayFixture(t, `{"success":true,"action":"shop_synthesize","result":{"recipe":{"id":"recipe-01","target":"t","product_name":"P","product_definition_id":"item-152","material1_name":"M1","material1_definition_id":"item-016","material2_name":"M2","material2_definition_id":"item-064","success_rate":30},"success":false,"used_hiyaku":false,"consumed_materials":null,"depot":{"character_id":"","ex_depot":0,"capacity":0,"items":null},"npc_message":"預かり所に揃っていないみたいね。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, shopSynth); err != nil {
 			t.Fatalf("valid shop_synthesize missing-materials result: %v", err)
 		}
@@ -177,7 +177,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted shop_synthesize without npc_message")
 		}
 
-		deposit := decodeGatewayFixture(t, `{"success":true,"action":"blacksmith_deposit","result":{"deposit":{"id":"d1","character_id":"hero","slot":1,"item_definition_id":"weapon-01","seal_id":2,"custom_name":"名剣","created_at":"2026-01-01T00:00:00Z"},"message":"お預かっておくぜ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		deposit := decodeGatewayFixture(t, `{"success":true,"action":"blacksmith_deposit","result":{"deposit":{"id":"d1","character_id":"hero","slot":1,"item_definition_id":"weapon-01","seal_id":2,"custom_name":"名剣","created_at":"2026-01-01T00:00:00Z"},"message":"確かに預かったぜ。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, deposit); err != nil {
 			t.Fatalf("valid blacksmith_deposit result: %v", err)
 		}
@@ -186,7 +186,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted scene name property on BlacksmithDeposit")
 		}
 
-		bmTrade := decodeGatewayFixture(t, `{"success":true,"action":"blackmarket_trade","result":{"character_id":"hero","prize_id":"bm_prize_087","item_definition_id":"item-087","item_name":"時の砂","cost":1,"is_u_rare":false,"remaining_rare":9,"remaining_u_rare":2,"message":"取引成立だ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		bmTrade := decodeGatewayFixture(t, `{"success":true,"action":"blackmarket_trade","result":{"character_id":"hero","prize_id":"bm_prize_087","item_definition_id":"item-087","item_name":"時の砂","cost":1,"is_u_rare":false,"remaining_rare":9,"remaining_u_rare":2,"message":"取引は終わった"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, bmTrade); err != nil {
 			t.Fatalf("valid blackmarket_trade result without depot_instance_id: %v", err)
 		}
@@ -230,7 +230,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted god_wish without npc_speech")
 		}
 
-		tavernFull := decodeGatewayFixture(t, `{"success":true,"action":"tavern_order","result":{"full":true,"hp_healed":0,"mp_healed":0,"current_hp":0,"current_mp":0,"remaining_gold":0,"tickets_awarded":0,"total_tickets":0,"message":"お腹がこわれちゃうわよ？"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		tavernFull := decodeGatewayFixture(t, `{"success":true,"action":"tavern_order","result":{"full":true,"hp_healed":0,"mp_healed":0,"current_hp":0,"current_mp":0,"remaining_gold":0,"tickets_awarded":0,"total_tickets":0,"message":"もうお腹いっぱいじゃない？"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, tavernFull); err != nil {
 			t.Fatalf("valid full tavern_order result: %v", err)
 		}
@@ -239,7 +239,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on TavernOrderResult")
 		}
 
-		tavernCancel := decodeGatewayFixture(t, `{"success":true,"action":"tavern_delivery_cancel","result":{"delivery":null,"message":"でりばりーをキャンセルしたわ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		tavernCancel := decodeGatewayFixture(t, `{"success":true,"action":"tavern_delivery_cancel","result":{"delivery":null,"message":"デリバリーの予約を取り消しておいたわ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, tavernCancel); err != nil {
 			t.Fatalf("valid tavern_delivery_cancel result: %v", err)
 		}

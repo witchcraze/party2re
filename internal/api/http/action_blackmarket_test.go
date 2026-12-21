@@ -104,9 +104,9 @@ func TestBlackMarketGatewayOutcomes(t *testing.T) {
 						if err := json.Unmarshal(got["result"], &result); err != nil {
 							t.Fatal(err)
 						}
-						ok := result.Message == "…はやぶさの剣…か…。レアだな…。いいだろう…。お前のレアポイントを加算しておこう…" && result.ItemInstanceID == "owned-item" && f.target == "owned-item"
+						ok := result.Message == "ほう、はやぶさの剣か……確かに珍しい品だ。レアポイントを加えておこう" && result.ItemInstanceID == "owned-item" && f.target == "owned-item"
 						if input.action == "blackmarket_trade" {
-							ok = result.Message == "取引成立だ…。時の砂 はお前の預かり所に送っておいた…" && result.PrizeID == "bm_prize_087" && result.DepotInstanceID == "delivered" && f.target == "bm_prize_087"
+							ok = result.Message == "取引は終わった……時の砂はお前の預かり所へ回しておいた" && result.PrizeID == "bm_prize_087" && result.DepotInstanceID == "delivered" && f.target == "bm_prize_087"
 						}
 						if string(got["success"]) != "true" || !ok {
 							t.Fatalf("lost result facts: %s", got)

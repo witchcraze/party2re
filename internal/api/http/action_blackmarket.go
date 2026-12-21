@@ -36,10 +36,10 @@ type BlackMarketTradeResult struct {
 func blackMarketSacrificeReply(res *blackmarket.SacrificeResult) BlackMarketSacrificeResult {
 	msg := ""
 	if res.RarePointsGained > 0 {
-		msg += "…" + res.ItemName + "…か…。レアだな…。いいだろう…。お前のレアポイントを加算しておこう…"
+		msg += "ほう、" + res.ItemName + "か……確かに珍しい品だ。レアポイントを加えておこう"
 	}
 	if res.URarePointsGained > 0 {
-		msg += fmt.Sprintf("これは……! ……いいだろう…。お前の特別なレアポイントを%d加算しておこう…", res.URarePointsGained)
+		msg += fmt.Sprintf("これは……ただの品ではないな。裏レアポイントを%d刻んでおこう", res.URarePointsGained)
 	}
 	return BlackMarketSacrificeResult{res, msg, commandEcho{target: res.ItemName, reply: msg}}
 }
@@ -65,7 +65,7 @@ func WithBlackMarket(service BlackMarketService) Option {
 			if err != nil {
 				return BlackMarketTradeResult{}, err
 			}
-			reply := "取引成立だ…。" + res.ItemName + " はお前の預かり所に送っておいた…"
+			reply := "取引は終わった……" + res.ItemName + "はお前の預かり所へ回しておいた"
 			return BlackMarketTradeResult{res, reply, commandEcho{target: res.ItemName, reply: reply}}, nil
 		}, blackMarketActionRejection)(h)
 	}

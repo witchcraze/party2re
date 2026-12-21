@@ -175,7 +175,7 @@ test.describe("Town facilities", () => {
       ["DEPOT_MAX_EXPANDED", "Depot is already at maximum expansion.", "預かり所の広さは上限に達しています。"],
       ["EVENTPLAZA_MERCHANT_ABSENT", "The traveling merchant is not here.", "旅の商人は今ここにいません。"],
       ["FLEAMARKET_OWN_LISTING", "You cannot buy your own listing.", "自分の出品は購入できません。"],
-      ["GEMSTORE_BOX_FULL", "Gem box is full.", "宝石箱がいっぱいです。"],
+      ["GEMSTORE_BOX_FULL", "Gem box is full.", "入れられませんでした。宝石箱に空きを作ってください。"],
       ["GEM_BOX_FULL", "The gem box cannot take the replaced gems back.", "宝石箱に空きがないため、外した宝石を戻せません。"],
       ["GOD_WISH_REQUIREMENT", "The wish requirements are not met.", "この願いをかなえる条件を満たしていません。"],
       ["MEDAL_REWARD_NOT_FOUND", "Choose one of the observed rewards.", "表示されている賞品から選んでください。"],
@@ -189,7 +189,7 @@ test.describe("Town facilities", () => {
       ["TAVERN_NO_DELIVERY", "No delivery order to cancel.", "取り消せるデリバリー予約はありません。"],
       ["WISHINGWELL_INSUFFICIENT_SP", "Not enough SP.", "SPが足りません。"],
       // A code whose server message is already Japanese keeps that message.
-      ["TAVERN_INSUFFICIENT_FUNDS", "お金が足りないみたいね", "お金が足りないみたいね"],
+      ["TAVERN_INSUFFICIENT_FUNDS", "あら、お代が少し足りないみたいよ", "あら、お代が少し足りないみたいよ"],
     ];
     await play(page, there, {
       [actionKey]: cases.map(([code, message]) => ({ status: 400, json: { success: false, error: { code, message }, context: there } })),

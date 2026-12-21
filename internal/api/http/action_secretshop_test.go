@@ -144,7 +144,7 @@ func TestSecretShopGatewayPurchaseAndGETRecovery(t *testing.T) {
 				if err := json.Unmarshal(got["result"], &result); err != nil {
 					t.Fatal(err)
 				}
-				if result.CharacterID != "hero" || result.TotalPrice != 750 || result.RemainingGold != 100000-750 || f.char.Money != result.RemainingGold || result.TransferredToDepot || result.NPCMessage != "薬草の根っこメェ〜。持ってけメェ〜" || result.InventoryInstanceID == "" {
+				if result.CharacterID != "hero" || result.TotalPrice != 750 || result.RemainingGold != 100000-750 || f.char.Money != result.RemainingGold || result.TransferredToDepot || result.NPCMessage != "薬草の根っこだメェ〜。さあ、持っていくメェ〜！" || result.InventoryInstanceID == "" {
 					t.Fatalf("lost purchase facts/dialogue: %+v", result)
 				}
 				invCount := 0

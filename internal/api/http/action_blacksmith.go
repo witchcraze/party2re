@@ -48,7 +48,7 @@ func WithBlacksmith(service BlacksmithService) Option {
 			if err != nil {
 				return blacksmithSealResult{}, err
 			}
-			message := "よっしゃ！武器に【" + seal.Name + "】を刻印したぜ！"
+			message := "よし、仕上がり上々だ！武器に【" + seal.Name + "】の刻印を刻んだぜ！"
 			return blacksmithSealResult{seal, message, commandEcho{target: seal.Name, reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 		withEchoCommand("blacksmith_name", func(ctx context.Context, actor string, p nameEquipmentRequest) (blacksmithNameResult, error) {
@@ -59,7 +59,7 @@ func WithBlacksmith(service BlacksmithService) Option {
 			if p.Target == "armor" {
 				label = "防具"
 			}
-			message := label + "を" + p.Name + "と名づけたぜ"
+			message := label + "に「" + p.Name + "」と銘を打ったぜ。大事に使ってやりな！"
 			return blacksmithNameResult{p.Target, p.Name, message, commandEcho{target: label + "＠なまえ>" + p.Name, reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 		withEchoCommand("blacksmith_deposit", func(ctx context.Context, actor string, _ struct{}) (blacksmithDepositResult, error) {
@@ -67,20 +67,20 @@ func WithBlacksmith(service BlacksmithService) Option {
 			if err != nil {
 				return blacksmithDepositResult{}, err
 			}
-			message := deposit.Name + "をお預かっておくぜ"
+			message := deposit.Name + "だな、確かに預かったぜ。大事にしまっておくよ"
 			return blacksmithDepositResult{deposit.Deposit, message, commandEcho{target: "武器", reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 		withEchoCommand("blacksmith_withdraw", func(ctx context.Context, actor string, p withdrawWeaponRequest) (blacksmithWithdrawResult, error) {
 			name, err := service.WithdrawWeapon(ctx, actor, p.Slot)
 			if errors.Is(err, blacksmith.ErrWeaponSlotOccupied) && name != "" {
 				// Legacy answers a held weapon with a logged $npc_com that changes nothing (blacksmith.cgi:206-209).
-				const message = "おっと、武器を外してからにしてくれ！"
+				const message = "手がふさがってるぜ。今の武器を外してから受け取りに来な！"
 				return blacksmithWithdrawResult{p.Slot, message, commandEcho{target: name, reply: message}}, nil
 			}
 			if err != nil {
 				return blacksmithWithdrawResult{}, err
 			}
-			message := name + "を返すぜ"
+			message := "待たせたな、預かってた" + name + "だ。受け取ってくれ！"
 			return blacksmithWithdrawResult{p.Slot, message, commandEcho{target: name, reply: message}}, nil
 		}, blacksmithActionRejection)(h)
 	}

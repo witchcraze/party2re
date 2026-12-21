@@ -142,7 +142,7 @@ func TestSecretShopPuffPuffLogsAPrivateRowPairForTheActor(t *testing.T) {
 	store.selection = playercontext.Selection{Destination: "secretshop"}
 	f.char.JobLevel, f.char.Name, f.char.Color = 7, "Hero", "#00ff00"
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"secretshop_puffpuff"}`, nil)
-	word := "パフパフ♥ パフパフ♥ パフパフ♥ ……… どうだ Hero わしのパフパフは気持ちいいだろう"
+	word := "パフパフ♥ パフパフ♥ ……ふっふっふ、どうじゃHero、わしの極上パフパフは格別だろう？"
 	if r := npcResult(t, raw); status != 200 || r != (NPCResult{NPCName: secretshop.NPCName, Dialogue: word}) {
 		t.Fatalf("puffpuff: %d %+v %s", status, r, raw["error"])
 	}

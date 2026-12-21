@@ -345,17 +345,17 @@ func TestRetiredStoreRoutesDoNotReadOrExecute(t *testing.T) {
 func TestStoreCommandsEcho(t *testing.T) {
 	for _, tc := range []echoCase{
 		{"store_build", `{"town_id":"town2","house_style":"005"}`, "＠みせ>005", "Heroの店が完成しました。所有期限は1月1日1時です。"},
-		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで出品します"},
-		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣をやくそうと交換で出品します"},
-		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣をと交換で出品します"},
-		{"store_withdraw", `{"sale_id":"sale-1"}`, "＠もどす>3", "はやぶさの剣を預り所に戻しました"},
-		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を買いました"},
-		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣 と やくそうを交換しました"},
-		{"store_rename", `{"store_name":"新看板"}`, "＠かんばん>新看板", "店名を 新看板 に変更しました"},
-		{"store_wallpaper", `{"wallpaper":"farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を farm に、張り替えました"},
-		{"store_interior_add", `{"furniture_id":"001"}`, "＠いんてりあ>001", "インテリア 001 を置きました"},
-		{"store_interior_rename", `{"interior_id":"int-1","name":"机"}`, "＠なづける>001＠なまえ>机", "001を机と名づけました"},
-		{"store_interior_clean", ``, "＠かたづけ", "インテリアを片付けました"},
+		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで店頭に並べました。"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣を希望品「やくそう」の交換品として並べました。"},
+		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣を交換希望なしで並べました。"},
+		{"store_withdraw", `{"sale_id":"sale-1"}`, "＠もどす>3", "はやぶさの剣の出品を取り下げ、預かり所へ戻しました。"},
+		{"store_buy", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠かう>3", "はやぶさの剣を購入しました。"},
+		{"store_trade", `{"store_id":"store-1","sale_id":"sale-1"}`, "＠こうかん>3", "はやぶさの剣とやくそうの交換が成立しました。"},
+		{"store_rename", `{"store_name":"新看板"}`, "＠かんばん>新看板", "店の看板を「新看板」に掛け替えました。"},
+		{"store_wallpaper", `{"wallpaper":"farm"}`, "＠かべがみ>farm", "Heroの店の壁紙を「farm」に替えました。"},
+		{"store_interior_add", `{"furniture_id":"001"}`, "＠いんてりあ>001", "インテリア「001」を店内に配置しました。"},
+		{"store_interior_rename", `{"interior_id":"int-1","name":"机"}`, "＠なづける>001＠なまえ>机", "インテリア「001」の名前を「机」にしました。"},
+		{"store_interior_clean", ``, "＠かたづけ", "店内のインテリアをすべて片付けました。"},
 	} {
 		log := &fakePlaceLog{}
 		f := &storeGatewayFixture{gatewayFixture: newGatewayFixture(t)}

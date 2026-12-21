@@ -76,32 +76,44 @@ var shopLines = map[shop.ShopType]struct {
 	sale        func(item string, payout int) string
 }{
 	shop.ShopTypeWeapon: {
-		hand: func(i, _ string) string { return fmt.Sprintf("まいど！%sだ！受けとってくれ！", i) },
-		depot: func(i, a string) string {
-			return fmt.Sprintf("まいど！%sは%sの預かり所に送っておいたぜ！", i, a)
+		hand: func(i, _ string) string {
+			return fmt.Sprintf("ありがとうよ！ほら、%sだ。しっかり握っていきな！", i)
 		},
-		sale: func(i string, p int) string { return fmt.Sprintf("%s の買取代の %d Gだ！", i, p) },
+		depot: func(i, a string) string {
+			return fmt.Sprintf("ありがとうよ！%sは%sの預かり所へ届けておいたぜ。", i, a)
+		},
+		sale: func(i string, p int) string {
+			return fmt.Sprintf("%sは%d Gで引き取ったぜ。ほら、代金だ！", i, p)
+		},
 	},
 	shop.ShopTypeArmor: {
 		hand: func(i, _ string) string {
-			return fmt.Sprintf("お買い上げありがとうッス！%sどうぞ着てくださいッス", i)
+			return fmt.Sprintf("毎度ありがとうッス！%s、さっそく身につけてみてほしいッス！", i)
 		},
 		depot: func(i, a string) string {
-			return fmt.Sprintf("お買い上げありがとうッス！%sは%sさんの預かり所に送っておいたッス！", i, a)
+			return fmt.Sprintf("毎度ありがとうッス！%sは%sさんの預かり所へ届けておいたッス。", i, a)
 		},
-		sale: func(i string, p int) string { return fmt.Sprintf("%s の買取代の %d Gッス！", i, p) },
+		sale: func(i string, p int) string {
+			return fmt.Sprintf("%sの引き取り代金、%d Gをお渡しするッス！", i, p)
+		},
 	},
 	shop.ShopTypeItem: {
-		hand: func(i, _ string) string { return fmt.Sprintf("%sですね。はい、どうぞ！", i) },
-		depot: func(i, a string) string {
-			return fmt.Sprintf("%sは%sニャンの預かり所の方に投げましたニャ！", i, a)
+		hand: func(i, _ string) string {
+			return fmt.Sprintf("%sをお渡ししますニャ。はい、受け取ってね！", i)
 		},
-		sale: func(i string, p int) string { return fmt.Sprintf("%d Gで %s を買い取りまちた", p, i) },
+		depot: func(i, a string) string {
+			return fmt.Sprintf("%sは%sニャンの預かり所へぽいっと届けておいたニャ！", i, a)
+		},
+		sale: func(i string, p int) string {
+			return fmt.Sprintf("%sを%d Gで引き取ったニャ。また持ってきてね！", i, p)
+		},
 	},
 	shop.ShopTypeAccessory: {
-		hand:  func(i, _ string) string { return fmt.Sprintf("%sね。はい", i) },
-		depot: func(i, a string) string { return fmt.Sprintf("%sは%sの預かり所の方に投げたわ", i, a) },
-		sale:  func(i string, p int) string { return fmt.Sprintf("%d Gで %s を買い取ったわ", p, i) },
+		hand: func(i, _ string) string { return fmt.Sprintf("%sね。ほら、手渡しよ。", i) },
+		depot: func(i, a string) string {
+			return fmt.Sprintf("%sは%sの預かり所へ回しておいたわ。あとで預かり所を確認してね。", i, a)
+		},
+		sale: func(i string, p int) string { return fmt.Sprintf("%sね。%d Gで引き取っておくわ。", i, p) },
 	},
 }
 
@@ -150,18 +162,18 @@ func shopCommands() Option {
 			if errors.Is(err, shop.ErrMaterialsNotFound) {
 				// Missing materials are a logged $npc_com that changes nothing (accessory.cgi:204-206).
 				if recipe, findErr := shop.FindSynthesisRecipe(p.RecipeTarget); findErr == nil {
-					message := fmt.Sprintf("%s と %s が預り所にないみたいよ", recipe.Material1Name, recipe.Material2Name)
+					message := fmt.Sprintf("預かり所に%sと%sが揃っていないみたいね。用意してから出直して。", recipe.Material1Name, recipe.Material2Name)
 					return shopSynthesizeResponse{SynthesisResult: shop.SynthesisResult{Recipe: recipe}, NPCMessage: message, commandEcho: commandEcho{target: recipe.Target, reply: message}}, nil
 				}
 			}
 			if err != nil {
 				return shopSynthesizeResponse{}, err
 			}
-			message := "あー…。失敗しちゃったみたいね。ドンマイ！"
+			message := "あらら、うまくまとまらなかったわ。気を取り直してまた試してね。"
 			if res.Success {
-				message = fmt.Sprintf("%s が完成したわ。預り所にあるはずよ", res.Recipe.ProductName)
+				message = fmt.Sprintf("%sが仕上がったわ。預かり所に届けてあるから確認してね。", res.Recipe.ProductName)
 				if res.UsedHiyaku {
-					message = "合成の秘薬を使って、" + message
+					message = "合成の秘薬のおかげで、" + message
 				}
 			}
 			return shopSynthesizeResponse{SynthesisResult: res, NPCMessage: message, commandEcho: commandEcho{target: res.Recipe.Target, reply: message}}, nil
@@ -188,11 +200,11 @@ func batchPurchaseReply(first string, items []shop.BatchPurchaseItemRequest, nam
 func batchPurchaseNPCMessage(shopType shop.ShopType, characterName string) string {
 	switch shopType {
 	case shop.ShopTypeWeapon:
-		return fmt.Sprintf("まいど！ %sの預かり所に送っておいたぜ！", characterName)
+		return fmt.Sprintf("まとめてありがとうよ！買った品は全部%sの預かり所へ届けておいたぜ。", characterName)
 	case shop.ShopTypeArmor:
-		return fmt.Sprintf("お買い上げありがとうッス！%sさんの預かり所に送っておいたッス！", characterName)
+		return fmt.Sprintf("まとめて毎度ありがとうッス！お品物は全部%sさんの預かり所へ届けておいたッス。", characterName)
 	default:
-		return fmt.Sprintf("%sニャンの預かり所の方に投げましたニャ！", characterName)
+		return fmt.Sprintf("お買い上げありがとうニャ！全部まとめて%sニャンの預かり所へ届けておいたニャ。", characterName)
 	}
 }
 

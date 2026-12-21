@@ -575,7 +575,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 		t.Errorf("unexpected dep2: %+v", dep2)
 	}
 
-	// 4. Test duplicate name collision guard ("同じ名前の武器を預けることはできない")
+	// 4. Test duplicate name collision guard
 	// Try depositing another weapon with custom name "CustomClub" (same as dep1)
 	iState, _ = invRepo.FindByCharacterID(ctx, char.ID)
 	w3Inst, _ := item.NewInstance("weapon-50", 1)
@@ -619,7 +619,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 		t.Errorf("expected ErrStorageFull, got %v", err)
 	}
 
-	// 6. Test withdrawing when weapon already equipped -> "おっと、武器を外してからにしてくれ！"
+	// 6. Test withdrawing when weapon already equipped
 	name, err := svc.WithdrawWeapon(ctx, char.ID, 1)
 	if !errors.Is(err, blacksmith.ErrWeaponSlotOccupied) || name != "CustomClub" {
 		t.Errorf("occupied withdrawal = %q, %v, want CustomClub and ErrWeaponSlotOccupied", name, err)

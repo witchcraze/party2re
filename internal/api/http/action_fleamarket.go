@@ -45,7 +45,7 @@ func WithFleaMarket(service FleaMarketService) Option {
 			if err != nil {
 				return fleaMarketListingResult{}, err
 			}
-			reply := fmt.Sprintf("%sを%d Gで出品しとくぞ", listing.ItemName, listing.Price)
+			reply := fmt.Sprintf("%sを%d Gで棚に並べておいたぞ。", listing.ItemName, listing.Price)
 			return fleaMarketListingResult{listing, commandEcho{target: fmt.Sprintf("%s＠ねだん>%d", listing.ItemName, listing.Price), reply: reply}}, nil
 		}, fleaMarketActionRejection)(h)
 		// Legacy names a listing by its display number (free.cgi:185,278).
@@ -54,14 +54,14 @@ func WithFleaMarket(service FleaMarketService) Option {
 			if err != nil {
 				return fleaMarketPurchaseResult{}, err
 			}
-			return fleaMarketPurchaseResult{res, commandEcho{target: strconv.Itoa(res.Listing.Number), reply: "まいどあり"}}, nil
+			return fleaMarketPurchaseResult{res, commandEcho{target: strconv.Itoa(res.Listing.Number), reply: "お買い上げありがとな！"}}, nil
 		}, fleaMarketActionRejection)(h)
 		withEchoCommand("fleamarket_cancel", func(ctx context.Context, actor string, p fleaMarketListingRequest) (fleaMarketListingResult, error) {
 			listing, err := service.CancelListing(ctx, actor, p.ListingID)
 			if err != nil {
 				return fleaMarketListingResult{}, err
 			}
-			return fleaMarketListingResult{listing, commandEcho{target: strconv.Itoa(listing.Number), reply: "そら、" + listing.ItemName + "だ"}}, nil
+			return fleaMarketListingResult{listing, commandEcho{target: strconv.Itoa(listing.Number), reply: "出品を取り下げたぜ。" + listing.ItemName + "は返しておいたぞ。"}}, nil
 		}, fleaMarketActionRejection)(h)
 	}
 }
