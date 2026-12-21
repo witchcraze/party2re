@@ -166,16 +166,16 @@ func TestBlacksmithGatewayOutcomes(t *testing.T) {
 								t.Fatalf("seal facts: %s", result)
 							}
 						case "blacksmith_name":
-							if f.target != "armor" || f.name != "名剣" || string(result["target"]) != `"armor"` || string(result["name"]) != `"名剣"` || string(result["message"]) != `"防具を名剣と名づけたぜ"` {
+							if f.target != "armor" || f.name != "名剣" || string(result["target"]) != `"armor"` || string(result["name"]) != `"名剣"` || string(result["message"]) != `"防具に「名剣」と銘を打ったぜ。大事に使ってやりな！"` {
 								t.Fatalf("name facts: %s", result)
 							}
 						case "blacksmith_deposit":
 							var dep blacksmith.Deposit
-							if err := json.Unmarshal(result["deposit"], &dep); err != nil || dep.Slot != 3 || dep.SealID != 2 || dep.CustomName != "名剣" || dep.CharacterID != "hero" || string(result["message"]) != `"名剣をお預かっておくぜ"` {
+							if err := json.Unmarshal(result["deposit"], &dep); err != nil || dep.Slot != 3 || dep.SealID != 2 || dep.CustomName != "名剣" || dep.CharacterID != "hero" || string(result["message"]) != `"名剣だな、確かに預かったぜ。大事にしまっておくよ"` {
 								t.Fatalf("deposit facts: %s", result)
 							}
 						case "blacksmith_withdraw":
-							if f.slot != 3 || string(result["slot"]) != "3" || string(result["message"]) != `"古剣を返すぜ"` {
+							if f.slot != 3 || string(result["slot"]) != "3" || string(result["message"]) != `"待たせたな、預かってた古剣だ。受け取ってくれ！"` {
 								t.Fatalf("withdraw facts: %s", result)
 							}
 						}

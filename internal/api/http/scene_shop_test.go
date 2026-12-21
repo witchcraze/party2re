@@ -410,7 +410,7 @@ func TestShopSceneActorOwnershipAndExplicitPurchase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if status != 200 || len(f.inv.Items) != 1 || f.inv.Items[0].DefinitionID != "weapon-01" || f.char.Money != 100-product.RetailPrice || store.writes != 0 ||
-		result.NPCMessage != "まいど！ヒノキの棒だ！受けとってくれ！" || result.TransferredToDepot {
+		result.NPCMessage != "ありがとうよ！ほら、ヒノキの棒だ。しっかり握っていきな！" || result.TransferredToDepot {
 		t.Fatalf("purchase redirected: %d %s %+v", status, raw, f.inv)
 	}
 }
@@ -435,7 +435,7 @@ func TestShopSecretShopEntryFromItemShopOnly(t *testing.T) {
 		t.Fatal("secret shop listed as a scene command or scene_enter destination")
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("shop_secretshop", `{}`), nil)
-	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "秘密の店を見つけました！" || store.selection.Destination != "secretshop" {
+	if got := tavernResult[HiddenEntryResult](t, raw); status != 200 || got.Message != "秘密の店への入り口を見つけました。" || store.selection.Destination != "secretshop" {
 		t.Fatalf("secret shop move: %d %+v", status, got)
 	}
 
@@ -450,15 +450,15 @@ func TestShopSecretShopEntryFromItemShopOnly(t *testing.T) {
 	}
 }
 
-// Shop talk transcribes each shop.cgi's @words, filling in the actor's facts and
+// Shop talk uses each shop's original lines, filling in the actor's facts and
 // a product from the actor's sales tier.
-func TestShopWordsUseLegacyLinesWithLiveFacts(t *testing.T) {
+func TestShopWordsUseOriginalLinesWithLiveFacts(t *testing.T) {
 	char := corecharacter.Character{Name: "勇者", Level: 12, JobLevel: 3, Stats: corecharacter.Stats{Attack: 40, Defense: 25}}
 	for kind, want := range map[shop.ShopType][]string{
-		shop.ShopTypeWeapon:    {"ここは武器屋だ！戦いに武器は必須だぜ！", "勇者の攻撃力は40か…。Lv.12にしてはなかなかだな！", "勇者の転職回数は3回か！転職回数が多ければ熟練者と見なし、もっと強い武器を売ってやるぜ！"},
-		shop.ShopTypeArmor:     {"勇者さんの守備力は25ッスね！。なかなかの固さッスね！"},
-		shop.ShopTypeItem:      {"いらしゃいませぇ〜ここは道具屋ニャ", "勇者たんはべじたりあんですかぁ？"},
-		shop.ShopTypeAccessory: {"ここはアクセサリー屋。ここでしか手に入らないアイテムばっかりよ"},
+		shop.ShopTypeWeapon:    {"武器屋へようこそ！手ぶらじゃ魔物と渡り合えないぜ", "勇者、攻撃力40か。Lv.12の腕前としては大したもんだぜ！", "勇者はもう3回も転職してるんだな。場数を踏んだ相手には、とっておきの品も出してやるぜ！"},
+		shop.ShopTypeArmor:     {"勇者さんの守備力は25ッスか！頼もしい守りッスね！"},
+		shop.ShopTypeItem:      {"ようこそぉ、道具屋へいらっしゃいニャ！", "勇者たんはお野菜ばっかり食べる派ですかぁ？"},
+		shop.ShopTypeAccessory: {"アクセサリー屋へようこそ。よそじゃお目にかかれない品ばかり揃えてあるわ"},
 	} {
 		words, err := shopWords(kind)(nil, context.Background(), char)
 		if err != nil {

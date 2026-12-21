@@ -47,9 +47,9 @@ type gemStoreSortResponse struct {
 }
 
 func gemStoreAppraiseReply(res gemstore.AppraiseResult) GemStoreAppraiseResult {
-	msg := "これは… " + res.IdentifiedName + "ですね" // gem_store.cgi:350-378
+	msg := "拝見しました……こちらは" + res.IdentifiedName + "ですね。" // gem_store.cgi:350-378
 	if res.IsGem {
-		msg += "。" + res.Character.Name + "さんの宝石箱に入れておきました"
+		msg += res.Character.Name + "さんの宝石箱へ収めておきました。"
 	}
 	return GemStoreAppraiseResult{AppraiseResult: res, Character: toCharacterResponse(res.Character), Message: msg,
 		commandEcho: commandEcho{target: res.ItemName, reply: msg}}
@@ -114,7 +114,7 @@ func WithGemStore(service GemStoreService) Option {
 			if err != nil {
 				return GemStoreBuyResult{}, err
 			}
-			msg := res.Gem.Name + " を " + res.Character.Name + "さんの宝石箱に入れておきました"
+			msg := res.Gem.Name + "を" + res.Character.Name + "さんの宝石箱へ収めておきました。"
 			return GemStoreBuyResult{BuyResult: res, Character: toCharacterResponse(res.Character), Message: msg,
 				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
@@ -123,7 +123,7 @@ func WithGemStore(service GemStoreService) Option {
 			if err != nil {
 				return GemStoreSellResult{}, err
 			}
-			msg := fmt.Sprintf("%s の代金%d Gです", res.Gem.Name, res.Payout)
+			msg := fmt.Sprintf("%sの買取額は%d Gでございます。", res.Gem.Name, res.Payout)
 			return GemStoreSellResult{SellResult: res, Character: toCharacterResponse(res.Character), Message: msg,
 				commandEcho: commandEcho{target: res.Gem.Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
@@ -141,7 +141,7 @@ func WithGemStore(service GemStoreService) Option {
 				return gemStoreSendResponse{}, err
 			}
 			name := res.RecipientCharacter.Name
-			msg := res.Gem.Name + " を" + name + "さんに送りました"
+			msg := name + "さん宛てに" + res.Gem.Name + "を発送いたしました。"
 			return gemStoreSendResponse{GemBox: res.SenderGemBox, Gem: res.Gem, RecipientCharacterID: res.RecipientCharacter.ID, RecipientCharacterName: name,
 				Message: msg, commandEcho: commandEcho{target: res.Gem.Name + "＠あいて>" + name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
@@ -151,7 +151,7 @@ func WithGemStore(service GemStoreService) Option {
 			if errors.As(err, &missing) {
 				// Missing materials are a logged $npc_com that changes nothing (gem_store.cgi:312-315).
 				r := missing.Recipe
-				msg := fmt.Sprintf("%s と %s をお持ちでないようですね", r.Material1Name, r.Material2Name)
+				msg := fmt.Sprintf("%sと%sが揃っていないようです。ご用意のうえでお越しください。", r.Material1Name, r.Material2Name)
 				return GemStoreSynthesizeResult{SynthesizeResult: gemstore.SynthesizeResult{Recipe: r}, Message: msg,
 					commandEcho: commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
 			}
@@ -159,7 +159,7 @@ func WithGemStore(service GemStoreService) Option {
 				return GemStoreSynthesizeResult{}, err
 			}
 			r := res.Recipe
-			msg := r.ResultName + " が完成しました。宝石箱に入れておきました"
+			msg := r.ResultName + "に仕上がりました。宝石箱へ収めておきました。"
 			return GemStoreSynthesizeResult{SynthesizeResult: res, Character: new(toCharacterResponse(res.Character)), Message: msg,
 				commandEcho: commandEcho{target: r.Material1Name + "×" + r.Material2Name, reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
@@ -175,7 +175,7 @@ func WithGemStore(service GemStoreService) Option {
 			if err != nil {
 				return gemStoreSortResponse{}, err
 			}
-			const msg = "お預かりしている宝石をせいとんしました"
+			const msg = "宝石箱の中をきれいに並べ替えておきました。"
 			return gemStoreSortResponse{box, msg, commandEcho{reply: msg}}, nil
 		}, gemStoreActionRejection)(h)
 	}
@@ -185,7 +185,7 @@ func gemStoreActionRejection(err error) (int, ErrorDetail) {
 	var missing recipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "さんという人はいないみたいです"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "さんのお名前は見つかりませんでした。"}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, gemstore.ErrGemNotFound):

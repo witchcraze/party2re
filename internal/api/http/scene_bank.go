@@ -26,8 +26,8 @@ func (h *Handler) bankSceneData(ctx context.Context, r playercontext.Result) (an
 var bankFacility = facility{
 	title: "銀行", commands: []string{"bank_deposit", "bank_withdraw"}, read: (*Handler).bankSceneData, placeLog: true,
 	npc: &npcProfile{name: bank.NPCName, words: []string{
-		"ゴールドをお預かりいたします",
-		"24時間いつでも、手数料もございません",
-		"99999999999999 Gまでお預かりいたします",
+		"大切なゴールドを安全にお預かりしております。",
+		"手数料は無料です。いつでも気兼ねなくご利用ください。",
+		"99999999999999 Gを上限にお預けいただけます。",
 	}},
 }

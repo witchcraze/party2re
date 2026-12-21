@@ -147,7 +147,7 @@ func TestGemStoreSceneUnconfigured(t *testing.T) {
 func TestGemStoreWordsRecommendAGemOnSaleAtTheActorsTier(t *testing.T) {
 	service := &gemStoreSceneService{}
 	words, err := gemStoreWords(&Handler{gemstore: service}, context.Background(), corecharacter.Character{JobLevel: 30})
-	if err != nil || len(words) != 5 || words[4] != "{name}さんには 攻撃の宝珠Ⅰ が似合いそうですね" || service.catalogLevel != 30 {
+	if err != nil || len(words) != 5 || words[4] != "{name}さんには攻撃の宝珠Ⅰがよくお似合いになりそうですね" || service.catalogLevel != 30 {
 		t.Fatalf("words %q (catalog level %d): %v", words, service.catalogLevel, err)
 	}
 }

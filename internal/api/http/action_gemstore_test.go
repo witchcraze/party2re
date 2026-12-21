@@ -103,7 +103,7 @@ func TestGemStoreSendRejectsAnUnknownRecipientName(t *testing.T) {
 	f := &gemStoreGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_send", `{"recipient_name":"Nobody","item_id":"owned-gem"}`), nil)
-	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyさんという人はいないみたいです") {
+	if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyさんのお名前は見つかりませんでした。") {
 		t.Fatalf("%d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
@@ -115,7 +115,7 @@ func TestGemStoreSendMapsARecipientDeletedAfterLookup(t *testing.T) {
 	f.executionErr = fmt.Errorf("lock recipient: %w", corecharacter.ErrNotFound)
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_send", `{"recipient_name":"Friend","item_id":"owned-gem"}`), nil)
-	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Friendさんという人はいないみたいです") {
+	if status != 404 || f.executions != 1 || !strings.Contains(string(got["error"]), "Friendさんのお名前は見つかりませんでした。") {
 		t.Fatalf("%d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
@@ -156,7 +156,7 @@ func TestGemStoreGatewayMissingMaterialsNames(t *testing.T) {
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json",
 		saleGatewayBody("gemstore_synthesize", `{"recipe_id":"recipe_burst_sky"}`), nil)
 	// Legacy answers missing materials with a logged reply that changes nothing (gem_store.cgi:312-315).
-	if status != 200 || len(log.rows) != 2 || log.rows[0].Text != "攻撃の天珠Ⅱ と 天馬のたづな をお持ちでないようですね" || log.rows[1].Text != "＠かこう>攻撃の天珠Ⅱ×天馬のたづな" {
+	if status != 200 || len(log.rows) != 2 || log.rows[0].Text != "攻撃の天珠Ⅱと天馬のたづなが揃っていないようです。ご用意のうえでお越しください。" || log.rows[1].Text != "＠かこう>攻撃の天珠Ⅱ×天馬のたづな" {
 		t.Fatalf("status=%d %s rows %+v", status, got, log.rows)
 	}
 	var fields map[string]json.RawMessage
@@ -238,13 +238,13 @@ func TestGemStoreGatewayOutcomes(t *testing.T) {
 							}
 						}
 						if (input.action == "gemstore_buy" && result.Cost != 300) || (input.action == "gemstore_send" && result.Gem.ID != "gem_atk_1") ||
-							(input.action == "gemstore_synthesize" && result.CreatedGem.ID != "gem_atk_2") || (input.action == "gemstore_appraise" && (!result.IsGem || result.Message != "これは… 攻撃の天珠Ⅰですね。"+f.char.Name+"さんの宝石箱に入れておきました")) {
+							(input.action == "gemstore_synthesize" && result.CreatedGem.ID != "gem_atk_2") || (input.action == "gemstore_appraise" && (!result.IsGem || result.Message != "拝見しました……こちらは攻撃の天珠Ⅰですね。"+f.char.Name+"さんの宝石箱へ収めておきました。")) {
 							t.Fatalf("command facts: %s", got["result"])
 						}
 						if input.action == "gemstore_sell" && (f.itemID != "owned-gem" || result.Payout != 250 || result.Gem.ID != "gem_atk_1") {
 							t.Fatalf("sale facts: %+v", result)
 						}
-						if input.action == "gemstore_sort" && result.Message != "お預かりしている宝石をせいとんしました" {
+						if input.action == "gemstore_sort" && result.Message != "宝石箱の中をきれいに並べ替えておきました。" {
 							t.Fatalf("sort message: %+v", result)
 						}
 					}

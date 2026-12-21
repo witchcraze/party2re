@@ -58,7 +58,7 @@ func (f *fakePlaceLog) Read(_ context.Context, p placelog.Place, viewer string) 
 func TestFacilitySceneObservesPlaceLog(t *testing.T) {
 	at := time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC)
 	log := &fakePlaceLog{rows: []placelog.Entry{
-		{OccurredAt: at, SpeakerKind: placelog.SpeakerNPC, Name: "@タクシード", Color: "#FF69B4", Text: "100 Gお預かりいたしました"},
+		{OccurredAt: at, SpeakerKind: placelog.SpeakerNPC, Name: "@タクシード", Color: "#FF69B4", Text: "100 Gを確かに承りました。"},
 		{OccurredAt: at, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "other", Name: "B", Color: "#fff", Text: "secret", RecipientCharacterID: "hero"},
 		{OccurredAt: at, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "x", Name: "C", Color: "#fff", Text: "not for hero", RecipientCharacterID: "y"},
 	}}
@@ -66,7 +66,7 @@ func TestFacilitySceneObservesPlaceLog(t *testing.T) {
 
 	status, observation := navigationGET(t, router)
 	want := []PlaceLogEntry{
-		{OccurredAt: at, SpeakerKind: "npc", Name: "@タクシード", Color: "#FF69B4", Text: "100 Gお預かりいたしました"},
+		{OccurredAt: at, SpeakerKind: "npc", Name: "@タクシード", Color: "#FF69B4", Text: "100 Gを確かに承りました。"},
 		{OccurredAt: at, SpeakerKind: "character", Name: "B", Color: "#fff", Text: "secret", Private: true},
 	}
 	if status != 200 || len(observation.Scene.PlaceLog) != 2 || observation.Scene.PlaceLog[0] != want[0] || observation.Scene.PlaceLog[1] != want[1] {

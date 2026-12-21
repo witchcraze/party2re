@@ -92,13 +92,13 @@ func WithTavern(service TavernService) Option {
 			if err != nil {
 				return TavernDeliveryResult{}, err
 			}
-			return TavernDeliveryResult{Delivery: &d, Message: "冒険が終わったら" + d.ItemName + "が届くようにしたわ"}, nil
+			return TavernDeliveryResult{Delivery: &d, Message: "冒険から戻るころに" + d.ItemName + "を届けておくわね"}, nil
 		}, tavernRejection)(h)
 		withEchoCommand("tavern_delivery_cancel", func(ctx context.Context, actor string, _ struct{}) (TavernDeliveryResult, error) {
 			if err := service.CancelDelivery(ctx, actor); err != nil {
 				return TavernDeliveryResult{}, err
 			}
-			return TavernDeliveryResult{Message: "でりばりーをキャンセルしたわ"}, nil
+			return TavernDeliveryResult{Message: "デリバリーの予約を取り消しておいたわ"}, nil
 		}, tavernRejection)(h)
 	}
 }
@@ -118,20 +118,20 @@ func (h *Handler) tavernOrder(ctx context.Context, actor string, p tavernItemReq
 		}
 	}
 	if errors.Is(err, tavern.ErrAlreadyFull) {
-		return TavernOrderResult{orderName: name, Full: true, Message: "そんなに飲み食いするとお腹がこわれちゃうわよ？"}, nil
+		return TavernOrderResult{orderName: name, Full: true, Message: "もうお腹いっぱいじゃない？無理に食べると体をこわしてしまうわよ"}, nil
 	}
 	if err != nil {
 		return TavernOrderResult{}, err
 	}
 	who := profile.Character.Name
-	msg := "おまたせ、" + name + "よ♪"
+	msg := "お待たせしました、" + name + "をどうぞ。"
 	if res.Item.HPHeal > 0 {
-		msg += who + "のＨＰが回復した！"
+		msg += who + "のHPが戻った！"
 	}
 	if res.Item.MPHeal > 0 {
-		msg += who + "のＭＰが回復した！"
+		msg += who + "のMPが戻った！"
 	}
-	msg += fmt.Sprintf("福引券を%d枚もらった！", res.Item.Tickets)
+	msg += fmt.Sprintf("福引券を%d枚受け取った！", res.Item.Tickets)
 	return TavernOrderResult{orderName: name, ItemID: res.Item.ID, ItemName: name, HPHealed: res.HPHealed, MPHealed: res.MPHealed,
 		CurrentHP: res.CurrentHP, CurrentMP: res.CurrentMP, RemainingGold: res.RemainingGold,
 		TicketsAwarded: res.TicketsAwarded, TotalTickets: res.TotalTickets, Message: msg}, nil
@@ -173,7 +173,7 @@ func tavernRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, tavern.ErrMenuItemNotFound):
 		return http.StatusBadRequest, ErrorDetail{Code: "TAVERN_ITEM_NOT_FOUND", Message: "Choose one of the observed menu items."}
 	case errors.Is(err, tavern.ErrInsufficientFunds):
-		return http.StatusConflict, ErrorDetail{Code: "TAVERN_INSUFFICIENT_FUNDS", Message: "お金が足りないみたいね"}
+		return http.StatusConflict, ErrorDetail{Code: "TAVERN_INSUFFICIENT_FUNDS", Message: "あら、お代が少し足りないみたいよ"}
 	case errors.Is(err, tavern.ErrNoActiveDelivery):
 		return http.StatusConflict, ErrorDetail{Code: "TAVERN_NO_DELIVERY", Message: "No delivery order to cancel."}
 	default:
@@ -209,12 +209,12 @@ var tavernDishes = func() []string {
 
 func tavernWords(*Handler, context.Context, corecharacter.Character) ([]string, error) {
 	return []string{
-		"いらっしゃい。何か食べてく？",
-		"{name}さんは" + tavernDishes[random.Intn(len(tavernDishes))] + "は好きかしら？",
-		"食材にＭＰを回復させる魔法の聖水やＨＰを回復させる薬草がふくまれているのよ",
-		"ＨＰを回復させたいならデザートやご飯物を食べていくといいわ",
-		"ＭＰを回復させたいならドリンクを飲んでいくといいわ",
-		"食べたり飲んだりした後は、運動しなきゃね",
-		"お酒は大人になってからね",
+		"いらっしゃいませ。ひと息ついて、何か召し上がっていく？",
+		"{name}さん、" + tavernDishes[random.Intn(len(tavernDishes))] + "はお口に合うかしら？",
+		"うちの料理には、魔力を戻す魔法の聖水や体力を補う薬草を隠し味にしているのよ",
+		"体力を戻したいなら、甘いものやしっかりした食事を選ぶといいわ",
+		"魔力を整えたいときは、飲み物を頼むのがおすすめよ",
+		"お腹が満たされたら、少し体を動かしてくるとちょうどいいわね",
+		"お酒の注文は、ちゃんと大人になってからにしてね",
 	}, nil
 }

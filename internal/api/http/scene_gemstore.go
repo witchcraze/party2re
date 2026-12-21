@@ -95,14 +95,14 @@ var gemStoreFacility = facility{
 // gemStoreWords recommends a random gem on sale at the speaker's tier (gem_store.cgi @words).
 func gemStoreWords(h *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
 	words := []string{
-		"ここは宝石店です。色んな宝石を売っています", "どんな宝石がお好きですか？",
-		"アイテムや宝石を使って、新しい宝石に加工することもできますよ", "宝石ごとに不思議な力があるんです",
+		"宝石店へようこそ。色とりどりの宝石を取り揃えております", "お探しの色や、お気に入りの石はございますか？",
+		"お持ちの宝石や道具を組み合わせて、新しい宝石へ仕上げることもできますよ", "それぞれの宝石には、独自の不思議な力が宿っているんです",
 	}
 	if h.gemstore == nil {
 		return words, nil
 	}
 	if sales := h.gemstore.GetCatalog(char.JobLevel); len(sales) > 0 {
-		words = append(words, "{name}さんには "+sales[random.Intn(len(sales))].Name+" が似合いそうですね")
+		words = append(words, "{name}さんには"+sales[random.Intn(len(sales))].Name+"がよくお似合いになりそうですね")
 	}
 	return words, nil
 }

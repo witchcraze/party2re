@@ -55,7 +55,7 @@ var fleaMarketFacility = facility{
 		return scenePresentation{next: data.(FleaMarketSceneData).Page.Next}
 	},
 	npc: &npcProfile{name: "@FMGKDP", words: []string{
-		"ここはフリーマーケットだ。物の売り買いができるぜ", "物の価値は人それぞれだ。思いのほか良い物があるかもな",
-		"１人で出せる品は限りがあるから気をつけな", "俺の名前を知らないようじゃピヨッコだ",
+		"ここがフリーマーケットだ。冒険者どうしで品物を売り買いできるぜ", "掘り出し物かどうかは目利きしだいだ。思わぬお宝が紛れてるかもな",
+		"一人あたりに出せる数には上限があるから、よく選んで出しな", "俺の名前の読みを知らないようじゃ、まだまだ新米だな",
 	}},
 }

@@ -54,7 +54,7 @@ func TestShopSellUsesObservedHandOffer(t *testing.T) {
 	if err := json.Unmarshal(raw["result"], &result); err != nil {
 		t.Fatal(err)
 	}
-	if status != 200 || len(f.inv.Items) != 0 || f.char.Money != 6 || result != (shopSaleResponse{ItemInstanceID: weapon.ID, Quantity: 1, TotalPayout: 5, NPCMessage: "ヒノキの棒 の買取代の 5 Gだ！"}) {
+	if status != 200 || len(f.inv.Items) != 0 || f.char.Money != 6 || result != (shopSaleResponse{ItemInstanceID: weapon.ID, Quantity: 1, TotalPayout: 5, NPCMessage: "ヒノキの棒は5 Gで引き取ったぜ。ほら、代金だ！"}) {
 		t.Fatalf("sale: %d %s", status, raw)
 	}
 }
@@ -91,8 +91,8 @@ func TestShopBatchPurchaseAndSynthesisCommands(t *testing.T) {
 	for _, tc := range []struct {
 		scene, body, message string
 	}{
-		{"shop_item", `{"action":"shop_batch_purchase","params":{"shop_type":"item","items":[{"item_definition_id":"item-001","quantity":2}]}}`, "Heroニャンの預かり所の方に投げましたニャ！\n-------購入リスト-------\n" + nbsp12 + "薬草\n" + nbsp12 + "薬草\n---------------------\n" + nbsp12 + "計：40 G"},
-		{"shop_accessory", `{"action":"shop_synthesize","params":{"recipe_target":"ruby"}}`, "合成の秘薬を使って、ルビーのうでわ が完成したわ。預り所にあるはずよ"},
+		{"shop_item", `{"action":"shop_batch_purchase","params":{"shop_type":"item","items":[{"item_definition_id":"item-001","quantity":2}]}}`, "お買い上げありがとうニャ！全部まとめてHeroニャンの預かり所へ届けておいたニャ。\n-------購入リスト-------\n" + nbsp12 + "薬草\n" + nbsp12 + "薬草\n---------------------\n" + nbsp12 + "計：40 G"},
+		{"shop_accessory", `{"action":"shop_synthesize","params":{"recipe_target":"ruby"}}`, "合成の秘薬のおかげで、ルビーのうでわが仕上がったわ。預かり所に届けてあるから確認してね。"},
 	} {
 		store.selection = playercontext.Selection{Destination: tc.scene}
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", tc.body, nil)
@@ -156,7 +156,7 @@ func TestShopSynthesisMissingMaterialsIsALoggedReply(t *testing.T) {
 	recipe := shop.AllSynthesisRecipes()[0]
 	// Any accepted selector logs the legacy target, never the internal ID.
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"shop_synthesize","params":{"recipe_target":"`+recipe.ID+`"}}`, nil)
-	want := recipe.Material1Name + " と " + recipe.Material2Name + " が預り所にないみたいよ"
+	want := "預かり所に" + recipe.Material1Name + "と" + recipe.Material2Name + "が揃っていないみたいね。用意してから出直して。"
 	if status != 200 || len(log.rows) != 2 || log.rows[0].Text != want || log.rows[1].Text != "＠ごうせい>"+recipe.Target {
 		t.Fatalf("%d %s rows %+v", status, raw["error"], log.rows)
 	}
@@ -276,7 +276,31 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !result.Success || result.Recipe.ID != "recipe-41" || result.Recipe.Target != "全体敏捷強化の魔導書" ||
-		result.Recipe.ProductName != "全体敏捷強化の魔導書" || result.NPCMessage != "合成の秘薬を使って、全体敏捷強化の魔導書 が完成したわ。預り所にあるはずよ" {
+		result.Recipe.ProductName != "全体敏捷強化の魔導書" || result.NPCMessage != "合成の秘薬のおかげで、全体敏捷強化の魔導書が仕上がったわ。預かり所に届けてあるから確認してね。" {
 		t.Fatalf("unexpected synthesis response: %+v", result)
+	}
+}
+
+func TestShopKeeperRepliesPreserveDestinationAndVoice(t *testing.T) {
+	depotAcc := shopLines[shop.ShopTypeAccessory].depot("命の指輪", "Hero")
+	if depotAcc != "命の指輪はHeroの預かり所へ回しておいたわ。あとで預かり所を確認してね。" {
+		t.Fatalf("accessory depot reply: %q", depotAcc)
+	}
+	if strings.Contains(depotAcc, "装備") || strings.Contains(depotAcc, "身につけ") || strings.Contains(depotAcc, "着て") {
+		t.Fatalf("accessory depot reply implies equipment: %q", depotAcc)
+	}
+	weaponHand := shopLines[shop.ShopTypeWeapon].hand("銅の剣", "Hero")
+	armorHand := shopLines[shop.ShopTypeArmor].hand("皮の鎧", "Hero")
+	if weaponHand == armorHand || !strings.Contains(weaponHand, "だ。") || !strings.Contains(armorHand, "ッス") {
+		t.Fatalf("weapon/armor voices not distinct: %q / %q", weaponHand, armorHand)
+	}
+	weaponSale := shopLines[shop.ShopTypeWeapon].sale("銅の剣", 120)
+	armorSale := shopLines[shop.ShopTypeArmor].sale("皮の鎧", 80)
+	if !strings.Contains(weaponSale, "銅の剣") || !strings.Contains(weaponSale, "120 G") ||
+		!strings.Contains(armorSale, "皮の鎧") || !strings.Contains(armorSale, "80 G") {
+		t.Fatalf("sale payout facts missing: %q / %q", weaponSale, armorSale)
+	}
+	if got := shopInspects[shop.ShopTypeWeapon]; got == shopInspects[shop.ShopTypeArmor] || !strings.Contains(shopInspects[shop.ShopTypeArmor], "ッス") {
+		t.Fatalf("inspect voices not distinct: %q / %q", got, shopInspects[shop.ShopTypeArmor])
 	}
 }

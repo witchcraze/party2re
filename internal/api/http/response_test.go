@@ -36,7 +36,7 @@ func TestWriteAppError(t *testing.T) {
 	t.Run("writes structured error with code and message", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		code := "INSUFFICIENT_FUNDS"
-		msg := "ゴールドが足りません！"
+		msg := "所持金が不足しています。"
 
 		writeAppError(rec, http.StatusUnprocessableEntity, code, msg)
 

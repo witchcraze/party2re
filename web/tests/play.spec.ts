@@ -498,11 +498,11 @@ test.describe("Private results and offered actions", () => {
     const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [{ id: "w1", name: "強くなりたい", description: "全ステータス＋40", realm: "heaven", available: true }] } }, available_actions: [inspectNpc] });
 
     const replies: Reply[] = [
-      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ラクル", dialogue: "@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」", private: true, offered_action: blackMarketOffer }, context: oracle } },
-      { status: 200, json: { success: true, action: "oracle_blackmarket", result: { selection: { destination: "blackmarket", subject: null, offset: 0, limit: 20 }, message: "闇市場を見つけました！" }, context: blackMarket } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ラクル", dialogue: "@ラクル「ほほう、何か探し物かの？わしは裏の噂など知らんよ」", private: true, offered_action: blackMarketOffer }, context: oracle } },
+      { status: 200, json: { success: true, action: "oracle_blackmarket", result: { selection: { destination: "blackmarket", subject: null, offset: 0, limit: 20 }, message: "闇市場への入り口を見つけました。" }, context: blackMarket } },
       { status: 200, json: { success: true, action: "scene_back", result: { destination: "shop_item", subject: null, offset: 0, limit: 20 }, context: itemShop } },
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@道具屋", dialogue: "@道具屋「ひみつ…」", private: true, offered_action: secretShopOffer }, context: itemShop } },
-      { status: 200, json: { success: true, action: "shop_secretshop", result: { selection: { destination: "secretshop", subject: null, offset: 0, limit: 20 }, message: "秘密の店を見つけました！" }, context: secretShop } },
+      { status: 200, json: { success: true, action: "shop_secretshop", result: { selection: { destination: "secretshop", subject: null, offset: 0, limit: 20 }, message: "秘密の店への入り口を見つけました。" }, context: secretShop } },
       { status: 200, json: { success: true, action: "scene_back", result: { destination: "god", subject: null, offset: 0, limit: 20 }, context: heaven } },
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
       { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "wish_secret_maid", name: "メイドを雇いたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
@@ -512,16 +512,16 @@ test.describe("Private results and offered actions", () => {
 
     // Oracle -> Black Market
     await page.getByRole("button", { name: "Examine" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["@ラクル「おっ？なんじゃなんじゃ？わしゃ何も知らんよ」"]);
+    await expect(page.locator("#play-result li")).toHaveText(["@ラクル「ほほう、何か探し物かの？わしは裏の噂など知らんよ」"]);
     await page.getByRole("button", { name: "Black Market" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["闇市場を見つけました！"]);
+    await expect(page.locator("#play-result li")).toHaveText(["闇市場への入り口を見つけました。"]);
     await expect(page.getByRole("button", { name: "Black Market" })).toHaveCount(0);
 
     // Item shop -> Secret Shop
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("button", { name: "Examine" }).click();
     await page.getByRole("button", { name: "Secret Shop" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["秘密の店を見つけました！"]);
+    await expect(page.locator("#play-result li")).toHaveText(["秘密の店への入り口を見つけました。"]);
     await expect(page.getByRole("button", { name: "Secret Shop" })).toHaveCount(0);
 
     // Heaven -> hidden maid wish with fixed params_template, plus refused private reply

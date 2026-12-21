@@ -178,7 +178,7 @@ func TestBankGatewaySuccessAndRefreshFailure(t *testing.T) {
 					if err := json.Unmarshal(got["result"], &result); err != nil {
 						t.Fatal(err)
 					}
-					want := BankDepositResult{bank.DepositResult{CharacterID: "hero", Money: tc.wantMoney, Deposit: tc.wantDeposit, Amount: tc.amount}, fmt.Sprintf("%d Gお預かりいたしました", tc.amount), commandEcho{}}
+					want := BankDepositResult{bank.DepositResult{CharacterID: "hero", Money: tc.wantMoney, Deposit: tc.wantDeposit, Amount: tc.amount}, fmt.Sprintf("%d Gを確かに承りました。", tc.amount), commandEcho{}}
 					if result != want {
 						t.Fatalf("lost deposit result: %+v", result)
 					}
@@ -187,7 +187,7 @@ func TestBankGatewaySuccessAndRefreshFailure(t *testing.T) {
 					if err := json.Unmarshal(got["result"], &result); err != nil {
 						t.Fatal(err)
 					}
-					want := BankWithdrawResult{bank.WithdrawResult{CharacterID: "hero", Money: tc.wantMoney, Deposit: tc.wantDeposit, Amount: tc.amount, ActualWithdrawn: tc.actual, Refunded: tc.refunded}, fmt.Sprintf("%d Gお返しいたします", tc.amount), commandEcho{}}
+					want := BankWithdrawResult{bank.WithdrawResult{CharacterID: "hero", Money: tc.wantMoney, Deposit: tc.wantDeposit, Amount: tc.amount, ActualWithdrawn: tc.actual, Refunded: tc.refunded}, fmt.Sprintf("%d Gをお渡しいたします。", tc.amount), commandEcho{}}
 					if result != want {
 						t.Fatalf("lost withdrawal result: %+v", result)
 					}
@@ -615,10 +615,10 @@ func TestBankCommandsEchoIntoThePlaceLog(t *testing.T) {
 		actor, reply         string
 		wantDeposit          int64
 	}{
-		{"deposit", "bank_deposit", `{"amount":40}`, 1000, "＠あずける>40G", "40 Gお預かりいたしました", 1040},
-		{"withdraw", "bank_withdraw", `{"amount":40}`, 1000, "＠ひきだす>40G", "40 Gお返しいたします", 960},
+		{"deposit", "bank_deposit", `{"amount":40}`, 1000, "＠あずける>40G", "40 Gを確かに承りました。", 1040},
+		{"withdraw", "bank_withdraw", `{"amount":40}`, 1000, "＠ひきだす>40G", "40 Gをお渡しいたします。", 960},
 		// bank.cgi:51-53 answers the limit before the wallet check, logged and unchanged.
-		{"deposit limit", "bank_deposit", `{"amount":500}`, bank.MaxDeposit - 39, "＠あずける>500G", "これ以上お預かりできません", bank.MaxDeposit - 39},
+		{"deposit limit", "bank_deposit", `{"amount":500}`, bank.MaxDeposit - 39, "＠あずける>500G", "お預かり上限に達しているため、今回はお受けできません。", bank.MaxDeposit - 39},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			log := &fakePlaceLog{}
