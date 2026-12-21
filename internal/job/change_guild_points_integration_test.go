@@ -90,7 +90,7 @@ func TestChangeJob_RealDatabase_GuildPointsRollbackAndCommit(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level, char.Gender = "job-01", "", 90, 0, 20, "male"
+			char.JobID, char.OldJobID, char.SP, char.OldSP, char.Level, char.Gender = "job-01", "", 90, 0, 20, corecharacter.GenderMale
 			if err := chars.Update(ctx, char); err != nil {
 				t.Fatal(err)
 			}

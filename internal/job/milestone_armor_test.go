@@ -50,7 +50,7 @@ func TestChangeJob_MilestoneGating(t *testing.T) {
 			JobID:        jobID,
 			OldJobID:     "job-04",
 			Level:        50,
-			Gender:       "unspecified",
+			Gender:       corecharacter.GenderMale,
 			MonsterKills: monsterKills,
 			PvPWins:      pvpWins,
 			OverLevel:    true,
@@ -89,7 +89,7 @@ func TestChangeJob_MilestoneGating(t *testing.T) {
 	t.Run("DarkKnight_below_kill_p", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ms", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "unspecified", PvPWins: 50, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, PvPWins: 50, OverLevel: true,
 		}
 		state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 		svc := makeSvc(char, state)
@@ -101,7 +101,7 @@ func TestChangeJob_MilestoneGating(t *testing.T) {
 	t.Run("DarkKnight_meets_kill_p", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ms", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "unspecified", PvPWins: 51, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, PvPWins: 51, OverLevel: true,
 		}
 		state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 		svc := makeSvc(char, state)
@@ -123,7 +123,7 @@ func TestChangeJob_FireFighterArmorConsumption(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -181,7 +181,7 @@ func TestChangeJob_FireFighterWithoutArmor(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -219,7 +219,7 @@ func TestChangeJob_FireFighter_MissingArmor_DoesNotMutateJob(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -274,7 +274,7 @@ func TestChangeJob_FireFighter_WrongArmor_DoesNotMutateJob(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -342,7 +342,7 @@ func TestChangeJob_FireFighter_ArmorSaveFailure_RollsBack(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -403,7 +403,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership(t *testing.T) {
 			JobID:      currentJob,
 			OldJobID:   oldJob,
 			Level:      50,
-			Gender:     "unspecified",
+			Gender:     corecharacter.GenderMale,
 			CasinoWins: 10,
 			OverLevel:  true,
 		}
@@ -508,7 +508,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 	t.Run("prerequisite_tree_mismatch_does_not_consume_armor_or_mutate_state", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ff-m1", JobID: "job-02", OldJobID: "job-03",
-			Level: 50, Gender: "unspecified", SP: 55, OldSP: 22, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, SP: 55, OldSP: 22, OverLevel: true,
 		}
 		svc, repo, charRepo, invRepo, equipRepo, armorID := setup(t, char, true)
 
@@ -530,7 +530,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 	t.Run("tree_satisfied_without_armor_returns_ErrRequiredArmor", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ff-m2", JobID: "job-01", OldJobID: "job-04",
-			Level: 50, Gender: "unspecified", SP: 55, OldSP: 22, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, SP: 55, OldSP: 22, OverLevel: true,
 		}
 		svc, repo, charRepo, _, _, _ := setup(t, char, false)
 
@@ -546,7 +546,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 	t.Run("tree_satisfied_with_armor_consumes_armor_and_restores_mastered_SP", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ff-m3", JobID: "job-01", OldJobID: "job-04",
-			Level: 50, Gender: "unspecified", SP: 55, OldSP: 22, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, SP: 55, OldSP: 22, OverLevel: true,
 		}
 		svc, _, _, invRepo, equipRepo, _ := setup(t, char, true)
 
@@ -568,7 +568,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 	t.Run("old_job_is_fire_fighter_exempts_tree_and_armor", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-ff-m4", JobID: "job-02", OldJobID: "job-84",
-			Level: 50, Gender: "unspecified", SP: 55, OldSP: 180, OverLevel: true,
+			Level: 50, Gender: corecharacter.GenderMale, SP: 55, OldSP: 180, OverLevel: true,
 		}
 		svc, _, _, _, _, _ := setup(t, char, false)
 

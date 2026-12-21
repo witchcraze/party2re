@@ -68,7 +68,7 @@ graph TD
 - [`admin.md`](admin.md) — Account bans and planned IP registration denial.
 
 ### 1. Account, Identity & Character Foundation
-- [`player-and-character.md`](player-and-character.md) — Account authentication, character identity, registration capacity, wallet bounds, fatigue, naming hall, gender changes, and profile/image departures.
+- [`player-and-character.md`](player-and-character.md) — Fatigue, registration, character names, public presence and cards, trajectory, player inspection, profile images and passwords.
 - [PAT authentication](../architecture/interfaces.md#personal-access-tokens-and-dual-authentication) — token lifecycle and dual authentication.
 - [`player-deletion.md`](player-deletion.md) — Account deletion, asset cleanup, and maintenance lifecycle.
 - [`notifications.md`](notifications.md) — Global news (`news.cgi`): line ownership and write-failure rule, shared with letters that report an action.

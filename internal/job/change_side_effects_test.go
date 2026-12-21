@@ -40,7 +40,7 @@ func TestChangeJob_TransactionFailure_DoesNotTriggerSideEffects(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		SP:        1000, // plenty of SP to master job-01
 		OverLevel: true,
 	}
@@ -115,7 +115,7 @@ func TestChangeJob_TransactionSuccess_TriggersSideEffectsExactlyOnce(t *testing.
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		SP:        1000,
 		OverLevel: true,
 	}
@@ -197,7 +197,7 @@ func TestChangeJob_NearCompleteMasteryNotifiesNewsAndLegend(t *testing.T) {
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		SP:        1000,
 		OverLevel: true,
 	}
@@ -332,7 +332,7 @@ func TestChangeJob_StalePreflight_ActiveJobMemoryUnderLock(t *testing.T) {
 				JobID:     "job-01",
 				OldJobID:  "job-04",
 				Level:     50,
-				Gender:    "male",
+				Gender:    corecharacter.GenderMale,
 				SP:        1000,
 				OverLevel: true,
 			}
@@ -489,7 +489,7 @@ func TestChangeJob_CostumeResetError_RollsBackAndSkipsSideEffects(t *testing.T) 
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		SP:        1000,
 		OverLevel: true,
 	}

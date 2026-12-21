@@ -19,7 +19,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job08_to_job46_loses_casino_wins_returns_ErrJobUnavailable", func(t *testing.T) {
 		preflight := corecharacter.Character{
 			ID: "char-stale-cas", JobID: "job-08", OldJobID: "job-01",
-			Level: 50, Gender: "male", CasinoWins: 10, SP: 30, OldSP: 15,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 10, SP: 30, OldSP: 15,
 		}
 		locked := preflight
 		locked.CasinoWins = 9
@@ -65,7 +65,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job08_to_job46_changed_to_job01_consumes_item039", func(t *testing.T) {
 		preflight := corecharacter.Character{
 			ID: "char-stale-to01", JobID: "job-08", OldJobID: "job-01",
-			Level: 50, Gender: "male", CasinoWins: 10, SP: 30, OldSP: 15,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 10, SP: 30, OldSP: 15,
 		}
 		locked := preflight
 		locked.JobID = "job-01"
@@ -111,7 +111,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job01_to_job46_changed_to_job08_preserves_item039", func(t *testing.T) {
 		preflight := corecharacter.Character{
 			ID: "char-stale-to08", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "male", CasinoWins: 10, SP: 45, OldSP: 25,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 10, SP: 45, OldSP: 25,
 		}
 		locked := preflight
 		locked.JobID = "job-08"
@@ -155,7 +155,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job01_to_job46_changed_to_old_job46_succeeds_without_item", func(t *testing.T) {
 		preflight := corecharacter.Character{
 			ID: "char-stale-old46", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "male", CasinoWins: 0, SP: 45, OldSP: 25,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 0, SP: 45, OldSP: 25,
 		}
 		locked := preflight
 		locked.OldJobID = "job-46"
@@ -191,7 +191,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job01_to_job84_loses_prerequisite_tree_does_not_consume_armor", func(t *testing.T) {
 		preflight := corecharacter.Character{
 			ID: "char-stale-ff", JobID: "job-01", OldJobID: "job-04",
-			Level: 50, Gender: "male", SP: 30, OldSP: 10,
+			Level: 50, Gender: corecharacter.GenderMale, SP: 30, OldSP: 10,
 		}
 		locked := preflight
 		locked.JobID = "job-02"
@@ -236,7 +236,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 	t.Run("job73_requires_all_jobs_mastered_in_locked_state", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-stale-73", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "male",
+			Level: 50, Gender: corecharacter.GenderMale,
 		}
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		inv, _ := coreinventory.New(char.ID)
@@ -273,7 +273,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 	t.Run("inventory_read_error_propagates_on_consuming_change", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-read-inv1", JobID: "job-01", OldJobID: "job-02",
-			Level: 50, Gender: "male", CasinoWins: 10,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 10,
 		}
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		invRepo := &errInventoryRepoStub{findErr: readErr}
@@ -312,7 +312,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 	t.Run("inventory_read_error_propagates_on_exempt_possession_check", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-read-inv2", JobID: "job-08", OldJobID: "job-01",
-			Level: 50, Gender: "male", CasinoWins: 10,
+			Level: 50, Gender: corecharacter.GenderMale, CasinoWins: 10,
 		}
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		invRepo := &errInventoryRepoStub{findErr: readErr}
@@ -343,7 +343,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 	t.Run("equipment_read_error_propagates_without_mutating_inventory_or_job", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-read-eq", JobID: "job-01", OldJobID: "job-04",
-			Level: 50, Gender: "male",
+			Level: 50, Gender: corecharacter.GenderMale,
 		}
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		inv, _ := coreinventory.New(char.ID)
@@ -387,7 +387,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 	t.Run("job_read_error_propagates_without_consuming_armor", func(t *testing.T) {
 		char := corecharacter.Character{
 			ID: "char-read-job", JobID: "job-01", OldJobID: "job-04",
-			Level: 50, Gender: "male",
+			Level: 50, Gender: corecharacter.GenderMale,
 		}
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		inv, _ := coreinventory.New(char.ID)
@@ -430,7 +430,7 @@ func TestRestoreJobMemory_StalePreflight_OverLevelRejectedUnderLock(t *testing.T
 	ctx := context.Background()
 	preflight := corecharacter.Character{
 		ID: "char-stale-restore-over", JobID: "job-03", OldJobID: "job-04",
-		Level: 99, Gender: "male", SP: 80, OldSP: 100,
+		Level: 99, Gender: corecharacter.GenderMale, SP: 80, OldSP: 100,
 		JobMemory: &corecharacter.JobMemory{
 			Kind:     corecharacter.JobMemoryKindPersistent,
 			JobID:    "job-01",

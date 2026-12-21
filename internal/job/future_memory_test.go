@@ -104,7 +104,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 		Experience: 12000,
 		SP:         80,
 		OldSP:      40,
-		Gender:     "female",
+		Gender:     corecharacter.GenderFemale,
 		OverLevel:  true,
 		OverFuture: 0,
 		Stats: corecharacter.Stats{
@@ -213,7 +213,7 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 		Experience: 12000,
 		SP:         80,
 		OldSP:      40,
-		Gender:     "female",
+		Gender:     corecharacter.GenderFemale,
 		OverLevel:  true,
 		OverFuture: 0,
 		Stats: corecharacter.Stats{
@@ -336,7 +336,7 @@ func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 	setup := func(withEconomy bool) (*job.Service, *testCharRepo, *testFutureMemoryRepo, *futureCostumeResetter, string) {
 		char := corecharacter.Character{
 			ID: "char-future-costume", Name: "FutureHero", JobID: "job-05", OldJobID: "job-01",
-			Level: 50, Experience: 12000, SP: 80, OldSP: 40, Gender: "female",
+			Level: 50, Experience: 12000, SP: 80, OldSP: 40, Gender: corecharacter.GenderFemale,
 			Stats: corecharacter.Stats{MaxHP: 600, MaxMP: 300, HP: 600, MP: 300, Attack: 150, Defense: 110, Agility: 90},
 		}
 		state, _ := corejob.NewCharacterJob(char.ID, char.JobID)

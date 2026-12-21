@@ -27,23 +27,20 @@ only at registration, independently of online presence.
 ### 2.9 Character Creation and Joining News
 
 One registration creates the account and its only character under the same
-name (`new_entry.cgi:130–131,155–206`). The first save, depot, birth memory,
-[joining news](notifications.md) and referral commit together.
-Development databases require an explicit rebuild from empty. Existing accounts
-are not migrated.
+name. The first save, depot, birth memory, [joining news](notifications.md) and
+referral commit together.
 
 ### 2.10 Registration Referral Delivery
 
-Registration rewards the referrer once (`new_entry.cgi:33–39,66–70,214–217`).
-Delivery can exceed [Depot capacity](depot.md#capacity-formula)
-(`lib/system.cgi:818–835`).
+Registration rewards the referrer once. Delivery can exceed
+[Depot capacity](depot.md#capacity-formula).
 
 ### 2.11 Character Name Uniqueness
 
-The character name is the only login name, so a rename changes it
-(`lib/name_change.cgi:130`). Registration, login and the Naming Hall use exact
-names after legacy input filtering and NFC normalization. As with the legacy
-directory (`new_entry.cgi:130–131`), `Hero`, `hero` and `Héro` are distinct.
+The character name is the only login name, so a rename changes it.
+Registration, login and the Naming Hall use exact names after legacy input
+filtering and NFC normalization. As with the legacy per-name directory, `Hero`,
+`hero` and `Héro` are distinct.
 
 ### 2.12 Public Presence and Login Message
 
@@ -112,12 +109,12 @@ network data, credentials, biography, letters, inventory, bank balance and timer
 
 ### 2.14 Trajectory (軌跡)
 
-Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) and four completion rates. `GET /characters/{id}/trajectory` serves both without a session.
+Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) and four completion rates; the trajectory serves both without a session.
 
 - **Decision:** an entry stores a kind and a plain-text message without HTML. Clients style an entry by its kind.
 - **Decision:** an entry is written in the transaction of the action it records, so a failed write fails the action. Legacy file writes had no such tie.
 - **Decision:** entries older than the newest 999 (`$max_log`) are kept but not shown.
-- **Decision:** unlike `GET /characters/{id}/profile`, the trajectory exposes past level, job and gender, as legacy does.
+- **Decision:** unlike the profile, the trajectory exposes past level, job and gender, as legacy does.
 - **Pitfall:** legacy captures the entry's header where `write_memory` is called, not after the action completes. A job change or mastery therefore shows the departing job and its level, and leaving or disbanding a guild still shows the guild. Recall and manual restoration instead capture the resulting job and SP (`job_change.cgi:422–431,503–512,535–543`).
 - **Pitfall:** guild renaming (`＠かいめい`) and its entry are commented out of the dispatch table (`join_guild.cgi:55,63`), so no rename entry exists.
 
@@ -130,17 +127,17 @@ Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) 
 
 ### 2.16 Profile, Avatar & Image Departures
 
-- **Avatar URL (`lib/custom_image.cgi:65–70`):** Empty or `https://i.imgur.com/<5–10 ASCII alphanumerics>.gif`; other external services are deferred to [#1923](https://github.com/witchcraze/party2re/issues/1923).
-- **Aura Effect (`lib/custom_image.cgi:71`):** Approved departure — Go validates `0`–`8`, whereas legacy stores the submitted `effect1` value unchecked.
+- **Avatar URL:** As in legacy, only imgur images are accepted; other external services are deferred to [#1923](https://github.com/witchcraze/party2re/issues/1923).
+- **Aura Effect (`lib/custom_image.cgi:71`):** Approved departure — the effect is bounded to the defined effects, whereas legacy stores the submitted `effect1` value unchecked.
 - **Pre-unlock avatar retention (`lib/custom_image.cgi:54,68–70`):** Approved departure — before the avatar unlock, own-Home `いめーじ` keeps an already-stored avatar instead of overwriting `$m{avatar}` with empty.
 - **Public bio entries (`lib/profile.cgi:58–78`):** Non-obvious finding — editable `job` and `sex` profile entries are player-written text, not the character's actual job or gender.
 
 ### 2.17 Passwords
 
-Registration and the Naming Hall's `＠ぱすわーど` accept Japanese and symbols,
-with at least 15 Unicode code points and at most 72 UTF-8 bytes (bcrypt),
-instead of legacy's 4–12 alphanumerics. The eight-character name limit
-prevents reuse of the login name as the password.
+Registration and the Naming Hall's `＠ぱすわーど` accept longer passwords with
+Japanese and symbols instead of legacy's 4–12 alphanumerics. The minimum length
+exceeds the eight-character name limit, so the login name cannot be the
+password.
 
 **Decision ([#3662](https://github.com/witchcraze/party2re/issues/3662)):**
 `＠ぱすわーど` stays a free Naming Hall command, as in legacy. Bearer sessions
