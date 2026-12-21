@@ -182,7 +182,7 @@ func TestDepotSendsRejectAnUnknownRecipientName(t *testing.T) {
 	} {
 		f := depotSendMoneyRouter(t)
 		status, got := gatewayRequest(t, f.router, "hero", "session", "application/json", saleGatewayBody(action, params), nil)
-		if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyというプレイヤーは存在しません") {
+		if status != 404 || f.executions != 0 || !strings.Contains(string(got["error"]), "Nobodyという名前のプレイヤーが見つかりません。") {
 			t.Fatalf("%s: %d %s", action, status, got["error"])
 		}
 		assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
@@ -197,18 +197,18 @@ func TestDepotCommandsEchoIntoThePlaceLog(t *testing.T) {
 		names          depot.Receipt
 		actor, reply   string
 	}{
-		{"depot_deposit", `{"item_id":"one"}`, depot.Receipt{ItemName: "どうのつるぎ"}, "＠あずける>どうのつるぎ", "どうのつるぎをお預かりしました"},
-		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう"}, "＠ひきだす>やくそう", "やくそうをお返しします"},
-		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう", ReturnedName: "どくけし"}, "＠ひきだす>やくそう", "どくけしをお預かりしました。やくそうをお返しします"},
-		{"depot_send_item", `{"item_id":"one","recipient_name":"Bob"}`, depot.Receipt{ItemName: "やくそう", RecipientName: "Ann"}, "＠おくる>やくそう＠あいて>Ann", "やくそうをAnnに送りました"},
-		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "Ann"}, "＠おくる>300G＠あいて>Ann", "300 Gを Ann に送りました"},
+		{"depot_deposit", `{"item_id":"one"}`, depot.Receipt{ItemName: "どうのつるぎ"}, "＠あずける>どうのつるぎ", "どうのつるぎ、確かに預かったよ。"},
+		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう"}, "＠ひきだす>やくそう", "やくそうだね。ほら、持っていきな。"},
+		{"depot_withdraw", `{"item_id":"one"}`, depot.Receipt{ItemName: "やくそう", ReturnedName: "どくけし"}, "＠ひきだす>やくそう", "どくけし、確かに預かったよ。やくそうだね。ほら、持っていきな。"},
+		{"depot_send_item", `{"item_id":"one","recipient_name":"Bob"}`, depot.Receipt{ItemName: "やくそう", RecipientName: "Ann"}, "＠おくる>やくそう＠あいて>Ann", "Ann宛てにやくそうを発送しました。"},
+		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "Ann"}, "＠おくる>300G＠あいて>Ann", "Ann宛てに300 Gの送金を済ませました。"},
 		// A name that looks like a placeholder is shown verbatim.
-		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "{name}"}, "＠おくる>300G＠あいて>{name}", "300 Gを {name} に送りました"},
-		{"depot_sort", "", depot.Receipt{}, "＠せいとん", "預かっているアイテムをせいとんした"},
-		{"depot_expand", "", depot.Receipt{}, "＠かくちょう>はい", "Heroの倉庫を拡張しました"},
-		{"depot_sell", `{"item_id":"one"}`, depot.Receipt{Sales: []depot.Sale{{Name: "やくそう", Price: 150}}}, "＠うる>やくそう", "やくそう の買取代の 150 Gです！"},
+		{"depot_send_money", `{"amount":300,"recipient_name":"Bob"}`, depot.Receipt{RecipientName: "{name}"}, "＠おくる>300G＠あいて>{name}", "{name}宛てに300 Gの送金を済ませました。"},
+		{"depot_sort", "", depot.Receipt{}, "＠せいとん", "さあ、棚の中は種類ごとに並べておいたよ。"},
+		{"depot_expand", "", depot.Receipt{}, "＠かくちょう>はい", "Hero、倉庫を広げたよ。これで前より多く預かれるぜ。"},
+		{"depot_sell", `{"item_id":"one"}`, depot.Receipt{Sales: []depot.Sale{{Name: "やくそう", Price: 150}}}, "＠うる>やくそう", "やくそうを買い取ったよ。ほら、150 Gだ。"},
 		{"depot_sell_batch", `{"item_ids":["one","two"]}`, depot.Receipt{Sales: []depot.Sale{{Name: "やくそう", Price: 50}, {Name: "どくけし", Price: 100}}}, "＠まとめてうる>やくそう<>どくけし<>",
-			"買取代の 150 Gです！\n-------買取リスト-------\n" + nbsp + "やくそう 50 G\n" + nbsp + "どくけし 100 G\n---------------------"},
+			"まとめて買い取ったよ。全部で150 Gだ。\n-------買取リスト-------\n" + nbsp + "やくそう 50 G\n" + nbsp + "どくけし 100 G\n---------------------"},
 	} {
 		t.Run(tc.action+"/"+tc.actor, func(t *testing.T) {
 			log := &fakePlaceLog{}
@@ -253,7 +253,18 @@ func TestAuctionSendMoneyEchoesWithTheAuctionNPC(t *testing.T) {
 	f := depotSendMoneyRouter(t, WithPlaceLog(log))
 	f.store.selection.Destination, f.char.Money, f.names = "auction", 1000, depot.Receipt{RecipientName: "Ann"}
 	status, raw := f.send(`{"amount":300,"recipient_name":"Bob"}`)
-	if status != 200 || len(log.rows) != 2 || log.rows[0].Name != auctionFacility.npc.name || log.rows[0].Text != "300 Gを Ann に送りました" {
+	if status != 200 || len(log.rows) != 2 || log.rows[0].Name != auctionFacility.npc.name || log.rows[0].Text != "Ann宛てに300 Gの送金を済ませました。" {
 		t.Fatalf("%d %s rows %+v", status, raw["error"], log.rows)
 	}
+}
+
+func TestFullDepotRejectsDepositWithoutPublicReceipt(t *testing.T) {
+	log := &fakePlaceLog{}
+	f := depotSendMoneyRouter(t, WithPlaceLog(log))
+	f.executionErr = depot.ErrDepotFull
+	status, raw := gatewayRequest(t, f.router, "hero", "session", "application/json", saleGatewayBody("depot_deposit", `{"item_id":"one"}`), nil)
+	if status != 400 || log.writes != 0 {
+		t.Fatalf("deposit: %d %+v rows %+v", status, raw, log.rows)
+	}
+	assertGatewayError(t, raw, "DEPOT_FULL")
 }

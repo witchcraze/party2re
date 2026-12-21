@@ -144,7 +144,7 @@ func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (
 		return sleepingMessage(status.RemainingSeconds), nil
 	}
 	if status.CanWake {
-		return "お休み中「Zzz...」 目を覚ましてください", nil
+		return "休息が終わりました。起きてください。", nil
 	}
 	return "", nil
 }

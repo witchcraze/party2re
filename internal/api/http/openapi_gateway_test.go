@@ -318,7 +318,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on ChapelPrayResult")
 		}
 
-		homeSleep := decodeGatewayFixture(t, `{"success":true,"action":"home_sleep","result":{"sleeping":true,"duration_seconds":300,"remaining_seconds":300,"home_character_id":"hero","character_name":"Hero","message":"Heroはベッドにもぐりこんだ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		homeSleep := decodeGatewayFixture(t, `{"success":true,"action":"home_sleep","result":{"sleeping":true,"duration_seconds":300,"remaining_seconds":300,"home_character_id":"hero","character_name":"Hero","message":"Heroは布団をかぶり、眠りにつきました。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, homeSleep); err != nil {
 			t.Fatalf("valid home_sleep result: %v", err)
 		}
@@ -340,7 +340,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 		if err := checkOpenAPIPayload(schemas, schema, itemInspect); err != nil {
 			t.Fatalf("valid home_item_use inspect result: %v", err)
 		}
-		itemDeferred := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"基本錬金レシピ","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"recipe_learned","amount":0,"recipe":{"base_name":"薬草","material_name":"水"}},"character":`+charJSON+`,"message":"Hero は錬金レシピを読んだ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		itemDeferred := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"基本錬金レシピ","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"recipe_learned","amount":0,"recipe":{"base_name":"薬草","material_name":"水"}},"character":`+charJSON+`,"message":"Heroは新しい錬金の組み合わせを覚えました。【薬草 × 水 ＝ ？？？】"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, itemDeferred); err != nil {
 			t.Fatalf("valid home_item_use recipe_learned result: %v", err)
 		}

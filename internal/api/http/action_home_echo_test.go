@@ -46,23 +46,23 @@ func TestHomeCommandsEcho(t *testing.T) {
 		item       *home.UseHomeItemResult
 		want       []placelog.Entry // oldest first
 	}{
-		{"sleep", `{"action":"home_sleep","params":{"target_home_id":"hero"}}`, nil, []placelog.Entry{actor("＠ねる Heroはベッドにもぐりこんだ！")}},
+		{"sleep", `{"action":"home_sleep","params":{"target_home_id":"hero"}}`, nil, []placelog.Entry{actor("＠ねる Heroは布団をかぶり、眠りにつきました。")}},
 		{"color", `{"action":"home_color","params":{"color":"#FF3333"}}`, nil,
-			[]placelog.Entry{{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#FF3333", Text: "＠からー>#FF3333 カラーを#FF3333に変更しました"}}},
+			[]placelog.Entry{{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Color: "#FF3333", Text: "＠からー>#FF3333 名前の色を#FF3333に設定しました。"}}},
 		{"item appends to the actor row", `{"action":"home_item_use","params":{"instance_id":"i1"}}`, nil,
-			[]placelog.Entry{actor("＠つかう>小さなメダル 小さなメダルをつかった！メダル伯爵にメダルを１枚献上しました")}},
+			[]placelog.Entry{actor("＠つかう>小さなメダル 小さなメダルを使用しました。メダル伯爵にメダルを１枚献上しました")}},
 		{"item answers as the NPC", `{"action":"home_item_use","params":{"instance_id":"i1"}}`,
 			used("福袋", home.HomeItemOutcome{Effect: home.HomeItemEffectRewardItems, Items: []string{"薬草"}}, false),
-			[]placelog.Entry{actor("＠つかう>福袋 福袋をつかった！"), npc("＠", "なんと、福袋の中身は 薬草 だった！")}},
+			[]placelog.Entry{actor("＠つかう>福袋 福袋を使用しました。"), npc("＠", "なんと、福袋の中身は 薬草 だった！")}},
 		{"deferred Depot item is not announced", `{"action":"home_item_use","params":{"instance_id":"i1"}}`,
 			used("異封の鍵", home.HomeItemOutcome{Effect: home.HomeItemEffectSealedBoxOpened, Items: []string{"A"}}, true),
 			[]placelog.Entry{actor("＠つかう>異封の鍵"), npc("＠", "異封の鍵をつかって異封の箱は開けた！　なんと中には A が入っていた")}},
 		{"recipe replaces the row", `{"action":"home_item_use","params":{"instance_id":"i1"}}`, recipe,
-			[]placelog.Entry{actor("Hero は錬金レシピを読んだ！【薬草 × 毒消し草 ＝ ？？？】の錬金方法を習得した！")}},
+			[]placelog.Entry{actor("Heroは新しい錬金の組み合わせを覚えました。【薬草 × 毒消し草 ＝ ？？？】")}},
 		{"teach", `{"action":"home_phrase_teach","params":{"phrase":"こんにちは"}}`, nil,
 			[]placelog.Entry{actor("＠ことばをおしえる>こんにちは"), npc("ポチ", "こんにちは")}},
 		{"forget", `{"action":"home_phrase_forget","params":{"phrase_id":"p1"}}`, nil,
-			[]placelog.Entry{actor("＠ことばをわすれさせる>クエッ"), npc("＠", "クエッを忘れさせました！")}},
+			[]placelog.Entry{actor("＠ことばをわすれさせる>クエッ"), npc("＠", "クエッを仲間の覚えた言葉から外しました。")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _, log, run := homeEchoRouter(t)

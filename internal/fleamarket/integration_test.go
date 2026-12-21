@@ -61,7 +61,7 @@ func (h sqlFleaPaymentHolder) HoldPayment(ctx context.Context, recipientID, buye
 	}); err != nil {
 		return err
 	}
-	return h.homes.AddDeliveryFlag(ctx, recipientID, depot.NoticeMoneyTransfer, "お金が預かり所に届いています")
+	return h.homes.AddDeliveryFlag(ctx, recipientID, depot.NoticeMoneyTransfer, "預かり所で送金分を受け取れます。")
 }
 
 type fleaMarketDBFixture struct {
@@ -253,7 +253,7 @@ func TestFleaMarketListPurchaseCancel_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(notices) != 1 || notices[0].NoticeType != depot.NoticeMoneyTransfer || notices[0].Message != "お金が預かり所に届いています" {
+	if len(notices) != 1 || notices[0].NoticeType != depot.NoticeMoneyTransfer || notices[0].Message != "預かり所で送金分を受け取れます。" {
 		t.Fatalf("seller notices = %+v", notices)
 	}
 	buyerDepot, err := f.depots.FindByCharacterID(ctx, buyer.ID)

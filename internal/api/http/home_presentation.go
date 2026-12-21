@@ -28,25 +28,25 @@ type homeItemUseResponse struct {
 }
 
 func newHomeSleepResponse(r home.SleepResult) homeSleepResponse {
-	msg := r.CharacterName + "はベッドにもぐりこんだ！"
+	msg := r.CharacterName + "は布団をかぶり、眠りにつきました。"
 	return homeSleepResponse{SleepResult: r, Message: msg, commandEcho: commandEcho{outcome: msg}}
 }
 
 func newWakeResponse(r home.WakeResult) wakeResponse {
 	msg := r.Character.Name + "はすでに目覚めています"
 	if r.Recovered {
-		msg = r.Character.Name + "のHP・MP・疲労度が回復した！"
+		msg = r.Character.Name + "は目を覚ましました。HPとMPが戻り、疲れが取れました。"
 	}
 	return wakeResponse{Recovered: r.Recovered, Message: msg, Character: toCharacterResponse(r.Character)}
 }
 
 // sleepingMessage is the remaining-time line legacy sleep.cgi shows while asleep.
 func sleepingMessage(remainingSeconds int) string {
-	return fmt.Sprintf("お休み中「Zzz...」 目覚めるまで %d分%02d秒", remainingSeconds/60, remainingSeconds%60)
+	return fmt.Sprintf("眠っています。起きられるまであと%d分%02d秒", remainingSeconds/60, remainingSeconds%60)
 }
 
 // newHomeItemUseResponse composes ＠つかう's text. Legacy announces
-// "<item>をつかった！" before a committed held or Depot category-2 callback,
+// the item before a committed held or Depot category-2 callback,
 // never before a Depot category-4 one or a no-effect reply (lib/home.cgi:287,323,329–333).
 func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
 	response := homeItemUseResponse{UseHomeItemResult: r}
@@ -67,7 +67,7 @@ func newHomeItemUseResponse(r *home.UseHomeItemResult) homeItemUseResponse {
 	case r.Outcome != nil:
 		msg = homeItemEffectText(actor, r.ItemName, *r.Outcome)
 		if r.Action == "consumed" && !r.Deferred {
-			msg = r.ItemName + "をつかった！" + msg
+			msg = r.ItemName + "を使用しました。" + msg
 		}
 	}
 	response.Message = msg
@@ -84,7 +84,7 @@ func homeItemEcho(r *home.UseHomeItemResult, actor string) commandEcho {
 	}
 	used := ""
 	if !r.Deferred {
-		used = r.ItemName + "をつかった！"
+		used = r.ItemName + "を使用しました。"
 	}
 	text := homeItemEffectText(actor, r.ItemName, *r.Outcome)
 	switch r.Outcome.Effect {
@@ -140,9 +140,9 @@ func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 	case home.HomeItemEffectTransformScroll:
 		return fmt.Sprintf("%sは%sを読んだ！", actor, itemName)
 	case home.HomeItemEffectRecipeLearned:
-		return fmt.Sprintf("%s は錬金レシピを読んだ！【%s × %s ＝ ？？？】の錬金方法を習得した！", actor, o.Recipe.BaseName, o.Recipe.MaterialName)
+		return fmt.Sprintf("%sは新しい錬金の組み合わせを覚えました。【%s × %s ＝ ？？？】", actor, o.Recipe.BaseName, o.Recipe.MaterialName)
 	case home.HomeItemEffectRecipeExhausted:
-		return "この錬金レシピからこれ以上習得できる錬金方法はないようだ…"
+		return "このレシピに載っている組み合わせはすべて習得済みです。"
 	case home.HomeItemEffectRewardItems:
 		if itemName == "太古の財宝" {
 			return fmt.Sprintf("なんと、太古の財宝 は %s だった！", strings.Join(o.Items, "、"))
@@ -160,9 +160,9 @@ func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 // itemRefusalMessage is legacy's ＠つかう refusal (lib/home.cgi:284,293,335).
 func itemRefusalMessage(r home.ItemRefusal) string {
 	if r.CombatOnly {
-		return r.ItemName + "は戦闘中でしか使えません"
+		return r.ItemName + "を使えるのは戦闘中だけです。"
 	}
-	return r.ItemName + "はここでは使えません"
+	return r.ItemName + "は家で使える品ではありません。"
 }
 
 // cosplayLabel is the costume name legacy puts before のコスプレをした.

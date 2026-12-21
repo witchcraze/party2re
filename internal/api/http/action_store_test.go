@@ -78,7 +78,7 @@ func TestStoreBuildPresentation(t *testing.T) {
 		StoreName: "@Heroの店@", HouseStyle: "005", Wallpaper: "none",
 		ExpiresAt: time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC),
 	}
-	if result.StoreCheckResult != want || result.Message != "Hero の店を建てました！店の所有期間は 1月1日1時 までです" {
+	if result.StoreCheckResult != want || result.Message != "Heroの店が完成しました。所有期限は1月1日1時です。" {
 		t.Fatalf("lost facts or incorrect JST confirmation: %+v", result)
 	}
 }
@@ -344,7 +344,7 @@ func TestRetiredStoreRoutesDoNotReadOrExecute(t *testing.T) {
 // Store commands log the typed legacy command and store.cgi's $npc_com.
 func TestStoreCommandsEcho(t *testing.T) {
 	for _, tc := range []echoCase{
-		{"store_build", `{"town_id":"town2","house_style":"005"}`, "＠みせ>005", "Hero の店を建てました！店の所有期間は 1月1日1時 までです"},
+		{"store_build", `{"town_id":"town2","house_style":"005"}`, "＠みせ>005", "Heroの店が完成しました。所有期限は1月1日1時です。"},
 		{"store_list_gold", `{"item_id":"inst-1","price":300}`, "＠しゅっぴん>はやぶさの剣＠ねだん>300", "はやぶさの剣を300 Gで出品します"},
 		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":"やくそう"}`, "＠こうかん>はやぶさの剣＠きぼう>やくそう", "はやぶさの剣をやくそうと交換で出品します"},
 		{"store_list_barter", `{"item_id":"inst-1","wish_item_name":""}`, "＠こうかん>はやぶさの剣", "はやぶさの剣をと交換で出品します"},

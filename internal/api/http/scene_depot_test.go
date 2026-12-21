@@ -355,7 +355,7 @@ func (depotWordsService) GetDepot(_ context.Context, actor string) (depot.Depot,
 
 func TestDepotWordsNameTheSpeakersCapacity(t *testing.T) {
 	words, err := depotWords(&Handler{depot: depotWordsService{}}, context.Background(), corecharacter.Character{ID: "hero"})
-	if err != nil || len(words) != 8 || words[1] != "{name}は、最大65個まで預けることができるぜ" {
+	if err != nil || len(words) != 8 || words[1] != "{name}の棚に入るのは65個までだ。うまく使いなよ。" {
 		t.Fatalf("words %q: %v", words, err)
 	}
 }

@@ -22,34 +22,34 @@ const parkNPCName = "@町娘"
 
 // parkWords are the park's @words; {name} is the actor and {job} the actor's job name.
 var parkWords = []string{
-	"{name}さんこんにちわ",
-	"今日はいい天気ですね〜",
-	"夕方からはお天気が悪くなるみたいですよ",
-	"今日の夕飯は何を作ろうかしら。{name}さんはどんな食べ物が好きですか？",
-	"あら、{name}さん♪今日も元気そうですね",
-	"これからどこに行くんですか？",
-	"{name}さんを占ってあげましょう",
-	"私の占いって結構当たるらしいですよ",
-	"趣味は占いです",
-	"{name}さんの職業は{job}ですね？どうですか？当たりですか？",
+	"{name}さん、こちらです。少しお話ししませんか？",
+	"こんな青空の日は、つい遠回りしたくなりますね。",
+	"日が傾くころにはひと雨来そうです。空の占いは苦手ですけど。",
+	"{name}さんの好物を教えてくださいな。今夜のおかず、まだ決まらなくて。",
+	"その足取り、{name}さんは今日も絶好調ですね♪",
+	"次の行き先はもうお決まりですか？",
+	"{name}さん、ちょっと手を貸して。今日の運勢を見てみますね。",
+	"この間も「当たったよ」って言われたんです。外れた方は黙ってるのかしら？",
+	"暇さえあれば占ってるんです。楽しくって、つい。",
+	"{name}さんのお仕事を当ててみますね。ずばり、{job}！　合ってます？",
 }
 
 // parkInspectWords replace @words for ＠しらべる>@町娘, which legacy answers through
 // ＠はなす, so the line is logged publicly unlike other facilities' inspection.
 var parkInspectWords = []string{
-	"何かお探しですか？",
-	"メガネメガネ…",
-	"はい！メガネ！",
-	"お探し物はこれですか？-Ｏ-Ｏ-",
-	"キャッ！何しているんですか！",
+	"そんなにきょろきょろして、落とし物ですか？",
+	"ええと、よく見るにはまず私の眼鏡が……。",
+	"眼鏡ならどうぞ。よく見えます？",
+	"見つけましたよ、眼鏡！　あら、私のだわ。",
+	"わっ、近いです！　少し離れてくださいな。",
 }
 
 // Fortunes keep legacy's repeated 大吉..大凶 run, which doubles their weight.
 var fortunes = []string{
 	"大吉", "吉", "中吉", "末吉", "小吉", "凶", "大凶",
 	"大吉", "吉", "中吉", "末吉", "小吉", "凶", "大凶",
-	"ハッピー", "アンハッピー", "オッパピー", "残念", "頑張って",
-	"愛があります", "開き直ってください", "何か起きます",
+	"ハッピー", "アンハッピー", "オッパピー", "残念", "もうひと踏ん張り",
+	"愛に恵まれる日", "思い切りが肝心", "波乱の予感",
 }
 
 var luckyColors = []string{
@@ -61,6 +61,6 @@ var luckyColors = []string{
 
 // divination is ＠うらない: a fortune and lucky colour for name, drawn by intn.
 func divination(intn func(int) int, name string) string {
-	return fmt.Sprintf("今日の%sさんの運勢はずばり…%sです♪ラッキーカラーは%s色ですよ〜。",
+	return fmt.Sprintf("%sさん、今日の運勢は「%s」。幸運を呼ぶのは%s色ですよ♪",
 		name, fortunes[intn(len(fortunes))], luckyColors[intn(len(luckyColors))])
 }

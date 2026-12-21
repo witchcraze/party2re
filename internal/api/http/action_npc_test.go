@@ -224,7 +224,7 @@ func TestTownHubIsTheLegacyPark(t *testing.T) {
 	for _, w := range parkWords {
 		words[strings.NewReplacer("{name}", "Hero", "{job}", "戦士").Replace(w)] = true
 	}
-	jobLine := "Heroさんの職業は戦士ですね？どうですか？当たりですか？"
+	jobLine := "Heroさんのお仕事を当ててみますね。ずばり、戦士！　合ってます？"
 	for i := 0; i < 300 && !slices.ContainsFunc(log.rows, func(e placelog.Entry) bool { return e.Text == jobLine }); i++ {
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk"}`, nil)
 		if r := npcResult(t, raw); status != 200 || r.NPCName != parkNPCName || r.Private || !words[r.Dialogue] {
@@ -246,7 +246,7 @@ func TestTownHubIsTheLegacyPark(t *testing.T) {
 	log.rows = nil
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"park_divinate"}`, nil)
 	r := npcResult(t, raw)
-	if status != 200 || r.NPCName != parkNPCName || r.Private || !strings.HasPrefix(r.Dialogue, "今日のHeroさんの運勢はずばり…") ||
+	if status != 200 || r.NPCName != parkNPCName || r.Private || !strings.HasPrefix(r.Dialogue, "Heroさん、今日の運勢は「") ||
 		len(log.rows) != 2 || log.rows[1].Text != "＠うらない" || log.rows[0] != (placelog.Entry{OccurredAt: log.rows[0].OccurredAt, SpeakerKind: placelog.SpeakerNPC, Name: parkNPCName, Color: npcColor, Text: r.Dialogue}) {
 		t.Fatalf("divinate: %d %+v %+v", status, r, log.rows)
 	}

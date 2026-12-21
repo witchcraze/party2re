@@ -10,52 +10,18 @@ Capacity grows with job level, paid expansions and god limit breaks (`system.cgi
 
 ### Delivery Capacity by Caller
 
-Capacity limits what a player may deposit or another player may send. It does
-not limit what an NPC delivers. Legacy `system.cgi:818–837` (`send_item`) and
-`1463–1480` (`send_gem`) append to the recipient's file without counting it. Only
-callers that call `get_depot_c`, read a stored `is_full` flag or call
-`get_you_gem_box_c` (`1482–1493`) beforehand ever reject. In Go, "full" means the
-slot count at that moment is at or above the calculated capacity (`Depot.IsFull`).
-The legacy `is_full` flag can be out of date; Go does not copy that.
-See the [capacity decision](https://github.com/witchcraze/party2re/issues/1139).
+Legacy delivery appends without a capacity check (`system.cgi:818–837,1463–1480`). Only the caller can refuse. The saved `is_full` flag can be stale (`system.cgi:1267–1291`), so the [capacity decision](https://github.com/witchcraze/party2re/issues/1139) uses current slot counts. Delivery can exceed the limit without raising it.
 
-| Caller | Legacy check | Rule |
-|---|---|---|
-| Purchases from weapon, armor, item, accessory and secret shops, including batch buying and quantity > 1 (`weapon.cgi:65,148`, `armor.cgi:62`, `item.cgi:84,171`, `accessory.cgi:119`, `secret.cgi:55`) | none | Deliver |
-| Accessory synthesis product (`accessory.cgi:200`) | none | Deliver after the materials are consumed |
-| Black Market prizes (`black_market.cgi:118,137`), medal (`medal.cgi:80`), casino (`casino.cgi:609–623`, one row per unit) and [contest](photo-contest.md#prizes) (`contest.cgi:203–219`) prizes | none | Deliver |
-| Flea Market purchase and cancel (`free.cgi:161–171,257–271`); Player Store purchase, barter (both sides) and withdrawal (`store.cgi:386–394,468–476,544–555`) | none | Deliver |
-| Costume goods (`goods.cgi:72`), altar wish (`reborn.cgi:104`), god wishes (`god.cgi:102–103`), event bazaar (`event.cgi:94`), helper quest reward (`helper.cgi:115`), raffle and lottery (`lot.cgi:134`, `takarakuzi.cgi:237`) | none | Hand when the existing path fills an empty hand, otherwise Deliver |
-| Alchemy completion (`alchemy.cgi:183–201`) and Plantation harvest (`plantation.cgi:197–204,249–262`) | none | Deliver |
-| Combat book return (`_skill.cgi:6829–6840,6868–6899`) | none | Deliver |
-| Combat book exchange (`_skill.cgi:10489–10536`) | none | Swap the requested row in place (`InsertDelivery`); an empty hand removes the row. No slot is added. |
-| Gem appraisal and synthesis (`gem_store.cgi:309,374`) | none | Deliver to the Gem Box |
-| Treasure inspection (`_npc_action.cgi:6–84`) | own `is_full` | A tool found with an empty tool hand goes to the hand. Otherwise, a full Depot forfeits the item (`DeliveredToLost`), even when a matching stack exists; a Depot with space receives it. |
-| Auction (`auction.cgi:57–60`) and Depot (`depot.cgi:349–353`) send of gold or an item | recipient `is_full` | Reject before any change when the recipient is full, even when a matching stack exists; otherwise Deliver |
-| Gem send (`gem_store.cgi:231–235`) | recipient count vs **sender** maximum | Reject when the recipient's gem count is at or above the gem capacity for the **sender's** job level; otherwise append |
-| Gem purchase (`gem_store.cgi:143`) and Depot deposit (`depot.cgi:172`) | own capacity | Keep the existing rejection |
+- **Deposit** checks space only for a new slot. Unlike the unconditional full check in `depot.cgi:172–175`, a matching stack can grow even at capacity ([stacking decision](https://github.com/witchcraze/party2re/issues/452)).
+- **Treasure** goes straight to an empty tool hand when possible. Otherwise a full Depot loses the find even with a matching stack (`_npc_action.cgi:66–79`).
+- **Separate instances** from [registration referrals](player-and-character.md#210-registration-referral-delivery) and [Home bags, treasures and keys](home.md#legacy-dispatch-and-consumption-contract) never merge. A book exchange replaces the selected row in place or removes it if the hand was empty (`_skill.cgi:10489–10536`).
+- See [Gem Box exceptions](gemstore.md#旧仕様との差分と注意点) for the sender-based limit (`system.cgi:1482–1493`).
 
-**Deliver** (`Depot.Deliver`, `GemBox.Deliver`, `PolicyDeliverOverCapacity`)
-merges an eligible stack. Otherwise it appends a slot, even when that pushes the
-Depot past capacity. Quantity stacks and the inventory/equipment split remain
-modern representations. Delivery never raises `Capacity`, so later deposits stay
-blocked until the slot count drops below it. The gem-send limit keeps the
-sender-based quirk because players lived with it. A box can therefore exceed its
-own capacity, and a low-level sender can be rejected by a box that still has room.
-
-Depot records held gold or items and any Home notices in the same transaction as the payment or reward.
-Plantation draws once and clears the plot, so a retry cannot reroll the harvest.
-
-Callers that pin a different representation keep their own owner:
-[registration referral](player-and-character.md#210-registration-referral-delivery)
-and the
-[Home bag/treasure/key contract](home.md#legacy-dispatch-and-consumption-contract)
-append separate instances without stacking (`AppendDelivery`).
+Depot records held gold or items and any Home notices in the same transaction as the payment or reward. Plantation draws once and clears the plot, so a retry cannot reroll the harvest.
 
 ## Operations & Invariants
 
 ### 1. Item Deposit & Withdrawal
-- **Deposit** (`depot.cgi:167–207`) rejects at capacity.
 - **Withdraw (`hikidasu`, `depot.cgi:208–288`)**: swaps one unit of the selected depot row into the matching [legacy hand field](items-and-equipment.md#legacy-hand-fields).
   - Unresolvable definitions or multiple held occupants in the same field fail without guessing.
   - Legacy rewrites one row in place and never checks capacity, so the swap is never rejected for a full depot; when a stack split adds the returned row, the slot count may exceed capacity by one.

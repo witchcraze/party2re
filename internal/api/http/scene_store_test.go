@@ -277,7 +277,7 @@ func TestHouseBuildIsBoundToTheObservedTown(t *testing.T) {
 		if !tc.ok {
 			continue
 		}
-		assertEcho(t, log, status, raw, echoCase{action: "house_build", actor: "＠たてる>001", reply: "Hero の家を建てました！家の所有期間は 1月1日1時 までです"})
+		assertEcho(t, log, status, raw, echoCase{action: "house_build", actor: "＠たてる>001", reply: "Heroの家が完成しました。所有期限は1月1日1時です。"})
 		// A town has no facility NPC, so legacy's default name speaks.
 		if log.rows[0].Name != "＠" || log.places[0].ID != "town1" {
 			t.Fatalf("speaker %q at %+v", log.rows[0].Name, log.places[0])

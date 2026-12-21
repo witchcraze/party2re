@@ -258,8 +258,8 @@ test.describe("Guilds, contest and stores", () => {
       [400, "PLANTATION_INVALID_SEED", "Choose one of the observed seeds.", "表示されている種から選んでください。"],
       [400, "PROFILE_FIELD_TOO_LONG", "Each profile field takes up to 160 characters.", "プロフィールの各項目は160文字以内で入力してください。"],
       // Codes whose server messages are already Japanese keep those messages untouched.
-      [400, "HOME_INVALID_COLOR", "#から始まる(16進数の)カラーコードを記入してください", "#から始まる(16進数の)カラーコードを記入してください"],
-      [409, "HOME_NO_RESIDENTS", "教える相手がいません", "教える相手がいません"],
+      [400, "HOME_INVALID_COLOR", "色は # の後に16進数を6桁入力してください。", "色は # の後に16進数を6桁入力してください。"],
+      [409, "HOME_NO_RESIDENTS", "家に仲間がいないので、言葉を教えられません。", "家に仲間がいないので、言葉を教えられません。"],
       [409, "FARM_HOME_FULL", "これ以上、モンスターを家に連れて行くことはできません", "これ以上、モンスターを家に連れて行くことはできません"],
       [400, "NAMING_INVALID_NAME", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"],
       [409, "PLANTATION_INSUFFICIENT_GOLD", "お金が足りないよ！", "お金が足りないよ！"],
@@ -284,10 +284,10 @@ test.describe("Guilds, contest and stores", () => {
       [409, "NAMING_IN_GUILD", "名前を変更するには、一度ギルドを脱退する必要があるぞ", "Leave your guild before changing your name."],
       [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "You must belong to a guild to accept this guild request."],
       [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "You do not meet the request's requirements."],
-      [404, "RECIPIENT_NOT_FOUND", "たろうというプレイヤーは存在しません", "That player does not exist."],
+      [404, "RECIPIENT_NOT_FOUND", "たろうという名前のプレイヤーが見つかりません。", "That player does not exist."],
       [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所がいっぱいです", "The recipient's monster box is full."],
       [409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません", "At most 4 members from the same guild can join."],
-      [400, "HOME_ITEM_CANNOT_USE", "やくそうは戦闘中でしか使えません", "That item cannot be used here."],
+      [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
       [409, "CONTEST_ALREADY_ENTERED", "【ゆうやけ】という作品で、すでにエントリー済みです", "You have already entered this photo contest."],
       [409, "PLANTATION_ALREADY_FERTILIZED", "もうひりょうをまいてあるよ", "Fertilizer has already been applied."],
       [422, "PVP_TEAMS_NOT_CONFIGURED", "たろう,のプレイヤーが、まだパーティーを決めていません", "Some players have not chosen a team yet."],
@@ -299,7 +299,7 @@ test.describe("Guilds, contest and stores", () => {
     await play(page, there, {
       [actionKey]: [
         ...cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
-        { status: 404, json: { success: false, error: { code: "RECIPIENT_NOT_FOUND", message: "たろうというプレイヤーは存在しません" }, context: there } },
+        { status: 404, json: { success: false, error: { code: "RECIPIENT_NOT_FOUND", message: "たろうという名前のプレイヤーが見つかりません。" }, context: there } },
       ],
     });
     for (const [, , , expectedEn] of cases) {
@@ -308,6 +308,6 @@ test.describe("Guilds, contest and stores", () => {
     }
     await page.getByRole("button", { name: "日本語" }).click();
     await page.getByRole("button", { name: "だったい" }).click();
-    await expect(page.locator("#play-status")).toHaveText("たろうというプレイヤーは存在しません");
+    await expect(page.locator("#play-status")).toHaveText("たろうという名前のプレイヤーが見つかりません。");
   });
 });
