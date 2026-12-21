@@ -131,7 +131,7 @@ func TestContestNormalizedRepliesRealService(t *testing.T) {
 					if refreshFails {
 						r.afterWrite = func() { r.readErr = errors.New("private refresh failure") }
 					}
-					key, id, want := "photo_id", "p-old", "2枚目のスクリーンショットを削除しましたわよ"
+					key, id, want := "photo_id", "p-old", "アルバムから2枚目を取り除きましたわ。"
 					if action == "contest_vote" {
 						key, id, want = "entry_id", "e9", "夕焼けに投票しました"
 					}

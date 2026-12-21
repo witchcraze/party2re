@@ -379,7 +379,7 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "レベル99以下では挑戦することはできません"}
 	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet), errors.Is(err, challenge.ErrJobLevelTooLow):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "冒険場所が異常です"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "この行き先は選べません"}
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_DAILY_ONCE_USED", Message: onceQuotaUsedMessage}
 	default:

@@ -53,7 +53,7 @@ test.describe("Home records", () => {
       const linkedProfile: Schemas["HomeProfileSceneData"] = {
         ...home,
         fields: [
-          { key: "site", label: "オススメサイト", value: "See https://example.com/path?a=1&b=2#top here" },
+          { key: "site", label: "お気に入りのサイト", value: "See https://example.com/path?a=1&b=2#top here" },
           { key: "hobby", label: "趣味", value: "http://one.example/a and https://two.example/@alice" },
           { key: "message", label: "何か一言", value: `${markup}https://example.com/safe<b>tail</b> <a href="https://example.com/in-attr">click</a>` },
           { key: "dream", label: "夢/目標", value: "javascript:alert(1) data:text/html,<script>window.pwned=1</script> ftp://example.com/file https:// https://trusted.example@evil.example/login https://example.com:99999/bad https://example.com/ok" },
@@ -142,7 +142,7 @@ test.describe("Home records", () => {
       const punctuatedProfile: Schemas["HomeProfileSceneData"] = {
         ...home,
         fields: [
-          { key: "site", label: "オススメサイト", value: "See https://example.com." },
+          { key: "site", label: "お気に入りのサイト", value: "See https://example.com." },
           { key: "hobby", label: "趣味", value: "Visit https://sub.example.com/a.html; or https://example.com/q?a=1: is it https://example.com? Wait https://example.com..." },
           { key: "message", label: "何か一言", value: "Broken https://... stays text" },
         ],
@@ -251,7 +251,7 @@ test.describe("Home records", () => {
     });
 
     test("profile link confirmation uses Japanese labels", async ({ page }) => {
-      const linkedProfile: Schemas["HomeProfileSceneData"] = { ...home, fields: [{ key: "site", label: "オススメサイト", value: "おすすめは https://example.com/jp です" }] };
+      const linkedProfile: Schemas["HomeProfileSceneData"] = { ...home, fields: [{ key: "site", label: "お気に入りのサイト", value: "おすすめは https://example.com/jp です" }] };
       await playInJapanese(page, record("home_profile", linkedProfile, visited));
       await page.locator("#scene-details dd a").click();
       const dialog = page.locator("#scene-details dialog");

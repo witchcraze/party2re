@@ -50,7 +50,7 @@ func TestTrajectoryProductionWiring(t *testing.T) {
 			query string
 			args  []any
 		}{
-			{"DELETE FROM news_articles WHERE title IN (?, ?, ?)", []any{"冒険者 " + name + " が参加しました", name + "がギルド『" + guildName + "』を立ち上げました", "ギルド『" + guildName + "』が解散しました"}},
+			{"DELETE FROM news_articles WHERE title IN (?, ?, ?)", []any{"新しい冒険者「" + name + "」さんが旅立ちました。", name + "がギルド『" + guildName + "』を立ち上げました", "ギルド『" + guildName + "』が解散しました"}},
 			{"DELETE FROM character_job_history WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)", []any{player.ID}},
 			{"DELETE FROM character_jobs WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)", []any{player.ID}},
 			{"DELETE FROM character_depots WHERE character_id IN (SELECT id FROM characters WHERE player_id = ?)", []any{player.ID}},

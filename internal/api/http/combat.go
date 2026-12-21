@@ -83,7 +83,7 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "CHALLENGE_INVALID_NAME", Message: "Challenge name must be 1 to 50 characters without whitespace or prohibited characters."}
 	case errors.Is(err, challenge.ErrTierNotFound), errors.Is(err, challenge.ErrJobLevelTooLow):
-		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "冒険場所が異常です")
+		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "この行き先は選べません")
 	case errors.Is(err, challenge.ErrLevelTooHigh):
 		return unprocessable("CHALLENGE_LEVEL_LIMIT", "レベル100以上では挑戦することはできません")
 	case errors.Is(err, challenge.ErrNeedOverLvNotMet):

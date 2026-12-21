@@ -23861,7 +23861,7 @@
           "dungeon_stages",
           "match_stages"
         ],
-        "description": "The quest place (冒険に出る): creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a waiting room's id. Reading admits no one."
+        "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a waiting room's id. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",

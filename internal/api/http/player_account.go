@@ -70,19 +70,19 @@ func (h *Handler) handleRegisterPlayer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrRegistrationLimitReached):
-			writeAppError(w, http.StatusConflict, "registration_limit_reached", "現在定員のため、新規登録は受け付けておりません")
+			writeAppError(w, http.StatusConflict, "registration_limit_reached", "登録できる人数の上限に達しました")
 		case errors.Is(err, character.ErrNameAlreadyTaken):
-			writeAppError(w, http.StatusConflict, "name_taken", "その名前はすでに登録されています")
+			writeAppError(w, http.StatusConflict, "name_taken", "この名前は使用中です。別の名前を選んでください")
 		case errors.Is(err, corecharacter.ErrInvalidName):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_name", "プレイヤー名は1〜8文字で、記号や空白は使えません")
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_name", "名前は1〜8文字で入力してください。空白や一部の記号は使えません")
 		case errors.Is(err, coreplayer.ErrInvalidPassword):
 			writeAppError(w, http.StatusUnprocessableEntity, "invalid_password", "パスワードは15文字以上で、プレイヤー名と同じにはできません")
 		case errors.Is(err, coreplayer.ErrPasswordTooLong):
 			writeAppError(w, http.StatusUnprocessableEntity, "password_too_long", "パスワードが長すぎます")
 		case errors.Is(err, corecharacter.ErrInvalidGender):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_gender", "性別が異常です")
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_gender", "性別を選び直してください")
 		case errors.Is(err, corecharacter.ErrInvalidStarterJob):
-			writeAppError(w, http.StatusUnprocessableEntity, "invalid_starter_job", "職業が異常です")
+			writeAppError(w, http.StatusUnprocessableEntity, "invalid_starter_job", "最初の職業を選び直してください")
 		default:
 			writeServerError(w, http.StatusInternalServerError, err)
 		}
@@ -193,7 +193,7 @@ func (h *Handler) deleteOwnAccount(w http.ResponseWriter, r *http.Request, targe
 		return
 	}
 	if req.Password == "" {
-		writeAppError(w, http.StatusUnauthorized, "wrong_password", "パスワードが違います")
+		writeAppError(w, http.StatusUnauthorized, "wrong_password", "本人確認ができませんでした。パスワードを入力し直してください")
 		return
 	}
 	h.writeDeleteAccountResult(w, targetID, h.players.DeleteAccount(r.Context(), targetID, req.Password))
@@ -211,7 +211,7 @@ func (h *Handler) writeDeleteAccountResult(w http.ResponseWriter, targetID strin
 	if err != nil {
 		switch {
 		case errors.Is(err, coreplayer.ErrAuthentication):
-			writeAppError(w, http.StatusUnauthorized, "wrong_password", "パスワードが違います")
+			writeAppError(w, http.StatusUnauthorized, "wrong_password", "本人確認ができませんでした。パスワードを入力し直してください")
 		case errors.Is(err, coreplayer.ErrPlayerNotFound):
 			writeError(w, http.StatusNotFound, "player not found")
 		default:

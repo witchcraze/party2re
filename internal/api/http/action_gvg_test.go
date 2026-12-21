@@ -288,8 +288,9 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに参加していません"},
 		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
 		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
-		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "対戦場所が異常です"},
-		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "対戦回数が異常です"},
+		{gvg.ErrInvalidMaxMembers, 422, "GVG_INVALID_MEMBERS", "参加人数を選び直してください"},
+		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "この会場では対戦できません"},
+		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},
 		{gvg.ErrInvalidSpeed, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
 	} {
 		if status, detail := gvgEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {

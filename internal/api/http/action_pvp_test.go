@@ -674,9 +674,9 @@ func TestPvPEntryRejectionTexts(t *testing.T) {
 		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "定員がいっぱいで参加することができません"},
 		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "参加するための賭け金が足りません"},
 		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "賭け金は最低でも 10 G必要です"},
-		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "参加人数が異常です"},
-		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "対戦回数が異常です"},
-		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "対戦場所が異常です"},
+		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "参加人数を選び直してください"},
+		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},
+		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "この会場では対戦できません"},
 		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "参加条件を満たしていません"},
 		{pvp.ErrInvalidRoomName, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
 	} {

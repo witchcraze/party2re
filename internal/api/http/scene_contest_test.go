@@ -145,7 +145,7 @@ func TestContestCommandReplies(t *testing.T) {
 		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, fmt.Errorf("%w: queue", contest.ErrScheduleFailed), "第4回フォトコンテストに『春光』という題名でエントリーしました", true},
 		{"contest_vote", `{"entry_id":"e9","comment":"すてき"}`, nil, "夕焼けに投票しました", false},
 		{"contest_vote", `{"entry_id":"e9"}`, nil, "夕焼けに投票しました", false},
-		{"contest_photo_delete", `{"photo_id":"p-old"}`, nil, "2枚目のスクリーンショットを削除しましたわよ", false},
+		{"contest_photo_delete", `{"photo_id":"p-old"}`, nil, "アルバムから2枚目を取り除きましたわ。", false},
 	} {
 		t.Run(tc.action+tc.want, func(t *testing.T) {
 			f := newContestFixture(t)
@@ -188,14 +188,14 @@ func TestContestCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"contest_enter", `{"photo_id":"p-new","title":""}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名を記入してください", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"春 光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"春\u00A0光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"春\u2003光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":" 春光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な空白が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"春＠光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名に不正な文字( ＠ )が含まれています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"a<b"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", `題名に不正な文字( ,;"'&<>@ )が含まれています`, 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"` + strings.Repeat("あ", 41) + `"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "題名は40文字までです", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":""}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "この一枚に題名をつけてくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春 光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名の空白を詰めてくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春\u00A0光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名の空白を詰めてくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春\u2003光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名の空白を詰めてくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":" 春光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名の空白を詰めてくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"春＠光"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "題名から「＠」を外してくださる？", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"a<b"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", `題名に「,;"'&<>@」は使えませんわ。`, 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"` + strings.Repeat("あ", 41) + `"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "少し長いですわ。題名は40文字以内に収めてくださる？", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "【春光】という作品で、すでにエントリー済みです", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "同じタイトルの作品がすでにエントリーされています", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "連続でコンテストにエントリーすることはできません", 409},

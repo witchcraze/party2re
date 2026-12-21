@@ -106,7 +106,7 @@ var homeCardTemplate = template.Must(template.New("home").Parse(shareHead + shar
 `))
 
 const (
-	shareNotFoundPage = shareHead + `<title>` + gameTitle + `</title></head><body><p>プレイヤーデータが見つかりません</p></body></html>
+	shareNotFoundPage = shareHead + `<title>` + gameTitle + `</title></head><body><p>このプレイヤーの情報は表示できません。</p></body></html>
 `
 	shareErrorPage = shareHead + `<title>` + gameTitle + `</title></head><body><p>カードを表示できません</p></body></html>
 `

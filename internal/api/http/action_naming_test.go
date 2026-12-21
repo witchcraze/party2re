@@ -152,7 +152,7 @@ func TestNamingHallCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"name_change", rename, character.ErrInvalidName, "NAMING_INVALID_NAME", "８文字以内", 400},
+		{"name_change", rename, character.ErrInvalidName, "NAMING_INVALID_NAME", "8文字以内", 400},
 		{"name_change", rename, character.ErrNameAlreadyTaken, "NAMING_NAME_TAKEN", "すでに同じ名前", 409},
 		{"name_change", rename, character.ErrSameName, "NAMING_NAME_TAKEN", "すでに同じ名前", 409},
 		{"name_change", rename, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "名前の変更には 500000 G必要じゃ", 409},
@@ -167,9 +167,9 @@ func TestNamingHallCommandErrors(t *testing.T) {
 		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "職業が 戦士 は性転換することはできぬぞ", 409},
 		{"gender_change", regender, corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{"gender_change", regender, errors.New("storage"), "EXECUTION_FAILED", "", 500},
-		{"password_change", repassword, coreplayer.ErrAuthentication, "NAMING_WRONG_PASSWORD", "現在のパスワードが違います", 403},
+		{"password_change", repassword, coreplayer.ErrAuthentication, "NAMING_WRONG_PASSWORD", "変更できませんでした。現在のパスワードを確認してください", 403},
 		// A rejection whose text contains the caller's token ("session") keeps its status.
-		{"password_change", repassword, fmt.Errorf("session %w", coreplayer.ErrAuthentication), "NAMING_WRONG_PASSWORD", "現在のパスワードが違います", 403},
+		{"password_change", repassword, fmt.Errorf("session %w", coreplayer.ErrAuthentication), "NAMING_WRONG_PASSWORD", "変更できませんでした。現在のパスワードを確認してください", 403},
 		{"password_change", repassword, coreplayer.ErrInvalidPassword, "NAMING_INVALID_PASSWORD", "15文字以上", 400},
 		{"password_change", repassword, coreplayer.ErrPasswordTooLong, "NAMING_INVALID_PASSWORD", "72バイト以内", 400},
 		{"password_change", repassword, errors.New("storage"), "EXECUTION_FAILED", "", 500},

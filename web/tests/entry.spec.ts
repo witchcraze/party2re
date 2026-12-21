@@ -191,14 +191,14 @@ test.describe("entry notice", () => {
     await stubPresence(page, 200, observation([]));
     await stubNotice(page, enabled, [screenshot("s1", "新しい"), screenshot("s2", "古い")]);
     await page.goto("/");
-    await expect(page.locator("#retention")).toHaveText("プレイヤー保存期間 30日（転職0回 Lv2以下の場合は7日）");
+    await expect(page.locator("#retention")).toHaveText("プレイを休んだ場合、データは通常30日間保存されます。まだ転職したことがなく、レベルが2以下の方は7日間です。");
     await expect(page.locator("#population")).toHaveText("定員 12 / 999人");
     const shots = page.locator("#screenshot-feed > li");
     await expect(shots).toHaveCount(1);
     await expect(shots.first()).toContainText("【新しい】");
     await expect(shots.first().locator(".screenshot-log li")).toContainText("アリス：こんにちは");
 
-    await expect(page.getByRole("heading", { name: "最近のスクリーンショット" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "みんなのスクリーンショット（新着順）" })).toBeVisible();
     await page.getByRole("button", { name: "さらに表示" }).click();
     await expect(shots).toHaveCount(2);
     await expect(page.locator("#screenshots-more")).toBeHidden();

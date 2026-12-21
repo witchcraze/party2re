@@ -54,7 +54,7 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, dungeon.ErrInvalidQuestName):
 		return http.StatusBadRequest, ErrorDetail{Code: "DUNGEON_INVALID_NAME", Message: "Room name must be 1 to 50 characters without whitespace or prohibited characters."}
 	case errors.Is(err, dungeon.ErrDungeonNotFound), errors.Is(err, dungeon.ErrJobLevelRequired):
-		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "冒険場所が異常です")
+		return unprocessable("DUNGEON_STAGE_UNAVAILABLE", "この行き先は選べません")
 	case errors.Is(err, timer.ErrOnceQuotaUsed):
 		return unprocessable("DUNGEON_ONCE_USED", onceQuotaUsedMessage)
 	case errors.Is(err, dungeon.ErrLeaderOnly):
