@@ -354,18 +354,20 @@ func TestValkeySessionRepository_DeleteRetriesAfterConcurrentSave(t *testing.T) 
 func TestValkeySessionRepository_RevokeOthersRealValkey(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	ctx := context.Background()
+	sessionPrefix := "party2:test:session:" + id.New() + ":"
+	playerPrefix := "party2:test:player:sessions:" + id.New() + ":"
 	repo := player.NewValkeySessionRepository(client,
-		player.WithSessionKeyPrefix("party2:test:session:"),
-		player.WithPlayerSessionsKeyPrefix("party2:test:player:sessions:"),
+		player.WithSessionKeyPrefix(sessionPrefix),
+		player.WithPlayerSessionsKeyPrefix(playerPrefix),
 	)
 	playerID, otherPlayerID := id.New(), id.New()
-	defer func() {
+	t.Cleanup(func() {
 		for _, owner := range []string{playerID, otherPlayerID} {
 			if err := repo.DeleteByPlayerID(ctx, owner); err != nil {
 				t.Errorf("cleanup DeleteByPlayerID %s: %v", owner, err)
 			}
 		}
-	}()
+	})
 	now := time.Now().UTC()
 	save := func(owner string) string {
 		sess := coreplayer.Session{ID: id.New(), PlayerID: owner, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
@@ -387,7 +389,7 @@ func TestValkeySessionRepository_RevokeOthersRealValkey(t *testing.T) {
 			t.Errorf("session %s revoked: %v", kept, err)
 		}
 	}
-	members, err := client.Do(ctx, client.B().Hkeys().Key("party2:test:player:sessions:"+playerID).Build()).AsStrSlice()
+	members, err := client.Do(ctx, client.B().Hkeys().Key(playerPrefix+playerID).Build()).AsStrSlice()
 	if err != nil || len(members) != 1 || members[0] != caller {
 		t.Fatalf("index = %v, %v; want only the caller", members, err)
 	}
