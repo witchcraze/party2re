@@ -15,11 +15,11 @@ type BattleJobs struct {
 // TransformationContext retains the requesting player's appearance, even when
 // a delegated/NPC actor differs. Damage hooks must already admit their complete
 // enclosing callback (#1363); nil keeps those callbacks wholly unsupported.
-// MonsterIcons has exactly108 equally likely positions; missing art falls back.
+// MonsterForms holds the species of the 108 equally likely positions; an empty one falls back.
 type TransformationContext struct {
 	EffectContext
 	RequesterIcon, RequesterGender string
-	MonsterIcons                   [108]string
+	MonsterForms                   [108]string
 	AreaDamage                     func(TargetContext, float64, CallbackCategory, bool, random.Generator) error
 }
 
@@ -106,7 +106,7 @@ func (s *LifetimeState) ApplyTransformation(c *TransformationContext, id, target
 	case "tool-168-memory":
 		r.Applied = s.recallJob(a, targetID)
 	case "gem-100-appearance":
-		s.takeMonsterForm(a, c.MonsterIcons[int(rng.Float64()*108)])
+		s.takeMonsterForm(a, c.MonsterForms[int(rng.Float64()*108)])
 		r.Applied = true
 	case "job-82-form", "job-300-form":
 		from, to := "job-82", "job-300"
@@ -167,29 +167,18 @@ func (s *LifetimeState) recallJob(a *LifetimeActor, jobID string) bool {
 	return true
 }
 
-func (s *LifetimeState) takeMonsterForm(a *LifetimeActor, icon string) {
-	a.Icon = monsterAppearance(icon)
-	a.SpeciesID = speciesIDFromIcon(a.Icon)
+func (s *LifetimeState) takeMonsterForm(a *LifetimeActor, speciesID string) {
+	a.Icon, a.SpeciesID = MonsterAppearance(speciesID), speciesID
 	s.Narrate(Narration{Kind: NarrateMonsterForm, Actor: a.ID})
 }
 
-func speciesIDFromIcon(icon string) string {
-	stem, ok := strings.CutPrefix(icon, "mon/")
-	if !ok {
-		return ""
+// MonsterAppearance names a species' image by asset ID, mon_<number>
+// (docs/architecture/content-data.md#appearance-references).
+func MonsterAppearance(speciesID string) string {
+	if n, ok := strings.CutPrefix(speciesID, "monster-"); ok && n != "" {
+		return "mon_" + n
 	}
-	stem, ok = strings.CutSuffix(stem, ".gif")
-	if !ok || stem == "" {
-		return ""
-	}
-	return "monster-" + stem
-}
-
-func monsterAppearance(icon string) string {
-	if icon == "" {
-		return "assets/images/placeholders/battle/monster-default.svg"
-	}
-	return icon
+	return "assets/images/placeholders/battle/monster-default.svg"
 }
 
 func (s *LifetimeState) copyParticipant(c *TransformationContext, id, targetID string, rng random.Generator) (TransformationResult, error) {

@@ -36,7 +36,7 @@ func TestNamedFieldGraveSnapshotRestoreAndRecreate(t *testing.T) {
 		helper := addRosterHelper(t, &s, &roster, 64)
 		h := s.actor(helper)
 		h.Agility = 17
-		h.Icon, h.SpeciesID = "mon/042.gif", "monster-042"
+		h.Icon, h.SpeciesID = "mon_042", "monster-042"
 		g := s.SnapshotGrave()
 		h.HP, h.MP, h.TeamID = 0, 2, "enemy"
 		h.RosterDetached = true

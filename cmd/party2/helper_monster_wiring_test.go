@@ -48,7 +48,6 @@ func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
 		"nm11-bomb-king":         "monster-579",
 		"king3-monster-3":        "monster-511",
 		"king7-monster-1":        "monster-579",
-		"mon/579.gif":            "monster-579",
 		"nm17-blood-hand":        "monster-064",
 		"nm17-mummy":             "monster-041",
 		"nm17-wraith":            "monster-072",

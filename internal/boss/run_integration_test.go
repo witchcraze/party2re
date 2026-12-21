@@ -189,7 +189,7 @@ type sealFixture struct {
 func newSealFixture(t *testing.T, rng random.Generator, bosses ...boss.BossMonster) *sealFixture {
 	t.Helper()
 	if len(bosses) == 0 {
-		bosses = []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Crystals: 5, Icon: "mon/190.gif"}}
+		bosses = []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Crystals: 5, Species: "monster-190"}}
 	}
 	return newStageFixture(t, rng, boss.BossStage{Name: "@試練@", LeaderName: bosses[0].Name, Speed: 12, MaxMembers: 6,
 		Treasures: runhost.TreasurePools{Items: []string{"item-059"}}, Bosses: bosses})
@@ -370,7 +370,7 @@ func (f *sealFixture) editRun(t *testing.T, runID string, edit func(*boss.Run)) 
 }
 
 func TestSealingRoomOperationLoop(t *testing.T) {
-	f := newSealFixture(t, random.Default(), boss.BossMonster{Name: "王", HP: 1, Attack: 1, Agility: 1, EXP: 22, Gold: 10, Crystals: 5, Icon: "mon/190.gif"})
+	f := newSealFixture(t, random.Default(), boss.BossMonster{Name: "王", HP: 1, Attack: 1, Agility: 1, EXP: 22, Gold: 10, Crystals: 5, Species: "monster-190"})
 	ctx := context.Background()
 	runID := f.open(t)
 	a, ally, late := f.hero(t), f.hero(t), f.hero(t)
@@ -458,7 +458,7 @@ func (f *sealFixture) assertQuestRow(t *testing.T, runID string, round int, join
 // A full room offers ＠けんがく instead of ＠さんか.
 func TestSealingRoomFullRow(t *testing.T) {
 	f := newStageFixture(t, random.Default(), boss.BossStage{Name: "@狭間@", LeaderName: "王", Speed: 12, MaxMembers: 1, NeedJoin: "hp_100_o",
-		Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Icon: "mon/190.gif"}}})
+		Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Species: "monster-190"}}})
 	runID := f.open(t)
 	a := f.hero(t)
 	f.assertQuestRow(t, runID, 1, true)
@@ -995,7 +995,7 @@ func TestSealingRoomTreasureRetry(t *testing.T) {
 			// and its third of four entries, a stage tool rather than the orb.
 			pools := runhost.TreasurePools{Weapons: []string{"weapon-007"}, Armors: []string{"armor-008"}, Items: []string{"item-001", "item-002", "item-003"}}
 			f := newStageFixture(t, fixedRNG{v: tc.draw}, boss.BossStage{Name: "@試練@", LeaderName: "王", Speed: 12, MaxMembers: 6, Treasures: pools,
-				Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Icon: "mon/190.gif"}}})
+				Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Species: "monster-190"}}})
 			runID := f.open(t)
 			a, b := f.hero(t), f.hero(t)
 			f.join(t, a, runID)

@@ -16,7 +16,6 @@ func TestSpeciesCatalog(t *testing.T) {
 		"ordinary-09-monster-93":  "monster-001",
 		"ordinary-18-monster-159": "monster-165",
 		"ordinary-19-monster-39":  "ordinary-19-monster-39", // Three icons shared one encounter alias.
-		"mon/002.gif":             "monster-002",
 		"monster-002":             "monster-002",
 		"unknown":                 "unknown",
 	} {
@@ -55,21 +54,6 @@ func TestSpeciesCatalog(t *testing.T) {
 	}
 }
 
-func TestSpeciesIDFromIcon(t *testing.T) {
-	for icon, want := range map[string]string{
-		"mon/579.gif":            "monster-579",
-		"mon/002.gif":            "monster-002",
-		"mon/919_EX_Phantom.gif": "monster-919_EX_Phantom",
-		"job/01.gif":             "",
-		"mon/.gif":               "",
-		"":                       "",
-	} {
-		if got := stagedata.SpeciesIDFromIcon(icon); got != want {
-			t.Errorf("SpeciesIDFromIcon(%q) = %q, want %q", icon, got, want)
-		}
-	}
-}
-
 func TestSpeciesCatalogWith(t *testing.T) {
 	base, err := stagedata.LoadSpeciesCatalog()
 	if err != nil {
@@ -98,7 +82,6 @@ func TestSpeciesCatalogWith(t *testing.T) {
 	for old, want := range map[string]string{
 		"nm11-bomb-king":   "monster-579",
 		"king7-monster-0":  "monster-579",
-		"mon/579.gif":      "monster-579",
 		"nm6-slime":        "monster-002",
 		"shared-legacy-id": "shared-legacy-id",
 	} {

@@ -693,26 +693,6 @@ func TestExplicitCaptureResolvesCanonicalSpeciesID(t *testing.T) {
 		wantID string
 	}{
 		{
-			name: "legacy icon overrides empty species and encounter id",
-			record: battle.DefeatedMonsterRecord{
-				MonsterID:   "king-01-boss-1",
-				SpeciesID:   "",
-				Icon:        "mon/042.gif",
-				MonsterName: "ボス",
-			},
-			wantID: "monster-042",
-		},
-		{
-			name: "legacy icon overrides pre-transform species id",
-			record: battle.DefeatedMonsterRecord{
-				MonsterID:   "king-01-boss-1",
-				SpeciesID:   "monster-001",
-				Icon:        "mon/042.gif",
-				MonsterName: "変身ボス",
-			},
-			wantID: "monster-042",
-		},
-		{
 			name: "non-legacy icon falls back to species id",
 			record: battle.DefeatedMonsterRecord{
 				MonsterID:   "nm10-slime",

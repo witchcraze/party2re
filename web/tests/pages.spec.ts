@@ -11,9 +11,9 @@ test.use({ locale: "en-US" });
 const at = "2026-12-18T15:00:00Z";
 const capture: Schemas["ScreenshotCapture"] = { title: "Plaza", members: [{ kind: "character", name: markup, color: "red", icon_url: "", aura_effect: 0 }], logs: [{ occurred_at: at, speaker_kind: "character", name: "a", color: "", text: markup }] };
 const board = (entries: object[], total = entries.length, offset = 0) => ({ ranking_type: "x", entries, total, limit: 20, offset, calculated_at: at, is_snapshot: true });
-const ranked = (rank: number, name: string, extra = {}) => ({ rank, character_id: `c${rank}`, character_name: name, guild_name: "", color: "#ff0000", icon: "job/1_m.gif", score: 10, ...extra });
+const ranked = (rank: number, name: string, extra = {}) => ({ rank, character_id: `c${rank}`, character_name: name, guild_name: "", color: "#ff0000", icon: "job_1_m", score: 10, ...extra });
 const listed = (name: string, extra = {}) => ({
-  character_id: "char-9", character_name: name, color: "#ff0000", icon: "job/1_m.gif", gender: "m", guild_name: "", level: 5, job_changes: 2,
+  character_id: "char-9", character_name: name, color: "#ff0000", icon: "job_1_m", gender: "m", guild_name: "", level: 5, job_changes: 2,
   job_id: "job-01", job_name: "", sp: 3, old_job_id: "", old_job_name: "", old_sp: 0, max_hp: 31, max_mp: 32, attack: 33, defense: 34, agility: 35,
   gold: 36, coins: 37, small_medals: 38, weapon_id: "", weapon_name: "", armor_id: "", armor_name: "", item_id: "", item_name: "",
   monster_kills: 41, player_kills: 42, seal_count: 43, release_count: 44, casino_wins: 45, ...extra,

@@ -373,7 +373,7 @@ func TestApplyPostBattleResult_RecordMonsterDefeat(t *testing.T) {
 		MonsterID:        "monster-002",
 		MonsterName:      "スライム",
 		Habitat:          "迷いの森",
-		Icon:             "mon/002.gif",
+		Icon:             "mon_002",
 		Strong:           battle.Strong(15, 5, 12, 8, 6),
 		HP:               15,
 		MP:               5,

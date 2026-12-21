@@ -43,7 +43,7 @@ type BossMonster struct {
 	EXP      int                        `json:"get_exp"`
 	Gold     int                        `json:"get_money"`
 	Crystals int                        `json:"get_crystal"`
-	Icon     string                     `json:"icon"`
+	Species  string                     `json:"species_id"`
 	Hit      int                        `json:"hit"`
 	Job      int                        `json:"job"`
 	SP       int                        `json:"sp"`
@@ -64,7 +64,7 @@ func DefaultBossCatalog() ([]BossStage, error) {
 	return stages, nil
 }
 
-// SpeciesEntries returns the icon-derived species definitions for every sealed-room
+// SpeciesEntries returns the species definitions for every sealed-room
 // boss and summonable monster in the default catalog.
 func SpeciesEntries() ([]stagedata.SpeciesEntry, error) {
 	stages, err := DefaultBossCatalog()
@@ -74,7 +74,7 @@ func SpeciesEntries() ([]stagedata.SpeciesEntry, error) {
 	var entries []stagedata.SpeciesEntry
 	for _, stage := range stages {
 		for i, b := range stage.Bosses {
-			if speciesID := stagedata.SpeciesIDFromIcon(b.Icon); speciesID != "" {
+			if speciesID := b.Species; speciesID != "" {
 				entries = append(entries, stagedata.SpeciesEntry{
 					SpeciesID: speciesID,
 					Name:      b.Name,
@@ -83,7 +83,7 @@ func SpeciesEntries() ([]stagedata.SpeciesEntry, error) {
 			}
 		}
 		for i, m := range stage.Monsters {
-			if speciesID := stagedata.SpeciesIDFromIcon(m.Icon); speciesID != "" {
+			if speciesID := m.Species; speciesID != "" {
 				entries = append(entries, stagedata.SpeciesEntry{
 					SpeciesID: speciesID,
 					Name:      m.Name,
@@ -109,10 +109,10 @@ func (b BossMonster) payload(id string) corebattle.LifetimeActor {
 		Participant: corebattle.Participant{
 			ID: id, Name: b.Name, TeamID: "enemies", HP: b.HP, MP: b.MP, MaxMP: b.MaxMP,
 			Attack: b.Attack, Defense: b.Defense, Agility: b.Agility,
-			Gear: &corebattle.BattleGearStats{}, Status: b.State, Icon: b.Icon, ExperienceReward: b.EXP, GoldReward: b.Gold,
+			Gear: &corebattle.BattleGearStats{}, Status: b.State, Icon: corebattle.MonsterAppearance(b.Species), ExperienceReward: b.EXP, GoldReward: b.Gold,
 		},
 		Jobs: jobs, OriginalJobs: jobs, NPC: true, Hit: b.Hit, Temporary: b.TMP,
-		EncounterIdentity: id, SpeciesID: stagedata.SpeciesIDFromIcon(b.Icon), CrystalReward: b.Crystals,
+		EncounterIdentity: id, SpeciesID: b.Species, CrystalReward: b.Crystals,
 	}
 }
 

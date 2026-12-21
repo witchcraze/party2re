@@ -190,7 +190,7 @@ func (s *Service) RecordMonsterDefeat(ctx context.Context, characterID string, r
 	if characterID == "" {
 		return ErrInvalidCharacterID
 	}
-	storageID := cmp.Or(stagedata.SpeciesIDFromIcon(record.Icon), record.SpeciesID, record.MonsterID)
+	storageID := cmp.Or(record.SpeciesID, record.MonsterID)
 	if storageID == "" {
 		return ErrInvalidMonsterID
 	}
@@ -216,9 +216,6 @@ func CalculateStrong(hp, mp, at, df, ag int) int {
 func deriveMonsterIcon(monsterID string) string {
 	if strings.HasPrefix(monsterID, "monster-") {
 		return stagedata.DefaultMonsterIcon
-	}
-	if strings.HasPrefix(monsterID, "mon_") {
-		return "mon/" + strings.TrimPrefix(monsterID, "mon_") + ".gif"
 	}
 	return monsterID
 }

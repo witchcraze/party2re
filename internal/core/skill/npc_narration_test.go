@@ -95,7 +95,7 @@ func init() {
 	}
 	// The egg cracks below a tenth of its HP.
 	egg := func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) {
-		s.Actors[0].Icon, s.Actors[0].HP = "mon/710.gif", 50
+		s.Actors[0].SpeciesID, s.Actors[0].HP = "monster-710", 50
 	}
 	narrationSetups["npc-job-101-position-0"], narrationSetups["npc-job-101-position-1"] = egg, egg
 	// The ally is one of the stage's ice objects.

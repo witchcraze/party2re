@@ -1079,7 +1079,7 @@ func TestCollectionService_OffHandAndAccessoryRecordUnderItemCategory(t *testing
 	}
 }
 
-func TestCollectionService_RecordMonsterDefeat_DeduplicatesVerifiedIcons(t *testing.T) {
+func TestCollectionService_RecordMonsterDefeat_DeduplicatesSpecies(t *testing.T) {
 	ctx := context.Background()
 	repo := &mockCollectionRepo{
 		monsters:    make(map[string]collection.MonsterBookEntry),
@@ -1090,7 +1090,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesVerifiedIcons(t *test
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	// Stage 8 fairy and EX stage 26 fairy share verified icon mon/110.gif (monster-110).
+	// Stage 8 fairy and EX stage 26 fairy share species monster-110.
 	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:        "ordinary-08-monster-143",
 		SpeciesID:        "monster-110",
@@ -1119,24 +1119,14 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesVerifiedIcons(t *test
 	}); err != nil {
 		t.Fatalf("second capture failed: %v", err)
 	}
-	// Caller without SpeciesID but with verified mon/110.gif icon also collapses into monster-110.
-	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
-		MonsterID:   "legacy-fairy-alias",
-		MonsterName: "イタズラ妖精別名",
-		Icon:        "mon/110.gif",
-		HP:          200,
-	}); err != nil {
-		t.Fatalf("icon-derived capture failed: %v", err)
-	}
-
 	entries, progress, err := svc.GetMonsterBook(ctx, "char-1")
 	if err != nil {
 		t.Fatalf("GetMonsterBook failed: %v", err)
 	}
 	if len(entries) != 1 || progress.DiscoveredCount != 1 || progress.IsCompleted {
-		t.Fatalf("after same-icon captures: len=%d progress=%+v, want 1 discovery and incomplete", len(entries), progress)
+		t.Fatalf("after same-species captures: len=%d progress=%+v, want 1 discovery and incomplete", len(entries), progress)
 	}
-	if entries[0].MonsterID != "monster-110" || entries[0].DefeatedCount != 3 || entries[0].HP != 140 || entries[0].Habitat != "森" {
+	if entries[0].MonsterID != "monster-110" || entries[0].DefeatedCount != 2 || entries[0].HP != 140 || entries[0].Habitat != "森" {
 		t.Fatalf("unexpected merged entry: %+v", entries[0])
 	}
 
@@ -1159,7 +1149,7 @@ func TestCollectionService_RecordMonsterDefeat_DeduplicatesVerifiedIcons(t *test
 	}
 }
 
-func TestCollectionService_RecordMonsterDefeat_IconChangeSeparatesDiscoveries(t *testing.T) {
+func TestCollectionService_RecordMonsterDefeat_HatchSeparatesDiscoveries(t *testing.T) {
 	ctx := context.Background()
 	repo := &mockCollectionRepo{
 		monsters:    make(map[string]collection.MonsterBookEntry),
@@ -1170,23 +1160,22 @@ func TestCollectionService_RecordMonsterDefeat_IconChangeSeparatesDiscoveries(t 
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	// Dark Dragon before hatching (mon/710.gif) and after hatching (mon/712.gif)
+	// Dark Dragon before hatching (mon_710) and after hatching (mon_712)
 	// share the same display name and encounter ID, but must count as 2 discoveries.
-	// Even if a caller passes a stale SpeciesID alongside the hatched icon, the verified icon wins.
 	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-710",
 		MonsterName: "暗黒竜",
-		Icon:        "mon/710.gif",
+		Icon:        "mon_710",
 		HP:          5000,
 	}); err != nil {
 		t.Fatalf("pre-hatch capture failed: %v", err)
 	}
 	if err := svc.RecordMonsterDefeat(ctx, "char-1", collection.DefeatedMonsterRecord{
 		MonsterID:   "king2-boss-0",
-		SpeciesID:   "monster-710",
+		SpeciesID:   "monster-712",
 		MonsterName: "暗黒竜",
-		Icon:        "mon/712.gif",
+		Icon:        "mon_712",
 		HP:          5000,
 		Attack:      600,
 	}); err != nil {

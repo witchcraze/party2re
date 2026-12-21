@@ -15,18 +15,6 @@ type SpeciesEntry struct {
 	Aliases   []string
 }
 
-// SpeciesIDFromIcon derives the canonical species ID from a legacy mon/<stem>.gif icon path.
-func SpeciesIDFromIcon(icon string) string {
-	if !strings.HasPrefix(icon, "mon/") || !strings.HasSuffix(icon, ".gif") {
-		return ""
-	}
-	stem := strings.TrimSuffix(strings.TrimPrefix(icon, "mon/"), ".gif")
-	if stem == "" {
-		return ""
-	}
-	return "monster-" + stem
-}
-
 // SpeciesCatalog indexes the legacy icon identities recorded on supported enemies.
 type SpeciesCatalog struct {
 	names   map[string]string
@@ -77,7 +65,6 @@ func (c *SpeciesCatalog) add(entry SpeciesEntry) {
 		if name := strings.TrimRight(entry.Name, "ABCDEFGH"); name != "" {
 			c.names[entry.SpeciesID] = name
 		}
-		c.aliases["mon/"+strings.TrimPrefix(entry.SpeciesID, "monster-")+".gif"] = entry.SpeciesID
 	}
 	c.addAliases(entry.SpeciesID, entry.Aliases)
 }

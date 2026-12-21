@@ -784,7 +784,7 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	compStore.companions["comp-cat"] = monster.HomeCompanion{
 		ID:          "comp-cat",
 		CharacterID: "c1",
-		MonsterID:   "mon/211.gif",
+		MonsterID:   "monster-211",
 		CustomName:  "白猫",
 		CreatedAt:   createdAt,
 	}
