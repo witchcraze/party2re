@@ -70,4 +70,3 @@ type noArithmeticDraws struct{ t *testing.T }
 
 func (r noArithmeticDraws) Float64() float64 { r.t.Fatal("admission consumed RNG"); return 0 }
 func (r noArithmeticDraws) Intn(int) int     { r.t.Fatal("admission consumed RNG"); return 0 }
-func (r noArithmeticDraws) IntN(n int) int   { return r.Intn(n) }

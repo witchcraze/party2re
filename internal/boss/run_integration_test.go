@@ -60,7 +60,6 @@ type fixedRNG struct{ v float64 }
 
 func (r fixedRNG) Float64() float64 { return r.v }
 func (r fixedRNG) Intn(n int) int   { return min(n-1, int(r.v*float64(n))) }
-func (r fixedRNG) IntN(n int) int   { return r.Intn(n) }
 
 // lossyStore reports one committed run transaction as failed (a lost acknowledgement),
 // or forces one transaction to roll back and runs an optional post-rollback hook.

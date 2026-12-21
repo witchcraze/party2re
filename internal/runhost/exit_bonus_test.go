@@ -14,7 +14,6 @@ type exitStubRNG struct {
 }
 
 func (r *exitStubRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
-func (r *exitStubRNG) IntN(n int) int   { return r.Intn(n) }
 func (r *exitStubRNG) Float64() float64 { r.calls++; return r.value }
 
 func TestExitBonus(t *testing.T) {

@@ -18,7 +18,6 @@ import (
 type drawRNG struct{ f float64 }
 
 func (drawRNG) Intn(int) int       { return 0 }
-func (drawRNG) IntN(int) int       { return 0 }
 func (r drawRNG) Float64() float64 { return r.f }
 
 // reseed restarts the service with rng; the run continues from saved state.

@@ -14,10 +14,6 @@ func TestDefaultGenerator(t *testing.T) {
 		if val < 0 || val >= 10 {
 			t.Fatalf("Intn(10) returned out of bounds: %d", val)
 		}
-		valN := gen.IntN(10)
-		if valN < 0 || valN >= 10 {
-			t.Fatalf("IntN(10) returned out of bounds: %d", valN)
-		}
 		f := gen.Float64()
 		if f < 0.0 || f >= 1.0 {
 			t.Fatalf("Float64() returned out of bounds: %f", f)

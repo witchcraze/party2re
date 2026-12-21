@@ -37,7 +37,6 @@ func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { 
 type zeroRNG struct{}
 
 func (zeroRNG) Intn(int) int     { return 0 }
-func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
 // hookedRooms runs beforeSave before each room save.

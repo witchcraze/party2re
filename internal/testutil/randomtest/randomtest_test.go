@@ -52,7 +52,6 @@ func TestDeterministicGenerator_Concurrency(t *testing.T) {
 			defer wg.Done()
 			for j := 0; j < 100; j++ {
 				_ = gen.Intn(100)
-				_ = gen.IntN(100)
 				_ = gen.Float64()
 			}
 		}()

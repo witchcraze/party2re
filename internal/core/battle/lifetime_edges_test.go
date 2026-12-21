@@ -9,7 +9,6 @@ type lifetimeCountingRNG struct{ floats int }
 
 func (r *lifetimeCountingRNG) Float64() float64 { r.floats++; return 0.9 }
 func (r *lifetimeCountingRNG) Intn(n int) int   { return 0 }
-func (r *lifetimeCountingRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestLifetimeEmptyTemporaryConsumesDraw(t *testing.T) {
 	rng := &lifetimeCountingRNG{}
@@ -29,7 +28,6 @@ type lifetimeSequenceRNG struct {
 
 func (r *lifetimeSequenceRNG) Float64() float64 { v := r.values[r.draws]; r.draws++; return v }
 func (r *lifetimeSequenceRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
-func (r *lifetimeSequenceRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestLifetimeNPCExtraCuresAndBypassDraw(t *testing.T) {
 	for _, status := range []string{StatusParalyze, StatusSleep, StatusConfusion} {

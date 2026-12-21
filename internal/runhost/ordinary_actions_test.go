@@ -229,7 +229,6 @@ type fixedRNG struct {
 
 func (r *fixedRNG) Float64() float64 { r.calls++; return r.value }
 func (r *fixedRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
-func (r *fixedRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)

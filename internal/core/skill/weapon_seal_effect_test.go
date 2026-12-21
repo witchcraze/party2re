@@ -11,7 +11,6 @@ type sealRolls struct{ draws int }
 
 func (r *sealRolls) Float64() float64 { r.draws++; return 0 }
 func (r *sealRolls) Intn(int) int     { panic("unexpected integer draw") }
-func (r *sealRolls) IntN(n int) int   { return r.Intn(n) }
 
 func TestRegisteredWeaponSealCategoryDirectPowerAndEnemyOrder(t *testing.T) {
 	for i, entry := range corebattle.WeaponSealEntries() {

@@ -117,7 +117,6 @@ func (fixedRNG) Intn(n int) int {
 	}
 	return n - 1
 }
-func (r fixedRNG) IntN(n int) int { return r.Intn(n) }
 func (fixedRNG) Float64() float64 { return 0.5 }
 
 func newSummaryFixture(t *testing.T, enabled, conditional bool, exitBonus runhost.Earnings) (*runhost.Service[summaryRun, *summaryRun], *summaryStore, *fixedClock) {

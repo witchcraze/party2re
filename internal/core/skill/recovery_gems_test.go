@@ -33,7 +33,6 @@ type recoveryGemRNG struct{}
 
 func (recoveryGemRNG) Float64() float64 { return 0 }
 func (recoveryGemRNG) Intn(int) int     { panic("unexpected integer draw") }
-func (recoveryGemRNG) IntN(int) int     { panic("unexpected integer draw") }
 
 func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 	wantCosts := map[int]int{19: 3, 20: 10, 21: 16, 22: 12, 23: 22, 28: 16, 29: 28, 30: 12, 31: 18, 32: 8, 33: 13, 54: 1, 67: 57, 68: 20, 69: 37, 74: 11, 93: 12, 94: 9, 95: 7, 96: 12}
@@ -263,7 +262,6 @@ func (r *queuedRecoveryGemRNG) Float64() float64 {
 }
 
 func (r *queuedRecoveryGemRNG) Intn(int) int { panic("unexpected integer draw") }
-func (r *queuedRecoveryGemRNG) IntN(int) int { panic("unexpected integer draw") }
 
 func TestRecoveryGemTargetAlternativesSharedByDiscoveryAndInvocation(t *testing.T) {
 	// Single registered gem_inspire_sky (74): cover/fallen alternatives all

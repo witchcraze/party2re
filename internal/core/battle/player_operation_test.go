@@ -23,7 +23,6 @@ func (r *playerOperationRNG) Float64() float64 {
 	return .99
 }
 func (r *playerOperationRNG) Intn(n int) int { return int(r.Float64() * float64(n)) }
-func (r *playerOperationRNG) IntN(n int) int { return r.Intn(n) }
 
 func playerOperationFixture() (LifetimeState, *PlayerOperation, *int) {
 	s := LifetimeState{

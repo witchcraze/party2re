@@ -27,7 +27,6 @@ func (r goldRNG) Intn(n int) int {
 	}
 	return 0
 }
-func (r goldRNG) IntN(n int) int   { return r.Intn(n) }
 func (r goldRNG) Float64() float64 { return r.f }
 
 // enterMap6 starts a two-member map6 party run led by a job level 13 leader,

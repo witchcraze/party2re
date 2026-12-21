@@ -34,7 +34,6 @@ type normalRNG struct {
 }
 
 func (r *normalRNG) Intn(int) int     { r.calls.Add(1); return 0 }
-func (r *normalRNG) IntN(n int) int   { return r.Intn(n) }
 func (r *normalRNG) Float64() float64 { r.calls.Add(1); return r.floatVal }
 
 type normalPenalty struct {

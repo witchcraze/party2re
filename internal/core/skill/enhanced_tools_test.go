@@ -16,7 +16,6 @@ type repeatedDraw float64
 
 func (r repeatedDraw) Float64() float64 { return float64(r) }
 func (r repeatedDraw) Intn(int) int     { panic("enhanced tools use continuous draws") }
-func (r repeatedDraw) IntN(int) int     { panic("enhanced tools use continuous draws") }
 
 // self 500/1000 HP, 80/1000 MP, AT/DF/AG base 100/50/40; a living enemy with
 // AT200 and 100/100 MP; a fallen ally with 1000 MaxHP. Submitted args never bind.

@@ -25,8 +25,7 @@ func (r *npcJobRNG) Float64() float64 {
 	return v
 }
 
-func (r *npcJobRNG) IntN(int) int   { r.t.Fatal("unexpected integer draw"); return 0 }
-func (r *npcJobRNG) Intn(n int) int { return r.IntN(n) }
+func (r *npcJobRNG) Intn(int) int { r.t.Fatal("unexpected integer draw"); return 0 }
 
 func npcJobFixture(npc bool) (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{

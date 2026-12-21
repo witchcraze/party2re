@@ -16,7 +16,6 @@ import (
 type zeroDraws struct{}
 
 func (zeroDraws) Intn(int) int     { return 0 }
-func (zeroDraws) IntN(int) int     { return 0 }
 func (zeroDraws) Float64() float64 { return 0 }
 
 type fixedClock struct{}

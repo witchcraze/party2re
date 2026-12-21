@@ -31,7 +31,6 @@ func (d *seqDraws) Intn(n int) int {
 	d.ints = d.ints[1:]
 	return v % n
 }
-func (d *seqDraws) IntN(n int) int { return d.Intn(n) }
 func (d *seqDraws) Float64() float64 {
 	if len(d.floats) == 0 {
 		return 0
@@ -478,7 +477,6 @@ func (d *recordingDraws) Intn(n int) int {
 	d.ints = d.ints[1:]
 	return v % n
 }
-func (d *recordingDraws) IntN(n int) int   { return d.Intn(n) }
 func (d *recordingDraws) Float64() float64 { return 0 }
 
 func TestRunPlaceTreasureBonusDrawOrderAndExemptions(t *testing.T) {

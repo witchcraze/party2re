@@ -17,7 +17,6 @@ type lowDraws struct{}
 
 func (lowDraws) Float64() float64 { return 0 }
 func (lowDraws) Intn(int) int     { return 0 }
-func (lowDraws) IntN(int) int     { return 0 }
 
 func narrationFixture() (corebattle.LifetimeState, corebattle.CallbackContext, BattleDefinitions) {
 	return narrationFixtureFor(false)
@@ -695,7 +694,6 @@ type highDraws struct{}
 
 func (highDraws) Float64() float64 { return .999 }
 func (highDraws) Intn(n int) int   { return n - 1 }
-func (highDraws) IntN(n int) int   { return n - 1 }
 
 // The branches the lowest draws skip: the thumb points down, the curse and the
 // binding song miss, and the group dance is plain.
@@ -756,7 +754,6 @@ func (r *drawSequence) Float64() float64 {
 	return v
 }
 func (r *drawSequence) Intn(n int) int { return int(r.Float64() * float64(n)) }
-func (r *drawSequence) IntN(n int) int { return r.Intn(n) }
 
 // The branches of skill_7, 56, 78–82 and 300 that the lowest draws skip
 // (_skill.cgi:5996–6240,6278–6292,6593–6610,7520–7532,9721–9767,10196–10308).

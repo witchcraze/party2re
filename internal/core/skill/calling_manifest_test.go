@@ -12,7 +12,6 @@ type callingZeroDraw struct{}
 
 func (callingZeroDraw) Float64() float64 { return 0 }
 func (callingZeroDraw) Intn(int) int     { return 0 }
-func (callingZeroDraw) IntN(int) int     { return 0 }
 
 // Independent source vectors: _skill.cgi at ff97fc5, complete calling tables
 // 4033–5286,5355–5445,6311–6465,6908–7036. Stats are the level39, zero-draw

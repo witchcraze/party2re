@@ -30,7 +30,6 @@ func (c *controllableClock) Now() time.Time  { return time.Unix(0, c.nanos.Load(
 type fixedZeroRNG struct{}
 
 func (fixedZeroRNG) Intn(int) int     { return 0 }
-func (fixedZeroRNG) IntN(int) int     { return 0 }
 func (fixedZeroRNG) Float64() float64 { return 0 }
 
 type stubNormalPenalty struct{}

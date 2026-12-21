@@ -79,7 +79,6 @@ type ordinaryRNG struct {
 
 func (r *ordinaryRNG) Float64() float64 { r.calls++; return r.value }
 func (r *ordinaryRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
-func (r *ordinaryRNG) IntN(n int) int   { return r.Intn(n) }
 
 func ordinaryParty() []corebattle.LifetimeActor {
 	return []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "a", TeamID: "party", HP: 500, MaxHP: 1000, MP: 10, MaxMP: 200, Attack: 80, Defense: 60, Agility: 40, BaseStats: corebattle.BattleBaseStats{Attack: 50, Defense: 40, Agility: 30}}, Jobs: corebattle.BattleJobs{JobID: "job-01", SP: 80, OldJobID: "job-02", OldSP: 5}},

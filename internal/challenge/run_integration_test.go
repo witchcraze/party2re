@@ -33,7 +33,6 @@ func (c *runClock) add(d time.Duration) { c.nanos.Add(int64(d)) }
 type zeroRNG struct{}
 
 func (zeroRNG) Intn(int) int     { return 0 }
-func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
 type summonRNG struct{ zeroRNG }

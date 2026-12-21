@@ -27,8 +27,6 @@ func (r *queuedFloatRNG) Intn(n int) int {
 	return int(r.Float64() * float64(n))
 }
 
-func (r *queuedFloatRNG) IntN(n int) int { return r.Intn(n) }
-
 func (r *queuedFloatRNG) Float64() float64 {
 	r.t.Helper()
 	if len(r.floats) == 0 {

@@ -112,7 +112,6 @@ type fixedDrawRNG struct {
 
 func (r *fixedDrawRNG) Float64() float64 { r.calls++; return r.val }
 func (r *fixedDrawRNG) Intn(int) int     { r.calls++; return 0 }
-func (r *fixedDrawRNG) IntN(n int) int   { return r.Intn(n) }
 
 // insertRetainedBeforeEnemy places "old" before "enemy" in Actors so any
 // member loop that still visits it also perturbs RNG draw order for "enemy".
@@ -522,8 +521,7 @@ func (r *seqDrawRNG) Float64() float64 {
 	r.idx++
 	return v
 }
-func (r *seqDrawRNG) Intn(int) int   { return 0 }
-func (r *seqDrawRNG) IntN(n int) int { return r.Intn(n) }
+func (r *seqDrawRNG) Intn(int) int { return 0 }
 
 func TestFiniteChaosSkipsRetainedEnemies(t *testing.T) {
 	for _, tc := range []struct {

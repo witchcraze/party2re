@@ -40,7 +40,6 @@ type npcSelectionRNG struct {
 
 func (r *npcSelectionRNG) Float64() float64 { r.calls++; return r.value }
 func (r *npcSelectionRNG) Intn(n int) int   { return int(r.Float64() * float64(n)) }
-func (r *npcSelectionRNG) IntN(n int) int   { return r.Intn(n) }
 
 func npcSelectionFixture() (corebattle.LifetimeState, *corebattle.BaseGuardContext, corebattle.CallbackContext, BattleDefinitions) {
 	s, c, d := baseGuardFixture()

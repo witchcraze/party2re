@@ -438,5 +438,4 @@ func (c *helperCaptureClock) Now() time.Time { return c.now }
 type helperCaptureRolls struct{}
 
 func (helperCaptureRolls) Intn(int) int     { return 0 }
-func (helperCaptureRolls) IntN(int) int     { return 0 }
 func (helperCaptureRolls) Float64() float64 { return 0.001 }

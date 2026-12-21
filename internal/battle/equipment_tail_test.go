@@ -20,7 +20,6 @@ type equipmentTailRNG struct{ draws int }
 
 func (r *equipmentTailRNG) Float64() float64 { r.draws++; return 0 }
 func (r *equipmentTailRNG) Intn(int) int     { panic("unexpected integer draw") }
-func (r *equipmentTailRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestEquipmentTailAdapterEquipmentAndReload(t *testing.T) {
 	for _, n := range []int{164, 202, 206, 208, 209, 246} {

@@ -360,7 +360,6 @@ type cmdFixedRNG struct{ v float64 }
 
 func (r cmdFixedRNG) Float64() float64 { return r.v }
 func (r cmdFixedRNG) Intn(n int) int   { return min(n-1, int(r.v*float64(n))) }
-func (r cmdFixedRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestRunHostCommand_CombatSkipsDeletedMemberHeldRevivalConsumption(t *testing.T) {
 	ctx := t.Context()

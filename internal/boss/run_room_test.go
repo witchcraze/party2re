@@ -28,7 +28,6 @@ func (r *bossScriptRNG) Intn(n int) int {
 	return v
 }
 
-func (r *bossScriptRNG) IntN(n int) int { return r.Intn(n) }
 func (r *bossScriptRNG) Float64() float64 {
 	r.t.Fatal("unplanned Float64 draw")
 	return 0

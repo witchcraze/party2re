@@ -12,7 +12,6 @@ type constantDraws float64
 
 func (r constantDraws) Float64() float64 { return float64(r) }
 func (r constantDraws) Intn(n int) int   { return int(float64(r) * float64(n)) }
-func (r constantDraws) IntN(n int) int   { return r.Intn(n) }
 
 // assertAtomicAfterUnknown is the contract for slots after an unknown
 // predecessor: admission checks registration only, and execution either

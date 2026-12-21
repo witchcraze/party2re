@@ -57,8 +57,6 @@ func (r *scriptedRNG) Float64() float64 {
 	return v
 }
 
-func (r *scriptedRNG) IntN(n int) int { return r.Intn(n) }
-
 func (r *scriptedRNG) calls() int { return r.intCalls + r.floatCalls }
 
 // roomChars is the character port the room reads: the mover's level and wallet.
@@ -359,7 +357,6 @@ func monsterIDs(ms []dungeon.DungeonMonster) []string {
 type zeroRNG struct{}
 
 func (zeroRNG) Intn(int) int     { return 0 }
-func (zeroRNG) IntN(int) int     { return 0 }
 func (zeroRNG) Float64() float64 { return 0 }
 
 // listAt is ListDungeons for a viewer at jobLevel whose once quota is unused.
