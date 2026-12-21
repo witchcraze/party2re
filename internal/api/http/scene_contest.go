@@ -290,9 +290,9 @@ func entryMessage(e contest.ContestEntry) string {
 func entryTitleMessage(title string) string {
 	switch {
 	case title == "":
-		return "題名を記入してください"
+		return "この一枚に題名をつけてくださる？"
 	case utf8.RuneCountInString(title) > contest.MaxTitleLength:
-		return "題名は40文字までです"
+		return fmt.Sprintf("少し長いですわ。題名は%d文字以内に収めてくださる？", contest.MaxTitleLength)
 	case strings.Contains(title, "＠"):
 		return "題名から「＠」を外してくださる？"
 	case strings.ContainsAny(title, validation.TitleChars):

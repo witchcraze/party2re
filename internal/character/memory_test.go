@@ -70,7 +70,7 @@ func TestService_RecordsLifecycleMemories(t *testing.T) {
 		t.Fatalf("same gender err = %v", err)
 	}
 	want := []string{
-		created.ID + "|birth|冒険者 Hero 誕生！",
+		created.ID + "|birth|Heroの冒険が始まった。",
 		created.ID + "|name_change|Hera に名前を変更する",
 		created.ID + "|gender_change|男をやめて女として生まれ変わる",
 		created.ID + "|gender_change|女をやめて男として生まれ変わる",
