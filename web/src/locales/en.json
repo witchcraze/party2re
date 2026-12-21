@@ -74,6 +74,7 @@
   "error.invalid_name": "Player names are 1 to 8 characters without symbols or spaces.",
   "error.invalid_password": "Passwords need at least 15 characters and must differ from the player name.",
   "error.password_too_long": "The password is too long.",
+  "error.wrong_password": "The password is incorrect.",
   "error.invalid_gender": "Choose a valid gender.",
   "error.invalid_starter_job": "Choose a valid job.",
   "menu.label": "Public pages",

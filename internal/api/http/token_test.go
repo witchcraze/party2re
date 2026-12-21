@@ -34,7 +34,7 @@ func TestTokenEndpoints(t *testing.T) {
 		{"failed read", http.MethodGet, session, fail, nil, 500, "", false},
 		{"unauthenticated read", http.MethodGet, "", held, nil, 401, "", false},
 		{"session revokes", http.MethodDelete, session, nil, nil, 204, "", true},
-		{"API token cannot revoke", http.MethodDelete, pat, nil, nil, 403, `"code":"session_required"`, false},
+		{"API token cannot revoke", http.MethodDelete, pat, nil, nil, 403, `"code":"SESSION_REQUIRED"`, false},
 		{"invalid API token", http.MethodDelete, "p2_sk_expired", nil, nil, 401, "", false},
 		{"failed revocation", http.MethodDelete, session, nil, errors.New("storage"), 500, "", true},
 	} {
