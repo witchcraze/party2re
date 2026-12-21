@@ -265,9 +265,6 @@ var issueRefRegex = regexp.MustCompile(`^#[0-9]+$`)
 var presentationLiteralAllowlist = map[presentationLiteralSite]string{
 	// Domain errors
 	{Kind: "error", File: "internal/chapel/chapel.go", Literal: "character already has an active blessing: 祈りに大事なのは、数でなく気持ちなのです"}: "#3515",
-	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: Lv99に到達している必要があります"}:                                  "#4056",
-	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: 限界突破中ではありません"}:                                        "#4056",
-	{Kind: "error", File: "internal/job/change.go", Literal: "equipped armor-29 (炎の鎧) is required"}:                               "#4056",
 
 	// Domain comparisons, switch cases and map keys
 	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "お金がほしい"}:       "#4363",

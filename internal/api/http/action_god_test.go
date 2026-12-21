@@ -173,17 +173,20 @@ func TestGodWishCommand(t *testing.T) {
 
 func TestGodWishRejections(t *testing.T) {
 	for _, tc := range []struct {
+		name   string
 		err    error
 		code   string
 		status int
 	}{
-		{god.ErrNotAdmitted, "GOD_NOT_ADMITTED", 409},
-		{god.ErrWishNotFound, "GOD_WISH_NOT_FOUND", 400},
-		{god.ErrWishRequirement, "GOD_WISH_REQUIREMENT", 409},
-		{god.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", 404},
-		{errors.New("private storage failure"), "EXECUTION_FAILED", 500},
+		{"GOD_NOT_ADMITTED", god.ErrNotAdmitted, "GOD_NOT_ADMITTED", 409},
+		{"GOD_WISH_NOT_FOUND", god.ErrWishNotFound, "GOD_WISH_NOT_FOUND", 400},
+		{"GOD_WISH_REQUIREMENT", god.ErrWishRequirement, "GOD_WISH_REQUIREMENT", 409},
+		{"GOD_WISH_REQUIREMENT_LIMIT_BREAK", fmt.Errorf("%w: %w", god.ErrWishRequirement, god.ErrLimitBreakUnavailable), "GOD_WISH_REQUIREMENT", 409},
+		{"GOD_WISH_REQUIREMENT_RESTORE_LIMIT", fmt.Errorf("%w: %w", god.ErrWishRequirement, god.ErrLimitBreakNotActive), "GOD_WISH_REQUIREMENT", 409},
+		{"CHARACTER_NOT_FOUND", god.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", 404},
+		{"EXECUTION_FAILED", errors.New("private storage failure"), "EXECUTION_FAILED", 500},
 	} {
-		t.Run(tc.code, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			f := newGodFixture(t, corecharacter.GodVisitHeaven)
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
 			_, router := f.router(t)

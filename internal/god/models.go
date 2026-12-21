@@ -13,14 +13,16 @@ import (
 )
 
 var (
-	ErrNilDependency      = errors.New("god dependency is nil")
-	ErrCharacterNotFound  = errors.New("character not found")
-	ErrInvalidCharacterID = errors.New("invalid character ID")
-	ErrInvalidWishID      = errors.New("invalid wish ID")
-	ErrInvalidRealm       = errors.New("invalid realm, must be 'heaven' or 'underworld'")
-	ErrWishNotFound       = errors.New("wish not found in catalog")
-	ErrWishRequirement    = errors.New("character does not meet requirements for this wish")
-	ErrNotAdmitted        = errors.New("character has not entered this realm")
+	ErrNilDependency         = errors.New("god dependency is nil")
+	ErrCharacterNotFound     = errors.New("character not found")
+	ErrInvalidCharacterID    = errors.New("invalid character ID")
+	ErrInvalidWishID         = errors.New("invalid wish ID")
+	ErrInvalidRealm          = errors.New("invalid realm, must be 'heaven' or 'underworld'")
+	ErrWishNotFound          = errors.New("wish not found in catalog")
+	ErrWishRequirement       = errors.New("character does not meet requirements for this wish")
+	ErrLimitBreakUnavailable = errors.New("level limit break requirements are not met")
+	ErrLimitBreakNotActive   = errors.New("level limit break is not active")
+	ErrNotAdmitted           = errors.New("character has not entered this realm")
 )
 
 type Realm string

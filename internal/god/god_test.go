@@ -306,8 +306,14 @@ func TestGod_GrantWish_Heaven(t *testing.T) {
 
 	// 5. Limit break level (fail if < 99)
 	_, err = svc.GrantWish(ctx, "char_hero", "wish_limit_break_level")
-	if !errors.Is(err, god.ErrWishRequirement) {
-		t.Errorf("expected ErrWishRequirement for Lv50 char, got %v", err)
+	if !errors.Is(err, god.ErrWishRequirement) || !errors.Is(err, god.ErrLimitBreakUnavailable) {
+		t.Errorf("expected ErrWishRequirement + ErrLimitBreakUnavailable for Lv50 char, got %v", err)
+	}
+
+	// Restore level limit fails when not over-leveled
+	_, err = svc.GrantWish(ctx, "char_hero", "wish_restore_level_limit")
+	if !errors.Is(err, god.ErrWishRequirement) || !errors.Is(err, god.ErrLimitBreakNotActive) {
+		t.Errorf("expected ErrWishRequirement + ErrLimitBreakNotActive when not OverLevel, got %v", err)
 	}
 
 	// Make Lv99 with temporary JobMemory -> fails limit break (god.cgi:121)
@@ -318,8 +324,8 @@ func TestGod_GrantWish_Heaven(t *testing.T) {
 	}
 	repo.characters[char.ID] = char
 	_, err = svc.GrantWish(ctx, "char_hero", "wish_limit_break_level")
-	if !errors.Is(err, god.ErrWishRequirement) {
-		t.Errorf("expected ErrWishRequirement for temporary JobMemory, got %v", err)
+	if !errors.Is(err, god.ErrWishRequirement) || !errors.Is(err, god.ErrLimitBreakUnavailable) {
+		t.Errorf("expected ErrWishRequirement + ErrLimitBreakUnavailable for temporary JobMemory, got %v", err)
 	}
 
 	// Persistent JobMemory allows limit break (god.cgi:121 checks only tmp_job_memory)
@@ -334,6 +340,12 @@ func TestGod_GrantWish_Heaven(t *testing.T) {
 	}
 	if !resLimit.Character.OverLevel {
 		t.Error("expected OverLevel to be true")
+	}
+
+	// Limit break again while already OverLevel fails with ErrLimitBreakUnavailable
+	_, err = svc.GrantWish(ctx, "char_hero", "wish_limit_break_level")
+	if !errors.Is(err, god.ErrWishRequirement) || !errors.Is(err, god.ErrLimitBreakUnavailable) {
+		t.Errorf("expected ErrWishRequirement + ErrLimitBreakUnavailable when already OverLevel, got %v", err)
 	}
 
 	// 6. Stats wish is refused when OverLevel

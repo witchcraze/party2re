@@ -12,8 +12,11 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
-// ErrRequiredArmor is returned when changing to 炎闘士 (job-84) without armor-29 equipped.
-var ErrRequiredArmor = errors.New("equipped armor-29 (炎の鎧) is required")
+// RequiredArmorItemID is the armor definition ID required and consumed when changing to job-84.
+const RequiredArmorItemID = "armor-29"
+
+// ErrRequiredArmor is returned when changing to job-84 without RequiredArmorItemID equipped.
+var ErrRequiredArmor = errors.New("equipped " + RequiredArmorItemID + " is required")
 
 // ErrRequiredItem is returned when a required job-change item is missing.
 var ErrRequiredItem = errors.New("required job-change item is missing")
@@ -108,7 +111,7 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 			result.ConsumedItemID = requiredItem
 		}
 		if lockedEquip != nil {
-			result.ConsumedItemID = "armor-29"
+			result.ConsumedItemID = RequiredArmorItemID
 			if err := s.consumeEquippedArmor(tc.Context, lockedEquip, &tc.Inventory); err != nil {
 				return err
 			}

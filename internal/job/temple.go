@@ -84,5 +84,5 @@ func armorEquipped(equip coreequipment.Equipment, inv coreinventory.Inventory) b
 		return false
 	}
 	inst, found := inv.Find(instID)
-	return found && inst.DefinitionID == "armor-29"
+	return found && inst.DefinitionID == RequiredArmorItemID
 }
