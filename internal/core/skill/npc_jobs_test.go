@@ -309,10 +309,11 @@ func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
 	if got := corebattle.NPCJobEntries(101); !reflect.DeepEqual(got, want) {
 		t.Fatal(got)
 	}
-	egg := func(hp int, icon string) (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {
+	egg := func(hp int, species string) (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {
 		s, c, d := npcJobFixture(true)
 		a := &s.Actors[2]
-		a.Icon, a.HP, a.MaxHP, a.MP, a.MaxMP = icon, hp, 1000, 500, 999
+		a.Icon, a.SpeciesID = corebattle.MonsterAppearance(species), species
+		a.HP, a.MaxHP, a.MP, a.MaxMP = hp, 1000, 500, 999
 		a.Attack, a.Defense, a.Agility = 300, 200, 0
 		a.BaseStats = corebattle.BattleBaseStats{Attack: 300, Defense: 200}
 		a.Jobs = corebattle.BattleJobs{JobID: "starter", OldJobID: "job-101"}
@@ -320,18 +321,18 @@ func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
 		return s, c, d
 	}
 	for _, tc := range []struct {
-		id    string
-		hp    int
-		icon  string
-		hatch bool
+		id      string
+		hp      int
+		species string
+		hatch   bool
 	}{
-		{want[0].ID, 199, "mon/710.gif", true},
-		{want[0].ID, 200, "mon/710.gif", false},
-		{want[1].ID, 99, "mon/710.gif", true},
-		{want[1].ID, 100, "mon/710.gif", false},
-		{want[1].ID, 1, "mon/712.gif", false},
+		{want[0].ID, 199, "monster-710", true},
+		{want[0].ID, 200, "monster-710", false},
+		{want[1].ID, 99, "monster-710", true},
+		{want[1].ID, 100, "monster-710", false},
+		{want[1].ID, 1, "monster-712", false},
 	} {
-		s, c, d := egg(tc.hp, tc.icon)
+		s, c, d := egg(tc.hp, tc.species)
 		draws := []float64{0, 0}
 		if tc.hatch {
 			draws = nil
@@ -347,23 +348,23 @@ func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !tc.hatch {
-			if len(s.Actors) != 5 || a.Icon != tc.icon || a.HP != tc.hp || a.Jobs.JobID != "starter" {
+			if len(s.Actors) != 5 || a.SpeciesID != tc.species || a.HP != tc.hp || a.Jobs.JobID != "starter" {
 				t.Fatal(tc, s.Actors)
 			}
 			continue
 		}
-		hatched := a.Icon == "mon/712.gif" && a.Jobs == corebattle.BattleJobs{JobID: "job-97", OldJobID: "job-101"} && a.HP == 1000 && a.MP == 99 &&
+		hatched := a.Icon == "mon_712" && a.SpeciesID == "monster-712" && a.Jobs == corebattle.BattleJobs{JobID: "job-97", OldJobID: "job-101"} && a.HP == 1000 && a.MP == 99 &&
 			a.Attack == 600 && a.Defense == 600 && a.Agility == 600 && a.BaseStats == corebattle.BattleBaseStats{Attack: 600, Defense: 600, Agility: 600}
 		if len(s.Actors) != 4 || !hatched {
 			t.Fatal(tc, a)
 		}
 	}
 	// A hatch needs no summon payload; the summon fallback still does.
-	s, c, d := egg(1, "mon/710.gif")
+	s, c, d := egg(1, "monster-710")
 	c.EnemyPool = nil
 	d.RegisterNPCJobs(&c)
 	applyNPCJob(t, &s, &c, d, want[1].ID, noArithmeticDraws{t})
-	s, c, d = egg(500, "mon/710.gif")
+	s, c, d = egg(500, "monster-710")
 	c.EnemyPool = nil
 	d.RegisterNPCJobs(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}

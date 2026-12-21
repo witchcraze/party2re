@@ -166,10 +166,10 @@ export const collection: SceneView<Home<"home_collection">> = {
   },
 };
 
-/** The book's number is its icon's, and the page lists by it (_add_monster_book.cgi). */
+/** The book's number is its species' (legacy: its icon's), and the page lists by it (_add_monster_book.cgi). */
 export const monsterBook: SceneView<Home<"home_monster_book">> = {
   details({ data }, language) {
-    const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(e.icon.replace(/\D/g, ""));
+    const number = (e: Schemas["CollectionMonsterBookEntry"]) => Number(/^monster-(\d+)/.exec(e.monster_id)?.[1] ?? 0);
     const rows = [...data.entries]
       .sort((a, b) => number(a) - number(b))
       .map((e) => [number(e) || undefined, e.monster_name, e.habitat, e.strong, e.hp, e.mp, e.attack, e.defense, e.agility, e.exp_reward, e.gold_reward, new Date(e.first_defeated_at).toLocaleDateString(language)]);

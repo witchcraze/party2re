@@ -35,7 +35,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		MonsterID:        "mon_dragon",
 		MonsterName:      "Red Dragon",
 		Habitat:          "Volcano",
-		Icon:             "mon/100.gif",
+		Icon:             "mon_100",
 		HP:               200,
 		Attack:           150,
 		Defense:          100,
@@ -47,7 +47,7 @@ func TestCollectionServiceDatabaseIntegration(t *testing.T) {
 		MonsterID:        "mon_phoenix",
 		MonsterName:      "Phoenix",
 		Habitat:          "Peak",
-		Icon:             "mon/101.gif",
+		Icon:             "mon_101",
 		HP:               180,
 		Attack:           140,
 		Defense:          90,
@@ -120,7 +120,7 @@ func TestCollectionServiceDatabaseIntegration_VerifiedIconDeduplication(t *testi
 		t.Fatal(err)
 	}
 
-	// Two encounters sharing verified icon mon/110.gif (monster-110) count as one discovery
+	// Two encounters of species monster-110 count as one discovery
 	// and preserve the first capture's immutable snapshot.
 	if err := svc.RecordMonsterDefeat(ctx, char.ID, collection.DefeatedMonsterRecord{
 		MonsterID:        "ordinary-08-monster-143",
@@ -229,7 +229,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 
 	ctx := context.Background()
 
-	// 1. Pre-hatch (mon/710.gif) and post-hatch (mon/712.gif) Dark Dragon count as 2 separate discoveries.
+	// 1. Pre-hatch (mon_710) and post-hatch (mon_712) Dark Dragon count as 2 separate discoveries.
 	hatchChar, err := database.CreateTestCharacter(ctx, db, "DragonHunter")
 	if err != nil {
 		t.Fatal(err)
@@ -238,7 +238,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-710",
 		MonsterName: "暗黒竜",
-		Icon:        "mon/710.gif",
+		Icon:        "mon_710",
 		HP:          5000,
 	}); err != nil {
 		t.Fatalf("pre-hatch capture failed: %v", err)
@@ -247,7 +247,7 @@ func TestCollectionServiceDatabaseIntegration_IconChangeAndPreGACoexistence(t *t
 		MonsterID:   "king2-boss-0",
 		SpeciesID:   "monster-712",
 		MonsterName: "暗黒竜",
-		Icon:        "mon/712.gif",
+		Icon:        "mon_712",
 		HP:          5000,
 		Attack:      600,
 	}); err != nil {

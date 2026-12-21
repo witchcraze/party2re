@@ -3,6 +3,7 @@ package boss
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,15 +110,13 @@ func TestCatalogSpeciesEntries(t *testing.T) {
 	}
 	for _, st := range stages {
 		for i, b := range st.Bosses {
-			want := stagedata.SpeciesIDFromIcon(b.Icon)
-			if got := b.actor("b").SpeciesID; want == "" || got != want {
-				t.Errorf("%s boss %d (%s): SpeciesID = %q, want %q", st.ID, i, b.Name, got, want)
+			if a := b.actor("b"); !strings.HasPrefix(b.Species, "monster-") || a.SpeciesID != b.Species || a.Icon != "mon_"+strings.TrimPrefix(b.Species, "monster-") {
+				t.Errorf("%s boss %d (%s): species %q, actor %q/%q", st.ID, i, b.Name, b.Species, a.SpeciesID, a.Icon)
 			}
 		}
 		for i, a := range st.summonPool(fixedRNG(0)) {
-			want := stagedata.SpeciesIDFromIcon(st.Monsters[i].Icon)
-			if want == "" || a.SpeciesID != want {
-				t.Errorf("%s monster %d (%s): SpeciesID = %q, want %q", st.ID, i, a.Name, a.SpeciesID, want)
+			if want := st.Monsters[i].Species; !strings.HasPrefix(want, "monster-") || a.SpeciesID != want || a.Icon != "mon_"+strings.TrimPrefix(want, "monster-") {
+				t.Errorf("%s monster %d (%s): species %q, actor %q/%q", st.ID, i, a.Name, want, a.SpeciesID, a.Icon)
 			}
 		}
 	}

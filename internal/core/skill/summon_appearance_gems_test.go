@@ -26,7 +26,7 @@ func summonAppearanceFixture() (corebattle.LifetimeState, corebattle.RosterConte
 	c.AppearancePositions = []int{0}
 	c.Hard = true
 	tc := corebattle.TransformationContext{EffectContext: c.EffectContext}
-	tc.MonsterIcons[107] = "assets/images/placeholders/battle/forms.svg#job-39-m"
+	tc.MonsterForms[107] = "monster-108"
 	var d BattleDefinitions
 	return s, c, tc, d
 }
@@ -128,23 +128,23 @@ func TestSummonGemRejectsNewUnsupportedTargetAtomically(t *testing.T) {
 	}
 }
 
-func TestAppearanceGemAllPositionsChangeOnlyIcon(t *testing.T) {
+func TestAppearanceGemAllPositionsChangeOnlyForm(t *testing.T) {
 	s, c, tc, d := summonAppearanceFixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	for i := range tc.MonsterIcons {
-		tc.MonsterIcons[i] = "appearance-" + strconv.Itoa(i)
+	for i := range tc.MonsterForms {
+		tc.MonsterForms[i] = "monster-" + strconv.Itoa(i)
 	}
-	tc.MonsterIcons[53] = ""
+	tc.MonsterForms[53] = ""
 	d.RegisterSummonAppearanceGems(&c, &tc)
 	for position := range 108 {
-		want := tc.MonsterIcons[position]
-		if want == "" {
+		want := "mon_" + strconv.Itoa(position)
+		if position == 53 {
 			want = "assets/images/placeholders/battle/monster-default.svg"
 		}
-		// An independent icon-only oracle protects every other state/context fact.
+		// An independent form-only oracle protects every other state/context fact.
 		expected := s
 		expected.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
-		expected.Actors[0].Icon = want
+		expected.Actors[0].Icon, expected.Actors[0].SpeciesID = want, tc.MonsterForms[position]
 		frame := f
 		rng := &damageGemDraws{t: t, draws: []float64{(float64(position) + .5) / 108}}
 		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem-100-appearance"}}, rng); err != nil || rng.used != 1 || !samePersisted(s, expected) || !reflect.DeepEqual(f, frame) {
@@ -153,9 +153,12 @@ func TestAppearanceGemAllPositionsChangeOnlyIcon(t *testing.T) {
 	}
 }
 
+// The appearance gem turns a job appearance into a monster's, so a later
+// calling-helper lookup no longer finds the transformed member.
 func TestAppearanceGemBeforeRegisteredCallingHelper(t *testing.T) {
 	for _, unsupported := range []bool{false, true} {
 		s, c, tc, d := summonAppearanceFixture()
+		s.Actors[0].Icon = "job_39_m"
 		commander := s.Actors[0]
 		commander.ID = "commander"
 		s.Actors = append(s.Actors, commander)
@@ -164,7 +167,7 @@ func TestAppearanceGemBeforeRegisteredCallingHelper(t *testing.T) {
 		id := "job-59-defend"
 		if unsupported {
 			id, c.RequesterLevel = "job-69-small", nil
-			tc.MonsterIcons[107] = "assets/images/placeholders/battle/forms.svg#job-69-m"
+			s.Actors[0].Icon = "job_69_m"
 		}
 		d.RegisterSummonAppearanceGems(&c, &tc)
 		d.RegisterCallingJobs(&c)
@@ -187,24 +190,22 @@ func TestAppearanceGemBeforeRegisteredCallingHelper(t *testing.T) {
 			},
 		}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"helper-bridge"}, noArithmeticDraws{t}); err != nil {
-			t.Fatal("untransformed helper must be accepted no-effect", err)
-		}
-		ids := []string{"gem-100-appearance", "helper-bridge"}
-		ops, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if unsupported {
-			// The job69 appearance exposes the missing requester level at execution.
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{.999}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Icon != "" || s.Actors[0].Temporary != "" || c.DamageCalls != 0 {
-				t.Fatal("rejected after a prefix", err, s, c)
+		probe, pf := s, f
+		probe.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
+		if ops, err := d.InvocationAction(&probe, &pf, []string{"helper-bridge"}, noArithmeticDraws{t}); unsupported != errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal("untransformed member must answer the helper lookup", unsupported, err)
+		} else if !unsupported {
+			if err := probe.ApplyInvocations(&pf, d.Invocations, ops, &damageGemDraws{t: t}); err != nil || probe.Actors[0].Temporary != corebattle.TemporaryDefense {
+				t.Fatal("untransformed helper did not defend", err, probe)
 			}
-			continue
+		}
+		ops, err := d.InvocationAction(&s, &f, []string{"gem-100-appearance", "helper-bridge"}, noArithmeticDraws{t})
+		if err != nil {
+			t.Fatal(unsupported, err)
 		}
 		rng := &damageGemDraws{t: t, draws: []float64{.999}}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil || rng.used != 1 || s.Actors[0].Temporary != corebattle.TemporaryDefense || s.Actors[2].Temporary != "" {
-			t.Fatal("changed appearance was not used by helper lookup", err, s)
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); err != nil || rng.used != 1 || s.Actors[0].Icon != "mon_108" || s.Actors[0].Temporary != "" || s.Actors[2].Temporary != "" || c.DamageCalls != 0 {
+			t.Fatal("transformed member still answered the helper lookup", unsupported, err, s)
 		}
 	}
 }

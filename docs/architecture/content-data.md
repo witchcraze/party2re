@@ -19,7 +19,8 @@ such as `chr_012`, never by a path, file extension, theme or URL. Where the orig
 numbers its images, the subject is that number, because some items draw one at random.
 Only the asset layer ([#654](https://github.com/witchcraze/party2re/issues/654),
 [#729](https://github.com/witchcraze/party2re/issues/729)) turns an ID into a URL.
-Identify a monster or job by its own ID, never by parsing an appearance.
+Identify a monster or job by its own ID, never by parsing an appearance; the image
+follows from the ID, as species `monster-190` shows `mon_190`.
 
 Rejected: bare numbers mapped in HTTP, because saved columns mix characters, monsters
 and jobs; and waiting for the manifest, because new code would keep adding paths.

@@ -6,7 +6,6 @@ import (
 	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // ExplicitDefeat carries the reached reward facts into the command settler.
@@ -45,7 +44,7 @@ func (s *Service) deliverExplicitCaptures(ctx context.Context, char corecharacte
 			return ErrMonsterTamerNotConfigured
 		}
 		m := defeat.Monster
-		tameID := cmp.Or(stagedata.SpeciesIDFromIcon(m.Icon), m.SpeciesID, m.MonsterID)
+		tameID := cmp.Or(m.SpeciesID, m.MonsterID)
 		err := s.monsterTamer.TameMonster(ctx, char.ID, tameID, m.MonsterName)
 		full := errors.Is(err, ErrMonsterBoxFull)
 		if err != nil && !full {

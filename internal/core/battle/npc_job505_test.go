@@ -12,14 +12,14 @@ func TestSpecterPayloadCopiesSpeciesID(t *testing.T) {
 			ID:        "target",
 			MaxMP:     40,
 			BaseStats: BattleBaseStats{Attack: 20, Defense: 15, Agility: 10},
-			Icon:      "mon/042.gif",
+			Icon:      "mon_042",
 		},
 		SpeciesID: "monster-042",
 	}
 
 	got := specterPayload(src)
-	if got.Icon != "mon/042.gif" || got.SpeciesID != "monster-042" {
-		t.Fatalf("specterPayload: Icon=%q SpeciesID=%q, want mon/042.gif and monster-042", got.Icon, got.SpeciesID)
+	if got.Icon != "mon_042" || got.SpeciesID != "monster-042" {
+		t.Fatalf("specterPayload: Icon=%q SpeciesID=%q, want mon_042 and monster-042", got.Icon, got.SpeciesID)
 	}
 }
 
@@ -28,7 +28,7 @@ func TestNPCJob505NecromancyPreservesSpeciesID(t *testing.T) {
 	admitRosterDamage(&s, &roster)
 	enemy := s.actor("enemy")
 	enemy.HP = 1
-	enemy.Icon = "mon/042.gif"
+	enemy.Icon = "mon_042"
 	enemy.SpeciesID = "monster-042"
 
 	frame := CallbackContext{
@@ -44,7 +44,7 @@ func TestNPCJob505NecromancyPreservesSpeciesID(t *testing.T) {
 		t.Fatalf("PartyIDs = %v, want summoner + specter", frame.Damage.PartyIDs)
 	}
 	specter := s.actor(frame.Damage.PartyIDs[1])
-	if specter == nil || specter.Icon != "mon/042.gif" || specter.SpeciesID != "monster-042" {
-		t.Fatalf("specter = %+v, want Icon=mon/042.gif and SpeciesID=monster-042", specter)
+	if specter == nil || specter.Icon != "mon_042" || specter.SpeciesID != "monster-042" {
+		t.Fatalf("specter = %+v, want Icon=mon_042 and SpeciesID=monster-042", specter)
 	}
 }

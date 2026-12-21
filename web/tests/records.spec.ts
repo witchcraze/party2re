@@ -9,9 +9,9 @@ test.describe("Home records", () => {
     town({ scene: { location_id, kind: subject ? "subject" : "facility", subject, title: location_id, data } as never, available_actions: [back] });
   const progress = (completion_percentage: number) => ({ discovered_count: 1, total_catalog_count: 3, completion_percentage, is_completed: false });
   const item = (item_name: string, stats: object = {}) => ({ character_id: "char-2", item_id: item_name, item_name, category: "weapon", discovered_at: "2026-12-16T12:00:00Z", ...stats });
-  const monster = (icon: string, monster_name: string) => ({
-    character_id: "char-2", monster_id: icon, monster_name, habitat: "封印戦", defeated_count: 4, first_defeated_at: "2026-12-16T12:00:00Z", last_defeated_at: "2026-12-18T12:00:00Z",
-    icon, strong: 900, hp: 10, mp: 20, attack: 30, defense: 40, agility: 50, exp_reward: 60, gold_reward: 70,
+  const monster = (monster_id: string, monster_name: string) => ({
+    character_id: "char-2", monster_id, monster_name, habitat: "封印戦", defeated_count: 4, first_defeated_at: "2026-12-16T12:00:00Z", last_defeated_at: "2026-12-18T12:00:00Z",
+    icon: "mon_999", strong: 900, hp: 10, mp: 20, attack: 30, defense: 40, agility: 50, exp_reward: 60, gold_reward: 70,
   });
   const home = { parent: "home", owner_name: markup, owner_id: "char-2" } as const;
   const profile: Schemas["HomeProfileSceneData"] = { ...home, fields: [{ key: "hobby", label: "趣味", value: markup }, { key: "age", label: "年齢", value: "" }, { key: "later", label: "あたらしい項目", value: "x" }] };
@@ -21,7 +21,7 @@ test.describe("Home records", () => {
     armors: { entries: [], progress: progress(0) },
     items: { entries: [item("やくそう", { price: 8 })], progress: progress(33.3) },
   };
-  const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("mon/110.gif", "あと"), monster("mon/007.gif", "さき")], progress: progress(1.11) };
+  const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("monster-110", "あと"), monster("monster-007", "さき"), monster("ordinary-08-monster-143", "べつ"), monster("monster-1009_EX", "えっくす")], progress: progress(1.11) };
   const job = (job_id: string, job_name: string, status: "unlearned" | "learning" | "mastered", current_sp: number) => ({ job_id, job_name, status, current_sp, master_sp: 100 });
   const jobs: Schemas["HomeJobMasterSceneData"] = {
     parent: "home",
@@ -200,8 +200,10 @@ test.describe("Home records", () => {
       await expect(page.locator("#scene-details caption")).toHaveText("(1% complete)");
       expect(await rows(page)).toEqual([
         ["No.", "Name", "Habitat", "Strength", "HP", "MP", "Attack", "Defense", "Agility", "EXP", "Gold", "Registered"],
+        ["", "べつ", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
         ["7", "さき", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
         ["110", "あと", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
+        ["1009", "えっくす", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
       ]);
     });
 

@@ -85,7 +85,7 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 		Positions         []int
 		Hard              bool
 		EnemyTeamID       string
-		Icons             [108]string
+		Forms             [108]string
 		Target            corebattle.TargetContext
 		Arguments         []string
 		Next, DamageCalls int
@@ -97,13 +97,13 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 	var finals []checkpoint
 	for _, reload := range []bool{false, true} {
 		s, c, tc, _ := summonAppearanceFixture()
-		saved := checkpoint{s, frozenInput{Pool: c.EnemyPool, Positions: c.AppearancePositions, Hard: c.Hard, EnemyTeamID: c.EnemyTeamID, Icons: tc.MonsterIcons, Target: c.TargetContext, Arguments: []string{"self", "tail"}, DamageCalls: 7}}
+		saved := checkpoint{s, frozenInput{Pool: c.EnemyPool, Positions: c.AppearancePositions, Hard: c.Hard, EnemyTeamID: c.EnemyTeamID, Forms: tc.MonsterForms, Target: c.TargetContext, Arguments: []string{"self", "tail"}, DamageCalls: 7}}
 		ids := []string{"gem_summon_sky", "gem_guard_1", "gem-100-appearance"}
 		for saved.Input.Next < len(ids) {
 			in := &saved.Input
 			// Only resulting facts and frozen input are persisted, never closures.
 			roster := corebattle.RosterContext{EnemyPool: in.Pool, AppearancePositions: in.Positions, Hard: in.Hard, EnemyTeamID: in.EnemyTeamID}
-			appearance := corebattle.TransformationContext{MonsterIcons: in.Icons}
+			appearance := corebattle.TransformationContext{MonsterForms: in.Forms}
 			roster.TargetContext, roster.DamageCalls = in.Target, in.DamageCalls
 			var rebuilt BattleDefinitions
 			rebuilt.RegisterSummonAppearanceGems(&roster, &appearance)
@@ -130,7 +130,7 @@ func TestSummonAppearanceFrozenPayloadReloadAndRebuiltPorts(t *testing.T) {
 				}
 			}
 		}
-		if saved.State.RosterSequence != 1 || len(saved.State.Actors) != 3 || saved.State.Actors[2].RosterIdentity != "species-Z" || saved.State.Actors[0].Icon != tc.MonsterIcons[107] || saved.State.Actors[0].Temporary != corebattle.TemporaryDefense || saved.Input.DamageCalls != 7 || *saved.Input.Pool[0].Gear.WeaponAttack != 12 || *saved.Input.Pool[0].JobHistory["job-7"] != 17 {
+		if saved.State.RosterSequence != 1 || len(saved.State.Actors) != 3 || saved.State.Actors[2].RosterIdentity != "species-Z" || saved.State.Actors[0].Icon != "mon_108" || saved.State.Actors[0].Temporary != corebattle.TemporaryDefense || saved.Input.DamageCalls != 7 || *saved.Input.Pool[0].Gear.WeaponAttack != 12 || *saved.Input.Pool[0].JobHistory["job-7"] != 17 {
 			t.Fatal(saved)
 		}
 		saved.State.TakeNarration() // a checkpoint persists no narration

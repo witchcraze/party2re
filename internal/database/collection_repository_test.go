@@ -29,7 +29,7 @@ func TestCollectionRepository_Integration(t *testing.T) {
 		MonsterID:        "mon_goblin",
 		MonsterName:      "Goblin",
 		Habitat:          "Forest",
-		Icon:             "mon/005.gif",
+		Icon:             "mon_005",
 		Strong:           120,
 		HP:               50,
 		MP:               10,
@@ -48,7 +48,7 @@ func TestCollectionRepository_Integration(t *testing.T) {
 		MonsterID:        "mon_goblin",
 		MonsterName:      "Goblin+",
 		Habitat:          "Deep Forest",
-		Icon:             "mon/999.gif",
+		Icon:             "mon_999",
 		Strong:           999,
 		HP:               500,
 		MP:               100,
@@ -71,7 +71,7 @@ func TestCollectionRepository_Integration(t *testing.T) {
 		t.Errorf("monsters: %+v", monsters)
 	}
 	m0 := monsters[0]
-	if m0.Icon != "mon/005.gif" || m0.Habitat != "Forest" || m0.Strong != 120 || m0.HP != 50 || m0.MP != 10 ||
+	if m0.Icon != "mon_005" || m0.Habitat != "Forest" || m0.Strong != 120 || m0.HP != 50 || m0.MP != 10 ||
 		m0.Attack != 30 || m0.Defense != 20 || m0.Agility != 15 || m0.ExperienceReward != 25 || m0.GoldReward != 15 {
 		t.Errorf("expected initial encounter stats preserved, got %+v", m0)
 	}

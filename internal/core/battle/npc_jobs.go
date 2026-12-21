@@ -1,7 +1,5 @@
 package battle
 
-import "strings"
-
 // NPCJobEntries retains source positions, including duplicate-name weights.
 // The NPC selector binds names to the last eligible entry; it must not dedupe
 // this list or treat it as the full NPC catalog. Evidence: _skill.cgi:7043–7212,
@@ -183,14 +181,14 @@ func (s *LifetimeState) npc101Hatches(c *RosterContext, id string) bool {
 	if id == "npc-job-101-position-0" {
 		limit = .2
 	}
-	return a != nil && strings.Contains(a.Icon, "710") && float64(a.HP) < float64(a.MaxHP)*limit
+	return a != nil && a.SpeciesID == "monster-710" && float64(a.HP) < float64(a.MaxHP)*limit
 }
 
 // hatchNPC101 replaces the egg with the job97 dragon at full HP.
 func (s *LifetimeState) hatchNPC101(c *RosterContext) RosterResult {
 	s.Narrate(Narration{Kind: NarrateHatched, Actor: c.ActorID})
 	a := s.actor(c.ActorID)
-	a.Icon, a.SpeciesID, a.Jobs.JobID, a.HP, a.MP = "mon/712.gif", "monster-712", "job-97", a.MaxHP, int(float64(a.MaxMP)*.1)
+	a.Icon, a.SpeciesID, a.Jobs.JobID, a.HP, a.MP = "mon_712", "monster-712", "job-97", a.MaxHP, int(float64(a.MaxMP)*.1)
 	a.Attack, a.Defense, a.Agility = 600, 600, 600
 	a.BaseStats = BattleBaseStats{Attack: 600, Defense: 600, Agility: 600}
 	return RosterResult{Applied: true}
