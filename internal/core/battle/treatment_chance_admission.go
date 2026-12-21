@@ -53,10 +53,8 @@ func (s *LifetimeState) ValidateTreatmentChance(c *TreatmentChanceContext, id st
 		return p.validateRestorationDance(&child, rng)
 	case "job-46-entry-0":
 		for _, power := range []float64{200, 400} {
-			for _, target := range child.PartyIDs {
-				if err := p.validatePartyTarget(child.TargetContext, controlEffect(target, power, CategoryUntyped), rng); err != nil {
-					return err
-				}
+			if err := p.ValidatePartyHealing(&child.EffectContext, power, CategoryUntyped, rng); err != nil {
+				return err
 			}
 		}
 		// All mismatch bases are positive; minimum7 and maximum77 straddle

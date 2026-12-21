@@ -33,12 +33,7 @@ func NPCJob506Definition(id string) CallbackDefinition {
 				if err := p.ValidatePartyStat(&c.EffectContext, .15, CategoryUntyped, StatAttack, false, rng); err != nil {
 					return err
 				}
-				for _, id := range c.PartyIDs {
-					if err := p.validatePartyTarget(c.TargetContext, controlEffect(id, 1, CategoryUntyped), rng); err != nil {
-						return err
-					}
-				}
-				return nil
+				return p.ValidatePartyHealing(&c.EffectContext, float64(p.actor(c.ActorID).MaxHP)*.05, CategoryUntyped, rng)
 			},
 			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 				s.Narrate(Narration{Kind: NarrateDreadStance, Actor: c.ActorID})

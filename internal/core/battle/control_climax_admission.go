@@ -284,13 +284,8 @@ func (s *LifetimeState) validateClimaxTail(c *ControlClimaxContext, power, minAm
 		e.Arguments = []string{"1"}
 		return s.validateAreaDamageBounds(&c.DamageContext, e, float64(maxAmount)*.3, rng)
 	case a.Defense:
-		for _, id := range c.PartyIDs {
-			if err := s.validatePartyTarget(c.TargetContext, controlEffect(id, float64(a.MaxHP)*.3, CategoryUntyped), rng); err != nil {
-				return err
-			}
-		}
+		return s.ValidatePartyHealing(&c.EffectContext, float64(a.MaxHP)*.3, CategoryUntyped, rng)
 	default:
 		return s.ValidateStatUp(&c.EffectContext, controlEffect(c.ActorID, .3, CategoryUntyped), StatAgility, rng)
 	}
-	return nil
 }

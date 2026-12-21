@@ -254,17 +254,7 @@ func validateNPCWideBarrier(p *LifetimeState, c *DamageContext, _ string, rng ra
 	if err := p.ValidatePartyStat(&c.EffectContext, 1, CategoryUntyped, StatDefense, false, rng); err != nil {
 		return err
 	}
-	heal := controlEffect("", 700, CategoryUntyped)
-	if err := p.validateRecovery(&c.EffectContext, heal, rng); err != nil {
-		return err
-	}
-	for _, id := range c.PartyIDs {
-		heal.TargetID = id
-		if err := p.validatePartyTarget(c.TargetContext, heal, rng); err != nil {
-			return err
-		}
-	}
-	return nil
+	return p.ValidatePartyHealing(&c.EffectContext, 700, CategoryUntyped, rng)
 }
 
 // applyNPCWideBarrier braces every living member of the caster's side for two

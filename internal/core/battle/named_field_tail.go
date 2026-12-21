@@ -137,10 +137,8 @@ func (s *LifetimeState) ApplyIncenseHealing(c *EffectContext, rng random.Generat
 	child := *c
 	child.ActorID = holder
 	child.targetResources = func(r TargetResolution) { applyStatusResources(s, r) }
-	for _, id := range c.PartyIDs {
-		if err := s.validatePartyTarget(child.TargetContext, controlEffect(id, 100, CategoryUntyped), rng); err != nil {
-			return err
-		}
+	if err := s.ValidatePartyHealing(&child, 100, CategoryUntyped, rng); err != nil {
+		return err
 	}
 	a := s.actor(holder)
 	tension := a.Tension

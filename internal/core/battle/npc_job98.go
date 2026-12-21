@@ -85,12 +85,7 @@ func NPCJob98Definition(id string) CallbackDefinition {
 				}
 				// Healing uses explicit party IDs, so even post-hit confusion/death has
 				// no absent target or physical deflection branch requiring extra facts.
-				for _, target := range c.PartyIDs {
-					if err := p.validatePartyTarget(c.TargetContext, controlEffect(target, 200, CategoryMagic), rng); err != nil {
-						return err
-					}
-				}
-				return nil
+				return p.ValidatePartyHealing(&c.EffectContext, 200, CategoryMagic, rng)
 			},
 			func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 				if _, err := s.ApplyAreaDamage(c, 200, CategoryMagic, true, rng); err != nil {

@@ -56,7 +56,7 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 				return err
 			}
 		}
-		return s.validateRosterHealing(c, 100, CategoryUntyped, rng)
+		return s.ValidatePartyHealing(&c.EffectContext, 100, CategoryUntyped, rng)
 	}
 	helperID := s.FindCallingHelper(c.TargetContext, job)
 	if command == "dismiss" {
@@ -100,12 +100,12 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 	case "small":
 		return validateSummonRequester(c)
 	case "party-heal":
-		return s.validateRosterHealing(c, 999, CategoryMagic, rng)
+		return s.ValidatePartyHealing(&c.EffectContext, 999, CategoryMagic, rng)
 	case "rain":
 		if err := s.validateAreaDamage(&c.DamageContext, rosterEffect("", 170, CategoryMagic, true), rng); err != nil {
 			return err
 		}
-		return s.validateRosterHealing(c, 150, CategoryMagic, rng)
+		return s.ValidatePartyHealing(&c.EffectContext, 150, CategoryMagic, rng)
 	case "barrage":
 		dc := c.DamageContext
 		dc.carryFallenIDs = []string{helperID}
@@ -164,15 +164,6 @@ func rosterEffect(target string, power float64, category CallbackCategory, direc
 		e.Arguments = []string{"1"}
 	}
 	return e
-}
-
-func (s *LifetimeState) validateRosterHealing(c *RosterContext, power float64, category CallbackCategory, rng random.Generator) error {
-	for _, id := range c.PartyIDs {
-		if err := s.validatePartyTarget(c.TargetContext, rosterEffect(id, power, category, false), rng); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *LifetimeState) fallenPower(c *RosterContext) int {
