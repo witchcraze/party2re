@@ -138,7 +138,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	}
 
 	tr, _ = trans.FindTransition(ctx, room.Room.ID)
-	if tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || tr.Pending {
+	if tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || tr.Pending {
 		t.Fatalf("unexpected timeout transition: %+v", tr)
 	}
 	for _, id := range []string{alice.ID, bob.ID} {
@@ -179,7 +179,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
 		tr, _ := trans.FindTransition(ctx, room.Room.ID)
-		if tr.Kind != "create" || tr.Pending {
+		if tr.Kind != pvp.TransitionCreate || tr.Pending {
 			t.Fatalf("connectivity failure mutated transition: %+v", tr)
 		}
 		c, _ := chars.FindByID(ctx, alice.ID)
@@ -271,7 +271,7 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 				t.Fatalf("%s err=%v, want %v", op, err, wantErr)
 			}
 			tr, _ := trans.FindTransition(ctx, room.Room.ID)
-			if tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded {
+			if tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded {
 				t.Fatalf("expected timeout transition, got %+v", tr)
 			}
 			if locked, _ := timers.IsLocked(ctx, timer.CategorySleep, alice.ID); !locked {
@@ -423,13 +423,13 @@ func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
 	if err := svc.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, _ := trans.FindTransition(ctx, old.Room.ID); tr.Kind != "timeout" || tr.Pending {
+	if tr, _ := trans.FindTransition(ctx, old.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 		t.Fatalf("overdue room not swept: %+v", tr)
 	}
 	if locked, err := timers.IsLocked(ctx, timer.CategorySleep, alice.ID); err != nil || !locked {
 		t.Fatalf("swept member not sleeping: %v %v", locked, err)
 	}
-	if tr, _ := trans.FindTransition(ctx, fresh.Room.ID); tr.Kind == "timeout" {
+	if tr, _ := trans.FindTransition(ctx, fresh.Room.ID); tr.Kind == pvp.TransitionTimeout {
 		t.Fatalf("fresh room swept early: %+v", tr)
 	}
 	if claim, _ := svc.GetCharacterClaim(ctx, bob.ID); claim != fresh.Room.ID {
@@ -482,7 +482,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			t.Fatalf("SweepInactiveRooms failed on busy room: %v", err)
 		}
 
-		if tr, _ := trans.FindTransition(ctx, second.Room.ID); tr.Kind != "timeout" || tr.Pending {
+		if tr, _ := trans.FindTransition(ctx, second.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			close(release)
 			<-holderDone
 			t.Fatalf("free overdue room not swept: %+v", tr)
@@ -492,7 +492,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			<-holderDone
 			t.Fatalf("swept member not sleeping: %v %v", locked, err)
 		}
-		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != "create" {
+		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionCreate {
 			close(release)
 			<-holderDone
 			t.Fatalf("busy room changed unexpectedly: %+v", tr)
@@ -505,7 +505,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		if err := svc.SweepInactiveRooms(ctx); err != nil {
 			t.Fatalf("recovery sweep failed: %v", err)
 		}
-		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != "timeout" || tr.Pending {
+		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			t.Fatalf("previously busy room not recovered: %+v", tr)
 		}
 	})

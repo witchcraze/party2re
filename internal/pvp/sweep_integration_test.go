@@ -81,7 +81,7 @@ func assertSweptTimeout(t *testing.T, f *transitionFixture, timeoutAt time.Time)
 	assertPvPForfeited(t, f)
 	tr, err := f.store.FindTransition(ctx, f.room.Room.ID)
 	wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
-	if err != nil || tr.Pending || tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
+	if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
 		t.Fatalf("unexpected timeout transition: %+v %v", tr, err)
 	}
 	for _, actor := range []string{f.leader.ID, f.member.ID} {
@@ -108,7 +108,7 @@ func TestPvPSweepInactiveRoomsIntegration(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == "timeout" {
+	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || tr.Kind == pvp.TransitionTimeout {
 		t.Fatalf("room timed out at the inclusive 1800s boundary: %+v %v", tr, err)
 	}
 
@@ -160,7 +160,7 @@ func TestPvPSweepRacesLiveMutationsIntegration(t *testing.T) {
 	if live.Failures != 0 || live.Successes == 0 {
 		t.Fatalf("live race failed: %+v", live)
 	}
-	if tr, err := f.store.FindTransition(ctx, roomID); err != nil || tr.Kind == "timeout" || !tr.LastActivityAt.Equal(active) {
+	if tr, err := f.store.FindTransition(ctx, roomID); err != nil || tr.Kind == pvp.TransitionTimeout || !tr.LastActivityAt.Equal(active) {
 		t.Fatalf("live room was timed out or lost activity: %+v %v", tr, err)
 	}
 
@@ -247,7 +247,7 @@ func TestPvPSweepRetriesFailedPublicationIntegration(t *testing.T) {
 	if err := f.service.SweepInactiveRooms(ctx); err == nil {
 		t.Fatal("sweep hid the sleep-timer failure")
 	}
-	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || !tr.Pending || tr.Kind != "timeout" {
+	if tr, err := f.store.FindTransition(ctx, f.room.Room.ID); err != nil || !tr.Pending || tr.Kind != pvp.TransitionTimeout {
 		t.Fatalf("failed publication not left pending: %+v %v", tr, err)
 	}
 
@@ -328,7 +328,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 	// Free room converges with fixed sleep deadline and released claim.
 	wantUntilFree := timeoutAtFree.Add(pvp.InactivitySleepDuration)
 	trFree, err := f.store.FindTransition(ctx, freeRoom.Room.ID)
-	if err != nil || trFree.Pending || trFree.Kind != "timeout" || trFree.Detail.Room.Status != pvp.StatusDisbanded || !trFree.PenaltyUntil.Equal(wantUntilFree) {
+	if err != nil || trFree.Pending || trFree.Kind != pvp.TransitionTimeout || trFree.Detail.Room.Status != pvp.StatusDisbanded || !trFree.PenaltyUntil.Equal(wantUntilFree) {
 		t.Fatalf("unexpected free room transition: %+v %v", trFree, err)
 	}
 	memberChar, err := f.chars.FindByID(ctx, f.member.ID)
@@ -344,7 +344,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 
 	// Busy room stays in create with its claim intact.
 	trBusy, err := f.store.FindTransition(ctx, busyRoom.Room.ID)
-	if err != nil || trBusy.Pending || trBusy.Kind != "create" || trBusy.Version != 1 {
+	if err != nil || trBusy.Pending || trBusy.Kind != pvp.TransitionCreate || trBusy.Version != 1 {
 		t.Fatalf("unexpected busy room transition while locked: %+v %v", trBusy, err)
 	}
 	if claim, err := svc.GetCharacterClaim(ctx, f.leader.ID); err != nil || claim != busyRoom.Room.ID {
@@ -366,7 +366,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 
 	wantUntilBusy := timeoutAtBusy.Add(pvp.InactivitySleepDuration)
 	trBusy, err = f.store.FindTransition(ctx, busyRoom.Room.ID)
-	if err != nil || trBusy.Pending || trBusy.Kind != "timeout" || trBusy.Detail.Room.Status != pvp.StatusDisbanded || !trBusy.PenaltyUntil.Equal(wantUntilBusy) {
+	if err != nil || trBusy.Pending || trBusy.Kind != pvp.TransitionTimeout || trBusy.Detail.Room.Status != pvp.StatusDisbanded || !trBusy.PenaltyUntil.Equal(wantUntilBusy) {
 		t.Fatalf("unexpected recovered busy room transition: %+v %v", trBusy, err)
 	}
 	leaderChar, err := f.chars.FindByID(ctx, f.leader.ID)

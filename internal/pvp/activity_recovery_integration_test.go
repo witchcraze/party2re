@@ -376,7 +376,7 @@ func TestPvPActivityStaleVersionAndConcurrentCleanupIntegration(t *testing.T) {
 
 		tr, err := af.store.FindTransition(ctx, roomID)
 		wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
-		if err != nil || tr.Pending || tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || !tr.PenaltyUntil.Equal(wantUntil) {
+		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || !tr.PenaltyUntil.Equal(wantUntil) {
 			t.Fatalf("unexpected timeout transition: %+v err=%v", tr, err)
 		}
 		gotLeader, _ := af.chars.FindByID(ctx, af.leader.ID)

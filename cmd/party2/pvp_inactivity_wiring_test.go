@@ -125,7 +125,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	pastDeadline := time.Now().UTC().Add(-time.Minute)
 	pendingTransition, err := json.Marshal(pvp.Transition{
 		Version:      2,
-		Kind:         "timeout",
+		Kind:         pvp.TransitionTimeout,
 		ActorID:      f.char.ID,
 		Detail:       pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room.Room.ID, Status: pvp.StatusDisbanded}},
 		RemovedIDs:   []string{f.char.ID},

@@ -50,7 +50,7 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 		now := lobby.now()
 		handed := detail
 		handed.Room.Status, handed.Room.PrizePool, handed.Room.UpdatedAt = StatusDisbanded, 0, now
-		t := Transition{Kind: "host", ActorID: actor, Detail: handed, RemovedIDs: ids, LastActivityAt: now}
+		t := Transition{Kind: TransitionHost, ActorID: actor, Detail: handed, RemovedIDs: ids, LastActivityAt: now}
 		err = l.s.WithWaitingLobby(ctx, roomID, func(ctx context.Context) error {
 			_, err := lobby.commitSQL(ctx, t, func(ctx context.Context) error { return start(ctx, a) })
 			return err

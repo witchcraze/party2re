@@ -62,7 +62,7 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 		}, true},
 		{"pvp claim after room loss", func(_ *normalPublicRunStoreStub, _ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, pvt *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			_ = pvt.CommitTransition(ctx, pvp.Transition{
-				Version: 1, Kind: "create", ActorID: "hero", AddedID: "hero",
+				Version: 1, Kind: pvp.TransitionCreate, ActorID: "hero", AddedID: "hero",
 				Detail: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pv2", Status: pvp.StatusRecruiting}},
 			}, func(context.Context) error { return nil })
 		}, true},

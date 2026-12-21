@@ -64,7 +64,7 @@ func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
 			}
 			assertPvPForfeited(t, f)
 			after, err := f.store.FindTransition(ctx, f.room.Room.ID)
-			if err != nil || after.Pending || after.Version != before.Version+1 || after.Kind != "abandon" || after.Detail.Room.Status != pvp.StatusDisbanded || len(after.RemovedIDs) != 2 {
+			if err != nil || after.Pending || after.Version != before.Version+1 || after.Kind != pvp.TransitionAbandon || after.Detail.Room.Status != pvp.StatusDisbanded || len(after.RemovedIDs) != 2 {
 				t.Fatalf("terminal recovery evidence: %+v %v", after, err)
 			}
 			// Wallets plus the forfeited escrow still account for the original gold.
@@ -135,7 +135,7 @@ func TestPvPLostRoomRecoversPendingPublicationBeforeAbandoningIntegration(t *tes
 	}
 	f.assertFunds(t, 1000, 1000, 0, 0)
 	last, err := f.store.FindTransition(ctx, f.room.Room.ID)
-	if err != nil || last.Kind != "disband" {
+	if err != nil || last.Kind != pvp.TransitionDisband {
 		t.Fatalf("pending publication mistaken for room loss: %+v %v", last, err)
 	}
 }
