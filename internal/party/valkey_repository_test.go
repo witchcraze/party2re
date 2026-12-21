@@ -15,6 +15,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
@@ -224,7 +225,7 @@ func TestValkeyRepository_LiveValkey(t *testing.T) {
 	if err != nil {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
-	defer client.Close()
+	t.Cleanup(client.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -233,9 +234,10 @@ func TestValkeyRepository_LiveValkey(t *testing.T) {
 		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
 	}
 
-	testLobbyPrefix := "party2:test:party:lobby:"
-	testCharPrefix := "party2:test:party:character:"
-	testIndexKey := "party2:test:party:lobbies"
+	ns := id.New()
+	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
+	testCharPrefix := "party2:test:party:" + ns + ":character:"
+	testIndexKey := "party2:test:party:" + ns + ":lobbies"
 
 	repo := party.NewValkeyRepository(client,
 		party.WithLobbyKeyPrefix(testLobbyPrefix),
@@ -248,19 +250,12 @@ func TestValkeyRepository_LiveValkey(t *testing.T) {
 	leaderID := "test-char-live-1"
 	memberID := "test-char-live-2"
 
-	// Cleanup before/after
-	cleanup := func() {
-		if err := client.Do(ctx, client.B().Zrem().Key(testIndexKey).Member(partyID).Build()).Error(); err != nil {
-			t.Errorf("cleanup ZREM %s %s: %v", testIndexKey, partyID, err)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if err := client.Do(cleanupCtx, client.B().Del().Key(testIndexKey, testLobbyPrefix+partyID, testCharPrefix+leaderID, testCharPrefix+memberID).Build()).Error(); err != nil {
+			t.Errorf("cleanup DEL party keys: %v", err)
 		}
-		for _, key := range []string{testLobbyPrefix + partyID, testCharPrefix + leaderID, testCharPrefix + memberID} {
-			if err := client.Do(ctx, client.B().Del().Key(key).Build()).Error(); err != nil {
-				t.Errorf("cleanup DEL %s: %v", key, err)
-			}
-		}
-	}
-	cleanup()
-	defer cleanup()
+	})
 
 	now := time.Now().UTC()
 	p := party.Party{
@@ -410,7 +405,7 @@ func TestValkeyRepository_CapacityEnforcement_LiveValkey(t *testing.T) {
 	if err != nil {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
-	defer client.Close()
+	t.Cleanup(client.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -419,9 +414,10 @@ func TestValkeyRepository_CapacityEnforcement_LiveValkey(t *testing.T) {
 		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
 	}
 
-	testLobbyPrefix := "party2:test:party:lobby:"
-	testCharPrefix := "party2:test:party:character:"
-	testIndexKey := "party2:test:party:lobbies"
+	ns := id.New()
+	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
+	testCharPrefix := "party2:test:party:" + ns + ":character:"
+	testIndexKey := "party2:test:party:" + ns + ":lobbies"
 
 	repo := party.NewValkeyRepository(client,
 		party.WithLobbyKeyPrefix(testLobbyPrefix),
@@ -430,18 +426,12 @@ func TestValkeyRepository_CapacityEnforcement_LiveValkey(t *testing.T) {
 	)
 
 	partyID := "test-party-cap-live"
-	cleanup := func() {
-		if err := client.Do(ctx, client.B().Zrem().Key(testIndexKey).Member(partyID).Build()).Error(); err != nil {
-			t.Errorf("cleanup ZREM %s %s: %v", testIndexKey, partyID, err)
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		if err := client.Do(cleanupCtx, client.B().Del().Key(testIndexKey, testLobbyPrefix+partyID, testCharPrefix+"lead", testCharPrefix+"mem1", testCharPrefix+"mem2").Build()).Error(); err != nil {
+			t.Errorf("cleanup DEL party capacity keys: %v", err)
 		}
-		for _, key := range []string{testLobbyPrefix + partyID, testCharPrefix + "lead", testCharPrefix + "mem1", testCharPrefix + "mem2"} {
-			if err := client.Do(ctx, client.B().Del().Key(key).Build()).Error(); err != nil {
-				t.Errorf("cleanup DEL %s: %v", key, err)
-			}
-		}
-	}
-	cleanup()
-	defer cleanup()
+	})
 
 	// Non-existent party
 	err = repo.AddMember(ctx, party.Member{PartyID: "non-existent", CharacterID: "c1"})
@@ -574,7 +564,7 @@ func TestValkeyRepository_ConcurrentJoinStress_LiveValkey(t *testing.T) {
 	if err != nil {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
-	defer client.Close()
+	t.Cleanup(client.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -583,9 +573,10 @@ func TestValkeyRepository_ConcurrentJoinStress_LiveValkey(t *testing.T) {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
 
-	testLobbyPrefix := "party2:test:party:lobby:"
-	testCharPrefix := "party2:test:party:character:"
-	testIndexKey := "party2:test:party:lobbies"
+	ns := id.New()
+	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
+	testCharPrefix := "party2:test:party:" + ns + ":character:"
+	testIndexKey := "party2:test:party:" + ns + ":lobbies"
 
 	repo := party.NewValkeyRepository(client,
 		party.WithLobbyKeyPrefix(testLobbyPrefix),
@@ -595,23 +586,19 @@ func TestValkeyRepository_ConcurrentJoinStress_LiveValkey(t *testing.T) {
 
 	partyID := "stress-party-live"
 	maxMembers := 4
+	numContenders := 50
 
-	cleanup := func() {
-		keys := []string{testLobbyPrefix + partyID, testCharPrefix + "stress-live-lead"}
-		for i := 1; i <= 60; i++ {
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		keys := make([]string, 0, numContenders+3)
+		keys = append(keys, testIndexKey, testLobbyPrefix+partyID, testCharPrefix+"stress-live-lead")
+		for i := 1; i <= numContenders; i++ {
 			keys = append(keys, fmt.Sprintf("%scontender-live-%d", testCharPrefix, i))
 		}
-		if err := client.Do(ctx, client.B().Zrem().Key(testIndexKey).Member(partyID).Build()).Error(); err != nil {
-			t.Errorf("cleanup ZREM %s %s: %v", testIndexKey, partyID, err)
+		if err := client.Do(cleanupCtx, client.B().Del().Key(keys...).Build()).Error(); err != nil {
+			t.Errorf("cleanup DEL join stress keys: %v", err)
 		}
-		for _, key := range keys {
-			if err := client.Do(ctx, client.B().Del().Key(key).Build()).Error(); err != nil {
-				t.Errorf("cleanup DEL %s: %v", key, err)
-			}
-		}
-	}
-	cleanup()
-	defer cleanup()
+	})
 
 	p := party.Party{
 		ID:                partyID,
@@ -628,8 +615,6 @@ func TestValkeyRepository_ConcurrentJoinStress_LiveValkey(t *testing.T) {
 	if err := repo.AddMember(ctx, party.Member{PartyID: partyID, CharacterID: "stress-live-lead", IsLeader: true}); err != nil {
 		t.Fatalf("AddMember leader failed: %v", err)
 	}
-
-	numContenders := 50
 	var successCount int64
 	var fullCount int64
 	var otherErrCount int64
@@ -741,7 +726,15 @@ func TestValkeyRepository_ConcurrentLeaderLeaveStress_LiveValkey(t *testing.T) {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
 
-	lobbyPrefix, charPrefix, indexKey := "party2:test:leave:lobby:", "party2:test:leave:character:", "party2:test:leave:lobbies"
+	ns := id.New()
+	lobbyPrefix := "party2:test:leave:" + ns + ":lobby:"
+	charPrefix := "party2:test:leave:" + ns + ":character:"
+	indexKey := "party2:test:leave:" + ns + ":lobbies"
+	t.Cleanup(func() {
+		if err := client.Do(context.Background(), client.B().Del().Key(indexKey).Build()).Error(); err != nil {
+			t.Errorf("cleanup DEL %s: %v", indexKey, err)
+		}
+	})
 	repo := party.NewValkeyRepository(client, party.WithLobbyKeyPrefix(lobbyPrefix), party.WithCharacterKeyPrefix(charPrefix), party.WithLobbiesIndexKey(indexKey))
 	cfg := testutil.GetStressConfig()
 	for round := 0; round < cfg.OpsPerWorker; round++ {
@@ -806,7 +799,7 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 	if err != nil {
 		t.Skipf("skipping live Valkey test: %v", err)
 	}
-	defer client.Close()
+	t.Cleanup(client.Close)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -815,9 +808,10 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
 	}
 
-	testLobbyPrefix := "party2:test:pw:party:lobby:"
-	testCharPrefix := "party2:test:pw:party:character:"
-	testIndexKey := "party2:test:pw:party:lobbies"
+	ns := id.New()
+	testLobbyPrefix := "party2:test:pw:party:" + ns + ":lobby:"
+	testCharPrefix := "party2:test:pw:party:" + ns + ":character:"
+	testIndexKey := "party2:test:pw:party:" + ns + ":lobbies"
 
 	repo := party.NewValkeyRepository(client,
 		party.WithLobbyKeyPrefix(testLobbyPrefix),
@@ -829,22 +823,16 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 	memberID := "pw-live-member"
 	var createdPartyID string
 
-	cleanup := func() {
-		keys := []string{testCharPrefix + leaderID, testCharPrefix + memberID}
+	t.Cleanup(func() {
+		cleanupCtx := context.Background()
+		keys := []string{testIndexKey, testCharPrefix + leaderID, testCharPrefix + memberID}
 		if createdPartyID != "" {
 			keys = append(keys, testLobbyPrefix+createdPartyID)
-			if err := client.Do(ctx, client.B().Zrem().Key(testIndexKey).Member(createdPartyID).Build()).Error(); err != nil {
-				t.Errorf("cleanup ZREM %s %s: %v", testIndexKey, createdPartyID, err)
-			}
 		}
-		for _, key := range keys {
-			if err := client.Do(ctx, client.B().Del().Key(key).Build()).Error(); err != nil {
-				t.Errorf("cleanup DEL %s: %v", key, err)
-			}
+		if err := client.Do(cleanupCtx, client.B().Del().Key(keys...).Build()).Error(); err != nil {
+			t.Errorf("cleanup DEL password hash keys: %v", err)
 		}
-	}
-	cleanup()
-	defer cleanup()
+	})
 
 	charRepo := &liveTestCharRepo{
 		chars: map[string]corecharacter.Character{
