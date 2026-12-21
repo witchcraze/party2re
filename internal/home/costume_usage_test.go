@@ -47,7 +47,7 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 		{"item-141", "", ""}, // drawn: any of 1–40
 	}
 	for _, tt := range tests {
-		for gender, want := range map[string]string{"m": tt.male, "male": tt.male, "f": tt.female, "female": tt.female} {
+		for gender, want := range map[string]string{"m": tt.male, "f": tt.female} {
 			t.Run(tt.itemID+"/"+gender, func(t *testing.T) {
 				t.Parallel()
 				chars := map[string]corecharacter.Character{"char-1": {ID: "char-1", Gender: corecharacter.Gender(gender)}}

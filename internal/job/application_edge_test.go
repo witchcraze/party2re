@@ -162,7 +162,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	}
 
 	// Target definition not found
-	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-01", Level: 50, Gender: "male", OverLevel: true}
+	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-01", Level: 50, Gender: corecharacter.GenderMale, OverLevel: true}
 	charRepo := &charRepoStub{char: char}
 	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
 	_, _, err = svc.ChangeJob(ctx, "char-1", "non-existent-job")
@@ -193,7 +193,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	// Gender requirement not met (job-81 踊り子 requires female)
 	charMale := char
 	charMale.Level = 50
-	charMale.Gender = "male"
+	charMale.Gender = corecharacter.GenderMale
 	charRepoMale := &charRepoStub{char: charMale}
 	svcMale, _ := NewService(repo, WithCharacterRepository(charRepoMale), WithInventoryRepository(&inventoryRepoStub{}))
 	_, _, err = svcMale.ChangeJob(ctx, "char-1", "job-81")
@@ -224,7 +224,7 @@ func TestChangeJob_ItemRequirementsAndExemptions(t *testing.T) {
 	}
 
 	// 1. Target job == char.JobID -> no item needed
-	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-34", Level: 50, Gender: "male", OverLevel: true}
+	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-34", Level: 50, Gender: corecharacter.GenderMale, OverLevel: true}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	svc, _, _, _ := setupSvc(char, state, nil)
 	updatedChar, _, err := svc.ChangeJob(ctx, char.ID, "job-34")
@@ -253,7 +253,7 @@ func TestChangeJob_ItemRequirementsAndExemptions(t *testing.T) {
 	// Regression check for #1158: past mastery restores SP on success, never bypasses requirements.
 	char = corecharacter.Character{
 		ID: "char-1", Name: "Hero", JobID: "job-01", OldJobID: "job-02",
-		Level: 50, Gender: "male", SP: 45, OldSP: 25, OverLevel: true,
+		Level: 50, Gender: corecharacter.GenderMale, SP: 45, OldSP: 25, OverLevel: true,
 	}
 	state, _ = corejob.NewCharacterJob(char.ID, char.JobID)
 	state.RecordMastery("job-34", 180, 180) // job-34 mastered
@@ -395,7 +395,7 @@ func TestChangeJob_ItemRequirementsAndExemptions(t *testing.T) {
 func TestChangeJob_EconomyBranches(t *testing.T) {
 	ctx := context.Background()
 	// job-34 (Hero) requires HeroCount >= 5 and item-028 when changing fresh.
-	char := corecharacter.Character{ID: "char-eco", Name: "EcoHero", JobID: "job-01", Level: 50, Gender: "male", OverLevel: true, HeroCount: 5}
+	char := corecharacter.Character{ID: "char-eco", Name: "EcoHero", JobID: "job-01", Level: 50, Gender: corecharacter.GenderMale, OverLevel: true, HeroCount: 5}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
@@ -469,7 +469,7 @@ func TestChangeJob_EconomyBranches(t *testing.T) {
 
 func TestChangeJob_GuildPointsAndNews(t *testing.T) {
 	ctx := context.Background()
-	char := corecharacter.Character{ID: "char-1", Name: "MasterHero", JobID: "job-01", Level: 50, Gender: "male", OverLevel: true}
+	char := corecharacter.Character{ID: "char-1", Name: "MasterHero", JobID: "job-01", Level: 50, Gender: corecharacter.GenderMale, OverLevel: true}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
@@ -643,7 +643,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 
 func TestChangeJob_RepositoryErrorPropagation(t *testing.T) {
 	ctx := context.Background()
-	char := corecharacter.Character{ID: "char-1", JobID: "job-01", Level: 20, Gender: "unspecified"}
+	char := corecharacter.Character{ID: "char-1", JobID: "job-01", Level: 20, Gender: corecharacter.GenderMale}
 
 	// 1. Unexpected repository FindByCharacterID error is propagated (not treated as not-found).
 	findErr := errors.New("repo find error")
@@ -669,7 +669,7 @@ func TestChangeJob_RepositoryErrorPropagation(t *testing.T) {
 	}
 
 	// 3. Unknown departing CurrentJobID does not fail or master.
-	unknownChar := corecharacter.Character{ID: "char-unknown", JobID: "unknown-job", Level: 20, SP: 50, Gender: "unspecified"}
+	unknownChar := corecharacter.Character{ID: "char-unknown", JobID: "unknown-job", Level: 20, SP: 50, Gender: corecharacter.GenderMale}
 	unknownState, _ := corejob.NewCharacterJob(unknownChar.ID, unknownChar.JobID)
 	repoUnknown := &repositoryStub{value: unknownState}
 	svcUnknown, _ := NewService(

@@ -366,7 +366,7 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		JobID:  "job-72",
 		Level:  20,
 		SP:     500, // plenty of SP
-		Gender: "unspecified",
+		Gender: corecharacter.GenderMale,
 	}
 	jobRepo.data["char-legend"] = corejob.CharacterJob{
 		CharacterID:  "char-legend",
@@ -640,7 +640,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		JobID:  "job-05",
 		Level:  20,
 		SP:     6, // equal to representative skill heal-30 RequiredSP
-		Gender: "unspecified",
+		Gender: corecharacter.GenderMale,
 	}
 	mastery, err := svc.GetJobMastery(ctx, "priest-test")
 	if err != nil {
@@ -681,7 +681,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		JobID:  "job-06",
 		Level:  20,
 		SP:     8, // equal to representative skill magic-wave-25 RequiredSP
-		Gender: "unspecified",
+		Gender: corecharacter.GenderMale,
 	}
 	mastery, err = svc.GetJobMastery(ctx, "mage-test")
 	if err != nil {
@@ -715,14 +715,14 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 	}
 
 	// Verify mastery IS applied at exact thresholds (100 and 90)
-	charRepo.data["priest-test"] = corecharacter.Character{ID: "priest-test", Name: "PriestTest", JobID: "job-05", Level: 20, SP: 100, Gender: "unspecified"}
+	charRepo.data["priest-test"] = corecharacter.Character{ID: "priest-test", Name: "PriestTest", JobID: "job-05", Level: 20, SP: 100, Gender: corecharacter.GenderMale}
 	jobRepo.data["priest-test"] = corejob.CharacterJob{CharacterID: "priest-test", CurrentJobID: "job-05"}
 	_, state, err = svc.ChangeJob(ctx, "priest-test", "job-01")
 	if err != nil || !state.IsMastered("job-05") {
 		t.Fatalf("ChangeJob at SP 100 for priest mastered=%v, err=%v", state.IsMastered("job-05"), err)
 	}
 
-	charRepo.data["mage-test"] = corecharacter.Character{ID: "mage-test", Name: "MageTest", JobID: "job-06", Level: 20, SP: 90, Gender: "unspecified"}
+	charRepo.data["mage-test"] = corecharacter.Character{ID: "mage-test", Name: "MageTest", JobID: "job-06", Level: 20, SP: 90, Gender: corecharacter.GenderMale}
 	jobRepo.data["mage-test"] = corejob.CharacterJob{CharacterID: "mage-test", CurrentJobID: "job-06"}
 	_, state, err = svc.ChangeJob(ctx, "mage-test", "job-01")
 	if err != nil || !state.IsMastered("job-06") {

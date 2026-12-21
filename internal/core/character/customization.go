@@ -72,14 +72,8 @@ func JobAppearance(jobID string, gender Gender) string {
 	if err != nil || num <= 0 {
 		return ""
 	}
-	var sex string
-	switch strings.ToLower(strings.TrimSpace(string(gender))) {
-	case "m", "male":
-		sex = "m"
-	case "f", "female":
-		sex = "f"
-	default:
+	if !gender.Valid() {
 		return ""
 	}
-	return fmt.Sprintf("job_%d_%s", num, sex)
+	return fmt.Sprintf("job_%d_%s", num, gender)
 }

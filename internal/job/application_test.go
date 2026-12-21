@@ -79,7 +79,7 @@ func TestServiceChangeJobMasteryThresholdAndIdempotency(t *testing.T) {
 		JobID:  "mage",
 		Level:  20,
 		SP:     4,
-		Gender: "unspecified",
+		Gender: corecharacter.GenderMale,
 	}}
 	var masteryMemories int
 	svc, err := NewService(
@@ -192,7 +192,7 @@ func TestServiceListAndChangeJob(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -231,7 +231,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			ID:        "char-same-job",
 			JobID:     "job-01",
 			Level:     30,
-			Gender:    "male",
+			Gender:    corecharacter.GenderMale,
 			OverLevel: true,
 			Stats:     corecharacter.Stats{MaxHP: 200, MaxMP: 100, HP: 50, MP: 50, Attack: 60, Defense: 40, Agility: 40},
 		}
@@ -269,7 +269,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			ID:        "char-same-job-false",
 			JobID:     "job-01",
 			Level:     30,
-			Gender:    "male",
+			Gender:    corecharacter.GenderMale,
 			OverLevel: false,
 		}
 		charRepo := &charRepoStub{char: char}
@@ -295,7 +295,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -339,7 +339,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 
 func TestServiceChangeJobUsesSPMasteryAndConsumesRequiredItem(t *testing.T) {
 	char := corecharacter.Character{
-		ID: "character-1", JobID: "job-old", Gender: "unspecified", Level: 20, SP: 10,
+		ID: "character-1", JobID: "job-old", Gender: corecharacter.GenderMale, Level: 20, SP: 10,
 		Stats: corecharacter.Stats{MaxHP: 40, MaxMP: 20, HP: 10, MP: 5, Attack: 20, Defense: 20, Agility: 20},
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -376,7 +376,7 @@ func TestServiceChangeJobUsesSPMasteryAndConsumesRequiredItem(t *testing.T) {
 }
 
 func TestServiceChangeJobRejectsLowLevelAndMissingItem(t *testing.T) {
-	char := corecharacter.Character{ID: "character-1", JobID: "job-old", Level: 19, Gender: "unspecified"}
+	char := corecharacter.Character{ID: "character-1", JobID: "job-old", Level: 19, Gender: corecharacter.GenderMale}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
@@ -552,7 +552,7 @@ func TestServiceRestoreActiveJob(t *testing.T) {
 
 func TestServiceMasteryUsesFinalSkillSPInsteadOfLevel(t *testing.T) {
 	ctx := context.Background()
-	char := corecharacter.Character{ID: "character-1", JobID: "mage", Level: 20, SP: 6, Gender: "unspecified"}
+	char := corecharacter.Character{ID: "character-1", JobID: "mage", Level: 20, SP: 6, Gender: corecharacter.GenderMale}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: char}
@@ -591,7 +591,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 		JobID:  "job-72",
 		Level:  25,
 		SP:     500,
-		Gender: "unspecified",
+		Gender: corecharacter.GenderMale,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
 	// Master 71 completion jobs
@@ -666,7 +666,7 @@ func TestServiceFutureMemorySaveAndRecall(t *testing.T) {
 		Experience: 12000,
 		SP:         80,
 		OldSP:      40,
-		Gender:     "female",
+		Gender:     corecharacter.GenderFemale,
 		OverLevel:  true,
 		OverFuture: 0, // max 1 slot
 		Stats: corecharacter.Stats{
@@ -863,7 +863,7 @@ func TestServiceChangeJobRecordsWeeklyJobChange(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -896,7 +896,7 @@ func TestServiceChangeJob_JobTrackerErrorPropagates(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -1038,7 +1038,7 @@ func TestServiceChangeJob_JobPopularityErrorPropagates(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "starter",
 		Level:     20,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -1067,7 +1067,7 @@ func TestServiceChangeJob_SameJobRecordsPoints(t *testing.T) {
 		ID:        "character-1",
 		JobID:     "job-01",
 		Level:     40,
-		Gender:    "male",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: false,
 	}
 	charRepo := &charRepoStub{char: char}
@@ -1104,7 +1104,7 @@ func TestChangeJob_FireFighter_RequiresEquippedArmor_PreValidation(t *testing.T)
 		JobID:     "job-01",
 		OldJobID:  "job-04",
 		Level:     50,
-		Gender:    "unspecified",
+		Gender:    corecharacter.GenderMale,
 		OverLevel: true,
 	}
 	state, _ := corejob.NewCharacterJob(char.ID, char.JobID)
@@ -1144,7 +1144,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership_PreValidation(t *te
 		ID:         "char-1",
 		JobID:      "job-08",
 		Level:      50,
-		Gender:     "unspecified",
+		Gender:     corecharacter.GenderMale,
 		CasinoWins: 10,
 		OverLevel:  true,
 	}

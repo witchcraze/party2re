@@ -107,7 +107,7 @@ func TestChangeJob_Integration_RevalidateJobMemoryUnderLock(t *testing.T) {
 			char.Level = 50
 			char.SP = 100
 			char.OldSP = 50
-			char.Gender = "male"
+			char.Gender = corecharacter.GenderMale
 			if err := charRepo.Update(ctx, char); err != nil {
 				t.Fatal(err)
 			}
@@ -334,7 +334,7 @@ func TestChangeJob_Integration_RevalidatePrerequisitesUnderLock(t *testing.T) {
 		char.Level = 50
 		char.SP = 40
 		char.OldSP = 20
-		char.Gender = "male"
+		char.Gender = corecharacter.GenderMale
 		char.CasinoWins = 10
 		if err := charRepo.Update(ctx, char); err != nil {
 			t.Fatal(err)
@@ -859,7 +859,7 @@ func TestChangeJob_Integration_ConcurrentItemContentionStress(t *testing.T) {
 		char.Level = 50
 		char.SP = 30
 		char.OldSP = 10
-		char.Gender = "male"
+		char.Gender = corecharacter.GenderMale
 		char.CasinoWins = 10
 		if err := charRepo.Update(ctx, char); err != nil {
 			return err

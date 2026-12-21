@@ -2,7 +2,6 @@ package home
 
 import (
 	"context"
-	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
@@ -37,17 +36,9 @@ func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.
 		return HomeItemOutcome{}, err
 	}
 	// shortcut: placeholder job-08 art until production job images exist (IMG-006).
-	icon := "assets/images/placeholders/job/appearance.svg#job-08-" + appearanceGender(char.Gender)
+	icon := "assets/images/placeholders/job/appearance.svg#job-08-" + string(char.Gender)
 	if err := s.wearAppearance(ctx, char.ID, icon); err != nil {
 		return HomeItemOutcome{}, err
 	}
 	return HomeItemOutcome{Effect: HomeItemEffectPersonality, Personality: personalityBookTrait}, nil
-}
-
-// appearanceGender matches the costume gender branch.
-func appearanceGender(gender corecharacter.Gender) string {
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(string(gender))), "f") || gender == "2" {
-		return "f"
-	}
-	return "m"
 }

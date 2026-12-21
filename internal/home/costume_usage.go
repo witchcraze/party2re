@@ -29,7 +29,7 @@ func (s *Service) applyCostumeConsumable(ctx context.Context, char *corecharacte
 	switch {
 	case def.ID == transformScrollID:
 		effect, icon = HomeItemEffectTransformScroll, fmt.Sprintf("chr_%03d", s.randomInt(40)+1)
-	case def.FemaleAppearance != "" && appearanceGender(char.Gender) == "f":
+	case def.FemaleAppearance != "" && char.Gender == corecharacter.GenderFemale:
 		icon = def.FemaleAppearance
 	}
 	if err := s.wearAppearance(ctx, char.ID, icon); err != nil {

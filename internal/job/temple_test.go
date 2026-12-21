@@ -41,7 +41,7 @@ func ids(defs []corejob.Definition) []string {
 }
 
 func TestTempleStatusListsAcceptedChoices(t *testing.T) {
-	char := corecharacter.Character{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: "male"}
+	char := corecharacter.Character{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: corecharacter.GenderMale}
 	svc, _ := templeService(t, char, "item-168")
 	status, err := svc.TempleStatus(context.Background(), char.ID)
 	if err != nil {
