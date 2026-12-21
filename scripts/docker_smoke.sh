@@ -10,11 +10,6 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ ! -d "${ROOT_DIR}/web/node_modules/@playwright/test" ]; then
-    echo "ERROR: the browser run needs 'npm --prefix web ci' and 'npx --prefix web playwright install chromium'." >&2
-    exit 1
-fi
-
 export COMPOSE_FILE="${PARTY2_SMOKE_COMPOSE_FILE:-${ROOT_DIR}/compose.test.yaml}"
 
 echo "==> [docker_smoke] Starting MariaDB and Valkey..."
