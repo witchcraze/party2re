@@ -175,7 +175,6 @@ func (d *exDraws) Intn(n int) int {
 	d.values = d.values[1:]
 	return v
 }
-func (d *exDraws) IntN(n int) int   { return d.Intn(n) }
 func (d *exDraws) Float64() float64 { panic("unexpected draw") }
 
 func TestRoyalBeeCreditedDefeatDraws(t *testing.T) {

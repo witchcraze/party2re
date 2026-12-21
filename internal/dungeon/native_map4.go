@@ -46,13 +46,6 @@ func nativeMap4() Dungeon {
 	}
 }
 
-// randomSourceAdapter lends a map event's draws to the shared battle effects.
-type randomSourceAdapter struct{ src RandomSource }
-
-func (a randomSourceAdapter) Intn(n int) int   { return a.src.Intn(n) }
-func (a randomSourceAdapter) IntN(n int) int   { return a.src.Intn(n) }
-func (a randomSourceAdapter) Float64() float64 { return a.src.Float64() }
-
 // attritionLoss is int(MaxHP × 0.02 + 0.5), exact in integers.
 func attritionLoss(r *Run, actor *corecharacter.Character) int {
 	maxHP := actor.Stats.MaxHP
@@ -68,37 +61,37 @@ func attritionLoss(r *Run, actor *corecharacter.Character) int {
 // _skill.cgi:9635–9638). Half the time HP, otherwise MP, base 40.
 func recoverOne(r *Run, actor *corecharacter.Character, rng RandomSource) error {
 	healHP := rng.Float64() < .5
-	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext) error {
 		effect := corebattle.TargetEffect{Payload: corebattle.CallbackPayload{Number: 40}}
 		apply := state.ApplyMPHealing
 		if healHP {
 			apply = state.ApplyHealing
 		}
-		_, err := apply(c, effect, g)
+		_, err := apply(c, effect, rng)
 		return err
-	}, rng)
+	})
 }
 
 // partyHeal is _heals(base, '無'): every living member through the shared
 // party-heal routine with the actor's modifiers (map6).
 func partyHeal(r *Run, actor *corecharacter.Character, base float64, rng RandomSource) error {
-	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
-		_, err := state.ApplyPartyHealing(c, base, corebattle.CategoryUntyped, g)
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext) error {
+		_, err := state.ApplyPartyHealing(c, base, corebattle.CategoryUntyped, rng)
 		return err
-	}, rng)
+	})
 }
 
 // partyMPHeal is _mp_hs(base, '無'): _mp_h on every roster member in order.
 func partyMPHeal(r *Run, actor *corecharacter.Character, base float64, rng RandomSource) error {
-	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext, g randomSourceAdapter) error {
+	return rosterHeal(r, actor, func(state *corebattle.LifetimeState, c *corebattle.EffectContext) error {
 		for _, id := range c.PartyIDs {
 			effect := corebattle.TargetEffect{TargetID: id, Category: corebattle.CategoryUntyped, Payload: corebattle.CallbackPayload{Number: base}}
-			if _, err := state.ApplyMPHealing(c, effect, g); err != nil {
+			if _, err := state.ApplyMPHealing(c, effect, rng); err != nil {
 				return err
 			}
 		}
 		return nil
-	}, rng)
+	})
 }
 
 // rosterState builds a LifetimeState and ordered member IDs from the saved roster.
@@ -117,10 +110,10 @@ func rosterState(r *Run) (corebattle.LifetimeState, []string, []*corebattle.Life
 
 // rosterHeal runs one healing effect on the saved roster and saves the
 // per-member HP and MP changes and their narration back to r.
-func rosterHeal(r *Run, actor *corecharacter.Character, heal func(*corebattle.LifetimeState, *corebattle.EffectContext, randomSourceAdapter) error, rng RandomSource) error {
+func rosterHeal(r *Run, actor *corecharacter.Character, heal func(*corebattle.LifetimeState, *corebattle.EffectContext) error) error {
 	state, ids, refs := rosterState(r)
 	c := &corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: actor.ID, PartyIDs: ids}}
-	if err := heal(&state, c, randomSourceAdapter{rng}); err != nil {
+	if err := heal(&state, c); err != nil {
 		return err
 	}
 	r.Battle.Narrate(state.TakeNarration()...)

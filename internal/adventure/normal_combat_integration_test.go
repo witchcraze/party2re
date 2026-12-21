@@ -29,7 +29,6 @@ type midRNG struct{ normalRNG }
 
 func (r *midRNG) Float64() float64 { r.calls.Add(1); return .5 }
 func (r *midRNG) Intn(n int) int   { r.calls.Add(1); return n / 2 }
-func (r *midRNG) IntN(n int) int   { return r.Intn(n) }
 
 // runEnemy is an ordinary starter-job NPC with an empty loadout.
 func runEnemy(id string, hp int) corebattle.LifetimeActor {

@@ -25,8 +25,7 @@ func (r *callbackTape) Float64() float64 {
 	r.Position++
 	return v
 }
-func (r *callbackTape) Intn(int) int   { r.t.Fatal("unexpected integer draw"); return 0 }
-func (r *callbackTape) IntN(n int) int { return r.Intn(n) }
+func (r *callbackTape) Intn(int) int { r.t.Fatal("unexpected integer draw"); return 0 }
 
 func TestInvocationContinuationAndRetryFromFrozenCommandInput(t *testing.T) {
 	var final LifetimeState

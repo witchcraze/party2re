@@ -13,7 +13,6 @@ type resetBoundary float64
 
 func (r resetBoundary) Float64() float64 { return float64(r) }
 func (r resetBoundary) Intn(n int) int   { return min(n-1, int(float64(n)*float64(r))) }
-func (r resetBoundary) IntN(n int) int   { return r.Intn(n) }
 
 func (s LifetimeState) defeatCopy() LifetimeState {
 	return s.callbackCopy()

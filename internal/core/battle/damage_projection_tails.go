@@ -24,7 +24,6 @@ func (r *damageResetDraws) Float64() float64 {
 	return v
 }
 func (r *damageResetDraws) Intn(n int) int { return min(n-1, int(r.Float64()*float64(n))) }
-func (r *damageResetDraws) IntN(n int) int { return r.Intn(n) }
 
 func (s *LifetimeState) projectDamageReset(defeat *DefeatContext, target TargetContext, id string, keepStatus bool, rng random.Generator) ([]LifetimeState, error) {
 	if defeat == nil {

@@ -13,7 +13,6 @@ type zeroDraws struct{}
 
 func (zeroDraws) Float64() float64 { return 0 }
 func (zeroDraws) Intn(int) int     { return 0 }
-func (zeroDraws) IntN(int) int     { return 0 }
 
 // _battle.cgi:761–789: a custom entry (listed MP 0) is charged CMP once by its
 // bound callback; an ordinary entry is charged its listed MP and no CMP.

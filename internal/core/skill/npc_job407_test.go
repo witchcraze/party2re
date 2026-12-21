@@ -366,7 +366,6 @@ func (r *npc407Draws) Float64() float64 {
 	return 0
 }
 func (r *npc407Draws) Intn(int) int { return 0 }
-func (r *npc407Draws) IntN(int) int { return 0 }
 
 // Missing stage payloads or requester level reject the transform before any
 // draw or mutation; the other positions stay available.

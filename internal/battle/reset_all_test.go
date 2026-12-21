@@ -43,7 +43,6 @@ type fixedSequenceRNG struct{ calls int }
 
 func (r *fixedSequenceRNG) Float64() float64 { r.calls++; return 0 }
 func (r *fixedSequenceRNG) Intn(int) int     { r.calls++; return 0 }
-func (r *fixedSequenceRNG) IntN(n int) int   { return r.Intn(n) }
 
 func TestResetAllSkipsRetainedEnemies(t *testing.T) {
 	s := corebattle.LifetimeState{

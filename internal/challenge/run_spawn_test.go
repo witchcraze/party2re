@@ -25,7 +25,6 @@ func (r *scriptRNG) Intn(int) int {
 	r.ints = r.ints[1:]
 	return v
 }
-func (r *scriptRNG) IntN(n int) int { return r.Intn(n) }
 func (r *scriptRNG) Float64() float64 {
 	if len(r.floats) == 0 {
 		r.t.Fatal("unplanned Float64 draw")

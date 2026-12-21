@@ -16,7 +16,6 @@ import (
 type floatRNG struct{ f float64 }
 
 func (r floatRNG) Intn(int) int     { return 0 }
-func (r floatRNG) IntN(int) int     { return 0 }
 func (r floatRNG) Float64() float64 { return r.f }
 
 const rngTop = 0.9999999999 // largest practical rand(0.5)+1 draw

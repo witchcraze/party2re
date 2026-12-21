@@ -22,7 +22,6 @@ import (
 type constRNG struct{ v int }
 
 func (r constRNG) Intn(n int) int   { return min(r.v, n-1) }
-func (r constRNG) IntN(n int) int   { return r.Intn(n) }
 func (r constRNG) Float64() float64 { return 0 }
 
 type bagFixture struct {

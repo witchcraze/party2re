@@ -19,7 +19,6 @@ import (
 type veteranFloatRNG struct{ f float64 }
 
 func (r veteranFloatRNG) Intn(int) int     { return 0 }
-func (r veteranFloatRNG) IntN(int) int     { return 0 }
 func (r veteranFloatRNG) Float64() float64 { return r.f }
 
 type failingConsumeDepot struct{ home.DepotManager }

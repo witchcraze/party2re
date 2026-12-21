@@ -5,7 +5,6 @@ import "math/rand/v2"
 // Generator defines random number generation operations.
 type Generator interface {
 	Intn(n int) int
-	IntN(n int) int
 	Float64() float64
 }
 
@@ -13,10 +12,6 @@ type Generator interface {
 type defaultGenerator struct{}
 
 func (defaultGenerator) Intn(n int) int {
-	return rand.IntN(n)
-}
-
-func (defaultGenerator) IntN(n int) int {
 	return rand.IntN(n)
 }
 

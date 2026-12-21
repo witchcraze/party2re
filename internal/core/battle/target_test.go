@@ -24,7 +24,6 @@ func (r *targetRNG) Float64() float64 {
 	return v
 }
 func (r *targetRNG) Intn(n int) int { r.t.Fatal("target helpers must use continuous draws"); return 0 }
-func (r *targetRNG) IntN(n int) int { return r.Intn(n) }
 func (r *targetRNG) done() {
 	r.t.Helper()
 	if r.used != len(r.draws) {

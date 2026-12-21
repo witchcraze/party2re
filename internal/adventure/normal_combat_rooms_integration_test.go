@@ -25,8 +25,7 @@ func lowRunCombat(t *testing.T, count int) (*normalFixture, *storedDepots) {
 // drawRNG lands midRNG's hits while every integer draw (royal bee, crystals) is 0.
 type drawRNG struct{ midRNG }
 
-func (r *drawRNG) Intn(int) int   { r.calls.Add(1); return 0 }
-func (r *drawRNG) IntN(n int) int { return r.Intn(n) }
+func (r *drawRNG) Intn(int) int { r.calls.Add(1); return 0 }
 
 func drawRunCombat(t *testing.T) *normalFixture {
 	t.Helper()

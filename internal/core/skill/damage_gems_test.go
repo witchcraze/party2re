@@ -24,8 +24,7 @@ func (r *damageGemDraws) Float64() float64 {
 	r.used++
 	return v
 }
-func (r *damageGemDraws) Intn(int) int   { r.t.Fatal("expected continuous damage draws"); return 0 }
-func (r *damageGemDraws) IntN(n int) int { return r.Intn(n) }
+func (r *damageGemDraws) Intn(int) int { r.t.Fatal("expected continuous damage draws"); return 0 }
 
 func damageGemRegistryFixture() (corebattle.LifetimeState, corebattle.DamageContext, BattleDefinitions) {
 	s, rc, d := rosterRegistryFixture()

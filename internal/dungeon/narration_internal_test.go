@@ -20,8 +20,6 @@ import (
 
 type seededDraws struct{ *rand.Rand }
 
-func (d seededDraws) IntN(n int) int { return d.Intn(n) }
-
 // silentCells are the cells whose event legacy runs without a word at least
 // once, by map: S is always a bare passage.
 var silentCells = map[string]string{

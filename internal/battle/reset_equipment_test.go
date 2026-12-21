@@ -19,7 +19,6 @@ type resetTableRNG struct {
 	draws int
 }
 
-func (r *resetTableRNG) IntN(n int) int   { return r.Intn(n) }
 func (r *resetTableRNG) Float64() float64 { r.draws++; return .98 }
 func (r *resetTableRNG) Intn(int) int     { r.t.Fatal("unexpected integer draw"); return 0 }
 

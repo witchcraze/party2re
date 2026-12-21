@@ -152,7 +152,6 @@ type fixedRNG float64
 
 func (r fixedRNG) Float64() float64 { return float64(r) }
 func (r fixedRNG) Intn(n int) int   { return int(float64(r) * float64(n)) }
-func (r fixedRNG) IntN(n int) int   { return r.Intn(n) }
 
 // _battle.cgi:152–170: <=600s ×3, <=1800s ×2, <=3600s ×1.5 (floored), otherwise ×1.
 func TestScaleCrystals(t *testing.T) {

@@ -1243,7 +1243,6 @@ type fixedDeterministicRNG struct {
 }
 
 func (f *fixedDeterministicRNG) Intn(n int) int   { return f.val }
-func (f *fixedDeterministicRNG) IntN(n int) int   { return f.val }
 func (f *fixedDeterministicRNG) Float64() float64 { return float64(f.val) }
 
 func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {

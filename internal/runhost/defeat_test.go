@@ -24,7 +24,6 @@ func (d *rewardDraws) Intn(n int) int {
 	d.values = d.values[1:]
 	return v
 }
-func (d *rewardDraws) IntN(n int) int { return d.Intn(n) }
 func (d *rewardDraws) Float64() float64 {
 	d.calls = append(d.calls, 200)
 	v := d.floats[0]

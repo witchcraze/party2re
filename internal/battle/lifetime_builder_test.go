@@ -223,7 +223,6 @@ func TestLifetimeHeldToolPreservesKnownAndUnknownHands(t *testing.T) {
 type noDraws struct{ t *testing.T }
 
 func (d noDraws) Intn(int) int     { d.t.Fatal("unexpected RNG call"); return 0 }
-func (d noDraws) IntN(int) int     { d.t.Fatal("unexpected RNG call"); return 0 }
 func (d noDraws) Float64() float64 { d.t.Fatal("unexpected RNG call"); return 0 }
 
 func TestLifetimeUnknownHeldToolRejectsScavengingAdmission(t *testing.T) {

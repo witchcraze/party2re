@@ -235,10 +235,6 @@ func (s *scriptedRNG) Intn(n int) int {
 	return 0
 }
 
-func (s *scriptedRNG) IntN(n int) int {
-	return s.Intn(n)
-}
-
 func (s *scriptedRNG) Float64() float64 {
 	return 0.0
 }

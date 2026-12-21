@@ -26,12 +26,6 @@ func (g *deterministicGenerator) Intn(n int) int {
 	return g.rng.IntN(n)
 }
 
-func (g *deterministicGenerator) IntN(n int) int {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.rng.IntN(n)
-}
-
 func (g *deterministicGenerator) Float64() float64 {
 	g.mu.Lock()
 	defer g.mu.Unlock()

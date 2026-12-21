@@ -24,7 +24,6 @@ func (r *scriptedRNG) Intn(n int) int {
 	r.vals = r.vals[1:]
 	return v
 }
-func (r *scriptedRNG) IntN(n int) int   { return r.Intn(n) }
 func (r *scriptedRNG) Float64() float64 { return 0 }
 
 func countRange(m map[int]int, from, to, weight int) {

@@ -53,7 +53,6 @@ type assetRNG struct{ normalRNG }
 
 func (r *assetRNG) Float64() float64 { r.calls.Add(1); return .15 }
 func (r *assetRNG) Intn(n int) int   { r.calls.Add(1); return int(.15 * float64(n)) }
-func (r *assetRNG) IntN(n int) int   { return r.Intn(n) }
 
 func installAssets(t *testing.T, f *normalFixture) *assetCombat {
 	t.Helper()
