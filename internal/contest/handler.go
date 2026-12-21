@@ -39,42 +39,19 @@ func ParseSettlementActionID(actionID string) (int, time.Time, bool) {
 	return round, time.Unix(unixSec, 0).UTC(), true
 }
 
-// SettlementOption configures a ContestSettlementHandler.
-type SettlementOption func(*ContestSettlementHandler)
-
-// WithScheduler configures the scheduler used to re-enqueue recurring contest settlements.
-func WithScheduler(scheduler core_scheduling.Scheduler) SettlementOption {
-	return func(h *ContestSettlementHandler) {
-		h.scheduler = scheduler
-	}
-}
-
 // ContestSettlementHandler implements scheduling.ActionHandler to execute periodic contest settlements.
 type ContestSettlementHandler struct {
-	service   *Service
-	scheduler core_scheduling.Scheduler
+	service *Service
 }
 
 // NewContestSettlementHandler creates a new ContestSettlementHandler.
-func NewContestSettlementHandler(service *Service, opts ...SettlementOption) *ContestSettlementHandler {
-	h := &ContestSettlementHandler{
-		service: service,
-	}
-	for _, opt := range opts {
-		opt(h)
-	}
-	if h.scheduler != nil && h.service != nil && h.service.scheduler == nil {
-		h.service.scheduler = h.scheduler
-	}
-	return h
+func NewContestSettlementHandler(service *Service) *ContestSettlementHandler {
+	return &ContestSettlementHandler{service: service}
 }
 
 // Reconcile reconciles the recurring contest settlement schedule, reading the round from SQL
 // when none is cached, the cached round has ended, or its reservation is missing.
 func (h *ContestSettlementHandler) Reconcile(ctx context.Context) error {
-	if h.service == nil {
-		return nil
-	}
 	return h.service.reconcileSettlementSchedule(ctx, true)
 }
 
@@ -82,7 +59,7 @@ func (h *ContestSettlementHandler) Reconcile(ctx context.Context) error {
 // If the action references an already-settled or already-postponed round, it avoids replaying
 // completed settlements and ensures the current active/preparing round schedule is maintained.
 func (h *ContestSettlementHandler) Handle(ctx context.Context, action core_scheduling.ScheduledAction) error {
-	if round, targetTime, ok := ParseSettlementActionID(action.ID); ok && h.service != nil {
+	if round, targetTime, ok := ParseSettlementActionID(action.ID); ok {
 		r, err := h.service.GetRoundByNumber(ctx, round)
 		if err != nil {
 			if errors.Is(err, ErrContestNotFound) {
@@ -105,7 +82,7 @@ func (h *ContestSettlementHandler) Handle(ctx context.Context, action core_sched
 	if err != nil {
 		// If a concurrent duplicate action completed settlement or postponement
 		// while this action ran or waited for locks, safely reconcile and complete.
-		if round, targetTime, ok := ParseSettlementActionID(action.ID); ok && h.service != nil {
+		if round, targetTime, ok := ParseSettlementActionID(action.ID); ok {
 			if r, rErr := h.service.GetRoundByNumber(ctx, round); rErr == nil {
 				if r.Status == StatusSettled || targetTime.Before(r.EndTime) {
 					return h.service.ReconcileSettlementSchedule(ctx)

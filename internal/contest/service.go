@@ -54,11 +54,6 @@ func (s *Service) SettlementActorID() string {
 	return ContestSettlementActorID
 }
 
-// SetScheduler sets the scheduler used by the service if not already configured.
-func (s *Service) SetScheduler(scheduler core_scheduling.Scheduler) {
-	s.scheduler = scheduler
-}
-
 func WithGuildService(gs GuildService) Option {
 	return func(s *Service) {
 		s.guilds = gs

@@ -475,7 +475,7 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 			return nil
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -521,12 +521,12 @@ func TestWireContestSettlement(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(sched, contestSvc); err != nil {
+	if err := wireContestSettlement(contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}
 
@@ -564,12 +564,12 @@ func TestWireContestSettlement_NoActiveRound_SchedulesPreparingRound(t *testing.
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(sched, contestSvc); err != nil {
+	if err := wireContestSettlement(contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}
 
@@ -604,12 +604,12 @@ func TestWireContestSettlement_FreshRepository_InitializesAndSchedules(t *testin
 			return nil
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(sched, contestSvc); err != nil {
+	if err := wireContestSettlement(contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}
 
@@ -629,12 +629,12 @@ func TestWireContestSettlement_ActiveRoundStorageError_PropagatesError(t *testin
 	contestRepo := &stubContestRepo{
 		activeErr: dbErr,
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(sched, contestSvc)
+	err = wireContestSettlement(contestSvc)
 	if err == nil {
 		t.Fatal("expected storage error, got nil")
 	}
@@ -655,12 +655,12 @@ func TestWireContestSettlement_PreparingRoundStorageError_PropagatesError(t *tes
 		activeErr: contest.ErrContestNotFound,
 		prepErr:   dbErr,
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(sched, contestSvc)
+	err = wireContestSettlement(contestSvc)
 	if err == nil {
 		t.Fatal("expected storage error when preparing round read fails, got nil")
 	}
@@ -688,12 +688,12 @@ func TestWireContestSettlement_ScheduleError_PropagatesError(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, contestRepo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(sched, contestSvc)
+	err = wireContestSettlement(contestSvc)
 	if err == nil {
 		t.Fatal("expected scheduling error, got nil")
 	}
@@ -800,20 +800,21 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 			EndTime:   endTime,
 		},
 	}
-	contestSvc, err := contest.NewService(&stubCharRepo{}, repo)
+	onSched := make(chan string, 8)
+	onCheck := make(chan struct{}, 16)
+	queue := &threadSafeContestSchedRepo{onSched: onSched, onCheck: onCheck}
+	sched := scheduling.NewService(queue)
+	contestSvc, err := contest.NewService(&stubCharRepo{}, repo, contest.WithServiceScheduler(sched))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	onSched := make(chan string, 8)
-	onCheck := make(chan struct{}, 16)
-	queue := &threadSafeContestSchedRepo{onSched: onSched, onCheck: onCheck}
 	soc := &socServices{
-		sched:  scheduling.NewService(queue),
+		sched:  sched,
 		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
 	}
 	soc.registerWorkerHandlers(nil, contestSvc)
-	if err := wireContestSettlement(soc.sched, contestSvc); err != nil {
+	if err := wireContestSettlement(contestSvc); err != nil {
 		t.Fatalf("wireContestSettlement failed: %v", err)
 	}
 	if got := repo.sqlReads.Load(); got != 1 {

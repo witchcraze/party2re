@@ -63,18 +63,19 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 		t.Fatalf("SaveRound failed: %v", err)
 	}
 
+	schedDelayed := &mockScheduler{}
 	svcDelayed, err := contest.NewService(
 		charRepo,
 		contestRepo,
 		contest.WithTransactionProvider(txProvider),
+		contest.WithServiceScheduler(schedDelayed),
 		contest.WithNowFunc(func() time.Time { return delayedCheckTime }),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	schedDelayed := &mockScheduler{}
-	handlerDelayed := contest.NewContestSettlementHandler(svcDelayed, contest.WithScheduler(schedDelayed))
+	handlerDelayed := contest.NewContestSettlementHandler(svcDelayed)
 
 	actionDelayed := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, oldEndTime),
@@ -123,18 +124,19 @@ func TestContestSettlement_OverduePostpone_DatabaseIntegration(t *testing.T) {
 	onTimeCheck := expectedDelayedEnd
 	expectedOnTimeEnd := onTimeCheck.Add(contest.ContestCycleDays * 24 * time.Hour) // 2026-11-02T00:00:00Z
 
+	schedOnTime := &mockScheduler{}
 	svcOnTime, err := contest.NewService(
 		charRepo,
 		contestRepo,
 		contest.WithTransactionProvider(txProvider),
+		contest.WithServiceScheduler(schedOnTime),
 		contest.WithNowFunc(func() time.Time { return onTimeCheck }),
 	)
 	if err != nil {
 		t.Fatalf("NewService on-time failed: %v", err)
 	}
 
-	schedOnTime := &mockScheduler{}
-	handlerOnTime := contest.NewContestSettlementHandler(svcOnTime, contest.WithScheduler(schedOnTime))
+	handlerOnTime := contest.NewContestSettlementHandler(svcOnTime)
 
 	actionOnTime := core_scheduling.ScheduledAction{
 		ID:          scheduledDelayedAction.ID,
@@ -276,7 +278,7 @@ func TestContestSettlement_SchedulingFailureAndReconciliation_DatabaseIntegratio
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(schedService))
+	handler := contest.NewContestSettlementHandler(svc)
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 
@@ -767,7 +769,7 @@ func TestContestSettlement_RealValkey_StateTransitionsAndReconciliation_Integrat
 	if !ok {
 		t.Fatalf("expected repaired %q in FetchDue at %v", act2.ID, currentNow)
 	}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(schedService))
+	handler := contest.NewContestSettlementHandler(svc)
 	worker := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 	worker.ProcessAction(ctx, dueAct2)
@@ -988,8 +990,8 @@ func TestContestSettlement_IndependentServices_ConcurrencyAndDuplicateActionSafe
 		round1ExecutionActions = append(round1ExecutionActions, extraAct)
 	}
 
-	h1 := contest.NewContestSettlementHandler(svc1, contest.WithScheduler(schedService))
-	h2 := contest.NewContestSettlementHandler(svc2, contest.WithScheduler(schedService))
+	h1 := contest.NewContestSettlementHandler(svc1)
+	h2 := contest.NewContestSettlementHandler(svc2)
 	worker1 := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())
 	worker1.RegisterHandler(contest.ActionTypeContestSettlement, h1)
 	worker2 := scheduling.NewWorker(schedRepo, time.Second, logging.Nop())

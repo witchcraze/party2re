@@ -61,7 +61,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 		}
 	}
 	if soc.sched != nil && misc.contest != nil {
-		if err := wireContestSettlement(soc.sched, misc.contest); err != nil {
+		if err := wireContestSettlement(misc.contest); err != nil {
 			return err
 		}
 	}
@@ -84,12 +84,9 @@ func registerInactivityExpiry(core *coreServices, soc *socServices, retention ti
 }
 
 // wireContestSettlement enqueues the contest settlement action if not already scheduled.
-func wireContestSettlement(sched *scheduling.Service, contestSvc *contest.Service) error {
+func wireContestSettlement(contestSvc *contest.Service) error {
 	if contestSvc == nil {
 		return nil
-	}
-	if sched != nil {
-		contestSvc.SetScheduler(sched)
 	}
 	return contestSvc.ReconcileSettlementSchedule(context.Background())
 }
@@ -135,7 +132,7 @@ func (s *socServices) registerWorkerHandlers(lotteryService *lottery.Service, co
 			s.worker.RegisterReconciler("guild_point_decay", s.guild.DecayDailyGuildPoints)
 		}
 		if contestService != nil {
-			handler := contest.NewContestSettlementHandler(contestService, contest.WithScheduler(s.sched))
+			handler := contest.NewContestSettlementHandler(contestService)
 			s.worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 			s.worker.RegisterReconciler(contest.ActionTypeContestSettlement, handler.Reconcile)
 		}
