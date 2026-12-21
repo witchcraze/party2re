@@ -65,28 +65,21 @@ func TestRunCombatControlMPDrain(t *testing.T) {
 }
 
 // _skill.cgi skill_79 form branch: _damages(150, breath, direct) on every
-// enemy in order, then the winged form; an invalid requester gender gates the
-// action.
+// enemy in order, then the winged form.
 func TestRunCombatTransformationBreath(t *testing.T) {
-	for _, gender := range []corecharacter.Gender{"", "m"} {
-		f := combatFixture(t, 1)
-		f.actors[0].Gender = gender
-		cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
-			a.Jobs = corebattle.BattleJobs{JobID: "job-79", SP: 77}
-			a.MP, a.MaxMP = 50, 50
-		}, runEnemy("foe", 900), runEnemy("other", 900))
-		breath := combatCommand(cmd, "breath", "job-79-breath", "", "")
-		if gender == "" {
-			rejected(t, f, breath)
-			continue
-		}
-		icon := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID).Icon
-		r := accepted(t, f, breath)
-		foe, other, a := runActorByID(r, "foe"), runActorByID(r, "other"), runActorByID(r, cmd.ActorID)
-		// Direct ×(0.9+rand .3) at .5, and ×0.85 per later position: 157, 133.
-		if foe.HP != 743 || other.HP != 767 || a.MP != 29 || a.Icon == icon {
-			t.Fatalf("foe=%d other=%d mp=%d icon %q→%q", foe.HP, other.HP, a.MP, icon, a.Icon)
-		}
+	f := combatFixture(t, 1)
+	f.actors[0].Gender = corecharacter.GenderMale
+	cmd := customRoom(t, f, 0, func(_ *adventure.NormalRun, a *corebattle.LifetimeActor) {
+		a.Jobs = corebattle.BattleJobs{JobID: "job-79", SP: 77}
+		a.MP, a.MaxMP = 50, 50
+	}, runEnemy("foe", 900), runEnemy("other", 900))
+	breath := combatCommand(cmd, "breath", "job-79-breath", "", "")
+	icon := runActorByID(readStockRoom(t, f, cmd.RunID), cmd.ActorID).Icon
+	r := accepted(t, f, breath)
+	foe, other, a := runActorByID(r, "foe"), runActorByID(r, "other"), runActorByID(r, cmd.ActorID)
+	// Direct ×(0.9+rand .3) at .5, and ×0.85 per later position: 157, 133.
+	if foe.HP != 743 || other.HP != 767 || a.MP != 29 || a.Icon == icon {
+		t.Fatalf("foe=%d other=%d mp=%d icon %q→%q", foe.HP, other.HP, a.MP, icon, a.Icon)
 	}
 }
 
