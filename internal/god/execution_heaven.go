@@ -218,13 +218,13 @@ func (s *Service) executeHeavenWish(
 
 	case WishLimitBreakLevel:
 		if char.Level < 99 || char.OverLevel || char.JobMemory.IsTemporary() {
-			return fmt.Errorf("%w: Lv99に到達している必要があります", ErrWishRequirement)
+			return fmt.Errorf("%w: %w", ErrWishRequirement, ErrLimitBreakUnavailable)
 		}
 		char.OverLevel = true
 
 	case WishRestoreLevelLimit:
 		if !char.OverLevel {
-			return fmt.Errorf("%w: 限界突破中ではありません", ErrWishRequirement)
+			return fmt.Errorf("%w: %w", ErrWishRequirement, ErrLimitBreakNotActive)
 		}
 		char.OverLevel = false
 
