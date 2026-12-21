@@ -310,22 +310,35 @@ func validateName(name string, maxRunes int, prohibited string) (string, error) 
 	return normalized, nil
 }
 
+func validateCharacterName(name, prohibited string) (string, error) {
+	normalized, err := validateName(name, 8, prohibited)
+	if err != nil {
+		return "", err
+	}
+	if normalized == "0" {
+		return "", ErrEmpty
+	}
+	return normalized, nil
+}
+
 // ValidateCharacterName validates new character names (and recipient lookups) according to legacy Party2 rules and modern safety checks:
+// - Non-empty and not "0" (Perl-false in legacy new_entry.cgi:106)
 // - Max 8 runes (legacy: new_entry.cgi:114)
 // - No Unicode whitespace (IsWhitespace) permitted anywhere in the name (surrounding or internal) (legacy: new_entry.cgi:113; standardized on Unicode whitespace in #2928)
 // - No prohibited symbols ([,;\"\'&<>@＠]); \ and / are permitted on creation
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterName(name string) (string, error) {
-	return validateName(name, 8, TitleChars+FullwidthAt)
+	return validateCharacterName(name, TitleChars+FullwidthAt)
 }
 
 // ValidateCharacterRename validates Naming Hall character renames according to legacy Party2 rules and modern safety checks:
+// - Non-empty and not "0" (Perl-false in legacy name_change.cgi:99)
 // - Max 8 runes (legacy: name_change.cgi:125)
 // - No Unicode whitespace (IsWhitespace) permitted anywhere in the name (legacy: name_change.cgi:124; standardized on Unicode whitespace in #2928)
 // - No prohibited symbols ([,;\"\'&<>\\\/@＠]) (legacy: name_change.cgi:122)
 // - decode_pt CR/LF and combining-mark stripping, Unicode NFC normalization, and no control/zero-width/bidi/Zalgo characters
 func ValidateCharacterRename(name string) (string, error) {
-	return validateName(name, 8, NameChars+FullwidthAt)
+	return validateCharacterName(name, NameChars+FullwidthAt)
 }
 
 // ValidateGuildName validates guild names according to legacy Party2 rules and modern safety checks:
