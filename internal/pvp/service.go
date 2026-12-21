@@ -139,10 +139,10 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if err != nil {
 		return RoomDetail{}, err
 	}
-	if recovered.Kind == "timeout" && slices.Contains(recovered.RemovedIDs, characterID) {
+	if recovered.Kind == TransitionTimeout && slices.Contains(recovered.RemovedIDs, characterID) {
 		return RoomDetail{}, ErrCharacterSleeping
 	}
-	if recovered.Kind == "create" && recovered.ActorID == characterID && recovered.Detail.Room.Status != StatusDisbanded {
+	if recovered.Kind == TransitionCreate && recovered.ActorID == characterID && recovered.Detail.Room.Status != StatusDisbanded {
 		recovered.Detail.Room.PasswordHash = recovered.PasswordHash
 		return recovered.Detail, nil
 	}
@@ -257,7 +257,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	members := []RoomMember{leaderMember}
 	detail := RoomDetail{Room: room, Members: members}
 	if err := s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
-		return s.commitTransition(lockedCtx, Transition{Kind: "create", ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: now}, func(txCtx context.Context) error {
+		return s.commitTransition(lockedCtx, Transition{Kind: TransitionCreate, ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: now}, func(txCtx context.Context) error {
 			return s.deductBet(txCtx, char.ID, req.Bet)
 		})
 	}); err != nil {
@@ -274,7 +274,7 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 	if err != nil {
 		return RoomDetail{}, err
 	}
-	if recovered.Kind == "timeout" && slices.Contains(recovered.RemovedIDs, characterID) {
+	if recovered.Kind == TransitionTimeout && slices.Contains(recovered.RemovedIDs, characterID) {
 		return RoomDetail{}, ErrCharacterSleeping
 	}
 	if sleeping, err := s.isCharacterSleeping(ctx, characterID); err != nil {
@@ -366,7 +366,7 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 		}
 
 		detail.Members = append(detail.Members, newMember)
-		if err := s.commitTransition(lockedCtx, Transition{Kind: "join", ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: lastActivity}, func(txCtx context.Context) error {
+		if err := s.commitTransition(lockedCtx, Transition{Kind: TransitionJoin, ActorID: char.ID, Detail: detail, AddedID: char.ID, LastActivityAt: lastActivity}, func(txCtx context.Context) error {
 			return s.deductBet(txCtx, char.ID, detail.Room.Bet)
 		}); err != nil {
 			return err
@@ -390,7 +390,7 @@ func (s *Service) SelectTeam(ctx context.Context, characterID string, roomID str
 	var result RoomDetail
 	err := s.withRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
-		if recoveredPendingFromContext(lockedCtx) && last.Kind == "select" && last.ActorID == characterID && last.Detail.Room.Status == StatusRecruiting && last.Detail.Room.Round == 0 && memberHasTeamColor(last.Detail.Members, characterID, normColor) {
+		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionSelect && last.ActorID == characterID && last.Detail.Room.Status == StatusRecruiting && last.Detail.Room.Round == 0 && memberHasTeamColor(last.Detail.Members, characterID, normColor) {
 			if err := s.checkRecoveredInactive(lockedCtx, roomID, last); err != nil {
 				return err
 			}
@@ -421,7 +421,7 @@ func (s *Service) SelectTeam(ctx context.Context, characterID string, roomID str
 		detail.Room.UpdatedAt = now
 		detail.Room.LastActivityAt = now
 		if err := s.commitActivityTransition(lockedCtx, last, Transition{
-			Kind:           "select",
+			Kind:           TransitionSelect,
 			ActorID:        characterID,
 			Detail:         detail,
 			LastActivityAt: now,

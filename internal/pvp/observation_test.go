@@ -127,7 +127,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	}
 	if err := transitions.CommitTransition(ctx, pvp.Transition{
 		Version: 1,
-		Kind:    "create",
+		Kind:    pvp.TransitionCreate,
 		ActorID: "hero",
 		AddedID: "hero",
 		Detail:  pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "lost", Status: pvp.StatusRecruiting}},
@@ -136,7 +136,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	}
 	if err := transitions.CommitTransition(ctx, pvp.Transition{
 		Version:      2,
-		Kind:         "timeout",
+		Kind:         pvp.TransitionTimeout,
 		ActorID:      "hero",
 		Detail:       pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "lost", Status: pvp.StatusDisbanded}},
 		RemovedIDs:   []string{"hero"},

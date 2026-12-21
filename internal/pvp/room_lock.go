@@ -44,7 +44,7 @@ func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx c
 	return s.withRoomLockFor(ctx, roomID, "", "", "", fn)
 }
 
-func (s *Service) withRoomLockFor(ctx context.Context, roomID, skipKind, skipActorID, skipTargetID string, fn func(ctx context.Context) error) error {
+func (s *Service) withRoomLockFor(ctx context.Context, roomID string, skipKind TransitionKind, skipActorID, skipTargetID string, fn func(ctx context.Context) error) error {
 	return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		t, err := s.transitions.FindTransition(lockedCtx, roomID)
 		if err != nil {
@@ -59,10 +59,10 @@ func (s *Service) withRoomLockFor(ctx context.Context, roomID, skipKind, skipAct
 			t = published
 			t.Pending = false
 			recoveredPending = true
-			if t.Kind == "leave" && !(skipKind == "leave" && t.ActorID == skipActorID) {
+			if t.Kind == TransitionLeave && !(skipKind == TransitionLeave && t.ActorID == skipActorID) {
 				s.notifyRecoveredLeave(lockedCtx, t)
 			}
-			if t.Kind == "kick" && !(skipKind == "kick" && t.ActorID == skipActorID && slices.Contains(t.RemovedIDs, skipTargetID)) {
+			if t.Kind == TransitionKick && !(skipKind == TransitionKick && t.ActorID == skipActorID && slices.Contains(t.RemovedIDs, skipTargetID)) {
 				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}

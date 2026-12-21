@@ -13,16 +13,16 @@ import (
 // The result carries the standing Tavern delivery settled by this call; replays carry none.
 func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID string) (LeaveResult, error) {
 	var result LeaveResult
-	err := s.withRoomLockFor(ctx, roomID, "leave", characterID, "", func(lockedCtx context.Context) error {
+	err := s.withRoomLockFor(ctx, roomID, TransitionLeave, characterID, "", func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
-		if recoveredPendingFromContext(lockedCtx) && last.Kind == "leave" && last.ActorID == characterID {
+		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionLeave && last.ActorID == characterID {
 			result = leaveResultFromTransition(last)
 			return nil
 		}
-		if (last.Kind == "disband" || last.Kind == "forfeit") && last.ActorID == characterID {
+		if (last.Kind == TransitionDisband || last.Kind == TransitionForfeit) && last.ActorID == characterID {
 			return nil
 		}
-		if (last.Kind == "abandon" || last.Kind == "timeout") && slices.Contains(last.RemovedIDs, characterID) {
+		if (last.Kind == TransitionAbandon || last.Kind == TransitionTimeout) && slices.Contains(last.RemovedIDs, characterID) {
 			return nil
 		}
 		detail, err := s.repo.GetRoom(lockedCtx, roomID)
@@ -57,7 +57,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 
 		departing, found := findMember(detail.Members, characterID)
 		if !found {
-			if last.Kind == "leave" && last.ActorID == characterID {
+			if last.Kind == TransitionLeave && last.ActorID == characterID {
 				return nil
 			}
 			return ErrCharacterNotInRoom
@@ -75,10 +75,10 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 		}
 		// A lobby departure refunds the bet (_battle.cgi:1229–1233).
 		refundAmount := detail.Room.Bet
-		kind := "disband"
+		kind := TransitionDisband
 		var leave *RecoveredLeave
 		if hasRemaining {
-			kind = "leave"
+			kind = TransitionLeave
 			detail.Room.PrizePool = max(0, detail.Room.PrizePool-refundAmount)
 			newLeader := ""
 			if departing.IsLeader {
@@ -140,9 +140,9 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 		return KickResult{}, ErrCannotKickSelf
 	}
 	var result KickResult
-	err := s.withRoomLockFor(ctx, roomID, "kick", leaderID, targetID, func(lockedCtx context.Context) error {
+	err := s.withRoomLockFor(ctx, roomID, TransitionKick, leaderID, targetID, func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
-		if recoveredPendingFromContext(lockedCtx) && last.Kind == "kick" && last.ActorID == leaderID && slices.Contains(last.RemovedIDs, targetID) {
+		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionKick && last.ActorID == leaderID && slices.Contains(last.RemovedIDs, targetID) {
 			if last.Kick != nil {
 				result = KickResult{
 					RoomName:   last.Kick.RoomName,
@@ -186,7 +186,7 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 		detail.Room.UpdatedAt = now
 		detail.Room.LastActivityAt = now
 		if err := s.commitActivityTransition(lockedCtx, last, Transition{
-			Kind:           "kick",
+			Kind:           TransitionKick,
 			ActorID:        leaderID,
 			Detail:         detail,
 			RemovedIDs:     []string{targetID},

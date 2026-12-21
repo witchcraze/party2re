@@ -515,7 +515,7 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		orig := pvp.Transition{
 			Version: 2,
-			Kind:    "leave",
+			Kind:    pvp.TransitionLeave,
 			ActorID: "c1",
 			Leave: &pvp.RecoveredLeave{
 				RoomID: "r1", RoomName: "Arena", ActorID: "c1", ActorName: "Alice", ActorColor: "#FF3333", NewLeader: "Bob", OccurredAt: now,
@@ -754,7 +754,7 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		orig := pvp.Transition{
 			Version: 2,
-			Kind:    "kick",
+			Kind:    pvp.TransitionKick,
 			ActorID: "c1",
 			Kick: &pvp.RecoveredKick{
 				RoomID: "r1", RoomName: "Arena", LeaderID: "c1", LeaderName: "Alice", LeaderColor: "#FF3333", TargetID: "c2", TargetName: "Bob", OccurredAt: now,

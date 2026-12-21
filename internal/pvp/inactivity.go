@@ -131,7 +131,7 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 		actorID = memberIDs[0]
 	}
 	t := Transition{
-		Kind:           "timeout",
+		Kind:           TransitionTimeout,
 		ActorID:        actorID,
 		Detail:         detail,
 		RemovedIDs:     memberIDs,
@@ -208,7 +208,7 @@ func (s *Service) RenewRoom(ctx context.Context, roomID, characterID string, pub
 		now := s.now()
 		detail.Room.UpdatedAt, detail.Room.LastActivityAt = now, now
 		last := lastTransitionFromContext(lockedCtx)
-		t := Transition{Kind: "renew", ActorID: characterID, Detail: detail, LastActivityAt: now}
+		t := Transition{Kind: TransitionRenew, ActorID: characterID, Detail: detail, LastActivityAt: now}
 		if publish == nil {
 			return s.commitActivityTransition(lockedCtx, last, t)
 		}
@@ -244,7 +244,7 @@ func (s *Service) GetPendingSleepPenalty(ctx context.Context, characterID string
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	if t.Pending && t.Kind == "timeout" && slices.Contains(t.RemovedIDs, characterID) {
+	if t.Pending && t.Kind == TransitionTimeout && slices.Contains(t.RemovedIDs, characterID) {
 		return t.penaltyUntilFor(characterID), true, nil
 	}
 	return time.Time{}, false, nil

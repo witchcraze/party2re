@@ -11,11 +11,28 @@ import (
 
 var ErrTransitionConflict = errors.New("colosseum transition changed; retry the operation")
 
+// TransitionKind identifies the durable room transition recorded in pvp_room_transitions.
+type TransitionKind string
+
+const (
+	TransitionCreate  TransitionKind = "create"
+	TransitionJoin    TransitionKind = "join"
+	TransitionSelect  TransitionKind = "select"
+	TransitionLeave   TransitionKind = "leave"
+	TransitionDisband TransitionKind = "disband"
+	TransitionForfeit TransitionKind = "forfeit" // persisted before run-host cutover; still matched on replay
+	TransitionKick    TransitionKind = "kick"
+	TransitionHost    TransitionKind = "host"
+	TransitionRenew   TransitionKind = "renew"
+	TransitionAbandon TransitionKind = "abandon"
+	TransitionTimeout TransitionKind = "timeout"
+)
+
 // Transition is the durable financial claim and the exact publication to retry.
 // PasswordHash is persisted separately because ColosseumRoom omits it from public JSON.
 type Transition struct {
 	Version        int
-	Kind           string
+	Kind           TransitionKind
 	ActorID        string
 	Detail         RoomDetail
 	PasswordHash   string
@@ -55,8 +72,8 @@ type TransitionRepository interface {
 }
 
 // IsActivityTransitionKind reports whether kind is a room-activity writer subject to inactivity guards.
-func IsActivityTransitionKind(kind string) bool {
-	return kind == "select" || kind == "kick" || kind == "host" || kind == "renew"
+func IsActivityTransitionKind(kind TransitionKind) bool {
+	return kind == TransitionSelect || kind == TransitionKick || kind == TransitionHost || kind == TransitionRenew
 }
 
 func WithTransitionRepository(repo TransitionRepository) Option {
@@ -80,8 +97,8 @@ func (s *Service) commitTransition(ctx context.Context, t Transition, mutate fun
 	if err != nil {
 		return err
 	}
-	if t.Kind != "timeout" && published.Kind == "timeout" {
-		if t.Kind == "leave" && slices.Contains(published.RemovedIDs, t.ActorID) {
+	if t.Kind != TransitionTimeout && published.Kind == TransitionTimeout {
+		if t.Kind == TransitionLeave && slices.Contains(published.RemovedIDs, t.ActorID) {
 			return nil
 		}
 		return ErrRoomInactive
@@ -131,7 +148,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				return Transition{}, err
 			}
 		}
-		if t.Kind == "timeout" {
+		if t.Kind == TransitionTimeout {
 			if s.timers == nil {
 				return Transition{}, ErrInvalidDependencies
 			}
@@ -194,7 +211,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			return Transition{}, err
 		}
 	}
-	if t.Kind == "kick" && !t.PenaltyUntil.IsZero() && s.actionWait != nil {
+	if t.Kind == TransitionKick && !t.PenaltyUntil.IsZero() && s.actionWait != nil {
 		for _, characterID := range t.RemovedIDs {
 			if err := s.actionWait.ImposeActionWaitUntil(ctx, characterID, t.PenaltyUntil); err != nil {
 				return Transition{}, err
@@ -215,7 +232,7 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		return err
 	}
 	t, err := s.transitions.FindTransition(ctx, roomID)
-	if err != nil || !t.Pending || t.Kind != "kick" || !slices.Contains(t.RemovedIDs, characterID) {
+	if err != nil || !t.Pending || t.Kind != TransitionKick || !slices.Contains(t.RemovedIDs, characterID) {
 		return err
 	}
 	return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
@@ -227,9 +244,9 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		if err != nil {
 			return err
 		}
-		if published.Kind == "leave" {
+		if published.Kind == TransitionLeave {
 			s.notifyRecoveredLeave(lockedCtx, published)
-		} else if published.Kind == "kick" {
+		} else if published.Kind == TransitionKick {
 			s.notifyRecoveredKick(lockedCtx, published)
 		}
 		return nil
@@ -246,7 +263,7 @@ func (s *Service) HasPendingKickWait(ctx context.Context, characterID string) (b
 	if err != nil {
 		return false, err
 	}
-	return t.Pending && t.Kind == "kick" && slices.Contains(t.RemovedIDs, characterID), nil
+	return t.Pending && t.Kind == TransitionKick && slices.Contains(t.RemovedIDs, characterID), nil
 }
 
 // recoverCharacter also finds creation that failed before publishing a reverse mapping,
@@ -276,9 +293,9 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 			t = published
 			t.Pending = false
 			recovered = t
-			if t.Kind == "leave" {
+			if t.Kind == TransitionLeave {
 				s.notifyRecoveredLeave(lockedCtx, t)
-			} else if t.Kind == "kick" {
+			} else if t.Kind == TransitionKick {
 				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}
@@ -299,6 +316,6 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 }
 
 // CanTransitionFrom checks whether a transition kind is allowed from the prior room status.
-func CanTransitionFrom(prevStatus, kind string) bool {
+func CanTransitionFrom(prevStatus string, kind TransitionKind) bool {
 	return prevStatus != StatusDisbanded
 }

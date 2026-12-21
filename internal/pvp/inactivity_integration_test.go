@@ -109,7 +109,7 @@ func TestPvPActivityTTLsAndEvictionProtectionIntegration(t *testing.T) {
 		t.Fatalf("LeaveRoom after eviction: %v", err)
 	}
 	tr, err := f.store.FindTransition(ctx, room.Room.ID)
-	if err != nil || tr.Kind != "abandon" {
+	if err != nil || tr.Kind != pvp.TransitionAbandon {
 		t.Fatalf("expected abandon (not timeout) because StartMatch updated SQL last_activity_at: %+v %v", tr, err)
 	}
 	for _, actor := range []string{f.leader.ID, f.member.ID} {
@@ -177,7 +177,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 	assertPvPForfeited(t, f)
 	tr, err := f.store.FindTransition(ctx, room.Room.ID)
 	wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
-	if err != nil || tr.Pending || tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
+	if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
 		t.Fatalf("unexpected timeout transition: %+v %v", tr, err)
 	}
 	for _, actor := range []string{f.leader.ID, f.member.ID} {
@@ -429,7 +429,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
 		tr, err := f.store.FindTransition(ctx, room.Room.ID)
-		if err != nil || tr.Kind != "create" || tr.Pending || tr.ForfeitedPool != 0 {
+		if err != nil || tr.Kind != pvp.TransitionCreate || tr.Pending || tr.ForfeitedPool != 0 {
 			t.Fatalf("connectivity failure mutated transition: %+v err=%v", tr, err)
 		}
 		f.assertConservedFunds(t, 900, 1000, 0, 100, 0)
@@ -522,7 +522,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 		}
 
 		tr, err := f.store.FindTransition(ctx, room.Room.ID)
-		if err != nil || tr.Pending || tr.Kind != "timeout" || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(timeoutAt.Add(pvp.InactivitySleepDuration)) {
+		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(timeoutAt.Add(pvp.InactivitySleepDuration)) {
 			t.Fatalf("expected explicit timeout transition, got %+v err=%v", tr, err)
 		}
 		f.assertConservedFunds(t, 900, 900, 0, 0, 200)
@@ -588,7 +588,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 
 			// Before recovery: SQL holds pending join, claims for both, full escrow, no sleep penalty.
 			beforeTr, err := f.store.FindTransition(ctx, room.Room.ID)
-			if err != nil || !beforeTr.Pending || beforeTr.Kind != "join" || !beforeTr.LastActivityAt.Equal(t0) || len(beforeTr.Detail.Members) != 2 {
+			if err != nil || !beforeTr.Pending || beforeTr.Kind != pvp.TransitionJoin || !beforeTr.LastActivityAt.Equal(t0) || len(beforeTr.Detail.Members) != 2 {
 				t.Fatalf("unexpected pending join before recovery: %+v err=%v", beforeTr, err)
 			}
 			f.assertConservedFunds(t, 900, 900, 0, 200, 0)
@@ -610,7 +610,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			}
 			midTr, err := f.store.FindTransition(ctx, room.Room.ID)
 			wantUntil := timeoutAt.Add(pvp.InactivitySleepDuration)
-			if err != nil || !midTr.Pending || midTr.Kind != "timeout" || midTr.Detail.Room.Status != pvp.StatusDisbanded || midTr.ForfeitedPool != 200 || !midTr.PenaltyUntil.Equal(wantUntil) {
+			if err != nil || !midTr.Pending || midTr.Kind != pvp.TransitionTimeout || midTr.Detail.Room.Status != pvp.StatusDisbanded || midTr.ForfeitedPool != 200 || !midTr.PenaltyUntil.Equal(wantUntil) {
 				t.Fatalf("unexpected pending timeout transition: %+v err=%v", midTr, err)
 			}
 			if until, pending, err := svc.GetPendingSleepPenalty(ctx, f.member.ID); err != nil || !pending || !until.Equal(wantUntil) {
@@ -628,7 +628,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			}
 
 			afterTr, err := f.store.FindTransition(ctx, room.Room.ID)
-			if err != nil || afterTr.Pending || afterTr.Kind != "timeout" || !afterTr.PenaltyUntil.Equal(wantUntil) {
+			if err != nil || afterTr.Pending || afterTr.Kind != pvp.TransitionTimeout || !afterTr.PenaltyUntil.Equal(wantUntil) {
 				t.Fatalf("unexpected final transition: %+v err=%v", afterTr, err)
 			}
 			f.assertConservedFunds(t, 900, 900, 0, 0, 200)
