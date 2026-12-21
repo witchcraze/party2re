@@ -74,6 +74,7 @@
   "error.invalid_name": "プレイヤー名は1〜8文字で、記号や空白は使えません。",
   "error.invalid_password": "パスワードは15文字以上で、プレイヤー名と同じにはできません。",
   "error.password_too_long": "パスワードが長すぎます。",
+  "error.wrong_password": "パスワードが違います。",
   "error.invalid_gender": "性別が異常です。",
   "error.invalid_starter_job": "職業が異常です。",
   "menu.label": "公開ページ",

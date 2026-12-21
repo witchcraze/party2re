@@ -72,7 +72,7 @@ const sessionRequiredMessage = "この操作にはログインが必要です。
 // caller, so revoking the token given to an agent ends all of that agent's access.
 func requireSession(w http.ResponseWriter, r *http.Request) bool {
 	if strings.HasPrefix(sessionIDFromRequest(r), coreplayer.APITokenPrefix) {
-		writeAppError(w, http.StatusForbidden, "session_required", sessionRequiredMessage)
+		writeAppError(w, http.StatusForbidden, "SESSION_REQUIRED", sessionRequiredMessage)
 		return false
 	}
 	return true
