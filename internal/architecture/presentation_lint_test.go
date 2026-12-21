@@ -264,7 +264,6 @@ var issueRefRegex = regexp.MustCompile(`^#[0-9]+$`)
 // Persisted text that intentionally stays should use //lint:ignore presentation <reason>.
 var presentationLiteralAllowlist = map[presentationLiteralSite]string{
 	// Domain errors
-	{Kind: "error", File: "internal/bank/bank.go", Literal: "これ以上お預かりできません"}:                                                      "#4036",
 	{Kind: "error", File: "internal/chapel/chapel.go", Literal: "character already has an active blessing: 祈りに大事なのは、数でなく気持ちなのです"}: "#3515",
 	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: Lv99に到達している必要があります"}:                                  "#4056",
 	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: 限界突破中ではありません"}:                                        "#4056",

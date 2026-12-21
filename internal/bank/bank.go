@@ -22,7 +22,7 @@ var (
 	ErrInvalidAmount        = errors.New("amount must be positive")
 	ErrInsufficientFunds    = errors.New("insufficient character funds")
 	ErrInsufficientBalance  = errors.New("insufficient bank balance")
-	ErrDepositLimitExceeded = errors.New("これ以上お預かりできません")
+	ErrDepositLimitExceeded = errors.New("deposit limit exceeded")
 )
 
 // State represents the current bank and wallet status of a character.
