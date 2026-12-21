@@ -269,8 +269,6 @@ var presentationLiteralAllowlist = map[presentationLiteralSite]string{
 	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: 限界突破中ではありません"}:                                        "#4056",
 	{Kind: "error", File: "internal/home/sleep.go", Literal: "%w: お休み中「Zzz...」 目覚めるまで %d分%02d秒"}:                                  "#4055",
 	{Kind: "error", File: "internal/job/change.go", Literal: "equipped armor-29 (炎の鎧) is required"}:                               "#4056",
-	{Kind: "error", File: "internal/lottery/takarakuji.go", Literal: "今回の宝くじは完売したよー"}:                                             "#4035",
-	{Kind: "error", File: "internal/lottery/takarakuji.go", Literal: "おひとりさまおひとつ！"}:                                               "#4035",
 
 	// Domain comparisons, switch cases and map keys
 	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "お金がほしい"}:       "#4363",
