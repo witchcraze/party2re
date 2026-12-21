@@ -3,6 +3,8 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"net/http"
 	"time"
 
@@ -236,11 +238,18 @@ func homeActionRejection(err error) (int, ErrorDetail) {
 		return status, detail
 	}
 	var refusal home.ItemRefusal
+	var stillSleeping home.StillSleepingError
 	switch {
 	case errors.As(err, &refusal):
 		return http.StatusBadRequest, ErrorDetail{Code: "HOME_ITEM_CANNOT_USE", Message: itemRefusalMessage(refusal)}
 	case errors.Is(err, home.ErrAlreadySleeping):
 		return http.StatusConflict, ErrorDetail{Code: "HOME_ALREADY_SLEEPING", Message: "Character is already sleeping."}
+	case errors.As(err, &stillSleeping) && stillSleeping.Remaining > 0:
+		secs := int(math.Ceil(stillSleeping.Remaining.Seconds()))
+		return http.StatusConflict, ErrorDetail{
+			Code:    "HOME_STILL_SLEEPING",
+			Message: fmt.Sprintf("Sleep duration has not elapsed; recovery is not ready (%dm%02ds remaining).", secs/60, secs%60),
+		}
 	case errors.Is(err, home.ErrStillSleeping):
 		return http.StatusConflict, ErrorDetail{Code: "HOME_STILL_SLEEPING", Message: "Sleep duration has not elapsed; recovery is not ready."}
 	case errors.Is(err, home.ErrNotSleeping):

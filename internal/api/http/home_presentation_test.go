@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/home"
@@ -104,6 +105,23 @@ func TestHomeItemRefusalRejection(t *testing.T) {
 	} {
 		status, detail := homeActionRejection(tc.err)
 		if status != http.StatusBadRequest || detail.Code != "HOME_ITEM_CANNOT_USE" || detail.Message != tc.want {
+			t.Errorf("%v: %d %+v, want %q", tc.err, status, detail, tc.want)
+		}
+	}
+}
+
+func TestHomeStillSleepingRejection(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{home.StillSleepingError{Remaining: 125 * time.Second}, "Sleep duration has not elapsed; recovery is not ready (2m05s remaining)."},
+		{fmt.Errorf("wrapped: %w", home.StillSleepingError{Remaining: 500 * time.Millisecond}), "Sleep duration has not elapsed; recovery is not ready (0m01s remaining)."},
+		{home.StillSleepingError{Remaining: 0}, "Sleep duration has not elapsed; recovery is not ready."},
+		{home.ErrStillSleeping, "Sleep duration has not elapsed; recovery is not ready."},
+	} {
+		status, detail := homeActionRejection(tc.err)
+		if status != http.StatusConflict || detail.Code != "HOME_STILL_SLEEPING" || detail.Message != tc.want {
 			t.Errorf("%v: %d %+v, want %q", tc.err, status, detail, tc.want)
 		}
 	}

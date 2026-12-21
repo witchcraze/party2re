@@ -267,7 +267,6 @@ var presentationLiteralAllowlist = map[presentationLiteralSite]string{
 	{Kind: "error", File: "internal/chapel/chapel.go", Literal: "character already has an active blessing: 祈りに大事なのは、数でなく気持ちなのです"}: "#3515",
 	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: Lv99に到達している必要があります"}:                                  "#4056",
 	{Kind: "error", File: "internal/god/execution_heaven.go", Literal: "%w: 限界突破中ではありません"}:                                        "#4056",
-	{Kind: "error", File: "internal/home/sleep.go", Literal: "%w: お休み中「Zzz...」 目覚めるまで %d分%02d秒"}:                                  "#4055",
 	{Kind: "error", File: "internal/job/change.go", Literal: "equipped armor-29 (炎の鎧) is required"}:                               "#4056",
 
 	// Domain comparisons, switch cases and map keys

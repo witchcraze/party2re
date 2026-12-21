@@ -224,10 +224,17 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 		t.Fatalf("expected sleeping status, got %+v, err=%v", status, err)
 	}
 
-	// 4. Try waking early -> ErrStillSleeping
+	// 4. Try waking early -> StillSleepingError matching ErrStillSleeping
 	_, err = svc.Wake(ctx, "c1")
 	if !errors.Is(err, ErrStillSleeping) {
 		t.Fatalf("expected ErrStillSleeping, got %v", err)
+	}
+	var still StillSleepingError
+	if !errors.As(err, &still) || still.Remaining <= 0 {
+		t.Fatalf("expected StillSleepingError with positive Remaining, got %T (%v)", err, err)
+	}
+	if err.Error() != ErrStillSleeping.Error() {
+		t.Fatalf("StillSleepingError.Error() = %q, want %q", err.Error(), ErrStillSleeping.Error())
 	}
 
 	// 5. Wait for sleep timer to expire (50ms * 2 = 100ms)

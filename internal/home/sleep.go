@@ -20,6 +20,17 @@ var (
 	ErrWakeInProgress  = errors.New("wake is already in progress")
 )
 
+// StillSleepingError reports that a character cannot wake before Remaining has elapsed.
+// It matches ErrStillSleeping via errors.Is.
+type StillSleepingError struct {
+	Remaining time.Duration
+}
+
+func (e StillSleepingError) Error() string { return ErrStillSleeping.Error() }
+
+// Unwrap lets errors.Is match ErrStillSleeping.
+func (e StillSleepingError) Unwrap() error { return ErrStillSleeping }
+
 const (
 	DefaultBaseSleepDuration = 300 * time.Second
 	maxSleepMultiplier       = 3
@@ -372,9 +383,7 @@ func (s *Service) checkNotSleeping(ctx context.Context, characterID string) erro
 		return ErrWakeInProgress
 	}
 	if rem > 0 {
-		mins := int(rem.Minutes())
-		secs := int(rem.Seconds()) % 60
-		return fmt.Errorf("%w: お休み中「Zzz...」 目覚めるまで %d分%02d秒", ErrStillSleeping, mins, secs)
+		return StillSleepingError{Remaining: rem}
 	}
 	return nil
 }
