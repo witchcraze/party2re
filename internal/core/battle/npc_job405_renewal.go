@@ -15,10 +15,8 @@ func (p *LifetimeState) validateNPC405Renewal(c *DamageContext, rng random.Gener
 		return err
 	}
 	swapped := npc405Opponents(c.EffectContext)
-	for _, id := range swapped.PartyIDs {
-		if err := p.validatePartyTarget(swapped.TargetContext, controlEffect(id, 150, CategoryMagic), rng); err != nil {
-			return err
-		}
+	if err := p.ValidatePartyHealing(&swapped, 150, CategoryMagic, rng); err != nil {
+		return err
 	}
 	// The 50% tension draw can raise the sacrifice's power.
 	ceiling, err := p.gemTensionCeiling(&c.EffectContext, p.actor(c.ActorID), 1)

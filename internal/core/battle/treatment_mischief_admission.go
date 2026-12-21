@@ -43,11 +43,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 	case "job-51-entry-1", "job-55-entry-0", "job-55-entry-2", "job-56-entry-1":
 		return nil
 	case "job-51-entry-2":
-		for _, target := range child.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(target, 50, CategoryMagic), rng); err != nil {
-				return err
-			}
-		}
+		return p.ValidatePartyHealing(&child.EffectContext, 50, CategoryMagic, rng)
 	case "job-51-entry-3":
 		return p.validateControlStatuses(&child.DamageContext, []string{StatusConfusion, StatusSleep}, CategoryMagic, 50, rng)
 	case "job-51-entry-6":

@@ -109,7 +109,7 @@ func (s *LifetimeState) validateCallingBody(c *RosterContext, job int, helperID,
 			}
 			return nil
 		}
-		return p.validateRosterHealing(&child, 300, CategoryUntyped, rng)
+		return p.ValidatePartyHealing(&child.EffectContext, 300, CategoryUntyped, rng)
 	case 87:
 		for _, power := range []float64{float64(h.Agility) * 2, float64(h.Attack) * 1.2} {
 			if err := p.ValidateDamage(&child.DamageContext, rosterEffect(targetID, power, CategoryPhysical, false), rng); err != nil {

@@ -110,12 +110,7 @@ func (s *LifetimeState) validateExtensionBody(c *EquippedExtensionContext, id st
 		}
 		// The copy can change a later healing target, so admit it on the result.
 		p.actor(p.mirrorRecipient(a, child.shift())).Temporary = a.Temporary
-		for _, member := range c.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(member, 50, CategoryUntyped), rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyHealing(&child.EffectContext, 50, CategoryUntyped, rng)
 	case "extension-248":
 		return p.validateProjectile(&child.DamageContext, c.Death, child.shift(), extensionProjectile, rng)
 	case "extension-146":

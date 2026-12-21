@@ -19,20 +19,19 @@ func (s *LifetimeState) ValidateGuardianHealing(c *GuardianHealingContext, id st
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), 30, CategoryMagic), rng)
 	case "job-17-entry-2":
 		return nil
-	case "job-17-entry-3", "job-18-entry-2", "job-18-entry-5":
+	case "job-17-entry-3", "job-18-entry-2":
 		for _, target := range child.PartyIDs {
 			e := controlSymbol(target, StatusParalyze, CategoryMagic)
 			if id == "job-18-entry-2" {
 				e.Payload.Symbol, e.Category = StatusSleep, CategorySong
-			}
-			if id == "job-18-entry-5" {
-				e = controlEffect(target, 120, CategoryMagic)
 			}
 			if err := p.validatePartyTarget(child.TargetContext, e, rng); err != nil {
 				return err
 			}
 		}
 		return nil
+	case "job-18-entry-5":
+		return p.ValidatePartyHealing(&child.EffectContext, 120, CategoryMagic, rng)
 	case "job-17-entry-5":
 		return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", float64(p.actor(c.ActorID).Defense)*1.5, CategoryPhysical, false), rng)
 	case "job-18-entry-0":

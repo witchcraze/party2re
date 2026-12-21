@@ -44,12 +44,11 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 	case 1, 2, 3, 11, 12:
 		return p.validatePartyTarget(c.TargetContext, self, rng)
 	case 4, 5:
-		for _, id := range c.PartyIDs {
-			if err := p.validatePartyTarget(c.TargetContext, controlEffect(id, 1, CategoryUntyped), rng); err != nil {
-				return err
-			}
+		power := 400.0
+		if number == 5 {
+			power = 999
 		}
-		return nil
+		return p.ValidatePartyHealing(&child.EffectContext, power, CategoryUntyped, rng)
 	case 6:
 		return p.ValidateRevival(&RevivalContext{TargetContext: c.TargetContext}, "tool-6", argument, rng)
 	case 13:

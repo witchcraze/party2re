@@ -31,12 +31,13 @@ func (s *LifetimeState) ValidateProtectiveMagic(c *ProtectiveMagicContext, id st
 		}
 		return nil
 	case "job-32-entry-1", "job-33-entry-3", "job-34-entry-5":
-		for _, target := range child.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(target, 1, CategoryMagic), rng); err != nil {
-				return err
-			}
+		power := 50.0
+		if id == "job-33-entry-3" {
+			power = 120
+		} else if id == "job-34-entry-5" {
+			power = 999
 		}
-		return nil
+		return p.ValidatePartyHealing(&child.EffectContext, power, CategoryMagic, rng)
 	case "job-33-entry-4":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), 1, CategoryMagic), StatAttack, rng)
 	case "job-33-entry-7":

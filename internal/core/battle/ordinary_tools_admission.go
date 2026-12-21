@@ -35,12 +35,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 	}
 	if power := ordinaryToolHealing(id); power != 0 {
 		if id == "tool-4" || id == "tool-5" {
-			for _, target := range c.PartyIDs {
-				if err := p.validatePartyTarget(c.TargetContext, controlEffect(target, power, CategoryTool), rng); err != nil {
-					return err
-				}
-			}
-			return nil
+			return p.ValidatePartyHealing(&child.EffectContext, power, CategoryTool, rng)
 		}
 		return p.validatePartyTarget(c.TargetContext, controlEffect(child.toolTarget(), power, CategoryTool), rng)
 	}
