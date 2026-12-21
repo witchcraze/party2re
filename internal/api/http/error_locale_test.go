@@ -120,7 +120,8 @@ func reply() { const message = "日本語" }
 func refuse() ErrorDetail { message := lookup(); return ErrorDetail{Code: "LOCAL", Message: message} }
 func (h *Handler) answer(status int, code, message string) {}
 func serve() { h.answer(400, "METHOD", "Method."); _ = map[string]any{"error": "Flat.", "code": "FLAT"} }
-func other() { deny := func(message, code string) {}; _ = deny }`
+func other() { deny := func(message, code string) {}; _ = deny }
+var keyed = map[string]row{"k": {1, "KEYED", "Keyed."}}`
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "fixture.go", src, 0)
 	if err != nil {
@@ -132,7 +133,7 @@ func other() { deny := func(message, code string) {}; _ = deny }`
 		got = append(got, e.code+"="+e.message)
 	}
 	slices.Sort(got)
-	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "FLAT=Flat.", "METHOD=Method.", "ROW=Row.", "TABLE=Table."}
+	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "FLAT=Flat.", "KEYED=Keyed.", "METHOD=Method.", "ROW=Row.", "TABLE=Table."}
 	if !slices.Equal(got, want) {
 		t.Errorf("codes = %q, want %q", got, want)
 	}
@@ -300,7 +301,8 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 				}
 			case *ast.CompositeLit:
 				if m, ok := n.Type.(*ast.MapType); ok {
-					if key, ok := m.Key.(*ast.Ident); ok && key.Name == "string" {
+					key, ok := m.Key.(*ast.Ident)
+					if _, table := structSlots(m.Value); ok && key.Name == "string" && !table {
 						visitFlatBody(n, check)
 						break
 					}
