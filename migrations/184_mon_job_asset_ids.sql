@@ -29,4 +29,9 @@ UPDATE challenge_hall_of_fame
 SET members_json = REGEXP_REPLACE(members_json, '("[A-Za-z_]*[Ii]con": ?")(mon|job)/([0-9]+(_[mf])?)\\.gif"', '\\1\\2_\\3"')
 WHERE members_json REGEXP '"[A-Za-z_]*[Ii]con": ?"(mon|job)/[0-9]+(_[mf])?\\.gif"';
 
+-- A ranking snapshot keeps its entries' icons until the next rotation.
+UPDATE ranking_snapshots
+SET snapshot_data = REGEXP_REPLACE(snapshot_data, '("[A-Za-z_]*[Ii]con": ?")(mon|job)/([0-9]+(_[mf])?)\\.gif"', '\\1\\2_\\3"')
+WHERE snapshot_data REGEXP '"[A-Za-z_]*[Ii]con": ?"(mon|job)/[0-9]+(_[mf])?\\.gif"';
+
 INSERT IGNORE INTO schema_migrations (version) VALUES ('184_mon_job_asset_ids');

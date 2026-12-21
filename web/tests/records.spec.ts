@@ -21,7 +21,7 @@ test.describe("Home records", () => {
     armors: { entries: [], progress: progress(0) },
     items: { entries: [item("やくそう", { price: 8 })], progress: progress(33.3) },
   };
-  const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("monster-110", "あと"), monster("monster-007", "さき"), monster("ordinary-08-monster-143", "べつ")], progress: progress(1.11) };
+  const book: Schemas["HomeMonsterBookSceneData"] = { ...home, entries: [monster("monster-110", "あと"), monster("monster-007", "さき"), monster("ordinary-08-monster-143", "べつ"), monster("monster-1009_EX", "えっくす")], progress: progress(1.11) };
   const job = (job_id: string, job_name: string, status: "unlearned" | "learning" | "mastered", current_sp: number) => ({ job_id, job_name, status, current_sp, master_sp: 100 });
   const jobs: Schemas["HomeJobMasterSceneData"] = {
     parent: "home",
@@ -203,6 +203,7 @@ test.describe("Home records", () => {
         ["", "べつ", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
         ["7", "さき", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
         ["110", "あと", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
+        ["1009", "えっくす", "封印戦", "900", "10", "20", "30", "40", "50", "60", "70", "12/16/2026"],
       ]);
     });
 
