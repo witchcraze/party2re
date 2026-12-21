@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -220,6 +221,9 @@ func TestHomeGatewaySleepWakeLifecycle(t *testing.T) {
 				t.Fatalf("early wake recovered/bypassed service: %d %s", status, got)
 			}
 			assertGatewayError(t, got, "HOME_STILL_SLEEPING")
+			if !strings.Contains(string(got["error"]), "remaining).") {
+				t.Fatalf("early wake error missing remaining time: %s", got["error"])
+			}
 			homeObservation(t, got)
 		}
 	}
