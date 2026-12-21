@@ -109,11 +109,12 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 }
 
 func (s *LifetimeState) validateRainbow(c *NamedFieldContext, rng random.Generator) error {
+	if err := s.ValidatePartyHealing(&c.EffectContext, 500, CategoryUntyped, rng); err != nil {
+		return err
+	}
 	for _, id := range c.PartyIDs {
-		for _, e := range []TargetEffect{controlEffect(id, 500, CategoryUntyped), controlSymbol(id, string(s.actor(id).Status), CategoryUntyped)} {
-			if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-				return err
-			}
+		if err := s.validatePartyTarget(c.TargetContext, controlSymbol(id, string(s.actor(id).Status), CategoryUntyped), rng); err != nil {
+			return err
 		}
 	}
 	for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
