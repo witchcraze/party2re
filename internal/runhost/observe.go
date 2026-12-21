@@ -158,6 +158,9 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 		Mode:     r.Admission.Mode,
 		Field:    observedField(r.Battle.Fields),
 	}
+	if r.LastActions[actor].IsZero() {
+		obs.ReadyAt = now // not acted yet: ready now, not at year 1 plus the speed
+	}
 	if s.cfg.ObserveRoom != nil {
 		obs.Room = s.cfg.ObserveRoom(run, actor)
 	}

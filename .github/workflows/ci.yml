@@ -78,6 +78,19 @@ jobs:
       - name: Build production image (smoke test)
         run: docker build -f Dockerfile -t party2re:ci-smoke .
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # The smoke test also drives the image's own client in Chromium.
+      - name: Install browser test runner
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
       - name: Run production image smoke test
         run: ./scripts/docker_smoke.sh party2re:ci-smoke
 

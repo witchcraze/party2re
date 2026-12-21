@@ -13,6 +13,19 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
+// An actor who has not acted yet is ready at the observation's own time, not at the zero time plus the speed.
+func TestObserveRunReadyBeforeFirstAction(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	c := f.actors[0]
+	if _, err := f.svc.Enroll(t.Context(), c.PlayerID, "ready", runhost.Admission{ActorID: c.ID, Name: "solo-quest", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3}); err != nil {
+		t.Fatal(err)
+	}
+	obs, err := f.svc.ObserveRun(t.Context(), c.PlayerID, c.ID)
+	if err != nil || obs == nil || !obs.ReadyAt.Equal(obs.Now) {
+		t.Fatalf("observation %+v %v", obs, err)
+	}
+}
+
 // Observation discovers the operations Command would admit, reveals only
 // public encounter facts and leaves the stored run byte-identical.
 func TestObserveRunDiscoversWithoutMutation(t *testing.T) {
