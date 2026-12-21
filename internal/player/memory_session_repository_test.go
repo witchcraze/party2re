@@ -60,7 +60,8 @@ func (r *memorySessionRepository) FindByID(_ context.Context, id string) (corepl
 	return sess, nil
 }
 
-func (r *memorySessionRepository) Revoke(_ context.Context, id string, now time.Time) error {
+func (r *memorySessionRepository) Revoke(_ context.Context, id string) error {
+	now := time.Now().UTC()
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return coreplayer.ErrInvalidSession

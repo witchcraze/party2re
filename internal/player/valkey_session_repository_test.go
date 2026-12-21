@@ -46,7 +46,7 @@ func TestMemorySessionRepository_Lifecycle(t *testing.T) {
 	}
 
 	// 4. Revoke session
-	if err := repo.Revoke(ctx, sess.ID, now); err != nil {
+	if err := repo.Revoke(ctx, sess.ID); err != nil {
 		t.Fatalf("Revoke failed: %v", err)
 	}
 
@@ -57,7 +57,7 @@ func TestMemorySessionRepository_Lifecycle(t *testing.T) {
 	}
 
 	// 6. Revoking already revoked session returns ErrInvalidSession
-	if err := repo.Revoke(ctx, sess.ID, now); !errors.Is(err, coreplayer.ErrInvalidSession) {
+	if err := repo.Revoke(ctx, sess.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Fatalf("expected ErrInvalidSession on duplicate revoke, got %v", err)
 	}
 }
@@ -152,52 +152,33 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 		t.Errorf("expected positive TTL up to 7 days, got %d", ttl)
 	}
 
-	// Verify Player session sorted set has both tokens
-	members, err := client.Do(ctx, client.B().Zrange().Key(testPlayerPrefix+"vk-player-1").Min("0").Max("-1").Build()).AsStrSlice()
+	// Verify the player index has both tokens
+	members, err := client.Do(ctx, client.B().Hkeys().Key(testPlayerPrefix+"vk-player-1").Build()).AsStrSlice()
 	if err != nil {
-		t.Fatalf("zrange failed: %v", err)
+		t.Fatalf("hkeys failed: %v", err)
 	}
 	if len(members) != 2 {
-		t.Errorf("expected 2 sessions in player sorted set, got %v", members)
+		t.Errorf("expected 2 sessions in player index, got %v", members)
 	}
 
-	// 3. Test string-only token mapping fallback in Valkey
-	rawTokenKey := testSessionPrefix + "raw-token"
-	if err := client.Do(ctx, client.B().Set().Key(rawTokenKey).Value("raw-player-id").ExSeconds(60).Build()).Error(); err != nil {
-		t.Fatalf("set raw token failed: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := client.Do(ctx, client.B().Del().Key(rawTokenKey).Build()).Error(); err != nil {
-			t.Errorf("cleanup DEL %s: %v", rawTokenKey, err)
-		}
-	})
-
-	rawSess, err := repo.FindByID(ctx, "raw-token")
-	if err != nil {
-		t.Fatalf("FindByID(raw-token) failed: %v", err)
-	}
-	if rawSess.PlayerID != "raw-player-id" {
-		t.Errorf("expected player_id 'raw-player-id', got %s", rawSess.PlayerID)
-	}
-
-	// 4. Revoke sess1
-	if err := repo.Revoke(ctx, sess1.ID, now); err != nil {
+	// 3. Revoke sess1
+	if err := repo.Revoke(ctx, sess1.ID); err != nil {
 		t.Fatalf("Revoke(sess1) failed: %v", err)
 	}
 	if _, err := repo.FindByID(ctx, sess1.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Errorf("expected ErrInvalidSession after revoke, got %v", err)
 	}
 
-	// Ensure sess1 removed from player sorted set
-	membersAfterRevoke, err := client.Do(ctx, client.B().Zrange().Key(testPlayerPrefix+"vk-player-1").Min("0").Max("-1").Build()).AsStrSlice()
+	// Ensure sess1 removed from the player index
+	membersAfterRevoke, err := client.Do(ctx, client.B().Hkeys().Key(testPlayerPrefix+"vk-player-1").Build()).AsStrSlice()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(membersAfterRevoke) != 1 || membersAfterRevoke[0] != sess2.ID {
-		t.Errorf("expected only sess2 in player sorted set, got %v", membersAfterRevoke)
+		t.Errorf("expected only sess2 in player index, got %v", membersAfterRevoke)
 	}
 
-	// 5. DeleteByPlayerID cleans up remaining sess2 and the set
+	// 4. DeleteByPlayerID cleans up remaining sess2 and the index
 	if err := repo.DeleteByPlayerID(ctx, "vk-player-1"); err != nil {
 		t.Fatalf("DeleteByPlayerID failed: %v", err)
 	}
@@ -209,7 +190,7 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	if exists != 0 {
-		t.Errorf("expected player sessions set deleted, exists = %d", exists)
+		t.Errorf("expected player session index deleted, exists = %d", exists)
 	}
 }
 
@@ -261,148 +242,13 @@ func TestMemorySessionRepository_Eviction(t *testing.T) {
 	}
 }
 
-func TestValkeySessionRepository_ZSet_TrackingAndLazyPurge(t *testing.T) {
-	client := testutil.OpenValkey(t)
-
-	ctx := context.Background()
-	testSessionPrefix := "party2:test:session:" + id.New() + ":"
-	testPlayerPrefix := "party2:test:player:sessions:" + id.New() + ":"
-	playerID := "p-zset-test"
-	playerKey := testPlayerPrefix + playerID
-
-	repo := player.NewValkeySessionRepository(client,
-		player.WithSessionKeyPrefix(testSessionPrefix),
-		player.WithPlayerSessionsKeyPrefix(testPlayerPrefix),
-	)
-
-	t.Cleanup(func() {
-		if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
-			t.Errorf("cleanup DeleteByPlayerID %s: %v", playerID, err)
-		}
-	})
-
-	now := time.Now().UTC()
-	activeSess := coreplayer.Session{
-		ID:        "vk-zset-active",
-		PlayerID:  playerID,
-		CreatedAt: now,
-		ExpiresAt: now.Add(1 * time.Hour),
-	}
-
-	if err := repo.Save(ctx, activeSess); err != nil {
-		t.Fatalf("Save(activeSess) failed: %v", err)
-	}
-
-	// 1. Verify playerKey is a Sorted Set (zset)
-	keyType, err := client.Do(ctx, client.B().Type().Key(playerKey).Build()).ToString()
-	if err != nil {
-		t.Fatalf("Type command failed: %v", err)
-	}
-	if keyType != "zset" {
-		t.Fatalf("expected key type 'zset', got %q", keyType)
-	}
-
-	// 2. Inject an expired session token into the Sorted Set
-	expiredToken := "vk-zset-expired"
-	expiredScore := float64(now.Add(-10 * time.Minute).Unix())
-	if err := client.Do(ctx, client.B().Zadd().Key(playerKey).ScoreMember().ScoreMember(expiredScore, expiredToken).Build()).Error(); err != nil {
-		t.Fatalf("inject expired token failed: %v", err)
-	}
-
-	// Verify ZSet has 2 members before lazy purge
-	members, err := client.Do(ctx, client.B().Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
-	if err != nil || len(members) != 2 {
-		t.Fatalf("expected 2 members before purge, got %v (err: %v)", members, err)
-	}
-
-	// 3. FindByID on active session triggers lazy purge of expired tokens
-	found, err := repo.FindByID(ctx, activeSess.ID)
-	if err != nil || found.ID != activeSess.ID {
-		t.Fatalf("FindByID failed: %v", err)
-	}
-
-	// 4. Verify expiredToken was purged by ZREMRANGEBYSCORE
-	membersAfterPurge, err := client.Do(ctx, client.B().Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
-	if err != nil {
-		t.Fatalf("Zrange failed: %v", err)
-	}
-	if len(membersAfterPurge) != 1 || membersAfterPurge[0] != activeSess.ID {
-		t.Errorf("expected only active token %q in ZSet after lazy purge, got %v", activeSess.ID, membersAfterPurge)
-	}
-}
-
-func TestValkeySessionRepository_WrongTypeRecovery(t *testing.T) {
-	client := testutil.OpenValkey(t)
-
-	ctx := context.Background()
-	testSessionPrefix := "party2:test:session:" + id.New() + ":"
-	testPlayerPrefix := "party2:test:player:sessions:" + id.New() + ":"
-	playerID := "p-wrongtype-test"
-	playerKey := testPlayerPrefix + playerID
-
-	repo := player.NewValkeySessionRepository(client,
-		player.WithSessionKeyPrefix(testSessionPrefix),
-		player.WithPlayerSessionsKeyPrefix(testPlayerPrefix),
-	)
-
-	defer func() {
-		if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
-			t.Errorf("cleanup DeleteByPlayerID %s: %v", playerID, err)
-		}
-	}()
-
-	legacyToken := "old-legacy-token"
-	legacyKey := testSessionPrefix + legacyToken
-	if err := client.Do(ctx, client.B().Set().Key(legacyKey).Value(playerID).ExSeconds(3600).Build()).Error(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := client.Do(ctx, client.B().Del().Key(legacyKey).Build()).Error(); err != nil {
-			t.Errorf("cleanup legacy session: %v", err)
-		}
-	})
-	if err := client.Do(ctx, client.B().Sadd().Key(playerKey).Member(legacyToken).Build()).Error(); err != nil {
-		t.Fatalf("SADD legacy set failed: %v", err)
-	}
-
-	now := time.Now().UTC()
-	sess := coreplayer.Session{
-		ID:        "vk-upgraded-token",
-		PlayerID:  playerID,
-		CreatedAt: now,
-		ExpiresAt: now.Add(1 * time.Hour),
-	}
-
-	// 2. Save should transparently recover from WRONGTYPE and upgrade to ZSet
-	if err := repo.Save(ctx, sess); err != nil {
-		t.Fatalf("Save should recover from WRONGTYPE, got: %v", err)
-	}
-
-	keyType, err := client.Do(ctx, client.B().Type().Key(playerKey).Build()).ToString()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if keyType != "zset" {
-		t.Errorf("expected key type 'zset' after upgrade, got %q", keyType)
-	}
-
-	// 3. DeleteByPlayerID cleanly removes keys
-	if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
-		t.Fatalf("DeleteByPlayerID failed: %v", err)
-	}
-	for _, token := range []string{legacyToken, sess.ID} {
-		if _, err := repo.FindByID(ctx, token); !errors.Is(err, coreplayer.ErrInvalidSession) {
-			t.Fatalf("session %q survived bulk deletion: %v", token, err)
-		}
-	}
-}
-
-func TestValkeySessionRepository_SaveKeepsLongerIndexExpiry(t *testing.T) {
+func TestValkeySessionRepository_IndexFieldsExpireWithTheirTokens(t *testing.T) {
 	client := testutil.OpenValkey(t)
 	ctx := context.Background()
 	playerPrefix := "party2:test:player:sessions:" + id.New() + ":"
 	sessionPrefix := "party2:test:session:" + id.New() + ":"
 	const playerID = "player"
+	playerKey := playerPrefix + playerID
 	repo := player.NewValkeySessionRepository(client, player.WithSessionKeyPrefix(sessionPrefix), player.WithPlayerSessionsKeyPrefix(playerPrefix))
 	t.Cleanup(func() {
 		if err := repo.DeleteByPlayerID(ctx, playerID); err != nil {
@@ -411,25 +257,27 @@ func TestValkeySessionRepository_SaveKeepsLongerIndexExpiry(t *testing.T) {
 	})
 
 	now := time.Now()
-	longSession := coreplayer.Session{ID: "long", PlayerID: playerID, ExpiresAt: now.Add(time.Hour)}
-	shortSession := coreplayer.Session{ID: "short", PlayerID: playerID, ExpiresAt: now.Add(time.Minute)}
-	if err := repo.Save(ctx, longSession); err != nil {
-		t.Fatal(err)
+	sessions := []coreplayer.Session{
+		{ID: "long", PlayerID: playerID, ExpiresAt: now.Add(time.Hour)},
+		{ID: "short", PlayerID: playerID, ExpiresAt: now.Add(time.Minute)},
 	}
-	// An earlier save could have succeeded despite failing to set the index TTL.
-	if err := client.Do(ctx, client.B().Persist().Key(playerPrefix+playerID).Build()).Error(); err != nil {
-		t.Fatal(err)
+	for _, session := range sessions {
+		if err := repo.Save(ctx, session); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := repo.Save(ctx, shortSession); err != nil {
-		t.Fatal(err)
+	if keyTTL, err := client.Do(ctx, client.B().Ttl().Key(playerKey).Build()).AsInt64(); err != nil || keyTTL != -1 {
+		t.Fatalf("index key TTL = %d, %v; want none, leaving expiry to its fields", keyTTL, err)
 	}
-	longExpiry, err := client.Do(ctx, client.B().Pexpiretime().Key(sessionPrefix+longSession.ID).Build()).AsInt64()
-	if err != nil {
-		t.Fatal(err)
-	}
-	indexExpiry, err := client.Do(ctx, client.B().Pexpiretime().Key(playerPrefix+playerID).Build()).AsInt64()
-	if err != nil || indexExpiry < longExpiry {
-		t.Fatalf("index expires at %d before long token expiry at %d: %v", indexExpiry, longExpiry, err)
+	for _, session := range sessions {
+		tokenExpiry, err := client.Do(ctx, client.B().Expiretime().Key(sessionPrefix+session.ID).Build()).AsInt64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		fieldExpiry, err := client.Do(ctx, client.B().Hexpiretime().Key(playerKey).Fields().Numfields(1).Field(session.ID).Build()).AsIntSlice()
+		if err != nil || len(fieldExpiry) != 1 || fieldExpiry[0] != tokenExpiry {
+			t.Fatalf("%s index field expires at %v, %v; want the token expiry %d", session.ID, fieldExpiry, err, tokenExpiry)
+		}
 	}
 }
 
@@ -450,7 +298,7 @@ type sessionIndexReadConnection struct {
 }
 
 func (c sessionIndexReadConnection) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-	isRead := cmd.Commands()[0] == "ZRANGE"
+	isRead := cmd.Commands()[0] == "HKEYS"
 	result := c.DedicatedClient.Do(ctx, cmd)
 	if isRead && result.Error() == nil {
 		c.afterRead()
@@ -539,7 +387,7 @@ func TestValkeySessionRepository_RevokeOthersRealValkey(t *testing.T) {
 			t.Errorf("session %s revoked: %v", kept, err)
 		}
 	}
-	members, err := client.Do(ctx, client.B().Zrange().Key("party2:test:player:sessions:"+playerID).Min("0").Max("-1").Build()).AsStrSlice()
+	members, err := client.Do(ctx, client.B().Hkeys().Key("party2:test:player:sessions:"+playerID).Build()).AsStrSlice()
 	if err != nil || len(members) != 1 || members[0] != caller {
 		t.Fatalf("index = %v, %v; want only the caller", members, err)
 	}

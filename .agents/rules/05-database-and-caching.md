@@ -41,7 +41,7 @@ Until a migration tool is adopted, `scripts/migrate.sh` pipes each file whole to
 ## 4. Valkey usage
 - Keys MUST follow the `valkey-keyspace.md` taxonomy (`party2:<namespace>:<entity>[:<id>]`, `valkey_lint_test.go`) and have a TTL or a documented removal lifecycle. Unfinished scheduled work MUST stay until terminal processing or cancellation.
 - MUST NOT use `KEYS *` or unindexed wildcard `SCAN`; index with Sets.
-- Sets only when members share the parent's lifetime. Independently expiring members (sessions, tokens) MUST use a TTL-scored sorted set (score = expiry Unix seconds) purged lazily with `ZREMRANGEBYSCORE key -inf <now>` on access; no polling daemons. ScheduledAction actor Sets are lifecycle-managed, not TTL-scored.
+- Sets only when members share the parent's lifetime; ScheduledAction actor Sets are lifecycle-managed. Independently expiring members (sessions, tokens) MUST be hash fields with their own TTL (`HSETEX`), which Valkey reaps; no manual pruning or polling daemons.
 - Lua only for atomic conditional transitions native commands cannot do: < 1ms, O(1)/O(log N), no unbounded loops, scans, blocking calls or large JSON (party rosters stay bounded by lobby capacity). Multi-key scripts MUST share a `{...}` hash tag. Scripts live in `<pkg>/lua/*.lua`, embedded with `//go:embed`, loaded with `valkey.NewLuaScript`.
 - In-memory test adapters in the owning package MUST match the script's atomic logic and errors. No production fallback on connectivity failure.
 

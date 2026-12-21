@@ -153,7 +153,7 @@ func TestValkeySessionBenchmarks_IsolateAndCleanFixtures(t *testing.T) {
 		t.Fatalf("seed unrelated session: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := defaultRepo.Revoke(ctx, unrelatedToken, time.Now().UTC()); err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
+		if err := defaultRepo.Revoke(ctx, unrelatedToken); err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
 			t.Errorf("cleanup unrelated token: %v", err)
 		}
 	})
@@ -198,9 +198,9 @@ func TestValkeySessionBenchmarks_IsolateAndCleanFixtures(t *testing.T) {
 		}
 	}
 
-	members, err := client.Do(ctx, client.B().Zrange().Key("party2:player:sessions:"+benchPlayerID).Min("0").Max("-1").Build()).AsStrSlice()
+	members, err := client.Do(ctx, client.B().Hkeys().Key("party2:player:sessions:"+benchPlayerID).Build()).AsStrSlice()
 	if err != nil {
-		t.Fatalf("ZRANGE default player index: %v", err)
+		t.Fatalf("HKEYS default player index: %v", err)
 	}
 	if !slices.Equal(members, []string{unrelatedToken}) {
 		t.Errorf("default player index polluted: got %v, want [%s]", members, unrelatedToken)

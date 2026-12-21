@@ -21,7 +21,7 @@ standalone deployment and would require co-location for Cluster.
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `party2:playercontext:navigation:<character_id>` | Valkey Master | `String` | 7 days (`604800s`), renewed only by navigation writes | JSON (ephemeral navigation selection) | `internal/playercontext` | Ephemeral primary interaction state (no SQL table); missing or expired selection defaults to town without writing, last write wins, and authoritative room/run/sleep keys stay separate. |
 | `party2:session:<token>` | Valkey Master | String | Fixed at login, normally 7 days | Session JSON | `internal/player` | Removed on logout, ban, account deletion, or another session's password change. |
-| `party2:player:sessions:<player_id>` | Valkey Master | Sorted set | Retained through the longest indexed token lifetime | Tokens scored by expiry | `internal/player` | Discovers sessions for account-wide cleanup. |
+| `party2:player:sessions:<player_id>` | Valkey Master | Hash | Each field expires with its token; the key goes when empty | Token fields | `internal/player` | Discovers sessions for account-wide cleanup. |
 | `party2:maintenance:status` | SQL-backed projection | `String` | None (Persistent / Admin managed) | JSON | `internal/maintenance` | Backed by `system_maintenance` in MariaDB. |
 | `party2:scheduled:pending` | Valkey Master | Sorted set | No TTL | Action IDs scored by execution time | `internal/scheduling` | [Scheduled work lifecycle](#scheduled-work-lifecycle). |
 | `party2:scheduled:action:<id>` | Valkey Master | String | No TTL while unfinished. Normally retained 24 hours after completion or failure. Cancellation deletes it. | Scheduled action payload | `internal/scheduling` | |
@@ -73,12 +73,3 @@ standalone deployment and would require co-location for Cluster.
   Rescue coordinates receipt revalidation through confirmation under the character
   lock to protect successor work. Its [committed deadline](../design/rescue-and-helper.md#emergency-rescue)
   governs recovery. Publishing that deadline preserves any longer or persistent sleep lock.
-
-## Index lifetimes: TTL-Scored Sorted Set with Lazy Purging
-
-Session tokens have independent expiry; their index scores are `ExpiresAt` and
-reads/writes purge expired members with `ZREMRANGEBYSCORE`. Room indices can
-instead score last activity and purge entries older than the owner's TTL.
-Do not confuse these expiration indices with `party2:scheduled:pending`, whose
-score is **execution time**, or with the unfinished-action actor Set. Purging
-overdue scheduled work as if it expired would lose pending actions.

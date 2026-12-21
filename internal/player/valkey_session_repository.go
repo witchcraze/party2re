@@ -3,6 +3,7 @@ package player
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -48,25 +49,13 @@ func NewValkeySessionRepository(client valkey.Client, opts ...ValkeySessionOptio
 	return r
 }
 
-func expiredSessionMembers(b valkey.Builder, playerKey string, now time.Time) valkey.Completed {
-	// Unix-second scores still include sessions that expire later in this second.
-	return b.Zremrangebyscore().Key(playerKey).Min("-inf").Max(fmt.Sprintf("(%d", now.Unix())).Build()
-}
-
-func (r *ValkeySessionRepository) purgeExpiredZSet(ctx context.Context, playerKey string, now time.Time) {
-	cmd := expiredSessionMembers(r.client.B(), playerKey, now)
-	//lint:ignore error-swallow pruning is opportunistic and session validity uses the token's expiry
-	_ = r.client.Do(ctx, cmd).Error()
-}
-
-// Save persists a player session with native TTL in Valkey and tracks the session ID in the player's session sorted set.
+// Save persists a player session and indexes its token in a hash field that expires with it.
 func (r *ValkeySessionRepository) Save(ctx context.Context, session coreplayer.Session) error {
 	if strings.TrimSpace(session.ID) == "" || strings.TrimSpace(session.PlayerID) == "" {
 		return coreplayer.ErrInvalidSession
 	}
 
-	now := time.Now().UTC()
-	ttl := session.ExpiresAt.Sub(now)
+	ttl := time.Until(session.ExpiresAt)
 	if ttl <= 0 {
 		ttl = SessionDuration
 	}
@@ -77,46 +66,21 @@ func (r *ValkeySessionRepository) Save(ctx context.Context, session coreplayer.S
 		return fmt.Errorf("marshal session: %w", err)
 	}
 
-	sessionKey := r.sessionKey(session.ID)
-	playerKey := r.playerSessionsKey(session.PlayerID)
-
-	err = r.updateSessionIndex(ctx, playerKey, func(client valkey.DedicatedClient) ([]valkey.Completed, error) {
-		b := client.B()
-		latest, err := client.Do(ctx, b.Zrange().Key(playerKey).Min("0").Max("0").Rev().Withscores().Build()).AsZScores()
-		indexTTL := ttlSeconds
-		var commands []valkey.Completed
-		if err != nil && strings.HasPrefix(err.Error(), "WRONGTYPE") {
-			keyType, err := client.Do(ctx, b.Type().Key(playerKey).Build()).ToString()
-			if err != nil {
-				return nil, fmt.Errorf("read session index type: %w", err)
-			}
-			if keyType != "set" && keyType != "none" && keyType != "zset" {
-				return nil, fmt.Errorf("unexpected session index type %q", keyType)
-			}
-			if keyType == "set" {
-				legacyExpiry, err := client.Do(ctx, b.Expiretime().Key(playerKey).Build()).AsInt64()
-				if err != nil {
-					return nil, fmt.Errorf("read legacy session index expiry: %w", err)
-				}
-				if legacyExpiry < 0 {
-					legacyExpiry = now.Add(SessionDuration).Unix()
-				}
-				// Legacy members have no individual scores. Keep them through the old index's lifetime.
-				indexTTL = max(indexTTL, legacyExpiry-now.Unix()+1)
-				commands = append(commands, b.Zunionstore().Destination(playerKey).Numkeys(1).Key(playerKey).Weights(legacyExpiry).Build())
-			}
-		} else if err != nil {
-			return nil, fmt.Errorf("read session index expiry: %w", err)
-		} else if len(latest) > 0 {
-			indexTTL = max(indexTTL, int64(latest[0].Score)-now.Unix()+1)
-		}
-		return append(commands,
-			expiredSessionMembers(b, playerKey, now),
-			b.Zadd().Key(playerKey).ScoreMember().ScoreMember(float64(session.ExpiresAt.Unix()), session.ID).Build(),
-			b.Set().Key(sessionKey).Value(string(data)).ExSeconds(ttlSeconds).Build(),
-			b.Expire().Key(playerKey).Seconds(indexTTL).Build(),
-		), nil
-	})
+	// One transaction, so a revocation that reads the index never misses an issued token.
+	b := r.client.B()
+	results := r.client.DoMulti(ctx,
+		b.Multi().Build(),
+		b.Set().Key(r.sessionKey(session.ID)).Value(string(data)).ExSeconds(ttlSeconds).Build(),
+		b.Hsetex().Key(r.playerSessionsKey(session.PlayerID)).Ex(ttlSeconds).Fields().Numfields(1).FieldValue().FieldValue(session.ID, "1").Build(),
+		b.Exec().Build(),
+	)
+	committed, err := results[len(results)-1].ToArray()
+	for _, result := range results[:len(results)-1] {
+		err = errors.Join(err, result.Error())
+	}
+	for _, result := range committed {
+		err = errors.Join(err, result.Error())
+	}
 	if err != nil {
 		// A partial or unconfirmed EXEC may have stored an unissued token. Its native TTL removes it.
 		return fmt.Errorf("save session to valkey: %w", err)
@@ -131,11 +95,8 @@ func (r *ValkeySessionRepository) FindByID(ctx context.Context, id string) (core
 		return coreplayer.Session{}, coreplayer.ErrInvalidSession
 	}
 
-	now := time.Now().UTC()
-
-	sessionKey := r.sessionKey(id)
-	cmd := r.client.B().Get().Key(sessionKey).Build()
-	val, err := r.client.Do(ctx, cmd).ToString()
+	cmd := r.client.B().Get().Key(r.sessionKey(id)).Build()
+	val, err := r.client.Do(ctx, cmd).AsBytes()
 	if valkey.IsValkeyNil(err) {
 		return coreplayer.Session{}, coreplayer.ErrInvalidSession
 	}
@@ -144,43 +105,24 @@ func (r *ValkeySessionRepository) FindByID(ctx context.Context, id string) (core
 	}
 
 	var sess coreplayer.Session
-	trimmed := strings.TrimSpace(val)
-	if strings.HasPrefix(trimmed, "{") {
-		if err := json.Unmarshal([]byte(trimmed), &sess); err != nil {
-			return coreplayer.Session{}, fmt.Errorf("decode session from valkey: %w", err)
-		}
-	} else {
-		// Direct string token -> player_id mapping
-		sess = coreplayer.Session{
-			ID:        id,
-			PlayerID:  trimmed,
-			CreatedAt: now,
-			ExpiresAt: now.Add(SessionDuration),
-		}
+	if err := json.Unmarshal(val, &sess); err != nil {
+		return coreplayer.Session{}, fmt.Errorf("decode session from valkey: %w", err)
 	}
-
-	if !sess.Active(now) {
+	if !sess.Active(time.Now().UTC()) {
 		return coreplayer.Session{}, coreplayer.ErrInvalidSession
 	}
-
-	// Lazily purge expired sessions from player's ZSET
-	if sess.PlayerID != "" {
-		r.purgeExpiredZSet(ctx, r.playerSessionsKey(sess.PlayerID), now)
-	}
-
 	return sess, nil
 }
 
 // Revoke revokes and removes a session from Valkey Master.
-func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, now time.Time) error {
+func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string) error {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return coreplayer.ErrInvalidSession
 	}
 
-	sessionKey := r.sessionKey(id)
-	cmd := r.client.B().Getdel().Key(sessionKey).Build()
-	val, err := r.client.Do(ctx, cmd).ToString()
+	cmd := r.client.B().Getdel().Key(r.sessionKey(id)).Build()
+	val, err := r.client.Do(ctx, cmd).AsBytes()
 	if valkey.IsValkeyNil(err) {
 		return coreplayer.ErrInvalidSession
 	}
@@ -188,22 +130,10 @@ func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, now tim
 		return fmt.Errorf("revoke session from valkey: %w", err)
 	}
 
-	trimmed := strings.TrimSpace(val)
 	var sess coreplayer.Session
-	var playerID string
-	if strings.HasPrefix(trimmed, "{") {
-		if json.Unmarshal([]byte(trimmed), &sess) == nil && sess.PlayerID != "" {
-			playerID = sess.PlayerID
-		}
-	} else if trimmed != "" {
-		playerID = trimmed
-	}
-
-	if playerID != "" {
-		playerKey := r.playerSessionsKey(playerID)
-		//lint:ignore error-swallow the credential is already revoked and lazy pruning still removes stale references
-		_ = r.client.Do(ctx, r.client.B().Zrem().Key(playerKey).Member(id).Build()).Error()
-		r.purgeExpiredZSet(ctx, playerKey, now)
+	if json.Unmarshal(val, &sess) == nil && sess.PlayerID != "" {
+		//lint:ignore error-swallow the credential is already revoked and the index field expires with it
+		_ = r.client.Do(ctx, r.client.B().Hdel().Key(r.playerSessionsKey(sess.PlayerID)).Field(id).Build()).Error()
 	}
 
 	return nil
@@ -228,15 +158,8 @@ func (r *ValkeySessionRepository) deleteSessions(ctx context.Context, playerID, 
 	playerKey := r.playerSessionsKey(playerID)
 	err := r.updateSessionIndex(ctx, playerKey, func(client valkey.DedicatedClient) ([]valkey.Completed, error) {
 		b := client.B()
-		legacySet := false
-		members, err := client.Do(ctx, b.Zrange().Key(playerKey).Min("0").Max("-1").Build()).AsStrSlice()
-		if err != nil && strings.HasPrefix(err.Error(), "WRONGTYPE") {
-			legacySet = true
-			members, err = client.Do(ctx, b.Smembers().Key(playerKey).Build()).AsStrSlice()
-		}
-		if valkey.IsValkeyNil(err) {
-			return nil, nil
-		}
+		// HKEYS omits expired fields that Valkey has not reaped yet.
+		members, err := client.Do(ctx, b.Hkeys().Key(playerKey).Build()).AsStrSlice()
 		if err != nil {
 			return nil, fmt.Errorf("read session index: %w", err)
 		}
@@ -252,11 +175,7 @@ func (r *ValkeySessionRepository) deleteSessions(ctx context.Context, playerID, 
 			// Delete the index only in the same command that deletes its tokens.
 			return []valkey.Completed{b.Del().Key(append(keys, playerKey)...).Build()}, nil
 		}
-		unindex := b.Zrem().Key(playerKey).Member(others...).Build()
-		if legacySet {
-			unindex = b.Srem().Key(playerKey).Member(others...).Build()
-		}
-		return []valkey.Completed{b.Del().Key(keys...).Build(), unindex}, nil
+		return []valkey.Completed{b.Del().Key(keys...).Build(), b.Hdel().Key(playerKey).Field(others...).Build()}, nil
 	})
 	if err != nil {
 		return fmt.Errorf("delete player sessions from valkey: %w", err)
