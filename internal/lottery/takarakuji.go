@@ -20,8 +20,8 @@ const (
 )
 
 var (
-	ErrSoldOut          = errors.New("今回の宝くじは完売したよー")
-	ErrAlreadyPurchased = errors.New("おひとりさまおひとつ！")
+	ErrSoldOut          = errors.New("takarakuji sold out")
+	ErrAlreadyPurchased = errors.New("takarakuji already purchased")
 	ErrRoundNotFound    = errors.New("takarakuji round not found")
 	ErrAlreadyDrawn     = errors.New("takarakuji round already drawn")
 	ErrNotReadyToDraw   = errors.New("takarakuji round not yet ready to draw")
