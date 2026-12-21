@@ -158,7 +158,7 @@ func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) erro
 
 func (s *Service) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
 	name, err := validation.ValidateCharacterName(username)
-	if err != nil || name == "0" {
+	if err != nil {
 		return coreplayer.Player{}, corecharacter.ErrInvalidName
 	}
 	if err := coreplayer.CheckNewPassword(username, password); err != nil {

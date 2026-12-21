@@ -458,6 +458,24 @@ func TestValidateCharacterName(t *testing.T) {
 			wantErr:    validation.ErrZalgo,
 			wantOutput: "",
 		},
+		{
+			name:       "perl-false zero",
+			input:      "0",
+			wantErr:    validation.ErrEmpty,
+			wantOutput: "",
+		},
+		{
+			name:       "perl-false zero after legacy strip",
+			input:      "0\n\u0301",
+			wantErr:    validation.ErrEmpty,
+			wantOutput: "",
+		},
+		{
+			name:       "non-false zero-prefixed name",
+			input:      "00",
+			wantErr:    nil,
+			wantOutput: "00",
+		},
 	}
 
 	for _, tc := range tests {
@@ -494,6 +512,15 @@ func TestValidateCharacterRename(t *testing.T) {
 	}
 	if _, err := validation.ValidateCharacterRename("A\u2003B"); !errors.Is(err, validation.ErrInternalWhitespace) {
 		t.Fatalf("ValidateCharacterRename em space = %v; want ErrInternalWhitespace", err)
+	}
+	if _, err := validation.ValidateCharacterRename("0"); !errors.Is(err, validation.ErrEmpty) {
+		t.Fatalf("ValidateCharacterRename zero = %v; want ErrEmpty", err)
+	}
+	if _, err := validation.ValidateCharacterRename("0\n\u0301"); !errors.Is(err, validation.ErrEmpty) {
+		t.Fatalf("ValidateCharacterRename stripped zero = %v; want ErrEmpty", err)
+	}
+	if got, err := validation.ValidateCharacterRename("00"); err != nil || got != "00" {
+		t.Fatalf("ValidateCharacterRename 00 = %q, %v; want %q, nil", got, err, "00")
 	}
 }
 

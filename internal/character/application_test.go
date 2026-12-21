@@ -264,6 +264,7 @@ func TestService_CreateAndGet(t *testing.T) {
 		"Hero'1",
 		"Hero&1",
 		"<Hero>",
+		"0", // False in Perl (new_entry.cgi:106)
 	}
 	for _, n := range invalidCreateNames {
 		if _, err := service.CreateWithOptions(context.Background(), "player-inv", n, CreationOptions{JobID: "job-01", Gender: "m"}); !errors.Is(err, ErrInvalidName) {
