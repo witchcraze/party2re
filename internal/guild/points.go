@@ -22,8 +22,18 @@ func (s *Service) DecayGuildPoints(ctx context.Context, factor float64) error {
 // DecayDailyGuildPoints applies the decay of the current JST date unless it is already committed.
 // Running it on every worker tick retries a failed date until that date ends; earlier dates are not made up.
 func (s *Service) DecayDailyGuildPoints(ctx context.Context) error {
+	s.decayMu.Lock()
+	defer s.decayMu.Unlock()
+
 	date := s.nowFunc().In(timer.JST).Format(time.DateOnly)
-	return s.repo.DecayGuildPoints(ctx, DefaultPointDecayFactor, date)
+	if date == s.lastDecayDate {
+		return nil
+	}
+	if err := s.repo.DecayGuildPoints(ctx, DefaultPointDecayFactor, date); err != nil {
+		return err
+	}
+	s.lastDecayDate = date
+	return nil
 }
 
 // Listing returns the latest public guild list snapshot.

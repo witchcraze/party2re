@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -21,6 +22,8 @@ type Service struct {
 	memories      corecharacter.MemoryRecorder
 	txProvider    TransactionProvider
 	nowFunc       func() time.Time
+	decayMu       sync.Mutex
+	lastDecayDate string
 }
 
 func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
