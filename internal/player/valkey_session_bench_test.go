@@ -153,7 +153,7 @@ func TestValkeySessionBenchmarks_IsolateAndCleanFixtures(t *testing.T) {
 		t.Fatalf("seed unrelated session: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := defaultRepo.Revoke(ctx, unrelatedToken, time.Now().UTC()); err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
+		if err := defaultRepo.Revoke(ctx, unrelatedToken); err != nil && !errors.Is(err, coreplayer.ErrInvalidSession) {
 			t.Errorf("cleanup unrelated token: %v", err)
 		}
 	})

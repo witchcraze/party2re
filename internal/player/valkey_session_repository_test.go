@@ -46,7 +46,7 @@ func TestMemorySessionRepository_Lifecycle(t *testing.T) {
 	}
 
 	// 4. Revoke session
-	if err := repo.Revoke(ctx, sess.ID, now); err != nil {
+	if err := repo.Revoke(ctx, sess.ID); err != nil {
 		t.Fatalf("Revoke failed: %v", err)
 	}
 
@@ -57,7 +57,7 @@ func TestMemorySessionRepository_Lifecycle(t *testing.T) {
 	}
 
 	// 6. Revoking already revoked session returns ErrInvalidSession
-	if err := repo.Revoke(ctx, sess.ID, now); !errors.Is(err, coreplayer.ErrInvalidSession) {
+	if err := repo.Revoke(ctx, sess.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Fatalf("expected ErrInvalidSession on duplicate revoke, got %v", err)
 	}
 }
@@ -162,7 +162,7 @@ func TestValkeySessionRepository_RealValkeyIntegration(t *testing.T) {
 	}
 
 	// 3. Revoke sess1
-	if err := repo.Revoke(ctx, sess1.ID, now); err != nil {
+	if err := repo.Revoke(ctx, sess1.ID); err != nil {
 		t.Fatalf("Revoke(sess1) failed: %v", err)
 	}
 	if _, err := repo.FindByID(ctx, sess1.ID); !errors.Is(err, coreplayer.ErrInvalidSession) {

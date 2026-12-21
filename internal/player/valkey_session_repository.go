@@ -115,7 +115,7 @@ func (r *ValkeySessionRepository) FindByID(ctx context.Context, id string) (core
 }
 
 // Revoke revokes and removes a session from Valkey Master.
-func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string, _ time.Time) error {
+func (r *ValkeySessionRepository) Revoke(ctx context.Context, id string) error {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return coreplayer.ErrInvalidSession

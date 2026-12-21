@@ -242,7 +242,7 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 	now := time.Now().UTC()
 
 	repoEmpty := NewValkeySessionRepository(valkeytest.NewMockClient())
-	if err := repoEmpty.Revoke(ctx, "   \t", now); !errors.Is(err, coreplayer.ErrInvalidSession) {
+	if err := repoEmpty.Revoke(ctx, "   \t"); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Errorf("expected ErrInvalidSession for whitespace id, got %v", err)
 	}
 
@@ -255,7 +255,7 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 		}
 		return valkeytest.MakeOKResult()
 	}))
-	if err := NewValkeySessionRepository(clJSON).Revoke(ctx, validSess.ID, now); err != nil {
+	if err := NewValkeySessionRepository(clJSON).Revoke(ctx, validSess.ID); err != nil {
 		t.Fatalf("Revoke failed: %v", err)
 	}
 	if got, want := clJSON.RecordedCommandStrings()[1], []string{"HDEL", DefaultPlayerSessionsKeyPrefix + validSess.PlayerID, validSess.ID}; !slices.Equal(got, want) {
@@ -266,7 +266,7 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 	clPlain := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeStringResult("player-revoke")
 	}))
-	if err := NewValkeySessionRepository(clPlain).Revoke(ctx, "tok-plain", now); err != nil {
+	if err := NewValkeySessionRepository(clPlain).Revoke(ctx, "tok-plain"); err != nil {
 		t.Fatalf("Revoke(plain) failed: %v", err)
 	}
 	if commands := clPlain.RecordedCommandStrings(); len(commands) != 1 {
@@ -277,7 +277,7 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 	clNil := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeNilResult()
 	}))
-	if err := NewValkeySessionRepository(clNil).Revoke(ctx, "unknown-id", now); !errors.Is(err, coreplayer.ErrInvalidSession) {
+	if err := NewValkeySessionRepository(clNil).Revoke(ctx, "unknown-id"); !errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Errorf("expected ErrInvalidSession, got %v", err)
 	}
 
@@ -286,7 +286,7 @@ func TestValkeySessionRepository_Revoke_MockClient(t *testing.T) {
 	clErr := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, _ valkey.Completed) valkey.ValkeyResult {
 		return valkeytest.MakeErrorResult(storeErr)
 	}))
-	if err := NewValkeySessionRepository(clErr).Revoke(ctx, "tok-err", now); !errors.Is(err, storeErr) || errors.Is(err, coreplayer.ErrInvalidSession) {
+	if err := NewValkeySessionRepository(clErr).Revoke(ctx, "tok-err"); !errors.Is(err, storeErr) || errors.Is(err, coreplayer.ErrInvalidSession) {
 		t.Errorf("expected wrapped Valkey error (not ErrInvalidSession), got %v", err)
 	}
 }

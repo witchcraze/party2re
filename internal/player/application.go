@@ -42,7 +42,7 @@ type PlayerRepository interface {
 type SessionRepository interface {
 	Save(context.Context, coreplayer.Session) error
 	FindByID(context.Context, string) (coreplayer.Session, error)
-	Revoke(context.Context, string, time.Time) error
+	Revoke(context.Context, string) error
 	DeleteByPlayerID(context.Context, string) error
 	// RevokeOthers deletes every session of the player except keepID.
 	RevokeOthers(ctx context.Context, playerID, keepID string) error
@@ -247,7 +247,7 @@ func (s *Service) Logout(ctx context.Context, sessionID string) error {
 	if strings.HasPrefix(strings.TrimSpace(sessionID), coreplayer.APITokenPrefix) {
 		return coreplayer.ErrInvalidSession
 	}
-	if err := s.sessions.Revoke(ctx, sessionID, s.now()); err != nil {
+	if err := s.sessions.Revoke(ctx, sessionID); err != nil {
 		return err
 	}
 	s.logger.Info(ctx, "player.logout")

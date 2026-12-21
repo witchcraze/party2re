@@ -194,7 +194,7 @@ func (r *sessionRepositoryStub) FindByID(context.Context, string) (coreplayer.Se
 	return r.value, nil
 }
 
-func (r *sessionRepositoryStub) Revoke(context.Context, string, time.Time) error {
+func (r *sessionRepositoryStub) Revoke(context.Context, string) error {
 	r.revokeCalled = true
 	return r.revokeErr
 }

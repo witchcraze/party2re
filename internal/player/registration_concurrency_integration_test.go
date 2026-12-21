@@ -22,7 +22,7 @@ func (n *nopSessionRepo) Save(context.Context, coreplayer.Session) error { retur
 func (n *nopSessionRepo) FindByID(context.Context, string) (coreplayer.Session, error) {
 	return coreplayer.Session{}, nil
 }
-func (n *nopSessionRepo) Revoke(context.Context, string, time.Time) error    { return nil }
+func (n *nopSessionRepo) Revoke(context.Context, string) error               { return nil }
 func (n *nopSessionRepo) DeleteByPlayerID(context.Context, string) error     { return nil }
 func (n *nopSessionRepo) RevokeOthers(context.Context, string, string) error { return nil }
 
