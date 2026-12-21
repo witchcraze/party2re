@@ -89,7 +89,7 @@ test.describe("Listed choices", () => {
 
   test("the profile form edits the listed fields from their values", async ({ page }) => {
     const update = offer("home_profile_update", "ぷろふぃーるを変更する", { bio_data: { type: "object", additionalProperties: text } }, ["bio_data"]);
-    const fields = [{ key: "hobby", label: "趣味", value: markup }, { key: "site", label: "オススメサイト", value: "https://example.com" }, { key: "boast", label: "自慢", value: "" }, { key: "later", label: "あたらしい項目", value: "" }];
+    const fields = [{ key: "hobby", label: "趣味", value: markup }, { key: "site", label: "お気に入りのサイト", value: "https://example.com" }, { key: "boast", label: "自慢", value: "" }, { key: "later", label: "あたらしい項目", value: "" }];
     const profile = at("home_profile", { parent: "home", owner_id: "char-1", fields }, update);
     const calls = await play(page, profile, { [actionKey]: [rejected("PROFILE_FIELD_INVALID", profile), ok(profile)], [contextKey]: { status: 200, json: profile } });
     const form = page.getByRole("group", { name: "Profile" });

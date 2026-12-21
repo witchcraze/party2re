@@ -27,8 +27,7 @@ func (s *dungeonLobbyStages) FindDungeonStage(id string) (party.DungeonStage, er
 	return party.DungeonStage{Name: d.Name, InitialFloorName: floorName, InitialRoundLimit: roundLimit}, nil
 }
 
-// AdmitDungeonLeader words a too-low job level as the form's unavailable map
-// (quest.cgi:536–541 says 冒険場所が異常です for both).
+// A low job level and an unavailable map share a refusal (quest.cgi:536–541).
 func (s *dungeonLobbyStages) AdmitDungeonLeader(id string, c corecharacter.Character) (bool, error) {
 	d, err := s.runs.AdmitLeader(id, c)
 	return d.Once, lobbyStageErr(err)

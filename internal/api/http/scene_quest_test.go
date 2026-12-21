@@ -385,7 +385,7 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	}
 	arenas.err, battles.err = pvp.ErrInvalidStage, gvg.ErrActorNotInGuild
 	for body, text := range map[string]string{
-		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "対戦場所が異常です",
+		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "この会場では対戦できません",
 		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "ギルドに参加していません",
 	} {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 422 || !strings.Contains(string(raw["error"]), text) {

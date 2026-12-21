@@ -249,11 +249,11 @@ func gvgEntryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, gvg.ErrNeedJoinNotMet):
 		return unprocessable("GVG_JOIN_CONDITION", "参加条件を満たしていません")
 	case errors.Is(err, gvg.ErrInvalidMaxMembers):
-		return unprocessable("GVG_INVALID_MEMBERS", "参加人数が異常です")
+		return unprocessable("GVG_INVALID_MEMBERS", "参加人数を選び直してください")
 	case errors.Is(err, gvg.ErrInvalidTargetWins):
-		return unprocessable("GVG_INVALID_TARGET_WINS", "対戦回数が異常です")
+		return unprocessable("GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください")
 	case errors.Is(err, gvg.ErrInvalidStage):
-		return unprocessable("GVG_INVALID_STAGE", "対戦場所が異常です")
+		return unprocessable("GVG_INVALID_STAGE", "この会場では対戦できません")
 	case errors.Is(err, gvg.ErrInvalidSpeed), errors.Is(err, gvg.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:

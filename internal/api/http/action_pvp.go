@@ -305,11 +305,11 @@ func pvpEntryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, pvp.ErrInvalidBet):
 		return unprocessable("PVP_INVALID_BET", "賭け金は最低でも "+strconv.Itoa(pvp.MinBet)+" G必要です")
 	case errors.Is(err, pvp.ErrInvalidMaxMembers):
-		return unprocessable("PVP_INVALID_MEMBERS", "参加人数が異常です")
+		return unprocessable("PVP_INVALID_MEMBERS", "参加人数を選び直してください")
 	case errors.Is(err, pvp.ErrInvalidTargetWins):
-		return unprocessable("PVP_INVALID_TARGET_WINS", "対戦回数が異常です")
+		return unprocessable("PVP_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください")
 	case errors.Is(err, pvp.ErrInvalidStage):
-		return unprocessable("PVP_INVALID_STAGE", "対戦場所が異常です")
+		return unprocessable("PVP_INVALID_STAGE", "この会場では対戦できません")
 	case errors.Is(err, pvp.ErrInvalidSpeed), errors.Is(err, pvp.ErrInvalidRoomName), errors.Is(err, coreplayer.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	default:

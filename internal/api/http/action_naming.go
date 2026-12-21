@@ -133,7 +133,7 @@ func namingResult(char corecharacter.Character, echo commandEcho) NamingResult {
 func nameChangeRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, character.ErrInvalidName):
-		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_NAME", Message: "プレイヤー名は８文字以内で、不正な文字や空白を含めることはできません"}
+		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_NAME", Message: "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"}
 	case errors.Is(err, character.ErrNameAlreadyTaken), errors.Is(err, character.ErrSameName):
 		return http.StatusConflict, ErrorDetail{Code: "NAMING_NAME_TAKEN", Message: "すでに同じ名前のプレイヤーが存在します"}
 	case errors.Is(err, character.ErrInsufficientGold):
@@ -154,7 +154,7 @@ func nameChangeRejection(err error) (int, ErrorDetail) {
 func passwordChangeRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, coreplayer.ErrAuthentication):
-		return http.StatusForbidden, ErrorDetail{Code: "NAMING_WRONG_PASSWORD", Message: "現在のパスワードが違います"}
+		return http.StatusForbidden, ErrorDetail{Code: "NAMING_WRONG_PASSWORD", Message: "変更できませんでした。現在のパスワードを確認してください"}
 	case errors.Is(err, coreplayer.ErrInvalidPassword), errors.Is(err, coreplayer.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_PASSWORD", Message: "パスワードは15文字以上、72バイト以内で、プレイヤー名と同じものは使えません"}
 	case errors.Is(err, corecharacter.ErrNotFound):

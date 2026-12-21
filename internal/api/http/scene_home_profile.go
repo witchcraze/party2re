@@ -32,13 +32,12 @@ var (
 	homeAdventureRecordFacility = facility{title: "冒険の記録", read: (*Handler).homeAdventureRecordSceneData}
 )
 
-// homeProfileLabels are the legacy profile form captions (profile.cgi:6-30).
 var homeProfileLabels = map[string]string{
 	"name": "名前", "sex": "性別", "blood": "血液型", "birthday": "誕生日", "age": "年齢", "job": "職業",
-	"address": "住んでいる所", "hobby": "趣味", "boom": "マイブーム", "site": "オススメサイト", "dream": "夢/目標",
+	"address": "住んでいる所", "hobby": "趣味", "boom": "マイブーム", "site": "お気に入りのサイト", "dream": "夢/目標",
 	character.PersonalityBioKey: "性格・特徴", "like": "好きなもの", "dislike": "嫌いなもの", "like_food": "好きな食べ物",
-	"dislike_food": "嫌いな食べ物", "goal": "このゲームの目標", "login": "ログイン時間", "boast": "自慢",
-	"reference": "このサイトを知ったきっかけ", "message": "何か一言",
+	"dislike_food": "嫌いな食べ物", "goal": "冒険で成し遂げたいこと", "login": "ログイン時間", "boast": "自慢",
+	"reference": "どこでこのサイトを知りましたか？", "message": "何か一言",
 }
 
 type HomeProfileField struct {

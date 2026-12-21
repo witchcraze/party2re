@@ -87,7 +87,7 @@ func TestPlaceWhisperIsPrivateToARecipientAndObeysTheWait(t *testing.T) {
 	f, timers, router := speechRouter(t, log)
 	f.char.Name = "Hero"
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_whisper","params":{"recipient_name":"Nobody","text":"hi"}}`, nil)
-	if status != http.StatusNotFound || actionErrorCode(t, raw) != "RECIPIENT_NOT_FOUND" || !strings.Contains(string(raw["error"]), "Nobodyというプレイヤーが存在しません") || len(log.rows) != 0 {
+	if status != http.StatusNotFound || actionErrorCode(t, raw) != "RECIPIENT_NOT_FOUND" || !strings.Contains(string(raw["error"]), "宛先の「Nobody」さんが見つかりません") || len(log.rows) != 0 {
 		t.Fatalf("unknown recipient: %d %s rows %d", status, raw["error"], len(log.rows))
 	}
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_whisper","params":{"recipient_name":"Bob","text":"hi"}}`, nil)

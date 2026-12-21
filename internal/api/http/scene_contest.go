@@ -140,7 +140,7 @@ func (h *Handler) registerContestCommands() {
 			return ContestResult{}, err
 		}
 
-		return ContestResult{Message: fmt.Sprintf("%d枚目のスクリーンショットを削除しましたわよ", n)}, nil
+		return ContestResult{Message: fmt.Sprintf("アルバムから%d枚目を取り除きましたわ。", n)}, nil
 	}, contestRejection)(h)
 }
 
@@ -294,13 +294,13 @@ func entryTitleMessage(title string) string {
 	case utf8.RuneCountInString(title) > contest.MaxTitleLength:
 		return "題名は40文字までです"
 	case strings.Contains(title, "＠"):
-		return "題名に不正な文字( ＠ )が含まれています"
+		return "題名から「＠」を外してくださる？"
 	case strings.ContainsAny(title, validation.TitleChars):
-		return "題名に不正な文字( ,;\"'&<>@ )が含まれています"
+		return "題名に「,;\"'&<>@」は使えませんわ。"
 	case validation.ContainsWhitespace(title):
-		return "題名に不正な空白が含まれています"
+		return "題名の空白を詰めてくださる？"
 	default:
-		return "題名に不正な文字が含まれています"
+		return "その題名は受け付けられませんわ。別の文字でお願いね。"
 	}
 }
 

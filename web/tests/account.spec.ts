@@ -53,6 +53,10 @@ for (const [name, online, form] of [["below", 998, true], ["at", 999, false], ["
     await expect(page.locator("#login-restricted")).toBeVisible({ visible: !form });
     if (!form) await expect(page.locator("#login-restricted")).toContainText("fewer than 999");
     await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+    if (!form) {
+      await page.getByRole("button", { name: "日本語" }).click();
+      await expect(page.locator("#login-restricted")).toContainText("999人未満");
+    }
   });
 }
 
@@ -329,9 +333,13 @@ test("registration signs in, shows the new character and enters on Play", async 
     gender: "f",
   });
   expect(enterBodies(calls)).toEqual([]); // the summary is not yet entry
+  await page.getByRole("button", { name: "日本語" }).click();
+  await expect(page.locator("#registered")).toContainText("登録が完了しました");
+  await expect(page.locator("#registered")).toContainText("登録時のパスワード");
+  await expect(page.locator("#registered")).not.toContainText("correct horse battery");
 
-  await page.getByRole("button", { name: "@Play" }).click();
-  await expect(page.getByRole("heading", { name: "Playing" })).toBeVisible();
+  await page.getByRole("button", { name: "＠プレイ" }).click();
+  await expect(page.getByRole("heading", { name: "プレイ中" })).toBeVisible();
   expect(enterBodies(calls)).toEqual([{ action: "presence_enter", params: { login_message: "" } }]);
 });
 

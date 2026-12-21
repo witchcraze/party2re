@@ -34,7 +34,7 @@ func TestCharacterJoiningNewsProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "J_" + id.New()[:6]
-	title := "冒険者 " + name + " が参加しました"
+	title := "新しい冒険者「" + name + "」さんが旅立ちました。"
 	t.Cleanup(func() {
 		if _, err := db.ExecContext(ctx, "DELETE FROM news_articles WHERE title = ?", title); err != nil {
 			t.Error(err)

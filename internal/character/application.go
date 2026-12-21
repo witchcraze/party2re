@@ -204,7 +204,7 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 		if err := s.recordMemory(txCtx, value.ID, corecharacter.MemoryBirth, fmt.Sprintf("冒険者 %s 誕生！", value.Name)); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("冒険者 %s が参加しました", value.Name)); err != nil {
+		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("新しい冒険者「%s」さんが旅立ちました。", value.Name)); err != nil {
 			return err
 		}
 		// Registration is a save even inside the account transaction (new_entry.cgi:204).

@@ -65,7 +65,7 @@ func (h *Handler) recipientByName(ctx context.Context, name string) (corecharact
 func speechRejection(err error) (int, ErrorDetail) {
 	var missing recipientNotFoundError
 	if errors.As(err, &missing) {
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "というプレイヤーが存在しません"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: "宛先の「" + missing.name + "」さんが見つかりません"}
 	}
 	if errors.Is(err, casino.ErrRoomNotFound) || errors.Is(err, casino.ErrMemberNotFound) {
 		return casinoActionRejection(err)
