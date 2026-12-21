@@ -38,7 +38,7 @@ See the [dependency policy](docs/development/dependency-policy.md) for review an
 | `openapi-typescript` | 7.13.0 | Generate types from the published OpenAPI document | MIT | https://github.com/openapi-ts/openapi-typescript |
 | `typescript` | 5.9.3 | Type-check the client; 5.x because `openapi-typescript` uses its compiler API | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | `esbuild` | 0.28.2 | Bundle the client | MIT | https://github.com/evanw/esbuild |
-| `@playwright/test` | 1.66.0 | Browser tests | Apache-2.0 | https://github.com/microsoft/playwright |
+| `@playwright/test` | 1.66.1 | Browser tests | Apache-2.0 | https://github.com/microsoft/playwright |
 
 ## Distribution notices
 
