@@ -17,6 +17,7 @@ type dockerSmokeFixture struct {
 	binDir       string
 	dockerRecord string
 	curlRecord   string
+	npmRecord    string
 	env          []string
 }
 
@@ -185,11 +186,18 @@ esac
 	if err := os.WriteFile(filepath.Join(binDir, "curl"), []byte(mockCurl), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// Stands in for the browser run of the core loop.
+	mockNpm := "#!/usr/bin/env bash\necho \"PARTY2_BASE_URL=$PARTY2_BASE_URL npm $*\" >> \"$NPM_RECORD\"\nexit \"${NPM_EXIT:-0}\"\n"
+	if err := os.WriteFile(filepath.Join(binDir, "npm"), []byte(mockNpm), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	npmRecord := filepath.Join(logDir, "npm.log")
 
 	env := []string{
 		"PATH=" + binDir + ":" + os.Getenv("PATH"),
 		"DOCKER_RECORD=" + dockerRecord,
 		"CURL_RECORD=" + curlRecord,
+		"NPM_RECORD=" + npmRecord,
 		"PARTY2_SMOKE_HEALTH_TIMEOUT_SECONDS=2",
 	}
 
@@ -198,6 +206,7 @@ esac
 		binDir:       binDir,
 		dockerRecord: dockerRecord,
 		curlRecord:   curlRecord,
+		npmRecord:    npmRecord,
 		env:          env,
 	}
 }
@@ -264,6 +273,22 @@ func TestDockerSmoke_HappyPath(t *testing.T) {
 		if !strings.Contains(line, "--max-time ") || !strings.Contains(line, "--connect-timeout ") {
 			t.Fatalf("curl invocation missing timeout flags: %s", line)
 		}
+	}
+	npmLog, err := os.ReadFile(fix.npmRecord)
+	if err != nil || !strings.Contains(string(npmLog), "PARTY2_BASE_URL=http://127.0.0.1:49152 npm --prefix "+filepath.Join(fix.root, "web")+" run --silent test:server") {
+		t.Fatalf("browser run not driven against the container: %s %v", npmLog, err)
+	}
+}
+
+func TestDockerSmoke_BrowserFailureFailsAndCleansUp(t *testing.T) {
+	fix := setupDockerSmokeFixture(t)
+	out, code := runCmd(t, fix.root, append(fix.env, "NPM_EXIT=1"), "bash", "./scripts/docker_smoke.sh", "party2re:ci-smoke")
+	if code == 0 || strings.Contains(out, "Production image smoke test passed.") {
+		t.Fatalf("expected failure when the browser run fails:\n%s", out)
+	}
+	dockerLog, err := os.ReadFile(fix.dockerRecord)
+	if err != nil || !strings.Contains(string(dockerLog), "docker rm -f party2-smoke-") {
+		t.Fatalf("expected container cleanup on browser failure: %s %v", dockerLog, err)
 	}
 }
 

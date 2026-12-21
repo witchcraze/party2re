@@ -15,7 +15,8 @@
     "generate": "node scripts/generate.mjs",
     "typecheck": "tsc --noEmit",
     "build": "npm run generate && npm run typecheck && node scripts/build.mjs",
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:server": "playwright test -c playwright.server.config.ts"
   },
   "engines": {
     "node": ">=22"

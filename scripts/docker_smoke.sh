@@ -179,4 +179,7 @@ esac
 
 request DELETE /players/me 200 "$(printf '{"password":"%s"}' "$smoke_pass")" "$token"
 
+echo "==> [docker_smoke] Driving the served client through the core loop..."
+PARTY2_BASE_URL="$base_url" npm --prefix "${ROOT_DIR}/web" run --silent test:server
+
 echo "==> [docker_smoke] Production image smoke test passed."
