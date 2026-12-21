@@ -42,5 +42,5 @@ func (r sqlPrizeRemitter) HoldPrize(ctx context.Context, characterID, arenaName 
 	if err := r.depot.AddRemittance(ctx, depot.Remittance{ID: id.New(), CharacterID: characterID, Amount: amount, Source: depot.RemittancePvPPrize, SenderName: arenaName}); err != nil {
 		return err
 	}
-	return r.home.AddDeliveryFlag(ctx, characterID, depot.NoticeMoneyTransfer, "お金が預かり所に届いています")
+	return r.home.AddDeliveryFlag(ctx, characterID, depot.NoticeMoneyTransfer, "預かり所で送金分を受け取れます。")
 }

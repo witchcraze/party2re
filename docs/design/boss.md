@@ -5,7 +5,7 @@ Sealing rooms (`vs_king.cgi`, `stage/king1..10.cgi`, `king99.cgi`) are a room li
 ## Rules and decisions
 
 - `king1`–`king10` admit up to 6 players and `king99` 4: the legacy boss NPC takes one extra slot (`p_join+1`, counted from 1).
-- Repeated `@treasures` entries are draw weights, not a unique list. A treasure found with the Depot full is lost, even with a matching stack (`_npc_action.cgi:73–75`; [delivery capacity](depot.md#delivery-capacity-by-caller)).
+- Repeated `@treasures` entries are draw weights, not a unique list. See [treasure delivery and loss](depot.md#delivery-capacity-by-caller).
 - Crystals: each defeated enemy's multiplier measures the time since the unseal clock, not since the battle or room start (`_battle.cgi:145–173`). Every unseal rewrites the clock (`vs_monster.cgi:224`), so a battle already in progress sees the restarted clock; with no clock the multiplier is 1×.
 - Dejon writes only `lib` and Tired to the removed player (`vs_king.cgi:80–98`): they keep the HP/MP they joined with, their unpaid stock outlives the room, and the exit deletion check does not run, so a room emptied by Dejon survives.
 - The king5 leader's `あやつる` (job 96) only renames and recolors its target, but member lines are keyed by name (`_battle.cgi:453–548`), so a puppeted player leaves the room's members while its puppet fights on: the player can only flee, by the spectator path that writes nothing back (`_battle.cgi:654–665,1201–1206`).

@@ -29,7 +29,7 @@ func notifyMoneySent(ctx context.Context, notifier DeliveryNotifier, recipientID
 	if notifier == nil {
 		return nil
 	}
-	return notifier.AddDeliveryFlag(ctx, recipientID, NoticeMoneyTransfer, "お金が預かり所に届いています")
+	return notifier.AddDeliveryFlag(ctx, recipientID, NoticeMoneyTransfer, "預かり所で送金分を受け取れます。")
 }
 
 func ItemNotice(sender, name string) string {

@@ -138,7 +138,7 @@ func farmRejection(err error) (int, ErrorDetail) {
 	var full farmRecipientFullError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "というプレイヤーは存在しません"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
 	case errors.As(err, &full):
 		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "のモンスター預かり所がいっぱいです"}
 	case errors.Is(err, monster.ErrHomeFull):

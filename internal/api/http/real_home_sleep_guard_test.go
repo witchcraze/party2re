@@ -341,7 +341,7 @@ func TestAuditRealHomeSleepGuard(t *testing.T) {
 			if rec.Code != http.StatusConflict {
 				t.Fatalf("expected 409 Conflict for bank deposit when pending recovery, got %d: %s", rec.Code, rec.Body.String())
 			}
-			if !strings.Contains(rec.Body.String(), "目を覚ましてください") {
+			if !strings.Contains(rec.Body.String(), "休息が終わりました。起きてください。") {
 				t.Errorf("expected conflict message to prompt wake-up, got: %s", rec.Body.String())
 			}
 			if bankRepo.char.Money != 100 || bankRepo.char.Deposit != 1000 {

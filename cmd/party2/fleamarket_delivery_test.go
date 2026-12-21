@@ -109,7 +109,7 @@ func (f fleaDeliveryFixture) assertSettled(t *testing.T) {
 	}
 	r := s.Held[0][0]
 	if r.Amount != 250 || r.Source != depot.RemittanceFleaMarketPayment || r.SenderName != f.recipient.Name ||
-		s.Notices[0][0].NoticeType != depot.NoticeMoneyTransfer || s.Notices[0][0].Message != "お金が預かり所に届いています" {
+		s.Notices[0][0].NoticeType != depot.NoticeMoneyTransfer || s.Notices[0][0].Message != "預かり所で送金分を受け取れます。" {
 		t.Fatalf("remittance=%+v notice=%+v", r, s.Notices[0][0])
 	}
 }

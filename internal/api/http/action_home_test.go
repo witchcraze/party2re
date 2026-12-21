@@ -182,7 +182,7 @@ func TestHomeGatewaySleepWakeLifecycle(t *testing.T) {
 	if err := json.Unmarshal(got["result"], &result); err != nil {
 		t.Fatal(err)
 	}
-	if !result.Sleeping || result.DurationSeconds != 300 || result.HomeCharacterID != "hero" || result.Message != f.char.Name+"はベッドにもぐりこんだ！" {
+	if !result.Sleeping || result.DurationSeconds != 300 || result.HomeCharacterID != "hero" || result.Message != f.char.Name+"は布団をかぶり、眠りにつきました。" {
 		t.Fatalf("lost service defaults/result: %+v", result)
 	}
 	observation := homeObservation(t, got)
@@ -235,7 +235,7 @@ func TestHomeGatewaySleepWakeLifecycle(t *testing.T) {
 	if err := json.Unmarshal(got["result"], &wake); err != nil {
 		t.Fatal(err)
 	}
-	if !wake.Recovered || wake.Character != toCharacterResponse(f.char) || wake.Message != f.char.Name+"のHP・MP・疲労度が回復した！" {
+	if !wake.Recovered || wake.Character != toCharacterResponse(f.char) || wake.Message != f.char.Name+"は目を覚ましました。HPとMPが戻り、疲れが取れました。" {
 		t.Fatalf("lost wake result: %+v", wake)
 	}
 	observation = homeObservation(t, got)

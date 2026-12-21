@@ -139,7 +139,7 @@ func WithStore(service StoreService) Option {
 			if err != nil {
 				return storeBuildResult{}, err
 			}
-			message := result.OwnerName + " の店を建てました！店の所有期間は " + leaseEnd(result.ExpiresAt) + " までです"
+			message := result.OwnerName + "の店が完成しました。所有期限は" + leaseEnd(result.ExpiresAt) + "です。"
 			return storeBuildResult{*result, commandEcho{target: p.HouseStyle, reply: message}, message}, nil
 		}, storeActionRejection)(h)
 		withEchoCommand("store_list_gold", func(ctx context.Context, actor string, p storeListGoldRequest) (storeListingResult, error) {

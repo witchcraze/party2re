@@ -219,7 +219,7 @@ func TestContestPrizeProductionWiringIntegration(t *testing.T) {
 		t.Errorf("voter held gold = %+v", got)
 	}
 
-	money := depot.NoticeMoneyTransfer + "|お金が預かり所に届いています"
+	money := depot.NoticeMoneyTransfer + "|預かり所で送金分を受け取れます。"
 	medal := depot.NoticeItemTransfer + "|預かり所にフォトコンテストから小さなメダルが届いています"
 	for who, want := range map[string][]string{
 		f.placed[0].ID: {medal, money}, f.placed[1].ID: {medal, money}, f.placed[2].ID: {money},

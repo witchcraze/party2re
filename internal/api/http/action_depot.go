@@ -55,7 +55,7 @@ func WithDepot(service DepotService) Option {
 			if err != nil {
 				return depotEchoResponse{}, err
 			}
-			return depotEchoResponse{toDepotResponse(value.Depot), commandEcho{target: value.ItemName, reply: value.ItemName + "をお預かりしました"}}, nil
+			return depotEchoResponse{toDepotResponse(value.Depot), commandEcho{target: value.ItemName, reply: value.ItemName + "、確かに預かったよ。"}}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_withdraw", func(ctx context.Context, actorID string, params withdrawItemRequest) (withdrawResponse, error) {
 			value, collected, err := service.WithdrawItem(ctx, actorID, params.ItemID)
@@ -64,9 +64,9 @@ func WithDepot(service DepotService) Option {
 			}
 			res := withdrawResponse{depotResponse: toDepotResponse(value.Depot), CollectedRemittances: toRemittanceResponses(collected)}
 			if len(collected) == 0 { // collecting held gold is a private $mes (depot.cgi:211-215)
-				reply := value.ItemName + "をお返しします"
+				reply := value.ItemName + "だね。ほら、持っていきな。"
 				if value.ReturnedName != "" {
-					reply = value.ReturnedName + "をお預かりしました。" + reply
+					reply = value.ReturnedName + "、確かに預かったよ。" + reply
 				}
 				res.commandEcho = commandEcho{target: value.ItemName, reply: reply}
 			}
@@ -85,7 +85,7 @@ func WithDepot(service DepotService) Option {
 			if err != nil {
 				return sendItemResponse{}, err
 			}
-			echo := commandEcho{target: value.ItemName + "＠あいて>" + value.RecipientName, reply: value.ItemName + "を" + value.RecipientName + "に送りました"}
+			echo := commandEcho{target: value.ItemName + "＠あいて>" + value.RecipientName, reply: value.RecipientName + "宛てに" + value.ItemName + "を発送しました。"}
 			return sendItemResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, ItemID: itemID, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_send_money", func(ctx context.Context, actorID string, params sendMoneyRequest) (sendMoneyResponse, error) {
@@ -100,7 +100,7 @@ func WithDepot(service DepotService) Option {
 			if err != nil {
 				return sendMoneyResponse{}, err
 			}
-			echo := commandEcho{target: fmt.Sprintf("%dG＠あいて>%s", params.Amount, value.RecipientName), reply: fmt.Sprintf("%d Gを %s に送りました", params.Amount, value.RecipientName)}
+			echo := commandEcho{target: fmt.Sprintf("%dG＠あいて>%s", params.Amount, value.RecipientName), reply: fmt.Sprintf("%s宛てに%d Gの送金を済ませました。", value.RecipientName, params.Amount)}
 			return sendMoneyResponse{Depot: toDepotResponse(value.Depot), RecipientCharacterID: recipient.ID, Amount: params.Amount, commandEcho: echo}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_sort", func(ctx context.Context, actorID string, _ struct{}) (depotEchoResponse, error) {
@@ -108,7 +108,7 @@ func WithDepot(service DepotService) Option {
 			if err != nil {
 				return depotEchoResponse{}, err
 			}
-			return depotEchoResponse{toDepotResponse(value), commandEcho{reply: "預かっているアイテムをせいとんした"}}, nil
+			return depotEchoResponse{toDepotResponse(value), commandEcho{reply: "さあ、棚の中は種類ごとに並べておいたよ。"}}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_expand", func(ctx context.Context, actorID string, _ struct{}) (depotEchoResponse, error) {
 			value, err := service.Expand(ctx, actorID)
@@ -116,7 +116,7 @@ func WithDepot(service DepotService) Option {
 				return depotEchoResponse{}, err
 			}
 			// Gateway expansion is the confirmed ＠かくちょう>はい (depot.cgi:527-534).
-			return depotEchoResponse{toDepotResponse(value), commandEcho{target: "はい", reply: "の倉庫を拡張しました", actorFirst: true}}, nil
+			return depotEchoResponse{toDepotResponse(value), commandEcho{target: "はい", reply: "、倉庫を広げたよ。これで前より多く預かれるぜ。", actorFirst: true}}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_sell", func(ctx context.Context, actorID string, params sellDepotItemRequest) (sellDepotResponse, error) {
 			value, earned, err := service.SellItem(ctx, actorID, params.ItemID)
@@ -127,7 +127,7 @@ func WithDepot(service DepotService) Option {
 			if len(value.Sales) > 0 {
 				name = value.Sales[0].Name
 			}
-			return sellDepotResponse{toDepotResponse(value.Depot), earned, commandEcho{target: name, reply: fmt.Sprintf("%s の買取代の %d Gです！", name, earned)}}, nil
+			return sellDepotResponse{toDepotResponse(value.Depot), earned, commandEcho{target: name, reply: fmt.Sprintf("%sを買い取ったよ。ほら、%d Gだ。", name, earned)}}, nil
 		}, depotActionRejection)(h)
 		withEchoCommand("depot_sell_batch", func(ctx context.Context, actorID string, params depotSaleBatchRequest) (sellDepotResponse, error) {
 			value, earned, err := service.SellItems(ctx, actorID, params.ItemIDs)
@@ -149,7 +149,7 @@ type depotEchoResponse struct {
 // (depot.cgi:497-504); <br> becomes a line break and &nbsp; a no-break space.
 func batchSaleEcho(sales []depot.Sale, earned int) commandEcho {
 	var target, reply strings.Builder
-	fmt.Fprintf(&reply, "買取代の %d Gです！\n-------買取リスト-------\n", earned)
+	fmt.Fprintf(&reply, "まとめて買い取ったよ。全部で%d Gだ。\n-------買取リスト-------\n", earned)
 	for _, sale := range sales {
 		target.WriteString(sale.Name + "<>")
 		fmt.Fprintf(&reply, "%s%s %d G\n", strings.Repeat("\u00a0", 12), sale.Name, sale.Price)
@@ -162,7 +162,7 @@ func depotActionRejection(err error) (int, ErrorDetail) {
 	var missing recipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "というプレイヤーは存在しません"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
 	case errors.Is(err, depot.ErrRecipientDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_RECIPIENT_FULL", Message: "Recipient depot is full."}
 	case errors.Is(err, depot.ErrSelfTransferNotAllowed):

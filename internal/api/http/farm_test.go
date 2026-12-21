@@ -136,7 +136,7 @@ func TestFarmCommandErrors(t *testing.T) {
 		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "預かることはできんぞ", 409},
 		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bobのモンスター預かり所がいっぱいです", 409},
 		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者のモンスター預かり所がいっぱいです", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Bobというプレイヤーは存在しません", 404},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Bobという名前のプレイヤーが見つかりません。", 404},
 		{"farm_release", `{"instance_id":"x"}`, monster.ErrForbidden, "FARM_MONSTER_NOT_FOUND", "", 404},
 		{"farm_release", `{"instance_id":"m1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
@@ -159,7 +159,7 @@ func TestFarmSendRejectsUnknownRecipientBeforeMutation(t *testing.T) {
 	_, router := f.router(t, "farm")
 	status, got := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("farm_send", `{"instance_id":"m1","recipient_name":"Nobody"}`), nil)
 	assertGatewayError(t, got, "RECIPIENT_NOT_FOUND")
-	if status != 404 || len(f.calls) != 0 || !strings.Contains(string(got["error"]), "Nobodyというプレイヤーは存在しません") {
+	if status != 404 || len(f.calls) != 0 || !strings.Contains(string(got["error"]), "Nobodyという名前のプレイヤーが見つかりません。") {
 		t.Fatalf("unknown recipient: %d %s %v", status, got, f.calls)
 	}
 }

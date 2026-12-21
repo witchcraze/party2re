@@ -154,7 +154,7 @@ func (f storeDeliveryFixture) assertSettled(t *testing.T) {
 		r := s.Held[0][0]
 		if r.Amount != 300 || r.Source != depot.RemittanceStorePayment || r.SenderName != f.recipient.Name ||
 			s.Money[0]+s.Money[1]+r.Amount != corecharacter.MaxMoney+f.recipient.Money ||
-			s.Notices[0][0].NoticeType != depot.NoticeMoneyTransfer || s.Notices[0][0].Message != "お金が預かり所に届いています" {
+			s.Notices[0][0].NoticeType != depot.NoticeMoneyTransfer || s.Notices[0][0].Message != "預かり所で送金分を受け取れます。" {
 			t.Fatalf("purchase receipt/notice = %+v", s)
 		}
 		return

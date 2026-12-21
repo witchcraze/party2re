@@ -126,7 +126,7 @@ func WithHome(service HomeService) Option {
 				return houseBuildResult{}, err
 			}
 			return houseBuildResult{built, commandEcho{target: p.HouseStyle,
-				reply: built.OwnerName + " の家を建てました！家の所有期間は " + leaseEnd(built.ExpiresAt) + " までです"}}, nil
+				reply: built.OwnerName + "の家が完成しました。所有期限は" + leaseEnd(built.ExpiresAt) + "です。"}}, nil
 		}, homeActionRejection)(h)
 		// Legacy rows are written after the action, in the colour it just set (lib/home.cgi:205–206).
 		withEchoCommand("home_color", func(ctx context.Context, actor string, p homeColorRequest) (HomeColorResult, error) {
@@ -134,7 +134,7 @@ func WithHome(service HomeService) Option {
 			if err != nil {
 				return HomeColorResult{}, err
 			}
-			return HomeColorResult{color, commandEcho{target: color, outcome: "カラーを" + color + "に変更しました", color: color}}, nil
+			return HomeColorResult{color, commandEcho{target: color, outcome: "名前の色を" + color + "に設定しました。", color: color}}, nil
 		}, homeActionRejection)(h)
 		withEchoCommand("home_item_use", func(ctx context.Context, actor string, p homeItemUseRequest) (homeItemUseResponse, error) {
 			value, err := service.UseHomeItem(ctx, actor, p.InstanceID)
@@ -159,7 +159,7 @@ func WithHome(service HomeService) Option {
 			if err != nil {
 				return HomeForgetResult{}, err
 			}
-			return HomeForgetResult{p.PhraseID, commandEcho{target: forgotten.Phrase, reply: forgotten.Phrase + "を忘れさせました！"}}, nil
+			return HomeForgetResult{p.PhraseID, commandEcho{target: forgotten.Phrase, reply: forgotten.Phrase + "を仲間の覚えた言葉から外しました。"}}, nil
 		}, homeActionRejection)(h)
 		withActionCommand("home_notice_ack", func(ctx context.Context, actor string, p homeNoticeAckRequest) (any, error) {
 			if err := service.ClearDeliveryNotices(ctx, actor, p.NoticeIDs); err != nil {
@@ -194,7 +194,7 @@ func WithHome(service HomeService) Option {
 
 // Legacy ＠はなす in a home (home.cgi hanasu) has a resident speak one of the
 // visited home's taught phrases.
-const homeNobodyHere = "しかし、誰もいなかった…"
+const homeNobodyHere = "家の中からは返事がありません。"
 
 func (h *Handler) homeCharacterCount(ctx context.Context, ownerID string) (int, error) {
 	if h.placeMembers == nil {
@@ -269,15 +269,15 @@ func homeActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, home.ErrAlreadyOwnsHouse):
 		return http.StatusConflict, ErrorDetail{Code: "HOME_ALREADY_OWNED", Message: "You already own a house."}
 	case errors.Is(err, corecharacter.ErrInvalidColor):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_COLOR", Message: "#から始まる(16進数の)カラーコードを記入してください"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_COLOR", Message: "色は # の後に16進数を6桁入力してください。"}
 	case errors.Is(err, home.ErrItemNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "HOME_ITEM_NOT_FOUND", Message: "Choose one of the observed home items."}
 	case errors.Is(err, home.ErrCannotUseHere):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_ITEM_CANNOT_USE", Message: "ここでは使えません"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_ITEM_CANNOT_USE", Message: "家で使える品を選んでください。"}
 	case errors.Is(err, home.ErrNoPetsAtHome):
-		return http.StatusConflict, ErrorDetail{Code: "HOME_NO_RESIDENTS", Message: "教える相手がいません"}
+		return http.StatusConflict, ErrorDetail{Code: "HOME_NO_RESIDENTS", Message: "家に仲間がいないので、言葉を教えられません。"}
 	case errors.Is(err, home.ErrPhraseTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "HOME_PHRASE_TOO_LONG", Message: "言葉が長すぎます(120文字まで)"}
+		return http.StatusBadRequest, ErrorDetail{Code: "HOME_PHRASE_TOO_LONG", Message: "教える言葉は120文字以内にしてください。"}
 	case errors.Is(err, home.ErrEmptyPhrase), isTextValidationError(err):
 		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_PHRASE", Message: "Phrase must be one nonempty line of plain text."}
 	case errors.Is(err, home.ErrPhraseNotFound):

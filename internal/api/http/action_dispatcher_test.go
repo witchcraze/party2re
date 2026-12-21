@@ -619,8 +619,8 @@ func TestActionGatewayEntryExclusionAndSharedGuard(t *testing.T) {
 				}
 				wantCode := "ACTION_UNAVAILABLE"
 				sleepMessage := map[string]string{
-					"shared sleeping":     "お休み中「Zzz...」 目覚めるまで 5分05秒",
-					"shared pending wake": "お休み中「Zzz...」 目を覚ましてください",
+					"shared sleeping":     "眠っています。起きられるまであと5分05秒",
+					"shared pending wake": "休息が終わりました。起きてください。",
 				}[condition]
 				if sleepMessage != "" {
 					wantCode = "ACTION_SLEEPING"
