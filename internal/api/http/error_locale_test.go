@@ -15,10 +15,15 @@ import (
 
 // Codes whose message is not a constant, with where its text comes from.
 var computedMessages = map[string]string{
-	"ACTION_NOT_IMPLEMENTED": "forwards a mapped rejection's message",
-	"ACTION_SLEEPING":        "sleepingCharacterMessage returns legacy sleep text",
-	"CONTEST_REFUSED":        "contest refusal table holds legacy text",
-	"HOME_ITEM_CANNOT_USE":   "itemRefusalMessage returns legacy text with the item name",
+	"ACTION_NOT_IMPLEMENTED":     "forwards a mapped rejection's message",
+	"ACTION_SLEEPING":            "sleepingCharacterMessage returns legacy sleep text",
+	"CONTEST_REFUSED":            "contest refusal table holds legacy text",
+	"GUILD_INVALID_INPUT":        "guildInputMessage maps validation errors",
+	"HELPER_CONDITION_UNMET":     "local legacy line",
+	"HELPER_GUILD_REQUIRED":      "local legacy line",
+	"MAINTENANCE_MODE":           "operator-set maintenance message",
+	"RUN_JOB_RECALL_UNAVAILABLE": "legacy line with the actor's name",
+	"HOME_ITEM_CANNOT_USE":       "itemRefusalMessage returns legacy text with the item name",
 }
 
 func TestGatewayErrorDictionaries(t *testing.T) {
@@ -54,27 +59,28 @@ func TestGatewayErrorDictionaries(t *testing.T) {
 		t.Errorf("%s: give the Gateway code or message as a constant, forward it, or list it in computedMessages", fset.Position(pos))
 	}
 
-	used, codes := map[string]bool{}, map[string]bool{}
+	usedJapanese, usedComputed, codes := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, e := range errs {
 		codes[e.code] = true
-		if _, ok := computedMessages[e.code]; ok && e.message == "" {
-			used[e.code] = true
+		if e.message == "" {
+			usedComputed[e.code] = true
+			usedJapanese[e.code] = japanese[e.code] || usedJapanese[e.code]
 			continue
 		}
 		if nonEnglish(e.message) {
 			if !japanese[e.code] {
 				t.Errorf("%s: %s message must be plain English (#4104)", fset.Position(e.pos), e.code)
 			}
-			used[e.code] = true
+			usedJapanese[e.code] = true
 		}
 	}
 	for code := range japanese {
-		if !used[code] {
+		if !usedJapanese[code] {
 			t.Errorf("remove stale Japanese message code %s", code)
 		}
 	}
 	for code := range computedMessages {
-		if !used[code] {
+		if !usedComputed[code] {
 			t.Errorf("remove stale computed message code %s", code)
 		}
 	}
@@ -109,7 +115,12 @@ func reject(code, message string) (int, ErrorDetail) {
  local := "LOCAL"
  return 0, ErrorDetail{Code: local, Message: message}
 }
-func writeAppError(w any, status int, code, message string) {}`
+func writeAppError(w any, status int, code, message string) {}
+func reply() { const message = "日本語" }
+func refuse() ErrorDetail { message := lookup(); return ErrorDetail{Code: "LOCAL", Message: message} }
+func (h *Handler) answer(status int, code, message string) {}
+func serve() { h.answer(400, "METHOD", "Method."); _ = map[string]any{"error": "Flat.", "code": "FLAT"} }
+func other() { deny := func(message, code string) {}; _ = deny }`
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, "fixture.go", src, 0)
 	if err != nil {
@@ -121,7 +132,7 @@ func writeAppError(w any, status int, code, message string) {}`
 		got = append(got, e.code+"="+e.message)
 	}
 	slices.Sort(got)
-	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "ROW=Row.", "TABLE=Table."}
+	want := []string{"ACTION_SLEEPING=", "BUSY=%sは休み", "CLOSURE=閉店", "FLAT=Flat.", "METHOD=Method.", "ROW=Row.", "TABLE=Table."}
 	if !slices.Equal(got, want) {
 		t.Errorf("codes = %q, want %q", got, want)
 	}
@@ -129,7 +140,8 @@ func writeAppError(w any, status int, code, message string) {}`
 	for _, pos := range problems {
 		lines = append(lines, fset.Position(pos).Line)
 	}
-	if want := []int{11, 13}; !slices.Equal(lines, want) {
+	slices.Sort(lines)
+	if want := []int{11, 13, 17, 20}; !slices.Equal(lines, want) {
 		t.Errorf("problem lines = %v, want %v", lines, want)
 	}
 	if !nonEnglish("閉店") || nonEnglish("Row.") {
@@ -154,20 +166,35 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 	consts := map[string]string{}
 	funcs := map[string]errorSlots{}
 	types := map[string]errorSlots{}
+	// Helpers share one name space; a reused name with other positions is a problem.
+	register := func(name *ast.Ident, s errorSlots) {
+		if old, ok := funcs[name.Name]; ok && old != s {
+			problems = append(problems, name.Pos())
+			return
+		}
+		funcs[name.Name] = s
+	}
 	for _, file := range files {
-		for n := range ast.Preorder(file) {
-			switch n := n.(type) {
-			case *ast.ValueSpec:
-				for i, name := range n.Names {
-					if i < len(n.Values) {
-						if s, ok := stringLit(n.Values[i]); ok {
-							consts[name.Name] = s
+		// Package-level constants only: a local one is invisible to other functions.
+		for _, decl := range file.Decls {
+			if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.CONST {
+				for _, spec := range gen.Specs {
+					spec := spec.(*ast.ValueSpec)
+					for i, name := range spec.Names {
+						if i < len(spec.Values) {
+							if s, ok := stringLit(spec.Values[i]); ok {
+								consts[name.Name] = s
+							}
 						}
 					}
 				}
+			}
+		}
+		for n := range ast.Preorder(file) {
+			switch n := n.(type) {
 			case *ast.FuncDecl:
 				if s, ok := slotsOf(n.Type.Params); ok {
-					funcs[n.Name.Name] = s
+					register(n.Name, s)
 				}
 			case *ast.AssignStmt:
 				for i, rhs := range n.Rhs {
@@ -175,7 +202,7 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 					name, named := n.Lhs[i].(*ast.Ident)
 					if ok && named {
 						if s, ok := slotsOf(lit.Type.Params); ok {
-							funcs[name.Name] = s
+							register(name, s)
 						}
 					}
 				}
@@ -261,12 +288,23 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 			case *ast.FuncLit:
 				return visitFunc(n.Type, n.Body, &params, visit)
 			case *ast.CallExpr:
-				if name, ok := n.Fun.(*ast.Ident); ok {
-					if s, known := funcs[name.Name]; known && s.code < len(n.Args) && s.message < len(n.Args) {
-						check(n.Pos(), n.Args[s.code], n.Args[s.message])
-					}
+				name, ok := n.Fun.(*ast.Ident)
+				if sel, isSel := n.Fun.(*ast.SelectorExpr); isSel {
+					name, ok = sel.Sel, true // methods, e.g. h.reject(code, message)
+				}
+				if !ok {
+					break
+				}
+				if s, known := funcs[name.Name]; known && s.code < len(n.Args) && s.message < len(n.Args) {
+					check(n.Pos(), n.Args[s.code], n.Args[s.message])
 				}
 			case *ast.CompositeLit:
+				if m, ok := n.Type.(*ast.MapType); ok {
+					if key, ok := m.Key.(*ast.Ident); ok && key.Name == "string" {
+						visitFlatBody(n, check)
+						break
+					}
+				}
 				if s, ok := structSlots(n.Type); ok {
 					visitLit(n, s)
 					break
@@ -296,6 +334,21 @@ func gatewayErrors(files []*ast.File) (errs []gatewayError, problems []token.Pos
 		ast.Inspect(file, visit)
 	}
 	return errs, problems
+}
+
+// visitFlatBody checks a map body that puts "code" beside its "error" text.
+func visitFlatBody(lit *ast.CompositeLit, check func(token.Pos, ast.Expr, ast.Expr)) {
+	fields := map[string]ast.Expr{}
+	for _, elt := range lit.Elts {
+		if kv, ok := elt.(*ast.KeyValueExpr); ok {
+			if key, ok := stringLit(kv.Key); ok {
+				fields[key] = kv.Value
+			}
+		}
+	}
+	if code, message := fields["code"], fields["error"]; code != nil && message != nil {
+		check(lit.Pos(), code, message)
+	}
 }
 
 // visitFunc walks a function body with its code and message parameters in scope.
