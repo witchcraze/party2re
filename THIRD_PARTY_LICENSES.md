@@ -7,9 +7,9 @@ See the [dependency policy](docs/development/dependency-policy.md) for review an
 | Package | Version | Purpose | License | Source |
 | --- | --- | --- | --- | --- |
 | `github.com/go-sql-driver/mysql` | v1.11.0 | MariaDB access through `database/sql` | MPL-2.0 | https://github.com/go-sql-driver/mysql |
-| `github.com/valkey-io/valkey-go` | v1.0.80 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
+| `github.com/valkey-io/valkey-go` | v1.0.81 | Valkey connection and operations | Apache-2.0 | https://github.com/valkey-io/valkey-go |
 | `github.com/google/uuid` | v1.6.0 | Generate UUIDs for ScheduledActions | BSD-3-Clause | https://github.com/google/uuid |
-| `golang.org/x/crypto` | v0.61.0 | Password hashing with bcrypt | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
+| `golang.org/x/crypto` | v0.62.0 | Password hashing with bcrypt | BSD-3-Clause | https://pkg.go.dev/golang.org/x/crypto |
 | `golang.org/x/text` | v0.45.0 | Unicode normalization for validation | BSD-3-Clause | https://pkg.go.dev/golang.org/x/text |
 
 ## Development tools
