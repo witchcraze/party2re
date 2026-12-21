@@ -133,18 +133,19 @@ func TestContestSettlementHandler_SettleSuccess(t *testing.T) {
 		}
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
 		contest.WithPrizeDelivery(&mockPrizes{}),
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -223,17 +224,18 @@ func TestContestSettlementHandler_Postponed(t *testing.T) {
 		EndTime:   endTime,
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -307,17 +309,18 @@ func TestContestSettlementHandler_Postponed_DelayedExecution(t *testing.T) {
 		EndTime:   endTime,
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -370,17 +373,18 @@ func TestContestSettlementHandler_NotReadyToSettle(t *testing.T) {
 		EndTime:   endTime,
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -464,20 +468,21 @@ func TestContestSettlementHandler_ScheduleFailureReturnsError(t *testing.T) {
 		EndTime:   endTime,
 	}
 
+	sched := &mockScheduler{
+		scheduleErr: errors.New("queue unavailable"),
+	}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
 		contest.WithPrizeDelivery(&mockPrizes{}),
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{
-		scheduleErr: errors.New("queue unavailable"),
-	}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, endTime),
@@ -529,17 +534,18 @@ func TestContestSettlementHandler_StaleSettledRound_NoDoubleSettlement(t *testin
 		EndTime:   r2End,
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	// Old action arriving for Round 1
 	actionRound1 := core_scheduling.ScheduledAction{
@@ -588,17 +594,18 @@ func TestContestSettlementHandler_AlreadyPostponedRound_NoDoublePostpone(t *test
 		EndTime:   newEndTime,
 	}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	// Old action with oldEndTime
 	actionOld := core_scheduling.ScheduledAction{
@@ -639,13 +646,13 @@ func TestContestSettlementHandler_GetRoundByNumberStorageError_PropagatesError(t
 	contestRepo := newMockContestRepo()
 	contestRepo.getRoundByNumberErr = dbErr
 
-	svc, err := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }))
+	sched := &mockScheduler{}
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
 		ID:          contest.SettlementActionID(1, now),
@@ -683,13 +690,13 @@ func TestContestSettlementHandler_RoundNotFound_ReconcilesWithoutSettling(t *tes
 		EndTime:   futureEnd,
 	}
 
-	svc, err := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }))
+	sched := &mockScheduler{}
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	// Phantom action for round 999 which does NOT exist in SQL
 	action := core_scheduling.ScheduledAction{
@@ -735,11 +742,6 @@ func TestContestSettlementHandler_ExistingPendingReservation_NotDuplicated(t *te
 		EndTime:   endTime,
 	}
 
-	svc, err := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }))
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-
 	sched := &mockScheduler{
 		pendingActions: []core_scheduling.ScheduledAction{
 			{
@@ -751,7 +753,10 @@ func TestContestSettlementHandler_ExistingPendingReservation_NotDuplicated(t *te
 			},
 		},
 	}
-	svc.SetScheduler(sched)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return now }))
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
 
 	// Calling ReconcileSettlementSchedule when an action is already pending for endTime
 	err = svc.ReconcileSettlementSchedule(ctx)
@@ -782,11 +787,6 @@ func TestContestSettlementHandler_ProcessingReservation_NotOverwritten(t *testin
 		EndTime:   endTime,
 	}
 
-	svc, err := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }))
-	if err != nil {
-		t.Fatalf("NewService failed: %v", err)
-	}
-
 	sched := &mockScheduler{
 		pendingActions: []core_scheduling.ScheduledAction{
 			{
@@ -798,7 +798,10 @@ func TestContestSettlementHandler_ProcessingReservation_NotOverwritten(t *testin
 			},
 		},
 	}
-	svc.SetScheduler(sched)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return now }))
+	if err != nil {
+		t.Fatalf("NewService failed: %v", err)
+	}
 
 	// Calling ReconcileSettlementSchedule while worker is processing
 	err = svc.ReconcileSettlementSchedule(ctx)
@@ -865,18 +868,19 @@ func TestContestSettlementHandler_ReconcileShortCircuitsAndRecovers(t *testing.T
 	}
 	repo := &countingContestRepo{mockContestRepo: baseRepo}
 
+	sched := &mockScheduler{}
 	svc, err := contest.NewService(
 		charRepo,
 		repo,
 		contest.WithPrizeDelivery(&mockPrizes{}),
+		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	sched := &mockScheduler{}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	// Cold reconcile hits SQL once and caches (round=1, endTime).
 	if err := handler.Reconcile(ctx); err != nil {

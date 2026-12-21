@@ -1694,11 +1694,11 @@ func TestReconcileSettlementSchedule_SettledRoundActionSharingEndTime(t *testing
 		State:      core_scheduling.StateProcessing,
 	}
 	sched := &mockScheduler{pendingActions: []core_scheduling.ScheduledAction{stale}}
-	svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithNowFunc(func() time.Time { return end }))
+	svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return end }))
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := contest.NewContestSettlementHandler(svc, contest.WithScheduler(sched))
+	handler := contest.NewContestSettlementHandler(svc)
 
 	if err := handler.Handle(ctx, stale); err != nil {
 		t.Fatal(err)
