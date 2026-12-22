@@ -1,28 +1,31 @@
-package item
+package item_test
 
 import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/itemtest"
 )
 
 func TestUsageCategoryParityWithLegacyCGI(t *testing.T) {
-	if len(LegacyItemCatalog) != 269 {
-		t.Fatalf("expected 269 legacy item entries, got %d", len(LegacyItemCatalog))
+	if len(itemtest.LegacyItemCatalog) != 269 {
+		t.Fatalf("expected 269 legacy item entries, got %d", len(itemtest.LegacyItemCatalog))
 	}
 
-	catalog, err := InitialCatalog()
+	catalog, err := item.InitialCatalog()
 	if err != nil {
 		t.Fatalf("InitialCatalog failed: %v", err)
 	}
 
-	categoryCounts := make(map[UsageCategory]int)
+	categoryCounts := make(map[item.UsageCategory]int)
 
-	for _, ref := range LegacyItemCatalog {
+	for _, ref := range itemtest.LegacyItemCatalog {
 		categoryCounts[ref.UsageCategory]++
 
 		if ref.No == 0 {
-			if ref.LegacyName != "なし" || ref.Price != 0 || ref.UsageCategory != UsageCategoryNone {
+			if ref.LegacyName != "なし" || ref.Price != 0 || ref.UsageCategory != item.UsageCategoryNone {
 				t.Errorf("item 0 invalid: %#v", ref)
 			}
 			continue
@@ -51,28 +54,28 @@ func TestUsageCategoryParityWithLegacyCGI(t *testing.T) {
 
 		// Verify semantic predicates match category
 		switch ref.UsageCategory {
-		case UsageCategoryCombatOnly:
+		case item.UsageCategoryCombatOnly:
 			if !def.IsCombatOnly() {
 				t.Errorf("[%s] expected IsCombatOnly() to be true for Category 1", itemID)
 			}
 			if def.IsUsableAtHome() {
 				t.Errorf("[%s] expected IsUsableAtHome() to be false for Category 1", itemID)
 			}
-		case UsageCategoryAnytime:
+		case item.UsageCategoryAnytime:
 			if def.IsCombatOnly() {
 				t.Errorf("[%s] expected IsCombatOnly() to be false for Category 2", itemID)
 			}
 			if !def.IsUsableAtHome() {
 				t.Errorf("[%s] expected IsUsableAtHome() to be true for Category 2", itemID)
 			}
-		case UsageCategoryDepotAfterAction:
+		case item.UsageCategoryDepotAfterAction:
 			if def.IsCombatOnly() {
 				t.Errorf("[%s] expected IsCombatOnly() to be false for Category 4", itemID)
 			}
 			if !def.IsUsableAtHome() {
 				t.Errorf("[%s] expected IsUsableAtHome() to be true for Category 4", itemID)
 			}
-		case UsageCategoryNone, UsageCategoryCombatPassive:
+		case item.UsageCategoryNone, item.UsageCategoryCombatPassive:
 			if def.IsCombatOnly() {
 				t.Errorf("[%s] expected IsCombatOnly() to be false for Category %v", itemID, ref.UsageCategory)
 			}
@@ -83,12 +86,12 @@ func TestUsageCategoryParityWithLegacyCGI(t *testing.T) {
 	}
 
 	// Verify exact category breakdown matching legacy $ites table
-	expectedCounts := map[UsageCategory]int{
-		UsageCategoryNone:             43,
-		UsageCategoryCombatOnly:       53,
-		UsageCategoryAnytime:          53,
-		UsageCategoryCombatPassive:    117,
-		UsageCategoryDepotAfterAction: 3,
+	expectedCounts := map[item.UsageCategory]int{
+		item.UsageCategoryNone:             43,
+		item.UsageCategoryCombatOnly:       53,
+		item.UsageCategoryAnytime:          53,
+		item.UsageCategoryCombatPassive:    117,
+		item.UsageCategoryDepotAfterAction: 3,
 	}
 
 	for cat, want := range expectedCounts {
@@ -100,19 +103,19 @@ func TestUsageCategoryParityWithLegacyCGI(t *testing.T) {
 
 func TestUsageCategoryStringAndValidation(t *testing.T) {
 	tests := []struct {
-		cat      UsageCategory
+		cat      item.UsageCategory
 		wantStr  string
 		wantHome bool
 		wantAtk  bool
 		valid    bool
 	}{
-		{UsageCategoryNone, "none", false, false, true},
-		{UsageCategoryCombatOnly, "combat_only", false, true, true},
-		{UsageCategoryAnytime, "anytime", true, false, true},
-		{UsageCategoryCombatPassive, "combat_passive", false, false, true},
-		{UsageCategoryDepotAfterAction, "depot_after_action", true, false, true},
-		{UsageCategory(99), "UsageCategory(99)", false, false, false},
-		{UsageCategory(-1), "UsageCategory(-1)", false, false, false},
+		{item.UsageCategoryNone, "none", false, false, true},
+		{item.UsageCategoryCombatOnly, "combat_only", false, true, true},
+		{item.UsageCategoryAnytime, "anytime", true, false, true},
+		{item.UsageCategoryCombatPassive, "combat_passive", false, false, true},
+		{item.UsageCategoryDepotAfterAction, "depot_after_action", true, false, true},
+		{item.UsageCategory(99), "UsageCategory(99)", false, false, false},
+		{item.UsageCategory(-1), "UsageCategory(-1)", false, false, false},
 	}
 
 	for _, tt := range tests {
@@ -126,7 +129,7 @@ func TestUsageCategoryStringAndValidation(t *testing.T) {
 			if got := tt.cat.IsCombatOnly(); got != tt.wantAtk {
 				t.Errorf("IsCombatOnly() = %v, want %v", got, tt.wantAtk)
 			}
-			if got := IsValidUsageCategory(tt.cat); got != tt.valid {
+			if got := item.IsValidUsageCategory(tt.cat); got != tt.valid {
 				t.Errorf("IsValidUsageCategory() = %v, want %v", got, tt.valid)
 			}
 		})
@@ -134,13 +137,13 @@ func TestUsageCategoryStringAndValidation(t *testing.T) {
 }
 
 func TestNewCatalogRejectsInvalidUsageCategory(t *testing.T) {
-	badDef := Definition{
+	badDef := item.Definition{
 		ID:            "bad-cat",
 		Name:          "Bad Category",
 		Price:         10,
-		UsageCategory: UsageCategory(99),
+		UsageCategory: item.UsageCategory(99),
 	}
-	if _, err := NewCatalog([]Definition{badDef}); !errors.Is(err, ErrInvalidDefinition) {
+	if _, err := item.NewCatalog([]item.Definition{badDef}); !errors.Is(err, item.ErrInvalidDefinition) {
 		t.Errorf("expected ErrInvalidDefinition for catalog with invalid UsageCategory, got %v", err)
 	}
 }
@@ -148,97 +151,97 @@ func TestNewCatalogRejectsInvalidUsageCategory(t *testing.T) {
 func TestValidateUsageLocation(t *testing.T) {
 	tests := []struct {
 		name     string
-		category UsageCategory
-		location UsageLocation
+		category item.UsageCategory
+		location item.UsageLocation
 		wantErr  error
 		combatOK bool
 		homeOK   bool
 	}{
 		{
 			name:     "Category 1 CombatOnly allowed in combat",
-			category: UsageCategoryCombatOnly,
-			location: UsageLocationCombat,
+			category: item.UsageCategoryCombatOnly,
+			location: item.UsageLocationCombat,
 			wantErr:  nil,
 			combatOK: true,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 1 CombatOnly rejected at home",
-			category: UsageCategoryCombatOnly,
-			location: UsageLocationHome,
-			wantErr:  ErrCannotUseAtHome,
+			category: item.UsageCategoryCombatOnly,
+			location: item.UsageLocationHome,
+			wantErr:  item.ErrCannotUseAtHome,
 			combatOK: true,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 2 Anytime allowed at home",
-			category: UsageCategoryAnytime,
-			location: UsageLocationHome,
+			category: item.UsageCategoryAnytime,
+			location: item.UsageLocationHome,
 			wantErr:  nil,
 			combatOK: false,
 			homeOK:   true,
 		},
 		{
 			name:     "Category 2 Anytime rejected in combat",
-			category: UsageCategoryAnytime,
-			location: UsageLocationCombat,
-			wantErr:  ErrCannotUseInCombat,
+			category: item.UsageCategoryAnytime,
+			location: item.UsageLocationCombat,
+			wantErr:  item.ErrCannotUseInCombat,
 			combatOK: false,
 			homeOK:   true,
 		},
 		{
 			name:     "Category 0 None rejected in combat",
-			category: UsageCategoryNone,
-			location: UsageLocationCombat,
-			wantErr:  ErrCannotUseInCombat,
+			category: item.UsageCategoryNone,
+			location: item.UsageLocationCombat,
+			wantErr:  item.ErrCannotUseInCombat,
 			combatOK: false,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 0 None rejected at home",
-			category: UsageCategoryNone,
-			location: UsageLocationHome,
-			wantErr:  ErrCannotUseAtHome,
+			category: item.UsageCategoryNone,
+			location: item.UsageLocationHome,
+			wantErr:  item.ErrCannotUseAtHome,
 			combatOK: false,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 3 CombatPassive rejected in combat command",
-			category: UsageCategoryCombatPassive,
-			location: UsageLocationCombat,
-			wantErr:  ErrCannotUseInCombat,
+			category: item.UsageCategoryCombatPassive,
+			location: item.UsageLocationCombat,
+			wantErr:  item.ErrCannotUseInCombat,
 			combatOK: false,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 3 CombatPassive rejected at home",
-			category: UsageCategoryCombatPassive,
-			location: UsageLocationHome,
-			wantErr:  ErrCannotUseAtHome,
+			category: item.UsageCategoryCombatPassive,
+			location: item.UsageLocationHome,
+			wantErr:  item.ErrCannotUseAtHome,
 			combatOK: false,
 			homeOK:   false,
 		},
 		{
 			name:     "Category 4 DepotAfterAction allowed at home",
-			category: UsageCategoryDepotAfterAction,
-			location: UsageLocationHome,
+			category: item.UsageCategoryDepotAfterAction,
+			location: item.UsageLocationHome,
 			wantErr:  nil,
 			combatOK: false,
 			homeOK:   true,
 		},
 		{
 			name:     "Category 4 DepotAfterAction rejected in combat",
-			category: UsageCategoryDepotAfterAction,
-			location: UsageLocationCombat,
-			wantErr:  ErrCannotUseInCombat,
+			category: item.UsageCategoryDepotAfterAction,
+			location: item.UsageLocationCombat,
+			wantErr:  item.ErrCannotUseInCombat,
 			combatOK: false,
 			homeOK:   true,
 		},
 		{
 			name:     "Unknown location returns ErrInvalidUsageLocation",
-			category: UsageCategoryCombatOnly,
-			location: UsageLocation("nowhere"),
-			wantErr:  ErrInvalidUsageLocation,
+			category: item.UsageCategoryCombatOnly,
+			location: item.UsageLocation("nowhere"),
+			wantErr:  item.ErrInvalidUsageLocation,
 			combatOK: true,
 			homeOK:   false,
 		},
@@ -249,12 +252,12 @@ func TestValidateUsageLocation(t *testing.T) {
 			if got := tt.category.IsUsableInCombatCommand(); got != tt.combatOK {
 				t.Errorf("IsUsableInCombatCommand() = %v, want %v", got, tt.combatOK)
 			}
-			err := ValidateUsageLocation(tt.category, tt.location)
+			err := item.ValidateUsageLocation(tt.category, tt.location)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("ValidateUsageLocation() error = %v, want %v", err, tt.wantErr)
 			}
 
-			def := Definition{ID: "test-item", Name: "Test", UsageCategory: tt.category}
+			def := item.Definition{ID: "test-item", Name: "Test", UsageCategory: tt.category}
 			if got := def.CanUseInCombat(); got != tt.combatOK {
 				t.Errorf("def.CanUseInCombat() = %v, want %v", got, tt.combatOK)
 			}
@@ -267,7 +270,7 @@ func TestValidateUsageLocation(t *testing.T) {
 }
 
 func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
-	catalog, err := InitialCatalog()
+	catalog, err := item.InitialCatalog()
 	if err != nil {
 		t.Fatalf("InitialCatalog failed: %v", err)
 	}
@@ -275,7 +278,7 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 	combatAllowedCount := 0
 	combatRejectedCount := 0
 
-	for _, ref := range LegacyItemCatalog {
+	for _, ref := range itemtest.LegacyItemCatalog {
 		if ref.No == 0 {
 			continue
 		}
@@ -285,7 +288,7 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 			t.Fatalf("[%s] item not found: %v", itemID, err)
 		}
 
-		if ref.UsageCategory == UsageCategoryCombatOnly {
+		if ref.UsageCategory == item.UsageCategoryCombatOnly {
 			// Must be allowed in combat
 			if !def.CanUseInCombat() {
 				t.Errorf("[%s: %s] expected CanUseInCombat() == true for Category 1", itemID, def.Name)
@@ -293,7 +296,7 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 			if !def.UsageCategory.IsUsableInCombatCommand() {
 				t.Errorf("[%s: %s] expected IsUsableInCombatCommand() == true for Category 1", itemID, def.Name)
 			}
-			if err := def.ValidateUsageLocation(UsageLocationCombat); err != nil {
+			if err := def.ValidateUsageLocation(item.UsageLocationCombat); err != nil {
 				t.Errorf("[%s: %s] expected ValidateUsageLocation(Combat) == nil, got %v", itemID, def.Name, err)
 			}
 			combatAllowedCount++
@@ -305,7 +308,7 @@ func TestAll269ItemsCombatUsageMatrix(t *testing.T) {
 			if def.UsageCategory.IsUsableInCombatCommand() {
 				t.Errorf("[%s: %s] expected IsUsableInCombatCommand() == false for Category %v", itemID, def.Name, ref.UsageCategory)
 			}
-			if err := def.ValidateUsageLocation(UsageLocationCombat); !errors.Is(err, ErrCannotUseInCombat) {
+			if err := def.ValidateUsageLocation(item.UsageLocationCombat); !errors.Is(err, item.ErrCannotUseInCombat) {
 				t.Errorf("[%s: %s] expected ErrCannotUseInCombat for Category %v, got %v", itemID, def.Name, ref.UsageCategory, err)
 			}
 			combatRejectedCount++
