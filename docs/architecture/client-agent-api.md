@@ -96,7 +96,7 @@ Navigation costs no currency, fatigue or cooldown. Its only feature effects are 
 [entry effects](#entry-and-continuation) and clearing a recorded visit on leaving [God](../design/god.md#visit).
 
 - **Hierarchy and visibility**. Destinations restricted to an [NPC offer](place-log.md#npc-interaction) are hidden from direct entry. A child that inherits its parent's subject keeps it on entry and return without a separate selection.
-- **Home visits**. Ordinary entry opens the actor's [Home](../design/home.md#observation-visibility-and-navigation). From any unconfined scene a visitor may also name an owner. Unknown names and the visitor's own name lead home. Owner-only children require entry from one's own Home.
+- **Home visits** and owner-only children follow [Home](../design/home.md#observation-visibility-and-navigation).
 - **Subject safety**. The authenticated character remains actor and viewer. Public responses expose only allowlisted fields.
 - **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection); unconfigured adapters return 501.
