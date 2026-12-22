@@ -83,9 +83,9 @@ func godWishNPCSpeech(res god.WishResult) string {
 	case god.WishLover:
 		return "人の心は私にも操れぬ。まずは自分から声をかけてみよ。"
 	case god.WishStats:
-		return "" + name + "よ、私が授けられる力にも限りがある。今のお前にはもう足せぬ。"
+		return name + "よ、私が授けられる力にも限りがある。今のお前にはもう足せぬ。"
 	case god.WishCelestialDragon:
-		return "" + name + "よ、今のお前こそ天竜人ではないか。"
+		return name + "よ、今のお前こそ天竜人ではないか。"
 	default: // Underworld tier limit (u_god.cgi:19–23)
 		return "すでに限度に達しておる。私とて、これ以上は枠を広げられぬ。"
 	}
