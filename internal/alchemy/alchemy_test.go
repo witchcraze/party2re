@@ -752,7 +752,7 @@ func TestViewRecipes_AwardsCompAlcOnceOnFirstCompleteView(t *testing.T) {
 	if len(legend.calls) != 1 || legend.calls[0] != (legendCall{Category: "comp_alc", CharacterID: char.ID}) {
 		t.Fatalf("unexpected legend calls: %+v", legend.calls)
 	}
-	if want := []string{"alchemy:" + char.Name + "が錬金レシピをコンプリートする！"}; !slices.Equal(news.titles, want) {
+	if want := []string{"alchemy:" + char.Name + "がすべての錬金レシピで品を作り上げました。"}; !slices.Equal(news.titles, want) {
 		t.Fatalf("news = %v, want %v", news.titles, want)
 	}
 

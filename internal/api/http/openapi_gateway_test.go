@@ -270,11 +270,11 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted casino_slot with invalid reel symbol")
 		}
 
-		withered := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"withered":true,"message":"金の種は芽が出なかったよ…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		withered := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"withered":true,"message":"金の種、残念だけど芽を出さずに枯れちゃった。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, withered); err != nil {
 			t.Fatalf("valid withered plantation_harvest result: %v", err)
 		}
-		yields := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"yields":[{"item_id":"item-001","item_name":"薬草","quantity":1}],"message":"収穫したよ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		yields := decodeGatewayFixture(t, `{"success":true,"action":"plantation_harvest","result":{"yields":[{"item_id":"item-001","item_name":"薬草","quantity":1}],"message":"見て、今日の収穫だよ！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, yields); err != nil {
 			t.Fatalf("valid yield plantation_harvest result: %v", err)
 		}

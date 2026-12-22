@@ -250,7 +250,7 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, lottery.ErrInsufficientTickets):
 		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("福引券を %d 枚以上、持っていないようですねぇ…", lottery.StandardRaffleCost)}
 	case errors.Is(err, lottery.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "お金が足りないよ"}
+		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "宝くじを買うには所持金が足りません。"}
 	case errors.Is(err, lottery.ErrAlreadyDrawn):
 		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_ROUND_CLOSED", Message: "The round is being drawn."}
 	default:

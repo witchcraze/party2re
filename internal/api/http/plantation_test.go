@@ -94,11 +94,11 @@ func TestPlantationCommandReplies(t *testing.T) {
 		harvest        plantation.HarvestResult
 		actor, want    string
 	}{
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.HarvestResult{}, "＠たねをまく>赤の種", "赤の種をまいたよ！"},
-		{"plantation_fertilize", `{"fertilizer_id":"chemical"}`, plantation.HarvestResult{}, "＠ひりょう>化学肥料", "化学肥料をまくよ！"},
-		{"plantation_harvest", `{}`, plantation.HarvestResult{Withered: true, SeedName: "金の種"}, "＠しゅうかく", "金の種は芽が出なかったよ…"},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.HarvestResult{}, "＠たねをまく>赤の種", "赤の種を土に埋めたよ。何が育つかな？"},
+		{"plantation_fertilize", `{"fertilizer_id":"chemical"}`, plantation.HarvestResult{}, "＠ひりょう>化学肥料", "化学肥料を畑にまいたよ。大きく育て！"},
+		{"plantation_harvest", `{}`, plantation.HarvestResult{Withered: true, SeedName: "金の種"}, "＠しゅうかく", "金の種、残念だけど芽を出さずに枯れちゃった。"},
 		{"plantation_harvest", `{}`, plantation.HarvestResult{Yields: []plantation.HarvestYield{{ItemName: "力の種", Quantity: 2}, {ItemName: "薬草", Quantity: 1}}},
-			"＠しゅうかく", "収穫したよ！\n力の種を2個\n薬草を1個\n倉庫に送っておいたよ"},
+			"＠しゅうかく", "見て、今日の収穫だよ！\n力の種 × 2個\n薬草 × 1個\n採れた分は全部、倉庫に届けたよ。"},
 	} {
 		t.Run(tc.action+tc.want, func(t *testing.T) {
 			f := newPlantationFixture(t)
@@ -121,14 +121,14 @@ func TestPlantationCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrPlotAlreadySown, "PLANTATION_ALREADY_SOWN", "収穫するまでちょっと待ってね", 409},
-		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrInsufficientGold, "PLANTATION_INSUFFICIENT_GOLD", "お金が足りないよ！", 409},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrPlotAlreadySown, "PLANTATION_ALREADY_SOWN", "畑にはすでに種がまいてあります。収穫してから次の種をまいてください。", 409},
+		{"plantation_sow", `{"seed_id":"red"}`, plantation.ErrInsufficientGold, "PLANTATION_INSUFFICIENT_GOLD", "所持金が足りないため、購入できません。", 409},
 		{"plantation_sow", `{"seed_id":"x"}`, plantation.ErrInvalidSeedID, "PLANTATION_INVALID_SEED", "", 400},
-		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.FertilizerAppliedError{Name: "骨粉"}, "PLANTATION_ALREADY_FERTILIZED", "もう骨粉をまいてあるよ", 409},
-		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "まず種をまいてね", 409},
+		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.FertilizerAppliedError{Name: "骨粉"}, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでに骨粉を使っています。", 409},
+		{"plantation_fertilize", `{"fertilizer_id":"lime"}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "畑が空です。種を選んでまいてください。", 409},
 		{"plantation_fertilize", `{"fertilizer_id":"kupo_nut"}`, plantation.ErrMissingFertilizerItem, "PLANTATION_INVALID_FERTILIZER", "", 400},
-		{"plantation_harvest", `{}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "まず種をまいてね", 409},
-		{"plantation_harvest", `{}`, plantation.ErrCropNotMatured, "PLANTATION_NOT_MATURED", "芽が出るまで一日待ってね", 409},
+		{"plantation_harvest", `{}`, plantation.ErrNoActivePlot, "PLANTATION_NO_PLOT", "畑が空です。種を選んでまいてください。", 409},
+		{"plantation_harvest", `{}`, plantation.ErrCropNotMatured, "PLANTATION_NOT_MATURED", "まだ収穫できません。種をまいた翌日以降にお越しください。", 409},
 		{"plantation_harvest", `{}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
 		t.Run(tc.action+tc.code, func(t *testing.T) {
@@ -155,12 +155,12 @@ func TestPlantationCommandsRequireTheGarden(t *testing.T) {
 
 func TestPlantationWordsNameCatalogEntries(t *testing.T) {
 	words, err := plantationWords(nil, context.Background(), corecharacter.Character{})
-	if err != nil || !strings.HasPrefix(words[7], "今日は") || !strings.HasPrefix(words[8], "肥料は") {
+	if err != nil || !strings.HasPrefix(words[7], "今日の一押しは") || !strings.HasPrefix(words[8], "肥料なら") {
 		t.Fatalf("words %v %v", words, err)
 	}
 	firstSeven := []string{}
 	for _, f := range plantation.AllFertilizers()[:7] {
-		firstSeven = append(firstSeven, "肥料は"+f.Name+"をまくのはどうかな？")
+		firstSeven = append(firstSeven, "肥料なら"+f.Name+"を試してみない？")
 	}
 	if !strings.Contains(strings.Join(firstSeven, "|"), words[8]) {
 		t.Fatalf("fertilizer tip %q is outside the first seven", words[8])

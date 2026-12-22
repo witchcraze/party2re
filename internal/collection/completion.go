@@ -77,7 +77,7 @@ func (s *Service) checkMonsterBookCompletion(ctx context.Context, characterID st
 	if count < s.totalMonsters {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionMonsterBook, "comp_mon", "%sがモンスターブックをコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionMonsterBook, "comp_mon", "%sのモンスターブックに全種類がそろいました。")
 }
 
 func (s *Service) checkWeaponCollectionCompletion(ctx context.Context, characterID string) error {
@@ -91,7 +91,7 @@ func (s *Service) checkWeaponCollectionCompletion(ctx context.Context, character
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionWeapon, "comp_wea", "%sが武器図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionWeapon, "comp_wea", "%sの武器図鑑に全種類がそろいました。")
 }
 
 func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterID string) error {
@@ -105,7 +105,7 @@ func (s *Service) checkArmorCollectionCompletion(ctx context.Context, characterI
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionArmor, "comp_arm", "%sが防具図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionArmor, "comp_arm", "%sの防具図鑑に全種類がそろいました。")
 }
 
 func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID string) error {
@@ -119,7 +119,7 @@ func (s *Service) checkItemCollectionCompletion(ctx context.Context, characterID
 	if !progress.IsCompleted {
 		return nil
 	}
-	return s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sがアイテム図鑑をコンプリートしました！")
+	return s.completeMilestone(ctx, characterID, CompletionItem, "comp_ite", "%sのアイテム図鑑に全種類がそろいました。")
 }
 
 // RecoverMissingLegends inspects all 4 collection milestone completions for a character and re-inducts

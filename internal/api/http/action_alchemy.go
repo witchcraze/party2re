@@ -39,11 +39,11 @@ type AlchemyClaimResult struct {
 }
 
 func alchemySynthesisReply(res alchemy.SynthesisResult) AlchemySynthesisResult {
-	msg := strings.Join(res.IngredientNames, " と ") + " じゃな！"
+	msg := strings.Join(res.IngredientNames, "と") + "を預かったぞ。"
 	if res.ResultItemName != "" {
-		msg += "ふむ、この組み合わせなら " + res.ResultItemName + " ができるぞ！完成する頃にまた来るがよい"
+		msg += res.ResultItemName + "の錬金に取りかかったぞい。ひと眠りしてから取りにおいで。"
 	} else {
-		msg += "おお、錬金可能なようじゃ！何が出来るか楽しみじゃな！一晩たてば完成するじゃろう。完成する頃にまた来るがよい"
+		msg += "さあ、錬金を始めたぞい。何ができるか、わしも楽しみじゃ。一晩寝たら見においで。"
 	}
 	return AlchemySynthesisResult{res, msg, commandEcho{target: alchemyTarget(res.IngredientNames), reply: msg}}
 }
@@ -54,8 +54,8 @@ func alchemyTarget(names []string) string {
 }
 
 func alchemyClaimReply(res alchemy.ClaimResult) AlchemyClaimResult {
-	return AlchemyClaimResult{res, "まっておったぞ！" + strings.Join(res.IngredientNames, "と") + "を錬金した " + res.ResultItemName +
-		" が完成したぞい！出来上がったアイテムは預かり所の方に送っておいたぞい！"}
+	return AlchemyClaimResult{res, strings.Join(res.IngredientNames, "と") + "から" + res.ResultItemName +
+		"ができたぞい！預かり所に届けたから、見てみるがよい。"}
 }
 
 // WithAlchemy configures the scene observation, synthesis and recipe-list commands and entry delivery.
@@ -72,13 +72,13 @@ func WithAlchemy(service AlchemyService) Option {
 			// Legacy answers both refusals with a logged $npc_com that changes nothing (alchemy.cgi:126,140).
 			var refused *alchemy.RefusalError
 			if errors.As(err, &refused) {
-				msg := "残念ながら " + strings.Join(refused.IngredientNames, " と ") + " の材料が預り所にないようじゃ"
+				msg := strings.Join(refused.IngredientNames, "と") + "か。預かり所の分では材料がそろわんのう。"
 				return AlchemySynthesisResult{Message: msg, commandEcho: commandEcho{target: alchemyTarget(refused.IngredientNames), reply: msg}}, nil
 			}
 			if errors.Is(err, alchemy.ErrRecipeNotLearned) {
 				// Legacy logs the player's typed names; the Gateway's input is an ID, and
 				// naming an unlearned recipe would disclose it, so the row is the bare verb.
-				const msg = "錬金レシピで習得したものしか錬金することはできんぞ"
+				const msg = "お主、その組み合わせはまだ知らんようじゃな。まずは錬金レシピで覚えておいで。"
 				return AlchemySynthesisResult{Message: msg, commandEcho: commandEcho{reply: msg}}, nil
 			}
 			if err != nil {

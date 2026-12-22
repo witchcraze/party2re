@@ -19,7 +19,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 
 - **When rows are written**
   - Legacy writes the log after the action unless it set private `$mes` (`party.cgi:13-28`).
-  - Observation (GET), list/prompt views (legacy `$mes`/`act_time=0`), rejections and ordinary navigation never write. **Exception:** entering Alchemy (`scene_enter`) when a completed synthesis is delivered appends the fixed claim row (`＠れんきんでかんせいしたものをうけとる`) and NPC reply without starting an action wait (`lib/alchemy.cgi:17,183–202`, [Alchemy](../design/alchemy.md#gateway-and-observation)).
+  - Observation (GET), list/prompt views (legacy `$mes`/`act_time=0`), rejections and ordinary navigation never write. **Exception:** entering Alchemy (`scene_enter`) when a completed synthesis is delivered appends the fixed claim row and NPC reply without starting an action wait (`lib/alchemy.cgi:17,183–202`, [Alchemy](../design/alchemy.md#gateway-and-observation)).
   - Private `$mes` confirmations write no row. Private facility replies release their wait claim. Quest spectating keeps the transition wait set by `reload` (`lib/quest.cgi:1151–1152`, `lib/system.cgi:438–451`).
   - A refusal answered with a logged `$npc_com` and no state change (such as missing synthesis materials) logs and keeps the wait.
 - **Command echoes**

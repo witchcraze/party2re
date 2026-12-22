@@ -720,10 +720,10 @@ func TestCompletionInduction_NormalSuccessAllFourKinds(t *testing.T) {
 		t.Fatalf("expected 4 news articles, got %d", len(articles))
 	}
 	expectedTitles := []string{
-		"伝説の勇者がモンスターブックをコンプリートしました！",
-		"伝説の勇者が武器図鑑をコンプリートしました！",
-		"伝説の勇者が防具図鑑をコンプリートしました！",
-		"伝説の勇者がアイテム図鑑をコンプリートしました！",
+		"伝説の勇者のモンスターブックに全種類がそろいました。",
+		"伝説の勇者の武器図鑑に全種類がそろいました。",
+		"伝説の勇者の防具図鑑に全種類がそろいました。",
+		"伝説の勇者のアイテム図鑑に全種類がそろいました。",
 	}
 	for i, expected := range expectedTitles {
 		if articles[i].Title != expected {
