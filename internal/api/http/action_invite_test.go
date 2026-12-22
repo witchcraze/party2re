@@ -62,7 +62,7 @@ func TestPvPInviteListsTheQuestLobbyAndWhispersIntoItsLog(t *testing.T) {
 	log, _, router := pvpInviteRouter(t, 0)
 
 	status, raw := invite(t, router, "pvp_invite", `{"room_id":"ROOM"}`)
-	if c := inviteCandidates(t, raw); status != 200 || c.Message != "誰をさそいますか？" || len(c.Candidates) != 1 || c.Candidates[0] != (PlaceMember{Kind: "character", Name: "Bob", Color: "#123456"}) || len(log.byPlace) != 0 {
+	if c := inviteCandidates(t, raw); status != 200 || c.Message != "招待する相手を選んでください。" || len(c.Candidates) != 1 || c.Candidates[0] != (PlaceMember{Kind: "character", Name: "Bob", Color: "#123456"}) || len(log.byPlace) != 0 {
 		t.Fatalf("listing: %d %s %+v", status, raw["error"], log.byPlace)
 	}
 

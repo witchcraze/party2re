@@ -58,7 +58,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			text.WriteString(runNarrationText(r.Narration))
 		}
 		if r.Kicked != "" {
-			fmt.Fprintf(&text, " %sをきっくしました", r.Kicked)
+			text.WriteString(" " + kickOutcome(r.Kicked))
 		}
 		if r.WallBump != "" {
 			fmt.Fprintf(&text, " %sは壁に突き当たった！%s", r.Name, r.WallBump)

@@ -25,8 +25,8 @@ func (w *waitRecorder) ImposeActionWaitUntil(_ context.Context, characterID stri
 	return nil
 }
 
-// The leader's round-0 ＠きっく removes a member without settlement under a
-// 60 s wait and logs `Bをきっくしました` (_skill.cgi:163–164,796–837).
+// The leader's round-0 kick removes a member without settlement under a
+// 60 s wait and logs the kick echo (_skill.cgi:163–164,796–837).
 func TestRunRoundZeroKickIntegration(t *testing.T) {
 	f := newSysFixture(t, 6)
 	ctx := context.Background()

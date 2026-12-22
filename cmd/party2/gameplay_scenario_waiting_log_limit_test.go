@@ -257,7 +257,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	if len(gvgAfter) != limit {
 		t.Fatalf("gvg run log len=%d, want %d", len(gvgAfter), limit)
 	}
-	wantKickEcho := "＠きっく>" + gvgKickedName + " " + gvgKickedName + "をきっくしました"
+	wantKickEcho := "＠きっく>" + gvgKickedName + " " + gvgKickedName + "を部屋から外しました。"
 	if gvgAfter[0] != "第 1 ラウンド試合開始！" || gvgAfter[1] != "＠かいし" || !strings.Contains(gvgAfter[2], "gvg-secret") ||
 		gvgAfter[3] != wantKickEcho || gvgAfter[limit-1] != "seed-02" {
 		t.Fatalf("gvg run log order: head=%q tail=%q", gvgAfter[:min(5, len(gvgAfter))], gvgAfter[limit-1])

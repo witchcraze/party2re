@@ -46,7 +46,7 @@ func runEffectLabel(v string) string {
 }
 
 var runSealCuredText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "物理攻撃ができる", corebattle.CategoryMagic: "魔法が使える", corebattle.CategoryDance: "踊れる",
+	corebattle.CategoryPhysical: "物理攻撃を繰り出せる", corebattle.CategoryMagic: "魔法を唱えられる", corebattle.CategoryDance: "踊りを披露できる",
 }
 
 var runSealedText = map[corebattle.CallbackCategory]string{
@@ -54,18 +54,18 @@ var runSealedText = map[corebattle.CallbackCategory]string{
 }
 
 var runReflectText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "攻撃をはね返した！", corebattle.CategoryMagic: "魔法をはね返した！",
-	corebattle.CategoryBreath: "ブレスをはね返した！", corebattle.CategoryDance: "踊り返した！",
+	corebattle.CategoryPhysical: "攻撃をそのまま跳ね返した！", corebattle.CategoryMagic: "魔法をそのまま跳ね返した！",
+	corebattle.CategoryBreath: "ブレスをそのまま跳ね返した！", corebattle.CategoryDance: "踊りをそのまま跳ね返した！",
 }
 
 var runNullifyText = map[corebattle.CallbackCategory]string{
-	corebattle.CategoryPhysical: "攻撃をうけつけない！", corebattle.CategoryMagic: "魔法をうけつけない！",
+	corebattle.CategoryPhysical: "物理攻撃を寄せつけない！", corebattle.CategoryMagic: "魔法を寄せつけない！",
 }
 
-// runMimicText is skill_36's wording by the reflecting temporary effect.
+// runMimicText names the reflected action phrase for NarrateMimic.
 var runMimicText = map[string]string{
-	string(corebattle.TemporaryReflectDance): "踊る", string(corebattle.TemporaryReflectBreath): "息を吐く",
-	string(corebattle.TemporaryReflectMagic): "魔法を唱える", string(corebattle.TemporaryReflectAttack): "攻撃する",
+	string(corebattle.TemporaryReflectDance): "踊り返す", string(corebattle.TemporaryReflectBreath): "息を吹き返す",
+	string(corebattle.TemporaryReflectMagic): "魔法を唱え返す", string(corebattle.TemporaryReflectAttack): "斬り返す",
 }
 
 // runSlotReels are skill_46's slot symbols; runRainbowColors name _rainbow's lights.
@@ -74,16 +74,23 @@ var (
 	runRainbowColors = [...]string{"赤", "橙", "黄色", "緑", "青", "藍色", "紫"}
 )
 
-// runJokes are skill_8's jokes; spell names take their display labels.
-var runJokes = [...]string{"教会に行くのは今日かい？", "全体守備低下でも唱えるかなん♪", "そんなステテコパンツもうステテコい！",
-	"守備強化を使ってすかられた", "アンタそうりょかい？そうりょ", "やくそうをこんがりやくぞう♪", "賢者を発見じゃ！"}
+// runJokes renders lighthearted pun lines for NarrateJoke.
+var runJokes = [...]string{
+	"宿屋に泊まろうと、やどーんと踏み込んだ！",
+	"盾をなくした騎士は、たてもなく困った！",
+	"杖をなくした魔道士は、つえー衝撃を受けた！",
+	"剣を磨く鍛冶屋は、けんめいに働いた！",
+	"宝箱を開けたら、たからかに笑いが響いた！",
+	"薬草を煎じていたら、やくそうにもない煙が出た！",
+	"洞窟の奥で、どうくつろごうか迷った！",
+}
 
 var runScents = [...]string{"爽快な", "香ばしい", "花の", "蜜のような", "奇妙な", "危うい", "清らかな", "野性的な"}
 
-var runCharacters = [...]string{"かっこいい", "優秀な", "キザな", "たくましい", "変な", "やばい", "さわやかな", "ワイルドな"}
+var runCharacters = [...]string{"頼もしい", "切れ者の", "気障な", "屈強な", "風変わりな", "油断ならない", "爽やかな", "荒削りな"}
 
-// runChestValues names the price bands; the lowest keeps its legacy space.
-var runChestValues = [...]string{" お金にならない", "まあまあの", "それなりの", "なかなかの", "高額な", "とても高額な"}
+// runChestValues names the appraised price bands for NarrateInspectValue.
+var runChestValues = [...]string{"ほとんど値がつかない", "手頃な", "まずまずの", "上等な", "値が張る", "目玉が飛び出るほど高価な"}
 
 // runHelperMoves are the calling jobs' order echoes (_skill.cgi skill_59–71, 80, 87),
 // with their legacy spacing; spell names take their display labels.

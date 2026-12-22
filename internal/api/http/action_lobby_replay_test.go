@@ -283,7 +283,7 @@ func TestWaitingAdventurePartyLobbyRecordsReplayScenes(t *testing.T) {
 	if len(kickScene.Actors) != 1 || kickScene.Actors[0].Name != "Hero" {
 		t.Fatalf("kick scene actors = %+v, want [Hero]", kickScene.Actors)
 	}
-	if len(kickScene.Log) == 0 || kickScene.Log[0].Text != "＠きっく>Bob Bobをきっくしました" {
+	if len(kickScene.Log) == 0 || kickScene.Log[0].Text != "＠きっく>Bob Bobを部屋から外しました。" {
 		t.Fatalf("kick scene log = %+v, want kick echo newest", kickScene.Log)
 	}
 

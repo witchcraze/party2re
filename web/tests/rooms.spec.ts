@@ -160,7 +160,7 @@ test.describe("Rooms", () => {
       // Codes whose server messages are already Japanese keep those messages untouched.
       [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。"],
       [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。"],
-      [403, "PARTY_NOT_LEADER", "リーダーじゃないのできっくできません", "リーダーじゃないのできっくできません"],
+      [403, "PARTY_NOT_LEADER", "メンバーを外せるのはリーダーだけです。", "メンバーを外せるのはリーダーだけです。"],
     ];
     await play(page, view, {
       [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: view } })),

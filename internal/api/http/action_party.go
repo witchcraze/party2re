@@ -317,11 +317,11 @@ func partyKickCommand(service PartyService) Option {
 	}
 }
 
-// Legacy @きっく texts from _skill.cgi:799-801,816.
+// Room kick messages shared by party, PvP and GvG handlers.
 const (
-	kickSelfMessage      = "自分をきっくすることはできません"
-	kickNotLeaderMessage = "リーダーじゃないのできっくできません"
-	kickStartedMessage   = "クエスト中はきっくできません"
+	kickSelfMessage      = "自分自身を部屋から外すことはできません。"
+	kickNotLeaderMessage = "メンバーを外せるのはリーダーだけです。"
+	kickStartedMessage   = "進行中のため、メンバーを外せません。"
 )
 
 type kickResult struct {
@@ -329,9 +329,13 @@ type kickResult struct {
 	commandEcho
 }
 
-// kickEcho logs `＠きっく>name nameをきっくしました` in the room (_skill.cgi:816).
+func kickOutcome(targetName string) string {
+	return targetName + "を部屋から外しました。"
+}
+
+// kickEcho logs the leader's kick echo in the room.
 func kickEcho(targetName string) kickResult {
-	message := targetName + "をきっくしました"
+	message := kickOutcome(targetName)
 	return kickResult{Message: message, commandEcho: commandEcho{target: targetName, outcome: message}}
 }
 

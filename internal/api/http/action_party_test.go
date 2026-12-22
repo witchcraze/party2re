@@ -112,15 +112,15 @@ func TestPartyLobbyGateway(t *testing.T) {
 		text             string
 	}{
 		{"leave", `{"action":"party_leave","params":{"party_id":"p1"}}`, "leave/p1/hero", []string{"party_leave"}, nil, 200, ""},
-		{"kick", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_leave", "party_kick"}, nil, 200, "Allyをきっくしました"},
+		{"kick", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_leave", "party_kick"}, nil, 200, "Allyを部屋から外しました。"},
 		{"kick not offered", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "", []string{"party_leave"}, nil, 409, ""},
 		{"missing party", `{"action":"party_leave","params":{}}`, "", []string{"party_leave"}, nil, 400, ""},
 		{"unknown param", `{"action":"party_leave","params":{"party_id":"p1","ready":true}}`, "", []string{"party_leave"}, nil, 400, ""},
 		{"lobby gone", `{"action":"party_leave","params":{"party_id":"p1"}}`, "leave/p1/hero", []string{"party_leave"}, party.ErrNotFound, 404, ""},
 		{"not member", `{"action":"party_leave","params":{"party_id":"p1"}}`, "leave/p1/hero", []string{"party_leave"}, party.ErrCharacterNotInParty, 422, ""},
-		{"not leader", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_kick"}, party.ErrNotPartyLeader, 403, "リーダーじゃないのできっくできません"},
-		{"kick self", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"hero"}}`, "kick/p1/hero/hero", []string{"party_kick"}, party.ErrCannotKickSelf, 422, "自分をきっくすることはできません"},
-		{"started", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_kick"}, runhost.ErrBusy, 409, "クエスト中はきっくできません"},
+		{"not leader", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_kick"}, party.ErrNotPartyLeader, 403, "メンバーを外せるのはリーダーだけです。"},
+		{"kick self", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"hero"}}`, "kick/p1/hero/hero", []string{"party_kick"}, party.ErrCannotKickSelf, 422, "自分自身を部屋から外すことはできません。"},
+		{"started", `{"action":"party_kick","params":{"party_id":"p1","target_character_id":"ally"}}`, "kick/p1/hero/ally", []string{"party_kick"}, runhost.ErrBusy, 409, "進行中のため、メンバーを外せません。"},
 		{"store down", `{"action":"party_leave","params":{"party_id":"p1"}}`, "leave/p1/hero", []string{"party_leave"}, errors.New("down"), 500, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -295,7 +295,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	}
 	// The leader's row goes to the lobby's own log (_skill.cgi:816).
 	if rows := placeLog.byPlace[placelog.Place{Kind: placelog.KindQuestRoom, ID: detail.Party.ID}]; len(rows) != 1 ||
-		rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Ally Allyをきっくしました" {
+		rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Ally Allyを部屋から外しました。" {
 		t.Fatalf("lobby log %+v", placeLog.byPlace)
 	}
 
@@ -323,7 +323,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		allyCtx.Scene.PlaceLog[0].SpeakerKind != string(placelog.SpeakerNPC) ||
 		allyCtx.Scene.PlaceLog[0].Name != "＠" ||
 		allyCtx.Scene.PlaceLog[0].Color != npcColor ||
-		allyCtx.Scene.PlaceLog[0].Text != "冒険の旅のリーダーHeroからきっくされました" {
+		allyCtx.Scene.PlaceLog[0].Text != "冒険の旅のリーダーHeroにより部屋から外されました。" {
 		t.Fatalf("kicked ally quest place_log = %+v", allyCtx.Scene.PlaceLog)
 	}
 	if otherCtx := getCtx("other", "p-other"); len(otherCtx.Scene.PlaceLog) != 0 {

@@ -1044,7 +1044,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			peerCtx.Scene.PlaceLog[0].SpeakerKind != string(placelog.SpeakerNPC) ||
 			peerCtx.Scene.PlaceLog[0].Name != "＠" ||
 			peerCtx.Scene.PlaceLog[0].Color != npcColor ||
-			peerCtx.Scene.PlaceLog[0].Text != "CasinoHallのリーダーHeroからきっくされました" {
+			peerCtx.Scene.PlaceLog[0].Text != "CasinoHallのリーダーHeroにより部屋から外されました。" {
 			t.Fatalf("kicked peer place_log = (%d) %+v", peerStatus, peerCtx.Scene.PlaceLog)
 		}
 		if otherStatus, otherCtx := contextGET(t, router, "other", "other-session"); otherStatus != http.StatusOK || len(otherCtx.Scene.PlaceLog) != 0 {

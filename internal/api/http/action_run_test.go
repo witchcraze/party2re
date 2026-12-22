@@ -784,7 +784,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}})
 			row.Narration = []runhost.LoggedNarration{{Kind: corebattle.NarrateCritical}, {Kind: corebattle.NarrateDamage, Target: foe, Amount: 30}, {Kind: corebattle.NarrateDefeated, Target: foe}}
 			return row
-		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAに30のダメージ！@スライムAをたおした！"},
+		}(), "Hero", "＠こうげき>@スライムA 渾身の一撃！@スライムAに30のダメージ！@スライムAを撃破した！"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき Heroは攻撃をかわした！"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きた"}})
@@ -795,7 +795,7 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きっく", Target: &runhost.LoggedName{Name: "Mage"}}})
 			row.Kicked = "Mage"
 			return row
-		}(), "Hero", "＠きっく>Mage Mageをきっくしました"},
+		}(), "Hero", "＠きっく>Mage Mageを部屋から外しました。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "宝箱を開けたが、中は空だった。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱からやくそうが見つかった！やくそうを手元に収めた。"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱からこんぼうが見つかった！こんぼうは預かり所へ送られた。"},
@@ -1489,7 +1489,7 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0] != want {
 		t.Fatalf("kick: %d %s %+v", status, got, f.runs.commands)
 	}
-	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroからきっくされました" {
+	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroにより部屋から外されました。" {
 		t.Fatalf("kick notice %+v at %+v", log.rows, log.places)
 	}
 	if status, _ := f.post(router, "run_operation", kick); status != 200 || len(log.rows) != 1 {
@@ -1504,7 +1504,7 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 
 	f.runs.err = runhost.ErrKickSelf
 	status, got = f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"k2","operation":"kick","target_id":"hero"}`)
-	if status != 422 || !strings.Contains(string(got["error"]), "自分をきっくすることはできません") || len(log.rows) != 1 {
+	if status != 422 || !strings.Contains(string(got["error"]), "自分自身を部屋から外すことはできません。") || len(log.rows) != 1 {
 		t.Fatalf("self: %d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")

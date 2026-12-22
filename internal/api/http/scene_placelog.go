@@ -83,13 +83,13 @@ func placeLogEntries(rows []placelog.Entry) []PlaceLogEntry {
 	return out
 }
 
-// appendKickPlaceLog posts the private legacy kick notice to the destination
-// lobby place log (_skill.cgi:827-828, _casino.cgi:178); a lost row is display-only.
+// appendKickPlaceLog posts the private kick notice to the destination
+// lobby place log; a lost row is display-only.
 func (h *Handler) appendKickPlaceLog(ctx context.Context, place placelog.Place, roomName, leaderName, targetCharID string) {
 	if roomName == "" || leaderName == "" {
 		return
 	}
-	h.appendNPCRow(ctx, place, "＠", fmt.Sprintf("%sのリーダー%sからきっくされました", roomName, leaderName), targetCharID)
+	h.appendNPCRow(ctx, place, "＠", fmt.Sprintf("%sのリーダー%sにより部屋から外されました。", roomName, leaderName), targetCharID)
 }
 
 // appendNPCRow posts one NPC row to a place; a lost row is display-only.

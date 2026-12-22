@@ -148,7 +148,7 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			a.offered(leaderToken, leader, a.context(leaderToken, leader), "place_say", map[string]any{"text": "before-kick"}, http.StatusOK)
 			a.elapseActionWait(leader)
 
-			wantKickRow := "＠きっく>" + allyName + " " + allyName + "をきっくしました"
+			wantKickRow := "＠きっく>" + allyName + " " + allyName + "を部屋から外しました。"
 			kickParams := map[string]any{"room_id": roomID, "target_character_id": ally}
 			if tc.injectFault {
 				faultClient.targetSuffix = gvg.DefaultCharacterKeyPrefix + ally
@@ -172,7 +172,7 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			if tc.replayBeforeKaishi {
 				a.elapseActionWait(leader)
 				replayed := a.command(leaderToken, leader, "gvg_kick", kickParams, http.StatusOK)
-				if !strings.Contains(string(replayed.Result), allyName+"をきっくしました") {
+				if !strings.Contains(string(replayed.Result), allyName+"を部屋から外しました。") {
 					t.Fatalf("pre-start replay result = %s", replayed.Result)
 				}
 			}
@@ -196,7 +196,7 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			if tc.injectFault {
 				for i := range 2 {
 					replayed := a.command(leaderToken, leader, "gvg_kick", kickParams, http.StatusOK)
-					if !strings.Contains(string(replayed.Result), allyName+"をきっくしました") {
+					if !strings.Contains(string(replayed.Result), allyName+"を部屋から外しました。") {
 						t.Fatalf("post-handoff replay %d result = %s", i+1, replayed.Result)
 					}
 				}
@@ -269,7 +269,7 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			// Verify the kicked ally sees exactly one private kick notice in the quest lobby.
 			a.elapseActionWait(ally)
 			questLog := readLog(t, a, allyToken, ally)
-			wantNotice := "kick-handoffのリーダー" + leaderName + "からきっくされました"
+			wantNotice := "kick-handoffのリーダー" + leaderName + "により部屋から外されました。"
 			noticeCount := 0
 			for _, row := range questLog {
 				if row.Text == wantNotice && row.Private {

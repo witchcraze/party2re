@@ -464,7 +464,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	}
 
 	// Rejected self-kick writes no log row.
-	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"hero"}}`, nil); status != http.StatusUnprocessableEntity || !strings.Contains(string(raw["error"]), "自分をきっくすることはできません") {
+	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"hero"}}`, nil); status != http.StatusUnprocessableEntity || !strings.Contains(string(raw["error"]), "自分自身を部屋から外すことはできません。") {
 		t.Fatalf("expected 422 self-kick with legacy text, got %d %s", status, raw)
 	}
 	if len(placeLog.byPlace) != 0 {
@@ -472,7 +472,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	}
 
 	// Valid kick appends private NPC notice to the quest lobby place log only.
-	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"peer"}}`, nil); status != http.StatusOK || !strings.Contains(string(raw["result"]), "Peerをきっくしました") {
+	if status, raw := gatewayRequest(t, router, "hero", "p-hero", "application/json", `{"action":"pvp_kick","params":{"room_id":"`+room.Room.ID+`","target_character_id":"peer"}}`, nil); status != http.StatusOK || !strings.Contains(string(raw["result"]), "Peerを部屋から外しました。") {
 		t.Fatalf("kick failed: %d %s", status, raw)
 	}
 	getCtx := func(actor, token string) PlayerContextResponse {
@@ -496,7 +496,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		peerCtx.Scene.PlaceLog[0].SpeakerKind != string(placelog.SpeakerNPC) ||
 		peerCtx.Scene.PlaceLog[0].Name != "＠" ||
 		peerCtx.Scene.PlaceLog[0].Color != npcColor ||
-		peerCtx.Scene.PlaceLog[0].Text != "ArenaのリーダーHeroからきっくされました" {
+		peerCtx.Scene.PlaceLog[0].Text != "ArenaのリーダーHeroにより部屋から外されました。" {
 		t.Fatalf("kicked peer quest place_log = %+v", peerCtx.Scene.PlaceLog)
 	}
 	if otherCtx := getCtx("other", "p-other"); len(otherCtx.Scene.PlaceLog) != 0 {
@@ -505,7 +505,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	questPlace := placelog.Place{Kind: placelog.KindFacility, ID: "quest"}
 	roomPlace := placelog.Place{Kind: placelog.KindQuestRoom, ID: room.Room.ID}
 	if rows := placeLog.byPlace[roomPlace]; len(placeLog.byPlace) != 2 || len(placeLog.byPlace[questPlace]) != 1 ||
-		len(rows) != 1 || rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Peer Peerをきっくしました" {
+		len(rows) != 1 || rows[0].SpeakerCharacterID != "hero" || rows[0].RecipientCharacterID != "" || rows[0].Text != "＠きっく>Peer Peerを部屋から外しました。" {
 		t.Fatalf("unexpected placeLog buckets: %+v", placeLog.byPlace)
 	}
 
@@ -928,7 +928,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				peerCtx.Scene.PlaceLog[0].SpeakerKind != string(placelog.SpeakerNPC) ||
 				peerCtx.Scene.PlaceLog[0].Name != "＠" ||
 				peerCtx.Scene.PlaceLog[0].Color != npcColor ||
-				peerCtx.Scene.PlaceLog[0].Text != "ArenaのリーダーHeroからきっくされました" {
+				peerCtx.Scene.PlaceLog[0].Text != "ArenaのリーダーHeroにより部屋から外されました。" {
 				t.Fatalf("kicked peer quest place_log = %+v", peerCtx.Scene.PlaceLog)
 			}
 
@@ -938,7 +938,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				gotRoom[i].OccurredAt = time.Time{}
 			}
 			wantRoom := []PlaceLogEntry{
-				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠きっく>Peer Peerをきっくしました"},
+				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠きっく>Peer Peerを部屋から外しました。"},
 			}
 			if tc.recovery == "team" {
 				wantRoom = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Other", Color: "#33FF33", Text: "＠ぱーてぃー>レッド レッドパーティーに加わりました。"}}, wantRoom...)
