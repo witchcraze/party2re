@@ -64,7 +64,7 @@ var runNullifyText = map[corebattle.CallbackCategory]string{
 
 // runMimicText names the reflected action phrase for NarrateMimic.
 var runMimicText = map[string]string{
-	string(corebattle.TemporaryReflectDance): "踊り返す", string(corebattle.TemporaryReflectBreath): "息を吹き返す",
+	string(corebattle.TemporaryReflectDance): "踊り返す", string(corebattle.TemporaryReflectBreath): "ブレスを返す",
 	string(corebattle.TemporaryReflectMagic): "魔法を唱え返す", string(corebattle.TemporaryReflectAttack): "斬り返す",
 }
 
