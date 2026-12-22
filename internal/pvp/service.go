@@ -179,9 +179,9 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		return RoomDetail{}, ErrInvalidMaxMembers
 	}
 	if req.TargetWins == 0 {
-		req.TargetWins = MinTargetWins
+		req.TargetWins = runhost.MinTargetWins
 	}
-	if req.TargetWins < MinTargetWins || req.TargetWins > MaxTargetWins {
+	if req.TargetWins < runhost.MinTargetWins || req.TargetWins > runhost.MaxTargetWins {
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
 	if !validation.ValidMatchStage(req.Stage, char.JobLevel) {

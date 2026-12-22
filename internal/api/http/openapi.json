@@ -5075,7 +5075,7 @@
                     "target_wins": {
                       "default": 1,
                       "description": "Round wins needed to take the match.",
-                      "maximum": 3,
+                      "maximum": 4,
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "player"
@@ -5653,7 +5653,7 @@
                     "target_wins": {
                       "default": 1,
                       "description": "Round wins needed to take the match.",
-                      "maximum": 3,
+                      "maximum": 4,
                       "minimum": 1,
                       "type": "integer",
                       "x-source": "player"

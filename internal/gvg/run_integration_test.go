@@ -939,3 +939,20 @@ func TestRunPairedKaishiAppliesOnce(t *testing.T) {
 		t.Fatal("guild GP not conserved", got)
 	}
 }
+
+func TestRunFourWinMatch(t *testing.T) {
+	f := newMatchFixture(t, 4, 0, 1)
+	entry, err := f.start(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	for wins := 1; wins <= 4; wins++ {
+		f.stage(t, runID, func(r *gvg.Run) { r.Actor(f.actors[1].ID).HP = 0 })
+		f.send(t, runID, 0, "start", "")
+		r := f.run(t, runID)
+		if r.Wins[f.colors[0]] != wins || r.Paid != (wins == 4) {
+			t.Fatalf("after %d wins: tally %v, paid %v", wins, r.Wins, r.Paid)
+		}
+	}
+}

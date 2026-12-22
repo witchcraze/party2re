@@ -231,9 +231,9 @@ func (s *Service) CreateRoom(ctx context.Context, creatorCharID string, req Crea
 
 	targetWins := req.TargetWins
 	if targetWins == 0 {
-		targetWins = MinTargetWins
+		targetWins = runhost.MinTargetWins
 	}
-	if targetWins < MinTargetWins || targetWins > MaxTargetWins {
+	if targetWins < runhost.MinTargetWins || targetWins > runhost.MaxTargetWins {
 		return RoomDetail{}, ErrInvalidTargetWins
 	}
 	if !validation.ValidMatchStage(req.Stage, char.JobLevel) {

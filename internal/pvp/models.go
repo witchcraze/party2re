@@ -57,8 +57,6 @@ const (
 	MinMembers              = 2
 	MaxMembers              = 8
 	MinBet                  = 10
-	MinTargetWins           = 1
-	MaxTargetWins           = 3
 	DefaultLobbyTTL         = 30 * time.Minute
 	InactivityTimeout       = 1800 * time.Second
 	InactivitySleepDuration = 3600 * time.Second
@@ -77,7 +75,7 @@ var (
 	ErrInsufficientBetFunds   = errors.New("insufficient money to pay colosseum bet")
 	ErrInvalidBet             = errors.New("bet must be at least 10 gold")
 	ErrInvalidMaxMembers      = errors.New("max members must be between 2 and 8")
-	ErrInvalidTargetWins      = errors.New("target wins must be between 1 and 3")
+	ErrInvalidTargetWins      = errors.New("target wins must be between 1 and 4")
 	ErrInvalidSpeed           = errors.New("speed must be 3, 18 or 25")
 	ErrInvalidStage           = errors.New("stage is out of range or above the creator's job level + 2")
 	ErrInvalidPassword        = errors.New("invalid colosseum room password")

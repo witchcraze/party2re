@@ -17,8 +17,6 @@ const (
 	MinMembers         = 2
 	MaxMembers         = 8
 	maxColorMembers    = 4
-	MinTargetWins      = 1
-	MaxTargetWins      = 3
 	DefaultSpeed       = 18
 	// DefaultLobbyTTL is the safety expiry, measured from the last activity, if the idle sweep cannot run.
 	DefaultLobbyTTL  = 2 * time.Hour
@@ -36,7 +34,7 @@ var (
 	ErrNotRoomLeader             = errors.New("only room leader can perform this action")
 	ErrCannotKickSelf            = errors.New("leader cannot kick self")
 	ErrInvalidMaxMembers         = errors.New("max members must be between 2 and 8")
-	ErrInvalidTargetWins         = errors.New("target wins must be between 1 and 3")
+	ErrInvalidTargetWins         = errors.New("target wins must be between 1 and 4")
 	ErrInvalidSpeed              = errors.New("speed must be 3, 18 or 25")
 	ErrInvalidStage              = errors.New("stage is out of range or above the creator's job level + 2")
 	ErrInvalidPassword           = errors.New("invalid gvg room password")
