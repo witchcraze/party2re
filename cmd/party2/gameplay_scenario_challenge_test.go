@@ -56,7 +56,10 @@ func TestGameplayScenario_ChallengeRoomLobby(t *testing.T) {
 	a.offered(memberToken, member, quest, "scene_select", row.SelectParams, http.StatusOK)
 	a.offered(memberToken, member, a.context(memberToken, member), "party_join", nil, http.StatusOK)
 	quest, row = find(thirdToken, third)
-	a.offered(thirdToken, third, quest, "scene_select", row.SelectParams, http.StatusOK)
+	if row.SelectParams != nil {
+		t.Fatalf("a room full at the stage cap offers select_params: %+v", row)
+	}
+	a.offered(thirdToken, third, quest, "scene_select", map[string]any{"target_id": row.ID}, http.StatusOK)
 	if a.context(thirdToken, third).offers("party_join") {
 		t.Fatal("a room full at the stage cap offers party_join")
 	}
