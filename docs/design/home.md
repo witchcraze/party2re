@@ -6,13 +6,15 @@ The Home module (`internal/home`) covers the private home (`home.cgi`), town hou
 
 ## Observation, visibility and navigation
 
-`home` observes the owned actor by default; `scene_home` resolves `owner_name` from any non-confined scene (`lib/system.cgi:418–432`) to observe another character's home while the authenticated character stays the viewer and mutation actor, falling back to the actor's own home for an unknown or own name. Public owner identity is limited to ID, name and color, never the wallet, account or private notices. Only an exact actor/target match adds the owner's unread-letter count, taught phrases, uncleared delivery notices and usable items, and public reads never fetch them. A character without a home row gets defaults; observation never creates the row. A town estate lease is distinct from private Home existence.
+Entering Home opens the actor's own. From any non-confined scene, `scene_home` observes another character's home by owner name, with or without a town estate lease; an unknown name falls back to the actor's own (`lib/system.cgi:418–432`). The authenticated character stays the viewer and mutation actor. Private facts are added only when the actor is the owner, and public reads never fetch them.
 
-Record views show the observed owner's records to owner and visitors alike. The mailbox, notice, custom skill and image scenes read only the actor's own data and are entered only from the actor's own home. Selecting or observing never reads/clears a letter, acknowledges a notice or wakes the character. **Departure:** legacy rendering clears letter/money/item notices (`lib/home.cgi:45–67`); observation here never does, as the Gateway read contract requires. The owner acknowledges observed notices with `home_notice_ack`, which clears only the submitted IDs, so a notice arriving after the observation stays. Home Sleep templates carry the observed target ID, and a submitted command keeps that ID even if selection changes before submission.
+Record views show the observed owner's records to owner and visitors alike. Every other Home child scene reads only the actor's own data and is entered only from the actor's own home, which alone registers the living actions (`lib/home.cgi:26–42,73–105`). `home_sleep` carries the observed home's ID, so a later selection change does not redirect it.
 
-### Scoped legacy action reconciliation
+**Departure:** legacy rendering clears letter/money/item notices (`lib/home.cgi:49–68`). Observation here never clears notices, marks letters read or wakes the character, as the [Gateway read contract](../architecture/client-agent-api.md#approved-navigation-and-progressive-observation-contract) requires. `home_notice_ack` clears only the submitted IDs, so a notice arriving after the observation stays.
 
-Active registration: `lib/home.cgi:26–39,73–105`; only one's own home registers the living actions. **Decision (#646/#1012):** explicit `home_wake` replaces the implicit recovery on GET in `sleep.cgi:18–42`. Resident talk is `npc_talk` in any home. `てがみをよむ` is the inbox observation, whose rows are marked read or deleted only by explicit commands. The visitor branch of `custom_skill.cgi` (`lib/custom_skill.cgi:27–34`, a read-only view of the home owner's skill) is unreachable, since visitors are never offered the action. Commented avatar/upload registrations are not active dispatch.
+**Decision (#646/#1012):** explicit `home_wake` replaces the implicit recovery on GET in `sleep.cgi:18–42`.
+
+The visitor branch of `custom_skill.cgi` (`lib/custom_skill.cgi:27–34`, a read-only view of the home owner's skill) is unreachable, since visitors are never offered the action.
 
 ## Domain rules
 
