@@ -78,8 +78,33 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 		chapel.BlessingDrop:    "Heroは「宝箱がほしい」と祈るのですね…",
 		chapel.BlessingCasino:  "Heroは「コインがほしい」と祈るのですね…",
 	}
-	for _, input := range []string{"GOLD", "EXP", "MONSTER", "DROP", "CASINO", "1", "2", "3", "4", "5", "お金がほしい", "強くなりたい", "モンスターと仲良くしたい", "宝箱がほしい", "コインがほしい", "gold_wish", "exp_wish", "monster_wish", "treasure_wish", "casino_wish", " gold "} {
-		t.Run(input, func(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  chapel.BlessingType
+	}{
+		{"GOLD", chapel.BlessingGold},
+		{"EXP", chapel.BlessingExp},
+		{"MONSTER", chapel.BlessingMonster},
+		{"DROP", chapel.BlessingDrop},
+		{"CASINO", chapel.BlessingCasino},
+		{"1", chapel.BlessingGold},
+		{"2", chapel.BlessingExp},
+		{"3", chapel.BlessingMonster},
+		{"4", chapel.BlessingDrop},
+		{"5", chapel.BlessingCasino},
+		{"お金がほしい", chapel.BlessingGold},
+		{"強くなりたい", chapel.BlessingExp},
+		{"モンスターと仲良くしたい", chapel.BlessingMonster},
+		{"宝箱がほしい", chapel.BlessingDrop},
+		{"コインがほしい", chapel.BlessingCasino},
+		{"gold_wish", chapel.BlessingGold},
+		{"exp_wish", chapel.BlessingExp},
+		{"monster_wish", chapel.BlessingMonster},
+		{"treasure_wish", chapel.BlessingDrop},
+		{"casino_wish", chapel.BlessingCasino},
+		{" gold ", chapel.BlessingGold},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
 			f, store, _, router := chapelGatewayRouter(t, true)
 			status, observed := navigationGET(t, router)
 			data := decodeSceneData[ChapelSceneData](t, observed)
@@ -96,20 +121,16 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 				}
 			}
 			f.expectedContext = context.WithValue(context.Background(), struct{}{}, "prayer")
-			body, err := json.Marshal(map[string]any{"action": "chapel_pray", "params": map[string]string{"blessing": input}})
+			body, err := json.Marshal(map[string]any{"action": "chapel_pray", "params": map[string]string{"blessing": tc.input}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			status, got := gatewayRequest(t, router, "hero", "session", "application/json", string(body), f.expectedContext)
-			want, err := chapel.ParseBlessingType(input)
-			if err != nil {
-				t.Fatal(err)
-			}
 			var result chapelBlessingResponse
 			if err := json.Unmarshal(got["result"], &result); err != nil {
 				t.Fatal(err)
 			}
-			if status != 200 || f.executions != 1 || result.Blessing.ActiveBlessing != want || result.Blessing.CharacterID != "hero" || result.Message != messages[want] || f.char.Money != 0 || store.writes != 0 {
+			if status != 200 || f.executions != 1 || result.Blessing.ActiveBlessing != tc.want || result.Blessing.CharacterID != "hero" || result.Message != messages[tc.want] || f.char.Money != 0 || store.writes != 0 {
 				t.Fatalf("incorrect free prayer: %d %s", status, got)
 			}
 			assertGatewayContext(t, got)
@@ -205,8 +226,8 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 				if repeat {
 					f.executionErr = fmt.Errorf("wrapped: %w", chapel.ErrAlreadyPrayed)
 					f.blessing.ActiveBlessing = chapel.BlessingGold
-					wantBlessing, wantMessage = chapel.BlessingGold, chapel.MsgAlreadyPrayed
-					reply = chapel.MsgAlreadyPrayed
+					wantBlessing, wantMessage = chapel.BlessingGold, "祈りに大事なのは、数でなく気持ちなのです"
+					reply = "祈りに大事なのは、数でなく気持ちなのです"
 				}
 				f.afterExecute = func() {
 					f.char.Name = "Renamed after prayer"
