@@ -224,7 +224,7 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 				}
 				return out, nil
 			}
-			out := InviteCandidates{Message: "誰をさそいますか？", Candidates: []PlaceMember{}}
+			out := InviteCandidates{Message: "招待する相手を選んでください。", Candidates: []PlaceMember{}}
 			if h.placeMembers == nil {
 				return out, nil
 			}

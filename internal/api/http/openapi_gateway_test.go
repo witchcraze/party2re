@@ -436,7 +436,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 		if err := checkOpenAPIPayload(schemas, schema, casinoInviteWhisper); err == nil {
 			t.Fatal("accepted private: false on InviteResult")
 		}
-		casinoInviteCandidates := decodeGatewayFixture(t, `{"success":true,"action":"casino_room_invite","result":{"message":"誰をさそいますか？","candidates":[{"kind":"character","name":"peer","color":"#FFFFFF","icon_url":"","aura_effect":0}]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		casinoInviteCandidates := decodeGatewayFixture(t, `{"success":true,"action":"casino_room_invite","result":{"message":"招待する相手を選んでください。","candidates":[{"kind":"character","name":"peer","color":"#FFFFFF","icon_url":"","aura_effect":0}]},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, casinoInviteCandidates); err != nil {
 			t.Fatalf("valid casino_room_invite candidates result: %v", err)
 		}

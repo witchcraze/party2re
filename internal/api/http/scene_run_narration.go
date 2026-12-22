@@ -34,12 +34,12 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 	}
 	switch f.Kind {
 	case corebattle.NarrateTension:
-		text := fmt.Sprintf("%sのテンションが %d％ になった！", target, f.Amount)
+		text := fmt.Sprintf("%sのテンションが%d％まで高まった！", target, f.Amount)
 		switch f.Amount {
 		case 50:
-			text += target + "はハイテンションになった！"
+			text += target + "はハイテンションに達した！"
 		case 100:
-			text += target + "はスーパーハイテンションになった！"
+			text += target + "はスーパーハイテンションに達した！"
 		}
 		return text
 	case corebattle.NarrateEarned, corebattle.NarrateTryEarned:
@@ -57,14 +57,14 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 	case corebattle.NarrateNullify:
 		return target + "は" + runNullifyText[f.Category]
 	case corebattle.NarrateSealCured:
-		return actor + "は" + runSealCuredText[f.Category] + "ようになりました！"
+		return actor + "は" + runSealCuredText[f.Category] + "ようになった！"
 	case corebattle.NarrateSealed:
-		return "しかし、" + actor + "は" + runSealedText[f.Category] + "が封じられていた"
+		return "しかし、" + actor + "は" + runSealedText[f.Category] + "を封じられていた！"
 	case corebattle.NarrateFullRecovery:
 		if f.Stat == corebattle.StatMP {
-			return target + "のＨＰとＭＰが全回復した！"
+			return target + "のHPとMPが完全に回復した！"
 		}
-		return target + "のＨＰが全回復した！"
+		return target + "のHPが完全に回復した！"
 	case corebattle.NarrateTravelInto:
 		if f.Item != "" {
 			return fmt.Sprintf("%sたちは%sの中へ引き込まれた！", actor, f.Item)
@@ -87,42 +87,42 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		s := f.Stats
 		return fmt.Sprintf("\n%s ＨＰ:%d/%d, ＭＰ:%d/%d, 攻撃力:%d, 守備力:%d, 素早さ:%d", target, s.HP, s.MaxHP, s.MP, s.MaxMP, s.Base.Attack, s.Base.Defense, s.Base.Agility)
 	case corebattle.NarrateInspectValue:
-		return "宝箱の中身は" + runChestValues[f.Amount] + "アイテムのようだ…"
+		return "宝箱の中身は" + runChestValues[f.Amount] + "品のようだ…"
 	case corebattle.NarrateInspectCharacter:
-		return fmt.Sprintf("%sは %s やつと見た!", target, runCharacters[f.Amount])
+		return fmt.Sprintf("%sは%s人物に見える。", target, runCharacters[f.Amount])
 	case corebattle.NarrateSearchFound:
-		return fmt.Sprintf("宝箱の中には%sはあるようだ…", cmp.Or(target, f.Item))
+		return fmt.Sprintf("宝箱には%sが入っている気配がある。", cmp.Or(target, f.Item))
 	case corebattle.NarrateSearchMissing:
-		return fmt.Sprintf("宝箱の中には%sはないようだ…", cmp.Or(target, f.Item))
+		return fmt.Sprintf("宝箱に%sは入っていないようだ。", cmp.Or(target, f.Item))
 	case corebattle.NarrateDeathRoulette:
-		text := "死のルーレットが廻りだした！…ピッ…ピッ…ピッピッピ-[>[" + target + "]"
+		text := "死のルーレットが回り始めた！……止まった先は[" + target + "]！"
 		if f.Amount == 1 {
 			text += " "
 		}
 		return text
 	case corebattle.NarrateMimic:
-		return target + "は" + runMimicText[f.Status] + "まねをはじめた！"
+		return target + "は" + runMimicText[f.Status] + "構えを真似た！"
 	case corebattle.NarrateSlot:
 		return "【" + runSlotReels[f.Amount/100] + "】【" + runSlotReels[f.Amount/10%10] + "】【" + runSlotReels[f.Amount%10] + "】"
 	case corebattle.NarrateDice:
 		return fmt.Sprintf("[%d][%d][%d]", f.Amount/100, f.Amount/10%10, f.Amount%10)
 	case corebattle.NarrateRainbow:
-		return runRainbowColors[f.Amount] + "の光がふりそそぐ！"
+		return runRainbowColors[f.Amount] + "の光が降り注いだ！"
 	case corebattle.NarrateJoke:
 		return "『" + runJokes[f.Amount] + "』…"
 	case corebattle.NarrateOrder:
 		return actor + "： " + runHelperMoves[f.Name]
 	case corebattle.NarrateToolBought:
-		return actor + "はひとっ走りして" + cmp.Or(f.Item, "なし") + "を買ってきた！"
+		return actor + "は慌ただしく店へ走り、" + cmp.Or(f.Item, "なし") + "を買ってきた！"
 	case corebattle.NarrateToolUnaffordable:
-		return actor + "はひとっ走りして" + cmp.Or(f.Item, "なし") + "を買ってき…、ゴールドが足りなかった！"
+		return actor + "は" + cmp.Or(f.Item, "なし") + "を買いに走ったが、ゴールドが足りなかった！"
 	case corebattle.NarrateBookReturned:
-		return cmp.Or(f.Item, "なし") + " を書庫に戻した "
+		return cmp.Or(f.Item, "なし") + "を書庫へ戻した。 "
 	case corebattle.NarrateThumb:
 		if f.Amount == 1 {
-			return "皇帝の親指は…上！"
+			return "皇帝の親指が上を向いた！"
 		}
-		return "皇帝の親指は…下！"
+		return "皇帝の親指が下を向いた！"
 	}
 	return dungeonNarrationFact(f)
 }

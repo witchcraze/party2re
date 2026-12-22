@@ -1,9 +1,9 @@
 package http
 
 import (
-	"fmt"
-
 	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type monsterTameResponse struct {
@@ -18,11 +18,18 @@ func toMonsterTames(results map[string][]battle.MonsterTameResult) map[string][]
 	response := make(map[string][]monsterTameResponse, len(results))
 	for id, tames := range results {
 		for _, result := range tames {
+			actor := &runhost.LoggedName{Name: result.TamerName}
 			message := ""
 			if result.BoxFull {
-				message = fmt.Sprintf("倒れた%sが身を起こし、こちらへ歩み寄ってきた。だが、%sのモンスター預かり所には空きがなかった。%sは名残惜しそうに姿を消した。", result.MonsterName, result.TamerName, result.MonsterName)
+				message = runNarrationText([]runhost.LoggedNarration{
+					{Kind: corebattle.NarrateMonsterRose, Actor: actor, Name: result.MonsterName},
+					{Kind: corebattle.NarrateMonsterTurnedAway, Actor: actor, Name: result.MonsterName},
+				})
 			} else if result.Success {
-				message = fmt.Sprintf("倒れた%sが身を起こし、こちらへ歩み寄ってきた。%sは仲間になりたそうに、%sのモンスター預かり所へと駆けていった。", result.MonsterName, result.MonsterName, result.TamerName)
+				message = runNarrationText([]runhost.LoggedNarration{
+					{Kind: corebattle.NarrateMonsterRose, Actor: actor, Name: result.MonsterName},
+					{Kind: corebattle.NarrateMonsterJoined, Actor: actor, Name: result.MonsterName},
+				})
 			}
 			response[id] = append(response[id], monsterTameResponse{MonsterTameResult: result, Message: message})
 		}

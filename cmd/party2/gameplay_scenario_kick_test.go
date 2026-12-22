@@ -47,7 +47,7 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 	a.elapseActionWait(leader)
 	a.expireRunInterval(started.Result.RunID, leader)
 	kicked := a.runCommand(leaderToken, leader, a.runContext(leaderToken, leader), "run_operation", map[string]any{"command_id": "kick-1", "operation": "kick", "target_id": member}, http.StatusOK)
-	if run := kicked.Context.Scene.Data.Run; run == nil || len(run.Actors) != 1 || len(kicked.Context.Scene.PlaceLog) == 0 || !strings.HasSuffix(kicked.Context.Scene.PlaceLog[0].Text, "をきっくしました") {
+	if run := kicked.Context.Scene.Data.Run; run == nil || len(run.Actors) != 1 || len(kicked.Context.Scene.PlaceLog) == 0 || !strings.HasSuffix(kicked.Context.Scene.PlaceLog[0].Text, "を部屋から外しました。") {
 		t.Fatalf("leader after kick: %+v", kicked.Context.Scene)
 	}
 	if wait := time.UnixMilli(a.actionWaitDeadline(member)); time.Until(wait) < 50*time.Second {
@@ -64,7 +64,7 @@ func TestGameplayScenario_RoundZeroRunKick(t *testing.T) {
 		Name string `json:"name"`
 		Text string `json:"text"`
 	}) bool {
-		return strings.HasPrefix(row.Text, "kickersのリーダー") && strings.HasSuffix(row.Text, "からきっくされました")
+		return strings.HasPrefix(row.Text, "kickersのリーダー") && strings.HasSuffix(row.Text, "により部屋から外されました。")
 	}) {
 		t.Fatalf("quest place after kick: %+v", back.Scene)
 	}
@@ -251,7 +251,7 @@ func TestGameplayScenario_RoundZeroRunKickOverlappingReplay(t *testing.T) {
 	back := a.runContext(memberToken, member)
 	notices := 0
 	for _, row := range back.Scene.PlaceLog {
-		if strings.HasPrefix(row.Text, "kickersのリーダー") && strings.HasSuffix(row.Text, "からきっくされました") {
+		if strings.HasPrefix(row.Text, "kickersのリーダー") && strings.HasSuffix(row.Text, "により部屋から外されました。") {
 			notices++
 		}
 	}

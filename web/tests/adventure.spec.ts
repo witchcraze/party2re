@@ -365,10 +365,10 @@ test.describe("Party", () => {
   });
 
   test("a stale lobby keeps the rejection with the refreshed room, and invitations list their candidates", async ({ page }) => {
-    const candidates = { message: "誰をさそいますか？", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon_url: "", aura_effect: 0 }] };
+    const candidates = { message: "招待する相手を選んでください。", candidates: [{ kind: "character", name: "たびびと", color: "#fff", icon_url: "", aura_effect: 0 }] };
     await enter(page, leader, lobby(leader, [leader, ally]), [ok("party_invite", candidates, lobby(leader, [leader, ally])), rejected("PARTY_NOT_MEMBER", lobby(leader, [leader]))]);
     await page.getByRole("button", { name: "Invite" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["誰をさそいますか？", "たびびと"]);
+    await expect(page.locator("#play-result li")).toHaveText(["招待する相手を選んでください。", "たびびと"]);
     await expect(page.locator("#play-result li bdi")).toHaveText(["たびびと"]); // a player name stays isolated
     await page.getByRole("group", { name: "Remove a member" }).getByRole("button", { name: "なかま" }).click();
     await expect(page.locator("#play-status")).not.toBeEmpty();

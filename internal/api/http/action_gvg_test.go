@@ -64,10 +64,10 @@ func TestGvGKickGateway(t *testing.T) {
 		status  int
 		message string
 	}{
-		{"kick", nil, 200, "Allyをきっくしました"},
-		{"not leader", gvg.ErrNotRoomLeader, 403, "リーダーじゃないのできっくできません"},
-		{"kick self", gvg.ErrCannotKickSelf, 422, "自分をきっくすることはできません"},
-		{"started", gvg.ErrMatchAlreadyStarted, 422, "クエスト中はきっくできません"},
+		{"kick", nil, 200, "Allyを部屋から外しました。"},
+		{"not leader", gvg.ErrNotRoomLeader, 403, "メンバーを外せるのはリーダーだけです。"},
+		{"kick self", gvg.ErrCannotKickSelf, 422, "自分自身を部屋から外すことはできません。"},
+		{"started", gvg.ErrMatchAlreadyStarted, 422, "進行中のため、メンバーを外せません。"},
 		{"room gone", gvg.ErrRoomNotFound, 404, "ギルド戦の部屋が見つかりません"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -92,8 +92,8 @@ func TestGvGKickGateway(t *testing.T) {
 			}
 			room := placelog.Place{Kind: placelog.KindQuestRoom, ID: "g1"}
 			if len(log.rows) != 2 || log.places[0] != (placelog.Place{Kind: placelog.KindFacility, ID: "quest"}) || log.places[1] != room ||
-				log.rows[1].RecipientCharacterID != "ally" || log.rows[1].Text != "clanwarのリーダーHeroからきっくされました" ||
-				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].RecipientCharacterID != "" || log.rows[0].Text != "＠きっく>Ally Allyをきっくしました" {
+				log.rows[1].RecipientCharacterID != "ally" || log.rows[1].Text != "clanwarのリーダーHeroにより部屋から外されました。" ||
+				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].RecipientCharacterID != "" || log.rows[0].Text != "＠きっく>Ally Allyを部屋から外しました。" {
 				t.Fatalf("kick log %+v at %+v", log.rows, log.places)
 			}
 		})
@@ -130,7 +130,7 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 	hasLobby = false
 	for range 2 {
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil)
-		if status != 200 || !strings.Contains(string(raw["result"]), "Allyをきっくしました") {
+		if status != 200 || !strings.Contains(string(raw["result"]), "Allyを部屋から外しました。") {
 			t.Fatalf("recovery: status=%d response=%s", status, raw)
 		}
 	}
@@ -153,7 +153,7 @@ func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
 	for range 2 {
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil)
-		if status != 200 || !strings.Contains(string(raw["result"]), "Allyをきっくしました") {
+		if status != 200 || !strings.Contains(string(raw["result"]), "Allyを部屋から外しました。") {
 			t.Fatalf("replay: status=%d response=%s", status, raw)
 		}
 	}
