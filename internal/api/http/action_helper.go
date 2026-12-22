@@ -108,10 +108,10 @@ func helperCompleteResult(res helperquest.CompletionResult) HelperCompleteResult
 		if res.Character != nil {
 			name = res.Character.Name
 		}
-		lines = append(lines, fmt.Sprintf("%s たしかに受け取りました。こちらが報酬の %s になります！%sさんの預り所に送っておきますね！", helperDetail(q.Quest), q.RewardName, name))
+		lines = append(lines, fmt.Sprintf("%s をお預かりしました。お礼の %s は%sさんの預かり所へ届けておきますね。", helperDetail(q.Quest), q.RewardName, name))
 	}
 	for _, old := range res.Renewed {
-		lines = append(lines, fmt.Sprintf("『%s』は誰も解決できそうにないので、新しい依頼がきました！", old.Title))
+		lines = append(lines, fmt.Sprintf("『%s』は期限まで解決されなかったため、新しい依頼に入れ替わりました。", old.Title))
 	}
 	out.Message = strings.Join(lines, "\n")
 	return out
@@ -153,15 +153,15 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, helperquest.ErrQuestAlreadyDone):
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_QUEST_COMPLETED", Message: "The request is already resolved."}
 	case errors.Is(err, helperquest.ErrGuildRequired):
-		message := "ギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ"
+		message := "この依頼はギルドに所属している人向けなの。ギルドに入ってから引き受けてね。"
 		if hasQuest {
-			message = refusal.quest.Title + "は" + message
+			message = refusal.quest.Title + "はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。"
 		}
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_GUILD_REQUIRED", Message: message}
 	case errors.Is(err, helperquest.ErrInsufficientItems):
-		message := "条件を満たしてないようです"
+		message := "必要な数に届いていないようです。預かり所や牧場を確認してみてください。"
 		if hasQuest {
-			message = helperDetail(refusal.quest) + " の" + message
+			message = helperDetail(refusal.quest) + " が足りていないようです。準備が整ったらまた声をかけてくださいね。"
 		}
 		return http.StatusConflict, ErrorDetail{Code: "HELPER_CONDITION_UNMET", Message: message}
 	default:
@@ -170,14 +170,14 @@ func helperActionRejection(err error) (int, ErrorDetail) {
 }
 
 // 手助けクエスト keeps its legacy title; the clerk uses a clean-room name
-// (docs/design/rescue-and-helper.md). helper.cgi @words.
+// (docs/design/rescue-and-helper.md).
 var helperFacility = facility{
 	title: "手助けクエスト", commands: []string{"helper_complete"}, read: (*Handler).helperSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ミモザ", words: []string{
-		"ここは困っている人達を助ける何でも屋よ",
-		"アイテムやモンスターを依頼主の代わりに探してきてほしいの",
-		"報酬は錬金に必要となる素材など、他では手に入らないアイテムよ",
-		"たまにレアクエストといって、条件を満たすのが難しい依頼がくるの。でも、その時の報酬は他では手に入れることができないものよ",
-		"誰も解決することができない依頼はしばらくすると違う依頼に変わるわ",
+		"困りごとを抱えた人からの頼みごとを引き受けているの。何でも気軽に見ていってね。",
+		"依頼主の代わりに、指定された品や魔物を集めてきてほしいのよ。",
+		"お礼には錬金に使う素材など、お店では並ばない品を用意しているわ。",
+		"ときどき条件が厳しいレアクエストも届くの。大変だけれど、他では手に入らないお礼がもらえるわよ。",
+		"ずっと残ったままの頼みごとは、期限を過ぎると新しい依頼に入れ替わるの。",
 	}},
 }

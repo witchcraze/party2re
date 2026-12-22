@@ -24,7 +24,7 @@ func TestGameplayScenario_HelperQuestCompletion(t *testing.T) {
 	// and its materials. helper.cgi:22-31,181-211 permits 3 herbs for item 128.
 	now := time.Now().UTC().Truncate(time.Second)
 	quest := helperquest.Quest{
-		ID: id.New(), Title: "非常用にその1", Kind: helperquest.KindItem,
+		ID: id.New(), Title: "いざというときの備えその1", Kind: helperquest.KindItem,
 		TargetID: "item-001", TargetName: "薬草", RequiredCount: 3, RewardItemID: "item-128",
 		CreatedAt: now, ExpiresAt: now.Add(6 * 24 * time.Hour),
 	}

@@ -11,7 +11,7 @@ import (
 var dungeonNarrationTemplates = map[corebattle.NarrationKind]string{
 	dungeon.NarrateEnemyListed:       "{target},",
 	dungeon.NarrateTreasureFound:     "{name} は宝箱を発見した！",
-	dungeon.NarrateBossPresence:      "ただならぬ気配を感じる…。どうやら、このダンジョンのボスのようだ！\n",
+	dungeon.NarrateBossPresence:      "重苦しい威圧感が迫ってくる…。このダンジョンを統べるボスのようだ！\n",
 	dungeon.NarrateHiddenPassage:     "なんと！壁ではなく隠し通路になっていた！",
 	dungeon.NarrateNextFloor:         "{name}は次の階へと進んだ…",
 	dungeon.NarrateLoginMessage:      "\n{name}",
@@ -26,7 +26,7 @@ var dungeonNarrationTemplates = map[corebattle.NarrationKind]string{
 	dungeon.NarrateDoorPicked:        "{actor}は細いナイフと針金のようなもので、扉のカギ穴をガチャガチャした！…ガチャンッ！なんと、扉が開いたようだ！",
 	dungeon.NarrateDoorUnlocked:      "{actor}は拾ったカギをトビラ扉に差し込んでみた！…ゴゴゴゴゴ…重い音をたてて扉が開いていく！",
 	dungeon.NarrateDoorStuck:         "{actor}は扉を押したり引いたりしてみたが、ビクともしない…",
-	dungeon.NarrateFloorBossPresence: "ただならぬ気配を感じる…。どうやら、このフロアのボスのようだ！\n",
+	dungeon.NarrateFloorBossPresence: "鋭い殺気が立ちこめている…。この階層を守るボスのようだ！\n",
 	dungeon.NarratePitfall:           "！！！！？落とし穴だ！{actor}たちは穴に落ちてしまった！",
 	dungeon.NarrateIllusionMist:      "！！！！？幻覚の霧が{actor}たちをつつみこんだ！",
 	dungeon.NarrateMazeWarning:       "\nココハ死ノ大迷路　生キテ帰ッタ者ハ　誰モイナイ…\n　ワケデハナイ　敵ハ出ナイガ　１歩進ムゴトニ　命ガ削ラレテイクダロウ…",
@@ -78,7 +78,7 @@ var dungeonNarrationTemplates = map[corebattle.NarrationKind]string{
 	dungeon.NarrateDreadAscent:       "{name}は上の階へと進んだ…　？後ろからすさまじい気配を感じる！ ",
 	dungeon.NarrateTombKey:           "不思議な雰囲気の鍵が飾られている。{name}は鍵を持っていくことにした",
 	dungeon.NarrateEerieAhead:        "この先から不気味な気配がする…",
-	dungeon.NarrateAmbush:            "ただならぬ気配を感じる…！！！！？急にモンスターがおそいかかってきた！",
+	dungeon.NarrateAmbush:            "張り詰めた空気が走った直後、物陰から魔物が飛び出してきた！",
 	dungeon.NarrateAmbushDodged:      "{actor}たちはとっさにかわした！",
 	dungeon.NarrateGraveRobber:       "…誰かいる。墓荒らしだ！\n",
 	dungeon.NarrateRested:            "少し休めそうな場所だ。{actor}は少し休んだ。",
@@ -106,7 +106,7 @@ var (
 func dungeonNarrationFact(f runhost.LoggedNarration) string {
 	switch f.Kind {
 	case dungeon.NarrateStep:
-		return runFactName(f.Actor) + "は " + runDirections[f.Name] + "へと進みました…"
+		return runFactName(f.Actor) + "は" + runDirections[f.Name] + "へ歩を進めた…"
 	case dungeon.NarrateSign:
 		return "\n" + runSigns[f.Amount]
 	case dungeon.NarrateFadedCircle:

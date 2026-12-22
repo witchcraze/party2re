@@ -4,10 +4,16 @@
 package helperquest
 
 import (
+	"bytes"
 	"crypto/rand"
+	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -132,10 +138,55 @@ func questTargets(kind QuestKind, rare bool) ([]TargetSpec, error) {
 	return targets, nil
 }
 
-var weaponTitles = []string{"店を始めたいので", "強くなりたくて", "戦い用に", "ライバルに勝ちたくて", "見てみたい", "趣味で", "家宝にしたい", "探しています"}
-var armorTitles = []string{"コンプリートのために", "カッコ良くなりたい", "オシャレになりたくて", "あこがれの服", "プレゼント用に", "着てみたい", "集めたい", "流行なので"}
-var itemTitles = []string{"コレクション用", "病気を治すために", "非常用に", "必要なんです", "大好物なので", "気になるので", "自分用に欲しい", "用途は秘密です"}
-var monsterTitles = []string{"かわいいので", "ペットほしい", "仲良くなりたい", "プニプニしたい", "いやされたい", "触ってみたい", "背中に乗ってみたい", "幸せになるために", "王国を作るために"}
+//go:embed titles.json
+var defaultTitlesData []byte
+
+type titleCatalog struct {
+	Weapon  []string `json:"weapon"`
+	Armor   []string `json:"armor"`
+	Item    []string `json:"item"`
+	Monster []string `json:"monster"`
+}
+
+func loadTitleCatalog(data []byte) (titleCatalog, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var c titleCatalog
+	if err := dec.Decode(&c); err != nil {
+		return titleCatalog{}, fmt.Errorf("decode helper title catalog: %w", err)
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		return titleCatalog{}, fmt.Errorf("decode helper title catalog: unexpected trailing content")
+	}
+	seen := make(map[string]struct{})
+	for _, pool := range []struct {
+		name  string
+		items []string
+	}{
+		{"weapon", c.Weapon},
+		{"armor", c.Armor},
+		{"item", c.Item},
+		{"monster", c.Monster},
+	} {
+		if len(pool.items) == 0 {
+			return titleCatalog{}, fmt.Errorf("helper title pool %q is missing or empty", pool.name)
+		}
+		for i, title := range pool.items {
+			if title == "" || strings.TrimSpace(title) != title {
+				return titleCatalog{}, fmt.Errorf("helper title pool %q[%d] is blank or has surrounding whitespace", pool.name, i)
+			}
+			if _, dup := seen[title]; dup {
+				return titleCatalog{}, fmt.Errorf("duplicate helper title %q in pool %q", title, pool.name)
+			}
+			seen[title] = struct{}{}
+		}
+	}
+	return c, nil
+}
+
+var defaultTitleCatalog = sync.OnceValues(func() (titleCatalog, error) {
+	return loadTitleCatalog(defaultTitlesData)
+})
 
 func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string) (string, bool)) (Quest, error) {
 	if random == nil {
@@ -163,17 +214,21 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 	}
 	isGuild := (gVal == 0)
 
+	titlesCatalog, err := defaultTitleCatalog()
+	if err != nil {
+		return Quest{}, err
+	}
 	var titles []string
 	countSlots, countBase := 3, 2
 	switch kind {
 	case KindWeapon:
-		titles = weaponTitles
+		titles = titlesCatalog.Weapon
 	case KindArmor:
-		titles = armorTitles
+		titles = titlesCatalog.Armor
 	case KindItem:
-		titles = itemTitles
+		titles = titlesCatalog.Item
 	case KindMonster:
-		titles = monsterTitles
+		titles = titlesCatalog.Monster
 		countSlots, countBase = 2, 1
 	}
 	c, err := random.Intn(countSlots)

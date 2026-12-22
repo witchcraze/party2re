@@ -47,7 +47,7 @@ func (f *medalHelperFixture) CompleteQuest(ctx context.Context, actor, questID s
 
 func newMedalHelperFixture(t *testing.T) *medalHelperFixture {
 	f := &medalHelperFixture{gatewayFixture: newGatewayFixture(t),
-		quests: []helperquest.Quest{{ID: "q1", Title: "趣味でその7", Kind: helperquest.KindWeapon, TargetName: "こんぼう", RequiredCount: 2, RewardItemID: "item-128"}}}
+		quests: []helperquest.Quest{{ID: "q1", Title: "道楽で集めたくてその7", Kind: helperquest.KindWeapon, TargetName: "こんぼう", RequiredCount: 2, RewardItemID: "item-128"}}}
 	f.char.Name, f.char.SmallMedals = "勇者", 5
 	return f
 }
@@ -139,15 +139,15 @@ func TestMedalCommands(t *testing.T) {
 }
 
 func TestHelperCompleteReplies(t *testing.T) {
-	done := helperquest.Quest{ID: "q1", Title: "趣味でその7", Kind: helperquest.KindWeapon, TargetName: "こんぼう", RequiredCount: 2, RewardItemID: "item-128"}
+	done := helperquest.Quest{ID: "q1", Title: "道楽で集めたくてその7", Kind: helperquest.KindWeapon, TargetName: "こんぼう", RequiredCount: 2, RewardItemID: "item-128"}
 	for _, tc := range []struct {
 		name, params string
 		completion   helperquest.CompletionResult
 		want         string
 	}{
-		{"resolve", `{"quest_id":"q1"}`, helperquest.CompletionResult{Character: &corecharacter.Character{Name: "勇者"}, CompletedQuest: &done, Renewed: []helperquest.Quest{{Title: "かわいいのでその3"}}},
-			"こんぼう 2 本 たしかに受け取りました。こちらが報酬の 応用錬金レシピ になります！勇者さんの預り所に送っておきますね！\n『かわいいのでその3』は誰も解決できそうにないので、新しい依頼がきました！"},
-		{"renew only", `{}`, helperquest.CompletionResult{Renewed: []helperquest.Quest{{Title: "秋"}}}, "『秋』は誰も解決できそうにないので、新しい依頼がきました！"},
+		{"resolve", `{"quest_id":"q1"}`, helperquest.CompletionResult{Character: &corecharacter.Character{Name: "勇者"}, CompletedQuest: &done, Renewed: []helperquest.Quest{{Title: "愛らしくて一目ぼれその3"}}},
+			"こんぼう 2 本 をお預かりしました。お礼の 応用錬金レシピ は勇者さんの預かり所へ届けておきますね。\n『愛らしくて一目ぼれその3』は期限まで解決されなかったため、新しい依頼に入れ替わりました。"},
+		{"renew only", `{}`, helperquest.CompletionResult{Renewed: []helperquest.Quest{{Title: "秋"}}}, "『秋』は期限まで解決されなかったため、新しい依頼に入れ替わりました。"},
 		{"no renewal", `{}`, helperquest.CompletionResult{}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -162,7 +162,7 @@ func TestHelperCompleteReplies(t *testing.T) {
 			} else {
 				actor := "＠かいけつ"
 				if tc.name == "resolve" {
-					actor += ">趣味でその7"
+					actor += ">道楽で集めたくてその7"
 				}
 				assertEcho(t, &f.log, status, raw, echoCase{action: "helper_complete", actor: actor, reply: tc.want})
 			}
@@ -183,8 +183,8 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 	}{
 		{"medal", "medal_claim", `{"item_id":"item-013"}`, medal.ErrInsufficientMedals, "MEDAL_INSUFFICIENT", "まだ足りんのう。その品なら小さなメダルを5枚そろえておくれ。", 409},
 		{"medal", "medal_claim", `{"item_id":"x"}`, medal.ErrRewardNotFound, "MEDAL_REWARD_NOT_FOUND", "", 400},
-		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "こんぼう 2 本 の条件を満たしてないようです", 409},
-		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "趣味でその7はギルド専用のクエストよ。", 409},
+		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "こんぼう 2 本 が足りていないようです。準備が整ったらまた声をかけてくださいね。", 409},
+		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "道楽で集めたくてその7はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", 409},
 		{"helper", "helper_complete", `{"quest_id":"gone"}`, helperquest.ErrQuestNotFound, "HELPER_QUEST_NOT_FOUND", "", 400},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrQuestAlreadyDone, "HELPER_QUEST_COMPLETED", "", 409},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},

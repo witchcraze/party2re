@@ -210,17 +210,17 @@ func TestGenerateQuestRewardSlots(t *testing.T) {
 }
 
 func TestGenerateQuestMonsterTitleStems(t *testing.T) {
-	// Independently verified stems: lib/helper.cgi:198.
+	// Monster-only title stems from the validated JSON catalog (titles.json).
 	stems := []string{
-		"かわいいので",
-		"ペットほしい",
-		"仲良くなりたい",
-		"プニプニしたい",
-		"いやされたい",
-		"触ってみたい",
-		"背中に乗ってみたい",
-		"幸せになるために",
-		"王国を作るために",
+		"愛らしくて一目ぼれ",
+		"相棒に迎えたくて",
+		"心を通わせたい",
+		"もふもふしたくて",
+		"そばにいてほしくて",
+		"なでてみたい",
+		"一緒に駆けてみたくて",
+		"毎日を楽しくしたくて",
+		"小さな楽園を作りたくて",
 	}
 	for slot, stem := range stems {
 		rng := &questRandom{t: t, draws: []questDraw{{4, 3}, {14, 1}, {15, 1}, {2, 0}, {180, 0}, {len(stems), slot}, {999, 0}, {10, 0}}}
@@ -228,6 +228,83 @@ func TestGenerateQuestMonsterTitleStems(t *testing.T) {
 		want := stem + "その1"
 		if err != nil || q.Title != want || len(rng.draws) != 0 {
 			t.Fatalf("slot %d: title=%q, draws=%v, err=%v, want %q", slot, q.Title, rng.draws, err, want)
+		}
+	}
+}
+
+func TestTitleCatalogValidation(t *testing.T) {
+	catalog, err := loadTitleCatalog(defaultTitlesData)
+	if err != nil {
+		t.Fatalf("embedded titles.json invalid: %v", err)
+	}
+	if len(catalog.Weapon) != 8 || len(catalog.Armor) != 8 || len(catalog.Item) != 8 || len(catalog.Monster) != 9 {
+		t.Fatalf("unexpected pool sizes: weapon=%d armor=%d item=%d monster=%d", len(catalog.Weapon), len(catalog.Armor), len(catalog.Item), len(catalog.Monster))
+	}
+	for _, tc := range []struct {
+		name string
+		data string
+	}{
+		{"malformed", `{`},
+		{"unknown field", `{"weapon":["a"],"armor":["b"],"item":["c"],"monster":["d"],"extra":["e"]}`},
+		{"trailing data", `{"weapon":["a"],"armor":["b"],"item":["c"],"monster":["d"]} {}`},
+		{"missing weapon", `{"armor":["b"],"item":["c"],"monster":["d"]}`},
+		{"missing armor", `{"weapon":["a"],"item":["c"],"monster":["d"]}`},
+		{"missing item", `{"weapon":["a"],"armor":["b"],"monster":["d"]}`},
+		{"missing monster", `{"weapon":["a"],"armor":["b"],"item":["c"]}`},
+		{"empty weapon", `{"weapon":[],"armor":["b"],"item":["c"],"monster":["d"]}`},
+		{"empty monster", `{"weapon":["a"],"armor":["b"],"item":["c"],"monster":[]}`},
+		{"blank entry", `{"weapon":[""],"armor":["b"],"item":["c"],"monster":["d"]}`},
+		{"padded entry", `{"weapon":[" a"],"armor":["b"],"item":["c"],"monster":["d"]}`},
+		{"duplicate within pool", `{"weapon":["a","a"],"armor":["b"],"item":["c"],"monster":["d"]}`},
+		{"duplicate across pools", `{"weapon":["a"],"armor":["a"],"item":["c"],"monster":["d"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := loadTitleCatalog([]byte(tc.data)); err == nil {
+				t.Fatalf("expected error for %s", tc.name)
+			}
+		})
+	}
+}
+
+func TestGenerateQuestTitlePoolBoundsAndDrawOrder(t *testing.T) {
+	catalog, err := loadTitleCatalog(defaultTitlesData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monsterSet := make(map[string]bool, len(catalog.Monster))
+	for _, stem := range catalog.Monster {
+		monsterSet[stem] = true
+	}
+	for _, tc := range []struct {
+		kind        QuestKind
+		pool        []string
+		countSlots  int
+		targetSlots int
+	}{
+		{KindWeapon, catalog.Weapon, 3, 27},
+		{KindArmor, catalog.Armor, 3, 27},
+		{KindItem, catalog.Item, 3, 80},
+		{KindMonster, catalog.Monster, 2, 180},
+	} {
+		for _, slot := range []int{0, len(tc.pool) - 1} {
+			rng := &questRandom{t: t, draws: []questDraw{
+				{4, int(tc.kind) - 1},
+				{14, 1},
+				{15, 1},
+				{tc.countSlots, 0},
+				{tc.targetSlots, 0},
+				{len(tc.pool), slot},
+				{999, 41},
+				{10, 2},
+			}}
+			q, err := GenerateQuest(rng, time.Time{}, func(id string) (string, bool) { return id, true })
+			want := tc.pool[slot] + "その42"
+			if err != nil || q.Title != want || q.RewardItemID != normalRewards[2] || len(rng.draws) != 0 {
+				t.Fatalf("kind=%d slot=%d: title=%q reward=%q draws=%v err=%v, want %q", tc.kind, slot, q.Title, q.RewardItemID, rng.draws, err, want)
+			}
+			if (tc.kind == KindMonster) != monsterSet[tc.pool[slot]] {
+				t.Fatalf("kind=%d stem=%q monster-only mismatch", tc.kind, tc.pool[slot])
+			}
 		}
 	}
 }

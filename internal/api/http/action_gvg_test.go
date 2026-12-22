@@ -251,19 +251,19 @@ func assertLeaveResult(t *testing.T, raw map[string]json.RawMessage, message, no
 	}
 }
 
-// GvG かいし rejections carry vs_guild.cgi:52–130's texts.
+// GvG かいし rejections.
 func TestGvGRunRejectionTexts(t *testing.T) {
 	for _, tc := range []struct {
 		err           error
 		status        int
 		code, message string
 	}{
-		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11 ラウンドまで決着がつきませんでした。＠にげるで解散してください"},
-		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦するギルドがいません"},
-		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "対戦するギルドがいません"},
-		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "一番始めの ＠かいし をすることができるのはリーダーのみです"},
-		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "※クエストは終了しました。＠にげるで解散してください"},
-		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "決着がついていません"},
+		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。"},
+		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
+		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
+		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
+		{gvg.ErrMatchFinished, 422, "GVG_MATCH_FINISHED", "このギルド戦は終了しています。「＠にげる」で退室してください。"},
+		{gvg.ErrNotDecided, 422, "GVG_NOT_DECIDED", "まだ勝負がついていません。"},
 	} {
 		status, detail := runRejection(tc.err)
 		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
@@ -272,23 +272,22 @@ func TestGvGRunRejectionTexts(t *testing.T) {
 	}
 }
 
-// Create and join rejections carry check_create_quest, add_member and
-// _check_guild_battle's texts (quest.cgi:474–566,928–1101).
+// GvG create and join rejections (quest.cgi:474–566,928–1101).
 func TestGvGEntryRejectionTexts(t *testing.T) {
 	for _, tc := range []struct {
 		err           error
 		status        int
 		code, message string
 	}{
-		{gvg.ErrRoomNotFound, 404, "GVG_ROOM_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです"},
-		{gvg.ErrInvalidPassword, 403, "GVG_PASSWORD_MISMATCH", "参加するための合言葉が違います"},
-		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "クエスト途中から参加することはできません"},
-		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "定員がいっぱいで参加することができません"},
-		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません"},
-		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません"},
-		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに参加していません"},
-		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
-		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "仲良しギルドはギルド戦をすることはできません"},
+		{gvg.ErrRoomNotFound, 404, "GVG_ROOM_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。"},
+		{gvg.ErrInvalidPassword, 403, "GVG_PASSWORD_MISMATCH", "合言葉が一致しないため、参加できません。入力を確認してください。"},
+		{gvg.ErrMatchAlreadyStarted, 409, "GVG_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
+		{gvg.ErrRoomFull, 409, "GVG_ROOM_FULL", "満員のため参加できません。"},
+		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
+		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
+		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに所属していないため、ギルド戦には入れません。"},
+		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドではギルド戦を行えません。"},
+		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "仲良しギルドではギルド戦を行えません。"},
 		{gvg.ErrInvalidMaxMembers, 422, "GVG_INVALID_MEMBERS", "参加人数を選び直してください"},
 		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "この会場では対戦できません"},
 		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},

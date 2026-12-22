@@ -552,12 +552,12 @@ func TestPvPRunRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "A,B,のプレイヤーが、まだパーティーを決めていません"},
-		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11 ラウンドまで決着がつきませんでした。＠にげるで解散してください"},
-		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "対戦するパーティーがいません"},
-		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "一番始めの ＠かいし をすることができるのはリーダーのみです"},
-		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "※クエストは終了しました。＠にげるで解散してください"},
-		{pvp.ErrNotDecided, 422, "PVP_NOT_DECIDED", "決着がついていません"},
+		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "A、Bは所属するパーティーをまだ選んでいません。"},
+		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。"},
+		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "対戦相手となる別のパーティーがそろっていません。"},
+		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
+		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "この対戦は終了しています。「＠にげる」で退室してください。"},
+		{pvp.ErrNotDecided, 422, "PVP_NOT_DECIDED", "まだ勝負がついていません。"},
 	} {
 		status, detail := runRejection(tc.err)
 		if status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
@@ -623,7 +623,7 @@ func TestPvPTeamGateway(t *testing.T) {
 	}{
 		{"choose", `{"room_id":"r1","team_color":"#FF3333"}`, nil, 200, ""},
 		{"unknown color", `{"room_id":"r1","team_color":"red"}`, pvp.ErrInvalidTeamColor, 400, ""},
-		{"started", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrMatchAlreadyStarted, 422, "戦闘の途中で変更することはできません"},
+		{"started", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrMatchAlreadyStarted, 422, "対戦が始まった後はパーティーを変えられません。"},
 		{"not member", `{"room_id":"r1","team_color":"#FF3333"}`, pvp.ErrCharacterNotInRoom, 403, ""},
 		{"missing color", `{"room_id":"r1"}`, nil, 400, ""},
 	} {
@@ -650,7 +650,7 @@ func TestPvPTeamGateway(t *testing.T) {
 			}
 			// The choice is logged in the waiting room (vs_player.cgi:57–61).
 			if len(log.rows) != 1 || log.places[0] != (placelog.Place{Kind: placelog.KindQuestRoom, ID: "r1"}) ||
-				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].Text != "＠ぱーてぃー>レッド レッドパーティーに入りました！" {
+				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].Text != "＠ぱーてぃー>レッド レッドパーティーに加わりました。" {
 				t.Fatalf("team log %+v at %+v", log.rows, log.places)
 			}
 			if !strings.Contains(string(raw["result"]), `"room":{"id":"r1"`) {
@@ -660,24 +660,23 @@ func TestPvPTeamGateway(t *testing.T) {
 	}
 }
 
-// Create and join rejections carry check_create_quest and add_member's texts
-// (quest.cgi:474–566,928–1015).
+// PvP create and join rejections (quest.cgi:474–566,928–1015).
 func TestPvPEntryRejectionTexts(t *testing.T) {
 	for _, tc := range []struct {
 		err           error
 		status        int
 		code, message string
 	}{
-		{pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです"},
-		{pvp.ErrInvalidPassword, 403, "PVP_PASSWORD_MISMATCH", "参加するための合言葉が違います"},
-		{pvp.ErrRoomNotRecruiting, 409, "PVP_NOT_RECRUITING", "クエスト途中から参加することはできません"},
-		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "定員がいっぱいで参加することができません"},
-		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "参加するための賭け金が足りません"},
-		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "賭け金は最低でも 10 G必要です"},
+		{pvp.ErrRoomNotFound, 404, "PVP_ROOM_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。"},
+		{pvp.ErrInvalidPassword, 403, "PVP_PASSWORD_MISMATCH", "合言葉が一致しないため、参加できません。入力を確認してください。"},
+		{pvp.ErrRoomNotRecruiting, 409, "PVP_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
+		{pvp.ErrRoomFull, 409, "PVP_ROOM_FULL", "満員のため参加できません。"},
+		{pvp.ErrInsufficientBetFunds, 422, "PVP_INSUFFICIENT_BET", "この対戦の賭け金に対して所持金が足りません。"},
+		{pvp.ErrInvalidBet, 422, "PVP_INVALID_BET", "賭け金は10 G以上に設定してください。"},
 		{pvp.ErrInvalidMaxMembers, 422, "PVP_INVALID_MEMBERS", "参加人数を選び直してください"},
 		{pvp.ErrInvalidTargetWins, 422, "PVP_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},
 		{pvp.ErrInvalidStage, 422, "PVP_INVALID_STAGE", "この会場では対戦できません"},
-		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "参加条件を満たしていません"},
+		{pvp.ErrNeedJoinNotMet, 422, "PVP_JOIN_CONDITION", "このクエストの参加条件に合っていません。"},
 		{pvp.ErrInvalidRoomName, 400, "INVALID_ACTION_PARAMS", "Invalid action parameters."},
 	} {
 		if status, detail := pvpEntryRejection(tc.err); status != tc.status || detail.Code != tc.code || detail.Message != tc.message {
@@ -791,7 +790,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠にげる"},
 			}
 			if !tc.recoverByOwn {
-				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Peer", Color: "#33CCFF", Text: "＠ぱーてぃー>レッド レッドパーティーに入りました！"}}, want...)
+				want = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Peer", Color: "#33CCFF", Text: "＠ぱーてぃー>レッド レッドパーティーに加わりました。"}}, want...)
 			}
 			if !slices.Equal(got, want) {
 				t.Fatalf("scene.place_log = %+v, want %+v", got, want)
@@ -942,7 +941,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠きっく>Peer Peerをきっくしました"},
 			}
 			if tc.recovery == "team" {
-				wantRoom = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Other", Color: "#33FF33", Text: "＠ぱーてぃー>レッド レッドパーティーに入りました！"}}, wantRoom...)
+				wantRoom = append([]PlaceLogEntry{{SpeakerKind: "character", Name: "Other", Color: "#33FF33", Text: "＠ぱーてぃー>レッド レッドパーティーに加わりました。"}}, wantRoom...)
 			}
 			if !slices.Equal(gotRoom, wantRoom) {
 				t.Fatalf("waiting room place_log = %+v, want %+v", gotRoom, wantRoom)

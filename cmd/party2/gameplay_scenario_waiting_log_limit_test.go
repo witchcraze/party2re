@@ -180,7 +180,7 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 		t.Fatalf("pvp run log len=%d, want %d", len(pvpAfter), limit)
 	}
 	if pvpAfter[0] != "第 1 ラウンド試合開始！" || pvpAfter[1] != "＠かいし" || !strings.Contains(pvpAfter[2], "pvp-secret") ||
-		pvpAfter[3] != "＠ぱーてぃー>ブルー ブルーパーティーに入りました！" || pvpAfter[4] != "＠ぱーてぃー>レッド レッドパーティーに入りました！" ||
+		pvpAfter[3] != "＠ぱーてぃー>ブルー ブルーパーティーに加わりました。" || pvpAfter[4] != "＠ぱーてぃー>レッド レッドパーティーに加わりました。" ||
 		pvpAfter[limit-1] != "seed-02" {
 		t.Fatalf("pvp run log order: head=%q tail=%q", pvpAfter[:min(6, len(pvpAfter))], pvpAfter[limit-1])
 	}

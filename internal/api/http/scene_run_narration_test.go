@@ -47,7 +47,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateGuard, Target: foe}, "@スライムは攻撃から身を守った！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateMiss, Target: foe}, "ミス！@スライムはかわした！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDispel, Target: foe}, "@スライムの効果がかき消された！"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateDamage, Target: foe, Amount: 12}, "@スライムに 12 のダメージ！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateDamage, Target: foe, Amount: 12}, "@スライムは12のダメージを受けた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateItemGlow, Item: "封光鏡"}, "封光鏡が光りはじめた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDefeated, Target: foe}, "@スライムをたおした！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatUp, Target: hero, Stat: corebattle.StatDefense, Amount: 20}, "Heroの守備力が 20 あがった！"},
@@ -77,7 +77,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateConfused, Target: hero}, "Heroは混乱している！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusDamage, Target: hero, Status: corebattle.StatusKinju, Amount: 10}, "Heroは禁呪により 10 のダメージをうけた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusDamage, Target: hero, Status: corebattle.StatusPoison, Amount: 9}, "Heroは毒により 9 のダメージをうけた！"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateFell, Target: hero}, "Heroは倒れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateFell, Target: hero}, "Heroは力尽きた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarratePoisonCured, Target: hero}, "Heroは毒がなおりました！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusCured, Target: hero, Status: corebattle.StatusSleep}, "Heroの眠りが治りました！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateHealed, Target: hero, Stat: corebattle.StatCMP, Amount: 4}, "HeroのＣＭＰが 4 回復した！"},
@@ -300,7 +300,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateMelted, Target: hero, Status: string(corebattle.TemporaryDefense)}, "Heroの 防御が溶けていく… "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateDreadStance, Actor: foe}, "@スライムはおぞましいかまえをとった！ "},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateShield, Target: foe}, "シールドが@スライムをおおう！"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateBanished, Target: hero}, "Heroが異空間へと吸い込まれた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateBanished, Target: hero}, "Heroは次元の狭間へ引きずり込まれた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateGoldBlessed, Actor: hero}, "Heroはゴールドをちょっとおまけされた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateEXPBlessed, Actor: hero}, "Heroは経験値をちょっとおまけされた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21}}, "\nHeroたちはそれぞれ 25 の経験値と 21 Gを手に入れた！"},
@@ -308,11 +308,11 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateTryEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21}}, "\nHeroは 25 の経験値と 21 Gを手に入れた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateTryEarned, Actor: hero, Reward: &corebattle.Reward{Experience: 25, Currency: 21, Crystals: 3}}, "\nHeroは 25 の経験値と 21 G と3の刻印晶を手に入れた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateMonsterTurnedAway, Actor: hero, Name: "スライム"}, "しかし、Heroのモンスター預かり所はいっぱいだった。スライムは悲しそうに去っていった…"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateChallengeStarted, Actor: &runhost.LoggedName{Name: "朝の一行"}, Name: "初級", Amount: 2}, "朝の一行は 初級 Lv.2 に挑戦！\n"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateRecordRaised, Name: "初級", Amount: 1}, "初級の記録を更新しました！【Lv.1クリア】\n"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateResealed, Actor: &runhost.LoggedName{Name: "@全てを憎む者@"}}, "@全てを憎む者@を再び封印することに成功しました！イベント広場で祝賀会が開催されます！\n"},
-		{runhost.LoggedNarration{Kind: corebattle.NarratePathAhead}, "　…？　まだ奥に道があるようだ"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateWorldDarkened, Actor: hero}, "\nHeroたちは、ただならぬ雰囲気を感じた…。なんと！世界から光が消え去り、世界は真っ黒な闇におおわれてしまった！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateChallengeStarted, Actor: &runhost.LoggedName{Name: "朝の一行"}, Name: "初級", Amount: 2}, "朝の一行が初級 Lv.2に挑む！\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateRecordRaised, Name: "初級", Amount: 1}, "初級の最高記録を塗り替えた！【Lv.1突破】\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateResealed, Actor: &runhost.LoggedName{Name: "@全てを憎む者@"}}, "@全てを憎む者@を再び封じ込めた！イベント広場で祝賀会が開かれる！\n"},
+		{runhost.LoggedNarration{Kind: corebattle.NarratePathAhead}, "　…？　さらに奥へ続く通路が伸びているようだ。"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateWorldDarkened, Actor: hero}, "\nHeroたちの周囲に不穏な冷気が満ちた…。次の瞬間、空から光が失われ、世界は深い闇に包まれた！"},
 	} {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.fact.Kind, got, tc.want)
@@ -332,7 +332,7 @@ func TestRunCursePrecedesOperation(t *testing.T) {
 		},
 	}
 	got := runLogEntries([]runhost.LogRow{row})[0].Text
-	if got != "@ファラオの呪いがおそいかかる！Heroに 360 のダメージ！\n＠あふれるのろい @ファラオを禍々しい呪いがつつみこむ！" {
+	if got != "@ファラオの呪いがおそいかかる！Heroは360のダメージを受けた！\n＠あふれるのろい @ファラオを禍々しい呪いがつつみこむ！" {
 		t.Fatal(got)
 	}
 }
@@ -371,13 +371,13 @@ func TestRunMapNarrationLegacyWording(t *testing.T) {
 		fact runhost.LoggedNarration
 		want string
 	}{
-		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "north"}, "探検隊は 北へと進みました…"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "south"}, "探検隊は 南へと進みました…"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "east"}, "探検隊は 東へと進みました…"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "west"}, "探検隊は 西へと進みました…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "north"}, "探検隊は北へ歩を進めた…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "south"}, "探検隊は南へ歩を進めた…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "east"}, "探検隊は東へ歩を進めた…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateStep, Actor: quest, Name: "west"}, "探検隊は西へ歩を進めた…"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateEnemyListed, Target: &runhost.LoggedName{Name: "スライムA", NPC: true}}, "@スライムA,"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateTreasureFound, Actor: hero, Name: "探検隊"}, "探検隊 は宝箱を発見した！"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateBossPresence, Actor: hero, Name: "探検隊"}, "ただならぬ気配を感じる…。どうやら、このダンジョンのボスのようだ！\n"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateBossPresence, Actor: hero, Name: "探検隊"}, "重苦しい威圧感が迫ってくる…。このダンジョンを統べるボスのようだ！\n"},
 		{runhost.LoggedNarration{Kind: dungeon.NarratePitfall, Actor: hero}, "！！！！？落とし穴だ！Heroたちは穴に落ちてしまった！"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateNextFloor, Actor: hero, Name: "探検隊"}, "探検隊は次の階へと進んだ…"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateFloorLeft, Actor: quest, Name: "沈没船"}, "探検隊は沈没船を後にした！"},
@@ -445,8 +445,8 @@ func TestRunLogPuppetNPCPrefix(t *testing.T) {
 	if got[0].Name != "@人形K" {
 		t.Errorf("puppet speaker Name = %q, want %q", got[0].Name, "@人形K")
 	}
-	if got[1].Text != "＠こうげき>@人形K @人形Kに 12 のダメージ！" {
-		t.Errorf("puppet target Text = %q, want %q", got[1].Text, "＠こうげき>@人形K @人形Kに 12 のダメージ！")
+	if got[1].Text != "＠こうげき>@人形K @人形Kは12のダメージを受けた！" {
+		t.Errorf("puppet target Text = %q, want %q", got[1].Text, "＠こうげき>@人形K @人形Kは12のダメージを受けた！")
 	}
 	if got[2].Name != "@スライム" || got[2].Text != "＠こうげき>@人形K" {
 		t.Errorf("slime speaker row = (%q, %q), want (%q, %q)", got[2].Name, got[2].Text, "@スライム", "＠こうげき>@人形K")

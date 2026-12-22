@@ -158,8 +158,8 @@ test.describe("Rooms", () => {
       [422, "RUN_ROSTER_INVALID", "The run roster is not admissible.", "メンバー構成や定員の条件を満たしていないため、行えません。"],
       [404, "SELECTION_NOT_FOUND", "Selected subject is unavailable.", "選んだ対象は見つからないか、今は利用できません。"],
       // Codes whose server messages are already Japanese keep those messages untouched.
-      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ"],
-      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "やくそう 3 個 の条件を満たしてないようです"],
+      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。"],
+      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。"],
       [403, "PARTY_NOT_LEADER", "リーダーじゃないのできっくできません", "リーダーじゃないのできっくできません"],
     ];
     await play(page, view, {

@@ -136,7 +136,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		UnsealClock: bossRepo,
 		// Unseal news fails after commit; the committed settlement must stand.
 		News: func(_ context.Context, _, line string) error {
-			if strings.Contains(line, "封印が解かれました") {
+			if strings.Contains(line, "解き放たれました") {
 				return errInjected
 			}
 			return nil

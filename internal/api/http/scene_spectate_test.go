@@ -155,7 +155,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	}
 	status, raw := spectate(`{"room_id":"run-1","password":"pw"}`)
 	store.afterSave = nil
-	if status != 200 || !strings.Contains(string(raw["result"]), "Questを見学します") {
+	if status != 200 || !strings.Contains(string(raw["result"]), "Questの見学を始めます。") {
 		t.Fatalf("spectate: %d %s", status, raw)
 	}
 	if got := decodeSceneData[SpectateSceneData](t, refreshed(raw)); got.Run == nil || got.Run.Round != 3 || got.Lobby != nil {
@@ -224,7 +224,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	// which renews the lobby.
 	logReads := len(placeLog.places)
 	placeLog.err = errors.New("log unavailable")
-	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 || !strings.Contains(string(raw["result"]), "Waitingを見学します") {
+	if status, raw := spectate(`{"room_id":"lobby-1"}`); status != 200 || !strings.Contains(string(raw["result"]), "Waitingの見学を始めます。") {
 		t.Fatalf("lobby spectate: %d %s", status, raw)
 	} else {
 		assertLoopRefreshFailure(t, raw)

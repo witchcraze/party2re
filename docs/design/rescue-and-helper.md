@@ -5,7 +5,6 @@ Evidence: `party2/` at revision `ff97fc549932a146cc945d7edf71b44c868a840e`.
 ## Helper quests
 
 - The `helper` town scene keeps the legacy title `手助けクエスト`; the clerk `@リッカ` is a Dragon Quest name, so the reconstruction uses `@ミモザ` (rule 00 §3).
-- Item turn-ins come from the **Depot** (`check_depot`), monsters from the ranch box (`check_farm`); rewards go to the Depot, past capacity if needed ([delivery capacity](depot.md#delivery-capacity-by-caller)).
 
 ### Lifecycle and Expiration
 

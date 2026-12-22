@@ -876,7 +876,7 @@ func TestActionGatewayRunBusyFallback(t *testing.T) {
 			wantCode    string
 			wantMessage string
 		}{
-			{"partyLobbyRejection", partyLobbyRejection, "PARTY_NOT_RECRUITING", "クエスト途中から参加することはできません"},
+			{"partyLobbyRejection", partyLobbyRejection, "PARTY_NOT_RECRUITING", "すでに進行中のため、途中からは参加できません。"},
 			{"runRejection", runRejection, runBusyCode, "A participant has unfinished work."},
 		} {
 			t.Run(tc.name, func(t *testing.T) {

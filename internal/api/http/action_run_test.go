@@ -784,13 +784,13 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}})
 			row.Narration = []runhost.LoggedNarration{{Kind: corebattle.NarrateCritical}, {Kind: corebattle.NarrateDamage, Target: foe, Amount: 30}, {Kind: corebattle.NarrateDefeated, Target: foe}}
 			return row
-		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAに 30 のダメージ！@スライムAをたおした！"},
+		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAは30のダメージを受けた！@スライムAをたおした！"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき ミス！Heroはかわした！"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きた"}})
 			row.WallBump = "＞＜"
 			return row
-		}(), "Hero", "＠きた Hero は壁にぶつかった！＞＜"},
+		}(), "Hero", "＠きた Heroは壁に突き当たった！＞＜"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きっく", Target: &runhost.LoggedName{Name: "Mage"}}})
 			row.Kicked = "Mage"
@@ -801,11 +801,11 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},
 		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "lost"}}), "＠", "宝箱の中身は… こんぼう でした！しかし、Heroの預かり所はいっぱいだった…。Heroはこんぼうをあきらめた"},
 		{npc(runhost.LogRow{Leader: &runhost.LeaderChange{Room: "冒険", Leader: "Mage"}}), "＠", "冒険のリーダーがMageになりました"},
-		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Draw: true, Started: 2}}), "＠", "第 1 ラウンドの勝負の結果は 「引き分け！」\n第 2 ラウンド試合開始！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Draw: true, Started: 2}}), "＠", "第1ラウンドは引き分けに終わった！\n第 2 ラウンド試合開始！"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Tally: []runhost.TeamWins{{Team: "レッド", Wins: 1}, {Team: "ブルー", Wins: 2}}, Started: 2}}), "＠", "レッド 1勝 / ブルー 2勝 / 第 2 ラウンド試合開始！"},
-		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Share: 50}}}), "＠", "優勝パーティーがいないようです…"},
-		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Names: []string{"A", "B"}, Share: 50}}}), "＠", "優勝パーティーのA,Bに 50 Gが送られました！"},
-		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Champions: &runhost.Champions{Names: []string{"A", "B"}, Guild: "Alpha"}}}), "＠", "優勝はA,Bが所属する *+.Alphaギルド.+* です！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Share: 50}}}), "＠", "今回は優勝パーティーが決まらなかった…"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Names: []string{"A", "B"}, Share: 50}}}), "＠", "優勝したA、Bへ賞金50 Gが贈られた！"},
+		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Champions: &runhost.Champions{Names: []string{"A", "B"}, Guild: "Alpha"}}}), "＠", "A、Bの所属する「Alphaギルド」が優勝を果たした！"},
 	} {
 		f.runs.obs.Log = []runhost.LogRow{tc.row}
 		status, observation := navigationGET(t, router)

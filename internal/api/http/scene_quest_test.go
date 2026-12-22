@@ -230,7 +230,7 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 		t.Fatalf("create: %d %s %v", status, raw, lobbies.calls)
 	}
 	lobbies.err = challenge.ErrPendingLevelUp
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "挑戦することはできません") {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"challenge_create","params":{"name":"T","stage_id":"3","speed":3}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "挑戦できません") {
 		t.Fatalf("stocked level-up: %d %s", status, raw)
 	}
 	lobbies.parties = []party.PartySummary{{ID: "open", Kind: party.KindChallenge, MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 2, Status: party.StatusRecruiting}}
@@ -240,7 +240,7 @@ func TestQuestSceneCreatesChallengeRooms(t *testing.T) {
 		t.Fatalf("challenge row: %d %+v", status, rows)
 	}
 	store.selection.Subject = playercontext.Subject{Kind: "party", ID: "open"}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "参加することはできません") {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_join","params":{"party_id":"open"}}`, nil); status != 422 || !strings.Contains(string(raw["error"]), "参加できません") {
 		t.Fatalf("joiner stocked level-up: %d %s", status, raw)
 	}
 }
@@ -362,7 +362,7 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 		// 見学可 defaults to checked (quest.cgi:445,463).
 		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o/true", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく＠あいことば>必要"},
 		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":4,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/4/50//false", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく"},
-		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw", "＠さんか>Arena 賭け金 50 Gを支払いました"},
+		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw", "＠さんか>Arena 賭け金の50 Gを納めました。"},
 		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3//true", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり"},
 		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":4,"allow_spectators":false,"password":"pw"}}`, "create/hero/War/pw/25/1/6/4//false", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり＠あいことば>必要"},
 		{`{"action":"gvg_join","params":{"room_id":"siege","password":"pw"}}`, "join/hero/siege/pw", "＠さんか>War"},
@@ -386,7 +386,7 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	arenas.err, battles.err = pvp.ErrInvalidStage, gvg.ErrActorNotInGuild
 	for body, text := range map[string]string{
 		`{"action":"pvp_create","params":{"name":"Arena","bet":10,"stage":9}}`: "この会場では対戦できません",
-		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "ギルドに参加していません",
+		`{"action":"gvg_join","params":{"room_id":"siege"}}`:                   "ギルドに所属していないため、ギルド戦には入れません。",
 	} {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != 422 || !strings.Contains(string(raw["error"]), text) {
 			t.Fatalf("%s: %d %s", body, status, raw)
@@ -537,8 +537,8 @@ func TestQuestSceneListsSealingRooms(t *testing.T) {
 		status int
 		code   string
 	}{
-		{boss.ErrSealed, 422, "クエスト途中から参加することはできません"},
-		{boss.ErrNeedJoinNotMet, 422, "参加条件を満たしていません"},
+		{boss.ErrSealed, 422, "すでに進行中のため、途中からは参加できません。"},
+		{boss.ErrNeedJoinNotMet, 422, "このクエストの参加条件に合っていません。"},
 		{runhost.ErrRoomFull, 422, "RUN_ROSTER_INVALID"},
 		{runhost.ErrNotFound, 404, "RUN_NOT_FOUND"},
 	} {
