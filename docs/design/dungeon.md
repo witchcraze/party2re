@@ -1,11 +1,9 @@
 # Dungeon Exploration and Maps
 
 Dungeon behavior is defined by legacy `lib/vs_dungeon.cgi` and the selected
-`map/<dungeon>/<map>.cgi`, including its event subroutines. Map symbols alone
-do not describe every event. Current Go is in `internal/dungeon`. References
-are relative to `party2/` at legacy revision
-`ff97fc549932a146cc945d7edf71b44c868a840e`; the inspected files are unchanged at
-checkout revision `3bebb8872f521410396aa090818d573173224ea1`.
+`map/<dungeon>/<map>.cgi`, including its event subroutines. Current Go is in
+`internal/dungeon`. References are relative to `party2/` at legacy revision
+`ff97fc549932a146cc945d7edf71b44c868a840e`.
 
 ## Blocking chests
 
@@ -36,10 +34,6 @@ script engine, legacy runtime or a second run store.
   the party keeps its coordinate, the round continues under the destination's
   limit, and flags stay run-wide across floors. As with a warp, the landing cell
   dispatches nothing until a later move enters it.
-- **Hidden passages (`I`):** on map0, `I` is displayed as a wall when in view,
-  including after traversal (the current cell displays the party marker); there
-  is no permanent reveal flag (`map/0/1.cgi:14–16`, `vs_dungeon.cgi:114–129`).
-  Map5's lever reveals its `I` (`map/5/1.cgi:18–20`).
 
 ### Per-request stage loads
 
@@ -103,6 +97,5 @@ are relative to `party2/map/13/` at the legacy revision above.
 
 ### Map16 crystal mine and sealed floors
 
-Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): reproduce the
-original without departures. The weekday is read in JST from the accepted
-step's time, as for the treasure orb.
+Decision [#1777](https://github.com/witchcraze/party2re/issues/1777): the
+weekday is read in JST from the accepted step's time, as for the treasure orb.

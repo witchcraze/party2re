@@ -44,7 +44,7 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateConfusionCured: "{target}は正気に戻った！",
 	corebattle.NarrateConfused:       "{target}は混乱している。",
 	corebattle.NarrateStatusDamage:   "{target}は{status}で{amount}のダメージを受けた！",
-	corebattle.NarrateFell:           "{target}は倒れた！",
+	corebattle.NarrateFell:           "{target}はその場に崩れ落ちた！",
 	corebattle.NarratePoisonCured:    "{target}の毒が抜けた！",
 	corebattle.NarrateAbsorbed:       "{item}が{target}の{effect}を吸い取った！",
 	corebattle.NarrateBurntOut:       "{target}の{effect}は尽きて消えた！",
