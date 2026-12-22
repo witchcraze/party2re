@@ -86,7 +86,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	a := &normalPartyAdmission{service: svc, repo: repo}
 	f.cfg.Admission = a
 	f.restart(t)
-	svc.SetLobbyBoundary(f.svc.WithWaitingLobby)
+	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
 	req := party.CreatePartyRequest{Name: "normal-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4}
 	for _, edit := range edits {
 		edit(&req)
@@ -576,7 +576,7 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 	adm := &normalPartyAdmission{service: svc, repo: repo}
 	f.cfg.Admission = adm
 	f.restart(t)
-	svc.SetLobbyBoundary(f.svc.WithWaitingLobby)
+	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
 
 	created, err := svc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "captured-party", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4})
 	if err != nil {
@@ -737,7 +737,7 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 	adm := &normalPartyAdmission{service: legacySvc, repo: repo}
 	f.cfg.Admission = adm
 	f.restart(t)
-	legacySvc.SetLobbyBoundary(f.svc.WithWaitingLobby)
+	legacySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
 
 	leader, member := f.actors[0], f.actors[1]
 	p, err := legacySvc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "legacy-lobby", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4})

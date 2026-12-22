@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"log/slog"
 	"reflect"
 	"time"
@@ -346,20 +345,6 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	// Roster writers serialize with the handoff of the run kind the lobby starts.
-	partyService.SetLobbyBoundary(func(ctx context.Context, partyID string, fn func(context.Context) error) error {
-		p, err := partyRepo.GetParty(ctx, partyID)
-		if err == nil && p.Kind == party.KindChallenge {
-			return challengeRuns.WithWaitingLobby(ctx, partyID, fn)
-		}
-		if err == nil && p.Kind == party.KindDungeon {
-			return dungeonStages.runs.WithWaitingLobby(ctx, partyID, fn)
-		}
-		if err != nil && !errors.Is(err, party.ErrNotFound) {
-			return err
-		}
-		return normalService.WithWaitingLobby(ctx, partyID, fn)
-	})
 	core.normalGuard = normalService.CheckMutation
 	core.economy.SetMutationCheck(normalService.CheckMutation)
 	baseBusy := admission.busy
@@ -463,6 +448,11 @@ func newCmbtServices(
 		return nil, err
 	}
 	dungeonStages.runs = dungeonRuns
+	partyService.SetLobbyBoundaries(map[string]party.LobbyBoundary{
+		"":                  normalService,
+		party.KindChallenge: challengeRuns,
+		party.KindDungeon:   dungeonRuns,
+	})
 
 	return &cmbtServices{
 		pvp:         pvpService,

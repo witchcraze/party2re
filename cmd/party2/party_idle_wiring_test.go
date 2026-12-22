@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // An idle waiting lobby's sleep ends in sleep.cgi's recovery (quest.cgi:172–184,
@@ -223,5 +225,50 @@ func TestPartyIdleTimeoutWakeProductionWiring(t *testing.T) {
 	}
 	if again, err := f.soc.home.Wake(ctx, actor); err != nil || again.Recovered {
 		t.Fatalf("second wake after missing-lobby retry = %+v %v", again, err)
+	}
+}
+
+func TestMissingPartyLobbyWiring(t *testing.T) {
+	f := newHookWiringFixture(t, newIsolatedValkeyClient(t))
+	ctx := t.Context()
+	for kind, runID := range map[string]func(string) string{
+		"normal": f.cmbt.normal.ID, party.KindChallenge: f.cmbt.challenge.ID, party.KindDungeon: f.cmbt.dungeon.ID,
+	} {
+		t.Run(kind, func(t *testing.T) {
+			lobby := id.New()
+			key := runID("party:" + lobby)
+			data, err := json.Marshal(runhost.Admission{PartyID: lobby})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.db.ExecContext(ctx, "INSERT INTO runs (run_id, admission_json) VALUES (?, ?)", key, data); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if _, err := f.db.ExecContext(ctx, "DELETE FROM runs WHERE run_id = ?", key); err != nil {
+					t.Error(err)
+				}
+			})
+			_, err = f.cmbt.party.LeaveParty(ctx, lobby, f.char.ID)
+			var handed runhost.HandedOffError
+			if !errors.As(err, &handed) || !errors.Is(err, runhost.ErrBusy) || handed.Admission.PartyID != lobby {
+				t.Errorf("leave after handoff = %v, want admission for %s", err, lobby)
+			}
+			if _, err := f.db.ExecContext(ctx, "UPDATE runs SET admission_json = NULL, lobby_timed_out_at = UTC_TIMESTAMP(6) WHERE run_id = ?", key); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.cmbt.party.JoinParty(ctx, lobby, f.char.ID, ""); !errors.Is(err, runhost.ErrLobbyTimedOut) {
+				t.Errorf("join after timeout = %v", err)
+			}
+		})
+	}
+	lobby := id.New()
+	if _, err := f.cmbt.party.KickMember(ctx, lobby, f.char.ID, id.New()); !errors.Is(err, party.ErrNotFound) {
+		t.Fatalf("kick from unknown lobby = %v", err)
+	}
+	gen := "party:" + lobby
+	var rows int
+	if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM runs WHERE run_id IN (?, ?, ?)", f.cmbt.normal.ID(gen), f.cmbt.challenge.ID(gen), f.cmbt.dungeon.ID(gen)).Scan(&rows); err != nil || rows != 0 {
+		t.Fatalf("unknown lobby rows = %d, err = %v", rows, err)
 	}
 }

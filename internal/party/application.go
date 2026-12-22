@@ -14,7 +14,7 @@ import (
 )
 
 type Service struct {
-	lobbyBoundary        func(context.Context, string, func(context.Context) error) error
+	lobbyBoundaries      map[string]LobbyBoundary
 	activityCheck        func(context.Context, string) error
 	repo                 Repository
 	charRepo             CharacterRepository

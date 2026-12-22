@@ -784,9 +784,7 @@ func TestSweepIdleRetriesOnlyCleanupAfterCommittedTimeout(t *testing.T) {
 
 	// 1. A failed completion read propagates without sleeping members or deleting the lobby.
 	readErr := errors.New("completion read failed")
-	service.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
-		return readErr
-	})
+	service.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": party.LobbyBoundaryStub{LiveErr: readErr}})
 	if err := service.SweepIdle(ctx); !errors.Is(err, readErr) {
 		t.Fatalf("read error sweep = %v, want %v", err, readErr)
 	}
@@ -799,9 +797,7 @@ func TestSweepIdleRetriesOnlyCleanupAfterCommittedTimeout(t *testing.T) {
 
 	// 2. ErrLobbyTimedOut skips member sleep writes and only retries lobby deletion.
 	now = now.Add(time.Second)
-	service.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
-		return runhost.ErrLobbyTimedOut
-	})
+	service.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": party.LobbyBoundaryStub{LiveErr: runhost.ErrLobbyTimedOut}})
 	if err := service.SweepIdle(ctx); err != nil {
 		t.Fatalf("cleanup-only sweep = %v", err)
 	}
