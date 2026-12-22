@@ -17,8 +17,17 @@ type BazaarPurchaseResult struct {
 	TransferredToDepot bool
 }
 
-// PurchaseBazaarItem sells one item from the tier the request's Visit selected.
-func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID string, tier int) (BazaarPurchaseResult, error) {
+// PurchaseBazaarItem sells one item from the tier selected by this request's Visit,
+// or from the current plaza row count when called without a prior Visit context.
+func (s *Service) PurchaseBazaarItem(ctx context.Context, characterID, itemID string) (BazaarPurchaseResult, error) {
+	tier, ok := visitTier(ctx)
+	if !ok {
+		var err error
+		tier, err = s.currentTier(ctx)
+		if err != nil {
+			return BazaarPurchaseResult{}, err
+		}
+	}
 	if tier == 0 {
 		return BazaarPurchaseResult{}, ErrMerchantNotPresent
 	}

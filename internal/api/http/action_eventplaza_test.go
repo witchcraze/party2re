@@ -30,14 +30,16 @@ type plazaFixture struct {
 	visitErr       error
 }
 
-func (f *plazaFixture) Visit(context.Context) (int, error) {
+type fixtureVisitTierKey struct{}
+
+func (f *plazaFixture) Visit(ctx context.Context) (context.Context, bool, error) {
 	if len(f.members.refreshed) != f.visits {
 		f.t.Fatal("the actor was refreshed before the plaza counted its rows")
 	}
 	f.visits++
 	tier := f.tier
 	f.tier = f.nextTier
-	return tier, f.visitErr
+	return context.WithValue(ctx, fixtureVisitTierKey{}, tier), tier > 0, f.visitErr
 }
 
 func (f *plazaFixture) Observe(context.Context) (eventplaza.Plaza, error) {
@@ -48,7 +50,8 @@ func (f *plazaFixture) Observe(context.Context) (eventplaza.Plaza, error) {
 	return p, nil
 }
 
-func (f *plazaFixture) PurchaseBazaarItem(ctx context.Context, actor, itemID string, tier int) (eventplaza.BazaarPurchaseResult, error) {
+func (f *plazaFixture) PurchaseBazaarItem(ctx context.Context, actor, itemID string) (eventplaza.BazaarPurchaseResult, error) {
+	tier, _ := ctx.Value(fixtureVisitTierKey{}).(int)
 	if tier == 0 {
 		return eventplaza.BazaarPurchaseResult{}, eventplaza.ErrMerchantNotPresent
 	}

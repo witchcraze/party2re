@@ -13,9 +13,9 @@ import (
 
 // EventPlazaService is the plaza's crowd and its traveling merchant (event.cgi).
 type EventPlazaService interface {
-	Visit(ctx context.Context) (tier int, err error)
+	Visit(ctx context.Context) (visitCtx context.Context, present bool, err error)
 	Observe(ctx context.Context) (eventplaza.Plaza, error)
-	PurchaseBazaarItem(ctx context.Context, characterID, itemID string, tier int) (eventplaza.BazaarPurchaseResult, error)
+	PurchaseBazaarItem(ctx context.Context, characterID, itemID string) (eventplaza.BazaarPurchaseResult, error)
 }
 
 type eventPlazaBuyRequest struct {
@@ -48,12 +48,12 @@ type EventPlazaBuyResult struct {
 	commandEcho
 }
 
-type plazaTierKey struct{}
+type plazaMerchantPresentKey struct{}
 
-// plazaTier is the merchant tier selected before this command's own refresh.
-func plazaTier(ctx context.Context) int {
-	tier, _ := ctx.Value(plazaTierKey{}).(int)
-	return tier
+// plazaMerchantPresent reports whether the merchant appeared for NPC talk/inspect on this request.
+func plazaMerchantPresent(ctx context.Context) bool {
+	present, _ := ctx.Value(plazaMerchantPresentKey{}).(bool)
+	return present
 }
 
 // WithEventPlaza configures the plaza scene and ＠かう.
@@ -69,7 +69,7 @@ func WithEventPlaza(service EventPlazaService) Option {
 			if err != nil {
 				return EventPlazaBuyResult{}, err
 			}
-			bought, err := service.PurchaseBazaarItem(ctx, actor, p.ItemID, plazaTier(ctx))
+			bought, err := service.PurchaseBazaarItem(ctx, actor, p.ItemID)
 			if err != nil {
 				return EventPlazaBuyResult{}, err
 			}
@@ -134,11 +134,14 @@ var eventPlazaFacility = facility{
 		if h.eventplaza == nil {
 			return ctx, errSceneNotConfigured
 		}
-		tier, err := h.eventplaza.Visit(ctx)
-		return context.WithValue(ctx, plazaTierKey{}, tier), err
+		visitCtx, present, err := h.eventplaza.Visit(ctx)
+		if err != nil {
+			return ctx, err
+		}
+		return context.WithValue(visitCtx, plazaMerchantPresentKey{}, present), nil
 	},
 	npc: &npcProfile{name: "@旅の商人",
-		absent: func(ctx context.Context) bool { return plazaTier(ctx) == 0 },
+		absent: func(ctx context.Context) bool { return !plazaMerchantPresent(ctx) },
 		words: []string{
 			"おや、たくさんの人が集まって何かあるんですか？",
 			"バザーでもやるんですかねぇ",

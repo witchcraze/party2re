@@ -53,7 +53,7 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 	if err := client.Do(ctx, client.B().Expire().Key(tracker.key).Seconds(3600).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Visit(ctx); err != nil {
+	if _, _, err := svc.Visit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	ttl, err := client.Do(ctx, client.B().Ttl().Key(tracker.key).Build()).AsInt64()
@@ -68,7 +68,7 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 		{7199*time.Second + PresenceWindow, 1}, {7200*time.Second + PresenceWindow, 0},
 	} {
 		clock.now = start.Add(step.elapsed)
-		if _, err := svc.Visit(ctx); err != nil {
+		if _, _, err := svc.Visit(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if rows, err := tracker.Rows(ctx); err != nil || len(rows) != step.active {

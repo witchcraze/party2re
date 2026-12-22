@@ -187,19 +187,40 @@ func merchantTier(rows int) int {
 	}
 }
 
+type visitTierKey struct{}
+
+func visitTier(ctx context.Context) (int, bool) {
+	tier, ok := ctx.Value(visitTierKey{}).(int)
+	return tier, ok
+}
+
 // Visit is the plaza's part of a legacy request, run before the visitor's own
 // refresh: it selects the merchant from the stored rows, adds the merchant's row
-// and cleans up. The command that follows must use the returned tier.
-func (s *Service) Visit(ctx context.Context) (tier int, err error) {
+// and cleans up. The returned context carries the visit's tier for commands on
+// the same request; present reports whether a merchant appeared.
+func (s *Service) Visit(ctx context.Context) (visitCtx context.Context, present bool, err error) {
+	visitors, err := s.visitors(ctx)
+	if err != nil {
+		return ctx, false, fmt.Errorf("count plaza visitors: %w", err)
+	}
+	stored, err := s.presenceTracker.Visit(ctx, visitors, s.clock.Now())
+	if err != nil {
+		return ctx, false, fmt.Errorf("record plaza visit: %w", err)
+	}
+	tier := merchantTier(stored)
+	return context.WithValue(ctx, visitTierKey{}, tier), tier > 0, nil
+}
+
+func (s *Service) currentTier(ctx context.Context) (int, error) {
 	visitors, err := s.visitors(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("count plaza visitors: %w", err)
 	}
-	stored, err := s.presenceTracker.Visit(ctx, visitors, s.clock.Now())
+	rows, err := s.presenceTracker.Rows(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("record plaza visit: %w", err)
+		return 0, fmt.Errorf("read plaza crowd: %w", err)
 	}
-	return merchantTier(stored), nil
+	return merchantTier(len(rows) + visitors), nil
 }
 
 // Observe reads the plaza without cleaning it up.
