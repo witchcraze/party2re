@@ -157,12 +157,12 @@ func TestJobTempleCommands(t *testing.T) {
 	for _, tc := range []struct {
 		action, params, call, actor, message string
 	}{
-		{"job_change", `{"job_id":"job-05"}`, "change job-05", "＠てんしょく>僧侶", "勇者よ！僧侶となり新たな道を歩むが良い"},
+		{"job_change", `{"job_id":"job-05"}`, "change job-05", "＠てんしょく>僧侶", "勇者よ、今日からお主は僧侶じゃ。腕を振るってこい！"},
 		// job_change.cgi:164-179 names the consumed item before the blessing.
-		{"job_change", `{"job_id":"job-33"}`, "change job-33", "＠てんしょく>賢者 勇者は 戦士 をマスターしました！ 勇者は 全ジョブ をコンプリートしました！", "賢者の悟りを使いました！ 勇者よ！賢者となり新たな道を歩むが良い"},
-		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "＠おもいだす>僧侶＠まえ>戦士", "勇者の記憶を呼び起こしたぞ！"},
-		{"job_restore", `{}`, "restore", "＠おもいだす>はい", "勇者を元の職業に戻したぞ！"},
-		{"job_future_recall", `{"memory_id":"fm1"}`, "future fm1", "＠よびおこす>2", "勇者の記憶を呼び起こしたぞ"},
+		{"job_change", `{"job_id":"job-33"}`, "change job-33", "＠てんしょく>賢者 勇者は「戦士」を極めました。 勇者は全ジョブのマスターを達成しました。", "賢者の悟りを転職に使ったぞ。勇者よ、今日からお主は賢者じゃ。腕を振るってこい！"},
+		{"job_recall", `{"job_id":"job-05","old_job_id":"job-01"}`, "exchange job-05 job-01", "＠おもいだす>僧侶＠まえ>戦士", "勇者よ、かつての職の記憶が戻ったぞ。"},
+		{"job_restore", `{}`, "restore", "＠おもいだす>はい", "勇者よ、これで元の職じゃ。懐かしかろう。"},
+		{"job_future_recall", `{"memory_id":"fm1"}`, "future fm1", "＠よびおこす>2", "勇者よ、未来の職の記憶が戻ったぞ。"},
 	} {
 		t.Run(tc.action+tc.call, func(t *testing.T) {
 			f, _, router := newJobTempleFixture(t)
@@ -226,7 +226,7 @@ func TestJobTempleCommandErrors(t *testing.T) {
 func TestJobTemplePriestInspectsRecords(t *testing.T) {
 	_, _, router := newJobTempleFixture(t)
 	_, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_inspect","params":{}}`, nil)
-	if r := npcResult(t, raw); r.NPCName != "@神官" || !r.Private || r.Dialogue != "モンスター撃退数 12回\nプレイヤー撃退数 0回\n封印解いた回数 0回\n封印した回数 0回\nカジノ勝利数 3回" {
+	if r := npcResult(t, raw); r.NPCName != "@神官" || !r.Private || r.Dialogue != "モンスターを退けた回数：12回\n対人戦での勝利：0回\n封印の解除：0回\n封印の成功：0回\nカジノでの勝利：3回" {
 		t.Fatalf("npc_inspect %+v", r)
 	}
 	for range 40 {

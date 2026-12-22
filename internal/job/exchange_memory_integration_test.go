@@ -159,7 +159,7 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 			if _, _, err := svc.ExchangeJob(ctx, char.ID, "job-03", "job-04"); err != nil {
 				t.Fatal(err)
 			}
-			assertSnapshot(corecharacter.MemoryJobRecall, "job-03", 80, 1, "ThirdとFourthの記憶を思い出す")
+			assertSnapshot(corecharacter.MemoryJobRecall, "job-03", 80, 1, "ThirdとFourthの記憶がよみがえった。")
 			stored, err := chars.FindByID(ctx, char.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -179,14 +179,14 @@ func TestExchangeJobTrajectoryDatabaseSnapshotsAndRollback(t *testing.T) {
 				if _, _, err := svc.RestoreJobMemory(ctx, char.ID); !errors.Is(err, corejob.ErrJobUnavailable) {
 					t.Fatalf("temporary manual revert: %v", err)
 				}
-				assertSnapshot(corecharacter.MemoryJobRecall, "job-03", 80, 1, "ThirdとFourthの記憶を思い出す")
+				assertSnapshot(corecharacter.MemoryJobRecall, "job-03", 80, 1, "ThirdとFourthの記憶がよみがえった。")
 				return
 			}
 			assertRollback(func() error { _, _, err := svc.RestoreJobMemory(ctx, char.ID); return err })
 			if _, _, err := svc.RestoreJobMemory(ctx, char.ID); err != nil {
 				t.Fatal(err)
 			}
-			assertSnapshot(corecharacter.MemoryJobRevert, "job-01", 50, 2, "FirstとSecondに戻る")
+			assertSnapshot(corecharacter.MemoryJobRevert, "job-01", 50, 2, "FirstとSecondの組み合わせに戻った。")
 			stored, err = chars.FindByID(ctx, char.ID)
 			if err != nil || stored.JobMemory != nil || stored.OldJobID != "job-02" || stored.OldSP != 40 {
 				t.Fatalf("revert state=%+v err=%v", stored, err)

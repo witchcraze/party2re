@@ -71,7 +71,7 @@ func WithMedal(service MedalService) Option {
 				return MedalClaimResult{}, err
 			}
 			return MedalClaimResult{MedalReward: reward, SmallMedals: char.SmallMedals,
-				Message: fmt.Sprintf("メダル%d枚の賞品と交換するのじゃな！%sは%sの預かり所に送っておいたぞ！", reward.Cost, reward.ItemName, char.Name)}, nil
+				Message: fmt.Sprintf("これで小さなメダルが%d枚、わしのものじゃ！　褒美の%sは%sの預かり所に届けたぞ。", reward.Cost, reward.ItemName, char.Name)}, nil
 		}, medalActionRejection)(h)
 	}
 }
@@ -118,7 +118,7 @@ func medalActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.As(err, &short):
-		return http.StatusConflict, ErrorDetail{Code: "MEDAL_INSUFFICIENT", Message: fmt.Sprintf("小さなメダル%d枚の賞品と交換するにはメダルが足りないぞ", short.cost)}
+		return http.StatusConflict, ErrorDetail{Code: "MEDAL_INSUFFICIENT", Message: fmt.Sprintf("まだ足りんのう。その品なら小さなメダルを%d枚そろえておくれ。", short.cost)}
 	case errors.Is(err, medal.ErrRewardNotFound):
 		return http.StatusBadRequest, ErrorDetail{Code: "MEDAL_REWARD_NOT_FOUND", Message: "Choose one of the observed rewards."}
 	default:
@@ -131,13 +131,13 @@ func medalActionRejection(err error) (int, ErrorDetail) {
 var medalFacility = facility{
 	title: "メダル伯爵の城", commands: []string{"medal_claim"}, read: (*Handler).medalSceneData, placeLog: true,
 	npc: &npcProfile{name: "@メダル伯爵", words: []string{
-		"わしはメダル伯爵じゃ、小さなメダルを集めておる",
-		"小さなメダルを持ってきたら代わりに褒美をやろう",
-		"世界中の小さなメダルはわしのもんじゃ！",
-		"わしの夢は小さなメダルを山ほど集めてだな…ムニャムニャ…",
-		"小さなメダルをよこさんかい！",
-		"自分の家で小さなメダルを使うと、わしの所にメダルが届けられるのじゃ",
-		"小さなメダルはモンスターの住処の奥深くにあるらしいのじゃ",
-		"{name}からは小さなメダルを{medals}枚あずかっておるぞ",
+		"小さなメダルのことなら、このメダル伯爵に任せい！",
+		"小さなメダルをくれるなら、わしの宝と取り替えてやるぞ。",
+		"一枚たりとも見逃さんぞ。世界中の小さなメダルをここへ！",
+		"小さなメダルの山に寝そべってみたいのう。背中が痛いかのう。",
+		"ほれ、小さなメダルはないのか？　一枚でもよいぞ！",
+		"小さなメダルはお主の家で使うのじゃ。それでわしの手元に届くぞ。",
+		"魔物のすみかのずうっと奥に、小さなメダルが眠っておるそうじゃ。",
+		"{name}の分は、どれどれ。小さなメダルを{medals}枚預かっておる。",
 	}},
 }

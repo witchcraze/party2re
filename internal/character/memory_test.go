@@ -71,9 +71,9 @@ func TestService_RecordsLifecycleMemories(t *testing.T) {
 	}
 	want := []string{
 		created.ID + "|birth|Heroの冒険が始まった。",
-		created.ID + "|name_change|Hera に名前を変更する",
-		created.ID + "|gender_change|男をやめて女として生まれ変わる",
-		created.ID + "|gender_change|女をやめて男として生まれ変わる",
+		created.ID + "|name_change|Heraと名乗ることにした。",
+		created.ID + "|gender_change|性別を男から女に変えた。",
+		created.ID + "|gender_change|性別を女から男に変えた。",
 	}
 	if !slices.Equal(memories.entries, want) {
 		t.Fatalf("memories = %q, want %q", memories.entries, want)

@@ -54,7 +54,7 @@ func WithExile(service ExileService) Option {
 				return exilePetitionResult{}, err
 			}
 			return exilePetitionResult{petition, commandEcho{target: petition.TargetName + "＠りゆう>" + petition.Reason,
-				reply: petition.TargetName + "を追放者リストに追加しておいたぞ。判決がくだるのを待て！"}}, nil
+				reply: petition.TargetName + "の件は受理した。追放するかは投票で決めるぞ。"}}, nil
 		}, exileActionRejection)(h)
 		for id, approve := range map[string]bool{"exile_approve": true, "exile_oppose": false} {
 			withEchoCommand(id, func(ctx context.Context, actorID string, p exileVoteParams) (exileVoteResult, error) {
@@ -72,7 +72,7 @@ func WithExile(service ExileService) Option {
 // it at each matching board line, so the newest petition the command touched speaks.
 func exileVoteReply(r exile.VoteResult, approve bool) string {
 	if n := len(r.Withdrawn); n > 0 && (r.Petition == nil || r.Withdrawn[n-1].CreatedAt.After(r.Petition.CreatedAt)) {
-		return r.Withdrawn[n-1].TargetName + "の追放申請を取り消しました"
+		return r.Withdrawn[n-1].TargetName + "に対する申請の取り下げを認める。"
 	}
 	if r.Petition == nil {
 		return ""
@@ -80,13 +80,13 @@ func exileVoteReply(r exile.VoteResult, approve bool) string {
 	name := r.Petition.TargetName
 	switch {
 	case r.Verdict == exile.VerdictGuilty:
-		return fmt.Sprintf("【議決】賛成 %d 票 / 反対 %d 票。よって %sは有罪！追放とする！以上！", r.Approvals, r.Oppositions, name)
+		return fmt.Sprintf("賛成%d票、反対%d票。判決を言い渡す。%sを有罪とし、追放する！", r.Approvals, r.Oppositions, name)
 	case r.Verdict == exile.VerdictAcquitted:
-		return fmt.Sprintf("【議決】賛成 %d 票 / 反対 %d票。よって %sは無罪！申請者の%sは %d日間の眠りの刑とする！以上！", r.Approvals, r.Oppositions, name, r.Petition.ApplicantName, exile.AcquittalDays)
+		return fmt.Sprintf("賛成%d票、反対%d票。判決を言い渡す。%sは無罪だ。申請した%sに%d日間の眠りを命じる！", r.Approvals, r.Oppositions, name, r.Petition.ApplicantName, exile.AcquittalDays)
 	case approve:
-		return fmt.Sprintf("%sの追放：賛成 %d 票 / 反対 %d 票", name, r.Approvals, r.Oppositions)
+		return fmt.Sprintf("%sの追放に賛成だな。現在、賛成%d票、反対%d票だ。", name, r.Approvals, r.Oppositions)
 	default:
-		return fmt.Sprintf("%sの追放の賛成 %d 票 / 反対 %d 票", name, r.Approvals, r.Oppositions)
+		return fmt.Sprintf("%sの追放に反対だな。現在、賛成%d票、反対%d票だ。", name, r.Approvals, r.Oppositions)
 	}
 }
 

@@ -563,7 +563,7 @@ func TestGod_HeavenWishes_AllCatalog(t *testing.T) {
 				t.Errorf("expected an NPC メイド with chr_026, got %+v", m)
 			}
 			want := god.Wish{
-				ID: god.WishSecretMaid, Name: "メイドを雇いたい", Realm: god.RealmHeaven,
+				ID: god.WishSecretMaid, Name: "家にメイドを迎えたい", Realm: god.RealmHeaven,
 				Description: "お世話係", Available: true,
 			}
 			if res.Refused || res.Wish != want {

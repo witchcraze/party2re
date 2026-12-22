@@ -332,7 +332,7 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 		if err := s.repository.Update(txCtx, char); err != nil {
 			return err
 		}
-		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryNameChange, newName+" に名前を変更する"); err != nil {
+		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryNameChange, newName+"と名乗ることにした。"); err != nil {
 			return err
 		}
 		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
@@ -390,9 +390,9 @@ func (s *Service) ChangeGender(ctx context.Context, characterID string, newGende
 		if err := s.repository.Update(txCtx, char); err != nil {
 			return err
 		}
-		content := "男をやめて女として生まれ変わる"
+		content := "性別を男から女に変えた。"
 		if newGender == corecharacter.GenderMale {
-			content = "女をやめて男として生まれ変わる"
+			content = "性別を女から男に変えた。"
 		}
 		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryGenderChange, content); err != nil {
 			return err

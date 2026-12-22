@@ -88,14 +88,14 @@ func (r WishingWellExchangeResult) placeEcho() commandEcho {
 }
 
 const (
-	altarOrbsInsufficientReply = "オーブが足りません。オーブが足りません。オーブを６つ集めてください"
-	altarAwakeningReply        = "時は来たれり。今こそ目覚める時。大空はお前のもの。舞い上がれ空高く！"
+	altarOrbsInsufficientReply = "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。"
+	altarAwakeningReply        = "殻を破れ、不死鳥よ！　再びその翼で天を渡れ！"
 )
 
 func altarWishReply(res altar.WishResult) AltarWishResult {
-	msg := res.ItemName + " ですね。冒険中に使うことで未知の世界へと行くことができるでしょう"
+	msg := res.ItemName + "をお選びですね。冒険の途中でお使いなさい。異世界への道が開きます。"
 	if res.DeliveredTo == "depot" {
-		msg = fmt.Sprintf("%s を%sの預かり所に送っておきました。冒険中に使うことで未知の世界へと行くことができるでしょう", res.ItemName, res.CharacterName)
+		msg = fmt.Sprintf("%sは%sの預かり所に届けました。冒険の途中でお使いなさい。異世界への道が開きます。", res.ItemName, res.CharacterName)
 	}
 	return AltarWishResult{res, msg}
 }
@@ -106,7 +106,7 @@ func wishingWellExchangeReply(res wishingwell.ExchangeResult) WishingWellExchang
 		StatName:       name,
 		ExchangeResult: res,
 		Character:      toCharacterResponse(res.Character),
-		Message:        fmt.Sprintf("SP %d のかわりに %s を %d あたえましょう", res.SPConsumed, name, res.StatIncrease),
+		Message:        fmt.Sprintf("SPを%d、確かに受け取りました。あなたの%sを%d上げましたよ。", res.SPConsumed, name, res.StatIncrease),
 	}
 }
 
@@ -201,9 +201,9 @@ func wishingWellActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, wishingwell.ErrInsufficientSP):
 		return http.StatusBadRequest, ErrorDetail{Code: "WISHINGWELL_INSUFFICIENT_SP", Message: "Not enough SP."}
 	case errors.Is(err, wishingwell.ErrJobMemoryActive):
-		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_JOB_MEMORY", Message: "思いだした職業のSPは使えません"}
+		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_JOB_MEMORY", Message: "記憶から呼び戻した職のSPは、ここではお受けできません。"}
 	case errors.Is(err, wishingwell.ErrOverLevelRestricted):
-		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_OVER_LEVEL", Message: "特別な強さを持った人はSPをささげてもステータスを上げられません"}
+		return http.StatusConflict, ErrorDetail{Code: "WISHINGWELL_OVER_LEVEL", Message: "限界を超えたあなたの能力は、SPの力ではもう伸ばせません。"}
 	default:
 		return 0, ErrorDetail{}
 	}
@@ -229,14 +229,14 @@ var wishingWellFacility = facility{
 // reborn.cgi @words, chosen by the character's orb state.
 var (
 	mikoGuardingWords = []string{
-		"私達は。私達は。卵を守っています。卵を守っています", "世界中にちらばる６つのオーブをささげたとき....",
-		"伝説の不死鳥はよみがえりましょう", "手に入れられるオーブは曜日によって変わるようです",
+		"この卵を、昼も夜も。私たちが見守っているのです。", "世界に散ったオーブを六つ。どうか、お供えください。",
+		"卵の中で眠るのは不死鳥。再び空を舞う日を待っています。", "今日は何曜日でしょう。巡り会えるオーブが日によって違うそうですよ。",
 	}
-	mikoReadyWords    = []string{"私達。私達。この日をどんなに。この日をどんなに。待ちわびたことでしょう", "さぁ、祈りましょう。さぁ、祈りましょう"}
+	mikoReadyWords    = []string{"ついに六つ。六つともそろったのですね。長い長い日々でした。", "声を合わせて。心を合わせて。私たちとお祈りを。"}
 	mikoAwakenedWords = []string{
-		"このアイテムを冒険中に使えば、今まで見たことのない世界へと行くことができます",
-		"未知の世界に連れて行くことができるのは、アイテムを使った一回だけです",
-		"未知の世界にへは、その場にいた仲間と一緒に行くことができます",
+		"冒険の途中でこの道具を使えば、異世界への道が開きます。",
+		"扉が開くのは、道具を使ったその一度きりですよ。",
+		"そのとき居合わせた仲間も、あなたと一緒に異世界へ渡れます。",
 	}
 )
 
@@ -258,14 +258,14 @@ func mikoWords(char corecharacter.Character) []string {
 
 // wishingWellWords are sp_change.cgi @words; {name} and {sp} are the speaker's.
 var wishingWellWords = []string{
-	"スキルポイントはレベルが上がるごとに１ポイント増えていくのです",
-	"スキルポイントを早く上げるコツは、何度も同じ職業に転職することです",
-	"{name}のスキルポイントは現在 {sp} ポイントです",
-	"スキル習得を目指している場合は、ささげずにとっておくのですよ",
-	"スキルポイントをささげるのです",
-	"スキルポイントのお礼に、{name}のステータスを上げてあげましょう",
-	"一度ささげたスキルポイントを戻すことはできません",
-	"スキルポイントは、その職業のスキルを習得するのに必要です",
+	"レベルを一つ上げるたびに、スキルポイントが1ずつたまりますよ。",
+	"早くためたいのなら、同じ職に繰り返し転職してごらんなさい。",
+	"{name}、手元のスキルポイントは{sp}ですね。",
+	"覚えたい技があるのなら、その分のポイントは残しておきなさい。",
+	"この泉にスキルポイントをささげてみませんか。",
+	"ささげてくだされば、お礼に{name}の能力を伸ばしましょう。",
+	"泉にささげたポイントはお返しできません。よくお考えくださいね。",
+	"今の職の技を身につけるには、スキルポイントが要りますよ。",
 }
 
 func parseSPExchangeStat(s string) (corecharacter.SPExchangeStat, error) {

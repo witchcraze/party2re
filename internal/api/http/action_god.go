@@ -77,17 +77,17 @@ func (h *Handler) godSceneData(ctx context.Context, r playercontext.Result) (any
 func godWishNPCSpeech(res god.WishResult) string {
 	name := res.Character.Name
 	if !res.Refused {
-		return fmt.Sprintf("ふむ。%sの願いは「%s」だな。\n%sの願いを叶えたぞ…。機会があればまたあえるだろう…。さらばだ…", name, res.Wish.Name, name)
+		return fmt.Sprintf("%sよ、「%s」という願いは今、成就した。\nさあ、帰るがよい。%sよ、また縁があれば会おう。", name, res.Wish.Name, name)
 	}
 	switch res.Wish.ID {
 	case god.WishLover:
-		return "それは無理な願いだ…。アドバイスとしては積極的にアピールするのだ…"
+		return "人の心は私にも操れぬ。まずは自分から声をかけてみよ。"
 	case god.WishStats:
-		return "それは無理な願いだ…。私の力ではこれ以上" + name + "を強くできんのだ…"
+		return "" + name + "よ、私が授けられる力にも限りがある。今のお前にはもう足せぬ。"
 	case god.WishCelestialDragon:
-		return "ふむ。すでに" + name + "は天竜人だぞ…"
+		return "" + name + "よ、今のお前こそ天竜人ではないか。"
 	default: // Underworld tier limit (u_god.cgi:19–23)
-		return "それは無理な願いだ…。私の力ではこれ以上その上限を増やすことはできんのだ…"
+		return "すでに限度に達しておる。私とて、これ以上は枠を広げられぬ。"
 	}
 }
 
@@ -108,10 +108,10 @@ func godActionRejection(err error) (int, ErrorDetail) {
 
 // god.cgi/u_god.cgi @words and shiraberu_npc.
 var (
-	godWords    = []string{"{name}よ。よくぞここまできた。{name}の願いを一つだけ叶えてやろう"}
+	godWords    = []string{"{name}よ、長い道のりであったな。願いを一つ聞こう。{name}よ、何を望む？"}
 	godFacility = facility{title: "天界", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
-		npc: &npcProfile{name: "@神", words: godWords, inspect: "@神「本当の願いは自分の力で叶えるのだ…」",
-			offer: &npcOffer{action: "god_wish", label: "メイドを雇いたい", params: map[string]any{"wish_id": god.WishSecretMaid}}}}
+		npc: &npcProfile{name: "@神", words: godWords, inspect: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」",
+			offer: &npcOffer{action: "god_wish", label: "家にメイドを迎えたい", params: map[string]any{"wish_id": god.WishSecretMaid}}}}
 	underworldGodFacility = facility{title: "天界?", commands: []string{"god_wish"}, read: (*Handler).godSceneData, placeLog: true,
 		npc: &npcProfile{name: "@神?", words: godWords, silent: true}}
 )

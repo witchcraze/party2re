@@ -100,16 +100,16 @@ func WithJob(jobs JobService) Option {
 				return JobTempleResult{}, err
 			}
 			name := h.jobName(char.JobID)
-			msg := char.Name + "よ！" + name + "となり新たな道を歩むが良い"
+			msg := char.Name + "よ、今日からお主は" + name + "じゃ。腕を振るってこい！"
 			if res.ConsumedItemID != "" {
-				msg = itemName(res.ConsumedItemID) + "を使いました！ " + msg
+				msg = itemName(res.ConsumedItemID) + "を転職に使ったぞ。" + msg
 			}
 			var events []string
 			if res.MasteredJobID != "" {
-				events = append(events, char.Name+"は "+h.jobName(res.MasteredJobID)+" をマスターしました！")
+				events = append(events, char.Name+"は「"+h.jobName(res.MasteredJobID)+"」を極めました。")
 			}
 			if res.CompletedAll {
-				events = append(events, char.Name+"は 全ジョブ をコンプリートしました！")
+				events = append(events, char.Name+"は全ジョブのマスターを達成しました。")
 			}
 			return templeReply(char, res.CharacterJob, name, strings.Join(events, " "), msg), nil
 		}, jobActionRejection)(h)
@@ -119,21 +119,21 @@ func WithJob(jobs JobService) Option {
 				return JobTempleResult{}, err
 			}
 			target := h.jobName(char.JobID) + "＠まえ>" + h.jobName(char.OldJobID)
-			return templeReply(char, job, target, "", char.Name+"の記憶を呼び起こしたぞ！"), nil
+			return templeReply(char, job, target, "", char.Name+"よ、かつての職の記憶が戻ったぞ。"), nil
 		}, jobActionRejection)(h)
 		withEchoCommand("job_restore", func(ctx context.Context, actor string, _ struct{}) (JobTempleResult, error) {
 			char, job, err := jobs.RestoreJobMemory(ctx, actor)
 			if err != nil {
 				return JobTempleResult{}, err
 			}
-			return templeReply(char, job, "はい", "", char.Name+"を元の職業に戻したぞ！"), nil
+			return templeReply(char, job, "はい", "", char.Name+"よ、これで元の職じゃ。懐かしかろう。"), nil
 		}, jobActionRejection)(h)
 		withEchoCommand("job_future_recall", func(ctx context.Context, actor string, p jobFutureRecallRequest) (JobTempleResult, error) {
 			char, res, err := jobs.RecallFutureMemory(ctx, actor, p.MemoryID)
 			if err != nil {
 				return JobTempleResult{}, err
 			}
-			return templeReply(char, res.CharacterJob, fmt.Sprint(res.MemoryNumber), "", char.Name+"の記憶を呼び起こしたぞ"), nil
+			return templeReply(char, res.CharacterJob, fmt.Sprint(res.MemoryNumber), "", char.Name+"よ、未来の職の記憶が戻ったぞ。"), nil
 		}, jobActionRejection)(h)
 	}
 }
@@ -228,7 +228,7 @@ var jobTempleFacility = facility{
 		return scenePresentation{hide: hide}
 	},
 	npc: &npcProfile{name: "@神官", wordsOf: priestWords,
-		inspect: "モンスター撃退数 {monster_kills}回\nプレイヤー撃退数 {pvp_wins}回\n封印解いた回数 {mao}回\n封印した回数 {hero}回\nカジノ勝利数 {casino_wins}回"},
+		inspect: "モンスターを退けた回数：{monster_kills}回\n対人戦での勝利：{pvp_wins}回\n封印の解除：{mao}回\n封印の成功：{hero}回\nカジノでの勝利：{casino_wins}回"},
 }
 
 func priestWords(h *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
@@ -248,27 +248,27 @@ func priestWords(h *Handler, _ context.Context, char corecharacter.Character) ([
 	}
 	n := char.Name
 	return []string{
-		"よくきた！この神殿ではお主の職業を変えることができるぞ",
-		"ふむふむ。どの職業にしようかまよっているのじゃな",
-		"転職をすると今のステータスが半分になってしまうぞ",
-		"職業は重要じゃからよーく考えるのじゃよ",
-		"転職アイテムを持っていれば、特別な職業に転職することができるぞ",
-		n + "は男前だから剣士なんかどうじゃろ？",
-		n + "はお金が欲しいと思っているな？それなら商人になりなさい",
-		n + "はモンスターと仲良くなりたいと思っているな？それなら魔物使いになりなさい",
-		n + "は癒し系になりたいと思っているな？それなら僧侶になりなさい",
-		n + "は相手やお宝が気になっているな？それなら盗賊になりなさい",
-		n + "は誰かにイタズラしたいと思っているな？それなら遊び人になりなさい",
-		n + "はモコモコしたものが好きじゃな？それなら羊飼いになりなさい",
-		n + "は最終的に" + someJob() + "を目指すと良いじゃろぉ",
-		n + "に一番しっくりくるのは" + someJob() + "じゃな",
-		"転職条件が厳しいからといって強いとは限らんぞ",
-		"どんなにスキルを覚えても使いこなせなきゃ意味がないぞ",
-		"スキルを早く覚えたい場合は早期転職をオススメしておる",
-		"ステータスを上げたい場合は、成長率の高い職業を選び、なるべく遅く転職するのがコツじゃ",
-		"今の職業のスキルを全てマスターしてから転職しても、おそくはないはずじゃ",
-		fmt.Sprintf("%sの今の転職回数は…%d回。ふむ、なかなかじゃのぉ", n, char.JobLevel),
-		"転職回数は冒険者の熟練度でもある。３回転職をすると初心者卒業レベルかのぉ",
-		"転職回数は冒険者の熟練度でもある。10回以上の転職者は、この世界を熟知しているベテランじゃのぉ",
+		"お主、転職に来たのか。ならば、この神殿で引き受けよう。",
+		"ふむ、まだ心が二つ三つの職を行ったり来たりしておるな。",
+		"先に言うておくぞ。職を変えれば、今の能力は半分になるんじゃ。",
+		"明日から何をして暮らすか、腰を据えて選ぶがよい。",
+		"特別な職に就きたいなら、転職に使う品を探すのじゃ。",
+		n + "よ、その顔立ちなら剣士姿がさぞ映えるじゃろう。",
+		n + "よ、財布を太らせたいなら商人の道があるぞ。",
+		n + "よ、魔物と肩を並べて旅をするなら魔物使いじゃ。",
+		n + "よ、仲間の傷が気になるか。お主には僧侶が向いておる。",
+		n + "よ、敵の懐に何があるか気になるなら、盗賊の素質があるのう。",
+		n + "よ、いたずらの種を探しておる顔じゃな。遊び人はどうじゃ。",
+		n + "よ、ふわふわの毛に埋もれてみたいか。羊飼いなら毎日じゃぞ。",
+		n + "よ、いずれは" + someJob() + "を目指してみてはどうじゃ。",
+		n + "よ、わしの見立てでは" + someJob() + "がぴったりじゃ。",
+		"難しい条件をくぐり抜けた先の職が、必ずしも強いわけではないぞ。",
+		"技を百も覚えたとて、出番を見極められねば宝の持ち腐れじゃ。",
+		"次の職のスキルが目当てなら、早めに職を移るとよい。",
+		"能力を伸ばすなら、伸びのよい職に長くとどまることじゃ。",
+		"今の職で覚えられる技を残らず身につけてから、また来るのもよいぞ。",
+		fmt.Sprintf("%sよ、これまでの転職は%d回じゃな。次はどんな職を選ぶのかのう。", n, char.JobLevel),
+		"わしなら、転職も3回を数えた頃にはもう新米とは呼ばんよ。",
+		"10回以上も職を変えた者は、この世の勝手を知り尽くした古参じゃ。",
 	}, nil
 }

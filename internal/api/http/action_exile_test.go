@@ -125,14 +125,14 @@ func TestExileCommandsEcho(t *testing.T) {
 		vote exile.VoteResult
 		echoCase
 	}{
-		{exile.VoteResult{}, echoCase{"exile_petition", `{"target_name":"Bad","reason":"暴言"}`, "＠ついほう>Bad＠りゆう>暴言", "Badを追放者リストに追加しておいたぞ。判決がくだるのを待て！"}},
-		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 2, Oppositions: 1}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "Badの追放：賛成 2 票 / 反対 1 票"}},
-		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 10, Oppositions: 1, Verdict: exile.VerdictGuilty}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "【議決】賛成 10 票 / 反対 1 票。よって Badは有罪！追放とする！以上！"}},
-		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 2}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放の賛成 1 票 / 反対 2 票"}},
-		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 10, Verdict: exile.VerdictAcquitted}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "【議決】賛成 1 票 / 反対 10票。よって Badは無罪！申請者のAliceは 5日間の眠りの刑とする！以上！"}},
-		{exile.VoteResult{Withdrawn: own}, echoCase{"exile_oppose", `{"target_name":"Mine"}`, "＠はんたい>Mine", "Mineの追放申請を取り消しました"}},
-		{exile.VoteResult{Withdrawn: own, Petition: voted(older), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Mineの追放申請を取り消しました"}},
-		{exile.VoteResult{Withdrawn: own[:1], Petition: voted(newer), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放の賛成 0 票 / 反対 1 票"}},
+		{exile.VoteResult{}, echoCase{"exile_petition", `{"target_name":"Bad","reason":"暴言"}`, "＠ついほう>Bad＠りゆう>暴言", "Badの件は受理した。追放するかは投票で決めるぞ。"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 2, Oppositions: 1}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "Badの追放に賛成だな。現在、賛成2票、反対1票だ。"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 10, Oppositions: 1, Verdict: exile.VerdictGuilty}, echoCase{"exile_approve", `{"target_name":"Bad"}`, "＠さんせい>Bad", "賛成10票、反対1票。判決を言い渡す。Badを有罪とし、追放する！"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 2}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放に反対だな。現在、賛成1票、反対2票だ。"}},
+		{exile.VoteResult{Withdrawn: none, Petition: voted(older), Approvals: 1, Oppositions: 10, Verdict: exile.VerdictAcquitted}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "賛成1票、反対10票。判決を言い渡す。Badは無罪だ。申請したAliceに5日間の眠りを命じる！"}},
+		{exile.VoteResult{Withdrawn: own}, echoCase{"exile_oppose", `{"target_name":"Mine"}`, "＠はんたい>Mine", "Mineに対する申請の取り下げを認める。"}},
+		{exile.VoteResult{Withdrawn: own, Petition: voted(older), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Mineに対する申請の取り下げを認める。"}},
+		{exile.VoteResult{Withdrawn: own[:1], Petition: voted(newer), Oppositions: 1}, echoCase{"exile_oppose", `{"target_name":"Bad"}`, "＠はんたい>Bad", "Badの追放に反対だな。現在、賛成0票、反対1票だ。"}},
 	} {
 		log := &fakePlaceLog{}
 		f, router := exileGatewayRouter(t, "exile", WithPlaceLog(log))
