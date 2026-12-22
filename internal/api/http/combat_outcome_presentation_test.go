@@ -13,8 +13,8 @@ func TestMonsterTameGatewayPresentation(t *testing.T) {
 		success, full bool
 		want          string
 	}{
-		{"success", true, false, "なんと スライム が起き上がりこちらを見ている。スライムはうれしそうにアレックスのモンスター預かり所に向かった"},
-		{"full box", false, true, "なんと スライム が起き上がりこちらを見ている。しかし、アレックスのモンスター預かり所はいっぱいだった。スライムは悲しそうに去っていった…"},
+		{"success", true, false, "倒れたスライムが身を起こし、こちらへ歩み寄ってきた。スライムは仲間になりたそうに、アレックスのモンスター預かり所へと駆けていった。"},
+		{"full box", false, true, "倒れたスライムが身を起こし、こちらへ歩み寄ってきた。だが、アレックスのモンスター預かり所には空きがなかった。スライムは名残惜しそうに姿を消した。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunGatewayFixture(t)

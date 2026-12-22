@@ -107,51 +107,51 @@ var homeStatLabels = map[string]string{
 func homeItemEffectText(actor, itemName string, o home.HomeItemOutcome) string {
 	switch o.Effect {
 	case home.HomeItemEffectNoEffect:
-		return "しかし、何も起こらなかった…"
+		return "何も起こりませんでした。"
 	case home.HomeItemEffectStatGain:
-		return fmt.Sprintf("%sの%sが %d あがった！", actor, homeStatLabels[o.Stat], o.Amount)
+		return fmt.Sprintf("%sの%sが%d上がりました。", actor, homeStatLabels[o.Stat], o.Amount)
 	case home.HomeItemEffectLevelUpReserved:
-		return "次のクエスト時にレベルアップ！"
+		return "次のクエストでレベルが上がります。"
 	case home.HomeItemEffectTiredReset:
-		return fmt.Sprintf("元気全快！%sの疲労が回復した！", actor)
+		return fmt.Sprintf("%sの疲れがすっきり取れました。", actor)
 	case home.HomeItemEffectGodVisit:
 		if o.GodVisit == corecharacter.GodVisitUnderworld {
-			return actor + "は、黒い天馬に乗り天界?へと導かれた！"
+			return actor + "は黒い天馬に運ばれ、天界?へ着きました。"
 		}
-		return actor + "は、天馬に乗り天界へと導かれた！"
+		return actor + "は天馬に運ばれ、天界へ着きました。"
 	case home.HomeItemEffectOrbOffered:
-		return itemName + "を復活の祭壇にささげた！"
+		return itemName + "を復活の祭壇に納めました。"
 	case home.HomeItemEffectOrbAlreadyOffered:
-		return "すでにささげられています"
+		return "そのオーブはもう納められています。"
 	case home.HomeItemEffectSmallMedal:
-		return "メダル伯爵にメダルを１枚献上しました"
+		return "メダル伯爵にメダルを1枚納めました。"
 	case home.HomeItemEffectSealRemoved:
-		return fmt.Sprintf("武器の刻印が消えていき、刻印晶が散らばった！ %sは%dの刻印晶を手に入れた！", actor, o.Amount)
+		return fmt.Sprintf("武器から刻印がほどけ、%sは刻印晶を%d個回収しました。", actor, o.Amount)
 	case home.HomeItemEffectFutureMemory:
-		return "未来のカケラに記憶が写った！"
+		return "未来のカケラへ記憶を刻みました。"
 	case home.HomeItemEffectFutureMemoryFull:
-		return "これ以上職業を覚えられない"
+		return "記憶の枠がいっぱいで、これ以上は覚えられません。"
 	case home.HomeItemEffectVeteranReward:
-		return fmt.Sprintf("これまでの戦いの報酬として %d Gもらった!", o.Amount)
+		return fmt.Sprintf("これまでの戦功として%d Gを受け取りました。", o.Amount)
 	case home.HomeItemEffectPersonality:
-		return fmt.Sprintf("%sは%sをじっくり読んだ………%sの性格が%sになった！", actor, itemName, actor, o.Personality)
+		return fmt.Sprintf("%sは%sを読み終え、性格が「%s」になりました。", actor, itemName, o.Personality)
 	case home.HomeItemEffectCostume:
-		return fmt.Sprintf("%sは%sのコスプレをした！", actor, cosplayLabel(itemName))
+		return fmt.Sprintf("%sは%sの装いに着替えました。", actor, cosplayLabel(itemName))
 	case home.HomeItemEffectTransformScroll:
-		return fmt.Sprintf("%sは%sを読んだ！", actor, itemName)
+		return fmt.Sprintf("%sは%sに目を通しました。", actor, itemName)
 	case home.HomeItemEffectRecipeLearned:
 		return fmt.Sprintf("%sは新しい錬金の組み合わせを覚えました。【%s × %s ＝ ？？？】", actor, o.Recipe.BaseName, o.Recipe.MaterialName)
 	case home.HomeItemEffectRecipeExhausted:
 		return "このレシピに載っている組み合わせはすべて習得済みです。"
 	case home.HomeItemEffectRewardItems:
 		if itemName == "太古の財宝" {
-			return fmt.Sprintf("なんと、太古の財宝 は %s だった！", strings.Join(o.Items, "、"))
+			return fmt.Sprintf("太古の財宝から%sが出てきました。", strings.Join(o.Items, "、"))
 		}
-		return fmt.Sprintf("なんと、%sの中身は %s だった！", itemName, strings.Join(o.Items, "、"))
+		return fmt.Sprintf("%sを開けると、%sが出てきました。", itemName, strings.Join(o.Items, "、"))
 	case home.HomeItemEffectSealedBoxOpened:
-		return fmt.Sprintf("異封の鍵をつかって異封の箱は開けた！　なんと中には %s が入っていた", strings.Join(o.Items, "、"))
+		return fmt.Sprintf("異封の鍵で異封の箱を開けました。中からは%sが見つかりました。", strings.Join(o.Items, "、"))
 	case home.HomeItemEffectNoSealedBox:
-		return "何かの箱を開けるための鍵みたいだ"
+		return "対応する箱が見当たりませんでした。"
 	default: // HomeItemEffectNone
 		return ""
 	}
@@ -165,7 +165,7 @@ func itemRefusalMessage(r home.ItemRefusal) string {
 	return r.ItemName + "は家で使える品ではありません。"
 }
 
-// cosplayLabel is the costume name legacy puts before のコスプレをした.
+// cosplayLabel returns the costume label shown when changing into an outfit.
 func cosplayLabel(itemName string) string {
 	if itemName == "王族の衣装" {
 		return "王様"

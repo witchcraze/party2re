@@ -10,7 +10,7 @@ import (
 // map/*/*.cgi), in runNarrationTemplates' notation.
 var dungeonNarrationTemplates = map[corebattle.NarrationKind]string{
 	dungeon.NarrateEnemyListed:       "{target},",
-	dungeon.NarrateTreasureFound:     "{name} は宝箱を発見した！",
+	dungeon.NarrateTreasureFound:     "{name}が宝箱を見つけた！",
 	dungeon.NarrateBossPresence:      "重苦しい威圧感が迫ってくる…。このダンジョンを統べるボスのようだ！\n",
 	dungeon.NarrateHiddenPassage:     "なんと！壁ではなく隠し通路になっていた！",
 	dungeon.NarrateNextFloor:         "{name}は次の階へと進んだ…",

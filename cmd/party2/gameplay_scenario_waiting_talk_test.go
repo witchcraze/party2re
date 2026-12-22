@@ -151,7 +151,7 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 	a.elapseActionWait(member)
 	started := a.runCommand(memberToken, member, a.runContext(memberToken, member), "party_start", nil, http.StatusOK)
 	a.exitRunCleanup(memberToken, member, started.Result.RunID)
-	if log := texts(memberToken, member); !strings.Contains(log, "talkのリーダーが"+memberName+"になりました\n＠にげる\n") {
+	if log := texts(memberToken, member); !strings.Contains(log, "talkのリーダーは"+memberName+"に引き継がれました。\n＠にげる\n") {
 		t.Fatalf("run log lost the leader's leave: %s", log)
 	}
 	if log := texts(memberToken, member); !strings.Contains(log, "member-comment") || !strings.Contains(log, "spectator-secret") ||

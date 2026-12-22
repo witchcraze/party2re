@@ -57,7 +57,7 @@ func TestReplaySceneRendersAndPagesTheActorsArchive(t *testing.T) {
 	}
 	first := data.Scenes[0]
 	if first.Title != "平原 0階" || *first.Members[0].HP != 5 || first.Members[1].HP != nil ||
-		first.Comments[0].Name != "＠" || first.Comments[0].Text != "しかし、宝箱の中身はからっぽだった…" || first.Comments[1].Text != "やあ" {
+		first.Comments[0].Name != "＠" || first.Comments[0].Text != "宝箱を開けたが、中は空だった。" || first.Comments[1].Text != "やあ" {
 		t.Fatalf("scene: %+v", first)
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_page","params":{"destination":"replay","offset":20,"limit":20}}`, nil)

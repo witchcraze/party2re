@@ -10,8 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// runNarrationText renders battle narration facts in the legacy wording of
-// the routine that wrote them (_skill.cgi, _battle.cgi); markup is dropped.
+// runNarrationText renders battle narration facts in order.
 func runNarrationText(facts []runhost.LoggedNarration) string {
 	var text strings.Builder
 	for _, f := range facts {
@@ -48,11 +47,11 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		if f.Kind == corebattle.NarrateEarned {
 			text = "\n" + actor + "たちはそれぞれ"
 		}
-		text += fmt.Sprintf(" %d の経験値と %d G", f.Reward.Experience, f.Reward.Currency)
+		text += fmt.Sprintf("経験値%d・%d G", f.Reward.Experience, f.Reward.Currency)
 		if f.Reward.Crystals > 0 || f.Amount == 1 {
-			text += fmt.Sprintf(" と%dの刻印晶", f.Reward.Crystals)
+			text += fmt.Sprintf("・刻印晶%d", f.Reward.Crystals)
 		}
-		return text + "を手に入れた！"
+		return text + "を得た。"
 	case corebattle.NarrateReflect:
 		return target + "は" + runReflectText[f.Category]
 	case corebattle.NarrateNullify:
@@ -68,15 +67,21 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		return target + "のＨＰが全回復した！"
 	case corebattle.NarrateTravelInto:
 		if f.Item != "" {
-			return fmt.Sprintf("%sたちは、%sの中へと吸い込まれた！", actor, f.Item)
+			return fmt.Sprintf("%sたちは%sの中へ引き込まれた！", actor, f.Item)
 		}
-		return fmt.Sprintf("%sたちは、%sに吸い込まれた！", actor, f.Name)
+		return fmt.Sprintf("%sたちは%sへ引き込まれた！", actor, f.Name)
 	case corebattle.NarrateInspectContent:
-		return fmt.Sprintf("宝箱の中身は %s のようだ…", cmp.Or(f.Item, "からっぽ"))
+		if f.Item == "" {
+			return "宝箱は空のようだ。"
+		}
+		return fmt.Sprintf("宝箱には%sが入っているようだ。", f.Item)
 	case corebattle.NarrateInspectBox:
-		return fmt.Sprintf("%sの中身は %s のようだ…", target, cmp.Or(f.Item, "からっぽ"))
+		if f.Item == "" {
+			return fmt.Sprintf("%sは空のようだ。", target)
+		}
+		return fmt.Sprintf("%sには%sが入っているようだ。", target, f.Item)
 	case corebattle.NarrateInspectScent:
-		return fmt.Sprintf("%sは %s においがする", target, runScents[f.Amount])
+		return fmt.Sprintf("%sから%s匂いがする。", target, runScents[f.Amount])
 	case corebattle.NarrateInspectStats:
 		// The legacy <br /> becomes a line break.
 		s := f.Stats

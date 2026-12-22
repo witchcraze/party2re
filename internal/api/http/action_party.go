@@ -83,7 +83,7 @@ type partyKickParams struct {
 }
 
 // escapeMessage is the participant departure notice from _battle.cgi:1229-1247,1335.
-const escapeMessage = "戦闘から逃げ出しました"
+const escapeMessage = "戦闘から離脱しました。"
 
 // leaveResponse reports a room departure with the legacy battle-end delivery notice, if any.
 type leaveResponse struct {
@@ -106,7 +106,7 @@ func leaveEcho(roomID, roomName, newLeader string) commandEcho {
 }
 
 func leaderChangeText(room, leader string) string {
-	return room + "のリーダーが" + leader + "になりました"
+	return room + "のリーダーは" + leader + "に引き継がれました。"
 }
 
 func (h *Handler) wireRecoveredLeaveHooks() {
@@ -294,9 +294,9 @@ func deliveryNoticeText(itemName string, paid bool) string {
 		return ""
 	}
 	if paid {
-		return "酒場から" + itemName + "が届きました！"
+		return "酒場から注文の" + itemName + "が到着しました。"
 	}
-	return "酒場から" + itemName + "が届きましたが、お金が足りませんでした"
+	return "酒場から" + itemName + "が到着しましたが、所持金が足りず受け取れませんでした。"
 }
 
 func partyKickCommand(service PartyService) Option {

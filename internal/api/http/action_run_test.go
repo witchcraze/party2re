@@ -658,8 +658,8 @@ func TestRunGatewayJobRecallRejection(t *testing.T) {
 		selection *runhost.JobRecallSelectionError
 		want      string
 	}{
-		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "どの職業になる？\n戦士 / 騎士"},
-		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "しかし、Heroは職業の記憶がなかった…"},
+		{&runhost.JobRecallSelectionError{HasHistory: true, RecordedJobs: []string{"戦士", "騎士"}}, "思い出す職業を選んでください。\n戦士 / 騎士"},
+		{&runhost.JobRecallSelectionError{ActorName: "Hero"}, "Heroには思い出せる職業の記憶がありません。"},
 	} {
 		if !tc.selection.HasHistory {
 			f.runs.obs.Round, f.runs.obs.Boxes = 0, nil
@@ -779,13 +779,13 @@ func TestRunGatewayRoomLog(t *testing.T) {
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "どうぐ", Input: &runhost.LoggedName{Name: "ほのお"}}}), "Hero", "＠どうぐ>ほのお"},
 		{actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "やみ"}, FollowUp: &runhost.LoggedStep{Name: "こうげき", Target: foe}, Second: &runhost.LoggedStep{Name: "ぼうぎょ", Target: &runhost.LoggedName{Name: "Hero"}, Input: &runhost.LoggedName{Name: "7"}}}), "Hero", "＠やみ>＠こうげき @スライムA ＠ぼうぎょ>Hero 7"},
 		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}}), "@スライムA", ""},
-		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "＠", Text: "冒険隊のリーダーがMageになりました"}}), "＠", "冒険隊のリーダーがMageになりました"},
+		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "＠", Text: "冒険隊のリーダーはMageに引き継がれました。"}}), "＠", "冒険隊のリーダーはMageに引き継がれました。"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき", Target: foe}})
 			row.Narration = []runhost.LoggedNarration{{Kind: corebattle.NarrateCritical}, {Kind: corebattle.NarrateDamage, Target: foe, Amount: 30}, {Kind: corebattle.NarrateDefeated, Target: foe}}
 			return row
-		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAは30のダメージを受けた！@スライムAをたおした！"},
-		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき ミス！Heroはかわした！"},
+		}(), "Hero", "＠こうげき>@スライムA 会心の一撃！！@スライムAに30のダメージ！@スライムAをたおした！"},
+		{npc(runhost.LogRow{Entry: placelog.Entry{Name: "スライムA"}, Operation: &runhost.LoggedOperation{First: runhost.LoggedStep{Name: "こうげき"}}, Narration: []runhost.LoggedNarration{{Kind: corebattle.NarrateMiss, Target: &runhost.LoggedName{Name: "Hero"}}}}), "@スライムA", "＠こうげき Heroは攻撃をかわした！"},
 		{func() runhost.LogRow {
 			row := actor(runhost.LoggedOperation{First: runhost.LoggedStep{Name: "きた"}})
 			row.WallBump = "＞＜"
@@ -796,11 +796,11 @@ func TestRunGatewayRoomLog(t *testing.T) {
 			row.Kicked = "Mage"
 			return row
 		}(), "Hero", "＠きっく>Mage Mageをきっくしました"},
-		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "しかし、宝箱の中身はからっぽだった…"},
-		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱の中身は… やくそう でした！やくそうを手に入れました！"},
-		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱の中身は… こんぼう でした！こんぼうは預かり所に送られました"},
-		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "lost"}}), "＠", "宝箱の中身は… こんぼう でした！しかし、Heroの預かり所はいっぱいだった…。Heroはこんぼうをあきらめた"},
-		{npc(runhost.LogRow{Leader: &runhost.LeaderChange{Room: "冒険", Leader: "Mage"}}), "＠", "冒険のリーダーがMageになりました"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero"}}), "＠", "宝箱を開けたが、中は空だった。"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "やくそう", DeliveredTo: "inventory"}}), "＠", "宝箱からやくそうが見つかった！やくそうを手元に収めた。"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "depot"}}), "＠", "宝箱からこんぼうが見つかった！こんぼうは預かり所へ送られた。"},
+		{npc(runhost.LogRow{Treasure: &runhost.TreasureResult{Opener: "Hero", Item: "こんぼう", DeliveredTo: "lost"}}), "＠", "宝箱からこんぼうが見つかった！しかし、Heroの預かり所に空きがなく、Heroはこんぼうを受け取れなかった。"},
+		{npc(runhost.LogRow{Leader: &runhost.LeaderChange{Room: "冒険", Leader: "Mage"}}), "＠", "冒険のリーダーはMageに引き継がれました。"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Draw: true, Started: 2}}), "＠", "第1ラウンドは引き分けに終わった！\n第 2 ラウンド試合開始！"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 1, Tally: []runhost.TeamWins{{Team: "レッド", Wins: 1}, {Team: "ブルー", Wins: 2}}, Started: 2}}), "＠", "レッド 1勝 / ブルー 2勝 / 第 2 ラウンド試合開始！"},
 		{npc(runhost.LogRow{Round: &runhost.RoundResult{Round: 3, Payout: &runhost.Payout{Share: 50}}}), "＠", "今回は優勝パーティーが決まらなかった…"},
@@ -1177,8 +1177,8 @@ func TestRunGatewayExitDeliveryNotice(t *testing.T) {
 		blocked    string
 		wantNotice string
 	}{
-		{"paid", &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, "", "酒場から癒しの湧き水が届きました！"},
-		{"unpaid", &runhost.DeliveryOutcome{ItemName: "完熟トマトジュース", Paid: false}, "", "酒場から完熟トマトジュースが届きましたが、お金が足りませんでした"},
+		{"paid", &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, "", "酒場から注文の癒しの湧き水が到着しました。"},
+		{"unpaid", &runhost.DeliveryOutcome{ItemName: "完熟トマトジュース", Paid: false}, "", "酒場から完熟トマトジュースが到着しましたが、所持金が足りず受け取れませんでした。"},
 		{"no order", nil, "", ""},
 		{"blocked exit", &runhost.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, corebattle.StatusSleep, ""},
 	} {

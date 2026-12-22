@@ -2,7 +2,7 @@
 
 ## Usage Location Categories
 
-Category `4` at Home follows the [Home consumption contract](home.md#legacy-dispatch-and-consumption-contract). At quest entry, `item-113` and `item-114` add +100 battle MaxHP and MaxMP respectively, capped at 999 (`party2/lib/quest.cgi:1188–1189`, `party2/lib/_data.cgi:1408–1429`).
+Category `4` at Home follows the [Home consumption contract](home.md#legacy-dispatch-and-consumption-contract).
 
 **Decision (#2369, 2026-11-22).** `item-259` (`異封の鍵`) is a no-op at quest entry. The legacy quest-entry caller expects a `%p` hash, but the Home-oriented callback returns a scalar or nothing, wiping `%p` and causing room deletion (`quest.cgi:1188`, `_data.cgi:2024–2068`, `_battle.cgi:478`). Home uses category `4` to defer Depot writes (`home.cgi:329–372`).
 

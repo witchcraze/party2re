@@ -446,7 +446,7 @@ func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
 			}
 			scene := archive.scenes[0].facts
 			if archive.scenes[0].partyID != "ROOM" || len(scene.Actors) != 1 || scene.Actors[0].Name != "Bob" || scene.Color != "#cc5500" || scene.Team != "" ||
-				len(scene.Log) != 2 || scene.Log[0].SpeakerKind != placelog.SpeakerNPC || scene.Log[0].Name != "" || scene.Log[0].Text != "冒険隊のリーダーがBobになりました" || scene.Log[1].Text != "＠にげる" {
+				len(scene.Log) != 2 || scene.Log[0].SpeakerKind != placelog.SpeakerNPC || scene.Log[0].Name != "" || scene.Log[0].Text != "冒険隊のリーダーはBobに引き継がれました。" || scene.Log[1].Text != "＠にげる" {
 				t.Fatalf("departure scene = %+v", archive.scenes[0])
 			}
 			projected, err := replay.Project(scene)
@@ -454,7 +454,7 @@ func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
 				t.Fatal(err)
 			}
 			rendered := runLogEntries(projected.Comments)
-			if len(rendered) != 2 || rendered[0].Name != "＠" || rendered[0].Text != "冒険隊のリーダーがBobになりました" || rendered[1].Text != "＠にげる" {
+			if len(rendered) != 2 || rendered[0].Name != "＠" || rendered[0].Text != "冒険隊のリーダーはBobに引き継がれました。" || rendered[1].Text != "＠にげる" {
 				t.Fatalf("rendered departure comments = %+v", rendered)
 			}
 		})

@@ -83,7 +83,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted empty object for run_recover")
 		}
 
-		leavePayload := decodeGatewayFixture(t, `{"success":true,"action":"party_leave","result":{"message":"戦闘から逃げ出しました"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		leavePayload := decodeGatewayFixture(t, `{"success":true,"action":"party_leave","result":{"message":"戦闘から離脱しました。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, leavePayload); err != nil {
 			t.Fatalf("valid party_leave result: %v", err)
 		}
@@ -344,11 +344,11 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 		if err := checkOpenAPIPayload(schemas, schema, itemDeferred); err != nil {
 			t.Fatalf("valid home_item_use recipe_learned result: %v", err)
 		}
-		itemRewards := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"太古の財宝","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"reward_items","amount":0,"items":["薬草"]},"character":`+charJSON+`,"message":"なんと、太古の財宝 は 薬草 だった！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		itemRewards := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"consumed","item_name":"太古の財宝","kind":3,"consumed":true,"deferred":true,"outcome":{"effect":"reward_items","amount":0,"items":["薬草"]},"character":`+charJSON+`,"message":"太古の財宝から薬草が出てきました。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, itemRewards); err != nil {
 			t.Fatalf("valid home_item_use reward_items result: %v", err)
 		}
-		itemVeteranNegative := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"no_effect","item_name":"歴戦の褒章","kind":3,"consumed":false,"deferred":false,"outcome":{"effect":"no_effect","amount":-50},"character":`+charJSON+`,"message":"しかし、何も起こらなかった…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		itemVeteranNegative := decodeGatewayFixture(t, `{"success":true,"action":"home_item_use","result":{"action":"no_effect","item_name":"歴戦の褒章","kind":3,"consumed":false,"deferred":false,"outcome":{"effect":"no_effect","amount":-50},"character":`+charJSON+`,"message":"何も起こりませんでした。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, itemVeteranNegative); err != nil {
 			t.Fatalf("valid home_item_use negative amount result: %v", err)
 		}

@@ -418,7 +418,7 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrConflict):
 		return conflict("RUN_CONFLICT", "The run changed or the command identity was reused with other input. Observe again.")
 	case errors.Is(err, runhost.ErrCooldown):
-		return conflict("RUN_COOLDOWN", "まだ行動することはできません")
+		return conflict("RUN_COOLDOWN", "次の行動まで少しお待ちください。")
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrMemberBusy), errors.Is(err, party.ErrAlreadyInParty):
 		return conflict(runBusyCode, "A participant has unfinished work.")
 	case errors.Is(err, adventure.ErrLeaderOnly):
@@ -440,9 +440,9 @@ func runRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, runhost.ErrTreasureLimitReached):
 		return unprocessable("RUN_TREASURE_LIMIT", "This character cannot open another box.")
 	case errors.As(err, &recall):
-		message := "しかし、" + recall.ActorName + "は職業の記憶がなかった…"
+		message := recall.ActorName + "には思い出せる職業の記憶がありません。"
 		if recall.HasHistory {
-			message = "どの職業になる？"
+			message = "思い出す職業を選んでください。"
 			if len(recall.RecordedJobs) != 0 {
 				message += "\n" + strings.Join(recall.RecordedJobs, " / ")
 			}

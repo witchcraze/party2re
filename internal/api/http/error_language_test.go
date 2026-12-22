@@ -50,7 +50,7 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"spectateRejection not found", spectateRejection, runhost.ErrNotFound, 404, "SPECTATE_ROOM_NOT_FOUND", "見学先のクエストはすでに解散しています。一覧を読み直してください。"},
 		{"spectateRejection not allowed", spectateRejection, runhost.ErrSpectatorsNotAllowed, 403, "SPECTATE_NOT_ALLOWED", "このクエストは見学を受け付けていません。"},
 		{"spectateRejection password mismatch", spectateRejection, runhost.ErrInvalidPassword, 403, "SPECTATE_PASSWORD_MISMATCH", "合言葉が一致しないため、見学できません。入力を確認してください。"},
-		{"runRejection job recall", runRejection, &runhost.JobRecallSelectionError{ActorName: "Hero"}, 422, "RUN_JOB_RECALL_UNAVAILABLE", "しかし、Heroは職業の記憶がなかった…"},
+		{"runRejection job recall", runRejection, &runhost.JobRecallSelectionError{ActorName: "Hero"}, 422, "RUN_JOB_RECALL_UNAVAILABLE", "Heroには思い出せる職業の記憶がありません。"},
 		{"runRejection unavailable", runRejection, runhost.ErrUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"dungeonRunRejection unavailable", dungeonRunRejection, dungeon.ErrNotStarted, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 	}
