@@ -373,7 +373,15 @@ func TestContestSettlementHandler_NotReadyToSettle(t *testing.T) {
 		EndTime:   endTime,
 	}
 
-	sched := &mockScheduler{}
+	action := core_scheduling.ScheduledAction{
+		ID:          contest.SettlementActionID(1, endTime),
+		ActionType:  contest.ActionTypeContestSettlement,
+		ActorID:     contest.ContestSettlementActorID,
+		ScheduledAt: startTime,
+		ExecuteAt:   endTime,
+		State:       core_scheduling.StateProcessing,
+	}
+	sched := &mockScheduler{pendingActions: []core_scheduling.ScheduledAction{action}}
 	svc, err := contest.NewService(
 		charRepo,
 		contestRepo,
@@ -385,15 +393,6 @@ func TestContestSettlementHandler_NotReadyToSettle(t *testing.T) {
 	}
 
 	handler := contest.NewContestSettlementHandler(svc)
-
-	action := core_scheduling.ScheduledAction{
-		ID:          contest.SettlementActionID(1, endTime),
-		ActionType:  contest.ActionTypeContestSettlement,
-		ActorID:     "system",
-		ScheduledAt: startTime,
-		ExecuteAt:   endTime,
-		State:       core_scheduling.StatePending,
-	}
 
 	err = handler.Handle(ctx, action)
 	if !errors.Is(err, contest.ErrContestNotReadyToSettle) {

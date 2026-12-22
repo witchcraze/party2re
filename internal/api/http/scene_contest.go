@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/contest"
@@ -103,7 +102,7 @@ func (h *Handler) registerContestCommands() {
 		case errors.Is(err, contest.ErrScheduleFailed):
 			warning = "entry saved, but settlement scheduling failed"
 		case errors.Is(err, contest.ErrInvalidTitle), errors.Is(err, contest.ErrTitleTooLong):
-			return ContestResult{}, contestRefusal{entryTitleMessage(p.Title), err}
+			return ContestResult{}, contestRefusal{entryTitleMessage(err), err}
 		case err != nil:
 			return ContestResult{}, err
 		}
@@ -182,13 +181,11 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 		return nil, playercontext.ErrSelectionNotFound
 	}
 	members := scene.Members
+	var readyAt time.Time
 	switch data := scene.Data.(type) {
 	case ActivitySceneData:
 		if run := data.Run; run != nil {
-			// A member's すくしょ waits for its action interval (_battle.cgi:641).
-			if run.ServerTime.Before(run.ReadyAt) {
-				return nil, runhost.ErrCooldown
-			}
+			readyAt = run.ReadyAt
 			members, err = h.roomMembers(ctx, run.Actors, run.Boxes...)
 		} else if room := data.Casino; room != nil {
 			var players []RunActorView
@@ -210,7 +207,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 	if err != nil {
 		return nil, err
 	}
-	capture := contest.ScreenshotCapture{Title: cmp.Or(title, scene.Title), Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}
+	capture := contest.ScreenshotCapture{Title: cmp.Or(title, scene.Title), ReadyAt: readyAt, Members: []contest.ScreenshotMember{}, Logs: []contest.ScreenshotLogEntry{}}
 	for _, m := range members {
 		capture.Members = append(capture.Members, contest.ScreenshotMember(m))
 	}
@@ -285,19 +282,17 @@ func entryMessage(e contest.ContestEntry) string {
 	return fmt.Sprintf("第%d回フォトコンテストに『%s』という題名でエントリーしました", e.Round, e.Title)
 }
 
-// entryTitleMessage picks photo.cgi entori's title refusal; the last matching
-// check wins there, so emptiness outranks length, which outranks characters.
-func entryTitleMessage(title string) string {
+func entryTitleMessage(err error) string {
 	switch {
-	case title == "":
+	case errors.Is(err, contest.ErrTitleEmpty):
 		return "この一枚に題名をつけてくださる？"
-	case utf8.RuneCountInString(title) > contest.MaxTitleLength:
+	case errors.Is(err, contest.ErrTitleTooLong):
 		return fmt.Sprintf("少し長いですわ。題名は%d文字以内に収めてくださる？", contest.MaxTitleLength)
-	case strings.Contains(title, "＠"):
+	case errors.Is(err, contest.ErrTitleHasFullwidthAt):
 		return "題名から「＠」を外してくださる？"
-	case strings.ContainsAny(title, validation.TitleChars):
+	case errors.Is(err, contest.ErrTitleHasForbiddenChars):
 		return "題名に「,;\"'&<>@」は使えませんわ。"
-	case validation.ContainsWhitespace(title):
+	case errors.Is(err, contest.ErrTitleHasWhitespace):
 		return "題名の空白を詰めてくださる？"
 	default:
 		return "その題名は受け付けられませんわ。別の文字でお願いね。"
@@ -344,8 +339,8 @@ func contestRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "CONTEST_COMMENT_TOO_LONG", Message: "The comment is too long."}
 	case errors.Is(err, contest.ErrCharacterNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
-	case errors.Is(err, runhost.ErrCooldown):
-		return runRejection(err)
+	case errors.Is(err, contest.ErrScreenshotCooldown), errors.Is(err, runhost.ErrCooldown):
+		return runRejection(runhost.ErrCooldown)
 	case errors.Is(err, casino.ErrRoomNotFound), errors.Is(err, casino.ErrRoomViewForbidden), errors.Is(err, party.ErrNotFound),
 		errors.Is(err, playercontext.ErrSelectionNotFound), errors.Is(err, playercontext.ErrSceneAccessDenied):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}

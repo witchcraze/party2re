@@ -64,6 +64,9 @@ func (s *Service) CaptureScreenshot(
 	if characterID == "" {
 		return Photo{}, ErrCharacterNotFound
 	}
+	if !capture.ReadyAt.IsZero() && s.nowFunc().Before(capture.ReadyAt) {
+		return Photo{}, ErrScreenshotCooldown
+	}
 	normalized := normalizeCapture(capture)
 	willPublish := !IsNGScreenshot(normalized)
 

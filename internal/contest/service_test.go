@@ -2059,3 +2059,64 @@ func TestReconcileSettlementSchedule_CachedFastPathRequeuesOverdueAndDefersCache
 		t.Fatalf("requeued = %+v, want [%s]", sched.requeued, overdue.ID)
 	}
 }
+
+func TestSettleContest_NotReadyReconcilesSchedule(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	activeEnd := now.Add(5 * 24 * time.Hour)
+
+	t.Run("reconciles missing reservation and returns ErrContestNotReadyToSettle", func(t *testing.T) {
+		charRepo := newMockCharRepo()
+		contestRepo := newMockContestRepo()
+		contestRepo.rounds[2] = contest.ContestRound{
+			Round:     2,
+			Status:    contest.StatusActive,
+			StartTime: now.Add(-5 * 24 * time.Hour),
+			EndTime:   activeEnd,
+		}
+		sched := &mockScheduler{}
+		svc, _ := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithServiceScheduler(sched),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+
+		result, err := svc.SettleContest(ctx, false)
+		if !errors.Is(err, contest.ErrContestNotReadyToSettle) {
+			t.Fatalf("SettleContest = %v, want ErrContestNotReadyToSettle", err)
+		}
+		if result.Round != 0 {
+			t.Errorf("result.Round = %d, want 0", result.Round)
+		}
+		if len(sched.scheduledActions) != 1 {
+			t.Fatalf("expected 1 reconciled schedule action, got %d", len(sched.scheduledActions))
+		}
+	})
+
+	t.Run("propagates reconciliation failure", func(t *testing.T) {
+		charRepo := newMockCharRepo()
+		contestRepo := newMockContestRepo()
+		contestRepo.rounds[2] = contest.ContestRound{
+			Round:     2,
+			Status:    contest.StatusActive,
+			StartTime: now.Add(-5 * 24 * time.Hour),
+			EndTime:   activeEnd,
+		}
+		sched := &mockScheduler{scheduleErr: errors.New("queue unavailable")}
+		svc, _ := contest.NewService(
+			charRepo,
+			contestRepo,
+			contest.WithServiceScheduler(sched),
+			contest.WithNowFunc(func() time.Time { return now }),
+		)
+
+		result, err := svc.SettleContest(ctx, false)
+		if !errors.Is(err, contest.ErrScheduleFailed) {
+			t.Fatalf("SettleContest = %v, want ErrScheduleFailed", err)
+		}
+		if result.Round != 0 {
+			t.Errorf("result.Round = %d, want 0", result.Round)
+		}
+	})
+}

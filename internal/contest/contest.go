@@ -3,6 +3,7 @@ package contest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,7 +16,12 @@ var (
 	ErrPhotoNotFound              = errors.New("photo not found")
 	ErrMaxPhotosReached           = errors.New("photo capacity reached (maximum 20 photos allowed)")
 	ErrInvalidTitle               = errors.New("invalid photo or contest title")
+	ErrTitleEmpty                 = fmt.Errorf("%w: title is empty", ErrInvalidTitle)
 	ErrTitleTooLong               = errors.New("title exceeds maximum length of 40 characters")
+	ErrTitleHasFullwidthAt        = fmt.Errorf("%w: title contains fullwidth @", ErrInvalidTitle)
+	ErrTitleHasForbiddenChars     = fmt.Errorf("%w: title contains forbidden characters", ErrInvalidTitle)
+	ErrTitleHasWhitespace         = fmt.Errorf("%w: title contains whitespace", ErrInvalidTitle)
+	ErrScreenshotCooldown         = errors.New("screenshot cooldown has not elapsed")
 	ErrConsecutiveEntryDisallowed = errors.New("cannot enter consecutively while having an active entry in the current contest")
 	ErrAlreadyEntered             = errors.New("character already has an entry in this contest round")
 	ErrDuplicateTitle             = errors.New("an entry with the same title already exists in this contest round")
@@ -72,6 +78,9 @@ type ScreenshotCapture struct {
 	Title   string               `json:"title"`
 	Members []ScreenshotMember   `json:"members"`
 	Logs    []ScreenshotLogEntry `json:"logs"`
+	// ReadyAt, when non-zero, rejects capture until the server clock reaches it
+	// (run member すくしょ action interval, _battle.cgi:641).
+	ReadyAt time.Time `json:"-"`
 }
 
 // Photo represents a saved server-captured screenshot for a character.
@@ -185,19 +194,26 @@ type SettlementResult struct {
 
 // ValidateTitle checks photo contest entry title constraints (party2/lib/photo.cgi:122-127,
 // with shared legacy text stripping, Unicode whitespace, and safety checks).
+// Legacy's last matching check wins, so emptiness outranks length, which outranks
+// fullwidth @, forbidden characters, whitespace, and text-safety checks.
 func ValidateTitle(title string) error {
 	title = validation.StripLegacyText(title)
-	if title == "" {
-		return ErrInvalidTitle
-	}
-	if utf8.RuneCountInString(title) > MaxTitleLength {
+	switch {
+	case title == "":
+		return ErrTitleEmpty
+	case utf8.RuneCountInString(title) > MaxTitleLength:
 		return ErrTitleTooLong
-	}
-	if validation.ContainsWhitespace(title) || validation.CheckText(title) != nil ||
-		strings.ContainsAny(title, validation.TitleChars+validation.FullwidthAt) {
+	case strings.Contains(title, validation.FullwidthAt):
+		return ErrTitleHasFullwidthAt
+	case strings.ContainsAny(title, validation.TitleChars):
+		return ErrTitleHasForbiddenChars
+	case validation.ContainsWhitespace(title):
+		return ErrTitleHasWhitespace
+	case validation.CheckText(title) != nil:
 		return ErrInvalidTitle
+	default:
+		return nil
 	}
-	return nil
 }
 
 // ValidateComment checks comment length and text-safety constraints.
