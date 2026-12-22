@@ -61,7 +61,7 @@ func runLogEntries(rows []runhost.LogRow) []PlaceLogEntry {
 			fmt.Fprintf(&text, " %sをきっくしました", r.Kicked)
 		}
 		if r.WallBump != "" {
-			fmt.Fprintf(&text, " %s は壁にぶつかった！%s", r.Name, r.WallBump)
+			fmt.Fprintf(&text, " %sは壁に突き当たった！%s", r.Name, r.WallBump)
 		}
 		e.Text = text.String()
 		out = append(out, e)
@@ -127,13 +127,13 @@ func runRoundText(r runhost.RoundResult) string {
 	var text strings.Builder
 	switch {
 	case r.Draw:
-		fmt.Fprintf(&text, "第 %d ラウンドの勝負の結果は 「引き分け！」\n", r.Round)
+		fmt.Fprintf(&text, "第%dラウンドは引き分けに終わった！\n", r.Round)
 	case r.Payout != nil && len(r.Payout.Names) == 0:
-		text.WriteString("優勝パーティーがいないようです…")
+		text.WriteString("今回は優勝パーティーが決まらなかった…")
 	case r.Payout != nil:
-		fmt.Fprintf(&text, "優勝パーティーの%sに %d Gが送られました！", strings.Join(r.Payout.Names, ","), r.Payout.Share)
+		fmt.Fprintf(&text, "優勝した%sへ賞金%d Gが贈られた！", strings.Join(r.Payout.Names, "、"), r.Payout.Share)
 	case r.Champions != nil:
-		fmt.Fprintf(&text, "優勝は%sが所属する *+.%sギルド.+* です！", strings.Join(r.Champions.Names, ","), r.Champions.Guild)
+		fmt.Fprintf(&text, "%sの所属する「%sギルド」が優勝を果たした！", strings.Join(r.Champions.Names, "、"), r.Champions.Guild)
 	}
 	for _, t := range r.Tally {
 		fmt.Fprintf(&text, "%s %d勝 / ", t.Team, t.Wins)

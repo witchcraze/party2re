@@ -44,8 +44,8 @@ func dungeonStartRejection(err error) (int, ErrorDetail) {
 
 const onceQuotaUsedMessage = "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます"
 
-// dungeonRunRejection maps the Dungeon room's entry and command errors with
-// the legacy messages (quest.cgi:536–541, vs_dungeon.cgi:57–90).
+// dungeonRunRejection maps the Dungeon room's entry and command errors
+// (quest.cgi:536–541, vs_dungeon.cgi:57–90).
 func dungeonRunRejection(err error) (int, ErrorDetail) {
 	unprocessable := func(code, message string) (int, ErrorDetail) {
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: code, Message: message}
@@ -62,9 +62,9 @@ func dungeonRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, dungeon.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, dungeon.ErrCombatActive):
-		return unprocessable("RUN_ENEMIES_REMAIN", "※敵を全て倒すまで、先に進むことはできません")
+		return unprocessable("RUN_ENEMIES_REMAIN", "残っている敵を倒してから先へ進んでください。")
 	case errors.Is(err, dungeon.ErrMovementExhausted):
-		return unprocessable("DUNGEON_ROUND_LIMIT", "※行動限界値を超えました。これ以上は動けません。＠にげるで解散してください")
+		return unprocessable("DUNGEON_ROUND_LIMIT", "行動できる上限に達したため、これ以上は進めません。「＠にげる」で退室してください。")
 	case errors.Is(err, dungeon.ErrNotStarted), errors.Is(err, dungeon.ErrAlreadyAdvanced), errors.Is(err, dungeon.ErrNoMiningSite):
 		return unprocessable("RUN_OPERATION_UNAVAILABLE", "That operation is not available now.")
 	default:

@@ -381,7 +381,7 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 const runBusyCode = "RUN_BUSY"
 
 // Every mode refuses a nonleader's first ＠すすむ alike (vs_monster.cgi:62, vs_challenge.cgi:43, vs_dungeon.cgi:59).
-const firstAdvanceMessage = "一番始めの ＠すすむ をすることができるのはリーダーのみです"
+const firstAdvanceMessage = "最初の「＠すすむ」を実行できるのはリーダーだけです。"
 
 func runRejection(err error) (int, ErrorDetail) {
 	if status, detail := adventureActionRejection(err); status != 0 {

@@ -191,7 +191,7 @@ func TestCompleteQuest_WeaponTurnInAndRewardFromDepot(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-weapon",
-		Title:         "店を始めたいのでその1",
+		Title:         "旅立ちの支度にその1",
 		Kind:          helperquest.KindWeapon,
 		TargetID:      "weapon-01",
 		TargetName:    "ヒノキの棒",
@@ -254,7 +254,7 @@ func TestCompleteQuest_ItemTurnInAndRewardFromDepot(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-item",
-		Title:         "非常用にその1",
+		Title:         "いざというときの備えその1",
 		Kind:          helperquest.KindItem,
 		TargetID:      "item-001",
 		TargetName:    "薬草",
@@ -323,7 +323,7 @@ func TestCompleteQuest_MonsterTurnInFromRanch(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-monster",
-		Title:         "かわいいのでその1",
+		Title:         "愛らしくて一目ぼれその1",
 		Kind:          helperquest.KindMonster,
 		TargetID:      "monster-001",
 		TargetName:    "ドットスライム",
@@ -395,7 +395,7 @@ func TestCompleteQuest_MonsterTurnIn_IgnoresHomePets(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-mon-home",
-		Title:         "かわいいのでその2",
+		Title:         "愛らしくて一目ぼれその2",
 		Kind:          helperquest.KindMonster,
 		TargetID:      "monster-001",
 		TargetName:    "ドットスライム",
@@ -452,7 +452,7 @@ func TestCompleteQuest_DepotFullDeliversReward(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-depot-full",
-		Title:         "かわいいのでその3",
+		Title:         "愛らしくて一目ぼれその3",
 		Kind:          helperquest.KindMonster,
 		TargetID:      "monster-001",
 		TargetName:    "ドットスライム",
@@ -499,7 +499,7 @@ func TestCompleteQuest_InsufficientDepotItems(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-insufficient",
-		Title:         "店を始めたいのでその2",
+		Title:         "旅立ちの支度にその2",
 		Kind:          helperquest.KindWeapon,
 		TargetID:      "weapon-01",
 		RequiredCount: 2, // Needs 2, depot only has 1
@@ -547,7 +547,7 @@ func TestCompleteQuest_InsufficientFarmMonsters(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-mon-insufficient",
-		Title:         "かわいいのでその4",
+		Title:         "愛らしくて一目ぼれその4",
 		Kind:          helperquest.KindMonster,
 		TargetID:      "monster-001",
 		RequiredCount: 2, // Needs 2, farm only has 1
@@ -584,7 +584,7 @@ func TestCompleteQuest_NilDepotRepo_ReturnsError(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-no-depot",
-		Title:         "店を始めたいのでその3",
+		Title:         "旅立ちの支度にその3",
 		Kind:          helperquest.KindWeapon,
 		TargetID:      "weapon-01",
 		RequiredCount: 1,
@@ -625,7 +625,7 @@ func TestCompleteQuest_MonsterQuest_NilFarmRepo_ReturnsError(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-no-farm",
-		Title:         "かわいいのでその5",
+		Title:         "愛らしくて一目ぼれその5",
 		Kind:          helperquest.KindMonster,
 		TargetID:      "monster-001",
 		RequiredCount: 1,
@@ -668,7 +668,7 @@ func TestCompleteQuest_ReplacementQuestSaveErrorPropagates(t *testing.T) {
 
 	quest := helperquest.Quest{
 		ID:            "q-rot-fail",
-		Title:         "店を始めたいのでその5",
+		Title:         "旅立ちの支度にその5",
 		Kind:          helperquest.KindWeapon,
 		TargetID:      "weapon-01",
 		TargetName:    "ヒノキの棒",

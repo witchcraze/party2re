@@ -63,7 +63,7 @@ test.describe("Adventure", () => {
       },
     };
     return town({
-      scene: { location_id: "adventure", kind: "activity", title: "はじまりの森 1階", data, place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "npc", name: "", color: "", text: "ゆうしゃは はじまりの森 の奥へと進みました…", private: false }] },
+      scene: { location_id: "adventure", kind: "activity", title: "はじまりの森 1階", data, place_log: [{ occurred_at: "2026-12-16T00:00:00Z", speaker_kind: "npc", name: "", color: "", text: "ゆうしゃははじまりの森のさらに奥へ踏み込んだ…", private: false }] },
       available_actions: actions,
     });
   }
@@ -99,7 +99,7 @@ test.describe("Adventure", () => {
     await expect(page.locator("#members li")).toHaveText(["ゆうしゃ HP 11/11"]);
     await expect(page.locator("#foes")).toBeHidden();
     await expect(page.locator("#actions select[name=operation]").locator("option")).toHaveText(["すすむ"]);
-    await expect(page.locator("#place-log li")).toContainText(["奥へと進みました"]);
+    await expect(page.locator("#place-log li")).toContainText(["さらに奥へ踏み込んだ"]);
     const [body] = commands(calls);
     expect(body).toEqual({ action: "adventure_start", params: { name: "たんけん", stage_id: "stage-01", speed: 18, allow_spectators: true, command_id: expect.stringMatching(/^[0-9a-f]{32}$/) } });
   });

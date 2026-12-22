@@ -279,20 +279,20 @@ test.describe("Guilds, contest and stores", () => {
     const there = scene("facility", "guild", room, leave);
     const cases: [number, string, string, string][] = [
       // Party, naming, helper, farm, and other Japanese-server refusal groups
-      [404, "PARTY_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです", "That party has already disbanded."],
+      [404, "PARTY_NOT_FOUND", "参加先のクエストはすでに解散しています。一覧を読み直してください。", "That party has already disbanded."],
       [422, "PARTY_DAILY_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます", "You have already explored today's daily dungeon. Sleep at Home to try again."],
       [409, "NAMING_IN_GUILD", "改名はギルドを抜けてからじゃ。", "Leave your guild before changing your name."],
-      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "You must belong to a guild to accept this guild request."],
-      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "You do not meet the request's requirements."],
+      [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド所属の人向けの依頼なの。ギルドに入ってから引き受けてね。", "You must belong to a guild to accept this guild request."],
+      [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 が足りていないようです。準備が整ったらまた声をかけてくださいね。", "You do not meet the request's requirements."],
       [404, "RECIPIENT_NOT_FOUND", "たろうという名前のプレイヤーが見つかりません。", "That player does not exist."],
       [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所に空きがないため、送れません。", "The recipient's monster box is full."],
-      [409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません", "At most 4 members from the same guild can join."],
+      [409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。", "At most 4 members from the same guild can join."],
       [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
       [409, "CONTEST_ALREADY_ENTERED", "【ゆうやけ】という作品で、すでにエントリー済みです", "You have already entered this photo contest."],
       [409, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでにひりょうを使っています。", "Fertilizer has already been applied."],
-      [422, "PVP_TEAMS_NOT_CONFIGURED", "たろう,のプレイヤーが、まだパーティーを決めていません", "Some players have not chosen a team yet."],
-      [422, "SEALING_ROOM_SEALED", "すでに封印済みです。＠にげるで解散してください", "This sealing room is already sealed."],
-      [403, "SPECTATE_PASSWORD_MISMATCH", "見学するための合言葉が違います", "The spectator password is incorrect."],
+      [422, "PVP_TEAMS_NOT_CONFIGURED", "たろうは所属するパーティーをまだ選んでいません。", "Some players have not chosen a team yet."],
+      [422, "SEALING_ROOM_SEALED", "封印は終わっています。「＠にげる」で退室してください。", "This sealing room is already sealed."],
+      [403, "SPECTATE_PASSWORD_MISMATCH", "合言葉が一致しないため、見学できません。入力を確認してください。", "The spectator password is incorrect."],
       [400, "ALTAR_INSUFFICIENT_ORBS", "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。", "You need all 6 orbs."],
       [409, "WISHINGWELL_JOB_MEMORY", "記憶から呼び戻した職のSPは、ここではお受けできません。", "You cannot spend SP from a remembered job."],
     ];

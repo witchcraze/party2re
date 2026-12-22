@@ -85,13 +85,13 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrTierNotFound), errors.Is(err, challenge.ErrJobLevelTooLow):
 		return unprocessable("CHALLENGE_STAGE_UNAVAILABLE", "この行き先は選べません")
 	case errors.Is(err, challenge.ErrLevelTooHigh):
-		return unprocessable("CHALLENGE_LEVEL_LIMIT", "レベル100以上では挑戦することはできません")
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "挑戦できるのはレベル99以下のキャラクターまでです。")
 	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
-		return unprocessable("CHALLENGE_LEVEL_LIMIT", "レベル99以下では挑戦することはできません")
+		return unprocessable("CHALLENGE_LEVEL_LIMIT", "挑戦するにはレベル100以上が必要です。")
 	case errors.Is(err, challenge.ErrPendingLevelUp):
-		return unprocessable("CHALLENGE_LEVEL_UP_STOCKED", "レベルアップをストックした状態で挑戦することはできません")
+		return unprocessable("CHALLENGE_LEVEL_UP_STOCKED", "未処理のレベルアップが残っているため挑戦できません。先にレベルアップを済ませてください。")
 	case errors.Is(err, challenge.ErrNeedJoinNotMet):
-		return unprocessable("CHALLENGE_JOIN_CONDITION", "参加条件を満たしていません")
+		return unprocessable("CHALLENGE_JOIN_CONDITION", "このクエストの参加条件に合っていません。")
 	case errors.Is(err, challenge.ErrTooManyPartyMembers):
 		return unprocessable("RUN_ROSTER_INVALID", "The run roster is not admissible.")
 	case errors.Is(err, challenge.ErrLeaderOnly):
@@ -99,7 +99,7 @@ func challengeRunRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, challenge.ErrActorFallen):
 		return unprocessable("RUN_UNCONSCIOUS", "A fallen character cannot do that.")
 	case errors.Is(err, challenge.ErrEnemiesRemain):
-		return unprocessable("RUN_ENEMIES_REMAIN", "※敵を全て倒すまで、次のLv.に進むことはできません")
+		return unprocessable("RUN_ENEMIES_REMAIN", "残っている敵を倒してから、次のLv.へ進んでください。")
 	default:
 		return 0, ErrorDetail{}
 	}

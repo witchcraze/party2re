@@ -191,7 +191,7 @@ func TestCompleteQuestSuccess(t *testing.T) {
 
 	quest := Quest{
 		ID:            "quest-1",
-		Title:         "店を始めたいのでその1",
+		Title:         "旅立ちの支度にその1",
 		Kind:          KindWeapon,
 		TargetID:      "weapon-01",
 		TargetName:    "ヒノキの棒",
@@ -249,7 +249,7 @@ func TestCompleteGuildQuestAwardsPoints(t *testing.T) {
 
 	quest := Quest{
 		ID:            "quest-g1",
-		Title:         "コレクション用その2",
+		Title:         "収集の足しにその2",
 		Kind:          KindItem,
 		TargetID:      "item-001",
 		TargetName:    "薬草",

@@ -253,7 +253,7 @@ func dungeonCreateRejection(err error) (int, ErrorDetail) {
 func challengeCreateRejection(err error) (int, ErrorDetail) {
 	status, detail := partyLobbyRejection(err)
 	if detail.Code == "PARTY_LEVEL_UP_STOCKED" {
-		detail.Message = "レベルアップをストックした状態で挑戦することはできません"
+		detail.Message = "未処理のレベルアップが残っているため挑戦できません。先にレベルアップを済ませてください。"
 	}
 	return status, detail
 }
@@ -349,7 +349,7 @@ func partyKickRejection(err error) (int, ErrorDetail) {
 func partyLobbyRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, party.ErrNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "PARTY_NOT_FOUND", Message: "参加しようとしたクエストは、解散してしまったようです"}
+		return http.StatusNotFound, ErrorDetail{Code: "PARTY_NOT_FOUND", Message: "参加先のクエストはすでに解散しています。一覧を読み直してください。"}
 	case errors.Is(err, party.ErrCharacterNotInParty):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_NOT_MEMBER", Message: "Character is not in this party."}
 	case errors.Is(err, party.ErrNotPartyLeader):
@@ -357,27 +357,27 @@ func partyLobbyRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, party.ErrCannotKickSelf):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_CANNOT_KICK_SELF", Message: kickSelfMessage}
 	case errors.Is(err, runhost.ErrBusy), errors.Is(err, party.ErrPartyNotRecruiting):
-		return http.StatusConflict, ErrorDetail{Code: "PARTY_NOT_RECRUITING", Message: "クエスト途中から参加することはできません"}
+		return http.StatusConflict, ErrorDetail{Code: "PARTY_NOT_RECRUITING", Message: "すでに進行中のため、途中からは参加できません。"}
 	case errors.Is(err, party.ErrPartyFull):
-		return http.StatusConflict, ErrorDetail{Code: "PARTY_FULL", Message: "定員がいっぱいで参加することができません"}
+		return http.StatusConflict, ErrorDetail{Code: "PARTY_FULL", Message: "満員のため参加できません。"}
 	case errors.Is(err, party.ErrInvalidPassword):
-		return http.StatusForbidden, ErrorDetail{Code: "PARTY_PASSWORD_MISMATCH", Message: "参加するための合言葉が違います"}
+		return http.StatusForbidden, ErrorDetail{Code: "PARTY_PASSWORD_MISMATCH", Message: "合言葉が一致しないため、参加できません。入力を確認してください。"}
 	case errors.Is(err, party.ErrAlreadyInParty), errors.Is(err, party.ErrMemberBusy):
 		return http.StatusConflict, ErrorDetail{Code: "PARTY_ACTOR_BUSY", Message: "Character is already in a party or another activity."}
 	case errors.Is(err, party.ErrCharacterUnconscious):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_UNCONSCIOUS", Message: "HPを回復してください"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_UNCONSCIOUS", Message: "HPが尽きています。自宅に戻って休んでからやり直してください。"}
 	case errors.Is(err, party.ErrCharacterExhausted):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_EXHAUSTED", Message: "疲労がたまっています"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_EXHAUSTED", Message: "疲労がたまっているため出発できません。自宅で休んでからやり直してください。"}
 	case errors.Is(err, party.ErrNeedJoinNotMet):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_JOIN_CONDITION", Message: "参加条件を満たしていません"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_JOIN_CONDITION", Message: "このクエストの参加条件に合っていません。"}
 	case errors.Is(err, party.ErrInvalidPartyName), errors.Is(err, party.ErrInvalidMaxMembers), errors.Is(err, party.ErrInvalidSpeed), errors.Is(err, party.ErrStageNotFound), errors.Is(err, runhost.ErrPasswordTooLong):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_ACTION_PARAMS", Message: "Invalid action parameters."}
 	case errors.Is(err, challenge.ErrPendingLevelUp):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_UP_STOCKED", Message: "レベルアップをストックした状態で参加することはできません"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_UP_STOCKED", Message: "未処理のレベルアップが残っているため参加できません。先にレベルアップを済ませてください。"}
 	case errors.Is(err, challenge.ErrLevelTooHigh):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "レベル100以上では挑戦することはできません"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "挑戦できるのはレベル99以下のキャラクターまでです。"}
 	case errors.Is(err, challenge.ErrNeedOverLvNotMet):
-		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "レベル99以下では挑戦することはできません"}
+		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_LEVEL_LIMIT", Message: "挑戦するにはレベル100以上が必要です。"}
 	case errors.Is(err, adventure.ErrStageNotAvailable), errors.Is(err, adventure.ErrJobLevelRequirementNotMet), errors.Is(err, challenge.ErrJobLevelTooLow):
 		return http.StatusUnprocessableEntity, ErrorDetail{Code: "PARTY_STAGE_UNAVAILABLE", Message: "この行き先は選べません"}
 	case errors.Is(err, timer.ErrOnceQuotaUsed):

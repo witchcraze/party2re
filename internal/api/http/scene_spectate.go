@@ -90,7 +90,7 @@ func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateP
 	h.leavePlace(ctx, actor)
 	result := spectateResult{Selection: observed.Selection}
 	if room, ok := observed.SubjectView.(*runhost.Spectation); ok {
-		result.Message = room.Name + "を見学します"
+		result.Message = room.Name + "の見学を始めます。"
 	}
 	return result, nil
 }
@@ -172,11 +172,11 @@ var spectateFacility = facility{
 func spectateRejection(err error) (int, ErrorDetail) {
 	switch {
 	case errors.Is(err, runhost.ErrNotFound), errors.Is(err, playercontext.ErrSelectionNotFound):
-		return http.StatusNotFound, ErrorDetail{Code: "SPECTATE_ROOM_NOT_FOUND", Message: "見学しようとしたクエストは、解散してしまったようです"}
+		return http.StatusNotFound, ErrorDetail{Code: "SPECTATE_ROOM_NOT_FOUND", Message: "見学先のクエストはすでに解散しています。一覧を読み直してください。"}
 	case errors.Is(err, runhost.ErrSpectatorsNotAllowed):
-		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_NOT_ALLOWED", Message: "このクエストの見学はできません"}
+		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_NOT_ALLOWED", Message: "このクエストは見学を受け付けていません。"}
 	case errors.Is(err, runhost.ErrInvalidPassword):
-		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_PASSWORD_MISMATCH", Message: "見学するための合言葉が違います"}
+		return http.StatusForbidden, ErrorDetail{Code: "SPECTATE_PASSWORD_MISMATCH", Message: "合言葉が一致しないため、見学できません。入力を確認してください。"}
 	}
 	return navigationRejection(err)
 }

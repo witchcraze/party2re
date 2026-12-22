@@ -234,7 +234,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	for _, row := range started.Context.Scene.PlaceLog {
 		logged = append(logged, row.Text)
 	}
-	if !slices.Contains(logged, "＠ぱーてぃー>レッド レッドパーティーに入りました！") || !slices.Contains(logged, "＠ぱーてぃー>ブルー ブルーパーティーに入りました！") {
+	if !slices.Contains(logged, "＠ぱーてぃー>レッド レッドパーティーに加わりました。") || !slices.Contains(logged, "＠ぱーてぃー>ブルー ブルーパーティーに加わりました。") {
 		t.Fatalf("run log after handoff: %q", logged)
 	}
 	a.assertSpectatesRun(watcherToken, watcher, runID)
@@ -351,7 +351,7 @@ func TestGameplayScenario_PvPMatch(t *testing.T) {
 	if paid.Result.Version != finalBlow.Result.Version+1 || paid.Result.Round != 2 {
 		t.Fatalf("payout: %+v", paid.Result)
 	}
-	wantNotice := "優勝パーティーの" + leaderName + "に 200 Gが送られました！"
+	wantNotice := "優勝した" + leaderName + "へ賞金200 Gが贈られた！"
 	for _, observed := range []runObserved{paid.Context, a.runContext(leaderToken, leader)} {
 		run := observed.Scene.Data.Run
 		if log := observed.Scene.PlaceLog; run == nil || run.Version != paid.Result.Version || run.PvP == nil || !slices.Equal(run.PvP.Wins, []matchWins{{pvp.ColorRed, "レッド", 2}}) || len(log) == 0 || log[0].Text != wantNotice {

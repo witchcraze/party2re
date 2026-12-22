@@ -175,7 +175,7 @@ func TestGameplayScenario_DungeonRun(t *testing.T) {
 	var name, notice string
 	for _, actor := range observed.Data.Run.Actors {
 		if actor.ID == leader && actor.Face != "" {
-			name, notice = actor.Name, "＠きた "+actor.Name+" は壁にぶつかった！"+actor.Face
+			name, notice = actor.Name, "＠きた "+actor.Name+"は壁に突き当たった！"+actor.Face
 		} else if actor.Face != "" {
 			t.Fatalf("another actor showed the bump: %+v", actor)
 		}
