@@ -971,3 +971,88 @@ func TestService_SetPersonality(t *testing.T) {
 type exileCheckerFunc func(context.Context, string) (bool, error)
 
 func (f exileCheckerFunc) IsInvolved(ctx context.Context, id string) (bool, error) { return f(ctx, id) }
+
+type batchPresentationMockRepo struct {
+	*mockRepository
+	batchCalls int
+	lastIDs    []string
+	batchErr   error
+}
+
+func (r *batchPresentationMockRepo) FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]Presentation, error) {
+	r.batchCalls++
+	r.lastIDs = append([]string(nil), ids...)
+	if r.batchErr != nil {
+		return nil, r.batchErr
+	}
+	out := make(map[string]Presentation, len(ids))
+	for _, id := range ids {
+		c, ok := r.characters[id]
+		if !ok {
+			continue
+		}
+		p := r.profiles[id]
+		out[id] = Presentation{
+			CharacterID: c.ID,
+			Color:       c.Color,
+			AvatarURL:   p.AvatarURL,
+			AuraEffect:  p.AuraEffect,
+		}
+	}
+	return out, nil
+}
+
+func TestService_GetPresentations(t *testing.T) {
+	ctx := context.Background()
+	base := newMockRepository()
+	repo := &batchPresentationMockRepo{mockRepository: base}
+	service, err := NewService(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, _ := service.Create(ctx, "p1", "Alice")
+	c2, _ := service.Create(ctx, "p2", "Bob")
+	c1.Color = "#112233"
+	c2.Color = "#445566"
+	base.characters[c1.ID] = c1
+	base.characters[c2.ID] = c2
+	base.profiles[c1.ID] = Profile{CharacterID: c1.ID, AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 3}
+
+	// Empty input makes zero repository calls.
+	empty, err := service.GetPresentations(ctx, nil)
+	if err != nil || len(empty) != 0 || repo.batchCalls != 0 {
+		t.Fatalf("empty = (%+v, %v), batchCalls=%d", empty, err, repo.batchCalls)
+	}
+
+	// Deduplicated single batch call returns both stored profile and default fallback.
+	got, err := service.GetPresentations(ctx, []string{c1.ID, c2.ID, c1.ID})
+	if err != nil {
+		t.Fatalf("GetPresentations: %v", err)
+	}
+	if repo.batchCalls != 1 || len(repo.lastIDs) != 2 {
+		t.Fatalf("batchCalls=%d lastIDs=%v", repo.batchCalls, repo.lastIDs)
+	}
+	want1 := Presentation{CharacterID: c1.ID, Color: "#112233", AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 3}
+	want2 := Presentation{CharacterID: c2.ID, Color: "#445566"}
+	if got[c1.ID] != want1 || got[c2.ID] != want2 {
+		t.Fatalf("got = %+v", got)
+	}
+
+	// Missing character or empty ID propagates ErrNotFound.
+	if _, err := service.GetPresentations(ctx, []string{c1.ID, "missing"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing character: err = %v, want ErrNotFound", err)
+	}
+	if _, err := service.GetPresentations(ctx, []string{""}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty ID: err = %v, want ErrNotFound", err)
+	}
+
+	// Fallback path when repository does not implement FindPresentationsByIDs.
+	fallbackSvc, err := NewService(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fbGot, err := fallbackSvc.GetPresentations(ctx, []string{c1.ID, c2.ID})
+	if err != nil || fbGot[c1.ID] != want1 || fbGot[c2.ID] != want2 {
+		t.Fatalf("fallback = (%+v, %v)", fbGot, err)
+	}
+}

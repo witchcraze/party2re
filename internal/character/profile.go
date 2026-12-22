@@ -40,6 +40,59 @@ func (s *Service) GetProfile(ctx context.Context, characterID string) (ProfileVi
 	}, nil
 }
 
+type presentationReader interface {
+	FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]Presentation, error)
+}
+
+// GetPresentations retrieves room display attributes for all requested characters
+// in a single batch query when supported by the repository. Missing profiles fall
+// back to default presentation values; missing characters return ErrNotFound.
+func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (map[string]Presentation, error) {
+	if len(characterIDs) == 0 {
+		return map[string]Presentation{}, nil
+	}
+	unique := make([]string, 0, len(characterIDs))
+	seen := make(map[string]struct{}, len(characterIDs))
+	for _, id := range characterIDs {
+		if id == "" {
+			return nil, ErrNotFound
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+
+	if reader, ok := s.repository.(presentationReader); ok && (s.profileRepo == nil || any(s.profileRepo) == any(s.repository)) {
+		rows, err := reader.FindPresentationsByIDs(ctx, unique)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range unique {
+			if _, ok := rows[id]; !ok {
+				return nil, ErrNotFound
+			}
+		}
+		return rows, nil
+	}
+
+	result := make(map[string]Presentation, len(unique))
+	for _, id := range unique {
+		view, err := s.GetProfile(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		result[id] = Presentation{
+			CharacterID: view.Character.ID,
+			Color:       view.Character.Color,
+			AvatarURL:   view.Profile.AvatarURL,
+			AuraEffect:  view.Profile.AuraEffect,
+		}
+	}
+	return result, nil
+}
+
 // UpdateProfile replaces the character's legacy profile fields, as the legacy
 // form submits every field (lib/profile.cgi:112-136). The row lock serializes it
 // with other profile writers, which keep their own columns.

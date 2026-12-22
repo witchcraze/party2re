@@ -102,9 +102,10 @@ func (s *stubPlayerService) DeletePlayer(ctx context.Context, playerID string) e
 }
 
 type stubCharacterService struct {
-	trajectoryFn func(ctx context.Context, characterID string) ([]character.Memory, error)
-	getFn        func(ctx context.Context, id string) (corecharacter.Character, error)
-	getProfileFn func(ctx context.Context, characterID string) (character.ProfileView, error)
+	trajectoryFn       func(ctx context.Context, characterID string) ([]character.Memory, error)
+	getFn              func(ctx context.Context, id string) (corecharacter.Character, error)
+	getProfileFn       func(ctx context.Context, characterID string) (character.ProfileView, error)
+	getPresentationsFn func(ctx context.Context, characterIDs []string) (map[string]character.Presentation, error)
 }
 
 func (s *stubCharacterService) GetForPlayer(ctx context.Context, playerID string) (corecharacter.Character, error) {
@@ -133,6 +134,16 @@ func (s *stubCharacterService) GetProfile(ctx context.Context, characterID strin
 		return s.getProfileFn(ctx, characterID)
 	}
 	return character.ProfileView{Character: corecharacter.Character{ID: characterID}}, nil
+}
+func (s *stubCharacterService) GetPresentations(ctx context.Context, characterIDs []string) (map[string]character.Presentation, error) {
+	if s.getPresentationsFn != nil {
+		return s.getPresentationsFn(ctx, characterIDs)
+	}
+	out := make(map[string]character.Presentation, len(characterIDs))
+	for _, id := range characterIDs {
+		out[id] = character.Presentation{CharacterID: id}
+	}
+	return out, nil
 }
 func (s *stubCharacterService) UpdateProfile(_ context.Context, characterID string, bio map[string]string) (character.Profile, error) {
 	return character.Profile{CharacterID: characterID, BioData: bio}, nil

@@ -109,6 +109,48 @@ func (r *CharacterRepository) FindNamesByIDs(ctx context.Context, ids []string) 
 	return names, rows.Err()
 }
 
+func (r *CharacterRepository) FindPresentationsByIDs(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	if len(ids) == 0 {
+		return map[string]character.Presentation{}, nil
+	}
+	args := make([]any, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		args = append(args, id)
+	}
+	if len(args) == 0 {
+		return map[string]character.Presentation{}, nil
+	}
+	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(
+		ctx,
+		`SELECT c.id, c.color, COALESCE(p.avatar_url, ''), COALESCE(p.aura_effect, 0)
+		FROM characters c
+		LEFT JOIN character_profiles p ON p.character_id = c.id
+		WHERE c.id IN (?`+strings.Repeat(",?", len(args)-1)+`)`,
+		args...,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	presentations := make(map[string]character.Presentation, len(args))
+	for rows.Next() {
+		var pres character.Presentation
+		if err := rows.Scan(&pres.CharacterID, &pres.Color, &pres.AvatarURL, &pres.AuraEffect); err != nil {
+			return nil, err
+		}
+		presentations[pres.CharacterID] = pres
+	}
+	return presentations, rows.Err()
+}
+
 func (r *CharacterRepository) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
 	return r.findByIDWithQuery(ctx, id, `
 		SELECT `+characterColumns+`

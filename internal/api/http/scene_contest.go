@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -255,15 +256,29 @@ func (h *Handler) partyLobbyMembers(ctx context.Context, partyID string) ([]Plac
 // roomMembers shows a room's actors and unopened boxes as place members. A
 // match's team color replaces the character's own.
 func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes ...RunBoxView) ([]PlaceMember, error) {
+	var playerIDs []string
+	for _, a := range actors {
+		if !a.NPC {
+			playerIDs = append(playerIDs, a.ID)
+		}
+	}
+	var presentations map[string]character.Presentation
+	if len(playerIDs) > 0 {
+		var err error
+		presentations, err = h.characters.GetPresentations(ctx, playerIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
 	members := make([]PlaceMember, 0, len(actors)+len(boxes))
 	for _, a := range actors {
 		m := PlaceMember{Kind: "npc", Name: "@" + strings.TrimPrefix(a.Name, "@"), Color: npcColor}
 		if !a.NPC {
-			profile, err := h.characters.GetProfile(ctx, a.ID)
-			if err != nil {
-				return nil, err
+			pres, ok := presentations[a.ID]
+			if !ok {
+				return nil, character.ErrNotFound
 			}
-			m = PlaceMember{Kind: "character", Name: a.Name, Color: profile.Character.Color, IconURL: profile.Profile.AvatarURL, AuraEffect: profile.Profile.AuraEffect}
+			m = PlaceMember{Kind: "character", Name: a.Name, Color: pres.Color, IconURL: pres.AvatarURL, AuraEffect: pres.AuraEffect}
 		}
 		if strings.HasPrefix(a.TeamID, "#") {
 			m.Color = a.TeamID

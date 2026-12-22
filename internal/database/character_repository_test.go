@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
@@ -194,5 +196,71 @@ func TestCharacterRepositoryFindNamesByIDs(t *testing.T) {
 	}
 	if len(got) != 2 || got[c1.ID] != c1.Name || got[c2.ID] != c2.Name {
 		t.Fatalf("FindNamesByIDs() = %v, want {%s:%s, %s:%s}", got, c1.ID, c1.Name, c2.ID, c2.Name)
+	}
+}
+
+func TestCharacterRepositoryFindPresentationsByIDs(t *testing.T) {
+	db := OpenTestDB(t)
+	ctx := context.Background()
+	repo, err := NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, ids := range [][]string{nil, {}, {"", ""}} {
+		empty, err := repo.FindPresentationsByIDs(ctx, ids)
+		if err != nil || len(empty) != 0 {
+			t.Fatalf("FindPresentationsByIDs(%v) = (%v, %v), want empty map", ids, empty, err)
+		}
+	}
+
+	p1, err := CreateTestPlayer(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := CreateTestPlayer(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1, err := corecharacter.NewWithOptions("P_"+p1.ID[:5], "job-01", "m", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c1.PlayerID = p1.ID
+	c1.Color = "#112233"
+	c2, err := corecharacter.NewWithOptions("Q_"+p2.ID[:5], "job-01", "f", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2.PlayerID = p2.ID
+	c2.Color = "#445566"
+	if err := repo.Save(ctx, c1); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Save(ctx, c2); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = repo.Delete(context.Background(), c1.ID)
+		_ = repo.Delete(context.Background(), c2.ID)
+	})
+
+	if err := repo.SaveProfile(ctx, character.Profile{
+		CharacterID: c1.ID,
+		AvatarURL:   "https://i.imgur.com/AbCdE.gif",
+		AuraEffect:  4,
+		UpdatedAt:   time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.FindPresentationsByIDs(ctx, []string{c1.ID, c2.ID, c1.ID, "", "missing-id"})
+	if err != nil {
+		t.Fatalf("FindPresentationsByIDs() error = %v", err)
+	}
+	wantC1 := character.Presentation{CharacterID: c1.ID, Color: "#112233", AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 4}
+	wantC2 := character.Presentation{CharacterID: c2.ID, Color: "#445566", AvatarURL: "", AuraEffect: 0}
+	if len(got) != 2 || got[c1.ID] != wantC1 || got[c2.ID] != wantC2 {
+		t.Fatalf("FindPresentationsByIDs() = %+v, want {%s:%+v, %s:%+v}", got, c1.ID, wantC1, c2.ID, wantC2)
 	}
 }
