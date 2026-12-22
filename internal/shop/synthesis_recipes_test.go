@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/itemtest"
 )
 
 func TestAllSynthesisRecipes_UseCleanRoomCatalogNamesAndPreserveSpecs(t *testing.T) {
@@ -80,7 +81,7 @@ func TestAllSynthesisRecipes_UseCleanRoomCatalogNamesAndPreserveSpecs(t *testing
 		"ギガントアーマー": true,
 		"ひのきの棒":    true,
 	}
-	for _, ref := range item.LegacyItemCatalog {
+	for _, ref := range itemtest.LegacyItemCatalog {
 		if ref.LegacyName != "" && ref.LegacyName != ref.CleanRoomName {
 			distinctLegacyNames[ref.LegacyName] = true
 		}
@@ -210,7 +211,7 @@ func TestFindSynthesisRecipe_CleanRoomAndIDOnly(t *testing.T) {
 		"スクルトの書",
 		"ピオラの書",
 	}
-	for _, ref := range item.LegacyItemCatalog {
+	for _, ref := range itemtest.LegacyItemCatalog {
 		if ref.LegacyName != "" && ref.LegacyName != ref.CleanRoomName {
 			legacyQueries = append(legacyQueries, ref.LegacyName)
 		}
