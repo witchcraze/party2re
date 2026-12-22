@@ -343,9 +343,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 
 		// When the lobby was handed off to a run, the boundary error inside withWaitingLobbyTx wins.
 		handedErr := runhost.HandedOffError{Admission: runhost.Admission{PartyID: "missing-party"}}
-		svc.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
-			return handedErr
-		})
+		svc.SetLobbyBoundaries(map[string]LobbyBoundary{"": LobbyBoundaryStub{ReadErr: handedErr}})
 		if _, err := svc.LeaveParty(ctx, "missing-party", "leader"); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatalf("LeaveParty(handed off) err = %v, want ErrBusy (HandedOffError)", err)
 		}

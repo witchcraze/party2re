@@ -172,9 +172,7 @@ func TestRenewLobbySpeechPublishAndBoundedRecovery(t *testing.T) {
 	}
 
 	// 5. Handoff boundary rejects without calling publish or renewing.
-	svc.SetLobbyBoundary(func(context.Context, string, func(context.Context) error) error {
-		return runhost.HandedOffError{}
-	})
+	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": party.LobbyBoundaryStub{LiveErr: runhost.HandedOffError{}}})
 	if err := svc.RenewLobby(ctx, p.ID, ally, func(context.Context) error { pubCalls++; return nil }); !errors.Is(err, party.ErrPartyNotRecruiting) {
 		t.Fatalf("handed-off renew = %v, want ErrPartyNotRecruiting", err)
 	}

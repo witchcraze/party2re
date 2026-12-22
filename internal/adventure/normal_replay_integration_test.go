@@ -661,7 +661,9 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	partySvc.SetLobbyBoundary(f.svc.WithWaitingLobby)
+	partySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{
+		"": f.svc, party.KindDungeon: f.svc, party.KindChallenge: f.svc,
+	})
 	partySvc.SetLobbyDisposeHook(f.scenes.DeleteLobbyScenes)
 	partySvc.SetLobbyReplayCopier(f.scenes)
 

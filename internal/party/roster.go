@@ -69,15 +69,40 @@ func (s *Service) withWaitingLobbyTx(ctx context.Context, partyID string, fn fun
 	return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error { return s.runInTx(ctx, fn) })
 }
 
-func (s *Service) SetLobbyBoundary(boundary func(context.Context, string, func(context.Context) error) error) {
-	s.lobbyBoundary = boundary
+type LobbyBoundary interface {
+	WithWaitingLobby(context.Context, string, func(context.Context) error) error
+	CheckWaitingLobby(context.Context, string) error
+}
+
+func (s *Service) SetLobbyBoundaries(boundaries map[string]LobbyBoundary) {
+	s.lobbyBoundaries = boundaries
 }
 
 func (s *Service) withWaitingLobby(ctx context.Context, partyID string, fn func(context.Context) error) error {
-	if s.lobbyBoundary != nil {
-		return s.lobbyBoundary(ctx, partyID, fn)
+	if s.lobbyBoundaries == nil {
+		return fn(ctx)
 	}
-	return fn(ctx)
+	p, err := s.repo.GetParty(ctx, partyID)
+	if errors.Is(err, ErrNotFound) {
+		// Cleanup removes the kind along with the lobby. Only consult existing records.
+		for _, boundary := range s.lobbyBoundaries {
+			if boundary == nil {
+				continue
+			}
+			if err := boundary.CheckWaitingLobby(ctx, partyID); err != nil {
+				return err
+			}
+		}
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	boundary := s.lobbyBoundaries[p.Kind]
+	if boundary == nil {
+		return ErrLobbyKind
+	}
+	return boundary.WithWaitingLobby(ctx, partyID, fn)
 }
 
 // WithLobbyRoster validates the live roster of a lobby of kind inside the

@@ -124,7 +124,10 @@ func TestCombatAdmissionProduction(t *testing.T) {
 					t.Error(err)
 				}
 				if _, err := combat.party.LeaveParty(ctx, lob.Party.ID, c.ID); err != nil && !errors.Is(err, party.ErrCharacterNotInParty) && !errors.Is(err, party.ErrNotFound) {
-					t.Error(err)
+					var handed runhost.HandedOffError
+					if !errors.As(err, &handed) || handed.Admission.PartyID != lob.Party.ID {
+						t.Error(err)
+					}
 				}
 			}
 		})
