@@ -367,6 +367,7 @@ func (a *scenarioApp) registerNamedAccount(name string, autoCleanup bool) (playe
 
 // questPartyRow is a recruiting lobby in the quest scene.
 type questPartyRow struct {
+	ID           string         `json:"id"`
 	Name         string         `json:"name"`
 	Kind         string         `json:"kind"`
 	StageName    string         `json:"stage_name"`
