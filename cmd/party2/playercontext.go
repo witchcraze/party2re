@@ -60,11 +60,8 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		}},
 		// ＠ぎるど: only an active member enters its own guild's room (system.cgi set_action).
 		{ID: "guild", Parent: "town", CanEnter: func(ctx context.Context, c character.Character) (bool, error) {
-			_, _, err := soc.guild.GetByCharacter(ctx, c.ID)
-			if errors.Is(err, guild.ErrCharacterNotInGuild) {
-				return false, nil
-			}
-			return err == nil, err
+			_, _, ok, err := soc.guild.FindByCharacter(ctx, c.ID)
+			return ok, err
 		}},
 		{ID: "home_inbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 		{ID: "home_outbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},

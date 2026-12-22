@@ -80,15 +80,11 @@ func newReferralFixture(t *testing.T) referralFixture {
 		t.Fatal(err)
 	}
 	adapter := depot.Delivery{Depots: depots, Notifier: homes, Items: core.itemCatalog}
-	guildRepo, err := database.NewGuildRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
 	fleaRepo, err := database.NewFleaMarketRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.initPlayerAndChar(guildRepo, nil, fleaRepo, news, nil, adapter.DeliverReferral, nil, 0, logging.Nop()); err != nil {
+	if err := core.initPlayerAndChar(nil, fleaRepo, news, nil, adapter.DeliverReferral, nil, 0, logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()

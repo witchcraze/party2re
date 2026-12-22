@@ -176,8 +176,8 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	scheduleErr := errors.New("valkey unavailable")
 	directQueue := &mockSchedRepo{scheduleErr: scheduleErr}
 	directSched := scheduling.NewService(directQueue)
-	if err := wireGuildInactivityCheck(directSched, svc); !errors.Is(err, scheduleErr) {
-		t.Fatalf("wireGuildInactivityCheck error = %v, want %v", err, scheduleErr)
+	if err := (&socServices{guild: svc, sched: directSched}).registerWorkerHandlers(nil, nil); !errors.Is(err, scheduleErr) {
+		t.Fatalf("registerWorkerHandlers error = %v, want %v", err, scheduleErr)
 	}
 
 	queue := &threadSafeGuildSchedRepo{
@@ -220,7 +220,9 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 		sched:  scheduling.NewService(queue),
 		worker: scheduling.NewWorker(queue, 5*time.Millisecond, logging.Nop()),
 	}
-	soc.registerWorkerHandlers(nil, nil)
+	if err := soc.registerWorkerHandlers(nil, nil); err != nil {
+		t.Fatal(err)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

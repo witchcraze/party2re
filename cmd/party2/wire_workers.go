@@ -10,7 +10,6 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/ranking"
-	"github.com/witchcraze/party2re/internal/scheduling"
 )
 
 func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) error {
@@ -48,24 +47,7 @@ func registerWorkers(soc *socServices, cmbt *cmbtServices, misc *miscServices) e
 		soc.worker.RegisterReconciler("dungeon_run_idle_sweep", cmbt.dungeon.SweepIdle)
 	}
 
-	soc.registerWorkerHandlers(misc.lottery, misc.contest)
-
-	if soc.sched != nil && misc.lottery != nil {
-		if err := wireTakarakujiDrawing(soc.sched, misc.lottery); err != nil {
-			return err
-		}
-	}
-	if soc.sched != nil && soc.guild != nil {
-		if err := wireGuildInactivityCheck(soc.sched, soc.guild); err != nil {
-			return err
-		}
-	}
-	if soc.sched != nil && misc.contest != nil {
-		if err := wireContestSettlement(misc.contest); err != nil {
-			return err
-		}
-	}
-	return nil
+	return soc.registerWorkerHandlers(misc.lottery, misc.contest)
 }
 
 // registerInactivityExpiry registers the handler even while disabled, so a run reserved
@@ -81,24 +63,6 @@ func registerInactivityExpiry(core *coreServices, soc *socServices, retention ti
 	soc.worker.RegisterHandler(character.ActionTypeInactivityExpiry, expiry)
 	soc.worker.RegisterReconciler(character.ActionTypeInactivityExpiry, expiry.Reconcile)
 	return nil
-}
-
-// wireContestSettlement enqueues the contest settlement action if not already scheduled.
-func wireContestSettlement(contestSvc *contest.Service) error {
-	if contestSvc == nil {
-		return nil
-	}
-	return contestSvc.ReconcileSettlementSchedule(context.Background())
-}
-
-// wireGuildInactivityCheck ensures the daily JST midnight inactivity check is scheduled.
-func wireGuildInactivityCheck(sched *scheduling.Service, guildSvc *guild.Service) error {
-	return guild.NewInactivityCheckHandler(guildSvc, guild.WithScheduler(sched)).Reconcile(context.Background())
-}
-
-// wireTakarakujiDrawing enqueues the recurring Takarakuji drawing action if not already scheduled.
-func wireTakarakujiDrawing(sched *scheduling.Service, lotterySvc *lottery.Service) error {
-	return lottery.NewDrawHandler(lotterySvc, lottery.WithScheduler(sched)).Reconcile(context.Background())
 }
 
 func registerRankingWorker(soc *socServices) error {
@@ -117,24 +81,43 @@ func registerRankingWorker(soc *socServices) error {
 	return nil
 }
 
-func (s *socServices) registerWorkerHandlers(lotteryService *lottery.Service, contestService *contest.Service) {
-	if s.worker != nil {
-		if lotteryService != nil {
-			draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(s.sched))
+func (s *socServices) registerWorkerHandlers(lotteryService *lottery.Service, contestService *contest.Service) error {
+	if lotteryService != nil {
+		draw := lottery.NewDrawHandler(lotteryService, lottery.WithScheduler(s.sched))
+		if s.worker != nil {
 			s.worker.RegisterHandler(lottery.ActionTypeTakarakujiDraw, draw)
 			s.worker.RegisterReconciler(lottery.ActionTypeTakarakujiDraw, draw.Reconcile)
 		}
-		if s.guild != nil {
-			inactivity := guild.NewInactivityCheckHandler(s.guild, guild.WithScheduler(s.sched))
+		if s.sched != nil {
+			if err := draw.Reconcile(context.Background()); err != nil {
+				return err
+			}
+		}
+	}
+	if s.guild != nil {
+		inactivity := guild.NewInactivityCheckHandler(s.guild, guild.WithScheduler(s.sched))
+		if s.worker != nil {
 			s.worker.RegisterHandler(guild.ActionTypeGuildInactivityCheck, inactivity)
 			s.worker.RegisterReconciler(guild.ActionTypeGuildInactivityCheck, inactivity.Reconcile)
-
 			s.worker.RegisterReconciler("guild_point_decay", s.guild.DecayDailyGuildPoints)
 		}
-		if contestService != nil {
-			handler := contest.NewContestSettlementHandler(contestService)
+		if s.sched != nil {
+			if err := inactivity.Reconcile(context.Background()); err != nil {
+				return err
+			}
+		}
+	}
+	if contestService != nil {
+		handler := contest.NewContestSettlementHandler(contestService)
+		if s.worker != nil {
 			s.worker.RegisterHandler(contest.ActionTypeContestSettlement, handler)
 			s.worker.RegisterReconciler(contest.ActionTypeContestSettlement, handler.Reconcile)
 		}
+		if s.sched != nil {
+			if err := handler.Reconcile(context.Background()); err != nil {
+				return err
+			}
+		}
 	}
+	return nil
 }

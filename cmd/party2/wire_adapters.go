@@ -70,11 +70,8 @@ func (a contestGuildAdapter) GuildOf(ctx context.Context, characterID string) (c
 	if a.guild == nil {
 		return contest.GuildRef{}, false, nil
 	}
-	g, _, err := a.guild.GetByCharacter(ctx, characterID)
-	if err != nil {
-		if errors.Is(err, guild.ErrCharacterNotInGuild) {
-			return contest.GuildRef{}, false, nil
-		}
+	g, _, ok, err := a.guild.FindByCharacter(ctx, characterID)
+	if err != nil || !ok {
 		return contest.GuildRef{}, false, err
 	}
 	return contest.GuildRef{

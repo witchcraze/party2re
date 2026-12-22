@@ -458,7 +458,6 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 
 	soc := &socServices{
 		worker: worker,
-		sched:  sched,
 	}
 
 	endTime := time.Now().Add(-time.Minute)
@@ -480,7 +479,9 @@ func TestRegisterWorkerHandlers_ContestSettlement(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	soc.registerWorkerHandlers(nil, contestSvc)
+	if err := soc.registerWorkerHandlers(nil, contestSvc); err != nil {
+		t.Fatalf("registerWorkerHandlers failed: %v", err)
+	}
 
 	// Dispatch contest_settlement action via worker
 	ctx := context.Background()
@@ -526,8 +527,8 @@ func TestWireContestSettlement(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(contestSvc); err != nil {
-		t.Fatalf("wireContestSettlement failed: %v", err)
+	if err := (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc); err != nil {
+		t.Fatalf("registerWorkerHandlers failed: %v", err)
 	}
 
 	if len(repo.actions) != 1 {
@@ -569,8 +570,8 @@ func TestWireContestSettlement_NoActiveRound_SchedulesPreparingRound(t *testing.
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(contestSvc); err != nil {
-		t.Fatalf("wireContestSettlement failed: %v", err)
+	if err := (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc); err != nil {
+		t.Fatalf("registerWorkerHandlers failed: %v", err)
 	}
 
 	if len(repo.actions) != 1 {
@@ -609,8 +610,8 @@ func TestWireContestSettlement_FreshRepository_InitializesAndSchedules(t *testin
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	if err := wireContestSettlement(contestSvc); err != nil {
-		t.Fatalf("wireContestSettlement failed: %v", err)
+	if err := (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc); err != nil {
+		t.Fatalf("registerWorkerHandlers failed: %v", err)
 	}
 
 	if len(repo.actions) != 1 {
@@ -634,7 +635,7 @@ func TestWireContestSettlement_ActiveRoundStorageError_PropagatesError(t *testin
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(contestSvc)
+	err = (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc)
 	if err == nil {
 		t.Fatal("expected storage error, got nil")
 	}
@@ -660,7 +661,7 @@ func TestWireContestSettlement_PreparingRoundStorageError_PropagatesError(t *tes
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(contestSvc)
+	err = (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc)
 	if err == nil {
 		t.Fatal("expected storage error when preparing round read fails, got nil")
 	}
@@ -693,7 +694,7 @@ func TestWireContestSettlement_ScheduleError_PropagatesError(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
-	err = wireContestSettlement(contestSvc)
+	err = (&socServices{sched: sched}).registerWorkerHandlers(nil, contestSvc)
 	if err == nil {
 		t.Fatal("expected scheduling error, got nil")
 	}
@@ -813,9 +814,8 @@ func TestContestPeriodicReconciliationWired(t *testing.T) {
 		sched:  sched,
 		worker: scheduling.NewWorker(queue, time.Millisecond, logging.Nop()),
 	}
-	soc.registerWorkerHandlers(nil, contestSvc)
-	if err := wireContestSettlement(contestSvc); err != nil {
-		t.Fatalf("wireContestSettlement failed: %v", err)
+	if err := soc.registerWorkerHandlers(nil, contestSvc); err != nil {
+		t.Fatalf("registerWorkerHandlers failed: %v", err)
 	}
 	if got := repo.sqlReads.Load(); got != 1 {
 		t.Fatalf("startup sqlReads = %d, want 1", got)

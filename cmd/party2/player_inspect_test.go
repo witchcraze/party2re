@@ -40,8 +40,14 @@ func (s *inspectSources) Inspect(_ context.Context, _, targetID, targetName stri
 	}
 	return character.InspectResult{CharacterID: "peer", Name: "相手"}, nil
 }
-func (s *inspectSources) GetByCharacter(context.Context, string) (guild.Guild, guild.Member, error) {
-	return s.guild, guild.Member{}, s.guildErr
+func (s *inspectSources) FindByCharacter(context.Context, string) (guild.Guild, guild.Member, bool, error) {
+	if s.guildErr != nil {
+		return guild.Guild{}, guild.Member{}, false, s.guildErr
+	}
+	if s.guild.ID == "" {
+		return guild.Guild{}, guild.Member{}, false, nil
+	}
+	return s.guild, guild.Member{}, true, nil
 }
 func (s *inspectSources) GetEquippedGems(context.Context, string) ([]customskill.ResolvedGem, error) {
 	return s.gems, s.gemsErr
@@ -70,14 +76,14 @@ func TestPlayerInspectAdapter(t *testing.T) {
 	}
 
 	// Exact inclusive boundary (lib/system.cgi:335) delegates to PresenceState.Online.
-	s = &inspectSources{guildErr: guild.ErrCharacterNotInGuild, state: character.PresenceState{SampledAt: now.Add(-character.PresenceWindowSeconds * time.Second)}, location: playercontext.PublicLocation{Kind: "quest"}}
+	s = &inspectSources{state: character.PresenceState{SampledAt: now.Add(-character.PresenceWindowSeconds * time.Second)}, location: playercontext.PublicLocation{Kind: "quest"}}
 	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "相手")
 	if err != nil || !got.Online || got.Location == nil || s.locationCalls != 1 {
 		t.Fatalf("inclusive boundary: %+v %v calls=%d", got, err, s.locationCalls)
 	}
 
 	// No guild, skill, recent sample or known save are empty facts, not failures.
-	s = &inspectSources{guildErr: guild.ErrCharacterNotInGuild, state: character.PresenceState{SampledAt: now.Add(-time.Hour)}}
+	s = &inspectSources{state: character.PresenceState{SampledAt: now.Add(-time.Hour)}}
 	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "相手")
 	if err != nil || got.GuildID != "" || got.Gems == nil || len(got.Gems) != 0 || got.GemNames == nil || got.Online || got.LastUpdatedAt != nil || got.Location != nil || s.locationCalls != 0 {
 		t.Fatalf("%+v %v", got, err)
@@ -85,9 +91,9 @@ func TestPlayerInspectAdapter(t *testing.T) {
 
 	storage := errors.New("storage down")
 	for name, s := range map[string]*inspectSources{
-		"guild": {guildErr: storage}, "skill": {guildErr: guild.ErrCharacterNotInGuild, gemsErr: storage},
-		"presence": {guildErr: guild.ErrCharacterNotInGuild, stateErr: storage},
-		"activity": {guildErr: guild.ErrCharacterNotInGuild, savedErr: storage},
+		"guild": {guildErr: storage}, "skill": {gemsErr: storage},
+		"presence": {stateErr: storage},
+		"activity": {savedErr: storage},
 		"location": {state: character.PresenceState{SampledAt: now}, locationErr: storage},
 	} {
 		if _, err := adapter(s).InspectPlayer(context.Background(), "hero", "相手"); !errors.Is(err, storage) {

@@ -141,3 +141,44 @@ func TestService_StatusOfferFlags(t *testing.T) {
 		t.Fatalf("repo err = %v, want %v", err, sentinel)
 	}
 }
+
+func TestService_FindByCharacter(t *testing.T) {
+	ctx := context.Background()
+	down := errors.New("lookup down")
+	knights := guild.Guild{ID: "g1", Name: "Knights", LeaderCharacterID: "leader"}
+	member := guild.Member{GuildID: "g1", CharacterID: "member", Role: guild.RoleMember, Title: "隊員"}
+
+	for _, tc := range []struct {
+		name    string
+		id      string
+		repoErr error
+		wantOK  bool
+		wantErr error
+	}{
+		{"member", "member", nil, true, nil},
+		{"not a member", "wanderer", guild.ErrCharacterNotInGuild, false, nil},
+		{"lookup failure", "member", down, false, down},
+		{"blank character id", "   ", nil, false, guild.ErrCharacterNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, err := guild.NewService(&mockGuildRepo{
+				getGuildByCharFn: func(context.Context, string) (guild.Guild, guild.Member, error) {
+					if tc.repoErr != nil {
+						return guild.Guild{}, guild.Member{}, tc.repoErr
+					}
+					return knights, member, nil
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			g, m, ok, err := svc.FindByCharacter(ctx, tc.id)
+			if ok != tc.wantOK || !errors.Is(err, tc.wantErr) {
+				t.Fatalf("got ok=%v err=%v, want ok=%v err=%v", ok, err, tc.wantOK, tc.wantErr)
+			}
+			if tc.wantOK && (g.ID != knights.ID || m.CharacterID != member.CharacterID) {
+				t.Fatalf("got (%+v, %+v), want (%+v, %+v)", g, m, knights, member)
+			}
+		})
+	}
+}
