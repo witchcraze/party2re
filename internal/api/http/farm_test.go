@@ -101,11 +101,11 @@ func TestFarmSceneObservesBoxAndHome(t *testing.T) {
 
 func TestFarmCommandReplies(t *testing.T) {
 	for _, tc := range []struct{ action, params, call, actor, want string }{
-		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "＠つれてく>スラりん", "スラりんを勇者の家まで送り届けたぞ。仲良くな。"},
+		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "＠つれてく>スラりん", "勇者の家にスラりんが着いたぞ。仲良く暮らすんじゃよ。"},
 		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "＠なづける>スラりん＠なまえ>スラきち", "スラりんの新しい名は「スラきち」じゃ。よく似合うのう。"},
 		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "＠あずける>スラりん", "スラりんの世話はわしに任せておくれ。"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "＠おくる>スラりん＠あいて>Bob", "スラりんをBobのモンスター預かり所まで無事に送り届けたぞ。"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "＠おくる>スラりん＠あいて>勇者", "スラりんを勇者のモンスター預かり所まで無事に送り届けたぞ。"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "＠おくる>スラりん＠あいて>Bob", "スラりんなら、もうBobのモンスター預かり所に着いたぞ。安心しておくれ。"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "＠おくる>スラりん＠あいて>勇者", "スラりんなら、もう勇者のモンスター預かり所に着いたぞ。安心しておくれ。"},
 		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "＠わかれる>スラりん", "スラりんを野に放したぞ。元気で暮らすんじゃぞ。"},
 	} {
 		t.Run(tc.action+"/"+tc.call, func(t *testing.T) {

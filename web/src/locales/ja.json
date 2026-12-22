@@ -776,7 +776,7 @@
   "error.EXILE_TARGET_CANNOT_VOTE": "追放申請の対象になっている本人は投票できません。",
   "error.EXILE_TARGET_NOT_FOUND": "対象のキャラクターが見つかりません。",
   "error.EXILE_WITHDRAWAL_LOCKED": "投票から間もないため、今は追放申請を取り消せません。",
-  "error.FARM_INVALID_NAME": "モンスター名に空白や使えない文字が含まれています。",
+  "error.FARM_INVALID_NAME": "名前を登録できません。空白や使えない文字を除いてください。",
   "error.FARM_MONSTER_NOT_FOUND": "表示されているモンスターから選んでください。",
   "error.FARM_WRONG_LOCATION": "そのモンスターは今の操作の対象場所にいません。",
   "error.FLEAMARKET_INSUFFICIENT_GOLD": "所持金が足りません。",

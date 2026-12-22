@@ -77,7 +77,7 @@ func WithMonster(service MonsterService) Option {
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を" + char.Name + "の家まで送り届けたぞ。仲良くな。"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: char.Name + "の家に" + inst.CustomName + "が着いたぞ。仲良く暮らすんじゃよ。"}, nil
 		}, farmRejection)(h)
 		withEchoCommand("farm_rename", func(ctx context.Context, actor string, p farmRenameRequest) (FarmResult, error) {
 			inst, former, err := service.Rename(ctx, actor, p.InstanceID, p.CustomName)
@@ -110,7 +110,7 @@ func WithMonster(service MonsterService) Option {
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName + "＠あいて>" + name, Monster: inst, Message: inst.CustomName + "を" + name + "のモンスター預かり所まで無事に送り届けたぞ。"}, nil
+			return FarmResult{target: inst.CustomName + "＠あいて>" + name, Monster: inst, Message: inst.CustomName + "なら、もう" + name + "のモンスター預かり所に着いたぞ。安心しておくれ。"}, nil
 		}, farmRejection)(h)
 		withEchoCommand("farm_release", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			inst, err := service.ReleaseMonster(ctx, actor, p.InstanceID)
