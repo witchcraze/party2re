@@ -107,7 +107,9 @@ func wireHooks(
 	if misc.collection != nil {
 		econ.depot.SetCollectionRecorder(misc.collection)
 		econ.shop.SetCollectionRecorder(misc.collection)
-		econ.store.SetCollectionRecorder(misc.collection)
+		if econ.store != nil {
+			econ.store.SetCollectionRecorder(misc.collection)
+		}
 		if econ.fleamarket != nil {
 			econ.fleamarket.SetCollectionRecorder(misc.collection)
 		}
@@ -132,7 +134,9 @@ func wireHooks(
 	}
 	if misc.helper != nil {
 		econ.shop.SetHelperProvider(misc.helper)
-		econ.store.SetHelperProvider(misc.helper)
+		if econ.store != nil {
+			econ.store.SetHelperProvider(misc.helper)
+		}
 		if misc.eventplaza != nil {
 			misc.eventplaza.SetHelperProvider(misc.helper)
 		}
