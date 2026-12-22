@@ -2,6 +2,7 @@ package http
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -77,7 +78,7 @@ func TestRunNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: corebattle.NarrateConfused, Target: hero}, "Heroは混乱している。"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusDamage, Target: hero, Status: corebattle.StatusKinju, Amount: 10}, "Heroは禁呪で10のダメージを受けた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusDamage, Target: hero, Status: corebattle.StatusPoison, Amount: 9}, "Heroは毒で9のダメージを受けた！"},
-		{runhost.LoggedNarration{Kind: corebattle.NarrateFell, Target: hero}, "Heroは倒れた！"},
+		{runhost.LoggedNarration{Kind: corebattle.NarrateFell, Target: hero}, "Heroはその場に崩れ落ちた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarratePoisonCured, Target: hero}, "Heroの毒が抜けた！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateStatusCured, Target: hero, Status: corebattle.StatusSleep}, "Heroの眠りが回復した！"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateHealed, Target: hero, Stat: corebattle.StatCMP, Amount: 4}, "HeroのＣＭＰが4戻った！"},
@@ -364,8 +365,8 @@ func TestRunVictoryNoticesShareTheNPCRow(t *testing.T) {
 	}
 }
 
-// Map lines render the wording of vs_dungeon.cgi:99 and map/*/*.cgi.
-func TestRunMapNarrationLegacyWording(t *testing.T) {
+// Map lines render original Japanese narration for vs_dungeon.cgi and map/*/*.cgi events.
+func TestRunMapNarration(t *testing.T) {
 	hero, quest := &runhost.LoggedName{Name: "Hero"}, &runhost.LoggedName{Name: "探検隊"}
 	for _, tc := range []struct {
 		fact runhost.LoggedNarration
@@ -378,22 +379,88 @@ func TestRunMapNarrationLegacyWording(t *testing.T) {
 		{runhost.LoggedNarration{Kind: dungeon.NarrateEnemyListed, Target: &runhost.LoggedName{Name: "スライムA", NPC: true}}, "@スライムA,"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateTreasureFound, Actor: hero, Name: "探検隊"}, "探検隊が宝箱を見つけた！"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateBossPresence, Actor: hero, Name: "探検隊"}, "重苦しい威圧感が迫ってくる…。このダンジョンを統べるボスのようだ！\n"},
-		{runhost.LoggedNarration{Kind: dungeon.NarratePitfall, Actor: hero}, "！！！！？落とし穴だ！Heroたちは穴に落ちてしまった！"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateNextFloor, Actor: hero, Name: "探検隊"}, "探検隊は次の階へと進んだ…"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateFloorLeft, Actor: quest, Name: "沈没船"}, "探検隊は沈没船を後にした！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarratePitfall, Actor: hero}, "足元の床が抜けた！Heroたちは深い穴へ落ちてしまった！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateNextFloor, Actor: hero, Name: "探検隊"}, "探検隊は次のフロアへ足を踏み入れた…"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFloorLeft, Actor: quest, Name: "沈没船"}, "探検隊は沈没船から引き返した！"},
 		{runhost.LoggedNarration{Kind: dungeon.NarrateLoginMessage, Name: "やあ"}, "\nやあ"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 0}, "\n←Yes【小さいより大きい方がいい】No→"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 11}, "\n←宝【立て札】お金→"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateGoldFound, Actor: hero, Amount: 120}, "Heroは 120G 拾った！"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 1}, "ところどころ消えた白の魔法陣が書かれている…。"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 15}, "ところどころ消えた白金の魔法陣が書かれている…。"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "white"}, "白い魔法陣が光り出した！"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "yellow"}, "黄色の魔法陣が光り出した！"},
-		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "white"}, "白の魔法陣の光がおさまった"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 0}, "\n←はい【大きいほうが好みだ】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 1}, "\n←はい【命よりも金を選ぶ】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 2}, "\n←はい【わなだけは勘弁してほしい】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 3}, "\n←はい【宝箱には目がない】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 4}, "\n←はい【手強い相手と戦いたい】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 5}, "\n←はい【犬のほうが猫より好きだ】いいえ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 6}, "\n←ボス《道しるべ》お宝→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 7}, "\n←壁《道しるべ》行き止まり→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 8}, "\n←腕前《道しるべ》運試し→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 9}, "\n←小さめ《道しるべ》大きめ→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 10}, "\n←みんな《道しるべ》ひとり→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateSign, Amount: 11}, "\n←宝箱《道しるべ》ゴールド→"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateGoldFound, Actor: hero, Amount: 120}, "Heroは足元から120 Gを手に入れた！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateGoldLost, Actor: hero, Amount: 80}, "Heroは所持金から80 Gを失ってしまった！"},
+		// Review case (map/13/1.cgi:51–56): show observed color without revealing the solution or implying activation.
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 1}, "白の魔法陣が描かれているが、あちこちかすれて途切れている…。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 7}, "山吹色の魔法陣が描かれているが、あちこちかすれて途切れている…。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateFadedCircle, Amount: 15}, "白金の魔法陣が描かれているが、あちこちかすれて途切れている…。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "blue"}, "青の魔法陣が輝きを放った！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "yellow"}, "黄色の魔法陣が輝きを放った！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "red"}, "赤の魔法陣が輝きを放った！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelLit, Name: "white"}, "白の魔法陣が輝きを放った！"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "blue"}, "青の魔法陣から輝きが消えた。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "yellow"}, "黄色の魔法陣から輝きが消えた。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "red"}, "赤の魔法陣から輝きが消えた。"},
+		{runhost.LoggedNarration{Kind: dungeon.NarrateChannelDimmed, Name: "white"}, "白の魔法陣から輝きが消えた。"},
 		{runhost.LoggedNarration{Kind: corebattle.NarrateResetRevival, Target: hero}, "Heroが戦線に戻った。"},
 	} {
 		if got := runNarrationFact(tc.fact); got != tc.want {
 			t.Errorf("%s = %q, want %q", tc.fact.Kind, got, tc.want)
+		}
+	}
+
+	// Compound event sequences read smoothly across actor and outcome lines.
+	for _, seq := range []struct {
+		facts []runhost.LoggedNarration
+		want  string
+	}{
+		{
+			[]runhost.LoggedNarration{
+				{Kind: dungeon.NarrateRockfall, Actor: hero},
+				{Kind: dungeon.NarrateRockfallForeseen, Actor: hero},
+			},
+			"天井から大きな岩が崩れ落ちてきた！しかし、Heroたちは先読みして難なく避けた！",
+		},
+		{
+			[]runhost.LoggedNarration{
+				{Kind: dungeon.NarrateHollowPushed, Actor: hero},
+				{Kind: dungeon.NarrateWallsLowered, Actor: hero},
+			},
+			"壁に不自然なへこみがある。Heroはそこを押し込んでみた！地響きとともに、通路をふさいでいた壁が床へ沈んでいく！",
+		},
+		{
+			[]runhost.LoggedNarration{
+				{Kind: dungeon.NarrateRemedyTable, Actor: hero},
+				{Kind: dungeon.NarrateRemedyBrewed, Actor: hero},
+			},
+			"机の上に見慣れない薬瓶と分厚い医書が広げられている…Heroは書物を読み解いて薬を調合した！味方全員のHPとMPが回復した！",
+		},
+		{
+			[]runhost.LoggedNarration{
+				{Kind: dungeon.NarrateAmbush, Actor: hero},
+				{Kind: dungeon.NarrateAmbushDodged, Actor: hero},
+			},
+			"張り詰めた空気が走った直後、物陰から魔物が飛び出してきた！Heroたちは素早く身を引いてかわした！",
+		},
+	} {
+		if got := runNarrationText(seq.facts); got != seq.want {
+			t.Errorf("sequence = %q, want %q", got, seq.want)
+		}
+	}
+
+	// Every template renders a non-empty string with all placeholders substituted.
+	target := &runhost.LoggedName{Name: "スライムA", NPC: true}
+	for kind := range dungeonNarrationTemplates {
+		got := runNarrationFact(runhost.LoggedNarration{Kind: kind, Actor: hero, Target: target, Name: "探検隊", Amount: 50})
+		if got == "" || strings.ContainsAny(got, "{}") {
+			t.Errorf("template %s rendered %q", kind, got)
 		}
 	}
 }

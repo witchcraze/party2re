@@ -82,7 +82,7 @@ graph TD
 ### 3. Combat, Adventure & Dungeon Exploration
 - [`battle.md`](battle.md) — Explicit-action combat contracts, callback admission, NPC order, and legacy pitfalls.
 - [`adventure.md`](adventure.md) — Operation-driven normal runs, stage admission, treasure rooms, EX continuation and adventure records.
-- [`dungeon.md`](dungeon.md) — 2D grid tile matrix exploration, hazard traps, `@ちず` scouting jobs, and escape portals.
+- [`dungeon.md`](dungeon.md) — Dungeon start admission, blocking chests, native map contract, treasure and defeat findings, and map13/map16 decisions.
 - [`challenge.md`](challenge.md) — Treasure, the stage record as legacy `$win`, and individual exit.
 - [`boss.md`](boss.md) — King sealing battles, eligibility, Dejon banishment, and victory celebration crowds.
 - [`pvp.md`](pvp.md) — Colosseum real-time Bet & Split arena, team colors, and multi-round combat resolution.
