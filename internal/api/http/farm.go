@@ -169,16 +169,15 @@ var farmFacility = facility{
 	npc: &npcProfile{name: "@モンジィ", wordsOf: farmWords},
 }
 
-// farmWords are farm.cgi @words. The home limit reads the box capacity
-// (docs/design/monster.md#capacity); the 30-monster line is legacy's literal text.
 func farmWords(_ *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
+	limit := monster.BoxCapacityForCharacter(char)
 	return []string{
 		"@モンジィの名は聞いたことがあろう？　モンスターの相談なら、わしの出番じゃ。",
 		"何度も負かした相手に、すっかりなつかれることもあるんじゃよ。",
 		"人のそばにおるのが好きなモンスターもおるからのう。",
 		"{name}、あの子らには分かるんじゃなあ、その強さが。",
-		fmt.Sprintf("家で一緒に暮らせるのは%d匹までじゃ。", monster.BoxCapacityForCharacter(char)),
-		"ここで世話ができるのは30匹までじゃ。寂しいが、いっぱいになったら＠わかれるで野に帰してやるんじゃよ。",
+		fmt.Sprintf("家で一緒に暮らせるのは%d匹までじゃ。", limit),
+		fmt.Sprintf("おぬしのモンスターは最大%d匹まで預かれるぞい。寂しいが、いっぱいになったら＠わかれるで野に帰してやるんじゃよ。", limit),
 		"新しい仲間を迎えたいなら、預かり所に空きを作っておくんじゃぞ。",
 		"腕を磨いて相手をしのげば、仲間になってくれる見込みも増すぞ。",
 		"むにゃ……。おや、何の話じゃったかの？",

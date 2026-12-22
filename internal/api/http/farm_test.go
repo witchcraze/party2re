@@ -173,8 +173,17 @@ func TestFarmCommandsRequireTheFarm(t *testing.T) {
 }
 
 func TestFarmWordsReadTheBoxCapacity(t *testing.T) {
-	words, err := farmWords(nil, context.Background(), corecharacter.Character{JobLevel: 100, OverMonster: 1})
-	if err != nil || words[4] != "家で一緒に暮らせるのは150匹までじゃ。" || words[3] != "{name}、あの子らには分かるんじゃなあ、その強さが。" {
-		t.Fatalf("words %v %v", words, err)
+	for _, char := range []corecharacter.Character{
+		{JobLevel: 99},
+		{JobLevel: 100},
+		{JobLevel: 100, OverMonster: 1},
+	} {
+		words, err := farmWords(nil, context.Background(), char)
+		limit := monster.BoxCapacityForCharacter(char)
+		if err != nil || words[3] != "{name}、あの子らには分かるんじゃなあ、その強さが。" ||
+			words[4] != fmt.Sprintf("家で一緒に暮らせるのは%d匹までじゃ。", limit) ||
+			!strings.Contains(words[5], fmt.Sprintf("最大%d匹", limit)) || !strings.Contains(words[5], "＠わかれる") {
+			t.Errorf("capacity %d: words %v %v", limit, words, err)
+		}
 	}
 }
