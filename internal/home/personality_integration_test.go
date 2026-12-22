@@ -266,7 +266,7 @@ func (f *bookFixture) character(t *testing.T, gender string) corecharacter.Chara
 		if err := f.costume.repo.ClearActiveCostume(context.Background(), c.ID); err != nil {
 			t.Errorf("cleanup ClearActiveCostume %s: %v", c.ID, err)
 		}
-		if _, err := f.db.ExecContext(context.Background(), `DELETE FROM news_articles WHERE content = ?`, c.Name+"がムッツリスケベになりました！"); err != nil {
+		if _, err := f.db.ExecContext(context.Background(), `DELETE FROM news_articles WHERE content = ?`, c.Name+"の性格が「ムッツリスケベ」に変わりました。"); err != nil {
 			t.Errorf("cleanup news_articles %s: %v", c.ID, err)
 		}
 	})
@@ -341,7 +341,7 @@ func (f *bookFixture) held(t *testing.T, c corecharacter.Character, source, id s
 func (f *bookFixture) newsCount(t *testing.T, c corecharacter.Character) int {
 	t.Helper()
 	var n int
-	if err := f.db.QueryRow(`SELECT COUNT(*) FROM news_articles WHERE content = ?`, c.Name+"がムッツリスケベになりました！").Scan(&n); err != nil {
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM news_articles WHERE content = ?`, c.Name+"の性格が「ムッツリスケベ」に変わりました。").Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

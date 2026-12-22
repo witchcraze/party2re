@@ -7,8 +7,6 @@ The Blacksmith (`party2/lib/blacksmith.cgi`) seal catalog, validation, storage r
 - A weapon holds one seal. Applying another replaces it and charges the new
   seal's full crystal cost; there is no existing-seal rejection
   (`blacksmith.cgi:110–140`).
-- Eligibility comes only from each seal's weapon ID list (`_data.cgi:2209–2223`):
-  neither weapon type nor an existing seal adds a rejection.
 - Item 257 (水晶の原石) with no seal engraved prints its failure message and is
   not consumed (`_data.cgi:2022`, `home.cgi:288–290`).
 

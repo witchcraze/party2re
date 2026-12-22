@@ -786,7 +786,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				got[i].OccurredAt = time.Time{}
 			}
 			want := []PlaceLogEntry{
-				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ArenaのリーダーがPeerになりました"},
+				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ArenaのリーダーはPeerに引き継がれました。"},
 				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠にげる"},
 			}
 			if !tc.recoverByOwn {

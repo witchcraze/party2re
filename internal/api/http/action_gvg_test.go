@@ -182,8 +182,8 @@ func TestGvGLeaveGateway(t *testing.T) {
 		notice     string
 	}{
 		{"leave", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{}, nil, 200, 1, ""},
-		{"paid delivery", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{Delivery: &gvg.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}}, nil, 200, 1, "酒場から癒しの湧き水が届きました！"},
-		{"unpaid delivery", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{Delivery: &gvg.DeliveryOutcome{ItemName: "完熟トマトジュース"}}, nil, 200, 1, "酒場から完熟トマトジュースが届きましたが、お金が足りませんでした"},
+		{"paid delivery", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{Delivery: &gvg.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}}, nil, 200, 1, "酒場から注文の癒しの湧き水が到着しました。"},
+		{"unpaid delivery", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{Delivery: &gvg.DeliveryOutcome{ItemName: "完熟トマトジュース"}}, nil, 200, 1, "酒場から完熟トマトジュースが到着しましたが、所持金が足りず受け取れませんでした。"},
 		{"missing room", `{"action":"gvg_leave","params":{}}`, gvg.LeaveResult{}, nil, 400, 0, ""},
 		{"unknown param", `{"action":"gvg_leave","params":{"room_id":"g1","team":"red"}}`, gvg.LeaveResult{}, nil, 400, 0, ""},
 		{"room gone", `{"action":"gvg_leave","params":{"room_id":"g1"}}`, gvg.LeaveResult{}, gvg.ErrRoomNotFound, 404, 1, ""},
@@ -209,7 +209,7 @@ func TestGvGLeaveGateway(t *testing.T) {
 				t.Fatalf("status %d calls %d: %s", status, calls, raw)
 			}
 			if status == 200 {
-				assertLeaveResult(t, raw, "戦闘から逃げ出しました", tc.notice)
+				assertLeaveResult(t, raw, "戦闘から離脱しました。", tc.notice)
 			}
 		})
 	}
@@ -221,8 +221,8 @@ func TestPvPLeaveResult(t *testing.T) {
 		res             pvp.LeaveResult
 		message, notice string
 	}{
-		{"pre-start refund", pvp.LeaveResult{RefundedBet: 50}, "戦闘から逃げ出しました\n賭け金の 50 Gが返金されました", ""},
-		{"after start with delivery", pvp.LeaveResult{Delivery: &pvp.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}}, "戦闘から逃げ出しました", "酒場から癒しの湧き水が届きました！"},
+		{"pre-start refund", pvp.LeaveResult{RefundedBet: 50}, "戦闘から離脱しました。\n賭け金50 Gを返却しました。", ""},
+		{"after start with delivery", pvp.LeaveResult{Delivery: &pvp.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}}, "戦闘から離脱しました。", "酒場から注文の癒しの湧き水が到着しました。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
@@ -302,7 +302,7 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 func TestWaitingRoomLeaveRows(t *testing.T) {
 	type want = []placelog.Entry
 	actor := placelog.Entry{SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: "hero", Name: "Hero", Text: "＠にげる"}
-	handover := placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "＠", Color: npcColor, Text: "冒険のリーダーがAllyになりました"}
+	handover := placelog.Entry{SpeakerKind: placelog.SpeakerNPC, Name: "＠", Color: npcColor, Text: "冒険のリーダーはAllyに引き継がれました。"}
 	for _, tc := range []struct {
 		name            string
 		room, newLeader string
@@ -529,7 +529,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 				got[i].OccurredAt = time.Time{}
 			}
 			want := []PlaceLogEntry{
-				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ClanWarのリーダーがAllyになりました"},
+				{SpeakerKind: "npc", Name: "＠", Color: npcColor, Text: "ClanWarのリーダーはAllyに引き継がれました。"},
 				{SpeakerKind: "character", Name: "Hero", Color: "#FF3333", Text: "＠にげる"},
 			}
 			if !tc.recoverByOwn {

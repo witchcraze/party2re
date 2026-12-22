@@ -284,7 +284,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		def, _ := actionDefinition(req.Action)
 		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
 		if current.Snapshot.ActionWait > 0 && !(playercontext.ActionWaitGate{}).Allows(def, &current.Snapshot) {
-			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"})
 			return
 		}
 		// A premature Wake reaches the service for its recognized rejection.
@@ -325,7 +325,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 			if !claimed {
-				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "まだ行動することはできません"})
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"})
 				return
 			}
 		}

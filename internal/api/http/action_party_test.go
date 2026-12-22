@@ -357,8 +357,8 @@ func TestPartyLeaveDeliveryNotice(t *testing.T) {
 		wantNotice string
 	}{
 		{"no delivery", nil, ""},
-		{"paid delivery", &party.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, "酒場から癒しの湧き水が届きました！"},
-		{"unpaid delivery", &party.DeliveryOutcome{ItemName: "完熟トマトジュース", Paid: false}, "酒場から完熟トマトジュースが届きましたが、お金が足りませんでした"},
+		{"paid delivery", &party.DeliveryOutcome{ItemName: "癒しの湧き水", Paid: true}, "酒場から注文の癒しの湧き水が到着しました。"},
+		{"unpaid delivery", &party.DeliveryOutcome{ItemName: "完熟トマトジュース", Paid: false}, "酒場から完熟トマトジュースが到着しましたが、所持金が足りず受け取れませんでした。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
@@ -378,7 +378,7 @@ func TestPartyLeaveDeliveryNotice(t *testing.T) {
 			if err := json.Unmarshal(raw["result"], &result); err != nil {
 				t.Fatal(err)
 			}
-			if result.Message != "戦闘から逃げ出しました" {
+			if result.Message != "戦闘から離脱しました。" {
 				t.Fatalf("message = %q", result.Message)
 			}
 			if result.DeliveryNotice != tc.wantNotice {

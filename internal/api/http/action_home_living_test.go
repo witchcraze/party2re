@@ -82,7 +82,7 @@ func TestHomeOwnerLivingCommandsAndVisitorBoundary(t *testing.T) {
 		}
 		if tc.action == "home_item_use" {
 			assertGatewayResultCharacter(t, raw["result"], f.char)
-			if !strings.Contains(string(raw["result"]), `"message":"小さなメダルを使用しました。メダル伯爵にメダルを１枚献上しました"`) {
+			if !strings.Contains(string(raw["result"]), `"message":"小さなメダルを使用しました。メダル伯爵にメダルを1枚納めました。"`) {
 				t.Fatalf("item use lost its composed message: %s", raw["result"])
 			}
 		}

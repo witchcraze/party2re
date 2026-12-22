@@ -177,7 +177,7 @@ test.describe("Adventure", () => {
     await page.getByRole("button", { name: "日本語" }).click();
     await page.getByRole("button", { name: "にげる" }).click();
     await expect(page.locator("#play-result li")).toHaveText([
-      "戦闘から逃げ出しました",
+      "戦闘から離脱しました。",
       "戦闘結果",
       "与えた合計ダメージ：140　与えた最大ダメージ：90",
       "倒したモンスター：0 体",

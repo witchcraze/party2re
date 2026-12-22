@@ -106,19 +106,19 @@ func runOperationText(op runhost.LoggedOperation) string {
 	return text
 }
 
-// runTreasureText is shiraberu's $npc_com (_npc_action.cgi:63–82).
+// runTreasureText renders the treasure opening log line.
 func runTreasureText(t runhost.TreasureResult) string {
 	if t.Item == "" {
-		return "しかし、宝箱の中身はからっぽだった…"
+		return "宝箱を開けたが、中は空だった。"
 	}
-	text := fmt.Sprintf("宝箱の中身は… %s でした！", t.Item)
+	text := fmt.Sprintf("宝箱から%sが見つかった！", t.Item)
 	switch t.DeliveredTo {
 	case "inventory":
-		return text + t.Item + "を手に入れました！"
+		return text + t.Item + "を手元に収めた。"
 	case "lost":
-		return text + fmt.Sprintf("しかし、%sの預かり所はいっぱいだった…。%sは%sをあきらめた", t.Opener, t.Opener, t.Item)
+		return text + fmt.Sprintf("しかし、%sの預かり所に空きがなく、%sは%sを受け取れなかった。", t.Opener, t.Opener, t.Item)
 	}
-	return text + t.Item + "は預かり所に送られました"
+	return text + t.Item + "は預かり所へ送られた。"
 }
 
 // runRoundText is a team room's かいし $npc_com (vs_player.cgi:119–216,
