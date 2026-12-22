@@ -364,6 +364,23 @@ func ValidMatchStage(stage, jobLevel int) bool {
 	return stage >= 0 && stage <= LastMatchStage && stage <= jobLevel+2
 }
 
+// OfferedMatchStages returns the PvP/GvG stage indices offered in the room
+// creation form (quest.cgi:207–228): 0..min(14, jobLevel+2), plus 22 from job
+// level 6 and 24 from job level 50. Legacy intentionally offers stage 22 at
+// job level 6 even though ValidMatchStage accepts it only from job level 20.
+func OfferedMatchStages(jobLevel int) []int {
+	ids := make([]int, 0, 17)
+	for i := 0; i <= min(14, jobLevel+2); i++ {
+		ids = append(ids, i)
+	}
+	for _, ex := range [][2]int{{22, 6}, {24, 50}} {
+		if jobLevel >= ex[1] {
+			ids = append(ids, ex[0])
+		}
+	}
+	return ids
+}
+
 // checkSafeRune is the shared safety predicate: it rejects control, invisible,
 // bidi-override and excessive combining characters. combining carries the run
 // of consecutive combining marks across calls.

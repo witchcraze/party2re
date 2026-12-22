@@ -2,6 +2,7 @@ package validation_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -773,6 +774,42 @@ func TestValidMatchStage(t *testing.T) {
 	} {
 		if got := validation.ValidMatchStage(tc.stage, tc.jobLevel); got != tc.want {
 			t.Errorf("ValidMatchStage(%d, %d) = %v", tc.stage, tc.jobLevel, got)
+		}
+	}
+}
+
+// PvP/GvG offered stages (quest.cgi:207–228) vs accepted stages (quest.cgi:543–548).
+func TestOfferedAndValidMatchStages(t *testing.T) {
+	cases := []struct {
+		jobLevel  int
+		wantOffer []int
+		accept22  bool
+		accept24  bool
+	}{
+		{5, []int{0, 1, 2, 3, 4, 5, 6, 7}, false, false},
+		{6, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 22}, false, false},
+		{19, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22}, false, false},
+		{20, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22}, true, false},
+		{49, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22}, true, true},
+		{50, []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 22, 24}, true, true},
+	}
+
+	for _, tc := range cases {
+		gotOffer := validation.OfferedMatchStages(tc.jobLevel)
+		if !slices.Equal(gotOffer, tc.wantOffer) {
+			t.Errorf("OfferedMatchStages(%d) = %v, want %v", tc.jobLevel, gotOffer, tc.wantOffer)
+		}
+		if got := validation.ValidMatchStage(22, tc.jobLevel); got != tc.accept22 {
+			t.Errorf("ValidMatchStage(22, %d) = %v, want %v", tc.jobLevel, got, tc.accept22)
+		}
+		if got := validation.ValidMatchStage(24, tc.jobLevel); got != tc.accept24 {
+			t.Errorf("ValidMatchStage(24, %d) = %v, want %v", tc.jobLevel, got, tc.accept24)
+		}
+		for _, stage := range gotOffer {
+			wantAccept := stage != 22 || tc.accept22
+			if got := validation.ValidMatchStage(stage, tc.jobLevel); got != wantAccept {
+				t.Errorf("ValidMatchStage(%d, %d) = %v, want %v", stage, tc.jobLevel, got, wantAccept)
+			}
 		}
 	}
 }

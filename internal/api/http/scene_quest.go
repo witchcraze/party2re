@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // QuestStageLister supplies the actor's stage choices for the ＠つくる form
@@ -191,20 +192,9 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	return data, nil
 }
 
-// matchStages is the ＠闘技場/＠ギルド戦 form's $stage_select (quest.cgi:207–227):
-// stages up to job level + 2 (at most 14), then 22 from job level 6 and 24
-// from job level 50. Legacy offers 22 before creation accepts it at job level
-// 20 (quest.cgi:546–548); the form is kept as it was.
+// matchStages labels the PvP/GvG stages offered by the domain.
 func (h *Handler) matchStages(jobLevel int) []QuestMatchStage {
-	ids := make([]int, 0, 17)
-	for i := 0; i <= min(14, jobLevel+2); i++ {
-		ids = append(ids, i)
-	}
-	for _, ex := range [][2]int{{22, 6}, {24, 50}} {
-		if jobLevel >= ex[1] {
-			ids = append(ids, ex[0])
-		}
-	}
+	ids := validation.OfferedMatchStages(jobLevel)
 	out := make([]QuestMatchStage, 0, len(ids))
 	for _, i := range ids {
 		if name := h.matchStageName(i); name != "" {
