@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -250,15 +252,15 @@ var (
 			return p
 		},
 		npc: &npcProfile{name: "@支配人", words: []string{
-			"20 日以上「＠ぎるど」による出入りがない場合は、自動的に削除となります",
+			fmt.Sprintf("%d 日以上「＠ぎるど」による出入りがない場合は、自動的に削除となります", int(guild.InactivityDisbandDuration/(24*time.Hour))),
 			"ギルドとは、気が合うメンバーの集まりです",
 			"ギルド名は、途中で変えることができませんので、じっくり考えてください",
 			"ギルマスとは、ギルドマスターの略称です。そのギルド内で一番の権限があります",
 			"ギルマスは、メンバーに役職名をあたえることができるのです",
 			"ギルドマークや壁紙は、お金がかかりますが何度でも変えることが可能です",
 			"ギルド参加者は、ギルド戦ができるようになります",
-			"ギルドを新しく作るには、5000 G必要です",
-			"ギルドマークを変更するには、3000 G必要です",
+			fmt.Sprintf("ギルドを新しく作るには、%d G必要です", guild.CreationFee),
+			fmt.Sprintf("ギルドマークを変更するには、%d G必要です", guild.MarkChangeFee),
 			"ギルド戦で優勝すると勝利メダルがギルド内に飾られていきます",
 		}},
 	}

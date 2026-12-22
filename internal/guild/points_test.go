@@ -32,12 +32,13 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		if err := svc.DecayGuildPoints(ctx, 0.75); err != nil {
+		applied, err := svc.DecayGuildPoints(ctx, 0.75)
+		if err != nil {
 			t.Fatalf("DecayGuildPoints failed: %v", err)
 		}
 
-		if receivedFactor != 0.75 {
-			t.Errorf("expected factor 0.75, got %f", receivedFactor)
+		if applied != 0.75 || receivedFactor != 0.75 {
+			t.Errorf("expected factor 0.75, got applied=%f received=%f", applied, receivedFactor)
 		}
 	})
 
@@ -55,12 +56,13 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		if err := svc.DecayGuildPoints(ctx, 0.0); err != nil {
+		applied, err := svc.DecayGuildPoints(ctx, 0.0)
+		if err != nil {
 			t.Fatalf("DecayGuildPoints failed: %v", err)
 		}
 
-		if receivedFactor != guild.DefaultPointDecayFactor {
-			t.Errorf("expected default factor %f, got %f", guild.DefaultPointDecayFactor, receivedFactor)
+		if applied != guild.DefaultPointDecayFactor || receivedFactor != guild.DefaultPointDecayFactor {
+			t.Errorf("expected default factor %f, got applied=%f received=%f", guild.DefaultPointDecayFactor, applied, receivedFactor)
 		}
 	})
 
@@ -71,9 +73,12 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		err = svc.DecayGuildPoints(ctx, 1.05)
+		applied, err := svc.DecayGuildPoints(ctx, 1.05)
 		if !errors.Is(err, guild.ErrInvalidDecayFactor) {
 			t.Errorf("expected ErrInvalidDecayFactor, got %v", err)
+		}
+		if applied != 0 {
+			t.Errorf("expected applied factor 0 on error, got %f", applied)
 		}
 	})
 
@@ -90,9 +95,12 @@ func TestService_DecayGuildPoints(t *testing.T) {
 			t.Fatalf("NewService failed: %v", err)
 		}
 
-		err = svc.DecayGuildPoints(ctx, 0.8)
+		applied, err := svc.DecayGuildPoints(ctx, 0.8)
 		if !errors.Is(err, expectedErr) {
 			t.Errorf("expected %v, got %v", expectedErr, err)
+		}
+		if applied != 0 {
+			t.Errorf("expected applied factor 0 on error, got %f", applied)
 		}
 	})
 }

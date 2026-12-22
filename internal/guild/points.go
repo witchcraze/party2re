@@ -7,16 +7,19 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// DecayGuildPoints applies point decay across all guilds with positive points.
-// Uses DefaultPointDecayFactor (0.8) if factor <= 0.
-func (s *Service) DecayGuildPoints(ctx context.Context, factor float64) error {
+// DecayGuildPoints applies point decay across all guilds with positive points
+// and returns the applied factor. Uses DefaultPointDecayFactor (0.8) if factor <= 0.
+func (s *Service) DecayGuildPoints(ctx context.Context, factor float64) (float64, error) {
 	if factor <= 0 {
 		factor = DefaultPointDecayFactor
 	}
 	if factor > 1.0 {
-		return ErrInvalidDecayFactor
+		return 0, ErrInvalidDecayFactor
 	}
-	return s.repo.DecayGuildPoints(ctx, factor, "")
+	if err := s.repo.DecayGuildPoints(ctx, factor, ""); err != nil {
+		return 0, err
+	}
+	return factor, nil
 }
 
 // DecayDailyGuildPoints applies the decay of the current JST date unless it is already committed.

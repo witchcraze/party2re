@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/witchcraze/party2re/internal/bank"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -28,6 +29,6 @@ var bankFacility = facility{
 	npc: &npcProfile{name: bank.NPCName, words: []string{
 		"大切なゴールドを安全にお預かりしております。",
 		"手数料は無料です。いつでも気兼ねなくご利用ください。",
-		"99999999999999 Gを上限にお預けいただけます。",
+		fmt.Sprintf("%d Gを上限にお預けいただけます。", bank.MaxDeposit),
 	}},
 }
