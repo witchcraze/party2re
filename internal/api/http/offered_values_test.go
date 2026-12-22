@@ -44,7 +44,7 @@ type offeredValueRow struct {
 	name    string
 	command string
 	input   string
-	// observe returns the raw JSON object produced by GET /api/v1/navigation for the scene.
+	// observe returns the raw JSON object produced by GET /api/v1/characters/{id}/context for the scene.
 	observe func(t *testing.T) map[string]any
 	// accept validates one value extracted from the scene's declared x-source list
 	// against the owning domain's acceptance rule.
@@ -130,9 +130,9 @@ var offeredValueExceptions = map[string]string{
 	"alchemy_synthesize.recipe_id":                 "character compendium entries come directly from alchemy.Service",
 	"god_wish.wish_id":                             "realm- and character-specific wishes come directly from god.Service.GetWishes",
 	"medal_claim.item_id":                          "medal rewards come directly from medal.Service.GetRewards",
-	"job_change.job_id":                            "character-eligible jobs come directly from job.Service.GetStatus",
-	"job_recall.job_id":                            "character-recallable jobs come directly from job.Service.GetStatus",
-	"job_recall.old_job_id":                        "character-recallable jobs come directly from job.Service.GetStatus",
+	"job_change.job_id":                            "character-eligible jobs come directly from job.Service.TempleStatus",
+	"job_recall.job_id":                            "character-recallable jobs come directly from job.Service.TempleStatus",
+	"job_recall.old_job_id":                        "character-recallable jobs come directly from job.Service.TempleStatus",
 	"shop_purchase.item_definition_id":             "town- and helper-filtered shop items come directly from shop.Service.GetCatalog",
 	"shop_batch_purchase.items.item_definition_id": "town- and helper-filtered shop batch items come directly from shop.Service.GetCatalog",
 }
@@ -400,8 +400,10 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				if err != nil {
 					return err
 				}
-				_, err = casino.SpinSlotMachine(int64(bet))
-				return err
+				if !casino.ValidBetRates[int64(bet)] {
+					return casino.ErrInvalidBetRate
+				}
+				return nil
 			},
 		},
 		{
@@ -786,9 +788,9 @@ func checkOfferedValueCoverage(sources map[string][]map[string]any, rows []offer
 }
 
 func checkOfferedValues(doc map[string]any, sources []map[string]any, accept func(any) error, except func(any) bool) error {
-	values := extractOfferedValues(doc, sources)
-	if len(values) == 0 {
-		return fmt.Errorf("scene offered no values for x-source %v", sources)
+	values, err := extractOfferedValues(doc, sources)
+	if err != nil {
+		return err
 	}
 	matchedExcept := false
 	var errs []error
@@ -811,21 +813,33 @@ func checkOfferedValues(doc map[string]any, sources []map[string]any, accept fun
 	return errors.Join(errs...)
 }
 
-func extractOfferedValues(doc map[string]any, sources []map[string]any) []any {
+func extractOfferedValues(doc map[string]any, sources []map[string]any) ([]any, error) {
+	if len(sources) == 0 {
+		return nil, errors.New("no x-source lists declared")
+	}
 	var out []any
+	var errs []error
 	for _, src := range sources {
 		listPath, _ := src["list"].(string)
 		valuePath, _ := src["value"].(string)
-		rows := walkJSON(doc, strings.TrimPrefix(listPath, "/"))
-		for _, row := range rows {
+		var matched []any
+		for _, row := range walkJSON(doc, strings.TrimPrefix(listPath, "/")) {
 			if valuePath == "" {
-				out = append(out, row)
+				matched = append(matched, row)
 				continue
 			}
-			out = append(out, walkJSON(row, valuePath)...)
+			matched = append(matched, walkJSON(row, valuePath)...)
 		}
+		if len(matched) == 0 {
+			errs = append(errs, fmt.Errorf("scene offered no values for x-source %s (value=%q)", listPath, valuePath))
+			continue
+		}
+		out = append(out, matched...)
 	}
-	return out
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+	return out, nil
 }
 
 func walkJSON(root any, path string) []any {
