@@ -79,18 +79,23 @@ func TestColosseum_CreateRoom(t *testing.T) {
 	hero := createTestCharacter("char-1", "Hero", 500)
 	charRepo.add(hero)
 
-	// Valid creation
+	if _, err := svc.CreateRoom(ctx, hero.ID, pvp.CreateRoomRequest{Name: "TooMany", Bet: 100, MaxMembers: 4, TargetWins: 5}); !errors.Is(err, pvp.ErrInvalidTargetWins) {
+		t.Fatalf("target 5: got %v, want ErrInvalidTargetWins", err)
+	}
 	detail, err := svc.CreateRoom(ctx, hero.ID, pvp.CreateRoomRequest{
 		Name:       "ArenaGrandMatch",
 		Bet:        100,
 		MaxMembers: 4,
-		TargetWins: 2,
+		TargetWins: 4,
 		Speed:      18,
 	})
 	if err != nil {
 		t.Fatalf("unexpected error creating room: %v", err)
 	}
 
+	if detail.Room.TargetWins != 4 {
+		t.Fatalf("target wins = %d, want 4", detail.Room.TargetWins)
+	}
 	if detail.Room.Name != "ArenaGrandMatch" {
 		t.Errorf("expected room name %q, got %q", "ArenaGrandMatch", detail.Room.Name)
 	}

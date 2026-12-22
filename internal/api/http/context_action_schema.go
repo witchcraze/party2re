@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 // Keep discovery tied to the same ActionID-specific contract as execution and
@@ -60,6 +62,9 @@ func (h *Handler) contextAction(ctx context.Context, id string, template map[str
 	var properties map[string]map[string]json.RawMessage
 	if err := json.Unmarshal(schema["properties"], &properties); err != nil {
 		return ContextAction{}, err
+	}
+	if id == "pvp_create" || id == "gvg_create" {
+		properties["target_wins"]["maximum"] = json.RawMessage(strconv.Itoa(runhost.MaxOfferedTargetWins))
 	}
 	if id == "scene_enter" {
 		values := make([]string, 0, len(h.sceneAdapters))

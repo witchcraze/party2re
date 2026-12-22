@@ -648,3 +648,20 @@ func TestRunMatchDoublesFieldDurationAndExercisesTails(t *testing.T) {
 		t.Fatalf("round 2 field state = %+v", r.Battle.Fields)
 	}
 }
+
+func TestRunFourWinMatch(t *testing.T) {
+	f := newMatchFixture(t, 4, pvp.ColorRed, pvp.ColorBlue)
+	entry, err := f.start(t, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runID := entry.Command.RunID
+	for wins := 1; wins <= 4; wins++ {
+		f.stage(t, runID, func(r *pvp.Run) { r.Actor(f.actors[1].ID).HP = 0 })
+		f.send(t, runID, 0, "start", "")
+		r := f.run(t, runID)
+		if r.Wins[pvp.ColorRed] != wins || r.Paid != (wins == 4) {
+			t.Fatalf("after %d wins: tally %v, paid %v", wins, r.Wins, r.Paid)
+		}
+	}
+}

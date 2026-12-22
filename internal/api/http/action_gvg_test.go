@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
@@ -554,8 +555,8 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 // (quest.cgi: $min_bet, the preselected maximum members and 1回先勝).
 func TestQuestCreationSchemaDefaultsMatchServiceFallbacks(t *testing.T) {
 	want := map[string]map[string]int{
-		"pvp_create":     {"bet": pvp.MinBet, "max_members": pvp.MaxMembers, "target_wins": pvp.MinTargetWins},
-		"gvg_create":     {"max_members": gvg.MaxMembers, "target_wins": gvg.MinTargetWins},
+		"pvp_create":     {"bet": pvp.MinBet, "max_members": pvp.MaxMembers, "target_wins": runhost.MinTargetWins},
+		"gvg_create":     {"max_members": gvg.MaxMembers, "target_wins": runhost.MinTargetWins},
 		"party_create":   {"max_members": party.MaxPartyMembers},
 		"dungeon_create": {"max_members": party.MaxPartyMembers},
 	}
@@ -569,6 +570,26 @@ func TestQuestCreationSchemaDefaultsMatchServiceFallbacks(t *testing.T) {
 		for name, value := range fields {
 			if got := string(schema.Properties[name].Default); got != strconv.Itoa(value) {
 				t.Errorf("%s.%s default = %q, want %d", action, name, got, value)
+			}
+		}
+	}
+}
+
+func TestMatchTargetWinsBounds(t *testing.T) {
+	for _, id := range []string{"pvp_create", "gvg_create"} {
+		action, err := new(Handler).contextAction(t.Context(), id, nil, playercontext.Result{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for max, raw := range map[int]json.RawMessage{4: contextParamsSchemas[id], 3: action.ParamsSchema} {
+			var schema struct {
+				Properties map[string]struct{ Minimum, Maximum int }
+			}
+			if err := json.Unmarshal(raw, &schema); err != nil {
+				t.Fatal(err)
+			}
+			if wins := schema.Properties["target_wins"]; wins.Minimum != 1 || wins.Maximum != max {
+				t.Errorf("%s target_wins = %+v, want 1–%d", id, wins, max)
 			}
 		}
 	}

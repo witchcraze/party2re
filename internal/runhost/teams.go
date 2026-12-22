@@ -9,6 +9,13 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
+// Both match forms offer fewer wins than room creation accepts (quest.cgi:280–284,544).
+const (
+	MinTargetWins        = 1
+	MaxOfferedTargetWins = 3
+	MaxTargetWins        = 4
+)
+
 // KaishiLabel is a team room's かいし as discovery lists it.
 const KaishiLabel = "かいし"
 

@@ -62,7 +62,9 @@ test.describe("Rooms", () => {
     await expect(form("Open a dungeon party").getByLabel("Members")).toHaveValue("4");
     await expect(form("Open an arena").getByLabel("Bet")).toHaveValue("10");
     await expect(form("Open an arena").getByLabel("Members")).toHaveValue("8");
-    await expect(form("Open an arena").getByLabel("Wins needed")).toHaveValue("1");
+    const wins = form("Open an arena").getByLabel("Wins needed");
+    await expect(wins).toHaveValue("1");
+    await expect(wins).toHaveAttribute("max", "3");
 
     await form("Open an arena").getByLabel("Arena name").fill("とうぎ");
     await form("Open an arena").locator("select[name=stage]").selectOption({ label: "火山" });

@@ -361,10 +361,10 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	for _, tc := range []struct{ body, want, row string }{
 		// 見学可 defaults to checked (quest.cgi:445,463).
 		{`{"action":"pvp_create","params":{"name":"Arena","password":"pw","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"need_join":"hp_100_o"}}`, "create/hero/Arena/pw/3/2/4/2/50/hp_100_o/true", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく＠あいことば>必要"},
-		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":2,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/2/50//false", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく"},
+		{`{"action":"pvp_create","params":{"name":"Arena","speed":3,"stage":2,"max_members":4,"target_wins":4,"bet":50,"allow_spectators":false}}`, "create/hero/Arena//3/2/4/4/50//false", "＠闘技場>Arena＠対戦場所>Forest＠賭け金>50 G＠参加人数>4人＠さくさく"},
 		{`{"action":"pvp_join","params":{"room_id":"arena","password":"pw"}}`, "join/hero/arena/pw", "＠さんか>Arena 賭け金 50 Gを支払いました"},
 		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3}}`, "create/hero/War//25/1/6/3//true", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり"},
-		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":3,"allow_spectators":false,"password":"pw"}}`, "create/hero/War/pw/25/1/6/3//false", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり＠あいことば>必要"},
+		{`{"action":"gvg_create","params":{"name":"War","speed":25,"stage":1,"max_members":6,"target_wins":4,"allow_spectators":false,"password":"pw"}}`, "create/hero/War/pw/25/1/6/4//false", "＠ギルド戦>War＠対戦場所>Cave＠参加人数>6人＠じっくり＠あいことば>必要"},
 		{`{"action":"gvg_join","params":{"room_id":"siege","password":"pw"}}`, "join/hero/siege/pw", "＠さんか>War"},
 	} {
 		arenas.calls, battles.calls = nil, nil

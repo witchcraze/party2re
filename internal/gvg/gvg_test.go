@@ -277,15 +277,21 @@ func TestCreateRoom(t *testing.T) {
 	})
 
 	t.Run("successfully creates room with initial 2 GP prize pool", func(t *testing.T) {
+		if _, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{Name: "TooMany", MaxMembers: 4, TargetWins: 5}); !errors.Is(err, gvg.ErrInvalidTargetWins) {
+			t.Fatalf("target 5: got %v, want ErrInvalidTargetWins", err)
+		}
 		detail, err := svc.CreateRoom(ctx, "c1", gvg.CreateRoomRequest{
 			Name:       "CrimsonClanWar",
 			MaxMembers: 8,
-			TargetWins: 2,
+			TargetWins: 4,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 
+		if detail.Room.TargetWins != 4 {
+			t.Fatalf("target wins = %d, want 4", detail.Room.TargetWins)
+		}
 		if detail.Room.PrizePool != 2 || detail.Room.Speed != gvg.DefaultSpeed {
 			t.Errorf("expected initial prize pool 2 GP and the default speed, got %d / %d", detail.Room.PrizePool, detail.Room.Speed)
 		}
