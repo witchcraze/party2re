@@ -1046,6 +1046,37 @@ func TestService_GetPresentations(t *testing.T) {
 		t.Fatalf("empty ID: err = %v, want ErrNotFound", err)
 	}
 
+	// Repository error propagates.
+	storageErr := errors.New("db unavailable")
+	repo.batchErr = storageErr
+	if _, err := service.GetPresentations(ctx, []string{c1.ID}); !errors.Is(err, storageErr) {
+		t.Fatalf("batchErr = %v, want %v", err, storageErr)
+	}
+	repo.batchErr = nil
+
+	// Uncomparable value-type repository wrapper (like main.normalCharacterWriter) works without panicking.
+	type uncomparableWrapper struct {
+		*batchPresentationMockRepo
+		hook func()
+	}
+	wrapSvc, err := NewService(uncomparableWrapper{batchPresentationMockRepo: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wrapGot, err := wrapSvc.GetPresentations(ctx, []string{c1.ID}); err != nil || wrapGot[c1.ID] != want1 {
+		t.Fatalf("uncomparable wrapper = (%+v, %v)", wrapGot, err)
+	}
+
+	// Custom ProfileRepository injection falls back to GetProfile.
+	prevCalls := repo.batchCalls
+	customSvc, err := NewService(repo, WithProfileRepository(base))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if customGot, err := customSvc.GetPresentations(ctx, []string{c1.ID}); err != nil || customGot[c1.ID] != want1 || repo.batchCalls != prevCalls {
+		t.Fatalf("custom profileRepo = (%+v, %v), batchCalls=%d want %d", customGot, err, repo.batchCalls, prevCalls)
+	}
+
 	// Fallback path when repository does not implement FindPresentationsByIDs.
 	fallbackSvc, err := NewService(base)
 	if err != nil {

@@ -64,7 +64,7 @@ func (s *Service) GetPresentations(ctx context.Context, characterIDs []string) (
 		unique = append(unique, id)
 	}
 
-	if reader, ok := s.repository.(presentationReader); ok && (s.profileRepo == nil || any(s.profileRepo) == any(s.repository)) {
+	if reader, ok := s.repository.(presentationReader); ok && !s.customProfileRepo {
 		rows, err := reader.FindPresentationsByIDs(ctx, unique)
 		if err != nil {
 			return nil, err

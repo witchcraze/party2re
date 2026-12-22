@@ -91,6 +91,7 @@ func WithExileChecker(checker ExileChecker) Option {
 func WithProfileRepository(repo ProfileRepository) Option { //lint:ignore production-deadcode profile repository injection seam for cross-package tests (internal/api/http, internal/database)
 	return func(s *Service) {
 		s.profileRepo = repo
+		s.customProfileRepo = true
 	}
 }
 
@@ -111,18 +112,19 @@ func WithJobDefinitionProvider(provider corejob.DefinitionProvider) Option {
 }
 
 type Service struct {
-	repository       Repository
-	txProvider       TransactionProvider
-	news             notification.Publisher
-	guildChecker     GuildMembershipChecker
-	fleaChecker      FleaMarketChecker
-	exileChecker     ExileChecker
-	profileRepo      ProfileRepository
-	cleanupHooks     []CleanupHook
-	jobProvider      corejob.DefinitionProvider
-	referralDelivery ReferralDelivery
-	memories         MemoryRepository
-	imageUnlocks     ImageUnlockReader
+	repository        Repository
+	txProvider        TransactionProvider
+	news              notification.Publisher
+	guildChecker      GuildMembershipChecker
+	fleaChecker       FleaMarketChecker
+	exileChecker      ExileChecker
+	profileRepo       ProfileRepository
+	customProfileRepo bool
+	cleanupHooks      []CleanupHook
+	jobProvider       corejob.DefinitionProvider
+	referralDelivery  ReferralDelivery
+	memories          MemoryRepository
+	imageUnlocks      ImageUnlockReader
 }
 
 type CreationOptions = corecharacter.CreationOptions
