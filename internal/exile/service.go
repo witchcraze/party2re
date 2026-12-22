@@ -156,7 +156,7 @@ func (s *Service) Petition(ctx context.Context, actorID, targetName, reason stri
 		if err := s.repo.TouchBoard(ctx, now); err != nil {
 			return err
 		}
-		return s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sの追放を申請しました（理由: %s）", applicant.Name, target.Name, reason))
+		return s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sから%sに対する追放申請がありました。理由は「%s」です。", applicant.Name, target.Name, reason))
 	})
 	if err != nil {
 		return Petition{}, err
@@ -299,7 +299,7 @@ func (s *Service) apply(ctx context.Context, actor corecharacter.Character, r Vo
 		if err := s.repo.DeletePetition(ctx, p.ID); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sの追放申請を取り消しました", actor.Name, p.TargetName)); err != nil {
+		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("%sが%sに対する追放申請を取り下げました。", actor.Name, p.TargetName)); err != nil {
 			return err
 		}
 	}
@@ -325,12 +325,12 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	}
 	tally := fmt.Sprintf("賛成 %d 票、反対 %d 票", r.Approvals, r.Oppositions)
 	if r.Verdict != VerdictAcquitted {
-		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【議決】%sは有罪となり、追放されました（%s）", p.TargetName, tally)); err != nil {
+		if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに有罪の判決が下り、追放が決まりました。（%s）", p.TargetName, tally)); err != nil {
 			return err
 		}
 		return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.TargetID, SleepUntil: now.Add(GuiltySleep)})
 	}
-	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【議決】%sは無罪となりました（%s）", p.TargetName, tally)); err != nil {
+	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("【追放投票】%sに無罪の判決が下りました。（%s）", p.TargetName, tally)); err != nil {
 		return err
 	}
 	if _, err := s.characters.FindByID(ctx, p.ApplicantID); errors.Is(err, corecharacter.ErrNotFound) {
@@ -338,7 +338,7 @@ func (s *Service) resolve(ctx context.Context, p Petition, r VoteResult, now tim
 	} else if err != nil {
 		return err
 	}
-	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("申請した%sは%d日間の眠りの刑を受けます", p.ApplicantName, AcquittalDays)); err != nil {
+	if err := s.news.PublishNews(ctx, newsCategory, fmt.Sprintf("追放を申請した%sへの判決は、%d日間の眠りです。", p.ApplicantName, AcquittalDays)); err != nil {
 		return err
 	}
 	return s.repo.SaveSentence(ctx, Sentence{CharacterID: p.ApplicantID, SleepUntil: now.Add(AcquittalSleep)})

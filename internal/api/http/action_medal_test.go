@@ -114,7 +114,7 @@ func TestMedalNPCSaysTheHeldMedals(t *testing.T) {
 		if r.NPCName != "@メダル伯爵" || strings.ContainsAny(r.Dialogue, "{}") {
 			t.Fatalf("npc_talk %+v", r)
 		}
-		if strings.Contains(r.Dialogue, "あずかって") && r.Dialogue != "勇者からは小さなメダルを5枚あずかっておるぞ" {
+		if strings.Contains(r.Dialogue, "預かって") && r.Dialogue != "勇者の分は、どれどれ。小さなメダルを5枚預かっておる。" {
 			t.Fatalf("medal count line %q", r.Dialogue)
 		}
 	}
@@ -126,7 +126,7 @@ func TestMedalCommands(t *testing.T) {
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("medal_claim", `{"item_id":"armor-32"}`), nil)
 	got := tavernResult[MedalClaimResult](t, raw)
 	if status != 200 || f.claimedItem != "armor-32" || got.Cost != 3 || got.SmallMedals != 2 ||
-		got.Message != "メダル3枚の賞品と交換するのじゃな！戦士のパジャマは勇者の預かり所に送っておいたぞ！" {
+		got.Message != "これで小さなメダルが3枚、わしのものじゃ！　褒美の戦士のパジャマは勇者の預かり所に届けたぞ。" {
 		t.Fatalf("medal_claim: %d %+v", status, got)
 	}
 	assertEcho(t, &f.log, status, raw, echoCase{action: "medal_claim", actor: "＠こうかん>3枚", reply: got.Message})
@@ -181,7 +181,7 @@ func TestMedalAndHelperCommandErrors(t *testing.T) {
 		code, text            string
 		status                int
 	}{
-		{"medal", "medal_claim", `{"item_id":"item-013"}`, medal.ErrInsufficientMedals, "MEDAL_INSUFFICIENT", "小さなメダル5枚の賞品と交換するにはメダルが足りないぞ", 409},
+		{"medal", "medal_claim", `{"item_id":"item-013"}`, medal.ErrInsufficientMedals, "MEDAL_INSUFFICIENT", "まだ足りんのう。その品なら小さなメダルを5枚そろえておくれ。", 409},
 		{"medal", "medal_claim", `{"item_id":"x"}`, medal.ErrRewardNotFound, "MEDAL_REWARD_NOT_FOUND", "", 400},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrInsufficientItems, "HELPER_CONDITION_UNMET", "こんぼう 2 本 の条件を満たしてないようです", 409},
 		{"helper", "helper_complete", `{"quest_id":"q1"}`, helperquest.ErrGuildRequired, "HELPER_GUILD_REQUIRED", "趣味でその7はギルド専用のクエストよ。", 409},

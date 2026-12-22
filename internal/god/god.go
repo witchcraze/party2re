@@ -190,7 +190,7 @@ func (s *Service) GrantWish(ctx context.Context, characterID, wishID string) (Wi
 			return err // rejected, or refused with the visit continuing
 		}
 		return s.memories.Record(txCtx, characterID, corecharacter.MemoryWish,
-			char.Name+"の願い『"+res.Wish.Name+"』を叶えてもらう")
+			char.Name+"は神に「"+res.Wish.Name+"」と願い、聞き届けられた。")
 	})
 
 	if err != nil {

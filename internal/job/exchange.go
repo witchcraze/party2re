@@ -74,7 +74,7 @@ func (s *Service) RestoreJobMemory(ctx context.Context, characterID string) (cor
 			return err
 		}
 		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobRevert,
-			s.jobName(memory.JobID)+"と"+s.jobName(memory.OldJobID)+"に戻る"); err != nil {
+			s.jobName(memory.JobID)+"と"+s.jobName(memory.OldJobID)+"の組み合わせに戻った。"); err != nil {
 			return err
 		}
 		restored = tc.Character
@@ -209,7 +209,7 @@ func (s *Service) ExchangeJob(ctx context.Context, characterID, targetJobID, tar
 			return err
 		}
 		if err := s.memories.Record(tc.Context, characterID, corecharacter.MemoryJobRecall,
-			targetDef.Name+"と"+targetOldDef.Name+"の記憶を思い出す"); err != nil {
+			targetDef.Name+"と"+targetOldDef.Name+"の記憶がよみがえった。"); err != nil {
 			return err
 		}
 		updated = tc.Character

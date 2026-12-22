@@ -637,7 +637,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	if len(newsPub.published) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(newsPub.published))
 	}
-	if newsPub.published[0] != "job|Heroが全ての職業をマスターしました！" {
+	if newsPub.published[0] != "job|Heroがすべての職を極めました。" {
 		t.Fatalf("unexpected news article: %s", newsPub.published[0])
 	}
 	if completionMemories != 1 {

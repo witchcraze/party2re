@@ -12,11 +12,11 @@ type BlessingType string
 
 const (
 	BlessingNone    BlessingType = "NONE"
-	BlessingGold    BlessingType = "GOLD"    // お金がほしい (+50% Gold chance)
-	BlessingExp     BlessingType = "EXP"     // 強くなりたい (+50% EXP chance)
-	BlessingMonster BlessingType = "MONSTER" // モンスターと仲良くしたい (モンスターが仲間になりやすくなる)
-	BlessingDrop    BlessingType = "DROP"    // 宝箱がほしい (+1 treasure chest 20% chance)
-	BlessingCasino  BlessingType = "CASINO"  // コインがほしい (Casino bonus luck)
+	BlessingGold    BlessingType = "GOLD"
+	BlessingExp     BlessingType = "EXP"
+	BlessingMonster BlessingType = "MONSTER"
+	BlessingDrop    BlessingType = "DROP"
+	BlessingCasino  BlessingType = "CASINO"
 )
 
 var ValidBlessings = map[BlessingType]bool{
@@ -42,11 +42,11 @@ type BlessingInfo struct {
 }
 
 var AvailableBlessings = []BlessingInfo{
-	{Number: 1, Type: BlessingGold, Name: "お金がほしい", Description: "モンスターを倒したとき、ゴールドが増えるかも？"},
-	{Number: 2, Type: BlessingExp, Name: "強くなりたい", Description: "モンスターを倒したとき、経験値が増えるかも？"},
-	{Number: 3, Type: BlessingMonster, Name: "モンスターと仲良くしたい", Description: "モンスターが仲間になりやすくなるかも？"},
-	{Number: 4, Type: BlessingDrop, Name: "宝箱がほしい", Description: "宝箱が増えるかも？"},
-	{Number: 5, Type: BlessingCasino, Name: "コインがほしい", Description: "コインが増えるかも？"},
+	{Number: 1, Type: BlessingGold, Name: "お金がほしい", Description: "魔物を倒すと、いつもより多くのゴールドを得ることがあります。"},
+	{Number: 2, Type: BlessingExp, Name: "強くなりたい", Description: "魔物を倒すたびに、経験値におまけがつく機会があります。"},
+	{Number: 3, Type: BlessingMonster, Name: "モンスターと仲良くしたい", Description: "魔物が旅に加わってくれる見込みが高まります。"},
+	{Number: 4, Type: BlessingDrop, Name: "宝箱がほしい", Description: "宝箱をもう一つ見つけることがあります。"},
+	{Number: 5, Type: BlessingCasino, Name: "コインがほしい", Description: "カジノで手にするコインが増えることがあります。"},
 }
 
 type CharacterBlessing struct {

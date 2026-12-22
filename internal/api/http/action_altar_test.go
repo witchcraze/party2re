@@ -126,9 +126,9 @@ func TestFaithGatewayForwardsExplicitInputs(t *testing.T) {
 
 func TestFaithGatewayReplies(t *testing.T) {
 	want := map[string]string{
-		"altar_pray":           "時は来たれり。今こそ目覚める時。大空はお前のもの。舞い上がれ空高く！",
-		"altar_wish":           "真実の鏡 をHeroの預かり所に送っておきました。冒険中に使うことで未知の世界へと行くことができるでしょう",
-		"wishingwell_exchange": "SP 3 のかわりに ＨＰ を 6 あたえましょう",
+		"altar_pray":           "殻を破れ、不死鳥よ！　再びその翼で天を渡れ！",
+		"altar_wish":           "真実の鏡はHeroの預かり所に届けました。冒険の途中でお使いなさい。異世界への道が開きます。",
+		"wishingwell_exchange": "SPを3、確かに受け取りました。あなたのＨＰを6上げましたよ。",
 	}
 	for _, input := range faithInputs {
 		t.Run(input.action, func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestFaithGatewayReplies(t *testing.T) {
 		})
 	}
 	inventory := altarWishReply(altar.WishResult{CharacterName: "Hero", ItemName: "宝の地図", DeliveredTo: "inventory"}).Message
-	if inventory != "宝の地図 ですね。冒険中に使うことで未知の世界へと行くことができるでしょう" {
+	if inventory != "宝の地図をお選びですね。冒険の途中でお使いなさい。異世界への道が開きます。" {
 		t.Fatalf("inventory reply %q", inventory)
 	}
 }
@@ -167,7 +167,7 @@ func TestWishingWellStatVerbs(t *testing.T) {
 		if err := json.Unmarshal(raw["result"], &result); err != nil || result.StatName != tc.verb {
 			t.Fatalf("stat_name: %s, %v", raw["result"], err)
 		}
-		assertEcho(t, log, status, raw, echoCase{action: tc.stat, actor: "＠" + tc.verb + ">2", reply: fmt.Sprintf("SP 2 のかわりに %s を %d あたえましょう", tc.verb, tc.gain)})
+		assertEcho(t, log, status, raw, echoCase{action: tc.stat, actor: "＠" + tc.verb + ">2", reply: fmt.Sprintf("SPを2、確かに受け取りました。あなたの%sを%d上げましたよ。", tc.verb, tc.gain)})
 	}
 }
 
@@ -179,7 +179,7 @@ func TestFaithGatewayErrors(t *testing.T) {
 		status  int
 		message string
 	}{
-		{"altar_pray", altar.ErrInsufficientOrbs, "ALTAR_INSUFFICIENT_ORBS", 400, "オーブが足りません。オーブが足りません。オーブを６つ集めてください"},
+		{"altar_pray", altar.ErrInsufficientOrbs, "ALTAR_INSUFFICIENT_ORBS", 400, "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。"},
 		{"altar_pray", altar.ErrRamiaAwakened, "ALTAR_RAMIA_AWAKENED", 409, "The phoenix is already awakened."},
 		{"altar_wish", altar.ErrRamiaNotAwakened, "ALTAR_RAMIA_NOT_AWAKENED", 409, "The phoenix is not awakened."},
 		{"altar_wish", altar.ErrInvalidWishItem, "ALTAR_INVALID_WISH_ITEM", 400, ""},
@@ -314,7 +314,7 @@ func TestFaithNPCWordsFollowTheSpeaker(t *testing.T) {
 				if tc.words == nil && r.NPCName != wishingwell.NPCName {
 					t.Fatalf("speaker %+v", r)
 				}
-				if strings.Contains(r.Dialogue, "スキルポイントは現在") && r.Dialogue != "Heroのスキルポイントは現在 42 ポイントです" {
+				if strings.Contains(r.Dialogue, "手元のスキルポイント") && r.Dialogue != "Hero、手元のスキルポイントは42ですね。" {
 					t.Fatalf("SP line %q", r.Dialogue)
 				}
 			}
@@ -339,7 +339,7 @@ func TestMikoWordsFollowOrbState(t *testing.T) {
 			t.Errorf("orb %q: got %q", tc.orb, got)
 		}
 	}
-	if !slices.Contains(mikoGuardingWords, "伝説の不死鳥はよみがえりましょう") {
+	if !slices.Contains(mikoGuardingWords, "卵の中で眠るのは不死鳥。再び空を舞う日を待っています。") {
 		t.Fatalf("expected clean-room phoenix line in %v", mikoGuardingWords)
 	}
 	for _, line := range slices.Concat([]string{altar.RamiaMemberName, altarAwakeningReply}, mikoGuardingWords, mikoReadyWords, mikoAwakenedWords) {

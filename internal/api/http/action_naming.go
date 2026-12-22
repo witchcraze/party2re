@@ -39,7 +39,7 @@ type PasswordChangeResult struct {
 // callerSessionKey carries the request's bearer credential, the session a password change keeps.
 type callerSessionKey struct{}
 
-const passwordChangedReply = "ログインするときのパスワードを新しいものに変更したぞ\n念のため、一度ログアウトしてログインしたほうがよいぞ"
+const passwordChangedReply = "パスワードの変更は済んだぞ。\nいったんログアウトして、新しいパスワードで入れるか確かめておくれ。"
 
 // NamingHallSceneData is the actor's gender and the fees of ＠なまえ and ＠せいてんかん.
 type NamingHallSceneData struct {
@@ -81,8 +81,8 @@ func namingCommands(characters CharacterService) Option {
 			h.leavePlace(ctx, actor) // the member row carries the old name (leave_member)
 			return namingResult(char, commandEcho{
 				target:  char.Name,
-				outcome: fmt.Sprintf("%sは %d Gをささげました", before.Name, character.NameChangeCost),
-				reply: fmt.Sprintf("今から %s は %s と名乗るがよい\nログインするときのプレイヤー名も変わったから注意するんじゃぞ！\n念のため、一度ログアウトしてログインしたほうがよいぞ",
+				outcome: fmt.Sprintf("%sは改名料として%d Gを支払いました。", before.Name, character.NameChangeCost),
+				reply: fmt.Sprintf("%sよ、お主の新しい名は「%s」じゃ。\nログインにも新しい名を使うんじゃぞ。一度ログアウトして確かめておくれ。",
 					before.Name, char.Name),
 			}), nil
 		}, nameChangeRejection)(h)
@@ -101,7 +101,7 @@ func namingCommands(characters CharacterService) Option {
 			}
 			return namingResult(char, commandEcho{
 				target: to,
-				reply: fmt.Sprintf("%sをやめて%sとして生きていくのだな。それでは…カッ！！\n%sは今から%sとしての人生の始まりじゃ",
+				reply: fmt.Sprintf("%sから%sへ、か。よし、目を閉じておれ。\nさあ、%sよ。お主はもう%sじゃ。",
 					genderLabels[before.Gender], to, char.Name, to),
 			}), nil
 		}, genderChangeRejection)(h)
@@ -135,15 +135,15 @@ func nameChangeRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, character.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_NAME", Message: "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"}
 	case errors.Is(err, character.ErrNameAlreadyTaken), errors.Is(err, character.ErrSameName):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_NAME_TAKEN", Message: "すでに同じ名前のプレイヤーが存在します"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_NAME_TAKEN", Message: "その名前はもう使われています。別の名前を選んでください。"}
 	case errors.Is(err, character.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: fmt.Sprintf("名前の変更には %d G必要じゃ", character.NameChangeCost)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: fmt.Sprintf("手持ちが足りんようじゃ。改名料は%d Gじゃぞ。", character.NameChangeCost)}
 	case errors.Is(err, character.ErrInGuildDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_IN_GUILD", Message: "名前を変更するには、一度ギルドを脱退する必要があるぞ"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_IN_GUILD", Message: "改名はギルドを抜けてからじゃ。"}
 	case errors.Is(err, character.ErrExileInvolvedDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_EXILE_INVOLVED", Message: "追放投票に関わっている場合は、名前を変更することはできんぞ"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_EXILE_INVOLVED", Message: "お主の関わる追放投票が片づくまで、改名はお預けじゃ。"}
 	case errors.Is(err, character.ErrActiveMarketDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_FLEAMARKET_LISTED", Message: "フリーマーケットに出品していると、名前は変更できんぞ"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_FLEAMARKET_LISTED", Message: "フリーマーケットにお主の出品が残っておる。改名はそのあとじゃ。"}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
@@ -171,11 +171,11 @@ func genderChangeRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, character.ErrInvalidGender):
 		return http.StatusBadRequest, ErrorDetail{Code: "NAMING_INVALID_GENDER", Message: "Choose m or f."}
 	case errors.Is(err, character.ErrSameGender):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_SAME_GENDER", Message: fmt.Sprintf("すでに%sは%sじゃぞ", facts.name, facts.to)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_SAME_GENDER", Message: fmt.Sprintf("%sよ、今も%sじゃ。変えるところがないぞ。", facts.name, facts.to)}
 	case errors.Is(err, character.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: facts.to + "に性転換するためのお金が足りぬぞ"}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_INSUFFICIENT_GOLD", Message: facts.to + "に変えたいのか。あいにく手持ちが足りんぞ。"}
 	case errors.Is(err, character.ErrGenderIncompatibleWithJob):
-		return http.StatusConflict, ErrorDetail{Code: "NAMING_JOB_GENDER_FIXED", Message: fmt.Sprintf("職業が %s は性転換することはできぬぞ", facts.job)}
+		return http.StatusConflict, ErrorDetail{Code: "NAMING_JOB_GENDER_FIXED", Message: fmt.Sprintf("%sのままでは性別を変えられんのじゃ。", facts.job)}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
@@ -191,10 +191,10 @@ var namingHallFacility = facility{
 			NameChangeCost: character.NameChangeCost, GenderChangeCost: character.GenderChangeCost}, nil
 	},
 	npc: &npcProfile{name: namingNPCName, words: []string{
-		"ここは命名の館じゃ。ここではお主の名前やパスワード、性別を変えることができのじゃ",
-		"名前を変えるということは運命を変えるということじゃ。とても大きなことなのじゃ",
-		"命名神の怒りに触れる名前にすると、存在が消されるらしいから気をつけることじゃ",
-		fmt.Sprintf("料金は以下の通りとなっておる。\n名前変更 %d G\nパスワード変更 無料\n性別変更%d G", character.NameChangeCost, character.GenderChangeCost),
-		"ギルドに参加している場合は、名前を変更することができんぞ",
+		"お主が変えたいのは名前か、性別か。それともパスワードかの？",
+		"新しい名で呼ばれるたび、お主の運命も変わってゆく。大事に選ぶのじゃぞ。",
+		"命名神を怒らせるような名はよせ。名どころか、お主まで消えるというぞ。",
+		fmt.Sprintf("改名は%d G、性別の変更は%d Gじゃ。パスワードなら一銭もいらん。", character.NameChangeCost, character.GenderChangeCost),
+		"ギルドの一員であるうちは、今の名を通すのじゃ。",
 	}},
 }

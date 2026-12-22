@@ -80,7 +80,7 @@ func TestGodSceneFollowsTheRecordedVisit(t *testing.T) {
 	} {
 		t.Run(tc.scene, func(t *testing.T) {
 			f := newGodFixture(t, tc.visit)
-			f.wishes = []god.Wish{{ID: god.WishMoney, Name: "お金がほしい", Available: true}}
+			f.wishes = []god.Wish{{ID: god.WishMoney, Name: "旅の資金をください", Available: true}}
 			store, router := f.router(t)
 			status, observation := navigationGET(t, router)
 			data := decodeSceneData[GodSceneData](t, observation)
@@ -126,20 +126,20 @@ func TestGodWishCommand(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct {
-		visit, wish, speech string
-		refused             bool
+		visit, wish, name, speech string
+		refused                   bool
 	}{
-		{corecharacter.GodVisitHeaven, god.WishMoney, "ふむ。Heroの願いは「お金がほしい」だな。\nHeroの願いを叶えたぞ…。機会があればまたあえるだろう…。さらばだ…", false},
-		{corecharacter.GodVisitUnderworld, god.WishExpandDepot, "ふむ。Heroの願いは「お金がほしい」だな。\nHeroの願いを叶えたぞ…。機会があればまたあえるだろう…。さらばだ…", false},
-		{corecharacter.GodVisitHeaven, god.WishLover, "それは無理な願いだ…。アドバイスとしては積極的にアピールするのだ…", true},
-		{corecharacter.GodVisitHeaven, god.WishStats, "それは無理な願いだ…。私の力ではこれ以上Heroを強くできんのだ…", true},
-		{corecharacter.GodVisitHeaven, god.WishCelestialDragon, "ふむ。すでにHeroは天竜人だぞ…", true},
-		{corecharacter.GodVisitUnderworld, god.WishExpandShopStore, "それは無理な願いだ…。私の力ではこれ以上その上限を増やすことはできんのだ…", true},
+		{corecharacter.GodVisitHeaven, god.WishMoney, "旅の資金をください", "Heroよ、「旅の資金をください」という願いは今、成就した。\nさあ、帰るがよい。Heroよ、また縁があれば会おう。", false},
+		{corecharacter.GodVisitUnderworld, god.WishExpandDepot, "預かり所に空きを増やして", "Heroよ、「預かり所に空きを増やして」という願いは今、成就した。\nさあ、帰るがよい。Heroよ、また縁があれば会おう。", false},
+		{corecharacter.GodVisitHeaven, god.WishLover, "恋人と巡り会いたい", "人の心は私にも操れぬ。まずは自分から声をかけてみよ。", true},
+		{corecharacter.GodVisitHeaven, god.WishStats, "力を授けてください", "Heroよ、私が授けられる力にも限りがある。今のお前にはもう足せぬ。", true},
+		{corecharacter.GodVisitHeaven, god.WishCelestialDragon, "天竜人に転職させてください", "Heroよ、今のお前こそ天竜人ではないか。", true},
+		{corecharacter.GodVisitUnderworld, god.WishExpandShopStore, "店の出品枠を増やして", "すでに限度に達しておる。私とて、これ以上は枠を広げられぬ。", true},
 	} {
 		t.Run(tc.visit+tc.wish, func(t *testing.T) {
 			f := newGodFixture(t, tc.visit)
 			f.wait = time.Minute
-			f.grant = god.WishResult{Character: corecharacter.Character{ID: "hero", Name: "Hero"}, Wish: god.Wish{ID: tc.wish, Name: "お金がほしい"}, Refused: tc.refused}
+			f.grant = god.WishResult{Character: corecharacter.Character{ID: "hero", Name: "Hero"}, Wish: god.Wish{ID: tc.wish, Name: tc.name}, Refused: tc.refused}
 			log := &fakePlaceLog{}
 			_, router := f.router(t, WithPlaceLog(log))
 			status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("god_wish", fmt.Sprintf(`{"wish_id":%q}`, tc.wish)), nil)
@@ -148,7 +148,7 @@ func TestGodWishCommand(t *testing.T) {
 				Wish      god.Wish `json:"wish"`
 				Refused   bool     `json:"refused"`
 			}
-			if err := json.Unmarshal(raw["result"], &result); err != nil || status != 200 || f.wishID != tc.wish || result.NPCSpeech != tc.speech || result.Wish.ID != tc.wish || result.Refused != tc.refused || bytes.Contains(raw["result"], []byte(`"message"`)) {
+			if err := json.Unmarshal(raw["result"], &result); err != nil || status != 200 || f.wishID != tc.wish || result.NPCSpeech != tc.speech || result.Wish.ID != tc.wish || result.Wish.Name != tc.name || result.Refused != tc.refused || bytes.Contains(raw["result"], []byte(`"message"`)) {
 				t.Fatalf("%d %s %v", status, raw, err)
 			}
 			if tc.refused {
@@ -156,7 +156,7 @@ func TestGodWishCommand(t *testing.T) {
 					t.Fatal("private wish logged or wait retained")
 				}
 			} else {
-				assertEcho(t, log, status, raw, echoCase{action: "god_wish", actor: "＠ねがう>お金がほしい", reply: tc.speech})
+				assertEcho(t, log, status, raw, echoCase{action: "god_wish", actor: "＠ねがう>" + tc.name, reply: tc.speech})
 				speaker := "@神"
 				if tc.visit == corecharacter.GodVisitUnderworld {
 					speaker = "@神?"
@@ -216,13 +216,12 @@ func TestGodNPCReplies(t *testing.T) {
 	f := newGodFixture(t, corecharacter.GodVisitHeaven)
 	_, router := f.router(t)
 	_, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_talk","params":{}}`, nil)
-	if r := npcResult(t, raw); r != (NPCResult{NPCName: "@神", Dialogue: "Heroよ。よくぞここまできた。Heroの願いを一つだけ叶えてやろう"}) {
+	if r := npcResult(t, raw); r != (NPCResult{NPCName: "@神", Dialogue: "Heroよ、長い道のりであったな。願いを一つ聞こう。Heroよ、何を望む？"}) {
 		t.Fatalf("talk %+v", r)
 	}
 	_, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"npc_inspect","params":{}}`, nil)
-	// god.cgi shiraberu_npc types ＠ねがう>メイドを雇いたい, the unlisted wish.
-	if r := npcResult(t, raw); r.Dialogue != "@神「本当の願いは自分の力で叶えるのだ…」" || r.OfferedAction == nil ||
-		r.OfferedAction.Action != "god_wish" || r.OfferedAction.Label != "メイドを雇いたい" || r.OfferedAction.ParamsTemplate["wish_id"] != god.WishSecretMaid {
+	if r := npcResult(t, raw); r.Dialogue != "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」" || r.OfferedAction == nil ||
+		r.OfferedAction.Action != "god_wish" || r.OfferedAction.Label != "家にメイドを迎えたい" || r.OfferedAction.ParamsTemplate["wish_id"] != god.WishSecretMaid {
 		t.Fatalf("heaven inspect %+v", r)
 	}
 	f = newGodFixture(t, corecharacter.GodVisitUnderworld)

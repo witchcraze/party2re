@@ -221,7 +221,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 	})
 
 	t.Run("growth and entertainment conditions", func(t *testing.T) {
-		godWish := decodeGatewayFixture(t, `{"success":true,"action":"god_wish","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-01","gender":"m","level":10,"experience":0,"money":100,"sp":5,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"wish":{"id":"wish_lover","name":"恋人がほしい","realm":"heaven","description":"desc","available":true},"refused":true,"npc_speech":"それは無理な願いだ…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		godWish := decodeGatewayFixture(t, `{"success":true,"action":"god_wish","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-01","gender":"m","level":10,"experience":0,"money":100,"sp":5,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"wish":{"id":"wish_lover","name":"恋人と巡り会いたい","realm":"heaven","description":"desc","available":true},"refused":true,"npc_speech":"人の心は私にも操れぬ。まずは自分から声をかけてみよ。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, godWish); err != nil {
 			t.Fatalf("valid refused god_wish result: %v", err)
 		}
@@ -292,11 +292,11 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on ContestResult")
 		}
 
-		jobNull := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":null,"mastered_jobs":null,"mastered_job_sp":null,"all_jobs_mastered":false},"message":"僧侶となり新たな道を歩むが良い"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		jobNull := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":null,"mastered_jobs":null,"mastered_job_sp":null,"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, jobNull); err != nil {
 			t.Fatalf("valid job_change result with null slices/maps: %v", err)
 		}
-		jobPopulated := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":[{"from_job_id":"job-01","to_job_id":"job-05"}],"mastered_jobs":["job-01"],"mastered_job_sp":{"job-01":10},"recorded_job_sp":{"job-01":10},"recorded_job_ids":["job-01"],"all_jobs_mastered":false},"message":"僧侶となり新たな道を歩むが良い"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		jobPopulated := decodeGatewayFixture(t, `{"success":true,"action":"job_change","result":{"character":{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-05","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}},"job":{"character_id":"hero","current_job_id":"job-05","history":[{"from_job_id":"job-01","to_job_id":"job-05"}],"mastered_jobs":["job-01"],"mastered_job_sp":{"job-01":10},"recorded_job_sp":{"job-01":10},"recorded_job_ids":["job-01"],"all_jobs_mastered":false},"message":"Heroよ、今日からお主は僧侶じゃ。腕を振るってこい！"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, jobPopulated); err != nil {
 			t.Fatalf("valid job_change result with populated maps: %v", err)
 		}
@@ -309,7 +309,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 	t.Run("home and guild conditions", func(t *testing.T) {
 		const charJSON = `{"id":"hero","player_id":"p1","name":"Hero","job_id":"job-01","gender":"m","level":1,"experience":0,"money":0,"sp":0,"stats":{"max_hp":100,"max_mp":50,"hp":100,"mp":50,"attack":20,"defense":15,"agility":10}}`
 
-		chapelPray := decodeGatewayFixture(t, `{"success":true,"action":"chapel_pray","result":{"blessing":{"character_id":"hero","active_blessing":"GOLD","prayed_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"message":"Heroは「お金がほしい」と祈るのですね…"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		chapelPray := decodeGatewayFixture(t, `{"success":true,"action":"chapel_pray","result":{"blessing":{"character_id":"hero","active_blessing":"GOLD","prayed_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"message":"Heroの「お金がほしい」という願い、私も一緒にお祈りしました。"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, chapelPray); err != nil {
 			t.Fatalf("valid chapel_pray result: %v", err)
 		}

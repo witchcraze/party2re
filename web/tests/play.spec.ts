@@ -489,13 +489,13 @@ test.describe("Private results and offered actions", () => {
   test("offered_action reaches the Black Market, Secret Shop and god hidden wish, and disappears on the next context", async ({ page }) => {
     const blackMarketOffer = offer("oracle_blackmarket", "やみいちば");
     const secretShopOffer = offer("shop_secretshop", "ひみつのみせ");
-    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
+    const maidWishOffer = offer("god_wish", "家にメイドを迎えたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
 
     const oracle = town({ scene: { location_id: "oracle", kind: "facility", title: "オラクル屋", data: { parent: "town", items: [], wallpapers: [] } }, available_actions: [inspectNpc] });
     const blackMarket = town({ scene: { location_id: "blackmarket", kind: "facility", title: "闇市場", data: { parent: "town", rare_points: 0, u_rare_points: 0, prizes: [], u_prizes: [] } }, available_actions: [back] });
     const itemShop = town({ scene: { location_id: "shop_item", kind: "facility", title: "道具屋", data: { parent: "town", title: "道具屋", shop_type: "item", items: [] } }, available_actions: [inspectNpc] });
     const secretShop = town({ scene: { location_id: "secretshop", kind: "facility", title: "秘密の店", data: { parent: "town", items: [] } }, available_actions: [back] });
-    const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [{ id: "w1", name: "強くなりたい", description: "全ステータス＋40", realm: "heaven", available: true }] } }, available_actions: [inspectNpc] });
+    const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [{ id: "w1", name: "力を授けてください", description: "全ステータス＋40", realm: "heaven", available: true }] } }, available_actions: [inspectNpc] });
 
     const replies: Reply[] = [
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ラクル", dialogue: "@ラクル「ほほう、何か探し物かの？わしは裏の噂など知らんよ」", private: true, offered_action: blackMarketOffer }, context: oracle } },
@@ -504,9 +504,9 @@ test.describe("Private results and offered actions", () => {
       { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@道具屋", dialogue: "@道具屋「ひみつ…」", private: true, offered_action: secretShopOffer }, context: itemShop } },
       { status: 200, json: { success: true, action: "shop_secretshop", result: { selection: { destination: "secretshop", subject: null, offset: 0, limit: 20 }, message: "秘密の店への入り口を見つけました。" }, context: secretShop } },
       { status: 200, json: { success: true, action: "scene_back", result: { destination: "god", subject: null, offset: 0, limit: 20 }, context: heaven } },
-      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
-      { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "wish_secret_maid", name: "メイドを雇いたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
-      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 200, json: { success: true, action: "god_wish", result: { character: heaven.character, wish: { id: "wish_secret_maid", name: "家にメイドを迎えたい", description: "", realm: "heaven", available: true }, refused: true, npc_speech: "まだ早い" }, context: heaven } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」", private: true, offered_action: maidWishOffer }, context: heaven } },
     ];
     const calls = await play(page, oracle, { [actionKey]: replies, [contextKey]: { status: 200, json: heaven } });
 
@@ -535,7 +535,7 @@ test.describe("Private results and offered actions", () => {
     await page.getByRole("button", { name: "Examine" }).click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toBeVisible();
     await page.getByRole("button", { name: "日本語" }).click();
-    await expect(page.getByRole("button", { name: "メイドを雇いたい" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "家にメイドを迎えたい" })).toBeVisible();
     await page.getByRole("button", { name: "English" }).click();
     await page.locator("#play-reload").click();
     await expect(page.getByRole("button", { name: "Hire a maid" })).toHaveCount(0);
@@ -555,10 +555,10 @@ test.describe("Private results and offered actions", () => {
   });
 
   test("offered_action is removed even when a subsequent command and its recovery GET both fail", async ({ page }) => {
-    const maidWishOffer = offer("god_wish", "メイドを雇いたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
+    const maidWishOffer = offer("god_wish", "家にメイドを迎えたい", { wish_id: { type: "string" } }, ["wish_id"], { wish_id: "wish_secret_maid" });
     const heaven = town({ scene: { location_id: "god", kind: "facility", title: "天界", data: { parent: "town", realm: "heaven", wishes: [] } }, available_actions: [inspectNpc, back] });
     const replies: Reply[] = [
-      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「本当の願いは自分の力で叶えるのだ…」", private: true, offered_action: maidWishOffer }, context: heaven } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@神", dialogue: "@神「私に頼む前に、己の手でどこまで届くか試してみよ。」", private: true, offered_action: maidWishOffer }, context: heaven } },
       { status: 500, json: { error: { code: "INTERNAL", message: "boom" } } },
     ];
     await play(page, heaven, { [actionKey]: replies, [contextKey]: { status: 500, json: { error: "down" } } });

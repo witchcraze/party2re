@@ -201,7 +201,7 @@ func (s *Service) checkAndNotifyCompletion(ctx context.Context, charName string,
 		if err := s.memories.Record(ctx, state.CharacterID, corecharacter.MemoryCompletion, "All Job Complete!!"); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(ctx, "job", fmt.Sprintf("%sが全ての職業をマスターしました！", charName)); err != nil {
+		if err := s.news.PublishNews(ctx, "job", fmt.Sprintf("%sがすべての職を極めました。", charName)); err != nil {
 			return err
 		}
 		if s.legend != nil {

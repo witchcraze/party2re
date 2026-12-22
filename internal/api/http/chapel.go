@@ -11,7 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-const chapelAlreadyPrayedMessage = "祈りに大事なのは、数でなく気持ちなのです"
+const chapelAlreadyPrayedMessage = "もうお祈りは済んでいますよ。最初の願いを大切になさってくださいね。"
 
 // ChapelService defines the chapel blessings operations exposed over HTTP.
 type ChapelService interface {
@@ -51,8 +51,9 @@ func WithChapel(c ChapelService) Option {
 			if err != nil {
 				return chapelBlessingResponse{}, err
 			}
-			return chapelBlessingResponse{Blessing: blessing, Message: fmt.Sprintf("%sは「%s」と祈るのですね…", actor.Name, name),
-				commandEcho: commandEcho{target: name, reply: fmt.Sprintf("%sは「%s」 と祈るのですね…", actor.Name, name)}}, nil
+			reply := fmt.Sprintf("%sの「%s」という願い、私も一緒にお祈りしました。", actor.Name, name)
+			return chapelBlessingResponse{Blessing: blessing, Message: reply,
+				commandEcho: commandEcho{target: name, reply: reply}}, nil
 		}, chapelActionRejection)(h)
 	}
 }

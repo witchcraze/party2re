@@ -72,11 +72,11 @@ func chapelGatewayRouter(t *testing.T, configured bool) (*chapelGatewayFixture, 
 
 func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 	messages := map[chapel.BlessingType]string{
-		chapel.BlessingGold:    "Heroは「お金がほしい」と祈るのですね…",
-		chapel.BlessingExp:     "Heroは「強くなりたい」と祈るのですね…",
-		chapel.BlessingMonster: "Heroは「モンスターと仲良くしたい」と祈るのですね…",
-		chapel.BlessingDrop:    "Heroは「宝箱がほしい」と祈るのですね…",
-		chapel.BlessingCasino:  "Heroは「コインがほしい」と祈るのですね…",
+		chapel.BlessingGold:    "Heroの「お金がほしい」という願い、私も一緒にお祈りしました。",
+		chapel.BlessingExp:     "Heroの「強くなりたい」という願い、私も一緒にお祈りしました。",
+		chapel.BlessingMonster: "Heroの「モンスターと仲良くしたい」という願い、私も一緒にお祈りしました。",
+		chapel.BlessingDrop:    "Heroの「宝箱がほしい」という願い、私も一緒にお祈りしました。",
+		chapel.BlessingCasino:  "Heroの「コインがほしい」という願い、私も一緒にお祈りしました。",
 	}
 	for _, tc := range []struct {
 		input string
@@ -221,13 +221,11 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 		for _, failure := range []string{"", "query", "blessing"} {
 			t.Run(fmt.Sprintf("%t/%s", repeat, failure), func(t *testing.T) {
 				f, store, _, router := chapelGatewayRouter(t, true)
-				wantBlessing, wantMessage := chapel.BlessingDrop, "Heroは「宝箱がほしい」と祈るのですね…"
-				reply := "Heroは「宝箱がほしい」 と祈るのですね…"
+				wantBlessing, wantMessage := chapel.BlessingDrop, "Heroの「宝箱がほしい」という願い、私も一緒にお祈りしました。"
 				if repeat {
 					f.executionErr = fmt.Errorf("wrapped: %w", chapel.ErrAlreadyPrayed)
 					f.blessing.ActiveBlessing = chapel.BlessingGold
-					wantBlessing, wantMessage = chapel.BlessingGold, "祈りに大事なのは、数でなく気持ちなのです"
-					reply = "祈りに大事なのは、数でなく気持ちなのです"
+					wantBlessing, wantMessage = chapel.BlessingGold, "もうお祈りは済んでいますよ。最初の願いを大切になさってくださいね。"
 				}
 				f.afterExecute = func() {
 					f.char.Name = "Renamed after prayer"
@@ -252,7 +250,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 				if result.Blessing.ActiveBlessing != wantBlessing || result.Message != wantMessage || f.characterCalls != 2 {
 					t.Fatalf("prayer: %+v reads=%d", result, f.characterCalls)
 				}
-				assertEcho(t, &f.log, status, got, echoCase{action: "chapel_pray", actor: "＠いのる>宝箱がほしい", reply: reply})
+				assertEcho(t, &f.log, status, got, echoCase{action: "chapel_pray", actor: "＠いのる>宝箱がほしい", reply: wantMessage})
 				if failure == "" {
 					if waitMS(t, got) == 0 {
 						t.Fatal("public prayer released wait")

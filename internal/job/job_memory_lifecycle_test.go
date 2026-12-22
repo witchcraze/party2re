@@ -212,8 +212,8 @@ func TestJobMemory_PersistentLifecycle_Item168(t *testing.T) {
 
 	// Only the applied recall and revert are milestones; rejected attempts record nothing.
 	wantMemories := []string{
-		"job_recall|" + jobName("job-03") + "と" + jobName("job-04") + "の記憶を思い出す",
-		"job_revert|" + jobName("job-01") + "と" + jobName("job-02") + "に戻る",
+		"job_recall|" + jobName("job-03") + "と" + jobName("job-04") + "の記憶がよみがえった。",
+		"job_revert|" + jobName("job-01") + "と" + jobName("job-02") + "の組み合わせに戻った。",
 	}
 	if !slices.Equal(memories, wantMemories) {
 		t.Fatalf("memories = %q, want %q", memories, wantMemories)

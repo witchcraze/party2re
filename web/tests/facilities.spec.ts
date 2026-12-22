@@ -19,7 +19,7 @@ test.describe("Town facilities", () => {
   };
   const altarData: Schemas["AltarSceneData"] = { ...town_, character_id: "char-1", orbs: "sr", orb_count: 2, has_all_orbs: false, ramia_awakened: false, ramia_present: false, available_items: [] };
   const well: Schemas["WishingWellSceneData"] = { ...town_, ...stored, job_memory_active: false, over_level: false, can_exchange: true };
-  const gods: Schemas["GodSceneData"] = { ...town_, realm: "heaven", wishes: [{ id: "w1", name: "強くなりたい", description: "全ステータス＋40", realm: "heaven", available: true }] };
+  const gods: Schemas["GodSceneData"] = { ...town_, realm: "heaven", wishes: [{ id: "w1", name: "力を授けてください", description: "全ステータス＋40", realm: "heaven", available: true }] };
   const raffle: Schemas["LotterySceneData"] = { ...town_, tickets: 8, special: false, cost: 3, prizes: [{ rank: "特賞", color: "#FFCC33", color_name: "金", name: "しあわせのくつ" }] };
   const draw: Schemas["TakarakujiSceneData"] = {
     ...town_, draw_date: at, draw_date_label: "2026/12/20", is_sold_out: false, max_tickets: 20, remaining_tickets: 12, sold_count: 8, round_id: 1, ticket_price: 30000, purchased: false,
@@ -85,8 +85,8 @@ test.describe("Town facilities", () => {
     ["blacksmith", facility("blacksmith", smith, pick("blacksmith_seal", "seal_id", integer), pick("blacksmith_withdraw", "slot", integer)), { facts: "90 crystals / Seal: 爪", buttons: ["爪 50 crystals 攻撃力+10", "どうのつるぎ"] }],
     ["altar", facility("altar", altarData), { facts: "Orbs: Silver Red" }],
     ["wishing well", facility("wishingwell", well), { facts: "SP 7 / Attack 11 Defense 12 Agility 13 (without gear)" }],
-    ["god", facility("god", gods, pick("god_wish", "wish_id")), { buttons: ["強くなりたい (全ステータス＋40)"] }],
-    ["other god", facility("u_god", { ...gods, realm: "underworld" }, pick("god_wish", "wish_id")), { buttons: ["強くなりたい (全ステータス＋40)"] }],
+    ["god", facility("god", gods, pick("god_wish", "wish_id")), { buttons: ["力を授けてください (全ステータス＋40)"] }],
+    ["other god", facility("u_god", { ...gods, realm: "underworld" }, pick("god_wish", "wish_id")), { buttons: ["力を授けてください (全ステータス＋40)"] }],
     ["lottery", facility("lottery", raffle), { facts: "Raffle tickets: 8 (3 per draw)", tables: [["Rank", "Ball", "Prize"], ["特賞", "金", "しあわせのくつ"]] }],
     ["takarakuji", facility("takarakuji", draw), { facts: "Price: 30000G", tables: [["Rank", "Prize", "Winners"], ["1", "ほうせき", "3"]] }],
     ["tavern", facility("tavern", bar, pick("tavern_order", "item_id"), pick("tavern_delivery_reserve", "item_id")), { facts: "You are full / Delivery: パフェ", buttons: ["パフェ 20G", "おにぎり 20G", "パフェ 20G", "フルコース 20G"] }],

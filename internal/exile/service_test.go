@@ -265,7 +265,7 @@ func TestVoteGuiltyAfterTenApprovals(t *testing.T) {
 	if err != nil || r.Verdict != exile.VerdictGuilty || r.Approvals != 10 || len(f.repo.petitions) != 0 || f.sleeps.set["bad"] != time.Hour || len(f.sleeps.set) != 1 || len(f.repo.sentences) != 0 || !f.chars["bad"].PendingWake {
 		t.Fatalf("guilty verdict: %+v %v %v pending=%v", r, err, f.sleeps.set, f.chars["bad"].PendingWake)
 	}
-	if want := []string{"appがbadの追放を申請しました（理由: 暴言）", "【議決】badは有罪となり、追放されました（賛成 10 票、反対 0 票）"}; !slices.Equal(f.news, want) {
+	if want := []string{"appからbadに対する追放申請がありました。理由は「暴言」です。", "【追放投票】badに有罪の判決が下り、追放が決まりました。（賛成 10 票、反対 0 票）"}; !slices.Equal(f.news, want) {
 		t.Fatalf("news = %q, want %q", f.news, want)
 	}
 }
@@ -288,9 +288,9 @@ func TestVoteAcquittalSentencesApplicant(t *testing.T) {
 		if r.Verdict != exile.VerdictAcquitted || r.Oppositions != 10 || r.Approvals != 1 || len(f.repo.petitions) != 0 {
 			t.Fatalf("acquittal: %+v", r)
 		}
-		wantNews := []string{"【議決】badは無罪となりました（賛成 1 票、反対 10 票）"}
+		wantNews := []string{"【追放投票】badに無罪の判決が下りました。（賛成 1 票、反対 10 票）"}
 		if !deleted {
-			wantNews = append(wantNews, "申請したappは5日間の眠りの刑を受けます")
+			wantNews = append(wantNews, "追放を申請したappへの判決は、5日間の眠りです。")
 		}
 		if !slices.Equal(f.news[1:], wantNews) {
 			t.Fatalf("news = %q, want %q", f.news[1:], wantNews)

@@ -67,7 +67,7 @@ func TestGod_GrantWish_Admission(t *testing.T) {
 			// Only a granted wish is a milestone (god.cgi negau).
 			var wantMemories []string
 			if tc.wantErr == nil && tc.wantVisit == "" {
-				wantMemories = []string{"c|wish|Heroの願い『お金がほしい』を叶えてもらう"}
+				wantMemories = []string{"c|wish|Heroは神に「旅の資金をください」と願い、聞き届けられた。"}
 			}
 			if !slices.Equal(memories, wantMemories) {
 				t.Fatalf("memories = %q, want %q", memories, wantMemories)

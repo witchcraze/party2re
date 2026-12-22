@@ -236,7 +236,7 @@ func TestGameplayScenario_JobTemple(t *testing.T) {
 
 	// Legacy writes no memory for ＠よびおこす.
 	wantTrajectory := []string{warrior + "から" + priest + "に転職", priest + "から" + warrior + "に転職",
-		priest + "と" + warrior + "の記憶を思い出す", warrior + "と" + priest + "に戻る"}
+		priest + "と" + warrior + "の記憶がよみがえった。", warrior + "と" + priest + "の組み合わせに戻った。"}
 	a.elapseActionWait(hero)
 	a.restart()
 	for range 2 {

@@ -91,10 +91,10 @@ func TestNamingHallCommands(t *testing.T) {
 		want                NamingResult
 		left                int
 	}{
-		{"name_change", `{"name":"賢者"}`, "＠なまえ>賢者 勇者は 500000 Gをささげました",
-			NamingResult{Name: "賢者", Gender: "m", Gold: 100000, Message: "今から 勇者 は 賢者 と名乗るがよい\nログインするときのプレイヤー名も変わったから注意するんじゃぞ！\n念のため、一度ログアウトしてログインしたほうがよいぞ"}, 1},
+		{"name_change", `{"name":"賢者"}`, "＠なまえ>賢者 勇者は改名料として500000 Gを支払いました。",
+			NamingResult{Name: "賢者", Gender: "m", Gold: 100000, Message: "勇者よ、お主の新しい名は「賢者」じゃ。\nログインにも新しい名を使うんじゃぞ。一度ログアウトして確かめておくれ。"}, 1},
 		{"gender_change", `{"gender":"f"}`, "＠せいてんかん>女",
-			NamingResult{Name: "勇者", Gender: "f", Gold: 590000, Message: "男をやめて女として生きていくのだな。それでは…カッ！！\n勇者は今から女としての人生の始まりじゃ"}, 0},
+			NamingResult{Name: "勇者", Gender: "f", Gold: 590000, Message: "男から女へ、か。よし、目を閉じておれ。\nさあ、勇者よ。お主はもう女じゃ。"}, 0},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			f := newNamingFixture(t)
@@ -153,18 +153,18 @@ func TestNamingHallCommandErrors(t *testing.T) {
 		status         int
 	}{
 		{"name_change", rename, character.ErrInvalidName, "NAMING_INVALID_NAME", "8文字以内", 400},
-		{"name_change", rename, character.ErrNameAlreadyTaken, "NAMING_NAME_TAKEN", "すでに同じ名前", 409},
-		{"name_change", rename, character.ErrSameName, "NAMING_NAME_TAKEN", "すでに同じ名前", 409},
-		{"name_change", rename, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "名前の変更には 500000 G必要じゃ", 409},
-		{"name_change", rename, character.ErrInGuildDisallowed, "NAMING_IN_GUILD", "一度ギルドを脱退", 409},
+		{"name_change", rename, character.ErrNameAlreadyTaken, "NAMING_NAME_TAKEN", "もう使われています", 409},
+		{"name_change", rename, character.ErrSameName, "NAMING_NAME_TAKEN", "もう使われています", 409},
+		{"name_change", rename, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "手持ちが足りんようじゃ。改名料は500000 Gじゃぞ。", 409},
+		{"name_change", rename, character.ErrInGuildDisallowed, "NAMING_IN_GUILD", "ギルドを抜けて", 409},
 		{"name_change", rename, character.ErrExileInvolvedDisallowed, "NAMING_EXILE_INVOLVED", "追放投票", 409},
 		{"name_change", rename, character.ErrActiveMarketDisallowed, "NAMING_FLEAMARKET_LISTED", "フリーマーケット", 409},
 		{"name_change", rename, corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{"name_change", rename, errors.New("storage"), "EXECUTION_FAILED", "", 500},
 		{"gender_change", `{"gender":"male"}`, nil, "NAMING_INVALID_GENDER", "", 400},
-		{"gender_change", regender, character.ErrSameGender, "NAMING_SAME_GENDER", "すでに勇者は男じゃぞ", 409},
-		{"gender_change", regender, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "男に性転換するためのお金が足りぬぞ", 409},
-		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "職業が 戦士 は性転換することはできぬぞ", 409},
+		{"gender_change", regender, character.ErrSameGender, "NAMING_SAME_GENDER", "勇者よ、今も男じゃ。変えるところがないぞ。", 409},
+		{"gender_change", regender, character.ErrInsufficientGold, "NAMING_INSUFFICIENT_GOLD", "男に変えたいのか。あいにく手持ちが足りんぞ。", 409},
+		{"gender_change", regender, character.ErrGenderIncompatibleWithJob, "NAMING_JOB_GENDER_FIXED", "戦士のままでは性別を変えられんのじゃ。", 409},
 		{"gender_change", regender, corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{"gender_change", regender, errors.New("storage"), "EXECUTION_FAILED", "", 500},
 		{"password_change", repassword, coreplayer.ErrAuthentication, "NAMING_WRONG_PASSWORD", "変更できませんでした。現在のパスワードを確認してください", 403},

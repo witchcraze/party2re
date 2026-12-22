@@ -281,7 +281,7 @@ test.describe("Guilds, contest and stores", () => {
       // Party, naming, helper, farm, and other Japanese-server refusal groups
       [404, "PARTY_NOT_FOUND", "参加しようとしたクエストは、解散してしまったようです", "That party has already disbanded."],
       [422, "PARTY_DAILY_ONCE_USED", "本日の限定ダンジョン探索はすでに終えています。自宅で睡眠をとると再度挑戦できます", "You have already explored today's daily dungeon. Sleep at Home to try again."],
-      [409, "NAMING_IN_GUILD", "名前を変更するには、一度ギルドを脱退する必要があるぞ", "Leave your guild before changing your name."],
+      [409, "NAMING_IN_GUILD", "改名はギルドを抜けてからじゃ。", "Leave your guild before changing your name."],
       [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "You must belong to a guild to accept this guild request."],
       [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "You do not meet the request's requirements."],
       [404, "RECIPIENT_NOT_FOUND", "たろうという名前のプレイヤーが見つかりません。", "That player does not exist."],
@@ -293,8 +293,8 @@ test.describe("Guilds, contest and stores", () => {
       [422, "PVP_TEAMS_NOT_CONFIGURED", "たろう,のプレイヤーが、まだパーティーを決めていません", "Some players have not chosen a team yet."],
       [422, "SEALING_ROOM_SEALED", "すでに封印済みです。＠にげるで解散してください", "This sealing room is already sealed."],
       [403, "SPECTATE_PASSWORD_MISMATCH", "見学するための合言葉が違います", "The spectator password is incorrect."],
-      [400, "ALTAR_INSUFFICIENT_ORBS", "オーブが足りません。オーブが足りません。オーブを６つ集めてください", "You need all 6 orbs."],
-      [409, "WISHINGWELL_JOB_MEMORY", "思いだした職業のSPは使えません", "You cannot spend SP from a remembered job."],
+      [400, "ALTAR_INSUFFICIENT_ORBS", "まだ祈れません。オーブが足りないのです。どうか六つおそろえください。", "You need all 6 orbs."],
+      [409, "WISHINGWELL_JOB_MEMORY", "記憶から呼び戻した職のSPは、ここではお受けできません。", "You cannot spend SP from a remembered job."],
     ];
     await play(page, there, {
       [actionKey]: [
