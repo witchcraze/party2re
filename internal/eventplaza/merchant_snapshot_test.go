@@ -59,7 +59,7 @@ func TestVisitorCountFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Visit(context.Background()); !errors.Is(err, down) {
+	if _, _, err := svc.Visit(context.Background()); !errors.Is(err, down) {
 		t.Fatalf("visit = %v", err)
 	}
 	if _, err := svc.Observe(context.Background()); !errors.Is(err, down) {

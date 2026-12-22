@@ -96,9 +96,13 @@ func noVisitors(context.Context) (int, error) { return 0, nil }
 func visitPlaza(t *testing.T, svc *Service, store *mockSortedSetStore) (stored, tier, left int) {
 	t.Helper()
 	stored = len(store.members)
-	tier, err := svc.Visit(context.Background())
+	visitCtx, present, err := svc.Visit(context.Background())
 	if err != nil {
 		t.Fatal(err)
+	}
+	tier, _ = visitTier(visitCtx)
+	if present != (tier > 0) {
+		t.Fatalf("present = %v, want %v for tier %d", present, tier > 0, tier)
 	}
 	return stored, tier, len(store.members)
 }

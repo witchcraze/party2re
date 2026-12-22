@@ -10,6 +10,10 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
+type emptyPresenceTracker struct{ eventplaza.PresenceTracker }
+
+func (emptyPresenceTracker) Rows(context.Context) ([]eventplaza.Presence, error) { return nil, nil }
+
 type failingRecorder struct{ err error }
 
 func (r failingRecorder) RecordItemDiscovered(context.Context, string, string) error {
@@ -39,7 +43,7 @@ func newPurchaseFixture(t *testing.T, money int, opts ...eventplaza.Option) (*ev
 		t.Fatal(err)
 	}
 	opts = append(opts, eventplaza.WithTransactionProvider(database.NewTransactionProvider(db)), eventplaza.WithDepotRepository(depots))
-	svc, err := eventplaza.NewService(&struct{ eventplaza.PresenceTracker }{}, func(context.Context) (int, error) { return 0, nil }, characters, inventories, opts...)
+	svc, err := eventplaza.NewService(emptyPresenceTracker{}, func(context.Context) (int, error) { return eventplaza.Tier1Threshold, nil }, characters, inventories, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +74,7 @@ func TestPurchaseBazaarItemConcurrentConservesAssets(t *testing.T) {
 	svc, charID, assets := newPurchaseFixture(t, affordable*bazaarPrice)
 	cfg := testutil.GetStressConfig()
 	res := testutil.RunConcurrentStressTest(t, cfg, func(int, int) error {
-		_, err := svc.PurchaseBazaarItem(context.Background(), charID, bazaarItem, 1)
+		_, err := svc.PurchaseBazaarItem(context.Background(), charID, bazaarItem)
 		return err
 	})
 	if res.Deadlocks != 0 || res.Successes != affordable {
@@ -84,7 +88,7 @@ func TestPurchaseBazaarItemConcurrentConservesAssets(t *testing.T) {
 func TestPurchaseBazaarItemRollsBack(t *testing.T) {
 	recordErr := errors.New("collection unavailable")
 	svc, charID, assets := newPurchaseFixture(t, bazaarPrice, eventplaza.WithCollectionRecorder(failingRecorder{recordErr}))
-	if _, err := svc.PurchaseBazaarItem(context.Background(), charID, bazaarItem, 1); !errors.Is(err, recordErr) {
+	if _, err := svc.PurchaseBazaarItem(context.Background(), charID, bazaarItem); !errors.Is(err, recordErr) {
 		t.Fatalf("purchase error = %v, want %v", err, recordErr)
 	}
 	if gold, items := assets(); gold != bazaarPrice || items != 0 {
