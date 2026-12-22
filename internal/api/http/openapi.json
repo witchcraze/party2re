@@ -6653,7 +6653,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "blessing": {
-                      "description": "Prayer key or alias accepted by ParseBlessingType. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO.",
+                      "description": "Prayer key or alias. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO.",
                       "type": "string",
                       "x-source": [
                         {

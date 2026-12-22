@@ -7387,7 +7387,7 @@
                   "properties": {
                     "blessing": {
                       "type": "string",
-                      "description": "Prayer key or alias accepted by ParseBlessingType. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO.",
+                      "description": "Prayer key or alias. NONE is rejected; canonical choices are GOLD, EXP, MONSTER, DROP and CASINO.",
                       "x-source": [
                         {
                           "list": "/scene/data/available_blessings",

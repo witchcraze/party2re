@@ -263,18 +263,10 @@ var issueRefRegex = regexp.MustCompile(`^#[0-9]+$`)
 // TestProhibitJapaneseLiterals. Entries may only be removed as their linked Issues close.
 // Persisted text that intentionally stays should use //lint:ignore presentation <reason>.
 var presentationLiteralAllowlist = map[presentationLiteralSite]string{
-	// Domain errors
-	{Kind: "error", File: "internal/chapel/chapel.go", Literal: "character already has an active blessing: 祈りに大事なのは、数でなく気持ちなのです"}: "#3515",
-
 	// Domain comparisons, switch cases and map keys
-	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "お金がほしい"}:       "#4363",
-	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "強くなりたい"}:       "#4363",
-	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "モンスターと仲良くしたい"}: "#4363",
-	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "宝箱がほしい"}:       "#4363",
-	{Kind: "comparison", File: "internal/chapel/chapel.go", Literal: "コインがほしい"}:      "#4363",
-	{Kind: "comparison", File: "internal/guild/models.go", Literal: "参加申請中"}:         "#4093",
-	{Kind: "comparison", File: "internal/guild/models.go", Literal: "ギルマス"}:          "#4093",
-	{Kind: "comparison", File: "internal/guild/removal.go", Literal: "ギルマス"}:         "#4093",
+	{Kind: "comparison", File: "internal/guild/models.go", Literal: "参加申請中"}: "#4093",
+	{Kind: "comparison", File: "internal/guild/models.go", Literal: "ギルマス"}:  "#4093",
+	{Kind: "comparison", File: "internal/guild/removal.go", Literal: "ギルマス"}: "#4093",
 }
 
 // TestProhibitJapaneseLiterals fails on Japanese literals in domain errors,

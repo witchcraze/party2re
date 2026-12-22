@@ -3,7 +3,6 @@ package chapel
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -20,8 +19,6 @@ const (
 	BlessingCasino  BlessingType = "CASINO"  // コインがほしい (Casino bonus luck)
 )
 
-const MsgAlreadyPrayed = "祈りに大事なのは、数でなく気持ちなのです"
-
 var ValidBlessings = map[BlessingType]bool{
 	BlessingNone:    true,
 	BlessingGold:    true,
@@ -34,7 +31,7 @@ var ValidBlessings = map[BlessingType]bool{
 var (
 	ErrInvalidCharacterID = errors.New("character ID cannot be empty")
 	ErrInvalidBlessing    = errors.New("invalid blessing type")
-	ErrAlreadyPrayed      = errors.New("character already has an active blessing: " + MsgAlreadyPrayed)
+	ErrAlreadyPrayed      = errors.New("character already has an active blessing")
 )
 
 type BlessingInfo struct {
@@ -50,26 +47,6 @@ var AvailableBlessings = []BlessingInfo{
 	{Number: 3, Type: BlessingMonster, Name: "モンスターと仲良くしたい", Description: "モンスターが仲間になりやすくなるかも？"},
 	{Number: 4, Type: BlessingDrop, Name: "宝箱がほしい", Description: "宝箱が増えるかも？"},
 	{Number: 5, Type: BlessingCasino, Name: "コインがほしい", Description: "コインが増えるかも？"},
-}
-
-// ParseBlessingType parses canonical keys, Japanese names, or numbers into a BlessingType.
-func ParseBlessingType(s string) (BlessingType, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "none", "0":
-		return BlessingNone, nil
-	case "gold", "1", "お金がほしい", "gold_wish":
-		return BlessingGold, nil
-	case "exp", "2", "強くなりたい", "exp_wish":
-		return BlessingExp, nil
-	case "monster", "3", "モンスターと仲良くしたい", "monster_wish":
-		return BlessingMonster, nil
-	case "drop", "4", "宝箱がほしい", "treasure_wish":
-		return BlessingDrop, nil
-	case "casino", "5", "コインがほしい", "casino_wish":
-		return BlessingCasino, nil
-	default:
-		return "", ErrInvalidBlessing
-	}
 }
 
 type CharacterBlessing struct {

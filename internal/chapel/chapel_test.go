@@ -57,47 +57,6 @@ func (m *mockChapelRepo) ClearBlessing(_ context.Context, _ string) error {
 	return nil
 }
 
-func TestParseBlessingType(t *testing.T) {
-	cases := []struct {
-		input   string
-		want    chapel.BlessingType
-		wantErr bool
-	}{
-		{"GOLD", chapel.BlessingGold, false},
-		{"gold", chapel.BlessingGold, false},
-		{"お金がほしい", chapel.BlessingGold, false},
-		{"1", chapel.BlessingGold, false},
-		{"EXP", chapel.BlessingExp, false},
-		{"強くなりたい", chapel.BlessingExp, false},
-		{"2", chapel.BlessingExp, false},
-		{"MONSTER", chapel.BlessingMonster, false},
-		{"モンスターと仲良くしたい", chapel.BlessingMonster, false},
-		{"3", chapel.BlessingMonster, false},
-		{"DROP", chapel.BlessingDrop, false},
-		{"宝箱がほしい", chapel.BlessingDrop, false},
-		{"4", chapel.BlessingDrop, false},
-		{"CASINO", chapel.BlessingCasino, false},
-		{"コインがほしい", chapel.BlessingCasino, false},
-		{"5", chapel.BlessingCasino, false},
-		{"NONE", chapel.BlessingNone, false},
-		{"invalid", "", true},
-		{"999", "", true},
-	}
-
-	for _, tc := range cases {
-		got, err := chapel.ParseBlessingType(tc.input)
-		if tc.wantErr && err == nil {
-			t.Errorf("ParseBlessingType(%q) expected error, got nil", tc.input)
-		}
-		if !tc.wantErr && err != nil {
-			t.Errorf("ParseBlessingType(%q) unexpected error: %v", tc.input, err)
-		}
-		if !tc.wantErr && got != tc.want {
-			t.Errorf("ParseBlessingType(%q) = %q, want %q", tc.input, got, tc.want)
-		}
-	}
-}
-
 func TestChapelService(t *testing.T) {
 	ctx := context.Background()
 	repo := &mockChapelRepo{}
