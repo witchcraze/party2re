@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -30,6 +31,7 @@ import (
 	"github.com/witchcraze/party2re/internal/plantation"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
+	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -123,17 +125,16 @@ var offeredValueExceptions = map[string]string{
 	"run_operation.follow_up_target_id":    "live combat follow-up target actor or box ID",
 	"run_chest.box_id":                     "live combat treasure box ID",
 
-	// Service-owned dynamic catalogs whose scene builders pass through service DTOs directly
-	// without HTTP-side value transformation (covered by their domain service tests).
-	"alchemy_synthesize.recipe_id":                 "alchemy compendium entries come directly from alchemy.Service",
-	"god_wish.wish_id":                             "realm wishes come directly from god.Service.GetWishes",
+	// Character- or realm-dependent service catalogs whose scene builders pass through
+	// service DTOs without HTTP-side value transformation (covered by their service tests).
+	"alchemy_synthesize.recipe_id":                 "character compendium entries come directly from alchemy.Service",
+	"god_wish.wish_id":                             "realm- and character-specific wishes come directly from god.Service.GetWishes",
 	"medal_claim.item_id":                          "medal rewards come directly from medal.Service.GetRewards",
-	"job_change.job_id":                            "changeable jobs come directly from job.Service.GetStatus",
-	"job_recall.job_id":                            "recallable jobs come directly from job.Service.GetStatus",
-	"job_recall.old_job_id":                        "recallable jobs come directly from job.Service.GetStatus",
-	"shop_purchase.item_definition_id":             "shop items come directly from shop.Service.GetCatalog",
-	"shop_batch_purchase.items.item_definition_id": "shop batch items come directly from shop.Service.GetCatalog",
-	"shop_synthesize.recipe_target":                "shop recipes come directly from shop.Service.GetRecipes",
+	"job_change.job_id":                            "character-eligible jobs come directly from job.Service.GetStatus",
+	"job_recall.job_id":                            "character-recallable jobs come directly from job.Service.GetStatus",
+	"job_recall.old_job_id":                        "character-recallable jobs come directly from job.Service.GetStatus",
+	"shop_purchase.item_definition_id":             "town- and helper-filtered shop items come directly from shop.Service.GetCatalog",
+	"shop_batch_purchase.items.item_definition_id": "town- and helper-filtered shop batch items come directly from shop.Service.GetCatalog",
 }
 
 func TestOfferedValuesAcceptedByCommandRules(t *testing.T) {
@@ -195,6 +196,11 @@ func TestOfferedValuesCheckCatchesMismatches(t *testing.T) {
 	})
 }
 
+// buildOfferedValueRows builds one or more scene-observation rows per tested command input.
+// For HTTP-constructed choice lists (guild, home, store, town, quest match stages, casino,
+// chapel, blacksmith, shop synthesis), this validates HTTP's emitted values against the owning
+// domain rule; for catalog-backed service DTOs, it also guards the HTTP JSON projection and
+// OpenAPI x-source path against the domain catalog lookup.
 func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 	t.Helper()
 
@@ -635,6 +641,18 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				return nil
 			},
 		},
+		{
+			name: "shop_synthesize.recipe_target", command: "shop_synthesize", input: "recipe_target",
+			observe: func(t *testing.T) map[string]any {
+				_, navStore, router := shopSceneRouter(t)
+				navStore.selection.Destination = "shop_accessory"
+				return navigationGETMap(t, router)
+			},
+			accept: func(v any) error {
+				_, err := shop.FindSynthesisRecipe(v.(string))
+				return err
+			},
+		},
 	}
 
 	// Town house_styles across all towns (house_build and store_build).
@@ -678,9 +696,11 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 			jobLevel int
 			except   func(any) bool
 		}{
+			{jobLevel: 5, except: nil},
 			{jobLevel: 6, except: isStage22},
 			{jobLevel: 19, except: isStage22},
 			{jobLevel: 20, except: nil},
+			{jobLevel: 49, except: nil},
 			{jobLevel: 50, except: nil},
 		} {
 			jobLevel := tc.jobLevel
@@ -848,6 +868,9 @@ func walkJSON(root any, path string) []any {
 func asInt(v any) (int, error) {
 	switch n := v.(type) {
 	case float64:
+		if math.Trunc(n) != n {
+			return 0, fmt.Errorf("expected integer, got %v", n)
+		}
 		return int(n), nil
 	case int:
 		return n, nil
