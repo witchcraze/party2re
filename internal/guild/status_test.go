@@ -1,0 +1,143 @@
+package guild_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/witchcraze/party2re/internal/guild"
+)
+
+func TestService_StatusOfferFlags(t *testing.T) {
+	ctx := context.Background()
+	knights := guild.Guild{ID: "g1", Name: "Knights", LeaderCharacterID: "leader"}
+	members := []guild.Member{
+		{GuildID: "g1", CharacterID: "leader", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader},
+		{GuildID: "g1", CharacterID: "member", Role: guild.RoleMember, Title: "隊員"},
+		{GuildID: "g1", CharacterID: "applicant", Role: guild.RoleMember, Title: guild.DefaultTitlePending, IsPending: true},
+	}
+
+	repo := &mockGuildRepo{
+		getGuildFn: func(_ context.Context, guildID string) (guild.Guild, []guild.Member, error) {
+			if guildID != knights.ID {
+				return guild.Guild{}, nil, guild.ErrGuildNotFound
+			}
+			return knights, members, nil
+		},
+		getGuildByCharFn: func(_ context.Context, characterID string) (guild.Guild, guild.Member, error) {
+			switch characterID {
+			case "leader":
+				return knights, members[0], nil
+			case "member":
+				return knights, members[1], nil
+			default:
+				return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
+			}
+		},
+	}
+	svc, err := guild.NewService(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name        string
+		characterID string
+		selectedID  string
+		want        guild.Status
+		wantGuild   bool
+		wantSelect  bool
+	}{
+		{
+			name:        "unaffiliated without selection",
+			characterID: "wanderer",
+			want: guild.Status{
+				CanCreate: true,
+				CanApply:  true,
+			},
+		},
+		{
+			name:        "unaffiliated selecting guild can apply",
+			characterID: "wanderer",
+			selectedID:  "g1",
+			wantSelect:  true,
+			want: guild.Status{
+				CanCreate: true,
+				CanApply:  true,
+			},
+		},
+		{
+			name:        "pending applicant selecting own target guild cannot reapply",
+			characterID: "applicant",
+			selectedID:  "g1",
+			wantSelect:  true,
+			want: guild.Status{
+				CanCreate: true,
+				CanApply:  false,
+			},
+		},
+		{
+			name:        "regular member can only leave",
+			characterID: "member",
+			selectedID:  "g1",
+			wantGuild:   true,
+			wantSelect:  true,
+			want: guild.Status{
+				CanLeave: true,
+			},
+		},
+		{
+			name:        "leader can manage and leave",
+			characterID: "leader",
+			wantGuild:   true,
+			want: guild.Status{
+				IsLeader:           true,
+				CanChangeMark:      true,
+				CanChangeWallpaper: true,
+				CanLeave:           true,
+				CanDisband:         true,
+				CanUpdateColor:     true,
+				CanUpdateNotice:    true,
+				CanAssign:          true,
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := svc.Status(ctx, tc.characterID, tc.selectedID)
+			if err != nil {
+				t.Fatalf("Status: %v", err)
+			}
+			if (got.Guild != nil) != tc.wantGuild || (got.Member != nil) != tc.wantGuild {
+				t.Fatalf("affiliation = (%v, %v), want present=%v", got.Guild, got.Member, tc.wantGuild)
+			}
+			if (got.Selected != nil) != tc.wantSelect {
+				t.Fatalf("selected = %v, want present=%v", got.Selected, tc.wantSelect)
+			}
+			got.Guild, got.Member, got.Selected = nil, nil, nil
+			if got != tc.want {
+				t.Fatalf("flags = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+
+	if _, err := svc.Status(ctx, "   ", ""); !errors.Is(err, guild.ErrCharacterNotFound) {
+		t.Fatalf("blank character err = %v, want ErrCharacterNotFound", err)
+	}
+	if _, err := svc.Status(ctx, "wanderer", "missing"); !errors.Is(err, guild.ErrGuildNotFound) {
+		t.Fatalf("missing selected guild err = %v, want ErrGuildNotFound", err)
+	}
+
+	sentinel := errors.New("db down")
+	errRepo := &mockGuildRepo{
+		getGuildByCharFn: func(context.Context, string) (guild.Guild, guild.Member, error) {
+			return guild.Guild{}, guild.Member{}, sentinel
+		},
+	}
+	errSvc, err := guild.NewService(errRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := errSvc.Status(ctx, "wanderer", ""); !errors.Is(err, sentinel) {
+		t.Fatalf("repo err = %v, want %v", err, sentinel)
+	}
+}

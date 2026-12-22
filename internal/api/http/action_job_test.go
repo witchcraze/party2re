@@ -68,10 +68,12 @@ func (f *jobTempleFixture) RecallFutureMemory(ctx context.Context, actor, memory
 func newJobTempleFixture(t *testing.T) (*jobTempleFixture, *gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	f := &jobTempleFixture{gatewayFixture: newGatewayFixture(t), status: jobapp.TempleStatus{
-		Changeable:     []corejob.Definition{{ID: "job-01", Name: "戦士"}},
-		Recallable:     []corejob.Definition{{ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}},
-		RecallItem:     "item-168",
-		FutureMemories: []corecharacter.FutureMemory{{ID: "fm1", JobID: "job-05", OldJobID: "job-01", Level: 40, MaxHP: 300}},
+		Changeable:      []corejob.Definition{{ID: "job-01", Name: "戦士"}},
+		Recallable:      []corejob.Definition{{ID: "job-01", Name: "戦士"}, {ID: "job-05", Name: "僧侶"}},
+		RecallItem:      "item-168",
+		FutureMemories:  []corecharacter.FutureMemory{{ID: "fm1", JobID: "job-05", OldJobID: "job-01", Level: 40, MaxHP: 300}},
+		CanRecall:       true,
+		CanRecallFuture: true,
 	}}
 	f.char.Name, f.char.MonsterKills, f.char.CasinoWins = "勇者", 12, 3
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "job"}}
@@ -118,23 +120,26 @@ func TestJobTempleSceneObservesChoices(t *testing.T) {
 
 func TestJobTempleOffersMemoryCommandsByState(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		memory  *corecharacter.JobMemory
-		noItems bool
-		offer   map[string]bool
+		name            string
+		memory          *corecharacter.JobMemory
+		canRecall       bool
+		canRestore      bool
+		canRecallFuture bool
+		offer           map[string]bool
 	}{
-		{"persistent memory", &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent},
-			false, map[string]bool{"job_restore": true, "job_recall": false, "job_future_recall": false}},
-		{"temporary memory", &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindTemporary},
-			false, map[string]bool{"job_restore": false, "job_recall": false, "job_future_recall": false}},
-		{"no recall item", nil, true, map[string]bool{"job_restore": false, "job_recall": false, "job_future_recall": true}},
+		{"restore only", nil, false, true, false,
+			map[string]bool{"job_restore": true, "job_recall": false, "job_future_recall": false}},
+		{"all memory commands hidden", nil, false, false, false,
+			map[string]bool{"job_restore": false, "job_recall": false, "job_future_recall": false}},
+		{"future recall only despite persistent memory field", &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent}, false, false, true,
+			map[string]bool{"job_restore": false, "job_recall": false, "job_future_recall": true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _, router := newJobTempleFixture(t)
 			f.char.JobMemory = tc.memory
-			if tc.noItems {
-				f.status.RecallItem = ""
-			}
+			f.status.CanRecall = tc.canRecall
+			f.status.CanRestore = tc.canRestore
+			f.status.CanRecallFuture = tc.canRecallFuture
 			_, observation := navigationGET(t, router)
 			for action, want := range tc.offer {
 				if offered(observation, action) != want {

@@ -13,10 +13,13 @@ import (
 // TempleStatus is what the job temple offers a character right now. Every
 // list holds only choices the matching command would currently accept.
 type TempleStatus struct {
-	Changeable     []corejob.Definition
-	Recallable     []corejob.Definition
-	RecallItem     string // the held recall item ExchangeJob would use, or ""
-	FutureMemories []corecharacter.FutureMemory
+	Changeable      []corejob.Definition
+	Recallable      []corejob.Definition
+	RecallItem      string // the held recall item ExchangeJob would use, or ""
+	FutureMemories  []corecharacter.FutureMemory
+	CanRecall       bool
+	CanRestore      bool
+	CanRecallFuture bool
 }
 
 // TempleStatus reads the job temple choices without mutating anything; any
@@ -74,6 +77,10 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 		}
 		status.Changeable = append(status.Changeable, def)
 	}
+	// job_change.cgi:118-127 offers only the memory commands that apply.
+	status.CanRecall = char.JobMemory == nil && status.RecallItem != "" && len(status.Recallable) >= 2
+	status.CanRestore = char.JobMemory.IsPersistent()
+	status.CanRecallFuture = char.JobMemory == nil && len(status.FutureMemories) > 0
 	return status, nil
 }
 

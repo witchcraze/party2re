@@ -20,6 +20,7 @@ import (
 type GuildReader interface {
 	Get(ctx context.Context, guildID string) (guild.Detail, error)
 	GetByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, error)
+	Status(ctx context.Context, characterID, selectedGuildID string) (guild.Status, error)
 	List(ctx context.Context, offset, limit int) ([]guild.Guild, error)
 	Listing(ctx context.Context) (guild.Listing, error)
 }

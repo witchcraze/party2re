@@ -55,6 +55,8 @@ type GuildAssociationSceneData struct {
 	Selected    *GuildView        `json:"selected,omitempty"`
 	Marks       []string          `json:"marks"`
 	Wallpapers  []WallpaperChoice `json:"wallpapers"`
+
+	status guild.Status
 }
 
 // GuildRoomSceneData is the actor's own guild room (guild.cgi).
@@ -66,6 +68,8 @@ type GuildRoomSceneData struct {
 	Assignable []GuildMemberView `json:"assignable"`
 	// ColorSamples are the ＠からー sample palette, offered to the guild master.
 	ColorSamples []HomeColorSample `json:"color_samples"`
+
+	status guild.Status
 }
 
 // guildColorSamples is the guild.cgi ＠からー palette; it differs from Home's.
@@ -95,12 +99,7 @@ var wallpaperChoices = func() []WallpaperChoice {
 	return out
 }()
 
-// guildView reads a guild with its roster and decorations.
-func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, error) {
-	detail, err := h.guild.Get(ctx, guildID)
-	if err != nil {
-		return GuildView{}, err
-	}
+func toGuildView(detail guild.Detail) GuildView {
 	view := GuildView{Guild: detail.Guild, Members: make([]GuildMemberView, 0, len(detail.Members)), Decorations: detail.Decorations}
 	if view.Decorations == nil {
 		view.Decorations = []guild.Decoration{}
@@ -108,7 +107,7 @@ func (h *Handler) guildView(ctx context.Context, guildID string) (GuildView, err
 	for _, m := range detail.Members {
 		view.Members = append(view.Members, GuildMemberView{CharacterID: m.CharacterID, Name: m.CharacterName, Title: m.Title, Role: m.Role, Pending: m.IsPending})
 	}
-	return view, nil
+	return view
 }
 
 // affiliation is the actor's active guild, or nil when it has none.
@@ -128,21 +127,22 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 		return nil, errSceneNotConfigured
 	}
 	n := r.Navigation.Selection
-	affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
+	status, err := h.guild.Status(ctx, r.Snapshot.Character.ID, n.Subject.ID)
+	if errors.Is(err, guild.ErrGuildNotFound) {
+		return nil, playercontext.ErrSelectionNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
+	var affiliation *GuildAffiliation
+	if status.Guild != nil && status.Member != nil {
+		affiliation = &GuildAffiliation{Guild: *status.Guild, Role: status.Member.Role, Title: status.Member.Title}
+	}
 	limit := cmp.Or(n.Limit, 20)
 	data := GuildAssociationSceneData{Parent: "town", Affiliation: affiliation, Guilds: []guild.Guild{},
-		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarks, Wallpapers: wallpaperChoices}
-	if n.Subject != (playercontext.Subject{}) {
-		view, err := h.guildView(ctx, n.Subject.ID)
-		if errors.Is(err, guild.ErrGuildNotFound) {
-			return nil, playercontext.ErrSelectionNotFound
-		}
-		if err != nil {
-			return nil, err
-		}
+		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarks, Wallpapers: wallpaperChoices, status: status}
+	if status.Selected != nil {
+		view := toGuildView(*status.Selected)
 		data.Selected = &view
 		return data, nil
 	}
@@ -163,23 +163,26 @@ func (h *Handler) guildRoomSceneData(ctx context.Context, r playercontext.Result
 		return nil, errSceneNotConfigured
 	}
 	actor := r.Snapshot.Character.ID
-	g, _, err := h.guild.GetByCharacter(ctx, actor)
-	if errors.Is(err, guild.ErrCharacterNotInGuild) {
-		return nil, playercontext.ErrSelectionNotFound
-	}
+	status, err := h.guild.Status(ctx, actor, "")
 	if err != nil {
 		return nil, err
 	}
-	view, err := h.guildView(ctx, g.ID)
+	if status.Guild == nil {
+		return nil, playercontext.ErrSelectionNotFound
+	}
+	detail, err := h.guild.Get(ctx, status.Guild.ID)
 	if errors.Is(err, guild.ErrGuildNotFound) {
 		return nil, playercontext.ErrSelectionNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: view.Guild.LeaderCharacterID == actor, Assignable: []GuildMemberView{}, ColorSamples: []HomeColorSample{}}
-	if data.IsLeader {
+	view := toGuildView(detail)
+	data := GuildRoomSceneData{Parent: "town", View: view, IsLeader: status.IsLeader, Assignable: []GuildMemberView{}, ColorSamples: []HomeColorSample{}, status: status}
+	if status.CanUpdateColor {
 		data.ColorSamples = guildColorSamples
+	}
+	if status.CanAssign {
 		data.Assignable = slices.DeleteFunc(slices.Clone(view.Members), func(m GuildMemberView) bool { return m.CharacterID == actor })
 	}
 	return data, nil
@@ -234,20 +237,26 @@ var (
 			}
 			return map[string]map[string]any{"guild_apply": {"guild_id": n.Subject.ID}}
 		},
-		present: func(_ *Handler, _ context.Context, r playercontext.Result, data any) scenePresentation {
+		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d := data.(GuildAssociationSceneData)
 			p := scenePresentation{next: d.Page.Next}
-			// Offer only what the actor's current affiliation and role permit.
-			switch {
-			case d.Affiliation == nil:
-				p.hide = []string{"guild_mark", "guild_wallpaper", "guild_leave", "guild_disband"}
-			case d.Affiliation.Role == guild.RoleLeader:
-				p.hide = []string{"guild_create", "guild_apply"}
-			default:
-				p.hide = []string{"guild_create", "guild_apply", "guild_mark", "guild_wallpaper", "guild_disband"}
+			if !d.status.CanCreate {
+				p.hide = append(p.hide, "guild_create")
 			}
-			if d.Selected != nil && slices.ContainsFunc(d.Selected.Members, func(m GuildMemberView) bool { return m.CharacterID == r.Snapshot.Character.ID }) {
+			if !d.status.CanApply {
 				p.hide = append(p.hide, "guild_apply")
+			}
+			if !d.status.CanChangeMark {
+				p.hide = append(p.hide, "guild_mark")
+			}
+			if !d.status.CanChangeWallpaper {
+				p.hide = append(p.hide, "guild_wallpaper")
+			}
+			if !d.status.CanLeave {
+				p.hide = append(p.hide, "guild_leave")
+			}
+			if !d.status.CanDisband {
+				p.hide = append(p.hide, "guild_disband")
 			}
 			return p
 		},
@@ -282,8 +291,14 @@ var (
 			d := data.(GuildRoomSceneData)
 			title := d.View.Guild.Name
 			p := scenePresentation{title: &title}
-			if !d.IsLeader {
-				p.hide = []string{"guild_color", "guild_message", "guild_assign"}
+			if !d.status.CanUpdateColor {
+				p.hide = append(p.hide, "guild_color")
+			}
+			if !d.status.CanUpdateNotice {
+				p.hide = append(p.hide, "guild_message")
+			}
+			if !d.status.CanAssign {
+				p.hide = append(p.hide, "guild_assign")
 			}
 			for _, decoration := range d.View.Decorations {
 				p.members = append(p.members, PlaceMember{Kind: "npc", Name: decorationCaption(decoration), Color: npcColor, IconURL: decoration.Icon})

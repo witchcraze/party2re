@@ -73,6 +73,10 @@ type JobTempleSceneData struct {
 	RecallItem     string                      `json:"recall_item,omitempty"`
 	JobMemory      corecharacter.JobMemoryKind `json:"job_memory,omitempty"`
 	FutureMemories []JobFutureMemory           `json:"future_memories"`
+
+	canRecall       bool
+	canRestore      bool
+	canRecallFuture bool
 }
 
 // JobTempleResult is the character after a temple command and the priest's reply.
@@ -165,7 +169,8 @@ func (h *Handler) jobTempleSceneData(ctx context.Context, r playercontext.Result
 	}
 	char := r.Snapshot.Character
 	data := JobTempleSceneData{Parent: "town", StoredStats: storedStats(char), Jobs: jobOptions(status.Changeable), RecallJobs: jobOptions(status.Recallable),
-		RecallItem: status.RecallItem, FutureMemories: make([]JobFutureMemory, 0, len(status.FutureMemories))}
+		RecallItem: status.RecallItem, FutureMemories: make([]JobFutureMemory, 0, len(status.FutureMemories)),
+		canRecall: status.CanRecall, canRestore: status.CanRestore, canRecallFuture: status.CanRecallFuture}
 	if char.OldJobID != "" {
 		data.PreviousJob = &PreviousJob{JobOption: JobOption{JobID: char.OldJobID, Name: h.jobName(char.OldJobID)}, SP: char.OldSP}
 	}
@@ -213,16 +218,15 @@ var jobTempleFacility = facility{
 	title: "転職の神殿", commands: []string{"job_change", "job_recall", "job_restore", "job_future_recall"},
 	read: (*Handler).jobTempleSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
-		// job_change.cgi:118-127 offers only the memory commands that apply.
 		d := data.(JobTempleSceneData)
 		var hide []string
-		if d.JobMemory != "" || d.RecallItem == "" || len(d.RecallJobs) < 2 {
+		if !d.canRecall {
 			hide = append(hide, "job_recall")
 		}
-		if d.JobMemory != corecharacter.JobMemoryKindPersistent {
+		if !d.canRestore {
 			hide = append(hide, "job_restore")
 		}
-		if d.JobMemory != "" || len(d.FutureMemories) == 0 {
+		if !d.canRecallFuture {
 			hide = append(hide, "job_future_recall")
 		}
 		return scenePresentation{hide: hide}
