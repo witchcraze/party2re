@@ -33,7 +33,7 @@ func TestTrajectoryProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, nil, 0, logging.Nop()); err != nil {
+	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, nil, 0, logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
 	misc, err := newMiscServices(db, core, soc, econ, client)

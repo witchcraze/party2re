@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
@@ -300,8 +299,7 @@ func newMiscServices(
 		return nil, err
 	}
 
-	godService, err := god.NewService(
-		normalWriter(core),
+	godOpts := []god.Option{
 		god.WithDepotRepository(econ.depotRepo),
 		god.WithInventoryRepository(core.invRepo),
 		god.WithTransactionProvider(core.txProvider),
@@ -309,10 +307,16 @@ func newMiscServices(
 		god.WithLotteryRepository(lotteryRepo),
 		god.WithGuildRepository(soc.guild),
 		god.WithHomeMemberRepository(homeMemberRepo),
-		god.WithCostumeApplier(econ.store),
 		god.WithHomeRepository(econ.storeRepo),
 		god.WithJobChanger(jobService),
 		god.WithMemoryRecorder(core.memories.AppendMemory),
+	}
+	if econ.store != nil {
+		godOpts = append(godOpts, god.WithCostumeApplier(econ.store))
+	}
+	godService, err := god.NewService(
+		normalWriter(core),
+		godOpts...,
 	)
 	if err != nil {
 		return nil, err
@@ -452,11 +456,8 @@ func (a *helperGuildAdapter) FindGuildIDByCharacterID(ctx context.Context, chara
 	if a.guild == nil {
 		return "", nil
 	}
-	g, _, err := a.guild.GetByCharacter(ctx, characterID)
-	if err != nil {
-		if errors.Is(err, guild.ErrCharacterNotInGuild) {
-			return "", nil
-		}
+	g, _, ok, err := a.guild.FindByCharacter(ctx, characterID)
+	if err != nil || !ok {
 		return "", err
 	}
 	return g.ID, nil

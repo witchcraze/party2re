@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/api/http"
@@ -19,7 +18,7 @@ type playerInspectAdapter struct {
 		Inspect(ctx context.Context, inspectorID, targetID, targetName string) (character.InspectResult, error)
 	}
 	guild interface {
-		GetByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, error)
+		FindByCharacter(ctx context.Context, characterID string) (guild.Guild, guild.Member, bool, error)
 	}
 	skills interface {
 		GetEquippedGems(ctx context.Context, characterID string) ([]customskill.ResolvedGem, error)
@@ -40,12 +39,12 @@ func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, target
 		return http.PlayerInspection{}, err
 	}
 	out := http.PlayerInspection{InspectResult: status, Gems: []string{}, GemNames: []string{}}
-	g, _, err := a.guild.GetByCharacter(ctx, status.CharacterID)
-	switch {
-	case err == nil:
-		out.GuildID, out.GuildName = g.ID, g.Name
-	case !errors.Is(err, guild.ErrCharacterNotInGuild):
+	g, _, inGuild, err := a.guild.FindByCharacter(ctx, status.CharacterID)
+	if err != nil {
 		return http.PlayerInspection{}, err
+	}
+	if inGuild {
+		out.GuildID, out.GuildName = g.ID, g.Name
 	}
 	gems, err := a.skills.GetEquippedGems(ctx, status.CharacterID)
 	if err != nil {

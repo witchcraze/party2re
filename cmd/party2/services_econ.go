@@ -176,19 +176,10 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 	if err != nil {
 		return nil, err
 	}
-	storeService := store.NewService(
-		storeRepo,
-		core.charRepo,
-		depotRepo,
-		core.itemCatalog,
-		core.txProvider,
-		store.WithHomeWallpaperRepository(storeRepo),
-	)
 
 	depotService.SetMutationCheck(normalWriter(core).check)
 	fleamarketService.SetMutationCheck(normalWriter(core).check)
 	gemStoreService.SetMutationCheck(normalWriter(core).check)
-	storeService.SetMutationCheck(normalWriter(core).check)
 
 	return &econServices{
 		shop:           shopService,
@@ -199,7 +190,6 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		bank:           bankService,
 		fleamarket:     fleamarketService,
 		gemStore:       gemStoreService,
-		store:          storeService,
 		depotRepo:      depotRepo,
 		equipRepo:      equipRepo,
 		blacksmithRepo: blacksmithRepo,

@@ -61,10 +61,11 @@ func wireApp(
 	if err != nil {
 		return nil, err
 	}
-	if err := core.initPlayerAndChar(soc.guildRepo, soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
+	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{adventureRecords}, cfg.Player.MaxPlayers, logger); err != nil {
 		return nil, err
 	}
 	player.WithPlaceLeave(soc.placeMembers.Leave)(core.playerService)
+	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
 	misc, err := newMiscServices(db, core, soc, econ, valkeyClient)
 	if err != nil {
 		return nil, err
@@ -73,8 +74,6 @@ func wireApp(
 	if err != nil {
 		return nil, err
 	}
-
-	econ.initStore(core, soc.guildRepo, soc.timer, valkeyClient, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	if err := registerWorkers(soc, cmbt, misc); err != nil {
 		return nil, err
@@ -108,7 +107,9 @@ func wireHooks(
 	if misc.collection != nil {
 		econ.depot.SetCollectionRecorder(misc.collection)
 		econ.shop.SetCollectionRecorder(misc.collection)
-		econ.store.SetCollectionRecorder(misc.collection)
+		if econ.store != nil {
+			econ.store.SetCollectionRecorder(misc.collection)
+		}
 		if econ.fleamarket != nil {
 			econ.fleamarket.SetCollectionRecorder(misc.collection)
 		}
@@ -133,7 +134,9 @@ func wireHooks(
 	}
 	if misc.helper != nil {
 		econ.shop.SetHelperProvider(misc.helper)
-		econ.store.SetHelperProvider(misc.helper)
+		if econ.store != nil {
+			econ.store.SetHelperProvider(misc.helper)
+		}
 		if misc.eventplaza != nil {
 			misc.eventplaza.SetHelperProvider(misc.helper)
 		}

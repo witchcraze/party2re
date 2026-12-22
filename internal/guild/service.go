@@ -153,6 +153,19 @@ func (s *Service) GetByCharacter(ctx context.Context, characterID string) (Guild
 	return s.repo.GetGuildByCharacter(ctx, characterID)
 }
 
+// FindByCharacter returns the character's active guild and membership, or
+// (Guild{}, Member{}, false, nil) when the character is not in any guild.
+func (s *Service) FindByCharacter(ctx context.Context, characterID string) (Guild, Member, bool, error) {
+	g, m, err := s.GetByCharacter(ctx, characterID)
+	if errors.Is(err, ErrCharacterNotInGuild) {
+		return Guild{}, Member{}, false, nil
+	}
+	if err != nil {
+		return Guild{}, Member{}, false, err
+	}
+	return g, m, true, nil
+}
+
 // Status observes a character's guild affiliation, optional selected guild detail,
 // and the guild commands offered to that character without mutating anything.
 func (s *Service) Status(ctx context.Context, characterID, selectedGuildID string) (Status, error) {

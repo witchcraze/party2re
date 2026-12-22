@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/character"
@@ -126,7 +125,6 @@ func newCoreServices(db *sql.DB, valkeyClient valkeygo.Client) (*coreServices, e
 }
 
 func (c *coreServices) initPlayerAndChar(
-	guildRepo *database.GuildRepository,
 	guildService *guild.Service,
 	fleamarketRepo *database.FleaMarketRepository,
 	notificationService *notification.Service,
@@ -142,7 +140,6 @@ func (c *coreServices) initPlayerAndChar(
 		character.WithReferralDelivery(referralDelivery),
 		character.WithMemoryRepository(c.memories),
 		character.WithNewsPublisher(notificationService.PublishLine),
-		character.WithGuildChecker(guildMembership(guildRepo.GetGuildByCharacter)),
 		character.WithFleaMarketChecker(character.FleaMarketCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
 			count, err := fleamarketRepo.CountActiveListingsBySeller(ctx, characterID)
 			if err != nil {
@@ -156,7 +153,13 @@ func (c *coreServices) initPlayerAndChar(
 	)
 
 	if guildService != nil {
-		charOpts = append(charOpts, character.WithCleanupHook(character.CleanupHookFunc(guildService.RemoveFromGuilds)))
+		charOpts = append(charOpts,
+			character.WithGuildChecker(character.GuildMembershipCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
+				_, _, ok, err := guildService.FindByCharacter(ctx, characterID)
+				return ok, err
+			})),
+			character.WithCleanupHook(character.CleanupHookFunc(guildService.RemoveFromGuilds)),
+		)
 	}
 
 	charService, err := character.NewService(
@@ -192,17 +195,6 @@ func (c *coreServices) initPlayerAndChar(
 	c.charService = charService
 	c.playerService = playerService
 	return nil
-}
-
-// guildMembership reports active guild membership; only guild.ErrCharacterNotInGuild means "not a member".
-func guildMembership(lookup func(context.Context, string) (guild.Guild, guild.Member, error)) character.GuildMembershipCheckerFunc {
-	return func(ctx context.Context, characterID string) (bool, error) {
-		_, _, err := lookup(ctx, characterID)
-		if errors.Is(err, guild.ErrCharacterNotInGuild) {
-			return false, nil
-		}
-		return err == nil, err
-	}
 }
 
 // imageUnlocks reads the adventure record unlocks that gate own-Home いめーじ.
