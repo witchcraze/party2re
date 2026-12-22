@@ -33,23 +33,19 @@ func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	factor := req.Factor
-	if factor <= 0 {
-		factor = guild.DefaultPointDecayFactor
-	}
-	if factor > 1.0 {
-		writeError(w, http.StatusBadRequest, "decay factor must be greater than 0 and less than or equal to 1")
-		return
-	}
-
-	if err := h.guild.DecayGuildPoints(r.Context(), factor); err != nil {
+	applied, err := h.guild.DecayGuildPoints(r.Context(), req.Factor)
+	if err != nil {
+		if errors.Is(err, guild.ErrInvalidDecayFactor) {
+			writeError(w, http.StatusBadRequest, "decay factor must be greater than 0 and less than or equal to 1")
+			return
+		}
 		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
 
 	writeJSON(w, http.StatusOK, adminDecayGuildPointsResponse{
 		Status: "ok",
-		Factor: factor,
+		Factor: applied,
 	})
 }
 

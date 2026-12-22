@@ -71,9 +71,9 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 	t.Run("200 OK with valid factor", func(t *testing.T) {
 		var receivedFactor float64
 		guildSvc := &stubGuildService{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
 				receivedFactor = factor
-				return nil
+				return factor, nil
 			},
 		}
 		router := setupHandler(guildSvc)
@@ -108,9 +108,9 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 	t.Run("200 OK with default factor when body empty", func(t *testing.T) {
 		var receivedFactor float64
 		guildSvc := &stubGuildService{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
 				receivedFactor = factor
-				return nil
+				return guild.DefaultPointDecayFactor, nil
 			},
 		}
 		router := setupHandler(guildSvc)
@@ -123,13 +123,24 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d: %s", rec.Code, rec.Body.String())
 		}
-		if receivedFactor != guild.DefaultPointDecayFactor {
-			t.Errorf("expected default factor %f, got %f", guild.DefaultPointDecayFactor, receivedFactor)
+		if receivedFactor != 0 {
+			t.Errorf("expected raw factor 0 passed to service, got %f", receivedFactor)
+		}
+		var resp map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("failed to decode response: %v", err)
+		}
+		if resp["factor"] != guild.DefaultPointDecayFactor {
+			t.Errorf("expected applied factor %f, got %v", guild.DefaultPointDecayFactor, resp["factor"])
 		}
 	})
 
 	t.Run("400 Bad Request with factor > 1.0", func(t *testing.T) {
-		guildSvc := &stubGuildService{}
+		guildSvc := &stubGuildService{
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				return 0, guild.ErrInvalidDecayFactor
+			},
+		}
 		router := setupHandler(guildSvc)
 
 		body := map[string]float64{"factor": 1.5}
@@ -147,8 +158,8 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 
 	t.Run("500 Internal Server Error when service fails", func(t *testing.T) {
 		guildSvc := &stubGuildService{
-			decayGuildPointsFn: func(ctx context.Context, factor float64) error {
-				return errors.New("database error")
+			decayGuildPointsFn: func(ctx context.Context, factor float64) (float64, error) {
+				return 0, errors.New("database error")
 			},
 		}
 		router := setupHandler(guildSvc)
@@ -180,7 +191,7 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 // stubGuildService serves only admin point decay; embedding panics on any other call.
 type stubGuildService struct {
 	apihttp.GuildService
-	decayGuildPointsFn func(ctx context.Context, factor float64) error
+	decayGuildPointsFn func(ctx context.Context, factor float64) (float64, error)
 	listing            guild.Listing
 }
 
@@ -188,11 +199,11 @@ func (s *stubGuildService) Listing(context.Context) (guild.Listing, error) {
 	return s.listing, nil
 }
 
-func (s *stubGuildService) DecayGuildPoints(ctx context.Context, factor float64) error {
+func (s *stubGuildService) DecayGuildPoints(ctx context.Context, factor float64) (float64, error) {
 	if s.decayGuildPointsFn != nil {
 		return s.decayGuildPointsFn(ctx, factor)
 	}
-	return nil
+	return factor, nil
 }
 
 func (s *stubGuildService) Create(context.Context, string, string) (guild.Guild, guild.Member, corecharacter.Character, error) {

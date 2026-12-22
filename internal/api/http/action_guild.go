@@ -49,7 +49,7 @@ type GuildLifecycle interface {
 
 // GuildPointManager is the admin point decay.
 type GuildPointManager interface {
-	DecayGuildPoints(ctx context.Context, factor float64) error
+	DecayGuildPoints(ctx context.Context, factor float64) (float64, error)
 }
 
 // GuildService is the guild association, the guild room and admin decay.

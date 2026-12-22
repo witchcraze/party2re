@@ -123,7 +123,7 @@ func (f *guildFixture) Leave(ctx context.Context, id, actor string) error {
 	return f.record(ctx, "leave "+id)
 }
 
-func (f *guildFixture) DecayGuildPoints(context.Context, float64) error { return nil }
+func (f *guildFixture) DecayGuildPoints(context.Context, float64) (float64, error) { return 0, nil }
 
 func newGuildFixture(t *testing.T, destination string, member bool, role guild.Role) (*guildFixture, *gatewayNavigationStore, *fakePlaceMembers, http.Handler) {
 	t.Helper()
