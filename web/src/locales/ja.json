@@ -262,7 +262,7 @@
   "status.deadly_poison": "猛毒",
   "status.virulent_poison": "劇毒",
   "play.box.inventory": "{box}から{item}を手に入れた！",
-  "play.box.depot": "{box}の{item}は預かり所へ収めました。",
+  "play.box.depot": "{box}の{item}は預かり所へ収められた",
   "play.box.lost": "{box}の{item}は持ちきれずに失った",
   "play.box.seen": "{box}：{item}",
   "play.escaped": "戦闘から離脱しました。",
