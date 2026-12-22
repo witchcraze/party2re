@@ -211,6 +211,24 @@ type Detail struct {
 	Decorations []Decoration `json:"decorations"`
 }
 
+// Status is a character's guild affiliation, optional selected guild detail,
+// and the guild commands offered to that character.
+type Status struct {
+	Guild              *Guild
+	Member             *Member
+	Selected           *Detail
+	IsLeader           bool
+	CanCreate          bool
+	CanApply           bool
+	CanChangeMark      bool
+	CanChangeWallpaper bool
+	CanLeave           bool
+	CanDisband         bool
+	CanUpdateColor     bool
+	CanUpdateNotice    bool
+	CanAssign          bool
+}
+
 // LookupWallpaperPrice returns the file and price of an exact base name such as
 // "farm" (join_guild.cgi:104–106).
 func LookupWallpaperPrice(target string) (string, int, error) {

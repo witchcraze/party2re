@@ -3,6 +3,7 @@ package guild
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -150,6 +151,47 @@ func (s *Service) GetByCharacter(ctx context.Context, characterID string) (Guild
 		return Guild{}, Member{}, ErrCharacterNotFound
 	}
 	return s.repo.GetGuildByCharacter(ctx, characterID)
+}
+
+// Status observes a character's guild affiliation, optional selected guild detail,
+// and the guild commands offered to that character without mutating anything.
+func (s *Service) Status(ctx context.Context, characterID, selectedGuildID string) (Status, error) {
+	characterID = strings.TrimSpace(characterID)
+	if characterID == "" {
+		return Status{}, ErrCharacterNotFound
+	}
+	var status Status
+	g, m, err := s.repo.GetGuildByCharacter(ctx, characterID)
+	switch {
+	case err == nil:
+		status.Guild = &g
+		status.Member = &m
+		status.IsLeader = m.Role == RoleLeader && !m.IsPending && g.LeaderCharacterID == characterID
+		status.CanLeave = !m.IsPending
+		status.CanChangeMark = status.IsLeader
+		status.CanChangeWallpaper = status.IsLeader
+		status.CanDisband = status.IsLeader
+		status.CanUpdateColor = status.IsLeader
+		status.CanUpdateNotice = status.IsLeader
+		status.CanAssign = status.IsLeader
+	case errors.Is(err, ErrCharacterNotInGuild):
+		status.CanCreate = true
+		status.CanApply = true
+	default:
+		return Status{}, err
+	}
+	selectedGuildID = strings.TrimSpace(selectedGuildID)
+	if selectedGuildID != "" {
+		detail, err := s.Get(ctx, selectedGuildID)
+		if err != nil {
+			return Status{}, err
+		}
+		status.Selected = &detail
+		if status.CanApply && slices.ContainsFunc(detail.Members, func(member Member) bool { return member.CharacterID == characterID }) {
+			status.CanApply = false
+		}
+	}
+	return status, nil
 }
 
 func (s *Service) List(ctx context.Context, offset, limit int) ([]Guild, error) {

@@ -21,16 +21,17 @@ import (
 // member, a pending applicant and a gold medal decoration.
 type guildFixture struct {
 	*gatewayFixture
-	g           guild.Guild
-	role        guild.Role
-	member      bool
-	others      []guild.Guild
-	readErr     error
-	outcome     guild.AssignOutcome
-	calls       []string
-	presences   []string
-	decorations []guild.Decoration
-	log         *fakePlaceLog
+	g              guild.Guild
+	role           guild.Role
+	member         bool
+	others         []guild.Guild
+	readErr        error
+	statusOverride *guild.Status
+	outcome        guild.AssignOutcome
+	calls          []string
+	presences      []string
+	decorations    []guild.Decoration
+	log            *fakePlaceLog
 }
 
 func (f *guildFixture) Get(_ context.Context, id string) (guild.Detail, error) {
@@ -58,6 +59,46 @@ func (f *guildFixture) GetByCharacter(_ context.Context, id string) (guild.Guild
 		return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
 	}
 	return f.g, guild.Member{GuildID: f.g.ID, CharacterID: id, Role: f.role, Title: "隊長"}, nil
+}
+
+func (f *guildFixture) Status(ctx context.Context, id, selectedGuildID string) (guild.Status, error) {
+	if f.readErr != nil {
+		return guild.Status{}, f.readErr
+	}
+	if f.statusOverride != nil {
+		return *f.statusOverride, nil
+	}
+	var status guild.Status
+	g, m, err := f.GetByCharacter(ctx, id)
+	switch {
+	case err == nil:
+		status.Guild = &g
+		status.Member = &m
+		status.IsLeader = m.Role == guild.RoleLeader && g.LeaderCharacterID == id
+		status.CanLeave = true
+		status.CanChangeMark = status.IsLeader
+		status.CanChangeWallpaper = status.IsLeader
+		status.CanDisband = status.IsLeader
+		status.CanUpdateColor = status.IsLeader
+		status.CanUpdateNotice = status.IsLeader
+		status.CanAssign = status.IsLeader
+	case errors.Is(err, guild.ErrCharacterNotInGuild):
+		status.CanCreate = true
+		status.CanApply = true
+	default:
+		return guild.Status{}, err
+	}
+	if selectedGuildID != "" {
+		detail, err := f.Get(ctx, selectedGuildID)
+		if err != nil {
+			return guild.Status{}, err
+		}
+		status.Selected = &detail
+		if status.CanApply && slices.ContainsFunc(detail.Members, func(member guild.Member) bool { return member.CharacterID == id }) {
+			status.CanApply = false
+		}
+	}
+	return status, nil
 }
 
 func (f *guildFixture) List(context.Context, int, int) ([]guild.Guild, error) {
@@ -265,6 +306,59 @@ func TestGuildRoomObservesRosterForMembersOnly(t *testing.T) {
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("scene_back", `{}`), nil); status != 200 {
 		t.Fatalf("expelled actor could not leave: %d %s", status, raw)
 	}
+}
+
+func TestGuildScenesFollowServiceStatusOfferFlags(t *testing.T) {
+	t.Run("association reads flags from status without recomputing role", func(t *testing.T) {
+		f, store, _, router := newGuildFixture(t, "join_guild", true, guild.RoleMember)
+		store.selection.Subject = playercontext.Subject{Kind: "guild", ID: "g1"}
+		detail, err := f.Get(context.Background(), "g1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		member := guild.Member{GuildID: "g1", CharacterID: "hero", Role: guild.RoleMember, Title: "隊員"}
+		f.statusOverride = &guild.Status{
+			Guild:         &f.g,
+			Member:        &member,
+			Selected:      &detail,
+			CanApply:      true,
+			CanChangeMark: true,
+			CanLeave:      false,
+		}
+		_, observation := navigationGET(t, router)
+		assertOffers(t, observation, map[string]bool{
+			"guild_create":    false,
+			"guild_apply":     true,
+			"guild_mark":      true,
+			"guild_wallpaper": false,
+			"guild_leave":     false,
+			"guild_disband":   false,
+		})
+	})
+
+	t.Run("room reads flags from status without recomputing leader", func(t *testing.T) {
+		f, _, _, router := newGuildFixture(t, "guild", true, guild.RoleLeader)
+		member := guild.Member{GuildID: "g1", CharacterID: "hero", Role: guild.RoleLeader, Title: guild.DefaultTitleLeader}
+		f.statusOverride = &guild.Status{
+			Guild:           &f.g,
+			Member:          &member,
+			IsLeader:        false,
+			CanUpdateColor:  true,
+			CanUpdateNotice: false,
+			CanAssign:       false,
+		}
+		_, observation := navigationGET(t, router)
+		data := decodeSceneData[GuildRoomSceneData](t, observation)
+		if data.IsLeader || len(data.ColorSamples) != 10 || len(data.Assignable) != 0 {
+			t.Fatalf("room data = %+v", data)
+		}
+		assertOffers(t, observation, map[string]bool{
+			"guild_callout": true,
+			"guild_color":   true,
+			"guild_message": false,
+			"guild_assign":  false,
+		})
+	})
 }
 
 func TestGuildRoomRejectsNonMembers(t *testing.T) {
