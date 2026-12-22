@@ -101,12 +101,12 @@ func TestFarmSceneObservesBoxAndHome(t *testing.T) {
 
 func TestFarmCommandReplies(t *testing.T) {
 	for _, tc := range []struct{ action, params, call, actor, want string }{
-		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "＠つれてく>スラりん", "スラりんを勇者の家に送っておいたぞ"},
-		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "＠なづける>スラりん＠なまえ>スラきち", "スラりんをスラきちと名づけたぞ"},
-		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "＠あずける>スラりん", "スラりんを預かっておくぞ"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "＠おくる>スラりん＠あいて>Bob", "スラりんをBobのモンスター預かり所に送っておいたぞ"},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "＠おくる>スラりん＠あいて>勇者", "スラりんを勇者のモンスター預かり所に送っておいたぞ"},
-		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "＠わかれる>スラりん", "スラりんを野生に帰しといたぞ"},
+		{"farm_bring_home", `{"instance_id":"m1"}`, "home:m1", "＠つれてく>スラりん", "スラりんを勇者の家まで送り届けたぞ。仲良くな。"},
+		{"farm_rename", `{"instance_id":"m1","custom_name":"スラきち"}`, "rename:m1:スラきち", "＠なづける>スラりん＠なまえ>スラきち", "スラりんの新しい名は「スラきち」じゃ。よく似合うのう。"},
+		{"farm_deposit", `{"instance_id":"m2"}`, "box:m2", "＠あずける>スラりん", "スラりんの世話はわしに任せておくれ。"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, "send:m1:bob", "＠おくる>スラりん＠あいて>Bob", "スラりんをBobのモンスター預かり所まで無事に送り届けたぞ。"},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, "send:m1:hero", "＠おくる>スラりん＠あいて>勇者", "スラりんを勇者のモンスター預かり所まで無事に送り届けたぞ。"},
+		{"farm_release", `{"instance_id":"m1"}`, "release:m1", "＠わかれる>スラりん", "スラりんを野に放したぞ。元気で暮らすんじゃぞ。"},
 	} {
 		t.Run(tc.action+"/"+tc.call, func(t *testing.T) {
 			f := newFarmFixture(t)
@@ -128,14 +128,14 @@ func TestFarmCommandErrors(t *testing.T) {
 		code, text     string
 		status         int
 	}{
-		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrHomeFull, "FARM_HOME_FULL", "家に連れて行くことはできません", 409},
+		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrHomeFull, "FARM_HOME_FULL", "家が満員です。先にモンスターを預けてください。", 409},
 		{"farm_bring_home", `{"instance_id":"m1"}`, monster.ErrDuplicatePetNameAtHome, "FARM_HOME_NAME_TAKEN", "＠なづける", 409},
-		{"farm_rename", `{"instance_id":"m1","custom_name":"とても長いなまえです"}`, monster.ErrNameTooLong, "FARM_NAME_TOO_LONG", "８文字まで", 400},
+		{"farm_rename", `{"instance_id":"m1","custom_name":"とても長いなまえです"}`, monster.ErrNameTooLong, "FARM_NAME_TOO_LONG", "8文字以内", 400},
 		{"farm_rename", `{"instance_id":"m2","custom_name":"x"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
 		{"farm_deposit", `{"instance_id":"m1"}`, monster.ErrInvalidLocation, "FARM_WRONG_LOCATION", "", 409},
-		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "預かることはできんぞ", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bobのモンスター預かり所がいっぱいです", 409},
-		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者のモンスター預かり所がいっぱいです", 409},
+		{"farm_deposit", `{"instance_id":"m2"}`, monster.ErrBoxFull, "FARM_BOX_FULL", "すまんのう。預かり所は満員で、今は引き取れんのじゃ。", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "Bobのモンスター預かり所に空きがないため、送れません。", 409},
+		{"farm_send", `{"instance_id":"m1","recipient_name":"勇者"}`, monster.ErrRecipientBoxFull, "FARM_RECIPIENT_FULL", "勇者のモンスター預かり所に空きがないため、送れません。", 409},
 		{"farm_send", `{"instance_id":"m1","recipient_name":"Bob"}`, monster.ErrRecipientNotFound, "RECIPIENT_NOT_FOUND", "Bobという名前のプレイヤーが見つかりません。", 404},
 		{"farm_release", `{"instance_id":"x"}`, monster.ErrForbidden, "FARM_MONSTER_NOT_FOUND", "", 404},
 		{"farm_release", `{"instance_id":"m1"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
@@ -174,7 +174,7 @@ func TestFarmCommandsRequireTheFarm(t *testing.T) {
 
 func TestFarmWordsReadTheBoxCapacity(t *testing.T) {
 	words, err := farmWords(nil, context.Background(), corecharacter.Character{JobLevel: 100, OverMonster: 1})
-	if err != nil || words[4] != "自分の家には150匹までペットを連れて行くことができるぞい" || words[3] != "{name}の純粋な強さにモンスターはひきつけられるのじゃ" {
+	if err != nil || words[4] != "家で一緒に暮らせるのは150匹までじゃ。" || words[3] != "{name}、あの子らには分かるんじゃなあ、その強さが。" {
 		t.Fatalf("words %v %v", words, err)
 	}
 }

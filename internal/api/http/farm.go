@@ -77,21 +77,21 @@ func WithMonster(service MonsterService) Option {
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を" + char.Name + "の家に送っておいたぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を" + char.Name + "の家まで送り届けたぞ。仲良くな。"}, nil
 		}, farmRejection)(h)
 		withEchoCommand("farm_rename", func(ctx context.Context, actor string, p farmRenameRequest) (FarmResult, error) {
 			inst, former, err := service.Rename(ctx, actor, p.InstanceID, p.CustomName)
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: former + "＠なまえ>" + inst.CustomName, Monster: inst, Message: former + "を" + inst.CustomName + "と名づけたぞ"}, nil
+			return FarmResult{target: former + "＠なまえ>" + inst.CustomName, Monster: inst, Message: former + "の新しい名は「" + inst.CustomName + "」じゃ。よく似合うのう。"}, nil
 		}, farmRejection)(h)
 		withEchoCommand("farm_deposit", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			inst, err := service.DepositToBox(ctx, actor, p.InstanceID)
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を預かっておくぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "の世話はわしに任せておくれ。"}, nil
 		}, farmRejection)(h)
 		// Legacy addresses a gift by the recipient's name (okuru).
 		withEchoCommand("farm_send", func(ctx context.Context, actor string, p farmSendRequest) (FarmResult, error) {
@@ -110,14 +110,14 @@ func WithMonster(service MonsterService) Option {
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName + "＠あいて>" + name, Monster: inst, Message: inst.CustomName + "を" + name + "のモンスター預かり所に送っておいたぞ"}, nil
+			return FarmResult{target: inst.CustomName + "＠あいて>" + name, Monster: inst, Message: inst.CustomName + "を" + name + "のモンスター預かり所まで無事に送り届けたぞ。"}, nil
 		}, farmRejection)(h)
 		withEchoCommand("farm_release", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			inst, err := service.ReleaseMonster(ctx, actor, p.InstanceID)
 			if err != nil {
 				return FarmResult{}, err
 			}
-			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を野生に帰しといたぞ"}, nil
+			return FarmResult{target: inst.CustomName, Monster: inst, Message: inst.CustomName + "を野に放したぞ。元気で暮らすんじゃぞ。"}, nil
 		}, farmRejection)(h)
 	}
 }
@@ -140,15 +140,15 @@ func farmRejection(err error) (int, ErrorDetail) {
 	case errors.As(err, &missing):
 		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
 	case errors.As(err, &full):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "のモンスター預かり所がいっぱいです"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "のモンスター預かり所に空きがないため、送れません。"}
 	case errors.Is(err, monster.ErrHomeFull):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_FULL", Message: "これ以上、モンスターを家に連れて行くことはできません"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_FULL", Message: "家が満員です。先にモンスターを預けてください。"}
 	case errors.Is(err, monster.ErrDuplicatePetNameAtHome):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_NAME_TAKEN", Message: "家に同じ名前のモンスターがいます。「＠なづける」で名前を変えてください"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_HOME_NAME_TAKEN", Message: "家のモンスターと名前が重なっています。「＠なづける」で別の名前をつけてください。"}
 	case errors.Is(err, monster.ErrBoxFull):
-		return http.StatusConflict, ErrorDetail{Code: "FARM_BOX_FULL", Message: "これ以上、モンスターを預かることはできんぞ"}
+		return http.StatusConflict, ErrorDetail{Code: "FARM_BOX_FULL", Message: "すまんのう。預かり所は満員で、今は引き取れんのじゃ。"}
 	case errors.Is(err, monster.ErrNameTooLong):
-		return http.StatusBadRequest, ErrorDetail{Code: "FARM_NAME_TOO_LONG", Message: "モンスター名は８文字までです"}
+		return http.StatusBadRequest, ErrorDetail{Code: "FARM_NAME_TOO_LONG", Message: "名前が長すぎます。8文字以内にしてください。"}
 	case errors.Is(err, monster.ErrInvalidName):
 		return http.StatusBadRequest, ErrorDetail{Code: "FARM_INVALID_NAME", Message: "Monster name contains whitespace or a forbidden character."}
 	case errors.Is(err, monster.ErrInvalidLocation):
@@ -173,14 +173,14 @@ var farmFacility = facility{
 // (docs/design/monster.md#capacity); the 30-monster line is legacy's literal text.
 func farmWords(_ *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
 	return []string{
-		"わしが有名な@モンジィじゃ。モンスターのことなら何でも聞いてくれい",
-		"何度かモンスターを倒していると、なついてくるモンスターがいるのじゃ",
-		"人間を好むモンスターもいるということじゃ",
-		"{name}の純粋な強さにモンスターはひきつけられるのじゃ",
-		fmt.Sprintf("自分の家には%d匹までペットを連れて行くことができるぞい", monster.BoxCapacityForCharacter(char)),
-		"モンスターは最大30匹まで預かっておけるぞい。それ以上は、残念じゃが＠わかれるしかないのぉ…",
-		"モンスター預かり所がまんぱんの状態だと、モンスターは仲間にならんから注意じゃ",
-		"自分が相手より強い方が仲間になりやすいぞい",
-		"ふがふがふがふがふがふがふが",
+		"@モンジィの名は聞いたことがあろう？　モンスターの相談なら、わしの出番じゃ。",
+		"何度も負かした相手に、すっかりなつかれることもあるんじゃよ。",
+		"人のそばにおるのが好きなモンスターもおるからのう。",
+		"{name}、あの子らには分かるんじゃなあ、その強さが。",
+		fmt.Sprintf("家で一緒に暮らせるのは%d匹までじゃ。", monster.BoxCapacityForCharacter(char)),
+		"ここで世話ができるのは30匹までじゃ。寂しいが、いっぱいになったら＠わかれるで野に帰してやるんじゃよ。",
+		"新しい仲間を迎えたいなら、預かり所に空きを作っておくんじゃぞ。",
+		"腕を磨いて相手をしのげば、仲間になってくれる見込みも増すぞ。",
+		"むにゃ……。おや、何の話じゃったかの？",
 	}, nil
 }

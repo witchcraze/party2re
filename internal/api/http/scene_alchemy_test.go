@@ -207,7 +207,7 @@ func TestAlchemyEntryDelivery(t *testing.T) {
 			if result.Destination != "alchemy" || (result.AlchemyClaim != nil) != tc.claimed {
 				t.Fatalf("result: %s", got["result"])
 			}
-			if tc.claimed && result.AlchemyClaim.Message != "まっておったぞ！薬草と聖水を錬金した エリクサー が完成したぞい！出来上がったアイテムは預かり所の方に送っておいたぞい！" {
+			if tc.claimed && result.AlchemyClaim.Message != "薬草と聖水からエリクサーができたぞい！預かり所に届けたから、見てみるがよい。" {
 				t.Fatalf("lost claim facts: %s", got["result"])
 			}
 			assertGatewayContext(t, got)
@@ -266,7 +266,7 @@ func TestAlchemyEntryDeliveryLogsTheClaim(t *testing.T) {
 	}
 	if log.writes != 1 || len(log.rows) != 2 || log.places[0] != (placelog.Place{Kind: placelog.KindFacility, ID: "alchemy"}) ||
 		log.rows[1].Text != alchemyClaimCommand || log.rows[1].Name != "Hero" ||
-		log.rows[0].Text != "まっておったぞ！薬草と聖水を錬金した エリクサー が完成したぞい！出来上がったアイテムは預かり所の方に送っておいたぞい！" {
+		log.rows[0].Text != "薬草と聖水からエリクサーができたぞい！預かり所に届けたから、見てみるがよい。" {
 		t.Fatalf("claim rows: %+v at %+v", log.rows, log.places)
 	}
 }

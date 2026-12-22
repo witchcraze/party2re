@@ -421,7 +421,7 @@ func TestCollectionService_MonsterBookCompletionNews(t *testing.T) {
 	if len(pub.articles) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
-	expectedMsg := "勇者アベルがモンスターブックをコンプリートしました！"
+	expectedMsg := "勇者アベルのモンスターブックに全種類がそろいました。"
 	if pub.articles[0].Title != expectedMsg {
 		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
@@ -502,7 +502,7 @@ func TestCollectionService_ItemCollectionCompletionNews(t *testing.T) {
 	if len(pub.articles) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
-	expectedMsg := "コレクターがアイテム図鑑をコンプリートしました！"
+	expectedMsg := "コレクターのアイテム図鑑に全種類がそろいました。"
 	if pub.articles[0].Title != expectedMsg {
 		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
@@ -594,7 +594,7 @@ func TestCollectionService_WeaponCollectionCompletionNews(t *testing.T) {
 	if len(pub.articles) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
-	expectedMsg := "勇者アベルが武器図鑑をコンプリートしました！"
+	expectedMsg := "勇者アベルの武器図鑑に全種類がそろいました。"
 	if pub.articles[0].Title != expectedMsg {
 		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}
@@ -661,7 +661,7 @@ func TestCollectionService_ArmorCollectionCompletionNews(t *testing.T) {
 	if len(pub.articles) != 1 {
 		t.Fatalf("expected 1 news article, got %d", len(pub.articles))
 	}
-	expectedMsg := "勇者アベルが防具図鑑をコンプリートしました！"
+	expectedMsg := "勇者アベルの防具図鑑に全種類がそろいました。"
 	if pub.articles[0].Title != expectedMsg {
 		t.Errorf("expected content %q, got %q", expectedMsg, pub.articles[0].Title)
 	}

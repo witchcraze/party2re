@@ -14,7 +14,7 @@ func TestCommerceReplyBranches(t *testing.T) {
 	for name, tc := range map[string]struct{ got, want string }{
 		"alchemy known result": {
 			alchemySynthesisReply(alchemy.SynthesisResult{IngredientNames: []string{"薬草", "聖水"}, ResultItemName: "エリクサー"}).Message,
-			"薬草 と 聖水 じゃな！ふむ、この組み合わせなら エリクサー ができるぞ！完成する頃にまた来るがよい",
+			"薬草と聖水を預かったぞ。エリクサーの錬金に取りかかったぞい。ひと眠りしてから取りにおいで。",
 		},
 		"black market u-rare": {
 			blackMarketSacrificeReply(&blackmarket.SacrificeResult{ItemName: "x", URarePointsGained: 2}).Message,

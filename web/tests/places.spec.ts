@@ -260,9 +260,9 @@ test.describe("Guilds, contest and stores", () => {
       // Codes whose server messages are already Japanese keep those messages untouched.
       [400, "HOME_INVALID_COLOR", "色は # の後に16進数を6桁入力してください。", "色は # の後に16進数を6桁入力してください。"],
       [409, "HOME_NO_RESIDENTS", "家に仲間がいないので、言葉を教えられません。", "家に仲間がいないので、言葉を教えられません。"],
-      [409, "FARM_HOME_FULL", "これ以上、モンスターを家に連れて行くことはできません", "これ以上、モンスターを家に連れて行くことはできません"],
+      [409, "FARM_HOME_FULL", "家が満員です。先にモンスターを預けてください。", "家が満員です。先にモンスターを預けてください。"],
       [400, "NAMING_INVALID_NAME", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません", "新しい名前は8文字以内で入力してください。空白や一部の記号は使えません"],
-      [409, "PLANTATION_INSUFFICIENT_GOLD", "お金が足りないよ！", "お金が足りないよ！"],
+      [409, "PLANTATION_INSUFFICIENT_GOLD", "所持金が足りないため、購入できません。", "所持金が足りないため、購入できません。"],
     ];
     await play(page, there, {
       [actionKey]: cases.map(([status, code, message]) => ({ status, json: { success: false, error: { code, message }, context: there } })),
@@ -285,11 +285,11 @@ test.describe("Guilds, contest and stores", () => {
       [409, "HELPER_GUILD_REQUIRED", "ギルド依頼はギルド専用のクエストよ。ギルドに加入していないと依頼を受けることができないわ", "You must belong to a guild to accept this guild request."],
       [409, "HELPER_CONDITION_UNMET", "やくそう 3 個 の条件を満たしてないようです", "You do not meet the request's requirements."],
       [404, "RECIPIENT_NOT_FOUND", "たろうという名前のプレイヤーが見つかりません。", "That player does not exist."],
-      [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所がいっぱいです", "The recipient's monster box is full."],
+      [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所に空きがないため、送れません。", "The recipient's monster box is full."],
       [409, "GVG_GUILD_LIMIT", "同じギルドメンバー５人以上は参加することができません", "At most 4 members from the same guild can join."],
       [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
       [409, "CONTEST_ALREADY_ENTERED", "【ゆうやけ】という作品で、すでにエントリー済みです", "You have already entered this photo contest."],
-      [409, "PLANTATION_ALREADY_FERTILIZED", "もうひりょうをまいてあるよ", "Fertilizer has already been applied."],
+      [409, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでにひりょうを使っています。", "Fertilizer has already been applied."],
       [422, "PVP_TEAMS_NOT_CONFIGURED", "たろう,のプレイヤーが、まだパーティーを決めていません", "Some players have not chosen a team yet."],
       [422, "SEALING_ROOM_SEALED", "すでに封印済みです。＠にげるで解散してください", "This sealing room is already sealed."],
       [403, "SPECTATE_PASSWORD_MISMATCH", "見学するための合言葉が違います", "The spectator password is incorrect."],

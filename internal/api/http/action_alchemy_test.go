@@ -86,7 +86,7 @@ func TestAlchemyGatewayOutcomes(t *testing.T) {
 				}
 				if rejected {
 					assertGatewayError(t, got, "ALCHEMY_SYNTHESIS_IN_PROGRESS")
-				} else if string(got["success"]) != "true" || !strings.Contains(string(got["result"]), `"message":"薬草 と 聖水 じゃな！おお、錬金可能なようじゃ！何が出来るか楽しみじゃな！一晩たてば完成するじゃろう。完成する頃にまた来るがよい"`) {
+				} else if string(got["success"]) != "true" || !strings.Contains(string(got["result"]), `"message":"薬草と聖水を預かったぞ。さあ、錬金を始めたぞい。何ができるか、わしも楽しみじゃ。一晩寝たら見においで。"`) {
 					t.Fatalf("lost result facts: %s", got)
 				}
 				if refreshFailure {
@@ -242,9 +242,9 @@ func TestAlchemyRefusalsAreLoggedReplies(t *testing.T) {
 		err          error
 		actor, reply string
 	}{
-		{&alchemy.RefusalError{Err: alchemy.ErrInsufficientMaterials, IngredientNames: []string{"薬草", "薬草"}}, "＠れんきん>薬草＠そざい>薬草", "残念ながら 薬草 と 薬草 の材料が預り所にないようじゃ"},
+		{&alchemy.RefusalError{Err: alchemy.ErrInsufficientMaterials, IngredientNames: []string{"薬草", "薬草"}}, "＠れんきん>薬草＠そざい>薬草", "薬草と薬草か。預かり所の分では材料がそろわんのう。"},
 		// An unlearned recipe is not named, so the row discloses nothing.
-		{alchemy.ErrRecipeNotLearned, "＠れんきん", "錬金レシピで習得したものしか錬金することはできんぞ"},
+		{alchemy.ErrRecipeNotLearned, "＠れんきん", "お主、その組み合わせはまだ知らんようじゃな。まずは錬金レシピで覚えておいで。"},
 	} {
 		t.Run(tc.err.Error(), func(t *testing.T) {
 			log := &fakePlaceLog{}
@@ -263,7 +263,7 @@ func TestAlchemySynthesisEchoes(t *testing.T) {
 	f := &alchemyGatewayFixture{gatewayFixture: newGatewayFixture(t)}
 	status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService(), WithPlaceLog(log)), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 	if status != 200 || len(log.rows) != 2 || log.rows[1].Text != "＠れんきん>薬草＠そざい>聖水" ||
-		log.rows[0].Text != "薬草 と 聖水 じゃな！おお、錬金可能なようじゃ！何が出来るか楽しみじゃな！一晩たてば完成するじゃろう。完成する頃にまた来るがよい" {
+		log.rows[0].Text != "薬草と聖水を預かったぞ。さあ、錬金を始めたぞい。何ができるか、わしも楽しみじゃ。一晩寝たら見においで。" {
 		t.Fatalf("%d %s rows %+v", status, got["error"], log.rows)
 	}
 }

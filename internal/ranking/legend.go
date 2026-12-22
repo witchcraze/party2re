@@ -83,7 +83,7 @@ func AllLegendCategories() []LegendCategoryInfo {
 		{
 			Category:    LegendCategoryAlchemyMastery,
 			Title:       "アルケミスト",
-			Description: "All alchemy recipes completed (錬金レシピコンプリート)",
+			Description: "All alchemy recipes completed (全レシピで錬金に成功)",
 		},
 	}
 }
