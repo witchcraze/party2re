@@ -54,6 +54,14 @@ type ProfileView struct {
 	Profile   Profile                 `json:"profile"`
 }
 
+// Presentation holds a character's room display attributes.
+type Presentation struct {
+	CharacterID string
+	Color       string
+	AvatarURL   string
+	AuraEffect  int
+}
+
 // ProfileFields are the legacy profile form's keys in display order (lib/profile.cgi:6-30).
 var ProfileFields = []string{
 	"name", "sex", "blood", "birthday", "age", "job", "address", "hobby", "boom", "site", "dream",

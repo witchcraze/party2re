@@ -17,6 +17,7 @@ type CharacterService interface {
 	ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error)
 	ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error)
 	GetProfile(ctx context.Context, characterID string) (character.ProfileView, error)
+	GetPresentations(ctx context.Context, characterIDs []string) (map[string]character.Presentation, error)
 	UpdateProfile(ctx context.Context, characterID string, bio map[string]string) (character.Profile, error)
 	Trajectory(ctx context.Context, characterID string) ([]character.Memory, error)
 }

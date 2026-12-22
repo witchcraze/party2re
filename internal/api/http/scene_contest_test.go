@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -317,4 +319,87 @@ func TestPlaceScreenshotInVanishedPartyLobby(t *testing.T) {
 		t.Fatalf("place_screenshot: %d %s", status, raw)
 	}
 	assertGatewayError(t, raw, "ACTION_UNAVAILABLE")
+}
+
+type roomMembersCharStub struct {
+	CharacterService
+	profileCalls      int
+	presentationCalls int
+	lastIDs           []string
+	presentations     map[string]character.Presentation
+}
+
+func (s *roomMembersCharStub) GetProfile(context.Context, string) (character.ProfileView, error) {
+	s.profileCalls++
+	return character.ProfileView{}, errors.New("unexpected per-actor GetProfile call")
+}
+
+func (s *roomMembersCharStub) GetPresentations(_ context.Context, ids []string) (map[string]character.Presentation, error) {
+	s.presentationCalls++
+	s.lastIDs = append([]string(nil), ids...)
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		p, ok := s.presentations[id]
+		if !ok {
+			return nil, character.ErrNotFound
+		}
+		out[id] = p
+	}
+	return out, nil
+}
+
+func TestRoomMembersBatchesPresentationReads(t *testing.T) {
+	stub := &roomMembersCharStub{
+		presentations: map[string]character.Presentation{
+			"p1": {CharacterID: "p1", Color: "#112233", AvatarURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 5},
+			"p2": {CharacterID: "p2", Color: "#445566", AvatarURL: "", AuraEffect: 0},
+		},
+	}
+	h := &Handler{characters: stub}
+
+	actors := []RunActorView{
+		{ID: "p1", Name: "Alice"},
+		{ID: "npc-1", Name: "Slime", NPC: true},
+		{ID: "p2", Name: "Bob", TeamID: "#ff0000"},
+	}
+	boxes := []RunBoxView{
+		{Name: "宝箱"},
+		{Name: "開いた箱", OpenedBy: "Alice"},
+	}
+
+	got, err := h.roomMembers(context.Background(), actors, boxes...)
+	if err != nil {
+		t.Fatalf("roomMembers: %v", err)
+	}
+	if stub.profileCalls != 0 || stub.presentationCalls != 1 || !slices.Equal(stub.lastIDs, []string{"p1", "p2"}) {
+		t.Fatalf("calls: profile=%d presentation=%d ids=%v", stub.profileCalls, stub.presentationCalls, stub.lastIDs)
+	}
+	want := []PlaceMember{
+		{Kind: "character", Name: "Alice", Color: "#112233", IconURL: "https://i.imgur.com/AbCdE.gif", AuraEffect: 5},
+		{Kind: "npc", Name: "@Slime", Color: npcColor},
+		{Kind: "character", Name: "Bob", Color: "#ff0000", IconURL: "", AuraEffect: 0},
+		{Kind: "npc", Name: "@宝箱", Color: npcColor},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("members = %+v, want %+v", got, want)
+	}
+
+	// NPCs and boxes only: zero character queries.
+	stub.presentationCalls = 0
+	npcOnly, err := h.roomMembers(context.Background(), []RunActorView{{ID: "npc-1", Name: "@Goblin", NPC: true}}, RunBoxView{Name: "木箱"})
+	if err != nil || stub.presentationCalls != 0 || stub.profileCalls != 0 {
+		t.Fatalf("npcOnly: err=%v presentationCalls=%d profileCalls=%d", err, stub.presentationCalls, stub.profileCalls)
+	}
+	wantNPC := []PlaceMember{
+		{Kind: "npc", Name: "@Goblin", Color: npcColor},
+		{Kind: "npc", Name: "@木箱", Color: npcColor},
+	}
+	if !slices.Equal(npcOnly, wantNPC) {
+		t.Fatalf("npcOnly = %+v, want %+v", npcOnly, wantNPC)
+	}
+
+	// Missing player propagates ErrNotFound.
+	if _, err := h.roomMembers(context.Background(), []RunActorView{{ID: "missing", Name: "Ghost"}}); !errors.Is(err, character.ErrNotFound) {
+		t.Fatalf("missing player: err = %v, want ErrNotFound", err)
+	}
 }

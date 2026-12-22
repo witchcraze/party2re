@@ -120,6 +120,18 @@ func (f *gatewayFixture) GetProfile(ctx context.Context, id string) (character.P
 	return character.ProfileView{Character: c, Profile: character.Profile{AvatarURL: "avatar", BioData: f.bio}}, f.profileErr
 }
 
+func (f *gatewayFixture) GetPresentations(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	f.checkContext(ctx)
+	if f.profileErr != nil {
+		return nil, f.profileErr
+	}
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		out[id] = character.Presentation{CharacterID: id, Color: f.char.Color, AvatarURL: "avatar"}
+	}
+	return out, nil
+}
+
 func (f *gatewayFixture) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
 	f.checkContext(ctx)
 	f.queryCalls++

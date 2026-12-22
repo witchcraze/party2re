@@ -637,6 +637,18 @@ func (r *raceSafeGatewayChars) GetProfile(_ context.Context, id string) (charact
 	return character.ProfileView{Character: c}, nil
 }
 
+func (r *raceSafeGatewayChars) GetPresentations(_ context.Context, ids []string) (map[string]character.Presentation, error) {
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		c, err := r.FindByID(context.Background(), id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = character.Presentation{CharacterID: c.ID, Color: c.Color}
+	}
+	return out, nil
+}
+
 func (r *raceSafeGatewayChars) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -970,6 +982,18 @@ func (g *casinoKickLogGateway) GetProfile(ctx context.Context, id string) (chara
 		return character.ProfileView{}, err
 	}
 	return character.ProfileView{Character: c}, nil
+}
+
+func (g *casinoKickLogGateway) GetPresentations(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		c, err := g.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = character.Presentation{CharacterID: c.ID, Color: c.Color}
+	}
+	return out, nil
 }
 
 func (g *casinoKickLogGateway) FindPendingByActorID(ctx context.Context, id string) ([]scheduling.ScheduledAction, error) {

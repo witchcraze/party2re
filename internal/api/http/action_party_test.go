@@ -174,6 +174,18 @@ func (f *multiPartyGatewayFixture) GetProfile(ctx context.Context, id string) (c
 	return character.ProfileView{Character: c}, nil
 }
 
+func (f *multiPartyGatewayFixture) GetPresentations(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		c, err := f.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = character.Presentation{CharacterID: c.ID, Color: c.Color}
+	}
+	return out, nil
+}
+
 func (f *multiPartyGatewayFixture) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
 	return f.Get(ctx, id)
 }

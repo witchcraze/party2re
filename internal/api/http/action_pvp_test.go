@@ -193,6 +193,17 @@ func (s *pvpKickWaitStore) GetProfile(ctx context.Context, id string) (character
 	}
 	return s.gatewayFixture.GetProfile(ctx, id)
 }
+func (s *pvpKickWaitStore) GetPresentations(ctx context.Context, ids []string) (map[string]character.Presentation, error) {
+	out := make(map[string]character.Presentation, len(ids))
+	for _, id := range ids {
+		if c, ok := s.chars[id]; ok {
+			out[id] = character.Presentation{CharacterID: c.ID, Color: c.Color, AvatarURL: "avatar"}
+		} else {
+			out[id] = character.Presentation{CharacterID: id, Color: s.gatewayFixture.char.Color, AvatarURL: "avatar"}
+		}
+	}
+	return out, nil
+}
 func (s *pvpKickWaitStore) Get(_ context.Context, id string) (corecharacter.Character, error) {
 	c, ok := s.chars[id]
 	if !ok {
