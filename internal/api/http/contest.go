@@ -134,7 +134,7 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.contest.SettleContest(r.Context(), req.Force)
 	if err != nil {
-		if errors.Is(err, contest.ErrScheduleFailed) {
+		if errors.Is(err, contest.ErrScheduleFailed) && result.Round > 0 {
 			slog.ErrorContext(r.Context(), "contest settlement scheduling failed", slog.Any("error", err))
 			writeJSON(w, http.StatusAccepted, newSettleContestResponse(result, "contest settled, but settlement scheduling failed"))
 			return
@@ -143,11 +143,6 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, contest.ErrContestNotFound):
 			writeError(w, http.StatusNotFound, "contest round not found")
 		case errors.Is(err, contest.ErrContestNotReadyToSettle):
-			// Opportunistically reconcile schedule for the unready round to recover missing reservations
-			if recErr := h.contest.ReconcileSettlementSchedule(r.Context()); recErr != nil {
-				writeServerError(w, http.StatusInternalServerError, recErr)
-				return
-			}
 			writeError(w, http.StatusBadRequest, "contest round is still active and has not reached its end time")
 		default:
 			writeServerError(w, http.StatusInternalServerError, err)

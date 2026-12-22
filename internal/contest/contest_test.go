@@ -1563,3 +1563,82 @@ func TestValidateTitleAndComment(t *testing.T) {
 		t.Errorf("vote.Comment = %q, want いいKa写真", vote.Comment)
 	}
 }
+
+func TestEnterContest_SpecificTitleErrors(t *testing.T) {
+	ctx := context.Background()
+	charRepo := newMockCharRepo()
+	_ = charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Hero"})
+	repo := newMockContestRepo()
+	svc, err := contest.NewService(charRepo, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo, err := svc.CaptureScreenshot(ctx, "char-1", contest.ScreenshotCapture{Title: "Town"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		title   string
+		wantErr error
+	}{
+		{"empty", "", contest.ErrTitleEmpty},
+		{"empty after legacy strip", "\r\n", contest.ErrTitleEmpty},
+		{"too long", strings.Repeat("あ", contest.MaxTitleLength+1), contest.ErrTitleTooLong},
+		{"too long outranks fullwidth at and whitespace", strings.Repeat("＠", contest.MaxTitleLength+1) + " ", contest.ErrTitleTooLong},
+		{"fullwidth at", "春＠光", contest.ErrTitleHasFullwidthAt},
+		{"fullwidth at outranks forbidden chars and whitespace", "a<＠ b", contest.ErrTitleHasFullwidthAt},
+		{"forbidden char", "a<b", contest.ErrTitleHasForbiddenChars},
+		{"forbidden char outranks whitespace", "a< b", contest.ErrTitleHasForbiddenChars},
+		{"ascii space", "春 光", contest.ErrTitleHasWhitespace},
+		{"fullwidth space", "春　光", contest.ErrTitleHasWhitespace},
+		{"unicode nbsp", "春\u00A0光", contest.ErrTitleHasWhitespace},
+		{"unicode em space", "春\u2003光", contest.ErrTitleHasWhitespace},
+		{"leading space", " 春光", contest.ErrTitleHasWhitespace},
+		{"control char", "春\x00光", contest.ErrInvalidTitle},
+		{"invisible char", "春\u200B光", contest.ErrInvalidTitle},
+		{"bidi override", "春\u202E光", contest.ErrInvalidTitle},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := svc.EnterContest(ctx, "char-1", photo.ID, tc.title); !errors.Is(err, tc.wantErr) {
+				t.Errorf("EnterContest(%q) = %v, want %v", tc.title, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestCaptureScreenshot_Cooldown(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+	charRepo := newMockCharRepo()
+	_ = charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Hero"})
+	repo := newMockContestRepo()
+	svc, err := contest.NewService(charRepo, repo, contest.WithNowFunc(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.CaptureScreenshot(ctx, "char-1", contest.ScreenshotCapture{
+		Title:   "Battle",
+		ReadyAt: now.Add(time.Second),
+	}); !errors.Is(err, contest.ErrScreenshotCooldown) {
+		t.Fatalf("CaptureScreenshot before ReadyAt = %v, want ErrScreenshotCooldown", err)
+	}
+	if len(repo.photos) != 0 {
+		t.Fatalf("expected 0 saved photos during cooldown, got %d", len(repo.photos))
+	}
+
+	photo, err := svc.CaptureScreenshot(ctx, "char-1", contest.ScreenshotCapture{
+		Title:   "Battle",
+		ReadyAt: now,
+	})
+	if err != nil {
+		t.Fatalf("CaptureScreenshot at ReadyAt failed: %v", err)
+	}
+	if photo.ID == "" || len(repo.photos) != 1 {
+		t.Fatalf("expected saved photo at ReadyAt, got id=%q count=%d", photo.ID, len(repo.photos))
+	}
+}

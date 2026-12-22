@@ -499,11 +499,11 @@ func TestSettleContest_NotReadyToSettle_ReconciliationFailure_Returns500(t *test
 	reconcileCalled := false
 	stub := &stubContestService{
 		settleContestFn: func(ctx context.Context, force bool) (contest.SettlementResult, error) {
-			return contest.SettlementResult{}, contest.ErrContestNotReadyToSettle
+			return contest.SettlementResult{}, fmt.Errorf("reconcile settlement schedule: %w", contest.ErrScheduleFailed)
 		},
 		reconcileFn: func(ctx context.Context) error {
 			reconcileCalled = true
-			return fmt.Errorf("%w: queue unavailable", contest.ErrScheduleFailed)
+			return nil
 		},
 	}
 
@@ -529,15 +529,15 @@ func TestSettleContest_NotReadyToSettle_ReconciliationFailure_Returns500(t *test
 	}
 	defer resp.Body.Close()
 
-	if !reconcileCalled {
-		t.Fatalf("expected ReconcileSettlementSchedule to be called")
+	if reconcileCalled {
+		t.Fatalf("expected handler not to call ReconcileSettlementSchedule directly")
 	}
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("expected 500 Internal Server Error on unready settlement reconciliation failure, got %d", resp.StatusCode)
 	}
 }
 
-func TestSettleContest_NotReadyToSettle_ReconciliationSuccess_Returns400(t *testing.T) {
+func TestSettleContest_NotReadyToSettle_Returns400(t *testing.T) {
 	adminKey := "test-admin-secret-key"
 	reconcileCalled := false
 	stub := &stubContestService{
@@ -572,10 +572,10 @@ func TestSettleContest_NotReadyToSettle_ReconciliationSuccess_Returns400(t *test
 	}
 	defer resp.Body.Close()
 
-	if !reconcileCalled {
-		t.Fatalf("expected ReconcileSettlementSchedule to be called")
+	if reconcileCalled {
+		t.Fatalf("expected handler not to call ReconcileSettlementSchedule directly")
 	}
 	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("expected 400 Bad Request on unready settlement when reconciliation succeeds, got %d", resp.StatusCode)
+		t.Fatalf("expected 400 Bad Request on unready settlement, got %d", resp.StatusCode)
 	}
 }
