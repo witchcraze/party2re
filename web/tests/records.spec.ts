@@ -272,7 +272,7 @@ test.describe("Home records", () => {
 
     // The original's marks stay in the Japanese view.
     test("a speaker and a room row keep the original's marks", async ({ page }) => {
-      const room = { run_id: "r", room_id: "r", name: "せんそう", need_join: "", member_names: ["あるじ"], current_members: 1, max_members: 4, has_password: false, allow_spectators: true, id: "g1" };
+      const room = { run_id: "r", room_id: "r", name: "せんそう", need_join: "", member_names: ["あるじ"], current_members: 1, max_members: 4, has_password: false, allow_spectators: true, id: "g1", join_params: { room_id: "g1" } };
       const join = offer("gvg_join", "ギルド戦", { room_id: { type: "string" } }, ["room_id"]);
       await playInJapanese(page, town({ scene: { location_id: "quest", kind: "facility", title: "q", dialogue: "ようこそ", speaker: { name: "店員", icon_url: "" }, data: { ...questList, guild_battles: [room] } }, available_actions: [join] }));
       await expect(page.locator("#scene-dialogue")).toHaveText("店員：ようこそ");

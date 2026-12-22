@@ -4107,28 +4107,28 @@
                       "x-source": [
                         {
                           "list": "/scene/data/parties",
-                          "value": "id",
+                          "value": "spectate_params/room_id",
                           "label": [
                             "name"
                           ]
                         },
                         {
                           "list": "/scene/data/arenas",
-                          "value": "id",
+                          "value": "spectate_params/room_id",
                           "label": [
                             "name"
                           ]
                         },
                         {
                           "list": "/scene/data/guild_battles",
-                          "value": "id",
+                          "value": "spectate_params/room_id",
                           "label": [
                             "name"
                           ]
                         },
                         {
                           "list": "/scene/data/runs",
-                          "value": "room_id",
+                          "value": "spectate_params/room_id",
                           "label": [
                             "name"
                           ]
@@ -5013,7 +5013,7 @@
                         },
                         {
                           "list": "/scene/data/parties",
-                          "value": "id",
+                          "value": "select_params/target_id",
                           "label": [
                             "name"
                           ]
@@ -5851,7 +5851,7 @@
                       "x-source": [
                         {
                           "list": "/scene/data/arenas",
-                          "value": "id",
+                          "value": "join_params/room_id",
                           "label": [
                             "name"
                           ]
@@ -6428,7 +6428,7 @@
                       "x-source": [
                         {
                           "list": "/scene/data/guild_battles",
-                          "value": "id",
+                          "value": "join_params/room_id",
                           "label": [
                             "name"
                           ]
@@ -19234,6 +19234,12 @@
           },
           "need_join": {
             "type": "string"
+          },
+          "join_params": {
+            "$ref": "#/components/schemas/QuestRoomParams"
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/QuestSpectateParams"
           }
         },
         "required": [
@@ -19255,7 +19261,8 @@
           "created_at"
         ],
         "type": "object",
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A waiting room's public quest-list row (quest.cgi:159–167). A room with space carries join_params for gvg_join; a full room allowing spectators carries spectate_params for run_spectate."
       },
       "HomeCompanionPhrase": {
         "properties": {
@@ -19871,6 +19878,12 @@
           },
           "need_join": {
             "type": "string"
+          },
+          "join_params": {
+            "$ref": "#/components/schemas/QuestRoomParams"
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/QuestSpectateParams"
           }
         },
         "required": [
@@ -19893,7 +19906,8 @@
           "created_at"
         ],
         "type": "object",
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A waiting room's public quest-list row (quest.cgi:159–167). A room with space carries join_params for pvp_join; a full room allowing spectators carries spectate_params for run_spectate."
       },
       "RankingPageRankingCharacterRankingEntry": {
         "properties": {
@@ -23717,6 +23731,9 @@
           "allow_spectators": {
             "type": "boolean",
             "description": "見学可: a full room allowing spectators admits run_spectate (quest.cgi:150–163)."
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/QuestSpectateParams"
           }
         },
         "required": [
@@ -23733,11 +23750,11 @@
           "has_password",
           "allow_spectators",
           "status",
-          "created_at",
-          "select_params"
+          "created_at"
         ],
         "type": "object",
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "A waiting Party lobby's public quest-list row (quest.cgi:159–167). A room with space carries select_params for scene_select; a full room allowing spectators carries spectate_params for run_spectate."
       },
       "QuestStage": {
         "type": "object",
@@ -23861,7 +23878,7 @@
           "dungeon_stages",
           "match_stages"
         ],
-        "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. A selected Party lobby offers party_join; pvp_join and gvg_join take an arenas or guild_battles row's id as room_id; a sealing room row offers sealing_join or run_spectate; run_spectate takes a run row's room_id or a waiting room's id. Reading admits no one."
+        "description": "The quest place: creatable stages, recruiting Party lobbies (Adventure Parties and Challenge rooms, newest first, paged), in-progress runs, live sealing rooms and recruiting PvP/GvG rooms. Each joinable or watchable row carries select_params, join_params or spectate_params; a selected Party lobby offers party_join. Reading admits no one."
       },
       "QuestSelectedSceneData": {
         "type": "object",
@@ -23887,7 +23904,7 @@
       "QuestRun": {
         "type": "object",
         "additionalProperties": false,
-        "description": "An in-progress run's public quest-list row (quest.cgi:107–126). A row allowing spectators admits run_spectate.",
+        "description": "An in-progress run's public quest-list row (quest.cgi:107–126,154–158). A row allowing spectators carries spectate_params for run_spectate.",
         "properties": {
           "kind": {
             "enum": [
@@ -23949,6 +23966,9 @@
           "has_password": {
             "type": "boolean",
             "description": "run_spectate needs the room password."
+          },
+          "spectate_params": {
+            "$ref": "#/components/schemas/QuestSpectateParams"
           }
         },
         "required": [
@@ -24450,6 +24470,18 @@
         },
         "required": [
           "run_id"
+        ]
+      },
+      "QuestRoomParams": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "room_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "room_id"
         ]
       },
       "QuestSpectateParams": {

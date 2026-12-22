@@ -151,7 +151,7 @@ func TestQuestSceneListsLobbiesAndCreatesOrJoins(t *testing.T) {
 	status, obs := navigationGET(t, router)
 	data := decodeSceneData[QuestSceneData](t, obs)
 	if status != 200 || obs.Scene.LocationID != "quest" || len(data.Stages) != 1 || data.Stages[0].ID != "stage-00" || len(data.Parties) != 2 ||
-		!slices.Equal(data.Parties[0].MemberNames, []string{"Lead", "Ally"}) || data.Parties[0].SelectParams != (playercontext.Subject{Kind: "party", ID: "open"}) {
+		!slices.Equal(data.Parties[0].MemberNames, []string{"Lead", "Ally"}) || data.Parties[0].SelectParams == nil || *data.Parties[0].SelectParams != (playercontext.Subject{Kind: "party", ID: "open"}) || data.Parties[1].SelectParams != nil {
 		t.Fatalf("quest scene: %d %+v", status, data)
 	}
 	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "adventure_start") || !slices.Contains(got, "party_create") || slices.Contains(got, "party_join") {
@@ -313,7 +313,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "最弱逆襲"},
 		{QuestRoom: pvpRun, Kind: "pvp"}, {QuestRoom: gvgRun, Kind: "gvg"},
 	}
-	if status != 200 || !reflect.DeepEqual(data.Runs, wantRuns) || !reflect.DeepEqual(data.Arenas, []pvp.RoomSummary{arena}) || !reflect.DeepEqual(data.GuildBattles, []gvg.RoomSummary{guildBattle}) {
+	if status != 200 || !reflect.DeepEqual(data.Runs, wantRuns) || !reflect.DeepEqual(data.Arenas, []QuestArena{{RoomSummary: arena, JoinParams: &QuestRoomParams{RoomID: "arena"}}}) || !reflect.DeepEqual(data.GuildBattles, []QuestGuildBattle{{RoomSummary: guildBattle, JoinParams: &QuestRoomParams{RoomID: "gvg"}}}) {
 		t.Fatalf("rooms: %d %+v", status, data)
 	}
 	if got := actionIDs(obs.AvailableActions); slices.Contains(got, "run_operation") || !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
@@ -352,8 +352,8 @@ func TestQuestScenePvPGvGEntry(t *testing.T) {
 	}
 
 	guilds.err = nil
-	arenas.rooms = []pvp.RoomSummary{{ID: "arena", MemberNames: []string{"Duel"}}}
-	battles.rooms = []gvg.RoomSummary{{ID: "siege", MemberNames: []string{"Guild"}}}
+	arenas.rooms = []pvp.RoomSummary{{ID: "arena", MemberNames: []string{"Duel"}, CurrentMembers: 1, MaxMembers: 4}}
+	battles.rooms = []gvg.RoomSummary{{ID: "siege", MemberNames: []string{"Guild"}, CurrentMembers: 1, MaxMembers: 4}}
 	_, obs = navigationGET(t, router)
 	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "gvg_create") || !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
 		t.Fatalf("listed rooms, guild member: %v", got)
@@ -863,4 +863,77 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 			t.Fatalf("log failure solo start: status=%d raw=%s", status, raw)
 		}
 	})
+}
+
+// quest.cgi:154–167: open waiting rooms offer ＠さんか (select_params/join_params)
+// and never ＠けんがく; full waiting rooms and started runs offer ＠けんがく
+// (spectate_params) only when AllowSpectators is true, and are still listed
+// without either params when closed to visitors (見学×).
+func TestQuestSceneSplitsRoomsByJoinAndWatch(t *testing.T) {
+	f, store := newGatewayFixture(t), &gatewayNavigationStore{}
+	lobbies := &partyLobbyStub{parties: []party.PartySummary{
+		{ID: "p-open", Name: "OpenP", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 4, AllowSpectators: true, Status: party.StatusRecruiting},
+		{ID: "p-full", Name: "FullP", MemberNames: []string{"Lead", "Ally"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: true, Status: party.StatusRecruiting},
+		{ID: "p-closed", Name: "ClosedP", MemberNames: []string{"Lead", "Ally"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: false, Status: party.StatusRecruiting},
+	}}
+	arenas := &questPvPStub{rooms: []pvp.RoomSummary{
+		{ID: "a-open", Name: "OpenA", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 2, AllowSpectators: true, Status: pvp.StatusRecruiting},
+		{ID: "a-full", Name: "FullA", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: true, Status: pvp.StatusRecruiting},
+		{ID: "a-closed", Name: "ClosedA", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: false, Status: pvp.StatusRecruiting},
+	}}
+	battles := &questGvGStub{rooms: []gvg.RoomSummary{
+		{ID: "g-open", Name: "OpenG", MemberNames: []string{"Lead"}, CurrentMembers: 1, MaxMembers: 4, AllowSpectators: true, Status: gvg.StatusRecruiting},
+		{ID: "g-full", Name: "FullG", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: true, Status: gvg.StatusRecruiting},
+		{ID: "g-closed", Name: "ClosedG", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: false, Status: gvg.StatusRecruiting},
+	}}
+	runs := questRunStub{rooms: []runhost.QuestRoom{
+		{RoomID: "r-watch", Name: "WatchR", Round: 1, MemberNames: []string{"Lead"}, MaxMembers: 4, AllowSpectators: true},
+		{RoomID: "r-closed", Name: "ClosedR", Round: 1, MemberNames: []string{"Lead"}, MaxMembers: 4, AllowSpectators: false},
+	}}
+	h, quest := questRouter(t, f, store, lobbies,
+		WithQuestRuns(QuestRunKind{Kind: "normal", Runs: runs}),
+		WithPvP(arenas),
+		WithGvG(battles),
+	)
+	store.selection = quest
+	status, obs := navigationGET(t, h.Router())
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	data := decodeSceneData[QuestSceneData](t, obs)
+
+	if len(data.Parties) != 3 ||
+		!reflect.DeepEqual(data.Parties[0].SelectParams, &playercontext.Subject{Kind: "party", ID: "p-open"}) || data.Parties[0].SpectateParams != nil ||
+		data.Parties[1].SelectParams != nil || !reflect.DeepEqual(data.Parties[1].SpectateParams, &QuestSpectateParams{RoomID: "p-full"}) ||
+		data.Parties[2].SelectParams != nil || data.Parties[2].SpectateParams != nil {
+		t.Fatalf("parties = %+v", data.Parties)
+	}
+	if len(data.Arenas) != 3 ||
+		!reflect.DeepEqual(data.Arenas[0].JoinParams, &QuestRoomParams{RoomID: "a-open"}) || data.Arenas[0].SpectateParams != nil ||
+		data.Arenas[1].JoinParams != nil || !reflect.DeepEqual(data.Arenas[1].SpectateParams, &QuestSpectateParams{RoomID: "a-full"}) ||
+		data.Arenas[2].JoinParams != nil || data.Arenas[2].SpectateParams != nil {
+		t.Fatalf("arenas = %+v", data.Arenas)
+	}
+	if len(data.GuildBattles) != 3 ||
+		!reflect.DeepEqual(data.GuildBattles[0].JoinParams, &QuestRoomParams{RoomID: "g-open"}) || data.GuildBattles[0].SpectateParams != nil ||
+		data.GuildBattles[1].JoinParams != nil || !reflect.DeepEqual(data.GuildBattles[1].SpectateParams, &QuestSpectateParams{RoomID: "g-full"}) ||
+		data.GuildBattles[2].JoinParams != nil || data.GuildBattles[2].SpectateParams != nil {
+		t.Fatalf("guild_battles = %+v", data.GuildBattles)
+	}
+	if len(data.Runs) != 2 ||
+		!reflect.DeepEqual(data.Runs[0].SpectateParams, &QuestSpectateParams{RoomID: "r-watch"}) ||
+		data.Runs[1].SpectateParams != nil {
+		t.Fatalf("runs = %+v", data.Runs)
+	}
+	if got := actionIDs(obs.AvailableActions); !slices.Contains(got, "pvp_join") || !slices.Contains(got, "gvg_join") {
+		t.Fatalf("open rooms should offer join: %v", got)
+	}
+
+	// When every arena and guild battle is full, pvp_join and gvg_join are hidden.
+	arenas.rooms = arenas.rooms[1:]
+	battles.rooms = battles.rooms[1:]
+	_, obs = navigationGET(t, h.Router())
+	if got := actionIDs(obs.AvailableActions); slices.Contains(got, "pvp_join") || slices.Contains(got, "gvg_join") {
+		t.Fatalf("full rooms should hide pvp_join/gvg_join: %v", got)
+	}
 }

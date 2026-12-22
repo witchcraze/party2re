@@ -24,19 +24,19 @@ test.describe("Rooms", () => {
   const ok = (action: string, context: Context): Reply => ({ status: 200, json: { success: true, action, result: {}, context } });
 
   const matchRow = { leader_character_id: "c-9", leader_name: "あるじ", speed: 3, stage: 0, prize_pool: 0, target_wins: 1, status: "recruiting", round: 0, created_at: "2026-12-16T00:00:00Z", has_password: false, allow_spectators: true };
-  const openArena = { ...matchRow, id: "pvp-1", name: "あそび", bet: 100, current_members: 1, max_members: 2, member_names: ["あるじ"], has_password: true };
-  const fullArena = { ...matchRow, id: "pvp-2", name: "まんいん", bet: 50, current_members: 2, max_members: 2, member_names: ["あるじ", "きゃく"] };
-  const guildBattle = { ...matchRow, id: "gvg-1", name: "せんそう", current_members: 1, max_members: 4, member_names: ["あるじ"] };
+  const openArena = { ...matchRow, id: "pvp-1", name: "あそび", bet: 100, current_members: 1, max_members: 2, member_names: ["あるじ"], has_password: true, join_params: { room_id: "pvp-1" } };
+  const fullArena = { ...matchRow, id: "pvp-2", name: "まんいん", bet: 50, current_members: 2, max_members: 2, member_names: ["あるじ", "きゃく"], spectate_params: { room_id: "pvp-2" } };
+  const guildBattle = { ...matchRow, id: "gvg-1", name: "せんそう", current_members: 1, max_members: 4, member_names: ["あるじ"], join_params: { room_id: "gvg-1" } };
   const runRow = { round: 2, speed: 3, leader_name: "あるじ", max_members: 4, has_password: false, allow_spectators: true };
-  const watchable = { ...runRow, kind: "challenge" as const, room_id: "lobby-9", name: "しれん", stage_id: "0", stage_name: "最弱逆襲", member_names: ["あるじ", "なかま"] };
-  const closed = { ...watchable, room_id: "lobby-8", name: "ひみつ", allow_spectators: false };
+  const watchable = { ...runRow, kind: "challenge" as const, room_id: "lobby-9", name: "しれん", stage_id: "0", stage_name: "最弱逆襲", member_names: ["あるじ", "なかま"], spectate_params: { room_id: "lobby-9" } };
+  const closed = { ...watchable, room_id: "lobby-8", name: "ひみつ", allow_spectators: false, spectate_params: undefined };
   const seal = { ...runRow, room_id: "seal-1", name: "封印の間", stage_id: "s-1", leader_name: "@魔王", member_names: [], join_params: { run_id: "seal-1" } };
   const fullParty = {
     id: "party-7", name: "ふかく", stage_id: "d-2", stage_name: "地下迷宮", speed: 3, status: "recruiting", max_members: 2, current_members: 2, kind: "dungeon" as const,
-    has_password: true, allow_spectators: true, leader_character_id: "c-9", leader_name: "あるじ", member_names: ["あるじ", "なかま"], created_at: "2026-12-16T00:00:00Z", select_params: { target_kind: "party", target_id: "party-7" },
+    has_password: true, allow_spectators: true, leader_character_id: "c-9", leader_name: "あるじ", member_names: ["あるじ", "なかま"], created_at: "2026-12-16T00:00:00Z", spectate_params: { room_id: "party-7" },
   };
-  const openParty = { ...fullParty, id: "party-6", name: "あき", current_members: 1, member_names: ["あるじ"], has_password: false, select_params: { target_kind: "party", target_id: "party-6" } };
-  const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, select_params: { target_kind: "party", target_id: "party-5" } };
+  const openParty = { ...fullParty, id: "party-6", name: "あき", current_members: 1, member_names: ["あるじ"], has_password: false, select_params: { target_kind: "party", target_id: "party-6" }, spectate_params: undefined };
+  const privateParty = { ...fullParty, id: "party-5", name: "うちわ", has_password: false, allow_spectators: false, spectate_params: undefined };
   const rooms = quest({ parties: [openParty, fullParty, privateParty], arenas: [openArena, fullArena], guild_battles: [guildBattle], runs: [watchable, closed], sealing_rooms: [seal] });
 
   test("a name input is labelled by its form, generically outside the quest and guild forms", async ({ page }) => {

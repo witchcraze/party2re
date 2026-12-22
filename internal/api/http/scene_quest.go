@@ -59,11 +59,13 @@ type QuestMatchStage struct {
 	Name  string `json:"name"`
 }
 
-// QuestRun is an in-progress run's public row.
+// QuestRun is an in-progress run's public row: spectate_params when allowing
+// visitors (＠けんがく, quest.cgi:154–158).
 type QuestRun struct {
 	runhost.QuestRoom
-	Kind      string `json:"kind"`
-	StageName string `json:"stage_name"`
+	Kind           string               `json:"kind"`
+	StageName      string               `json:"stage_name"`
+	SpectateParams *QuestSpectateParams `json:"spectate_params,omitempty"`
 }
 
 // QuestSealingRoom is a live sealing room's public row: join_params while
@@ -78,13 +80,36 @@ type QuestSealingJoinParams struct {
 	RunID string `json:"run_id"`
 }
 
+type QuestRoomParams struct {
+	RoomID string `json:"room_id"`
+}
+
 type QuestSpectateParams struct {
 	RoomID string `json:"room_id"`
 }
 
+// QuestParty is a waiting Party lobby's public row: select_params while it has
+// space (＠さんか), else spectate_params when allowing visitors (＠けんがく, quest.cgi:159–167).
 type QuestParty struct {
 	party.PartySummary
-	SelectParams playercontext.Subject `json:"select_params"`
+	SelectParams   *playercontext.Subject `json:"select_params,omitempty"`
+	SpectateParams *QuestSpectateParams   `json:"spectate_params,omitempty"`
+}
+
+// QuestArena is a waiting PvP room's public row: join_params while it has
+// space (＠さんか), else spectate_params when allowing visitors (＠けんがく, quest.cgi:159–167).
+type QuestArena struct {
+	pvp.RoomSummary
+	JoinParams     *QuestRoomParams     `json:"join_params,omitempty"`
+	SpectateParams *QuestSpectateParams `json:"spectate_params,omitempty"`
+}
+
+// QuestGuildBattle is a waiting GvG room's public row: join_params while it has
+// space (＠さんか), else spectate_params when allowing visitors (＠けんがく, quest.cgi:159–167).
+type QuestGuildBattle struct {
+	gvg.RoomSummary
+	JoinParams     *QuestRoomParams     `json:"join_params,omitempty"`
+	SpectateParams *QuestSpectateParams `json:"spectate_params,omitempty"`
 }
 
 // QuestSceneData is the quest place (quest.cgi): creatable stages, waiting
@@ -98,8 +123,8 @@ type QuestSceneData struct {
 	Parties         []QuestParty       `json:"parties"`
 	Runs            []QuestRun         `json:"runs"`
 	SealingRooms    []QuestSealingRoom `json:"sealing_rooms"`
-	Arenas          []pvp.RoomSummary  `json:"arenas"`
-	GuildBattles    []gvg.RoomSummary  `json:"guild_battles"`
+	Arenas          []QuestArena       `json:"arenas"`
+	GuildBattles    []QuestGuildBattle `json:"guild_battles"`
 	Destinations    []SceneDestination `json:"destinations"`
 	Page            ScenePage          `json:"page"`
 	// inGuild shows the ＠ギルドバトル form, offered only to guild members (quest.cgi:449).
@@ -146,7 +171,14 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	rows := make([]QuestParty, 0, len(page.Items))
 	for _, p := range page.Items {
-		rows = append(rows, QuestParty{PartySummary: p, SelectParams: playercontext.Subject{Kind: "party", ID: p.ID}})
+		row := QuestParty{PartySummary: p}
+		switch {
+		case p.CurrentMembers < p.MaxMembers:
+			row.SelectParams = &playercontext.Subject{Kind: "party", ID: p.ID}
+		case p.AllowSpectators:
+			row.SpectateParams = &QuestSpectateParams{RoomID: p.ID}
+		}
+		rows = append(rows, row)
 	}
 	available := h.questStages.AvailableStages(r.Snapshot.Character)
 	stages := make([]QuestStage, 0, len(available))
@@ -172,7 +204,7 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 			dungeonStages = append(dungeonStages, QuestStage{ID: d.ID, Name: d.Name})
 		}
 	}
-	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []pvp.RoomSummary{}, GuildBattles: []gvg.RoomSummary{}, Destinations: []SceneDestination{}, Page: scenePage}
+	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []QuestArena{}, GuildBattles: []QuestGuildBattle{}, Destinations: []SceneDestination{}, Page: scenePage}
 	if h.guild != nil {
 		affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
 		if err != nil {
@@ -251,6 +283,9 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 			if k.StageName != nil {
 				run.StageName = k.StageName(room.StageID)
 			}
+			if room.AllowSpectators {
+				run.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
+			}
 			data.Runs = append(data.Runs, run)
 		}
 	}
@@ -259,14 +294,32 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 		if err != nil {
 			return err
 		}
-		data.Arenas = append(data.Arenas, rooms...)
+		for _, room := range rooms {
+			row := QuestArena{RoomSummary: room}
+			switch {
+			case room.CurrentMembers < room.MaxMembers:
+				row.JoinParams = &QuestRoomParams{RoomID: room.ID}
+			case room.AllowSpectators:
+				row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
+			}
+			data.Arenas = append(data.Arenas, row)
+		}
 	}
 	if h.gvg != nil {
 		rooms, err := h.gvg.ListRooms(ctx)
 		if err != nil {
 			return err
 		}
-		data.GuildBattles = append(data.GuildBattles, rooms...)
+		for _, room := range rooms {
+			row := QuestGuildBattle{RoomSummary: room}
+			switch {
+			case room.CurrentMembers < room.MaxMembers:
+				row.JoinParams = &QuestRoomParams{RoomID: room.ID}
+			case room.AllowSpectators:
+				row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
+			}
+			data.GuildBattles = append(data.GuildBattles, row)
+		}
 	}
 	return nil
 }
@@ -294,10 +347,10 @@ var questFacility = facility{
 			if !data.inGuild {
 				presentation.hide = append(presentation.hide, "gvg_create")
 			}
-			if len(data.Arenas) == 0 {
+			if !slices.ContainsFunc(data.Arenas, func(r QuestArena) bool { return r.JoinParams != nil }) {
 				presentation.hide = append(presentation.hide, "pvp_join")
 			}
-			if len(data.GuildBattles) == 0 {
+			if !slices.ContainsFunc(data.GuildBattles, func(r QuestGuildBattle) bool { return r.JoinParams != nil }) {
 				presentation.hide = append(presentation.hide, "gvg_join")
 			}
 			return presentation
