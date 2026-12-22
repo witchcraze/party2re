@@ -36,6 +36,7 @@ func TestLobbyBoundaryDispatch(t *testing.T) {
 			t.Fatalf("kind %q: got %v, want %v", kind, err, want)
 		}
 	}
+	boundaries[KindChallenge] = nil
 	if _, err := svc.JoinParty(ctx, "missing", "actor", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing lobby must skip all writers, got %v", err)
 	}

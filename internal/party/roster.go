@@ -86,6 +86,9 @@ func (s *Service) withWaitingLobby(ctx context.Context, partyID string, fn func(
 	if errors.Is(err, ErrNotFound) {
 		// Cleanup removes the kind along with the lobby. Only consult existing records.
 		for _, boundary := range s.lobbyBoundaries {
+			if boundary == nil {
+				continue
+			}
 			if err := boundary.CheckWaitingLobby(ctx, partyID); err != nil {
 				return err
 			}
