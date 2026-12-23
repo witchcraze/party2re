@@ -90,21 +90,6 @@ type HomeForgetResult struct {
 func WithHome(service HomeService) Option {
 	return func(h *Handler) {
 		h.homes = service
-		if service == nil {
-			withEchoCommand[sleepRequest, homeSleepResponse]("home_sleep", nil, nil)(h)
-			withActionCommand[struct{}]("home_wake", nil, nil)(h)
-			withEchoCommand[houseBuildRequest, houseBuildResult]("house_build", nil, nil)(h)
-			withEchoCommand[homeColorRequest, HomeColorResult]("home_color", nil, nil)(h)
-			withEchoCommand[homeItemUseRequest, homeItemUseResponse]("home_item_use", nil, nil)(h)
-			withEchoCommand[homePhraseTeachRequest, homePhraseTaught]("home_phrase_teach", nil, nil)(h)
-			withEchoCommand[homePhraseForgetRequest, HomeForgetResult]("home_phrase_forget", nil, nil)(h)
-			withActionCommand[homeNoticeAckRequest]("home_notice_ack", nil, nil)(h)
-			withActionCommand[homeLetterSendRequest]("home_letter_send", nil, nil)(h)
-			withActionCommand[homeLetterRequest]("home_letter_read", nil, nil)(h)
-			withActionCommand[homeLetterRequest]("home_letter_delete", nil, nil)(h)
-			withActionCommand[homeTokenIssueRequest]("home_token_issue", nil, nil)(h)
-			return
-		}
 		withHomeTokenIssue(h)
 		withEchoCommand("home_sleep", func(ctx context.Context, actor string, p sleepRequest) (homeSleepResponse, error) {
 			value, err := service.Sleep(ctx, actor, p.TargetHomeID)
@@ -197,9 +182,6 @@ func WithHome(service HomeService) Option {
 const homeNobodyHere = "家の中からは返事がありません。"
 
 func (h *Handler) homeCharacterCount(ctx context.Context, ownerID string) (int, error) {
-	if h.placeMembers == nil {
-		return 0, nil
-	}
 	rows, err := h.placeMembers.Read(ctx, placelog.Place{Kind: "home", ID: ownerID}, time.Now())
 	if err != nil {
 		return 0, err

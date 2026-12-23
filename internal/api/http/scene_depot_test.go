@@ -95,7 +95,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 	for _, option := range options {
 		option(pc)
 	}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,12 +128,12 @@ func TestDepotSceneOwnedFactsAndReadOnlyNavigation(t *testing.T) {
 				t.Fatalf("held gold: %+v", data.PendingRemittances)
 			}
 			for _, action := range observation.AvailableActions {
-				if !slices.Contains([]string{"scene_enter", "scene_back", "npc_talk", "npc_inspect", "place_say", "place_whisper", "depot_expand", "depot_sell", "depot_sell_batch", "depot_sort", "depot_deposit", "depot_send_item", "depot_send_money", "depot_withdraw"}, action.Action) {
-					t.Fatalf("unconnected mutation offered: %+v", action)
+				if !slices.Contains([]string{"scene_enter", "scene_back", "npc_talk", "npc_inspect", "place_say", "place_whisper", "place_screenshot", "depot_expand", "depot_sell", "depot_sell_batch", "depot_sort", "depot_deposit", "depot_send_item", "depot_send_money", "depot_withdraw", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}, action.Action) {
+					t.Fatalf("unexpected command offered: %+v", action)
 				}
 			}
-			if !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_withdraw" && a.Connected }) {
-				t.Fatalf("withdrawal not connected: %+v", observation.Scene.Support)
+			if !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_withdraw" }) {
+				t.Fatalf("withdrawal not supported: %+v", observation.Scene.Support)
 			}
 			if status, again := navigationGET(t, router); status != 200 || !reflect.DeepEqual(again.Scene, observation.Scene) || store.writes != 0 || f.writes != 0 || f.executions != 0 || f.dep.Capacity != 5 || f.char.Money != 100 || len(f.actions) != 0 {
 				t.Fatalf("GET wrote or changed state: %d %+v", status, again)
@@ -141,7 +141,7 @@ func TestDepotSceneOwnedFactsAndReadOnlyNavigation(t *testing.T) {
 			store.selection.Destination = "town"
 			status, town := navigationGET(t, router)
 			if status != 200 || !slices.ContainsFunc(decodeSceneData[TownSceneData](t, town).Destinations, func(d SceneDestination) bool {
-				return d.ID == "depot" && d.Supported && d.EnterParams.Destination == "depot"
+				return d.ID == "depot" && d.EnterParams.Destination == "depot"
 			}) {
 				t.Fatalf("missing Depot entry: %d %+v", status, town)
 			}
@@ -278,20 +278,6 @@ func TestDepotSceneActualActivitySkipsDepotReads(t *testing.T) {
 				t.Fatalf("active expansion: %d %s", status, raw)
 			}
 		})
-	}
-}
-
-func TestDepotSceneUnconfigured(t *testing.T) {
-	f := newGatewayFixture(t)
-	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
-		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status, _ := navigationGET(t, h.Router()); status != http.StatusNotImplemented || store.writes != 0 {
-		t.Fatalf("missing Depot service: %d", status)
 	}
 }
 

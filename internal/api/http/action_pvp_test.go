@@ -164,15 +164,6 @@ func (m *multiCharFixture) Update(_ context.Context, char corecharacter.Characte
 	return nil
 }
 
-func TestPvPLeaveUnconfigured(t *testing.T) {
-	f := newGatewayFixture(t)
-	router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(nil))
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"pvp_leave","params":{"room_id":"room"}}`, nil)
-	if status != 501 || f.queryCalls != 0 {
-		t.Fatalf("unconfigured command queried or executed: %d %s", status, raw)
-	}
-}
-
 type pvpKickWaitStore struct {
 	*gatewayFixture
 	timer.Service
@@ -298,7 +289,7 @@ func TestPvPKickGateway(t *testing.T) {
 		}),
 	)
 	f := &pvpLeaveFixture{gatewayFixture: gw, service: svc}
-	h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(f), WithPlayerContext(pc))
+	h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(f), WithPlayerContext(pc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +381,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 		return []playercontext.Activity{{Kind: "pvp", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: "leader", Actions: []string{"pvp_leave", "player_inspect"}}}, nil
 	}))
 	inspector := &pvpInspectStub{}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(f), WithPlayerContext(pc), WithPlayerInspect(inspector))
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(f), WithPlayerContext(pc), WithPlayerInspect(inspector))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +451,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 	)
 	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	f := &pvpLeaveFixture{gatewayFixture: gw, service: svc}
-	h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(f), WithPlayerContext(pc), WithPlaceLog(placeLog))
+	h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(f), WithPlayerContext(pc), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,7 +583,7 @@ func (repeatedPvPJoinStub) JoinRoom(_ context.Context, actor, room, _ string) (p
 }
 
 func TestPvPRepeatedJoinResultOmitsCombatVitality(t *testing.T) {
-	h := &Handler{}
+	h := &Handler{actionCommands: map[string]actionCommand{}}
 	pvpJoinCommand(repeatedPvPJoinStub{})(h)
 	execute, err := h.actionCommands["pvp_join"].prepare(json.RawMessage(`{"room_id":"r1"}`))
 	if err != nil {
@@ -748,7 +739,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				}),
 			)
 			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-			h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
+			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -875,7 +866,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 			)
 
 			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-			h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
+			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)
 			}

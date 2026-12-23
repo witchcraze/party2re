@@ -45,7 +45,7 @@ func TestCharacterProfilePublicProjection(t *testing.T) {
 				}
 				return view, nil
 			}}
-			h, err := apihttp.NewHandler(&stubPlayerService{}, service, &stubAdventureService{}, &stubShopService{})
+			h, err := apihttp.NewTestHandler(&stubPlayerService{}, service, &stubAdventureService{}, &stubShopService{})
 			if err != nil {
 				t.Fatal(err)
 			}

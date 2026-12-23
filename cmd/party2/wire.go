@@ -230,19 +230,14 @@ func newHTTPHandler(
 		}
 		opts = append(opts, http.WithTrustedProxies(prefixes...))
 	}
-	if soc.placeLog != nil {
-		opts = append(opts, http.WithPlaceLog(soc.placeLog), http.WithCharacterNames(core.charRepo))
-	}
-	var players http.PlayerService = core.playerService
-	if soc.placeMembers != nil {
-		opts = append(opts, http.WithPlaceMembers(soc.placeMembers))
-		players = placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
-	}
+	players := placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
 	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
-	if soc.schedRepo != nil {
-		opts = append(opts, http.WithPlayerContext(pc), http.WithStatusHeader(inspector))
-	}
 	opts = append(opts,
+		http.WithPlayerContext(pc),
+		http.WithStatusHeader(inspector),
+		http.WithPlaceLog(soc.placeLog),
+		http.WithPlaceMembers(soc.placeMembers),
+		http.WithCharacterNames(core.charRepo),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
 		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),

@@ -60,7 +60,7 @@ func (f *godGatewayFixture) router(t *testing.T, options ...Option) (*gatewayNav
 			return nil
 		}))
 	opts := append([]Option{WithGod(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

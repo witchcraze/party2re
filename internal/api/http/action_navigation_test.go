@@ -80,7 +80,7 @@ func navigationRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationS
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, WithNormalRuns(&runStub{t: t}), WithPlayerContext(service), func(h *Handler) { h.homes, h.bank = f, bankService })
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, WithNormalRuns(&runStub{t: t}), WithPlayerContext(service), func(h *Handler) { h.homes, h.bank = f, bankService })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func TestSceneHomeNavigationByOwnerName(t *testing.T) {
 		}
 	})
 
-	t.Run("lookup error and unconfigured lookup", func(t *testing.T) {
+	t.Run("lookup error", func(t *testing.T) {
 		_, store, router := homeSceneRouter(t, WithCharacterNames(errorCharacterNames{err: errors.New("db down")}))
 		store.selection = playercontext.Selection{Destination: "town"}
 		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
@@ -327,95 +327,5 @@ func TestSceneHomeNavigationByOwnerName(t *testing.T) {
 			t.Fatalf("lookup failure: status=%d writes=%d", status, store.writes)
 		}
 		assertGatewayError(t, raw, "EXECUTION_FAILED")
-
-		_, store2, router2 := homeSceneRouter(t, WithCharacterNames(nil))
-		store2.selection = playercontext.Selection{Destination: "town"}
-		status, raw = gatewayRequest(t, router2, "hero", "session", "application/json", `{"action":"scene_home","params":{"owner_name":"Other"}}`, nil)
-		if status != http.StatusNotImplemented || store2.writes != 0 {
-			t.Fatalf("unconfigured lookup: status=%d writes=%d", status, store2.writes)
-		}
-		assertGatewayError(t, raw, "ACTION_NOT_IMPLEMENTED")
-		if _, hasContext := raw["context"]; hasContext {
-			t.Fatalf("501 response must omit context: %s", raw)
-		}
-		if _, hasExecution := raw["execution"]; hasExecution {
-			t.Fatalf("501 response must omit execution: %s", raw)
-		}
-	})
-}
-
-func TestExecuteCharacterActionUnconfiguredReturns501(t *testing.T) {
-	t.Run("execute command.reject 501 preserves message without context", func(t *testing.T) {
-		f := newGatewayFixture(t)
-		router := f.router("scene_select", timertest.NewMemoryService(), func(h *Handler) {
-			h.actionCommands["scene_select"] = actionCommand{
-				prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-					return func(context.Context, string, string, playercontext.Result) (any, error) {
-						return nil, playercontext.ErrNavigationNotConfigured
-					}, nil
-				},
-				reject: navigationRejection,
-			}
-		})
-		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"destination":"town"}}`, nil)
-		if status != http.StatusNotImplemented {
-			t.Fatalf("status=%d raw=%s", status, raw)
-		}
-		assertGatewayError(t, raw, "ACTION_NOT_IMPLEMENTED")
-		var detail ErrorDetail
-		if err := json.Unmarshal(raw["error"], &detail); err != nil || detail.Message != "Navigation is not configured." {
-			t.Fatalf("unexpected error detail: %+v err=%v", detail, err)
-		}
-		if _, hasContext := raw["context"]; hasContext {
-			t.Fatalf("501 response must omit context: %s", raw)
-		}
-		if _, hasExecution := raw["execution"]; hasExecution {
-			t.Fatalf("501 response must omit execution: %s", raw)
-		}
-	})
-
-	t.Run("replay command.reject 501 and errSceneNotConfigured return 501", func(t *testing.T) {
-		for _, tc := range []struct {
-			name        string
-			err         error
-			reject      func(error) (int, ErrorDetail)
-			wantMessage string
-		}{
-			{"reject 501", playercontext.ErrNavigationNotConfigured, navigationRejection, "Navigation is not configured."},
-			{"errSceneNotConfigured", errSceneNotConfigured, nil, "Action service not configured."},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				f := newGatewayFixture(t)
-				router := f.router("scene_select", timertest.NewMemoryService(), func(h *Handler) {
-					h.actionCommands["scene_select"] = actionCommand{
-						prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-							return func(context.Context, string, string, playercontext.Result) (any, error) {
-								t.Fatal("execute must not run after replay error")
-								return nil, nil
-							}, nil
-						},
-						replay: func(context.Context, string, string, json.RawMessage) (any, error) {
-							return nil, tc.err
-						},
-						reject: tc.reject,
-					}
-				})
-				status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_select","params":{"destination":"town"}}`, nil)
-				if status != http.StatusNotImplemented {
-					t.Fatalf("status=%d raw=%s", status, raw)
-				}
-				assertGatewayError(t, raw, "ACTION_NOT_IMPLEMENTED")
-				var detail ErrorDetail
-				if err := json.Unmarshal(raw["error"], &detail); err != nil || detail.Message != tc.wantMessage {
-					t.Fatalf("unexpected error detail: %+v want=%q err=%v", detail, tc.wantMessage, err)
-				}
-				if _, hasContext := raw["context"]; hasContext {
-					t.Fatalf("501 response must omit context: %s", raw)
-				}
-				if _, hasExecution := raw["execution"]; hasExecution {
-					t.Fatalf("501 response must omit execution: %s", raw)
-				}
-			})
-		}
 	})
 }

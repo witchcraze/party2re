@@ -36,13 +36,6 @@ type BlacksmithService interface {
 func WithBlacksmith(service BlacksmithService) Option {
 	return func(h *Handler) {
 		h.blacksmith = service
-		if service == nil {
-			withEchoCommand[applySealRequest, blacksmithSealResult]("blacksmith_seal", nil, nil)(h)
-			withEchoCommand[nameEquipmentRequest, blacksmithNameResult]("blacksmith_name", nil, nil)(h)
-			withEchoCommand[struct{}, blacksmithDepositResult]("blacksmith_deposit", nil, nil)(h)
-			withEchoCommand[withdrawWeaponRequest, blacksmithWithdrawResult]("blacksmith_withdraw", nil, nil)(h)
-			return
-		}
 		withEchoCommand("blacksmith_seal", func(ctx context.Context, actor string, p applySealRequest) (blacksmithSealResult, error) {
 			seal, err := service.ApplySeal(ctx, actor, p.SealID)
 			if err != nil {

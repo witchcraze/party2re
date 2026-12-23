@@ -60,7 +60,7 @@ func (f *farmFixture) router(t *testing.T, destination string, options ...Option
 		playercontext.SceneDefinition{ID: "farm", Parent: "town"}))
 	opts := append([]Option{WithMonster(f), WithPlayerContext(pc), WithCharacterNames(fakeCharacterNames{"Bob": "bob", f.char.Name: f.char.ID}),
 		func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -122,7 +122,7 @@ func questRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore,
 			}},
 	))
 	opts = append([]Option{WithNormalRuns(&runStub{t: t}), WithParty(lobbies), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithPlayerContext(service)}, opts...)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, opts...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,7 +650,7 @@ func TestSealingJoinCommandIDValidation(t *testing.T) {
 			return nil, nil
 		}),
 	)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc), WithRunHosts(runs), WithSealingRooms(rooms),
 	)
 	if err != nil {
@@ -783,7 +783,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 					return []playercontext.Activity{{Kind: "adventure", ID: "run", Phase: "running", Role: "leader", Actions: []string{"run_operation", "run_exit"}}}, nil
 				}),
 			)
-			h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+			h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 				WithNormalRuns(runs),
 				WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: runs}),
 				WithDungeon(dungeonQuotaStub{runs}),

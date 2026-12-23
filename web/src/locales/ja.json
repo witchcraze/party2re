@@ -682,7 +682,6 @@
   "play.remittance.received": "{gold} Gの入金がありました（{reason}）。",
   "play.remittance.paid": "{gold} Gの支払いがありました（{reason}）。",
   "error.ACTION_NOT_FOUND": "その操作は存在しません。",
-  "error.ACTION_NOT_IMPLEMENTED": "この操作は現在利用できません。",
   "error.ADVENTURE_DAILY_LIMIT": "本日の冒険はすでに終えています。",
   "error.ADVENTURE_EXHAUSTED": "疲労がたまっているため、休んでから冒険に出てください。",
   "error.ADVENTURE_INVALID_NAME": "クエスト名は空白や使えない文字を除き、1〜50文字で入力してください。",

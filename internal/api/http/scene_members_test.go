@@ -158,7 +158,7 @@ func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	if !slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool { return a.Action == "presence_refresh" }) {
 		t.Fatalf("presence_refresh not offered during an activity: %+v", obs.AvailableActions)
 	}
-	if !slices.Contains(obs.Scene.Support.Actions, SceneActionSupport{Action: "presence_refresh", Connected: true, EntryEligible: true}) {
+	if !slices.Contains(obs.Scene.Support.Actions, SceneActionSupport{Action: "presence_refresh", EntryEligible: true}) {
 		t.Fatalf("support: %+v", obs.Scene.Support.Actions)
 	}
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_refresh"}`, nil); status != 200 {

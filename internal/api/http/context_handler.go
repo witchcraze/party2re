@@ -21,10 +21,6 @@ import (
 func WithPlayerContext(service *playercontext.Service) Option {
 	return func(h *Handler) {
 		h.playerContext = service
-		h.registerNavigation(service)
-		h.registerHiddenEntries(service)
-		h.registerNPC(service)
-		h.registerScenes(service)
 	}
 }
 
@@ -33,7 +29,7 @@ type StatusHeaderReader interface {
 	StatusHeader(ctx context.Context, char corecharacter.Character) (character.StatusHeader, error)
 }
 
-// WithStatusHeader connects the status header; without it every hand is empty.
+// WithStatusHeader connects the status header.
 func WithStatusHeader(reader StatusHeaderReader) Option {
 	return func(h *Handler) { h.statusHeader = reader }
 }
@@ -127,10 +123,6 @@ type ContextAction struct {
 
 func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request) {
 	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(player coreplayer.Player, char corecharacter.Character) {
-		if h.playerContext == nil {
-			writeServerError(w, http.StatusNotImplemented, errors.New("player context service not configured"))
-			return
-		}
 		result, err := h.playerContext.Query(r.Context(), char.ID, player.ID)
 		if err != nil {
 			if errors.Is(err, playercontext.ErrNavigationForbidden) {
@@ -142,11 +134,7 @@ func (h *Handler) handleGetPlayerContext(w http.ResponseWriter, r *http.Request)
 		}
 		response, err := h.playerContextResponse(r.Context(), offeredTo(r, result), time.Now().UTC())
 		if err != nil {
-			status := http.StatusInternalServerError
-			if errors.Is(err, errSceneNotConfigured) {
-				status = http.StatusNotImplemented
-			}
-			writeServerError(w, status, err)
+			writeServerError(w, http.StatusInternalServerError, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, response)
@@ -181,11 +169,9 @@ func (h *Handler) playerContextResponse(ctx context.Context, result playercontex
 	if c.OldJobID != "" {
 		response.Character.OldJobName = h.jobName(c.OldJobID)
 	}
-	header := character.NewStatusHeader(c, character.HeldItems{}, nil)
-	if h.statusHeader != nil {
-		if header, err = h.statusHeader.StatusHeader(ctx, c); err != nil {
-			return PlayerContextResponse{}, err
-		}
+	header, err := h.statusHeader.StatusHeader(ctx, c)
+	if err != nil {
+		return PlayerContextResponse{}, err
 	}
 	response.Character.Held, response.Character.Attack, response.Character.Defense, response.Character.Agility = header.Held, header.Attack, header.Defense, header.Agility
 	for _, action := range s.OngoingActions {

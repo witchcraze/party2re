@@ -48,9 +48,6 @@ func (e recipientNotFoundError) Error() string { return "recipient not found: " 
 
 // recipientByName finds the character a gift or letter names, as legacy ＠あいて> does.
 func (h *Handler) recipientByName(ctx context.Context, name string) (corecharacter.Character, error) {
-	if h.characterNames == nil {
-		return corecharacter.Character{}, errSceneNotConfigured
-	}
 	valid, err := validation.ValidateCharacterName(name)
 	if err != nil {
 		return corecharacter.Character{}, recipientNotFoundError{name: name}
@@ -98,12 +95,6 @@ type whisperParams struct {
 // dependencies. Text is validated before execution, so invalid input never
 // writes a row.
 func (h *Handler) registerSpeech() {
-	if h.playerContext == nil || h.placeLog == nil {
-		return
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
-	}
 	sayDef, _ := playercontext.GetAction("place_say")
 	h.actionCommands["place_say"] = actionCommand{reject: speechRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var p sayParams
@@ -118,9 +109,6 @@ func (h *Handler) registerSpeech() {
 			return h.speak(ctx, current, text, "")
 		}, nil
 	}}
-	if h.characterNames == nil {
-		return
-	}
 	whisperDef, _ := playercontext.GetAction("place_whisper")
 	whisperVerb := legacyVerb("place_whisper")
 	h.actionCommands["place_whisper"] = actionCommand{reject: speechRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
@@ -225,9 +213,6 @@ func (h *Handler) registerInvite(action string, lobby placelog.Place, notInRoom 
 				return out, nil
 			}
 			out := InviteCandidates{Message: "招待する相手を選んでください。", Candidates: []PlaceMember{}}
-			if h.placeMembers == nil {
-				return out, nil
-			}
 			rows, err := h.placeMembers.Read(ctx, lobby, time.Now())
 			if err != nil {
 				return nil, err
@@ -327,18 +312,11 @@ func (h *Handler) renewWaitingRoom(ctx context.Context, roomID, characterID stri
 		published = true
 		return publish(ctx)
 	}
-	if h.parties != nil {
-		if err := h.parties.RenewLobby(ctx, roomID, characterID, wrapped); published || !errors.Is(err, party.ErrNotFound) {
-			return err
-		}
+	if err := h.parties.RenewLobby(ctx, roomID, characterID, wrapped); published || !errors.Is(err, party.ErrNotFound) {
+		return err
 	}
-	if h.pvp != nil {
-		if err := h.pvp.RenewRoom(ctx, roomID, characterID, wrapped); published || !errors.Is(err, pvp.ErrRoomNotFound) {
-			return err
-		}
+	if err := h.pvp.RenewRoom(ctx, roomID, characterID, wrapped); published || !errors.Is(err, pvp.ErrRoomNotFound) {
+		return err
 	}
-	if h.gvg != nil {
-		return h.gvg.RenewRoom(ctx, roomID, characterID, wrapped)
-	}
-	return party.ErrNotFound
+	return h.gvg.RenewRoom(ctx, roomID, characterID, wrapped)
 }

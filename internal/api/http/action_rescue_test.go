@@ -124,7 +124,7 @@ func (f *rescueGatewayFixture) ActivityKinds(ctx context.Context, owner, actor s
 func (f *rescueGatewayFixture) router(timers timer.Service) http.Handler {
 	f.service = rescue.NewService(f, f, f, timers, f)
 	f.service.SetActivityReader(f)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithRescue(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)),
 		WithHome(f.gatewayFixture))
 	if err != nil {

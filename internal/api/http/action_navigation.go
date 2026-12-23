@@ -26,9 +26,6 @@ func navigationCommand[P, R any](h *Handler, id string, execute func(context.Con
 	if !ok {
 		panic("unregistered navigation command: " + id)
 	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
-	}
 	if _, exists := h.actionCommands[id]; exists {
 		panic("duplicate navigation command: " + id)
 	}
@@ -74,9 +71,6 @@ func navigationCommand[P, R any](h *Handler, id string, execute func(context.Con
 }
 
 func (h *Handler) registerNavigation(service *playercontext.Service) {
-	if service == nil || !service.NavigationConfigured() {
-		return
-	}
 	navigationCommand(h, "scene_enter", func(ctx context.Context, owner, actor string, p sceneEnterParams, current playercontext.Result) (sceneEnterResult, error) {
 		selection, err := service.Enter(ctx, owner, actor, p.Destination)
 		if err != nil {
@@ -149,8 +143,6 @@ func navigationRejection(err error) (int, ErrorDetail) {
 		return http.StatusForbidden, ErrorDetail{Code: "NAVIGATION_FORBIDDEN", Message: "Character is not owned."}
 	case errors.Is(err, playercontext.ErrNavigationUnavailable):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Navigation is unavailable during recovery or unfinished work."}
-	case errors.Is(err, playercontext.ErrNavigationNotConfigured):
-		return http.StatusNotImplemented, ErrorDetail{Code: "ACTION_NOT_IMPLEMENTED", Message: "Navigation is not configured."}
 	default:
 		return 0, ErrorDetail{}
 	}

@@ -42,12 +42,6 @@ type exileVoteResult struct {
 func WithExile(service ExileService) Option {
 	return func(h *Handler) {
 		h.exile = service
-		if service == nil {
-			withEchoCommand[exilePetitionParams, exilePetitionResult]("exile_petition", nil, nil)(h)
-			withEchoCommand[exileVoteParams, exileVoteResult]("exile_approve", nil, nil)(h)
-			withEchoCommand[exileVoteParams, exileVoteResult]("exile_oppose", nil, nil)(h)
-			return
-		}
 		withEchoCommand("exile_petition", func(ctx context.Context, actorID string, p exilePetitionParams) (exilePetitionResult, error) {
 			petition, err := service.Petition(ctx, actorID, p.TargetName, p.Reason, time.Now().UTC())
 			if err != nil {

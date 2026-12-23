@@ -25,7 +25,7 @@ func actionWaitRouterWith(t *testing.T, destination string, timers timer.Service
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActionWait(timers, wait))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithBank(&bankSceneService{BankService: f, service: f.service}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {
 		t.Fatal(err)

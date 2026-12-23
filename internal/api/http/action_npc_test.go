@@ -282,7 +282,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 				SubjectOwned:     func(_ context.Context, actorID, target string) (bool, error) { return actorID == target, nil },
 			}),
 			playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
-		h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, WithHome(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}))
+		h, err := NewTestHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, WithHome(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -316,7 +316,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "guild", Parent: "town"}),
 			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
-		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 			WithGuild(f), WithPlayerContext(pc), WithPlaceLog(&fakePlaceLog{}), func(h *Handler) { h.homes = f.gatewayFixture })
 		if err != nil {
 			t.Fatal(err)

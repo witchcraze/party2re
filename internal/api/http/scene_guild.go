@@ -115,9 +115,6 @@ func (h *Handler) affiliation(ctx context.Context, actorID string) (*GuildAffili
 }
 
 func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.guild == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	status, err := h.guild.Status(ctx, r.Snapshot.Character.ID, n.Subject.ID)
 	if errors.Is(err, guild.ErrGuildNotFound) {
@@ -151,9 +148,6 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 }
 
 func (h *Handler) guildRoomSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.guild == nil {
-		return nil, errSceneNotConfigured
-	}
 	actor := r.Snapshot.Character.ID
 	status, err := h.guild.Status(ctx, actor, "")
 	if err != nil {

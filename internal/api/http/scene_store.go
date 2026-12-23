@@ -66,9 +66,6 @@ var (
 )
 
 func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.stores == nil || h.homes == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	if n.Subject != (playercontext.Subject{}) {
 		details, err := h.stores.GetStore(ctx, n.Subject.ID)
@@ -91,7 +88,7 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 	}
 	t, ok := town.GetTown(n.Destination)
 	if !ok {
-		return nil, errSceneNotConfigured
+		return nil, errSceneUnregistered
 	}
 	houses, err := h.homes.ListTownHouses(ctx, t.ID)
 	if err != nil {

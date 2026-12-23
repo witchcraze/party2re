@@ -36,18 +36,10 @@ func WithChallenge(c ChallengeService) Option {
 }
 
 func (h *Handler) handleListChallengeTiers(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	writeJSON(w, http.StatusOK, h.challenges.ListTiers())
 }
 
 func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	hof, err := h.challenges.GetHallOfFame(r.Context(), r.PathValue("tier_id"))
 	if errors.Is(err, challenge.ErrTierNotFound) || (err == nil && hof == nil) {
 		writeError(w, http.StatusNotFound, "hall of fame entry not found")
@@ -61,10 +53,6 @@ func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Re
 }
 
 func (h *Handler) handleListChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	list, err := h.challenges.ListHallOfFame(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

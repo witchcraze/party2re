@@ -49,7 +49,7 @@ func (f *chapelGatewayFixture) SelectBlessing(ctx context.Context, actor string,
 	return f.blessing, f.executionErr
 }
 
-func chapelGatewayRouter(t *testing.T, configured bool) (*chapelGatewayFixture, *gatewayNavigationStore, timer.Service, http.Handler) {
+func chapelGatewayRouter(t *testing.T) (*chapelGatewayFixture, *gatewayNavigationStore, timer.Service, http.Handler) {
 	t.Helper()
 	f := &chapelGatewayFixture{gatewayFixture: newGatewayFixture(t), blessing: chapel.CharacterBlessing{CharacterID: "hero", ActiveBlessing: chapel.BlessingNone}}
 	f.char.Money = 0
@@ -58,12 +58,8 @@ func chapelGatewayRouter(t *testing.T, configured bool) (*chapelGatewayFixture, 
 	timers := timertest.NewMemoryService()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithActionWait(timers, time.Minute), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
-	var service ChapelService
-	if configured {
-		service = f
-	}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithChapel(service), WithPlaceLog(&f.log), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		WithChapel(f), WithPlaceLog(&f.log), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +101,7 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 		{" gold ", chapel.BlessingGold},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
-			f, store, _, router := chapelGatewayRouter(t, true)
+			f, store, _, router := chapelGatewayRouter(t)
 			status, observed := navigationGET(t, router)
 			data := decodeSceneData[ChapelSceneData](t, observed)
 			if status != 200 || data.Parent != "town" || data.Blessing.CharacterID != "hero" || len(data.AvailableBlessings) != 5 || observed.Scene.Support.Observation != "details" {
@@ -139,11 +135,11 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 }
 
 func TestChapelGatewayNavigationDoesNotPray(t *testing.T) {
-	f, store, _, router := chapelGatewayRouter(t, true)
+	f, store, _, router := chapelGatewayRouter(t)
 	store.selection.Destination = "town"
 	status, observed := navigationGET(t, router)
 	town := decodeSceneData[TownSceneData](t, observed)
-	if status != 200 || !slices.ContainsFunc(town.Destinations, func(d SceneDestination) bool { return d.ID == "chapel" && d.Supported }) {
+	if status != 200 || !slices.ContainsFunc(town.Destinations, func(d SceneDestination) bool { return d.ID == "chapel" }) {
 		t.Fatalf("Chapel is not discoverable from town: %d %+v", status, observed)
 	}
 	status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"chapel"}}`, nil)
@@ -160,7 +156,7 @@ func TestChapelGatewayNavigationDoesNotPray(t *testing.T) {
 func TestChapelGatewayInputsAndGuards(t *testing.T) {
 	for _, params := range []string{"", `null`, `[]`, `{}`, `{"blessing":null}`, `{"blessing":1}`, `{"blessing":"GOLD","character_id":"other"}`, `{"blessing":"GOLD","fee":0}`} {
 		t.Run(params, func(t *testing.T) {
-			f, _, _, router := chapelGatewayRouter(t, true)
+			f, _, _, router := chapelGatewayRouter(t)
 			body := `{"action":"chapel_pray"`
 			if params != "" {
 				body += `,"params":` + params
@@ -173,16 +169,16 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 		})
 	}
 	for _, value := range []string{"NONE", "0", "", "revive"} {
-		f, _, _, router := chapelGatewayRouter(t, true)
+		f, _, _, router := chapelGatewayRouter(t)
 		status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"chapel_pray","params":{"blessing":"`+value+`"}}`, nil)
 		if status != 400 || f.executions != 0 {
 			t.Fatalf("invalid blessing executed: %d %s", status, got)
 		}
 		assertGatewayError(t, got, "CHAPEL_INVALID_BLESSING")
 	}
-	for _, condition := range []string{"anonymous", "foreign", "wrong location", "sleep", "wake", "work", "unconfigured", "shared sleep", "shared wake", "sleep read error"} {
+	for _, condition := range []string{"anonymous", "foreign", "wrong location", "sleep", "wake", "work", "shared sleep", "shared wake", "sleep read error"} {
 		t.Run(condition, func(t *testing.T) {
-			f, store, timers, router := chapelGatewayRouter(t, condition != "unconfigured")
+			f, store, timers, router := chapelGatewayRouter(t)
 			actor, token, want := "hero", "session", 409
 			switch condition {
 			case "anonymous":
@@ -199,8 +195,6 @@ func TestChapelGatewayInputsAndGuards(t *testing.T) {
 				f.char.PendingWake = true
 			case "work":
 				f.actions = []scheduling.ScheduledAction{{ID: "work", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
-			case "unconfigured":
-				want = 501
 			case "shared sleep":
 				f.sleep.Sleeping = true
 			case "shared wake":
@@ -220,7 +214,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 	for _, repeat := range []bool{false, true} {
 		for _, failure := range []string{"", "query", "blessing"} {
 			t.Run(fmt.Sprintf("%t/%s", repeat, failure), func(t *testing.T) {
-				f, store, _, router := chapelGatewayRouter(t, true)
+				f, store, _, router := chapelGatewayRouter(t)
 				wantBlessing, wantMessage := chapel.BlessingDrop, "Heroの「宝箱がほしい」という願い、私も一緒にお祈りしました。"
 				if repeat {
 					f.executionErr = fmt.Errorf("wrapped: %w", chapel.ErrAlreadyPrayed)
@@ -268,7 +262,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 			})
 		}
 	}
-	f, store, _, router := chapelGatewayRouter(t, true)
+	f, store, _, router := chapelGatewayRouter(t)
 	f.blessingErr = errors.New("private blessing")
 	status, observed := navigationGET(t, router)
 	if status != 500 || observed.Scene.Data != nil || f.executions != 0 || store.writes != 0 {
@@ -284,7 +278,7 @@ func TestChapelGatewayOutcomeAndReadRecovery(t *testing.T) {
 		{errors.New("private write failure"), 500, "EXECUTION_FAILED"},
 		{context.Canceled, 500, "EXECUTION_FAILED"},
 	} {
-		f, _, _, router := chapelGatewayRouter(t, true)
+		f, _, _, router := chapelGatewayRouter(t)
 		f.executionErr = fmt.Errorf("wrapped: %w", tc.err)
 		status, got := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"chapel_pray","params":{"blessing":"GOLD"}}`, nil)
 		if status != tc.status || f.executions != 1 {

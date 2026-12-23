@@ -60,10 +60,6 @@ func plazaMerchantPresent(ctx context.Context) bool {
 func WithEventPlaza(service EventPlazaService) Option {
 	return func(h *Handler) {
 		h.eventplaza = service
-		if service == nil {
-			withEchoCommand[eventPlazaBuyRequest, EventPlazaBuyResult]("eventplaza_buy", nil, nil)(h)
-			return
-		}
 		withEchoCommand("eventplaza_buy", func(ctx context.Context, actor string, p eventPlazaBuyRequest) (EventPlazaBuyResult, error) {
 			char, err := h.characters.Get(ctx, actor)
 			if err != nil {
@@ -106,9 +102,6 @@ func eventPlazaRejection(err error) (int, ErrorDetail) {
 var eventPlazaFacility = facility{
 	title: "イベント広場", commands: []string{"eventplaza_buy"}, placeLog: true,
 	read: func(h *Handler, ctx context.Context, _ playercontext.Result) (any, error) {
-		if h.eventplaza == nil {
-			return nil, errSceneNotConfigured
-		}
 		plaza, err := h.eventplaza.Observe(ctx)
 		if err != nil {
 			return nil, err
@@ -131,9 +124,6 @@ var eventPlazaFacility = facility{
 		return p
 	},
 	visiting: func(h *Handler, ctx context.Context) (context.Context, error) {
-		if h.eventplaza == nil {
-			return ctx, errSceneNotConfigured
-		}
 		visitCtx, present, err := h.eventplaza.Visit(ctx)
 		if err != nil {
 			return ctx, err

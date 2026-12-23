@@ -56,12 +56,9 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := apihttp.NewHandler(depotGatewayPlayer{owner: f.sender.PlayerID}, chars,
-		&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithDepot(f.econ.depot), apihttp.WithPlayerContext(pc), apihttp.WithCharacterNames(f.core.charRepo))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return h.Router()
+	return newStubGateway(t, depotGatewayPlayer{owner: f.sender.PlayerID}, chars, map[string]apihttp.Option{
+		"depot": apihttp.WithDepot(f.econ.depot), "playerContext": apihttp.WithPlayerContext(pc), "characterNames": apihttp.WithCharacterNames(f.core.charRepo),
+	}).Router()
 }
 
 func (f depotEquipmentFixture) gatewayMove(router http.Handler, send bool) *httptest.ResponseRecorder {

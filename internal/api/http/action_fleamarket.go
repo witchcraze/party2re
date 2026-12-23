@@ -34,12 +34,6 @@ type fleaMarketListingRequest struct {
 func WithFleaMarket(service FleaMarketService) Option {
 	return func(h *Handler) {
 		h.fleamarket = service
-		if service == nil {
-			withEchoCommand[fleaMarketListRequest, fleaMarketListingResult]("fleamarket_list", nil, nil)(h)
-			withEchoCommand[fleaMarketListingRequest, fleaMarketPurchaseResult]("fleamarket_purchase", nil, nil)(h)
-			withEchoCommand[fleaMarketListingRequest, fleaMarketListingResult]("fleamarket_cancel", nil, nil)(h)
-			return
-		}
 		withEchoCommand("fleamarket_list", func(ctx context.Context, actor string, p fleaMarketListRequest) (fleaMarketListingResult, error) {
 			listing, err := service.CreateListing(ctx, actor, p.ItemID, p.Price, time.Now().UTC())
 			if err != nil {

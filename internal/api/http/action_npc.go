@@ -64,13 +64,7 @@ type NPCResult struct {
 
 // registerNPC connects npc_talk and npc_inspect; the facility comes from the
 // owner's current scene, never from client input.
-func (h *Handler) registerNPC(service *playercontext.Service) {
-	if service == nil {
-		return
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
-	}
+func (h *Handler) registerNPC() {
 	acts := map[string]func(context.Context, playercontext.Result) (NPCResult, error){
 		"npc_talk": func(ctx context.Context, current playercontext.Result) (NPCResult, error) {
 			return h.npcAct(ctx, current, true)
@@ -180,9 +174,6 @@ func npcReplacer(h *Handler, char corecharacter.Character) *strings.Replacer {
 // appendNPCLog writes the actor's command row and the NPC reply; a nonempty
 // recipient makes both rows private, like legacy $to_name.
 func (h *Handler) appendNPCLog(ctx context.Context, current playercontext.Result, command, npcName, word, recipient string) {
-	if h.placeLog == nil {
-		return
-	}
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		slog.WarnContext(ctx, "place log place unresolved", slog.String("error", err.Error()))
@@ -193,9 +184,6 @@ func (h *Handler) appendNPCLog(ctx context.Context, current playercontext.Result
 
 // appendPlaceLog writes appendNPCLog's rows to an explicit place.
 func (h *Handler) appendPlaceLog(ctx context.Context, place placelog.Place, char corecharacter.Character, command, npcName, word, recipient string) {
-	if h.placeLog == nil {
-		return
-	}
 	now := time.Now().UTC()
 	rows := []placelog.Entry{{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: char.ID, Name: char.Name, Color: char.Color, Text: command, RecipientCharacterID: recipient}}
 	if word != "" {

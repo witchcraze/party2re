@@ -100,7 +100,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 			return ""
 		}
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithQuestRuns(
 			QuestRunKind{Kind: "normal", Runs: questRunStub{}, StageName: names("stage-00", "はじまりの森")},
 			QuestRunKind{Kind: "dungeon", Runs: questRunStub{}, StageName: names("native-map-1", "洞窟")},

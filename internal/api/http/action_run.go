@@ -165,13 +165,11 @@ func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode 
 	}, soloStartReplay(svc.ReplaySolo, mode), reject)
 }
 
-// WithNormalRuns connects normal-adventure enrollment, the run commands and
-// the active run scene. The run commands use WithRunHosts' router when given.
+// WithNormalRuns connects normal-adventure enrollment and the run commands,
+// which go through WithRunHosts' router.
 func WithNormalRuns(runs NormalRunService) Option {
 	return func(h *Handler) {
-		if h.runs == nil {
-			h.runs = runs
-		}
+		h.normalRuns = runs
 		registerSoloStartCommand(h, "adventure_start", runs, adventure.CrawlModeNormal, runRejection)
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
@@ -320,9 +318,6 @@ func registerRunCommandWithRejection[P any](h *Handler, id string, execute func(
 	def, known := actionDefinition(id)
 	if !known {
 		panic("action command is not in the catalog: " + id)
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
 	}
 	h.actionCommands[id] = actionCommand{reject: reject, replay: replay, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var params P

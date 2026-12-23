@@ -53,12 +53,6 @@ func (r PlantationResult) placeEcho() commandEcho {
 func WithPlantation(service PlantationService) Option {
 	return func(h *Handler) {
 		h.plantation = service
-		if service == nil {
-			withActionCommand[plantationSowRequest]("plantation_sow", nil, nil)(h)
-			withActionCommand[plantationFertilizeRequest]("plantation_fertilize", nil, nil)(h)
-			withActionCommand[struct{}]("plantation_harvest", nil, nil)(h)
-			return
-		}
 		withEchoCommand("plantation_sow", func(ctx context.Context, actor string, p plantationSowRequest) (PlantationResult, error) {
 			res, err := service.Sow(ctx, actor, p.SeedID)
 			if err != nil {
@@ -98,9 +92,6 @@ func harvestMessage(res plantation.HarvestResult) string {
 }
 
 func (h *Handler) plantationSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.plantation == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.plantation.GetStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

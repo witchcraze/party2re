@@ -17,10 +17,6 @@ type adminDecayGuildPointsResponse struct {
 }
 
 func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Request) {
-	if h.guild == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
-		return
-	}
 
 	if !h.authenticateAdmin(w, r) {
 		return
@@ -51,10 +47,6 @@ func (h *Handler) handleAdminDecayGuildPoints(w http.ResponseWriter, r *http.Req
 
 // handleGetGuildListing serves the anonymous public guild list (guild_list.cgi).
 func (h *Handler) handleGetGuildListing(w http.ResponseWriter, r *http.Request) {
-	if h.guild == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("guild service not configured"))
-		return
-	}
 	listing, err := h.guild.Listing(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

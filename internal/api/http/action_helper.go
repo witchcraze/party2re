@@ -64,10 +64,6 @@ func (e helperRefusal) Unwrap() error { return e.err }
 func WithHelper(service HelperService) Option {
 	return func(h *Handler) {
 		h.helpers = service
-		if service == nil {
-			withActionCommand[helperCompleteRequest]("helper_complete", nil, nil)(h)
-			return
-		}
 		withEchoCommand("helper_complete", func(ctx context.Context, actor string, p helperCompleteRequest) (HelperCompleteResult, error) {
 			now := time.Now().UTC()
 			res, err := service.CompleteQuest(ctx, actor, p.QuestID, now)
@@ -128,9 +124,6 @@ func helperDetail(q helperquest.Quest) string {
 }
 
 func (h *Handler) helperSceneData(ctx context.Context, _ playercontext.Result) (any, error) {
-	if h.helpers == nil {
-		return nil, errSceneNotConfigured
-	}
 	quests, err := h.helpers.ListQuests(ctx, time.Now().UTC())
 	if err != nil {
 		return nil, err

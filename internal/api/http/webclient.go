@@ -18,10 +18,8 @@ func WithWebClient(fsys fs.FS) Option {
 }
 
 func (h *Handler) handleWebIndex(w http.ResponseWriter, r *http.Request) {
-	if h.webClient != nil {
-		if info, err := fs.Stat(h.webClient, "index.html"); err == nil && !info.IsDir() {
-			w.Header().Set("Content-Security-Policy", webClientPageCSP)
-		}
+	if info, err := fs.Stat(h.webClient, "index.html"); err == nil && !info.IsDir() {
+		w.Header().Set("Content-Security-Policy", webClientPageCSP)
 	}
 	h.serveWebClient(w, r, "index.html")
 }
@@ -31,10 +29,6 @@ func (h *Handler) handleWebAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveWebClient(w http.ResponseWriter, r *http.Request, name string) {
-	if h.webClient == nil {
-		http.NotFound(w, r)
-		return
-	}
 	// Asset names are not content-hashed, so clients revalidate every load.
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFileFS(w, r, h.webClient, name)

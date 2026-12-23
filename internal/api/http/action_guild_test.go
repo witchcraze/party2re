@@ -190,7 +190,7 @@ func newGuildFixture(t *testing.T, destination string, member bool, role guild.R
 			}
 			return err == nil, err
 		}}))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithGuild(f), WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(members), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)

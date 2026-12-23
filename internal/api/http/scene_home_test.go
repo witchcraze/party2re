@@ -215,7 +215,7 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 		contextOptions = append(contextOptions, playercontext.WithActionWait(f.timers, playercontext.DefaultActionWait))
 	}
 	service := playercontext.NewService(f.homeGatewayFixture, f.gatewayFixture, f.timers, contextOptions...)
-	h, err := NewHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithAdventureRecord(f), WithPlayerContext(service), WithCharacterNames(fakeCharacterNames{"Hero": "hero", "Other": "other"})}, options...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f, homeSceneAdventures{f: f}, &struct{ ShopService }{}, append([]Option{WithHome(f), WithAdventureRecord(f), WithPlayerContext(service), WithCharacterNames(fakeCharacterNames{"Hero": "hero", "Other": "other"})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

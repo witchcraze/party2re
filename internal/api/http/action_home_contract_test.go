@@ -11,7 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
 func setHomeWakeReady(f *homeGatewayFixture) {
@@ -229,31 +228,5 @@ func TestHomeGatewayServiceRevalidatesEarlyWakeAndSleepRace(t *testing.T) {
 			assertGatewayError(t, got, tc.code)
 			homeObservation(t, got)
 		})
-	}
-}
-
-func TestHomeGatewayUnconfigured(t *testing.T) {
-	for _, action := range []string{"home_sleep", "home_wake"} {
-		for _, missingHome := range []bool{false, true} {
-			f := newHomeGatewayFixture(t)
-			var option Option = WithPlayerContext(nil)
-			if missingHome {
-				option = WithHome(nil)
-			}
-			// Configure Home only once through the public construction seam.
-			options := []Option{WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, f.timers)), option}
-			if !missingHome {
-				options = append(options, WithHome(f))
-			}
-			h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			status, got := f.request(h.Router(), action, "")
-			if status != 501 || f.executions != 0 || f.queryCalls != 0 {
-				t.Fatalf("unconfigured dependency executed: %d %s", status, got)
-			}
-			assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
-		}
 	}
 }

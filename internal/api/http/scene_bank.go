@@ -14,9 +14,6 @@ type BankSceneData struct {
 }
 
 func (h *Handler) bankSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.bank == nil {
-		return nil, errSceneNotConfigured
-	}
 	state, err := h.bank.GetState(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

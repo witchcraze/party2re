@@ -63,7 +63,7 @@ func NewService(characters CharacterReader, actions ActionReader, timers TimerRe
 }
 
 // Query verifies the owned viewer before any feature reads. Entry evaluation
-// remains separate from HTTP scene composition and command connection support.
+// remains separate from HTTP scene composition.
 // Reads are not a cross-store transaction; execution must revalidate.
 func (s *Service) Query(ctx context.Context, charID, ownerID string) (Result, error) {
 	if ownerID == "" {

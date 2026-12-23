@@ -79,7 +79,7 @@ func TestCharacterTrajectory(t *testing.T) {
 			return progress(100)
 		},
 	}
-	h, err := apihttp.NewHandler(&stubPlayerService{}, characters, &stubAdventureService{}, &stubShopService{},
+	h, err := apihttp.NewTestHandler(&stubPlayerService{}, characters, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithCollection(collections, nil), apihttp.WithAlchemy(trajectoryAlchemy{percent: 120}),
 		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition {
 			return []corejob.Definition{{ID: "job-01", Name: "戦士"}}

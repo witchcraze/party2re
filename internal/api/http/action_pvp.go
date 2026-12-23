@@ -22,6 +22,7 @@ type MatchRunService interface {
 // WithPvPRuns connects pvp_start; later rounds use the run commands.
 func WithPvPRuns(runs MatchRunService) Option {
 	return func(h *Handler) {
+		h.pvpRuns = runs
 		registerRunCommand(h, "pvp_start", func(ctx context.Context, player, actor string, p pvpLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)
 			return toRunReceipt(receipt), err
@@ -68,9 +69,6 @@ type pvpKickParams struct {
 }
 
 func pvpLeaveCommand(service PvPService) Option {
-	if service == nil {
-		return withEchoCommand[pvpLeaveParams, leaveResponse]("pvp_leave", nil, nil)
-	}
 	return withEchoCommand("pvp_leave", func(ctx context.Context, actor string, p pvpLeaveParams) (leaveResponse, error) {
 		res, err := service.LeaveRoom(ctx, actor, p.RoomID)
 		if err != nil {
@@ -89,9 +87,6 @@ func pvpLeaveCommand(service PvPService) Option {
 }
 
 func pvpKickCommand(service PvPService) Option {
-	if service == nil {
-		return withActionCommand[pvpKickParams]("pvp_kick", nil, nil)
-	}
 	return func(h *Handler) {
 		withActionCommand("pvp_kick", func(ctx context.Context, actor string, p pvpKickParams) (any, error) {
 			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
@@ -203,9 +198,6 @@ func newPvPRoomView(detail pvp.RoomDetail) pvpRoomView {
 }
 
 func pvpCreateCommand(service PvPService) Option {
-	if service == nil {
-		return withEchoCommand[pvpCreateParams, pvpRoomResult]("pvp_create", nil, nil)
-	}
 	return func(h *Handler) {
 		withEchoCommand("pvp_create", func(ctx context.Context, actor string, p pvpCreateParams) (pvpRoomResult, error) {
 			detail, err := service.CreateRoom(ctx, actor, pvp.CreateRoomRequest{
@@ -228,9 +220,6 @@ func pvpCreateCommand(service PvPService) Option {
 }
 
 func pvpJoinCommand(service PvPService) Option {
-	if service == nil {
-		return withActionCommand[pvpJoinParams]("pvp_join", nil, nil)
-	}
 	return withActionCommand("pvp_join", func(ctx context.Context, actor string, p pvpJoinParams) (any, error) {
 		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
 		if err != nil {
@@ -246,9 +235,6 @@ func pvpJoinCommand(service PvPService) Option {
 }
 
 func pvpTeamCommand(service PvPService) Option {
-	if service == nil {
-		return withActionCommand[pvpTeamParams]("pvp_team", nil, nil)
-	}
 	return withActionCommand("pvp_team", func(ctx context.Context, actor string, p pvpTeamParams) (any, error) {
 		detail, err := service.SelectTeam(ctx, actor, p.RoomID, p.TeamColor)
 		if err != nil {

@@ -93,7 +93,7 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store, scenes...))
 	opts := []Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	opts = append(opts, options...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, service, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, service, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestShopSceneProductDisappearingDuringProjection(t *testing.T) {
 	store.selection = playercontext.Selection{Destination: "shop_weapon", Subject: playercontext.Subject{Kind: "item", ID: "weapon-01"}}
 	reads.remove = true
 	status, response := navigationGET(t, router)
-	if status != 200 || response.Scene.Kind != "selection_unavailable" || response.Scene.Subject == nil || response.Scene.Subject.ID != "weapon-01" || len(response.AvailableActions) != 2 || f.writes != 0 || store.writes != 0 {
+	if status != 200 || response.Scene.Kind != "selection_unavailable" || response.Scene.Subject == nil || response.Scene.Subject.ID != "weapon-01" || !slices.Equal(actionIDs(response.AvailableActions), []string{"scene_enter", "scene_back", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}) || f.writes != 0 || store.writes != 0 {
 		t.Fatalf("projection race: %d %+v", status, response)
 	}
 	reads.remove = false

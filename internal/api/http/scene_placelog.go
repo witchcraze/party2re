@@ -59,10 +59,6 @@ func (h *Handler) scenePlace(ctx context.Context, current playercontext.Result) 
 }
 
 func (h *Handler) readPlaceLog(ctx context.Context, current playercontext.Result) ([]PlaceLogEntry, error) {
-	out := []PlaceLogEntry{}
-	if h.placeLog == nil {
-		return out, nil
-	}
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		return nil, err
@@ -94,9 +90,6 @@ func (h *Handler) appendKickPlaceLog(ctx context.Context, place placelog.Place, 
 
 // appendNPCRow posts one NPC row to a place; a lost row is display-only.
 func (h *Handler) appendNPCRow(ctx context.Context, place placelog.Place, name, text, recipient string) {
-	if h.placeLog == nil {
-		return
-	}
 	row := placelog.Entry{OccurredAt: time.Now().UTC(), SpeakerKind: placelog.SpeakerNPC, Name: name, Color: npcColor, Text: text, RecipientCharacterID: recipient}
 	if err := h.placeLog.Append(ctx, place, row); err != nil {
 		slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))

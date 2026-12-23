@@ -17,9 +17,6 @@ type BlackMarketSceneData struct {
 }
 
 func (h *Handler) blackMarketSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.blackmarket == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.blackmarket.GetStatus(ctx, r.Snapshot.Character.ID)
 	if errors.Is(err, blackmarket.ErrAccessDenied) {
 		return nil, playercontext.ErrSelectionNotFound

@@ -3165,7 +3165,7 @@
           "ongoing_actions",
           "available_actions"
         ],
-        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only connected, scene-appropriate eligible commands are offered; required reads fail the whole observation."
+        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered; required reads fail the whole observation."
       },
       "ActionErrorDetail": {
         "type": "object",
@@ -15045,9 +15045,6 @@
             "type": "string",
             "maxLength": 128
           },
-          "supported": {
-            "type": "boolean"
-          },
           "enter_params": {
             "type": "object",
             "additionalProperties": false,
@@ -15118,7 +15115,6 @@
         "required": [
           "id",
           "title",
-          "supported",
           "enter_params"
         ]
       },
@@ -15222,9 +15218,6 @@
             "pattern": "^[a-zA-Z0-9_-]{1,128}$",
             "maxLength": 128
           },
-          "connected": {
-            "type": "boolean"
-          },
           "entry_eligible": {
             "type": "boolean"
           },
@@ -15234,12 +15227,11 @@
               "continuation",
               "recovery"
             ],
-            "description": "Present for service-verified activity continuations/recovery. entry_eligible is false for these controls; connected still determines execution support."
+            "description": "Present for service-verified activity continuations/recovery. entry_eligible is false for these controls."
           }
         },
         "required": [
           "action",
-          "connected",
           "entry_eligible"
         ]
       },

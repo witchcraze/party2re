@@ -39,9 +39,6 @@ func (h *Handler) readPlaceMembers(ctx context.Context, current playercontext.Re
 		out = append(out, PlaceMember{Kind: "npc", Name: npc.name, Color: npcColor})
 	}
 	out = append(out, presentation.members...)
-	if h.placeMembers == nil {
-		return out, nil
-	}
 	place, err := h.scenePlace(ctx, current)
 	if err != nil {
 		return nil, err
@@ -73,9 +70,6 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 			return ctx, err
 		}
 	}
-	if h.placeMembers == nil {
-		return ctx, nil
-	}
 	profile, err := h.characters.GetProfile(ctx, characterID)
 	if err != nil {
 		return ctx, err
@@ -99,9 +93,6 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 // leavePlace removes the actor after it moved. The move has committed, so a
 // failure is logged and the stale entry expires on its own.
 func (h *Handler) leavePlace(ctx context.Context, characterID string) {
-	if h.placeMembers == nil {
-		return
-	}
 	if err := h.placeMembers.Leave(ctx, characterID); err != nil {
 		slog.WarnContext(ctx, "place member not removed", slog.String("character_id", characterID), slog.String("error", err.Error()))
 	}
@@ -110,12 +101,6 @@ func (h *Handler) leavePlace(ctx context.Context, characterID string) {
 // registerPresenceRefresh connects presence_refresh, the legacy page reload.
 // The dispatcher's preflight member refresh and gameplay save are its whole effect.
 func (h *Handler) registerPresenceRefresh() {
-	if h.playerContext == nil || h.placeMembers == nil {
-		return
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
-	}
 	h.actionCommands["presence_refresh"] = actionCommand{prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var none struct{}
 		if err := decodeActionParams(raw, nil, &none); err != nil {

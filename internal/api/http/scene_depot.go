@@ -35,9 +35,6 @@ type DepotSceneData struct {
 }
 
 func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.depot == nil {
-		return nil, errSceneNotConfigured
-	}
 	dep, err := h.depot.GetDepot(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
@@ -83,9 +80,6 @@ func depotSceneItems(stored []coreitem.Instance) ([]DepotSceneItem, error) {
 // storedItems lists the whole Depot for a command that picks from it; its
 // capacity bounds the list, so it is not paged.
 func (h *Handler) storedItems(ctx context.Context, characterID string) ([]DepotSceneItem, error) {
-	if h.depot == nil {
-		return nil, errSceneNotConfigured
-	}
 	dep, err := h.depot.GetDepot(ctx, characterID)
 	if err != nil {
 		return nil, err
@@ -104,9 +98,6 @@ var depotFacility = facility{
 
 // depotWords names the speaker's current capacity (depot.cgi @words).
 func depotWords(h *Handler, ctx context.Context, char corecharacter.Character) ([]string, error) {
-	if h.depot == nil {
-		return nil, nil
-	}
 	dep, err := h.depot.GetDepot(ctx, char.ID)
 	if err != nil {
 		return nil, err

@@ -89,9 +89,6 @@ func (h *Handler) homeRecordOwner(ctx context.Context, r playercontext.Result) (
 }
 
 func (h *Handler) homeCollectionSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.collections == nil || h.collections.catalog == nil {
-		return nil, errSceneNotConfigured
-	}
 	owner, name, err := h.homeRecordOwner(ctx, r)
 	if err != nil {
 		return nil, err
@@ -116,7 +113,7 @@ func (h *Handler) homeCollectionSceneData(ctx context.Context, r playercontext.R
 		section.into.Entries = make([]HomeCollectionEntry, 0, len(entries))
 		for _, entry := range entries {
 			row := HomeCollectionEntry{ItemCollectionEntry: entry}
-			def, err := h.collections.catalog.FindByID(entry.ItemID)
+			def, err := h.collectionItems.FindByID(entry.ItemID)
 			if err == nil {
 				row.Price = &def.Price
 				if section.stats != nil {
@@ -133,9 +130,6 @@ func (h *Handler) homeCollectionSceneData(ctx context.Context, r playercontext.R
 }
 
 func (h *Handler) homeMonsterBookSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.collections == nil {
-		return nil, errSceneNotConfigured
-	}
 	owner, name, err := h.homeRecordOwner(ctx, r)
 	if err != nil {
 		return nil, err
@@ -148,9 +142,6 @@ func (h *Handler) homeMonsterBookSceneData(ctx context.Context, r playercontext.
 }
 
 func (h *Handler) homeJobMasterSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.jobs == nil {
-		return nil, errSceneNotConfigured
-	}
 	owner, name, err := h.homeRecordOwner(ctx, r)
 	if err != nil {
 		return nil, err
@@ -167,9 +158,6 @@ func (h *Handler) homeJobMasterSceneData(ctx context.Context, r playercontext.Re
 
 // homeCustomSkillSceneData always observes the actor, as custom_skill_set does.
 func (h *Handler) homeCustomSkillSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.customSkills == nil || h.gemstore == nil {
-		return nil, errSceneNotConfigured
-	}
 	skill, err := h.customSkills.GetCustomSkill(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
@@ -211,10 +199,6 @@ type customSkillSetRequest struct {
 func WithCustomSkill(skills CustomSkillService) Option {
 	return func(h *Handler) {
 		h.customSkills = skills
-		if skills == nil {
-			withActionCommand[customSkillSetRequest]("custom_skill_set", nil, nil)(h)
-			return
-		}
 		withActionCommand("custom_skill_set", func(ctx context.Context, actor string, p customSkillSetRequest) (any, error) {
 			return skills.SetCustomSkill(ctx, actor, p.Name, p.Comment, [3]string{p.Gem1, p.Gem2, p.Gem3})
 		}, customSkillRejection)(h)
@@ -246,17 +230,9 @@ type CollectionService interface {
 	GetArmorCollection(ctx context.Context, characterID string) ([]collection.ItemCollectionEntry, collection.CompletionProgress, error)
 }
 
-type collectionReader struct {
-	CollectionService
-	catalog item.DefinitionProvider
-}
-
 // WithCollection configures the collection reads of the Home record views and trajectory.
 func WithCollection(c CollectionService, catalog item.DefinitionProvider) Option {
 	return func(h *Handler) {
-		h.collections = nil
-		if c != nil {
-			h.collections = &collectionReader{CollectionService: c, catalog: catalog}
-		}
+		h.collections, h.collectionItems = c, catalog
 	}
 }

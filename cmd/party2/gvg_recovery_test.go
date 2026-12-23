@@ -73,13 +73,10 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			}
 
 			activities := newContextActivities(&cmbtServices{gvg: service}, nil)
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadAll))
-			h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars},
-				&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithGvG(service), apihttp.WithPlayerContext(pc))
-			if err != nil {
-				t.Fatal(err)
-			}
-			router := h.Router()
+			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadAll), inTown())
+			router := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{
+				"gvg": apihttp.WithGvG(service), "playerContext": apihttp.WithPlayerContext(pc),
+			}).Router()
 			leave := func() *httptest.ResponseRecorder {
 				r := httptest.NewRequest(http.MethodPost, "/api/v1/characters/hero/actions", strings.NewReader(`{"action":"gvg_leave","params":{"room_id":"g1"}}`))
 				r.Header.Set("Authorization", "Bearer session")
