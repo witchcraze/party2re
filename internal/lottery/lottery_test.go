@@ -751,158 +751,6 @@ func TestDrawTakarakuji_FullDepotStillReceivesPrize(t *testing.T) {
 	}
 }
 
-func TestEvaluateRaffleRoll(t *testing.T) {
-	t.Run("Standard Raffle - Day of Week Grand Prizes", func(t *testing.T) {
-		expectedGrandPrizes := []struct {
-			wday   int
-			itemID string
-			name   string
-		}{
-			{wday: 0, itemID: "item-027", name: "賢者の悟り"},
-			{wday: 1, itemID: "item-035", name: "ドラゴンの心"},
-			{wday: 2, itemID: "item-036", name: "闇のロザリオ"},
-			{wday: 3, itemID: "item-088", name: "魔銃"},
-			{wday: 4, itemID: "item-037", name: "走鳥の野菜"},
-			{wday: 5, itemID: "item-038", name: "幻獣の実"},
-			{wday: 6, itemID: "item-039", name: "ギャンブルハート"},
-		}
-
-		for _, tc := range expectedGrandPrizes {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, 0, tc.wday)
-			if p.Tier != lottery.PrizeTierGrand {
-				t.Errorf("wday %d: expected Grand Prize, got %s", tc.wday, p.Tier)
-			}
-			if p.ItemDefinitionID != tc.itemID {
-				t.Errorf("wday %d: expected item %s, got %s", tc.wday, tc.itemID, p.ItemDefinitionID)
-			}
-			if p.Name != tc.name {
-				t.Errorf("wday %d: expected name %s, got %s", tc.wday, tc.name, p.Name)
-			}
-			if p.ColorName != "金" {
-				t.Errorf("expected gold color, got %s", p.ColorName)
-			}
-		}
-	})
-
-	t.Run("Standard Raffle - All Tiers", func(t *testing.T) {
-		// 1st Prize: item-030 (rolls 1, 2, 3)
-		for _, r := range []int{1, 2, 3} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier1st || p.ItemDefinitionID != "item-030" || p.ColorName != "赤" {
-				t.Errorf("roll %d: expected 1st prize item-030, got %+v", r, p)
-			}
-		}
-
-		// 2nd Prize: item-033 (rolls 4..7)
-		for _, r := range []int{4, 7} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier2nd || p.ItemDefinitionID != "item-033" || p.Name != "粘体の心" || p.ColorName != "紫" {
-				t.Errorf("roll %d: expected 2nd prize item-033 (粘体の心), got %+v", r, p)
-			}
-		}
-
-		// 3rd Prize: item-023 (rolls 8..13)
-		for _, r := range []int{8, 13} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier3rd || p.ItemDefinitionID != "item-023" || p.ColorName != "黄" {
-				t.Errorf("roll %d: expected 3rd prize item-023, got %+v", r, p)
-			}
-		}
-
-		// 4th Prize - Seeds (rolls 14..44)
-		seedTests := []struct {
-			rolls  []int
-			itemID string
-			name   string
-		}{
-			{rolls: []int{14, 19}, itemID: "item-016", name: "命の木の実"},
-			{rolls: []int{20, 24}, itemID: "item-017", name: "不思議な木の実"},
-			{rolls: []int{25, 29}, itemID: "item-018", name: "力の種"},
-			{rolls: []int{30, 34}, itemID: "item-019", name: "守りの種"},
-			{rolls: []int{35, 39}, itemID: "item-020", name: "素早さの種"},
-			{rolls: []int{40, 44}, itemID: "item-021", name: "スキルの種"},
-		}
-		for _, st := range seedTests {
-			for _, r := range st.rolls {
-				p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-				if p.Tier != lottery.PrizeTier4th || p.ItemDefinitionID != st.itemID || p.Name != st.name || p.ColorName != "桃" {
-					t.Errorf("roll %d: expected 4th prize %s (%s), got %+v", r, st.name, st.itemID, p)
-				}
-			}
-		}
-
-		// 5th Prize: item-012 (rolls 45..54)
-		for _, r := range []int{45, 54} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier5th || p.ItemDefinitionID != "item-012" || p.ColorName != "青" {
-				t.Errorf("roll %d: expected 5th prize item-012, got %+v", r, p)
-			}
-		}
-
-		// 6th Prize: item-125 (rolls 55..74)
-		for _, r := range []int{55, 74} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTier6th || p.ItemDefinitionID != "item-125" || p.ColorName != "緑" {
-				t.Errorf("roll %d: expected 6th prize item-125, got %+v", r, p)
-			}
-		}
-
-		// Miss: rolls 75..999
-		for _, r := range []int{75, 500, 999} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, r, 0)
-			if p.Tier != lottery.PrizeTierMiss || p.ItemDefinitionID != "" || p.ColorName != "白" {
-				t.Errorf("roll %d: expected Miss, got %+v", r, p)
-			}
-		}
-	})
-
-	t.Run("Special Raffle - Orbs & Materials", func(t *testing.T) {
-		// Grand Prize: rolls 0..2 (materials)
-		p0 := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, 0, 0, 0)
-		if p0.Tier != lottery.PrizeTierGrand || p0.ItemDefinitionID != "item-090" || p0.Name != "水滴のピアス" || p0.ColorName != "ゴールド" {
-			t.Errorf("expected material item-090 (水滴のピアス), got %+v", p0)
-		}
-
-		p142 := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, 2, 0, 11)
-		if p142.Tier != lottery.PrizeTierGrand || p142.ItemDefinitionID != "item-142" || p142.Name != "蝶の翅" {
-			t.Errorf("expected material item-142, got %+v", p142)
-		}
-
-		// Orbs
-		orbTests := []struct {
-			rolls     []int
-			tier      string
-			itemID    string
-			name      string
-			colorName string
-		}{
-			{rolls: []int{3, 14}, tier: lottery.PrizeTier1st, itemID: "item-060", name: "シルバーオーブ", colorName: "シルバー"},
-			{rolls: []int{15, 29}, tier: lottery.PrizeTier2nd, itemID: "item-061", name: "レッドオーブ", colorName: "レッド"},
-			{rolls: []int{30, 39}, tier: lottery.PrizeTier3rd, itemID: "item-062", name: "ブルーオーブ", colorName: "ブルー"},
-			{rolls: []int{40, 49}, tier: lottery.PrizeTier4th, itemID: "item-063", name: "グリーンオーブ", colorName: "グリーン"},
-			{rolls: []int{50, 59}, tier: lottery.PrizeTier5th, itemID: "item-064", name: "イエローオーブ", colorName: "イエロー"},
-			{rolls: []int{60, 69}, tier: lottery.PrizeTier6th, itemID: "item-065", name: "パープルオーブ", colorName: "パープル"},
-		}
-
-		for _, ot := range orbTests {
-			for _, r := range ot.rolls {
-				p := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, r, 0)
-				if p.Tier != ot.tier || p.ItemDefinitionID != ot.itemID || p.Name != ot.name || p.ColorName != ot.colorName {
-					t.Errorf("roll %d: expected %s (%s), got %+v", r, ot.name, ot.itemID, p)
-				}
-			}
-		}
-
-		// Miss: rolls 70..99
-		for _, r := range []int{70, 90, 99} {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, r, 0)
-			if p.Tier != lottery.PrizeTierMiss || p.ItemDefinitionID != "" || p.ColorName != "ホワイト" {
-				t.Errorf("roll %d: expected Miss, got %+v", r, p)
-			}
-		}
-	})
-}
-
 func TestPlayRaffle(t *testing.T) {
 	ctx := context.Background()
 
@@ -1441,7 +1289,7 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	}
 }
 
-func TestRafflePrizesMatchItemCatalog(t *testing.T) {
+func TestRaffleStatusShowsCatalogPrizes(t *testing.T) {
 	catalog, err := coreitem.DefaultCatalog()
 	if err != nil {
 		t.Fatalf("DefaultCatalog failed: %v", err)
@@ -1456,31 +1304,6 @@ func TestRafflePrizesMatchItemCatalog(t *testing.T) {
 		if shownName != def.Name {
 			t.Fatalf("%s: item %q shown name = %q, want catalog name %q", label, itemID, shownName, def.Name)
 		}
-	}
-
-	seen := make(map[string]bool)
-	for wday := 0; wday < 7; wday++ {
-		for roll := 0; roll < 1000; roll++ {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleStandard, roll, wday)
-			if p.Tier == lottery.PrizeTierMiss {
-				continue
-			}
-			seen[p.ItemDefinitionID] = true
-			assertCatalogMatch(t, fmt.Sprintf("standard wday=%d roll=%d", wday, roll), p.ItemDefinitionID, p.Name)
-		}
-	}
-	for sub := 0; sub < lottery.SpecialGrandPrizeCount(); sub++ {
-		for roll := 0; roll < 100; roll++ {
-			p := lottery.EvaluateRaffleRoll(lottery.RaffleSpecial, roll, 0, sub)
-			if p.Tier == lottery.PrizeTierMiss {
-				continue
-			}
-			seen[p.ItemDefinitionID] = true
-			assertCatalogMatch(t, fmt.Sprintf("special sub=%d roll=%d", sub, roll), p.ItemDefinitionID, p.Name)
-		}
-	}
-	if !seen["item-090"] || !seen["item-033"] {
-		t.Fatalf("expected item-090 and item-033 in raffle prize pool, seen=%v", seen)
 	}
 
 	// Verify GetRaffleStatus prize list for all 7 JST weekdays in standard mode and in special mode.

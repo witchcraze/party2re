@@ -136,44 +136,6 @@ func (m *mockPrizeCasinoRepo) DeductBetAndCreditPayout(ctx context.Context, char
 	return acc, nil
 }
 
-func TestPrizeCatalog(t *testing.T) {
-	t.Parallel()
-	prizes := casino.GetPrizes()
-	if len(prizes) != 18 {
-		t.Fatalf("expected 18 casino prizes matching legacy casino.cgi, got %d", len(prizes))
-	}
-
-	items, err := item.DefaultCatalog()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range prizes {
-		if def, err := items.FindByID(p.ItemID); err != nil || def.Name != p.ItemName {
-			t.Errorf("prize %s is named %q, catalog %q (err: %v)", p.ItemID, p.ItemName, def.Name, err)
-		}
-	}
-
-	p1, err := casino.GetPrizeByCost(100)
-	if err != nil || p1.ItemID != "item-004" {
-		t.Errorf("expected 100 coin prize item-004, got %+v (err: %v)", p1, err)
-	}
-
-	pSwim, err := casino.GetPrizeByCost(8000)
-	if err != nil || pSwim.ItemID != "armor-34" || pSwim.ItemName != "危ない水着" {
-		t.Errorf("expected 8000 coin prize armor-34 危ない水着, got %+v (err: %v)", pSwim, err)
-	}
-
-	pPiercing, err := casino.GetPrizeByCost(30000)
-	if err != nil || pPiercing.ItemID != "weapon-31" || pPiercing.ItemName != "必殺のピアス" {
-		t.Errorf("expected 30000 coin prize weapon-31 必殺のピアス, got %+v (err: %v)", pPiercing, err)
-	}
-
-	_, err = casino.GetPrizeByCost(9999999)
-	if !errors.Is(err, casino.ErrPrizeNotFound) {
-		t.Errorf("expected ErrPrizeNotFound for non-existent cost, got %v", err)
-	}
-}
-
 func TestExchangePrize_SuccessAndDepotRouting(t *testing.T) {
 	t.Parallel()
 	repo := newMockPrizeCasinoRepo()

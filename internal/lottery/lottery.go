@@ -217,7 +217,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		}
 		roll = int(rollBig.Int64())
 
-		subRollBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(specialGrandPrizeIDs))))
+		subRollBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(raffleTables[RaffleSpecial].GrandPrizeIDs))))
 		if err != nil {
 			return fmt.Errorf("failed rolling special prize: %w", err)
 		}
