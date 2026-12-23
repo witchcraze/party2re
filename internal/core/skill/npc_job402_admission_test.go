@@ -147,11 +147,4 @@ func TestNPC402WholePoolRegistrationAndUnknownDescendants(t *testing.T) {
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, &npcJobRNG{t: t, draws: []float64{5.5 / 6, 0, 0}}); err != nil || s.Actors[1].HP != 949 || s.Actors[1].CMPNeedCharge != 6 {
 		t.Fatal(err, s)
 	}
-	// A missing descendant rejects the entire pool, regardless of selected index.
-	s, c, d = npc402Fixture()
-	s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
-	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 }

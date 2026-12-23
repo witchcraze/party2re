@@ -168,3 +168,34 @@ func TestInvocationRetainsNewOperationContext(t *testing.T) {
 		}
 	}
 }
+
+func TestDrawnCandidateRejectsOnlyOnceDrawn(t *testing.T) {
+	for _, kind := range []string{"random", "tool-84"} {
+		for _, drawn := range []bool{false, true} {
+			s, c, d := invocationFixture()
+			d.Entries["unsupported"] = CallbackDefinition{
+				Validate: func(*LifetimeState, *CallbackContext) error { return ErrUnsupportedEffect },
+				Execute:  d.Entries["noop"].Execute,
+			}
+			d.JobTables[1] = invocationTable(CallbackEntry{ID: "noop"}, CallbackEntry{ID: "unsupported"})
+			ops := []CallbackInvocation{{Kind: kind}}
+			before := s.callbackCopy()
+			if err := s.ValidateInvocations(&c, d, ops, &targetRNG{t: t}); err != nil {
+				t.Fatal(kind, err)
+			}
+			draws := []float64{0}
+			if kind == "random" {
+				draws = append(draws, 0) // table 1, then the position
+			}
+			if drawn {
+				draws[len(draws)-1] = .5
+			}
+			rng := &targetRNG{t: t, draws: draws}
+			err := s.ApplyInvocations(&c, d, ops, rng)
+			if errors.Is(err, ErrUnsupportedEffect) != drawn || !drawn && err != nil || !reflect.DeepEqual(s, before) {
+				t.Fatal(kind, drawn, err, s)
+			}
+			rng.done()
+		}
+	}
+}

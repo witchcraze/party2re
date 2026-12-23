@@ -457,7 +457,6 @@ func TestRunCombatListsTravelDestinations(t *testing.T) {
 // tool whose validation fails keeps the row and commits only the history.
 func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T) {
 	f, depots := assetRunCombat(t, 1)
-	rng := f.cfg.RNG.(*midRNG)
 	actor := f.actors[0].ID
 	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
 		a := runActorByID(r, actor)
@@ -476,25 +475,16 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 			t.Fatalf("want tools %v, choices: %+v", want, obs.Choices)
 		}
 		for n, tool := range obs.Choices[i].StoredTools {
-			// Only the herb asks for a recipient; item-071 has one destination.
+			// Item-071 has one destination; the others pass a recipient on.
 			recipient := slices.ContainsFunc(tool.Inputs, func(c runhost.InputChoice) bool { return c.Value == actor })
-			if tool.ID != want[n] || recipient != (tool.ID == "item-001") || !recipient && len(tool.Inputs) != 0 {
+			if tool.ID != want[n] || recipient == (tool.ID == "item-071") || !recipient && len(tool.Inputs) != 0 {
 				t.Fatalf("want tools %v, got %+v", want, obs.Choices[i].StoredTools)
 			}
 		}
 	}
-	checkTools("item-001", "item-071")
+	checkTools("item-001", "item-071", "item-085")
 	before := readStockRoom(t, f, cmd.RunID)
 	color := runActorByID(before, actor).TeamID
-	draws := rng.calls.Load()
-	unbound := combatCommand(cmd, "unbound-tool", "job-50-entry-7", "item-085", "")
-	if _, err := f.svc.Command(t.Context(), unbound); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("unregistered stored tool: %v", err)
-	}
-	assertUnchanged(t, f, depots, unbound, before, nil, rows)
-	if rng.calls.Load() != draws+1 { // The weapon seal table draws once when the request loads.
-		t.Fatal("unregistered stored tool consumed an effect draw")
-	}
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "stored-herb", "job-50-entry-7", "item-001", actor)); err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +496,7 @@ func TestRunCombatStoredToolConsumesAndTravelSelectionKeepsHistory(t *testing.T)
 	f.clock.add(time.Hour)
 	cmd.Version = r.Version
 	// Item071 requires the matching gear; its validation error is a selection message.
-	checkTools("item-071")
+	checkTools("item-071", "item-085")
 	if _, err := f.svc.Command(t.Context(), combatCommand(cmd, "stored-travel", "job-50-entry-7", "item-071", "")); err != nil {
 		t.Fatal(err)
 	}

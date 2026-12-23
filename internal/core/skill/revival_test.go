@@ -97,7 +97,7 @@ func TestRevivalRegistrationConcreteProducersAndMetadata(t *testing.T) {
 	}
 }
 
-func TestRevivalUnsupportedClosuresRejectBeforeRandomOrDelegatedExecution(t *testing.T) {
+func TestRevivalUnsupportedClosuresAreInert(t *testing.T) {
 	s, c, d := revivalRegistryFixture()
 	d.RegisterRevivals(&c)
 	d.Invocations.JobTables[3] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{{ID: "job-3-entry-6", Name: "献命回復"}}}}
@@ -110,6 +110,13 @@ func TestRevivalUnsupportedClosuresRejectBeforeRandomOrDelegatedExecution(t *tes
 		t.Fatal(err)
 	}
 	for _, ids := range [][]string{{"gem_sacrifice_soul"}, {"job-7-entry-8"}, {"delegated"}, {"random"}, {"tool-110"}} {
+		// A delegated draw's missing context is found at execution, then rolled back.
+		if ids[0] == "delegated" {
+			if err := assertAtomicAfterUnknown(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(ids, err)
+			}
+			continue
+		}
 		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}

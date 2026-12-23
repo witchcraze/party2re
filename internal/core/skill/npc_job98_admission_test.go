@@ -106,11 +106,6 @@ func TestNPC98RegistrationWholePoolAndUnsupportedDescendants(t *testing.T) {
 			t.Fatal(err, s)
 		}
 	}
-	c.Defeat, f.Defeat = nil, nil
-	// A draw that could have selected any other entry cannot hide missing p1.
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	c.Defeat = &corebattle.DefeatContext{}
 	f.Defeat = c.Defeat
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-98-position-4"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Tension != 1 || s.Actors[0].Temporary != "" {

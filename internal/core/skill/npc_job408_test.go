@@ -62,7 +62,7 @@ func TestNPC408PoolAndAdmission(t *testing.T) {
 	// At MP87, the wave is reachable even if the selected action would be a
 	// basic attack. The reset itself is gated even on the no-paralysis outcome.
 	s.Actors[0].MP = 87
-	s.Actors[1].Gear.AccessoryID = "item-110"
+	s.Actors[1].WeaponSeal = 13
 	before, _ := json.Marshal(s)
 	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
 		t.Fatal(err)

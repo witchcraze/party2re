@@ -134,7 +134,7 @@ func TestOrdinarySpecialBossFieldCapsAndResetExcludesDefault(t *testing.T) {
 	}
 	// An unsupported reset must reject before applying any cap or marker.
 	s, c = equipmentTailFixture(false, 1)
-	s.actor("self").Gear.AccessoryID = "item-110"
+	s.actor("self").WeaponSeal = 13
 	before := s.callbackCopy()
 	if err := s.ApplySpecialBossField(&EquipmentResetContext{TargetContext: c.TargetContext}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 		t.Fatal(s, err)

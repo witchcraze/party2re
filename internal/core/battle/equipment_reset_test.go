@@ -47,7 +47,7 @@ func TestEquipmentResetAll117SourceAccessoriesLivingAndFallen(t *testing.T) {
 				}
 				rng := &targetRNG{t: t, draws: draws}
 				err := s.ApplyEquipmentReset(&c, a.ID, rng)
-				if definition.ID == "item-110" {
+				if definition.ID == "item-110" && hp == 0 {
 					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 						t.Fatal(s, err)
 					}
@@ -260,7 +260,8 @@ func TestResetSealsUseSharedLoadFactsAcrossReload(t *testing.T) {
 	}
 }
 
-func TestItem110AlwaysRejectsBeforeLivingFallenEmptySideOrNPCEffects(t *testing.T) {
+// item110 does nothing to a living wearer (_data.cgi:1376); its fallen reset has no native result yet.
+func TestItem110RejectsOnlyFallenReset(t *testing.T) {
 	for _, id := range []string{"self", "ally", "fallen", "enemy"} {
 		for _, npc := range []bool{false, true} {
 			for _, empty := range []bool{false, true} {
@@ -278,7 +279,14 @@ func TestItem110AlwaysRejectsBeforeLivingFallenEmptySideOrNPCEffects(t *testing.
 				a.Gear.AccessoryID = "item-110"
 				a.ItemDefinitionIDs = []string{"item-110"}
 				before := reloadLifetime(t, s)
-				if err := s.ApplyEquipmentReset(&c, id, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+				err := s.ApplyEquipmentReset(&c, id, &targetRNG{t: t})
+				if id != "fallen" {
+					if err != nil {
+						t.Fatal(id, npc, empty, err)
+					}
+					continue
+				}
+				if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 					t.Fatal(id, npc, empty, err)
 				}
 			}

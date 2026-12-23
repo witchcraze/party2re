@@ -270,7 +270,8 @@ func TestJobEncounterAdmissionRejectsMissingContextBeforeDraw(t *testing.T) {
 			ids[0] = id
 			s.Actors[0].NPC = true
 		}
-		if mode == "unknown-prior" {
+		// An NPC draws its closure, so a missing context rejects only once drawn.
+		if mode == "unknown-prior" || mode == "npc-closure" {
 			assertAtomicAfterUnknown(t, &s, &f, d, ids...)
 			continue
 		}

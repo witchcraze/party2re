@@ -83,12 +83,7 @@ func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	if _, err := d.InvocationAction(&s, &f, []string{"current-job"}, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
-	// All four original positions remain in the pool even if the selected
-	// draw would have avoided the missing reset descendant.
 	c.Defeat, f.Defeat = nil, nil
-	if _, err := d.InvocationAction(&s, &f, []string{"current-job"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-403-position-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Defense != 80 || s.Actors[0].Temporary != "" {
 		t.Fatal(err, s)
 	}

@@ -6,9 +6,10 @@ This document records approved decisions, open gaps, and non-obvious legacy pitf
 
 The [run host](../architecture/transient-run-state.md#run-host-durable-command-boundary-1325) owns storage, clock eligibility, commits and receipt retries. Core battle runs the shared step for combat and room actions, while [Adventure operation discovery](adventure.md#normal-run-operation-discovery) and [Adventure combat travel](adventure.md#combat-travel-and-encounter-replacement) own normal-run discovery and travel room rules.
 
-- **Whole-effect admission & preflight/execution decisions:** An action is available only when its whole reachable effect has an evidenced native implementation; unknown effects never become ordinary attacks, learning/shop/synthesis or shared-helper presence does not certify a battle effect, and discovery and submission derive from server-owned definitions (client payloads are never trusted).
-  - **Decision (2026-11-17, #1733):** Before costs, RNG or mutation, preflight checks registration for all reachable descendants and validates effects reached in the current state; missing entries reject the enclosing choice without narrowing its draw pool.
-  - **Decision (2026-11-30, #2659):** Later slots are validated in source order against the state left by earlier slots; an execution-time rejection restores battle state and callback context, and the consumer commits nothing.
+- **Admission decision (#4484, 2026-12-23):** Discovery and submission check only facts settled before the action: its cost, bans, input and targets, and the rules of its room and mode. Like the original's command list, they never predict a draw, hit or defeat. A reached effect that cannot run restores battle state and callback context, and the command commits nothing.
+  - **Registration:** Whether every reachable entry exists is a property of the catalog, not of a command.
+  - **Consequence:** Draws come from a live source and are not replayed, so a rejection after a draw lets the player repeat the command without waiting. A production path that can reach one is therefore a defect that needs a defined result, not an accepted outcome.
+  - **Transition:** Validators that still simulate later effects are being removed under #4497. Add no new ones.
 - **Native ID boundary (intentional API contract):** Preserve original wrong-side fallback within the current encounter; omission is intentional (never filled from UI navigation). A native ID outside the current encounter or from an obsolete encounter is rejected before mutation as an invalid reference; a member becoming fallen uses the action's fallen-target rule, not blanket stale-ID rejection. Two-target book use takes two scoped participant IDs in place of scanning `@members` (`_skill.cgi:10538–10557`).
 - **NPC order decision:** Preserve the original head rotation, including skipped heads. For enemy order `[A,B,C]`, when A is not interval-ready and B acts, the result is `[B,C,A]`, not `[A,C,B]` (`_npc_action.cgi:90–92,149–153`). Persist semantic order independently of SQL lock order.
 - **Roster collision decision (#1916, 2026-11-23):** When `_add_party` reuses a name that a member still holds, overwrite that member in place and keep its single slot rather than duplicating the entry in `@members`/`@partys` (`_skill.cgi:9827–9828`).
@@ -17,11 +18,11 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ## Callback context and failure admission
 
-**Decision:** preserve evidenced bindings and reject broken or unrepresented contexts; no gameplay repair is approved.
+**Decision:** preserve evidenced bindings and reject broken or unrepresented contexts until each has a traced result: #4499 for item110, #4500 for the other rows except gems 101/102.
 
 Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests.
 
-| Gate and evidence | Preserved rule and open gap |
+| Gate and evidence | Preserved rule |
 | --- | --- |
 | Extension201, `_skill.cgi:349–353` | Post-damage agility writes through package `$y` (`item159` reset can change `$y` during damage); a missing cursor writes an empty-key record rather than self. Reject any invocation whose cursor provenance/state is unrepresented |
 | Job78 ordering, `_skill.cgi:6154` | `my ($y) = &_damage($y, ...)` reads package `$y` before declaring lexical `$y`, ignoring the submitted target. Reject unrepresented cursor provenance |
@@ -32,11 +33,9 @@ Keep the requesting player's data, current effect actor, submitted target, resol
 | Job31 negative HP reversal, `_skill.cgi:2696–2708` | Negative two/three-character HP strings remain unsupported and rejected |
 | Job16 ext & gems41/42/45, `_skill.cgi:1857–1865`; `_data.cgi:2129,2130,2133` | Write an empty-key record after a failed magic-seal check or absent returned target; stay rejected in the affected context |
 | Item212 empty/recursive closure, `_battle.cgi:102–112` | An empty-target tool continuation or a recursive item212 closure without a finite continuation stays rejected |
-| Item110 fallen reset, `_data.cgi:1376–1384` | For a fallen target, overwrites `@partys` with `@enemys` and immediately restores `@partys` before `&_deaths`, removes the item after, then swaps sides without rebuilding; stays wholly rejected |
+| Item110 fallen reset, `_data.cgi:1376–1384` | For a fallen target, overwrites `@partys` with `@enemys` and immediately restores `@partys` before `&_deaths`, removes the item after, then swaps sides without rebuilding. A living wearer is unaffected |
 | Weapon revisions 69/70/71, `_battle.cgi:1728–1759`; `system.cgi:1705–1708` | Read requester `$m{lv}` (capped 99 for 69/70; raw 50/75 thresholds for 71) and current actor `$ms{$m}{ex_tmp}` awakening (since target awakening was already cleared) even when resetting another participant; missing player/actor context rejects |
 | Deferred gems 101/102, `_data.cgi:2194–2195`; `TurnEndProcessor.pm:28–47`; `_battle.cgi:1855–1873` | Registration pushes a bare `CODE` ref that crashes every queue lookup and execution (`$process->{tag}` / `$proces->{action}`); actor death does not make the dereference safe. Whole invoking closures stay rejected; repairing the representation requires an explicit gameplay decision |
-| Fortress snapshot & producer gap, `_battle.cgi:21,282–302,1568–1610,1715–1723` | `$fieldName` is a file-lexical snapshot loaded before member/action processing. Only map15 dungeon producers exist (`party2/map/15/__1.cgi:28`, `_2.cgi:30`; `vs_dungeon.cgi:23–24,74–101`); **open gap:** no ordinary numeric-stage fortress producer is certified (and snow has no evidenced shared numeric modifier) |
-| Future all-extended job table, `_skill.cgi:9773–9787`; `_data.cgi:1260–1264` | No current table is empty or all-extended; tool84 lacks both empty-table and extended-entry guards. **Open gap:** a future all-extended table would never terminate and requires an explicit decision rather than a retry limit |
 
 ## Source pitfalls
 

@@ -141,7 +141,7 @@ func BenchmarkDiscoverOperationsStoredTools(b *testing.B) {
 	}
 }
 
-func TestDiscoverOperationsStoredToolsMatchesUncachedAdmission(t *testing.T) {
+func TestDiscoverOperationsStoredToolsMatchesSubmission(t *testing.T) {
 	all := allCombatOnlyStoredTools(t)
 	r, op := storedToolsBenchFixture(t, all, "item-085")
 	choices, err := r.DiscoverOperations(Command{ActorID: "p1"}, op, nil)
@@ -164,5 +164,30 @@ func TestDiscoverOperationsStoredToolsMatchesUncachedAdmission(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("discovered stored tools = %v, want %v", got, want)
+	}
+}
+
+// Entries that a random tool might draw never hide the tool: the original lists it without looking inside (_skill.cgi:9773).
+func TestDiscoverOperationsKeepsRandomToolWhenACandidateRejects(t *testing.T) {
+	for name, mutate := range map[string]func(*State){
+		"magic seal": func(r *State) { r.Actor("p1").Status = corebattle.StatusMagicSeal },
+		"boss field confusion": func(r *State) {
+			r.Battle.SpecialBossField = true
+			r.Actor("p1").Status = corebattle.StatusConfusion
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			row := corebattle.StoredTool{InstanceID: "tail", DefinitionID: "item-085", Category: coreitem.UsageCategoryCombatOnly}
+			r, op := storedToolsBenchFixture(t, []corebattle.StoredTool{row}, "")
+			mutate(r)
+			choices, err := r.DiscoverOperations(Command{ActorID: "p1"}, op, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "job-50-entry-7" })
+			if i < 0 || len(choices[i].StoredTools) != 1 {
+				t.Fatalf("random tool is not offered: %d %+v", i, choices)
+			}
+		})
 	}
 }

@@ -67,6 +67,9 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 		return nil
 	}
 	if a.Gear.AccessoryID == "item-110" {
+		if a.HP > 0 {
+			return nil // The bracelet does nothing to a living wearer (_data.cgi:1376).
+		}
 		return ErrUnsupportedEffect
 	}
 	if a.Gear.AccessoryID == "item-187" {

@@ -87,18 +87,12 @@ func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	if _, err := d.InvocationAction(&s, &f, []string{"current-job"}, noArithmeticDraws{t}); err != nil {
 		t.Fatal(err)
 	}
-	// The full random pool is admitted before selection, including reset p2.
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, &npcJobRNG{t: t, draws: []float64{6.5 / 11}}); err != nil || s.Actors[0].Tension != 3 {
 		t.Fatal(err, s)
 	}
 	s, c, d = npc97Fixture()
-	c.Defeat = nil
-	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: nil}
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	c.Defeat = &corebattle.DefeatContext{}
-	f.Defeat = c.Defeat
+	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-6"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 1 {
 		t.Fatal(err, s)
 	}

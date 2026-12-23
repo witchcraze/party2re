@@ -109,7 +109,7 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `lib/vs_monster.cgi`, `lib/adventure_record.cgi` | 冒険・階層探索 | `internal/adventure/`<br/>`internal/runhost/` | [design/adventure.md](../design/adventure.md) | |
 | `lib/vs_king.cgi`, `lib/_win_vs_king.cgi` | 封印の魔王 | `internal/boss/` | [design/boss.md](../design/boss.md) | |
 | `lib/_battle.cgi` | コア戦闘エンジン | `internal/core/battle/` | [design/battle.md](../design/battle.md) | |
-| `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/jobs-and-skills.md](../design/jobs-and-skills.md) | |
+| `lib/_skill.cgi` | スキル発動エンジン | `internal/core/skill/` | [design/battle.md](../design/battle.md) | |
 | `lib/vs_player.cgi` | 闘技場 (PvP) | `internal/pvp/` | [design/pvp.md](../design/pvp.md) | |
 | `lib/vs_guild.cgi` | ギルド戦 (GvG) | `internal/gvg/` | [design/gvg.md](../design/gvg.md) | |
 | `lib/vs_dungeon.cgi` | ダンジョン探索 | `internal/dungeon/` | [design/dungeon.md](../design/dungeon.md) | |
