@@ -293,3 +293,48 @@ func TestRunDefeatOfBlankName(t *testing.T) {
 		t.Fatalf("%+v", facts)
 	}
 }
+
+// _battle.cgi:145–183: within one command a blank name keeps a won crystal,
+// including the boss room's multiplier but not the calm halving; a miss rolls
+// again. The next command starts without it.
+func TestRunBlankNameKeepsCrystalForCommand(t *testing.T) {
+	triple := func(e Earnings) Earnings { e.Crystals *= 3; return e }
+	half := func(e Earnings) Earnings { e.Crystals /= 2; return e }
+	for _, tc := range []struct {
+		name        string
+		scale       func(Earnings) Earnings
+		draws       []int
+		rolls, want int
+		dropped     []int
+	}{
+		{name: "hit is reused", draws: []int{0}, rolls: 1, want: 2, dropped: []int{1, 1}},
+		{name: "miss rolls again", draws: []int{1, 0}, rolls: 2, want: 1, dropped: []int{0, 1}},
+		{name: "boss multiplier compounds", scale: triple, draws: []int{0}, rolls: 1, want: 3 + 9, dropped: []int{1, 1}},
+		{name: "calm keeps the full drop", scale: half, draws: []int{0}, rolls: 1, dropped: []int{1, 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, role, requester := runRewardFixture()
+			rng := &rewardDraws{values: tc.draws}
+			var effects Effects
+			port := defeatRewards(&r, RoomCombat{Scale: tc.scale}, requester, battle.BlessingNone, false, rng, &effects)
+			for range 2 {
+				if err := port.Apply(&r.Battle, role, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var dropped []int
+			for _, n := range r.Battle.TakeNarration() {
+				dropped = append(dropped, int(n.Amount))
+			}
+			if len(rng.calls) != tc.rolls || effects.Earnings["actor"].Crystals != tc.want || !slices.Equal(dropped, tc.dropped) {
+				t.Fatal(rng.calls, effects.Earnings, dropped)
+			}
+			rng.values = []int{1}
+			effects = Effects{}
+			next := defeatRewards(&r, RoomCombat{Scale: tc.scale}, requester, battle.BlessingNone, false, rng, &effects)
+			if err := next.Apply(&r.Battle, role, ""); err != nil || len(rng.calls) != tc.rolls+1 || effects.Earnings["actor"].Crystals != 0 {
+				t.Fatal("next command", err, rng.calls, effects.Earnings)
+			}
+		})
+	}
+}

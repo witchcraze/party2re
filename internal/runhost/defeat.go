@@ -17,9 +17,11 @@ import (
 // announced when they settle.
 func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing battle.Blessing, conditional bool, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
 	// A final strike without a target defeats a blank name, worth no EXP or gold.
+	// All of a command's blank defeats share this record, which keeps a won crystal.
+	var nobody corebattle.LifetimeActor
 	defeated := func(s *corebattle.LifetimeState, id string) *corebattle.LifetimeActor {
 		if id == "" {
-			return &corebattle.LifetimeActor{}
+			return &nobody
 		}
 		return findActor(s.Actors, id)
 	}
@@ -86,7 +88,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 					}
 				}
 			}
-			dropped := reward.Crystals > 0
+			drop := reward.Crystals
 			reward, blessed, err := modifyDefeatEarnings(reward, actor.Gear, room, blessing, rng)
 			if err != nil {
 				return err
@@ -97,7 +99,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 			if !conditional {
 				credited := Reward(reward)
 				earned := corebattle.Narration{Kind: corebattle.NarrateEarned, Actor: actor.ID, Reward: &credited}
-				if dropped {
+				if drop > 0 {
 					earned.Amount = 1
 				}
 				s.Narrate(earned)
@@ -116,10 +118,12 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				}
 			}
 			if id == "" {
+				// The boss room's multiplier is kept with the drop; calm's halving is not.
+				target.CrystalReward = max(drop, reward.Crystals)
 				return nil
 			}
 			target.CrystalDropRolled = true
-			target.CrystalDropped = target.CrystalDropped || dropped
+			target.CrystalDropped = target.CrystalDropped || drop > 0
 			identity := target.EncounterIdentity
 			if identity == "" {
 				identity = target.ID
