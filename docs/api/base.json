@@ -24609,7 +24609,21 @@
           "defeated_monsters": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string",
+                  "description": "Asset ID of the monster's appearance when defeated, for example mon_001."
+                }
+              },
+              "required": [
+                "name",
+                "icon"
+              ]
             }
           },
           "experience": {

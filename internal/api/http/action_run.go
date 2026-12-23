@@ -111,14 +111,14 @@ type RunReceiptResponse struct {
 // RunBattleSummaryResponse is the exiting member's legacy battle result summary
 // for adventure, dungeon and challenge runs.
 type RunBattleSummaryResponse struct {
-	TotalDamage      int      `json:"total_damage"`
-	MaxDamage        int      `json:"max_damage"`
-	KOCount          int      `json:"ko_count"`
-	DefeatedMonsters []string `json:"defeated_monsters"`
-	Experience       int      `json:"experience"`
-	Gold             int      `json:"gold"`
-	Crystals         int      `json:"crystals"`
-	DurationSeconds  int      `json:"duration_seconds"`
+	TotalDamage      int                       `json:"total_damage"`
+	MaxDamage        int                       `json:"max_damage"`
+	KOCount          int                       `json:"ko_count"`
+	DefeatedMonsters []runhost.DefeatedMonster `json:"defeated_monsters"`
+	Experience       int                       `json:"experience"`
+	Gold             int                       `json:"gold"`
+	Crystals         int                       `json:"crystals"`
+	DurationSeconds  int                       `json:"duration_seconds"`
 }
 
 // RunRecipientResponse is the actor's own earnings ledger.
@@ -355,7 +355,7 @@ func toRunReceipt(r runhost.Receipt) RunReceiptResponse {
 	if r.BattleSummary != nil {
 		monsters := slices.Clone(r.BattleSummary.DefeatedMonsters)
 		if monsters == nil {
-			monsters = []string{}
+			monsters = []runhost.DefeatedMonster{}
 		}
 		out.BattleSummary = &RunBattleSummaryResponse{
 			TotalDamage:      r.BattleSummary.TotalDamage,

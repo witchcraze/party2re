@@ -154,7 +154,7 @@ function runReceipt(r: Schemas["RunReceipt"] | null, language: Language): Line[]
         t(language, "play.summary.title"),
         t(language, "play.summary.damage", { total: s.total_damage, max: s.max_damage }),
         s.defeated_monsters.length > 0
-          ? t(language, "play.summary.ko_list", { count: s.ko_count, monsters: s.defeated_monsters.join(", ") })
+          ? t(language, "play.summary.ko_list", { count: s.ko_count, monsters: s.defeated_monsters.map((m) => m.name).join(", ") })
           : t(language, "play.summary.ko", { count: s.ko_count }),
         t(language, "play.earned", { experience: s.experience, gold: s.gold, crystals: s.crystals }),
         t(language, "play.summary.duration", { duration }),
