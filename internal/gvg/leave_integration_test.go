@@ -5,11 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"sync/atomic"
 	"testing"
 
-	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
@@ -43,16 +41,9 @@ func registerGuildCleanup(t *testing.T, db *sql.DB, guildIDs []string, leaders .
 }
 
 func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
-		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
-	}
+	client := testutil.OpenValkey(t)
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
 
 	baseRooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {
@@ -268,16 +259,9 @@ func (r *faultIntegrationRoomRepo) DeleteCharacterRoom(ctx context.Context, char
 }
 
 func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
-		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
-	}
+	client := testutil.OpenValkey(t)
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
 
 	baseRooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {
@@ -573,16 +557,9 @@ func (r *faultExitClaimRepo) MarkExitDeliveryDone(ctx context.Context, roomID, c
 }
 
 func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
-		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
-	}
+	client := testutil.OpenValkey(t)
 	ctx := context.Background()
 	db := database.OpenTestDB(t)
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{os.Getenv("PARTY2_VALKEY_ADDR")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
 
 	baseRooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {

@@ -5,14 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/adventure"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
@@ -214,25 +212,10 @@ func TestMemoryRepository_LobbyExpiry(t *testing.T) {
 }
 
 func TestValkeyRepository_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "localhost:6379"
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{valkeyAddr},
-	})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
-	}
 
 	ns := id.New()
 	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
@@ -394,25 +377,10 @@ func TestMemoryRepository_CapacityEnforcement(t *testing.T) {
 }
 
 func TestValkeyRepository_CapacityEnforcement_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{valkeyAddr},
-	})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
-	}
 
 	ns := id.New()
 	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
@@ -434,7 +402,7 @@ func TestValkeyRepository_CapacityEnforcement_LiveValkey(t *testing.T) {
 	})
 
 	// Non-existent party
-	err = repo.AddMember(ctx, party.Member{PartyID: "non-existent", CharacterID: "c1"})
+	err := repo.AddMember(ctx, party.Member{PartyID: "non-existent", CharacterID: "c1"})
 	if !errors.Is(err, party.ErrNotFound) {
 		t.Errorf("expected ErrNotFound for non-existent party in live Valkey, got %v", err)
 	}
@@ -553,25 +521,10 @@ func TestMemoryRepository_ConcurrentJoinStress(t *testing.T) {
 }
 
 func TestValkeyRepository_ConcurrentJoinStress_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{valkeyAddr},
-	})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
 
 	ns := id.New()
 	testLobbyPrefix := "party2:test:party:" + ns + ":lobby:"
@@ -711,20 +664,9 @@ func (liveTestStageProvider) CanAccessStage(corecharacter.Character, string) err
 
 // Concurrent departures must leave exactly the remaining member as leader.
 func TestValkeyRepository_ConcurrentLeaderLeaveStress_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{valkeyAddr}})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
 
 	ns := id.New()
 	lobbyPrefix := "party2:test:leave:" + ns + ":lobby:"
@@ -788,25 +730,10 @@ func TestValkeyRepository_ConcurrentLeaderLeaveStress_LiveValkey(t *testing.T) {
 }
 
 func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{valkeyAddr},
-	})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
-	}
 
 	ns := id.New()
 	testLobbyPrefix := "party2:test:pw:party:" + ns + ":lobby:"
@@ -961,21 +888,10 @@ func (r *liveJoinReadFaultRepo) GetMembers(ctx context.Context, partyID string) 
 }
 
 func TestValkeyRepository_JoinPartyPreservesMembershipOnPostWriteReadFailure_LiveValkey(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{valkeyAddr}})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
-	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	lobbyPrefix := "party2:test:joinfault:" + suffix + ":lobby:"

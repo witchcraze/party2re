@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -284,15 +283,7 @@ func (w valkeyKickWait) ImposeActionWaitUntil(ctx context.Context, characterID s
 }
 
 func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
-	addr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if addr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 	ctx := context.Background()
 	repo, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {

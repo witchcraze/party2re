@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 type lobbyStore interface {
@@ -32,8 +33,7 @@ func TestRenewLobbyAdmitsMembersAndVisitors(t *testing.T) {
 			closed := sampleTestParty(id.New(), id.New(), "Closed")
 			ally, outsider := id.New(), id.New()
 			if store == "valkey" {
-				client, closeClient := getLiveValkeyClient(t)
-				t.Cleanup(closeClient)
+				client := testutil.OpenValkey(t)
 				prefix := "party2:test:party-lobby:" + id.New() + ":"
 				t.Cleanup(func() {
 					keys := []string{prefix + "lobbies", prefix + "lobby:" + open.ID, prefix + "lobby:" + closed.ID}

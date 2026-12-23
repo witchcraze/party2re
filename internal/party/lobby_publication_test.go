@@ -12,12 +12,12 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func liveLobbyRepository(t *testing.T, partyIDs, actors []string) (valkey.Client, *party.ValkeyRepository, string) {
 	t.Helper()
-	client, closeClient := getLiveValkeyClient(t)
-	t.Cleanup(closeClient)
+	client := testutil.OpenValkey(t)
 	prefix := "party2:test:party-lobby:" + id.New() + ":"
 	t.Cleanup(func() {
 		ctx := context.Background()
