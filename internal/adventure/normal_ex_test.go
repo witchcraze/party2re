@@ -82,9 +82,10 @@ func TestEXEntryRostersRestorationDefaultFieldAndCaps(t *testing.T) {
 					t.Fatal(err)
 				}
 				e := r.Actor(r.Enemies[i])
-				j := m.Combat.Jobs
-				if j.JobID != src.job || j.SP != src.sp || j.OldJobID != src.old || j.OldSP != src.oldSP || m.HP != src.hp || m.MP != src.mp || m.GoldReward != src.gold || m.Combat.CrystalReward != src.crystal || m.Combat.Gear.AccessoryID != src.item {
-					t.Fatalf("%s payload %+v", src.id, m)
+				payload := m.NPCPayload()
+				j := payload.Jobs
+				if j.JobID != src.job || j.SP != src.sp || j.OldJobID != src.old || j.OldSP != src.oldSP || m.HP != src.hp || m.MP != src.mp || m.GoldReward != src.gold || payload.CrystalReward != src.crystal || payload.Gear.AccessoryID != src.item {
+					t.Fatalf("%s payload %+v", src.id, payload)
 				}
 				if e.Jobs != j || e.TeamID != "enemies" || !e.NPC || e.Name != m.Name {
 					t.Fatalf("%s actor %+v", src.id, e)

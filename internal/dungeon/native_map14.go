@@ -89,18 +89,9 @@ type shipSiteEvent struct{}
 
 // Each destination loads its own @treasures (_P.cgi:33, _K.cgi:35, _T.cgi:51).
 var (
-	nm14PirateTreasure = treasureEvent{pools: legacyTreasures( // _dataP.cgi
-		"18..23",
-		"24..26",
-		"83,160,161,164,165,187,191,191,191,192,192,193,193,193,193,197,197,199,215,263")}
-	nm14CanyonTreasure = treasureEvent{pools: legacyTreasures( // _dataK.cgi
-		"22..23",
-		"25..26",
-		"160,161,164,165,187,191,192,192,193,197,199,199,199,215,264")}
-	nm14ShipTreasure = treasureEvent{pools: legacyTreasures( // _data.cgi
-		"16..21",
-		"21..24",
-		"83,83,160,161,164,165,187,191,192,193,193,197,199,199,199,215,263")}
+	nm14PirateTreasure = treasureEvent{pools: nativeTreasures("nm14-pirate")} // _dataP.cgi
+	nm14CanyonTreasure = treasureEvent{pools: nativeTreasures("nm14-canyon")} // _dataK.cgi
+	nm14ShipTreasure   = treasureEvent{pools: nativeTreasures("nm14-ship")}   // _data.cgi
 )
 
 func (shipSiteEvent) treasure() (treasureEvent, bool) { return nm14ShipTreasure, true }

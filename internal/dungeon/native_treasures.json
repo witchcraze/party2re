@@ -1,0 +1,74 @@
+{
+  "nm9-cave": {
+    "weapons": ["weapon-18", "weapon-19", "weapon-20", "weapon-21", "weapon-22", "weapon-23", "weapon-24", "weapon-25", "weapon-26", "weapon-27", "weapon-28", "weapon-33", "weapon-34", "weapon-35", "weapon-36", "weapon-37"],
+    "armors": ["armor-18", "armor-19", "armor-20", "armor-21", "armor-22", "armor-23", "armor-24", "armor-25", "armor-26", "armor-27", "armor-28", "armor-29", "armor-30", "armor-31", "armor-36", "armor-37", "armor-38"],
+    "items": ["item-004", "item-005", "item-006", "item-013", "item-028", "item-029", "item-037", "item-038", "item-040", "item-040", "item-057", "item-060", "item-061", "item-062", "item-063", "item-064", "item-065", "item-087", "item-104", "item-105", "item-106", "item-107"]
+  },
+  "nm10-tower": {
+    "weapons": ["weapon-20", "weapon-21", "weapon-22", "weapon-23", "weapon-24", "weapon-25", "weapon-26", "weapon-27", "weapon-28", "weapon-32", "weapon-33", "weapon-34", "weapon-35", "weapon-36", "weapon-37", "weapon-39"],
+    "armors": ["armor-20", "armor-21", "armor-22", "armor-23", "armor-24", "armor-25", "armor-26", "armor-27", "armor-28", "armor-29", "armor-30", "armor-31", "armor-32", "armor-33", "armor-34", "armor-35", "armor-36", "armor-37", "armor-38", "armor-39"],
+    "items": ["item-004", "item-005", "item-006", "item-013", "item-028", "item-029", "item-037", "item-038", "item-040", "item-040", "item-057", "item-060", "item-061", "item-062", "item-063", "item-064", "item-065", "item-087", "item-104", "item-105", "item-106", "item-107", "item-109", "item-109", "item-109"]
+  },
+  "nm13-normal": {
+    "weapons": ["weapon-30", "weapon-34", "weapon-35"],
+    "armors": ["armor-35", "armor-37", "armor-38"],
+    "items": ["item-087", "item-087", "item-104", "item-104", "item-107", "item-107", "item-126", "item-126", "item-126", "item-183", "item-183", "item-185", "item-185", "item-195", "item-195", "item-204", "item-249", "item-266"]
+  },
+  "nm13-ex": {
+    "weapons": ["weapon-30", "weapon-34", "weapon-35"],
+    "armors": ["armor-35", "armor-37", "armor-38"],
+    "items": ["item-087", "item-104", "item-104", "item-107", "item-107", "item-126", "item-183", "item-185", "item-195", "item-204", "item-204", "item-204", "item-211", "item-268"]
+  },
+  "nm14-pirate": {
+    "weapons": ["weapon-18", "weapon-19", "weapon-20", "weapon-21", "weapon-22", "weapon-23"],
+    "armors": ["armor-24", "armor-25", "armor-26"],
+    "items": ["item-083", "item-160", "item-161", "item-164", "item-165", "item-187", "item-191", "item-191", "item-191", "item-192", "item-192", "item-193", "item-193", "item-193", "item-193", "item-197", "item-197", "item-199", "item-215", "item-263"]
+  },
+  "nm14-canyon": {
+    "weapons": ["weapon-22", "weapon-23"],
+    "armors": ["armor-25", "armor-26"],
+    "items": ["item-160", "item-161", "item-164", "item-165", "item-187", "item-191", "item-192", "item-192", "item-193", "item-197", "item-199", "item-199", "item-199", "item-215", "item-264"]
+  },
+  "nm14-ship": {
+    "weapons": ["weapon-16", "weapon-17", "weapon-18", "weapon-19", "weapon-20", "weapon-21"],
+    "armors": ["armor-21", "armor-22", "armor-23", "armor-24"],
+    "items": ["item-083", "item-083", "item-160", "item-161", "item-164", "item-165", "item-187", "item-191", "item-192", "item-193", "item-193", "item-197", "item-199", "item-199", "item-199", "item-215", "item-263"]
+  },
+  "nm15-data": {
+    "weapons": ["weapon-24", "weapon-25", "weapon-26", "weapon-27", "weapon-28", "weapon-33", "weapon-34", "weapon-35", "weapon-36", "weapon-37"],
+    "armors": ["armor-26", "armor-27", "armor-28", "armor-29", "armor-30", "armor-31", "armor-36", "armor-37", "armor-38"],
+    "items": ["item-087", "item-104", "item-105", "item-106", "item-107", "item-150", "item-161", "item-188", "item-183", "item-264"]
+  },
+  "nm15-south": {
+    "weapons": ["weapon-18", "weapon-19", "weapon-20", "weapon-21", "weapon-22", "weapon-23", "weapon-24", "weapon-25", "weapon-26", "weapon-27", "weapon-28", "weapon-33", "weapon-34", "weapon-35", "weapon-36", "weapon-37"],
+    "armors": ["armor-18", "armor-19", "armor-20", "armor-21", "armor-22", "armor-23", "armor-24", "armor-25", "armor-26", "armor-27", "armor-28", "armor-29", "armor-30", "armor-31", "armor-36", "armor-37", "armor-38"],
+    "items": ["item-004", "item-005", "item-006", "item-013", "item-028", "item-029", "item-037", "item-038", "item-040", "item-040", "item-057", "item-060", "item-061", "item-062", "item-063", "item-064", "item-065", "item-087", "item-104", "item-105", "item-106", "item-107"]
+  },
+  "nm15-final": {
+    "weapons": ["weapon-24", "weapon-25", "weapon-26", "weapon-27", "weapon-28", "weapon-33", "weapon-34", "weapon-35", "weapon-36", "weapon-37"],
+    "armors": ["armor-26", "armor-27", "armor-28", "armor-29", "armor-30", "armor-31", "armor-36", "armor-37", "armor-38"],
+    "items": ["item-104", "item-105", "item-106", "item-107", "item-150", "item-161", "item-188", "item-183", "item-208", "item-249", "item-265"]
+  },
+  "nm16-main": {
+    "items": ["item-004", "item-014", "item-023", "item-042", "item-080", "item-004", "item-014", "item-023", "item-042", "item-080", "item-004", "item-014", "item-023", "item-042", "item-080", "item-251", "item-251", "item-252", "item-252"]
+  },
+  "nm16-spring": {
+    "items": ["item-004", "item-014", "item-023", "item-042", "item-080", "item-004", "item-014", "item-023", "item-042", "item-080", "item-134", "item-199", "item-152", "item-153", "item-154", "item-155", "item-156", "item-251", "item-251", "item-252", "item-252", "item-253", "item-253", "item-254", "item-254"]
+  },
+  "nm16-gate": {
+    "items": ["item-004", "item-014", "item-023", "item-042", "item-080", "item-134", "item-199", "item-152", "item-153", "item-154", "item-155", "item-156", "item-251", "item-251", "item-252", "item-252", "item-253", "item-253", "item-254", "item-254"]
+  },
+  "nm16-sealed": {
+    "items": ["item-107", "item-107", "item-104", "item-104", "item-168", "item-168", "item-207", "item-255", "item-255", "item-266"]
+  },
+  "nm17-outer": {
+    "weapons": ["weapon-13", "weapon-18", "weapon-23", "weapon-24", "weapon-30", "weapon-33", "weapon-35"],
+    "armors": ["armor-16", "armor-19", "armor-22", "armor-25", "armor-26", "armor-35", "armor-37", "armor-38"],
+    "items": ["item-260", "item-261", "item-016", "item-017", "item-018", "item-019", "item-020", "item-021", "item-022", "item-023", "item-024", "item-025", "item-026", "item-027", "item-028", "item-029", "item-030", "item-031", "item-032", "item-037", "item-038", "item-039", "item-040", "item-072", "item-073", "item-074", "item-075", "item-105", "item-106", "item-150", "item-168", "item-199", "item-251", "item-252"]
+  },
+  "nm17-room": {
+    "weapons": ["weapon-30", "weapon-33", "weapon-35"],
+    "armors": ["armor-35", "armor-37", "armor-38"],
+    "items": ["item-260", "item-261", "item-260", "item-261", "item-258", "item-259", "item-258", "item-259", "item-258", "item-259", "item-258", "item-259", "item-249", "item-216", "item-206", "item-199", "item-194", "item-168", "item-118", "item-119", "item-116", "item-103", "item-104", "item-105", "item-106", "item-107", "item-087", "item-028", "item-029", "item-040", "item-023", "item-265"]
+  }
+}

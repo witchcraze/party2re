@@ -3,8 +3,6 @@ package dungeon
 import (
 	"context"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -33,33 +31,6 @@ func stageTreasures(from, to int) []runhost.TreasurePools {
 		out = append(out, runhost.TreasurePools(t))
 	}
 	return out
-}
-
-// legacyTreasures is a map-owned @treasures table, transcribed in legacy
-// notation: comma-separated weapon, armor and tool numbers or from..to ranges.
-func legacyTreasures(weapons, armors, items string) []runhost.TreasurePools {
-	ids := func(format, list string) []string {
-		var out []string
-		if list == "" {
-			return nil
-		}
-		for _, part := range strings.Split(list, ",") {
-			from, to, isRange := strings.Cut(part, "..")
-			if !isRange {
-				to = from
-			}
-			a, errA := strconv.Atoi(from)
-			b, errB := strconv.Atoi(to)
-			if errA != nil || errB != nil || a > b {
-				panic("dungeon: bad treasure list " + list)
-			}
-			for n := a; n <= b; n++ {
-				out = append(out, fmt.Sprintf(format, n))
-			}
-		}
-		return out
-	}
-	return []runhost.TreasurePools{{Weapons: ids("weapon-%02d", weapons), Armors: ids("armor-%02d", armors), Items: ids("item-%03d", items)}}
 }
 
 // nativeTreasure is a treasure event's chest source: the allowance key and the

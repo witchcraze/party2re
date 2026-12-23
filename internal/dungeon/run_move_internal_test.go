@@ -57,7 +57,7 @@ func adapterRun(d Dungeon, x, y int, hp ...[2]int) *Run {
 func eventFloors() Dungeon {
 	pool := EncounterPool{Monsters: []DungeonMonster{{ID: "m", Name: "M", HP: 10, Attack: 1}}}
 	first := gridFloor(Floor{Pools: []EncounterPool{pool}, Exits: map[byte]FloorExit{'D': {Variants: []int{2}}}, events: map[byte]mapEvent{
-		'T': {action: trapEvent{base: 50}}, 'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}}, 'C': {action: treasureEvent{pools: legacyTreasures("1", "1", "1")}},
+		'T': {action: trapEvent{base: 50}}, 'M': {action: partyStatus{corebattle.StatusConfusion, mistEvent{}}}, 'C': {action: treasureEvent{pools: []runhost.TreasurePools{{Weapons: []string{"weapon-01"}, Armors: []string{"armor-01"}, Items: []string{"item-001"}}}}},
 	}}, []string{"STMCD"})
 	second := gridFloor(Floor{FloorNumber: 2, RoundLimit: 7}, []string{"SSSSS"})
 	return Dungeon{ID: "events", Name: "Events", RoundLimit: 20, Variants: []Floor{first, second}}

@@ -158,10 +158,10 @@ var (
 	// nm17OuterTreasure is __data.cgi's @treasures. The main and underground
 	// floors load it until b is passed, ___data.cgi's after (1.cgi:172–177,
 	// _1.cgi:102–106), but none of their treasures is reachable after b.
-	nm17OuterTreasure = treasureEvent{pools: legacyTreasures("13,18,23,24,30,33,35", "16,19,22,25,26,35,37,38", "260,261,16..32,37..40,72..75,105,106,150,168,199,251,252")}
+	nm17OuterTreasure = treasureEvent{pools: nativeTreasures("nm17-outer")}
 	// nm17RoomTreasure is ___data.cgi's @treasures, which __1 loads; it
 	// repeats 258–261.
-	nm17RoomTreasure = treasureEvent{pools: legacyTreasures("30,33,35", "35,37,38", "260,261,260,261,258,259,258,259,258,259,258,259,249,216,206,199,194,168,118,119,116,103..107,87,28,29,40,23,265")}
+	nm17RoomTreasure = treasureEvent{pools: nativeTreasures("nm17-room")}
 )
 
 // nm17Door is z: with the key every entry opens it, else the party returns to

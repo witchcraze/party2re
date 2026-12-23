@@ -21,10 +21,7 @@ var nm9Pool = nativePool("nm9-cave")
 func nativeMap9Events() map[byte]mapEvent {
 	seal := func(ev nativeEvent) nativeEvent { return partyStatus{corebattle.StatusMagicSeal, ev} }
 	stageBosses := stagePools(8, 12)
-	treasure := treasureEvent{pools: legacyTreasures( // _data.cgi
-		"18..28,33..37",
-		"18..31,36..38",
-		"4..6,13,28,29,37,38,40,40,57,60..65,87,104..107")}
+	treasure := treasureEvent{pools: nativeTreasures("nm9-cave")} // _data.cgi
 	return map[byte]mapEvent{
 		'0': {action: seal(spawnEvent{})},
 		'A': {action: seal(announcedBoss), perSymbol: true},

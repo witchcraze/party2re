@@ -169,12 +169,12 @@ func (ev liveTreasure) apply(n *nativeStep) error {
 
 var (
 	// nm15DataTreasures is __data.cgi's @treasures, which _1 and _2 load.
-	nm15DataTreasures = legacyTreasures("24..28,33..37", "26..31,36..38", "87,104..107,150,161,188,183,264")
+	nm15DataTreasures = nativeTreasures("nm15-data")
 	// nm15SouthTreasure is _2's get_treasures_data, replacing the table its
 	// events loaded (_2.cgi:59–65); it lists item 40 twice.
-	nm15SouthTreasure = treasureEvent{pools: legacyTreasures("18..28,33..37", "18..31,36..38", "4..6,13,28,29,37,38,40,40,57,60..65,87,104..107"), loaded: nm15DataTreasures}
+	nm15SouthTreasure = treasureEvent{pools: nativeTreasures("nm15-south"), loaded: nm15DataTreasures}
 	// nm15FinalTreasure is _data.cgi's @treasures, which __1 loads.
-	nm15FinalTreasure = treasureEvent{pools: legacyTreasures("24..28,33..37", "26..31,36..38", "104..107,150,161,188,183,208,249,265")}
+	nm15FinalTreasure = treasureEvent{pools: nativeTreasures("nm15-final")}
 )
 
 // nm15MainPool is the main floor's A–C outcomes (1.cgi:33–56).
