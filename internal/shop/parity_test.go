@@ -248,9 +248,6 @@ func TestGetCatalog_JobLevelProgression_And_HelperExclusion(t *testing.T) {
 	if catalog.ShopType != shop.ShopTypeItem {
 		t.Errorf("ShopType = %s, want item", catalog.ShopType)
 	}
-	if catalog.NPCName != "@アイテムコ" {
-		t.Errorf("NPCName = %s, want @アイテムコ", catalog.NPCName)
-	}
 
 	// For job_lv 0, item shop sells: item-001, item-007, item-008, item-009, item-127
 	// But item-001 is excluded by helper!
@@ -422,31 +419,6 @@ func TestBatchPurchase_DepotFullDeliversOverCapacity(t *testing.T) {
 	depAfter, _ := depotRepo.FindByCharacterID(context.Background(), char.ID)
 	if savedChar.Money >= 2000 || len(depAfter.Items) != 6 {
 		t.Errorf("want both weapons delivered (6 slots) and paid, got money=%d slots=%d", savedChar.Money, len(depAfter.Items))
-	}
-}
-
-func TestNPC_Inspect_And_Talk(t *testing.T) {
-	svc, _, _, _, _, _ := setupParityTest(t)
-
-	// Weapon shop inspect
-	resW, err := svc.InspectNPC(context.Background(), shop.ShopTypeWeapon, "c1")
-	if err != nil {
-		t.Fatalf("InspectNPC weapon error: %v", err)
-	}
-	if resW.ShopType != shop.ShopTypeWeapon || resW.NPCName != "@ブッキー" {
-		t.Errorf("weapon inspect mismatch: %+v", resW)
-	}
-
-	// Item shop inspect (has secret shop hint)
-	resI, err := svc.InspectNPC(context.Background(), shop.ShopTypeItem, "c1")
-	if err != nil {
-		t.Fatalf("InspectNPC item error: %v", err)
-	}
-	if resI.ShopType != shop.ShopTypeItem || resI.NPCName != "@アイテムコ" {
-		t.Errorf("item inspect mismatch: %+v", resI)
-	}
-	if resI.SecretShopHint != "＠ひみつのみせ に行きたい" {
-		t.Errorf("item inspect secret shop hint mismatch: %s", resI.SecretShopHint)
 	}
 }
 

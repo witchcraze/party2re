@@ -28,16 +28,10 @@ type ShopProduct struct {
 	PurchaseParams ShopPurchaseParams    `json:"purchase_params"`
 }
 
-// ShopNPCObservation keeps NPC facts; dialogue comes from npc_talk/npc_inspect.
-type ShopNPCObservation struct {
-	shop.NPCInspectResult
-}
-
 type ShopSceneInfo struct {
-	Parent   string             `json:"parent"`
-	Title    string             `json:"title"`
-	ShopType shop.ShopType      `json:"shop_type"`
-	NPC      ShopNPCObservation `json:"npc"`
+	Parent   string        `json:"parent"`
+	Title    string        `json:"title"`
+	ShopType shop.ShopType `json:"shop_type"`
 	// Quantity bounds one shop_batch_purchase line.
 	Quantity ShopQuantityBounds `json:"quantity"`
 	// SaleOffer is the item in this shop's hand; null when that hand is empty.
@@ -70,16 +64,11 @@ func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (an
 	if err != nil {
 		return nil, err
 	}
-	inspect, err := h.shops.InspectNPC(ctx, kind, r.Snapshot.Character.ID)
-	if err != nil {
-		return nil, err
-	}
 	offer, err := h.shops.GetSaleOffer(ctx, kind, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
 	}
 	info := ShopSceneInfo{Parent: "town", Title: catalog.Title, ShopType: catalog.ShopType,
-		NPC:      ShopNPCObservation{NPCInspectResult: inspect},
 		Quantity: ShopQuantityBounds{Minimum: 1, Maximum: shop.MaxTransactionQuantity}, SaleOffer: offer}
 	if kind == shop.ShopTypeAccessory {
 		info.Recipes = shop.AllSynthesisRecipes()
@@ -190,11 +179,11 @@ func shopWords(kind shop.ShopType) func(*Handler, context.Context, corecharacter
 				"守りの石を持っておくと、敵からの痛みを和らげてくれるらしいニャ",
 				n + "たん、ちょっと元気がないみたい？毒消し草でもかじっていくニャ",
 				"もぐもぐ……この薬草、ほんのり甘いニャ。あわわっ、売り物をつまみ食いしちゃったニャ……",
-				"天使の鈴はぼんやりしがちな人向けなんだって。べ、別にあたしのことじゃないニャ！",
+				"頭がこんがらがったら、天使の鈴を鳴らすといいらしいニャ。……なんでこっちを見てるニャ！",
 				n + "たん、今晩のおかずに薬草たっぷりメニューはどうニャ？",
 				n + "たんはお野菜ばっかり食べる派ですかぁ？",
 				"魔法をよく使う人なら、魔法の聖水を忍ばせておくと頼もしいですよぉ",
-				"噂なんだけど、どこかに「秘密の店」っていう不思議なお店があるらしいですよぉ",
+				"ここだけの話、「秘密の店」がこっそり開いてるって、お客さんがひそひそ話してましたぁ",
 				"本日イチオシの品はこれニャ！じゃーん、" + pick + "ニャ！",
 			}, nil
 		default:

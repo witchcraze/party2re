@@ -96,7 +96,7 @@ var gemStoreFacility = facility{
 func gemStoreWords(h *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
 	words := []string{
 		"宝石店へようこそ。色とりどりの宝石を取り揃えております", "お探しの色や、お気に入りの石はございますか？",
-		"お持ちの宝石や道具を組み合わせて、新しい宝石へ仕上げることもできますよ", "それぞれの宝石には、独自の不思議な力が宿っているんです",
+		"手持ちの宝石や道具を合わせて、別の石に仕立てるご相談も承っております", "それぞれの宝石には、独自の不思議な力が宿っているんです",
 	}
 	if h.gemstore == nil {
 		return words, nil

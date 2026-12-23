@@ -148,7 +148,7 @@
             "type": "string"
           },
           "message": {
-            "example": "ほう、はやぶさの剣か……確かに珍しい品だ。レアポイントを加えておこう",
+            "example": "ほう、はやぶさの剣か……確かに珍しい品だ。約束どおり、レアポイントを付けておいた",
             "type": "string"
           },
           "rare_points_gained": {
@@ -15628,33 +15628,6 @@
         ],
         "description": "Exact GetCatalog facts, not a funds/capacity guarantee."
       },
-      "ShopNPCObservation": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "shop_type": {
-            "type": "string",
-            "enum": [
-              "weapon",
-              "armor",
-              "item",
-              "accessory"
-            ]
-          },
-          "npc_name": {
-            "type": "string",
-            "maxLength": 128
-          },
-          "secret_shop_hint": {
-            "type": "string",
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "shop_type",
-          "npc_name"
-        ]
-      },
       "ShopCatalogSceneData": {
         "type": "object",
         "additionalProperties": false,
@@ -15674,9 +15647,6 @@
               "item",
               "accessory"
             ]
-          },
-          "npc": {
-            "$ref": "#/components/schemas/ShopNPCObservation"
           },
           "quantity": {
             "$ref": "#/components/schemas/ShopQuantityBounds"
@@ -15746,7 +15716,6 @@
           "parent",
           "title",
           "shop_type",
-          "npc",
           "quantity",
           "items",
           "batch_items",
@@ -15773,9 +15742,6 @@
               "item",
               "accessory"
             ]
-          },
-          "npc": {
-            "$ref": "#/components/schemas/ShopNPCObservation"
           },
           "quantity": {
             "$ref": "#/components/schemas/ShopQuantityBounds"
@@ -15829,7 +15795,6 @@
           "parent",
           "title",
           "shop_type",
-          "npc",
           "quantity",
           "product",
           "sale_offer"

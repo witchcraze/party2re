@@ -17,7 +17,6 @@ type ShopService interface {
 	Sell(ctx context.Context, characterID string, shopType shop.ShopType, itemInstanceID string) (shop.SaleResult, error)
 	GetCatalog(ctx context.Context, shopType shop.ShopType, characterID string) (shop.ShopCatalog, error)
 	BatchPurchase(ctx context.Context, characterID string, shopType shop.ShopType, items []shop.BatchPurchaseItemRequest) (shop.BatchPurchaseResult, error)
-	InspectNPC(ctx context.Context, shopType shop.ShopType, characterID string) (shop.NPCInspectResult, error)
 	GetSaleOffer(ctx context.Context, shopType shop.ShopType, characterID string) (*shop.SaleOffer, error)
 	Synthesize(ctx context.Context, characterID string, recipeTarget string) (shop.SynthesisResult, error)
 }

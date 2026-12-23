@@ -87,7 +87,7 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 		s := f.Stats
 		return fmt.Sprintf("\n%s ＨＰ:%d/%d, ＭＰ:%d/%d, 攻撃力:%d, 守備力:%d, 素早さ:%d", target, s.HP, s.MaxHP, s.MP, s.MaxMP, s.Base.Attack, s.Base.Defense, s.Base.Agility)
 	case corebattle.NarrateInspectValue:
-		return "宝箱の中身は" + runChestValues[f.Amount] + "品のようだ…"
+		return "中に入っているのは" + runChestValues[f.Amount] + "品らしい…"
 	case corebattle.NarrateInspectCharacter:
 		return fmt.Sprintf("%sは%s人物に見える。", target, runCharacters[f.Amount])
 	case corebattle.NarrateSearchFound:
@@ -95,7 +95,7 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 	case corebattle.NarrateSearchMissing:
 		return fmt.Sprintf("宝箱に%sは入っていないようだ。", cmp.Or(target, f.Item))
 	case corebattle.NarrateDeathRoulette:
-		text := "死のルーレットが回り始めた！……止まった先は[" + target + "]！"
+		text := "死を告げるルーレットが勢いよく回る！……針が指したのは[" + target + "]！"
 		if f.Amount == 1 {
 			text += " "
 		}
@@ -115,7 +115,7 @@ func runNarrationFact(f runhost.LoggedNarration) string {
 	case corebattle.NarrateToolBought:
 		return actor + "は慌ただしく店へ走り、" + cmp.Or(f.Item, "なし") + "を買ってきた！"
 	case corebattle.NarrateToolUnaffordable:
-		return actor + "は" + cmp.Or(f.Item, "なし") + "を買いに走ったが、ゴールドが足りなかった！"
+		return actor + "は" + cmp.Or(f.Item, "なし") + "を買いに走ったが、代金を払えずに戻ってきた！"
 	case corebattle.NarrateBookReturned:
 		return cmp.Or(f.Item, "なし") + "を書庫へ戻した。 "
 	case corebattle.NarrateThumb:

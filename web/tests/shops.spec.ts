@@ -28,7 +28,6 @@ test.describe("Shops and Depot", () => {
       parent: "town",
       title: "武器屋",
       shop_type: "weapon",
-      npc: { shop_type: "weapon", npc_name: "@武器屋" },
       quantity: { minimum: 1, maximum: 9999 },
       items,
       batch_items,

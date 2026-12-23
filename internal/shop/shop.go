@@ -218,11 +218,10 @@ func (s *Service) GetCatalog(ctx context.Context, shopType ShopType, characterID
 		}
 	}
 
-	title, npc := GetShopMeta(shopType)
+	title, _ := GetShopMeta(shopType)
 	return ShopCatalog{
 		ShopType: shopType,
 		Title:    title,
-		NPCName:  npc,
 		Items:    items,
 	}, nil
 }

@@ -564,7 +564,7 @@ func TestPvPRunRejectionTexts(t *testing.T) {
 		code, message string
 	}{
 		{pvp.UnsetColorsError{Names: []string{"A", "B"}}, 422, "PVP_TEAMS_NOT_CONFIGURED", "A、Bは所属するパーティーをまだ選んでいません。"},
-		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。"},
+		{pvp.RoundLimitError{Round: 11}, 422, "PVP_ROUND_LIMIT", "11ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。"},
 		{pvp.ErrNeedAtLeastTwoTeams, 422, "PVP_NO_OPPONENT", "対戦相手となる別のパーティーがそろっていません。"},
 		{pvp.ErrNotRoomLeader, 403, "PVP_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
 		{pvp.ErrMatchFinished, 422, "PVP_MATCH_FINISHED", "この対戦は終了しています。「＠にげる」で退室してください。"},

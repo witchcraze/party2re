@@ -62,10 +62,6 @@ func (navigationShopService) GetSaleOffer(context.Context, shop.ShopType, string
 	return nil, nil
 }
 
-func (navigationShopService) InspectNPC(context.Context, shop.ShopType, string) (shop.NPCInspectResult, error) {
-	return shop.NPCInspectResult{ShopType: shop.ShopTypeWeapon}, nil
-}
-
 func navigationRouter(t *testing.T, f *gatewayFixture, store *gatewayNavigationStore, available *bool, readErr *error) http.Handler {
 	t.Helper()
 	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,

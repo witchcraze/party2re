@@ -30,6 +30,6 @@ var blacksmithFacility = facility{
 	title: "鍛冶屋", commands: []string{"blacksmith_seal", "blacksmith_name", "blacksmith_deposit", "blacksmith_withdraw"},
 	read: (*Handler).blacksmithSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ブッキー", words: []string{
-		"鍛冶屋へようこそ！自慢の武器をさらに鍛えてやるぜ", "刻印を刻むには刻印晶が必要だ。用意してきたか？", "気をつけな、武器を手放したり預けたりすると刻印は消えちまうぞ",
+		"鍛冶屋へようこそ！自慢の武器をさらに鍛えてやるぜ", "刻印を刻むには刻印晶が必要だ。用意してきたか？", "先に言っとくが、刻印は持ち主の手を離れたら残らねえ。手放すときも、預けるときもだぜ",
 	}},
 }
