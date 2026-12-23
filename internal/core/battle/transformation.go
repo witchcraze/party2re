@@ -67,22 +67,8 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 	case "job-300-tune":
 		return s.validateFormTune(c, rng)
 	case "job-300-strike", "job-300-burst":
-		// The unchecked outer helper result otherwise addresses an empty record.
-		if c.Damage == nil || len(c.EnemyIDs) == 0 {
+		if c.Damage == nil {
 			return ErrUnsupportedEffect
-		}
-		if a.Status != StatusConfusion {
-			if target := s.actor(targetID); target != nil && target.TeamID != a.TeamID {
-				if target.HP <= 0 {
-					return ErrUnsupportedEffect
-				}
-			} else {
-				for _, enemyID := range c.EnemyIDs {
-					if s.actor(enemyID).HP <= 0 {
-						return ErrUnsupportedEffect
-					}
-				}
-			}
 		}
 	default:
 		return ErrUnsupportedEffect
@@ -273,17 +259,17 @@ func (s *LifetimeState) validateFormTune(c *TransformationContext, rng random.Ge
 func (s *LifetimeState) applyFormDamage(c *TransformationContext, id, targetID string, rng random.Generator) (TransformationResult, error) {
 	r := TransformationResult{}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, TargetEffect{TargetID: targetID, Payload: CallbackPayload{Symbol: id}}, rng)
-	if err != nil || !target.Resolved {
+	if err != nil {
 		return r, err
 	}
 	a := s.actor(c.ActorID)
 	r.TargetID = target.TargetID
 	if id == "job-300-strike" {
-		t := s.actor(target.TargetID)
+		t := s.record(target.TargetID)
 		saved := t.Temporary
 		t.Temporary = ""
 		err := c.Damage(c.TargetContext, TargetEffect{TargetID: t.ID, Category: CategoryPhysical, Payload: CallbackPayload{Number: float64(a.Attack)}, Arguments: []string{"1"}}, rng)
-		s.actor(target.TargetID).Temporary = saved // Restore after defeat/reset or roster growth.
+		s.record(target.TargetID).Temporary = saved // Restore after defeat/reset or roster growth.
 		return TransformationResult{Applied: err == nil, TargetID: t.ID}, err
 	}
 	hits, tension := 2+int(rng.Float64()*2), a.Tension
@@ -297,7 +283,7 @@ func (s *LifetimeState) applyFormDamage(c *TransformationContext, id, targetID s
 		}
 		a.Tension = tension
 		power := 200.0
-		if s.actor(target.TargetID).MaxHP > 999 {
+		if s.record(target.TargetID).MaxHP > 999 {
 			power = 500
 		}
 		if err := c.Damage(c.TargetContext, TargetEffect{TargetID: target.TargetID, Category: CategoryBreath, Payload: CallbackPayload{Number: power}, Arguments: []string{"1"}}, rng); err != nil {

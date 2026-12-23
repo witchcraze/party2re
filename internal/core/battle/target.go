@@ -76,6 +76,7 @@ type TargetEffect struct {
 	Arguments []string
 }
 
+// TargetResolution has an empty TargetID when the helper returns no target.
 type TargetResolution struct {
 	TargetEffect
 	Resolved         bool
@@ -252,7 +253,12 @@ func (s *LifetimeState) randomMember(rng random.Generator) string {
 	return s.Actors[int(rng.Float64()*float64(len(s.Actors)))].ID
 }
 
+// randomRoster still draws from an empty roster, which yields no name.
 func randomRoster(ids []string, rng random.Generator) string {
+	if len(ids) == 0 {
+		rng.Float64()
+		return ""
+	}
 	return ids[int(rng.Float64()*float64(len(ids)))]
 }
 
@@ -260,24 +266,7 @@ func (s *LifetimeState) validatePartyTarget(c TargetContext, e TargetEffect, rng
 	if err := s.validateTargetContext(c, rng); err != nil {
 		return err
 	}
-	if err := e.validate(); err != nil {
-		return err
-	}
-	a := s.actor(c.ActorID)
-	// Reject an unrepresented possible branch before cure/activation/selection
-	// draws. Whole-action admission must include these context predicates.
-	if s.SpecialBossField && s.actor(e.TargetID) == nil &&
-		(a.Status == StatusConfusion || (c.Item195Activated && (a.Status == "" || a.categorySealed(e.Category)))) {
-		return ErrUnsupportedEffect
-	}
-	if e.Category == CategoryPhysical && len(c.EnemyIDs) == 0 {
-		for _, id := range s.partyInitialTargetIDs(c, e) {
-			if target := s.actor(id); target != nil && target.Temporary == TemporaryDeflect {
-				return ErrUnsupportedEffect
-			}
-		}
-	}
-	return nil
+	return e.validate()
 }
 
 func (s *LifetimeState) partyInitialTargetIDs(c TargetContext, e TargetEffect) []string {
@@ -373,6 +362,9 @@ func (s *LifetimeState) temporaryTargetCandidates(c TargetContext, e TargetEffec
 						appendTarget(targetID)
 					}
 				}
+				if len(c.EnemyIDs) == 0 {
+					appendTarget(id)
+				}
 				continue
 			}
 		case TemporaryNullAttack, TemporaryNullMagic:
@@ -401,6 +393,7 @@ func (s *LifetimeState) ResolvePartyTarget(c TargetContext, e TargetEffect, rng 
 	a := s.actor(c.ActorID)
 	allowed, err := s.checkCategorySeal(a, e.Category, rng)
 	if err != nil || !allowed {
+		r.TargetID = ""
 		return r, err
 	}
 	s.activateConfusion(c, 1.0/3, rng)
@@ -417,9 +410,9 @@ func (s *LifetimeState) ResolvePartyTarget(c TargetContext, e TargetEffect, rng 
 		}
 	}
 	if s.actor(r.TargetID) == nil {
-		// Boss-field confusion can retain an absent submitted target. Its
-		// empty-record side effects are not a certified participant context.
-		return r, ErrUnsupportedEffect
+		// Boss-field confusion can keep an absent submitted target.
+		r.TargetID = ""
+		return r, nil
 	}
 	return s.applyTargetTemporary(c, r, rng)
 }
@@ -439,11 +432,13 @@ func (s *LifetimeState) ResolveEnemyTarget(c TargetContext, e TargetEffect, rng 
 	s.activateConfusion(c, 0.2, rng)
 	r.TargetEffect, r.MPDebit = converted, debit
 	if len(c.EnemyIDs) == 0 {
+		r.TargetID = ""
 		return r, nil
 	}
 	a := s.actor(c.ActorID)
 	allowed, err := s.checkCategorySeal(a, r.Category, rng)
 	if err != nil || !allowed {
+		r.TargetID = ""
 		return r, err
 	}
 	if a.Status == StatusConfusion {
@@ -458,6 +453,7 @@ func (s *LifetimeState) ResolveEnemyTarget(c TargetContext, e TargetEffect, rng 
 			r.TargetID = randomRoster(c.EnemyIDs, rng)
 		}
 		if s.actor(r.TargetID).HP <= 0 {
+			r.TargetID = ""
 			return r, nil
 		}
 	}

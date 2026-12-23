@@ -110,6 +110,34 @@ func (s *LifetimeState) createDarkness(c *NamedFieldContext) {
 	s.Narrate(Narration{Kind: NarrateDarkness}, Narration{Kind: NarrateStatUp, Target: a.ID, Stat: StatAttack, Amount: raise})
 }
 
+// strikeAsNobody is a possession without a target: two attacks by a blank name
+// that has no power, so only the reactions of the struck members show.
+func (s *LifetimeState) strikeAsNobody(c TargetContext, rng random.Generator) error {
+	confused := false
+	for range 2 {
+		if len(c.EnemyIDs) == 0 {
+			return nil
+		}
+		id := randomRoster(c.EnemyIDs, rng)
+		if c.Item195Activated && !confused && rng.Float64() < .2 {
+			confused = true
+			s.Narrate(Narration{Kind: NarrateConfusionOnset})
+		}
+		if confused {
+			s.randomMember(rng) // Rerolled twice, as for any confused attacker.
+			id = s.randomMember(rng)
+		} else if s.actor(id).HP <= 0 {
+			continue
+		}
+		reaction, err := s.ResolveTemporary(c, controlEffect(id, 0, CategoryPhysical), rng)
+		if err != nil {
+			return err
+		}
+		s.Narrate(reaction.Narration...)
+	}
+	return nil
+}
+
 // ApplyNamedField runs the complete intrinsic body; ordinary listed costs and
 // random/delegated restoration remain with the existing invocation owner.
 func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng random.Generator) error {
@@ -184,11 +212,8 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 				return err
 			}
 			c.targetResources(r)
-			if !r.Resolved {
-				return ErrUnsupportedEffect
-			}
 			if name == "antlion" {
-				s.actor(r.TargetID).Status = StatusDofuu
+				s.record(r.TargetID).Status = StatusDofuu
 				s.Narrate(Narration{Kind: NarrateStatus, Target: r.TargetID, Status: StatusDofuu})
 				return nil
 			}
@@ -201,6 +226,13 @@ func (s *LifetimeState) ApplyNamedField(c *NamedFieldContext, id string, rng ran
 				}
 			}()
 			s.Narrate(Narration{Kind: NarrateHaunted, Actor: s.FindCallingHelper(original, 64), Target: r.TargetID})
+			if !r.Resolved {
+				if err := s.strikeAsNobody(original, rng); err != nil {
+					return err
+				}
+				s.Narrate(Narration{Kind: NarrateStatus, Status: StatusConfusion})
+				return nil
+			}
 			c.TargetContext = possessionContext(original, r.TargetID)
 			c.ActorNPC = s.actor(r.TargetID).NPC
 			defer bindDamageDefeat(&c.DamageContext, c.Death)()

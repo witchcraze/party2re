@@ -343,7 +343,7 @@ func TestRegisteredInstantDeathRejectsUnsupportedAwakenedResetTailAtomically(t *
 	}
 }
 
-func TestRevivalGemSealAlternativesAndItem195RejectUncheckedLaterDefense(t *testing.T) {
+func TestRevivalGemSealAlternativesAndItem195RejectLaterBody(t *testing.T) {
 	for _, activate := range []bool{false, true} {
 		s, c, d := revivalRegistryFixture()
 		s.Actors[0].Status = corebattle.StatusMagicSeal
@@ -355,8 +355,9 @@ func TestRevivalGemSealAlternativesAndItem195RejectUncheckedLaterDefense(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		// A failed cure leaves magic sealed: unchecked gem41 rejects at execution.
-		ops, err := d.InvocationAction(&s, &f, []string{"gem_revive_sky_1", "gem_nullify_phys"}, noArithmeticDraws{t})
+		registerUnsupported(&d)
+		// A body reached after a failed cure still rejects at execution.
+		ops, err := d.InvocationAction(&s, &f, []string{"gem_revive_sky_1", "unsupported"}, noArithmeticDraws{t})
 		if err != nil {
 			t.Fatal(activate, err)
 		}

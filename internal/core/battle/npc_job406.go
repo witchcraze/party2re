@@ -57,7 +57,7 @@ func NPCJob406Definition(id string) CallbackDefinition {
 	case "npc-job-406-position-0":
 		return npcBody(
 			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				targets, err := p.controlTargets(c, npc406Pick(target), false)
+				targets, err := p.controlTargets(c, npc406Pick(target))
 				if err != nil {
 					return err
 				}
@@ -112,7 +112,7 @@ func NPCJob406Definition(id string) CallbackDefinition {
 					if p.actor(c.ActorID).HP <= 0 {
 						return nil
 					}
-					targets, err := p.controlTargets(c, npc406Pick(""), false)
+					targets, err := p.controlTargets(c, npc406Pick(""))
 					if err != nil {
 						return err
 					}

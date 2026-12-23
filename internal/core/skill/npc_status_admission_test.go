@@ -16,7 +16,7 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 		job, pos int
 		failure  string
 	}{
-		{88, 0, "target-gear"}, {88, 1, "actor-gear"}, {88, 2, "missing-confused-context"},
+		{88, 0, "target-gear"}, {88, 1, "actor-gear"},
 		{90, 0, "later-symbol"}, {90, 1, "tool-provenance"}, {90, 2, "target-gear"},
 		{91, 0, "later-symbol"}, {91, 1, "later-symbol"}, {91, 2, "target-gear"},
 		{92, 0, "target-gear"}, {92, 1, "later-symbol"}, {92, 2, "target-gear"},
@@ -32,10 +32,6 @@ func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
 				s.Actors[1].Gear = nil
 			case "actor-gear":
 				s.Actors[0].Gear = nil
-			case "missing-confused-context":
-				s.SpecialBossField = true
-				s.Actors[0].Status = corebattle.StatusConfusion
-				args = nil
 			case "later-symbol":
 				s.Actors[0].Abilities = []string{"seal_kotowari"}
 			case "tool-provenance":

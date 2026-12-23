@@ -1,37 +1,47 @@
 package skill
 
 import (
-	"errors"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
+// The armor takes the defense buff's returned name. A buff that returns nobody
+// leaves every member without the armor.
 func TestTreatmentMischiefArmorReturnBoundary(t *testing.T) {
-	for _, bad := range []string{"seal", "darkness", "zero-base", "zero-helper", "additional-cap", "fallen-confusion"} {
-		t.Run(bad, func(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		draws []float64
+	}{
+		{"seal", []float64{.25}}, {"darkness", nil}, {"zero-base", nil}, {"zero-helper", nil}, {"additional-cap", nil}, {"fallen-confusion", []float64{0}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			s, c, d := treatmentFixture()
-			switch bad {
+			a := &s.Actors[0]
+			switch tc.name {
 			case "seal":
-				s.Actors[0].Status = corebattle.StatusMagicSeal
+				a.Status = corebattle.StatusMagicSeal
 			case "darkness":
 				s.Fields.Temporary = "darkness"
 			case "zero-base":
-				s.Actors[0].BaseStats.Defense, s.Actors[0].Defense = 0, -1
+				a.BaseStats.Defense, a.Defense = 0, -1
 			case "zero-helper":
-				s.Actors[0].Temporary = corebattle.TemporaryNullMagic
+				a.Temporary = corebattle.TemporaryNullMagic
 			case "additional-cap":
-				s.Actors[0].Defense, c.AdditionalEffect = 200, true
+				a.Defense, c.AdditionalEffect = 200, true
 			case "fallen-confusion":
-				s.Actors[0].Status = corebattle.StatusConfusion
+				a.Status, a.HP = corebattle.StatusConfusion, 0
 			}
-			before := s.Actors[0]
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-			if _, err := d.InvocationAction(&s, &f, []string{"job-50-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
+			before := append([]corebattle.LifetimeActor(nil), s.Actors...)
+			executeTreatment(t, &s, c, d, "job-50-entry-3", []string{"self"}, tc.draws...)
+			for i := range before {
+				if s.Actors[i].Defense != before[i].Defense || s.Actors[i].Temporary != before[i].Temporary || s.Actors[i].MP != before[i].MP {
+					t.Fatal(before[i], s.Actors[i])
+				}
 			}
-			if s.Actors[0].Attack != before.Attack || s.Actors[0].Defense != before.Defense || s.Actors[0].Agility != before.Agility || c.TensionCalls != 0 {
-				t.Fatal(c)
+			facts := s.TakeNarration()
+			if last := facts[len(facts)-1]; last.Kind != corebattle.NarrateMysticWind || last.Target != "" {
+				t.Fatal(facts)
 			}
 		})
 	}

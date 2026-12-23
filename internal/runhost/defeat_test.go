@@ -252,3 +252,89 @@ func TestRunDefeatEarnedEXPReachesPlayerBranch(t *testing.T) {
 		}
 	}
 }
+
+// Item212's last strike without a target defeats a blank name: the actor counts
+// the KO and may find a crystal, but no monster is recorded, tamed or credited.
+func TestRunDefeatOfBlankName(t *testing.T) {
+	r, role, requester := runRewardFixture()
+	r.Actor("actor").Gear = &corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}
+	wearer := r.Actor("ally")
+	wearer.ItemDefinitionIDs, wearer.Gear.AccessoryID, wearer.BaseStats.Attack = []string{"item-212"}, "item-212", 100
+	r.Actor("enemy").HP = 0
+	enemy := r.Actor("enemy").Clone()
+	rng := &rewardDraws{values: []int{0, 0, 1}, floats: []float64{0, 0}}
+	var effects Effects
+	var credited []string
+	marked := false
+	port := defeatRewards(&r, rewardRoom(false, &credited, &marked), requester, battle.BlessingNone, false, rng, &effects)
+	nobody := *port
+	nobody.Apply = func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
+		if id != "" {
+			return nil // The wearer's own credit is ordinary.
+		}
+		return port.Apply(s, c, id)
+	}
+	ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: &nobody}
+	if _, err := r.Battle.ApplyDefeat(ctx, "ally", rng); err != nil {
+		t.Fatal(err)
+	}
+	// Enemy pick, damage roll, crystal at 1/50, then the beginner gear's bonus.
+	if !slices.Equal(rng.calls, []int{200, 200, 50, 4}) {
+		t.Fatal(rng.calls)
+	}
+	if want := (Effects{Earnings: map[string]Earnings{"actor": {EXP: 5, Crystals: 1}}, KOs: map[string][]DefeatedMonster{"actor": {{}}}}); !reflect.DeepEqual(effects, want) || credited != nil {
+		t.Fatalf("%+v %v", effects, credited)
+	}
+	if !reflect.DeepEqual(enemy, *r.Actor("enemy")) {
+		t.Fatal(r.Actor("enemy"))
+	}
+	facts := r.Battle.TakeNarration()
+	if last := facts[len(facts)-1]; last.Kind != corebattle.NarrateEarned || last.Amount != 1 || *last.Reward != (corebattle.Reward{Experience: 5, Crystals: 1}) {
+		t.Fatalf("%+v", facts)
+	}
+}
+
+// _battle.cgi:145–183: within one command a blank name keeps a won crystal,
+// including the boss room's multiplier but not the calm halving; a miss rolls
+// again. The next command starts without it.
+func TestRunBlankNameKeepsCrystalForCommand(t *testing.T) {
+	triple := func(e Earnings) Earnings { e.Crystals *= 3; return e }
+	half := func(e Earnings) Earnings { e.Crystals /= 2; return e }
+	for _, tc := range []struct {
+		name        string
+		scale       func(Earnings) Earnings
+		draws       []int
+		rolls, want int
+		dropped     []int
+	}{
+		{name: "hit is reused", draws: []int{0}, rolls: 1, want: 2, dropped: []int{1, 1}},
+		{name: "miss rolls again", draws: []int{1, 0}, rolls: 2, want: 1, dropped: []int{0, 1}},
+		{name: "boss multiplier compounds", scale: triple, draws: []int{0}, rolls: 1, want: 3 + 9, dropped: []int{1, 1}},
+		{name: "calm keeps the full drop", scale: half, draws: []int{0}, rolls: 1, dropped: []int{1, 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, role, requester := runRewardFixture()
+			rng := &rewardDraws{values: tc.draws}
+			var effects Effects
+			port := defeatRewards(&r, RoomCombat{Scale: tc.scale}, requester, battle.BlessingNone, false, rng, &effects)
+			for range 2 {
+				if err := port.Apply(&r.Battle, role, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var dropped []int
+			for _, n := range r.Battle.TakeNarration() {
+				dropped = append(dropped, int(n.Amount))
+			}
+			if len(rng.calls) != tc.rolls || effects.Earnings["actor"].Crystals != tc.want || !slices.Equal(dropped, tc.dropped) {
+				t.Fatal(rng.calls, effects.Earnings, dropped)
+			}
+			rng.values = []int{1}
+			effects = Effects{}
+			next := defeatRewards(&r, RoomCombat{Scale: tc.scale}, requester, battle.BlessingNone, false, rng, &effects)
+			if err := next.Apply(&r.Battle, role, ""); err != nil || len(rng.calls) != tc.rolls+1 || effects.Earnings["actor"].Crystals != 0 {
+				t.Fatal("next command", err, rng.calls, effects.Earnings)
+			}
+		})
+	}
+}

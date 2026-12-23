@@ -211,11 +211,18 @@ func TestOptionalTemporaryReturnsForToolHooks(t *testing.T) {
 	}
 }
 
-func TestUnsupportedTargetContextsRejectBeforeDrawsAndMutation(t *testing.T) {
-	for _, branch := range []string{"boss absent", "boss cure then activation", "deflection empty side", "symbol conversion"} {
+func TestAbsentTargetsResolveToNobody(t *testing.T) {
+	for _, tc := range []struct {
+		branch, want string
+		draws        []float64
+	}{
+		{"boss absent", "", []float64{.34}},
+		{"boss cure then activation", "", []float64{.24, .3, .34}},
+		{"deflection empty side", "ally", []float64{.9, .5, 0}},
+	} {
 		s, c := targetFixture()
 		e := TargetEffect{TargetID: "missing", Category: CategoryPhysical}
-		switch branch {
+		switch tc.branch {
 		case "boss absent":
 			s.SpecialBossField, s.Actors[0].Status = true, StatusConfusion
 		case "boss cure then activation":
@@ -224,22 +231,20 @@ func TestUnsupportedTargetContextsRejectBeforeDrawsAndMutation(t *testing.T) {
 		case "deflection empty side":
 			s.Actors, c.EnemyIDs = s.Actors[:3], nil
 			s.Actors[2].Temporary = TemporaryDeflect
-		case "symbol conversion":
-			s.Actors[0].Extended, c.Command, c.Item195Activated = ExtendedMagicSword, "attack", true
-			e.Payload.Symbol = "revival"
 		}
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		var err error
-		if branch == "symbol conversion" {
-			_, err = s.ResolveEnemyTarget(c, e, rng)
-		} else {
-			_, err = s.ResolvePartyTarget(c, e, rng)
-		}
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatal(branch, err, s)
+		rng := &targetRNG{t: t, draws: tc.draws}
+		r, err := s.ResolvePartyTarget(c, e, rng)
+		if err != nil || r.TargetID != tc.want || r.Resolved != (tc.want != "") {
+			t.Fatal(tc.branch, r, err)
 		}
 		rng.done()
+	}
+	s, c := targetFixture()
+	s.Actors[0].Extended, c.Command, c.Item195Activated = ExtendedMagicSword, "attack", true
+	before := reloadLifetime(t, s)
+	e := TargetEffect{TargetID: "missing", Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "revival"}}
+	if _, err := s.ResolveEnemyTarget(c, e, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		t.Fatal("symbol conversion", err, s)
 	}
 }
 

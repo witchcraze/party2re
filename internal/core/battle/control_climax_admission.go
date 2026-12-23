@@ -47,7 +47,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 	case "job-53-entry-3":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "counter", CategoryBreath), rng)
 	case "job-53-entry-5":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "possession", CategoryBreath), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "possession", CategoryBreath))
 		if err != nil {
 			return err
 		}
@@ -63,7 +63,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 			}
 		}
 	case "job-58-entry-0":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "life-reduction", CategoryMagic))
 		if err != nil {
 			return err
 		}
@@ -95,7 +95,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 		}
 	case "job-58-entry-6":
 		status, tmp := p.consumeArrow(&child)
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "arrow", CategoryUntyped), status || tmp != "")
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "arrow", CategoryUntyped))
 		if err != nil {
 			return err
 		}
@@ -107,10 +107,10 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 			for _, seal := range statuses {
 				q, nested := p.callbackCopy(), child
 				if status {
-					q.actor(target).Status = seal
+					q.record(target).Status = seal
 				}
 				if tmp != "" {
-					q.actor(target).Temporary = tmp
+					q.record(target).Temporary = tmp
 				}
 				e := controlEffect(target, float64(q.actor(child.ActorID).Attack)*.7, CategoryMagic)
 				e.Arguments = []string{"1"}
@@ -184,9 +184,8 @@ func (s *LifetimeState) validateControlStatuses(c *DamageContext, statuses []str
 	return nil
 }
 
-// The source's unguarded arrow/halo writes cannot address an empty record.
-// Preserve ordinary guarded no-effect paths separately from those missing facts.
-func (s *LifetimeState) controlTargets(c *DamageContext, e TargetEffect, required bool) ([]string, error) {
+// controlTargets lists the possible picks, with "" when the check can fail.
+func (s *LifetimeState) controlTargets(c *DamageContext, e TargetEffect) ([]string, error) {
 	a := s.actor(c.ActorID)
 	converted, _, err := a.ConvertEnemyCategory(c.TargetContext, e)
 	if err != nil {
@@ -211,9 +210,6 @@ func (s *LifetimeState) controlTargets(c *DamageContext, e TargetEffect, require
 		}
 	}
 	if unresolved {
-		if required {
-			return nil, ErrUnsupportedEffect
-		}
 		ids = append(ids, "")
 	}
 	return ids, nil
@@ -244,14 +240,14 @@ func (s *LifetimeState) validateControlBuffs(c *ControlClimaxContext, coefficien
 func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Generator) error {
 	a := s.actor(c.ActorID)
 	power := max(a.Attack, a.Defense, a.Agility)
-	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "halo", CategoryUntyped), true)
+	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "halo", CategoryUntyped))
 	if err != nil {
 		return err
 	}
 	for _, target := range targets {
 		p := s.callbackCopy()
-		tmp := p.actor(target).Temporary
-		p.actor(target).Temporary = ""
+		tmp := p.record(target).Temporary
+		p.record(target).Temporary = ""
 		e := controlEffect(target, float64(power), CategoryMagic)
 		e.Arguments = []string{"1"}
 		// The tail reads the caster and original target from the same hit outcome.
@@ -264,7 +260,7 @@ func (s *LifetimeState) validateClimax(c *ControlClimaxContext, rng random.Gener
 				continue
 			}
 			q, tail := hit.State.callbackCopy(), *c
-			if original := q.actor(target); original.HP > 0 {
+			if original := q.record(target); original.HP > 0 {
 				original.Temporary = tmp
 			}
 			tail.DamageContext = hit.Context

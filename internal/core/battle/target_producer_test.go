@@ -60,17 +60,16 @@ func TestTemporaryGemGuardsAndRejection(t *testing.T) {
 		s.Actors[0].Status = StatusMagicSeal
 		rng := &targetRNG{t: t}
 		unconditional := id == 34 || id == 37 || id == 52
-		unsupported := id == 41 || id == 42 || id == 45
-		if !unconditional && !unsupported {
+		if !unconditional {
 			rng.draws = []float64{0.25}
 		}
 		before := reloadLifetime(t, s)
 		applied, err := s.ApplyTemporaryGem(id, c, "ally", rng)
-		if applied.Applied != unconditional || (err != nil) != unsupported {
+		if applied.Applied != unconditional || err != nil {
 			t.Fatal(id, applied, err)
 		}
 		if !unconditional && !samePersisted(s, before) {
-			t.Fatal(id, "rejection mutated state")
+			t.Fatal(id, "sealed gem changed a member")
 		}
 		rng.done()
 	}

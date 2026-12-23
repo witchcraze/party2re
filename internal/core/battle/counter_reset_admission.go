@@ -41,7 +41,7 @@ func (s *LifetimeState) ValidateCounterReset(c *CounterResetContext, id string, 
 			return p.ValidateStatus(sc, controlSymbol(child.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
 		})
 	case "job-37-entry-7":
-		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical))
 		return err
 	}
 	return ErrUnsupportedEffect

@@ -103,7 +103,7 @@ func TestFortressHealingEmptyProjectionRetainsWholeEntryGate(t *testing.T) {
 			c.Fortress.Project = empty
 		}
 		before := s.callbackCopy()
-		if _, err := s.projectDefeatContinuation(c, "enemy", &targetRNG{t: t}, map[string]bool{}, true); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if _, err := s.projectDefeatContinuation(c, "enemy", &targetRNG{t: t}, false, true); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 			t.Fatal(owner, err, s)
 		}
 	}

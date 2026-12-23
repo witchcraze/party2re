@@ -41,7 +41,7 @@ func (s *LifetimeState) validateSacrificeDefeat(c *RevivalContext, mode string, 
 	for _, p := range states {
 		defeat := *c.Defeat
 		defeat.TargetContext = c.TargetContext
-		if _, err := p.projectDefeatBranches(&defeat, c.ActorID, random.Default(), map[string]bool{}, true); err != nil {
+		if _, err := p.projectDefeatBranches(&defeat, c.ActorID, random.Default(), false, true); err != nil {
 			return err
 		}
 	}

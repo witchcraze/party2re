@@ -1,7 +1,6 @@
 package skill
 
 import (
-	"errors"
 	"math"
 	"testing"
 
@@ -19,21 +18,17 @@ func TestAdvancedMagicEveryPositionSealBoundary(t *testing.T) {
 				s.Actors[0].Status = corebattle.StatusMagicSeal
 				before := s
 				before.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
-				if entry.ID == "job-16-entry-8" {
-					f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-					if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-						t.Fatal(err)
-					}
-				} else {
-					draws := []float64{.99}
-					if entry.ID == "job-15-entry-5" {
-						draws = []float64{0, .99}
-					}
-					if entry.ID == "job-19-entry-8" {
-						draws = []float64{0, 0, .99, 0, .99, 0, .99, 0, .99}
-					}
-					executeAdvancedMagic(t, &s, c, d, entry.ID, []string{"self"}, draws...)
+				draws := []float64{.99}
+				if entry.ID == "job-15-entry-5" {
+					draws = []float64{0, .99}
 				}
+				if entry.ID == "job-16-entry-8" {
+					draws = []float64{.99, .99} // The party heal checks the seal again.
+				}
+				if entry.ID == "job-19-entry-8" {
+					draws = []float64{0, 0, .99, 0, .99, 0, .99, 0, .99}
+				}
+				executeAdvancedMagic(t, &s, c, d, entry.ID, []string{"self"}, draws...)
 				if !samePersisted(s, before) {
 					t.Fatal(s, before)
 				}

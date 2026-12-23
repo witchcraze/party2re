@@ -22,18 +22,7 @@ func (s *LifetimeState) ValidateAdvancedMagic(c *AdvancedMagicContext, id string
 		if id != "job-16-entry-8" {
 			return nil
 		}
-		// No source early return: a failed seal check writes an empty record.
-		if p.actor(child.ActorID).categorySealed(CategoryMagic) {
-			return ErrUnsupportedEffect
-		}
-		for _, candidate := range p.partyTargetCandidates(child.TargetContext, e, nil) {
-			next := p.callbackCopy()
-			next.actor(candidate.TargetID).Temporary = TemporaryNullAttack
-			if err := next.ValidatePartyHealing(&child.EffectContext, 300, CategoryMagic, rng); err != nil {
-				return err
-			}
-		}
-		return nil
+		return p.ValidatePartyHealing(&child.EffectContext, 300, CategoryMagic, rng)
 	}
 	switch id {
 	case "job-15-entry-0":

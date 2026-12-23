@@ -30,7 +30,12 @@ type DefeatContext struct {
 	// Fortress belongs to the field owner; the load snapshot and current anti
 	// predicate are checked here only after the source reward reachability guard.
 	Fortress *DefeatRewards
+	strikes  int // Final strikes in progress, each inside the previous one.
 }
+
+// maxNestedStrikes rejects a chain of final strikes that would fell the same
+// fallen members forever. A chain that can still end needs far fewer.
+const maxNestedStrikes = 100
 
 type DefeatResult struct {
 	Prevented, Defeated, RewardsReached bool
@@ -44,35 +49,28 @@ func (s *LifetimeState) ValidateDefeat(c *DefeatContext, targetID string, rng ra
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
-	_, err := s.projectDefeatContinuation(c, targetID, rng, map[string]bool{}, false)
+	_, err := s.projectDefeatContinuation(c, targetID, rng, false, false)
 	return err
 }
 
-func (s *LifetimeState) defeatStrikeCandidates(c *DefeatContext, id string, rng random.Generator) ([]TargetEffect, error) {
-	e := TargetEffect{Payload: CallbackPayload{Symbol: "last_strike"}}
-	if slices.Contains(c.EnemyIDs, id) {
-		if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-			return nil, err
-		}
-		return s.partyTargetCandidates(c.TargetContext, e, nil), nil
+func lastStrikeAim(c *DefeatContext) (TargetContext, TargetEffect) {
+	aim := c.TargetContext
+	aim.symbolicConversion = true // The strike keeps only the picked name.
+	return aim, TargetEffect{Payload: CallbackPayload{Symbol: "last_strike"}}
+}
+
+// strikeNobody is a final strike without a target. The original still rolls the
+// damage, fells a blank name and credits that defeat, but no member is hit.
+func (s *LifetimeState) strikeNobody(c *DefeatContext, power float64, rng random.Generator) error {
+	s.Narrate(Narration{Kind: NarrateDamage, Amount: rollDamage(power, 0, false, 0, rng)}, Narration{Kind: NarrateDefeated})
+	s.raiseDefeatGear("", 0)
+	if s.actor(c.ActorID).NPC {
+		return nil
 	}
-	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
-	if err != nil {
-		return nil, err
+	if err := s.validateDefeatRewards(c, ""); err != nil {
+		return err
 	}
-	// Source still calls tool damage after a missing helper result. The
-	// resulting empty-record defeat is not a represented participant.
-	if len(c.EnemyIDs) == 0 {
-		return nil, ErrUnsupportedEffect
-	}
-	if s.actor(c.ActorID).Status != StatusConfusion {
-		for _, enemy := range c.EnemyIDs {
-			if s.actor(enemy).HP <= 0 {
-				return nil, ErrUnsupportedEffect
-			}
-		}
-	}
-	return s.damageCandidates(&DamageContext{EffectContext: EffectContext{TargetContext: c.TargetContext}}, converted), nil
+	return c.Rewards.Apply(s, c.TargetContext, "")
 }
 
 // ApplyDefeat composes revival, row EXP, reset, final strike/inheritance,
@@ -112,37 +110,49 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 		s.npcResponse.defeats = append(s.npcResponse.defeats, NPCDefeat{TargetID: id, KillerID: killerID})
 	}
 	if hasItem(a.ItemDefinitionIDs, "item-212") {
-		e := TargetEffect{Payload: CallbackPayload{Symbol: "last_strike"}}
+		aim, e := lastStrikeAim(c)
 		var target TargetResolution
 		if slices.Contains(c.PartyIDs, id) {
-			target, err = s.ResolveEnemyTarget(c.TargetContext, e, rng)
+			target, err = s.ResolveEnemyTarget(aim, e, rng)
 		} else if slices.Contains(c.EnemyIDs, id) {
-			target, err = s.ResolvePartyTarget(c.TargetContext, e, rng)
+			target, err = s.ResolvePartyTarget(aim, e, rng)
 		}
 		if err != nil {
 			return r, err
-		}
-		if !target.Resolved {
-			return r, ErrUnsupportedEffect
 		}
 		applyStatusResources(s, target)
 		s.Narrate(Narration{Kind: NarrateLastStrike, Target: id})
-		damage := DamageContext{
-			EffectContext: EffectContext{TargetContext: c.TargetContext},
-			ToolCategory:  c.ToolCategory,
-			// The hit comes from the holder; targeting and rewards still use the operation actor.
-			Defeat:       c,
-			strikeHolder: id,
+		power := float64(s.actor(id).Attack) * 1.5
+		if target.TargetID == "" {
+			if err := s.strikeNobody(c, power, rng); err != nil {
+				return r, err
+			}
+		} else {
+			damage := DamageContext{
+				EffectContext: EffectContext{TargetContext: c.TargetContext},
+				ToolCategory:  c.ToolCategory,
+				// The hit comes from the holder; targeting and rewards still use the operation actor.
+				Defeat:       c,
+				strikeHolder: id,
+			}
+			if c.strikes == maxNestedStrikes {
+				return r, ErrUnsupportedEffect
+			}
+			c.strikes++
+			strike, err := s.ApplyToolDamage(&damage, target.TargetID, power, false, false, rng)
+			c.strikes--
+			if err != nil {
+				return r, err
+			}
+			r.FinalStrike = &strike
 		}
-		strike, err := s.ApplyToolDamage(&damage, target.TargetID, float64(s.actor(id).Attack)*1.5, false, false, rng)
-		if err != nil {
-			return r, err
-		}
-		r.FinalStrike = &strike
 	}
 	s.applyDefeatInheritance(c, id)
 	if s.actor(c.ActorID).NPC || id == c.ActorID {
 		return r, nil
+	}
+	if err := s.validateDefeatRewards(c, id); err != nil { // A strike's own defeats have no admission.
+		return r, err
 	}
 	targets := c.TargetContext
 	targets.DefeatedStatus = status

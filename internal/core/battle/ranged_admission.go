@@ -49,7 +49,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 		}
 		return p.validatePartyTarget(child.TargetContext, controlEffect(c.ActorID, 1, CategoryPhysical), rng)
 	case "job-42-entry-5":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", CategoryMagic), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", CategoryMagic))
 		if err != nil {
 			return err
 		}

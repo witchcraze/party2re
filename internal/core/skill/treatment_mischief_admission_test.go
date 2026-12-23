@@ -60,7 +60,7 @@ func TestTreatmentMischiefInertAdmissionAndWholeActionRejection(t *testing.T) {
 }
 
 func TestTreatmentMischiefMissingDescendantsRejectBeforeEarlierHeal(t *testing.T) {
-	for _, bad := range []string{"damage", "death", "later-status", "tension", "empty-armor", "later-MP"} {
+	for _, bad := range []string{"damage", "death", "later-status", "tension", "later-MP"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := treatmentFixture()
 			id, args := "job-51-entry-4", []string{"self"}
@@ -79,9 +79,6 @@ func TestTreatmentMischiefMissingDescendantsRejectBeforeEarlierHeal(t *testing.T
 			case "tension":
 				id = "job-55-entry-3"
 				s.Actors[1].Tension = 5
-			case "empty-armor":
-				id = "job-50-entry-3"
-				s.Actors[0].Status = corebattle.StatusMagicSeal
 			case "later-MP":
 				id = "job-57-entry-5"
 			}

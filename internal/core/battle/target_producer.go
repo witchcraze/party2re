@@ -23,19 +23,15 @@ func (s *LifetimeState) ApplyTemporaryGem(sourceID int, c TargetContext, targetI
 		return result, ErrUnsupportedEffect
 	}
 	scope, category := entry.TargetScope, entry.Category
-	uncheckedTarget := sourceID == 41 || sourceID == 42 || sourceID == 45
 	a := s.actor(c.ActorID)
-	// These three source callbacks write through an absent helper result when
-	// sealed. The empty-record mutation is unrepresented; reject before a draw.
-	if uncheckedTarget && a.Status == StatusMagicSeal {
-		return result, ErrUnsupportedEffect
-	}
 	if scope == TargetScopeSingleAlly {
 		r, err := s.ResolvePartyTarget(c, entry.target(targetID), rng)
-		if err != nil || !r.Resolved {
+		// Three source callbacks announce the stance without checking for a target.
+		unchecked := sourceID == 41 || sourceID == 42 || sourceID == 45
+		if err != nil || !r.Resolved && !unchecked {
 			return result, err
 		}
-		return TemporaryApplication{Applied: entry.write(s, c, r.TargetID), MPRecovery: r.MPRecovery, MPRecoveryTarget: r.MPRecoveryTarget}, nil
+		return TemporaryApplication{Applied: entry.write(s, c, r.TargetID) && r.Resolved, MPRecovery: r.MPRecovery, MPRecoveryTarget: r.MPRecoveryTarget}, nil
 	}
 	if category != CategoryUntyped {
 		allowed, err := s.checkCategorySeal(a, category, rng)

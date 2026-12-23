@@ -80,9 +80,10 @@ func TestDefenseBranchesFailedCureRejectsLaterBodyAtExecution(t *testing.T) {
 	s.Actors[0].Status = corebattle.StatusMagicSeal
 	var d BattleDefinitions
 	d.RegisterDefenseGems()
+	registerUnsupported(&d)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 	before, _ := json.Marshal(s)
-	for _, later := range []string{"gem_nullify_phys", "gem_nullify_magic_1", "gem_counter_phys_sky", "missing"} {
+	for _, later := range []string{"unsupported", "missing"} {
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_guard_2"}, {Kind: "entry", EntryID: later}}
 		// A registered later body rejects at execution, after the failed cure draw.
 		rng := &queuedRecoveryGemRNG{t: t, draws: []float64{.25}}

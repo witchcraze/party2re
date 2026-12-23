@@ -84,7 +84,7 @@ func (s *LifetimeState) projectNamedDamageTail(c DamageContext, defeat *DefeatCo
 				if err := p.ValidateDefeat(&child, t.ID, rng); err != nil {
 					return nil, err
 				}
-				variants, err := p.projectDefeatContinuation(&child, t.ID, rng, map[string]bool{}, followed)
+				variants, err := p.projectDefeatContinuation(&child, t.ID, rng, false, followed)
 				if err != nil {
 					return nil, err
 				}

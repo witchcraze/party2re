@@ -188,13 +188,21 @@ func TestToolRecoverySeparatePath(t *testing.T) {
 	if facts := s.TakeNarration(); len(facts) == 0 || facts[0].Kind != NarratePhantom {
 		t.Fatal("tool recovery must record the phantom reaction", facts)
 	}
+	// An untyped hook without a matching branch still heals, but nobody.
 	for _, tmp := range []TemporaryEffect{TemporaryReflectMagic, TemporaryCover, TemporaryReduceAttack} {
-		s, c = recoveryFixture()
-		s.actor("ally").Temporary = tmp
-		before := reloadLifetime(t, s)
-		_, err = s.ApplyToolHealing(c.TargetContext, "ally", 100, true, &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatal(tmp, err, s)
+		for stat, heal := range map[BattleStat]func(*LifetimeState, TargetContext, string, float64, bool, random.Generator) (EffectApplication, error){
+			StatHP: (*LifetimeState).ApplyToolHealing, StatMP: (*LifetimeState).ApplyToolMPHealing,
+		} {
+			s, c = recoveryFixture()
+			s.actor("ally").Temporary = tmp
+			before := reloadLifetime(t, s)
+			rng := &targetRNG{t: t, draws: []float64{0}}
+			r, err = heal(&s, c.TargetContext, "ally", 100, true, rng)
+			facts := s.TakeNarration()
+			if err != nil || r.TargetID != "" || !reflect.DeepEqual(s, before) || len(facts) == 0 || facts[len(facts)-1] != (Narration{Kind: NarrateHealed, Stat: stat}) {
+				t.Fatal(tmp, r, err, facts)
+			}
+			rng.done()
 		}
 	}
 }
@@ -279,7 +287,7 @@ func TestValidatePartyHealing(t *testing.T) {
 		{name: "missing caster side", power: 100, category: CategoryMagic, wantErr: ErrInvalidParticipant, prepare: func(_ *LifetimeState, c *EffectContext) {
 			c.PartyIDs = nil
 		}},
-		{name: "deflect without enemies", power: 100, category: CategoryPhysical, wantErr: ErrUnsupportedEffect, prepare: func(s *LifetimeState, c *EffectContext) {
+		{name: "deflect without enemies", power: 100, category: CategoryPhysical, applyDraws: []float64{0, 0, .5, 0, 0}, wantHP: 190, prepare: func(s *LifetimeState, c *EffectContext) {
 			c.MemberOnlyIDs, c.EnemyIDs = c.EnemyIDs, nil
 			s.actor("ally").Temporary = TemporaryDeflect
 		}},
@@ -352,9 +360,9 @@ func TestToolRecoveryTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
 	s.RetainedEnemyIDs = []string{"dead_enemy"}
 	before := s.callbackCopy()
 
-	rng := &targetRNG{t: t}
-	if _, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatalf("expected retained covering enemy to be ignored by tool recovery pre-check, got err=%v", err)
+	rng := &targetRNG{t: t, draws: []float64{0}}
+	if r, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng); err != nil || r.TargetID != "" || len(s.TakeNarration()) == 0 || !lifetimeStateEqual(&before, &s) {
+		t.Fatalf("retained covering enemy was healed: r=%+v err=%v", r, err)
 	}
 	rng.done()
 

@@ -22,7 +22,7 @@ func (s *LifetimeState) ValidateRitualDance(c *RitualDanceContext, id string, rn
 	case "job-75-entry-0":
 		return p.validateControlStatuses(&child.DamageContext, []string{StatusMagicSeal, StatusPhysicalSeal, StatusKinju}, CategoryMagic, 75, rng)
 	case "job-75-entry-1":
-		_, err := p.controlTargets(&child.DamageContext, controlEffect(child.shift(), 0, CategoryUntyped), false)
+		_, err := p.controlTargets(&child.DamageContext, controlEffect(child.shift(), 0, CategoryUntyped))
 		return err
 	case "job-75-entry-2":
 		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "accuracy", CategoryUntyped), rng)
@@ -31,7 +31,7 @@ func (s *LifetimeState) ValidateRitualDance(c *RitualDanceContext, id string, rn
 	case "job-75-entry-4":
 		return p.validatePartyTarget(child.TargetContext, controlEffect(child.ActorID, 1, CategoryUntyped), rng)
 	case "job-75-entry-6":
-		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "forbidden", CategoryMagic), false)
+		_, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "forbidden", CategoryMagic))
 		return err
 	case "job-76-entry-0":
 		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)

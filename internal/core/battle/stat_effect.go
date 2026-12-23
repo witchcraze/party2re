@@ -209,16 +209,16 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	return r, nil
 }
 
+// statTension raises t. An absent target (nil) skips the binding check and
+// falls back to the actor.
 func (s *LifetimeState) statTension(c *EffectContext, t *LifetimeActor, recursive bool, rng random.Generator) error {
 	c.TensionCalls++
-	if t.Status == StatusSabaku {
+	if t == nil {
+		t = s.actor(c.ActorID)
+	} else if t.Status == StatusSabaku {
 		s.Narrate(Narration{Kind: NarrateTensionBound, Target: t.ID})
 		return nil
 	}
-	return s.statTensionAfterBinding(c, t, recursive, rng)
-}
-
-func (s *LifetimeState) statTensionAfterBinding(c *EffectContext, t *LifetimeActor, recursive bool, rng random.Generator) error {
 	level := 0
 	if c.RequesterLevel != nil {
 		level = *c.RequesterLevel

@@ -60,10 +60,10 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 			return err
 		}
 		c.targetResources(r)
-		if !r.Resolved {
+		if !r.Resolved && id != "job-76-entry-4" {
 			return nil
 		}
-		t := s.actor(r.TargetID)
+		t := s.record(r.TargetID)
 		switch id {
 		case "job-75-entry-2":
 			t.Hit = 95

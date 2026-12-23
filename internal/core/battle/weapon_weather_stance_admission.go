@@ -46,7 +46,7 @@ func (s *LifetimeState) ValidateWeaponWeatherStance(c *WeaponWeatherStanceContex
 		}
 		return nil
 	case "job-27-entry-7":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "break", CategoryPhysical))
 		if err != nil {
 			return err
 		}

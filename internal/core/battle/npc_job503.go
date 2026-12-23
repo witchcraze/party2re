@@ -266,7 +266,7 @@ func npcMirrorHit(s *LifetimeState, c *DamageContext, pick string) TargetEffect 
 }
 
 func validateNPCMirrorShot(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-	picks, err := p.controlTargets(c, npcMirrorPick(target), false)
+	picks, err := p.controlTargets(c, npcMirrorPick(target))
 	if err != nil {
 		return err
 	}

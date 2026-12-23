@@ -65,6 +65,17 @@ func (s *LifetimeState) ValidateAutomaticRevival(c *AutomaticRevivalContext, tar
 	return nil
 }
 
+// raiseDefeatGear raises the other members' weapon-37 and armor-38 sets.
+func (s *LifetimeState) raiseDefeatGear(defeatedID string, raised int) {
+	for _, memberID := range s.appendMemberIDs(nil) {
+		member := s.actor(memberID)
+		if member.ID != defeatedID && member.Gear != nil && member.Gear.WeaponID == "weapon-37" && member.Gear.ArmorID == "armor-38" {
+			member.Attack = min(999, member.Attack+raised)
+			s.Narrate(Narration{Kind: NarrateStatUp, Target: member.ID, Stat: StatAttack, Amount: raised})
+		}
+	}
+}
+
 // ApplyAutomaticRevival implements _battle.cgi:28–87 in source precedence.
 // The enclosing defeat calls this even when a sacrifice has positive HP and
 // returns immediately on Prevented. It must not award defeat rewards here.
@@ -76,14 +87,7 @@ func (s *LifetimeState) ApplyAutomaticRevival(c *AutomaticRevivalContext, target
 	a := s.actor(targetID)
 	branch := automaticRevivalBranch(a)
 	if branch != "temporary" && branch != "pharaoh" {
-		for _, memberID := range s.appendMemberIDs(nil) {
-			member := s.actor(memberID)
-			if member.ID != targetID && member.Gear.WeaponID == "weapon-37" && member.Gear.ArmorID == "armor-38" {
-				raised := int(float64(a.Attack) * .5)
-				member.Attack = min(999, member.Attack+raised)
-				s.Narrate(Narration{Kind: NarrateStatUp, Target: member.ID, Stat: StatAttack, Amount: raised})
-			}
-		}
+		s.raiseDefeatGear(targetID, int(float64(a.Attack)*.5))
 	}
 	if branch == "" {
 		return r, nil

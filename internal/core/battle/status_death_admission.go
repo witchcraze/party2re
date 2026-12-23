@@ -102,7 +102,7 @@ func (s *LifetimeState) projectDeathTargets(c *StatusContext, e TargetEffect, ch
 				}
 				child := *c.Defeat
 				child.TargetContext = c.TargetContext
-				continuations, err := p.projectDefeatContinuation(&child, t.ID, rng, map[string]bool{}, followed || index+1 < len(ids))
+				continuations, err := p.projectDefeatContinuation(&child, t.ID, rng, false, followed || index+1 < len(ids))
 				if err != nil {
 					return nil, err
 				}

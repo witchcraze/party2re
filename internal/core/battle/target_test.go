@@ -277,145 +277,52 @@ func TestTargetValidationIsInert(t *testing.T) {
 	}
 }
 
-func TestReachableDeflectionEmptySide(t *testing.T) {
-	// 1. Direct target with deflect and empty enemy side rejects.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryDeflect
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "ally", Category: CategoryPhysical}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("expected direct ally deflect to reject with ErrUnsupportedEffect, got err=%v", err)
-		}
-		rng.done()
-	}
-
-	// 2. Unrelated deflect on ally when targeting self succeeds.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryDeflect
-		rng := &targetRNG{t: t}
-		r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "self", Category: CategoryPhysical}, rng)
-		if err != nil || !r.Resolved || r.TargetID != "self" {
-			t.Fatalf("expected target self with unrelated ally deflect to succeed, got err=%v, r=%v", err, r)
-		}
-		rng.done()
-	}
-
-	// 3. Fallback: target not in party reaches ally with deflect -> rejects.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryDeflect
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "missing", Category: CategoryPhysical}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("expected fallback reach to deflect to reject with ErrUnsupportedEffect, got err=%v", err)
-		}
-		rng.done()
-	}
-
-	// 4. Fallback: dead target falls back to self.
-	// 4a. If self has deflect -> rejects.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("self").Temporary = TemporaryDeflect
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "fallen", Category: CategoryPhysical}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("expected dead fallback to self with deflect to reject, got err=%v", err)
-		}
-		rng.done()
-	}
-	// 4b. If dead target has deflect, but self does not -> redirects to self, deflect is NOT evaluated, succeeds.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("fallen").Temporary = TemporaryDeflect
-		rng := &targetRNG{t: t}
-		r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "fallen", Category: CategoryPhysical}, rng)
-		if err != nil || !r.Resolved || r.TargetID != "self" {
-			t.Fatalf("expected dead fallback to self (no deflect) to succeed, got err=%v, r=%v", err, r)
-		}
-		rng.done()
-	}
-
-	// 5. Confusion / activation reach:
-	// 5a. Actor is confused, ally has deflect -> confusion can reach ally -> rejects.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("self").Status = StatusConfusion
-		s.actor("ally").Temporary = TemporaryDeflect
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "self", Category: CategoryPhysical}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("expected confusion reaching deflect to reject, got err=%v", err)
-		}
-		rng.done()
-	}
-	// 5b. Item195Activated is true, ally has deflect -> activation can reach ally -> rejects.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		c.Item195Activated = true
-		s.actor("ally").Temporary = TemporaryDeflect
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "self", Category: CategoryPhysical}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("expected item195 activation reaching deflect to reject, got err=%v", err)
-		}
-		rng.done()
-	}
-
-	// 6. Magic category: deflect only triggers on physical, so magic targeting ally with deflect succeeds.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryDeflect
-		rng := &targetRNG{t: t}
-		r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "ally", Category: CategoryMagic}, rng)
-		if err != nil || !r.Resolved || r.TargetID != "ally" {
-			t.Fatalf("expected magic on ally with deflect to succeed, got err=%v, r=%v", err, r)
-		}
-		rng.done()
-	}
-
-	// 7. One-time temporary rule: reflection and cover do NOT re-evaluate deflect.
-	// 7a. Reflection: ally has TemporaryReflectAttack, actor self has TemporaryDeflect.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryReflectAttack
-		s.actor("self").Temporary = TemporaryDeflect
-		rng := &targetRNG{t: t}
-		r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "ally", Category: CategoryPhysical}, rng)
-		if err != nil || !r.Resolved || r.TargetID != "self" {
-			t.Fatalf("expected reflection to redirect to self without evaluating deflect, got err=%v, r=%v", err, r)
-		}
-		rng.done()
-	}
-	// 7b. Cover: ally has TemporaryCover, self has TemporaryCovering, fallen has TemporaryDeflect.
-	{
-		s, c := targetFixture()
-		s.Actors, c.EnemyIDs = s.Actors[:3], nil
-		s.actor("ally").Temporary = TemporaryCover
-		s.actor("self").Temporary = TemporaryCovering
-		s.actor("fallen").Temporary = TemporaryDeflect
-		rng := &targetRNG{t: t}
-		r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: "ally", Category: CategoryPhysical}, rng)
-		if err != nil || !r.Resolved || r.TargetID != "self" {
-			t.Fatalf("expected cover to redirect to covering member without evaluating deflect, got err=%v, r=%v", err, r)
-		}
-		rng.done()
+// Deflection draws a side and a member. An empty side leaves the deflecting
+// target in place without the failed line, which names a self redirect only.
+func TestDeflectionEmptySide(t *testing.T) {
+	for _, tc := range []struct {
+		name, submitted, want string
+		category              CallbackCategory
+		status                StatusEffect
+		item195               bool
+		temporaries           map[string]TemporaryEffect
+		draws                 []float64
+		facts                 []NarrationKind
+	}{
+		{name: "enemy side", submitted: "ally", want: "ally", temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{.5, 0}, facts: []NarrationKind{NarrateParry}},
+		{name: "party side", submitted: "ally", want: "self", temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{.49, 0}, facts: []NarrationKind{NarrateParry}},
+		{name: "party side draws itself", submitted: "ally", want: "ally", temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{.49, .9}, facts: []NarrationKind{NarrateParry, NarrateParryFailed}},
+		{name: "random party member", submitted: "missing", want: "ally", temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{.9, .5, 0}, facts: []NarrationKind{NarrateParry}},
+		{name: "fallen falls back to self", submitted: "fallen", want: "self", temporaries: map[string]TemporaryEffect{"self": TemporaryDeflect}, draws: []float64{.5, 0}, facts: []NarrationKind{NarrateParry}},
+		{name: "confusion", submitted: "self", want: "ally", status: StatusConfusion, temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{.9, .5, 0}, facts: []NarrationKind{NarrateParry}},
+		{name: "item195", submitted: "self", want: "ally", item195: true, temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}, draws: []float64{0, .9, .5, 0}, facts: []NarrationKind{NarrateConfusionOnset, NarrateParry}},
+		{name: "unreached holder", submitted: "self", want: "self", temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}},
+		{name: "magic", submitted: "ally", want: "ally", category: CategoryMagic, temporaries: map[string]TemporaryEffect{"ally": TemporaryDeflect}},
+		{name: "after reflection", submitted: "ally", want: "self", temporaries: map[string]TemporaryEffect{"ally": TemporaryReflectAttack, "self": TemporaryDeflect}, facts: []NarrationKind{NarrateReflect}},
+		{name: "after cover", submitted: "ally", want: "self", temporaries: map[string]TemporaryEffect{"ally": TemporaryCover, "self": TemporaryCovering, "fallen": TemporaryDeflect}, facts: []NarrationKind{NarrateCover}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, c := targetFixture()
+			s.Actors, c.EnemyIDs = s.Actors[:3], nil
+			s.actor("self").Status, c.Item195Activated = tc.status, tc.item195
+			for id, tmp := range tc.temporaries {
+				s.actor(id).Temporary = tmp
+			}
+			category := tc.category
+			if category == "" {
+				category = CategoryPhysical
+			}
+			rng := &targetRNG{t: t, draws: tc.draws}
+			r, err := s.ResolvePartyTarget(c, TargetEffect{TargetID: tc.submitted, Category: category}, rng)
+			var facts []NarrationKind
+			for _, n := range s.TakeNarration() {
+				facts = append(facts, n.Kind)
+			}
+			if err != nil || !r.Resolved || r.TargetID != tc.want || !reflect.DeepEqual(facts, tc.facts) {
+				t.Fatal(r, err, facts)
+			}
+			rng.done()
+		})
 	}
 }
 

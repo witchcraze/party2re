@@ -8,7 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func TestDoubleTailUsesIndependentDrawAndRejectsAbsentTuple(t *testing.T) {
+func TestDoubleTailUsesIndependentDrawForAnyTarget(t *testing.T) {
 	s, c := rosterFixture()
 	addRosterHelper(t, &s, &c, 67)
 	admitRosterDamage(&s, &c)
@@ -21,14 +21,16 @@ func TestDoubleTailUsesIndependentDrawAndRejectsAbsentTuple(t *testing.T) {
 	if n := s.TakeNarration(); n[len(n)-1] != (Narration{Kind: NarrateDoused, Target: "enemy"}) {
 		t.Fatal(n)
 	}
+	// A guarded hit returns nobody, so the roll douses a blank name.
 	s.actor("enemy").Temporary = TemporaryOneHitDefense
-	before, _ := json.Marshal(s)
-	if _, err := s.ApplyRoster(&c, "job-67-double-tail", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatal(err)
+	hp := s.actor("enemy").HP
+	rng = &targetRNG{t: t, draws: []float64{.5}}
+	if _, err := s.ApplyRoster(&c, "job-67-double-tail", "", rng); err != nil || s.actor("enemy").HP != hp || s.actor("enemy").Temporary != "" {
+		t.Fatal(err, s.actor("enemy"))
 	}
-	after, _ := json.Marshal(s)
-	if string(before) != string(after) {
-		t.Fatal("absent tuple rejection mutated state")
+	rng.done()
+	if n := s.TakeNarration(); n[len(n)-1] != (Narration{Kind: NarrateDoused}) {
+		t.Fatal(n)
 	}
 }
 
