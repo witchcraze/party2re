@@ -2,7 +2,7 @@ package secretshop
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"slices"
 )
@@ -35,7 +35,7 @@ func LoadDefaultCatalog() (*Catalog, error) {
 // LoadCatalog parses JSON data into a secret shop catalog.
 func LoadCatalog(data []byte) (*Catalog, error) {
 	var items []Item
-	if err := json.Unmarshal(data, &items); err != nil {
+	if err := jsonv2.Unmarshal(data, &items, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("failed to parse secret shop catalog: %w", err)
 	}
 

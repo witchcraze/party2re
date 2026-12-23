@@ -22,24 +22,21 @@ func runNonJobInvocation(t *testing.T, s *corebattle.LifetimeState, f *corebattl
 	}
 }
 
-// ff97fc5:_data.cgi:1255–1267,2171,2174–2180: outer CMP is not child MP.
+// ff97fc5:_data.cgi:1255–1267,2171,2174–2180.
 func TestNonJobInvocationRegistration(t *testing.T) {
 	var d BattleDefinitions
 	d.RegisterNonJobInvocations()
-	want := map[string]struct {
-		kind string
-		cost int
-	}{
-		"tool-84": {"tool-84", 0}, "tool-85": {"random", 0}, "gem_metronome": {"random", 5},
-		"gem_secret_art_sky": {"gem_secret_art_sky", 20}, "gem_call_summon": {"gem_call_summon", 15}, "gem_order_flee": {"gem_order_flee", 1},
-		"gem_order_attack": {"gem_order_attack", 15}, "gem_order_finisher": {"gem_order_finisher", 20}, "gem_order_defend": {"gem_order_defend", 15}, "gem_order_special_sky": {"gem_order_special_sky", 40},
+	want := map[string]string{
+		"tool-84": "tool-84", "tool-85": "random", "gem_metronome": "random",
+		"gem_secret_art_sky": "gem_secret_art_sky", "gem_call_summon": "gem_call_summon", "gem_order_flee": "gem_order_flee",
+		"gem_order_attack": "gem_order_attack", "gem_order_finisher": "gem_order_finisher", "gem_order_defend": "gem_order_defend", "gem_order_special_sky": "gem_order_special_sky",
 	}
 	if len(d.Invocations.Entries) != len(want) || len(NonJobInvocationEntries()) != len(want) {
 		t.Fatal("incomplete wrapper subset")
 	}
 	for _, entry := range NonJobInvocationEntries() {
-		row, ok := want[entry.ID]
-		if !ok || entry.CMPCost != row.cost || entry.Invocation.Kind != row.kind || d.Invocations.Entries[entry.ID].Invocation != entry.Invocation {
+		kind, ok := want[entry.ID]
+		if !ok || entry.Invocation.Kind != kind || d.Invocations.Entries[entry.ID].Invocation != entry.Invocation {
 			t.Fatal(entry)
 		}
 	}

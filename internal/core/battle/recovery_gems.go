@@ -7,36 +7,36 @@ import (
 )
 
 type RecoveryStatGemEntry struct {
-	ID, Name          string
-	SourceID, CMPCost int
-	TargetScope       string
-	Category          CallbackCategory
+	ID, Name    string
+	SourceID    int
+	TargetScope string
+	Category    CallbackCategory
 }
 
 // RecoveryStatGemEntries is the finite native subset at _data.cgi:2107–2184.
 // Commerce/learning catalogs and batch Power payloads do not supply these bodies.
 func RecoveryStatGemEntries() []RecoveryStatGemEntry {
 	return []RecoveryStatGemEntry{
-		{"gem_heal_1", "ally-heal-100", 19, 3, TargetScopeSingleAlly, CategoryMagic},
-		{"gem_heal_sky_1", "self-heal-300", 20, 10, TargetScopeSelf, CategoryUntyped},
-		{"gem_heal_sky_2", "ally-heal-300", 21, 16, TargetScopeSingleAlly, CategoryMagic},
-		{"gem_all_heal_1", "party-heal-100", 22, 12, TargetScopeAllAllies, CategoryMagic},
-		{"gem_all_heal_sky", "party-heal-300", 23, 22, TargetScopeAllAllies, CategoryMagic},
-		{"gem_buff_atk_1", "self-attack-up", 28, 16, TargetScopeSelf, CategoryPhysical},
-		{"gem_buff_atk_2", "ally-attack-up", 29, 28, TargetScopeSingleAlly, CategoryMagic},
-		{"gem_buff_def_1", "self-defense-up", 30, 12, TargetScopeSelf, CategoryPhysical},
-		{"gem_buff_def_2", "ally-defense-up", 31, 18, TargetScopeSingleAlly, CategoryMagic},
-		{"gem_buff_spd_1", "self-agility-up", 32, 8, TargetScopeSelf, CategoryPhysical},
-		{"gem_buff_spd_2", "ally-agility-up", 33, 13, TargetScopeSingleAlly, CategoryMagic},
-		{"gem_mind_eye", "party-accuracy-reset", 54, 1, TargetScopeAllAllies, CategoryUntyped},
-		{"gem_divine_tension_sky", "self-tension-twice", 67, 57, TargetScopeSelf, CategoryUntyped},
-		{"gem_calm_orb", "enemy-tension-reset", 68, 20, TargetScopeSingleEnemy, CategoryPhysical},
-		{"gem_calm_sky", "all-tension-reset", 69, 37, "all_members", CategoryUntyped},
-		{"gem_inspire_sky", "ally-tension", 74, 11, TargetScopeSingleAlly, CategoryUntyped},
-		{"gem_debuff_atk", "enemies-attack-down", 93, 12, TargetScopeAllEnemies, CategoryMagic},
-		{"gem_debuff_def", "enemies-defense-down", 94, 9, TargetScopeAllEnemies, CategoryMagic},
-		{"gem_debuff_spd", "enemies-agility-down", 95, 7, TargetScopeAllEnemies, CategoryMagic},
-		{"gem_debuff_hit", "enemies-accuracy-down", 96, 12, TargetScopeAllEnemies, CategoryMagic},
+		{"gem_heal_1", "ally-heal-100", 19, TargetScopeSingleAlly, CategoryMagic},
+		{"gem_heal_sky_1", "self-heal-300", 20, TargetScopeSelf, CategoryUntyped},
+		{"gem_heal_sky_2", "ally-heal-300", 21, TargetScopeSingleAlly, CategoryMagic},
+		{"gem_all_heal_1", "party-heal-100", 22, TargetScopeAllAllies, CategoryMagic},
+		{"gem_all_heal_sky", "party-heal-300", 23, TargetScopeAllAllies, CategoryMagic},
+		{"gem_buff_atk_1", "self-attack-up", 28, TargetScopeSelf, CategoryPhysical},
+		{"gem_buff_atk_2", "ally-attack-up", 29, TargetScopeSingleAlly, CategoryMagic},
+		{"gem_buff_def_1", "self-defense-up", 30, TargetScopeSelf, CategoryPhysical},
+		{"gem_buff_def_2", "ally-defense-up", 31, TargetScopeSingleAlly, CategoryMagic},
+		{"gem_buff_spd_1", "self-agility-up", 32, TargetScopeSelf, CategoryPhysical},
+		{"gem_buff_spd_2", "ally-agility-up", 33, TargetScopeSingleAlly, CategoryMagic},
+		{"gem_mind_eye", "party-accuracy-reset", 54, TargetScopeAllAllies, CategoryUntyped},
+		{"gem_divine_tension_sky", "self-tension-twice", 67, TargetScopeSelf, CategoryUntyped},
+		{"gem_calm_orb", "enemy-tension-reset", 68, TargetScopeSingleEnemy, CategoryPhysical},
+		{"gem_calm_sky", "all-tension-reset", 69, "all_members", CategoryUntyped},
+		{"gem_inspire_sky", "ally-tension", 74, TargetScopeSingleAlly, CategoryUntyped},
+		{"gem_debuff_atk", "enemies-attack-down", 93, TargetScopeAllEnemies, CategoryMagic},
+		{"gem_debuff_def", "enemies-defense-down", 94, TargetScopeAllEnemies, CategoryMagic},
+		{"gem_debuff_spd", "enemies-agility-down", 95, TargetScopeAllEnemies, CategoryMagic},
+		{"gem_debuff_hit", "enemies-accuracy-down", 96, TargetScopeAllEnemies, CategoryMagic},
 	}
 }
 

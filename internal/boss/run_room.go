@@ -113,7 +113,7 @@ func (room sealingRoom) addTreasure(ctx context.Context, r *Run, stage BossStage
 		return fmt.Errorf("treasure blessing: %w", err)
 	}
 	count := runhost.TreasureCount(0, len(party), fallen, blessing == battle.BlessingTreasure, s.cfg.RNG.Intn)
-	r.Boxes = runhost.GenerateTreasureBoxes(count, stage.Treasures, s.cfg.Clock.Now(), s.cfg.RNG.Intn)
+	r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools(stage.Treasures), s.cfg.Clock.Now(), s.cfg.RNG.Intn)
 	return nil
 }
 

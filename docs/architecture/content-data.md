@@ -49,5 +49,6 @@ keep their legacy words, which are also their keys.
 
 Tests cover every loaded definition for required fields, valid ranges,
 unique identifiers and resolvable references. Use table-driven boundary
-tests for shared rules. The loader must reject unregistered special rules.
+tests for shared rules. The loader must reject unregistered special rules and
+unknown fields ([check](../../internal/architecture/catalog_decode_lint_test.go)).
 Each selected rule needs a matching test.

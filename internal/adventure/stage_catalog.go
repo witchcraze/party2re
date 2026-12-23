@@ -2,7 +2,7 @@ package adventure
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"sort"
@@ -314,7 +314,7 @@ func InitialStageCatalog() (*StageCatalog, error) {
 		return nil, err
 	}
 	var stages []Stage
-	if err := json.Unmarshal(stagesCatalogData, &stages); err != nil {
+	if err := jsonv2.Unmarshal(stagesCatalogData, &stages, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode stage catalog: %w", err)
 	}
 	for i := range stages {

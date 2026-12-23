@@ -10,9 +10,8 @@ import (
 )
 
 func TestDefenseGemRegistrationAndBodies(t *testing.T) {
-	costs := map[int]int{34: 20, 35: 33, 36: 40, 37: 37, 38: 24, 39: 12, 40: 7, 41: 24, 42: 10, 43: 19, 44: 30, 45: 35, 46: 8, 47: 17, 48: 28, 49: 14, 50: 16, 51: 36, 52: 2, 53: 40, 84: 6, 85: 13}
 	temps := map[int]corebattle.TemporaryEffect{34: corebattle.TemporaryDefense, 35: corebattle.TemporaryDefense, 36: corebattle.TemporaryDefense, 37: corebattle.TemporaryStrongDefense, 38: corebattle.TemporaryReduceAttack, 39: corebattle.TemporaryReduceMagic, 40: corebattle.TemporaryReduceBreath, 41: corebattle.TemporaryNullAttack, 42: corebattle.TemporaryNullMagic, 43: corebattle.TemporaryNullMagic, 44: corebattle.TemporaryReflectAttack, 45: corebattle.TemporaryReflectAttack, 46: corebattle.TemporaryReflectMagic, 47: corebattle.TemporaryReflectMagic, 48: corebattle.TemporaryReflectMagic, 49: corebattle.TemporaryReflectBreath, 50: corebattle.TemporaryRegeneration, 51: corebattle.TemporaryRevival, 52: corebattle.TemporaryCover, 53: corebattle.TemporaryAbsorbMagic}
-	if len(corebattle.DefenseGemEntries()) != len(costs) {
+	if len(corebattle.DefenseGemEntries()) != 22 {
 		t.Fatal("incomplete subset")
 	}
 	for _, npc := range []bool{false, true} {
@@ -37,7 +36,7 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				}
 				entries, err := d.DefenseGemAction(&s, c.TargetContext, []string{e.ID}, "ally", noArithmeticDraws{t})
 				after, _ := json.Marshal(s)
-				if err != nil || len(entries) != 1 || entries[0] != e || costs[e.SourceID] != e.CMPCost || string(before) != string(after) {
+				if err != nil || len(entries) != 1 || entries[0] != e || string(before) != string(after) {
 					t.Fatal(entries, err)
 				}
 				f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}

@@ -3,7 +3,7 @@ package medal
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -50,7 +50,7 @@ type Service struct {
 // NewService serves the embedded medal.cgi prize tiers.
 func NewService(characters CharacterRepository, depots DepotRepository, txProvider TransactionProvider) (*Service, error) {
 	var rewards []Reward
-	if err := json.Unmarshal(defaultMedalRewardsData, &rewards); err != nil {
+	if err := jsonv2.Unmarshal(defaultMedalRewardsData, &rewards, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}
 	return NewServiceWithRewards(characters, depots, txProvider, rewards)

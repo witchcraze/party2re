@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -192,7 +193,7 @@ func newSealFixture(t *testing.T, rng random.Generator, bosses ...boss.BossMonst
 		bosses = []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Crystals: 5, Species: "monster-190"}}
 	}
 	return newStageFixture(t, rng, boss.BossStage{Name: "@試練@", LeaderName: bosses[0].Name, Speed: 12, MaxMembers: 6,
-		Treasures: runhost.TreasurePools{Items: []string{"item-059"}}, Bosses: bosses})
+		Treasures: stagedata.Treasure{Items: []string{"item-059"}}, Bosses: bosses})
 }
 
 func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *sealFixture {
@@ -993,7 +994,7 @@ func TestSealingRoomTreasureRetry(t *testing.T) {
 		t.Run(map[bool]string{true: "success", false: "failure"}[tc.success], func(t *testing.T) {
 			// Each draw is the same fraction: 0.5 picks the tool table (rng(4)=2)
 			// and its third of four entries, a stage tool rather than the orb.
-			pools := runhost.TreasurePools{Weapons: []string{"weapon-007"}, Armors: []string{"armor-008"}, Items: []string{"item-001", "item-002", "item-003"}}
+			pools := stagedata.Treasure{Weapons: []string{"weapon-007"}, Armors: []string{"armor-008"}, Items: []string{"item-001", "item-002", "item-003"}}
 			f := newStageFixture(t, fixedRNG{v: tc.draw}, boss.BossStage{Name: "@試練@", LeaderName: "王", Speed: 12, MaxMembers: 6, Treasures: pools,
 				Bosses: []boss.BossMonster{{Name: "王", HP: 1, Attack: 1, Agility: 1, Species: "monster-190"}}})
 			runID := f.open(t)

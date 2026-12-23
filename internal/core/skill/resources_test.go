@@ -12,9 +12,9 @@ import (
 
 func TestResourceRegistrationAndBoundaries(t *testing.T) {
 	want := map[string][3]int{
-		"gem_mp_heal_sky_1": {24, 24, 146}, "gem_mp_heal_sky_2": {25, 37, 191},
-		"gem_drain_mp_sky": {27, 42, 119}, "gem_debuff_mp": {97, 17, 100},
-		"gem_mp_burst": {98, 0, 0}, "gem_cmp_burst": {99, 1, 100},
+		"gem_mp_heal_sky_1": {24, 0, 146}, "gem_mp_heal_sky_2": {25, 0, 191},
+		"gem_drain_mp_sky": {27, 0, 119}, "gem_debuff_mp": {97, 0, 100},
+		"gem_mp_burst": {98, 0, 0}, "gem_cmp_burst": {99, 0, 100},
 		"gem_status_cmp_3": {103, -3, 100}, "gem_status_cmp_10": {104, -10, 100},
 		"job-50-entry-5": {0, 0, 146},
 	}
@@ -40,7 +40,7 @@ func TestResourceRegistrationAndBoundaries(t *testing.T) {
 				t.Fatal("partial table")
 			}
 			w, ok := want[entry.ID]
-			if !ok || entry.SourceID != w[0] || entry.CMPCost != w[1] {
+			if !ok || entry.SourceID != w[0] || entry.CMPChange != w[1] {
 				t.Fatal(entry, w)
 			}
 			if entry.ID == "job-50-entry-5" && (entry.RequiredSP != 110 || entry.MPCost != 50) {

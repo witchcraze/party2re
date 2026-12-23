@@ -4,31 +4,31 @@ import (
 	"testing"
 )
 
-func TestEveryStatusGemConcreteCoefficientCategoryRoleAndCost(t *testing.T) {
+func TestEveryStatusGemConcreteCoefficientCategoryAndRole(t *testing.T) {
 	for _, tc := range []struct {
 		id            string
-		source, cmp   int
+		source        int
 		scope, status string
 		category      CallbackCategory
 		chance        float64
 	}{
-		{"gem_cure_poison", 55, 6, TargetScopeAllAllies, StatusDeadlyPoison, CategoryUntyped, 0},
-		{"gem_cure_paralysis", 56, 6, TargetScopeAllAllies, StatusParalyze, CategoryUntyped, 0},
-		{"gem_cure_sleep", 57, 6, TargetScopeAllAllies, StatusSleep, CategoryUntyped, 0},
-		{"gem_cure_confusion", 58, 6, TargetScopeAllAllies, StatusConfusion, CategoryUntyped, 0},
-		{"gem_cure_paralyze_action", 59, 6, TargetScopeAllAllies, StatusDofuu, CategoryUntyped, 0},
-		{"gem_cure_atk_seal", 60, 11, TargetScopeAllAllies, StatusPhysicalSeal, CategoryUntyped, 0},
-		{"gem_cure_magic_seal", 61, 11, TargetScopeAllAllies, StatusMagicSeal, CategoryUntyped, 0},
-		{"gem_cure_all_abnormal", 62, 38, TargetScopeSingleAlly, StatusSabaku, CategoryUntyped, 0},
-		{"gem_instant_death_1", 70, 15, TargetScopeSingleEnemy, "death", CategoryMagic, 20},
-		{"gem_instant_death_sky", 71, 26, TargetScopeAllEnemies, "death", CategoryMagic, 20},
-		{"gem_inflict_poison", 75, 6, TargetScopeAllEnemies, StatusDeadlyPoison, CategoryBreath, 60},
-		{"gem_inflict_paralysis", 76, 6, TargetScopeAllEnemies, StatusParalyze, CategoryBreath, 35},
-		{"gem_inflict_sleep", 77, 6, TargetScopeAllEnemies, StatusSleep, CategoryBreath, 35},
-		{"gem_inflict_confusion", 78, 6, TargetScopeAllEnemies, StatusConfusion, CategoryMagic, 60},
-		{"gem_inflict_seal_act", 79, 6, TargetScopeAllEnemies, StatusDofuu, CategoryPhysical, 50},
-		{"gem_inflict_seal_atk", 80, 6, TargetScopeAllEnemies, StatusPhysicalSeal, CategoryPhysical, 60},
-		{"gem_inflict_seal_magic", 81, 6, TargetScopeAllEnemies, StatusMagicSeal, CategoryPhysical, 60},
+		{"gem_cure_poison", 55, TargetScopeAllAllies, StatusDeadlyPoison, CategoryUntyped, 0},
+		{"gem_cure_paralysis", 56, TargetScopeAllAllies, StatusParalyze, CategoryUntyped, 0},
+		{"gem_cure_sleep", 57, TargetScopeAllAllies, StatusSleep, CategoryUntyped, 0},
+		{"gem_cure_confusion", 58, TargetScopeAllAllies, StatusConfusion, CategoryUntyped, 0},
+		{"gem_cure_paralyze_action", 59, TargetScopeAllAllies, StatusDofuu, CategoryUntyped, 0},
+		{"gem_cure_atk_seal", 60, TargetScopeAllAllies, StatusPhysicalSeal, CategoryUntyped, 0},
+		{"gem_cure_magic_seal", 61, TargetScopeAllAllies, StatusMagicSeal, CategoryUntyped, 0},
+		{"gem_cure_all_abnormal", 62, TargetScopeSingleAlly, StatusSabaku, CategoryUntyped, 0},
+		{"gem_instant_death_1", 70, TargetScopeSingleEnemy, "death", CategoryMagic, 20},
+		{"gem_instant_death_sky", 71, TargetScopeAllEnemies, "death", CategoryMagic, 20},
+		{"gem_inflict_poison", 75, TargetScopeAllEnemies, StatusDeadlyPoison, CategoryBreath, 60},
+		{"gem_inflict_paralysis", 76, TargetScopeAllEnemies, StatusParalyze, CategoryBreath, 35},
+		{"gem_inflict_sleep", 77, TargetScopeAllEnemies, StatusSleep, CategoryBreath, 35},
+		{"gem_inflict_confusion", 78, TargetScopeAllEnemies, StatusConfusion, CategoryMagic, 60},
+		{"gem_inflict_seal_act", 79, TargetScopeAllEnemies, StatusDofuu, CategoryPhysical, 50},
+		{"gem_inflict_seal_atk", 80, TargetScopeAllEnemies, StatusPhysicalSeal, CategoryPhysical, 60},
+		{"gem_inflict_seal_magic", 81, TargetScopeAllEnemies, StatusMagicSeal, CategoryPhysical, 60},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			var entry StatusEntry
@@ -37,7 +37,7 @@ func TestEveryStatusGemConcreteCoefficientCategoryRoleAndCost(t *testing.T) {
 					entry = e
 				}
 			}
-			if entry.SourceID != tc.source || entry.CMP != tc.cmp || entry.TargetScope != tc.scope || entry.MPCost != 0 {
+			if entry.SourceID != tc.source || entry.TargetScope != tc.scope || entry.MPCost != 0 {
 				t.Fatal(entry)
 			}
 			for _, success := range []bool{false, true} {

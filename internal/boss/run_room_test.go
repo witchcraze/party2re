@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 type bossScriptRNG struct {
@@ -47,7 +48,7 @@ func (b bossBlessingStub) GetActiveBlessing(context.Context, string) (battle.Ble
 }
 
 func TestSealingRoomAddTreasureBonusDrawOrder(t *testing.T) {
-	stage := BossStage{Treasures: runhost.TreasurePools{Items: []string{"item-001"}}}
+	stage := BossStage{Treasures: stagedata.Treasure{Items: []string{"item-001"}}}
 	monday := bossFixedClock(time.Date(2026, 8, 24, 12, 0, 0, 0, time.UTC))
 
 	t.Run("unblessed consumes bonus draw before box selection", func(t *testing.T) {

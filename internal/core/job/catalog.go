@@ -3,7 +3,7 @@ package job
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -73,7 +73,7 @@ var initialCatalogData []byte
 
 func InitialCatalog() (*Catalog, error) {
 	var data []Definition
-	if err := json.Unmarshal(initialCatalogData, &data); err != nil {
+	if err := jsonv2.Unmarshal(initialCatalogData, &data, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode job catalog: %w", err)
 	}
 	return NewCatalog(data)

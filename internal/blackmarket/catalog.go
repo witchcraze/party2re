@@ -2,7 +2,7 @@ package blackmarket
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 )
 
@@ -47,7 +47,7 @@ func LoadDefaultCatalog() (*Catalog, error) {
 // LoadAllCatalogs parses prizes and sacrifice data into a complete Catalog.
 func LoadAllCatalogs(prizesData, sacrificesData []byte) (*Catalog, error) {
 	var prizes []Prize
-	if err := json.Unmarshal(prizesData, &prizes); err != nil {
+	if err := jsonv2.Unmarshal(prizesData, &prizes, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("failed to parse black market prizes: %w", err)
 	}
 
@@ -67,7 +67,7 @@ func LoadAllCatalogs(prizesData, sacrificesData []byte) (*Catalog, error) {
 	}
 
 	var sacrifices []SacrificeYield
-	if err := json.Unmarshal(sacrificesData, &sacrifices); err != nil {
+	if err := jsonv2.Unmarshal(sacrificesData, &sacrifices, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("failed to parse black market sacrifices: %w", err)
 	}
 
