@@ -38,8 +38,12 @@ func (s *LifetimeState) applyNamedDamageTail(c *DamageContext, category Callback
 }
 
 func (s *LifetimeState) projectNamedDamageTail(c DamageContext, defeat *DefeatContext, category CallbackCategory, low, high float64, followed bool, rng random.Generator) ([]LifetimeState, error) {
-	states := []LifetimeState{s.callbackCopy()}
-	if s.Fields.Current() == "cosmic" && category == CategoryMagic && c.DamageCalls > 1 && c.AreaDamageCalls == 0 {
+	field := s.Fields.Current()
+	if field != "cosmic" && field != "antlion" {
+		return []LifetimeState{*s}, nil
+	}
+	states := []LifetimeState{*s}
+	if field == "cosmic" && category == CategoryMagic && c.DamageCalls > 1 && c.AreaDamageCalls == 0 {
 		e := controlSymbol("", "cosmic", CategoryMagic)
 		candidates, err := s.statusTargetCandidates(&c, e)
 		if err != nil {

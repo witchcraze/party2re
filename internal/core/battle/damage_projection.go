@@ -2,7 +2,6 @@ package battle
 
 import (
 	"math"
-	"reflect"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -21,7 +20,7 @@ func appendDamageContinuation(states []damageContinuation, s LifetimeState, c Da
 
 func appendDamageContinuationEntry(states []damageContinuation, next damageContinuation) []damageContinuation {
 	for _, old := range states {
-		if old.TargetID == next.TargetID && old.MinAmount == next.MinAmount && old.MaxAmount == next.MaxAmount && old.Context.DamageCalls == next.Context.DamageCalls && old.Context.Item195Activated == next.Context.Item195Activated && old.Context.Item185Activated == next.Context.Item185Activated && reflect.DeepEqual(old.Context.End, next.Context.End) && reflect.DeepEqual(old.State, next.State) {
+		if old.TargetID == next.TargetID && old.MinAmount == next.MinAmount && old.MaxAmount == next.MaxAmount && old.Context.DamageCalls == next.Context.DamageCalls && old.Context.Item195Activated == next.Context.Item195Activated && old.Context.Item185Activated == next.Context.Item185Activated && endProcessingEqual(old.Context.End, next.Context.End) && lifetimeStateEqual(&old.State, &next.State) {
 			return states
 		}
 	}
@@ -140,7 +139,12 @@ func (s *LifetimeState) callbackPowerBounds(c *DamageContext, t *LifetimeActor, 
 	}
 	// Negative wound power still lands with the roll's 1–2 floor.
 	low, high := math.Inf(1), math.Inf(-1)
-	values := []float64{e.Payload.Number, upper}
+	var valuesBuf [4]float64
+	values := valuesBuf[:1]
+	values[0] = e.Payload.Number
+	if upper != e.Payload.Number {
+		values = append(values, upper)
+	}
 	threshold := 300.0
 	if t.Temporary == TemporaryDouble {
 		threshold *= 2
@@ -151,11 +155,28 @@ func (s *LifetimeState) callbackPowerBounds(c *DamageContext, t *LifetimeActor, 
 	if e.Category == CategoryMagic && hasItem(items, "item-143") && e.Payload.Number < threshold && upper >= threshold {
 		values = append(values, threshold, math.Nextafter(threshold, 0))
 	}
+	draws := 0
+	if t != nil && hasItem(items, "item-192") && t.Temporary != "" {
+		draws++
+	}
+	if t != nil && hasItem(t.ItemDefinitionIDs, "item-190") {
+		draws++
+	}
+	if hasItem(items, "weapon-34") && e.Category == CategoryMagic {
+		draws++
+	}
+	if hasItem(items, "weapon-35") && e.Category == CategoryPhysical {
+		draws++
+	}
+	if hasItem(items, "weapon-37") || hasItem(items, "weapon-63") {
+		draws++
+	}
+	direct, normal := damageFlags(e)
+	masks := 1 << draws
 	for _, value := range values {
-		for mask := range 16 {
+		for mask := range masks {
 			bits := mask
 			draw := func() float64 { v := float64(bits&1) * math.Nextafter(1, 0); bits >>= 1; return v }
-			direct, normal := damageFlags(e)
 			power := s.modifyDamage(c, t, value, e.Category, direct, normal, draw)
 			low, high = min(low, power), max(high, power)
 		}
@@ -191,7 +212,7 @@ type hitOutcome struct {
 
 func appendHitOutcome(outcomes []hitOutcome, state LifetimeState, minAmount, maxAmount int) []hitOutcome {
 	for _, old := range outcomes {
-		if old.minAmount == minAmount && old.maxAmount == maxAmount && reflect.DeepEqual(old.state, state) {
+		if old.minAmount == minAmount && old.maxAmount == maxAmount && lifetimeStateEqual(&old.state, &state) {
 			return outcomes
 		}
 	}

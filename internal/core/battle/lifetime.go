@@ -1,6 +1,9 @@
 package battle
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 func (s *LifetimeState) appendMemberIDs(ids []string) []string {
 	for i := range s.Actors {
@@ -199,12 +202,15 @@ func (s *LifetimeState) RecordFirstUse(side, skill string) bool {
 	if s.SkillHistory[side][skill] {
 		return false
 	}
+	s.SkillHistory = maps.Clone(s.SkillHistory)
 	if s.SkillHistory == nil {
 		s.SkillHistory = make(map[string]map[string]bool)
 	}
-	if s.SkillHistory[side] == nil {
-		s.SkillHistory[side] = make(map[string]bool)
+	inner := maps.Clone(s.SkillHistory[side])
+	if inner == nil {
+		inner = make(map[string]bool)
 	}
-	s.SkillHistory[side][skill] = true
+	inner[skill] = true
+	s.SkillHistory[side] = inner
 	return true
 }
