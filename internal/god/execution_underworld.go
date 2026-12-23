@@ -2,7 +2,6 @@ package god
 
 import (
 	"context"
-	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
@@ -14,13 +13,7 @@ func (s *Service) executeUnderworldWish(
 	wishID string,
 	res *WishResult,
 ) error {
-	tier := map[string]*int{
-		WishExpandDepot:      &char.OverDepot,
-		WishExpandMonster:    &char.OverMonster,
-		WishExpandJobMemory:  &char.OverFuture,
-		WishExpandFleaMarket: &char.OverFlea,
-		WishExpandShopStore:  &char.OverStore,
-	}[wishID]
+	tier := underworldTier(char, wishID)
 	if tier == nil {
 		return ErrWishNotFound
 	}
@@ -31,16 +24,10 @@ func (s *Service) executeUnderworldWish(
 	*tier++
 
 	if wishID == WishExpandDepot && s.depots != nil {
-		dep, err := s.depots.FindByCharacterIDForUpdate(ctx, char.ID)
-		if errors.Is(err, depot.ErrNotFound) {
-			dep, err = depot.NewDepotWithCapacity(char.ID, char.JobLevel, 0, char.OverDepot)
-			if err != nil {
-				return err
-			}
-		} else if err != nil {
+		dep, err := depot.FindOrCreate(ctx, s.depots, *char)
+		if err != nil {
 			return err
 		}
-		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 		if err := s.depots.Save(ctx, dep); err != nil {
 			return err
 		}

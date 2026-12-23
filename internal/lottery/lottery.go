@@ -184,7 +184,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		roll               int
 		prize              RafflePrize
 		remainingTickets   int
-		updatedChar        corecharacter.Character
+		updatedChar        = corecharacter.Character{ID: characterID}
 		transferredToDepot bool
 	)
 
@@ -251,17 +251,10 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 				return ErrDepotNotConfigured
 			}
 			var depErr error
-			dep, depErr = s.depotRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+			dep, depErr = depot.FindOrCreate(txCtx, s.depotRepo, updatedChar)
 			if depErr != nil {
-				if !errors.Is(depErr, depot.ErrNotFound) {
-					return depErr
-				}
-				dep, depErr = depot.NewDepotWithCapacity(characterID, updatedChar.JobLevel, 0, updatedChar.OverDepot)
-				if depErr != nil {
-					return depErr
-				}
+				return depErr
 			}
-			dep.RefreshCapacity(updatedChar.JobLevel, updatedChar.OverDepot)
 		}
 
 		// 6. Consume raffle tickets (Rank 8 / Secondary record)

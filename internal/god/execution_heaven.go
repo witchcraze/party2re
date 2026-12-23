@@ -20,6 +20,7 @@ func (s *Service) executeHeavenWish(
 	res *WishResult,
 ) error {
 	wish := heavenCatalogWish(*char, wishID)
+	amount := wishes.amounts[wishID]
 
 	switch wishID {
 	case WishStats:
@@ -27,37 +28,37 @@ func (s *Service) executeHeavenWish(
 			refuse(char, wish, res)
 			return nil
 		}
-		char.Stats.MaxHP += 40
-		char.Stats.MaxMP += 40
-		char.Stats.Attack += 40
-		char.Stats.Defense += 40
-		char.Stats.Agility += 40
+		char.Stats.MaxHP += amount
+		char.Stats.MaxMP += amount
+		char.Stats.Attack += amount
+		char.Stats.Defense += amount
+		char.Stats.Agility += amount
 
 	case WishSP:
-		if err := char.AddSP(50); err != nil {
+		if err := char.AddSP(amount); err != nil {
 			return err
 		}
 
 	case WishMoney:
-		if err := char.AddMoney(100000); err != nil {
+		if err := char.AddMoney(amount); err != nil {
 			return err
 		}
 
 	case WishCasinoCoins:
 		if s.casino != nil {
-			if _, err := s.casino.AdjustCoins(ctx, char.ID, 50000); err != nil {
+			if _, err := s.casino.AdjustCoins(ctx, char.ID, int64(amount)); err != nil {
 				return err
 			}
 		}
 
 	case WishSmallMedals:
-		if err := char.AddSmallMedals(20); err != nil {
+		if err := char.AddSmallMedals(amount); err != nil {
 			return err
 		}
 
 	case WishLotteryTickets:
 		if s.lottery != nil {
-			if _, err := s.lottery.AddRaffleTickets(ctx, char.ID, 1000); err != nil {
+			if _, err := s.lottery.AddRaffleTickets(ctx, char.ID, amount); err != nil {
 				return err
 			}
 		}
@@ -69,7 +70,7 @@ func (s *Service) executeHeavenWish(
 		// Outside a guild the wish is granted with no effect (god.cgi:38).
 		g, _, err := s.guilds.GetByCharacter(ctx, char.ID)
 		if err == nil {
-			err = s.guilds.AddPoints(ctx, g.ID, 1000)
+			err = s.guilds.AddPoints(ctx, g.ID, int64(amount))
 		}
 		if err != nil && !errors.Is(err, guild.ErrCharacterNotInGuild) {
 			return err
@@ -84,7 +85,7 @@ func (s *Service) executeHeavenWish(
 		}
 
 	case WishRefresh:
-		char.ReduceTired(150)
+		char.ReduceTired(amount)
 
 	case WishAllOrbs:
 		char.SetAllOrbs()
@@ -166,16 +167,10 @@ func (s *Service) executeHeavenWish(
 		if s.depots == nil {
 			return ErrNilDependency
 		}
-		dep, err := s.depots.FindByCharacterIDForUpdate(ctx, char.ID)
-		if errors.Is(err, depot.ErrNotFound) {
-			dep, err = depot.NewDepotWithCapacity(char.ID, char.JobLevel, 0, char.OverDepot)
-			if err != nil {
-				return err
-			}
-		} else if err != nil {
+		dep, err := depot.FindOrCreate(ctx, s.depots, *char)
+		if err != nil {
 			return err
 		}
-		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 		inst, err := coreitem.NewInstance("item-058", 1)
 		if err != nil {
 			return err
@@ -193,16 +188,10 @@ func (s *Service) executeHeavenWish(
 		if s.randFloat() >= 0.5 {
 			recipeID = "item-129"
 		}
-		dep, err := s.depots.FindByCharacterIDForUpdate(ctx, char.ID)
-		if errors.Is(err, depot.ErrNotFound) {
-			dep, err = depot.NewDepotWithCapacity(char.ID, char.JobLevel, 0, char.OverDepot)
-			if err != nil {
-				return err
-			}
-		} else if err != nil {
+		dep, err := depot.FindOrCreate(ctx, s.depots, *char)
+		if err != nil {
 			return err
 		}
-		dep.RefreshCapacity(char.JobLevel, char.OverDepot)
 		inst, err := coreitem.NewInstance(recipeID, 1)
 		if err != nil {
 			return err
