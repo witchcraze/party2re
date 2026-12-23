@@ -2,9 +2,7 @@ package dungeon
 
 import (
 	"math/bits"
-	"strings"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -169,74 +167,7 @@ func map13Disclosure(r *Run) (*ChannelTarget, error) {
 
 // nm13Pools are _data.cgi (main floor and _1) and _data_EX.cgi. The normal
 // route's boss rosters are map-owned below.
-var nm13Pools = [2]EncounterPool{
-	{
-		Monsters: []DungeonMonster{
-			{ID: "nm13-magic-doll", Name: "マジックドール", SpeciesID: "monster-910", HP: 260, Attack: 220, Defense: 140, Agility: 250, ExpReward: 111, GoldReward: 88,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 200, ItemDefinitionIDs: []string{"item-143"}},
-					Jobs:        corebattle.BattleJobs{JobID: "job-15", SP: 999, OldJobID: "job-06", OldSP: 999},
-				}),
-			},
-			{ID: "nm13-dark-doll", Name: "ダークドール", SpeciesID: "monster-911", HP: 300, Attack: 250, Defense: 220, Agility: 300, ExpReward: 150, GoldReward: 96,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 250, CMP: 300, ItemDefinitionIDs: []string{"item-143"}},
-					Jobs:        corebattle.BattleJobs{JobID: "job-75", SP: 999, OldJobID: "job-15", OldSP: 999},
-					NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_data.cgi:98", CustomName: "グラッジレイ",
-						Gems: [3]string{"gem_magic_atk_sky", "gem_inflict_confusion"}, GemCosts: [3]int{26, 6}},
-				}),
-			},
-			{ID: "nm13-empusa", Name: "エンプーサ", SpeciesID: "monster-913", HP: 230, Attack: 270, Defense: 100, Agility: 320, ExpReward: 103, GoldReward: 77,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 200},
-					Jobs:        corebattle.BattleJobs{JobID: "job-08", SP: 24, OldJobID: "job-79", OldSP: 999},
-				}),
-			},
-			{ID: "nm13-gargoyle", Name: "ガーゴイル", SpeciesID: "monster-915", HP: 400, Attack: 300, Defense: 70, Agility: 410, ExpReward: 194, GoldReward: 4,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 300},
-					Jobs:        corebattle.BattleJobs{JobID: "job-56", SP: 999, OldJobID: "job-36", OldSP: 999},
-				}),
-			},
-			{ID: "nm13-cursed-book", Name: "呪いの書", SpeciesID: "monster-914", HP: 280, Attack: 230, Defense: 270, Agility: 100, ExpReward: 121, GoldReward: 500,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 400, CMP: 200, ItemDefinitionIDs: []string{"item-143"}},
-					Jobs:        corebattle.BattleJobs{JobID: "job-29", SP: 999},
-					Temporary:   corebattle.TemporaryReflectAttack,
-					NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_data.cgi:152", CustomName: "あふれるのろい",
-						Gems: [3]string{"gem_inflict_seal_atk", "gem_inflict_seal_magic", "gem_inflict_seal_act"}, GemCosts: [3]int{6, 6, 6}},
-				}),
-			},
-			nm13Envoy,
-			{ID: "nm13-skull-crow", Name: "スカルクロウ", SpeciesID: "monster-912", HP: 240, Attack: 180, Defense: 280, Agility: 60, ExpReward: 99, GoldReward: 68,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 370, CMP: 10},
-					Jobs:        corebattle.BattleJobs{JobID: "job-40", SP: 999, OldJobID: "job-39", OldSP: 999},
-					Temporary:   corebattle.TemporaryNullBreath,
-					NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_data.cgi:192", CustomName: "とっこうファイアー",
-						Gems: [3]string{"gem_kamikaze_sky"}, GemCosts: [3]int{9}},
-				}),
-			},
-			{ID: "nm13-crocter", Name: "クロクター", SpeciesID: "monster-950", HP: 450, Attack: 200, Defense: 350, Agility: 190, ExpReward: 147, GoldReward: 200,
-				combat: enemyCombat(corebattle.LifetimeActor{
-					Participant: corebattle.Participant{MP: 680, ItemDefinitionIDs: []string{"item-158"}},
-					Jobs:        corebattle.BattleJobs{JobID: "job-29", SP: 999, OldJobID: "job-30", OldSP: 999},
-					Temporary:   corebattle.TemporaryNullMagic,
-				}),
-			},
-		},
-		Appears: []int{0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 6, 6, 6, 7, 7},
-	},
-	{Monsters: []DungeonMonster{nm13Envoy}},
-}
-
-var nm13Envoy = DungeonMonster{ID: "nm13-phantom-envoy", Name: "幻魔のつかい", SpeciesID: "monster-918", HP: 550, Attack: 350, Defense: 380, Agility: 200, ExpReward: 444, GoldReward: 4,
-	combat: enemyCombat(corebattle.LifetimeActor{
-		Participant: corebattle.Participant{MP: 500, ItemDefinitionIDs: []string{"item-144"}},
-		Jobs:        corebattle.BattleJobs{JobID: "job-404", SP: 999, OldJobID: "job-53", OldSP: 120},
-		Temporary:   corebattle.TemporaryNullAttack,
-	}),
-}
+var nm13Pools = [2]EncounterPool{nativePool("nm13-normal"), nativePool("nm13-ex")}
 
 // map13Level is L, the non-digit flags at request start (_1.cgi:21–25): 3 + k
 // from the main floor plus every destination event consumed, the run's only
@@ -335,52 +266,13 @@ func map13MoreThan(k int) map13Treasure {
 
 // nm13Bosses is _data.cgi's @bosses, which V spawns. A repeated ite key keeps
 // its last value in the Perl hash.
-var nm13Bosses = func() []DungeonMonster {
-	phantom := func(letter, oldJob, item string) DungeonMonster {
-		return DungeonMonster{ID: "nm13-phantom-" + strings.ToLower(letter), Name: "エクキュイス@ファントム" + letter, SpeciesID: "monster-919_Phantom",
-			HP: 5500, Attack: 444, Defense: 280, Agility: 200, ExpReward: 1111, GoldReward: 111,
-			combat: enemyCombat(corebattle.LifetimeActor{
-				Participant:   corebattle.Participant{MP: 10000, ItemDefinitionIDs: []string{item}},
-				Jobs:          corebattle.BattleJobs{JobID: "job-400", OldJobID: oldJob, OldSP: 999},
-				Hit:           444,
-				CrystalReward: 5,
-				Temporary:     corebattle.TemporaryDeflect,
-			}),
-		}
-	}
-	lord := DungeonMonster{ID: "nm13-exquis", Name: "エクキュイス", SpeciesID: "monster-919", HP: 18000, Attack: 544, Defense: 344, Agility: 244, ExpReward: 4444, GoldReward: 444,
-		combat: enemyCombat(corebattle.LifetimeActor{
-			Participant:   corebattle.Participant{MP: 44444, MaxMP: 99999, ItemDefinitionIDs: []string{"item-204"}},
-			Jobs:          corebattle.BattleJobs{JobID: "job-400", SP: 999},
-			Hit:           444,
-			CrystalReward: 18,
-			Temporary:     corebattle.TemporaryNullAttack,
-		}),
-	}
-	return []DungeonMonster{phantom("A", "job-24", "item-192"), lord, phantom("B", "job-58", "item-206")}
-}()
+var nm13Bosses = nativePool("nm13-normal-boss").Bosses
 
 // nm13Angel and nm13Chick are Z's get_monster_data1 and get_monster_data2
 // (_1.cgi:116–168). 極悪 has no handler; it stays inert as on stage 25.
 var (
-	nm13Angel = DungeonMonster{ID: "nm13-phantom-angel", Name: "幻天使", SpeciesID: "monster-917", HP: 4400, Attack: 400, Defense: 400, Agility: 450, ExpReward: 555, GoldReward: 150,
-		combat: enemyCombat(corebattle.LifetimeActor{
-			Participant:   corebattle.Participant{MP: 20000, ItemDefinitionIDs: []string{"item-159"}},
-			Jobs:          corebattle.BattleJobs{JobID: "job-55", SP: 999, OldJobID: "job-27", OldSP: 999},
-			CrystalReward: 5,
-			Temporary:     corebattle.TemporaryNullMagic,
-		}),
-	}
-	nm13Chick = DungeonMonster{ID: "nm13-evil-king-chick", Name: "フルメタルゴクアクキングデスピヨコ", SpeciesID: "monster-916", HP: 1280, Attack: 200, Defense: 1500, Agility: 10, ExpReward: 5000, GoldReward: 1,
-		combat: enemyCombat(corebattle.LifetimeActor{
-			Participant:   corebattle.Participant{MP: 10000, CMP: 100},
-			Jobs:          corebattle.BattleJobs{JobID: "job-45", SP: 9999, OldJobID: "job-71", OldSP: 10},
-			CrystalReward: 5,
-			Temporary:     corebattle.TemporaryEvil,
-			NPCLoadout: &corebattle.NPCLoadout{Source: "ff97fc5:map/13/_1.cgi:144", CustomName: "ごくあくコンビネーション",
-				Gems: [3]string{"gem_call_summon", "gem_order_finisher", "gem_order_finisher"}, GemCosts: [3]int{15, 20, 20}},
-		}),
-	}
+	nm13Angel = nativeMonster("nm13-phantom-angel")
+	nm13Chick = nativeMonster("nm13-evil-king-chick")
 )
 
 // nativeMap13 has round limit 80 on every floor and the leader job level 80

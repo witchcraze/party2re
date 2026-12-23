@@ -1,0 +1,311 @@
+[
+  {
+    "map": 6,
+    "monsters": [
+      {"id":"nm6-silver-drop","name":"銀滴スライム","species_id":"monster-004","hp":8,"mp":31,"attack":70,"defense":2500,"agility":1500,"exp_reward":250,"gold_reward":10,"job_id":"job-39","sp":3,"old_job_id":"job-99","temporary":"null_magic"},
+      {"id":"nm6-slime","name":"スライム","species_id":"monster-002","hp":500,"mp":149,"attack":200,"defense":100,"agility":500,"exp_reward":50,"gold_reward":30,"job_id":"job-40","sp":999,"old_sp":20},
+      {"id":"nm6-silver-king","name":"王様流銀スライム","species_id":"monster-517","hp":25,"mp":299,"attack":200,"defense":6000,"agility":2000,"exp_reward":4000,"gold_reward":100,"job_id":"job-40","sp":999,"old_job_id":"job-99","temporary":"null_magic"},
+      {"id":"nm6-king-slime","name":"キングスライム","species_id":"monster-516","hp":2000,"mp":400,"attack":250,"defense":150,"agility":120,"exp_reward":200,"gold_reward":200,"job_id":"job-21","sp":5,"old_sp":20,"hit":150,"temporary":"null_attack"},
+      {"id":"nm6-man-eater","name":"人食い箱","species_id":"monster-090","hp":500,"mp":42,"attack":250,"defense":35,"agility":400,"exp_reward":50,"gold_reward":100,"job_id":"job-92","sp":30,"temporary":"double"},
+      {"id":"nm6-mimic","name":"ミミック","species_id":"monster-091","hp":700,"mp":68,"attack":280,"defense":65,"agility":600,"exp_reward":60,"gold_reward":150,"job_id":"job-93","sp":10,"temporary":"double"},
+      {"id":"nm6-pandora","name":"パンドラの魔箱","species_id":"monster-092","hp":900,"mp":69,"attack":300,"defense":95,"agility":800,"exp_reward":100,"gold_reward":500,"job_id":"job-93","sp":20,"temporary":"double"},
+      {"id":"nm6-pup-a","name":"チビベロスA","species_id":"monster-203","hp":160,"attack":160,"defense":90,"agility":260,"exp_reward":32,"gold_reward":15,"old_sp":20},
+      {"id":"nm6-cerberus","name":"ケルベロス","species_id":"monster-204","hp":300,"mp":53,"attack":300,"defense":100,"agility":100,"exp_reward":48,"gold_reward":22,"job_id":"job-29","sp":20,"old_sp":20},
+      {"id":"nm6-pup-b","name":"チビベロスB","species_id":"monster-203","hp":160,"attack":160,"defense":90,"agility":260,"exp_reward":32,"gold_reward":15,"old_sp":20},
+      {"id":"nm6-cub-a","name":"ベビーレオA","species_id":"monster-206","hp":150,"attack":180,"defense":50,"agility":300,"exp_reward":30,"gold_reward":18,"old_sp":20},
+      {"id":"nm6-shadow-panther","name":"シャドウパンサー","species_id":"monster-207","hp":340,"mp":79,"attack":300,"defense":30,"agility":120,"exp_reward":50,"gold_reward":20,"job_id":"job-21","sp":20,"old_sp":20},
+      {"id":"nm6-cub-b","name":"ベビーレオB","species_id":"monster-206","hp":150,"attack":180,"defense":50,"agility":300,"exp_reward":30,"gold_reward":18,"old_sp":20},
+      {"id":"nm6-sage-1","name":"一賢者","species_id":"monster-508","hp":2000,"mp":999,"attack":200,"defense":60,"agility":200,"exp_reward":600,"gold_reward":200,"crystal_reward":3,"job_id":"job-51","sp":80,"old_job_id":"job-16","old_sp":999,"temporary":"null_magic"},
+      {"id":"nm6-sage-2","name":"二賢者","species_id":"monster-507","hp":2000,"mp":999,"attack":200,"defense":60,"agility":200,"exp_reward":600,"gold_reward":200,"crystal_reward":3,"job_id":"job-15","sp":80,"old_job_id":"job-40","old_sp":50,"temporary":"absorb_magic"},
+      {"id":"nm6-sage-3","name":"三賢者","species_id":"monster-509","hp":2000,"mp":999,"attack":200,"defense":60,"agility":200,"exp_reward":600,"gold_reward":200,"crystal_reward":3,"job_id":"job-06","sp":999,"old_job_id":"job-19","old_sp":70,"temporary":"reflect_magic"}
+    ],
+    "encounters": [
+      {"id":"nm6-chests","bosses":["nm6-man-eater","nm6-mimic","nm6-pandora"]},
+      {"id":"nm6-hounds","bosses":["nm6-pup-a","nm6-cerberus","nm6-pup-b"]},
+      {"id":"nm6-panthers","bosses":["nm6-cub-a","nm6-shadow-panther","nm6-cub-b"]},
+      {"id":"nm6-sages","bosses":["nm6-sage-1","nm6-sage-2","nm6-sage-3"]}
+    ]
+  },
+  {
+    "map": 7,
+    "monsters": [
+      {"id":"nm7-ifrit","name":"イフリート","species_id":"monster-555","hp":7000,"mp":4999,"max_mp":99999,"attack":360,"defense":140,"agility":300,"exp_reward":1500,"gold_reward":300,"crystal_reward":7,"job_id":"job-70","sp":150,"old_job_id":"job-52","old_sp":999,"hit":500,"temporary":"null_attack"},
+      {"id":"nm7-red-stone","name":"レッドストーン","species_id":"monster-190","hp":10,"mp":999,"attack":200,"defense":6000,"agility":1000,"exp_reward":70,"gold_reward":500,"crystal_reward":5,"job_id":"job-12","sp":999,"old_job_id":"job-90","old_sp":999,"temporary":"null_magic"}
+    ],
+    "encounters": [
+      {"id":"nm7-boss","bosses":["nm7-ifrit","nm7-red-stone"]}
+    ]
+  },
+  {
+    "map": 9,
+    "monsters": [
+      {"id":"nm9-behemoth-lord","name":"ベヒーモスロード","species_id":"monster-554","hp":600,"mp":149,"attack":350,"defense":200,"agility":160,"exp_reward":150,"gold_reward":100,"job_id":"job-21","sp":999,"old_sp":20,"status":"magic_seal"},
+      {"id":"nm9-iclops","name":"イクロプス","species_id":"monster-564","hp":700,"mp":999,"attack":500,"defense":50,"agility":100,"exp_reward":170,"gold_reward":10,"job_id":"job-01","sp":999,"old_job_id":"job-21","old_sp":20,"status":"magic_seal"},
+      {"id":"nm9-stone-golem","name":"ストーンゴーレム","species_id":"monster-547","hp":500,"mp":155,"attack":350,"defense":500,"agility":100,"exp_reward":150,"gold_reward":250,"job_id":"job-03","sp":999,"old_sp":30,"status":"magic_seal"},
+      {"id":"nm9-mirror-knight","name":"ミラーナイト","species_id":"monster-520","hp":300,"mp":94,"attack":300,"defense":300,"agility":300,"exp_reward":100,"gold_reward":100,"job_id":"job-36","sp":999,"status":"magic_seal"},
+      {"id":"nm9-battle-automaton","name":"自動戦闘機械","species_id":"monster-521","hp":444,"mp":333,"attack":333,"defense":66,"agility":66,"exp_reward":96,"gold_reward":96,"job_id":"job-24","sp":999,"old_job_id":"job-11","old_sp":999,"status":"magic_seal"},
+      {"id":"nm9-dragon-fiend","name":"竜魔人","species_id":"monster-523","hp":480,"mp":285,"attack":370,"defense":80,"agility":50,"exp_reward":145,"gold_reward":50,"job_id":"job-23","sp":999,"old_sp":20,"status":"magic_seal"},
+      {"id":"nm9-reaper-automaton","name":"死神の魔導機械","species_id":"monster-522","hp":555,"mp":111,"attack":333,"defense":111,"agility":111,"exp_reward":111,"gold_reward":111,"job_id":"job-24","sp":999,"old_job_id":"job-11","old_sp":999,"status":"magic_seal"},
+      {"id":"nm9-white-knight","name":"白騎士","species_id":"monster-501","hp":400,"mp":200,"attack":350,"defense":300,"agility":250,"exp_reward":150,"gold_reward":100,"job_id":"job-54","sp":999,"old_job_id":"job-17","old_sp":999,"status":"magic_seal"},
+      {"id":"nm9-phantom-knight","name":"幻騎士","species_id":"monster-502","hp":380,"mp":320,"attack":370,"defense":360,"agility":350,"exp_reward":140,"gold_reward":130,"job_id":"job-53","sp":999,"old_job_id":"job-49","old_sp":999,"status":"magic_seal"},
+      {"id":"nm9-cyclops-a","name":"サイクロプスA","species_id":"monster-565","hp":5000,"mp":999,"attack":600,"defense":50,"agility":100,"exp_reward":500,"gold_reward":10,"crystal_reward":5,"job_id":"job-01","sp":999,"old_job_id":"job-52","old_sp":20,"temporary":"reflect_attack"},
+      {"id":"nm9-knight-golem","name":"ナイトゴーレム","species_id":"monster-701","hp":8000,"mp":4999,"max_mp":99999,"attack":560,"defense":400,"agility":200,"exp_reward":1600,"gold_reward":200,"crystal_reward":13,"job_id":"job-97","sp":999,"old_sp":20,"hit":500,"temporary":"null_attack"},
+      {"id":"nm9-cyclops-b","name":"サイクロプスB","species_id":"monster-565","hp":5000,"mp":999,"attack":600,"defense":50,"agility":100,"exp_reward":500,"gold_reward":10,"crystal_reward":5,"job_id":"job-24","sp":999,"old_job_id":"job-21","old_sp":20,"temporary":"reflect_attack"}
+    ],
+    "encounters": [
+      {"id":"nm9-cave","monsters":["nm9-behemoth-lord","nm9-iclops","nm9-stone-golem","nm9-mirror-knight","nm9-battle-automaton","nm9-dragon-fiend","nm9-reaper-automaton","nm9-white-knight","nm9-phantom-knight"],"bosses":["nm9-cyclops-a","nm9-knight-golem","nm9-cyclops-b"]}
+    ]
+  },
+  {
+    "map": 10,
+    "monsters": [
+      {"id":"nm10-purgatory-bird","name":"業火の怪鳥","species_id":"monster-532","hp":470,"mp":144,"attack":320,"defense":150,"agility":600,"exp_reward":177,"gold_reward":72,"job_id":"job-41","sp":999,"old_job_id":"job-51","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-blizzer","name":"ブリザー","species_id":"monster-531","hp":400,"mp":174,"attack":300,"defense":210,"agility":500,"exp_reward":146,"gold_reward":92,"job_id":"job-41","sp":999,"old_job_id":"job-27","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-death-envoy","name":"死のつかい","species_id":"monster-541","hp":380,"mp":144,"attack":280,"defense":180,"agility":150,"exp_reward":126,"gold_reward":62,"job_id":"job-42","sp":999,"old_job_id":"job-93","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-kuro","name":"クロ","species_id":"monster-544","hp":396,"mp":196,"attack":296,"defense":196,"agility":196,"exp_reward":196,"gold_reward":96,"job_id":"job-15","sp":999,"old_job_id":"job-15","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-flame-fiend","name":"炎魔","species_id":"monster-598","hp":400,"mp":144,"attack":270,"defense":150,"agility":300,"exp_reward":126,"gold_reward":62,"job_id":"job-06","sp":999,"old_job_id":"job-15","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-vampire","name":"バンパイア","species_id":"monster-568","hp":499,"mp":121,"attack":380,"defense":160,"agility":250,"exp_reward":146,"gold_reward":70,"job_id":"job-38","sp":999,"old_sp":20,"status":"physical_seal"},
+      {"id":"nm10-noroi","name":"ノロイ","species_id":"monster-542","hp":410,"mp":59,"attack":271,"defense":160,"agility":280,"exp_reward":162,"gold_reward":65,"job_id":"job-46","sp":80,"old_sp":20,"status":"physical_seal"},
+      {"id":"nm10-death-scythe","name":"デスサイズ","species_id":"monster-543","hp":420,"mp":142,"attack":440,"defense":100,"agility":400,"exp_reward":66,"gold_reward":242,"job_id":"job-93","sp":999,"status":"physical_seal"},
+      {"id":"nm10-cycle","name":"サイクル","species_id":"monster-235","hp":400,"mp":149,"attack":424,"defense":150,"agility":666,"exp_reward":164,"gold_reward":155,"job_id":"job-48","sp":999,"old_job_id":"job-46","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-abyss-colossus","name":"深淵の巨魁","species_id":"monster-540","hp":430,"mp":299,"attack":280,"defense":520,"agility":180,"exp_reward":120,"gold_reward":500,"job_id":"job-29","sp":999,"old_job_id":"job-93","old_sp":999,"status":"physical_seal"},
+      {"id":"nm10-black-dragon","name":"黒竜","species_id":"monster-534","hp":500,"mp":149,"attack":360,"defense":240,"agility":300,"exp_reward":175,"gold_reward":125,"job_id":"job-41","sp":999,"old_sp":20,"status":"physical_seal"},
+      {"id":"nm10-death-eye","name":"デスアイ","species_id":"monster-538","hp":444,"mp":149,"attack":300,"defense":200,"agility":350,"exp_reward":160,"gold_reward":90,"job_id":"job-93","sp":999,"status":"physical_seal"},
+      {"id":"nm10-quicksilver-king","name":"流銀スライムキング","species_id":"monster-238","hp":22,"mp":499,"attack":180,"defense":5000,"agility":2500,"exp_reward":3500,"gold_reward":100,"job_id":"job-40","sp":999,"old_job_id":"job-99","status":"physical_seal","temporary":"null_magic"},
+      {"id":"nm10-king-quicksilver","name":"王様流銀スライム","species_id":"monster-517","hp":25,"mp":499,"attack":200,"defense":6000,"agility":3000,"exp_reward":4000,"gold_reward":100,"job_id":"job-40","sp":999,"old_job_id":"job-99","status":"physical_seal","temporary":"null_magic"},
+      {"id":"nm10-dark-sorcerer","name":"闇の魔術士","species_id":"monster-510","hp":8000,"mp":999,"max_mp":9999,"attack":300,"defense":100,"agility":400,"exp_reward":750,"gold_reward":250,"crystal_reward":5,"job_id":"job-40","sp":50,"old_job_id":"job-58","old_sp":999,"temporary":"absorb_magic"},
+      {"id":"nm10-mage","name":"魔法使い","species_id":"monster-061","hp":1200,"mp":542,"attack":250,"defense":80,"agility":210,"exp_reward":150,"gold_reward":30,"job_id":"job-06","sp":999,"old_job_id":"job-48","old_sp":160},
+      {"id":"nm10-mage-slime","name":"メイジスライム","species_id":"monster-013","hp":1300,"mp":384,"attack":220,"defense":50,"agility":300,"exp_reward":160,"gold_reward":25,"job_id":"job-19","sp":999,"old_job_id":"job-40","old_sp":999},
+      {"id":"nm10-big-bomb-a","name":"ビッグボムA","species_id":"monster-577","hp":1200,"mp":142,"attack":450,"defense":120,"agility":150,"exp_reward":255,"gold_reward":50,"job_id":"job-31","sp":20},
+      {"id":"nm10-fire-bird","name":"火炎鳥","species_id":"monster-530","hp":9800,"mp":797,"max_mp":9999,"attack":660,"defense":210,"agility":310,"exp_reward":1200,"gold_reward":300,"crystal_reward":5,"job_id":"job-26","sp":999,"old_job_id":"job-27","old_sp":999,"hit":300,"temporary":"null_magic"},
+      {"id":"nm10-big-bomb-b","name":"ビッグボムB","species_id":"monster-577","hp":1200,"mp":142,"attack":450,"defense":120,"agility":150,"exp_reward":255,"gold_reward":50,"job_id":"job-31","sp":20},
+      {"id":"nm10-spirit","name":"精霊","species_id":"monster-661","hp":5000,"mp":9999,"max_mp":99999,"attack":300,"defense":200,"agility":800,"exp_reward":500,"gold_reward":700,"crystal_reward":5,"job_id":"job-58","sp":999,"old_job_id":"job-48","old_sp":160},
+      {"id":"nm10-end-beast","name":"終焉の魔獣","species_id":"monster-660","hp":8000,"mp":9999,"max_mp":99999,"attack":400,"defense":400,"agility":999,"exp_reward":3000,"gold_reward":2500,"crystal_reward":15,"job_id":"job-98","sp":999,"hit":500,"temporary":"null_magic"},
+      {"id":"nm10-magic-orb","name":"魔玉","species_id":"monster-697","hp":5000,"mp":9999,"max_mp":99999,"attack":300,"defense":600,"agility":900,"exp_reward":666,"gold_reward":666,"crystal_reward":5,"job_id":"job-95","sp":999,"old_job_id":"job-31","old_sp":999}
+    ],
+    "encounters": [
+      {"id":"nm10-tower","monsters":["nm10-purgatory-bird","nm10-blizzer","nm10-death-envoy","nm10-kuro","nm10-flame-fiend","nm10-vampire","nm10-noroi","nm10-death-scythe","nm10-cycle","nm10-abyss-colossus","nm10-black-dragon","nm10-death-eye","nm10-quicksilver-king","nm10-king-quicksilver"],"appears":[0,1,2,3,4,5,6,7,8,9,10,11,0,1,2,3,4,5,6,7,8,9,10,11,12,13]},
+      {"id":"nm10-boss-1","bosses":["nm10-dark-sorcerer","nm10-mage","nm10-mage-slime"]},
+      {"id":"nm10-boss-2","bosses":["nm10-big-bomb-a","nm10-fire-bird","nm10-big-bomb-b"]},
+      {"id":"nm10-boss-3","bosses":["nm10-spirit","nm10-end-beast","nm10-magic-orb"]}
+    ]
+  },
+  {
+    "map": 11,
+    "monsters": [
+      {"id":"nm11-bomb-king","name":"爆弾王","species_id":"monster-579","hp":300,"mp":42,"attack":500,"defense":400,"agility":50,"exp_reward":150,"gold_reward":30,"job_id":"job-94","sp":20},
+      {"id":"nm11-big-bomb","name":"ビックボム","species_id":"monster-577","hp":600,"mp":42,"attack":400,"defense":200,"agility":200,"exp_reward":120,"gold_reward":50,"job_id":"job-31","sp":20},
+      {"id":"nm11-killer-bomb","name":"キラーボム","species_id":"monster-209","hp":250,"mp":42,"attack":500,"defense":250,"agility":100,"exp_reward":110,"gold_reward":50,"job_id":"job-94","sp":10},
+      {"id":"nm11-tiny-bomb","name":"チビボム","species_id":"monster-208","hp":100,"mp":42,"attack":50,"defense":600,"agility":900,"exp_reward":50,"gold_reward":1,"job_id":"job-94","sp":10,"temporary":"null_magic"},
+      {"id":"nm11-lantern-imp","name":"ランタンの小鬼","species_id":"monster-599","hp":300,"mp":161,"attack":500,"defense":200,"agility":200,"exp_reward":180,"gold_reward":99,"job_id":"job-100","sp":999},
+      {"id":"nm11-death-flame-a","name":"死の炎A","species_id":"monster-695","hp":6666,"mp":999,"attack":666,"defense":222,"agility":999,"exp_reward":333,"gold_reward":222,"crystal_reward":10,"job_id":"job-93","sp":999,"old_job_id":"job-41","old_sp":999,"temporary":"absorb_magic"},
+      {"id":"nm11-lucifer","name":"ルシファー","species_id":"monster-704","hp":15000,"mp":99999,"max_mp":9999999,"attack":650,"defense":200,"agility":900,"exp_reward":2000,"gold_reward":500,"crystal_reward":40,"job_id":"job-98","sp":999,"hit":400,"tension":8},
+      {"id":"nm11-death-flame-b","name":"死の炎B","species_id":"monster-695","hp":6666,"mp":999,"attack":666,"defense":222,"agility":999,"exp_reward":333,"gold_reward":222,"crystal_reward":10,"job_id":"job-35","sp":999,"old_job_id":"job-51","old_sp":999,"temporary":"absorb_magic"}
+    ],
+    "encounters": [
+      {"id":"nm11-corridor","monsters":["nm11-bomb-king","nm11-big-bomb","nm11-killer-bomb","nm11-tiny-bomb","nm11-lantern-imp"]},
+      {"id":"nm11-boss-a","bosses":["nm11-death-flame-a","nm11-lucifer","nm11-death-flame-b"]}
+    ]
+  },
+  {
+    "map": 12,
+    "monsters": [
+      {"id":"nm12-fallen-angel","name":"隻翼の堕天使","species_id":"monster-569","hp":12000,"mp":8000,"max_mp":30000,"attack":500,"defense":300,"agility":300,"exp_reward":3000,"gold_reward":2000,"crystal_reward":20,"job_id":"job-98","sp":999,"old_job_id":"job-48","old_sp":999,"hit":500,"temporary":"null_magic"},
+      {"id":"nm12-diabolos-a","name":"ディアボロス","species_id":"monster-651","hp":15000,"mp":8000,"max_mp":30000,"attack":750,"defense":300,"agility":700,"exp_reward":5000,"gold_reward":1000,"crystal_reward":40,"job_id":"job-97","sp":999,"old_job_id":"job-38","old_sp":999,"hit":500,"tension":8},
+      {"id":"nm12-bomber","name":"ボマー","species_id":"monster-652","hp":9000,"mp":999,"attack":600,"defense":500,"agility":200,"exp_reward":1000,"gold_reward":1,"crystal_reward":20,"job_id":"job-95","sp":999,"old_job_id":"job-08","old_sp":999,"hit":500,"status":"大爆発","temporary":"するぞ"},
+      {"id":"nm12-dragon-right-eye","name":"竜の右目","species_id":"monster-588","hp":6000,"mp":999,"attack":500,"defense":400,"agility":900,"exp_reward":300,"gold_reward":300,"crystal_reward":10,"job_id":"job-41","sp":999,"old_job_id":"job-90","old_sp":999,"temporary":"deflect"},
+      {"id":"nm12-diabolos-b","name":"ディアボロス","species_id":"monster-650","hp":14000,"mp":8000,"max_mp":30000,"attack":600,"defense":200,"agility":200,"exp_reward":2000,"gold_reward":500,"crystal_reward":30,"job_id":"job-97","sp":999,"hit":400,"temporary":"null_magic"},
+      {"id":"nm12-dragon-left-eye","name":"竜の左目","species_id":"monster-589","hp":6000,"mp":999,"attack":500,"defense":400,"agility":900,"exp_reward":300,"gold_reward":300,"crystal_reward":5,"job_id":"job-41","sp":999,"old_job_id":"job-91","old_sp":999,"temporary":"deflect"}
+    ],
+    "encounters": [
+      {"id":"nm12-boss-a","bosses":["nm12-fallen-angel","nm12-diabolos-a","nm12-bomber"]},
+      {"id":"nm12-boss-b","bosses":["nm12-dragon-right-eye","nm12-diabolos-b","nm12-dragon-left-eye"]}
+    ]
+  },
+  {
+    "map": 13,
+    "monsters": [
+      {"id":"nm13-magic-doll","name":"マジックドール","species_id":"monster-910","hp":260,"mp":200,"attack":220,"defense":140,"agility":250,"exp_reward":111,"gold_reward":88,"job_id":"job-15","sp":999,"old_job_id":"job-06","old_sp":999,"item_definition_ids":["item-143"]},
+      {"id":"nm13-dark-doll","name":"ダークドール","species_id":"monster-911","hp":300,"mp":250,"attack":250,"defense":220,"agility":300,"cmp":300,"exp_reward":150,"gold_reward":96,"job_id":"job-75","sp":999,"old_job_id":"job-15","old_sp":999,"item_definition_ids":["item-143"],"npc_loadout":{"source":"ff97fc5:map/13/_data.cgi:98","custom_name":"グラッジレイ","gems":["gem_magic_atk_sky","gem_inflict_confusion",""],"gem_costs":[26,6,0]}},
+      {"id":"nm13-empusa","name":"エンプーサ","species_id":"monster-913","hp":230,"mp":200,"attack":270,"defense":100,"agility":320,"exp_reward":103,"gold_reward":77,"job_id":"job-08","sp":24,"old_job_id":"job-79","old_sp":999},
+      {"id":"nm13-gargoyle","name":"ガーゴイル","species_id":"monster-915","hp":400,"mp":300,"attack":300,"defense":70,"agility":410,"exp_reward":194,"gold_reward":4,"job_id":"job-56","sp":999,"old_job_id":"job-36","old_sp":999},
+      {"id":"nm13-cursed-book","name":"呪いの書","species_id":"monster-914","hp":280,"mp":400,"attack":230,"defense":270,"agility":100,"cmp":200,"exp_reward":121,"gold_reward":500,"job_id":"job-29","sp":999,"temporary":"reflect_attack","item_definition_ids":["item-143"],"npc_loadout":{"source":"ff97fc5:map/13/_data.cgi:152","custom_name":"あふれるのろい","gems":["gem_inflict_seal_atk","gem_inflict_seal_magic","gem_inflict_seal_act"],"gem_costs":[6,6,6]}},
+      {"id":"nm13-phantom-envoy","name":"幻魔のつかい","species_id":"monster-918","hp":550,"mp":500,"attack":350,"defense":380,"agility":200,"exp_reward":444,"gold_reward":4,"job_id":"job-404","sp":999,"old_job_id":"job-53","old_sp":120,"temporary":"null_attack","item_definition_ids":["item-144"]},
+      {"id":"nm13-skull-crow","name":"スカルクロウ","species_id":"monster-912","hp":240,"mp":370,"attack":180,"defense":280,"agility":60,"cmp":10,"exp_reward":99,"gold_reward":68,"job_id":"job-40","sp":999,"old_job_id":"job-39","old_sp":999,"temporary":"null_breath","npc_loadout":{"source":"ff97fc5:map/13/_data.cgi:192","custom_name":"とっこうファイアー","gems":["gem_kamikaze_sky","",""],"gem_costs":[9,0,0]}},
+      {"id":"nm13-crocter","name":"クロクター","species_id":"monster-950","hp":450,"mp":680,"attack":200,"defense":350,"agility":190,"exp_reward":147,"gold_reward":200,"job_id":"job-29","sp":999,"old_job_id":"job-30","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-158"]},
+      {"id":"nm13-phantom-a","name":"エクキュイス@ファントムA","species_id":"monster-919_Phantom","hp":5500,"mp":10000,"attack":444,"defense":280,"agility":200,"exp_reward":1111,"gold_reward":111,"crystal_reward":5,"job_id":"job-400","old_job_id":"job-24","old_sp":999,"hit":444,"temporary":"deflect","item_definition_ids":["item-192"]},
+      {"id":"nm13-exquis","name":"エクキュイス","species_id":"monster-919","hp":18000,"mp":44444,"max_mp":99999,"attack":544,"defense":344,"agility":244,"exp_reward":4444,"gold_reward":444,"crystal_reward":18,"job_id":"job-400","sp":999,"hit":444,"temporary":"null_attack","item_definition_ids":["item-204"]},
+      {"id":"nm13-phantom-b","name":"エクキュイス@ファントムB","species_id":"monster-919_Phantom","hp":5500,"mp":10000,"attack":444,"defense":280,"agility":200,"exp_reward":1111,"gold_reward":111,"crystal_reward":5,"job_id":"job-400","old_job_id":"job-58","old_sp":999,"hit":444,"temporary":"deflect","item_definition_ids":["item-206"]},
+      {"id":"nm13-discuis-phantom-a","name":"ディスキュイス@ファントムA","species_id":"monster-919_EX_Phantom","hp":12000,"mp":10000,"attack":550,"defense":380,"agility":300,"exp_reward":2000,"gold_reward":300,"crystal_reward":10,"job_id":"job-444","old_job_id":"job-400","hit":444,"temporary":"deflect","item_definition_ids":["item-192"]},
+      {"id":"nm13-discuis","name":"ディスキュイス","species_id":"monster-919_EX","hp":44000,"mp":44444,"max_mp":99999,"attack":640,"defense":444,"agility":444,"exp_reward":10000,"gold_reward":10000,"crystal_reward":999,"job_id":"job-444","sp":999,"hit":444,"item_definition_ids":["item-204"]},
+      {"id":"nm13-discuis-phantom-b","name":"ディスキュイス@ファントムB","species_id":"monster-919_EX_Phantom","hp":12000,"mp":10000,"attack":550,"defense":380,"agility":300,"exp_reward":2000,"gold_reward":300,"crystal_reward":10,"job_id":"job-444","old_job_id":"job-400","hit":444,"temporary":"deflect","item_definition_ids":["item-206"]},
+      {"id":"nm13-phantom-angel","name":"幻天使","species_id":"monster-917","hp":4400,"mp":20000,"attack":400,"defense":400,"agility":450,"exp_reward":555,"gold_reward":150,"crystal_reward":5,"job_id":"job-55","sp":999,"old_job_id":"job-27","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-159"]},
+      {"id":"nm13-evil-king-chick","name":"フルメタルゴクアクキングデスピヨコ","species_id":"monster-916","hp":1280,"mp":10000,"attack":200,"defense":1500,"agility":10,"cmp":100,"exp_reward":5000,"gold_reward":1,"crystal_reward":5,"job_id":"job-45","sp":9999,"old_job_id":"job-71","old_sp":10,"temporary":"evil","npc_loadout":{"source":"ff97fc5:map/13/_1.cgi:144","custom_name":"ごくあくコンビネーション","gems":["gem_call_summon","gem_order_finisher","gem_order_finisher"],"gem_costs":[15,20,20]}}
+    ],
+    "encounters": [
+      {"id":"nm13-normal","monsters":["nm13-magic-doll","nm13-dark-doll","nm13-empusa","nm13-gargoyle","nm13-cursed-book","nm13-phantom-envoy","nm13-skull-crow","nm13-crocter"],"appears":[0,0,0,0,1,1,2,2,2,3,3,3,4,4,5,6,6,6,6,7,7]},
+      {"id":"nm13-ex","monsters":["nm13-phantom-envoy"]},
+      {"id":"nm13-normal-boss","bosses":["nm13-phantom-a","nm13-exquis","nm13-phantom-b"]},
+      {"id":"nm13-ex-boss","bosses":["nm13-discuis-phantom-a","nm13-discuis","nm13-discuis-phantom-b"]}
+    ]
+  },
+  {
+    "map": 14,
+    "monsters": [
+      {"id":"nm14-numb-jelly","name":"麻痺クラゲ","species_id":"monster-012","hp":106,"mp":43,"attack":97,"defense":43,"agility":67,"exp_reward":32,"gold_reward":23,"job_id":"job-91","sp":20},
+      {"id":"nm14-sea-slime","name":"海原スライム","species_id":"monster-1101","hp":142,"mp":76,"attack":88,"defense":138,"agility":53,"exp_reward":38,"gold_reward":25,"job_id":"job-03","sp":17,"old_job_id":"job-41","old_sp":100},
+      {"id":"nm14-shell-slime","name":"シェルスライム","species_id":"monster-015","hp":85,"mp":89,"attack":90,"defense":130,"agility":40,"exp_reward":34,"gold_reward":29,"job_id":"job-39","sp":16},
+      {"id":"nm14-helmfish","name":"ヘルムフィッシュ","species_id":"monster-1102","hp":138,"mp":84,"attack":98,"defense":132,"agility":95,"exp_reward":41,"gold_reward":8,"job_id":"job-07","sp":2,"old_job_id":"job-21","old_sp":20},
+      {"id":"nm14-diver-chick","name":"ダイバーピヨコ","species_id":"monster-1107","hp":250,"mp":97,"attack":150,"defense":101,"agility":108,"cmp":80,"exp_reward":54,"gold_reward":54,"job_id":"job-44","sp":120,"old_job_id":"job-10","old_sp":1,"npc_loadout":{"source":"ff97fc5:map/14/_data.cgi:74","custom_name":"ダイビングクロスチョップ","gems":["gem_sky_atk_1","",""],"gem_costs":[29,0,0]}},
+      {"id":"nm14-turtle-warrior","name":"亀戦士","species_id":"monster-217","hp":118,"mp":72,"attack":101,"defense":111,"agility":42,"exp_reward":37,"gold_reward":22,"job_id":"job-01","sp":50,"old_job_id":"job-07","old_sp":2},
+      {"id":"nm14-pirate-skeleton","name":"カイゾクガイコツ","species_id":"monster-1103","hp":154,"mp":42,"attack":108,"defense":20,"agility":76,"exp_reward":41,"gold_reward":36,"job_id":"job-81","sp":55},
+      {"id":"nm14-diver-chick","key":"nm14-diver-chick-pirate","name":"ダイバーピヨコ","species_id":"monster-1107","hp":250,"mp":97,"attack":150,"defense":101,"agility":108,"cmp":80,"exp_reward":54,"gold_reward":54,"job_id":"job-44","sp":120,"old_job_id":"job-10","old_sp":1,"npc_loadout":{"source":"ff97fc5:map/14/_dataP.cgi:98","custom_name":"スーパーダイビングクロスチョップ","gems":["gem_sky_atk_1","gem_regen_1",""],"gem_costs":[29,16,0]}},
+      {"id":"nm14-pirate-skeleton-a","name":"カイゾクガイコツA","species_id":"monster-1103","hp":330,"mp":102,"attack":148,"defense":47,"agility":86,"exp_reward":70,"gold_reward":43,"crystal_reward":1,"job_id":"job-81","sp":55},
+      {"id":"nm14-captain-skeleton","name":"キャプテンガイコツ","species_id":"monster-1104","hp":1500,"mp":548,"attack":248,"defense":82,"agility":140,"exp_reward":500,"gold_reward":320,"crystal_reward":3,"job_id":"job-81","sp":130,"old_job_id":"job-02","old_sp":20,"temporary":"null_magic"},
+      {"id":"nm14-pirate-skeleton-b","name":"カイゾクガイコツB","species_id":"monster-1103","hp":330,"mp":102,"attack":148,"defense":47,"agility":86,"exp_reward":70,"gold_reward":43,"crystal_reward":1,"job_id":"job-81","sp":55},
+      {"id":"nm14-cleio","name":"クレイオー","species_id":"monster-1105","hp":15,"mp":89,"attack":35,"defense":1200,"agility":600,"exp_reward":200,"gold_reward":500,"job_id":"job-13","sp":100,"old_job_id":"job-14","old_sp":45,"temporary":"null_magic","item_definition_ids":["item-148"]},
+      {"id":"nm14-luminous-tentacles","name":"ルミナステンタクルス","species_id":"monster-1106","hp":147,"mp":93,"attack":118,"defense":72,"agility":15,"exp_reward":45,"gold_reward":20,"job_id":"job-34","sp":30,"old_job_id":"job-76","old_sp":10},
+      {"id":"nm14-diver-chick","key":"nm14-diver-chick-canyon","name":"ダイバーピヨコ","species_id":"monster-1107","hp":250,"mp":97,"attack":150,"defense":101,"agility":108,"cmp":80,"exp_reward":54,"gold_reward":54,"job_id":"job-44","sp":120,"old_job_id":"job-10","old_sp":1,"npc_loadout":{"source":"ff97fc5:map/14/_dataK.cgi:141","custom_name":"ウルトラダイビングクロスチョップ","gems":["gem_sky_atk_1","gem_crisis_strike",""],"gem_costs":[29,22,0]}},
+      {"id":"nm14-light-jaws-shell","name":"ライトジョーズシェル","species_id":"monster-1108","hp":320,"mp":208,"attack":170,"defense":200,"agility":10,"exp_reward":62,"gold_reward":90,"job_id":"job-403","sp":40,"old_job_id":"job-51","old_sp":110,"temporary":"null_magic"},
+      {"id":"nm14-emerald-kraken-a","name":"エメラルドクラーケンA","species_id":"monster-1109","hp":1500,"mp":250,"attack":230,"defense":160,"agility":80,"exp_reward":480,"gold_reward":300,"crystal_reward":3,"job_id":"job-76","sp":190,"old_job_id":"job-20","old_sp":10,"hit":444},
+      {"id":"nm14-leviakel","name":"リヴァイケル","species_id":"monster-1110","hp":5800,"mp":1500,"attack":300,"defense":200,"agility":160,"exp_reward":800,"gold_reward":1000,"crystal_reward":8,"job_id":"job-403","sp":190,"old_job_id":"job-83","old_sp":35,"hit":444,"temporary":"deflect"},
+      {"id":"nm14-emerald-kraken-b","name":"エメラルドクラーケンB","species_id":"monster-1109","hp":1500,"mp":250,"attack":230,"defense":160,"agility":80,"exp_reward":480,"gold_reward":300,"crystal_reward":3,"job_id":"job-76","sp":190,"old_job_id":"job-20","old_sp":10,"hit":444},
+      {"id":"nm14-ship-mimic","name":"ミミック","species_id":"monster-091","hp":300,"mp":68,"attack":280,"defense":65,"agility":600,"exp_reward":40,"gold_reward":100,"job_id":"job-93","sp":10,"temporary":"double"},
+      {"id":"nm14-man-eater","name":"人食い箱","species_id":"monster-090","hp":100,"mp":42,"attack":250,"defense":35,"agility":100,"exp_reward":20,"gold_reward":70,"job_id":"job-92","sp":30,"temporary":"double"},
+      {"id":"nm14-group-mimic","name":"ミミック","species_id":"monster-091","hp":300,"mp":68,"attack":280,"defense":65,"agility":200,"exp_reward":40,"gold_reward":100,"job_id":"job-93","sp":10,"temporary":"double"},
+      {"id":"nm14-armored-chest","name":"魔装の宝箱","species_id":"monster-092","hp":500,"mp":69,"attack":300,"defense":95,"agility":400,"exp_reward":70,"gold_reward":200,"job_id":"job-93","sp":20,"temporary":"double"}
+    ],
+    "encounters": [
+      {"id":"nm14-main","monsters":["nm14-numb-jelly","nm14-sea-slime","nm14-shell-slime","nm14-helmfish","nm14-diver-chick","nm14-turtle-warrior"],"appears":[0,0,0,1,1,2,2,2,3,3,3,4,5,5,5]},
+      {"id":"nm14-pirate","monsters":["nm14-pirate-skeleton","nm14-helmfish","nm14-diver-chick-pirate","nm14-turtle-warrior"],"appears":[0,0,0,0,0,1,1,2,3],"bosses":["nm14-pirate-skeleton-a","nm14-captain-skeleton","nm14-pirate-skeleton-b"]},
+      {"id":"nm14-canyon","monsters":["nm14-sea-slime","nm14-cleio","nm14-helmfish","nm14-luminous-tentacles","nm14-diver-chick-canyon","nm14-light-jaws-shell"],"appears":[0,0,0,1,2,2,2,3,3,4,5],"bosses":["nm14-emerald-kraken-a","nm14-leviakel","nm14-emerald-kraken-b"]},
+      {"id":"nm14-chest-group","bosses":["nm14-man-eater","nm14-group-mimic","nm14-armored-chest"]}
+    ]
+  },
+  {
+    "map": 15,
+    "monsters": [
+      {"id":"nm15-private","name":"PR-4","species_id":"monster-1301","hp":200,"mp":140,"attack":180,"defense":150,"agility":97,"cmp":40,"exp_reward":54,"gold_reward":20,"job_id":"job-30","sp":999,"npc_loadout":{"source":"ff97fc5:map/15/__data.cgi:75","custom_name":"しゅつげきいらい","gems":["gem_summon_sky","",""],"gem_costs":[18,0,0]}},
+      {"id":"nm15-roughneck","name":"RA-28","species_id":"monster-1302","hp":480,"mp":680,"attack":330,"defense":160,"agility":190,"exp_reward":98,"gold_reward":120,"job_id":"job-81","sp":999,"old_job_id":"job-50","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-147"]},
+      {"id":"nm15-sky-slaughter","name":"SK-51","species_id":"monster-1307","hp":400,"mp":300,"attack":400,"defense":80,"agility":380,"exp_reward":122,"gold_reward":36,"job_id":"job-502","sp":999,"old_job_id":"job-52","old_sp":999},
+      {"id":"nm15-assailant","name":"PO-45","species_id":"monster-1304","hp":500,"mp":421,"attack":320,"defense":250,"agility":160,"cmp":70,"exp_reward":100,"gold_reward":100,"job_id":"job-24","sp":999,"old_job_id":"job-01","old_sp":999,"npc_loadout":{"source":"ff97fc5:map/15/__data.cgi:127","custom_name":"ツインアサルト","gems":["gem_buff_atk_1","gem_atk_2","gem_atk_2"],"gem_costs":[16,10,10]}},
+      {"id":"nm15-goost","name":"GA-67","species_id":"monster-1303","hp":370,"mp":555,"attack":480,"defense":380,"agility":350,"exp_reward":128,"gold_reward":77,"job_id":"job-85","sp":999,"old_job_id":"job-20","old_sp":999,"temporary":"reduce_attack","item_definition_ids":["item-193"]},
+      {"id":"nm15-summon-private","name":"PR-4","species_id":"monster-1301","hp":150,"mp":140,"attack":150,"defense":120,"agility":46,"exp_reward":54,"gold_reward":20,"job_id":"job-30","sp":999,"item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-roughneck","name":"RA-28","species_id":"monster-1302","hp":300,"mp":680,"attack":290,"defense":110,"agility":150,"exp_reward":98,"gold_reward":120,"job_id":"job-81","sp":999,"old_job_id":"job-50","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-sky-slaughter","name":"SK-51","species_id":"monster-1307","hp":260,"mp":300,"attack":380,"defense":50,"agility":300,"exp_reward":122,"gold_reward":36,"job_id":"job-502","sp":999,"old_job_id":"job-52","old_sp":999,"item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-assailant","name":"PO-45","species_id":"monster-1304","hp":330,"mp":421,"attack":280,"defense":210,"agility":130,"exp_reward":100,"gold_reward":100,"job_id":"job-24","sp":999,"old_job_id":"job-01","old_sp":999,"item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-goost","name":"GA-67","species_id":"monster-1303","hp":200,"mp":555,"attack":420,"defense":340,"agility":310,"exp_reward":128,"gold_reward":77,"job_id":"job-85","sp":999,"old_job_id":"job-20","old_sp":999,"temporary":"reduce_attack","item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-cyber-armor","name":"CB-40","species_id":"monster-1308","hp":360,"mp":511,"attack":300,"defense":350,"agility":90,"exp_reward":176,"gold_reward":124,"job_id":"job-501","temporary":"reflect_attack","item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-grand-hazard","name":"GN-2000","species_id":"monster-1309","hp":480,"mp":2000,"attack":400,"defense":410,"agility":200,"exp_reward":340,"gold_reward":340,"job_id":"job-501","sp":999,"temporary":"reflect_attack","item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-inferno","name":"IF-31","species_id":"monster-1306","hp":380,"mp":400,"attack":300,"defense":240,"agility":160,"exp_reward":300,"gold_reward":100,"job_id":"job-54","sp":999,"old_job_id":"job-84","old_sp":999,"item_definition_ids":["item-208"]},
+      {"id":"nm15-summon-blaze","name":"BZ-13","species_id":"monster-1305","hp":380,"mp":400,"attack":300,"defense":240,"agility":160,"exp_reward":300,"gold_reward":100,"job_id":"job-54","sp":999,"old_job_id":"job-47","old_sp":999,"item_definition_ids":["item-208"]},
+      {"id":"nm15-blaze","name":"BZ-13","species_id":"monster-1305","hp":800,"mp":400,"attack":350,"defense":300,"agility":250,"exp_reward":300,"gold_reward":100,"crystal_reward":1,"job_id":"job-54","sp":999,"old_job_id":"job-47","old_sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-inferno","name":"IF-31","species_id":"monster-1306","hp":800,"mp":400,"attack":350,"defense":300,"agility":250,"exp_reward":300,"gold_reward":100,"crystal_reward":1,"job_id":"job-54","sp":999,"old_job_id":"job-84","old_sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-inferno","key":"nm15-inferno-leader","name":"IF-31","species_id":"monster-1306","hp":1500,"mp":800,"attack":350,"defense":300,"agility":250,"cmp":100,"exp_reward":300,"gold_reward":100,"crystal_reward":3,"job_id":"job-54","sp":999,"old_job_id":"job-84","old_sp":999,"hit":1000,"item_definition_ids":["item-158"],"npc_loadout":{"source":"ff97fc5:map/15/1.cgi:80","custom_name":"インフェルノバスター","gems":["gem_buff_atk_1","gem_sky_atk_2",""],"gem_costs":[16,40,0]}},
+      {"id":"nm15-blaze","key":"nm15-blaze-leader","name":"BZ-13","species_id":"monster-1305","hp":1500,"mp":400,"attack":350,"defense":300,"agility":250,"cmp":100,"exp_reward":300,"gold_reward":100,"crystal_reward":3,"job_id":"job-54","sp":999,"old_job_id":"job-47","old_sp":999,"hit":1000,"item_definition_ids":["item-158"],"npc_loadout":{"source":"ff97fc5:map/15/1.cgi:148","custom_name":"ブレイズチャージ","gems":["gem_buff_atk_1","gem_divine_tension_sky",""],"gem_costs":[16,57,0]}},
+      {"id":"nm15-bomb","name":"チビボム","species_id":"monster-208","hp":100,"mp":42,"attack":50,"defense":600,"agility":900,"exp_reward":50,"gold_reward":1,"job_id":"job-94","sp":10},
+      {"id":"nm15-shielded-bomb","name":"チビボム","species_id":"monster-208","hp":100,"mp":42,"attack":50,"defense":600,"agility":900,"exp_reward":50,"gold_reward":1,"job_id":"job-94","sp":10,"temporary":"null_magic"},
+      {"id":"nm15-cyber-armor","name":"CB-40","species_id":"monster-1308","hp":2000,"mp":811,"attack":380,"defense":400,"agility":130,"exp_reward":500,"gold_reward":222,"crystal_reward":3,"job_id":"job-501","sp":50,"old_job_id":"job-04","old_sp":999,"temporary":"reflect_attack","item_definition_ids":["item-162"]},
+      {"id":"nm15-grand-hazard","name":"GN-2000","species_id":"monster-1309","hp":8000,"mp":2000,"attack":430,"defense":450,"agility":260,"exp_reward":1800,"gold_reward":1800,"crystal_reward":10,"job_id":"job-501","sp":999,"temporary":"reflect_attack","item_definition_ids":["item-161"]},
+      {"id":"nm15-triangle-shield","name":"TR-7","species_id":"monster-1313","hp":4000,"mp":999,"attack":300,"defense":600,"agility":40,"exp_reward":700,"gold_reward":200,"crystal_reward":5,"job_id":"job-507","sp":999,"old_job_id":"job-21","old_sp":10,"item_definition_ids":["item-162"]},
+      {"id":"nm15-core","name":"XS-0","species_id":"monster-1310","hp":33000,"mp":12000,"max_mp":20000,"attack":460,"defense":500,"agility":180,"exp_reward":8000,"gold_reward":8000,"crystal_reward":17,"job_id":"job-503","sp":999,"temporary":"null_attack","item_definition_ids":["item-208"]},
+      {"id":"nm15-gia-hollow","name":"GA-10","species_id":"monster-1300","hp":20,"mp":999,"attack":200,"defense":6000,"agility":1800,"exp_reward":90,"gold_reward":400,"crystal_reward":5,"job_id":"job-85","sp":999,"old_job_id":"job-20","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-208"]},
+      {"id":"nm15-grand-hazard-2","name":"GN-2000","species_id":"monster-1309","hp":10000,"mp":2000,"attack":500,"defense":520,"agility":260,"exp_reward":1800,"gold_reward":1800,"crystal_reward":10,"job_id":"job-501","sp":999,"temporary":"reflect_attack","item_definition_ids":["item-159"]},
+      {"id":"nm15-inferno-2","name":"IF-31","species_id":"monster-1306","hp":1200,"mp":400,"attack":300,"defense":280,"agility":250,"exp_reward":300,"gold_reward":100,"crystal_reward":2,"job_id":"job-54","sp":999,"old_job_id":"job-84","old_sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-blaze-2","name":"BZ-13","species_id":"monster-1305","hp":4000,"mp":400,"attack":300,"defense":280,"agility":250,"exp_reward":300,"gold_reward":100,"crystal_reward":4,"job_id":"job-54","sp":999,"old_job_id":"job-47","old_sp":999,"hit":1000,"item_definition_ids":["item-158"]},
+      {"id":"nm15-private-a","name":"PR-4A","species_id":"monster-1301","hp":200,"mp":400,"attack":180,"defense":150,"agility":97,"exp_reward":54,"gold_reward":20,"job_id":"job-30","sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-private-b","name":"PR-4B","species_id":"monster-1301","hp":200,"mp":400,"attack":180,"defense":150,"agility":97,"exp_reward":54,"gold_reward":20,"job_id":"job-31","sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-cyber-armor-2-b","name":"CB-40B","species_id":"monster-1308","hp":4000,"mp":811,"attack":380,"defense":400,"agility":130,"exp_reward":500,"gold_reward":222,"crystal_reward":3,"job_id":"job-501","sp":50,"old_job_id":"job-04","old_sp":999,"temporary":"reflect_attack","item_definition_ids":["item-192"]},
+      {"id":"nm15-private-c","name":"PR-4C","species_id":"monster-1301","hp":200,"mp":400,"attack":180,"defense":150,"agility":97,"exp_reward":54,"gold_reward":20,"job_id":"job-16","sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-private-d","name":"PR-4D","species_id":"monster-1301","hp":200,"mp":400,"attack":180,"defense":150,"agility":97,"exp_reward":54,"gold_reward":20,"job_id":"job-15","sp":999,"item_definition_ids":["item-158"]},
+      {"id":"nm15-sky-slaughter-2","name":"SK-51","species_id":"monster-1307","hp":2000,"mp":1200,"attack":400,"defense":80,"agility":400,"exp_reward":200,"gold_reward":56,"crystal_reward":2,"job_id":"job-502","sp":999,"old_job_id":"job-52","old_sp":999,"item_definition_ids":["item-183"]},
+      {"id":"nm15-triangle-shield-2","name":"TR-7","species_id":"monster-1311","hp":4000,"mp":999,"attack":300,"defense":600,"agility":40,"exp_reward":700,"gold_reward":200,"crystal_reward":5,"job_id":"job-03","sp":999,"old_job_id":"job-21","old_sp":10,"item_definition_ids":["item-162"]},
+      {"id":"nm15-devil-panzer","name":"EV-9","species_id":"monster-1312","hp":15000,"mp":8000,"max_mp":10000,"attack":540,"defense":460,"agility":200,"exp_reward":1800,"gold_reward":500,"crystal_reward":13,"job_id":"job-503","sp":10,"old_job_id":"job-501","old_sp":200,"item_definition_ids":["item-204"]}
+    ],
+    "encounters": [
+      {"id":"nm15-fortress","monsters":["nm15-private","nm15-roughneck","nm15-sky-slaughter","nm15-assailant","nm15-goost"],"appears":[0,0,0,0,1,1,1,2,2,3,3,3,4]},
+      {"id":"nm15-summon","monsters":["nm15-summon-private","nm15-summon-roughneck","nm15-summon-sky-slaughter","nm15-summon-assailant","nm15-summon-goost","nm15-summon-cyber-armor","nm15-summon-grand-hazard","nm15-summon-inferno","nm15-summon-blaze"],"appears":[0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,5,5,6,7,8]},
+      {"id":"nm15-south-3","bosses":["nm15-private-a","nm15-private-b","nm15-cyber-armor-2-b","nm15-private-c","nm15-private-d"]}
+    ]
+  },
+  {
+    "map": 16,
+    "monsters": [
+      {"id":"nm16-night-bat","name":"ナイトバット","species_id":"monster-025","hp":15,"attack":20,"defense":0,"agility":35,"exp_reward":5,"gold_reward":3},
+      {"id":"nm16-mage-bat","name":"メイジバット","species_id":"monster-026","hp":54,"mp":59,"attack":40,"defense":20,"agility":75,"exp_reward":14,"gold_reward":6,"job_id":"job-39","sp":4},
+      {"id":"nm16-giant-bat","name":"ジャイアントバット","species_id":"monster-258","hp":180,"mp":24,"attack":98,"defense":10,"agility":180,"exp_reward":40,"gold_reward":8,"job_id":"job-37","sp":30},
+      {"id":"nm16-bomb-rock","name":"爆弾岩","species_id":"monster-080","hp":100,"mp":42,"attack":86,"defense":40,"agility":10,"exp_reward":40,"gold_reward":5,"job_id":"job-94","sp":20},
+      {"id":"nm16-guardian-rock","name":"守護の岩石","species_id":"monster-081","hp":110,"mp":62,"attack":75,"defense":50,"agility":44,"exp_reward":36,"gold_reward":10,"job_id":"job-03","sp":80,"old_sp":30},
+      {"id":"nm16-ghost","name":"ゴースト","species_id":"monster-035","hp":20,"attack":36,"defense":20,"agility":30,"exp_reward":7,"gold_reward":4},
+      {"id":"nm16-mage-ghost","name":"メイジゴースト","species_id":"monster-036","hp":26,"mp":35,"attack":32,"defense":26,"agility":36,"exp_reward":12,"gold_reward":6,"job_id":"job-06","sp":8},
+      {"id":"nm16-night-wisp","name":"ナイトウィスプ","species_id":"monster-070","hp":25,"mp":45,"attack":30,"defense":25,"agility":35,"exp_reward":9,"gold_reward":5,"job_id":"job-19","sp":4},
+      {"id":"nm16-crystal-rock","name":"クリスタルロック","species_id":"monster-1501","hp":140,"mp":288,"attack":50,"defense":80,"agility":70,"exp_reward":50,"gold_reward":200,"crystal_reward":1,"job_id":"job-27","sp":40},
+      {"id":"nm16-black-dragon","name":"黒竜","species_id":"monster-534","hp":500,"mp":149,"attack":360,"defense":240,"agility":300,"cmp":100,"exp_reward":175,"gold_reward":125,"job_id":"job-41","sp":999,"old_sp":20,"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:87","custom_name":"まりゅうのいぶき","gems":["gem_all_breath_1","gem_all_breath_1","gem_inflict_paralysis"],"gem_costs":[28,28,6]}},
+      {"id":"nm16-demon-shadow","name":"魔王の影","species_id":"monster-527","hp":200,"mp":120,"attack":220,"defense":300,"agility":150,"cmp":50,"exp_reward":80,"gold_reward":75,"job_id":"job-35","sp":50,"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:108","custom_name":"ダークサイドオーソリティ","gems":["gem_summon_sky","gem_nullify_magic_2",""],"gem_costs":[18,19,0]}},
+      {"id":"nm16-death-envoy","name":"死のつかい","species_id":"monster-541","hp":380,"mp":144,"attack":280,"defense":180,"agility":150,"cmp":50,"exp_reward":126,"gold_reward":62,"job_id":"job-42","sp":999,"old_job_id":"job-93","old_sp":999,"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:127","custom_name":"ラストスリープ","gems":["gem_inflict_sleep","gem_instant_death_sky",""],"gem_costs":[6,26,0]}},
+      {"id":"nm16-dragon-zombie","name":"ドラゴンゾンビ","species_id":"monster-557","hp":650,"mp":92,"attack":350,"defense":260,"agility":100,"cmp":50,"exp_reward":155,"gold_reward":100,"job_id":"job-58","sp":999,"old_job_id":"job-52","old_sp":999,"temporary":"revival","npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:148","custom_name":"フィルシィーフィースト","gems":["gem_drain_hp_sky","gem_inflict_poison",""],"gem_costs":[26,6,0]}},
+      {"id":"nm16-stone-golem","name":"ストーンゴーレム","species_id":"monster-547","hp":300,"mp":155,"attack":280,"defense":400,"agility":100,"cmp":60,"exp_reward":100,"gold_reward":200,"job_id":"job-03","sp":60,"old_sp":30,"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:170","custom_name":"てっぺきぼうぎょのかまえ","gems":["gem_buff_def_1","gem_big_guard_sky",""],"gem_costs":[12,37,0]}},
+      {"id":"nm16-iclops","name":"イクロプス","species_id":"monster-564","hp":700,"mp":99,"attack":500,"defense":50,"agility":50,"cmp":100,"exp_reward":150,"gold_reward":10,"job_id":"job-01","sp":999,"old_job_id":"job-21","old_sp":20,"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:190","custom_name":"マキシマムパワーゲイン","gems":["gem_buff_atk_1","gem_divine_tension_sky",""],"gem_costs":[16,57,0]}},
+      {"id":"nm16-crystal-rock","key":"nm16-crystal-rock-spring","name":"クリスタルロック","species_id":"monster-1501","hp":140,"mp":288,"attack":50,"defense":80,"agility":70,"exp_reward":50,"gold_reward":200,"crystal_reward":3,"job_id":"job-27","sp":40},
+      {"id":"nm16-white-knight-A","name":"白騎士A","species_id":"monster-501","hp":1300,"mp":800,"attack":330,"defense":280,"agility":250,"cmp":100,"exp_reward":500,"gold_reward":150,"job_id":"job-54","sp":999,"old_job_id":"job-17","old_sp":999,"hit":150,"temporary":"reflect_magic","npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:10","custom_name":"レイピアスラスト","gems":["gem_burst_sky","",""],"gem_costs":[46,0,0]}},
+      {"id":"nm16-platinum-cavalier","name":"プラチナキャバリア","species_id":"monster-1505","hp":5000,"mp":800,"attack":350,"defense":330,"agility":270,"cmp":200,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-23","sp":140,"old_job_id":"job-48","old_sp":300,"hit":150,"temporary":"reflect_attack","item_definition_ids":["item-246"],"npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:32","custom_name":"ランスオラージュ","gems":["gem_combo_1","gem_combo_burst_sky",""],"gem_costs":[22,46,0]}},
+      {"id":"nm16-white-knight-B","name":"白騎士B","species_id":"monster-501","hp":1300,"mp":800,"attack":330,"defense":280,"agility":250,"cmp":100,"exp_reward":500,"gold_reward":150,"job_id":"job-54","sp":999,"old_job_id":"job-17","old_sp":999,"hit":150,"temporary":"reflect_magic","npc_loadout":{"source":"ff97fc5:map/16/__data.cgi:58","custom_name":"レイピアスラスト","gems":["gem_burst_sky","",""],"gem_costs":[46,0,0]}},
+      {"id":"nm16-gibeon-demon","name":"ギベオン゛デーモン","species_id":"monster-1511","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-29","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-162"]},
+      {"id":"nm16-ruby-demon","name":"ルビーデーモン","species_id":"monster-1512","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-84","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-189"]},
+      {"id":"nm16-sapphire-demon","name":"サファイアデーモン","species_id":"monster-1513","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-46","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-158"]},
+      {"id":"nm16-emerald-demon","name":"エメラルドデーモン","species_id":"monster-1514","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-41","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-158"]},
+      {"id":"nm16-topaz-demon","name":"トパーズデーモン","species_id":"monster-1515","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-14","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-190"]},
+      {"id":"nm16-amethyst-demon","name":"アメジストデーモン","species_id":"monster-1516","hp":6000,"mp":8000,"attack":380,"defense":380,"agility":380,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-20","sp":999,"old_job_id":"job-58","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-158"]},
+      {"id":"nm16-morion-demon","name":"モリオンデーモン","species_id":"monster-1517","hp":10000,"mp":8000,"attack":420,"defense":420,"agility":420,"cmp":200,"exp_reward":700,"gold_reward":500,"crystal_reward":9,"job_id":"job-20","sp":999,"old_job_id":"job-19","old_sp":999,"temporary":"null_magic","item_definition_ids":["item-158"],"npc_loadout":{"source":"ff97fc5:map/16/__2.cgi:53","custom_name":"闇の瞳","gems":["gem_secret_art_sky","gem_inflict_seal_magic",""],"gem_costs":[20,6,0]}},
+      {"id":"nm16-ghost-swordsman-A","name":"亡霊剣士A","species_id":"monster-500","hp":1500,"mp":999,"attack":250,"defense":270,"agility":110,"cmp":200,"exp_reward":200,"gold_reward":80,"crystal_reward":2,"job_id":"job-02","sp":999,"hit":150,"temporary":"reflect_attack","npc_loadout":{"source":"ff97fc5:map/16/__2.cgi:81","custom_name":"しでんいっせん","gems":["gem_buff_atk_1","gem_secret_art_sky",""],"gem_costs":[16,20,0]}},
+      {"id":"nm16-gate-cavalier","name":"プラチナキャバリア","species_id":"monster-1505","hp":7000,"mp":800,"attack":400,"defense":500,"agility":300,"cmp":200,"exp_reward":600,"gold_reward":300,"crystal_reward":5,"job_id":"job-23","sp":140,"old_job_id":"job-48","old_sp":300,"hit":150,"temporary":"reflect_attack","item_definition_ids":["item-246"],"npc_loadout":{"source":"ff97fc5:map/16/__2.cgi:104","custom_name":"ランスオラージュ","gems":["gem_combo_1","gem_combo_burst_sky",""],"gem_costs":[22,46,0]}},
+      {"id":"nm16-ghost-swordsman-B","name":"亡霊剣士B","species_id":"monster-500","hp":1500,"mp":999,"attack":250,"defense":270,"agility":110,"cmp":200,"exp_reward":200,"gold_reward":80,"crystal_reward":2,"job_id":"job-02","sp":999,"hit":150,"temporary":"reflect_attack","item_definition_ids":["item-158"],"npc_loadout":{"source":"ff97fc5:map/16/__2.cgi:130","custom_name":"しでんいっせん","gems":["gem_buff_atk_1","gem_secret_art_sky",""],"gem_costs":[16,20,0]}},
+      {"id":"nm16-evil-hydra-A","name":"イービルヒュドラA","species_id":"monster-1507","hp":2000,"mp":5500,"max_mp":6000,"attack":300,"defense":200,"agility":500,"exp_reward":200,"gold_reward":500,"crystal_reward":4,"job_id":"job-504","sp":9,"hit":1000,"item_definition_ids":["item-185"]},
+      {"id":"nm16-demons-hydra","name":"デモンズヒュドラ","species_id":"monster-1509","hp":23000,"mp":8500,"max_mp":9000,"attack":420,"defense":420,"agility":500,"exp_reward":2000,"gold_reward":5000,"crystal_reward":18,"job_id":"job-504","sp":999,"hit":1000,"item_definition_ids":["item-185"]},
+      {"id":"nm16-evil-hydra-B","name":"イービルヒュドラB","species_id":"monster-1507","hp":2000,"mp":5500,"max_mp":6000,"attack":300,"defense":200,"agility":500,"exp_reward":200,"gold_reward":500,"crystal_reward":4,"job_id":"job-504","sp":9,"hit":1000,"item_definition_ids":["item-185"]},
+      {"id":"nm16-evil-hydra","name":"イービルヒュドラ","species_id":"monster-1508","hp":7000,"mp":8500,"max_mp":9000,"attack":400,"defense":320,"agility":500,"exp_reward":200,"gold_reward":500,"job_id":"job-504","sp":999,"hit":1000,"item_definition_ids":["item-185"]}
+    ],
+    "encounters": [
+      {"id":"nm16-main","monsters":["nm16-night-bat","nm16-mage-bat","nm16-giant-bat","nm16-bomb-rock","nm16-guardian-rock","nm16-ghost","nm16-mage-ghost","nm16-night-wisp","nm16-crystal-rock"],"appears":[0,0,0,0,1,1,2,3,3,4,4,5,5,5,6,6,7,7,8]},
+      {"id":"nm16-spring","monsters":["nm16-black-dragon","nm16-demon-shadow","nm16-death-envoy","nm16-dragon-zombie","nm16-stone-golem","nm16-iclops","nm16-crystal-rock-spring"],"appears":[0,0,0,0,1,1,1,2,3,4,4,5,5,5,6]},
+      {"id":"nm16-knights","bosses":["nm16-white-knight-A","nm16-platinum-cavalier","nm16-white-knight-B"]},
+      {"id":"nm16-ghosts","bosses":["nm16-ghost-swordsman-A","nm16-gate-cavalier","nm16-ghost-swordsman-B"]},
+      {"id":"nm16-hydras","bosses":["nm16-evil-hydra-A","nm16-demons-hydra","nm16-evil-hydra-B"]},
+      {"id":"nm16-sealed","monsters":["nm16-evil-hydra"]}
+    ]
+  },
+  {
+    "map": 17,
+    "monsters": [
+      {"id":"nm17-blood-hand","name":"血塗れの手","species_id":"monster-064","hp":160,"mp":41,"attack":130,"defense":50,"agility":60,"exp_reward":41,"gold_reward":10,"job_id":"job-09","sp":10,"old_job_id":"job-61","old_sp":10},
+      {"id":"nm17-mummy","name":"マミー","species_id":"monster-041","hp":170,"attack":150,"defense":60,"agility":60,"exp_reward":43,"gold_reward":16,"old_sp":20},
+      {"id":"nm17-stinger","name":"スティンガー","species_id":"monster-1802","hp":180,"mp":500,"attack":180,"defense":150,"agility":120,"exp_reward":54,"gold_reward":28,"job_id":"job-90","sp":20,"old_sp":40},
+      {"id":"nm17-wraith","name":"死霊","species_id":"monster-072","hp":199,"mp":42,"attack":119,"defense":199,"agility":66,"exp_reward":45,"gold_reward":13,"job_id":"job-31","sp":60},
+      {"id":"nm17-mimic","name":"ミミック","species_id":"monster-091","hp":300,"mp":68,"attack":100,"defense":30,"agility":300,"exp_reward":50,"gold_reward":100,"job_id":"job-93","sp":10,"temporary":"double"},
+      {"id":"nm17-ooze-pharaoh","name":"粘体の王","species_id":"monster-234","hp":444,"mp":144,"attack":144,"defense":144,"agility":144,"exp_reward":144,"gold_reward":144,"job_id":"job-19","sp":60},
+      {"id":"nm17-sphinx-a","name":"スフィンクス","species_id":"monster-1807","hp":500,"mp":500,"attack":400,"defense":480,"agility":100,"exp_reward":250,"gold_reward":100,"job_id":"job-37","sp":999,"old_job_id":"job-30","old_sp":999,"hit":150},
+      {"id":"nm17-sphinx-b","name":"スフィンクス","species_id":"monster-1808","hp":500,"mp":500,"attack":400,"defense":480,"agility":100,"exp_reward":250,"gold_reward":100,"job_id":"job-19","sp":999,"old_job_id":"job-27","old_sp":999,"hit":150},
+      {"id":"nm17-sand-golem","name":"サンドゴーレム","species_id":"monster-1806","hp":350,"mp":200,"attack":320,"defense":450,"agility":200,"exp_reward":200,"gold_reward":200,"job_id":"job-16","sp":999,"old_sp":30,"temporary":"revival"},
+      {"id":"nm17-calamity-box","name":"災いの箱","species_id":"monster-092","hp":900,"mp":69,"attack":300,"defense":95,"agility":800,"exp_reward":100,"gold_reward":500,"job_id":"job-93","sp":20,"temporary":"double"},
+      {"id":"nm17-envoy","name":"ファラオのつかい","species_id":"monster-1801","hp":450,"mp":500,"attack":300,"defense":800,"agility":900,"exp_reward":130,"gold_reward":800,"job_id":"job-15","sp":200,"old_job_id":"job-91","old_sp":200,"item_definition_ids":["item-158"]},
+      {"id":"nm17-robber","name":"墓荒らし","species_id":"monster-1821","hp":500,"mp":200,"attack":40,"defense":3,"agility":89,"exp_reward":20,"gold_reward":7,"job_id":"job-09","sp":70,"old_job_id":"job-52","old_sp":20},
+      {"id":"nm17-robber-chief","name":"墓荒らし","species_id":"monster-1821","hp":1500,"mp":999,"attack":200,"defense":90,"agility":400,"exp_reward":151,"gold_reward":56,"job_id":"job-09","sp":999,"old_job_id":"job-52","old_sp":130,"item_definition_ids":["item-158"]},
+      {"id":"nm17-mask","name":"ファラオの呪面","species_id":"monster-1809","hp":800,"mp":999,"attack":200,"defense":300,"agility":200,"exp_reward":111,"gold_reward":111,"job_id":"job-31","sp":999,"old_job_id":"job-15","old_sp":999},
+      {"id":"nm17-great-mask","name":"ファラオの呪面","species_id":"monster-1809","hp":1300,"mp":999,"attack":400,"defense":600,"agility":400,"exp_reward":222,"gold_reward":222,"job_id":"job-31","sp":999,"old_job_id":"job-15","old_sp":999},
+      {"id":"nm17-cobra-a","name":"ウァジェイダA","species_id":"monster-1810","hp":1800,"mp":2000,"attack":500,"defense":30,"agility":500,"exp_reward":400,"gold_reward":10,"crystal_reward":5,"job_id":"job-93","sp":999,"old_job_id":"job-20","old_sp":999,"hit":150,"temporary":"null_attack","abilities":["poison1","paralysis1","sleep1","sealed1","confusion1"]},
+      {"id":"nm17-pharaoh","name":"ファラオ","species_id":"monster-1811","hp":6000,"mp":10000,"attack":380,"defense":380,"agility":200,"exp_reward":7800,"gold_reward":15000,"crystal_reward":15,"job_id":"job-505","sp":40,"hit":150,"temporary":"null_magic","abilities":["pharaoh","poison1","paralysis1","sleep1","sealed1","confusion1"],"item_definition_ids":["item-144"]},
+      {"id":"nm17-cobra-b","name":"ウァジェイダB","species_id":"monster-1810","hp":1800,"mp":2000,"attack":500,"defense":30,"agility":500,"exp_reward":400,"gold_reward":10,"crystal_reward":5,"job_id":"job-93","sp":999,"old_job_id":"job-20","old_sp":999,"hit":150,"temporary":"null_attack","abilities":["poison1","paralysis1","sleep1","sealed1","confusion1"]},
+      {"id":"nm17-necro-pharaoh","name":"ネクロファラオ","species_id":"monster-1812","hp":6000,"max_hp":12000,"attack":780,"defense":10,"agility":170,"exp_reward":9000,"gold_reward":0,"crystal_reward":15,"job_id":"job-506","hit":75,"abilities":["poison1","paralysis1","sleep1","sealed1","confusion1"],"item_definition_ids":["item-144"]},
+      {"id":"nm17-golem-a","name":"サンドゴーレムA","species_id":"monster-1806","hp":1300,"mp":700,"attack":220,"defense":400,"agility":110,"exp_reward":250,"gold_reward":100,"job_id":"job-16","sp":999,"hit":150,"temporary":"revival"},
+      {"id":"nm17-sphinx-guard-a","name":"スフィンクスA","species_id":"monster-1807","hp":3200,"mp":999,"attack":260,"defense":320,"agility":150,"exp_reward":500,"gold_reward":200,"crystal_reward":4,"job_id":"job-37","sp":999,"old_job_id":"job-30","old_sp":999,"hit":150,"temporary":"reflect_attack"},
+      {"id":"nm17-sphinx-guard-b","name":"スフィンクスB","species_id":"monster-1808","hp":3200,"mp":999,"attack":260,"defense":320,"agility":150,"exp_reward":500,"gold_reward":200,"crystal_reward":4,"job_id":"job-19","sp":999,"old_job_id":"job-27","old_sp":999,"hit":150,"temporary":"reflect_magic"},
+      {"id":"nm17-golem-b","name":"サンドゴーレムB","species_id":"monster-1806","hp":1300,"mp":700,"attack":220,"defense":400,"agility":110,"exp_reward":250,"gold_reward":100,"job_id":"job-16","sp":999,"hit":150,"temporary":"revival"}
+    ],
+    "encounters": [
+      {"id":"nm17-outer","monsters":["nm17-blood-hand","nm17-mummy","nm17-stinger","nm17-wraith","nm17-mimic","nm17-ooze-pharaoh"],"appears":[0,0,1,1,1,2,2,3,3,4,5]},
+      {"id":"nm17-inner","monsters":["nm17-sphinx-a","nm17-sphinx-b","nm17-sand-golem","nm17-calamity-box","nm17-envoy"],"appears":[0,0,1,1,2,2,3,4]},
+      {"id":"nm17-pharaohs","bosses":["nm17-cobra-a","nm17-pharaoh","nm17-cobra-b"]},
+      {"id":"nm17-guardians","bosses":["nm17-golem-a","nm17-sphinx-guard-a","nm17-sphinx-guard-b","nm17-golem-b"]}
+    ]
+  }
+]

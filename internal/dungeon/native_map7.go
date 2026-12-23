@@ -33,25 +33,7 @@ func nativeMap7Events(trapBase int) map[byte]mapEvent {
 
 // nm7FixedBoss is _data.cgi's fixed group, which replaces the stage bosses
 // with rand(3) < 1 on every event.
-var nm7FixedBoss = []DungeonMonster{
-	{ID: "nm7-ifrit", Name: "イフリート", SpeciesID: "monster-555", HP: 7000, Attack: 360, Defense: 140, Agility: 300, ExpReward: 1500, GoldReward: 300,
-		combat: enemyCombat(corebattle.LifetimeActor{
-			Participant:   corebattle.Participant{MP: 4999, MaxMP: 99999},
-			Jobs:          corebattle.BattleJobs{JobID: "job-70", SP: 150, OldJobID: "job-52", OldSP: 999},
-			Hit:           500,
-			CrystalReward: 7,
-			Temporary:     corebattle.TemporaryNullAttack,
-		}),
-	},
-	{ID: "nm7-red-stone", Name: "レッドストーン", SpeciesID: "monster-190", HP: 10, Attack: 200, Defense: 6000, Agility: 1000, ExpReward: 70, GoldReward: 500,
-		combat: enemyCombat(corebattle.LifetimeActor{
-			Participant:   corebattle.Participant{MP: 999},
-			Jobs:          corebattle.BattleJobs{JobID: "job-12", SP: 999, OldJobID: "job-90", OldSP: 999},
-			CrystalReward: 5,
-			Temporary:     corebattle.TemporaryNullMagic,
-		}),
-	},
-}
+var nm7FixedBoss = nativePool("nm7-boss").Bosses
 
 // nativeMap7Pools draws stages 8–11 (int(rand(4) + 8)) and the fixed boss with
 // odds 1/3: each stage appears twice as is and once with the fixed boss.

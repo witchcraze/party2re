@@ -64,7 +64,7 @@ func TestDungeonEnemyCombatPayload(t *testing.T) {
 	if p := spawned(stage6); p.Status != corebattle.StatusSleep || p.MP != 54 || p.MaxMP != 54 {
 		t.Fatalf("stage 6 participant %+v", p)
 	}
-	if p := spawned(nm9Monsters[0]); p.Status != corebattle.StatusMagicSeal || p.MP != 134 {
+	if p := spawned(nm9Pool.Monsters[0]); p.Status != corebattle.StatusMagicSeal || p.MP != 134 {
 		t.Fatalf("map9 participant %+v", p)
 	}
 	if p := spawned(nm10Pool.Monsters[0]); p.Status != corebattle.StatusPhysicalSeal || p.MP != 129 {
