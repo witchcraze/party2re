@@ -4,7 +4,7 @@ package stagedata
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -24,6 +24,7 @@ type Stage struct {
 }
 
 // Monster is one stage entry: base stats, rewards and the legacy battle payload.
+// Combat holds only what the source sets; NPCPayload adds the defaults.
 type Monster struct {
 	ID                string                    `json:"id"`
 	Name              string                    `json:"name"`
@@ -43,15 +44,9 @@ type Monster struct {
 
 // NPCPayload supplies an isolated source template for encounter rolls and summons.
 func (m Monster) NPCPayload() corebattle.LifetimeActor {
-	a := corebattle.LifetimeActor{Jobs: corebattle.BattleJobs{JobID: "starter", OldJobID: "starter"}}
+	var a corebattle.LifetimeActor
 	if m.Combat != nil {
 		a = m.Combat.Clone()
-	}
-	if a.Jobs.JobID == "" {
-		a.Jobs.JobID = "starter"
-	}
-	if a.Jobs.OldJobID == "" {
-		a.Jobs.OldJobID = "starter"
 	}
 	a.ID, a.Name, a.HP, a.MP, a.CMP = m.ID, m.Name, m.HP, m.MP, m.CMP
 	if m.SpeciesID != "" {
@@ -87,30 +82,26 @@ type Treasure struct {
 	Items   []string `json:"items,omitempty"`
 }
 
+func decode[T any](what string, data []byte) (T, error) {
+	var v T
+	if err := jsonv2.Unmarshal(data, &v, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return v, fmt.Errorf("decode stage %s: %w", what, err)
+	}
+	return v, nil
+}
+
 // Treasures decodes a fresh copy of every @treasures table, keyed like Stages.
 func Treasures() (map[string]Treasure, error) {
-	var t map[string]Treasure
-	if err := json.Unmarshal(treasureData, &t); err != nil {
-		return nil, fmt.Errorf("decode stage treasures: %w", err)
-	}
-	return t, nil
+	return decode[map[string]Treasure]("treasures", treasureData)
 }
 
 // Monsters decodes a fresh copy of every stage entry.
 func Monsters() ([]Monster, error) {
-	var list []Monster
-	if err := json.Unmarshal(monsterData, &list); err != nil {
-		return nil, fmt.Errorf("decode stage monsters: %w", err)
-	}
-	return list, nil
+	return decode[[]Monster]("monsters", monsterData)
 }
 
 // Stages decodes a fresh copy of every stage table, keyed like "stage-05" or
 // "stage-26-summer".
 func Stages() (map[string]Stage, error) {
-	var stages map[string]Stage
-	if err := json.Unmarshal(stageData, &stages); err != nil {
-		return nil, fmt.Errorf("decode stage tables: %w", err)
-	}
-	return stages, nil
+	return decode[map[string]Stage]("tables", stageData)
 }

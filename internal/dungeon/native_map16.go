@@ -282,11 +282,11 @@ func (nm16SealBoss) apply(n *nativeStep) error {
 // The floors' @treasures tables: _data.cgi, __data.cgi, __2.cgi's
 // get_treasure_data and ___data.cgi. None holds weapons or armor.
 var (
-	nm16MainTreasure   = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,4,14,23,42,80,4,14,23,42,80,251,251,252,252")}
-	nm16SpringTreasure = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,4,14,23,42,80,134,199,152..156,251,251,252,252,253,253,254,254")}
+	nm16MainTreasure   = treasureEvent{pools: nativeTreasures("nm16-main")}
+	nm16SpringTreasure = treasureEvent{pools: nativeTreasures("nm16-spring")}
 	// __2.cgi loads __data.cgi; only v replaces it for its own draw.
-	nm16GateTreasure   = treasureEvent{pools: legacyTreasures("", "", "4,14,23,42,80,134,199,152..156,251,251,252,252,253,253,254,254"), loaded: nm16SpringTreasure.pools}
-	nm16SealedTreasure = treasureEvent{pools: legacyTreasures("", "", "107,107,104,104,168,168,207,255,255,266")}
+	nm16GateTreasure   = treasureEvent{pools: nativeTreasures("nm16-gate"), loaded: nm16SpringTreasure.pools}
+	nm16SealedTreasure = treasureEvent{pools: nativeTreasures("nm16-sealed")}
 )
 
 // nm16Mine is saikutu at the active, undepleted site (1.cgi:56–77, the same

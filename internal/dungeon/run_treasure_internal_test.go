@@ -319,15 +319,6 @@ func TestRunMapTreasureSourcesNameCatalogItems(t *testing.T) {
 	}
 }
 
-// Legacy list notation expands ranges in order and keeps repeated entries.
-func TestLegacyTreasuresNotation(t *testing.T) {
-	got := legacyTreasures("8..10", "3", "40,40,104..105")
-	want := []runhost.TreasurePools{{Weapons: []string{"weapon-08", "weapon-09", "weapon-10"}, Armors: []string{"armor-03"}, Items: []string{"item-040", "item-040", "item-104", "item-105"}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatal(got)
-	}
-}
-
 // Map-owned tables of maps 15, 16 and 17 draw both ends of each category, and
 // a repeated tool is drawn once per entry (map/15/__data.cgi:2–6, _data.cgi:2–6,
 // _2.cgi:59–65; map/16/_data.cgi:2–6, __data.cgi:2–6, __2.cgi:156–163,

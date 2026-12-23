@@ -20,10 +20,7 @@ func map13EXFloor() Floor {
 }
 
 // nm13EXTreasure is _data_EX.cgi's @treasures (_EX.cgi:64).
-var nm13EXTreasure = treasureEvent{pools: legacyTreasures(
-	"30,34,35",
-	"35,37,38",
-	"87,104,104,107,107,126,183,185,195,204,204,204,211,268")}
+var nm13EXTreasure = treasureEvent{pools: nativeTreasures("nm13-ex")}
 
 const nm13EXLordID = "nm13-discuis"
 
