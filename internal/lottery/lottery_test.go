@@ -964,19 +964,13 @@ func TestPlayRaffle(t *testing.T) {
 		}
 	})
 
-	t.Run("Standard Raffle - Occupied Hand Delivers to Depot", func(t *testing.T) {
+	occupiedHandDelivers := func(t *testing.T, opts ...lottery.Option) {
 		repo := &mockLotteryRepo{
 			getRaffleTicketsFn: func(ctx context.Context, charID string) (int, error) {
 				return 10, nil
 			},
 			useRaffleTicketsFn: func(ctx context.Context, charID string, count int) (int, error) {
 				return 7, nil
-			},
-		}
-
-		charRepo := &mockCharacterRepo{
-			characters: map[string]corecharacter.Character{
-				"char-1": {ID: "char-1", JobLevel: 5},
 			},
 		}
 
@@ -991,11 +985,10 @@ func TestPlayRaffle(t *testing.T) {
 		}
 		depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
 
-		svc, err := lottery.NewService(repo,
-			lottery.WithCharacterRepository(charRepo),
+		svc, err := lottery.NewService(repo, append(opts,
 			lottery.WithInventoryRepository(invRepo),
 			lottery.WithDepotRepository(depotRepo),
-		)
+		)...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1031,6 +1024,14 @@ func TestPlayRaffle(t *testing.T) {
 		if !found {
 			t.Fatalf("expected won item %s in depot, got %+v", res.Prize.ItemDefinitionID, dp.Items)
 		}
+	}
+	t.Run("Standard Raffle - Occupied Hand Delivers to Depot", func(t *testing.T) {
+		occupiedHandDelivers(t, lottery.WithCharacterRepository(&mockCharacterRepo{
+			characters: map[string]corecharacter.Character{"char-1": {ID: "char-1", JobLevel: 5}},
+		}))
+	})
+	t.Run("Occupied Hand Delivers to Depot Without Character Repository", func(t *testing.T) {
+		occupiedHandDelivers(t)
 	})
 
 	t.Run("Raffle - Insufficient Tickets", func(t *testing.T) {

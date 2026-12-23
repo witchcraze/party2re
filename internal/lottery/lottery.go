@@ -184,7 +184,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		roll               int
 		prize              RafflePrize
 		remainingTickets   int
-		updatedChar        corecharacter.Character
+		updatedChar        = corecharacter.Character{ID: characterID}
 		transferredToDepot bool
 	)
 
