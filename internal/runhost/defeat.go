@@ -62,7 +62,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 			if actor.NPC || id == c.ActorID || r.HasBox(id) {
 				return nil
 			}
-			effects.recordKO(actor.ID, target.Name)
+			effects.recordKO(actor.ID, DefeatedMonster{Name: target.Name, Icon: target.Icon})
 			strength := battle.Strong(target.MaxHP, target.MaxMP, target.Attack, target.Defense, target.Agility)
 			strong := battle.IsStrongEnemy(strength, requesterStrength)
 			reward := Earnings{EXP: target.ExperienceReward, Gold: target.GoldReward}

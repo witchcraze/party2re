@@ -2,6 +2,7 @@ package runhost_test
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"slices"
 	"testing"
@@ -159,8 +160,8 @@ func newSummaryFixture(t *testing.T, enabled, conditional bool, exitBonus runhos
 				Actors: []corebattle.LifetimeActor{
 					{Participant: corebattle.Participant{ID: "alice", Name: "Alice", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Attack: 80, Defense: 20, Agility: 20, Gear: &corebattle.BattleGearStats{}}, Hit: 100, Tension: 1, Jobs: corebattle.BattleJobs{JobID: "starter"}},
 					{Participant: corebattle.Participant{ID: "bob", Name: "Bob", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Attack: 60, Defense: 20, Agility: 20, Gear: &corebattle.BattleGearStats{}}, Hit: 100, Tension: 1, Jobs: corebattle.BattleJobs{JobID: "starter"}},
-					{Participant: corebattle.Participant{ID: "m1", Name: "@スライム", TeamID: "enemy", HP: 60, MaxHP: 60, Defense: 0, Agility: 1, Gear: &corebattle.BattleGearStats{}, ExperienceReward: 25, GoldReward: 15}, NPC: true, Hit: 95, Tension: 1, CrystalReward: 1},
-					{Participant: corebattle.Participant{ID: "m2", Name: "@ゴブリン", TeamID: "enemy", HP: 25, MaxHP: 25, Defense: 0, Agility: 1, Gear: &corebattle.BattleGearStats{}, ExperienceReward: 30, GoldReward: 20}, NPC: true, Hit: 95, Tension: 1},
+					{Participant: corebattle.Participant{ID: "m1", Name: "@スライム", TeamID: "enemy", Icon: "mon_001", HP: 60, MaxHP: 60, Defense: 0, Agility: 1, Gear: &corebattle.BattleGearStats{}, ExperienceReward: 25, GoldReward: 15}, NPC: true, Hit: 95, Tension: 1, CrystalReward: 1},
+					{Participant: corebattle.Participant{ID: "m2", Name: "@ゴブリン", TeamID: "enemy", Icon: "mon_002", HP: 25, MaxHP: 25, Defense: 0, Agility: 1, Gear: &corebattle.BattleGearStats{}, ExperienceReward: 30, GoldReward: 20}, NPC: true, Hit: 95, Tension: 1},
 				},
 			},
 		},
@@ -238,7 +239,7 @@ func TestBattleSummaryAccumulatesAndReplaysPerMember(t *testing.T) {
 	if s.TotalDamage <= 0 || s.MaxDamage <= 0 || s.TotalDamage < s.MaxDamage {
 		t.Fatalf("unexpected alice damage totals: %+v", s)
 	}
-	if s.KOCount != 1 || !slices.Equal(s.DefeatedMonsters, []string{"@スライム"}) {
+	if s.KOCount != 1 || !slices.Equal(s.DefeatedMonsters, []runhost.DefeatedMonster{{Name: "@スライム", Icon: "mon_001"}}) {
 		t.Fatalf("unexpected alice KOs: %+v", s)
 	}
 	// Both members shared defeat rewards from m1 (25/15/1) and m2 (30/20/0), excluding exitBonus (10/5/0).
@@ -274,7 +275,7 @@ func TestBattleSummaryAccumulatesAndReplaysPerMember(t *testing.T) {
 	if bobExit.BattleSummary == nil {
 		t.Fatalf("bob exit missing battle summary")
 	}
-	if bobExit.BattleSummary.KOCount != 1 || !slices.Equal(bobExit.BattleSummary.DefeatedMonsters, []string{"@ゴブリン"}) {
+	if bobExit.BattleSummary.KOCount != 1 || !slices.Equal(bobExit.BattleSummary.DefeatedMonsters, []runhost.DefeatedMonster{{Name: "@ゴブリン", Icon: "mon_002"}}) {
 		t.Fatalf("bob summary should contain only bob's KOs: %+v", bobExit.BattleSummary)
 	}
 	if bobExit.BattleSummary.DurationSeconds != 90 {
@@ -359,5 +360,78 @@ func TestBattleSummaryZeroCombatAndPerMemberStartTime(t *testing.T) {
 	}
 	if bobExit.BattleSummary == nil || bobExit.BattleSummary.DurationSeconds != 0 {
 		t.Fatalf("bob zero StartedAt duration = %+v, want 0", bobExit.BattleSummary)
+	}
+}
+
+func TestBattleSummaryDefeatedMonsterAppearanceAndStateRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	svc, store, clock := newSummaryFixture(t, true, false, runhost.Earnings{})
+
+	// Simulate a transformed/summoned enemy whose appearance changed before defeat.
+	r := store.runs["run-1"]
+	r.Battle.Actors[2].Icon = "mon_042"
+	r.Battle.Actors[3].Icon = "job_003"
+	store.runs["run-1"] = r
+
+	// Alice defeats transformed m1 (2 hits), then defeats summoned m2 (1 hit).
+	r1, err := svc.Command(ctx, runhost.Command{PlayerID: "p-alice", ActorID: "alice", RunID: "run-1", ID: "c1", Version: 1, Action: "attack", TargetID: "m1"})
+	if err != nil {
+		t.Fatalf("alice attack 1: %v", err)
+	}
+	clock.now = clock.now.Add(10 * time.Second)
+	r2, err := svc.Command(ctx, runhost.Command{PlayerID: "p-alice", ActorID: "alice", RunID: "run-1", ID: "c2", Version: r1.Version, Action: "attack", TargetID: "m1"})
+	if err != nil {
+		t.Fatalf("alice attack 2: %v", err)
+	}
+	clock.now = clock.now.Add(10 * time.Second)
+	r3, err := svc.Command(ctx, runhost.Command{PlayerID: "p-alice", ActorID: "alice", RunID: "run-1", ID: "c3", Version: r2.Version, Action: "attack", TargetID: "m2"})
+	if err != nil {
+		t.Fatalf("alice attack 3: %v", err)
+	}
+
+	// Round-trip runs.state_json before exit to confirm BattleRecord persistence.
+	rawState, err := json.Marshal(store.runs["run-1"])
+	if err != nil {
+		t.Fatalf("marshal state: %v", err)
+	}
+	var reloaded summaryRun
+	if err := json.Unmarshal(rawState, &reloaded); err != nil {
+		t.Fatalf("unmarshal state: %v", err)
+	}
+	store.runs["run-1"] = reloaded
+
+	clock.now = clock.now.Add(10 * time.Second)
+	exitReceipt, err := svc.Command(ctx, runhost.Command{PlayerID: "p-alice", ActorID: "alice", RunID: "run-1", ID: "c-exit", Version: r3.Version, Action: "exit"})
+	if err != nil {
+		t.Fatalf("alice exit: %v", err)
+	}
+	want := []runhost.DefeatedMonster{
+		{Name: "@スライム", Icon: "mon_042"},
+		{Name: "@ゴブリン", Icon: "job_003"},
+	}
+	if exitReceipt.BattleSummary == nil || !slices.Equal(exitReceipt.BattleSummary.DefeatedMonsters, want) {
+		t.Fatalf("defeated_monsters = %+v, want %+v", exitReceipt.BattleSummary, want)
+	}
+
+	// Round-trip run_receipts.receipt_json.
+	rawReceipt, err := json.Marshal(exitReceipt)
+	if err != nil {
+		t.Fatalf("marshal receipt: %v", err)
+	}
+	var decodedReceipt runhost.Receipt
+	if err := json.Unmarshal(rawReceipt, &decodedReceipt); err != nil {
+		t.Fatalf("unmarshal receipt: %v", err)
+	}
+	if decodedReceipt.BattleSummary == nil || !slices.Equal(decodedReceipt.BattleSummary.DefeatedMonsters, want) {
+		t.Fatalf("reloaded receipt defeated_monsters = %+v, want %+v", decodedReceipt.BattleSummary, want)
+	}
+
+	// Legacy persisted string-only entries still unmarshal safely.
+	var legacyRec runhost.BattleRecord
+	if err := json.Unmarshal([]byte(`{"ko_count":1,"defeated_monsters":["@スライム"]}`), &legacyRec); err != nil {
+		t.Fatalf("unmarshal legacy record: %v", err)
+	}
+	if !slices.Equal(legacyRec.DefeatedMonsters, []runhost.DefeatedMonster{{Name: "@スライム"}}) {
+		t.Fatalf("legacy defeated_monsters = %+v", legacyRec.DefeatedMonsters)
 	}
 }

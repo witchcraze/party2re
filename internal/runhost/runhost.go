@@ -334,7 +334,7 @@ type SystemRoom[R any] interface {
 type Effects struct {
 	Earnings      map[string]Earnings
 	Damage        map[string][]int
-	KOs           map[string][]string
+	KOs           map[string][]DefeatedMonster
 	Consumed      map[string][]corebattle.ConsumedItem
 	RoomActivity  bool
 	ActorActivity bool

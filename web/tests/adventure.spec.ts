@@ -120,7 +120,7 @@ test.describe("Adventure", () => {
       disposition: "exit",
       replay: "saved",
       recipient: { ...receipt(6).recipient, applied: { experience: 30, gold: 26, crystals: 0 } },
-      battle_summary: { total_damage: 140, max_damage: 90, ko_count: 1, defeated_monsters: ["@スライム"], experience: 25, gold: 21, crystals: 0, duration_seconds: 75 },
+      battle_summary: { total_damage: 140, max_damage: 90, ko_count: 1, defeated_monsters: [{ name: "@スライム", icon: "mon_001" }], experience: 25, gold: 21, crystals: 0, duration_seconds: 75 },
     });
     // Entering play reads the run, as after a reload and a new login.
     const calls = await play(page, fight, {

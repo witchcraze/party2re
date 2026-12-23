@@ -1778,7 +1778,7 @@ func TestRunReceiptBattleSummary(t *testing.T) {
 			TotalDamage:      140,
 			MaxDamage:        90,
 			KOCount:          2,
-			DefeatedMonsters: []string{"@スライム", "@ゴブリン"},
+			DefeatedMonsters: []runhost.DefeatedMonster{{Name: "@スライム", Icon: "mon_001"}, {Name: "@ゴブリン", Icon: "mon_002"}},
 			Experience:       55,
 			Gold:             35,
 			Crystals:         1,
@@ -1802,8 +1802,18 @@ func TestRunReceiptBattleSummary(t *testing.T) {
 		t.Fatalf("unexpected battle_summary JSON: %+v", bs)
 	}
 	monsters, _ := bs["defeated_monsters"].([]any)
-	if len(monsters) != 2 || monsters[0] != "@スライム" || monsters[1] != "@ゴブリン" {
+	if len(monsters) != 2 {
 		t.Fatalf("unexpected defeated_monsters: %+v", bs["defeated_monsters"])
+	}
+	wantMonsters := []map[string]any{
+		{"name": "@スライム", "icon": "mon_001"},
+		{"name": "@ゴブリン", "icon": "mon_002"},
+	}
+	for i, want := range wantMonsters {
+		got, _ := monsters[i].(map[string]any)
+		if got["name"] != want["name"] || got["icon"] != want["icon"] {
+			t.Fatalf("defeated_monsters[%d] = %+v, want %+v", i, monsters[i], want)
+		}
 	}
 
 	withoutSummary := toRunReceipt(runhost.Receipt{

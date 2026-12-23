@@ -21704,7 +21704,21 @@
           },
           "defeated_monsters": {
             "items": {
-              "type": "string"
+              "additionalProperties": false,
+              "properties": {
+                "icon": {
+                  "description": "Asset ID of the monster's appearance when defeated, for example mon_001.",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "icon"
+              ],
+              "type": "object"
             },
             "type": "array"
           },
