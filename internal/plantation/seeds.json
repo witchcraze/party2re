@@ -1,0 +1,8 @@
+[
+  {"id": "red", "name": "赤の種", "price": 50, "high_base": 16, "high_rand": 5, "low_base": 2, "low_rand": 2, "high_rate": 25},
+  {"id": "blue", "name": "青の種", "price": 50, "high_base": 18, "high_rand": 5, "low_base": 2, "low_rand": 2, "high_rate": 15},
+  {"id": "yellow", "name": "黄の種", "price": 80, "high_base": 16, "high_rand": 2, "low_base": 1, "low_rand": 3, "high_rate": 33},
+  {"id": "green", "name": "緑の種", "price": 80, "high_base": 18, "high_rand": 3, "low_base": 1, "low_rand": 3, "high_rate": 33},
+  {"id": "silver", "name": "銀の種", "price": 500, "high_base": 18, "high_rand": 5, "low_base": 1, "low_rand": 0, "high_rate": 20},
+  {"id": "gold", "name": "金の種", "price": 500, "high_base": 21, "high_rand": 2, "low_base": 1, "low_rand": 0, "high_rate": 18}
+]

@@ -728,3 +728,53 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 		t.Fatalf("harvest must be stored above capacity 5, got %d slots", len(got.Items))
 	}
 }
+
+func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
+	now := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
+	itemDefs, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		highRoll int
+		randPick int
+		wantID   string
+	}{
+		{name: "high rate boundary lower bound", highRoll: 24, randPick: 0, wantID: "item-016"},
+		{name: "high rate boundary upper bound", highRoll: 24, randPick: 4, wantID: "item-020"},
+		{name: "low rate boundary lower bound", highRoll: 25, randPick: 0, wantID: "item-002"},
+		{name: "low rate boundary upper bound", highRoll: 25, randPick: 1, wantID: "item-003"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			charRepo := newMockCharRepo()
+			invRepo := newMockInvRepo()
+			depotRepo := newMockDepotRepo()
+			plotRepo := newMockPlotRepo()
+			charRepo.chars["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
+			plotRepo.plots["c1"] = plantation.Plot{
+				CharacterID: "c1",
+				SeedID:      "red",
+				SownAt:      now.Add(-24 * time.Hour),
+				MaturesAt:   now.Add(-1 * time.Hour),
+			}
+			// witherRoll 10 >= 10 (default none WitherRate) avoids withering; YieldBonus is 0.
+			rng := &mockRNG{values: []int{10, tc.highRoll, tc.randPick}}
+			svc, err := plantation.NewService(
+				charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+				plantation.WithNow(func() time.Time { return now }),
+				plantation.WithRNG(rng),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := svc.Harvest(context.Background(), "c1")
+			if err != nil {
+				t.Fatalf("Harvest failed: %v", err)
+			}
+			if res.Withered || len(res.Yields) != 1 || res.Yields[0].ItemID != tc.wantID || res.Yields[0].Quantity != 1 {
+				t.Fatalf("got %+v, want single yield %s", res, tc.wantID)
+			}
+		})
+	}
+}

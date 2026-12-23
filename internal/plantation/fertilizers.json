@@ -1,0 +1,17 @@
+[
+  {"id": "none", "name": "なし", "price": 0, "prob_bonus": 0, "wither_rate": 10, "yield_bonus": 0, "is_item": false},
+  {"id": "rice_bran", "name": "こめぬか", "price": 150, "prob_bonus": 5, "wither_rate": 8, "yield_bonus": 0, "is_item": false},
+  {"id": "oil_cake", "name": "あぶらかす", "price": 150, "prob_bonus": 3, "wither_rate": 2, "yield_bonus": 0, "is_item": false},
+  {"id": "bone_meal", "name": "骨粉", "price": 200, "prob_bonus": 10, "wither_rate": 10, "yield_bonus": 1, "is_item": false},
+  {"id": "lime", "name": "石灰", "price": 200, "prob_bonus": 20, "wither_rate": 25, "yield_bonus": 1, "is_item": false},
+  {"id": "chemical", "name": "化学肥料", "price": 500, "prob_bonus": 30, "wither_rate": 35, "yield_bonus": 2, "is_item": false},
+  {"id": "yggdrasil_dew", "item_id": "item-005", "prob_bonus": 30, "wither_rate": 10, "yield_bonus": 5, "is_item": true},
+  {"id": "gysahl_greens", "item_id": "item-037", "prob_bonus": 35, "wither_rate": 20, "yield_bonus": 7, "is_item": true},
+  {"id": "kupo_nut", "item_id": "item-038", "prob_bonus": 50, "wither_rate": 8, "yield_bonus": 3, "is_item": true},
+  {"id": "gambler_heart", "item_id": "item-039", "prob_bonus": 50, "wither_rate": 40, "yield_bonus": 10, "is_item": true},
+  {"id": "magic_powder", "item_id": "item-081", "prob_bonus": 28, "wither_rate": 0, "yield_bonus": 2, "is_item": true},
+  {"id": "padekia_root", "item_id": "item-010", "prob_bonus": 10, "wither_rate": 25, "yield_bonus": 5, "is_item": true},
+  {"id": "full_moon_herb", "item_id": "item-008", "prob_bonus": 15, "wither_rate": 8, "yield_bonus": 2, "is_item": true},
+  {"id": "horse_dung", "item_id": "item-130", "prob_bonus": 25, "wither_rate": 5, "yield_bonus": 3, "is_item": true},
+  {"id": "superb", "item_id": "item-182", "prob_bonus": 60, "wither_rate": 3, "yield_bonus": 4, "is_item": true}
+]

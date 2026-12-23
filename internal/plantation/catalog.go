@@ -1,237 +1,186 @@
 package plantation
 
 import (
+	_ "embed"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
+
+	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
 
-var defaultSeeds = []Seed{
-	{
-		ID:       "red",
-		Name:     "赤の種",
-		Price:    50,
-		HighBase: 16,
-		HighRand: 5,
-		LowBase:  2,
-		LowRand:  2,
-		HighRate: 25,
-	},
-	{
-		ID:       "blue",
-		Name:     "青の種",
-		Price:    50,
-		HighBase: 18,
-		HighRand: 5,
-		LowBase:  2,
-		LowRand:  2,
-		HighRate: 15,
-	},
-	{
-		ID:       "yellow",
-		Name:     "黄の種",
-		Price:    80,
-		HighBase: 16,
-		HighRand: 2,
-		LowBase:  1,
-		LowRand:  3,
-		HighRate: 33,
-	},
-	{
-		ID:       "green",
-		Name:     "緑の種",
-		Price:    80,
-		HighBase: 18,
-		HighRand: 3,
-		LowBase:  1,
-		LowRand:  3,
-		HighRate: 33,
-	},
-	{
-		ID:       "silver",
-		Name:     "銀の種",
-		Price:    500,
-		HighBase: 18,
-		HighRand: 5,
-		LowBase:  1,
-		LowRand:  0,
-		HighRate: 20,
-	},
-	{
-		ID:       "gold",
-		Name:     "金の種",
-		Price:    500,
-		HighBase: 21,
-		HighRand: 2,
-		LowBase:  1,
-		LowRand:  0,
-		HighRate: 18,
-	},
+//go:embed seeds.json
+var defaultSeedsData []byte
+
+//go:embed fertilizers.json
+var defaultFertilizersData []byte
+
+var (
+	defaultSeeds          []Seed
+	selectableFertilizers []Fertilizer
+	unfertilizedDefault   Fertilizer
+)
+
+func init() {
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		panic(fmt.Sprintf("plantation: load item catalog: %v", err))
+	}
+	seeds, err := loadSeeds(defaultSeedsData, items)
+	if err != nil {
+		panic(fmt.Sprintf("plantation: %v", err))
+	}
+	ferts, noneFert, err := loadFertilizers(defaultFertilizersData, items)
+	if err != nil {
+		panic(fmt.Sprintf("plantation: %v", err))
+	}
+	defaultSeeds = seeds
+	selectableFertilizers = ferts
+	unfertilizedDefault = noneFert
 }
 
-var defaultFertilizers = []Fertilizer{
-	{
-		ID:         "none",
-		Name:       "なし",
-		Price:      0,
-		ProbBonus:  0,
-		WitherRate: 10,
-		YieldBonus: 0,
-		IsItem:     false,
-	},
-	{
-		ID:         "rice_bran",
-		Name:       "こめぬか",
-		Price:      150,
-		ProbBonus:  5,
-		WitherRate: 8,
-		YieldBonus: 0,
-		IsItem:     false,
-	},
-	{
-		ID:         "oil_cake",
-		Name:       "あぶらかす",
-		Price:      150,
-		ProbBonus:  3,
-		WitherRate: 2,
-		YieldBonus: 0,
-		IsItem:     false,
-	},
-	{
-		ID:         "bone_meal",
-		Name:       "骨粉",
-		Price:      200,
-		ProbBonus:  10,
-		WitherRate: 10,
-		YieldBonus: 1,
-		IsItem:     false,
-	},
-	{
-		ID:         "lime",
-		Name:       "石灰",
-		Price:      200,
-		ProbBonus:  20,
-		WitherRate: 25,
-		YieldBonus: 1,
-		IsItem:     false,
-	},
-	{
-		ID:         "chemical",
-		Name:       "化学肥料",
-		Price:      500,
-		ProbBonus:  30,
-		WitherRate: 35,
-		YieldBonus: 2,
-		IsItem:     false,
-	},
-	{
-		ID:         "yggdrasil_dew",
-		Name:       "霊樹のしずく",
-		Price:      0,
-		ItemID:     "item-005",
-		ProbBonus:  30,
-		WitherRate: 10,
-		YieldBonus: 5,
-		IsItem:     true,
-	},
-	{
-		ID:         "gysahl_greens",
-		Name:       "走鳥の野菜",
-		Price:      0,
-		ItemID:     "item-037",
-		ProbBonus:  35,
-		WitherRate: 20,
-		YieldBonus: 7,
-		IsItem:     true,
-	},
-	{
-		ID:         "kupo_nut",
-		Name:       "幻獣の実",
-		Price:      0,
-		ItemID:     "item-038",
-		ProbBonus:  50,
-		WitherRate: 8,
-		YieldBonus: 3,
-		IsItem:     true,
-	},
-	{
-		ID:         "gambler_heart",
-		Name:       "ギャンブルハート",
-		Price:      0,
-		ItemID:     "item-039",
-		ProbBonus:  50,
-		WitherRate: 40,
-		YieldBonus: 10,
-		IsItem:     true,
-	},
-	{
-		ID:         "magic_powder",
-		Name:       "魔法の粉",
-		Price:      0,
-		ItemID:     "item-081",
-		ProbBonus:  28,
-		WitherRate: 0,
-		YieldBonus: 2,
-		IsItem:     true,
-	},
-	{
-		ID:         "padekia_root",
-		Name:       "薬草の根っこ",
-		Price:      0,
-		ItemID:     "item-010",
-		ProbBonus:  10,
-		WitherRate: 25,
-		YieldBonus: 5,
-		IsItem:     true,
-	},
-	{
-		ID:         "full_moon_herb",
-		Name:       "満月草",
-		Price:      0,
-		ItemID:     "item-008",
-		ProbBonus:  15,
-		WitherRate: 8,
-		YieldBonus: 2,
-		IsItem:     true,
-	},
-	{
-		ID:         "horse_dung",
-		Name:       "馬のフン",
-		Price:      0,
-		ItemID:     "item-130",
-		ProbBonus:  25,
-		WitherRate: 5,
-		YieldBonus: 3,
-		IsItem:     true,
-	},
-	{
-		ID:         "superb",
-		Name:       "極上肥料",
-		Price:      0,
-		ItemID:     "item-182",
-		ProbBonus:  60,
-		WitherRate: 3,
-		YieldBonus: 4,
-		IsItem:     true,
-	},
+func loadSeeds(data []byte, items *coreitem.Catalog) ([]Seed, error) {
+	var seeds []Seed
+	if err := jsonv2.Unmarshal(data, &seeds, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("decode seed catalog: %w", err)
+	}
+	if len(seeds) == 0 {
+		return nil, errors.New("seed catalog is empty")
+	}
+	ids := make(map[string]bool, len(seeds))
+	names := make(map[string]bool, len(seeds))
+	for i, s := range seeds {
+		if s.ID == "" || strings.TrimSpace(s.ID) != s.ID || ids[s.ID] {
+			return nil, fmt.Errorf("seed %d: invalid or duplicate id %q", i, s.ID)
+		}
+		if s.Name == "" || strings.TrimSpace(s.Name) != s.Name || names[s.Name] {
+			return nil, fmt.Errorf("seed %q: invalid or duplicate name %q", s.ID, s.Name)
+		}
+		ids[s.ID] = true
+		names[s.Name] = true
+		if s.Price <= 0 {
+			return nil, fmt.Errorf("seed %q: price %d must be positive", s.ID, s.Price)
+		}
+		if s.HighBase <= 0 || s.HighRand < 0 {
+			return nil, fmt.Errorf("seed %q: invalid high yield range base=%d rand=%d", s.ID, s.HighBase, s.HighRand)
+		}
+		if s.LowBase <= 0 || s.LowRand < 0 {
+			return nil, fmt.Errorf("seed %q: invalid low yield range base=%d rand=%d", s.ID, s.LowBase, s.LowRand)
+		}
+		if s.HighRate < 0 || s.HighRate > 100 {
+			return nil, fmt.Errorf("seed %q: high_rate %d out of range [0, 100]", s.ID, s.HighRate)
+		}
+		for _, span := range []struct {
+			kind       string
+			base, span int
+		}{
+			{"high", s.HighBase, max(1, s.HighRand)},
+			{"low", s.LowBase, max(1, s.LowRand)},
+		} {
+			for offset := 0; offset < span.span; offset++ {
+				itemID := fmt.Sprintf("item-%03d", span.base+offset)
+				if _, err := items.FindByID(itemID); err != nil {
+					return nil, fmt.Errorf("seed %q %s yield %q: %w", s.ID, span.kind, itemID, err)
+				}
+			}
+		}
+	}
+	return seeds, nil
+}
+
+// loadFertilizers validates the fertilizer catalog and resolves item-based
+// fertilizer display names from the item catalog.
+func loadFertilizers(data []byte, items *coreitem.Catalog) ([]Fertilizer, Fertilizer, error) {
+	var rows []Fertilizer
+	if err := jsonv2.Unmarshal(data, &rows, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return nil, Fertilizer{}, fmt.Errorf("decode fertilizer catalog: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, Fertilizer{}, errors.New("fertilizer catalog is empty")
+	}
+	ids := make(map[string]bool, len(rows))
+	names := make(map[string]bool, len(rows))
+	itemIDs := make(map[string]bool, len(rows))
+	selectable := make([]Fertilizer, 0, len(rows))
+	var noneFert Fertilizer
+	hasNone := false
+
+	for i, f := range rows {
+		if f.ID == "" || strings.TrimSpace(f.ID) != f.ID || ids[f.ID] {
+			return nil, Fertilizer{}, fmt.Errorf("fertilizer %d: invalid or duplicate id %q", i, f.ID)
+		}
+		ids[f.ID] = true
+		if f.ProbBonus < 0 || f.ProbBonus > 100 {
+			return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: prob_bonus %d out of range [0, 100]", f.ID, f.ProbBonus)
+		}
+		if f.WitherRate < 0 || f.WitherRate > 100 {
+			return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: wither_rate %d out of range [0, 100]", f.ID, f.WitherRate)
+		}
+		if f.YieldBonus < 0 {
+			return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: yield_bonus %d must be non-negative", f.ID, f.YieldBonus)
+		}
+		if f.IsItem {
+			if f.ID == "none" {
+				return nil, Fertilizer{}, errors.New("default fertilizer \"none\" must not be an item")
+			}
+			if f.Price != 0 {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: item fertilizer price %d must be 0", f.ID, f.Price)
+			}
+			if f.Name != "" {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: item fertilizer name comes from item catalog", f.ID)
+			}
+			if f.ItemID == "" || itemIDs[f.ItemID] {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: invalid or duplicate item_id %q", f.ID, f.ItemID)
+			}
+			def, err := items.FindByID(f.ItemID)
+			if err != nil {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q item %q: %w", f.ID, f.ItemID, err)
+			}
+			itemIDs[f.ItemID] = true
+			f.Name = def.Name
+		} else {
+			if f.ItemID != "" {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: non-item fertilizer must not set item_id", f.ID)
+			}
+			if f.Name == "" || strings.TrimSpace(f.Name) != f.Name {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: invalid name %q", f.ID, f.Name)
+			}
+			if f.ID == "none" {
+				if f.Price != 0 {
+					return nil, Fertilizer{}, fmt.Errorf("default fertilizer \"none\" price %d must be 0", f.Price)
+				}
+			} else if f.Price <= 0 {
+				return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: price %d must be positive", f.ID, f.Price)
+			}
+		}
+		if names[f.Name] {
+			return nil, Fertilizer{}, fmt.Errorf("fertilizer %q: duplicate name %q", f.ID, f.Name)
+		}
+		names[f.Name] = true
+		if f.ID == "none" {
+			noneFert = f
+			hasNone = true
+			continue
+		}
+		selectable = append(selectable, f)
+	}
+	if !hasNone {
+		return nil, Fertilizer{}, errors.New("fertilizer catalog must define default \"none\"")
+	}
+	return selectable, noneFert, nil
 }
 
 // AllSeeds returns a copy of all available seed definitions.
 func AllSeeds() []Seed {
-	res := make([]Seed, len(defaultSeeds))
-	copy(res, defaultSeeds)
-	return res
+	return slices.Clone(defaultSeeds)
 }
 
 // AllFertilizers returns a copy of all available fertilizer definitions.
 // Note: "none" is omitted from selectable fertilizers list for sowing/fertilizing.
 func AllFertilizers() []Fertilizer {
-	res := make([]Fertilizer, 0, len(defaultFertilizers)-1)
-	for _, f := range defaultFertilizers {
-		if f.ID == "none" {
-			continue
-		}
-		res = append(res, f)
-	}
-	return res
+	return slices.Clone(selectableFertilizers)
 }
 
 // FindSeed finds a seed by ID or Name.
@@ -250,10 +199,7 @@ func FindSeed(idOrName string) (Seed, bool) {
 // Use GetDefaultFertilizer to retrieve default parameters.
 func FindFertilizer(idOrName string) (Fertilizer, bool) {
 	target := strings.TrimSpace(idOrName)
-	for _, f := range defaultFertilizers {
-		if f.ID == "none" {
-			continue
-		}
+	for _, f := range selectableFertilizers {
 		if f.ID == target || f.Name == target {
 			return f, true
 		}
@@ -263,5 +209,5 @@ func FindFertilizer(idOrName string) (Fertilizer, bool) {
 
 // GetDefaultFertilizer returns the unfertilized default parameters ("none").
 func GetDefaultFertilizer() Fertilizer {
-	return defaultFertilizers[0]
+	return unfertilizedDefault
 }
