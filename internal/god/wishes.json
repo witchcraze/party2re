@@ -1,0 +1,31 @@
+{
+  "heaven": [
+    {"id": "wish_stats", "name": "力を授けてください", "description": "全ステータス＋{amount}", "amount": 40},
+    {"id": "wish_sp", "name": "技を学ぶためのSPを", "description": "SP＋{amount}", "amount": 50},
+    {"id": "wish_money", "name": "旅の資金をください", "description": "{amount_man} 万G", "amount": 100000},
+    {"id": "wish_casino_coins", "name": "カジノで遊ぶコインを", "description": "{amount_comma}枚", "amount": 50000},
+    {"id": "wish_small_medals", "name": "小さなメダルを集めたい", "description": "{amount} 枚", "amount": 20},
+    {"id": "wish_lottery_tickets", "name": "福引券を山ほどください", "description": "{amount} 枚", "amount": 1000},
+    {"id": "wish_guild_rank", "name": "ギルドに功績を", "description": "{amount} ポイント", "amount": 1000},
+    {"id": "wish_guild_gorgeous", "name": "ギルドを華やかに", "description": "ギルドの装いに変化が…"},
+    {"id": "wish_refresh", "name": "旅の疲れを取りたい", "description": "疲労度 -{amount} %", "amount": 150},
+    {"id": "wish_all_orbs", "name": "六つのオーブをこの手に", "description": "全オーブ"},
+    {"id": "wish_celestial_dragon", "name": "天竜人に転職させてください", "description": "転職 (空竜の民)"},
+    {"id": "wish_god_of_new_world", "name": "新世界の神の座をこの手に", "description": "わが家に変化が…"},
+    {"id": "wish_ortega", "name": "オルテガにもう一度命を", "description": "わが家に新しい仲間が…"},
+    {"id": "wish_cat", "name": "家に猫を迎えたい", "description": "わが家に新しい仲間が…"},
+    {"id": "wish_erotic_book", "name": "エッチな本を一冊", "description": "アイテム (預かり所へ送致)"},
+    {"id": "wish_alchemy_recipe", "name": "錬金レシピを授けてください", "description": "アイテム (預かり所へ送致)"},
+    {"id": "wish_lover", "name": "恋人と巡り会いたい", "description": "恋の行方は…？"},
+    {"id": "wish_limit_break_level", "name": "レベルの限界を超えたい", "description": "レベル上限の引き上げ"},
+    {"id": "wish_restore_level_limit", "name": "レベルの限界を元どおりに", "description": "通常のレベル上限に復帰"},
+    {"id": "wish_secret_maid", "name": "家にメイドを迎えたい", "description": "お世話係"}
+  ],
+  "underworld": [
+    {"id": "wish_expand_depot", "name": "預かり所に空きを増やして", "description": "+50枠"},
+    {"id": "wish_expand_monster", "name": "魔物を預ける枠を広げて", "description": "+50枠"},
+    {"id": "wish_expand_job_memory", "name": "未来の職を記憶する枠を増やして", "description": "+1枠"},
+    {"id": "wish_expand_flea_market", "name": "フリーマーケットの出品枠を増やして", "description": "+1枠"},
+    {"id": "wish_expand_shop_store", "name": "店の出品枠を増やして", "description": "+2枠"}
+  ]
+}
