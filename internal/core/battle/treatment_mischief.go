@@ -83,8 +83,12 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		if err != nil {
 			return err
 		}
-		s.actor(r.TargetID).Temporary = TemporaryReduceBreath
-		s.Narrate(Narration{Kind: NarrateMysticWind, Target: r.TargetID})
+		target := ""
+		if r.Returned {
+			target = r.TargetID
+		}
+		s.record(target).Temporary = TemporaryReduceBreath
+		s.Narrate(Narration{Kind: NarrateMysticWind, Target: target})
 	case "job-51-entry-0":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 		return err
@@ -153,14 +157,6 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 			}
 			c.targetResources(r)
 			target = r.TargetID
-			if !r.Resolved {
-				target = ""
-			}
-		}
-		if target == "" {
-			// Binding is checked before the source's absent-target fallback.
-			c.TensionCalls++
-			return s.statTensionAfterBinding(&c.EffectContext, s.actor(c.ActorID), false, rng)
 		}
 		return s.statTension(&c.EffectContext, s.actor(target), false, rng)
 	case "job-56-entry-1":

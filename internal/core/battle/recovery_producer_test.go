@@ -231,14 +231,11 @@ func TestApplyRecoveryStatGemUnrelatedDeflection(t *testing.T) {
 			}
 			rngControl.done()
 
-			// Case 3: Reachable target (self) has TemporaryDeflect -> rejected before execution.
+			// Case 3: a deflecting recipient draws an enemy, finds none and keeps the effect.
 			sReachable, cReachable := newFixture(true, false)
-			before := reloadLifetime(t, sReachable)
-			rngReachable := &targetRNG{t: t}
-			_, errReachable := sReachable.ApplyRecoveryStatGem(tc.id, &cReachable, "self", rngReachable)
-			if !errors.Is(errReachable, ErrUnsupportedEffect) || !reflect.DeepEqual(sReachable, before) {
-				t.Fatalf("expected producer%d on reachable deflect to reject with ErrUnsupportedEffect without mutation, got err=%v",
-					tc.id, errReachable)
+			rngReachable := &targetRNG{t: t, draws: []float64{.5, 0}}
+			if _, err := sReachable.ApplyRecoveryStatGem(tc.id, &cReachable, "self", rngReachable); err != nil || *sReachable.actor("self").currentStat(tc.stat) != 250 {
+				t.Fatalf("producer%d on a deflecting recipient: err=%v, stat=%d", tc.id, err, *sReachable.actor("self").currentStat(tc.stat))
 			}
 			rngReachable.done()
 		})

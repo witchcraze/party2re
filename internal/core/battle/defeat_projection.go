@@ -110,8 +110,8 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 	return states, branch != "", nil
 }
 
-func (s *LifetimeState) projectDefeatContinuation(c *DefeatContext, id string, rng random.Generator, visiting map[string]bool, ordered bool) ([]LifetimeState, error) {
-	branches, err := s.projectDefeatBranches(c, id, rng, visiting, ordered)
+func (s *LifetimeState) projectDefeatContinuation(c *DefeatContext, id string, rng random.Generator, nested, ordered bool) ([]LifetimeState, error) {
+	branches, err := s.projectDefeatBranches(c, id, rng, nested, ordered)
 	var states []LifetimeState
 	for _, branch := range branches {
 		states = appendDefeatState(states, branch.State)
@@ -119,12 +119,9 @@ func (s *LifetimeState) projectDefeatContinuation(c *DefeatContext, id string, r
 	return states, err
 }
 
-func (s *LifetimeState) projectDefeatBranches(c *DefeatContext, id string, rng random.Generator, visiting map[string]bool, ordered bool) ([]defeatContinuation, error) {
-	if visiting[id] {
-		return nil, ErrUnsupportedEffect
-	}
-	visiting[id] = true
-	defer delete(visiting, id)
+// projectDefeatBranches follows one final strike. A strike that fells another
+// item212 wearer (nested) runs that wearer's strike when it is reached.
+func (s *LifetimeState) projectDefeatBranches(c *DefeatContext, id string, rng random.Generator, nested, ordered bool) ([]defeatContinuation, error) {
 	states, prevented, err := s.projectDefeatResetBranches(c, id)
 	if err != nil || prevented {
 		return states, err
@@ -136,11 +133,9 @@ func (s *LifetimeState) projectDefeatBranches(c *DefeatContext, id string, rng r
 	for _, branch := range states {
 		state, context := branch.State, branch.Context
 		continuations := []defeatContinuation{branch}
-		if hasItem(state.actor(id).ItemDefinitionIDs, "item-212") {
-			if _, err := state.defeatStrikeCandidates(&context, id, rng); err != nil {
-				return nil, err
-			}
-			candidates, err := state.projectSymbolicTargets(context.TargetContext, TargetEffect{Payload: CallbackPayload{Symbol: "last_strike"}}, !slices.Contains(context.EnemyIDs, id))
+		if !nested && hasItem(state.actor(id).ItemDefinitionIDs, "item-212") {
+			aim, e := lastStrikeAim(&context)
+			candidates, err := state.projectSymbolicTargets(aim, e, !slices.Contains(context.EnemyIDs, id))
 			if err != nil {
 				return nil, err
 			}
@@ -148,8 +143,10 @@ func (s *LifetimeState) projectDefeatBranches(c *DefeatContext, id string, rng r
 			for _, candidate := range candidates {
 				p := candidate.State
 				t := p.actor(candidate.Resolution.TargetID)
-				if !candidate.Resolution.Resolved {
-					return nil, ErrUnsupportedEffect
+				if t == nil {
+					p.raiseDefeatGear("", 0)
+					continuations = append(continuations, defeatContinuation{State: p, Context: context})
+					continue
 				}
 				power := float64(p.actor(id).Attack) * 1.5
 				if t.ConsumeOneHitDefense() || (power == 0 && t.HP > 0) {
@@ -175,7 +172,7 @@ func (s *LifetimeState) projectDefeatBranches(c *DefeatContext, id string, rng r
 				}
 				if t.HP <= maximum {
 					t.HP = 0
-					next, err := p.projectDefeatBranches(&context, t.ID, rng, visiting, ordered)
+					next, err := p.projectDefeatBranches(&context, t.ID, rng, true, ordered)
 					if err != nil {
 						return nil, err
 					}
@@ -249,7 +246,7 @@ func (s *LifetimeState) validateDefeatRewards(c *DefeatContext, id string) error
 	if err := c.Rewards.Validate(s, c.TargetContext, id); err != nil {
 		return err
 	}
-	if c.FieldAtLoad == "fortress" && s.Fields.AntiTurns == 0 {
+	if id != "" && c.FieldAtLoad == "fortress" && s.Fields.AntiTurns == 0 {
 		if c.Fortress == nil || c.Fortress.Validate == nil || c.Fortress.Apply == nil {
 			return ErrUnsupportedEffect
 		}

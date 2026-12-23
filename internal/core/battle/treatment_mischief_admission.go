@@ -37,7 +37,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		status.EffectContext = child.EffectContext
 		return p.ValidateStatus(&status, controlSymbol(child.shift(), "death", CategoryMagic), 17, false, true, rng)
 	case "job-50-entry-3":
-		return p.validateTreatmentArmor(&child, rng)
+		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), .4, CategoryMagic), StatDefense, rng)
 	case "job-51-entry-0":
 		return p.ValidatePartyStat(&child.EffectContext, .2, CategoryMagic, StatHit, true, rng)
 	case "job-51-entry-1", "job-55-entry-0", "job-55-entry-2", "job-56-entry-1":
@@ -92,7 +92,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 		targets := []string{target}
 		if p.actor(target) == nil {
 			var err error
-			targets, err = p.controlTargets(&child.DamageContext, controlSymbol(target, "tension", CategoryUntyped), false)
+			targets, err = p.controlTargets(&child.DamageContext, controlSymbol(target, "tension", CategoryUntyped))
 			if err != nil {
 				return err
 			}
@@ -114,37 +114,6 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 	case "job-78-entry-3":
 		a.Defense -= int(float64(a.Defense) * .2)
 		return p.validatePartyTarget(child.TargetContext, controlEffect(a.ID, 200, CategoryUntyped), rng)
-	}
-	return nil
-}
-
-func (s *LifetimeState) validateTreatmentArmor(c *TreatmentMischiefContext, rng random.Generator) error {
-	e := controlEffect(c.shift(), .4, CategoryMagic)
-	if err := s.ValidateStatUp(&c.EffectContext, e, StatDefense, rng); err != nil {
-		return err
-	}
-	// The unguarded temporary tail requires the stat helper's returned target.
-	if s.actor(c.ActorID).categorySealed(e.Category) {
-		return ErrUnsupportedEffect
-	}
-	for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, nil) {
-		t, a := s.actor(candidate.TargetID), s.actor(c.ActorID)
-		if t.HP <= 0 || candidate.Payload.Number <= 0 {
-			return ErrUnsupportedEffect
-		}
-		if float64(t.Defense) >= t.statUpCap(a, StatDefense) {
-			if c.AdditionalEffect {
-				return ErrUnsupportedEffect
-			}
-			continue
-		}
-		if t.Status == StatusSabaku {
-			continue
-		}
-		v := s.finalEffectPower(&c.EffectContext, s.initialEffectPower(&c.EffectContext, candidate, ModifierStatUp))
-		if t.statUpAmount(a, candidate.Category, StatDefense, v) == 0 {
-			return ErrUnsupportedEffect
-		}
 	}
 	return nil
 }

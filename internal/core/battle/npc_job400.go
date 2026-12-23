@@ -65,7 +65,7 @@ func npcScytheHit(a *LifetimeActor, target string) TargetEffect {
 }
 
 func validateNPCScythe(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-	targets, err := p.controlTargets(c, npcScythePick(target), false)
+	targets, err := p.controlTargets(c, npcScythePick(target))
 	if err != nil {
 		return err
 	}

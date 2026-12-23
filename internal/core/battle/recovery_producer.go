@@ -96,13 +96,13 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 			}
 			c.targetResources(target)
 		}
-		// tenshon's absent-target fallback is part of74's body, not a return guard.
-		if !target.Resolved {
+		raised := s.actor(target.TargetID)
+		if raised == nil {
 			target.TargetID = c.ActorID
 		}
 		t := s.actor(target.TargetID)
 		before, temporary := t.Tension, t.Temporary
-		if err := s.statTension(c, t, false, rng); err != nil {
+		if err := s.statTension(c, raised, false, rng); err != nil {
 			return nil, err
 		}
 		if sourceID == 67 {

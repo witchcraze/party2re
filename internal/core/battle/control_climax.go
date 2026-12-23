@@ -158,16 +158,14 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 			return err
 		}
 		c.targetResources(r)
-		target := ""
-		if r.Resolved {
-			target = r.TargetID
-		}
+		target := r.TargetID
 		if status {
-			s.actor(target).Status = []StatusEffect{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*3)]
-			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: string(s.actor(target).Status)})
+			t := s.record(target)
+			t.Status = []StatusEffect{StatusMagicSeal, StatusPhysicalSeal, StatusDofuu}[int(rng.Float64()*3)]
+			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: string(t.Status)})
 		}
 		if tmp != "" {
-			s.actor(target).Temporary = tmp
+			s.record(target).Temporary = tmp
 			s.Narrate(Narration{Kind: NarrateStatus, Target: target, Status: string(tmp)})
 		}
 		e := controlEffect(target, float64(s.actor(c.ActorID).Attack)*.7, CategoryMagic)
@@ -213,16 +211,16 @@ func (s *LifetimeState) applyClimax(c *ControlClimaxContext, rng random.Generato
 	}
 	c.targetResources(r)
 	target := r.TargetID
-	tmp := s.actor(target).Temporary
-	s.actor(target).Temporary = ""
+	tmp := s.record(target).Temporary
+	s.record(target).Temporary = ""
 	e := controlEffect(target, float64(power), CategoryMagic)
 	e.Arguments = []string{"1"}
 	hit, err := s.ApplyDamage(&c.DamageContext, e, rng)
 	if err != nil {
 		return err
 	}
-	if s.actor(target).HP > 0 {
-		s.actor(target).Temporary = tmp
+	if s.record(target).HP > 0 {
+		s.record(target).Temporary = tmp
 	}
 	a = s.actor(c.ActorID)
 	if a.HP <= 0 || hit.Amount <= 0 {
@@ -238,7 +236,8 @@ func (s *LifetimeState) applyClimax(c *ControlClimaxContext, rng random.Generato
 			return err
 		}
 		if rng.Float64()*2 < 1 {
-			s.actor(target).Status, s.actor(target).Tension = StatusDofuu, 1
+			t := s.record(target)
+			t.Status, t.Tension = StatusDofuu, 1
 			s.Narrate(Narration{Kind: NarrateStatusBecame, Target: target, Status: StatusDofuu})
 		} else {
 			s.Narrate(Narration{Kind: NarrateDodged, Target: target})

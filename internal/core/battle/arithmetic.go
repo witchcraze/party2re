@@ -114,21 +114,6 @@ func (s *LifetimeState) ValidateArithmetic(c *ArithmeticContext, id, targetID st
 		return err
 	}
 	if callback == "job-31-reverse" {
-		candidates := []TargetEffect{{TargetID: targetID}}
-		if s.actor(targetID) == nil {
-			e := TargetEffect{Payload: CallbackPayload{Symbol: "digit_reversal"}}
-			if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-				return err
-			}
-			candidates = s.partyTargetCandidates(c.TargetContext, e, nil)
-		}
-		for _, candidate := range candidates {
-			// Negative textual HP is not a decimal-digit reversal contract.
-			hp := s.actor(candidate.TargetID).HP
-			if hp < 0 && hp > -100 {
-				return ErrUnsupportedEffect
-			}
-		}
 		return nil
 	}
 	if callback == "" {
@@ -287,6 +272,10 @@ func reverseArithmeticHP(a *LifetimeActor) bool {
 		a.HP = before%10*10 + before/10
 	} else if before >= 100 && before < 1000 {
 		a.HP = before%10*100 + before/10%10*10 + before/100
+	} else if before > -10 && before < 0 {
+		a.HP = -before * 10 // The sign counts as a character and reverses to 0.
+	} else if before > -100 && before < 0 {
+		a.HP = -before%10*100 + -before/10*10
 	} else {
 		return false
 	}

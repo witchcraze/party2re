@@ -168,7 +168,10 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 		var r TargetResolution
 		if r, err = party(enhancedToolSymbol); err == nil {
 			if _, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(r.TargetID, 999, CategoryUntyped), rng); err == nil {
-				if err = s.enhancedReset(c, r.TargetID, rng); err == nil {
+				if r.Resolved {
+					err = s.enhancedReset(c, r.TargetID, rng)
+				}
+				if err == nil {
 					s.Narrate(Narration{Kind: NarrateEffectsErased, Target: r.TargetID})
 				}
 			}
@@ -176,7 +179,7 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 	case 14:
 		var r TargetResolution
 		if r, err = party(enhancedToolSymbol); err == nil {
-			s.actor(r.TargetID).Temporary = TemporaryStrongDefense
+			s.record(r.TargetID).Temporary = TemporaryStrongDefense
 			s.Narrate(Narration{Kind: NarrateGuardStance, Target: r.TargetID})
 		}
 	case 15:

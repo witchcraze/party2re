@@ -16,8 +16,15 @@ import (
 // complete operation succeeds. conditional is try mode, whose earnings are
 // announced when they settle.
 func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character, blessing battle.Blessing, conditional bool, rng random.Generator, effects *Effects) *corebattle.DefeatRewards {
+	// A final strike without a target defeats a blank name, worth no EXP or gold.
+	defeated := func(s *corebattle.LifetimeState, id string) *corebattle.LifetimeActor {
+		if id == "" {
+			return &corebattle.LifetimeActor{}
+		}
+		return findActor(s.Actors, id)
+	}
 	validate := func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
-		actor, target := findActor(s.Actors, c.ActorID), findActor(s.Actors, id)
+		actor, target := findActor(s.Actors, c.ActorID), defeated(s, id)
 		if actor == nil || target == nil {
 			return ErrConflict
 		}
@@ -58,7 +65,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 			if err := validate(s, c, id); err != nil {
 				return err
 			}
-			actor, target := findActor(s.Actors, c.ActorID), findActor(s.Actors, id)
+			actor, target := findActor(s.Actors, c.ActorID), defeated(s, id)
 			if actor.NPC || id == c.ActorID || r.HasBox(id) {
 				return nil
 			}
@@ -107,6 +114,9 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				if err != nil {
 					return err
 				}
+			}
+			if id == "" {
+				return nil
 			}
 			target.CrystalDropRolled = true
 			target.CrystalDropped = target.CrystalDropped || dropped

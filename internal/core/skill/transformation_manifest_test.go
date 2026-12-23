@@ -123,7 +123,7 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 	}
 }
 
-func TestTransformationMissingDescendantsAndEmptyOuterTargetRejectBeforeExecution(t *testing.T) {
+func TestTransformationMissingDescendantsRejectBeforeExecution(t *testing.T) {
 	for _, id := range []string{"job-79-breath", "job-79-speed", "job-300-tune", "job-300-strike", "job-300-burst"} {
 		s, c, d := transformationRegistryFixture()
 		d.RegisterTransformations(&c)
@@ -137,17 +137,46 @@ func TestTransformationMissingDescendantsAndEmptyOuterTargetRejectBeforeExecutio
 			t.Fatal(id, err, s, c)
 		}
 	}
-	for _, id := range []string{"job-300-strike", "job-300-burst"} {
+}
+
+// Without a living enemy both bodies still hit through the shared damage owner,
+// which resolves its own target; the burst also immobilizes and reverts.
+func TestTransformationStrikesWithoutOuterTarget(t *testing.T) {
+	for _, tc := range []struct {
+		id    string
+		hits  int
+		power float64
+		draws []float64
+	}{
+		{"job-300-strike", 1, 0, []float64{0}},
+		{"job-300-burst", 2, 200, []float64{0, 0, 0}},
+	} {
 		s, c, d := transformationRegistryFixture()
-		s.Actors[2].HP = 0
-		c.Damage = func(corebattle.TargetContext, corebattle.TargetEffect, random.Generator) error {
-			t.Fatal("unrepresented target executed")
+		s.Actors[0].Jobs.JobID = "job-300"
+		s.Actors[2].HP, s.Actors[2].MaxHP, s.Actors[2].Temporary = 0, 100, corebattle.TemporaryStrongDefense
+		var hits []corebattle.TargetEffect
+		c.Damage = func(_ corebattle.TargetContext, e corebattle.TargetEffect, _ random.Generator) error {
+			hits = append(hits, e)
 			return nil
 		}
 		d.RegisterTransformations(&c)
-		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-		if err := s.ValidateInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
+		if tc.power == 0 {
+			tc.power = float64(s.Actors[0].Attack)
+		}
+		ally, enemy, mp := s.Actors[1].Clone(), s.Actors[2].Clone(), s.Actors[0].MP
+		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{""}}
+		rng := &damageGemDraws{t: t, draws: tc.draws}
+		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: tc.id}}, rng); err != nil || rng.used != len(tc.draws) {
+			t.Fatal(tc.id, err, rng.used)
+		}
+		if len(hits) != tc.hits || hits[0].TargetID != "" || hits[0].Payload.Number != tc.power {
+			t.Fatal(tc.id, hits)
+		}
+		if !reflect.DeepEqual(s.Actors[1], ally) || !reflect.DeepEqual(s.Actors[2], enemy) || s.Actors[0].MP != mp {
+			t.Fatal(tc.id, s.Actors)
+		}
+		if burst := tc.id == "job-300-burst"; burst != (s.Actors[0].Status == corebattle.StatusDofuu) || burst != (s.Actors[0].Jobs.JobID == "job-82") {
+			t.Fatal(tc.id, s.Actors[0])
 		}
 	}
 }

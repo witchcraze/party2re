@@ -18,23 +18,13 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ## Callback context and failure admission
 
-**Decision:** preserve evidenced bindings and reject broken or unrepresented contexts until each has a traced result: #4499 for item110, #4500 for the other rows except gems 101/102.
+**Decision:** an effect whose helper returns no target keeps running as in the original, and what it writes to that missing target changes no member. Two broken contexts stay rejected: item110 on a fallen wearer until #4499 traces it, and gems 101/102, whose original request crashes.
 
-Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests.
+Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests. Its readers (`_skill.cgi:349–353,6154,6442–6452`) address nobody while it is unset, never the submitted target.
 
 | Gate and evidence | Preserved rule |
 | --- | --- |
-| Extension201, `_skill.cgi:349–353` | Post-damage agility writes through package `$y` (`item159` reset can change `$y` during damage); a missing cursor writes an empty-key record rather than self. Reject any invocation whose cursor provenance/state is unrepresented |
-| Job78 ordering, `_skill.cgi:6154` | `my ($y) = &_damage($y, ...)` reads package `$y` before declaring lexical `$y`, ignoring the submitted target. Reject unrepresented cursor provenance |
-| Calling80 distributed AT, `_skill.cgi:6442–6452` | The `over_lv` cap check reads package `$y`, not the prior loop variable, summoner, helper or maximum holder. Reject an unrepresented cursor |
-| Tool damage, `_skill.cgi:10607,5931` | Item162's direct override reads package `$z`, not the caller's lexical category; checked setters leave it absent or numeric AT (job77:5931). Reject unknown category provenance |
-| Tool HP/MP untyped hook, `_skill.cgi:10562,10580` | A cover hook returning only a target or a registered temporary whose untyped hook returns an empty pair yields an unrepresented empty record; stay rejected |
-| Boss confusion & empty deflection, `_skill.cgi:9678–9680,9528–9537` | Special boss-field confusion (`rand(3) > 1` continuous draw) can retain an absent target, and reachable deflection into an empty side addresses an unrepresented record; stay rejected |
-| Job31 negative HP reversal, `_skill.cgi:2696–2708` | Negative two/three-character HP strings remain unsupported and rejected |
-| Job16 ext & gems41/42/45, `_skill.cgi:1857–1865`; `_data.cgi:2129,2130,2133` | Write an empty-key record after a failed magic-seal check or absent returned target; stay rejected in the affected context |
-| Item212 empty/recursive closure, `_battle.cgi:102–112` | An empty-target tool continuation or a recursive item212 closure without a finite continuation stays rejected |
 | Item110 fallen reset, `_data.cgi:1376–1384` | For a fallen target, overwrites `@partys` with `@enemys` and immediately restores `@partys` before `&_deaths`, removes the item after, then swaps sides without rebuilding. A living wearer is unaffected |
-| Weapon revisions 69/70/71, `_battle.cgi:1728–1759`; `system.cgi:1705–1708` | Read requester `$m{lv}` (capped 99 for 69/70; raw 50/75 thresholds for 71) and current actor `$ms{$m}{ex_tmp}` awakening (since target awakening was already cleared) even when resetting another participant; missing player/actor context rejects |
 | Deferred gems 101/102, `_data.cgi:2194–2195`; `TurnEndProcessor.pm:28–47`; `_battle.cgi:1855–1873` | Registration pushes a bare `CODE` ref that crashes every queue lookup and execution (`$process->{tag}` / `$proces->{action}`); actor death does not make the dereference safe. Whole invoking closures stay rejected; repairing the representation requires an explicit gameplay decision |
 
 ## Source pitfalls
@@ -58,7 +48,7 @@ Paths are under `party2/lib/` unless prefixed `party2/`. This list keeps only be
 
 ### Requester, assets, roster and encounters
 
-- **Requester `%m` retained during `npc_turn` (`party.cgi:8–31`, `_npc_action.cgi:89–145`):** NPC dispatch switches `$m` without replacing `%m`, so NPC job78 purchases use the requester's wallet (`_skill.cgi:10284–10305`), `_add_party` uses requester level and item165 (`_skill.cgi:9808–9819`), job79's forward form checks requester `$m{icon}` (`_skill.cgi:6278–6292`), and ID-248 projectiles read requester `$m{lv}` (`_skill.cgi:414–434`, `_data.cgi:2013`).
+- **Requester `%m` retained during `npc_turn` (`party.cgi:8–31`, `_npc_action.cgi:89–145`):** NPC dispatch switches `$m` without replacing `%m`, so NPC job78 purchases use the requester's wallet (`_skill.cgi:10284–10305`), `_add_party` uses requester level and item165 (`_skill.cgi:9808–9819`), job79's forward form checks requester `$m{icon}` (`_skill.cgi:6278–6292`), and ID-248 projectiles read requester `$m{lv}` (`_skill.cgi:414–434`, `_data.cgi:2013`). Weapon revisions 69/70/71 also read requester `$m{lv}`, and the current actor's awakening, when another member is reset (`_battle.cgi:1728–1759`).
 - **Direct NPC book withdrawal (`_skill.cgi:6805–6815,6843–6853,10489–10535`, `_npc_action.cgi:313–318`, `_battle.cgi:1169–1178`):** Receives no selector, so the depot lookup sets `$mes` while leaving the NPC's MP charge and command save in place.
 - **`send_item` & wallet cap timing (`system.cgi:71,818–837`):** `send_item` silently skips delivery if the actor-named depot file is missing even when the caller cleared the hand; intermediate wallet credits remain uncapped until `write_user` clamps the final durable balance.
 - **Two-target book asymmetry (`_skill.cgi:6887–6897`):** Actor death after the first target skips the second callback, internal charge and book return; actor death during a normally returning second callback still charges and returns the book.

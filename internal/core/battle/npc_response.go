@@ -330,7 +330,7 @@ func (s *LifetimeState) validateNPCKinju(c *EquipmentTailContext, field *NamedFi
 		p.actor(c.ActorID).Status = ""
 		defeat := *c.Defeat
 		defeat.TargetContext = c.TargetContext
-		continuations, err := p.projectDefeatContinuation(&defeat, c.ActorID, rng, map[string]bool{}, true)
+		continuations, err := p.projectDefeatContinuation(&defeat, c.ActorID, rng, false, true)
 		if err != nil {
 			return err
 		}

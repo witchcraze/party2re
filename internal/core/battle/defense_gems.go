@@ -64,7 +64,7 @@ func (e DefenseGemEntry) write(s *LifetimeState, c TargetContext, targetID strin
 		}
 		s.actor(c.ActorID).Temporary = TemporaryCovering
 	}
-	t := s.actor(targetID)
+	t := s.record(targetID)
 	if e.SourceID == 84 || e.SourceID == 85 {
 		t.Extended, t.ExtendedTurns = ExtendedAwakening, 8
 	} else {

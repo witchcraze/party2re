@@ -252,3 +252,44 @@ func TestRunDefeatEarnedEXPReachesPlayerBranch(t *testing.T) {
 		}
 	}
 }
+
+// Item212's last strike without a target defeats a blank name: the actor counts
+// the KO and may find a crystal, but no monster is recorded, tamed or credited.
+func TestRunDefeatOfBlankName(t *testing.T) {
+	r, role, requester := runRewardFixture()
+	r.Actor("actor").Gear = &corebattle.BattleGearStats{WeaponID: "weapon-01", ArmorID: "armor-01"}
+	wearer := r.Actor("ally")
+	wearer.ItemDefinitionIDs, wearer.Gear.AccessoryID, wearer.BaseStats.Attack = []string{"item-212"}, "item-212", 100
+	r.Actor("enemy").HP = 0
+	enemy := r.Actor("enemy").Clone()
+	rng := &rewardDraws{values: []int{0, 0, 1}, floats: []float64{0, 0}}
+	var effects Effects
+	var credited []string
+	marked := false
+	port := defeatRewards(&r, rewardRoom(false, &credited, &marked), requester, battle.BlessingNone, false, rng, &effects)
+	nobody := *port
+	nobody.Apply = func(s *corebattle.LifetimeState, c corebattle.TargetContext, id string) error {
+		if id != "" {
+			return nil // The wearer's own credit is ordinary.
+		}
+		return port.Apply(s, c, id)
+	}
+	ctx := &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: role}, Rewards: &nobody}
+	if _, err := r.Battle.ApplyDefeat(ctx, "ally", rng); err != nil {
+		t.Fatal(err)
+	}
+	// Enemy pick, damage roll, crystal at 1/50, then the beginner gear's bonus.
+	if !slices.Equal(rng.calls, []int{200, 200, 50, 4}) {
+		t.Fatal(rng.calls)
+	}
+	if want := (Effects{Earnings: map[string]Earnings{"actor": {EXP: 5, Crystals: 1}}, KOs: map[string][]DefeatedMonster{"actor": {{}}}}); !reflect.DeepEqual(effects, want) || credited != nil {
+		t.Fatalf("%+v %v", effects, credited)
+	}
+	if !reflect.DeepEqual(enemy, *r.Actor("enemy")) {
+		t.Fatal(r.Actor("enemy"))
+	}
+	facts := r.Battle.TakeNarration()
+	if last := facts[len(facts)-1]; last.Kind != corebattle.NarrateEarned || last.Amount != 1 || *last.Reward != (corebattle.Reward{Experience: 5, Crystals: 1}) {
+		t.Fatalf("%+v", facts)
+	}
+}

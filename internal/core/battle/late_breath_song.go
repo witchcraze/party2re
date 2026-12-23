@@ -100,12 +100,8 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 		if err := s.statTension(&c.EffectContext, a, false, rng); err != nil {
 			return err
 		}
-		target := r.TargetID
-		if !r.Resolved || target == "" {
-			target = a.ID
-		}
-		if target != a.ID {
-			return s.statTension(&c.EffectContext, s.actor(target), false, rng)
+		if r.TargetID != a.ID {
+			return s.statTension(&c.EffectContext, s.actor(r.TargetID), false, rng)
 		}
 	case "job-85-entry-0":
 		return s.applyManaRitual(&c.EffectContext, rng)

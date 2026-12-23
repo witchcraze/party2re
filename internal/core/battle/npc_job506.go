@@ -82,7 +82,7 @@ func NPCJob507Definition(id string) CallbackDefinition {
 					return err
 				}
 				// The shield goes to the pick, which the stat helper may have redirected from.
-				s.actor(ally.ID).Temporary = TemporaryOneHitDefense
+				s.record(ally.ID).Temporary = TemporaryOneHitDefense
 				s.Narrate(Narration{Kind: NarrateShield, Target: ally.ID})
 				return nil
 			})
@@ -128,9 +128,6 @@ func npcAlly(validate, apply func(*LifetimeState, *DamageContext, *LifetimeActor
 				return err
 			}
 			c.targetResources(r)
-			if !r.Resolved {
-				return nil
-			}
-			return apply(s, c, s.actor(r.TargetID), rng)
+			return apply(s, c, s.record(r.TargetID), rng)
 		})
 }

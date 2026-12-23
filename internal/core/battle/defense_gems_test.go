@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 
@@ -9,12 +8,6 @@ import (
 )
 
 func TestDefenseGemAdmissionAndOrderedTargets(t *testing.T) {
-	sealed, sealedContext := targetFixture()
-	sealed.actor("self").Status = StatusMagicSeal
-	sealedBefore := reloadLifetime(t, sealed)
-	if _, err := sealed.ApplyDefenseGems([]int{34, 41}, sealedContext, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(sealedBefore, sealed) {
-		t.Fatal("later unchecked helper rejected after a prefix", err, sealed)
-	}
 	for _, ids := range [][]int{{34, 101}, {84, 102}, {52, 110}, {34, 34, 34, 34}, {}} {
 		s, c := targetFixture()
 		before := reloadLifetime(t, s)
@@ -31,14 +24,6 @@ func TestDefenseGemAdmissionAndOrderedTargets(t *testing.T) {
 		t.Fatal(err, s)
 	}
 	if _, err := s.ApplyDefenseGems([]int{36, 52, 85}, c, "ally", &targetRNG{t: t}); err != nil || s.actor("self").Temporary != TemporaryCovering || s.actor("ally").Temporary != TemporaryCover || s.actor("self").Extended != ExtendedAwakening || s.actor("self").ExtendedTurns != 8 {
-		t.Fatal(err, s)
-	}
-	// A failed seal cure leaves the deflection reachable in a later slot.
-	s, c = targetFixture()
-	s.Actors, c.EnemyIDs = s.Actors[:3], nil
-	s.actor("self").Status, s.actor("ally").Temporary = StatusMagicSeal, TemporaryDeflect
-	before = reloadLifetime(t, s)
-	if _, err := s.ApplyDefenseGems([]int{36, 52}, c, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 		t.Fatal(err, s)
 	}
 }

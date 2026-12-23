@@ -35,9 +35,6 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 	if target == nil {
 		return r, ErrInvalidParticipant
 	}
-	if target.Temporary == TemporaryDeflect && e.Category == CategoryPhysical && len(c.EnemyIDs) == 0 {
-		return r, ErrUnsupportedEffect
-	}
 	redirect := func(id string) { r.TargetID = &id }
 	say := func(kind NarrationKind, amount int) {
 		r.Narration = append(r.Narration, Narration{Kind: kind, Target: target.ID, Category: e.Category, Amount: amount})
@@ -89,8 +86,11 @@ func (s *LifetimeState) ResolveTemporary(c TargetContext, e TargetEffect, rng ra
 			if rng.Float64() < 0.5 {
 				ids = c.PartyIDs
 			}
-			redirect(randomRoster(ids, rng))
-			if *r.TargetID == target.ID {
+			id := randomRoster(ids, rng)
+			if id != "" { // An empty side keeps the original target.
+				redirect(id)
+			}
+			if id == target.ID {
 				say(NarrateParryFailed, 0)
 			}
 		}
