@@ -316,19 +316,3 @@ func (s *Service) BatchPurchase(ctx context.Context, characterID string, shopTyp
 		TotalPrice: totalPrice,
 	}, nil
 }
-
-func (s *Service) InspectNPC(ctx context.Context, shopType ShopType, characterID string) (NPCInspectResult, error) {
-	if !ValidateShopType(shopType) {
-		return NPCInspectResult{}, ErrInvalidShopType
-	}
-	_, npc := GetShopMeta(shopType)
-	hint := ""
-	if shopType == ShopTypeItem {
-		hint = SecretShopHint
-	}
-	return NPCInspectResult{
-		ShopType:       shopType,
-		NPCName:        npc,
-		SecretShopHint: hint,
-	}, nil
-}

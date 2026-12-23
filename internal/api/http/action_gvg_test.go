@@ -258,7 +258,7 @@ func TestGvGRunRejectionTexts(t *testing.T) {
 		status        int
 		code, message string
 	}{
-		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。"},
+		{gvg.RoundLimitError{Round: 11}, 422, "GVG_ROUND_LIMIT", "11ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。"},
 		{gvg.ErrNeedAtLeastTwoGuilds, 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
 		{fmt.Errorf("start: %w", gvg.ErrNeedAtLeastTwoGuilds), 422, "GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。"},
 		{gvg.ErrNotRoomLeader, 403, "GVG_NOT_LEADER", "最初の「＠かいし」を実行できるのはリーダーだけです。"},
@@ -286,8 +286,8 @@ func TestGvGEntryRejectionTexts(t *testing.T) {
 		{gvg.ErrGuildMemberLimitExceeded, 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
 		{fmt.Errorf("join: %w", gvg.ErrGuildMemberLimitExceeded), 409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。"},
 		{gvg.ErrActorNotInGuild, 422, "GVG_NOT_IN_GUILD", "ギルドに所属していないため、ギルド戦には入れません。"},
-		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "仲良しギルドではギルド戦を行えません。"},
-		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "仲良しギルドではギルド戦を行えません。"},
+		{gvg.ErrFriendlyGuildCannotBattle, 422, "GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。"},
+		{fmt.Errorf("create: %w", gvg.ErrFriendlyGuildCannotBattle), 422, "GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。"},
 		{gvg.ErrInvalidMaxMembers, 422, "GVG_INVALID_MEMBERS", "参加人数を選び直してください"},
 		{gvg.ErrInvalidStage, 422, "GVG_INVALID_STAGE", "この会場では対戦できません"},
 		{gvg.ErrInvalidTargetWins, 422, "GVG_INVALID_TARGET_WINS", "勝利に必要な回数を選び直してください"},

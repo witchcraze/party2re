@@ -22,7 +22,7 @@ func assertEcho(t *testing.T, log *fakePlaceLog, status int, raw map[string]json
 
 func TestBlackMarketCommandsEcho(t *testing.T) {
 	for _, tc := range []echoCase{
-		{"blackmarket_sacrifice", `{"item_instance_id":"owned-item"}`, "＠ささげる>はやぶさの剣", "ほう、はやぶさの剣か……確かに珍しい品だ。レアポイントを加えておこう"},
+		{"blackmarket_sacrifice", `{"item_instance_id":"owned-item"}`, "＠ささげる>はやぶさの剣", "ほう、はやぶさの剣か……確かに珍しい品だ。約束どおり、レアポイントを付けておいた"},
 		{"blackmarket_trade", `{"prize_id":"bm_prize_087"}`, "＠とりひき>時の砂", "取引は終わった……時の砂はお前の預かり所へ回しておいた"},
 	} {
 		log := &fakePlaceLog{}

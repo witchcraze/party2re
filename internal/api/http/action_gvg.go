@@ -33,7 +33,7 @@ func gvgRunRejection(err error) (int, ErrorDetail) {
 	var limit gvg.RoundLimitError
 	switch {
 	case errors.As(err, &limit):
-		return unprocessable("GVG_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。")
+		return unprocessable("GVG_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。")
 	case errors.Is(err, gvg.ErrNeedAtLeastTwoGuilds):
 		return unprocessable("GVG_NO_OPPONENT", "対戦相手となる別のギルドがそろっていません。")
 	case errors.Is(err, gvg.ErrNotRoomLeader):
@@ -241,7 +241,7 @@ func gvgEntryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, gvg.ErrActorNotInGuild):
 		return unprocessable("GVG_NOT_IN_GUILD", "ギルドに所属していないため、ギルド戦には入れません。")
 	case errors.Is(err, gvg.ErrFriendlyGuildCannotBattle):
-		return unprocessable("GVG_FRIENDLY_GUILD", "仲良しギルドではギルド戦を行えません。")
+		return unprocessable("GVG_FRIENDLY_GUILD", "所属ギルドが仲良しギルドのため、ギルド戦には入れません。")
 	case errors.Is(err, gvg.ErrCharacterUnconscious):
 		return unprocessable("GVG_UNCONSCIOUS", "HPが尽きています。自宅に戻って休んでからやり直してください。")
 	case errors.Is(err, gvg.ErrCharacterExhausted):

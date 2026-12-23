@@ -41,7 +41,7 @@ func pvpRunRejection(err error) (int, ErrorDetail) {
 	case errors.As(err, &unset):
 		return unprocessable("PVP_TEAMS_NOT_CONFIGURED", strings.Join(unset.Names, "、")+"は所属するパーティーをまだ選んでいません。")
 	case errors.As(err, &limit):
-		return unprocessable("PVP_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドまでに勝負がつきませんでした。「＠にげる」で退室してください。")
+		return unprocessable("PVP_ROUND_LIMIT", strconv.Itoa(limit.Round)+"ラウンドになっても勝敗が決まりませんでした。「＠にげる」で部屋から出てください。")
 	case errors.Is(err, pvp.ErrNeedAtLeastTwoTeams):
 		return unprocessable("PVP_NO_OPPONENT", "対戦相手となる別のパーティーがそろっていません。")
 	case errors.Is(err, pvp.ErrNotRoomLeader):

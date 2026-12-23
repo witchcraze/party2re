@@ -1052,7 +1052,7 @@
             "type": "string"
           },
           "message": {
-            "example": "ほう、はやぶさの剣か……確かに珍しい品だ。レアポイントを加えておこう",
+            "example": "ほう、はやぶさの剣か……確かに珍しい品だ。約束どおり、レアポイントを付けておいた",
             "type": "string"
           },
           "rare_points_gained": {
@@ -25061,9 +25061,6 @@
             "maxItems": 100,
             "type": "array"
           },
-          "npc": {
-            "$ref": "#/components/schemas/ShopNPCObservation"
-          },
           "page": {
             "$ref": "#/components/schemas/ShopScenePage"
           },
@@ -25132,39 +25129,11 @@
           "parent",
           "title",
           "shop_type",
-          "npc",
           "quantity",
           "items",
           "batch_items",
           "page",
           "sale_offer"
-        ],
-        "type": "object"
-      },
-      "ShopNPCObservation": {
-        "additionalProperties": false,
-        "properties": {
-          "npc_name": {
-            "maxLength": 128,
-            "type": "string"
-          },
-          "secret_shop_hint": {
-            "maxLength": 128,
-            "type": "string"
-          },
-          "shop_type": {
-            "enum": [
-              "weapon",
-              "armor",
-              "item",
-              "accessory"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "shop_type",
-          "npc_name"
         ],
         "type": "object"
       },
@@ -25241,9 +25210,6 @@
       "ShopProductSceneData": {
         "additionalProperties": false,
         "properties": {
-          "npc": {
-            "$ref": "#/components/schemas/ShopNPCObservation"
-          },
           "parent": {
             "const": "town"
           },
@@ -25312,7 +25278,6 @@
           "parent",
           "title",
           "shop_type",
-          "npc",
           "quantity",
           "product",
           "sale_offer"

@@ -36,7 +36,7 @@ type BlackMarketTradeResult struct {
 func blackMarketSacrificeReply(res *blackmarket.SacrificeResult) BlackMarketSacrificeResult {
 	msg := ""
 	if res.RarePointsGained > 0 {
-		msg += "ほう、" + res.ItemName + "か……確かに珍しい品だ。レアポイントを加えておこう"
+		msg += "ほう、" + res.ItemName + "か……確かに珍しい品だ。約束どおり、レアポイントを付けておいた"
 	}
 	if res.URarePointsGained > 0 {
 		msg += fmt.Sprintf("これは……ただの品ではないな。裏レアポイントを%d刻んでおこう", res.URarePointsGained)

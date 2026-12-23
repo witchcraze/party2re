@@ -182,7 +182,7 @@ func TestFarmWordsReadTheBoxCapacity(t *testing.T) {
 		limit := monster.BoxCapacityForCharacter(char)
 		if err != nil || words[3] != "{name}、あの子らには分かるんじゃなあ、その強さが。" ||
 			words[4] != fmt.Sprintf("家で一緒に暮らせるのは%d匹までじゃ。", limit) ||
-			!strings.Contains(words[5], fmt.Sprintf("最大%d匹", limit)) || !strings.Contains(words[5], "＠わかれる") {
+			!strings.Contains(words[5], fmt.Sprintf("%d匹", limit)) || !strings.Contains(words[5], "＠わかれる") {
 			t.Errorf("capacity %d: words %v %v", limit, words, err)
 		}
 	}

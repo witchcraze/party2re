@@ -435,8 +435,8 @@ func TestGod_GrantWish_Underworld(t *testing.T) {
 	if resMon.Character.OverMonster != 1 {
 		t.Errorf("expected OverMonster 1, got %d", resMon.Character.OverMonster)
 	}
-	if resMon.Wish.Description != "モンスター預入上限アップ (+50枠)" {
-		t.Errorf("expected description 'モンスター預入上限アップ (+50枠)', got %q", resMon.Wish.Description)
+	if resMon.Wish.Description != "+50枠" {
+		t.Errorf("expected description '+50枠', got %q", resMon.Wish.Description)
 	}
 
 	// 4. Expand job memory

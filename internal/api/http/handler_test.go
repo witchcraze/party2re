@@ -164,8 +164,6 @@ type stubShopService struct {
 	sellFn           func(ctx context.Context, characterID string, shopType shop.ShopType, itemInstanceID string) (shop.SaleResult, error)
 	getCatalogFn     func(ctx context.Context, shopType shop.ShopType, characterID string) (shop.ShopCatalog, error)
 	batchPurchaseFn  func(ctx context.Context, characterID string, shopType shop.ShopType, items []shop.BatchPurchaseItemRequest) (shop.BatchPurchaseResult, error)
-	inspectNPCFn     func(ctx context.Context, shopType shop.ShopType, characterID string) (shop.NPCInspectResult, error)
-	talkNPCFn        func(ctx context.Context, shopType shop.ShopType) (string, error)
 	saleOfferFn      func(ctx context.Context, shopType shop.ShopType, characterID string) (*shop.SaleOffer, error)
 	purchaseInShopFn func(ctx context.Context, characterID string, shopType shop.ShopType, itemDefinitionID string) (shop.PurchaseResult, error)
 	synthesizeFn     func(ctx context.Context, characterID string, recipeTarget string) (shop.SynthesisResult, error)
@@ -194,18 +192,6 @@ func (s *stubShopService) BatchPurchase(ctx context.Context, characterID string,
 		return s.batchPurchaseFn(ctx, characterID, shopType, items)
 	}
 	return shop.BatchPurchaseResult{Character: corecharacter.Character{ID: characterID}}, nil
-}
-func (s *stubShopService) InspectNPC(ctx context.Context, shopType shop.ShopType, characterID string) (shop.NPCInspectResult, error) {
-	if s.inspectNPCFn != nil {
-		return s.inspectNPCFn(ctx, shopType, characterID)
-	}
-	return shop.NPCInspectResult{}, nil
-}
-func (s *stubShopService) TalkNPC(ctx context.Context, shopType shop.ShopType) (string, error) {
-	if s.talkNPCFn != nil {
-		return s.talkNPCFn(ctx, shopType)
-	}
-	return "", nil
 }
 func (s *stubShopService) GetSaleOffer(ctx context.Context, shopType shop.ShopType, characterID string) (*shop.SaleOffer, error) {
 	if s.saleOfferFn != nil {

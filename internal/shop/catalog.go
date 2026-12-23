@@ -16,8 +16,6 @@ const (
 	ShopTypeAccessory ShopType = "accessory"
 )
 
-const SecretShopHint = "＠ひみつのみせ に行きたい"
-
 var (
 	ErrInvalidShopType    = errors.New("invalid shop type")
 	ErrItemUnavailable    = errors.New("item is currently unavailable (active helper quest)")
@@ -43,14 +41,7 @@ type CatalogItem struct {
 type ShopCatalog struct {
 	ShopType ShopType      `json:"shop_type"`
 	Title    string        `json:"title"`
-	NPCName  string        `json:"npc_name"`
 	Items    []CatalogItem `json:"items"`
-}
-
-type NPCInspectResult struct {
-	ShopType       ShopType `json:"shop_type"`
-	NPCName        string   `json:"npc_name"`
-	SecretShopHint string   `json:"secret_shop_hint,omitempty"`
 }
 
 func ValidateShopType(st ShopType) bool {

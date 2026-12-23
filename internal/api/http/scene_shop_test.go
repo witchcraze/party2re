@@ -102,15 +102,7 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 
 type shopSceneReadService struct {
 	ShopService
-	inspectErr error
-	remove     bool
-}
-
-func (s *shopSceneReadService) InspectNPC(ctx context.Context, kind shop.ShopType, actor string) (shop.NPCInspectResult, error) {
-	if s.inspectErr != nil {
-		return shop.NPCInspectResult{}, s.inspectErr
-	}
-	return s.ShopService.InspectNPC(ctx, kind, actor)
+	remove bool
 }
 
 func (s *shopSceneReadService) GetCatalog(ctx context.Context, kind shop.ShopType, actor string) (shop.ShopCatalog, error) {
@@ -121,18 +113,14 @@ func (s *shopSceneReadService) GetCatalog(ctx context.Context, kind shop.ShopTyp
 	return catalog, err
 }
 
-func TestShopSceneInspectFailureAndProductDisappearingDuringProjection(t *testing.T) {
+func TestShopSceneProductDisappearingDuringProjection(t *testing.T) {
 	var reads *shopSceneReadService
 	f, store, router := shopSceneRouter(t, func(h *Handler) {
 		reads = &shopSceneReadService{ShopService: h.shops}
 		h.shops = reads
 	})
 	store.selection = playercontext.Selection{Destination: "shop_weapon", Subject: playercontext.Subject{Kind: "item", ID: "weapon-01"}}
-	reads.inspectErr = errors.New("required inspect failed")
-	if status, _ := navigationGET(t, router); status != 500 {
-		t.Fatalf("partial inspect observation: %d", status)
-	}
-	reads.inspectErr, reads.remove = nil, true
+	reads.remove = true
 	status, response := navigationGET(t, router)
 	if status != 200 || response.Scene.Kind != "selection_unavailable" || response.Scene.Subject == nil || response.Scene.Subject.ID != "weapon-01" || len(response.AvailableActions) != 2 || f.writes != 0 || store.writes != 0 {
 		t.Fatalf("projection race: %d %+v", status, response)
@@ -178,9 +166,6 @@ func TestShopScenesUseRealCatalogAndExplicitSelection(t *testing.T) {
 					if p.ID != def.ID || p.BasePrice != def.Price || p.RetailPrice != def.Price*multiplier || p.Slot != def.Slot || p.PurchaseParams.ItemDefinitionID != p.ID || p.SelectParams != (playercontext.Subject{Kind: "item", ID: p.ID}) {
 						t.Fatalf("product: %+v / %+v", p, def)
 					}
-				}
-				if (data.NPC.SecretShopHint != "") != (kind == shop.ShopTypeItem) {
-					t.Fatalf("NPC: %+v", data.NPC)
 				}
 				commands := []string{"shop_purchase", "shop_batch_purchase"}
 				if kind == shop.ShopTypeAccessory {
