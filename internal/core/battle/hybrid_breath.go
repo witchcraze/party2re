@@ -9,49 +9,6 @@ type HybridBreathContext struct {
 	Arguments
 }
 
-// HybridBreathEntries preserves positions, including the separately owned
-// half-revival body at39.5. Table presence alone never certifies that body.
-func HybridBreathEntries(job int) []CallbackEntry {
-	switch job {
-	case 39:
-		return []CallbackEntry{
-			{ID: "job-39-entry-0", Name: "magic-wave-25", RequiredSP: 3, MPCost: 5},
-			{ID: "job-39-entry-1", Name: "party-defense", RequiredSP: 7, MPCost: 7},
-			{ID: "job-39-entry-2", Name: "heal-30", RequiredSP: 11, MPCost: 3},
-			{ID: "job-39-entry-3", Name: "defense-wave", RequiredSP: 16, MPCost: 7},
-			{ID: "job-39-entry-4", Name: "confusion-wave", RequiredSP: 28, MPCost: 10},
-			{ID: "job-39-entry-5", Name: "半蘇生", RequiredSP: 50, MPCost: 20},
-			{ID: "job-39-entry-6", Name: "breath-wave-180", RequiredSP: 99, MPCost: 40},
-			{ID: "job-39-entry-7", Name: "agility-strike", RequiredSP: 99, MPCost: 10, Extended: true},
-		}
-	case 40:
-		return []CallbackEntry{
-			{ID: "job-40-entry-0", Name: "magic-70", RequiredSP: 25, MPCost: 8},
-			{ID: "job-40-entry-1", Name: "magic-wave-60", RequiredSP: 50, MPCost: 11},
-			{ID: "job-40-entry-2", Name: "mp-wave", RequiredSP: 99, MPCost: 1},
-		}
-	case 41:
-		return []CallbackEntry{
-			{ID: "job-41-entry-0", Name: "breath-wave-15", RequiredSP: 10, MPCost: 1},
-			{ID: "job-41-entry-1", Name: "breath-wave-55", RequiredSP: 30, MPCost: 6},
-			{ID: "job-41-entry-2", Name: "breath-wave-115", RequiredSP: 60, MPCost: 14},
-			{ID: "job-41-entry-3", Name: "paralysis-wave", RequiredSP: 90, MPCost: 9},
-			{ID: "job-41-entry-4", Name: "breath-wave-195", RequiredSP: 120, MPCost: 34},
-			{ID: "job-41-entry-5", Name: "guarded-assault", RequiredSP: 120, MPCost: 45, Extended: true},
-		}
-	case 44:
-		return []CallbackEntry{
-			{ID: "job-44-entry-0", Name: "heavy-kick", RequiredSP: 20, MPCost: 4},
-			{ID: "job-44-entry-1", Name: "defense-guard", RequiredSP: 40, MPCost: 5},
-			{ID: "job-44-entry-2", Name: "defense-recoil", RequiredSP: 60, MPCost: 8},
-			{ID: "job-44-entry-3", Name: "magic-170", RequiredSP: 80, MPCost: 14},
-			{ID: "job-44-entry-4", Name: "heal-150", RequiredSP: 100, MPCost: 7},
-			{ID: "job-44-entry-5", Name: "agility-magic", RequiredSP: 120, MPCost: 15},
-		}
-	}
-	return nil
-}
-
 func hybridBreathDamage(id string, a *LifetimeActor) (TargetEffect, bool, bool) {
 	e := dualAgilityEffect("", 0, CategoryMagic, true)
 	area := false

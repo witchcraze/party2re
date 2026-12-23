@@ -20,7 +20,7 @@ func ResourceEntries() []ResourceEntry {
 		{CallbackEntry: CallbackEntry{ID: "gem_cmp_burst", Name: "cmp-burst"}, SourceID: 99, CMPCost: 1, TargetScope: TargetScopeAllEnemies},
 		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_3", Name: "status-cmp-3"}, SourceID: 103, CMPCost: -3, TargetScope: TargetScopeSelf},
 		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_10", Name: "status-cmp-10"}, SourceID: 104, CMPCost: -10, TargetScope: TargetScopeSelf},
-		{CallbackEntry: MustJobEntry(TreatmentMischiefEntries(50), "job-50-entry-5"), TargetScope: TargetScopeSingleAlly},
+		{CallbackEntry: MustJobEntry("job-50-entry-5"), TargetScope: TargetScopeSingleAlly},
 	}
 }
 

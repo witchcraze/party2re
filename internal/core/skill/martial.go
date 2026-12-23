@@ -8,7 +8,7 @@ import (
 func (d *BattleDefinitions) RegisterMartial(c *corebattle.MartialContext) {
 	inv := d.invocations()
 	for _, job := range []int{4, 23, 25} {
-		entries := corebattle.MartialEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateMartial, (*corebattle.LifetimeState).ApplyMartial)

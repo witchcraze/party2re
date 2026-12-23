@@ -10,42 +10,6 @@ type RecoilDarkStateContext struct {
 	Arguments
 }
 
-// RecoilDarkStateEntries preserves source order, including the separately
-// owned darkness field at22.5. Its presence never certifies its callback.
-func RecoilDarkStateEntries(job int) []CallbackEntry {
-	switch job {
-	case 21:
-		return []CallbackEntry{
-			{ID: "job-21-entry-0", Name: "defense-recoil-strike", RequiredSP: 10, MPCost: 4},
-			{ID: "job-21-entry-1", Name: "deflection", RequiredSP: 20, MPCost: 5},
-			{ID: "job-21-entry-2", Name: "immobilizing-roar", RequiredSP: 40, MPCost: 12},
-			{ID: "job-21-entry-3", Name: "reckless-strike", RequiredSP: 60, MPCost: 5},
-			{ID: "job-21-entry-4", Name: "double-edge-strike", RequiredSP: 80, MPCost: 6},
-			{ID: "job-21-entry-5", Name: "indiscriminate-strike", RequiredSP: 110, MPCost: 9},
-			{ID: "job-21-entry-6", Name: "frenzy", RequiredSP: 110, MPCost: 20, Extended: true},
-		}
-	case 22:
-		return []CallbackEntry{
-			{ID: "job-22-entry-0", Name: "dark-strike", RequiredSP: 10, MPCost: 5},
-			{ID: "job-22-entry-1", Name: "defense-pact", RequiredSP: 20, MPCost: 9},
-			{ID: "job-22-entry-2", Name: "confusing-wave", RequiredSP: 40, MPCost: 16},
-			{ID: "job-22-entry-3", Name: "blinding-strike", RequiredSP: 70, MPCost: 10},
-			{ID: "job-22-entry-4", Name: "dark-heavy-strike", RequiredSP: 140, MPCost: 40},
-			{ID: "job-22-entry-5", Name: "darkness-field", RequiredSP: 140, MPCost: 7, Extended: true},
-		}
-	case 38:
-		return []CallbackEntry{
-			{ID: "job-38-entry-0", Name: "wound-drain", RequiredSP: 10, MPCost: 12},
-			{ID: "job-38-entry-1", Name: "mp-drain", RequiredSP: 20, MPCost: 3},
-			{ID: "job-38-entry-2", Name: "magic-immunity", RequiredSP: 30, MPCost: 6},
-			{ID: "job-38-entry-3", Name: "defense-pact", RequiredSP: 60, MPCost: 9},
-			{ID: "job-38-entry-4", Name: "sleeping-breath", RequiredSP: 90, MPCost: 9},
-			{ID: "job-38-entry-5", Name: "capped-life-drain", RequiredSP: 130, MPCost: 37},
-		}
-	}
-	return nil
-}
-
 func recoilDarkStrike(a *LifetimeActor, id, target string) TargetEffect {
 	power := float64(a.Attack) * 1.6
 	switch id {

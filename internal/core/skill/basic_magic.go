@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterBasicMagic(c *corebattle.BasicMagicContext) {
 	inv := d.invocations()
 	for _, job := range []int{5, 6} {
-		entries := corebattle.BasicMagicEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			switch entry.ID {

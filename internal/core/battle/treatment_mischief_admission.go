@@ -13,7 +13,7 @@ func (s *LifetimeState) ValidateTreatmentMischief(c *TreatmentMischiefContext, i
 	}
 	known := false
 	for _, job := range []int{50, 51, 55, 56, 57, 78} {
-		for pos, entry := range TreatmentMischiefEntries(job) {
+		for pos, entry := range JobEntries(job) {
 			known = known || entry.ID == id && treatmentMischiefOwns(job, pos)
 		}
 	}

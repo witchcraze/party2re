@@ -12,7 +12,7 @@ import (
 
 func TestRecoilDarkAdmissionPurity(t *testing.T) {
 	for _, job := range []int{21, 22, 38} {
-		for _, entry := range corebattle.RecoilDarkStateEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-22-entry-5" {
 				continue
 			}
@@ -125,7 +125,7 @@ func TestRecoilDarkRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 		id := "job-22-entry-5"
 		if job != 22 {
-			entries := corebattle.RecoilDarkStateEntries(job)
+			entries := corebattle.JobEntries(job)
 			id = entries[len(entries)-1].ID
 			delete(d.Invocations.Entries, id)
 		}

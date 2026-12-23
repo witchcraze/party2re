@@ -30,7 +30,7 @@ func TestNPCStatusFrozenReloadAndCompletedCallback(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	if !loaded.Completed || loaded.State.Actors[1].HP != 751 || loaded.State.Actors[1].Status != corebattle.StatusDeadlyPoison || loaded.State.Actors[0].MP != 80 || loaded.DamageCalls != 1 || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(90)) {
+	if !loaded.Completed || loaded.State.Actors[1].HP != 751 || loaded.State.Actors[1].Status != corebattle.StatusDeadlyPoison || loaded.State.Actors[0].MP != 80 || loaded.DamageCalls != 1 || !reflect.DeepEqual(loaded.Entries, corebattle.JobEntries(90)) {
 		t.Fatal(loaded)
 	}
 	resumed := &corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: loaded.Target, ActorNPC: true}, Defeat: &corebattle.DefeatContext{}}

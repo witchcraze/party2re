@@ -9,7 +9,7 @@ import (
 )
 
 func TestTransformedTableAndAppearancePredicates(t *testing.T) {
-	wings := TransformationEntries(79)
+	wings := []CallbackEntry{MustJobEntry("job-79-breath"), MustJobEntry("job-79-speed")}
 	for _, gender := range []string{"m", "f"} {
 		for _, npc := range []bool{false, true} {
 			s, c := transformationFixture()
@@ -48,7 +48,7 @@ func TestTransformedTableAndAppearancePredicates(t *testing.T) {
 			}
 		}
 	}
-	entries := TransformationEntries(300)
+	entries := JobEntries(300)
 	if len(entries) != 4 {
 		t.Fatal(entries)
 	}

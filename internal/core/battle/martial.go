@@ -9,44 +9,6 @@ type MartialContext struct {
 	Arguments
 }
 
-// MartialEntries preserves source positions, including both job4 extensions.
-func MartialEntries(job int) []CallbackEntry {
-	switch job {
-	case 4:
-		return []CallbackEntry{
-			{ID: "job-4-entry-0", Name: "sweeping-strike", Extended: true},
-			{ID: "job-4-entry-1", Name: "restore-accuracy", RequiredSP: 1},
-			{ID: "job-4-entry-2", Name: "evasive-footwork", RequiredSP: 5, MPCost: 3},
-			{ID: "job-4-entry-3", Name: "knee-strike", RequiredSP: 14, MPCost: 4},
-			{ID: "job-4-entry-4", Name: "leg-sweep", RequiredSP: 25, MPCost: 3},
-			{ID: "job-4-entry-5", Name: "vital-strike", RequiredSP: 45, MPCost: 11},
-			{ID: "job-4-entry-6", Name: "focused-punch", RequiredSP: 70, MPCost: 15},
-			{ID: "job-4-entry-7", Name: "flurry", RequiredSP: 100, MPCost: 20},
-			{ID: "job-4-entry-8", Name: "flame-stance", RequiredSP: 100, MPCost: 10, Extended: true},
-		}
-	case 23:
-		return []CallbackEntry{
-			{ID: "job-23-entry-0", Name: "leaping-strike", RequiredSP: 10, MPCost: 5},
-			{ID: "job-23-entry-1", Name: "martial-power", RequiredSP: 30, MPCost: 25},
-			{ID: "job-23-entry-2", Name: "draining-strike", RequiredSP: 50, MPCost: 18},
-			{ID: "job-23-entry-3", Name: "twin-leaps", RequiredSP: 70, MPCost: 14},
-			{ID: "job-23-entry-4", Name: "piercing-spear", RequiredSP: 130, MPCost: 35},
-		}
-	case 25:
-		return []CallbackEntry{
-			{ID: "job-25-entry-0", Name: "roundhouse", RequiredSP: 5, MPCost: 8},
-			{ID: "job-25-entry-1", Name: "centering", RequiredSP: 15, MPCost: 3},
-			{ID: "job-25-entry-2", Name: "reckless-strike", RequiredSP: 30, MPCost: 15},
-			{ID: "job-25-entry-3", Name: "physical-counter", RequiredSP: 50, MPCost: 5},
-			{ID: "job-25-entry-4", Name: "major-defense", RequiredSP: 70, MPCost: 3},
-			{ID: "job-25-entry-5", Name: "pressure-wave", RequiredSP: 90, MPCost: 12},
-			{ID: "job-25-entry-6", Name: "party-cover", RequiredSP: 110},
-			{ID: "job-25-entry-7", Name: "revival-stance", RequiredSP: 130, MPCost: 7},
-		}
-	}
-	return nil
-}
-
 func applyMartialInline(s *LifetimeState, c *MartialContext, id string) bool {
 	a := s.actor(c.ActorID)
 	switch id {

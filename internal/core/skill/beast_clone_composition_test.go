@@ -115,7 +115,7 @@ func TestCoverCloneRoleAliasing(t *testing.T) {
 
 func TestBeastToolKeepsEveryPositionAndWaivesListedCosts(t *testing.T) {
 	for _, job := range []int{10, 12, 26} {
-		for pos := range corebattle.BeastCloneEntries(job) {
+		for pos := range corebattle.JobEntries(job) {
 			t.Run(fmt.Sprintf("%d/%d", job, pos), func(t *testing.T) {
 				s, c, d := beastCloneFixture()
 				s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)

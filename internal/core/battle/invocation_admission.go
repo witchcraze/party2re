@@ -302,7 +302,7 @@ func (p *callbackAdmission) visitUncached(op CallbackInvocation, afterEffects bo
 		}
 		if afterEffects {
 			for job := 1; job <= 87; job++ {
-				if isCallingJob(job) {
+				if IsCallingJob(job) {
 					if err := p.table(job, op.Kind, true); err != nil {
 						return err
 					}

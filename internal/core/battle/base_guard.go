@@ -9,54 +9,6 @@ type BaseGuardContext struct {
 	Arguments
 }
 
-// BaseGuardEntries retains source order and the separately owned revival3.6.
-func BaseGuardEntries(job int) []CallbackEntry {
-	switch job {
-	case 0:
-		return []CallbackEntry{
-			{ID: "job-0-entry-0", Name: "normal-attack", RequiredSP: 8},
-			{ID: "job-0-entry-1", Name: "normal-attack", RequiredSP: 9},
-			{ID: "job-0-entry-2", Name: "normal-attack", RequiredSP: 10},
-			{ID: "job-0-entry-3", Name: "self-tension", RequiredSP: 20},
-			{ID: "job-0-entry-4", Name: "defense", RequiredSP: 30},
-		}
-	case 1:
-		return []CallbackEntry{
-			{ID: "job-1-entry-0", Name: "shield-strike", Extended: true},
-			{ID: "job-1-entry-1", Name: "armor-strike", RequiredSP: 5, MPCost: 5},
-			{ID: "job-1-entry-2", Name: "cover", RequiredSP: 8},
-			{ID: "job-1-entry-3", Name: "gather-strength", RequiredSP: 25, MPCost: 8},
-			{ID: "job-1-entry-4", Name: "stone-wave", RequiredSP: 50, MPCost: 5},
-			{ID: "job-1-entry-5", Name: "variable-strike", RequiredSP: 80, MPCost: 10},
-			{ID: "job-1-entry-6", Name: "greater-variable-strike", RequiredSP: 80, MPCost: 20, Extended: true},
-		}
-	case 2:
-		return []CallbackEntry{
-			{ID: "job-2-entry-0", Name: "sweeping-strike", Extended: true},
-			{ID: "job-2-entry-1", Name: "agile-strike", RequiredSP: 5, MPCost: 3},
-			{ID: "job-2-entry-2", Name: "binding-strike", RequiredSP: 10, MPCost: 4},
-			{ID: "job-2-entry-3", Name: "deflection", RequiredSP: 20, MPCost: 5},
-			{ID: "job-2-entry-4", Name: "cover", RequiredSP: 30},
-			{ID: "job-2-entry-5", Name: "neutral-strike", RequiredSP: 50, MPCost: 6},
-			{ID: "job-2-entry-6", Name: "twin-agile-strikes", RequiredSP: 80, MPCost: 12},
-			{ID: "job-2-entry-7", Name: "sword-wave", RequiredSP: 100, MPCost: 21},
-			{ID: "job-2-entry-8", Name: "ratio-strike", RequiredSP: 100, MPCost: 49, Extended: true},
-		}
-	case 3:
-		return []CallbackEntry{
-			{ID: "job-3-entry-0", Name: "shield-strike", Extended: true},
-			{ID: "job-3-entry-1", Name: "cover", RequiredSP: 1},
-			{ID: "job-3-entry-2", Name: "fortify-defense", RequiredSP: 5, MPCost: 2},
-			{ID: "job-3-entry-3", Name: "reckless-strike", RequiredSP: 15, MPCost: 5},
-			{ID: "job-3-entry-4", Name: "major-defense", RequiredSP: 25, MPCost: 3},
-			{ID: "job-3-entry-5", Name: "party-defense", RequiredSP: 40, MPCost: 7},
-			{ID: "job-3-entry-6", Name: "献命回復", RequiredSP: 60, MPCost: 1},
-			{ID: "job-3-entry-7", Name: "shield-wave", RequiredSP: 80, MPCost: 18},
-		}
-	}
-	return nil
-}
-
 func baseGuardTemporary(id string) TemporaryEffect {
 	switch id {
 	case "job-0-entry-4":

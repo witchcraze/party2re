@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterHybridBreath(c *corebattle.HybridBreathContext) {
 	inv := d.invocations()
 	for _, job := range []int{39, 40, 41, 44} {
-		entries := corebattle.HybridBreathEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID == "job-39-entry-5" {

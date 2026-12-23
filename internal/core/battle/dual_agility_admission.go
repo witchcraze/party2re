@@ -13,8 +13,8 @@ func (s *LifetimeState) ValidateDualAgility(c *DualAgilityContext, id string, rn
 	}
 	known := false
 	for _, job := range []int{77, 83} {
-		for _, temporary := range []bool{false, true} {
-			for _, entry := range DualAgilityEntries(job, temporary) {
+		for _, entries := range JobEntryVariants(job) {
+			for _, entry := range entries {
 				known = known || entry.ID == id
 			}
 		}

@@ -9,7 +9,7 @@ import (
 // roster context, which carries the stage payloads. Rebuild after reload.
 func (d *BattleDefinitions) RegisterNPCJob407(c *corebattle.RosterContext) {
 	inv := d.invocations()
-	entries := corebattle.NPCJobEntries(407)
+	entries := corebattle.JobEntries(407)
 	inv.JobTables[407] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	for _, entry := range entries {
 		id := entry.ID

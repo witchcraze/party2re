@@ -10,7 +10,7 @@ import (
 
 func TestAdvancedMagicEveryPositionSealBoundary(t *testing.T) {
 	for _, job := range []int{15, 16, 19} {
-		for _, entry := range corebattle.AdvancedMagicEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-16-entry-1" || entry.ID == "job-16-entry-6" {
 				continue
 			}

@@ -8,19 +8,6 @@ import (
 
 const npc404Phantom = "phantom"
 
-// NPCJob404Variants are skill_404's tables without and with the phantom.
-func NPCJob404Variants() [2][]CallbackEntry {
-	return [2][]CallbackEntry{{
-		{ID: "npc-job-404-shadow-call", Name: "shadow-call", RequiredSP: 5, MPCost: 10},
-	}, {
-		{ID: "npc-job-404-position-0", Name: "shadow-out", RequiredSP: 20, MPCost: 10},
-		{ID: "npc-job-404-position-1", Name: "phantom-stalk", RequiredSP: 40, MPCost: 13},
-		{ID: "npc-job-404-position-2", Name: "switch-trick", RequiredSP: 60, MPCost: 13},
-		{ID: "npc-job-404-position-3", Name: "vein-force", RequiredSP: 60, MPCost: 25},
-		{ID: "npc-job-404-position-4", Name: "illusion-pain", RequiredSP: 150, MPCost: 44},
-	}}
-}
-
 // NPCJob404Variant selects the table: a phantom counts on either side and
 // after its fall, until the save prunes it.
 func NPCJob404Variant(s *LifetimeState, _ *CallbackContext) int {

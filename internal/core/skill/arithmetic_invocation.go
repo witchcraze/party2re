@@ -1,7 +1,7 @@
 package skill
 
 import (
-	"strconv"
+	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -15,19 +15,21 @@ func (d *BattleDefinitions) RegisterArithmetic(c *corebattle.ArithmeticContext) 
 	}
 	inv := d.invocations()
 	for _, job := range []int{31, 72} {
-		var entries []corebattle.CallbackEntry
-		if job == 31 {
-			entries = corebattle.TimeMixedMagicEntries(31)
-		}
-		for _, entry := range corebattle.ArithmeticEntries("job-" + strconv.Itoa(job)) {
-			if job != 31 {
-				entries = append(entries, entry)
+		entries := corebattle.JobEntries(job)
+		for _, entry := range entries {
+			if arithmeticEntry(entry.ID) {
+				d.ArithmeticSkills[entry.ID] = true
+				inv.Entries[entry.ID] = d.ArithmeticInvocation(c, entry.ID)
 			}
-			d.ArithmeticSkills[entry.ID] = true
-			inv.Entries[entry.ID] = d.ArithmeticInvocation(c, entry.ID)
 		}
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	}
+}
+
+// arithmeticEntry reports the bodies this owner binds; job31's numbered
+// positions belong to RegisterTimeMixedMagic.
+func arithmeticEntry(id string) bool {
+	return id == "job-31-gravity" || id == "job-31-death" || id == "job-31-reverse" || strings.HasPrefix(id, "job-72-")
 }
 
 // ArithmeticInvocation retains positional identity and the live argument frame.

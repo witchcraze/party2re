@@ -10,49 +10,6 @@ type BeastCloneContext struct {
 	StatusDefeat    *DefeatContext
 }
 
-// BeastCloneEntries preserves every position at _skill.cgi:1546–1596,
-// 1674–1703,2341–2401, including both distinct opening-strike identities.
-func BeastCloneEntries(job int) []CallbackEntry {
-	switch job {
-	case 10:
-		return []CallbackEntry{
-			{ID: "job-10-entry-0", Name: "vitality-recoil", Extended: true},
-			{ID: "job-10-entry-1", Name: "sleep-recovery", RequiredSP: 1},
-			{ID: "job-10-entry-2", Name: "magic-defense", RequiredSP: 3, MPCost: 3},
-			{ID: "job-10-entry-3", Name: "defense-recoil", RequiredSP: 10, MPCost: 4},
-			{ID: "job-10-entry-4", Name: "magic-heal-90", RequiredSP: 20, MPCost: 10},
-			{ID: "job-10-entry-5", Name: "sleep-song", RequiredSP: 40, MPCost: 9},
-			{ID: "job-10-entry-6", Name: "magic-absorption", RequiredSP: 60, MPCost: 1},
-			{ID: "job-10-entry-7", Name: "defense-magic-guard", RequiredSP: 80, MPCost: 7},
-			{ID: "job-10-entry-8", Name: "agility-barrage", RequiredSP: 100, MPCost: 20},
-		}
-	case 12:
-		return []CallbackEntry{
-			{ID: "job-12-entry-0", Name: "vitality-recoil", Extended: true},
-			{ID: "job-12-entry-1", Name: "breath-wave-18", RequiredSP: 3, MPCost: 2},
-			{ID: "job-12-entry-2", Name: "poison-breath", RequiredSP: 10, MPCost: 7},
-			{ID: "job-12-entry-3", Name: "breath-wave-50", RequiredSP: 18, MPCost: 5},
-			{ID: "job-12-entry-4", Name: "paralyzing-strike", RequiredSP: 32, MPCost: 11},
-			{ID: "job-12-entry-5", Name: "physical-immobilization", RequiredSP: 50, MPCost: 5},
-			{ID: "job-12-entry-6", Name: "breath-wave-90", RequiredSP: 80, MPCost: 14},
-			{ID: "job-12-entry-7", Name: "captured-pair", RequiredSP: 110, MPCost: 12},
-		}
-	case 26:
-		return []CallbackEntry{
-			{ID: "job-26-entry-0", Name: "breath-wave-50", RequiredSP: 5, MPCost: 5},
-			{ID: "job-26-entry-1", Name: "paralysis-breath", RequiredSP: 15, MPCost: 10},
-			{ID: "job-26-entry-2", Name: "accuracy-wave", RequiredSP: 30, MPCost: 7},
-			{ID: "job-26-entry-3", Name: "poison-breath", RequiredSP: 40, MPCost: 7},
-			{ID: "job-26-entry-4", Name: "party-agility", RequiredSP: 50, MPCost: 6},
-			{ID: "job-26-entry-5", Name: "vital-strike", RequiredSP: 65, MPCost: 11},
-			{ID: "job-26-entry-6", Name: "self-agility", RequiredSP: 80, MPCost: 10},
-			{ID: "job-26-entry-7", Name: "armor-break", RequiredSP: 110, MPCost: 15},
-			{ID: "job-26-entry-8", Name: "cover-clone", RequiredSP: 110, MPCost: 30, Extended: true},
-		}
-	}
-	return nil
-}
-
 func beastBreathPower(id string) float64 {
 	switch id {
 	case "job-12-entry-1":

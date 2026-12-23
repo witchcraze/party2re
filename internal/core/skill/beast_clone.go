@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterBeastClone(c *corebattle.BeastCloneContext) {
 	inv := d.invocations()
 	for _, job := range []int{10, 12, 26} {
-		entries := corebattle.BeastCloneEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBeastClone, (*corebattle.LifetimeState).ApplyBeastClone)

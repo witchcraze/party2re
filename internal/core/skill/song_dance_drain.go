@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterSongDanceDrain(c *corebattle.SongDanceDrainContext) {
 	inv := d.invocations()
 	for _, job := range []int{13, 14, 20} {
-		entries := corebattle.SongDanceDrainEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-14-entry-4" {

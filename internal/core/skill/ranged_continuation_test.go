@@ -13,7 +13,7 @@ import (
 
 func TestRangedReloadedContinuation(t *testing.T) {
 	for _, job := range []int{11, 42, 54} {
-		for _, entry := range corebattle.RangedEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			for _, seed := range []uint64{1459, 42, 54} {
 				t.Run(fmt.Sprintf("%s/seed-%d", entry.ID, seed), func(t *testing.T) {
 					s, c, d := rangedFixture()

@@ -1,0 +1,976 @@
+{
+  "0": [
+    { "id": "job-0-entry-0", "name": "normal-attack", "sp": 8 },
+    { "id": "job-0-entry-1", "name": "normal-attack", "sp": 9 },
+    { "id": "job-0-entry-2", "name": "normal-attack", "sp": 10 },
+    { "id": "job-0-entry-3", "name": "self-tension", "sp": 20 },
+    { "id": "job-0-entry-4", "name": "defense", "sp": 30 }
+  ],
+  "1": [
+    { "id": "job-1-entry-0", "name": "shield-strike", "extended": true },
+    { "id": "job-1-entry-1", "name": "armor-strike", "sp": 5, "mp": 5 },
+    { "id": "job-1-entry-2", "name": "cover", "sp": 8 },
+    { "id": "job-1-entry-3", "name": "gather-strength", "sp": 25, "mp": 8 },
+    { "id": "job-1-entry-4", "name": "stone-wave", "sp": 50, "mp": 5 },
+    { "id": "job-1-entry-5", "name": "variable-strike", "sp": 80, "mp": 10 },
+    { "id": "job-1-entry-6", "name": "greater-variable-strike", "sp": 80, "mp": 20, "extended": true }
+  ],
+  "2": [
+    { "id": "job-2-entry-0", "name": "sweeping-strike", "extended": true },
+    { "id": "job-2-entry-1", "name": "agile-strike", "sp": 5, "mp": 3 },
+    { "id": "job-2-entry-2", "name": "binding-strike", "sp": 10, "mp": 4 },
+    { "id": "job-2-entry-3", "name": "deflection", "sp": 20, "mp": 5 },
+    { "id": "job-2-entry-4", "name": "cover", "sp": 30 },
+    { "id": "job-2-entry-5", "name": "neutral-strike", "sp": 50, "mp": 6 },
+    { "id": "job-2-entry-6", "name": "twin-agile-strikes", "sp": 80, "mp": 12 },
+    { "id": "job-2-entry-7", "name": "sword-wave", "sp": 100, "mp": 21 },
+    { "id": "job-2-entry-8", "name": "ratio-strike", "sp": 100, "mp": 49, "extended": true }
+  ],
+  "3": [
+    { "id": "job-3-entry-0", "name": "shield-strike", "extended": true },
+    { "id": "job-3-entry-1", "name": "cover", "sp": 1 },
+    { "id": "job-3-entry-2", "name": "fortify-defense", "sp": 5, "mp": 2 },
+    { "id": "job-3-entry-3", "name": "reckless-strike", "sp": 15, "mp": 5 },
+    { "id": "job-3-entry-4", "name": "major-defense", "sp": 25, "mp": 3 },
+    { "id": "job-3-entry-5", "name": "party-defense", "sp": 40, "mp": 7 },
+    { "id": "job-3-entry-6", "name": "献命回復", "sp": 60, "mp": 1 },
+    { "id": "job-3-entry-7", "name": "shield-wave", "sp": 80, "mp": 18 }
+  ],
+  "4": [
+    { "id": "job-4-entry-0", "name": "sweeping-strike", "extended": true },
+    { "id": "job-4-entry-1", "name": "restore-accuracy", "sp": 1 },
+    { "id": "job-4-entry-2", "name": "evasive-footwork", "sp": 5, "mp": 3 },
+    { "id": "job-4-entry-3", "name": "knee-strike", "sp": 14, "mp": 4 },
+    { "id": "job-4-entry-4", "name": "leg-sweep", "sp": 25, "mp": 3 },
+    { "id": "job-4-entry-5", "name": "vital-strike", "sp": 45, "mp": 11 },
+    { "id": "job-4-entry-6", "name": "focused-punch", "sp": 70, "mp": 15 },
+    { "id": "job-4-entry-7", "name": "flurry", "sp": 100, "mp": 20 },
+    { "id": "job-4-entry-8", "name": "flame-stance", "sp": 100, "mp": 10, "extended": true }
+  ],
+  "5": [
+    { "id": "job-5-entry-0", "name": "mp-magic", "extended": true },
+    { "id": "job-5-entry-1", "name": "defense-up", "sp": 1, "mp": 3 },
+    { "id": "job-5-entry-2", "name": "poison-cure", "sp": 3, "mp": 2 },
+    { "id": "job-5-entry-3", "name": "heal-30", "sp": 6, "mp": 3 },
+    { "id": "job-5-entry-4", "name": "magic-wave-10-35", "sp": 12, "mp": 4 },
+    { "id": "job-5-entry-5", "name": "heal-90", "sp": 24, "mp": 10 },
+    { "id": "job-5-entry-6", "name": "magic-wave-25-65", "sp": 45, "mp": 10 },
+    { "id": "job-5-entry-7", "name": "半蘇生", "sp": 60, "mp": 20 },
+    { "id": "job-5-entry-8", "name": "heal-999", "sp": 100, "mp": 30 },
+    { "id": "job-5-entry-9", "name": "magic-wave-80-180", "sp": 100, "mp": 23, "extended": true }
+  ],
+  "6": [
+    { "id": "job-6-entry-0", "name": "mp-magic", "extended": true },
+    { "id": "job-6-entry-1", "name": "magic-20", "sp": 1, "mp": 2 },
+    { "id": "job-6-entry-2", "name": "defense-down", "sp": 4, "mp": 4 },
+    { "id": "job-6-entry-3", "name": "magic-wave-25", "sp": 8, "mp": 5 },
+    { "id": "job-6-entry-4", "name": "enemy-hit-down", "sp": 14, "mp": 7 },
+    { "id": "job-6-entry-5", "name": "magic-70", "sp": 20, "mp": 8 },
+    { "id": "job-6-entry-6", "name": "sleep", "sp": 30, "mp": 8 },
+    { "id": "job-6-entry-7", "name": "magic-wave-60", "sp": 55, "mp": 11 },
+    { "id": "job-6-entry-8", "name": "magic-220", "sp": 90, "mp": 30 },
+    { "id": "job-6-entry-9", "name": "magic-600", "sp": 90, "mp": 40, "extended": true }
+  ],
+  "7": [
+    { "id": "job-7-entry-0", "name": "wallet-strike", "extended": true },
+    { "id": "job-7-entry-1", "name": "fortify-defense", "sp": 2, "mp": 2 },
+    { "id": "job-7-entry-2", "name": "coin-strike", "sp": 7, "mp": 1 },
+    { "id": "job-7-entry-3", "name": "accuracy-dust", "sp": 12, "mp": 6 },
+    { "id": "job-7-entry-4", "name": "member-content-inspection", "sp": 20 },
+    { "id": "job-7-entry-5", "name": "defense-charge", "sp": 35, "mp": 4 },
+    { "id": "job-7-entry-6", "name": "share-mana", "sp": 45, "mp": 1 },
+    { "id": "job-7-entry-7", "name": "confusion-dance", "sp": 65, "mp": 7 },
+    { "id": "job-7-entry-8", "name": "献命終止", "sp": 80, "mp": 1 }
+  ],
+  "8": [
+    { "id": "job-8-entry-0", "name": "wallet-strike", "extended": true },
+    { "id": "job-8-entry-1", "name": "sleep-recovery", "sp": 1 },
+    { "id": "job-8-entry-2", "name": "random-paralysis", "sp": 4 },
+    { "id": "job-8-entry-3", "name": "random-immobilization", "sp": 8 },
+    { "id": "job-8-entry-4", "name": "random-poison", "sp": 12 },
+    { "id": "job-8-entry-5", "name": "group-taunt", "sp": 18 },
+    { "id": "job-8-entry-6", "name": "target-taunt", "sp": 24 },
+    { "id": "job-8-entry-7", "name": "incapacitating-joke", "sp": 36 },
+    { "id": "job-8-entry-8", "name": "enemy-calm", "sp": 50 }
+  ],
+  "9": [
+    { "id": "job-9-entry-0", "name": "agility-strike", "extended": true },
+    { "id": "job-9-entry-1", "name": "reduce-agility", "sp": 3, "mp": 3 },
+    { "id": "job-9-entry-2", "name": "raise-agility", "sp": 6, "mp": 3 },
+    { "id": "job-9-entry-3", "name": "confusing-breath", "sp": 12, "mp": 7 },
+    { "id": "job-9-entry-4", "name": "member-content-inspection", "sp": 20 },
+    { "id": "job-9-entry-5", "name": "sleep-breath", "sp": 35, "mp": 9 },
+    { "id": "job-9-entry-6", "name": "member-stat-inspection", "sp": 50, "mp": 1 },
+    { "id": "job-9-entry-7", "name": "paralyzing-strike", "sp": 70, "mp": 8 },
+    { "id": "job-9-entry-8", "name": "armor-break", "sp": 90, "mp": 15 },
+    { "id": "job-9-entry-9", "name": "agility-drain", "sp": 90, "mp": 20, "extended": true }
+  ],
+  "10": [
+    { "id": "job-10-entry-0", "name": "vitality-recoil", "extended": true },
+    { "id": "job-10-entry-1", "name": "sleep-recovery", "sp": 1 },
+    { "id": "job-10-entry-2", "name": "magic-defense", "sp": 3, "mp": 3 },
+    { "id": "job-10-entry-3", "name": "defense-recoil", "sp": 10, "mp": 4 },
+    { "id": "job-10-entry-4", "name": "magic-heal-90", "sp": 20, "mp": 10 },
+    { "id": "job-10-entry-5", "name": "sleep-song", "sp": 40, "mp": 9 },
+    { "id": "job-10-entry-6", "name": "magic-absorption", "sp": 60, "mp": 1 },
+    { "id": "job-10-entry-7", "name": "defense-magic-guard", "sp": 80, "mp": 7 },
+    { "id": "job-10-entry-8", "name": "agility-barrage", "sp": 100, "mp": 20 }
+  ],
+  "11": [
+    { "id": "job-11-entry-0", "name": "agile-arrow", "extended": true },
+    { "id": "job-11-entry-1", "name": "binding-arrow", "sp": 5, "mp": 3 },
+    { "id": "job-11-entry-2", "name": "steady-aim", "sp": 10 },
+    { "id": "job-11-entry-3", "name": "arrow-sweep", "sp": 20, "mp": 8 },
+    { "id": "job-11-entry-4", "name": "mana-arrow", "sp": 40, "mp": 4 },
+    { "id": "job-11-entry-5", "name": "blinding-arrow", "sp": 60, "mp": 6 },
+    { "id": "job-11-entry-6", "name": "sleeping-arrow", "sp": 90, "mp": 20 },
+    { "id": "job-11-entry-7", "name": "arrow-flurry", "sp": 110, "mp": 24 },
+    { "id": "job-11-entry-8", "name": "bow-charge", "sp": 110, "mp": 12, "extended": true }
+  ],
+  "12": [
+    { "id": "job-12-entry-0", "name": "vitality-recoil", "extended": true },
+    { "id": "job-12-entry-1", "name": "breath-wave-18", "sp": 3, "mp": 2 },
+    { "id": "job-12-entry-2", "name": "poison-breath", "sp": 10, "mp": 7 },
+    { "id": "job-12-entry-3", "name": "breath-wave-50", "sp": 18, "mp": 5 },
+    { "id": "job-12-entry-4", "name": "paralyzing-strike", "sp": 32, "mp": 11 },
+    { "id": "job-12-entry-5", "name": "physical-immobilization", "sp": 50, "mp": 5 },
+    { "id": "job-12-entry-6", "name": "breath-wave-90", "sp": 80, "mp": 14 },
+    { "id": "job-12-entry-7", "name": "captured-pair", "sp": 110, "mp": 12 }
+  ],
+  "13": [
+    { "id": "job-13-entry-0", "name": "mana-song", "sp": 5, "mp": 3 },
+    { "id": "job-13-entry-1", "name": "healing-song", "sp": 15, "mp": 7 },
+    { "id": "job-13-entry-2", "name": "waking-song", "sp": 30, "mp": 5 },
+    { "id": "job-13-entry-3", "name": "defense-song", "sp": 40, "mp": 6 },
+    { "id": "job-13-entry-4", "name": "sleep-song", "sp": 60, "mp": 9 },
+    { "id": "job-13-entry-5", "name": "attack-song", "sp": 90, "mp": 10 }
+  ],
+  "14": [
+    { "id": "job-14-entry-0", "name": "evasion-dance", "sp": 4, "mp": 3 },
+    { "id": "job-14-entry-1", "name": "mana-dance", "sp": 9, "mp": 3 },
+    { "id": "job-14-entry-2", "name": "deflect-stance", "sp": 16, "mp": 5 },
+    { "id": "job-14-entry-3", "name": "physical-sweep", "sp": 30, "mp": 9 },
+    { "id": "job-14-entry-4", "name": "献命の舞", "sp": 45, "mp": 1 },
+    { "id": "job-14-entry-5", "name": "blade-dance", "sp": 70, "mp": 16 },
+    { "id": "job-14-entry-6", "name": "healing-dance", "sp": 100, "mp": 12 }
+  ],
+  "15": [
+    { "id": "job-15-entry-0", "name": "poison-strike", "sp": 5, "mp": 6 },
+    { "id": "job-15-entry-1", "name": "magic-35", "sp": 10, "mp": 5 },
+    { "id": "job-15-entry-2", "name": "sleep-55", "sp": 20, "mp": 8 },
+    { "id": "job-15-entry-3", "name": "magic-reflection", "sp": 40, "mp": 7 },
+    { "id": "job-15-entry-4", "name": "mp-theft-20", "sp": 60, "mp": 3 },
+    { "id": "job-15-entry-5", "name": "health-drain", "sp": 80, "mp": 16 },
+    { "id": "job-15-entry-6", "name": "magic-260", "sp": 130, "mp": 40 },
+    { "id": "job-15-entry-7", "name": "tension-magic-500", "sp": 130, "mp": 64, "extended": true }
+  ],
+  "16": [
+    { "id": "job-16-entry-0", "name": "heal-60", "sp": 5, "mp": 5 },
+    { "id": "job-16-entry-1", "name": "inspect-stats", "sp": 10, "mp": 2 },
+    { "id": "job-16-entry-2", "name": "magic-seal-90", "sp": 15, "mp": 6 },
+    { "id": "job-16-entry-3", "name": "heal-180", "sp": 30, "mp": 18 },
+    { "id": "job-16-entry-4", "name": "revival-guard", "sp": 60, "mp": 20 },
+    { "id": "job-16-entry-5", "name": "magic-mitigation", "sp": 80, "mp": 5 },
+    { "id": "job-16-entry-6", "name": "quarter-revival", "sp": 100, "mp": 40 },
+    { "id": "job-16-entry-7", "name": "magic-180", "sp": 140, "mp": 35 },
+    { "id": "job-16-entry-8", "name": "physical-immunity-party-heal", "sp": 140, "mp": 46, "extended": true }
+  ],
+  "17": [
+    { "id": "job-17-entry-0", "name": "cover", "sp": 10 },
+    { "id": "job-17-entry-1", "name": "heal-30", "sp": 20, "mp": 3 },
+    { "id": "job-17-entry-2", "name": "party-magic-barrier", "sp": 40, "mp": 6 },
+    { "id": "job-17-entry-3", "name": "party-paralysis-cure", "sp": 60, "mp": 5 },
+    { "id": "job-17-entry-4", "name": "献命回復", "sp": 100, "mp": 1 },
+    { "id": "job-17-entry-5", "name": "defense-wave", "sp": 130, "mp": 20 },
+    { "id": "job-17-entry-6", "name": "完全蘇生", "sp": 160, "mp": 80 }
+  ],
+  "18": [
+    { "id": "job-18-entry-0", "name": "poison-cure", "sp": 5, "mp": 2 },
+    { "id": "job-18-entry-1", "name": "party-dance-seal", "sp": 15, "mp": 6 },
+    { "id": "job-18-entry-2", "name": "party-waking-song", "sp": 30, "mp": 5 },
+    { "id": "job-18-entry-3", "name": "magic-reflection", "sp": 50, "mp": 5 },
+    { "id": "job-18-entry-4", "name": "蘇生の声", "sp": 70, "mp": 27 },
+    { "id": "job-18-entry-5", "name": "party-heal-120", "sp": 90, "mp": 25 },
+    { "id": "job-18-entry-6", "name": "完全蘇生", "sp": 120, "mp": 80 },
+    { "id": "job-18-entry-7", "name": "restoration-strike", "sp": 120, "mp": 100, "extended": true }
+  ],
+  "19": [
+    { "id": "job-19-entry-0", "name": "enemy-defense-down", "sp": 4, "mp": 7 },
+    { "id": "job-19-entry-1", "name": "magic-reflection", "sp": 8, "mp": 5 },
+    { "id": "job-19-entry-2", "name": "area-confusion-50", "sp": 16, "mp": 10 },
+    { "id": "job-19-entry-3", "name": "instant-death-20", "sp": 25, "mp": 14 },
+    { "id": "job-19-entry-4", "name": "area-magic-seal-70", "sp": 40, "mp": 10 },
+    { "id": "job-19-entry-5", "name": "magic-wave-125", "sp": 60, "mp": 18 },
+    { "id": "job-19-entry-6", "name": "mp-theft-25", "sp": 70, "mp": 2 },
+    { "id": "job-19-entry-7", "name": "area-instant-death-20", "sp": 110, "mp": 32 },
+    { "id": "job-19-entry-8", "name": "mixed-death-magic", "sp": 110, "mp": 88, "extended": true }
+  ],
+  "20": [
+    { "id": "job-20-entry-0", "name": "binding-dance", "sp": 4, "mp": 4 },
+    { "id": "job-20-entry-1", "name": "mana-whip", "sp": 9, "mp": 6 },
+    { "id": "job-20-entry-2", "name": "party-magic-mitigation", "sp": 16, "mp": 6 },
+    { "id": "job-20-entry-3", "name": "sleep-breath", "sp": 20, "mp": 9 },
+    { "id": "job-20-entry-4", "name": "confusion-dance", "sp": 36, "mp": 7 },
+    { "id": "job-20-entry-5", "name": "ending-dance", "sp": 60, "mp": 24 },
+    { "id": "job-20-entry-6", "name": "healing-whip", "sp": 100, "mp": 18 }
+  ],
+  "21": [
+    { "id": "job-21-entry-0", "name": "defense-recoil-strike", "sp": 10, "mp": 4 },
+    { "id": "job-21-entry-1", "name": "deflection", "sp": 20, "mp": 5 },
+    { "id": "job-21-entry-2", "name": "immobilizing-roar", "sp": 40, "mp": 12 },
+    { "id": "job-21-entry-3", "name": "reckless-strike", "sp": 60, "mp": 5 },
+    { "id": "job-21-entry-4", "name": "double-edge-strike", "sp": 80, "mp": 6 },
+    { "id": "job-21-entry-5", "name": "indiscriminate-strike", "sp": 110, "mp": 9 },
+    { "id": "job-21-entry-6", "name": "frenzy", "sp": 110, "mp": 20, "extended": true }
+  ],
+  "22": [
+    { "id": "job-22-entry-0", "name": "dark-strike", "sp": 10, "mp": 5 },
+    { "id": "job-22-entry-1", "name": "defense-pact", "sp": 20, "mp": 9 },
+    { "id": "job-22-entry-2", "name": "confusing-wave", "sp": 40, "mp": 16 },
+    { "id": "job-22-entry-3", "name": "blinding-strike", "sp": 70, "mp": 10 },
+    { "id": "job-22-entry-4", "name": "dark-heavy-strike", "sp": 140, "mp": 40 },
+    { "id": "job-22-entry-5", "name": "darkness-field", "sp": 140, "mp": 7, "extended": true }
+  ],
+  "23": [
+    { "id": "job-23-entry-0", "name": "leaping-strike", "sp": 10, "mp": 5 },
+    { "id": "job-23-entry-1", "name": "martial-power", "sp": 30, "mp": 25 },
+    { "id": "job-23-entry-2", "name": "draining-strike", "sp": 50, "mp": 18 },
+    { "id": "job-23-entry-3", "name": "twin-leaps", "sp": 70, "mp": 14 },
+    { "id": "job-23-entry-4", "name": "piercing-spear", "sp": 130, "mp": 35 }
+  ],
+  "24": [
+    { "id": "job-24-entry-0", "name": "flame-strike", "sp": 10, "mp": 6 },
+    { "id": "job-24-entry-1", "name": "metal-strike", "sp": 30, "mp": 6 },
+    { "id": "job-24-entry-2", "name": "attack-double", "sp": 50, "mp": 16 },
+    { "id": "job-24-entry-3", "name": "lightning-strike", "sp": 70, "mp": 14 },
+    { "id": "job-24-entry-4", "name": "physical-230", "sp": 130, "mp": 25 },
+    { "id": "job-24-entry-5", "name": "weapon-enchantment", "sp": 130, "mp": 15, "extended": true }
+  ],
+  "25": [
+    { "id": "job-25-entry-0", "name": "roundhouse", "sp": 5, "mp": 8 },
+    { "id": "job-25-entry-1", "name": "centering", "sp": 15, "mp": 3 },
+    { "id": "job-25-entry-2", "name": "reckless-strike", "sp": 30, "mp": 15 },
+    { "id": "job-25-entry-3", "name": "physical-counter", "sp": 50, "mp": 5 },
+    { "id": "job-25-entry-4", "name": "major-defense", "sp": 70, "mp": 3 },
+    { "id": "job-25-entry-5", "name": "pressure-wave", "sp": 90, "mp": 12 },
+    { "id": "job-25-entry-6", "name": "party-cover", "sp": 110 },
+    { "id": "job-25-entry-7", "name": "revival-stance", "sp": 130, "mp": 7 }
+  ],
+  "26": [
+    { "id": "job-26-entry-0", "name": "breath-wave-50", "sp": 5, "mp": 5 },
+    { "id": "job-26-entry-1", "name": "paralysis-breath", "sp": 15, "mp": 10 },
+    { "id": "job-26-entry-2", "name": "accuracy-wave", "sp": 30, "mp": 7 },
+    { "id": "job-26-entry-3", "name": "poison-breath", "sp": 40, "mp": 7 },
+    { "id": "job-26-entry-4", "name": "party-agility", "sp": 50, "mp": 6 },
+    { "id": "job-26-entry-5", "name": "vital-strike", "sp": 65, "mp": 11 },
+    { "id": "job-26-entry-6", "name": "self-agility", "sp": 80, "mp": 10 },
+    { "id": "job-26-entry-7", "name": "armor-break", "sp": 110, "mp": 15 },
+    { "id": "job-26-entry-8", "name": "cover-clone", "sp": 110, "mp": 30, "extended": true }
+  ],
+  "27": [
+    { "id": "job-27-entry-0", "name": "hit-down-wave", "sp": 5, "mp": 6 },
+    { "id": "job-27-entry-1", "name": "neutral-80", "sp": 15, "mp": 5 },
+    { "id": "job-27-entry-2", "name": "agility-down-wave", "sp": 25, "mp": 6 },
+    { "id": "job-27-entry-3", "name": "magic-wave-80", "sp": 40, "mp": 11 },
+    { "id": "job-27-entry-4", "name": "sleep-cure", "sp": 55, "mp": 4 },
+    { "id": "job-27-entry-5", "name": "party-breath-reflection", "sp": 70, "mp": 5 },
+    { "id": "job-27-entry-6", "name": "magic-wave-160", "sp": 90, "mp": 27 },
+    { "id": "job-27-entry-7", "name": "weapon-break", "sp": 110, "mp": 15 },
+    { "id": "job-27-entry-8", "name": "party-heal-cure", "sp": 110, "mp": 45, "extended": true }
+  ],
+  "28": [
+    { "id": "job-28-entry-0", "name": "accuracy-restore", "sp": 5 },
+    { "id": "job-28-entry-1", "name": "immobilization", "sp": 15, "mp": 3 },
+    { "id": "job-28-entry-2", "name": "deflection", "sp": 30, "mp": 5 },
+    { "id": "job-28-entry-3", "name": "wallet-wave", "sp": 50 },
+    { "id": "job-28-entry-4", "name": "physical-immunity", "sp": 70, "mp": 4 },
+    { "id": "job-28-entry-5", "name": "immobilization-wave", "sp": 100, "mp": 20 },
+    { "id": "job-28-entry-6", "name": "physical-death", "sp": 140, "mp": 10 }
+  ],
+  "29": [
+    { "id": "job-29-entry-0", "name": "agility-down", "sp": 10, "mp": 4 },
+    { "id": "job-29-entry-1", "name": "agility-up", "sp": 20, "mp": 4 },
+    { "id": "job-29-entry-2", "name": "two-three-magic", "sp": 30, "mp": 14 },
+    { "id": "job-29-entry-3", "name": "enemy-agility-down", "sp": 50, "mp": 9 },
+    { "id": "job-29-entry-4", "name": "party-agility-up", "sp": 70, "mp": 9 },
+    { "id": "job-29-entry-5", "name": "hp-reduction", "sp": 110, "mp": 30 },
+    { "id": "job-29-entry-6", "name": "four-six-magic", "sp": 150, "mp": 50 },
+    { "id": "job-29-entry-7", "name": "cosmic-field", "sp": 150, "mp": 1, "extended": true }
+  ],
+  "30": [
+    { "id": "job-30-entry-0", "name": "heal-60", "sp": 10, "mp": 5 },
+    { "id": "job-30-entry-1", "name": "magic-35", "sp": 20, "mp": 5 },
+    { "id": "job-30-entry-2", "name": "magic-guard", "sp": 40, "mp": 5 },
+    { "id": "job-30-entry-3", "name": "magic-80", "sp": 60, "mp": 11 },
+    { "id": "job-30-entry-4", "name": "magic-reflection", "sp": 80, "mp": 7 },
+    { "id": "job-30-entry-5", "name": "heal-180", "sp": 100, "mp": 18 },
+    { "id": "job-30-entry-6", "name": "revival-guard", "sp": 120, "mp": 20 },
+    { "id": "job-30-entry-7", "name": "paired-magic-180", "sp": 150, "mp": 40 },
+    { "id": "job-30-entry-8", "name": "mixed-magic", "sp": 150, "mp": 58, "extended": true }
+  ],
+  "31": [
+    { "id": "job-31-entry-0", "name": "self-destruct", "sp": 11, "mp": 11 },
+    { "id": "job-31-entry-1", "name": "death-roulette", "sp": 44, "mp": 4 },
+    { "id": "job-31-entry-2", "name": "missing-hp", "sp": 66, "mp": 18 },
+    { "id": "job-31-entry-3", "name": "party-guard", "sp": 77, "mp": 34 },
+    { "id": "job-31-gravity", "name": "ＭＰ４圧縮", "sp": 94, "mp": 24 },
+    { "id": "job-31-entry-5", "name": "party-hp-heal", "sp": 121, "mp": 36 },
+    { "id": "job-31-death", "name": "ＭＰ５終止", "sp": 155, "mp": 25 },
+    { "id": "job-31-reverse", "name": "体力桁反転", "sp": 155, "mp": 35, "extended": true }
+  ],
+  "32": [
+    { "id": "job-32-entry-0", "name": "variable-magic-strike", "sp": 5, "mp": 5 },
+    { "id": "job-32-entry-1", "name": "party-heal-50", "sp": 25, "mp": 10 },
+    { "id": "job-32-entry-2", "name": "party-physical-barrier", "sp": 50, "mp": 20 },
+    { "id": "job-32-entry-3", "name": "party-magic-reflection", "sp": 70, "mp": 30 },
+    { "id": "job-32-entry-4", "name": "転生の炎", "sp": 100, "mp": 40 },
+    { "id": "job-32-entry-5", "name": "magic-wave-220", "sp": 150, "mp": 50 }
+  ],
+  "33": [
+    { "id": "job-33-entry-0", "name": "party-magic-barrier", "sp": 5, "mp": 6 },
+    { "id": "job-33-entry-1", "name": "magic-wave-70", "sp": 15, "mp": 12 },
+    { "id": "job-33-entry-2", "name": "party-breath-barrier", "sp": 30, "mp": 7 },
+    { "id": "job-33-entry-3", "name": "party-heal-120", "sp": 70, "mp": 25 },
+    { "id": "job-33-entry-4", "name": "attack-doubling", "sp": 100, "mp": 16 },
+    { "id": "job-33-entry-5", "name": "magic-wave-160", "sp": 130, "mp": 34 },
+    { "id": "job-33-entry-6", "name": "完全蘇生", "sp": 160, "mp": 80 },
+    { "id": "job-33-entry-7", "name": "additional-submission", "sp": 160, "mp": 33, "extended": true }
+  ],
+  "34": [
+    { "id": "job-34-entry-0", "name": "party-cover", "sp": 10 },
+    { "id": "job-34-entry-1", "name": "magic-110", "sp": 30, "mp": 15 },
+    { "id": "job-34-entry-2", "name": "meditation-300", "sp": 60, "mp": 25 },
+    { "id": "job-34-entry-3", "name": "magic-wave-180", "sp": 90, "mp": 40 },
+    { "id": "job-34-entry-4", "name": "magic-immunity", "sp": 120, "mp": 6 },
+    { "id": "job-34-entry-5", "name": "party-heal-999", "sp": 150, "mp": 80 },
+    { "id": "job-34-entry-6", "name": "group-magic-strike", "sp": 180, "mp": 30 }
+  ],
+  "35": [
+    { "id": "job-35-entry-0", "name": "deflection", "sp": 10, "mp": 4 },
+    { "id": "job-35-entry-1", "name": "effect-dispel", "sp": 30, "mp": 30 },
+    { "id": "job-35-entry-2", "name": "magic-death", "sp": 60, "mp": 14 },
+    { "id": "job-35-entry-3", "name": "breath-wave-180", "sp": 90, "mp": 40 },
+    { "id": "job-35-entry-4", "name": "meditation-300", "sp": 120, "mp": 25 },
+    { "id": "job-35-entry-5", "name": "magic-immunity", "sp": 150, "mp": 6 },
+    { "id": "job-35-entry-6", "name": "paralyzing-magic-wave", "sp": 180, "mp": 70 }
+  ],
+  "36": [
+    { "id": "job-36-entry-0", "name": "dance-counter", "sp": 10, "mp": 5 },
+    { "id": "job-36-entry-1", "name": "breath-counter", "sp": 20, "mp": 5 },
+    { "id": "job-36-entry-2", "name": "magic-counter", "sp": 40, "mp": 5 },
+    { "id": "job-36-entry-3", "name": "attack-counter", "sp": 60, "mp": 5 },
+    { "id": "job-36-copy", "name": "copy-form", "sp": 100, "mp": 50 }
+  ],
+  "37": [
+    { "id": "job-37-entry-0", "name": "magic-seal-wave", "sp": 5, "mp": 10 },
+    { "id": "job-37-entry-1", "name": "magic-absorption", "sp": 10, "mp": 1 },
+    { "id": "job-37-entry-2", "name": "dance-seal-wave", "sp": 15, "mp": 6 },
+    { "id": "job-37-entry-3", "name": "party-magic-barrier", "sp": 25, "mp": 6 },
+    { "id": "job-37-entry-4", "name": "magic-reflection", "sp": 40, "mp": 5 },
+    { "id": "job-37-entry-5", "name": "physical-seal", "sp": 60, "mp": 7 },
+    { "id": "job-37-entry-6", "name": "meditation-300", "sp": 80, "mp": 25 },
+    { "id": "job-37-entry-7", "name": "weapon-armor-break", "sp": 100, "mp": 15 }
+  ],
+  "38": [
+    { "id": "job-38-entry-0", "name": "wound-drain", "sp": 10, "mp": 12 },
+    { "id": "job-38-entry-1", "name": "mp-drain", "sp": 20, "mp": 3 },
+    { "id": "job-38-entry-2", "name": "magic-immunity", "sp": 30, "mp": 6 },
+    { "id": "job-38-entry-3", "name": "defense-pact", "sp": 60, "mp": 9 },
+    { "id": "job-38-entry-4", "name": "sleeping-breath", "sp": 90, "mp": 9 },
+    { "id": "job-38-entry-5", "name": "capped-life-drain", "sp": 130, "mp": 37 }
+  ],
+  "39": [
+    { "id": "job-39-entry-0", "name": "magic-wave-25", "sp": 3, "mp": 5 },
+    { "id": "job-39-entry-1", "name": "party-defense", "sp": 7, "mp": 7 },
+    { "id": "job-39-entry-2", "name": "heal-30", "sp": 11, "mp": 3 },
+    { "id": "job-39-entry-3", "name": "defense-wave", "sp": 16, "mp": 7 },
+    { "id": "job-39-entry-4", "name": "confusion-wave", "sp": 28, "mp": 10 },
+    { "id": "job-39-entry-5", "name": "半蘇生", "sp": 50, "mp": 20 },
+    { "id": "job-39-entry-6", "name": "breath-wave-180", "sp": 99, "mp": 40 },
+    { "id": "job-39-entry-7", "name": "agility-strike", "sp": 99, "mp": 10, "extended": true }
+  ],
+  "40": [
+    { "id": "job-40-entry-0", "name": "magic-70", "sp": 25, "mp": 8 },
+    { "id": "job-40-entry-1", "name": "magic-wave-60", "sp": 50, "mp": 11 },
+    { "id": "job-40-entry-2", "name": "mp-wave", "sp": 99, "mp": 1 }
+  ],
+  "41": [
+    { "id": "job-41-entry-0", "name": "breath-wave-15", "sp": 10, "mp": 1 },
+    { "id": "job-41-entry-1", "name": "breath-wave-55", "sp": 30, "mp": 6 },
+    { "id": "job-41-entry-2", "name": "breath-wave-115", "sp": 60, "mp": 14 },
+    { "id": "job-41-entry-3", "name": "paralysis-wave", "sp": 90, "mp": 9 },
+    { "id": "job-41-entry-4", "name": "breath-wave-195", "sp": 120, "mp": 34 },
+    { "id": "job-41-entry-5", "name": "guarded-assault", "sp": 120, "mp": 45, "extended": true }
+  ],
+  "42": [
+    { "id": "job-42-entry-0", "name": "confusion-magic", "sp": 15, "mp": 7 },
+    { "id": "job-42-entry-1", "name": "silencing-magic", "sp": 30, "mp": 6 },
+    { "id": "job-42-entry-2", "name": "silent-step", "sp": 55, "mp": 10 },
+    { "id": "job-42-entry-3", "name": "poison-strike", "sp": 80, "mp": 4 },
+    { "id": "job-42-entry-4", "name": "paralyzing-strike", "sp": 100, "mp": 8 },
+    { "id": "job-42-entry-5", "name": "poison-collapse", "sp": 120, "mp": 42 },
+    { "id": "job-42-entry-6", "name": "fatal-strike", "sp": 150, "mp": 24 },
+    { "id": "job-42-entry-7", "name": "unseen-strike", "sp": 150, "mp": 42, "extended": true }
+  ],
+  "43": [
+    { "id": "job-43-entry-0", "name": "party-poison-treatment", "sp": 5, "mp": 2 },
+    { "id": "job-43-entry-1", "name": "party-paralysis-treatment", "sp": 10, "mp": 3 },
+    { "id": "job-43-entry-2", "name": "party-waking-song", "sp": 20, "mp": 5 },
+    { "id": "job-43-entry-3", "name": "regeneration", "sp": 40, "mp": 7 },
+    { "id": "job-43-entry-4", "name": "current-status-treatment", "sp": 70, "mp": 10 },
+    { "id": "job-43-entry-5", "name": "healing-400", "sp": 110, "mp": 35 },
+    { "id": "job-43-entry-6", "name": "完全蘇生", "sp": 150, "mp": 70 }
+  ],
+  "44": [
+    { "id": "job-44-entry-0", "name": "heavy-kick", "sp": 20, "mp": 4 },
+    { "id": "job-44-entry-1", "name": "defense-guard", "sp": 40, "mp": 5 },
+    { "id": "job-44-entry-2", "name": "defense-recoil", "sp": 60, "mp": 8 },
+    { "id": "job-44-entry-3", "name": "magic-170", "sp": 80, "mp": 14 },
+    { "id": "job-44-entry-4", "name": "heal-150", "sp": 100, "mp": 7 },
+    { "id": "job-44-entry-5", "name": "agility-magic", "sp": 120, "mp": 15 }
+  ],
+  "45": [
+    { "id": "job-45-entry-0", "name": "accuracy-restoration", "sp": 10, "mp": 5 },
+    { "id": "job-45-entry-1", "name": "magic-immobilization", "sp": 30, "mp": 8 },
+    { "id": "job-45-entry-2", "name": "magic-armor", "sp": 50, "mp": 7 },
+    { "id": "job-45-entry-3", "name": "mana-dance", "sp": 70, "mp": 3 },
+    { "id": "job-45-entry-4", "name": "weakening-song", "sp": 90, "mp": 30 },
+    { "id": "job-45-entry-5", "name": "regeneration", "sp": 120, "mp": 7 },
+    { "id": "job-45-entry-6", "name": "direct-charge", "sp": 150, "mp": 40 },
+    { "id": "job-45-entry-7", "name": "party-restoration-dance", "sp": 150, "mp": 20, "extended": true }
+  ],
+  "46": [
+    { "id": "job-46-entry-0", "name": "three-symbols", "sp": 10, "mp": 7 },
+    { "id": "job-46-entry-1", "name": "death-dart", "sp": 30, "mp": 14 },
+    { "id": "job-46-entry-2", "name": "recoil-dice", "sp": 60, "mp": 6 },
+    { "id": "job-46-entry-3", "name": "death-roulette", "sp": 80, "mp": 4 },
+    { "id": "job-46-entry-4", "name": "weighted-dice", "sp": 140, "mp": 36 },
+    { "id": "job-46-entry-5", "name": "danger-coin", "sp": 140, "mp": 44, "extended": true }
+  ],
+  "47": [
+    { "id": "job-47-entry-0", "name": "heavy-strike", "sp": 20, "mp": 5 },
+    { "id": "job-47-entry-1", "name": "recoil-strike", "sp": 50, "mp": 9 },
+    { "id": "job-47-entry-2", "name": "exhausting-strike", "sp": 80, "mp": 20 },
+    { "id": "job-47-entry-3", "name": "wound-strike", "sp": 120, "mp": 36 },
+    { "id": "job-47-entry-4", "name": "four-strikes", "sp": 160, "mp": 40 },
+    { "id": "job-47-entry-5", "name": "vital-weapon", "sp": 160, "mp": 47, "extended": true }
+  ],
+  "48": [
+    { "id": "job-48-entry-0", "name": "poison-wave", "sp": 40, "mp": 56 },
+    { "id": "job-48-entry-1", "name": "sleep-wave", "sp": 80, "mp": 66 },
+    { "id": "job-48-entry-2", "name": "blinding-flare", "sp": 120, "mp": 66 },
+    { "id": "job-48-entry-3", "name": "life-collapse", "sp": 160, "mp": 44 },
+    { "id": "job-48-entry-4", "name": "sweeping-strike", "sp": 200, "mp": 46 },
+    { "id": "job-48-entry-5", "name": "renewal-barrier", "sp": 200, "mp": 20, "extended": true }
+  ],
+  "49": [
+    { "id": "job-49-entry-0", "name": "status-ribbon", "sp": 100, "mp": 10 },
+    { "id": "job-49-entry-1", "name": "guarding-shield", "sp": 200, "mp": 20 },
+    { "id": "job-49-entry-2", "name": "heavy-sword", "sp": 300, "mp": 30 }
+  ],
+  "50": [
+    { "id": "job-50-entry-0", "name": "healing-80", "sp": 10, "mp": 5 },
+    { "id": "job-50-entry-1", "name": "restore-accuracy", "sp": 25, "mp": 3 },
+    { "id": "job-50-entry-2", "name": "death-potion", "sp": 40, "mp": 14 },
+    { "id": "job-50-entry-3", "name": "breath-armor", "sp": 55, "mp": 10 },
+    { "id": "job-50-entry-4", "name": "healing-200", "sp": 75, "mp": 24 },
+    { "id": "job-50-entry-5", "name": "mp-restoration-50", "sp": 110, "mp": 50 },
+    { "id": "job-50-entry-6", "name": "献命全快", "sp": 145, "mp": 1 },
+    { "id": "job-50-entry-7", "name": "stored-treatment", "sp": 145, "mp": 1, "extended": true }
+  ],
+  "51": [
+    { "id": "job-51-entry-0", "name": "accuracy-light", "sp": 10, "mp": 6 },
+    { "id": "job-51-entry-1", "name": "party-accuracy", "sp": 30, "mp": 11 },
+    { "id": "job-51-entry-2", "name": "healing-light", "sp": 50, "mp": 14 },
+    { "id": "job-51-entry-3", "name": "bewildering-light", "sp": 80, "mp": 16 },
+    { "id": "job-51-entry-4", "name": "judgment-light", "sp": 110, "mp": 34 },
+    { "id": "job-51-entry-5", "name": "希望の光", "sp": 130, "mp": 30 },
+    { "id": "job-51-entry-6", "name": "death-light", "sp": 160, "mp": 46 },
+    { "id": "job-51-entry-7", "name": "mana-star", "sp": 160, "mp": 80, "extended": true }
+  ],
+  "52": [
+    { "id": "job-52-entry-0", "name": "knee-strike", "sp": 20, "mp": 4 },
+    { "id": "job-52-entry-1", "name": "gather-strength", "sp": 50, "mp": 8 },
+    { "id": "job-52-entry-2", "name": "armor-break", "sp": 80, "mp": 15 },
+    { "id": "job-52-entry-3", "name": "vulnerable-focus", "sp": 130, "mp": 20 },
+    { "id": "job-52-entry-4", "name": "reckless-wave", "sp": 150, "mp": 30 }
+  ],
+  "53": [
+    { "id": "job-53-entry-0", "name": "binding-thread", "sp": 5, "mp": 3 },
+    { "id": "job-53-entry-1", "name": "poison-thread", "sp": 15, "mp": 4 },
+    { "id": "job-53-entry-2", "name": "affliction-breath", "sp": 30, "mp": 16 },
+    { "id": "job-53-entry-3", "name": "counter-web", "sp": 55, "mp": 15 },
+    { "id": "job-53-entry-4", "name": "sealing-web", "sp": 80, "mp": 8 },
+    { "id": "job-53-entry-5", "name": "possession-thread", "sp": 120, "mp": 7 },
+    { "id": "job-53-entry-6", "name": "trap-field", "sp": 120, "mp": 1, "extended": true }
+  ],
+  "54": [
+    { "id": "job-54-entry-0", "name": "suppressing-shot", "sp": 5, "mp": 4 },
+    { "id": "job-54-entry-1", "name": "aimed-shot", "sp": 15, "mp": 7 },
+    { "id": "job-54-entry-2", "name": "steady-sight", "sp": 30 },
+    { "id": "job-54-entry-3", "name": "binding-shot", "sp": 60, "mp": 12 },
+    { "id": "job-54-entry-4", "name": "fixed-barrage", "sp": 90, "mp": 34 },
+    { "id": "job-54-entry-5", "name": "shot-flurry", "sp": 130, "mp": 44 }
+  ],
+  "55": [
+    { "id": "job-55-entry-0", "name": "random-blindfold", "sp": 5 },
+    { "id": "job-55-entry-1", "name": "mana-arrow", "sp": 10, "mp": 4 },
+    { "id": "job-55-entry-2", "name": "random-magic-seal", "sp": 20 },
+    { "id": "job-55-entry-3", "name": "group-taunt", "sp": 35 },
+    { "id": "job-55-entry-4", "name": "agility-arrows", "sp": 50, "mp": 8 },
+    { "id": "job-55-entry-5", "name": "target-taunt", "sp": 65 },
+    { "id": "job-55-entry-6", "name": "random-skill", "sp": 80 },
+    { "id": "job-55-entry-7", "name": "rainbow-light", "sp": 80, "mp": 24, "extended": true }
+  ],
+  "56": [
+    { "id": "job-56-entry-0", "name": "magic-wave-25", "sp": 6, "mp": 5 },
+    { "id": "job-56-entry-1", "name": "magic-absorption", "sp": 16, "mp": 1 },
+    { "id": "job-56-entry-2", "name": "magic-wave-70", "sp": 36, "mp": 12 },
+    { "id": "job-56-entry-3", "name": "finite-random", "sp": 46, "mp": 10 },
+    { "id": "job-56-entry-4", "name": "magic-wave-160", "sp": 66, "mp": 34 },
+    { "id": "job-56-entry-5", "name": "random-tail", "sp": 96 }
+  ],
+  "57": [
+    { "id": "job-57-entry-0", "name": "healing-30", "sp": 10, "mp": 3 },
+    { "id": "job-57-entry-1", "name": "accuracy-arrow", "sp": 20, "mp": 6 },
+    { "id": "job-57-entry-2", "name": "healing-90", "sp": 40, "mp": 10 },
+    { "id": "job-57-entry-3", "name": "sleep-arrow", "sp": 60, "mp": 20 },
+    { "id": "job-57-entry-4", "name": "半蘇生", "sp": 80, "mp": 20 },
+    { "id": "job-57-entry-5", "name": "mana-arrow", "sp": 100, "mp": 4 },
+    { "id": "job-57-entry-6", "name": "party-strength", "sp": 120, "mp": 33 }
+  ],
+  "58": [
+    { "id": "job-58-entry-0", "name": "life-reduction", "sp": 20, "mp": 26 },
+    { "id": "job-58-entry-1", "name": "confused-trance", "sp": 50, "mp": 9 },
+    { "id": "job-58-entry-2", "name": "random-seal", "sp": 80, "mp": 16 },
+    { "id": "job-58-entry-3", "name": "mana-reduction", "sp": 110, "mp": 6 },
+    { "id": "job-58-entry-4", "name": "double-focus", "sp": 140, "mp": 33 },
+    { "id": "job-58-entry-5", "name": "area-life-reduction", "sp": 160, "mp": 66 },
+    { "id": "job-58-entry-6", "name": "affliction-arrow", "sp": 160, "mp": 38, "extended": true }
+  ],
+  "59": [
+    { "id": "job-59-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-59-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-59-attack", "name": "attack", "sp": 12 },
+    { "id": "job-59-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-59-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-59-merge", "name": "merge", "sp": 150, "mp": 100 },
+    { "id": "job-59-ride", "name": "ride", "sp": 150, "mp": 15, "extended": true }
+  ],
+  "60": [
+    { "id": "job-60-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-60-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-60-attack", "name": "attack", "sp": 12 },
+    { "id": "job-60-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-60-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-60-merge", "name": "merge", "sp": 150, "mp": 100 }
+  ],
+  "61": [
+    { "id": "job-61-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-61-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-61-attack", "name": "attack", "sp": 12 },
+    { "id": "job-61-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-61-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-61-revive-party", "name": "revive-party", "sp": 150, "mp": 42 }
+  ],
+  "62": [
+    { "id": "job-62-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-62-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-62-attack", "name": "attack", "sp": 12 },
+    { "id": "job-62-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-62-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-62-rain", "name": "rain", "sp": 150, "mp": 37 },
+    { "id": "job-62-drain-barrage", "name": "drain-barrage", "sp": 150, "mp": 53, "extended": true }
+  ],
+  "63": [
+    { "id": "job-63-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-63-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-63-attack", "name": "attack", "sp": 12 },
+    { "id": "job-63-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-63-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-63-merge", "name": "merge", "sp": 150, "mp": 100 },
+    { "id": "job-63-duplicate", "name": "duplicate", "sp": 150, "extended": true }
+  ],
+  "64": [
+    { "id": "job-64-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-64-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-64-attack", "name": "attack", "sp": 12 },
+    { "id": "job-64-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-64-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-64-merge", "name": "merge", "sp": 150, "mp": 100 },
+    { "id": "job-64-grave", "name": "grave", "sp": 150, "mp": 1, "extended": true }
+  ],
+  "65": [
+    { "id": "job-65-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-65-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-65-attack", "name": "attack", "sp": 12 },
+    { "id": "job-65-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-65-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-65-barrage", "name": "barrage", "sp": 150, "mp": 40 }
+  ],
+  "66": [
+    { "id": "job-66-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-66-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-66-attack", "name": "attack", "sp": 12 },
+    { "id": "job-66-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-66-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-66-fallen-power", "name": "fallen-power", "sp": 150, "mp": 50 },
+    { "id": "job-66-revive", "name": "revive", "sp": 150, "extended": true }
+  ],
+  "67": [
+    { "id": "job-67-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-67-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-67-attack", "name": "attack", "sp": 12 },
+    { "id": "job-67-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-67-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-67-double-tail", "name": "double-tail", "sp": 150, "mp": 40 }
+  ],
+  "68": [
+    { "id": "job-68-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-68-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-68-attack", "name": "attack", "sp": 12 },
+    { "id": "job-68-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-68-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-68-party-heal", "name": "party-heal", "sp": 150, "mp": 50 }
+  ],
+  "69": [
+    { "id": "job-69-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-69-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-69-attack", "name": "attack", "sp": 12 },
+    { "id": "job-69-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-69-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-69-share-mp", "name": "share-mp", "sp": 150, "mp": 20 },
+    { "id": "job-69-small", "name": "small", "sp": 150, "mp": 15, "extended": true }
+  ],
+  "70": [
+    { "id": "job-70-entry-0", "name": "meditation", "sp": 50, "mp": 25 },
+    { "id": "job-70-entry-1", "name": "paired-strength", "sp": 100, "mp": 25 },
+    { "id": "job-70-entry-2", "name": "magic-storm", "sp": 150, "mp": 40 },
+    { "id": "job-70-entry-3", "name": "蘇生の声", "sp": 200, "mp": 27 },
+    { "id": "job-70-entry-4", "name": "threefold-halo", "sp": 200, "mp": 66, "extended": true }
+  ],
+  "71": [
+    { "id": "job-71-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-71-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-71-attack", "name": "attack", "sp": 12 },
+    { "id": "job-71-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-71-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-71-merge", "name": "merge", "sp": 150, "mp": 100 }
+  ],
+  "72": [
+    { "id": "job-72-divisor-5", "name": "ＭＰ５", "mp": 15 },
+    { "id": "job-72-divisor-4", "name": "ＭＰ４", "sp": 100, "mp": 14 },
+    { "id": "job-72-divisor-3", "name": "ＭＰ３", "sp": 150, "mp": 13 },
+    { "id": "job-72-damage", "name": "×魔力撃", "sp": 20 },
+    { "id": "job-72-reflect", "name": "×反射", "sp": 40 },
+    { "id": "job-72-heal", "name": "×回復", "sp": 70 },
+    { "id": "job-72-revive", "name": "×蘇生", "sp": 120 },
+    { "id": "job-72-death", "name": "×終止", "sp": 180 }
+  ],
+  "74": [
+    { "id": "job-74-entry-0", "name": "provoke", "sp": 10 },
+    { "id": "job-74-entry-1", "name": "buckler", "sp": 30, "mp": 2 },
+    { "id": "job-74-entry-2", "name": "duel", "sp": 50, "mp": 10 },
+    { "id": "job-74-entry-3", "name": "neutral-charge", "sp": 70, "mp": 40 },
+    { "id": "job-74-entry-4", "name": "verdict", "sp": 120, "mp": 14 },
+    { "id": "job-74-entry-5", "name": "crown-flurry", "sp": 150, "mp": 45 }
+  ],
+  "75": [
+    { "id": "job-75-entry-0", "name": "sealing-curse", "sp": 20, "mp": 16 },
+    { "id": "job-75-entry-1", "name": "temporary-piercing", "sp": 40, "mp": 13 },
+    { "id": "job-75-entry-2", "name": "accuracy-restoration", "sp": 60, "mp": 5 },
+    { "id": "job-75-entry-3", "name": "status-transfer", "sp": 80, "mp": 9 },
+    { "id": "job-75-entry-4", "name": "life-for-mana", "sp": 110, "mp": 1 },
+    { "id": "job-75-entry-5", "name": "魔力転生", "sp": 120 },
+    { "id": "job-75-entry-6", "name": "forbidden-curse", "sp": 140, "mp": 44 }
+  ],
+  "76": [
+    { "id": "job-76-entry-0", "name": "accuracy-reduction", "sp": 10, "mp": 7 },
+    { "id": "job-76-entry-1", "name": "sleep-song", "sp": 20, "mp": 9 },
+    { "id": "job-76-entry-2", "name": "life-drain", "sp": 50, "mp": 24 },
+    { "id": "job-76-entry-3", "name": "献命の舞", "sp": 90, "mp": 1 },
+    { "id": "job-76-entry-4", "name": "cure-or-protection", "sp": 110, "mp": 37 },
+    { "id": "job-76-entry-5", "name": "group-dance", "sp": 130, "mp": 12 }
+  ],
+  "77": [
+    { "id": "job-77-entry-0", "name": "dual-strike", "sp": 10, "mp": 4 },
+    { "id": "job-77-entry-1", "name": "tension-strike", "sp": 40, "mp": 8 },
+    { "id": "job-77-entry-2", "name": "agility-sweep", "sp": 70, "mp": 42 },
+    { "id": "job-77-entry-3", "name": "neutral-pair", "sp": 90, "mp": 22 },
+    { "id": "job-77-entry-4", "name": "triple-strike", "sp": 130, "mp": 37, "variant": "base" },
+    { "id": "job-77-entry-4-temporary", "name": "release-six-strikes", "sp": 130, "mp": 37, "variant": "alternate" }
+  ],
+  "78": [
+    { "id": "job-78-entry-0", "name": "enhanced-tool", "sp": 1 },
+    { "id": "job-78-entry-1", "name": "reward-valuation-inspection", "sp": 15 },
+    { "id": "job-78-entry-2", "name": "treasure-theft", "sp": 30, "mp": 10 },
+    { "id": "job-78-entry-3", "name": "survival-treatment", "sp": 55, "mp": 14 },
+    { "id": "job-78-entry-4", "name": "shock-bomb", "sp": 70, "mp": 18 },
+    { "id": "job-78-entry-5", "name": "tool-release", "sp": 100, "mp": 28 },
+    { "id": "job-78-entry-6", "name": "job-history-reward", "sp": 200 }
+  ],
+  "79": [
+    { "id": "job-79-entry-0", "name": "drain", "sp": 11, "mp": 2 },
+    { "id": "job-79-entry-1", "name": "bite", "sp": 33, "mp": 8 },
+    { "id": "job-79-entry-2", "name": "time", "sp": 55, "mp": 30 },
+    { "id": "job-79-breath", "name": "wing-shift", "sp": 77, "mp": 21, "variant": "base" },
+    { "id": "job-79-speed", "name": "wing-release", "sp": 77, "mp": 21, "variant": "alternate" },
+    { "id": "job-79-entry-4", "name": "tension-bite", "sp": 99, "mp": 27 }
+  ],
+  "80": [
+    { "id": "job-80-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-80-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-80-attack", "name": "attack", "sp": 12 },
+    { "id": "job-80-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-80-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-80-distribution", "name": "distribution", "sp": 150, "mp": 20 }
+  ],
+  "81": [
+    { "id": "job-81-entry-0", "name": "knee-strike", "sp": 10, "mp": 4 },
+    { "id": "job-81-entry-1", "name": "inspection", "sp": 30 },
+    { "id": "job-81-entry-2", "name": "plunder", "sp": 55, "mp": 22 },
+    { "id": "job-81-entry-3", "name": "chance-strike", "sp": 95, "mp": 10 },
+    { "id": "job-81-entry-4", "name": "party-song", "sp": 130, "mp": 43 }
+  ],
+  "82": [
+    { "id": "job-82-entry-0", "name": "generated", "sp": 10 },
+    { "id": "job-82-entry-1", "name": "hammer", "sp": 25, "mp": 7 },
+    { "id": "job-82-entry-2", "name": "tea", "sp": 50, "mp": 23 },
+    { "id": "job-82-entry-3", "name": "tune", "sp": 65, "mp": 3 },
+    { "id": "job-82-entry-4", "name": "arrows", "sp": 80, "mp": 11 },
+    { "id": "job-82-entry-5", "name": "cannon", "sp": 111, "mp": 20 },
+    { "id": "job-82-form", "name": "form-change", "sp": 111, "mp": 10 }
+  ],
+  "83": [
+    { "id": "job-83-entry-0", "name": "agile-strike", "sp": 5, "mp": 3 },
+    { "id": "job-83-entry-1", "name": "party-accuracy", "sp": 15, "mp": 9 },
+    { "id": "job-83-entry-2", "name": "vital-strike", "sp": 35, "mp": 11 },
+    { "id": "job-83-entry-3", "name": "three-thrusts", "sp": 60, "mp": 24 },
+    { "id": "job-83-entry-4", "name": "rage-stance", "sp": 85, "mp": 8 },
+    { "id": "job-83-entry-5", "name": "strongest-thrust", "sp": 100, "mp": 21 }
+  ],
+  "84": [
+    { "id": "job-84-entry-0", "name": "breath-composure", "sp": 5, "mp": 6 },
+    { "id": "job-84-entry-1", "name": "fixed-breath", "sp": 20, "mp": 16 },
+    { "id": "job-84-entry-2", "name": "burning-strike", "sp": 50, "mp": 26 },
+    { "id": "job-84-entry-3", "name": "passion-dance", "sp": 80, "mp": 14 },
+    { "id": "job-84-entry-4", "name": "burn-field", "sp": 140, "mp": 35 }
+  ],
+  "85": [
+    { "id": "job-85-entry-0", "name": "mana-ritual", "sp": 25, "mp": 1 },
+    { "id": "job-85-entry-1", "name": "ending-song", "sp": 50, "mp": 39 },
+    { "id": "job-85-entry-2", "name": "undo-song", "sp": 75, "mp": 47 },
+    { "id": "job-85-entry-3", "name": "binding-song", "sp": 125, "mp": 45 },
+    { "id": "job-85-entry-4", "name": "chain-burst", "sp": 150, "mp": 35 }
+  ],
+  "86": [
+    { "id": "job-86-entry-0", "name": "book-search", "sp": 5, "mp": 3 },
+    { "id": "job-86-entry-1", "name": "library-field", "sp": 5, "mp": 10 },
+    { "id": "job-86-entry-2", "name": "book-mana", "sp": 30, "mp": 2 },
+    { "id": "job-86-entry-3", "name": "book-release", "sp": 60, "mp": 38 },
+    { "id": "job-86-entry-4", "name": "book-power", "sp": 100, "mp": 54 },
+    { "id": "job-86-entry-5", "name": "book-chain", "sp": 150 }
+  ],
+  "87": [
+    { "id": "job-87-summon", "name": "summon", "sp": 10, "mp": 30 },
+    { "id": "job-87-dismiss", "name": "dismiss", "sp": 11 },
+    { "id": "job-87-attack", "name": "attack", "sp": 12 },
+    { "id": "job-87-special", "name": "special", "sp": 30, "mp": 30 },
+    { "id": "job-87-defend", "name": "defend", "sp": 100, "mp": 10 },
+    { "id": "job-87-venom", "name": "venom", "sp": 150, "mp": 58 }
+  ],
+  "88": [
+    { "id": "npc-job-88-position-0", "name": "immobilizing-roar", "sp": 5, "mp": 12 },
+    { "id": "npc-job-88-position-1", "name": "wild-claw", "sp": 20, "mp": 24 },
+    { "id": "npc-job-88-position-2", "name": "grooming", "sp": 60, "mp": 15 },
+    { "id": "npc-job-88-position-3", "name": "idle-claw", "sp": 110, "mp": 38 }
+  ],
+  "90": [
+    { "id": "npc-job-90-position-0", "name": "poison-strike", "sp": 10, "mp": 4 },
+    { "id": "npc-job-90-position-1", "name": "poison-magic", "sp": 20, "mp": 6 },
+    { "id": "npc-job-90-position-2", "name": "poison-mist", "sp": 30, "mp": 8 }
+  ],
+  "91": [
+    { "id": "npc-job-91-position-0", "name": "paralyzing-strike", "sp": 10, "mp": 8 },
+    { "id": "npc-job-91-position-1", "name": "numbing-strike", "sp": 20, "mp": 11 },
+    { "id": "npc-job-91-position-2", "name": "paralyzing-breath", "sp": 30, "mp": 9 }
+  ],
+  "92": [
+    { "id": "npc-job-92-position-0", "name": "sleep-magic", "sp": 10, "mp": 8 },
+    { "id": "npc-job-92-position-1", "name": "sleep-strike", "sp": 20, "mp": 15 },
+    { "id": "npc-job-92-position-2", "name": "sleep-breath", "sp": 30, "mp": 9 }
+  ],
+  "93": [
+    { "id": "npc-job-93-position-0", "name": "instant-death", "sp": 10, "mp": 14 },
+    { "id": "npc-job-93-position-1", "name": "death-wave", "sp": 20, "mp": 32 },
+    { "id": "npc-job-93-position-2", "name": "death-dance", "sp": 30, "mp": 24 },
+    { "id": "npc-job-93-position-3", "name": "poisoned-life-reduction", "sp": 40, "mp": 42 }
+  ],
+  "94": [
+    { "id": "npc-job-94-position-0", "name": "death-sacrifice", "sp": 10, "mp": 1 },
+    { "id": "npc-job-94-position-1", "name": "rest", "sp": 20 }
+  ],
+  "95": [
+    { "id": "npc-job-95-position-0", "name": "stage-summon", "mp": 50 },
+    { "id": "npc-job-95-position-1", "name": "stage-summon", "mp": 50 }
+  ],
+  "96": [
+    { "id": "npc-job-96-position-0", "name": "puppet-control" },
+    { "id": "npc-job-96-position-1", "name": "enemy-calm" }
+  ],
+  "97": [
+    { "id": "npc-job-97-position-0", "name": "scattered-strikes", "mp": 24 },
+    { "id": "npc-job-97-position-1", "name": "burst-strikes", "mp": 20 },
+    { "id": "npc-job-97-position-2", "name": "effect-dispel", "mp": 30 },
+    { "id": "npc-job-97-position-3", "name": "defense-for-strength", "mp": 9 },
+    { "id": "npc-job-97-position-4", "name": "reckless-wave", "mp": 30 },
+    { "id": "npc-job-97-position-5", "name": "recoil-strike", "mp": 40 },
+    { "id": "npc-job-97-position-6", "name": "vulnerable-charge", "mp": 33 },
+    { "id": "npc-job-97-position-7", "name": "dark-breath-wave", "mp": 80 },
+    { "id": "npc-job-97-position-8", "name": "paralyzing-magic-wave", "mp": 70 },
+    { "id": "npc-job-97-position-9", "name": "poisoned-life-reduction", "mp": 42 },
+    { "id": "npc-job-97-position-10", "name": "sleeping-magic-wave", "mp": 66 }
+  ],
+  "98": [
+    { "id": "npc-job-98-position-0", "name": "life-to-one", "mp": 44 },
+    { "id": "npc-job-98-position-1", "name": "effect-dispel", "mp": 30 },
+    { "id": "npc-job-98-position-2", "name": "party-magic-reflection", "mp": 30 },
+    { "id": "npc-job-98-position-3", "name": "fortified-magic-barrier", "mp": 23 },
+    { "id": "npc-job-98-position-4", "name": "vulnerable-charge", "mp": 44 },
+    { "id": "npc-job-98-position-5", "name": "life-to-one", "mp": 44 },
+    { "id": "npc-job-98-position-6", "name": "draining-rain", "mp": 40 },
+    { "id": "npc-job-98-position-7", "name": "vulnerable-breath", "mp": 40 },
+    { "id": "npc-job-98-position-8", "name": "dark-breath-wave", "mp": 80 },
+    { "id": "npc-job-98-position-9", "name": "meteor-flurry", "mp": 99 },
+    { "id": "npc-job-98-position-10", "name": "great-magic-wave", "mp": 99 }
+  ],
+  "99": [
+    { "id": "npc-job-99-position-0", "name": "escape" }
+  ],
+  "100": [
+    { "id": "npc-job-100-position-0", "name": "shared-grudge", "mp": 99 },
+    { "id": "npc-job-100-position-1", "name": "kitchen-knife", "mp": 99 }
+  ],
+  "101": [
+    { "id": "npc-job-101-position-0", "name": "stage-summon", "mp": 50 },
+    { "id": "npc-job-101-position-1", "name": "stage-summon", "mp": 50 }
+  ],
+  "300": [
+    { "id": "job-300-tune", "name": "mechanical-tune", "mp": 30 },
+    { "id": "job-300-strike", "name": "piercing-strike", "mp": 48 },
+    { "id": "job-300-burst", "name": "mechanical-burst", "mp": 99 },
+    { "id": "job-300-form", "name": "form-change" }
+  ],
+  "400": [
+    { "id": "npc-job-400-position-0", "name": "shadow-scythe", "mp": 42 },
+    { "id": "npc-job-400-position-1", "name": "bloody-cross", "mp": 44 },
+    { "id": "npc-job-400-position-2", "name": "phantom-dance", "mp": 48 },
+    { "id": "npc-job-400-position-3", "name": "black-mist", "sp": 100, "mp": 64 },
+    { "id": "npc-job-400-position-4", "name": "black-apocalypse", "sp": 100, "mp": 150 },
+    { "id": "npc-job-400-position-5", "name": "zero-fake", "sp": 100, "mp": 80 }
+  ],
+  "402": [
+    { "id": "npc-job-402-position-0", "name": "triple-magic", "mp": 71 },
+    { "id": "npc-job-402-position-1", "name": "binding-blessing", "mp": 78 },
+    { "id": "npc-job-402-position-2", "name": "sealing-cross", "mp": 64 },
+    { "id": "npc-job-402-position-3", "name": "swift-flurry", "sp": 100, "mp": 50 },
+    { "id": "npc-job-402-position-4", "name": "barrier-break", "sp": 100, "mp": 55 },
+    { "id": "npc-job-402-position-5", "name": "shared-mana-strike", "sp": 100, "mp": 80 }
+  ],
+  "403": [
+    { "id": "npc-job-403-position-0", "name": "neutral-wave", "sp": 10, "mp": 34 },
+    { "id": "npc-job-403-position-1", "name": "reducing-wall", "sp": 40, "mp": 27 },
+    { "id": "npc-job-403-position-2", "name": "three-pronged-strike", "sp": 70, "mp": 40 },
+    { "id": "npc-job-403-position-3", "name": "cleansing-vortex", "sp": 130, "mp": 76 }
+  ],
+  "404": [
+    { "id": "npc-job-404-shadow-call", "name": "shadow-call", "sp": 5, "mp": 10, "variant": "base" },
+    { "id": "npc-job-404-position-0", "name": "shadow-out", "sp": 20, "mp": 10, "variant": "alternate" },
+    { "id": "npc-job-404-position-1", "name": "phantom-stalk", "sp": 40, "mp": 13, "variant": "alternate" },
+    { "id": "npc-job-404-position-2", "name": "switch-trick", "sp": 60, "mp": 13, "variant": "alternate" },
+    { "id": "npc-job-404-position-3", "name": "vein-force", "sp": 60, "mp": 25, "variant": "alternate" },
+    { "id": "npc-job-404-position-4", "name": "illusion-pain", "sp": 150, "mp": 44, "variant": "alternate" }
+  ],
+  "405": [
+    { "id": "npc-job-405-position-0", "name": "holy-barrage", "mp": 81, "variant": "base" },
+    { "id": "npc-job-405-position-0-wounded", "name": "greater-holy-barrage", "mp": 81, "variant": "alternate" },
+    { "id": "npc-job-405-position-1", "name": "triple-blessing", "mp": 88 },
+    { "id": "npc-job-405-position-2", "name": "sealing-baptism", "mp": 76 },
+    { "id": "npc-job-405-position-3", "name": "world-renewal", "sp": 100, "mp": 80 },
+    { "id": "npc-job-405-position-4", "name": "barrier-slash", "sp": 100, "mp": 79, "variant": "base" },
+    { "id": "npc-job-405-position-4-wounded", "name": "greater-barrier-slash", "sp": 100, "mp": 79, "variant": "alternate" },
+    { "id": "npc-job-405-position-5", "name": "triad-slash", "sp": 100, "mp": 90, "variant": "base" },
+    { "id": "npc-job-405-position-5-wounded", "name": "greater-triad-slash", "sp": 100, "mp": 90, "variant": "alternate" }
+  ],
+  "406": [
+    { "id": "npc-job-406-position-0", "name": "snowfall", "mp": 22 },
+    { "id": "npc-job-406-position-1", "name": "roll", "mp": 17 },
+    { "id": "npc-job-406-position-2", "name": "snowball-barrage", "mp": 30 }
+  ],
+  "407": [
+    { "id": "npc-job-407-position-0", "name": "ice-consolidation", "mp": 24 },
+    { "id": "npc-job-407-position-1", "name": "ice-consolidation", "mp": 24 },
+    { "id": "npc-job-407-position-2", "name": "ice-storm", "mp": 55 },
+    { "id": "npc-job-407-position-3", "name": "freezing-wave", "mp": 66 }
+  ],
+  "408": [
+    { "id": "npc-job-408-position-0", "name": "divine-aura", "mp": 75 },
+    { "id": "npc-job-408-position-1", "name": "crystal-storm", "mp": 89 },
+    { "id": "npc-job-408-position-2", "name": "freezing-wave", "mp": 87 }
+  ],
+  "444": [
+    { "id": "npc-job-444-position-0", "name": "dystopia-scythe", "mp": 76 },
+    { "id": "npc-job-444-position-1", "name": "calamity-cross", "mp": 88 },
+    { "id": "npc-job-444-position-2", "name": "phantom-waltz", "mp": 94 },
+    { "id": "npc-job-444-position-3", "name": "vague-fear", "sp": 100, "mp": 26 },
+    { "id": "npc-job-444-position-4", "name": "extinction", "sp": 100, "mp": 99 }
+  ],
+  "501": [
+    { "id": "npc-job-501-position-0", "name": "line-laser", "sp": 10, "mp": 33 },
+    { "id": "npc-job-501-position-1", "name": "energy-charge", "sp": 50, "mp": 22 },
+    { "id": "npc-job-501-position-2", "name": "electromagnetic-barrier", "sp": 100, "mp": 40 },
+    { "id": "npc-job-501-position-3", "name": "break-shock", "sp": 150, "mp": 26 },
+    { "id": "npc-job-501-position-4", "name": "meltdown-burst", "sp": 200, "mp": 67 }
+  ],
+  "502": [
+    { "id": "npc-job-502-position-0", "name": "jet-smash", "mp": 16 },
+    { "id": "npc-job-502-position-1", "name": "death-chase", "sp": 50, "mp": 24 },
+    { "id": "npc-job-502-position-2", "name": "napalm-rain", "sp": 100, "mp": 22 }
+  ],
+  "503": [
+    { "id": "npc-job-503-position-0", "name": "double-cannon", "sp": 10, "mp": 36, "variant": "base" },
+    { "id": "npc-job-503-position-0-wounded", "name": "ruthless-bombard", "sp": 10, "mp": 36, "variant": "alternate" },
+    { "id": "npc-job-503-position-1", "name": "cruel-ray", "sp": 10, "mp": 108 },
+    { "id": "npc-job-503-position-2", "name": "volley-fire", "sp": 10, "mp": 67, "variant": "base" },
+    { "id": "npc-job-503-position-2-wounded", "name": "punishment-fire", "sp": 10, "mp": 67, "variant": "alternate" },
+    { "id": "npc-job-503-position-3", "name": "wide-barrier", "sp": 10, "mp": 39 },
+    { "id": "npc-job-503-position-4", "name": "mirror-shot", "sp": 100, "mp": 39 },
+    { "id": "npc-job-503-position-5", "name": "sortie-order", "sp": 100, "mp": 34 },
+    { "id": "npc-job-503-position-6", "name": "sortie-order", "sp": 100, "mp": 34 }
+  ],
+  "504": [
+    { "id": "npc-job-504-position-0", "name": "poison-shower", "mp": 50 },
+    { "id": "npc-job-504-position-1", "name": "scatter-net", "mp": 26 },
+    { "id": "npc-job-504-position-2", "name": "virulent-fog", "mp": 78 },
+    { "id": "npc-job-504-position-3", "name": "death-curse", "sp": 100, "mp": 79 },
+    { "id": "npc-job-504-position-4", "name": "flame-inferno", "mp": 60 },
+    { "id": "npc-job-504-position-5", "name": "demon-whip", "sp": 100, "mp": 44 }
+  ],
+  "505": [
+    { "id": "npc-job-505-position-0", "name": "overflowing-curse", "mp": 40 },
+    { "id": "npc-job-505-position-1", "name": "sandstorm", "mp": 43 },
+    { "id": "npc-job-505-position-2", "name": "palermo-meteor", "mp": 99 },
+    { "id": "npc-job-505-position-3", "name": "blood-sword-arts", "mp": 67 },
+    { "id": "npc-job-505-position-4", "name": "necromancy", "mp": 30 }
+  ],
+  "506": [
+    { "id": "npc-job-506-position-0", "name": "catastrophe" },
+    { "id": "npc-job-506-position-1", "name": "uraeus-form" }
+  ],
+  "507": [
+    { "id": "npc-job-507-position-0", "name": "jamming-wave" },
+    { "id": "npc-job-507-position-1", "name": "shock-shield" },
+    { "id": "npc-job-507-position-2", "name": "purge-shot" },
+    { "id": "npc-job-507-position-3", "name": "repair-device" }
+  ]
+}

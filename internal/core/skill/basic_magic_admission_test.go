@@ -112,9 +112,6 @@ func TestBasicMagicDefaultEmptyAndSeparateOwners(t *testing.T) {
 			t.Fatal(id, err)
 		}
 	}
-	if corebattle.BasicMagicEntries(7) != nil {
-		t.Fatal("unexpected job table")
-	}
 	// A representative owner's binding must survive table assembly unchanged.
 	d.Invocations.Entries["job-5-entry-3"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "external-owner"}}
 	d.RegisterBasicMagic(c)

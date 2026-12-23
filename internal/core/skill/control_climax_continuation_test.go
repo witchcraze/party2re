@@ -13,7 +13,7 @@ import (
 
 func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 	for _, job := range []int{53, 58, 70} {
-		for _, entry := range corebattle.ControlClimaxEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-53-entry-6" || entry.ID == "job-70-entry-3" {
 				continue
 			}

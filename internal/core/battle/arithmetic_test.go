@@ -12,7 +12,7 @@ func arithmeticFixture() (LifetimeState, ArithmeticContext) {
 		s.Actors[i].MP, s.Actors[i].MaxHP = 20, 1000
 		s.Actors[i].Gear = &BattleGearStats{}
 	}
-	return s, ArithmeticContext{TargetContext: target, Divisor: 4, Discovered: ArithmeticEntries("job-72")}
+	return s, ArithmeticContext{TargetContext: target, Divisor: 4, Discovered: JobEntries(72)}
 }
 
 func TestArithmeticResiduesAndSides(t *testing.T) {

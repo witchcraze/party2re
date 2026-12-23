@@ -196,3 +196,8 @@ func (s *LifetimeState) applyIncidentalDrain(c *IncidentalJobContext, rng random
 	_, err = s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(result.Amount), CategoryPhysical), rng)
 	return err
 }
+
+func incidentalJobOwns(job, pos int) bool {
+	return job == 7 && (pos == 1 || pos == 3 || pos >= 5 && pos <= 7) ||
+		job == 8 && pos > 0 || job == 9 && pos != 4 && pos != 6
+}

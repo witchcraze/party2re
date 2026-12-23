@@ -11,7 +11,7 @@ import (
 
 func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 	for _, job := range []int{84, 85, 86} {
-		for _, entry := range corebattle.LateBreathSongEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			s, c, d := lateSongFixture()
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			before, err := json.Marshal(s)

@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterHighPower(c *corebattle.HighPowerContext) {
 	inv := d.invocations()
 	for _, job := range []int{47, 48, 49, 52} {
-		entries := corebattle.HighPowerEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateHighPower, (*corebattle.LifetimeState).ApplyHighPower)

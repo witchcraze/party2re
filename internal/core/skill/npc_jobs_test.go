@@ -70,10 +70,10 @@ func TestNPCJobPositionsRegistrationAndWeightedInvocation(t *testing.T) {
 		{ID: "npc-job-95-position-0", Name: "stage-summon", MPCost: 50},
 		{ID: "npc-job-95-position-1", Name: "stage-summon", MPCost: 50},
 	}
-	if !reflect.DeepEqual(corebattle.NPCJobEntries(95), want) {
-		t.Fatal(corebattle.NPCJobEntries(95))
+	if !reflect.DeepEqual(corebattle.JobEntries(95), want) {
+		t.Fatal(corebattle.JobEntries(95))
 	}
-	if got := corebattle.NPCJobEntries(99); !reflect.DeepEqual(got, []corebattle.CallbackEntry{{ID: "npc-job-99-position-0", Name: "escape"}}) {
+	if got := corebattle.JobEntries(99); !reflect.DeepEqual(got, []corebattle.CallbackEntry{{ID: "npc-job-99-position-0", Name: "escape"}}) {
 		t.Fatal(got)
 	}
 	for _, draw := range []float64{0, .999} {
@@ -110,7 +110,7 @@ func TestNPCJobPositionsRegistrationAndWeightedInvocation(t *testing.T) {
 
 func TestNPCSummonPositionsRolesAndNoEffect(t *testing.T) {
 	for _, npc := range []bool{false, true} {
-		for _, entry := range corebattle.NPCJobEntries(95) {
+		for _, entry := range corebattle.JobEntries(95) {
 			s, c, d := npcJobFixture(npc)
 			d.RegisterNPCJobs(&c)
 			before, _ := json.Marshal(c.EnemyPool)
@@ -306,7 +306,7 @@ func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
 		{ID: "npc-job-101-position-0", Name: "stage-summon", MPCost: 50},
 		{ID: "npc-job-101-position-1", Name: "stage-summon", MPCost: 50},
 	}
-	if got := corebattle.NPCJobEntries(101); !reflect.DeepEqual(got, want) {
+	if got := corebattle.JobEntries(101); !reflect.DeepEqual(got, want) {
 		t.Fatal(got)
 	}
 	egg := func(hp int, species string) (corebattle.LifetimeState, corebattle.RosterContext, BattleDefinitions) {

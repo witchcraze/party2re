@@ -29,39 +29,6 @@ func (a LifetimeActor) LateBreathSongBurn(field, requesterGender string) bool {
 	return field == "burn" && strings.Contains(a.Icon, nativeFormIcon("job-84-ex", requesterGender))
 }
 
-// LateBreathSongEntries preserves complete ordered tables. Field and book-asset
-// bodies retain their separate owners and are not certified by registration.
-func LateBreathSongEntries(job int) []CallbackEntry {
-	switch job {
-	case 84:
-		return []CallbackEntry{
-			{ID: "job-84-entry-0", Name: "breath-composure", RequiredSP: 5, MPCost: 6},
-			{ID: "job-84-entry-1", Name: "fixed-breath", RequiredSP: 20, MPCost: 16},
-			{ID: "job-84-entry-2", Name: "burning-strike", RequiredSP: 50, MPCost: 26},
-			{ID: "job-84-entry-3", Name: "passion-dance", RequiredSP: 80, MPCost: 14},
-			{ID: "job-84-entry-4", Name: "burn-field", RequiredSP: 140, MPCost: 35},
-		}
-	case 85:
-		return []CallbackEntry{
-			{ID: "job-85-entry-0", Name: "mana-ritual", RequiredSP: 25, MPCost: 1},
-			{ID: "job-85-entry-1", Name: "ending-song", RequiredSP: 50, MPCost: 39},
-			{ID: "job-85-entry-2", Name: "undo-song", RequiredSP: 75, MPCost: 47},
-			{ID: "job-85-entry-3", Name: "binding-song", RequiredSP: 125, MPCost: 45},
-			{ID: "job-85-entry-4", Name: "chain-burst", RequiredSP: 150, MPCost: 35},
-		}
-	case 86:
-		return []CallbackEntry{
-			{ID: "job-86-entry-0", Name: "book-search", RequiredSP: 5, MPCost: 3},
-			{ID: "job-86-entry-1", Name: "library-field", RequiredSP: 5, MPCost: 10},
-			{ID: "job-86-entry-2", Name: "book-mana", RequiredSP: 30, MPCost: 2},
-			{ID: "job-86-entry-3", Name: "book-release", RequiredSP: 60, MPCost: 38},
-			{ID: "job-86-entry-4", Name: "book-power", RequiredSP: 100, MPCost: 54},
-			{ID: "job-86-entry-5", Name: "book-chain", RequiredSP: 150},
-		}
-	}
-	return nil
-}
-
 func (s *LifetimeState) lateSongDamage(c *LateBreathSongContext, id, target string) TargetEffect {
 	a := s.actor(c.ActorID)
 	switch id {

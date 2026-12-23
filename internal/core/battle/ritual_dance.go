@@ -9,31 +9,16 @@ type RitualDanceContext struct {
 	Arguments
 }
 
-// RitualDanceEntries retains both complete tables, including the two revivals
-// registered by their existing owner. partySize is frozen at table construction.
+// RitualDanceEntries returns job 75 or 76's table. The catalog lists the group
+// dance's cost per member; partySize is frozen at table construction.
 func RitualDanceEntries(job, partySize int) []CallbackEntry {
-	switch job {
-	case 75:
-		return []CallbackEntry{
-			{ID: "job-75-entry-0", Name: "sealing-curse", RequiredSP: 20, MPCost: 16},
-			{ID: "job-75-entry-1", Name: "temporary-piercing", RequiredSP: 40, MPCost: 13},
-			{ID: "job-75-entry-2", Name: "accuracy-restoration", RequiredSP: 60, MPCost: 5},
-			{ID: "job-75-entry-3", Name: "status-transfer", RequiredSP: 80, MPCost: 9},
-			{ID: "job-75-entry-4", Name: "life-for-mana", RequiredSP: 110, MPCost: 1},
-			{ID: "job-75-entry-5", Name: "魔力転生", RequiredSP: 120},
-			{ID: "job-75-entry-6", Name: "forbidden-curse", RequiredSP: 140, MPCost: 44},
-		}
-	case 76:
-		return []CallbackEntry{
-			{ID: "job-76-entry-0", Name: "accuracy-reduction", RequiredSP: 10, MPCost: 7},
-			{ID: "job-76-entry-1", Name: "sleep-song", RequiredSP: 20, MPCost: 9},
-			{ID: "job-76-entry-2", Name: "life-drain", RequiredSP: 50, MPCost: 24},
-			{ID: "job-76-entry-3", Name: "献命の舞", RequiredSP: 90, MPCost: 1},
-			{ID: "job-76-entry-4", Name: "cure-or-protection", RequiredSP: 110, MPCost: 37},
-			{ID: "job-76-entry-5", Name: "group-dance", RequiredSP: 130, MPCost: 12 * partySize},
+	entries := JobEntries(job)
+	for i := range entries {
+		if entries[i].ID == "job-76-entry-5" {
+			entries[i].MPCost *= partySize
 		}
 	}
-	return nil
+	return entries
 }
 
 // ApplyRitualDance executes intrinsic bodies; outer listed costs and indirect

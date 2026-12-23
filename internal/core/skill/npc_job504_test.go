@@ -33,7 +33,7 @@ func TestNPC504PoolKeepsSourceOrderSPAndMP(t *testing.T) {
 			}
 			var costs []int
 			for _, choice := range choices {
-				if slices.ContainsFunc(battle.NPCJobEntries(504), func(e battle.CallbackEntry) bool { return e.ID == choice.ID }) {
+				if slices.ContainsFunc(battle.JobEntries(504), func(e battle.CallbackEntry) bool { return e.ID == choice.ID }) {
 					costs = append(costs, choice.MPCost)
 				}
 			}

@@ -10,7 +10,7 @@ import (
 func (d *BattleDefinitions) RegisterRecoilDarkState(c *corebattle.RecoilDarkStateContext) {
 	inv := d.invocations()
 	for _, job := range []int{21, 22, 38} {
-		entries := corebattle.RecoilDarkStateEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-22-entry-5" {

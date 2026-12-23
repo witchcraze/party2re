@@ -36,7 +36,7 @@ func TestNPC98ResetFrozenReloadWithoutCallbackReplay(t *testing.T) {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	if !loaded.CallbackCompleted || loaded.State.Actors[0].Tension != 3 || loaded.State.Actors[0].Temporary != corebattle.TemporaryDouble || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(98)) {
+	if !loaded.CallbackCompleted || loaded.State.Actors[0].Tension != 3 || loaded.State.Actors[0].Temporary != corebattle.TemporaryDouble || !reflect.DeepEqual(loaded.Entries, corebattle.JobEntries(98)) {
 		t.Fatal(loaded)
 	}
 	resumedDefeat := rewardedDefeat(corebattle.TargetContext{}, func(string) error { t.Fatal("reset must not defeat"); return nil })

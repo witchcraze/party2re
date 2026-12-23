@@ -438,7 +438,8 @@ func callbackJob(id string) int {
 	return job
 }
 
-func isCallingJob(job int) bool {
+// IsCallingJob reports whether the job summons a helper.
+func IsCallingJob(job int) bool {
 	switch job {
 	case 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 80, 87:
 		return true
@@ -447,10 +448,10 @@ func isCallingJob(job int) bool {
 }
 
 func callingJob(jobs BattleJobs) int {
-	if job := callbackJob(jobs.OldJobID); isCallingJob(job) {
+	if job := callbackJob(jobs.OldJobID); IsCallingJob(job) {
 		return job
 	}
-	if job := callbackJob(jobs.JobID); isCallingJob(job) {
+	if job := callbackJob(jobs.JobID); IsCallingJob(job) {
 		return job
 	}
 	return 0
@@ -483,14 +484,4 @@ func callingMatch(entry CallbackEntry, name string) bool {
 		return false
 	}
 	return !entry.Extended
-}
-
-// MustJobEntry resolves a fixed catalog reference. A missing ID is a programming error.
-func MustJobEntry(entries []CallbackEntry, id string) CallbackEntry {
-	for _, entry := range entries {
-		if entry.ID == id {
-			return entry
-		}
-	}
-	panic("missing job entry: " + id)
 }

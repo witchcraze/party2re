@@ -14,7 +14,7 @@ func arithmeticRegistryFixture() (corebattle.LifetimeState, *corebattle.Arithmet
 		{Participant: corebattle.Participant{ID: "ally", TeamID: "party", HP: 0, MaxHP: 500, MP: 20, Gear: &corebattle.BattleGearStats{}}},
 		{Participant: corebattle.Participant{ID: "enemy", TeamID: "enemy", HP: 120, MaxHP: 1000, MP: 20, Gear: &corebattle.BattleGearStats{}}},
 	}}
-	c := &corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "ally"}, EnemyIDs: []string{"enemy"}}, Discovered: corebattle.ArithmeticEntries("job-72")}
+	c := &corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self", "ally"}, EnemyIDs: []string{"enemy"}}, Discovered: corebattle.JobEntries(72)}
 	d := BattleDefinitions{}
 	d.RegisterArithmetic(c)
 	return s, c, d

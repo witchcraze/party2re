@@ -1,6 +1,11 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"strconv"
+	"strings"
+
+	"github.com/witchcraze/party2re/internal/core/random"
+)
 
 // ValidateRoster is shared by discovery and execution. It certifies only this
 // producer; missing status/death/MP/field closures remain named whole-entry
@@ -359,4 +364,21 @@ func (s *LifetimeState) reviveCallingParty(c *RosterContext) bool {
 		}
 	}
 	return applied
+}
+
+func rosterCommand(id string) (int, string, bool) {
+	parts := strings.SplitN(id, "-", 3)
+	if len(parts) != 3 || parts[0] != "job" {
+		return 0, "", false
+	}
+	job, err := strconv.Atoi(parts[1])
+	if err != nil || !IsCallingJob(job) {
+		return 0, "", false
+	}
+	for _, entry := range JobEntries(job) {
+		if entry.ID == id {
+			return job, entry.Name, true
+		}
+	}
+	return 0, "", false
 }

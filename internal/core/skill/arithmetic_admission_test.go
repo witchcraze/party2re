@@ -10,7 +10,7 @@ import (
 
 func TestArithmeticRegistryAdmitsWholeDiscoveredCallback(t *testing.T) {
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 1000, MP: 4, MaxHP: 1000}}}}
-	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}}, SubmittedText: "＠ＭＰ４＠×反射 ", Discovered: corebattle.ArithmeticEntries("job-72")}
+	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}}, SubmittedText: "＠ＭＰ４＠×反射 ", Discovered: corebattle.JobEntries(72)}
 	rng := noArithmeticDraws{t}
 	definitions := BattleDefinitions{ArithmeticSkills: map[string]bool{"job-72-divisor-4": true}}
 	before := s
@@ -42,8 +42,11 @@ func TestArithmeticRegistrationKeepsIndirectClosuresGated(t *testing.T) {
 	definitions := BattleDefinitions{ArithmeticSkills: make(map[string]bool)}
 	s := corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "self", TeamID: "party", HP: 1000, MP: 0}}}}
 	c := corebattle.ArithmeticContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}}}
-	for _, job := range []string{"job-31", "job-72"} {
-		for _, entry := range corebattle.ArithmeticEntries(job) {
+	for _, job := range []int{31, 72} {
+		for _, entry := range corebattle.JobEntries(job) {
+			if !arithmeticEntry(entry.ID) {
+				continue
+			}
 			definitions.ArithmeticSkills[entry.ID] = true
 			got, err := definitions.ArithmeticAction(&s, &c, entry.ID, "self", noArithmeticDraws{t})
 			if err != nil || got != entry {

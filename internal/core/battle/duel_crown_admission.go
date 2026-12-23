@@ -17,7 +17,7 @@ func (s *LifetimeState) ValidateDuelCrown(c *DuelCrownContext, id string, rng ra
 		return err
 	}
 	known := false
-	for _, entry := range DuelCrownEntries() {
+	for _, entry := range JobEntries(74) {
 		known = known || entry.ID == id
 	}
 	if !known {

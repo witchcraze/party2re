@@ -10,10 +10,10 @@ import (
 func (d *BattleDefinitions) RegisterTimeMixedMagic(c *corebattle.TimeMixedMagicContext) {
 	inv := d.invocations()
 	for _, job := range []int{29, 30, 31} {
-		entries := corebattle.TimeMixedMagicEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
-			if entry.ID == "job-29-entry-7" || job == 31 && (entry.ID == "job-31-gravity" || entry.ID == "job-31-death" || entry.ID == "job-31-reverse") {
+			if entry.ID == "job-29-entry-7" || arithmeticEntry(entry.ID) {
 				continue
 			}
 			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateTimeMixedMagic, (*corebattle.LifetimeState).ApplyTimeMixedMagic)

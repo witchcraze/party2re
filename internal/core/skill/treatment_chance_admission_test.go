@@ -11,7 +11,7 @@ import (
 
 func TestTreatmentChanceAdmissionPurity(t *testing.T) {
 	for _, job := range []int{43, 45, 46} {
-		for _, entry := range corebattle.TreatmentChanceEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-43-entry-6" {
 				continue
 			}

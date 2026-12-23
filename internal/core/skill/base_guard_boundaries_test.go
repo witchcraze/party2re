@@ -160,7 +160,7 @@ func TestBaseGuardDamageTailGuards(t *testing.T) {
 
 func TestBaseGuardEveryEntryNoEffectBoundary(t *testing.T) {
 	for job := 0; job <= 3; job++ {
-		for _, entry := range corebattle.BaseGuardEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-3-entry-6" {
 				continue
 			}

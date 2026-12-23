@@ -16,7 +16,7 @@ func registerNPCJobForTest(d *BattleDefinitions, job int, def func(string) coreb
 	if d.Invocations.JobTables == nil {
 		d.Invocations.JobTables = map[int]corebattle.CallbackTable{}
 	}
-	entries := corebattle.NPCJobEntries(job)
+	entries := corebattle.JobEntries(job)
 	d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	for _, entry := range entries {
 		d.Invocations.Entries[entry.ID] = def(entry.ID)

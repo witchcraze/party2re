@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterTreatmentChance(c *corebattle.TreatmentChanceContext) {
 	inv := d.invocations()
 	for _, job := range []int{43, 45, 46} {
-		entries := corebattle.TreatmentChanceEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-43-entry-6" {

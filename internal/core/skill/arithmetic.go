@@ -25,12 +25,5 @@ func (d BattleDefinitions) ArithmeticAction(s *corebattle.LifetimeState, c *core
 	if err := s.ValidateArithmetic(c, id, targetID, rng); err != nil {
 		return corebattle.CallbackEntry{}, err
 	}
-	for _, job := range []string{"job-31", "job-72"} {
-		for _, entry := range corebattle.ArithmeticEntries(job) {
-			if entry.ID == id {
-				return entry, nil
-			}
-		}
-	}
-	return corebattle.CallbackEntry{}, corebattle.ErrUnsupportedEffect
+	return corebattle.MustJobEntry(id), nil
 }

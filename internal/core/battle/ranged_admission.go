@@ -13,7 +13,7 @@ func (s *LifetimeState) ValidateRanged(c *RangedContext, id string, rng random.G
 	}
 	known := false
 	for _, job := range []int{11, 42, 54} {
-		for _, entry := range RangedEntries(job) {
+		for _, entry := range JobEntries(job) {
 			known = known || entry.ID == id
 		}
 	}
