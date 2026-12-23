@@ -1078,7 +1078,7 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	gotNextJST := gotNext.In(jst)
 	if (gotNextJST.Day() != 1 && gotNextJST.Day() != 11 && gotNextJST.Day() != 21) ||
 		gotNextJST.Hour() != 0 || gotNextJST.Minute() != 0 || gotNextJST.Second() != 0 || !gotNext.After(beforeRun) {
-		t.Fatalf("next round DrawDate %v violates docs/design/lottery.md (1st/11th/21st 00:00 JST in future)", gotNextJST)
+		t.Fatalf("next round DrawDate %v is not a future 1st/11th/21st 00:00 JST", gotNextJST)
 	}
 
 	// Verify the prize landed in Depot and produced one @クラゲ Home delivery notice.

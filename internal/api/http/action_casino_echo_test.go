@@ -26,9 +26,9 @@ func TestCasinoLobbyCommandsEcho(t *testing.T) {
 		name, action, params string
 		want                 []placelog.Entry // oldest first
 	}{
-		{"exchange", "casino_exchange", `{"coins":6}`, []placelog.Entry{actor("＠りょうがえ>6"), bunny("6枚のコインと両替しました")}},
-		{"one prize", "casino_prize_exchange", `{"cost_coins":100,"count":1}`, []placelog.Entry{actor("＠こうかん>100枚"), bunny("コイン100枚の賞品1個と交換ですね！{item}はHeroの預かり所に送っておきました")}},
-		{"prizes", "casino_prize_exchange", `{"cost_coins":100,"count":2}`, []placelog.Entry{actor("＠こうかん>100枚×2"), bunny("コイン100枚の賞品2個と交換ですね！{item}はHeroの預かり所に送っておきました")}},
+		{"exchange", "casino_exchange", `{"coins":6}`, []placelog.Entry{actor("＠りょうがえ>6"), bunny("はい、コイン6枚です。お確かめくださいね☆")}},
+		{"one prize", "casino_prize_exchange", `{"cost_coins":100,"count":1}`, []placelog.Entry{actor("＠こうかん>100枚"), bunny("{item}を1個、Heroさんの預かり所へ届けました。お代のコイン100枚、確かにいただきましたよ☆")}},
+		{"prizes", "casino_prize_exchange", `{"cost_coins":100,"count":2}`, []placelog.Entry{actor("＠こうかん>100枚×2"), bunny("{item}を2個、Heroさんの預かり所へ届けました。お代のコイン200枚、確かにいただきましたよ☆")}},
 		{"doppel with password", "casino_room_create", `{"name":"cards","game_type":"doppel","speed":18,"max_players":2,"rate":10,"password":"pw","allow_spectators":true}`,
 			[]placelog.Entry{actor("＠ドッペル>cards＠賭けコイン10枚＠参加人数>2人＠まったり＠合言葉>必要")}},
 		{"indian", "casino_room_create", `{"name":"poker","game_type":"indian","speed":12,"max_players":4,"rate":10,"allow_spectators":false}`,
@@ -81,7 +81,7 @@ func TestCasinoLobbyPrivateOutcomesAppendNothing(t *testing.T) {
 				var res struct {
 					Message string `json:"message"`
 				}
-				if err := json.Unmarshal(raw["result"], &res); err != nil || res.Message != "poker-roomを見学します" {
+				if err := json.Unmarshal(raw["result"], &res); err != nil || res.Message != "poker-roomの見学を始めます。" {
 					t.Fatalf("spectate message %q err %v", res.Message, err)
 				}
 			}

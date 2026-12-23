@@ -583,6 +583,22 @@ func TestDrawTakarakuji(t *testing.T) {
 	if len(result.Winners) != 6 {
 		t.Fatalf("Winners count = %d; want 6", len(result.Winners))
 	}
+	// Without an injected provider, names come from the default catalog.
+	names := map[string]string{"item-129": "神の錬金レシピ", "weapon-40": "流銀の剣", "item-126": "幸福袋"}
+	for _, w := range result.Winners {
+		if w.ItemName != names[w.ItemID] {
+			t.Errorf("winner of %s sees %q; want %q", w.ItemID, w.ItemName, names[w.ItemID])
+		}
+	}
+	status, err := svc.GetTakarakujiStatus(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range status.Prizes {
+		if p.ItemName != names[p.ItemID] {
+			t.Errorf("prize %s listed as %q; want %q", p.ItemID, p.ItemName, names[p.ItemID])
+		}
+	}
 
 	// Verify next round was created with next draw date (Sept 21)
 	expectedNextDate := time.Date(2026, 9, 21, 0, 0, 0, 0, jst)

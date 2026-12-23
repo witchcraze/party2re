@@ -176,15 +176,6 @@ func RollNewRoundPrizes() (prize1 string, amount1 int, prize2 string, amount2 in
 	return prize1, amount1, prize2, amount2, prize3, amount3, nil
 }
 
-func (s *Service) resolveItemName(itemID string) string {
-	if s.itemDefProvider != nil {
-		if def, err := s.itemDefProvider.FindByID(itemID); err == nil && def.Name != "" {
-			return def.Name
-		}
-	}
-	return itemID
-}
-
 func (s *Service) getOrCreateActiveRound(ctx context.Context, now time.Time) (TakarakujiRound, error) {
 	round, err := s.repo.GetActiveTakarakujiRound(ctx)
 	if err == nil {
@@ -236,19 +227,19 @@ func (s *Service) GetTakarakujiStatus(ctx context.Context) (TakarakujiStatus, er
 		{
 			Rank:         1,
 			ItemID:       round.Prize1ItemID,
-			ItemName:     s.resolveItemName(round.Prize1ItemID),
+			ItemName:     resolveItemName(s.itemDefProvider, round.Prize1ItemID),
 			WinnersCount: round.Prize1Amount,
 		},
 		{
 			Rank:         2,
 			ItemID:       round.Prize2ItemID,
-			ItemName:     s.resolveItemName(round.Prize2ItemID),
+			ItemName:     resolveItemName(s.itemDefProvider, round.Prize2ItemID),
 			WinnersCount: round.Prize2Amount,
 		},
 		{
 			Rank:         3,
 			ItemID:       round.Prize3ItemID,
-			ItemName:     s.resolveItemName(round.Prize3ItemID),
+			ItemName:     resolveItemName(s.itemDefProvider, round.Prize3ItemID),
 			WinnersCount: round.Prize3Amount,
 		},
 	}

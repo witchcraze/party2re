@@ -95,14 +95,14 @@ func WithLottery(service LotteryService) Option {
 			res, err := service.BuyTakarakujiTicket(ctx, actor)
 			switch {
 			case errors.Is(err, lottery.ErrSoldOut):
-				return TakarakujiBuyResult{Message: "今回の宝くじは完売したよー"}, nil
+				return TakarakujiBuyResult{Message: "ごめんねー、今回の券はもう残ってないんだ。"}, nil
 			case errors.Is(err, lottery.ErrAlreadyPurchased):
-				return TakarakujiBuyResult{Message: "おひとりさまおひとつ！"}, nil
+				return TakarakujiBuyResult{Message: "今回の券はもう持ってるよね。一人一枚までだよー。"}, nil
 			case err != nil:
 				return TakarakujiBuyResult{}, err
 			}
 			return TakarakujiBuyResult{Purchased: true, Ticket: &res.Ticket, RemainingGold: &res.RemainingGold,
-				Message: "ありがとー。当たってたら " + drawDateLabel(res.DrawDate) + " に賞品が届くからね"}, nil
+				Message: "まいどー！ 抽選は" + drawDateLabel(res.DrawDate) + "。当たった人の預かり所に賞品を届けるよー。"}, nil
 		}, lotteryRejection)(h)
 	}
 }
@@ -192,54 +192,44 @@ func (h *Handler) takarakujiSceneData(ctx context.Context, r playercontext.Resul
 	return TakarakujiSceneData{Parent: "town", TakarakujiStatus: status, DrawDateLabel: drawDateLabel(status.DrawDate), Purchased: purchased}, nil
 }
 
-// raffleMessage follows lot.cgi fukubiki.
 func raffleMessage(res lottery.RaffleResult, remaining int, actorName string) string {
 	special := res.RaffleType == lottery.RaffleSpecial
-	head := "プニョプニョプニョ…コロコロコロ…...,,,● 【" + res.Prize.ColorName + "スライム】"
+	ball := "スライム"
 	if special {
-		head = "ガラガラガラ…コロコロコロ…...,,,● 【" + res.Prize.ColorName + "オーブ】"
+		ball = "オーブ"
 	}
-	comment := raffleComment(special, res.Prize)
+	head := "さあ、何が出るかな……【" + res.Prize.ColorName + ball + "】！ "
 	if res.Prize.Tier == lottery.PrizeTierMiss {
+		head += "残念、この色に賞品はないんです。"
 		if count := remaining / res.TicketsUsed; count > 0 {
-			return fmt.Sprintf("%s %sあと%d回まわせるよ", head, comment, count)
+			return head + fmt.Sprintf("同じ福引なら、あと%d回引けますよ。", count)
 		}
-		return head + " " + comment + "また挑戦してね"
+		return head + "またのお越しをお待ちしています。"
 	}
+	head += raffleComment(special, res.Prize)
 	if res.TransferredToDepot {
-		return head + comment + res.Prize.Name + "は、" + actorName + "さんの預かり所に送っておきますね"
+		return head + actorName + "さんの預かり所へ届けておきますね。"
 	}
-	return head + comment + "はい。どうぞ！"
+	return head + "どうぞ、このままお持ちください。"
 }
 
 func raffleComment(special bool, p lottery.RafflePrize) string {
 	if special {
-		switch p.Tier {
-		case lottery.PrizeTierGrand:
-			return "！！！えっ！？あれっ！？なんだこれは？！え〜と…ハズレです！………な、なんですか！？…わかりましたよ。他の人には内緒ですよ。"
-		case lottery.PrizeTierMiss:
-			return "おおっ！ホワイトオーブが出ました〜！って…それはハズレです…"
-		default:
-			return "おおっ！" + p.Name + "が出ました〜！おめでとうございま〜す！こちらが" + p.Name + "になります！"
+		if p.Tier == lottery.PrizeTierGrand {
+			return "こ、これはゴールド！？ 入れた覚えは……いえ、何でもありません。当たりの" + p.Name + "を差し上げます！ "
 		}
+		return "見事な輝きですねえ。当たりは" + p.Name + "です！ "
 	}
+	prize := raffleRankLabel(p.Tier) + "の" + p.Name
 	switch p.Tier {
 	case lottery.PrizeTierGrand:
-		return "！！！えっ！？えっ！？お、大当たり〜！大当たり〜！あれ？出ないはずなのにな…ゴニョゴニョ。お、おめでとうございます！特賞です！特賞が出ました〜！どうぞ！こちらが特賞の" + p.Name + "です！お受け取りください！"
-	case lottery.PrizeTier1st:
-		return "！！おっ！大当たり〜！大当たり〜！おめでとうございます！１等が出ました〜！こちらが１等の" + p.Name + "です！"
-	case lottery.PrizeTier2nd:
-		return "！！おっ！大当たり〜！大当たり〜！おめでとうございます！２等が出ました〜！こちらが２等の" + p.Name + "です！"
-	case lottery.PrizeTier3rd:
-		return "大当たり〜！大当たり〜！おめでとうございます！３等が出ました〜！こちらが３等の" + p.Name + "です！"
-	case lottery.PrizeTier4th:
-		return "おおっ、当たりで〜す！おめでとうございま〜す！４等が出ました〜！こちらが４等の" + p.Name + "です！"
-	case lottery.PrizeTier5th:
-		return "当ったり〜！おめでとうございます！５等の" + p.Name + "です！"
-	case lottery.PrizeTier6th:
-		return "おめでとう。６等の" + p.Name + "で〜す！"
+		return "き、金！？ 本当に入ってたんだ……。失礼しました、" + prize + "です！ "
+	case lottery.PrizeTier1st, lottery.PrizeTier2nd:
+		return "これはお見事！ " + prize + "ですよ！ "
+	case lottery.PrizeTier3rd, lottery.PrizeTier4th:
+		return "やりましたね。" + prize + "です。"
 	default:
-		return "ハズレです…"
+		return "小さくても当たりは当たり。" + prize + "です。"
 	}
 }
 
@@ -248,7 +238,7 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, lottery.ErrInsufficientTickets):
-		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("福引券を %d 枚以上、持っていないようですねぇ…", lottery.StandardRaffleCost)}
+		return http.StatusConflict, ErrorDetail{Code: "LOTTERY_INSUFFICIENT_TICKETS", Message: fmt.Sprintf("福引には券が%d枚必要です。手持ちの枚数を確かめてくださいね。", lottery.StandardRaffleCost)}
 	case errors.Is(err, lottery.ErrInsufficientGold):
 		return http.StatusConflict, ErrorDetail{Code: "TAKARAKUJI_INSUFFICIENT_GOLD", Message: "宝くじを買うには所持金が足りません。"}
 	case errors.Is(err, lottery.ErrAlreadyDrawn):
@@ -258,10 +248,9 @@ func lotteryRejection(err error) (int, ErrorDetail) {
 	}
 }
 
-// lot.cgi and takarakuzi.cgi @words; the tavern keeps its clean-room name.
 var (
 	lotteryFacility = facility{title: "福引所", commands: []string{"lottery_raffle"}, read: (*Handler).lotterySceneData, placeLog: true,
-		npc: &npcProfile{name: "@フクスケ", wordsOf: lotteryWords, inspect: "なんと、{name}は福引券を見つけた！\n@フクスケ「ダメだよ！あげないよ！」"}}
+		npc: &npcProfile{name: "@フクスケ", wordsOf: lotteryWords, inspect: "{name}は福引券の束に目を留めた。\n@フクスケ「あっ、それは数えてる途中！ 触らないでね」"}}
 	takarakujiFacility = facility{title: "宝くじ屋", commands: []string{"takarakuji_buy"}, read: (*Handler).takarakujiSceneData, placeLog: true,
 		npc: &npcProfile{name: lottery.TakarakujiNPCName, wordsOf: takarakujiWords}}
 )
@@ -275,11 +264,11 @@ func lotteryWords(h *Handler, ctx context.Context, char corecharacter.Character)
 		return nil, err
 	}
 	return []string{
-		fmt.Sprintf("福引券%d枚で１回まわすことができるよ", status.Cost),
-		"福引の賞品は「＠しょうひん」で確認してね",
-		"特賞は曜日によって変わるよ",
-		"福引券は冒険者の酒場で食事するともらえるよ",
-		fmt.Sprintf("%d枚以上福引券を持っている人は、特別な福引ができるよ", lottery.SpecialRaffleCost),
+		fmt.Sprintf("一回分の券は%d枚。手元の福引券、数えてみた？", status.Cost),
+		"並んでる賞品は一覧に書いてあるよ。お目当ては見つかった？",
+		"今日の特賞と明日の特賞は別の品なんだ。狙うなら曜日を覚えておいてね。",
+		"券が足りない？ 冒険者の酒場で何か食べておいでよ。おまけに付いてくるから。",
+		fmt.Sprintf("券を%d枚ためた人には、もう一つの福引を用意してあるんだ。", lottery.SpecialRaffleCost),
 	}, nil
 }
 
@@ -292,10 +281,10 @@ func takarakujiWords(h *Handler, ctx context.Context, _ corecharacter.Character)
 		return nil, err
 	}
 	return []string{
-		"宝くじの三要素！　夢！運！げんじつ！",
-		"宝くじを当てたいなら、当たるまで買うといいよ！",
-		"スライムは眼中にありません！",
-		"大体10日くらいで賞品は変わるよ",
-		fmt.Sprintf("あと %d 人分の宝くじがあるよ", status.RemainingTickets),
+		fmt.Sprintf("夢を見るだけならタダだよー。券は%dGだけどね！", status.TicketPrice),
+		"一人一枚きりの勝負だよー。買い足しはできないからね。",
+		"福引所のスライム？ あんなのと比べてもらっちゃ困るね！",
+		"抽選は1日と11日と21日。そのたびに賞品も選び直すよー。",
+		fmt.Sprintf("今回の券は残り%d枚だよー。", status.RemainingTickets),
 	}, nil
 }

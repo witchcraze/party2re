@@ -244,11 +244,11 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatalf("valid tavern_delivery_cancel result: %v", err)
 		}
 
-		takarakujiRefused := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":false,"ticket":null,"message":"完売したよー"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		takarakujiRefused := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":false,"ticket":null,"message":"sold out"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, takarakujiRefused); err != nil {
 			t.Fatalf("valid refused takarakuji_buy result: %v", err)
 		}
-		takarakujiBought := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":true,"ticket":{"id":"t1","round_id":1,"character_id":"hero","purchased_at":"2026-01-01T00:00:00Z","won_rank":0},"remaining_gold":0,"message":"ありがとー"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		takarakujiBought := decodeGatewayFixture(t, `{"success":true,"action":"takarakuji_buy","result":{"purchased":true,"ticket":{"id":"t1","round_id":1,"character_id":"hero","purchased_at":"2026-01-01T00:00:00Z","won_rank":0},"remaining_gold":0,"message":"bought"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, takarakujiBought); err != nil {
 			t.Fatalf("valid purchased takarakuji_buy result: %v", err)
 		}
@@ -257,7 +257,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on TakarakujiBuyResult")
 		}
 
-		slot := decodeGatewayFixture(t, `{"success":true,"action":"casino_slot","result":{"bet_coins":10,"reels":["Cherry","Note","Seven"],"is_win":false,"multiplier":0,"payout_coins":0,"net_coins":-10,"coins":990,"message":"ハズレ"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		slot := decodeGatewayFixture(t, `{"success":true,"action":"casino_slot","result":{"bet_coins":10,"reels":["Cherry","Note","Seven"],"is_win":false,"multiplier":0,"payout_coins":0,"net_coins":-10,"coins":990,"message":"miss"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, slot); err != nil {
 			t.Fatalf("valid casino_slot result: %v", err)
 		}
