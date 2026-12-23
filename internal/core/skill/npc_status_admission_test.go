@@ -80,12 +80,12 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 		t.Fatal(d)
 	}
 	for _, job := range []int{88, 90, 91, 92, 93, 94} {
-		if !reflect.DeepEqual(d.Invocations.JobTables[job].Variants[0], corebattle.NPCJobEntries(job)) {
+		if !reflect.DeepEqual(d.Invocations.JobTables[job].Variants[0], corebattle.JobEntries(job)) {
 			t.Fatal(job)
 		}
 	}
 	eligible := 0
-	for _, entry := range corebattle.NPCJobEntries(88) {
+	for _, entry := range corebattle.JobEntries(88) {
 		if entry.RequiredSP <= 20 {
 			eligible++
 		}

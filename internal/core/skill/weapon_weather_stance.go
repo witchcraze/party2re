@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterWeaponWeatherStance(c *corebattle.WeaponWeatherStanceContext) {
 	inv := d.invocations()
 	for _, job := range []int{24, 27, 28} {
-		entries := corebattle.WeaponWeatherStanceEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-28-entry-3" {

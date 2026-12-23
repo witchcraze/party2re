@@ -93,8 +93,8 @@ func TestDualAgilityRegistrationMissingDescendantsAndExactProjection(t *testing.
 
 func TestDualAgilityEveryPositionAcceptsNoEnemyContext(t *testing.T) {
 	for _, job := range []int{77, 83} {
-		for _, temporary := range []bool{false, true} {
-			for _, entry := range corebattle.DualAgilityEntries(job, temporary) {
+		for _, entries := range corebattle.JobEntryVariants(job) {
+			for _, entry := range entries {
 				s, c, d := dualAgilityFixture()
 				s.Actors[1].TeamID = "party"
 				c.PartyIDs = append(c.PartyIDs, "enemy")

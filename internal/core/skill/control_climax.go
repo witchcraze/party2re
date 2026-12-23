@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterControlClimax(c *corebattle.ControlClimaxContext) {
 	inv := d.invocations()
 	for _, job := range []int{53, 58, 70} {
-		entries := corebattle.ControlClimaxEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID == "job-53-entry-6" || entry.ID == "job-70-entry-3" {

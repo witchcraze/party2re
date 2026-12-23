@@ -10,43 +10,6 @@ type SongDanceDrainContext struct {
 	Status *StatusContext
 }
 
-// SongDanceDrainEntries preserves complete source order, including the
-// separately registered sacrifice14.4. Registration never narrows a random pool.
-func SongDanceDrainEntries(job int) []CallbackEntry {
-	switch job {
-	case 13:
-		return []CallbackEntry{
-			{ID: "job-13-entry-0", Name: "mana-song", RequiredSP: 5, MPCost: 3},
-			{ID: "job-13-entry-1", Name: "healing-song", RequiredSP: 15, MPCost: 7},
-			{ID: "job-13-entry-2", Name: "waking-song", RequiredSP: 30, MPCost: 5},
-			{ID: "job-13-entry-3", Name: "defense-song", RequiredSP: 40, MPCost: 6},
-			{ID: "job-13-entry-4", Name: "sleep-song", RequiredSP: 60, MPCost: 9},
-			{ID: "job-13-entry-5", Name: "attack-song", RequiredSP: 90, MPCost: 10},
-		}
-	case 14:
-		return []CallbackEntry{
-			{ID: "job-14-entry-0", Name: "evasion-dance", RequiredSP: 4, MPCost: 3},
-			{ID: "job-14-entry-1", Name: "mana-dance", RequiredSP: 9, MPCost: 3},
-			{ID: "job-14-entry-2", Name: "deflect-stance", RequiredSP: 16, MPCost: 5},
-			{ID: "job-14-entry-3", Name: "physical-sweep", RequiredSP: 30, MPCost: 9},
-			{ID: "job-14-entry-4", Name: "献命の舞", RequiredSP: 45, MPCost: 1},
-			{ID: "job-14-entry-5", Name: "blade-dance", RequiredSP: 70, MPCost: 16},
-			{ID: "job-14-entry-6", Name: "healing-dance", RequiredSP: 100, MPCost: 12},
-		}
-	case 20:
-		return []CallbackEntry{
-			{ID: "job-20-entry-0", Name: "binding-dance", RequiredSP: 4, MPCost: 4},
-			{ID: "job-20-entry-1", Name: "mana-whip", RequiredSP: 9, MPCost: 6},
-			{ID: "job-20-entry-2", Name: "party-magic-mitigation", RequiredSP: 16, MPCost: 6},
-			{ID: "job-20-entry-3", Name: "sleep-breath", RequiredSP: 20, MPCost: 9},
-			{ID: "job-20-entry-4", Name: "confusion-dance", RequiredSP: 36, MPCost: 7},
-			{ID: "job-20-entry-5", Name: "ending-dance", RequiredSP: 60, MPCost: 24},
-			{ID: "job-20-entry-6", Name: "healing-whip", RequiredSP: 100, MPCost: 18},
-		}
-	}
-	return nil
-}
-
 // ApplySongDanceDrain executes intrinsic bodies only. Ordinary listed charges
 // and random/delegated cost handling remain with the invocation/consumer owner.
 func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string, rng random.Generator) error {

@@ -10,7 +10,7 @@ import (
 
 func TestMartialEveryPositionSealBoundary(t *testing.T) {
 	for _, job := range []int{4, 23, 25} {
-		for _, entry := range corebattle.MartialEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			t.Run(entry.ID, func(t *testing.T) {
 				s, c, d := martialFixture()
 				s.Actors[0].Status, s.Actors[0].Hit = corebattle.StatusPhysicalSeal, 94

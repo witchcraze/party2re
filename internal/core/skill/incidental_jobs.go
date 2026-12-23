@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterIncidentalJobs(c *corebattle.IncidentalJobContext) {
 	inv := d.invocations()
 	for job := 7; job <= 9; job++ {
-		entries := corebattle.IncidentalJobEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for pos, entry := range entries {
 			if job == 7 && (pos == 0 || pos == 2 || pos == 4 || pos == 8) || job == 8 && pos == 0 || job == 9 && (pos == 4 || pos == 6) {

@@ -17,9 +17,9 @@ func TestCallingSpecialCommittedFactsReloadWithoutCallbackReplay(t *testing.T) {
 		{61, "special"}, {62, "special"}, {62, "drain-barrage"}, {63, "special"},
 		{64, "special"}, {66, "special"}, {67, "special"}, {71, "special"}, {80, "special"}, {87, "special"},
 	} {
-		entry := corebattle.RosterEntries(row.job)[3]
+		entry := corebattle.JobEntries(row.job)[3]
 		if row.command == "drain-barrage" {
-			entry = corebattle.RosterEntries(row.job)[6]
+			entry = corebattle.JobEntries(row.job)[6]
 		}
 		t.Run(entry.ID, func(t *testing.T) {
 			s, c, d := callingManifestFixture()

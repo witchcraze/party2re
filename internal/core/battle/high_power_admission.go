@@ -17,7 +17,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 	}
 	known := false
 	for _, job := range []int{47, 48, 49, 52} {
-		for _, entry := range HighPowerEntries(job) {
+		for _, entry := range JobEntries(job) {
 			known = known || entry.ID == id
 		}
 	}

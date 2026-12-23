@@ -9,9 +9,8 @@ import (
 func (d *BattleDefinitions) RegisterDualAgility(c *corebattle.DualAgilityContext) {
 	inv := d.invocations()
 	for _, job := range []int{77, 83} {
-		table := corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{corebattle.DualAgilityEntries(job, false)}}
+		table := corebattle.CallbackTable{Variants: corebattle.JobEntryVariants(job)}
 		if job == 77 {
-			table.Variants = append(table.Variants, corebattle.DualAgilityEntries(job, true))
 			table.Select = func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) int {
 				for _, a := range s.Actors {
 					if a.ID == frame.ActorID && a.Temporary != "" {

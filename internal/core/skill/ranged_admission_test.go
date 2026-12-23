@@ -11,11 +11,11 @@ import (
 
 func TestRangedRegistrationAndPureAdmission(t *testing.T) {
 	s, _, d := rangedFixture()
-	if len(d.Invocations.Entries) != 23 || len(d.Invocations.JobTables[11].Variants[0]) != 9 || len(d.Invocations.JobTables[42].Variants[0]) != 8 || len(d.Invocations.JobTables[54].Variants[0]) != 6 || corebattle.RangedEntries(1) != nil {
+	if len(d.Invocations.Entries) != 23 || len(d.Invocations.JobTables[11].Variants[0]) != 9 || len(d.Invocations.JobTables[42].Variants[0]) != 8 || len(d.Invocations.JobTables[54].Variants[0]) != 6 {
 		t.Fatal(d)
 	}
 	for _, job := range []int{11, 42, 54} {
-		for _, entry := range corebattle.RangedEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			t.Run(entry.ID, func(t *testing.T) {
 				s, c, d := rangedFixture()
 				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("admission executed damage hook"); return nil })
@@ -105,7 +105,7 @@ func TestRangedWholeActionRejection(t *testing.T) {
 
 func TestRangedAcceptedNoEffectAndInlineGuards(t *testing.T) {
 	for _, job := range []int{11, 42, 54} {
-		for _, entry := range corebattle.RangedEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			s, c, d := rangedFixture()
 			s.Actors[1].HP, s.Actors[1].Gear, c.Defeat, c.Status.Defeat = 0, nil, nil, nil
 			draws := []float64{}

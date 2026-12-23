@@ -10,17 +10,6 @@ type MachineFamiliarContext struct {
 	RequesterGender string
 }
 
-// FamiliarEntries retains the inspection and wallet positions owned elsewhere.
-func FamiliarEntries() []CallbackEntry {
-	return []CallbackEntry{
-		{ID: "job-81-entry-0", Name: "knee-strike", RequiredSP: 10, MPCost: 4},
-		{ID: "job-81-entry-1", Name: "inspection", RequiredSP: 30},
-		{ID: "job-81-entry-2", Name: "plunder", RequiredSP: 55, MPCost: 22},
-		{ID: "job-81-entry-3", Name: "chance-strike", RequiredSP: 95, MPCost: 10},
-		{ID: "job-81-entry-4", Name: "party-song", RequiredSP: 130, MPCost: 43},
-	}
-}
-
 // ApplyMachineFamiliar executes intrinsic bodies, leaving listed costs and
 // indirect MP restoration with the enclosing invocation owner.
 func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id string, rng random.Generator) error {

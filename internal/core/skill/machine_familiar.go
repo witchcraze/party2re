@@ -14,7 +14,7 @@ func (d *BattleDefinitions) RegisterMachineFamiliar(c *corebattle.MachineFamilia
 		forms.RequesterGender = c.RequesterGender
 	}
 	tables := transformationTables(forms)
-	tables[81] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{corebattle.FamiliarEntries()}}
+	tables[81] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{corebattle.JobEntries(81)}}
 	for _, job := range []int{79, 81, 82} {
 		table := tables[job]
 		inv.JobTables[job] = table

@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterProtectiveMagic(c *corebattle.ProtectiveMagicContext) {
 	inv := d.invocations()
 	for _, job := range []int{32, 33, 34} {
-		entries := corebattle.ProtectiveMagicEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID == "job-32-entry-4" || entry.ID == "job-33-entry-6" {

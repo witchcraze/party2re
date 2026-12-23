@@ -12,7 +12,7 @@ func (s *LifetimeState) ValidateMartial(c *MartialContext, id string, rng random
 	}
 	known := false
 	for _, job := range []int{4, 23, 25} {
-		for _, entry := range MartialEntries(job) {
+		for _, entry := range JobEntries(job) {
 			known = known || entry.ID == id
 		}
 	}

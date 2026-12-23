@@ -12,7 +12,7 @@ func (s *LifetimeState) ValidateBaseGuard(c *BaseGuardContext, id string, rng ra
 	}
 	known := false
 	for job := 0; job <= 3; job++ {
-		for _, entry := range BaseGuardEntries(job) {
+		for _, entry := range JobEntries(job) {
 			known = known || entry.ID == id && id != "job-3-entry-6"
 		}
 	}

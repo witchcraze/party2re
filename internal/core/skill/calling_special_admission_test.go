@@ -94,7 +94,7 @@ func TestCallingSpecialRegistrationArgumentConsumptionAndDefaultRejection(t *tes
 		addCallingManifestHelper(&s, &c, row.job)
 		d.RegisterCallingJobs(&c)
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-		id := corebattle.RosterEntries(row.job)[3].ID
+		id := corebattle.JobEntries(row.job)[3].ID
 		rng := &damageGemDraws{t: t, draws: row.draws}
 		if err := d.Invocations.Entries[id].Execute(&s, &f, rng); err != nil {
 			t.Fatal(id, err)

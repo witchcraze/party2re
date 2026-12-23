@@ -14,11 +14,10 @@ func RepresentativeDefinitions() []Definition {
 			RequiredSP: entry.RequiredSP, MPCost: entry.MPCost, Effect: effect,
 		}
 	}
-	heals, attacks := corebattle.BasicMagicEntries(5), corebattle.BasicMagicEntries(6)
 	return []Definition{
-		define("job-05", corebattle.MustJobEntry(heals, "job-5-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindHeal, Power: 30}),
-		define("job-06", corebattle.MustJobEntry(attacks, "job-6-entry-1"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 20}),
-		define("job-06", corebattle.MustJobEntry(attacks, "job-6-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 25}),
+		define("job-05", corebattle.MustJobEntry("job-5-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindHeal, Power: 30}),
+		define("job-06", corebattle.MustJobEntry("job-6-entry-1"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 20}),
+		define("job-06", corebattle.MustJobEntry("job-6-entry-3"), corebattle.Effect{Kind: corebattle.ActionKindAttack, Power: 25}),
 	}
 }
 

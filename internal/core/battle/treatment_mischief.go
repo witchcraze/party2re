@@ -216,3 +216,8 @@ func (s *LifetimeState) applyExactTreatmentMischief(c *TreatmentMischiefContext,
 	s.Narrate(Narration{Kind: NarrateHitRestored, Actor: c.ActorID})
 	return true
 }
+
+func treatmentMischiefOwns(job, pos int) bool {
+	return job == 50 && pos < 5 || job == 51 && pos != 5 || job == 55 && pos < 6 ||
+		job == 56 && pos != 3 && pos != 5 || job == 57 && pos != 4 || job == 78 && pos == 3
+}

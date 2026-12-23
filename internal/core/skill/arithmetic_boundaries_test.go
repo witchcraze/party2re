@@ -14,7 +14,7 @@ func TestArithmeticRegisteredResidues(t *testing.T) {
 		n  int
 	}{{"job-72-divisor-3", 3}, {"job-72-divisor-4", 4}, {"job-72-divisor-5", 5}} {
 		for mp := 0; mp <= 2*divisor.n; mp++ {
-			for _, leaf := range corebattle.ArithmeticEntries("job-72")[3:] {
+			for _, leaf := range corebattle.JobEntries(72)[3:] {
 				s, c, d := arithmeticRegistryFixture()
 				s.Actors[1].MP, s.Actors[2].MP = mp, mp
 				c.SubmittedText = "＠倍数指定＠" + leaf.Name + " "
@@ -74,8 +74,11 @@ func TestArithmeticRegisteredHPAndBaseDefenseBoundaries(t *testing.T) {
 }
 
 func TestArithmeticRegisteredMagicGuardAndArgumentConsumption(t *testing.T) {
-	for _, job := range []string{"job-31", "job-72"} {
-		for _, entry := range corebattle.ArithmeticEntries(job) {
+	for _, job := range []int{31, 72} {
+		for _, entry := range corebattle.JobEntries(job) {
+			if !arithmeticEntry(entry.ID) {
+				continue
+			}
 			for _, cure := range []float64{.2499, .25} {
 				s, c, d := arithmeticRegistryFixture()
 				for i := range s.Actors {

@@ -33,7 +33,7 @@ func TestNPC402FrozenReloadPreservesPaidManaAndChargeWithoutReplay(t *testing.T)
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		t.Fatal(err)
 	}
-	if !loaded.CallbackCompleted || loaded.State.Actors[2].MP != 5 || loaded.State.Actors[1].CMP != 80 || loaded.State.Actors[1].CMPNeedCharge != 6 || !reflect.DeepEqual(loaded.Entries, corebattle.NPCJobEntries(402)) {
+	if !loaded.CallbackCompleted || loaded.State.Actors[2].MP != 5 || loaded.State.Actors[1].CMP != 80 || loaded.State.Actors[1].CMPNeedCharge != 6 || !reflect.DeepEqual(loaded.Entries, corebattle.JobEntries(402)) {
 		t.Fatal(loaded)
 	}
 	resumed := &corebattle.DamageContext{

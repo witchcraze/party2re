@@ -21,42 +21,6 @@ type ControlClimaxContext struct {
 	Possessor string
 }
 
-// ControlClimaxEntries preserves complete tables, including the field/revival
-// positions supplied by their own owners; registration never narrows a pool.
-func ControlClimaxEntries(job int) []CallbackEntry {
-	switch job {
-	case 53:
-		return []CallbackEntry{
-			{ID: "job-53-entry-0", Name: "binding-thread", RequiredSP: 5, MPCost: 3},
-			{ID: "job-53-entry-1", Name: "poison-thread", RequiredSP: 15, MPCost: 4},
-			{ID: "job-53-entry-2", Name: "affliction-breath", RequiredSP: 30, MPCost: 16},
-			{ID: "job-53-entry-3", Name: "counter-web", RequiredSP: 55, MPCost: 15},
-			{ID: "job-53-entry-4", Name: "sealing-web", RequiredSP: 80, MPCost: 8},
-			{ID: "job-53-entry-5", Name: "possession-thread", RequiredSP: 120, MPCost: 7},
-			{ID: "job-53-entry-6", Name: "trap-field", RequiredSP: 120, MPCost: 1, Extended: true},
-		}
-	case 58:
-		return []CallbackEntry{
-			{ID: "job-58-entry-0", Name: "life-reduction", RequiredSP: 20, MPCost: 26},
-			{ID: "job-58-entry-1", Name: "confused-trance", RequiredSP: 50, MPCost: 9},
-			{ID: "job-58-entry-2", Name: "random-seal", RequiredSP: 80, MPCost: 16},
-			{ID: "job-58-entry-3", Name: "mana-reduction", RequiredSP: 110, MPCost: 6},
-			{ID: "job-58-entry-4", Name: "double-focus", RequiredSP: 140, MPCost: 33},
-			{ID: "job-58-entry-5", Name: "area-life-reduction", RequiredSP: 160, MPCost: 66},
-			{ID: "job-58-entry-6", Name: "affliction-arrow", RequiredSP: 160, MPCost: 38, Extended: true},
-		}
-	case 70:
-		return []CallbackEntry{
-			{ID: "job-70-entry-0", Name: "meditation", RequiredSP: 50, MPCost: 25},
-			{ID: "job-70-entry-1", Name: "paired-strength", RequiredSP: 100, MPCost: 25},
-			{ID: "job-70-entry-2", Name: "magic-storm", RequiredSP: 150, MPCost: 40},
-			{ID: "job-70-entry-3", Name: "蘇生の声", RequiredSP: 200, MPCost: 27},
-			{ID: "job-70-entry-4", Name: "threefold-halo", RequiredSP: 200, MPCost: 66, Extended: true},
-		}
-	}
-	return nil
-}
-
 func controlEffect(target string, power float64, category CallbackCategory) TargetEffect {
 	return TargetEffect{TargetID: target, Payload: CallbackPayload{Number: power}, Category: category}
 }

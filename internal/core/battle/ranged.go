@@ -9,46 +9,6 @@ type RangedContext struct {
 	Status StatusContext
 }
 
-// RangedEntries preserves the complete positional tables at _skill.cgi:
-// 1603–1664,3132–3179,3778–3806, including SP0 and both job11 extensions.
-func RangedEntries(job int) []CallbackEntry {
-	switch job {
-	case 11:
-		return []CallbackEntry{
-			{ID: "job-11-entry-0", Name: "agile-arrow", Extended: true},
-			{ID: "job-11-entry-1", Name: "binding-arrow", RequiredSP: 5, MPCost: 3},
-			{ID: "job-11-entry-2", Name: "steady-aim", RequiredSP: 10},
-			{ID: "job-11-entry-3", Name: "arrow-sweep", RequiredSP: 20, MPCost: 8},
-			{ID: "job-11-entry-4", Name: "mana-arrow", RequiredSP: 40, MPCost: 4},
-			{ID: "job-11-entry-5", Name: "blinding-arrow", RequiredSP: 60, MPCost: 6},
-			{ID: "job-11-entry-6", Name: "sleeping-arrow", RequiredSP: 90, MPCost: 20},
-			{ID: "job-11-entry-7", Name: "arrow-flurry", RequiredSP: 110, MPCost: 24},
-			{ID: "job-11-entry-8", Name: "bow-charge", RequiredSP: 110, MPCost: 12, Extended: true},
-		}
-	case 42:
-		return []CallbackEntry{
-			{ID: "job-42-entry-0", Name: "confusion-magic", RequiredSP: 15, MPCost: 7},
-			{ID: "job-42-entry-1", Name: "silencing-magic", RequiredSP: 30, MPCost: 6},
-			{ID: "job-42-entry-2", Name: "silent-step", RequiredSP: 55, MPCost: 10},
-			{ID: "job-42-entry-3", Name: "poison-strike", RequiredSP: 80, MPCost: 4},
-			{ID: "job-42-entry-4", Name: "paralyzing-strike", RequiredSP: 100, MPCost: 8},
-			{ID: "job-42-entry-5", Name: "poison-collapse", RequiredSP: 120, MPCost: 42},
-			{ID: "job-42-entry-6", Name: "fatal-strike", RequiredSP: 150, MPCost: 24},
-			{ID: "job-42-entry-7", Name: "unseen-strike", RequiredSP: 150, MPCost: 42, Extended: true},
-		}
-	case 54:
-		return []CallbackEntry{
-			{ID: "job-54-entry-0", Name: "suppressing-shot", RequiredSP: 5, MPCost: 4},
-			{ID: "job-54-entry-1", Name: "aimed-shot", RequiredSP: 15, MPCost: 7},
-			{ID: "job-54-entry-2", Name: "steady-sight", RequiredSP: 30},
-			{ID: "job-54-entry-3", Name: "binding-shot", RequiredSP: 60, MPCost: 12},
-			{ID: "job-54-entry-4", Name: "fixed-barrage", RequiredSP: 90, MPCost: 34},
-			{ID: "job-54-entry-5", Name: "shot-flurry", RequiredSP: 130, MPCost: 44},
-		}
-	}
-	return nil
-}
-
 func rangedTail(id string) (string, float64, bool) {
 	switch id {
 	case "job-11-entry-5":

@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterCounterReset(c *corebattle.CounterResetContext) {
 	inv := d.invocations()
 	for _, job := range []int{35, 36, 37} {
-		entries := corebattle.CounterResetEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID == "job-35-entry-1" || entry.ID == "job-36-copy" {

@@ -30,14 +30,14 @@ type NamedFieldContext struct {
 // NamedFieldEntries certifies positions, independently of complete job tables.
 func NamedFieldEntries() []CallbackEntry {
 	return []CallbackEntry{
-		MustJobEntry(RecoilDarkStateEntries(22), "job-22-entry-5"),
-		MustJobEntry(TimeMixedMagicEntries(29), "job-29-entry-7"),
-		MustJobEntry(ControlClimaxEntries(53), "job-53-entry-6"),
-		MustJobEntry(TreatmentMischiefEntries(55), "job-55-entry-7"),
-		MustJobEntry(TreatmentMischiefEntries(56), "job-56-entry-3"),
-		MustJobEntry(RosterEntries(64), "job-64-grave"),
-		MustJobEntry(LateBreathSongEntries(84), "job-84-entry-4"),
-		MustJobEntry(LateBreathSongEntries(86), "job-86-entry-1"),
+		MustJobEntry("job-22-entry-5"),
+		MustJobEntry("job-29-entry-7"),
+		MustJobEntry("job-53-entry-6"),
+		MustJobEntry("job-55-entry-7"),
+		MustJobEntry("job-56-entry-3"),
+		MustJobEntry("job-64-grave"),
+		MustJobEntry("job-84-entry-4"),
+		MustJobEntry("job-86-entry-1"),
 	}
 }
 
@@ -73,7 +73,7 @@ func (c *NamedFieldContext) darknessContinuation() (string, string, error) {
 		name = c.NameKey(name)
 	}
 	allowed := false
-	for _, entry := range RecoilDarkStateEntries(22)[:5] {
+	for _, entry := range JobEntries(22)[:5] {
 		key := entry.Name
 		if c.EntryKey != nil {
 			key = c.EntryKey(entry.ID)

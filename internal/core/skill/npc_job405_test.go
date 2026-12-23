@@ -17,7 +17,7 @@ func registerNPC405ForTest(d *BattleDefinitions) {
 	if d.Invocations.JobTables == nil {
 		d.Invocations.JobTables = map[int]corebattle.CallbackTable{}
 	}
-	variants := corebattle.NPCJob405Variants()
+	variants := corebattle.JobEntryVariants(405)
 	d.Invocations.JobTables[405] = corebattle.CallbackTable{Variants: variants[:], Select: corebattle.NPCJob405Variant}
 	for _, entry := range slices.Concat(variants[:]...) {
 		d.Invocations.Entries[entry.ID] = corebattle.NPCJob405Definition(entry.ID)

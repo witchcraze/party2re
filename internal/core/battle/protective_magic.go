@@ -8,43 +8,6 @@ type ProtectiveMagicContext struct {
 	Arguments
 }
 
-// ProtectiveMagicEntries includes the separately owned revival32.4/33.6 bodies.
-func ProtectiveMagicEntries(job int) []CallbackEntry {
-	switch job {
-	case 32:
-		return []CallbackEntry{
-			{ID: "job-32-entry-0", Name: "variable-magic-strike", RequiredSP: 5, MPCost: 5},
-			{ID: "job-32-entry-1", Name: "party-heal-50", RequiredSP: 25, MPCost: 10},
-			{ID: "job-32-entry-2", Name: "party-physical-barrier", RequiredSP: 50, MPCost: 20},
-			{ID: "job-32-entry-3", Name: "party-magic-reflection", RequiredSP: 70, MPCost: 30},
-			{ID: "job-32-entry-4", Name: "転生の炎", RequiredSP: 100, MPCost: 40},
-			{ID: "job-32-entry-5", Name: "magic-wave-220", RequiredSP: 150, MPCost: 50},
-		}
-	case 33:
-		return []CallbackEntry{
-			{ID: "job-33-entry-0", Name: "party-magic-barrier", RequiredSP: 5, MPCost: 6},
-			{ID: "job-33-entry-1", Name: "magic-wave-70", RequiredSP: 15, MPCost: 12},
-			{ID: "job-33-entry-2", Name: "party-breath-barrier", RequiredSP: 30, MPCost: 7},
-			{ID: "job-33-entry-3", Name: "party-heal-120", RequiredSP: 70, MPCost: 25},
-			{ID: "job-33-entry-4", Name: "attack-doubling", RequiredSP: 100, MPCost: 16},
-			{ID: "job-33-entry-5", Name: "magic-wave-160", RequiredSP: 130, MPCost: 34},
-			{ID: "job-33-entry-6", Name: "完全蘇生", RequiredSP: 160, MPCost: 80},
-			{ID: "job-33-entry-7", Name: "additional-submission", RequiredSP: 160, MPCost: 33, Extended: true},
-		}
-	case 34:
-		return []CallbackEntry{
-			{ID: "job-34-entry-0", Name: "party-cover", RequiredSP: 10},
-			{ID: "job-34-entry-1", Name: "magic-110", RequiredSP: 30, MPCost: 15},
-			{ID: "job-34-entry-2", Name: "meditation-300", RequiredSP: 60, MPCost: 25},
-			{ID: "job-34-entry-3", Name: "magic-wave-180", RequiredSP: 90, MPCost: 40},
-			{ID: "job-34-entry-4", Name: "magic-immunity", RequiredSP: 120, MPCost: 6},
-			{ID: "job-34-entry-5", Name: "party-heal-999", RequiredSP: 150, MPCost: 80},
-			{ID: "job-34-entry-6", Name: "group-magic-strike", RequiredSP: 180, MPCost: 30},
-		}
-	}
-	return nil
-}
-
 func protectiveMagicTemporary(id string) TemporaryEffect {
 	switch id {
 	case "job-32-entry-2":

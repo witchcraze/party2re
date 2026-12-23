@@ -15,7 +15,7 @@ func TestSongDanceDrainRegistrationAndPureAdmission(t *testing.T) {
 		t.Fatal(d)
 	}
 	for _, job := range []int{13, 14, 20} {
-		for _, entry := range corebattle.SongDanceDrainEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			s, c, d := songDanceFixture()
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			before, err := json.Marshal(s)

@@ -11,7 +11,7 @@ func (d *BattleDefinitions) RegisterNPCJobs(c *corebattle.RosterContext) {
 	}
 	inv := d.invocations()
 	for _, job := range []int{95, 99, 101} {
-		entries := corebattle.NPCJobEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			d.RosterSkills[entry.ID] = true

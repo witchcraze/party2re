@@ -20,7 +20,7 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 	d.RegisterNPCJobs(shared.Roster)
 	d.RegisterNPCJob407(shared.Roster)
 	// Job96's クールジョーク is job8's body under the same source name.
-	puppet := corebattle.NPCJobEntries(96)
+	puppet := corebattle.JobEntries(96)
 	d.Invocations.JobTables[96] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{puppet}}
 	d.Invocations.Entries[puppet[0].ID], d.Invocations.Entries[puppet[1].ID] = corebattle.NPCJob96Puppet, d.Invocations.Entries["job-8-entry-8"]
 	for job, definition := range map[int]func(string) corebattle.CallbackDefinition{
@@ -39,7 +39,7 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 		},
 		506: corebattle.NPCJob506Definition, 507: corebattle.NPCJob507Definition,
 	} {
-		entries := corebattle.NPCJobEntries(job)
+		entries := corebattle.JobEntries(job)
 		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			d.Invocations.Entries[entry.ID] = definition(entry.ID)
@@ -47,18 +47,18 @@ func (d *BattleDefinitions) RegisterNPCCallbacks(shared PlayerCallbackContexts, 
 	}
 	// Two-table jobs select their table when it is built.
 	for job, table := range map[int]struct {
-		variants   [2][]corebattle.CallbackEntry
 		selected   func(*corebattle.LifetimeState, *corebattle.CallbackContext) int
 		definition func(string, *corebattle.RosterContext) corebattle.CallbackDefinition
 	}{
-		404: {corebattle.NPCJob404Variants(), corebattle.NPCJob404Variant, corebattle.NPCJob404Definition},
-		405: {corebattle.NPCJob405Variants(), corebattle.NPCJob405Variant, func(id string, _ *corebattle.RosterContext) corebattle.CallbackDefinition {
+		404: {corebattle.NPCJob404Variant, corebattle.NPCJob404Definition},
+		405: {corebattle.NPCJob405Variant, func(id string, _ *corebattle.RosterContext) corebattle.CallbackDefinition {
 			return corebattle.NPCJob405Definition(id)
 		}},
-		503: {corebattle.NPCJob503Variants(), corebattle.NPCJob503Variant, corebattle.NPCJob503Definition},
+		503: {corebattle.NPCJob503Variant, corebattle.NPCJob503Definition},
 	} {
-		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: table.variants[:], Select: table.selected}
-		for _, entry := range slices.Concat(table.variants[:]...) {
+		variants := corebattle.JobEntryVariants(job)
+		d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: variants, Select: table.selected}
+		for _, entry := range slices.Concat(variants...) {
 			d.Invocations.Entries[entry.ID] = table.definition(entry.ID, shared.Roster)
 		}
 	}

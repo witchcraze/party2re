@@ -17,7 +17,7 @@ func (s *LifetimeState) ValidateControlClimax(c *ControlClimaxContext, id string
 	}
 	known := false
 	for _, job := range []int{53, 58, 70} {
-		for _, entry := range ControlClimaxEntries(job) {
+		for _, entry := range JobEntries(job) {
 			known = known || entry.ID == id
 		}
 	}

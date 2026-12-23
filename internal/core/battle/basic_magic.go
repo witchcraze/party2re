@@ -8,40 +8,6 @@ type BasicMagicContext struct {
 	Arguments
 }
 
-// BasicMagicEntries preserves source order, including the separately owned
-// representative5.3/6.1/6.3 and revival5.7 bodies (_skill.cgi:1235–1274).
-func BasicMagicEntries(job int) []CallbackEntry {
-	switch job {
-	case 5:
-		return []CallbackEntry{
-			{ID: "job-5-entry-0", Name: "mp-magic", Extended: true},
-			{ID: "job-5-entry-1", Name: "defense-up", RequiredSP: 1, MPCost: 3},
-			{ID: "job-5-entry-2", Name: "poison-cure", RequiredSP: 3, MPCost: 2},
-			{ID: "job-5-entry-3", Name: "heal-30", RequiredSP: 6, MPCost: 3},
-			{ID: "job-5-entry-4", Name: "magic-wave-10-35", RequiredSP: 12, MPCost: 4},
-			{ID: "job-5-entry-5", Name: "heal-90", RequiredSP: 24, MPCost: 10},
-			{ID: "job-5-entry-6", Name: "magic-wave-25-65", RequiredSP: 45, MPCost: 10},
-			{ID: "job-5-entry-7", Name: "半蘇生", RequiredSP: 60, MPCost: 20},
-			{ID: "job-5-entry-8", Name: "heal-999", RequiredSP: 100, MPCost: 30},
-			{ID: "job-5-entry-9", Name: "magic-wave-80-180", RequiredSP: 100, MPCost: 23, Extended: true},
-		}
-	case 6:
-		return []CallbackEntry{
-			{ID: "job-6-entry-0", Name: "mp-magic", Extended: true},
-			{ID: "job-6-entry-1", Name: "magic-20", RequiredSP: 1, MPCost: 2},
-			{ID: "job-6-entry-2", Name: "defense-down", RequiredSP: 4, MPCost: 4},
-			{ID: "job-6-entry-3", Name: "magic-wave-25", RequiredSP: 8, MPCost: 5},
-			{ID: "job-6-entry-4", Name: "enemy-hit-down", RequiredSP: 14, MPCost: 7},
-			{ID: "job-6-entry-5", Name: "magic-70", RequiredSP: 20, MPCost: 8},
-			{ID: "job-6-entry-6", Name: "sleep", RequiredSP: 30, MPCost: 8},
-			{ID: "job-6-entry-7", Name: "magic-wave-60", RequiredSP: 55, MPCost: 11},
-			{ID: "job-6-entry-8", Name: "magic-220", RequiredSP: 90, MPCost: 30},
-			{ID: "job-6-entry-9", Name: "magic-600", RequiredSP: 90, MPCost: 40, Extended: true},
-		}
-	}
-	return nil
-}
-
 // basicMagicDamage returns the continuous base interval before helper rounding.
 func (s *LifetimeState) basicMagicDamage(c *BasicMagicContext, id string) (base, width float64, area bool) {
 	switch id {

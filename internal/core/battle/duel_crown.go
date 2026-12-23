@@ -9,18 +9,6 @@ type DuelCrownContext struct {
 	Arguments
 }
 
-// DuelCrownEntries preserves the six positions at _skill.cgi:5594–5720.
-func DuelCrownEntries() []CallbackEntry {
-	return []CallbackEntry{
-		{ID: "job-74-entry-0", Name: "provoke", RequiredSP: 10},
-		{ID: "job-74-entry-1", Name: "buckler", RequiredSP: 30, MPCost: 2},
-		{ID: "job-74-entry-2", Name: "duel", RequiredSP: 50, MPCost: 10},
-		{ID: "job-74-entry-3", Name: "neutral-charge", RequiredSP: 70, MPCost: 40},
-		{ID: "job-74-entry-4", Name: "verdict", RequiredSP: 120, MPCost: 14},
-		{ID: "job-74-entry-5", Name: "crown-flurry", RequiredSP: 150, MPCost: 45},
-	}
-}
-
 // ApplyDuelCrown executes intrinsic bodies. Listed costs belong to the outer
 // command; delegated/random invocations keep their existing cost semantics.
 func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng random.Generator) error {

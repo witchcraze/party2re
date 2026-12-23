@@ -10,7 +10,7 @@ func (d *BattleDefinitions) RegisterLateBreathSong(c *corebattle.LateBreathSongC
 	d.lateBreathSong = c
 	inv := d.invocations()
 	for _, job := range []int{84, 85, 86} {
-		entries := corebattle.LateBreathSongEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for pos, entry := range entries {
 			if job == 84 && pos == 4 || job == 86 && pos != 4 {

@@ -10,45 +10,6 @@ type HighPowerContext struct {
 	Arguments
 }
 
-// HighPowerEntries retains every position and listed cost, including extensions.
-func HighPowerEntries(job int) []CallbackEntry {
-	switch job {
-	case 47:
-		return []CallbackEntry{
-			{ID: "job-47-entry-0", Name: "heavy-strike", RequiredSP: 20, MPCost: 5},
-			{ID: "job-47-entry-1", Name: "recoil-strike", RequiredSP: 50, MPCost: 9},
-			{ID: "job-47-entry-2", Name: "exhausting-strike", RequiredSP: 80, MPCost: 20},
-			{ID: "job-47-entry-3", Name: "wound-strike", RequiredSP: 120, MPCost: 36},
-			{ID: "job-47-entry-4", Name: "four-strikes", RequiredSP: 160, MPCost: 40},
-			{ID: "job-47-entry-5", Name: "vital-weapon", RequiredSP: 160, MPCost: 47, Extended: true},
-		}
-	case 48:
-		return []CallbackEntry{
-			{ID: "job-48-entry-0", Name: "poison-wave", RequiredSP: 40, MPCost: 56},
-			{ID: "job-48-entry-1", Name: "sleep-wave", RequiredSP: 80, MPCost: 66},
-			{ID: "job-48-entry-2", Name: "blinding-flare", RequiredSP: 120, MPCost: 66},
-			{ID: "job-48-entry-3", Name: "life-collapse", RequiredSP: 160, MPCost: 44},
-			{ID: "job-48-entry-4", Name: "sweeping-strike", RequiredSP: 200, MPCost: 46},
-			{ID: "job-48-entry-5", Name: "renewal-barrier", RequiredSP: 200, MPCost: 20, Extended: true},
-		}
-	case 49:
-		return []CallbackEntry{
-			{ID: "job-49-entry-0", Name: "status-ribbon", RequiredSP: 100, MPCost: 10},
-			{ID: "job-49-entry-1", Name: "guarding-shield", RequiredSP: 200, MPCost: 20},
-			{ID: "job-49-entry-2", Name: "heavy-sword", RequiredSP: 300, MPCost: 30},
-		}
-	case 52:
-		return []CallbackEntry{
-			{ID: "job-52-entry-0", Name: "knee-strike", RequiredSP: 20, MPCost: 4},
-			{ID: "job-52-entry-1", Name: "gather-strength", RequiredSP: 50, MPCost: 8},
-			{ID: "job-52-entry-2", Name: "armor-break", RequiredSP: 80, MPCost: 15},
-			{ID: "job-52-entry-3", Name: "vulnerable-focus", RequiredSP: 130, MPCost: 20},
-			{ID: "job-52-entry-4", Name: "reckless-wave", RequiredSP: 150, MPCost: 30},
-		}
-	}
-	return nil
-}
-
 func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {
 	a := s.actor(c.ActorID)
 	cap := 999

@@ -12,7 +12,7 @@ import (
 
 func TestHighPowerAdmissionPurity(t *testing.T) {
 	for _, job := range []int{47, 48, 49, 52} {
-		for _, entry := range corebattle.HighPowerEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			for _, reject := range []bool{false, true} {
 				s, c, d := highPowerFixture()
 				if reject {
@@ -148,7 +148,7 @@ func TestHighPowerEmptyRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 		s, c, d = highPowerFixture()
 		s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		delete(d.Invocations.Entries, corebattle.HighPowerEntries(job)[len(corebattle.HighPowerEntries(job))-1].ID)
+		delete(d.Invocations.Entries, corebattle.JobEntries(job)[len(corebattle.JobEntries(job))-1].ID)
 		frame.TargetContext = c.TargetContext
 		if _, err := d.InvocationAction(&s, &frame, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(job, err)

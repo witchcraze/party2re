@@ -15,7 +15,7 @@ func TestCallingRegistrationPreservesCompleteTablesAndOtherOwners(t *testing.T) 
 	d.RegisterCallingJobs(&c)
 	count := 0
 	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 80, 87} {
-		entries := corebattle.RosterEntries(job)
+		entries := corebattle.JobEntries(job)
 		if !reflect.DeepEqual(d.Invocations.JobTables[job].Variants, [][]corebattle.CallbackEntry{entries}) {
 			t.Fatal(job, "changed source order or metadata")
 		}

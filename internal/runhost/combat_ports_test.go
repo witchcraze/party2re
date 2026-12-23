@@ -1116,7 +1116,7 @@ func TestRunPortsCallbackDamageFacts(t *testing.T) {
 				damage.GuaranteedHit = false
 				cb.Fields.SubmittedCommand, cb.Fields.SubmittedTarget = "＠dark-strike", "enemy"
 				cb.Fields.NameKey, cb.Fields.EntryKey = nil, nil
-				cb.Fields.Discovered = corebattle.RecoilDarkStateEntries(22)
+				cb.Fields.Discovered = corebattle.JobEntries(22)
 			case "tool-87":
 				reset := frame.Defeat.EquipmentResetContext
 				cb.Tools.EquipmentReset = &reset

@@ -13,7 +13,7 @@ import (
 
 func TestLateSongReloadedContinuation(t *testing.T) {
 	for _, job := range []int{84, 85, 86} {
-		for _, entry := range corebattle.LateBreathSongEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			_, _, definitions := lateSongFixture()
 			if _, ok := definitions.Invocations.Entries[entry.ID]; !ok {
 				continue

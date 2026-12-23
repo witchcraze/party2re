@@ -10,35 +10,6 @@ type DualAgilityContext struct {
 	Arguments
 }
 
-// DualAgilityEntries is the full source order at _skill.cgi:5929–5983,
-// 6620–6667. The final job77 identity freezes its table-build-time variant.
-func DualAgilityEntries(job int, temporary bool) []CallbackEntry {
-	if job == 77 {
-		entries := []CallbackEntry{
-			{ID: "job-77-entry-0", Name: "dual-strike", RequiredSP: 10, MPCost: 4},
-			{ID: "job-77-entry-1", Name: "tension-strike", RequiredSP: 40, MPCost: 8},
-			{ID: "job-77-entry-2", Name: "agility-sweep", RequiredSP: 70, MPCost: 42},
-			{ID: "job-77-entry-3", Name: "neutral-pair", RequiredSP: 90, MPCost: 22},
-			{ID: "job-77-entry-4", Name: "triple-strike", RequiredSP: 130, MPCost: 37},
-		}
-		if temporary {
-			entries[4].ID, entries[4].Name = "job-77-entry-4-temporary", "release-six-strikes"
-		}
-		return entries
-	}
-	if job == 83 {
-		return []CallbackEntry{
-			{ID: "job-83-entry-0", Name: "agile-strike", RequiredSP: 5, MPCost: 3},
-			{ID: "job-83-entry-1", Name: "party-accuracy", RequiredSP: 15, MPCost: 9},
-			{ID: "job-83-entry-2", Name: "vital-strike", RequiredSP: 35, MPCost: 11},
-			{ID: "job-83-entry-3", Name: "three-thrusts", RequiredSP: 60, MPCost: 24},
-			{ID: "job-83-entry-4", Name: "rage-stance", RequiredSP: 85, MPCost: 8},
-			{ID: "job-83-entry-5", Name: "strongest-thrust", RequiredSP: 100, MPCost: 21},
-		}
-	}
-	return nil
-}
-
 func dualAgilityEffect(target string, power float64, category CallbackCategory, direct bool) TargetEffect {
 	e := TargetEffect{TargetID: target, Payload: CallbackPayload{Number: power}, Category: category}
 	if direct {

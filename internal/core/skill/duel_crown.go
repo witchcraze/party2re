@@ -8,7 +8,7 @@ import (
 // are rebuilt from saved operation facts; no callback is replayed on reload.
 func (d *BattleDefinitions) RegisterDuelCrown(c *corebattle.DuelCrownContext) {
 	inv := d.invocations()
-	entries := corebattle.DuelCrownEntries()
+	entries := corebattle.JobEntries(74)
 	inv.JobTables[74] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	for _, entry := range entries {
 		inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDuelCrown, (*corebattle.LifetimeState).ApplyDuelCrown)

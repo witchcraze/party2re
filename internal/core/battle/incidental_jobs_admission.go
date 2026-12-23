@@ -13,7 +13,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 	}
 	known := false
 	for job := 7; job <= 9; job++ {
-		for pos, entry := range IncidentalJobEntries(job) {
+		for pos, entry := range JobEntries(job) {
 			known = known || entry.ID == id && incidentalJobOwns(job, pos)
 		}
 	}

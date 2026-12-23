@@ -13,7 +13,7 @@ import (
 
 func TestSongDanceDrainReloadedContinuation(t *testing.T) {
 	for _, job := range []int{13, 14, 20} {
-		for _, entry := range corebattle.SongDanceDrainEntries(job) {
+		for _, entry := range corebattle.JobEntries(job) {
 			if entry.ID == "job-14-entry-4" {
 				continue
 			}

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -74,15 +76,31 @@ func TestPlayerCallbackManifest(t *testing.T) {
 	}
 }
 
-func TestPlayerCallbackRegistrationBindsEveryPosition(t *testing.T) {
+// Every catalog table reaches discovery unchanged, and every row in it is bound.
+func TestCallbackRegistrationBindsEveryCatalogEntry(t *testing.T) {
+	s, op := runNPCFixture(t)
+	frame := corebattle.CallbackContext{TargetContext: op.Damage.TargetContext, Damage: &op.Damage, Defeat: op.Defeat}
+	frame.PartyIDs = frame.PartyIDs[:1] // The group dance costs its listed MP per member.
 	var d BattleDefinitions
-	d.RegisterPlayerCallbacks(PlayerCallbackContexts{}, 3)
-	for _, table := range d.Invocations.JobTables {
-		for _, entry := range table.Variants[0] {
+	registerNPCFixture(&d, &s, &frame)
+	tables := 0
+	for job := range 1000 {
+		variants := corebattle.JobEntryVariants(job)
+		if len(variants) == 0 {
+			continue
+		}
+		tables++
+		if !reflect.DeepEqual(d.Invocations.JobTables[job].Variants, variants) {
+			t.Errorf("job %d registers %+v, want %+v", job, d.Invocations.JobTables[job].Variants, variants)
+		}
+		for _, entry := range slices.Concat(variants...) {
 			if _, ok := d.Invocations.Entries[entry.ID]; !ok {
 				t.Error("unbound position", entry.ID)
 			}
 		}
+	}
+	if tables != len(d.Invocations.JobTables) {
+		t.Errorf("%d catalog tables for %d registered", tables, len(d.Invocations.JobTables))
 	}
 }
 

@@ -416,7 +416,7 @@ func (o *operations) addBetweenEncounter() {
 	var entries []skill.PlayerCallback
 	for _, id := range []string{j.JobID, j.OldJobID} {
 		n, _ := strconv.Atoi(strings.TrimPrefix(id, "job-"))
-		if len(corebattle.RosterEntries(n)) == 0 {
+		if !corebattle.IsCallingJob(n) {
 			continue
 		}
 		table, err := o.ctx.Definitions.PlayerCallbackTable(&o.state, &o.ctx.Callback, id)

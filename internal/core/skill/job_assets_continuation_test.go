@@ -50,7 +50,7 @@ func TestJobAssetReloadAndIndirectMPRestoration(t *testing.T) {
 			for job := 1; job <= 87; job++ {
 				d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{}}}
 			}
-			d.Invocations.JobTables[1] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{corebattle.IncidentalJobEntries(7)[2]}}}
+			d.Invocations.JobTables[1] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{corebattle.JobEntries(7)[2]}}}
 			s.Actors[0].Jobs.JobID = "job-1"
 			id = "indirect"
 			d.Invocations.Entries[id] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: kind}}

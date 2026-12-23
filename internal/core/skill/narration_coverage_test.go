@@ -217,7 +217,7 @@ var narrationSetups = map[string]func(*corebattle.LifetimeState, *corebattle.Cal
 // A calling job's commands act through its helper, here the ally.
 func init() {
 	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 80, 87} {
-		for _, e := range corebattle.RosterEntries(job) {
+		for _, e := range corebattle.JobEntries(job) {
 			if e.Name != "summon" && narrationSetups[e.ID] == nil {
 				narrationSetups[e.ID] = present(fmt.Sprintf("calling-%d", job))
 			}

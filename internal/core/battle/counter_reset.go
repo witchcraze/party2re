@@ -9,43 +9,6 @@ type CounterResetContext struct {
 	StatusDefeat *DefeatContext
 }
 
-// CounterResetEntries includes the separately owned reset35.1 and copy36.4.
-// Unbound positions reject the whole random/tool closure, preserving its pool.
-func CounterResetEntries(job int) []CallbackEntry {
-	switch job {
-	case 35:
-		return []CallbackEntry{
-			{ID: "job-35-entry-0", Name: "deflection", RequiredSP: 10, MPCost: 4},
-			{ID: "job-35-entry-1", Name: "effect-dispel", RequiredSP: 30, MPCost: 30},
-			{ID: "job-35-entry-2", Name: "magic-death", RequiredSP: 60, MPCost: 14},
-			{ID: "job-35-entry-3", Name: "breath-wave-180", RequiredSP: 90, MPCost: 40},
-			{ID: "job-35-entry-4", Name: "meditation-300", RequiredSP: 120, MPCost: 25},
-			{ID: "job-35-entry-5", Name: "magic-immunity", RequiredSP: 150, MPCost: 6},
-			{ID: "job-35-entry-6", Name: "paralyzing-magic-wave", RequiredSP: 180, MPCost: 70},
-		}
-	case 36:
-		return []CallbackEntry{
-			{ID: "job-36-entry-0", Name: "dance-counter", RequiredSP: 10, MPCost: 5},
-			{ID: "job-36-entry-1", Name: "breath-counter", RequiredSP: 20, MPCost: 5},
-			{ID: "job-36-entry-2", Name: "magic-counter", RequiredSP: 40, MPCost: 5},
-			{ID: "job-36-entry-3", Name: "attack-counter", RequiredSP: 60, MPCost: 5},
-			TransformationEntries(36)[0],
-		}
-	case 37:
-		return []CallbackEntry{
-			{ID: "job-37-entry-0", Name: "magic-seal-wave", RequiredSP: 5, MPCost: 10},
-			{ID: "job-37-entry-1", Name: "magic-absorption", RequiredSP: 10, MPCost: 1},
-			{ID: "job-37-entry-2", Name: "dance-seal-wave", RequiredSP: 15, MPCost: 6},
-			{ID: "job-37-entry-3", Name: "party-magic-barrier", RequiredSP: 25, MPCost: 6},
-			{ID: "job-37-entry-4", Name: "magic-reflection", RequiredSP: 40, MPCost: 5},
-			{ID: "job-37-entry-5", Name: "physical-seal", RequiredSP: 60, MPCost: 7},
-			{ID: "job-37-entry-6", Name: "meditation-300", RequiredSP: 80, MPCost: 25},
-			{ID: "job-37-entry-7", Name: "weapon-armor-break", RequiredSP: 100, MPCost: 15},
-		}
-	}
-	return nil
-}
-
 func counterResetTemporary(id string) TemporaryEffect {
 	switch id {
 	case "job-35-entry-0":

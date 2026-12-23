@@ -143,7 +143,7 @@ func TestCallingEveryFirstNonCommandAndMissingHelper(t *testing.T) {
 	for _, job := range []int{59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 80, 87} {
 		t.Run(fmt.Sprint(job), func(t *testing.T) {
 			s, c := rosterFixture()
-			entry := RosterEntries(job)[5]
+			entry := JobEntries(job)[5]
 			if entry.Extended || !callingMatch(entry, "") {
 				t.Fatal(entry)
 			}

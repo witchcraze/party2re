@@ -6,28 +6,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// NPCJob503Variants are skill_503's tables at full strength and at HP ≤ 75%
-// of MaxHP; positions 0 and 2 switch body and name. Evidence:
-// _skill.cgi:8441–8546.
-func NPCJob503Variants() [2][]CallbackEntry {
-	table := func(wounded bool) []CallbackEntry {
-		suffix, cannon, volley := "", "double-cannon", "volley-fire"
-		if wounded {
-			suffix, cannon, volley = "-wounded", "ruthless-bombard", "punishment-fire"
-		}
-		return []CallbackEntry{
-			{ID: "npc-job-503-position-0" + suffix, Name: cannon, RequiredSP: 10, MPCost: 36},
-			{ID: "npc-job-503-position-1", Name: "cruel-ray", RequiredSP: 10, MPCost: 108},
-			{ID: "npc-job-503-position-2" + suffix, Name: volley, RequiredSP: 10, MPCost: 67},
-			{ID: "npc-job-503-position-3", Name: "wide-barrier", RequiredSP: 10, MPCost: 39},
-			{ID: "npc-job-503-position-4", Name: "mirror-shot", RequiredSP: 100, MPCost: 39},
-			{ID: "npc-job-503-position-5", Name: "sortie-order", RequiredSP: 100, MPCost: 34},
-			{ID: "npc-job-503-position-6", Name: "sortie-order", RequiredSP: 100, MPCost: 34},
-		}
-	}
-	return [2][]CallbackEntry{table(false), table(true)}
-}
-
 // NPCJob503Variant reads the caster's HP when the table is built, before NPC
 // start-of-action cures and poison.
 func NPCJob503Variant(s *LifetimeState, f *CallbackContext) int {

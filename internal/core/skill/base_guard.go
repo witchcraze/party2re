@@ -9,7 +9,7 @@ import (
 func (d *BattleDefinitions) RegisterBaseGuard(c *corebattle.BaseGuardContext) {
 	inv := d.invocations()
 	for job := 0; job <= 3; job++ {
-		entries := corebattle.BaseGuardEntries(job)
+		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-3-entry-6" {

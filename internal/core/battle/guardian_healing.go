@@ -8,35 +8,6 @@ type GuardianHealingContext struct {
 	Arguments
 }
 
-// GuardianHealingEntries preserves full job17/18 order, including separately
-// registered revival bodies. Names are generic native identities.
-func GuardianHealingEntries(job int) []CallbackEntry {
-	switch job {
-	case 17:
-		return []CallbackEntry{
-			{ID: "job-17-entry-0", Name: "cover", RequiredSP: 10},
-			{ID: "job-17-entry-1", Name: "heal-30", RequiredSP: 20, MPCost: 3},
-			{ID: "job-17-entry-2", Name: "party-magic-barrier", RequiredSP: 40, MPCost: 6},
-			{ID: "job-17-entry-3", Name: "party-paralysis-cure", RequiredSP: 60, MPCost: 5},
-			{ID: "job-17-entry-4", Name: "献命回復", RequiredSP: 100, MPCost: 1},
-			{ID: "job-17-entry-5", Name: "defense-wave", RequiredSP: 130, MPCost: 20},
-			{ID: "job-17-entry-6", Name: "完全蘇生", RequiredSP: 160, MPCost: 80},
-		}
-	case 18:
-		return []CallbackEntry{
-			{ID: "job-18-entry-0", Name: "poison-cure", RequiredSP: 5, MPCost: 2},
-			{ID: "job-18-entry-1", Name: "party-dance-seal", RequiredSP: 15, MPCost: 6},
-			{ID: "job-18-entry-2", Name: "party-waking-song", RequiredSP: 30, MPCost: 5},
-			{ID: "job-18-entry-3", Name: "magic-reflection", RequiredSP: 50, MPCost: 5},
-			{ID: "job-18-entry-4", Name: "蘇生の声", RequiredSP: 70, MPCost: 27},
-			{ID: "job-18-entry-5", Name: "party-heal-120", RequiredSP: 90, MPCost: 25},
-			{ID: "job-18-entry-6", Name: "完全蘇生", RequiredSP: 120, MPCost: 80},
-			{ID: "job-18-entry-7", Name: "restoration-strike", RequiredSP: 120, MPCost: 100, Extended: true},
-		}
-	}
-	return nil
-}
-
 // ApplyGuardianHealing composes existing effect owners, without outer costs.
 func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id string, rng random.Generator) error {
 	if err := s.ValidateGuardianHealing(c, id, rng); err != nil {
