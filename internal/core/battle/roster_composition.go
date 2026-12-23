@@ -2,8 +2,6 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// This producer's unchecked tuple write is supported only when every reached
-// hit has a participant result. Empty-record continuations stay wholly gated.
 func (s *LifetimeState) validateDoubleTail(c *RosterContext, rng random.Generator) error {
 	if s.actor(c.ActorID).Status == StatusConfusion || c.Item195Activated {
 		return ErrUnsupportedEffect
@@ -11,22 +9,15 @@ func (s *LifetimeState) validateDoubleTail(c *RosterContext, rng random.Generato
 	var effects []TargetEffect
 	for _, id := range c.EnemyIDs {
 		a := s.actor(id)
-		if a.HP <= 0 || hasItem(a.ItemDefinitionIDs, "item-195") {
+		if hasItem(a.ItemDefinitionIDs, "item-195") {
 			return ErrUnsupportedEffect
-		}
-		e := rosterEffect(id, 150, CategoryBreath, true)
-		for _, target := range s.damageCandidates(&c.DamageContext, e) {
-			t := s.actor(target.TargetID)
-			if target.Payload.Number == 0 || t.Temporary == TemporaryOneHitDefense {
-				return ErrUnsupportedEffect
-			}
 		}
 		// Earlier double writes can remove covering/reflection hooks. Without a
 		// transition projection those target changes remain uncertified here.
 		if a.Temporary == TemporaryCover || a.Temporary == TemporaryCovering || a.Temporary == TemporaryReflectBreath || a.Temporary == TemporaryPhantom {
 			return ErrUnsupportedEffect
 		}
-		effects = append(effects, e)
+		effects = append(effects, rosterEffect(id, 150, CategoryBreath, true))
 	}
 	return s.validateDamageSequence(&c.DamageContext, effects, rng)
 }
@@ -41,11 +32,13 @@ func (s *LifetimeState) applyDoubleTail(c *RosterContext, rng random.Generator) 
 		}
 		r.Effects = append(r.Effects, hit)
 		if rng.Float64()*2 >= 1 {
-			if hit.TargetID == "" {
-				return r, ErrUnsupportedEffect
+			// The original never checks that the hit returned a target.
+			doused := ""
+			if hit.Returned {
+				doused = hit.TargetID
 			}
-			s.Narrate(Narration{Kind: NarrateDoused, Target: hit.TargetID})
-			s.actor(hit.TargetID).Temporary = TemporaryDouble
+			s.Narrate(Narration{Kind: NarrateDoused, Target: doused})
+			s.record(doused).Temporary = TemporaryDouble
 		}
 	}
 	r.Applied = len(r.Effects) > 0

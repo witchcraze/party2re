@@ -15,32 +15,21 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// ReplayArchive reads a page of the owner's latest personal Replay.
+// ReplayArchive reads a page of the owner's latest personal Replay and stages
+// pre-run scenes for waiting Adventure party lobbies.
 type ReplayArchive interface {
 	GetLatest(ctx context.Context, playerID, characterID string, offset, limit int) (replay.LatestArchive, error)
-}
-
-// LobbySceneRecorder stages pre-run Replay scenes for waiting Adventure party lobbies.
-type LobbySceneRecorder interface {
 	StageLobbyScene(ctx context.Context, partyID string, f runhost.SceneFacts) (bool, error)
 }
 
-// WithReplay connects the replay scene and, when supported, waiting-lobby scene staging.
+// WithReplay connects the replay scene and waiting-lobby scene staging.
 func WithReplay(archive ReplayArchive) Option {
-	return func(h *Handler) {
-		h.replay = archive
-		if rec, ok := archive.(LobbySceneRecorder); ok {
-			h.lobbyScenes = rec
-		}
-	}
+	return func(h *Handler) { h.replay = archive }
 }
 
 // recordLobbyScene stages one Replay scene for a waiting Adventure party lobby
 // (party.cgi:21–26, system.cgi:1499–1521). Non-Adventure lobbies record nothing.
 func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Result, partyID string, logPlace placelog.Place) error {
-	if h.lobbyScenes == nil || h.parties == nil || h.placeLog == nil {
-		return nil
-	}
 	detail, err := h.parties.GetParty(ctx, partyID)
 	if errors.Is(err, party.ErrNotFound) {
 		return nil
@@ -63,10 +52,8 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 		logRows[i] = runhost.LogRow{Entry: e}
 	}
 	title := detail.Party.StageID
-	if h.questStages != nil {
-		if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil && st.Name != "" {
-			title = st.Name
-		}
+	if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil && st.Name != "" {
+		title = st.Name
 	}
 	bg := detail.Party.StageID
 	if detail.Party.Season != "" {
@@ -76,7 +63,7 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 	color := ""
 	if char.ID == detail.Party.LeaderCharacterID {
 		color = char.Color
-	} else if detail.Party.LeaderCharacterID != "" && h.characters != nil {
+	} else if detail.Party.LeaderCharacterID != "" {
 		leader, err := h.characters.Get(ctx, detail.Party.LeaderCharacterID)
 		if err != nil {
 			slog.WarnContext(ctx, "lobby replay leader lookup failed", slog.String("party_id", partyID), slog.String("error", err.Error()))
@@ -99,7 +86,7 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 		}
 		actors = append(actors, a)
 	}
-	_, err = h.lobbyScenes.StageLobbyScene(ctx, partyID, runhost.SceneFacts{
+	_, err = h.replay.StageLobbyScene(ctx, partyID, runhost.SceneFacts{
 		CommandID: id.New(),
 		ActorID:   char.ID,
 		SceneView: runhost.SceneView{Title: title, Floor: 0, Background: bg, Color: color},
@@ -131,9 +118,6 @@ type ReplayScene struct {
 }
 
 func (h *Handler) replaySceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.replay == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	limit := n.Limit
 	if limit == 0 {

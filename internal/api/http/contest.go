@@ -59,10 +59,6 @@ func newSettleContestResponse(result contest.SettlementResult, warning string) s
 }
 
 func (h *Handler) handleGetContestVenue(w http.ResponseWriter, r *http.Request) {
-	if h.contest == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
-		return
-	}
 
 	// The public venue page self-heals the settlement schedule, as legacy
 	// contest.cgi settled on page load; the owned scene observation does not.
@@ -82,10 +78,6 @@ func (h *Handler) handleGetContestVenue(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) handleGetContestPast(w http.ResponseWriter, r *http.Request) {
-	if h.contest == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
-		return
-	}
 
 	round, entries, err := h.contest.GetPastResults(r.Context())
 	if err != nil {
@@ -101,10 +93,6 @@ func (h *Handler) handleGetContestPast(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetContestLegends(w http.ResponseWriter, r *http.Request) {
-	if h.contest == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
-		return
-	}
 
 	params := pagination.ParseRequest(r)
 
@@ -119,11 +107,6 @@ func (h *Handler) handleGetContestLegends(w http.ResponseWriter, r *http.Request
 
 func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 	if !h.authenticateAdmin(w, r) {
-		return
-	}
-
-	if h.contest == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
 		return
 	}
 
@@ -154,10 +137,6 @@ func (h *Handler) handleSettleContest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleListScreenshots(w http.ResponseWriter, r *http.Request) {
-	if h.contest == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("contest service not configured"))
-		return
-	}
 
 	params := pagination.ParseRequest(r)
 	feed, err := h.contest.ListScreenshotFeed(r.Context(), params.Limit, params.Offset)

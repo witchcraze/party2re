@@ -18,7 +18,7 @@ type openAPISpec struct {
 }
 
 func TestOpenAPIEndpoint(t *testing.T) {
-	h, err := gamehttp.NewHandler(
+	h, err := gamehttp.NewTestHandler(
 		&stubPlayerService{},
 		&stubCharacterService{},
 		&stubAdventureService{},

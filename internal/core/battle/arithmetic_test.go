@@ -126,7 +126,7 @@ func TestArithmeticHPDefenseAndDrawBoundaries(t *testing.T) {
 }
 
 func TestArithmeticDigitReversal(t *testing.T) {
-	for _, tc := range []struct{ hp, want int }{{1, 1}, {9, 9}, {10, 1}, {12, 21}, {100, 1}, {123, 321}, {999, 999}, {1000, 1000}, {0, 0}} {
+	for _, tc := range []struct{ hp, want int }{{1, 1}, {9, 9}, {10, 1}, {12, 21}, {100, 1}, {123, 321}, {999, 999}, {1000, 1000}, {0, 0}, {-5, 50}, {-12, 210}, {-100, -100}} {
 		s, c := arithmeticFixture()
 		a := s.actor("enemy")
 		a.HP, a.MaxHP, a.Temporary = tc.hp, 15, TemporaryReflectMagic
@@ -134,7 +134,7 @@ func TestArithmeticDigitReversal(t *testing.T) {
 			t.Fatal(tc, a, err)
 		}
 		want := Narration{Kind: NarrateNothing}
-		if tc.hp >= 10 && tc.hp < 1000 {
+		if tc.hp >= 10 && tc.hp < 1000 || tc.hp < 0 && tc.hp > -100 {
 			want = Narration{Kind: NarrateHPReversed, Target: "enemy"}
 		}
 		if n := s.TakeNarration(); len(n) != 1 || n[0] != want {
@@ -167,9 +167,9 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 			}
 		}
 	}
-	for _, invalid := range []string{"hidden child", "defeat hook", "negative reversal"} {
+	for _, invalid := range []string{"hidden child", "defeat hook"} {
 		s, c := arithmeticFixture()
-		id, target := "job-72-divisor-4", ""
+		id := "job-72-divisor-4"
 		c.SubmittedText = "＠倍数指定＠×反射 "
 		if invalid == "hidden child" {
 			c.Discovered = append(c.Discovered, CallbackEntry{ID: "unsupported-last", Name: "×反射"})
@@ -177,14 +177,10 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 		if invalid == "defeat hook" {
 			id = "job-72-damage"
 		}
-		if invalid == "negative reversal" {
-			id, target = "job-31-reverse", "enemy"
-			s.actor(target).HP = -1
-		}
 		s.actor("self").Status = StatusMagicSeal
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
-		if _, err := s.ApplyArithmetic(&c, id, target, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyArithmetic(&c, id, "", rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 			t.Fatal(invalid, err, s)
 		}
 		rng.done()

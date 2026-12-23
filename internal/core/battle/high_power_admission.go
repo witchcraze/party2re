@@ -46,7 +46,7 @@ func (s *LifetimeState) ValidateHighPower(c *HighPowerContext, id string, rng ra
 		if a.categorySealed(category) {
 			a.Status = ""
 		}
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", category), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "collapse", category))
 		if err != nil {
 			return err
 		}

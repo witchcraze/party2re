@@ -45,9 +45,6 @@ type HomeMailboxSceneData struct {
 }
 
 func (h *Handler) homeSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.homes == nil {
-		return nil, errSceneNotConfigured
-	}
 	actor := r.Snapshot.Character
 	view, err := h.homes.GetHomeView(ctx, homeOwner(r.Navigation, actor.ID), actor.ID, actor.PlayerID)
 	if err != nil {
@@ -68,16 +65,13 @@ func (h *Handler) homeSceneData(ctx context.Context, r playercontext.Result) (an
 	}
 	for _, id := range destinations {
 		if adapter, ok := h.sceneAdapters[id]; ok {
-			data.Destinations = append(data.Destinations, SceneDestination{ID: id, Title: adapter.title, Supported: adapter.read != nil, EnterParams: sceneEnterParams{Destination: id}})
+			data.Destinations = append(data.Destinations, SceneDestination{ID: id, Title: adapter.title, EnterParams: sceneEnterParams{Destination: id}})
 		}
 	}
 	return data, nil
 }
 
 func (h *Handler) homeMailboxSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.homes == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	limit := n.Limit
 	if limit == 0 {

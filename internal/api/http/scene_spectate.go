@@ -59,9 +59,6 @@ func WithSpectating(rooms runhost.Spectating) Option {
 		if !known {
 			panic("action command is not in the catalog: run_spectate")
 		}
-		if h.actionCommands == nil {
-			h.actionCommands = make(map[string]actionCommand)
-		}
 		h.actionCommands["run_spectate"] = actionCommand{reject: spectateRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 			var p spectateParams
 			if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
@@ -77,9 +74,6 @@ func WithSpectating(rooms runhost.Spectating) Option {
 // spectate checks the room's visitor flag and password, then moves the actor
 // into it; the room itself never changes (quest.cgi:1109–1156).
 func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateParams) (spectateResult, error) {
-	if h.playerContext == nil || !h.playerContext.NavigationConfigured() {
-		return spectateResult{}, errSceneNotConfigured
-	}
 	if err := h.spectatedRooms.AdmitSpectator(ctx, p.RoomID, p.Password); err != nil {
 		return spectateResult{}, err
 	}
@@ -106,26 +100,18 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 		return data, nil
 	}
 	data.Lobby = h.spectatedRunView(room)
-	if h.placeLog != nil {
-		rows, err := h.placeLog.Read(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, actor)
-		if err != nil {
-			return nil, err
-		}
-		data.log = placeLogEntries(rows)
+	rows, err := h.placeLog.Read(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, actor)
+	if err != nil {
+		return nil, err
 	}
+	data.log = placeLogEntries(rows)
 	return data, nil
 }
 
 func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	actors, _ := runActorViews(run.Actors, "")
-	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{},
+	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{}, StageName: h.runStageName(run.Kind, run.StageID),
 		RunRoomFacts: runRoomFacts(run.Mode, run.Field, run.Room)}
-	for _, kind := range h.questRuns {
-		if kind.Kind == run.Kind && kind.StageName != nil {
-			view.StageName = kind.StageName(run.StageID)
-			break
-		}
-	}
 	for _, b := range run.Boxes {
 		view.Boxes = append(view.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
 	}
@@ -141,9 +127,6 @@ var spectateFacility = facility{
 	// A started run keeps the room's log; until then the waiting room keeps it.
 	place: func(h *Handler, ctx context.Context, r playercontext.Result) (placelog.Place, error) {
 		roomID := r.Navigation.Selection.Subject.ID
-		if h.spectatedRooms == nil {
-			return placelog.Place{}, errSceneNotConfigured
-		}
 		room, err := h.spectatedRooms.SpectateRoom(ctx, r.Snapshot.Character.ID, roomID)
 		if err != nil {
 			return placelog.Place{}, err
@@ -156,7 +139,7 @@ var spectateFacility = facility{
 	read: func(h *Handler, ctx context.Context, r playercontext.Result) (any, error) {
 		room, ok := r.Navigation.SubjectView.(*runhost.Spectation)
 		if !ok {
-			return nil, errSceneNotConfigured
+			return nil, errSceneUnregistered
 		}
 		return h.spectatedRoom(ctx, r.Snapshot.Character.ID, r.Navigation.Selection.Subject.ID, room)
 	},

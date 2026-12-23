@@ -166,9 +166,10 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 					return err
 				}
 				c.targetResources(r)
-				if r.Resolved {
-					e.TargetID, e.Payload.Symbol = r.TargetID, string(s.actor(r.TargetID).Status)
+				if !r.Resolved {
+					break
 				}
+				e.TargetID, e.Payload.Symbol = r.TargetID, string(s.actor(r.TargetID).Status)
 			}
 			if err := withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {
 				_, err := s.ApplyCure(sc, e, rng)
@@ -204,16 +205,8 @@ func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng
 					s.actor(calmed).Tension = 1
 				}
 				s.Narrate(Narration{Kind: NarrateCalmed, Target: calmed})
-			} else if r.Resolved {
-				if err := s.statTension(&c.EffectContext, s.actor(r.TargetID), false, rng); err != nil {
-					return err
-				}
-			} else {
-				// tenshon's absent-target fallback occurs after its binding guard.
-				c.TensionCalls++
-				if err := s.statTensionAfterBinding(&c.EffectContext, s.actor(c.ActorID), false, rng); err != nil {
-					return err
-				}
+			} else if err := s.statTension(&c.EffectContext, s.actor(r.TargetID), false, rng); err != nil {
+				return err
 			}
 		case "tool-76", "tool-79":
 			stat, power := StatAttack, 1.0

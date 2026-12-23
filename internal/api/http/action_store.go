@@ -120,20 +120,6 @@ func storeSaleEcho(sale *store.Sale, reply string) storeSaleResult {
 func WithStore(service StoreService) Option {
 	return func(h *Handler) {
 		h.stores = service
-		if service == nil {
-			withEchoCommand[storeBuildRequest, storeBuildResult]("store_build", nil, nil)(h)
-			withEchoCommand[storeListGoldRequest, storeListingResult]("store_list_gold", nil, nil)(h)
-			withEchoCommand[storeListBarterRequest, storeListingResult]("store_list_barter", nil, nil)(h)
-			withEchoCommand[storeSaleRequest, storeSaleResult]("store_withdraw", nil, nil)(h)
-			withEchoCommand[storeVisitRequest, storeSaleResult]("store_buy", nil, nil)(h)
-			withEchoCommand[storeVisitRequest, storeSaleResult]("store_trade", nil, nil)(h)
-			withEchoCommand[storeRenameRequest, storeRenameResult]("store_rename", nil, nil)(h)
-			withEchoCommand[storeWallpaperRequest, storeWallpaperResult]("store_wallpaper", nil, nil)(h)
-			withEchoCommand[storeInteriorAddRequest, storeInteriorResult]("store_interior_add", nil, nil)(h)
-			withEchoCommand[storeInteriorRenameRequest, storeInteriorRenameResult]("store_interior_rename", nil, nil)(h)
-			withEchoCommand[struct{}, storeCleanResult]("store_interior_clean", nil, nil)(h)
-			return
-		}
 		withEchoCommand("store_build", func(ctx context.Context, actor string, p storeBuildRequest) (storeBuildResult, error) {
 			result, err := service.BuildStore(ctx, actor, p.TownID, p.HouseStyle)
 			if err != nil {

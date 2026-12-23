@@ -194,14 +194,12 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 				}
 			}
 			if !found {
-				return r, ErrUnsupportedEffect
+				return s.recoverNobody(mp, rng), nil
 			}
 		case TemporaryReduceAttack, TemporaryReduceMagic, TemporaryReduceBreath,
 			TemporaryReflectAttack, TemporaryReflectMagic, TemporaryReflectBreath, TemporaryReflectDance,
 			TemporaryDeflect, TemporaryAbsorbMagic, TemporaryNullAttack, TemporaryNullMagic:
-			// The registered untyped hook returns an absent pair, addressing an
-			// unrepresented empty record. Reject instead of retaining spell values.
-			return r, ErrUnsupportedEffect
+			return s.recoverNobody(mp, rng), nil
 		}
 		tmp, err := s.ResolveTemporary(c, e, rng)
 		if err != nil {
@@ -230,4 +228,16 @@ func (s *LifetimeState) applyToolRecovery(c TargetContext, targetID string, powe
 	r.Delta, r.Applied = *resource-before, *resource != before
 	s.Narrate(Narration{Kind: NarrateHealed, Target: t.ID, Stat: stat, Amount: r.Amount})
 	return r, nil
+}
+
+// recoverNobody is a tool recovery whose temporary hook returned neither target
+// nor amount: the roll is spent and the line heals a blank name for 0.
+func (s *LifetimeState) recoverNobody(mp bool, rng random.Generator) EffectApplication {
+	rng.Float64()
+	stat := StatHP
+	if mp {
+		stat = StatMP
+	}
+	s.Narrate(Narration{Kind: NarrateHealed, Stat: stat})
+	return EffectApplication{}
 }

@@ -41,7 +41,7 @@ func bankSceneRouter(t *testing.T, opts ...Option) (*bankGatewayFixture, *gatewa
 	reads := &bankSceneService{BankService: f, service: f.service}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithBank(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestBankSceneActualActivitySkipsBankRead(t *testing.T) {
 			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 				playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return activities, nil }))
-			h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(reads), WithPlayerContext(pc))
+			h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(reads), WithPlayerContext(pc))
 			if err != nil {
 				t.Fatal(err)
 			}

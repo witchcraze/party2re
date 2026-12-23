@@ -151,7 +151,7 @@ func NPCJob97Definition(id string) CallbackDefinition {
 	case "npc-job-97-position-9":
 		return npcBody(
 			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				targets, err := p.controlTargets(c, controlSymbol(target, "life-reduction", CategoryMagic), false)
+				targets, err := p.controlTargets(c, controlSymbol(target, "life-reduction", CategoryMagic))
 				if err != nil {
 					return err
 				}

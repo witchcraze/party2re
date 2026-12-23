@@ -91,6 +91,17 @@ func (s *LifetimeState) actor(id string) *LifetimeActor {
 	return nil
 }
 
+// record is where the original reads and writes a helper's returned name. An
+// absent target gets a blank record that no member holds and nothing saves.
+// shortcut: each call starts blank, while the original's record lasts for one
+// request; keep it on the state if a second absent target must read the first.
+func (s *LifetimeState) record(id string) *LifetimeActor {
+	if a := s.actor(id); a != nil {
+		return a
+	}
+	return &LifetimeActor{}
+}
+
 // EndProcessing is operation-local typed work, never part of LifetimeState.
 // Only the valid tagged darkness debit is supported at the referenced revision.
 // Bare CODE gems101/102 and enclosing closures must fail whole-entry admission;

@@ -28,7 +28,7 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 		if guildSvc != nil {
 			opts = append(opts, apihttp.WithGuild(guildSvc))
 		}
-		h, err := apihttp.NewHandler(
+		h, err := apihttp.NewTestHandler(
 			&stubPlayerService{},
 			&stubCharacterService{},
 			&stubAdventureService{},
@@ -174,18 +174,6 @@ func TestAdminDecayGuildPoints(t *testing.T) {
 		}
 	})
 
-	t.Run("501 Not Implemented when guild service is nil", func(t *testing.T) {
-		router := setupHandler(nil)
-
-		req := httptest.NewRequest(http.MethodPost, "/admin/guilds/decay-points", nil)
-		req.Header.Set("X-Admin-Key", adminKey)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNotImplemented {
-			t.Errorf("expected 501 Not Implemented, got %d", rec.Code)
-		}
-	})
 }
 
 // stubGuildService serves only admin point decay; embedding panics on any other call.
@@ -216,7 +204,7 @@ func TestGetGuildListingIsAnonymousAndSanitized(t *testing.T) {
 		Name: "銀の盾", Mark: "3", Color: "#33CCFF", Message: "よろしく", Points: 80,
 		Members: []guild.ListingMember{{Name: "勇者", Title: guild.DefaultTitleLeader}},
 	}}}}
-	h, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithGuild(svc))
+	h, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithGuild(svc))
 	if err != nil {
 		t.Fatal(err)
 	}

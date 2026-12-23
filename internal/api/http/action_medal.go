@@ -57,10 +57,6 @@ func (e medalShort) Unwrap() error { return medal.ErrInsufficientMedals }
 func WithMedal(service MedalService) Option {
 	return func(h *Handler) {
 		h.medals = service
-		if service == nil {
-			withActionCommand[medalClaimRequest]("medal_claim", nil, nil)(h)
-			return
-		}
 		withEchoCommand("medal_claim", func(ctx context.Context, actor string, p medalClaimRequest) (MedalClaimResult, error) {
 			reward := medalRewardView(service.GetRewards(), p.ItemID)
 			char, err := service.Claim(ctx, actor, p.ItemID)
@@ -77,9 +73,6 @@ func WithMedal(service MedalService) Option {
 }
 
 func (h *Handler) medalSceneData(_ context.Context, r playercontext.Result) (any, error) {
-	if h.medals == nil {
-		return nil, errSceneNotConfigured
-	}
 	rewards := h.medals.GetRewards()
 	views := make([]MedalReward, 0, len(rewards))
 	for _, reward := range rewards {

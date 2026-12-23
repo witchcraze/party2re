@@ -77,7 +77,7 @@ func TestNotificationEndpoints(t *testing.T) {
 	notifSvc := &mockNotificationService{}
 
 	const adminKey = "test-admin-key"
-	handler, err := apihttp.NewHandler(
+	handler, err := apihttp.NewTestHandler(
 		players,
 		chars,
 		advs,

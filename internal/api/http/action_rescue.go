@@ -29,9 +29,6 @@ func WithRescue(rescues RescueService) Option {
 }
 
 func rescueRequestCommand(service RescueService) Option {
-	if service == nil {
-		return withActionCommand[rescueActionParams]("rescue_request", nil, nil)
-	}
 	return withActionCommand("rescue_request", func(ctx context.Context, actorID string, params rescueActionParams) (any, error) {
 		return service.EmergencyRescue(ctx, actorID, params.Reason, time.Now().UTC())
 	}, rescueActionRejection)

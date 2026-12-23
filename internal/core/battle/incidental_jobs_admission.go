@@ -98,7 +98,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 	case "job-9-entry-2":
 		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), .4, CategoryMagic), StatAgility, rng)
 	case "job-9-entry-8":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "armor-break", CategoryPhysical), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "armor-break", CategoryPhysical))
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func (s *LifetimeState) ValidateIncidentalJob(c *IncidentalJobContext, id string
 }
 
 func (s *LifetimeState) validateIncidentalDrain(c *IncidentalJobContext, rng random.Generator) error {
-	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "drain", CategoryUntyped), false)
+	targets, err := s.controlTargets(&c.DamageContext, controlSymbol(c.shift(), "drain", CategoryUntyped))
 	if err != nil {
 		return err
 	}

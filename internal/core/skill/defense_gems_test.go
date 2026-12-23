@@ -77,21 +77,7 @@ func TestDefenseGemRegisteredGuards(t *testing.T) {
 			d.RegisterDefenseGems()
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 			before, _ := json.Marshal(s)
-			unchecked := e.SourceID == 41 || e.SourceID == 42 || e.SourceID == 45
 			_, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t})
-			if unchecked {
-				if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(e, err)
-				}
-				if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: e.ID}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(e, err)
-				}
-				after, _ := json.Marshal(s)
-				if string(before) != string(after) {
-					t.Fatal("rejection mutated state", e)
-				}
-				continue
-			}
 			if err != nil {
 				t.Fatal(e, err)
 			}

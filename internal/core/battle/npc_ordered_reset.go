@@ -47,7 +47,7 @@ func NPCJob403Definition(id string) CallbackDefinition {
 	case "npc-job-403-position-2":
 		return npcBody(
 			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				targets, err := p.controlTargets(c, controlSymbol(target, "three-pronged-strike", CategoryUntyped), false)
+				targets, err := p.controlTargets(c, controlSymbol(target, "three-pronged-strike", CategoryUntyped))
 				if err != nil {
 					return err
 				}

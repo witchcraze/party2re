@@ -99,7 +99,7 @@ func NPCJob402Definition(id string) CallbackDefinition {
 						p.actor(enemy).Temporary = ""
 					}
 				}
-				targets, err := p.controlTargets(c, controlSymbol(target, "ordered-strike", CategoryUntyped), false)
+				targets, err := p.controlTargets(c, controlSymbol(target, "ordered-strike", CategoryUntyped))
 				if err != nil {
 					return err
 				}

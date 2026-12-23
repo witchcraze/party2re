@@ -230,19 +230,14 @@ func newHTTPHandler(
 		}
 		opts = append(opts, http.WithTrustedProxies(prefixes...))
 	}
-	if soc.placeLog != nil {
-		opts = append(opts, http.WithPlaceLog(soc.placeLog), http.WithCharacterNames(core.charRepo))
-	}
-	var players http.PlayerService = core.playerService
-	if soc.placeMembers != nil {
-		opts = append(opts, http.WithPlaceMembers(soc.placeMembers))
-		players = placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
-	}
+	players := placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
 	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
-	if soc.schedRepo != nil {
-		opts = append(opts, http.WithPlayerContext(pc), http.WithStatusHeader(inspector))
-	}
 	opts = append(opts,
+		http.WithPlayerContext(pc),
+		http.WithStatusHeader(inspector),
+		http.WithPlaceLog(soc.placeLog),
+		http.WithPlaceMembers(soc.placeMembers),
+		http.WithCharacterNames(core.charRepo),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
 		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),
@@ -286,7 +281,6 @@ func newHTTPHandler(
 		http.WithGuild(soc.guild),
 		http.WithParty(cmbt.party),
 		http.WithQuestStages(cmbt.stages),
-		http.WithQuestRuns(cmbt.questRunKinds()...),
 		http.WithNormalRuns(cmbt.normal),
 		http.WithRunHosts(cmbt.runHosts()),
 		http.WithSealingRooms(cmbt.boss),
@@ -376,35 +370,4 @@ func (a alchemyRecipeLearnerAdapter) LearnRecipe(ctx context.Context, characterI
 		BaseName:     baseName,
 		MaterialName: materialName,
 	}, nil
-}
-
-// questRunKinds lists the run kinds whose in-progress rooms the quest scene
-// shows, in legacy $type order (quest.cgi:117–126). Sealing rooms list themselves.
-func (c *cmbtServices) questRunKinds() []http.QuestRunKind {
-	return []http.QuestRunKind{
-		{Kind: "normal", Runs: c.normal, StageName: func(id string) string {
-			st, err := c.stages.FindByID(id)
-			if err != nil {
-				return ""
-			}
-			return st.Name
-		}},
-		{Kind: "dungeon", Runs: c.dungeon, StageName: func(id string) string {
-			d, err := c.dungeon.FindDungeon(id)
-			if err != nil {
-				return ""
-			}
-			return d.Name
-		}},
-		{Kind: "challenge", Runs: c.challenge, StageName: func(id string) string {
-			for _, t := range c.challenge.ListTiers() {
-				if t.ID == id {
-					return t.Name
-				}
-			}
-			return ""
-		}},
-		{Kind: "pvp", Runs: c.pvpRuns},
-		{Kind: "gvg", Runs: c.gvgRuns},
-	}
 }

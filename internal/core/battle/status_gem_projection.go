@@ -109,7 +109,7 @@ func (s *LifetimeState) projectGemStatus(c StatusContext, e TargetEffect, chance
 		}
 		defeat := *child.Defeat
 		defeat.TargetContext = child.TargetContext
-		states, err := p.projectDefeatBranches(&defeat, t.ID, random.Default(), map[string]bool{}, followed)
+		states, err := p.projectDefeatBranches(&defeat, t.ID, random.Default(), false, followed)
 		if err != nil {
 			return nil, err
 		}

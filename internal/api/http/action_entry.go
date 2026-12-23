@@ -25,9 +25,6 @@ type sceneEnterResult struct {
 func (h *Handler) deliverOnEntry(ctx context.Context, playerID, actor string, selection playercontext.Selection, char corecharacter.Character) (sceneEnterResult, error) {
 	result := sceneEnterResult{Selection: selection}
 	if selection.Destination == "home_adventure_record" && (selection.Subject.ID == "" || selection.Subject.ID == actor) {
-		if h.recordEntry == nil {
-			return sceneEnterResult{}, errors.New("adventure record service is not configured")
-		}
 		record, err := h.recordEntry.OpenOwnRecord(ctx, playerID, actor)
 		if err != nil {
 			return sceneEnterResult{}, err

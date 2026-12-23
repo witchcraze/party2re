@@ -228,7 +228,7 @@ func setupRealHomeGuardTest(
 
 	// Keep snapshot timers awake to exercise the real Home service's shared guard.
 	readers := &contextReaders{char: bankRepo.char}
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		players,
 		chars,
 		&stubAdventureService{},

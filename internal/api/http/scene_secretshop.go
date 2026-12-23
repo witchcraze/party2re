@@ -39,9 +39,6 @@ type SecretShopProductSceneData struct {
 }
 
 func (h *Handler) secretShopSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.secretshop == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	status, err := h.secretshop.GetShopStatus(ctx, r.Snapshot.Character.ID)
 	if errors.Is(err, secretshop.ErrAccessDenied) {

@@ -62,9 +62,6 @@ func TestGetPresence(t *testing.T) {
 	if w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "online_count") || strings.Contains(w.Body.String(), "presence") {
 		t.Fatalf("failed observation: %d %s", w.Code, w.Body)
 	}
-	if w = getPresence(t); w.Code != http.StatusNotImplemented {
-		t.Fatalf("unconfigured service: %d", w.Code)
-	}
 }
 
 func TestPresenceEnterMessage(t *testing.T) {
@@ -118,14 +115,6 @@ func TestPresenceEnterFailureIsUnknown(t *testing.T) {
 	router := newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), WithPresence(&fakePresence{err: errors.New("storage down")}))
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter"}`, t.Context())
 	if status != http.StatusInternalServerError || actionErrorCode(t, raw) != "EXECUTION_FAILED" {
-		t.Fatalf("%d %s", status, raw["error"])
-	}
-}
-
-func TestPresenceEnterWithoutServiceIsNotImplemented(t *testing.T) {
-	router := newGatewayFixture(t).router("rescue_request", timertest.NewMemoryService(), WithPresence(nil))
-	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"presence_enter"}`, t.Context())
-	if status != http.StatusNotImplemented || actionErrorCode(t, raw) != "ACTION_NOT_IMPLEMENTED" {
 		t.Fatalf("%d %s", status, raw["error"])
 	}
 }

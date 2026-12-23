@@ -3,6 +3,7 @@ package skill
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -245,5 +246,31 @@ func TestNPC50xLethalUnsupportedDefeatRejectsWholeBody(t *testing.T) {
 				t.Fatal("survivable body rejected", err)
 			}
 		})
+	}
+}
+
+// Confused under the special boss field, both checks can keep an absent name:
+// the shield shows on a blank name and the repair heals nobody.
+func TestNPC507SupportWithoutTarget(t *testing.T) {
+	for id, want := range map[string][]battle.NarrationKind{
+		"npc-job-507-position-1": {battle.NarrateShield}, "npc-job-507-position-3": nil,
+	} {
+		s, f, d := npc50xFixture(t)
+		s.SpecialBossField, s.Actors[0].Status = true, battle.StatusConfusion
+		before := make([]battle.LifetimeActor, len(s.Actors))
+		for i := range s.Actors {
+			before[i] = s.Actors[i].Clone()
+		}
+		executeNPC408(t, &s, &f, d, id, .34, .34)
+		var got []battle.NarrationKind
+		for _, n := range s.TakeNarration() {
+			if n.Target != "" {
+				t.Error(id, n)
+			}
+			got = append(got, n.Kind)
+		}
+		if !slices.Equal(got, want) || !reflect.DeepEqual(before, s.Actors) {
+			t.Errorf("%s: %v\n%+v\n%+v", id, got, before, s.Actors)
+		}
 	}
 }

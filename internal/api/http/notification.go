@@ -30,10 +30,6 @@ type createNewsRequest struct {
 }
 
 func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
-	if h.notifications == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
-		return
-	}
 
 	params := pagination.ParseRequest(r)
 
@@ -47,10 +43,6 @@ func (h *Handler) handleListNews(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
-	if h.notifications == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
-		return
-	}
 
 	id := r.PathValue("id")
 	article, err := h.notifications.GetNews(r.Context(), id)
@@ -67,10 +59,6 @@ func (h *Handler) handleGetNews(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleCreateNews(w http.ResponseWriter, r *http.Request) {
-	if h.notifications == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("notification service not configured"))
-		return
-	}
 
 	if !h.authenticateAdmin(w, r) {
 		return

@@ -86,7 +86,7 @@ func TestBankHTTPHandlers(t *testing.T) {
 	bankSvc := &stubBankService{}
 
 	readers := &contextReaders{char: char}
-	h, err := apihttp.NewHandler(pService, cService, &stubAdventureService{}, &stubShopService{}, apihttp.WithBank(bankSvc),
+	h, err := apihttp.NewTestHandler(pService, cService, &stubAdventureService{}, &stubShopService{}, apihttp.WithBank(bankSvc),
 		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService())))
 	if err != nil {
 		t.Fatalf("failed to create handler: %v", err)

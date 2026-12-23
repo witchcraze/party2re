@@ -19,9 +19,6 @@ type FleaMarketSceneData struct {
 }
 
 func (h *Handler) fleaMarketSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.fleamarket == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	limit := n.Limit
 	if limit == 0 {

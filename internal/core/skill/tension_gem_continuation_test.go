@@ -77,15 +77,16 @@ func TestTensionGemRegisteredFallenContinuation(t *testing.T) {
 	}
 }
 
-func TestTensionGemRejectsLaterUncheckedDefenseBeforeEffects(t *testing.T) {
+func TestTensionGemRejectsLaterBodyBeforeEffects(t *testing.T) {
 	s, c := recoveryGemFixture(false)
 	s.Actors[0].Status = corebattle.StatusMagicSeal
 	var d BattleDefinitions
 	d.RegisterRecoveryStatGems(&c)
 	d.RegisterDefenseGems()
+	registerUnsupported(&d)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 	before := append([]corebattle.LifetimeActor(nil), s.Actors...)
-	for _, later := range []string{"gem_nullify_magic_1", "missing"} {
+	for _, later := range []string{"unsupported", "missing"} {
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_mind_eye"}, {Kind: "entry", EntryID: later}}
 		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
 			t.Fatal(err, s, c)

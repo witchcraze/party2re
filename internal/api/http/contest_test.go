@@ -134,7 +134,7 @@ func TestContestPublicEndpoints(t *testing.T) {
 	aService := &stubAdventureService{}
 	sService := &stubShopService{}
 
-	handler, err := apihttp.NewHandler(pService, cService, aService, sService, apihttp.WithContest(stub))
+	handler, err := apihttp.NewTestHandler(pService, cService, aService, sService, apihttp.WithContest(stub))
 	if err != nil {
 		t.Fatalf("NewHandler failed: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestContestVenueHidesAuthorsVotesAndPostponedEntries(t *testing.T) {
 		stub := &stubContestService{getOverviewFn: func(context.Context) (contest.ContestOverview, error) {
 			return contest.ContestOverview{ActiveEntries: []contest.OpenEntry{{ID: "e1", Title: "夕焼け"}}, EntryCount: 1, IsPostponed: postponed}, nil
 		}}
-		handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithContest(stub))
+		handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithContest(stub))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,7 +272,7 @@ func TestContestCharacterEndpoints(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{}, apihttp.WithContest(stub))
+	handler, err := apihttp.NewTestHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{}, apihttp.WithContest(stub))
 	if err != nil {
 		t.Fatalf("NewHandler failed: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestSettleContestWithAdminKey(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+	handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithAdminAPIKey(adminKey),
 		apihttp.WithContest(stub),
 	)
@@ -364,7 +364,7 @@ func TestSettleContest_ComposesOutcomeMessage(t *testing.T) {
 					return tc.result, nil
 				},
 			}
-			handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+			handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 				apihttp.WithAdminAPIKey(adminKey),
 				apihttp.WithContest(stub),
 			)
@@ -409,7 +409,7 @@ func TestSettleContest_ScheduleFailure_Returns202WithWarning(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+	handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithAdminAPIKey(adminKey),
 		apihttp.WithContest(stub),
 	)
@@ -473,7 +473,7 @@ func TestGetContestVenue_ReconcileFailure_Returns500(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+	handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithContest(stub),
 	)
 	if err != nil {
@@ -507,7 +507,7 @@ func TestSettleContest_NotReadyToSettle_ReconciliationFailure_Returns500(t *test
 		},
 	}
 
-	handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+	handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithAdminAPIKey(adminKey),
 		apihttp.WithContest(stub),
 	)
@@ -550,7 +550,7 @@ func TestSettleContest_NotReadyToSettle_Returns400(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+	handler, err := apihttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 		apihttp.WithAdminAPIKey(adminKey),
 		apihttp.WithContest(stub),
 	)

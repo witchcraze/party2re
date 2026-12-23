@@ -91,13 +91,6 @@ type JobTempleResult struct {
 func WithJob(jobs JobService) Option {
 	return func(h *Handler) {
 		h.jobs = jobs
-		if jobs == nil {
-			withActionCommand[jobChangeRequest]("job_change", nil, nil)(h)
-			withActionCommand[jobRecallRequest]("job_recall", nil, nil)(h)
-			withActionCommand[struct{}]("job_restore", nil, nil)(h)
-			withActionCommand[jobFutureRecallRequest]("job_future_recall", nil, nil)(h)
-			return
-		}
 		withEchoCommand("job_change", func(ctx context.Context, actor string, p jobChangeRequest) (JobTempleResult, error) {
 			char, res, err := jobs.ChangeJob(ctx, actor, p.JobID)
 			if err != nil {
@@ -147,22 +140,17 @@ func templeReply(char corecharacter.Character, job corejob.CharacterJob, target,
 		commandEcho: commandEcho{target: target, outcome: outcome, reply: msg}}
 }
 
-// jobName is the display name of jobID, or "" without a job service.
+// jobName is the display name of jobID, or "" for an unknown job.
 func (h *Handler) jobName(jobID string) string {
-	if h.jobs != nil {
-		for _, job := range h.jobs.ListDefinitions() {
-			if job.ID == jobID {
-				return job.Name
-			}
+	for _, job := range h.jobs.ListDefinitions() {
+		if job.ID == jobID {
+			return job.Name
 		}
 	}
 	return ""
 }
 
 func (h *Handler) jobTempleSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.jobs == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.jobs.TempleStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
@@ -237,11 +225,9 @@ var jobTempleFacility = facility{
 
 func priestWords(h *Handler, _ context.Context, char corecharacter.Character) ([]string, error) {
 	var names []string
-	if h.jobs != nil {
-		for _, def := range h.jobs.ListDefinitions() {
-			if def.ID != "starter" {
-				names = append(names, def.Name)
-			}
+	for _, def := range h.jobs.ListDefinitions() {
+		if def.ID != "starter" {
+			names = append(names, def.Name)
 		}
 	}
 	someJob := func() string {

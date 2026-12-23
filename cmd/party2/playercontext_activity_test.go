@@ -130,11 +130,8 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				t.Fatal(err)
 			}
 			activities := newContextActivities(&cmbtServices{party: partySvc, pvp: pvpSvc, gvg: gvgSvc}, nil)
-			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther))
-			h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, &struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{}, apihttp.WithPlayerContext(pc))
-			if err != nil {
-				t.Fatal(err)
-			}
+			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
+			h := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{"playerContext": apihttp.WithPlayerContext(pc)})
 			observe := func() (string, string, apihttp.ActivitySceneData) {
 				t.Helper()
 				req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
@@ -428,13 +425,9 @@ func TestContextActivityReadersShareRunObservation(t *testing.T) {
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 	)
-	h, err := apihttp.NewHandler(depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars},
-		&struct{ apihttp.AdventureService }{}, &struct{ apihttp.ShopService }{},
-		apihttp.WithRunHosts(runs), apihttp.WithPlayerContext(pc),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{
+		"runs": apihttp.WithRunHosts(runs), "playerContext": apihttp.WithPlayerContext(pc),
+	})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/characters/hero/context", nil)
 	req.Header.Set("Authorization", "Bearer session")

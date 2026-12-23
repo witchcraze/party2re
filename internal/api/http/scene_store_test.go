@@ -91,7 +91,7 @@ func storeSceneRouter(t *testing.T, service *storeSceneService, selection player
 			}})
 	}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(nav, scenes...))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, append([]Option{WithPlayerContext(pc), WithStore(service), WithDepot(storedDepot{items: storedRows()}), WithHome(districtHomes{f, service})}, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,32 +292,19 @@ func TestStoreSceneUnavailableAndRequiredReads(t *testing.T) {
 		status    int
 		kind      string
 	}{
-		"other town":   {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "other"}}, nil, 200, "selection_unavailable"},
-		"missing":      {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "gone"}}, nil, 200, "selection_unavailable"},
-		"expired":      {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "mine"}}, func(s *storeSceneService) { s.getErr = store.ErrStoreExpired }, 200, "selection_unavailable"},
-		"store read":   {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "mine"}}, func(s *storeSceneService) { s.getErr = errors.New("private read") }, 500, ""},
-		"stores read":  {playercontext.Selection{Destination: "town1"}, func(s *storeSceneService) { s.townErr = errors.New("private read") }, 500, ""},
-		"houses read":  {playercontext.Selection{Destination: "town1"}, func(s *storeSceneService) { s.housesErr = errors.New("private read") }, 500, ""},
-		"unconfigured": {playercontext.Selection{Destination: "town1"}, nil, 501, ""},
+		"other town":  {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "other"}}, nil, 200, "selection_unavailable"},
+		"missing":     {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "gone"}}, nil, 200, "selection_unavailable"},
+		"expired":     {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "mine"}}, func(s *storeSceneService) { s.getErr = store.ErrStoreExpired }, 200, "selection_unavailable"},
+		"store read":  {playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "mine"}}, func(s *storeSceneService) { s.getErr = errors.New("private read") }, 500, ""},
+		"stores read": {playercontext.Selection{Destination: "town1"}, func(s *storeSceneService) { s.townErr = errors.New("private read") }, 500, ""},
+		"houses read": {playercontext.Selection{Destination: "town1"}, func(s *storeSceneService) { s.housesErr = errors.New("private read") }, 500, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			service := newStoreSceneService()
 			if tc.mutate != nil {
 				tc.mutate(service)
 			}
-			var router http.Handler
-			if name == "unconfigured" {
-				f := newGatewayFixture(t)
-				pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(&gatewayNavigationStore{selection: tc.selection},
-					playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "town1", Parent: "town"}))
-				h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), func(h *Handler) { h.homes = f })
-				if err != nil {
-					t.Fatal(err)
-				}
-				router = h.Router()
-			} else {
-				_, router = storeSceneRouter(t, service, tc.selection)
-			}
+			_, router := storeSceneRouter(t, service, tc.selection)
 			status, observation := navigationGET(t, router)
 			if status != tc.status || (tc.kind != "" && observation.Scene.Kind != tc.kind) {
 				t.Fatalf("%d %+v", status, observation.Scene)

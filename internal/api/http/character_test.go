@@ -103,7 +103,7 @@ func TestCharacterProfileHTTP(t *testing.T) {
 		return character.ProfileView{Profile: character.Profile{AvatarURL: "https://i.imgur.com/AvATest.gif", AuraEffect: 3}}, nil
 	}}
 
-	handler, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
+	handler, err := apihttp.NewTestHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
 	if err != nil {
 		t.Fatalf("NewHandler failed: %v", err)
 	}
@@ -183,7 +183,7 @@ func TestCharacterHandlersWriteError(t *testing.T) {
 		},
 	}
 	charSvc := &stubCharacterService{}
-	h, err := apihttp.NewHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
+	h, err := apihttp.NewTestHandler(playerSvc, charSvc, &stubAdventureService{}, &stubShopService{})
 	if err != nil {
 		t.Fatal(err)
 	}

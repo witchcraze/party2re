@@ -1,7 +1,6 @@
 package playercontext
 
-// Controls are connected by their individual mutation adapters.
-// Their role/phase eligibility comes from public feature reads, not town gates.
+// Role/phase eligibility comes from public feature reads, not town gates.
 var continuationCatalog = []ActionDefinition{
 	{ID: "party_start", Label: "冒険を始める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},
 	{ID: "challenge_party_start", Label: "チャレンジを始める", Category: "adventure", OperationID: "executeCharacterAction", RequiredParams: []string{"party_id"}, ActivityKind: "party", WaitExempt: WaitActivityPacing},

@@ -16,7 +16,7 @@ func TestRetiredRescueRoutesDoNotReadOrExecute(t *testing.T) {
 			service = &struct{ RescueService }{}
 		}
 		// Nil embedded methods panic if a retired path reaches auth or any service.
-		h, err := NewHandler(&struct{ PlayerService }{}, &struct{ CharacterService }{},
+		h, err := NewTestHandler(&struct{ PlayerService }{}, &struct{ CharacterService }{},
 			&struct{ AdventureService }{}, &struct{ ShopService }{}, WithRescue(service))
 		if err != nil {
 			t.Fatal(err)

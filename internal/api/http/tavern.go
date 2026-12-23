@@ -80,12 +80,6 @@ func (r TavernDeliveryResult) placeEcho() commandEcho {
 func WithTavern(service TavernService) Option {
 	return func(h *Handler) {
 		h.tavern = service
-		if service == nil {
-			withActionCommand[tavernItemRequest]("tavern_order", nil, nil)(h)
-			withActionCommand[tavernItemRequest]("tavern_delivery_reserve", nil, nil)(h)
-			withActionCommand[struct{}]("tavern_delivery_cancel", nil, nil)(h)
-			return
-		}
 		withEchoCommand("tavern_order", h.tavernOrder, tavernRejection)(h)
 		withEchoCommand("tavern_delivery_reserve", func(ctx context.Context, actor string, p tavernItemRequest) (TavernDeliveryResult, error) {
 			d, err := service.ReserveDelivery(ctx, actor, p.ItemID)
@@ -151,9 +145,6 @@ func (h *Handler) tavernMenu(profile character.ProfileView) []TavernMenuEntry {
 }
 
 func (h *Handler) tavernSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.tavern == nil {
-		return nil, errSceneNotConfigured
-	}
 	actor := r.Snapshot.Character.ID
 	status, err := h.tavern.GetStatus(ctx, actor)
 	if err != nil {

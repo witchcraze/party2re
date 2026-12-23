@@ -59,14 +59,6 @@ func (r FarmResult) placeEcho() commandEcho { return commandEcho{target: r.targe
 func WithMonster(service MonsterService) Option {
 	return func(h *Handler) {
 		h.monster = service
-		if service == nil {
-			withActionCommand[farmMonsterRequest]("farm_bring_home", nil, nil)(h)
-			withActionCommand[farmRenameRequest]("farm_rename", nil, nil)(h)
-			withActionCommand[farmMonsterRequest]("farm_deposit", nil, nil)(h)
-			withActionCommand[farmSendRequest]("farm_send", nil, nil)(h)
-			withActionCommand[farmMonsterRequest]("farm_release", nil, nil)(h)
-			return
-		}
 		// Replies are farm.cgi's $npc_com lines.
 		withEchoCommand("farm_bring_home", func(ctx context.Context, actor string, p farmMonsterRequest) (FarmResult, error) {
 			char, err := h.characters.Get(ctx, actor)
@@ -123,9 +115,6 @@ func WithMonster(service MonsterService) Option {
 }
 
 func (h *Handler) farmSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.monster == nil {
-		return nil, errSceneNotConfigured
-	}
 	summary, err := h.monster.GetSummary(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

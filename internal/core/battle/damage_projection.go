@@ -292,7 +292,7 @@ func (s *LifetimeState) projectCallbackHit(defeat *DefeatContext, damage DamageC
 		if err := p.ValidateDefeat(&child, t.ID, rng); err != nil {
 			return nil, err
 		}
-		next, err := p.projectDefeatContinuation(&child, t.ID, rng, map[string]bool{}, followed || hasAbility(p.actor(damage.ActorID).Abilities, "seal_kuu"))
+		next, err := p.projectDefeatContinuation(&child, t.ID, rng, false, followed || hasAbility(p.actor(damage.ActorID).Abilities, "seal_kuu"))
 		if err != nil {
 			return nil, err
 		}

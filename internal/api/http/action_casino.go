@@ -114,19 +114,6 @@ type casinoPrizeExchangeResult struct {
 func WithCasino(service CasinoService) Option {
 	return func(h *Handler) {
 		h.casino = service
-		if service == nil {
-			withActionCommand[casinoSlotParams]("casino_slot", nil, nil)(h)
-			withEchoCommand[casinoExchangeParams, casinoExchangeResult]("casino_exchange", nil, nil)(h)
-			withEchoCommand[casinoPrizeExchangeParams, casinoPrizeExchangeResult]("casino_prize_exchange", nil, nil)(h)
-			withEchoCommand[casinoRoomCreateParams, casinoRoomResult]("casino_room_create", nil, nil)(h)
-			withEchoCommand[casinoRoomEntryParams, casinoRoomResult]("casino_room_join", nil, nil)(h)
-			withActionCommand[casinoRoomEntryParams]("casino_room_spectate", nil, nil)(h)
-			withActionCommand[casinoRoomPlayParams]("casino_room_action", nil, nil)(h)
-			withActionCommand[casinoRoomKickParams]("casino_room_kick", nil, nil)(h)
-			withActionCommand[CasinoRoomParams]("casino_room_leave", nil, nil)(h)
-			withActionCommand[CasinoRoomParams]("casino_room_start", nil, nil)(h)
-			return
-		}
 		withActionCommand("casino_slot", func(ctx context.Context, actor string, p casinoSlotParams) (any, error) {
 			spin, account, err := service.SpinSlot(ctx, actor, p.Bet)
 			if err != nil {

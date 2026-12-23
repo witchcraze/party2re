@@ -58,7 +58,7 @@ func (f *namingFixture) router(t *testing.T, destination string) (*gatewayNaviga
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town", Pageable: true}, playercontext.SceneDefinition{ID: "naming_hall", Parent: "town"}))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc), WithPlaceLog(f.log), WithPlaceMembers(f.members),
 		func(h *Handler) { h.homes, h.jobs = f.gatewayFixture, &townJobs{} })
 	if err != nil {

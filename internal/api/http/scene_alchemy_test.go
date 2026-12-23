@@ -74,7 +74,7 @@ func alchemySceneRouter(t *testing.T, service AlchemyService, destination string
 		options = append(options, WithAlchemy(service))
 	}
 	options = append(options, extra...)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestAlchemySceneObservesOwnedFactsWithoutClaiming(t *testing.T) {
 	}
 	store.selection.Destination = "town"
 	if status, town := navigationGET(t, router); status != 200 || !slices.ContainsFunc(decodeSceneData[TownSceneData](t, town).Destinations, func(d SceneDestination) bool {
-		return d.ID == "alchemy" && d.Supported && d.EnterParams.Destination == "alchemy"
+		return d.ID == "alchemy" && d.EnterParams.Destination == "alchemy"
 	}) {
 		t.Fatalf("missing town entry: %d %+v", status, town)
 	}
@@ -170,13 +170,6 @@ func TestAlchemySceneRequiredReadFailures(t *testing.T) {
 	}
 }
 
-func TestAlchemySceneUnconfigured(t *testing.T) {
-	_, store, router := alchemySceneRouter(t, nil, "alchemy")
-	if status, _ := navigationGET(t, router); status != http.StatusNotImplemented || store.writes != 0 {
-		t.Fatalf("missing service: %d", status)
-	}
-}
-
 func enterScene(t *testing.T, router http.Handler, destination string) (int, map[string]json.RawMessage) {
 	t.Helper()
 	return gatewayRequest(t, router, "hero", "session", "application/json", fmt.Sprintf(`{"action":"scene_enter","params":{"destination":%q}}`, destination), nil)
@@ -232,7 +225,7 @@ func TestAlchemyEntryUnexpectedClaimFailureIsUnknown(t *testing.T) {
 func TestAlchemyEntryOnlyClaimsForAcceptedAlchemyEntry(t *testing.T) {
 	service := alchemyTestService(0)
 	_, _, router := alchemySceneRouter(t, service, "town")
-	if status, got := enterScene(t, router, "bank"); status >= 400 && status != 501 || service.claims != 0 {
+	if status, got := enterScene(t, router, "bank"); status >= 400 || service.claims != 0 {
 		t.Fatalf("other destination claimed: %d %s %d", status, got, service.claims)
 	}
 
@@ -245,7 +238,7 @@ func TestAlchemyEntryOnlyClaimsForAcceptedAlchemyEntry(t *testing.T) {
 	store := &gatewayNavigationStore{saveErr: errors.New("private selection failure"), selection: playercontext.Selection{Destination: "town"}}
 	g := newGatewayFixture(t)
 	pc := playercontext.NewService(g, g, timertest.NewMemoryService(), playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "alchemy", Parent: "town"}))
-	h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithAlchemy(service), func(h *Handler) { h.homes = g })
+	h, err := NewTestHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithAlchemy(service), func(h *Handler) { h.homes = g })
 	if err != nil {
 		t.Fatal(err)
 	}

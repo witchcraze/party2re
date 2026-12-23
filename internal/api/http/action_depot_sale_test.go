@@ -75,7 +75,7 @@ func depotSaleRouter(t *testing.T) (*depotSaleFixture, *gatewayNavigationStore, 
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestDepotItemGatewayGuardsAndDiscovery(t *testing.T) {
 			f.char.Money, f.char.Stats.HP, f.char.Tired = 0, 0, 100
 			status, got := navigationGET(t, router)
 			idx := slices.IndexFunc(got.AvailableActions, func(a ContextAction) bool { return a.Action == action })
-			if status != 200 || idx < 0 || !slices.ContainsFunc(got.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == action && a.Connected && a.EntryEligible }) {
+			if status != 200 || idx < 0 || !slices.ContainsFunc(got.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == action && a.EntryEligible }) {
 				t.Fatalf("missing sale discovery: %d %+v", status, got)
 			}
 			a := got.AvailableActions[idx]
@@ -320,20 +320,6 @@ func TestDepotItemGatewayGuardsAndDiscovery(t *testing.T) {
 			}
 			if f.executions != 0 || store.writes != 0 {
 				t.Fatal("sale GET mutation")
-			}
-		})
-		t.Run(action+"unconfigured", func(t *testing.T) {
-			for _, option := range []Option{WithDepot(nil), func(*Handler) {}} {
-				f := newGatewayFixture(t)
-				h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())))
-				if err != nil {
-					t.Fatal(err)
-				}
-				status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", saleGatewayBody(action, params), nil)
-				if status != 501 || f.queryCalls != 0 {
-					t.Fatalf("unconfigured: %d %s", status, got)
-				}
-				assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
 			}
 		})
 	}

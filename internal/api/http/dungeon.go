@@ -14,11 +14,13 @@ import (
 // DungeonService is the Dungeon run host's entry port and the ＠ダンジョン
 // map list; once entered, the room is played through the run commands.
 type DungeonService interface {
+	QuestRunLister
 	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
 	ListDungeons(ctx context.Context, viewer corecharacter.Character) ([]dungeon.Dungeon, error)
+	FindDungeon(stageID string) (dungeon.Dungeon, error)
 }
 
 // WithDungeon connects Dungeon entry (solo and from a Dungeon lobby) and the
@@ -31,7 +33,7 @@ func WithDungeon(d DungeonService) Option {
 		registerRunCommandWithRejection(h, "dungeon_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := d.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(d.ReplayParty, "party_id"), dungeonStartRejection)
+		}, partyStartReplay(d, "party_id"), dungeonStartRejection)
 	}
 }
 

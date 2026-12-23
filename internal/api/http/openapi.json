@@ -19825,7 +19825,7 @@
       },
       "PlayerContextResponse": {
         "additionalProperties": false,
-        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only connected, scene-appropriate eligible commands are offered; required reads fail the whole observation.",
+        "description": "Shared GET/post-command selected-scene composition with four slots and non-null arrays. Only scene-appropriate eligible commands are offered; required reads fail the whole observation.",
         "properties": {
           "available_actions": {
             "items": {
@@ -22281,14 +22281,11 @@
             "pattern": "^[a-zA-Z0-9_-]{1,128}$",
             "type": "string"
           },
-          "connected": {
-            "type": "boolean"
-          },
           "entry_eligible": {
             "type": "boolean"
           },
           "mode": {
-            "description": "Present for service-verified activity continuations/recovery. entry_eligible is false for these controls; connected still determines execution support.",
+            "description": "Present for service-verified activity continuations/recovery. entry_eligible is false for these controls.",
             "enum": [
               "continuation",
               "recovery"
@@ -22298,7 +22295,6 @@
         },
         "required": [
           "action",
-          "connected",
           "entry_eligible"
         ],
         "type": "object"
@@ -22377,9 +22373,6 @@
             "pattern": "^[a-zA-Z0-9_-]{1,128}$",
             "type": "string"
           },
-          "supported": {
-            "type": "boolean"
-          },
           "title": {
             "maxLength": 128,
             "type": "string"
@@ -22388,7 +22381,6 @@
         "required": [
           "id",
           "title",
-          "supported",
           "enter_params"
         ],
         "type": "object"
@@ -26785,10 +26777,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -26861,10 +26849,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -26939,10 +26923,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -27013,10 +26993,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -27429,27 +27405,6 @@
               }
             }
           },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterActionFailure"
-                }
-              }
-            },
-            "description": "Known unconnected ID or unconfigured dependency: ACTION_NOT_IMPLEMENTED; no execution/context.",
-            "headers": {
-              "X-RateLimit-Limit": {
-                "$ref": "#/components/headers/X-RateLimit-Limit"
-              },
-              "X-RateLimit-Remaining": {
-                "$ref": "#/components/headers/X-RateLimit-Remaining"
-              },
-              "X-RateLimit-Reset": {
-                "$ref": "#/components/headers/X-RateLimit-Reset"
-              }
-            }
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -27467,7 +27422,7 @@
     },
     "/api/v1/characters/{id}/context": {
       "get": {
-        "description": "Observes the authenticated owner character, selected scene, unfinished work/sleep recovery and connected eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Deadlines indicate readiness rather than completed settlement. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
+        "description": "Observes the authenticated owner character, selected scene, unfinished work/sleep recovery and eligible commands with typed parameter metadata. Reads do not execute commands, renew navigation or claim rewards. Deadlines indicate readiness rather than completed settlement. Commands revalidate state; observations are not a cross-store transaction. Failed required reads return an error without partial context.",
         "operationId": "getCharacterContext",
         "parameters": [
           {
@@ -27525,10 +27480,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Required observation, activity, scene composition or profile read failed; no partial context is returned"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Player context service or selected scene adapter not configured; no partial observation"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -27538,7 +27489,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Observe character, selected scene, unfinished work and connected choices",
+        "summary": "Observe character, selected scene, unfinished work and available choices",
         "tags": [
           "Character"
         ]
@@ -27575,10 +27526,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -27623,10 +27570,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -27751,10 +27694,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -27824,10 +27763,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -27880,10 +27815,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28200,10 +28131,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal Server Error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Trajectory is not configured"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -28265,10 +28192,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28339,10 +28262,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28444,10 +28363,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -28496,10 +28411,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -28543,10 +28454,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28665,10 +28572,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -28717,10 +28620,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28779,10 +28678,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -28891,10 +28786,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -28982,10 +28873,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -29051,10 +28938,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -29752,10 +29635,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -29872,10 +29751,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -29955,10 +29830,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -30029,10 +29900,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -30117,10 +29984,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
           },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
-          },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
           }
@@ -30182,10 +30045,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Internal server error"
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "Not Implemented"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -30371,7 +30230,7 @@
                 }
               }
             },
-            "description": "Same page for a missing, deleted or banned identity",
+            "description": "Same page for a missing, deleted or banned identity, and for every identity while PARTY2_PUBLIC_BASE_URL is not set",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -30407,10 +30266,6 @@
                 "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             }
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "PARTY2_PUBLIC_BASE_URL is not set"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
@@ -30468,7 +30323,7 @@
                 }
               }
             },
-            "description": "Same page for a missing, deleted or banned identity",
+            "description": "Same page for a missing, deleted or banned identity, and for every identity while PARTY2_PUBLIC_BASE_URL is not set",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -30504,10 +30359,6 @@
                 "$ref": "#/components/headers/X-RateLimit-Reset"
               }
             }
-          },
-          "501": {
-            "$ref": "#/components/responses/Error",
-            "description": "PARTY2_PUBLIC_BASE_URL is not set"
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"

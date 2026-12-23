@@ -114,7 +114,7 @@ func TestActionGatewayReportsUnrecordedSaveAsUnknown(t *testing.T) {
 func TestInvalidProfileInputRecordsNoSave(t *testing.T) {
 	for _, executionErr := range []error{character.ErrUnknownBioField, character.ErrBioValueTooLong, character.ErrBioValueInvalid} {
 		f, activity := newGatewayFixture(t), &activityTx{}
-		h := &Handler{players: f, characters: f, homes: f, playerContext: playercontext.NewService(f, f, timertest.NewMemoryService())}
+		h := &Handler{logger: logging.Nop(), players: f, characters: f, homes: f, jobs: idleJobs{}, placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: playercontext.NewService(f, f, timertest.NewMemoryService())}
 		activity.option(t)(h)
 		status, detail := homeProfileRejection(executionErr)
 		w := httptest.NewRecorder()

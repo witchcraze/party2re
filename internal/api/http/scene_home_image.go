@@ -38,10 +38,6 @@ type HomeImageSceneData struct {
 func WithHomeImage(images HomeImageService) Option {
 	return func(h *Handler) {
 		h.homeImages = images
-		if images == nil {
-			withActionCommand[homeImageUpdateRequest]("home_image_update", nil, nil)(h)
-			return
-		}
 		withActionCommand("home_image_update", func(ctx context.Context, actor string, p homeImageUpdateRequest) (any, error) {
 			return images.UpdateImage(ctx, actor, p.AuraEffect, p.AvatarID)
 		}, homeImageRejection)(h)
@@ -50,9 +46,6 @@ func WithHomeImage(images HomeImageService) Option {
 
 // homeImageSceneData always observes the actor, as home_image_update does.
 func (h *Handler) homeImageSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.homeImages == nil {
-		return nil, errSceneNotConfigured
-	}
 	view, err := h.homeImages.GetImage(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

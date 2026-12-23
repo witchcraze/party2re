@@ -209,7 +209,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	} else if kind == "gvg" {
 		baseOpts = append(baseOpts, WithParty(&lobbyReplayPartyStub{detail: party.PartyDetail{Party: party.Party{ID: "OTHER"}}}), WithGvG(noopGvGRenewStub{}))
 	}
-	h, err := NewHandler(f.gatewayFixture, chars, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(baseOpts, opts...)...)
+	h, err := NewTestHandler(f.gatewayFixture, chars, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(baseOpts, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

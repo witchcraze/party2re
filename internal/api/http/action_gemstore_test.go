@@ -91,7 +91,7 @@ func (f *gemStoreGatewayFixture) router(t *testing.T, timers timer.Service, opti
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithGemStore(f), WithCharacterNames(fakeCharacterNames{"Friend": "friend"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestGemStoreGatewayErrors(t *testing.T) {
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
 			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("gemstore_sell", `{"item_id":""}`), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
+			if status != tc.status || f.executions != 1 || strings.Contains(string(got["error"]), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 			if tc.status == 500 {
@@ -353,17 +353,6 @@ func TestGemStoreGatewayGuardsAndDiscovery(t *testing.T) {
 			return a.Action == input.action && a.RequiredParams != nil && len(a.ParamsSchema) > 0
 		}) || f.executions != 0 {
 			t.Fatalf("missing discovery: %d %+v", status, observation)
-		}
-		for _, option := range []Option{WithGemStore(nil), func(*Handler) {}} {
-			g := newGatewayFixture(t)
-			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timertest.NewMemoryService())))
-			if err != nil {
-				t.Fatal(err)
-			}
-			status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", saleGatewayBody(input.action, input.params), nil)
-			if status != 501 || g.queryCalls != 0 {
-				t.Fatalf("unconfigured: %d %s", status, got)
-			}
 		}
 	}
 }

@@ -1,6 +1,9 @@
 package battle
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestNamedFieldCosmicSingleCounterAreaAndAntiReads(t *testing.T) {
 	for _, row := range []struct {
@@ -102,4 +105,31 @@ func TestNamedFieldGraveCompletePossessionBody(t *testing.T) {
 		t.Fatal(err, s, c)
 	}
 	rng.done()
+}
+
+// A possession without a target strikes twice as a blank name: the struck
+// member's reaction shows, but a powerless attack changes nobody.
+func TestNamedFieldGraveWithoutTarget(t *testing.T) {
+	s, roster := rosterFixture()
+	addRosterHelper(t, &s, &roster, 64)
+	struck := s.actor("enemy").Clone()
+	struck.ID, struck.Temporary = "struck", TemporaryReflectAttack
+	s.actor("enemy").HP = 0
+	s.Actors = append(s.Actors, struck)
+	roster.EnemyIDs = append(roster.EnemyIDs, struck.ID)
+	c := NamedFieldContext{DamageContext: roster.DamageContext, Arguments: []string{"enemy"}, Death: nativeDefeatContext(roster.TargetContext)}
+	before := s.callbackCopy()
+	// Field, independent branch, then one enemy pick for each strike.
+	rng := &targetRNG{t: t, draws: []float64{0, 0, .9, 0}}
+	if err := s.ApplyNamedField(&c, "job-64-grave", rng); err != nil || c.ActorID != "player" || c.DamageCalls != 0 || !reflect.DeepEqual(before.Actors, s.Actors) {
+		t.Fatal(err, c, s.Actors)
+	}
+	rng.done()
+	var kinds []NarrationKind
+	for _, n := range s.TakeNarration() {
+		kinds = append(kinds, n.Kind)
+	}
+	if want := []NarrationKind{NarrateGhostFlood, NarrateHaunted, NarrateReflect, NarrateStatus}; !reflect.DeepEqual(kinds, want) {
+		t.Fatal(kinds)
+	}
 }

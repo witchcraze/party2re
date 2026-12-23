@@ -70,7 +70,6 @@ func TestWriteError(t *testing.T) {
 		{http.StatusBadRequest, "invalid request", ""},
 		{http.StatusUnprocessableEntity, "invalid request", ""},
 		{http.StatusInternalServerError, "internal server error", "save '[REDACTED]': invalid"},
-		{http.StatusNotImplemented, "internal server error", "save '[REDACTED]': invalid"},
 		{http.StatusServiceUnavailable, "internal server error", "save '[REDACTED]': invalid"},
 	} {
 		t.Run(http.StatusText(tt.status), func(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 type constantDraws float64
@@ -16,6 +17,16 @@ func (r constantDraws) Intn(n int) int   { return int(float64(r) * float64(n)) }
 // assertAtomicAfterUnknown is the contract for slots after an unknown
 // predecessor: admission checks registration only, and execution either
 // completes or rejects with the caller's state and context restored.
+// registerUnsupported adds a registered body that rejects when reached.
+func registerUnsupported(d *BattleDefinitions) {
+	d.Invocations.Entries["unsupported"] = corebattle.CallbackDefinition{
+		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
+		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
+			return corebattle.ErrUnsupportedEffect
+		},
+	}
+}
+
 func assertAtomicAfterUnknown(t *testing.T, s *corebattle.LifetimeState, f *corebattle.CallbackContext, d BattleDefinitions, ids ...string) error {
 	t.Helper()
 	ops, err := d.InvocationAction(s, f, ids, noArithmeticDraws{t})

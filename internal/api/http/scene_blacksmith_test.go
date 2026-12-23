@@ -48,7 +48,7 @@ func blacksmithSceneRouter(t *testing.T, service BlacksmithService) (*gatewayFix
 	if service != nil {
 		options = append(options, WithBlacksmith(service))
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestBlacksmithSceneObservesOwnedFactsWithoutMutation(t *testing.T) {
 	store.selection.Destination = "town"
 	status, town := navigationGET(t, router)
 	if status != 200 || !slices.ContainsFunc(decodeSceneData[TownSceneData](t, town).Destinations, func(d SceneDestination) bool {
-		return d.ID == "blacksmith" && d.Supported && d.EnterParams.Destination == "blacksmith"
+		return d.ID == "blacksmith" && d.EnterParams.Destination == "blacksmith"
 	}) {
 		t.Fatalf("missing town entry: %d %+v", status, town)
 	}
@@ -115,13 +115,6 @@ func TestBlacksmithSceneRequiredReadFailureAndGETRecovery(t *testing.T) {
 	service.observation = blacksmith.Observation{AvailableSeals: []blacksmith.Seal{}, Deposits: []blacksmith.StoredWeapon{}}
 	if status, _ := navigationGET(t, router); status != 200 || service.mutations != 1 || store.writes != 0 || f.executions != 0 {
 		t.Fatalf("GET recovery replayed: %d", status)
-	}
-}
-
-func TestBlacksmithSceneUnconfigured(t *testing.T) {
-	_, store, router := blacksmithSceneRouter(t, nil)
-	if status, _ := navigationGET(t, router); status != http.StatusNotImplemented || store.writes != 0 {
-		t.Fatalf("missing service: %d", status)
 	}
 }
 

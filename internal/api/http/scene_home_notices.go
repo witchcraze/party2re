@@ -14,9 +14,6 @@ type HomeNoticesSceneData struct {
 }
 
 func (h *Handler) homeNoticesSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.homes == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	limit := n.Limit
 	if limit == 0 {

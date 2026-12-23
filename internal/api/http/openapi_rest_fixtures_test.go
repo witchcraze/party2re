@@ -116,7 +116,7 @@ func newRESTContractRouter(t *testing.T) http.Handler {
 		Guilds:      []guild.ListingEntry{{Name: "Knights", Members: []guild.ListingMember{{Name: char.Name, Title: "Leader"}}}},
 	}}
 
-	h, err := gamehttp.NewHandler(players, chars, adventures, &stubShopService{},
+	h, err := gamehttp.NewTestHandler(players, chars, adventures, &stubShopService{},
 		gamehttp.WithAdminAPIKey(contractAdminKey),
 		gamehttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{UpdatedAt: now}}),
 		gamehttp.WithRescue(&mockRescueService{}),

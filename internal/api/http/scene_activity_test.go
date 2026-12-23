@@ -202,7 +202,9 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 	}
 	router := f.router("rescue_request", timers, WithPlayerContext(pc), withActionCommand("gvg_start", startExec, gatewayRejection), withActionCommand("gvg_leave", leaveExec, gatewayRejection))
 	status, obs := navigationGET(t, router)
-	if status != 200 || len(obs.AvailableActions) != 3 || obs.AvailableActions[1].ParamsTemplate["room_id"] != "room" {
+	if status != 200 || !slices.ContainsFunc(obs.AvailableActions, func(a ContextAction) bool {
+		return a.Action == "gvg_start" && a.ParamsTemplate["room_id"] == "room"
+	}) {
 		t.Fatalf("continuation schema: %d %+v", status, obs)
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"gvg_start","params":{"room_id":"room"}}`, nil)

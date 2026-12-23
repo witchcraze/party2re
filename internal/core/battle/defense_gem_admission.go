@@ -43,10 +43,6 @@ func (s *LifetimeState) ValidateDefenseGems(ids []int, c TargetContext, targetID
 // own fallback, reflection, cover and confusion; the producer owns only writes.
 func (s LifetimeState) defenseGemTransitions(e DefenseGemEntry, c TargetContext, targetID string, rng random.Generator) ([]LifetimeState, error) {
 	a := s.actor(c.ActorID)
-	if (e.SourceID == 41 || e.SourceID == 42 || e.SourceID == 45) && a.categorySealed(e.Category) {
-		// A failed helper would mutate an unrepresented empty source record.
-		return nil, ErrUnsupportedEffect
-	}
 	if e.TargetScope == TargetScopeSingleAlly {
 		if err := s.validatePartyTarget(c, e.target(targetID), rng); err != nil {
 			return nil, err

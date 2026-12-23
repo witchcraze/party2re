@@ -869,7 +869,6 @@
   "play.remittance.received": "Received {gold}G for {reason}.",
   "play.remittance.paid": "Paid {gold}G for {reason}.",
   "error.ACTION_NOT_FOUND": "Unknown action.",
-  "error.ACTION_NOT_IMPLEMENTED": "This action is not configured.",
   "error.ACTION_SLEEPING": "You are resting. Finish resting and wake up before acting.",
   "error.ADVENTURE_DAILY_LIMIT": "Daily adventure entry already used.",
   "error.ADVENTURE_EXHAUSTED": "Character must rest before adventuring.",

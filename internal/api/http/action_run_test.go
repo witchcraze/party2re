@@ -29,6 +29,8 @@ import (
 // runStub records run port calls and keeps receipts like the run host:
 // a stored identity replays only for identical input.
 type runStub struct {
+	rooms        []runhost.QuestRoom
+	roomsErr     error
 	t            *testing.T
 	obs          *runhost.Observation
 	obsQueue     []*runhost.Observation
@@ -204,7 +206,7 @@ func (f *runGatewayFixture) router(opts ...Option) http.Handler {
 		return f.facts, f.activityErr
 	}))
 	opts = append([]Option{WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, opts...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -283,7 +285,7 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 		return f.facts, nil
 	}))
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc),
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc),
 		WithPlaceLog(log), WithPlaceMembers(&fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{}}), WithCharacterNames(fakeCharacterNames{"Bob": "bob"}), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
@@ -928,9 +930,17 @@ func TestRunGatewayChest(t *testing.T) {
 	}
 }
 
+func (s *runStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) {
+	return s.rooms, s.roomsErr
+}
+
 type challengeRunStub struct {
 	ChallengeService
 	runs *runStub
+}
+
+func (s challengeRunStub) ListQuestRooms(ctx context.Context) ([]runhost.QuestRoom, error) {
+	return s.runs.ListQuestRooms(ctx)
 }
 
 func (s challengeRunStub) Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {
@@ -956,7 +966,7 @@ func TestRunGatewayStartCommands(t *testing.T) {
 		store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
 			playercontext.WithNavigation(store, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}))
-		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 			WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithQuestStages(questStageStub{}))
 		if err != nil {
 			t.Fatal(err)
@@ -979,7 +989,7 @@ func TestRunGatewayStartCommands(t *testing.T) {
 			f.facts = []playercontext.Activity{{Kind: tc.kind, ID: tc.want[len("owner/hero/"):], Role: "leader", Phase: "recruiting", Actions: []string{tc.action}}}
 			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }))
-			h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+			h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 				WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithPvPRuns(f.runs), WithGvGRuns(f.runs))
 			if err != nil {
 				t.Fatal(err)
@@ -1052,7 +1062,7 @@ func TestRunGatewayInRunReceiptReplayDuringActionWait(t *testing.T) {
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }),
 		playercontext.WithActionWait(timers, playercontext.DefaultActionWait),
 	)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1221,7 +1231,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 		t.Helper()
 		f := newRunGatewayFixture(t)
 		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithRunObserver(f.runs.ObserveRun))
-		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithRunHosts(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
+		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithRunHosts(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1529,7 +1539,7 @@ func TestRunGatewaySoloStartCommandIDValidation(t *testing.T) {
 			return f.facts, f.activityErr
 		}),
 	)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithPlayerContext(pc),
 		WithNormalRuns(f.runs),
 		WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}),
@@ -1732,7 +1742,7 @@ func TestRunGatewayInRunCommandIDValidation(t *testing.T) {
 
 func TestRunGatewayDiscoveryCommandIDSchema(t *testing.T) {
 	f := newRunGatewayFixture(t)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{})
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{})
 	if err != nil {
 		t.Fatal(err)
 	}

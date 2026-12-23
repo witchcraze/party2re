@@ -15,6 +15,7 @@ import (
 )
 
 type replayStub struct {
+	ReplayArchive
 	t      *testing.T
 	owner  string
 	scenes []replay.Scene
@@ -44,7 +45,7 @@ func TestReplaySceneRendersAndPagesTheActorsArchive(t *testing.T) {
 	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"},
 		playercontext.SceneDefinition{ID: "replay", Parent: "quest", Pageable: true}))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, WithPlayerContext(service), WithReplay(stub))
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{}, WithPlayerContext(service), WithReplay(stub))
 	if err != nil {
 		t.Fatal(err)
 	}

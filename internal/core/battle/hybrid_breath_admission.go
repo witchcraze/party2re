@@ -38,7 +38,7 @@ func (s *LifetimeState) ValidateHybridBreath(c *HybridBreathContext, id string, 
 		}
 		return p.validateControlStatuses(&child.DamageContext, []string{status}, category, chance, rng)
 	case "job-41-entry-5":
-		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "assault", CategoryUntyped), false)
+		targets, err := p.controlTargets(&child.DamageContext, controlSymbol(child.shift(), "assault", CategoryUntyped))
 		if err != nil {
 			return err
 		}

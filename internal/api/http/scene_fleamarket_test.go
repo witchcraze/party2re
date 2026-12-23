@@ -73,7 +73,7 @@ func fleaMarketSceneRouter(t *testing.T, service FleaMarketService, selection pl
 	if service != nil {
 		options = append(options, WithFleaMarket(service), WithDepot(storedDepot{items: storedRows()}))
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,10 +175,6 @@ func TestFleaMarketSceneRequiredReadsFailWholeObservation(t *testing.T) {
 				t.Fatalf("partial observation: %d", status)
 			}
 		})
-	}
-	_, router := fleaMarketSceneRouter(t, nil, playercontext.Selection{Destination: "fleamarket"})
-	if status, _ := navigationGET(t, router); status != 501 {
-		t.Fatalf("unconfigured: %d", status)
 	}
 }
 

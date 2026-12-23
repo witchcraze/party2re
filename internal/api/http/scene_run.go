@@ -213,9 +213,6 @@ func runOperationView(o runhost.OperationChoice) RunOperationView {
 func (h *Handler) runActivityData(ctx context.Context, result playercontext.Result) (*RunSceneData, error) {
 	obs := result.Run
 	if obs == nil {
-		if h.runs == nil {
-			return nil, nil
-		}
 		c := result.Snapshot.Character
 		var err error
 		obs, err = h.runs.ObserveRun(ctx, c.PlayerID, c.ID)

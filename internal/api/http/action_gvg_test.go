@@ -478,7 +478,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 				}),
 			)
 			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-			h, err := NewHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithGvG(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
+			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithGvG(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)
 			}

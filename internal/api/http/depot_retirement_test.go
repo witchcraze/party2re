@@ -12,7 +12,7 @@ func TestRetiredDepotRoutesDoNotReadOrExecute(t *testing.T) {
 	for _, configured := range []bool{true, false} {
 		f, store, _, router := depotSaleRouter(t)
 		if !configured {
-			h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil))
+			h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil))
 			if err != nil {
 				t.Fatal(err)
 			}

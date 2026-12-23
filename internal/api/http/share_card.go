@@ -26,7 +26,8 @@ type ShareCardReader interface {
 	HomeCard(ctx context.Context, characterID string) (character.HomeCard, error)
 }
 
-// WithShareCards serves the public share pages under the given public HTTPS base URL.
+// WithShareCards serves the public share pages under the given public HTTPS base URL;
+// an empty URL turns them off.
 func WithShareCards(cards ShareCardReader, publicBaseURL string) Option {
 	return func(h *Handler) {
 		h.shareCards, h.publicBaseURL = cards, publicBaseURL
@@ -128,12 +129,12 @@ func (h *Handler) handleShareHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render func(context.Context, string) ([]byte, error)) {
-	if h.shareCards == nil || h.publicBaseURL == "" {
-		writeServerError(w, http.StatusNotImplemented, errors.New("share pages are not configured"))
-		return
-	}
 	w.Header().Set("Content-Security-Policy", fmt.Sprintf(shareCSPFormat, h.publicBaseURL+sharePreviewPath))
-	page, err := render(r.Context(), r.PathValue("id"))
+	var page []byte
+	err := corecharacter.ErrNotFound // without a public base URL no card is shared
+	if h.publicBaseURL != "" {
+		page, err = render(r.Context(), r.PathValue("id"))
+	}
 	switch {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		writeSharePage(w, http.StatusNotFound, []byte(shareNotFoundPage))

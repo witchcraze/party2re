@@ -62,11 +62,6 @@ func alchemyClaimReply(res alchemy.ClaimResult) AlchemyClaimResult {
 func WithAlchemy(service AlchemyService) Option {
 	return func(h *Handler) {
 		h.alchemy = service
-		if service == nil {
-			withEchoCommand[alchemySynthesizeRequest, AlchemySynthesisResult]("alchemy_synthesize", nil, nil)(h)
-			withActionCommand[alchemyRecipesRequest]("alchemy_recipes", nil, nil)(h)
-			return
-		}
 		withEchoCommand("alchemy_synthesize", func(ctx context.Context, actor string, p alchemySynthesizeRequest) (AlchemySynthesisResult, error) {
 			res, err := service.Synthesize(ctx, actor, p.RecipeID)
 			// Legacy answers both refusals with a logged $npc_com that changes nothing (alchemy.cgi:126,140).

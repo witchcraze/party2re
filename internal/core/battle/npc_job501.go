@@ -199,7 +199,7 @@ func npcChasePick(target string) TargetEffect {
 }
 
 func validateNPCChase(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-	targets, err := p.controlTargets(c, npcChasePick(target), false)
+	targets, err := p.controlTargets(c, npcChasePick(target))
 	if err != nil {
 		return err
 	}

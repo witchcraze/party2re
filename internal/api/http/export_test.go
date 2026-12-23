@@ -1,6 +1,243 @@
 package http
 
+import (
+	"context"
+	"io/fs"
+	"testing/fstest"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/bank"
+	"github.com/witchcraze/party2re/internal/blackmarket"
+	"github.com/witchcraze/party2re/internal/boss"
+	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/challenge"
+	"github.com/witchcraze/party2re/internal/character"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/home"
+	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/secretshop"
+)
+
 // OpenAPISpec returns the embedded OpenAPI 3.1 JSON specification bytes for package http_test.
 func OpenAPISpec() []byte {
 	return openapiJSON
+}
+
+// NewTestHandler builds a Handler from the services a test supplies, without
+// NewHandler's completeness check. The services that requests and lists pass
+// through default to idle ones; any other missing service panics when used.
+func NewTestHandler(players PlayerService, characters CharacterService, adventures AdventureService, shops ShopService, opts ...Option) (*Handler, error) {
+	h := newHandler(players, characters, adventures, shops, opts...)
+	// Without either, places keep no log, so commands skip the member refresh.
+	unlogged := h.placeLog == nil && h.placeMembers == nil
+	if runs, ok := h.normalRuns.(RunService); ok && h.runs == nil {
+		h.runs = runs
+	}
+	if h.playerContext == nil {
+		h.playerContext = &playercontext.Service{}
+	}
+	setDefault[ActivityRecorder](&h.activity, idleActivity{})
+	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})
+	setDefault[PlaceMembers](&h.placeMembers, idlePlaceMembers{})
+	setDefault[CasinoService](&h.casino, idleCasino{})
+	setDefault[JobService](&h.jobs, idleJobs{})
+	setDefault[HomeService](&h.homes, idleHomes{})
+	setDefault[MaintenanceService](&h.maintenance, idleMaintenance{})
+	setDefault[StatusHeaderReader](&h.statusHeader, plainStatusHeader{})
+	setDefault[RunService](&h.runs, idleRuns{})
+	setDefault[NormalRunService](&h.normalRuns, idleNormalRuns{})
+	setDefault[MatchRunService](&h.pvpRuns, idleMatchRuns{})
+	setDefault[MatchRunService](&h.gvgRuns, idleMatchRuns{})
+	setDefault[BankService](&h.bank, idleBank{})
+	setDefault[BlackMarketService](&h.blackmarket, idleBlackMarket{})
+	setDefault[SecretShopService](&h.secretshop, idleSecretShop{})
+	setDefault[CharacterNameLookup](&h.characterNames, noNames{})
+	setDefault[GuildService](&h.guild, idleGuild{})
+	setDefault[PartyService](&h.parties, idleParties{})
+	setDefault[ChallengeService](&h.challenges, idleChallenges{})
+	setDefault[DungeonService](&h.dungeons, idleDungeons{})
+	setDefault[SealingRoomService](&h.sealingRooms, idleSealingRooms{})
+	setDefault[PvPService](&h.pvp, idlePvP{})
+	setDefault[GvGService](&h.gvg, idleGvG{})
+	setDefault[QuestStageLister](&h.questStages, idleStages{})
+	setDefault[ReplayArchive](&h.replay, idleReplay{})
+	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
+	h.connect()
+	if !h.playerContext.NavigationConfigured() {
+		h.sceneAdapters["town"] = sceneAdapter{definition: playercontext.SceneDefinition{ID: "town"}, facility: townFacility, read: h.townSceneData}
+	}
+	if unlogged {
+		for id, adapter := range h.sceneAdapters {
+			adapter.placeLog = false
+			h.sceneAdapters[id] = adapter
+		}
+	}
+	return h, nil
+}
+
+func setDefault[T comparable](service *T, idle T) {
+	var none T
+	if *service == none {
+		*service = idle
+	}
+}
+
+type idleActivity struct{}
+
+func (idleActivity) Begin(ctx context.Context, _ string) context.Context { return ctx }
+func (idleActivity) Save(context.Context, string) error                  { return nil }
+
+type idlePlaceLog struct{}
+
+func (idlePlaceLog) Read(context.Context, placelog.Place, string) ([]placelog.Entry, error) {
+	return nil, nil
+}
+func (idlePlaceLog) Append(context.Context, placelog.Place, ...placelog.Entry) error { return nil }
+
+type idlePlaceMembers struct{}
+
+func (idlePlaceMembers) Refresh(context.Context, placelog.Place, placelog.Member, time.Time) error {
+	return nil
+}
+func (idlePlaceMembers) Leave(context.Context, string) error { return nil }
+func (idlePlaceMembers) Read(context.Context, placelog.Place, time.Time) ([]placelog.Member, error) {
+	return nil, nil
+}
+
+type idleCasino struct{ CasinoService }
+
+func (idleCasino) RecoverCharacterDeparture(context.Context, string) error { return nil }
+func (idleCasino) GetAccount(context.Context, string) (casino.Account, error) {
+	return casino.Account{}, nil
+}
+func (idleCasino) GetRoomView(context.Context, string, string, string) (*casino.RoomView, error) {
+	return &casino.RoomView{}, nil
+}
+
+type idleJobs struct{ JobService }
+
+func (idleJobs) ListDefinitions() []corejob.Definition { return nil }
+
+type idleHomes struct{ HomeService }
+
+func (idleHomes) GetSleepStatus(context.Context, string) (home.SleepStatus, error) {
+	return home.SleepStatus{}, nil
+}
+
+func (idleHomes) ListInbox(context.Context, string, int, int) (home.LetterListResult, error) {
+	return home.LetterListResult{}, nil
+}
+
+type idleMaintenance struct{ MaintenanceService }
+
+func (idleMaintenance) IsEnabled(context.Context) bool { return false }
+
+type plainStatusHeader struct{}
+
+func (plainStatusHeader) StatusHeader(_ context.Context, c corecharacter.Character) (character.StatusHeader, error) {
+	return character.NewStatusHeader(c, character.HeldItems{}, nil), nil
+}
+
+type idleRuns struct{ RunService }
+
+func (idleRuns) ObserveRun(context.Context, string, string) (*runhost.Observation, error) {
+	return nil, nil
+}
+
+type idleNormalRuns struct{ NormalRunService }
+
+func (idleNormalRuns) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
+type idleMatchRuns struct{ MatchRunService }
+
+func (idleMatchRuns) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
+type idleBank struct{ BankService }
+
+func (idleBank) GetState(context.Context, string) (bank.State, error) { return bank.State{}, nil }
+
+type idleBlackMarket struct{ BlackMarketService }
+
+func (idleBlackMarket) GetStatus(context.Context, string) (*blackmarket.Status, error) {
+	return nil, blackmarket.ErrAccessDenied
+}
+
+type idleSecretShop struct{ SecretShopService }
+
+func (idleSecretShop) GetShopStatus(context.Context, string) (*secretshop.ShopStatus, error) {
+	return nil, secretshop.ErrAccessDenied
+}
+
+type noNames struct{}
+
+func (noNames) FindByName(context.Context, string) (corecharacter.Character, error) {
+	return corecharacter.Character{}, corecharacter.ErrNotFound
+}
+
+type idleGuild struct{ GuildService }
+
+func (idleGuild) GetByCharacter(context.Context, string) (guild.Guild, guild.Member, error) {
+	return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
+}
+
+type idleParties struct{ PartyService }
+
+func (idleParties) ListParties(context.Context, string, int, int) (pagination.Page[party.PartySummary], error) {
+	return pagination.Page[party.PartySummary]{}, nil
+}
+func (idleParties) GetParty(context.Context, string) (party.PartyDetail, error) {
+	return party.PartyDetail{}, party.ErrNotFound
+}
+func (idleParties) RenewLobby(context.Context, string, string, func(context.Context) error) error {
+	return party.ErrNotFound
+}
+
+type idleChallenges struct{ ChallengeService }
+
+func (idleChallenges) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+func (idleChallenges) AvailableTiers(int) []challenge.ChallengeTier                { return nil }
+
+type idleDungeons struct{ DungeonService }
+
+func (idleDungeons) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+func (idleDungeons) ListDungeons(context.Context, corecharacter.Character) ([]dungeon.Dungeon, error) {
+	return nil, nil
+}
+
+type idleSealingRooms struct{ SealingRoomService }
+
+func (idleSealingRooms) QuestRooms(context.Context) ([]boss.QuestRoom, error) { return nil, nil }
+
+type idlePvP struct{ PvPService }
+
+func (idlePvP) ListRooms(context.Context) ([]pvp.RoomSummary, error) { return nil, nil }
+func (idlePvP) RenewRoom(context.Context, string, string, func(context.Context) error) error {
+	return pvp.ErrRoomNotFound
+}
+
+type idleGvG struct{ GvGService }
+
+func (idleGvG) ListRooms(context.Context) ([]gvg.RoomSummary, error) { return nil, nil }
+
+type idleStages struct{ QuestStageLister }
+
+func (idleStages) AvailableStages(corecharacter.Character) []adventure.Stage { return nil }
+func (idleStages) FindByID(string) (adventure.Stage, error) {
+	return adventure.Stage{}, adventure.ErrStageNotFound
+}
+
+type idleReplay struct{ ReplayArchive }
+
+func (idleReplay) StageLobbyScene(context.Context, string, runhost.SceneFacts) (bool, error) {
+	return false, nil
 }

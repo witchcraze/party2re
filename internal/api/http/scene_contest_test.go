@@ -90,7 +90,7 @@ func (f *contestFixture) router(t *testing.T, destination string, options ...Opt
 		service = f
 	}
 	opts := append([]Option{WithContest(service), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestPlaceScreenshotInVanishedPartyLobby(t *testing.T) {
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: "party", ID: "lobby-1", Phase: "recruiting", Role: "member", Actions: []string{"place_say", "place_whisper", "place_screenshot"}}}, nil
 		}))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithContest(f), WithPlayerContext(pc), WithParty(&partyLobbyStub{}), WithPlaceLog(&fakePlaceLog{}))
 	if err != nil {
 		t.Fatal(err)
