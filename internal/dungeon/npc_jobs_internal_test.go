@@ -1,9 +1,6 @@
 package dungeon
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,50 +10,28 @@ import (
 )
 
 // An NPC whose job or old job has no callback table rejects the player's whole
-// command. Map-owned rosters live inside event closures, so every job literal in
-// a listed map's files counts; shared stage pools are walked from the catalog.
+// command. Events own some rosters, so every map-owned row counts; shared stage
+// pools are walked from the catalog.
 func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 	var d skill.BattleDefinitions
 	d.RegisterNPCCallbacks(skill.PlayerCallbackContexts{}, &corebattle.CallbackContext{Damage: &corebattle.DamageContext{}})
-	check := func(where, job string) {
+	check := func(where string, monsters []DungeonMonster) {
 		t.Helper()
-		if job == "starter" {
-			return
-		}
-		n, err := strconv.Atoi(strings.TrimPrefix(job, "job-"))
-		_, bound := d.Invocations.JobTables[n]
-		if err != nil || !bound {
-			t.Errorf("%s: %s has no NPC callback table", where, job)
+		for _, m := range monsters {
+			for _, job := range []string{m.combat.Jobs.JobID, m.combat.Jobs.OldJobID} {
+				if job == "starter" {
+					continue
+				}
+				n, err := strconv.Atoi(strings.TrimPrefix(job, "job-"))
+				if _, bound := d.Invocations.JobTables[n]; err != nil || !bound {
+					t.Errorf("%s %s: %s has no NPC callback table", where, m.ID, job)
+				}
+			}
 		}
 	}
 
-	literal := regexp.MustCompile(`"(job-\d+)"`)
+	check("map-owned", nativeMonsters.list)
 	for _, m := range DefaultDungeonCatalog() {
-		number := strings.TrimPrefix(m.ID, "native-map-")
-		var files []string
-		for _, pattern := range []string{"native_map" + number + ".go", "native_map" + number + "_*.go"} {
-			found, err := filepath.Glob(pattern)
-			if err != nil {
-				t.Fatal(err)
-			}
-			files = append(files, found...)
-		}
-		if len(files) == 0 && number != "0" {
-			t.Errorf("%s: no native_map%s*.go file", m.ID, number)
-		}
-		for _, file := range files {
-			if strings.HasSuffix(file, "_test.go") {
-				continue
-			}
-			src, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, match := range literal.FindAllStringSubmatch(string(src), -1) {
-				check(file, match[1])
-			}
-		}
-
 		pools := []EncounterPool{m.SummonPool}
 		for _, f := range m.Variants {
 			pools = append(pools, f.SummonPool)
@@ -66,12 +41,8 @@ func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 			}
 		}
 		for _, pool := range pools {
-			for _, monsters := range [][]DungeonMonster{pool.Monsters, pool.Bosses} {
-				for _, monster := range monsters {
-					check(m.ID+" "+monster.ID, monster.combat.Jobs.JobID)
-					check(m.ID+" "+monster.ID, monster.combat.Jobs.OldJobID)
-				}
-			}
+			check(m.ID, pool.Monsters)
+			check(m.ID, pool.Bosses)
 		}
 	}
 }

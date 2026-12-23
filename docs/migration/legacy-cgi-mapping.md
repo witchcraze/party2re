@@ -145,4 +145,4 @@ This catalog maps legacy Party2 scripts (`party2/` relative paths) to Go package
 | `party2/stage/0.cgi` .. `27.cgi` | 通常冒険ステージ・敵・宝テーブル | `internal/stagedata/`, `internal/adventure/data/stages.json`<br/>[design/adventure.md](../design/adventure.md#stage-admission) |
 | `party2/stage/king1.cgi` .. `king99.cgi` | 封印魔王ステージ・耐性テーブル | `internal/boss/catalog.go`<br/>[design/boss.md](../design/boss.md) |
 | `party2/challenge/0.cgi` .. `8.cgi` | 連戦チャレンジステージ | `internal/challenge/data/challenge_tiers.json`<br/>[design/challenge.md](../design/challenge.md) |
-| `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/catalog.go`, `internal/dungeon/native_map*.go`<br/>[native contract](../design/dungeon.md#native-map-contract), [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
+| `party2/map/0` .. `17` | ダンジョンマップ・イベント | `internal/dungeon/`<br/>[native contract](../design/dungeon.md#native-map-contract), [restoration units](../design/dungeon.md#map-events-and-restoration-units) |
