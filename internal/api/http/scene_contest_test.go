@@ -143,10 +143,10 @@ func TestContestCommandReplies(t *testing.T) {
 		want           string
 		warning        bool
 	}{
-		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, nil, "第4回フォトコンテストに『春光』という題名でエントリーしました", false},
-		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, fmt.Errorf("%w: queue", contest.ErrScheduleFailed), "第4回フォトコンテストに『春光』という題名でエントリーしました", true},
-		{"contest_vote", `{"entry_id":"e9","comment":"すてき"}`, nil, "夕焼けに投票しました", false},
-		{"contest_vote", `{"entry_id":"e9"}`, nil, "夕焼けに投票しました", false},
+		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, nil, "第4回フォトコンテストへのご応募、承りました。「春光」ですわね。", false},
+		{"contest_enter", `{"photo_id":"p-old","title":"春光"}`, fmt.Errorf("%w: queue", contest.ErrScheduleFailed), "第4回フォトコンテストへのご応募、承りました。「春光」ですわね。", true},
+		{"contest_vote", `{"entry_id":"e9","comment":"すてき"}`, nil, "「夕焼け」に一票を入れました。", false},
+		{"contest_vote", `{"entry_id":"e9"}`, nil, "「夕焼け」に一票を入れました。", false},
 		{"contest_photo_delete", `{"photo_id":"p-old"}`, nil, "アルバムから2枚目を取り除きましたわ。", false},
 	} {
 		t.Run(tc.action+tc.want, func(t *testing.T) {
@@ -196,10 +196,10 @@ func TestContestCommandErrors(t *testing.T) {
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasForbiddenChars, "CONTEST_REFUSED", `題名に「,;"'&<>@」は使えませんわ。`, 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "少し長いですわ。題名は40文字以内に収めてくださる？", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "その題名は受け付けられませんわ。別の文字でお願いね。", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "【春光】という作品で、すでにエントリー済みです", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "同じタイトルの作品がすでにエントリーされています", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "連続でコンテストにエントリーすることはできません", 409},
-		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "第3回のフォトコンテストには、すでに投票済みです", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "「春光」で応募を受け付けました。追加の応募はできません。", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "その題名はほかの応募作品に使われています。別の題名を選んでください。", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "今回の出品者は続けて応募できません。", 409},
+		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "第3回フォトコンテストでの一票は受け付け済みです。", 409},
 		{"contest_vote", `{"entry_id":"x"}`, contest.ErrEntryNotFound, "CONTEST_ENTRY_NOT_FOUND", "", 400},
 		{"contest_photo_delete", `{"photo_id":"x"}`, contest.ErrPhotoNotFound, "CONTEST_PHOTO_NOT_FOUND", "", 400},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
@@ -276,7 +276,7 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 		t.Fatalf("place_screenshot: %d %s", status, raw)
 	}
 	res := tavernResult[ScreenshotResult](t, raw)
-	if res.Message != "スクリーンショットをとりました" || res.Photo.Capture.Title != "フォトコン会場" ||
+	if res.Message != "アルバムにスクリーンショットを保存しました。" || res.Photo.Capture.Title != "フォトコン会場" ||
 		len(res.Photo.Capture.Members) != 2 || res.Photo.Capture.Members[0].Name != "@ワコール" || res.Photo.Capture.Members[1].Name != "Hero" ||
 		len(res.Photo.Capture.Logs) != 3 || res.Photo.Capture.Logs[0].Text != "public 1" || res.Photo.Capture.Logs[2].Text != "public 3" {
 		t.Fatalf("unexpected screenshot result: %+v", res)

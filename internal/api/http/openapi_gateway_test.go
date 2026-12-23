@@ -390,7 +390,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			}
 		}
 
-		guildCreate := decodeGatewayFixture(t, `{"success":true,"action":"guild_create","result":{"npc_name":"@支配人","message":"＠新ギルド 新月の設立を許可します！","character":`+charJSON+`,"guild":{"id":"g1","name":"新月","leader_character_id":"hero","points":0,"notice":"","color":"#FFFFFF","bgimg":"none.gif","mark":"0","last_active_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"selection":{"destination":"guild","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		guildCreate := decodeGatewayFixture(t, `{"success":true,"action":"guild_create","result":{"npc_name":"@支配人","message":"「新月」の設立を承認いたしました。おめでとうございます！","character":`+charJSON+`,"guild":{"id":"g1","name":"新月","leader_character_id":"hero","points":0,"notice":"","color":"#FFFFFF","bgimg":"none.gif","mark":"0","last_active_at":"2026-01-01T00:00:00Z","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"},"selection":{"destination":"guild","subject":{"target_kind":"","target_id":""},"offset":0,"limit":20}},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, guildCreate); err != nil {
 			t.Fatalf("valid guild_create result: %v", err)
 		}
@@ -399,7 +399,7 @@ func TestOpenAPIGatewayResultConditions(t *testing.T) {
 			t.Fatal("accepted undocumented property on GuildResult")
 		}
 
-		guildAssignStale := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"勇者は他のギルドに参加したようです","outcome":"stale_application_removed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
+		guildAssignStale := decodeGatewayFixture(t, `{"success":true,"action":"guild_assign","result":{"npc_name":"@銀の盾","message":"勇者さんはすでに別のギルドの一員です。申請を一覧から外しました。","outcome":"stale_application_removed"},"context":null,"context_error":{"code":"CONTEXT_REFRESH_FAILED","message":"refresh failed"}}`).(map[string]any)
 		if err := checkOpenAPIPayload(schemas, schema, guildAssignStale); err != nil {
 			t.Fatalf("valid guild_assign stale result: %v", err)
 		}

@@ -319,7 +319,7 @@ func TestGuildApprovalRole_MutationFirst(t *testing.T) {
 					}
 				}
 				letters := f.recipientLetters(t, f.pending.ID)
-				if len(letters) != 1 || !strings.Contains(letters[0], "【＋参加許可証＋】") || !strings.Contains(letters[0], f.g.Name) {
+				if len(letters) != 1 || !strings.Contains(letters[0], "【加入のお知らせ】") || !strings.Contains(letters[0], f.g.Name) {
 					t.Fatalf("expected 1 acceptance letter, got: %v", letters)
 				}
 			case "assignActive":
@@ -409,7 +409,7 @@ func TestGuildApprovalRole_HealthyAndRollback(t *testing.T) {
 					}
 				}
 				letters := f.recipientLetters(t, f.pending.ID)
-				if len(letters) != 1 || !strings.Contains(letters[0], "【＋参加許可証＋】") || !strings.Contains(letters[0], f.g.Name) {
+				if len(letters) != 1 || !strings.Contains(letters[0], "【加入のお知らせ】") || !strings.Contains(letters[0], f.g.Name) {
 					t.Fatalf("expected 1 acceptance letter, got: %v", letters)
 				}
 

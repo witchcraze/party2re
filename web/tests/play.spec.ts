@@ -336,18 +336,18 @@ test.describe("Private results and offered actions", () => {
       available_actions: [inspectNpc, talkNpc],
     });
     const replies: Reply[] = [
-      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ガイド", dialogue: "しかし何も見つからなかった…", private: true }, context: scene } },
-      { status: 200, json: { success: true, action: "npc_talk", result: { npc_name: "@ガイド", dialogue: "返事がない、ただのしかばねのようだ…", private: true }, context: scene } },
+      { status: 200, json: { success: true, action: "npc_inspect", result: { npc_name: "@ガイド", dialogue: "目を引くものはありませんでした。", private: true }, context: scene } },
+      { status: 200, json: { success: true, action: "npc_talk", result: { npc_name: "@ガイド", dialogue: "声をかけても、返事はありません。", private: true }, context: scene } },
       { status: 200, json: { success: true, action: "npc_talk", result: { npc_name: "@ガイド", dialogue: "ようこそ！", private: false }, context: loggedReply } },
     ];
     await play(page, scene, { [actionKey]: replies });
 
     await expect(page.locator("#play-result")).toHaveAttribute("aria-live", "polite");
     await page.getByRole("button", { name: "Examine" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["しかし何も見つからなかった…"]);
+    await expect(page.locator("#play-result li")).toHaveText(["目を引くものはありませんでした。"]);
 
     await page.getByRole("button", { name: "Talk" }).click();
-    await expect(page.locator("#play-result li")).toHaveText(["返事がない、ただのしかばねのようだ…"]);
+    await expect(page.locator("#play-result li")).toHaveText(["声をかけても、返事はありません。"]);
 
     await page.getByRole("button", { name: "Talk" }).click();
     await expect(page.locator("#play-result li")).toHaveCount(0);

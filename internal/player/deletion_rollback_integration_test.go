@@ -246,7 +246,7 @@ func (f *deletionFixture) leader(t *testing.T, guildID string) string {
 }
 
 func (f *deletionFixture) dissolutionNews(t *testing.T, g guild.Guild) int {
-	return f.count(t, `SELECT COUNT(*) FROM news_articles WHERE title = ?`, "ギルド『"+g.Name+"』が解散しました")
+	return f.count(t, `SELECT COUNT(*) FROM news_articles WHERE title = ?`, "【ギルド解散】「"+g.Name+"」は活動を終えました。")
 }
 
 // assertIntact verifies characters, their inventory and guild memberships are unchanged.

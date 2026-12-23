@@ -58,17 +58,17 @@ func TestService_RecordsMemories(t *testing.T) {
 		want []string
 	}{
 		{"found", func() error { _, _, _, err := svc.Create(ctx, "founder", "Knights"); return err },
-			[]string{"founder|guild_found|新ギルドKnightsを設立！", "guild|創設者がギルド『Knights』を立ち上げました"}},
+			[]string{"founder|guild_found|ギルド「Knights」の初代マスターになりました。", "guild|創設者がギルド『Knights』を立ち上げました"}},
 		{"approved applicant joins", func() error { return assigned(svc.Assign(ctx, "g1", "leader", "applicant", "新人")) },
-			[]string{"applicant|guild_join|Knightsギルドに加入"}},
+			[]string{"applicant|guild_join|Knightsの一員になりました。"}},
 		{"leave", func() error { return svc.Leave(ctx, "g1", "member") },
-			[]string{"member|guild_leave|Knightsから脱退する", "remove member"}},
+			[]string{"member|guild_leave|Knightsのメンバーを辞めました。", "remove member"}},
 		{"pending applicant withdraws", func() error { return svc.Leave(ctx, "g1", "applicant") },
 			[]string{"remove applicant"}},
 		{"removal with a deleted character", func() error { return svc.RemoveFromGuilds(ctx, "member") },
 			[]string{"remove member"}},
 		{"disband", func() error { return svc.Disband(ctx, "g1", "leader") },
-			[]string{"leader|guild_disband|Knightsを解散させる", "disband", "guild|ギルド『Knights』が解散しました"}},
+			[]string{"leader|guild_disband|Knightsのギルドマスターとして解散の手続きを終えました。", "disband", "guild|【ギルド解散】「Knights」は活動を終えました。"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			events = nil

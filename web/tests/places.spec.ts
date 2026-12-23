@@ -232,7 +232,7 @@ test.describe("Guilds, contest and stores", () => {
   test("the Japanese view keeps the original's marks", async ({ page }) => {
     await play(page, scene("facility", "contest", hall), { [contextKey]: { status: 200, json: scene("subject", "town1", inside(false), trade) } });
     await page.getByRole("button", { name: "日本語" }).click();
-    await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票終了日 12/20 09:05】 / 投稿作品が集まっていないため開催延期中です");
+    await expect(page.locator("#actions p")).toHaveText("第3回フォトコンテスト【投票終了日 12/20 09:05】 / 応募数が足りないため、開催を延期しています。");
     await expect(page.locator("#scene-details h5")).toHaveText(["作品No.1『ゆうやけ』", "1枚目", "2枚目"]);
     await page.locator("#play-reload").click();
     await expect(page.locator("#actions button")).toHaveText(["こんぼう 求：せいすい No.2"]);
@@ -288,7 +288,7 @@ test.describe("Guilds, contest and stores", () => {
       [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所に空きがないため、送れません。", "The recipient's monster box is full."],
       [409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。", "At most 4 members from the same guild can join."],
       [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
-      [409, "CONTEST_ALREADY_ENTERED", "【ゆうやけ】という作品で、すでにエントリー済みです", "You have already entered this photo contest."],
+      [409, "CONTEST_ALREADY_ENTERED", "「ゆうやけ」で応募を受け付けました。追加の応募はできません。", "You have already entered this photo contest."],
       [409, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでにひりょうを使っています。", "Fertilizer has already been applied."],
       [422, "PVP_TEAMS_NOT_CONFIGURED", "たろうは所属するパーティーをまだ選んでいません。", "Some players have not chosen a team yet."],
       [422, "SEALING_ROOM_SEALED", "封印は終わっています。「＠にげる」で退室してください。", "This sealing room is already sealed."],

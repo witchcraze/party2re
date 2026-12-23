@@ -14,7 +14,7 @@ func (s *Service) dissolve(ctx context.Context, g Guild) error {
 	if err := s.repo.DisbandGuild(ctx, g.ID); err != nil {
 		return err
 	}
-	return s.newsPub.PublishNews(ctx, newsCategory, "ギルド『"+g.Name+"』が解散しました")
+	return s.newsPub.PublishNews(ctx, newsCategory, "【ギルド解散】「"+g.Name+"」は活動を終えました。")
 }
 
 // Disband allows the guild master to disband the guild (join_guild.cgi:kaisan).
@@ -47,7 +47,7 @@ func (s *Service) Disband(ctx context.Context, guildID string, leaderCharID stri
 		}
 
 		// Recorded before the guild disappears so the entry still shows it.
-		if err := s.memories.Record(txCtx, leaderCharID, corecharacter.MemoryGuildDisband, lockedGuild.Name+"を解散させる"); err != nil {
+		if err := s.memories.Record(txCtx, leaderCharID, corecharacter.MemoryGuildDisband, lockedGuild.Name+"のギルドマスターとして解散の手続きを終えました。"); err != nil {
 			return err
 		}
 		return s.dissolve(txCtx, lockedGuild)

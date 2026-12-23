@@ -321,7 +321,7 @@ func TestGemStore_SendGem(t *testing.T) {
 		t.Errorf("expected recipient 1 item, got %d", len(recipBox.Items))
 	}
 	// send_gem keeps send_item's Depot wording (system.cgi:1463–1479); only the recipient is notified.
-	want := []string{"char_2 item_transfer 預かり所にSenderから" + res.Gem.Name + "が届いています"}
+	want := []string{"char_2 item_transfer Senderからの品物「" + res.Gem.Name + "」を預かり所で受け取れます。"}
 	if !reflect.DeepEqual(notices.got, want) {
 		t.Errorf("notices = %q", notices.got)
 	}

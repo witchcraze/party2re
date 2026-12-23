@@ -119,7 +119,7 @@ func (h *Handler) registerContestCommands() {
 		}
 		vote, err := service.Vote(ctx, actor, p.EntryID, p.Comment)
 		if errors.Is(err, contest.ErrAlreadyVoted) && overview.ActiveRound != nil {
-			return ContestResult{}, contestRefusal{fmt.Sprintf("第%d回のフォトコンテストには、すでに投票済みです", overview.ActiveRound.Round), err}
+			return ContestResult{}, contestRefusal{fmt.Sprintf("第%d回フォトコンテストでの一票は受け付け済みです。", overview.ActiveRound.Round), err}
 		}
 		if err != nil {
 			return ContestResult{}, err
@@ -128,7 +128,7 @@ func (h *Handler) registerContestCommands() {
 		if i := slices.IndexFunc(overview.ActiveEntries, func(e contest.OpenEntry) bool { return e.ID == p.EntryID }); i >= 0 {
 			title = overview.ActiveEntries[i].Title
 		}
-		return ContestResult{Vote: &vote, Message: title + "に投票しました"}, nil
+		return ContestResult{Vote: &vote, Message: "「" + title + "」に一票を入れました。"}, nil
 	}, contestRejection)(h)
 	withEchoCommand("contest_photo_delete", func(ctx context.Context, actor string, p contestPhotoRequest) (ContestResult, error) {
 		p.PhotoID = strings.TrimSpace(p.PhotoID)
@@ -225,7 +225,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 	if err != nil {
 		if errors.Is(err, contest.ErrMaxPhotosReached) {
 			return nil, contestRefusal{
-				message: "これ以上スクリーンショットを撮ることができません。フォトコン会場で「＠けす」してください",
+				message: "アルバムがいっぱいです。フォトコン会場で「＠けす」を使って空きを作ってください。",
 				err:     err,
 			}
 		}
@@ -233,7 +233,7 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 	}
 	return ScreenshotResult{
 		Photo:   photo,
-		Message: "スクリーンショットをとりました",
+		Message: "アルバムにスクリーンショットを保存しました。",
 	}, nil
 }
 
@@ -294,7 +294,7 @@ func (h *Handler) roomMembers(ctx context.Context, actors []RunActorView, boxes 
 }
 
 func entryMessage(e contest.ContestEntry) string {
-	return fmt.Sprintf("第%d回フォトコンテストに『%s』という題名でエントリーしました", e.Round, e.Title)
+	return fmt.Sprintf("第%d回フォトコンテストへのご応募、承りました。「%s」ですわね。", e.Round, e.Title)
 }
 
 func entryTitleMessage(err error) string {
@@ -339,11 +339,11 @@ func contestRejection(err error) (int, ErrorDetail) {
 	case errors.As(err, &refusal):
 		return http.StatusConflict, ErrorDetail{Code: "CONTEST_REFUSED", Message: refusal.message}
 	case errors.As(err, &entered):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: "【" + entered.Title + "】という作品で、すでにエントリー済みです"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: "「" + entered.Title + "」で応募を受け付けました。追加の応募はできません。"}
 	case errors.Is(err, contest.ErrDuplicateTitle):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_DUPLICATE_TITLE", Message: "同じタイトルの作品がすでにエントリーされています"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_DUPLICATE_TITLE", Message: "その題名はほかの応募作品に使われています。別の題名を選んでください。"}
 	case errors.Is(err, contest.ErrConsecutiveEntryDisallowed):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_CONSECUTIVE_ENTRY", Message: "連続でコンテストにエントリーすることはできません\n次回のコンテストまでお待ちください"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_CONSECUTIVE_ENTRY", Message: "今回の出品者は続けて応募できません。\n次の回が始まってから応募してください。"}
 	case errors.Is(err, contest.ErrPhotoNotFound), errors.Is(err, contest.ErrForbidden):
 		return http.StatusBadRequest, ErrorDetail{Code: "CONTEST_PHOTO_NOT_FOUND", Message: "Choose one of your observed photos."}
 	case errors.Is(err, contest.ErrEntryNotFound):
@@ -369,13 +369,13 @@ var contestFacility = facility{
 	title: "フォトコン会場", commands: []string{"contest_enter", "contest_vote", "contest_photo_delete"},
 	read: (*Handler).contestSceneData, placeLog: true,
 	npc: &npcProfile{name: "@ワコール", words: []string{
-		"フォトコンテストの会場、略してフォトコン会場へようこそ。私が主催者のワコールざます",
-		"ここでは、{name}が撮ったスクリーンショットを消したり、コンテストに応募したりできるざます",
-		"コンテスト上位入賞者には、ゴールドと賞品が授与されるざます",
-		"コンテスト１位の作品に投票した参加者にも小さなメダルが配られるざます",
-		"フォトコンで重要なのは、何が写っているかはもちろん。タイトルやコメントなども重要なポイントざます",
-		"自分で撮ったスクリーンショットを見たり消すことができるざます",
-		"ただ撮るだけではなく、コスプレしたり色々と工夫することが大事ざます",
-		fmt.Sprintf("スクリーンショットは最大%d枚まで所持することができるざます。それ以上は、＠けす必要があるざます", contest.MaxPhotosPerCharacter),
+		"主催のワコールですわ。今日はどんな一枚を見せてくださる？",
+		"{name}さん、応募する一枚をアルバムから選んでくださる？　いらない写真はここで消せますわ。",
+		"上位に入った方には賞金のほかに、賞品もご用意していますの。",
+		"あなたが票を入れた作品が優勝したら、小さなメダルを差し上げますわ。",
+		"題名ひとつで写真の見え方も変わりますの。コメントにもぜひ心を込めてくださる？",
+		"撮りためたスクリーンショットを見返してみて。残すのも消すのも、あなた次第ですわ。",
+		"いつもと違う衣装で写ってみてはいかが？　同じ場所でも、ぐっと絵になりますわ。",
+		fmt.Sprintf("アルバムは%d枚でいっぱいですの。次を撮る前に「＠けす」で空きを作ってくださる？", contest.MaxPhotosPerCharacter),
 	}},
 }

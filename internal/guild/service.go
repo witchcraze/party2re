@@ -118,7 +118,7 @@ func (s *Service) Create(ctx context.Context, creatorCharID string, name string)
 		if cErr != nil {
 			return cErr
 		}
-		if err := s.memories.Record(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "新ギルド"+validName+"を設立！"); err != nil {
+		if err := s.memories.Record(txCtx, creatorCharID, corecharacter.MemoryGuildFound, "ギルド「"+validName+"」の初代マスターになりました。"); err != nil {
 			return err
 		}
 		return s.newsPub.PublishNews(txCtx, newsCategory, updatedChar.Name+"がギルド『"+validName+"』を立ち上げました")

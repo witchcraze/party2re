@@ -424,17 +424,17 @@ func TestGuildCommands(t *testing.T) {
 		call, message               string
 		log                         []string // join_guild.cgi / guild.cgi $com and $npc_com
 	}{
-		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のギルドマークを 12 に変更しました", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のギルドマークを 12 に変更しました"}},
-		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙を farm に変更しました", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙を farm に変更しました"}},
-		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾から脱退しました", []string{"勇者: ＠だったい", "@支配人: 銀の盾から脱退しました"}},
-		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾を解散させました", []string{"勇者: ＠かいさん", "@支配人: 銀の盾を解散させました"}},
-		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾のメンバー全員に手紙を送りました", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾のメンバー全員に手紙を送りました"}},
-		{"guild", "guild_color", `{"color":"#ff3333"}`, guild.RoleLeader, "", "color g1 #ff3333", "ギルドカラーを#FF3333に変更しました", []string{"勇者: ＠からー>#ff3333 ギルドカラーを#FF3333に変更しました"}},
-		{"guild", "guild_message", `{"message":"ようこそ"}`, guild.RoleLeader, "", "notice g1 ようこそ", "ギルドメッセージを変更しました", []string{"勇者: ＠めっせーじ>ようこそ ギルドメッセージを変更しました"}},
-		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignApproved, "assign g1 hero applicant 見習い", "勇者を銀の盾に参加することを許可しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者を銀の盾に参加することを許可しました"}},
-		{"guild", "guild_assign", `{"member_id":"applicant","title":"追放"}`, guild.RoleLeader, guild.AssignRejected, "assign g1 hero applicant 追放", "勇者の参加を拒否しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者の参加を拒否しました"}},
-		{"guild", "guild_assign", `{"member_id":"boss","title":"追放"}`, guild.RoleLeader, guild.AssignExpelled, "assign g1 hero boss 追放", "勇者を銀の盾から追放しました", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者を銀の盾から追放しました"}},
-		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignStaleApplicationRemoved, "assign g1 hero applicant 見習い", "勇者は他のギルドに参加したようです", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者は他のギルドに参加したようです"}},
+		{"join_guild", "guild_mark", `{"mark":"12"}`, guild.RoleLeader, "", "mark g1 12", "銀の盾のマークは今から「12」です。いかがでしょうか？", []string{"勇者: ＠まーく>12", "@支配人: 銀の盾のマークは今から「12」です。いかがでしょうか？"}},
+		{"join_guild", "guild_wallpaper", `{"wallpaper":"farm"}`, guild.RoleLeader, "", "wallpaper g1 farm", "銀の盾の壁紙は今から「farm」です。いかがでしょうか？", []string{"勇者: ＠かべがみ>farm", "@支配人: 銀の盾の壁紙は今から「farm」です。いかがでしょうか？"}},
+		{"join_guild", "guild_leave", `{}`, guild.RoleMember, "", "leave g1", "銀の盾の脱退手続きを承りました。", []string{"勇者: ＠だったい", "@支配人: 銀の盾の脱退手続きを承りました。"}},
+		{"join_guild", "guild_disband", `{}`, guild.RoleLeader, "", "disband g1", "銀の盾の解散を承りました。これで手続きは完了です。", []string{"勇者: ＠かいさん", "@支配人: 銀の盾の解散を承りました。これで手続きは完了です。"}},
+		{"guild", "guild_callout", `{"message":"集合"}`, guild.RoleMember, "", "callout g1 集合", "銀の盾の皆さんに宛てて、呼びかけの手紙を発送しました。", []string{"勇者: ＠よびかける>集合", "@銀の盾: 銀の盾の皆さんに宛てて、呼びかけの手紙を発送しました。"}},
+		{"guild", "guild_color", `{"color":"#ff3333"}`, guild.RoleLeader, "", "color g1 #ff3333", "新しいギルドカラーは#FF3333です。", []string{"勇者: ＠からー>#ff3333 新しいギルドカラーは#FF3333です。"}},
+		{"guild", "guild_message", `{"message":"ようこそ"}`, guild.RoleLeader, "", "notice g1 ようこそ", "ギルドに新しいメッセージを掲示しました。", []string{"勇者: ＠めっせーじ>ようこそ ギルドに新しいメッセージを掲示しました。"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignApproved, "assign g1 hero applicant 見習い", "勇者さんが銀の盾の仲間に加わりました。", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者さんが銀の盾の仲間に加わりました。"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"追放"}`, guild.RoleLeader, guild.AssignRejected, "assign g1 hero applicant 追放", "勇者さんの加入申請を断りました。", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者さんの加入申請を断りました。"}},
+		{"guild", "guild_assign", `{"member_id":"boss","title":"追放"}`, guild.RoleLeader, guild.AssignExpelled, "assign g1 hero boss 追放", "勇者さんの追放が決まり、銀の盾の名簿から外れました。", []string{"勇者: ＠あたえる>勇者＠やくしょく>追放", "@銀の盾: 勇者さんの追放が決まり、銀の盾の名簿から外れました。"}},
+		{"guild", "guild_assign", `{"member_id":"applicant","title":"見習い"}`, guild.RoleLeader, guild.AssignStaleApplicationRemoved, "assign g1 hero applicant 見習い", "勇者さんはすでに別のギルドの一員です。申請を一覧から外しました。", []string{"勇者: ＠あたえる>勇者＠やくしょく>見習い", "@銀の盾: 勇者さんはすでに別のギルドの一員です。申請を一覧から外しました。"}},
 		{"guild", "guild_assign", `{"member_id":"boss","title":"副長"}`, guild.RoleLeader, guild.AssignRetitled, "assign g1 hero boss 副長", "", []string{"勇者: ＠あたえる>勇者＠やくしょく>副長"}},
 	} {
 		t.Run(tc.call+" "+string(tc.outcome), func(t *testing.T) {
@@ -462,22 +462,22 @@ func TestGuildCreateMovesFounderIntoRoom(t *testing.T) {
 	f, store, _, router := newGuildFixture(t, "join_guild", false, "")
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("guild_create", `{"name":"新月"}`), nil)
 	got := tavernResult[GuildResult](t, raw)
-	if status != 200 || got.Message != "＠新ギルド 新月の設立を許可します！" || got.Selection == nil || got.Selection.Destination != "guild" || store.selection.Destination != "guild" || got.Character == nil {
+	if status != 200 || got.Message != "「新月」の設立を承認いたしました。おめでとうございます！" || got.Selection == nil || got.Selection.Destination != "guild" || store.selection.Destination != "guild" || got.Character == nil {
 		t.Fatalf("%d %+v %v", status, got, f.calls)
 	}
 	// The echo stays in the association; the new room opens with the grant.
-	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠つくる>新月", "@支配人: ＠新ギルド 新月の設立を許可します！"}) {
+	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠つくる>新月", "@支配人: 「新月」の設立を承認いたしました。おめでとうございます！"}) {
 		t.Fatalf("association log %q", log)
 	}
 	if room := f.log.byPlace[placelog.Place{Kind: "guild", ID: "g2"}]; len(room) != 1 || room[0].SpeakerKind != placelog.SpeakerNPC || room[0].Name != "@支配人" ||
-		room[0].Text != "ギルドの設立を許可します＠ギルド>新月" || room[0].RecipientCharacterID != "" {
+		room[0].Text != "設立のお手続きが済みました。皆さん、ようこそ。＠ギルド>新月" || room[0].RecipientCharacterID != "" {
 		t.Fatalf("room seed %+v", room)
 	}
 	f2, _, _, router2 := newGuildFixture(t, "join_guild", false, "")
 	f2.log.err = errors.New("valkey down") // display-only rows never fail the command
 	status, raw = gatewayRequest(t, router2, "hero", "session", "application/json", saleGatewayBody("guild_create", `{"name":"ab\n\u0301"}`), nil)
 	got = tavernResult[GuildResult](t, raw)
-	if status != 200 || got.Message != "＠新ギルド abの設立を許可します！" {
+	if status != 200 || got.Message != "「ab」の設立を承認いたしました。おめでとうございます！" {
 		t.Fatalf("decode_pt guild_create: %d %+v %v", status, got, f2.calls)
 	}
 }
@@ -486,10 +486,10 @@ func TestGuildApplyNamesMasterAndUsesSelectedGuild(t *testing.T) {
 	f, store, _, router := newGuildFixture(t, "join_guild", false, "")
 	store.selection.Subject = playercontext.Subject{Kind: "guild", ID: "g1"}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("guild_apply", `{"guild_id":"g1"}`), nil)
-	if got := tavernResult[GuildResult](t, raw); status != 200 || got.Message != "銀の盾のギルマス 勇者 に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう" || !slices.Equal(f.calls, []string{"apply g1 hero"}) {
+	if got := tavernResult[GuildResult](t, raw); status != 200 || got.Message != "銀の盾のギルドマスター、勇者さんに申請のお手紙を送りました。お返事をお待ちください。" || !slices.Equal(f.calls, []string{"apply g1 hero"}) {
 		t.Fatalf("%d %+v %v", status, got, f.calls)
 	}
-	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠さんか>銀の盾", "@支配人: 銀の盾のギルマス 勇者 に参加申請の手紙を送りました。ギルマスからの返事を待ちましょう"}) {
+	if log := guildLog(f, placelog.Place{Kind: placelog.KindFacility, ID: "join_guild"}); !slices.Equal(log, []string{"勇者: ＠さんか>銀の盾", "@支配人: 銀の盾のギルドマスター、勇者さんに申請のお手紙を送りました。お返事をお待ちください。"}) {
 		t.Fatalf("apply log %q", log)
 	}
 	// A guild other than the observed subject is rejected before execution.
