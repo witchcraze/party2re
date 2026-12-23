@@ -82,7 +82,7 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 					Rank:        p.rank,
 					CharacterID: winnerID,
 					ItemID:      p.itemID,
-					ItemName:    s.resolveItemName(p.itemID),
+					ItemName:    resolveItemName(s.itemDefProvider, p.itemID),
 					IsDummy:     isDummy,
 				}
 				winners = append(winners, winner)
@@ -186,7 +186,7 @@ func (s *Service) deliverPrizeToDepot(ctx context.Context, characterID, itemID s
 		if s.deliveryNotifier == nil {
 			return nil
 		}
-		msg := depot.ItemNotice(TakarakujiNPCName, s.resolveItemName(itemID))
+		msg := depot.ItemNotice(TakarakujiNPCName, resolveItemName(s.itemDefProvider, itemID))
 		return s.deliveryNotifier.AddDeliveryNotice(ctx, characterID, depot.NoticeItemTransfer, msg)
 	}, depot.ItemDelivery{Recipient: dep, Item: inst})
 }

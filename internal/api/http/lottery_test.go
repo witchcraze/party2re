@@ -194,9 +194,14 @@ func TestTakarakujiShopObservesTheRound(t *testing.T) {
 	}
 }
 
-func TestRaffleMessagesFollowLegacy(t *testing.T) {
+func TestRaffleMessages(t *testing.T) {
 	seed := lottery.RafflePrize{Tier: lottery.PrizeTier4th, Name: "不思議な木の実", Color: "#FF33FF", ColorName: "桃", ItemDefinitionID: "item-017"}
 	miss := lottery.RafflePrize{Tier: lottery.PrizeTierMiss, Name: "なし", Color: "#FFFFFF", ColorName: "白"}
+	grand := lottery.RafflePrize{Tier: lottery.PrizeTierGrand, Name: "賢者の悟り", ColorName: "金", ItemDefinitionID: "item-027"}
+	first := lottery.RafflePrize{Tier: lottery.PrizeTier1st, Name: "精霊の守り", ColorName: "赤", ItemDefinitionID: "item-030"}
+	sixth := lottery.RafflePrize{Tier: lottery.PrizeTier6th, Name: "福袋", ColorName: "緑", ItemDefinitionID: "item-125"}
+	gold := lottery.RafflePrize{Tier: lottery.PrizeTierGrand, Name: "妖精の粉", ColorName: "ゴールド", ItemDefinitionID: "item-090"}
+	blank := lottery.RafflePrize{Tier: lottery.PrizeTierMiss, Name: "なし", ColorName: "ホワイト"}
 	orb := lottery.RafflePrize{Tier: lottery.PrizeTier2nd, Name: "レッドオーブ", Color: "red", ColorName: "レッド", ItemDefinitionID: "item-061"}
 	for _, tc := range []struct {
 		name      string
@@ -205,13 +210,23 @@ func TestRaffleMessagesFollowLegacy(t *testing.T) {
 		want      string
 	}{
 		{"hand", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: seed}, 4,
-			"プニョプニョプニョ…コロコロコロ…...,,,● 【桃スライム】おおっ、当たりで〜す！おめでとうございま〜す！４等が出ました〜！こちらが４等の不思議な木の実です！はい。どうぞ！"},
+			"さあ、何が出るかな……【桃スライム】！ やりましたね。４等の不思議な木の実です。どうぞ、このままお持ちください。"},
 		{"depot", lottery.RaffleResult{RaffleType: lottery.RaffleSpecial, TicketsUsed: 300, Prize: orb, TransferredToDepot: true}, 0,
-			"ガラガラガラ…コロコロコロ…...,,,● 【レッドオーブ】おおっ！レッドオーブが出ました〜！おめでとうございま〜す！こちらがレッドオーブになります！レッドオーブは、勇者さんの預かり所に送っておきますね"},
+			"さあ、何が出るかな……【レッドオーブ】！ 見事な輝きですねえ。当たりはレッドオーブです！ 勇者さんの預かり所へ届けておきますね。"},
+		{"grand", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: grand}, 0,
+			"さあ、何が出るかな……【金スライム】！ き、金！？ 本当に入ってたんだ……。失礼しました、特賞の賢者の悟りです！ どうぞ、このままお持ちください。"},
+		{"first", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: first}, 0,
+			"さあ、何が出るかな……【赤スライム】！ これはお見事！ １等の精霊の守りですよ！ どうぞ、このままお持ちください。"},
+		{"sixth", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: sixth}, 0,
+			"さあ、何が出るかな……【緑スライム】！ 小さくても当たりは当たり。６等の福袋です。どうぞ、このままお持ちください。"},
+		{"special grand", lottery.RaffleResult{RaffleType: lottery.RaffleSpecial, TicketsUsed: 300, Prize: gold}, 0,
+			"さあ、何が出るかな……【ゴールドオーブ】！ こ、これはゴールド！？ 入れた覚えは……いえ、何でもありません。当たりの妖精の粉を差し上げます！ どうぞ、このままお持ちください。"},
+		{"miss special", lottery.RaffleResult{RaffleType: lottery.RaffleSpecial, TicketsUsed: 300, Prize: blank}, 250,
+			"さあ、何が出るかな……【ホワイトオーブ】！ 残念、この色に賞品はないんです。またのお越しをお待ちしています。"},
 		{"miss again", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: miss}, 7,
-			"プニョプニョプニョ…コロコロコロ…...,,,● 【白スライム】 ハズレです…あと2回まわせるよ"},
+			"さあ、何が出るかな……【白スライム】！ 残念、この色に賞品はないんです。同じ福引なら、あと2回引けますよ。"},
 		{"miss last", lottery.RaffleResult{RaffleType: lottery.RaffleStandard, TicketsUsed: 3, Prize: miss}, 2,
-			"プニョプニョプニョ…コロコロコロ…...,,,● 【白スライム】 ハズレです…また挑戦してね"},
+			"さあ、何が出るかな……【白スライム】！ 残念、この色に賞品はないんです。またのお越しをお待ちしています。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newLotteryFixture(t)
@@ -243,9 +258,9 @@ func TestTakarakujiPurchaseReplies(t *testing.T) {
 		purchased bool
 		want      string
 	}{
-		{"bought", nil, true, "ありがとー。当たってたら 2026/11/21 に賞品が届くからね"},
-		{"sold out", lottery.ErrSoldOut, false, "今回の宝くじは完売したよー"},
-		{"one each", lottery.ErrAlreadyPurchased, false, "おひとりさまおひとつ！"},
+		{"bought", nil, true, "まいどー！ 抽選は2026/11/21。当たった人の預かり所に賞品を届けるよー。"},
+		{"sold out", lottery.ErrSoldOut, false, "ごめんねー、今回の券はもう残ってないんだ。"},
+		{"one each", lottery.ErrAlreadyPurchased, false, "今回の券はもう持ってるよね。一人一枚までだよー。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newLotteryFixture(t)
@@ -278,7 +293,7 @@ func TestLotteryCommandErrors(t *testing.T) {
 		code, text    string
 		status        int
 	}{
-		{"lottery", "lottery_raffle", lottery.ErrInsufficientTickets, "LOTTERY_INSUFFICIENT_TICKETS", "福引券を 3 枚以上、持っていないようですねぇ…", 409},
+		{"lottery", "lottery_raffle", lottery.ErrInsufficientTickets, "LOTTERY_INSUFFICIENT_TICKETS", "福引には券が3枚必要です。手持ちの枚数を確かめてくださいね。", 409},
 		{"takarakuji", "takarakuji_buy", lottery.ErrInsufficientGold, "TAKARAKUJI_INSUFFICIENT_GOLD", "宝くじを買うには所持金が足りません。", 409},
 		{"lottery", "lottery_raffle", errors.New("private storage failure"), "EXECUTION_FAILED", "", 500},
 	} {
@@ -312,15 +327,15 @@ func TestLotteryNPCWordsUseLiveFacts(t *testing.T) {
 	_, router := f.router(t, "lottery")
 	h := &Handler{lottery: f}
 	words, err := lotteryWords(h, context.Background(), corecharacter.Character{ID: "hero"})
-	if err != nil || words[0] != "福引券300枚で１回まわすことができるよ" {
+	if err != nil || words[0] != "一回分の券は300枚。手元の福引券、数えてみた？" {
 		t.Fatalf("raffle words: %v %v", words, err)
 	}
 	words, err = takarakujiWords(h, context.Background(), corecharacter.Character{})
-	if err != nil || words[4] != "あと 12 人分の宝くじがあるよ" {
+	if err != nil || words[4] != "今回の券は残り12枚だよー。" {
 		t.Fatalf("takarakuji words: %v %v", words, err)
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("npc_inspect", `{}`), nil)
-	if r := npcResult(t, raw); status != 200 || !r.Private || r.Dialogue != "なんと、勇者は福引券を見つけた！\n@フクスケ「ダメだよ！あげないよ！」" {
+	if r := npcResult(t, raw); status != 200 || !r.Private || r.Dialogue != "勇者は福引券の束に目を留めた。\n@フクスケ「あっ、それは数えてる途中！ 触らないでね」" {
 		t.Fatalf("inspect: %d %+v", status, r)
 	}
 }

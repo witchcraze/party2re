@@ -29,7 +29,7 @@ func TestActiveScenesOverrideSelectionAndNeverMutate(t *testing.T) {
 		{"adventure", "冒険"},
 		{"pvp", "対戦部屋"},
 		{"gvg", "ギルド戦"},
-		{"casino", "卓 ★レート10枚 ★現在のレート0枚 ★最大レート0枚"},
+		{"casino", "卓 レート10枚（現在0枚、上限0枚）"},
 	} {
 		kind := tc.kind
 		t.Run(kind, func(t *testing.T) {

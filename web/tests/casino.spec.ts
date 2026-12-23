@@ -161,7 +161,7 @@ test.describe("Casino", () => {
       const status = round > 0 ? "in_progress" : "waiting";
       const room: Schemas["CasinoRoomObservation"] = { ...summary("r-1", "たく", { game_type: game, status, participant_count: 2 }), leader_character_id: "char-1", round, current_bet: round > 0 ? 20 : 10, max_bet: 50, pot: round > 0 ? 40 : 0, ...(winners && { winner_character_ids: winners }) };
       const casino: Schemas["CasinoRoomSceneData"] = { coins: 90, view: { room, members }, controls: { role: "leader", can_start: round === 0, actions: [], kick_targets: [], ...controls } };
-      return town({ scene: { location_id: "casino", kind: "activity", title: "たく ★レート10枚", data: { activities: [], casino } }, available_actions: [...offers, leave] });
+      return town({ scene: { location_id: "casino", kind: "activity", title: "たく レート10枚", data: { activities: [], casino } }, available_actions: [...offers, leave] });
     };
     const rows = async (page: Page, expected: string[][]) => {
       const lines = page.locator("#scene-details tr");
@@ -193,7 +193,7 @@ test.describe("Casino", () => {
       }
       await page.getByRole("button", { name: "Open a room" }).click();
 
-      await expect(page.locator("#scene-title")).toHaveText("たく ★レート10枚");
+      await expect(page.locator("#scene-title")).toHaveText("たく レート10枚");
       await expect(page.locator("#status-list dt", { hasText: "Coins" }).locator("+ dd")).toHaveText("90");
       await expect(page.locator("#scene-details caption")).toHaveText("Before the game");
       await rows(page, [["ゆうしゃ", "★", "Waiting", ""], ["あいて", "", "Waiting", ""]]);

@@ -97,7 +97,7 @@ func casinoRoomTitle(r casino.RoomObservation) string {
 	if r.GameType == casino.GameTypeDoppel {
 		return fmt.Sprintf("%s 賭けコイン%d枚", r.Name, r.Rate)
 	}
-	return fmt.Sprintf("%s ★レート%d枚 ★現在のレート%d枚 ★最大レート%d枚", r.Name, r.Rate, r.CurrentBet, r.MaxBet)
+	return fmt.Sprintf("%s レート%d枚（現在%d枚、上限%d枚）", r.Name, r.Rate, r.CurrentBet, r.MaxBet)
 }
 
 func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.Result, fact playercontext.Activity) (*CasinoRoomSceneData, error) {
@@ -163,11 +163,13 @@ var casinoFacility = facility{
 		}
 		return scenePresentation{}
 	},
-	npc: &npcProfile{name: "@バニー", words: casinoWords, inspect: "@バニー「きゃぁッ☆エッチィ〜☆」"},
+	npc: &npcProfile{name: "@バニー", words: casinoWords, inspect: "@バニー「あら、私は賞品じゃないわよ？ 見るなら棚のほうをどうぞ☆」"},
 }
 
-// casino.cgi @words.
 var casinoWords = []string{
-	fmt.Sprintf("コインは１枚%dGです☆", casino.GoldPerCoin), "ゴールドをコインに両替してね☆", "賞品は他ではなかなか手に入れることができないレアなアイテムばかりよ☆",
-	"スロットの絵柄を３つそろえるとコインが増えて幸せになれるわよ☆", "ゆっくりしていってね☆",
+	fmt.Sprintf("いらっしゃい☆ コインのお値段は%dGで一枚よ。", casino.GoldPerCoin),
+	"手持ちが寂しくなったら声をかけて。お財布のゴールドで、コインを用意するから☆",
+	"賞品の棚、もう見た？ 冒険者さんが目の色を変える品をそろえてあるの☆",
+	"スロットは同じ絵柄が三つ並べば当たり。外れたコインは戻らないから、ほどほどにね☆",
+	"今日は見物だけ？ それでも歓迎するわ☆",
 }

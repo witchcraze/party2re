@@ -139,7 +139,7 @@ func WithCasino(service CasinoService) Option {
 			if err != nil {
 				return casinoExchangeResult{}, err
 			}
-			speech := fmt.Sprintf("%d枚のコインと両替しました", p.Coins)
+			speech := fmt.Sprintf("はい、コイン%d枚です。お確かめくださいね☆", p.Coins)
 			return casinoExchangeResult{account.Coins, char.Money, speech, commandEcho{target: fmt.Sprint(p.Coins), reply: speech}}, nil
 		}, casinoActionRejection)(h)
 		withEchoCommand("casino_prize_exchange", func(ctx context.Context, actor string, p casinoPrizeExchangeParams) (casinoPrizeExchangeResult, error) {
@@ -157,7 +157,7 @@ func WithCasino(service CasinoService) Option {
 			if res.Count > 1 {
 				target += fmt.Sprintf("×%d", res.Count)
 			}
-			speech := fmt.Sprintf("コイン%d枚の賞品%d個と交換ですね！%sは%sの預かり所に送っておきました", res.Prize.CostCoins, res.Count, res.Prize.ItemName, char.Name)
+			speech := fmt.Sprintf("%sを%d個、%sさんの預かり所へ届けました。お代のコイン%d枚、確かにいただきましたよ☆", res.Prize.ItemName, res.Count, char.Name, res.TotalCostCoins)
 			return casinoPrizeExchangeResult{res, speech, commandEcho{target: target, reply: speech}}, nil
 		}, casinoActionRejection)(h)
 		// Entering a room leaves the lobby's member list (casino.cgi:376,469,513).
@@ -188,7 +188,7 @@ func WithCasino(service CasinoService) Option {
 			if err != nil {
 				return nil, err
 			}
-			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "を見学します"}, nil
+			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "の見学を始めます。"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			if _, err := service.StartGame(ctx, p.RoomID, actor); err != nil {
@@ -254,17 +254,17 @@ var casinoSlotMarks = map[casino.SlotSymbol]string{
 
 // casinoSlotMessage is the ＠＄Nすろっと reply (casino.cgi slot).
 func casinoSlotMessage(spin casino.SpinResult) string {
-	lines := []string{fmt.Sprintf("$%dスロット", spin.BetCoins), "【" + casinoSlotMarks[spin.Reels[0]] + "】【" + casinoSlotMarks[spin.Reels[1]] + "】【" + casinoSlotMarks[spin.Reels[2]] + "】"}
+	lines := []string{fmt.Sprintf("コイン%d枚を賭けました。", spin.BetCoins), "【" + casinoSlotMarks[spin.Reels[0]] + "】【" + casinoSlotMarks[spin.Reels[1]] + "】【" + casinoSlotMarks[spin.Reels[2]] + "】"}
 	switch {
 	case !spin.IsWin:
-		lines = append(lines, "ハズレ")
+		lines = append(lines, "外れました。賭けたコインは戻りません。")
 	case spin.Reels[0] == spin.Reels[2] && spin.Reels[1] == spin.Reels[2]:
-		lines = append(lines, "なんと!! "+casinoSlotMarks[spin.Reels[0]]+" が3つそろいました!!", "おめでとうございます!!", fmt.Sprintf("***** コイン %d 枚 GET !! *****", spin.PayoutCoins-spin.BonusCoins))
+		lines = append(lines, fmt.Sprintf("当たり！ %sが三つ並びました。払い戻しはコイン%d枚です。", casinoSlotMarks[spin.Reels[0]], spin.PayoutCoins-spin.BonusCoins))
 	default:
-		lines = append(lines, "チェリーが2つそろいました♪", fmt.Sprintf("コイン %d 枚Up♪", spin.PayoutCoins-spin.BonusCoins))
+		lines = append(lines, fmt.Sprintf("当たり！ 左から%sが二つ並びました。払い戻しはコイン%d枚です。", casinoSlotMarks[spin.Reels[0]], spin.PayoutCoins-spin.BonusCoins))
 	}
 	if spin.BonusCoins > 0 {
-		lines = append(lines, "コインがちょっとおまけされた！")
+		lines = append(lines, "祈りの効果で、払い戻しが少し増えました。")
 	}
 	return strings.Join(lines, "\n")
 }
@@ -300,11 +300,11 @@ func casinoActionRejection(err error) (int, ErrorDetail) {
 		casino.ErrInvalidBetRate:           {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid slot bet rate (allowed: 1, 10, 50, 100, 200)"},
 		casino.ErrPrizeNotFound:            {http.StatusBadRequest, "CASINO_INVALID_INPUT", "casino prize not found"},
 		casino.ErrInvalidCount:             {http.StatusBadRequest, "CASINO_INVALID_INPUT", "exchange count must be positive"},
-		casino.ErrInvalidRoomName:          {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid room name: must be 1-50 chars without illegal characters"},
+		casino.ErrInvalidRoomName:          {http.StatusBadRequest, "CASINO_INVALID_NAME", "room name must be 1 to 50 characters without whitespace or prohibited characters"},
 		casino.ErrInvalidGameType:          {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid casino game type"},
 		casino.ErrInvalidSpeed:             {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid speed: must be 12, 18, or 28"},
 		casino.ErrInvalidMaxPlayers:        {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid max players: must be between 2 and 8"},
-		casino.ErrInvalidRate:              {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid rate: must be 1, 5, 10, 20, 50, 100, 500, 1000, or 5000"},
+		casino.ErrInvalidRate:              {http.StatusBadRequest, "CASINO_INVALID_RATE", fmt.Sprintf("choose a listed rate, or stake at least %d coins on doppel", casino.MinDoppelBet)},
 		casino.ErrInvalidAction:            {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid casino action: must be call, showdown, or fold"},
 		casino.ErrInvalidHighLowAction:     {http.StatusBadRequest, "CASINO_INVALID_INPUT", "invalid high & low action: must be call, high, low (3+ players), or fold"},
 		casino.ErrLowNotAllowedTwo:         {http.StatusBadRequest, "CASINO_INVALID_INPUT", "low action is only available with more than 2 participants"},

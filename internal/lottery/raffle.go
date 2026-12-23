@@ -140,7 +140,7 @@ func normalizeWeekday(wday int) int {
 	return normalized
 }
 
-func resolveRaffleItemName(provider ItemDefinitionProvider, itemID string) string {
+func resolveItemName(provider ItemDefinitionProvider, itemID string) string {
 	if itemID == "" {
 		return ""
 	}
@@ -172,7 +172,7 @@ func evaluateRaffleRoll(provider ItemDefinitionProvider, raffleType RaffleType, 
 				}
 				return RafflePrize{
 					Tier:             slot.tier,
-					Name:             resolveRaffleItemName(provider, itemID),
+					Name:             resolveItemName(provider, itemID),
 					Color:            slot.color,
 					ColorName:        slot.colorName,
 					ItemDefinitionID: itemID,
@@ -196,7 +196,7 @@ func evaluateRaffleRoll(provider ItemDefinitionProvider, raffleType RaffleType, 
 			}
 			return RafflePrize{
 				Tier:             slot.tier,
-				Name:             resolveRaffleItemName(provider, itemID),
+				Name:             resolveItemName(provider, itemID),
 				Color:            slot.color,
 				ColorName:        slot.colorName,
 				ItemDefinitionID: itemID,
@@ -249,7 +249,7 @@ func rafflePrizeTiers(provider ItemDefinitionProvider, raffleType RaffleType, wd
 			Color:            slot.color,
 			ColorName:        slot.colorName,
 			ItemDefinitionID: itemID,
-			Name:             resolveRaffleItemName(provider, itemID),
+			Name:             resolveItemName(provider, itemID),
 		})
 	}
 	return tiers

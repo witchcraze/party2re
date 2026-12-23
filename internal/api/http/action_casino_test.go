@@ -62,8 +62,8 @@ func TestCasinoGatewayCounterCommands(t *testing.T) {
 		status               int
 		code, field, want    string
 	}{
-		{"slot miss", "casino_slot", `{"bet":10}`, nil, 200, "", "message", "$10スロット\n【∞】【♪】【７】\nハズレ"},
-		{"exchange", "casino_exchange", `{"coins":6}`, nil, 200, "", "npc_speech", "6枚のコインと両替しました"},
+		{"slot miss", "casino_slot", `{"bet":10}`, nil, 200, "", "message", "コイン10枚を賭けました。\n【∞】【♪】【７】\n外れました。賭けたコインは戻りません。"},
+		{"exchange", "casino_exchange", `{"coins":6}`, nil, 200, "", "npc_speech", "はい、コイン6枚です。お確かめくださいね☆"},
 		{"prize", "casino_prize_exchange", `{"cost_coins":100,"count":2}`, nil, 200, "", "npc_speech", ""},
 		{"insufficient coins", "casino_slot", `{"bet":10}`, casino.ErrInsufficientCoins, 422, "CASINO_INSUFFICIENT_COINS", "", ""},
 		{"insufficient gold", "casino_exchange", `{"coins":6}`, casino.ErrInsufficientGold, 422, "CASINO_INSUFFICIENT_GOLD", "", ""},
@@ -97,7 +97,7 @@ func TestCasinoGatewayCounterCommands(t *testing.T) {
 			}
 			if tc.action == "casino_prize_exchange" {
 				prize, _ := casino.GetPrizeByCost(100)
-				tc.want = "コイン100枚の賞品2個と交換ですね！" + prize.ItemName + "は" + f.char.Name + "の預かり所に送っておきました"
+				tc.want = prize.ItemName + "を2個、" + f.char.Name + "さんの預かり所へ届けました。お代のコイン200枚、確かにいただきましたよ☆"
 			}
 			if result[tc.field] != tc.want {
 				t.Fatalf("%s = %q, want %q", tc.field, result[tc.field], tc.want)
@@ -186,9 +186,9 @@ func TestCasinoSlotMessage(t *testing.T) {
 		spin casino.SpinResult
 		want string
 	}{
-		{casino.EvaluateSpin(1, [3]casino.SlotSymbol{seven, seven, seven}), "$1スロット\n【７】【７】【７】\nなんと!! ７ が3つそろいました!!\nおめでとうございます!!\n***** コイン 100 枚 GET !! *****"},
-		{casino.EvaluateSpin(10, [3]casino.SlotSymbol{cherry, cherry, note}), "$10スロット\n【∞】【∞】【♪】\nチェリーが2つそろいました♪\nコイン 30 枚Up♪"},
-		{casino.SpinResult{BetCoins: 10, Reels: [3]casino.SlotSymbol{cherry, cherry, note}, IsWin: true, PayoutCoins: 45, BonusCoins: 15}, "$10スロット\n【∞】【∞】【♪】\nチェリーが2つそろいました♪\nコイン 30 枚Up♪\nコインがちょっとおまけされた！"},
+		{casino.EvaluateSpin(1, [3]casino.SlotSymbol{seven, seven, seven}), "コイン1枚を賭けました。\n【７】【７】【７】\n当たり！ ７が三つ並びました。払い戻しはコイン100枚です。"},
+		{casino.EvaluateSpin(10, [3]casino.SlotSymbol{cherry, cherry, note}), "コイン10枚を賭けました。\n【∞】【∞】【♪】\n当たり！ 左から∞が二つ並びました。払い戻しはコイン30枚です。"},
+		{casino.SpinResult{BetCoins: 10, Reels: [3]casino.SlotSymbol{cherry, cherry, note}, IsWin: true, PayoutCoins: 45, BonusCoins: 15}, "コイン10枚を賭けました。\n【∞】【∞】【♪】\n当たり！ 左から∞が二つ並びました。払い戻しはコイン30枚です。\n祈りの効果で、払い戻しが少し増えました。"},
 	} {
 		if got := casinoSlotMessage(tc.spin); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
@@ -296,7 +296,7 @@ func TestCasinoGatewayRoomCreateInvalidName(t *testing.T) {
 	f := newCasinoSceneFixture(t)
 	status, raw := gatewayRequest(t, f.router(), "hero", "session", "application/json", `{"action":"casino_room_create","params":{"name":"  Poker  ","game_type":"indian","speed":18,"max_players":4,"rate":10,"allow_spectators":true}}`, nil)
 	var e struct{ Error ErrorDetail }
-	if err := json.Unmarshal(mustJSON(t, raw), &e); err != nil || status != http.StatusBadRequest || e.Error.Code != "CASINO_INVALID_INPUT" {
+	if err := json.Unmarshal(mustJSON(t, raw), &e); err != nil || status != http.StatusBadRequest || e.Error.Code != "CASINO_INVALID_NAME" {
 		t.Fatalf("%d %s %v", status, raw, err)
 	}
 }
@@ -940,6 +940,9 @@ func TestCasinoKickAndLeaveGatewayRace(t *testing.T) {
 }
 
 func TestCasinoRoomRuleRejections(t *testing.T) {
+	if status, d := casinoActionRejection(casino.ErrInvalidRate); status != 400 || d.Code != "CASINO_INVALID_RATE" || d.Message != "choose a listed rate, or stake at least 10 coins on doppel" {
+		t.Fatalf("invalid rate: %d %+v", status, d)
+	}
 	for _, err := range []error{casino.ErrHighLowCallUnavailable, casino.ErrLowNotAllowedTwo} {
 		if status, d := casinoActionRejection(err); status != 400 || d.Code != "CASINO_INVALID_INPUT" {
 			t.Fatalf("%v: %d %+v", err, status, d)
