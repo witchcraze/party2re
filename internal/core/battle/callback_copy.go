@@ -87,27 +87,40 @@ func cloneCallbackContext(c CallbackContext) CallbackContext {
 	return c
 }
 
+// callbackCopy isolates validation/projection branches while sharing immutable
+// or copy-on-write actor metadata and nested history maps (RecordFirstUse and
+// recordStoredTool copy on write; Abilities and ConsumedItems are clipped so
+// appends never alias sibling branches).
 func (s LifetimeState) callbackCopy() LifetimeState {
 	s.npcResponse = nil
 	s.Actors = slices.Clone(s.Actors)
 	s.SkillBans = maps.Clone(s.SkillBans)
-	s.SkillHistory = maps.Clone(s.SkillHistory)
-	for id, history := range s.SkillHistory {
-		s.SkillHistory[id] = maps.Clone(history)
-	}
-	s.StoredToolHistory = maps.Clone(s.StoredToolHistory)
-	for color, history := range s.StoredToolHistory {
-		s.StoredToolHistory[color] = maps.Clone(history)
-	}
 	for i := range s.Actors {
-		s.Actors[i] = s.Actors[i].Clone()
+		a := &s.Actors[i]
+		a.Abilities = slices.Clip(a.Abilities)
+		a.ConsumedItems = slices.Clip(a.ConsumedItems)
 	}
 	s.rollbacks = nil
 	return s
 }
 
 func (s LifetimeState) executionCopy() LifetimeState {
-	copy := s.callbackCopy()
+	copy := s
+	copy.npcResponse = nil
+	copy.Actors = slices.Clone(s.Actors)
+	copy.SkillBans = maps.Clone(s.SkillBans)
+	copy.SkillHistory = maps.Clone(s.SkillHistory)
+	for id, history := range copy.SkillHistory {
+		copy.SkillHistory[id] = maps.Clone(history)
+	}
+	copy.StoredToolHistory = maps.Clone(s.StoredToolHistory)
+	for color, history := range copy.StoredToolHistory {
+		copy.StoredToolHistory[color] = maps.Clone(history)
+	}
+	for i := range copy.Actors {
+		copy.Actors[i] = copy.Actors[i].Clone()
+	}
+	copy.rollbacks = nil
 	if s.npcResponse != nil {
 		facts := *s.npcResponse
 		facts.defeats = slices.Clone(facts.defeats)

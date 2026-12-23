@@ -94,6 +94,7 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 	if err != nil {
 		return nil, err
 	}
+	ops.ctx.Callback.AdmissionCache = corebattle.NewAdmissionCache()
 	choices := make([]OperationChoice, 0, len(ops.order))
 	checked := make(map[string]OperationChoice, len(ops.byKey))
 	for _, key := range ops.order {

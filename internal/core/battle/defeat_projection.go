@@ -2,7 +2,6 @@ package battle
 
 import (
 	"math"
-	"reflect"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -20,7 +19,7 @@ func (s LifetimeState) defeatCopy() LifetimeState {
 
 func appendDefeatState(states []LifetimeState, next LifetimeState) []LifetimeState {
 	for _, state := range states {
-		if reflect.DeepEqual(state, next) {
+		if lifetimeStateEqual(&state, &next) {
 			return states
 		}
 	}
@@ -94,7 +93,7 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 				}
 				duplicate := false
 				for _, state := range states {
-					if state.Context.Cursor == context.Cursor && reflect.DeepEqual(state.State, p) {
+					if state.Context.Cursor == context.Cursor && lifetimeStateEqual(&state.State, &p) {
 						duplicate = true
 						break
 					}

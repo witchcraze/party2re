@@ -3,7 +3,6 @@ package battle
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"reflect"
 )
 
 // These bound admission work, never the source's independent outcomes. An
@@ -22,7 +21,6 @@ func (set *statusContinuations) add(s LifetimeState, c StatusContext) error {
 		return ErrUnsupportedEffect
 	}
 	key := sha256.Sum256(encoded)
-	facts := func(c StatusContext) StatusContext { c.Damage, c.targetResources, c.Defeat = nil, nil, nil; return c }
 	cursor := func(c StatusContext) TargetCursor {
 		if c.Defeat != nil {
 			return c.Defeat.Cursor
@@ -33,7 +31,7 @@ func (set *statusContinuations) add(s LifetimeState, c StatusContext) error {
 		old := set.branches[index]
 		// Serialization is only an index: omitted facts and hash collisions must
 		// still compare exactly before any reachable outcome is coalesced.
-		if cursor(old.Context) == cursor(c) && reflect.DeepEqual(facts(old.Context), facts(c)) && reflect.DeepEqual(old.State, s) {
+		if cursor(old.Context) == cursor(c) && statusContextFactsEqual(&old.Context, &c) && lifetimeStateEqual(&old.State, &s) {
 			return nil
 		}
 	}

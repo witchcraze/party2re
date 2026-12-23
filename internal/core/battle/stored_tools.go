@@ -3,6 +3,7 @@ package battle
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -96,13 +97,16 @@ func (s *LifetimeState) SelectableStoredTools(actorID, id string, a *JobAssets) 
 }
 
 func (s *LifetimeState) recordStoredTool(color, definitionID string) {
+	s.StoredToolHistory = maps.Clone(s.StoredToolHistory)
 	if s.StoredToolHistory == nil {
 		s.StoredToolHistory = make(map[string]map[string]bool)
 	}
-	if s.StoredToolHistory[color] == nil {
-		s.StoredToolHistory[color] = make(map[string]bool)
+	inner := maps.Clone(s.StoredToolHistory[color])
+	if inner == nil {
+		inner = make(map[string]bool)
 	}
-	s.StoredToolHistory[color][definitionID] = true
+	inner[definitionID] = true
+	s.StoredToolHistory[color] = inner
 }
 
 // storedChild binds the outer submitted target, not the forwarded argument.

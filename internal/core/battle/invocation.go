@@ -27,6 +27,9 @@ type CallbackContext struct {
 	Assets *JobAssets
 	// StoredTool marks a depot child. Assets.StoredItem also carries ordinary command targets.
 	StoredTool bool
+	// AdmissionCache shares admitted invocation keys across read-only discovery
+	// checks on the same state and catalog. Leave nil for submitted commands.
+	AdmissionCache *AdmissionCache
 	// ArithmeticDivisor is shared by nested callbacks and the same command's
 	// NPC response; it is never saved.
 	ArithmeticDivisor int
