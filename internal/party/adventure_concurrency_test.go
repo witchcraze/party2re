@@ -4,38 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/party"
 )
-
-func getLiveValkeyClient(t *testing.T) (valkey.Client, func()) {
-	t.Helper()
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		valkeyAddr = "127.0.0.1:6379"
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{
-		InitAddress: []string{valkeyAddr},
-	})
-	if err != nil {
-		t.Skipf("skipping live Valkey test: %v", err)
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		client.Close()
-		t.Skipf("skipping live Valkey test (cannot ping Valkey at %s): %v", valkeyAddr, err)
-	}
-
-	return client, func() { client.Close() }
-}
 
 // TestMemoryRepository_WithPartyAdventureLock_Reentrancy verifies that reentrant
 // lock acquisition on the same context succeeds cleanly.

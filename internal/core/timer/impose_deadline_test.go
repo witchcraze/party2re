@@ -5,12 +5,11 @@ import (
 	"errors"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"os"
 	"testing"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func TestImposeLockUntil(t *testing.T) {
@@ -131,15 +130,7 @@ func TestImposeLockUntil(t *testing.T) {
 }
 
 func TestImposeLockUntilRealValkey(t *testing.T) {
-	addr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if addr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is not configured")
-	}
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()

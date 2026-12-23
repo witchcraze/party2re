@@ -5,13 +5,13 @@ import (
 	"errors"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"os"
 	"slices"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -574,16 +574,7 @@ func TestValkeyTimer_SetLockWithClaimNoExpiry_Mock(t *testing.T) {
 }
 
 func TestValkeyTimer_PersistentDurationSemantics_Integration(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is not set, skipping real Valkey test")
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{valkeyAddr}})
-	if err != nil {
-		t.Fatalf("valkey.NewClient: %v", err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx := context.Background()
 	svc := timer.NewService(client)

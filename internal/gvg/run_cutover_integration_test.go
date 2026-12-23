@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"sync/atomic"
 	"testing"
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -40,17 +40,9 @@ func mapCharacter(t *testing.T, client valkey.Client, characterID, roomID string
 // A recruiting room saved without guild colors or battle rows still starts
 // from the listed members and releases the room and every mapping.
 func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
-	addr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if addr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
+	client := testutil.OpenValkey(t)
 	f := newMatchFixture(t, 1, 0, 1, 1)
 	ctx := context.Background()
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
 	rooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {
 		t.Fatal(err)
@@ -131,17 +123,9 @@ func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 // That member's next lobby write finishes the publication from the committed
 // admission, with no leader replay, settles no exit and keeps a newer mapping.
 func TestRunFinishesAHandoffInterruptedAtAMapping(t *testing.T) {
-	addr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if addr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
+	base := testutil.OpenValkey(t)
 	f := newMatchFixture(t, 1, 0, 1, 1, 0)
 	ctx := context.Background()
-	base, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(base.Close)
 	client := &mappingDeleteFault{Client: base}
 	rooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {

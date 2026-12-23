@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,25 +12,17 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
-
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{valkeyAddr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
+	client := testutil.OpenValkey(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := client.Do(ctx, client.B().Ping().Build()).Error(); err != nil {
-		t.Fatalf("ping Valkey at %s: %v", valkeyAddr, err)
+		t.Fatalf("ping Valkey: %v", err)
 	}
 
 	repo1, err := gvg.NewValkeyRoomRepository(client)
@@ -288,15 +279,7 @@ func (c *saveFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.V
 }
 
 func TestGvGRoomListingDuringPublicationIntegration(t *testing.T) {
-	valkeyAddr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if valkeyAddr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
-	base, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{valkeyAddr}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(base.Close)
+	base := testutil.OpenValkey(t)
 	ctx := context.Background()
 	published, err := gvg.NewValkeyRoomRepository(base)
 	if err != nil {

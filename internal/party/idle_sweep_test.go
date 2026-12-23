@@ -447,8 +447,7 @@ func TestSweepIdleLegacyRosterExcludesMembersOfAnotherLobby(t *testing.T) {
 
 func liveLobbyRepositoryWithClock(t *testing.T, partyIDs, actors []string, clock func() time.Time) (valkey.Client, *party.ValkeyRepository, string) {
 	t.Helper()
-	client, closeClient := getLiveValkeyClient(t)
-	t.Cleanup(closeClient)
+	client := testutil.OpenValkey(t)
 	prefix := "party2:test:party-lobby:" + id.New() + ":"
 	t.Cleanup(func() {
 		ctx := context.Background()
@@ -485,8 +484,7 @@ func TestJoinPreservesIdleDeadlineWithLiveValkey(t *testing.T) {
 	legacyLeader, legacyJoiner := id.New(), id.New()
 	legacyParty := sampleTestParty(id.New(), legacyLeader, "Legacy")
 	// Pre-create client to clean up dynamic party IDs created via CreateParty.
-	client, closeClient := getLiveValkeyClient(t)
-	t.Cleanup(closeClient)
+	client := testutil.OpenValkey(t)
 	prefix := "party2:test:party-lobby:" + id.New() + ":"
 	var createdPartyIDs []string
 	t.Cleanup(func() {
