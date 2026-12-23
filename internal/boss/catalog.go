@@ -2,12 +2,11 @@ package boss
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
-	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
@@ -20,15 +19,15 @@ var stagesJSON []byte
 // join condition, treasure tables, initial bosses and summon pool
 // (@monsters). king99's bosses are the unsealers' clones, so its list is empty.
 type BossStage struct {
-	ID         string                `json:"id"`
-	Name       string                `json:"name"`
-	LeaderName string                `json:"leader_name"`
-	Speed      int                   `json:"speed"`
-	MaxMembers int                   `json:"max_members"`
-	NeedJoin   string                `json:"need_join"`
-	Treasures  runhost.TreasurePools `json:"treasures"`
-	Bosses     []BossMonster         `json:"bosses"`
-	Monsters   []BossMonster         `json:"monsters"`
+	ID         string             `json:"id"`
+	Name       string             `json:"name"`
+	LeaderName string             `json:"leader_name"`
+	Speed      int                `json:"speed"`
+	MaxMembers int                `json:"max_members"`
+	NeedJoin   string             `json:"need_join"`
+	Treasures  stagedata.Treasure `json:"treasures"`
+	Bosses     []BossMonster      `json:"bosses"`
+	Monsters   []BossMonster      `json:"monsters"`
 }
 
 // BossMonster is one @bosses row with its legacy keys.
@@ -58,7 +57,7 @@ type BossMonster struct {
 // DefaultBossCatalog decodes the king stages in file order (king1–king10, king99).
 func DefaultBossCatalog() ([]BossStage, error) {
 	var stages []BossStage
-	if err := json.Unmarshal(stagesJSON, &stages); err != nil {
+	if err := jsonv2.Unmarshal(stagesJSON, &stages, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode king stages: %w", err)
 	}
 	return stages, nil

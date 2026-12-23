@@ -3,7 +3,7 @@ package alchemy
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -104,7 +104,7 @@ func (c *RecipeCatalog) All() []Recipe {
 
 func InitialRecipeCatalog() (*RecipeCatalog, error) {
 	var data []Recipe
-	if err := json.Unmarshal(recipesData, &data); err != nil {
+	if err := jsonv2.Unmarshal(recipesData, &data, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode recipes: %w", err)
 	}
 	return NewRecipeCatalog(data)

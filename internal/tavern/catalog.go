@@ -2,7 +2,7 @@ package tavern
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 )
 
@@ -56,7 +56,7 @@ func NewCatalog(items []MenuItem) (*Catalog, error) {
 // LoadDefaultCatalog loads the embedded tavern menu.
 func LoadDefaultCatalog() (*Catalog, error) {
 	var items []MenuItem
-	if err := json.Unmarshal(defaultMenuJSON, &items); err != nil {
+	if err := jsonv2.Unmarshal(defaultMenuJSON, &items, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal embedded tavern menu: %w", err)
 	}
 	return NewCatalog(items)

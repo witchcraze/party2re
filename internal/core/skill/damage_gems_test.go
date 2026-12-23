@@ -60,17 +60,17 @@ func TestDamageGemInvocationSeparateCursor(t *testing.T) {
 
 func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 	cases := []struct {
-		id                         string
-		source, cost, damage, hits int
+		id                   string
+		source, damage, hits int
 	}{
-		{"gem_atk_1", 1, 4, 63, 1}, {"gem_atk_2", 2, 10, 81, 1},
-		{"gem_sky_atk_1", 3, 29, 112, 1}, {"gem_sky_atk_2", 4, 40, 112, 1}, {"gem_burst_sky", 5, 46, 126, 1},
-		{"gem_combo_1", 6, 22, 27, 3}, {"gem_combo_sky", 7, 31, 27, 7},
-		{"gem_combo_burst_sky", 8, 46, 54, 2}, {"gem_dance_combo", 9, 27, 27, 2},
-		{"gem_all_atk_1", 10, 7, 36, 1}, {"gem_all_atk_2", 11, 16, 45, 1}, {"gem_all_atk_sky", 12, 21, 72, 1},
-		{"gem_magic_atk_1", 13, 5, 45, 1}, {"gem_magic_atk_2", 14, 19, 180, 1}, {"gem_magic_atk_sky", 15, 26, 450, 1},
-		{"gem_all_magic_1", 16, 14, 45, 1}, {"gem_all_magic_sky", 17, 25, 180, 1}, {"gem_all_breath_1", 18, 28, 135, 1},
-		{"gem_drain_hp_sky", 26, 26, 180, 1}, {"gem_kamikaze_sky", 72, 9, 90, 1}, {"gem_crisis_strike", 73, 22, 3, 1},
+		{"gem_atk_1", 1, 63, 1}, {"gem_atk_2", 2, 81, 1},
+		{"gem_sky_atk_1", 3, 112, 1}, {"gem_sky_atk_2", 4, 112, 1}, {"gem_burst_sky", 5, 126, 1},
+		{"gem_combo_1", 6, 27, 3}, {"gem_combo_sky", 7, 27, 7},
+		{"gem_combo_burst_sky", 8, 54, 2}, {"gem_dance_combo", 9, 27, 2},
+		{"gem_all_atk_1", 10, 36, 1}, {"gem_all_atk_2", 11, 45, 1}, {"gem_all_atk_sky", 12, 72, 1},
+		{"gem_magic_atk_1", 13, 45, 1}, {"gem_magic_atk_2", 14, 180, 1}, {"gem_magic_atk_sky", 15, 450, 1},
+		{"gem_all_magic_1", 16, 45, 1}, {"gem_all_magic_sky", 17, 180, 1}, {"gem_all_breath_1", 18, 135, 1},
+		{"gem_drain_hp_sky", 26, 180, 1}, {"gem_kamikaze_sky", 72, 90, 1}, {"gem_crisis_strike", 73, 3, 1},
 	}
 	if len(corebattle.DamageGemEntries()) != len(cases) {
 		t.Fatal("incomplete entry registry")
@@ -85,7 +85,7 @@ func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 				}
 				d.RegisterDamageGems(&c)
 				entry, err := d.DamageGemAction(&s, &c, tc.id, "enemy", noArithmeticDraws{t})
-				if err != nil || entry.SourceID != tc.source || entry.CMPCost != tc.cost || entry.Name == "" {
+				if err != nil || entry.SourceID != tc.source || entry.Name == "" {
 					t.Fatal(entry, err)
 				}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}

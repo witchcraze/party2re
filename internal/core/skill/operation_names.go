@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"slices"
 	"strings"
 
@@ -26,12 +26,15 @@ type OperationGearEntry struct {
 var operationNamesJSON []byte
 
 var operationNames = func() (data struct {
-	Names, Labels         map[string]string
-	Gear                  map[string]OperationGearEntry
-	Magician, Second, Bow []string
-	Call                  string
+	Names    map[string]string             `json:"names"`
+	Labels   map[string]string             `json:"labels"`
+	Gear     map[string]OperationGearEntry `json:"gear"`
+	Magician []string                      `json:"magician"`
+	Second   []string                      `json:"second"`
+	Bow      []string                      `json:"bow"`
+	Call     string                        `json:"call"`
 }) {
-	if err := json.Unmarshal(operationNamesJSON, &data); err != nil {
+	if err := jsonv2.Unmarshal(operationNamesJSON, &data, jsonv2.RejectUnknownMembers(true)); err != nil {
 		panic(err)
 	}
 	return data

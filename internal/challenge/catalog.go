@@ -2,7 +2,7 @@ package challenge
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"time"
@@ -82,7 +82,7 @@ func LoadTiers() (map[string]ChallengeTier, error) {
 		ChallengeTier
 		Monsters []ChallengeMonster `json:"monsters"`
 	}
-	if err := json.Unmarshal(challengeTiersData, &list); err != nil {
+	if err := jsonv2.Unmarshal(challengeTiersData, &list, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode challenge tiers JSON: %w", err)
 	}
 	tiers := make(map[string]ChallengeTier, len(list))

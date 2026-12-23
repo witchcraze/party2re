@@ -35,8 +35,7 @@ func (recoveryGemRNG) Float64() float64 { return 0 }
 func (recoveryGemRNG) Intn(int) int     { panic("unexpected integer draw") }
 
 func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
-	wantCosts := map[int]int{19: 3, 20: 10, 21: 16, 22: 12, 23: 22, 28: 16, 29: 28, 30: 12, 31: 18, 32: 8, 33: 13, 54: 1, 67: 57, 68: 20, 69: 37, 74: 11, 93: 12, 94: 9, 95: 7, 96: 12}
-	if len(corebattle.RecoveryStatGemEntries()) != len(wantCosts) {
+	if len(corebattle.RecoveryStatGemEntries()) != 20 {
 		t.Fatal("incomplete subset")
 	}
 	for _, npc := range []bool{false, true} {
@@ -50,7 +49,7 @@ func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 				d.RegisterRecoveryStatGems(&c)
 				before := s.Actors[0]
 				entries, err := d.RecoveryStatAction(&s, &c, []string{entry.ID}, "ally", noArithmeticDraws{t})
-				if err != nil || len(entries) != 1 || entries[0] != entry || entry.CMPCost != wantCosts[entry.SourceID] {
+				if err != nil || len(entries) != 1 || entries[0] != entry {
 					t.Fatal(entries, err, entry)
 				}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}

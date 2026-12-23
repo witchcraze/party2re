@@ -4,31 +4,31 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 type StatusEntry struct {
 	CallbackEntry
-	SourceID, CMP int
-	TargetScope   string
+	SourceID    int
+	TargetScope string
 }
 
 // StatusEntries certifies only the seventeen gem bodies and job35.1. The
 // calling catalog and ordinary tools/books/NPCs retain their separate owners.
 func StatusEntries() []StatusEntry {
 	return []StatusEntry{
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_poison", Name: "party-poison-cure"}, SourceID: 55, CMP: 6, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_paralysis", Name: "party-paralysis-cure"}, SourceID: 56, CMP: 6, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_sleep", Name: "party-sleep-cure"}, SourceID: 57, CMP: 6, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_confusion", Name: "party-confusion-cure"}, SourceID: 58, CMP: 6, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_paralyze_action", Name: "party-immobilization-cure"}, SourceID: 59, CMP: 6, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_atk_seal", Name: "party-physical-seal-cure"}, SourceID: 60, CMP: 11, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_magic_seal", Name: "party-magic-seal-cure"}, SourceID: 61, CMP: 11, TargetScope: TargetScopeAllAllies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cure_all_abnormal", Name: "current-status-cure"}, SourceID: 62, CMP: 38, TargetScope: TargetScopeSingleAlly},
-		{CallbackEntry: CallbackEntry{ID: "gem_instant_death_1", Name: "magic-instant-death"}, SourceID: 70, CMP: 15, TargetScope: TargetScopeSingleEnemy},
-		{CallbackEntry: CallbackEntry{ID: "gem_instant_death_sky", Name: "area-magic-instant-death"}, SourceID: 71, CMP: 26, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_poison", Name: "area-poison-breath"}, SourceID: 75, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_paralysis", Name: "area-paralysis-breath"}, SourceID: 76, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_sleep", Name: "area-sleep-breath"}, SourceID: 77, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_confusion", Name: "area-confusion-magic"}, SourceID: 78, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_act", Name: "area-immobilization"}, SourceID: 79, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_atk", Name: "area-physical-seal"}, SourceID: 80, CMP: 6, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_magic", Name: "area-magic-seal"}, SourceID: 81, CMP: 6, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_poison", Name: "party-poison-cure"}, SourceID: 55, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_paralysis", Name: "party-paralysis-cure"}, SourceID: 56, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_sleep", Name: "party-sleep-cure"}, SourceID: 57, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_confusion", Name: "party-confusion-cure"}, SourceID: 58, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_paralyze_action", Name: "party-immobilization-cure"}, SourceID: 59, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_atk_seal", Name: "party-physical-seal-cure"}, SourceID: 60, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_magic_seal", Name: "party-magic-seal-cure"}, SourceID: 61, TargetScope: TargetScopeAllAllies},
+		{CallbackEntry: CallbackEntry{ID: "gem_cure_all_abnormal", Name: "current-status-cure"}, SourceID: 62, TargetScope: TargetScopeSingleAlly},
+		{CallbackEntry: CallbackEntry{ID: "gem_instant_death_1", Name: "magic-instant-death"}, SourceID: 70, TargetScope: TargetScopeSingleEnemy},
+		{CallbackEntry: CallbackEntry{ID: "gem_instant_death_sky", Name: "area-magic-instant-death"}, SourceID: 71, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_poison", Name: "area-poison-breath"}, SourceID: 75, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_paralysis", Name: "area-paralysis-breath"}, SourceID: 76, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_sleep", Name: "area-sleep-breath"}, SourceID: 77, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_confusion", Name: "area-confusion-magic"}, SourceID: 78, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_act", Name: "area-immobilization"}, SourceID: 79, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_atk", Name: "area-physical-seal"}, SourceID: 80, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_inflict_seal_magic", Name: "area-magic-seal"}, SourceID: 81, TargetScope: TargetScopeAllEnemies},
 		{CallbackEntry: MustJobEntry("job-35-entry-1"), TargetScope: "all_members"},
 	}
 }

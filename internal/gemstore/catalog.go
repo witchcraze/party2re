@@ -2,7 +2,7 @@ package gemstore
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"strings"
 
@@ -77,22 +77,22 @@ type Catalog struct {
 // DefaultCatalog parses and returns the embedded gem store catalog.
 func DefaultCatalog() (*Catalog, error) {
 	var gems []Gem
-	if err := json.Unmarshal(rawGemsJSON, &gems); err != nil {
+	if err := jsonv2.Unmarshal(rawGemsJSON, &gems, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("unmarshal gems catalog: %w", err)
 	}
 
 	var recipes []Recipe
-	if err := json.Unmarshal(rawRecipesJSON, &recipes); err != nil {
+	if err := jsonv2.Unmarshal(rawRecipesJSON, &recipes, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("unmarshal recipes catalog: %w", err)
 	}
 
 	var tiers []salesTier
-	if err := json.Unmarshal(rawSalesJSON, &tiers); err != nil {
+	if err := jsonv2.Unmarshal(rawSalesJSON, &tiers, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("unmarshal gem sales tiers: %w", err)
 	}
 
 	var orbPools []OrbAppraisalPool
-	if err := json.Unmarshal(rawOrbAppraisalsJSON, &orbPools); err != nil {
+	if err := jsonv2.Unmarshal(rawOrbAppraisalsJSON, &orbPools, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("unmarshal orb appraisals catalog: %w", err)
 	}
 

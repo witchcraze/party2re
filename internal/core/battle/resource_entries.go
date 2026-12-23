@@ -4,22 +4,24 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 type ResourceEntry struct {
 	CallbackEntry
-	SourceID, CMPCost int
-	TargetScope       string
+	SourceID int
+	// CMPChange is applied to an actor with a status; it is not a cost.
+	CMPChange   int
+	TargetScope string
 }
 
 // ResourceEntries contains intrinsic bodies; full job tables and late custom
 // charging remain the invoking consumer's responsibility.
 func ResourceEntries() []ResourceEntry {
 	return []ResourceEntry{
-		{CallbackEntry: CallbackEntry{ID: "gem_mp_heal_sky_1", Name: "ally-mp-50"}, SourceID: 24, CMPCost: 24, TargetScope: TargetScopeSingleAlly},
-		{CallbackEntry: CallbackEntry{ID: "gem_mp_heal_sky_2", Name: "self-mp-100"}, SourceID: 25, CMPCost: 37, TargetScope: TargetScopeSelf},
-		{CallbackEntry: CallbackEntry{ID: "gem_drain_mp_sky", Name: "mp-drain"}, SourceID: 27, CMPCost: 42, TargetScope: TargetScopeSingleEnemy},
-		{CallbackEntry: CallbackEntry{ID: "gem_debuff_mp", Name: "area-mp-down"}, SourceID: 97, CMPCost: 17, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_mp_heal_sky_1", Name: "ally-mp-50"}, SourceID: 24, TargetScope: TargetScopeSingleAlly},
+		{CallbackEntry: CallbackEntry{ID: "gem_mp_heal_sky_2", Name: "self-mp-100"}, SourceID: 25, TargetScope: TargetScopeSelf},
+		{CallbackEntry: CallbackEntry{ID: "gem_drain_mp_sky", Name: "mp-drain"}, SourceID: 27, TargetScope: TargetScopeSingleEnemy},
+		{CallbackEntry: CallbackEntry{ID: "gem_debuff_mp", Name: "area-mp-down"}, SourceID: 97, TargetScope: TargetScopeAllEnemies},
 		{CallbackEntry: CallbackEntry{ID: "gem_mp_burst", Name: "mp-burst"}, SourceID: 98, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_cmp_burst", Name: "cmp-burst"}, SourceID: 99, CMPCost: 1, TargetScope: TargetScopeAllEnemies},
-		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_3", Name: "status-cmp-3"}, SourceID: 103, CMPCost: -3, TargetScope: TargetScopeSelf},
-		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_10", Name: "status-cmp-10"}, SourceID: 104, CMPCost: -10, TargetScope: TargetScopeSelf},
+		{CallbackEntry: CallbackEntry{ID: "gem_cmp_burst", Name: "cmp-burst"}, SourceID: 99, TargetScope: TargetScopeAllEnemies},
+		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_3", Name: "status-cmp-3"}, SourceID: 103, CMPChange: -3, TargetScope: TargetScopeSelf},
+		{CallbackEntry: CallbackEntry{ID: "gem_status_cmp_10", Name: "status-cmp-10"}, SourceID: 104, CMPChange: -10, TargetScope: TargetScopeSelf},
 		{CallbackEntry: MustJobEntry("job-50-entry-5"), TargetScope: TargetScopeSingleAlly},
 	}
 }
@@ -143,7 +145,7 @@ func (s *LifetimeState) applyExactResource(c *DamageContext, id string) bool {
 	}
 	a := s.actor(c.ActorID)
 	if a.Status != "" {
-		a.CMP = max(0, a.CMP+entry.CMPCost)
+		a.CMP = max(0, a.CMP+entry.CMPChange)
 	}
 	s.Narrate(Narration{Kind: NarrateStatus, Target: a.ID, Status: string(a.Status)})
 	return true

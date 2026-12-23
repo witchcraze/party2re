@@ -2,7 +2,7 @@ package item
 
 import (
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"sort"
@@ -107,7 +107,7 @@ func InitialCatalog() (*Catalog, error) {
 		consumablesCatalogData,
 	} {
 		var data []Definition
-		if err := json.Unmarshal(source, &data); err != nil {
+		if err := jsonv2.Unmarshal(source, &data, jsonv2.RejectUnknownMembers(true)); err != nil {
 			return nil, fmt.Errorf("decode item catalog: %w", err)
 		}
 		all = append(all, data...)
