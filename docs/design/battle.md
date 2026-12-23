@@ -18,13 +18,14 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ## Callback context and failure admission
 
-**Decision:** an effect whose helper returns no target keeps running as in the original, and what it writes to that missing target changes no member. Two broken contexts stay rejected: item110 on a fallen wearer until #4499 traces it, and gems 101/102, whose original request crashes.
+**Decision:** an effect whose helper returns no target keeps running as in the original, and what it writes to that missing target changes no member. Three broken contexts stay rejected: item110 on a fallen wearer until #4499 traces it, and endless item212 strikes and gems 101/102, whose original request never completes.
 
 Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests. Its readers (`_skill.cgi:349–353,6154,6442–6452`) address nobody while it is unset, never the submitted target.
 
 | Gate and evidence | Preserved rule |
 | --- | --- |
 | Item110 fallen reset, `_data.cgi:1376–1384` | For a fallen target, overwrites `@partys` with `@enemys` and immediately restores `@partys` before `&_deaths`, removes the item after, then swaps sides without rebuilding. A living wearer is unaffected |
+| Endless item212 strikes, `_battle.cgi:102–112`; `_skill.cgi:3745–3754,9637` | A possessed enemy is the actor while the sides stay in place. With every party member fallen, its last strike falls back to the actor itself, fells it again and never ends. Reject the command |
 | Deferred gems 101/102, `_data.cgi:2194–2195`; `TurnEndProcessor.pm:28–47`; `_battle.cgi:1855–1873` | Registration pushes a bare `CODE` ref that crashes every queue lookup and execution (`$process->{tag}` / `$proces->{action}`); actor death does not make the dereference safe. Whole invoking closures stay rejected; repairing the representation requires an explicit gameplay decision |
 
 ## Source pitfalls

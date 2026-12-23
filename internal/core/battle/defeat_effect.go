@@ -30,7 +30,12 @@ type DefeatContext struct {
 	// Fortress belongs to the field owner; the load snapshot and current anti
 	// predicate are checked here only after the source reward reachability guard.
 	Fortress *DefeatRewards
+	strikes  int // Final strikes in progress, each inside the previous one.
 }
+
+// maxNestedStrikes rejects a chain of final strikes that would fell the same
+// fallen members forever. A chain that can still end needs far fewer.
+const maxNestedStrikes = 100
 
 type DefeatResult struct {
 	Prevented, Defeated, RewardsReached bool
@@ -130,7 +135,12 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 				Defeat:       c,
 				strikeHolder: id,
 			}
+			if c.strikes == maxNestedStrikes {
+				return r, ErrUnsupportedEffect
+			}
+			c.strikes++
 			strike, err := s.ApplyToolDamage(&damage, target.TargetID, power, false, false, rng)
+			c.strikes--
 			if err != nil {
 				return r, err
 			}

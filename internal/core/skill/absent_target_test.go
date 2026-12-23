@@ -1,6 +1,7 @@
 package skill
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -138,5 +139,30 @@ func TestStoredRandomToolDrawsEntryWithoutTarget(t *testing.T) {
 	facts := s.TakeNarration()
 	if last := facts[len(facts)-1]; last != (corebattle.Narration{Kind: corebattle.NarrateMysticWind}) {
 		t.Fatal(facts)
+	}
+}
+
+// Job 53's possession makes an enemy the actor (_skill.cgi:3745–3754). With the
+// whole party fallen its last strike falls back to itself (:9637) without end;
+// the command restores everything.
+func TestPossessionEndlessStrikeRestoresState(t *testing.T) {
+	s, f, d := narrationFixture()
+	for i := range s.Actors {
+		a := &s.Actors[i]
+		a.HP, a.Attack, a.ItemDefinitionIDs, a.Gear.AccessoryID = 0, 900, []string{"item-212"}, "item-212"
+	}
+	s.Actors[0].HP, s.Actors[3].HP = 1, 1
+	raider := s.Actors[3].Clone()
+	raider.ID, raider.Name = "raider", "raider"
+	s.Actors = append(s.Actors, raider)
+	f.EnemyIDs = append(f.EnemyIDs, "raider")
+	f.Arguments = []string{"enemy"}
+	var before []corebattle.LifetimeActor
+	for _, a := range s.Actors {
+		before = append(before, a.Clone())
+	}
+	err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-53-entry-5"}}, repeatedDraw(.5))
+	if !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) {
+		t.Fatal(err, s.Actors)
 	}
 }
