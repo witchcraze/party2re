@@ -125,13 +125,14 @@ const (
 	NarrateErased        NarrationKind = "erased"
 	NarrateWarped        NarrationKind = "warped" // Amount: the floor. An NPC-row notice.
 	// defeat up to its rewards (_battle.cgi:28–137).
-	NarrateRevived      NarrationKind = "revived"
-	NarrateUndying      NarrationKind = "undying"
-	NarrateItemShine    NarrationKind = "item_shine"
-	NarrateItemEerie    NarrationKind = "item_eerie"
-	NarrateCursed       NarrationKind = "cursed"
-	NarrateLastStrike   NarrationKind = "last_strike"
-	NarrateInheritAnger NarrationKind = "inherit_anger" // Actor inherits Target's anger.
+	NarrateRevived       NarrationKind = "revived"
+	NarrateUndying       NarrationKind = "undying"
+	NarrateItemShattered NarrationKind = "item_shattered"
+	NarrateItemShine     NarrationKind = "item_shine"
+	NarrateItemEerie     NarrationKind = "item_eerie"
+	NarrateCursed        NarrationKind = "cursed"
+	NarrateLastStrike    NarrationKind = "last_strike"
+	NarrateInheritAnger  NarrationKind = "inherit_anger" // Actor inherits Target's anger.
 	// defeat's rewards, get_try_exp_and_money and success_try (_battle.cgi:185–258,
 	// 1915–1949). Settlement decides whether a risen monster joins or turns away.
 	NarrateGoldBlessed       NarrationKind = "gold_blessed"

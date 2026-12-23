@@ -40,7 +40,7 @@ func (s *RunService) advance(ctx context.Context, r *Run, actorID string) (runho
 			return err
 		}
 	}
-	reset, err := r.ResetContext(actorID, &requester.Level)
+	reset, err := r.ResetContext(ctx, actorID, &requester.Level)
 	if err != nil {
 		return runhost.Effects{}, err
 	}

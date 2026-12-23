@@ -33,9 +33,13 @@ func TestEquipmentResetAll117SourceAccessoriesLivingAndFallen(t *testing.T) {
 				a.Gear = &BattleGearStats{WeaponID: "weapon-13", WeaponAttack: &raw, WeaponWeight: 20, ArmorDefense: 50, ArmorWeight: 10, AccessoryID: definition.ID}
 				a.Jobs.JobID = "job-01"
 				a.Tension, a.Hit, a.Status, a.Temporary, a.Extended, a.ExtendedTurns = 8, 1, StatusSleep, TemporaryDefense, ExtendedAwakening, 8
-				before := reloadLifetime(t, s)
+				c.Deaths = &StatusContext{Defeat: nativeDefeatContext(c.TargetContext)}
 				draws := []float64{}
 				switch definition.ID {
+				case "item-110":
+					if hp == 0 {
+						draws = []float64{.99}
+					}
 				case "item-115", "item-147", "item-251", "item-252", "item-253", "item-254", "item-255":
 					draws = []float64{.9}
 				case "item-159":
@@ -47,12 +51,6 @@ func TestEquipmentResetAll117SourceAccessoriesLivingAndFallen(t *testing.T) {
 				}
 				rng := &targetRNG{t: t, draws: draws}
 				err := s.ApplyEquipmentReset(&c, a.ID, rng)
-				if definition.ID == "item-110" && hp == 0 {
-					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-						t.Fatal(s, err)
-					}
-					return
-				}
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -260,8 +258,8 @@ func TestResetSealsUseSharedLoadFactsAcrossReload(t *testing.T) {
 	}
 }
 
-// item110 does nothing to a living wearer (_data.cgi:1376); its fallen reset has no native result yet.
-func TestItem110RejectsOnlyFallenReset(t *testing.T) {
+// A living wearer never needs the operation's instant-death port.
+func TestItem110OnlyFallenResetNeedsDeathPort(t *testing.T) {
 	for _, id := range []string{"self", "ally", "fallen", "enemy"} {
 		for _, npc := range []bool{false, true} {
 			for _, empty := range []bool{false, true} {
@@ -280,7 +278,7 @@ func TestItem110RejectsOnlyFallenReset(t *testing.T) {
 				a.ItemDefinitionIDs = []string{"item-110"}
 				before := reloadLifetime(t, s)
 				err := s.ApplyEquipmentReset(&c, id, &targetRNG{t: t})
-				if id != "fallen" {
+				if id != "fallen" || empty {
 					if err != nil {
 						t.Fatal(id, npc, empty, err)
 					}

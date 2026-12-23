@@ -19,6 +19,8 @@ type EquipmentResetContext struct {
 	RequesterLevel *int
 	Seals          *WeaponSealTable
 	Cursor         TargetCursor
+	// Deaths supplies the operation context for a reached fallen-bracelet callback.
+	Deaths *StatusContext
 }
 
 // ValidateEquipmentReset admits the current target, including fallen targets.
@@ -67,10 +69,10 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 		return nil
 	}
 	if a.Gear.AccessoryID == "item-110" {
-		if a.HP > 0 {
-			return nil // The bracelet does nothing to a living wearer (_data.cgi:1376).
+		if a.HP <= 0 && len(c.EnemyIDs) > 0 && (c.Deaths == nil || c.Deaths.Defeat == nil) {
+			return ErrUnsupportedEffect // missing operation port, not a predicted defeat
 		}
-		return ErrUnsupportedEffect
+		return nil
 	}
 	if a.Gear.AccessoryID == "item-187" {
 		_, err := resetJobWeights(a.Jobs.JobID)
@@ -86,6 +88,12 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 // weapon revision, source seal table, then agility floor. HP/MP callbacks run
 // here even when they exceed MaxHP/MaxMP; they retain their own living guards.
 func (s *LifetimeState) ApplyEquipmentReset(c *EquipmentResetContext, targetID string, rng random.Generator) error {
+	return s.applyEquipmentReset(c, targetID, rng, true)
+}
+
+// The transitional admission callers project scalar reset outcomes only. Never
+// cast a spell, settle inventory or credit a kill on a hypothetical branch.
+func (s *LifetimeState) applyEquipmentReset(c *EquipmentResetContext, targetID string, rng random.Generator, reached bool) error {
 	if err := s.ValidateEquipmentReset(c, targetID, rng); err != nil {
 		return err
 	}
@@ -100,6 +108,12 @@ func (s *LifetimeState) ApplyEquipmentReset(c *EquipmentResetContext, targetID s
 	a.Agility = a.BaseStats.Agility - a.Gear.WeaponWeight - a.Gear.ArmorWeight
 	if err := s.applyResetAccessory(c, a, rng); err != nil {
 		return err
+	}
+	if reached && a.HasFallenBracelet() {
+		if err := s.breakBracelet(c, targetID, rng); err != nil {
+			return err
+		}
+		a = s.actor(targetID) // nested defeats have finished
 	}
 	switch a.Gear.WeaponID {
 	case "weapon-69":

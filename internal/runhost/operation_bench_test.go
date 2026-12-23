@@ -73,7 +73,7 @@ func storedToolsBenchFixture(tb testing.TB, stored []corebattle.StoredTool, held
 		HelperToolIDs: []int{1},
 		StoredTools:   stored,
 	}
-	reset, err := r.ResetContext("p1", &level)
+	reset, err := r.ResetContext(tb.Context(), "p1", &level)
 	if err != nil {
 		tb.Fatal(err)
 	}

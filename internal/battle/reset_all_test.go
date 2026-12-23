@@ -15,7 +15,7 @@ func TestResetAllRevivalAndUnsupportedAdmission(t *testing.T) {
 			{Participant: corebattle.Participant{ID: "b", TeamID: "party", HP: 0, MaxHP: 100, Gear: &corebattle.BattleGearStats{}, Status: corebattle.StatusPoison}, Extended: corebattle.ExtendedAwakening},
 		}}
 		if unsupported {
-			s.Actors[1].Gear.AccessoryID = "item-110"
+			s.Actors[1].Gear.AccessoryID = "unknown-accessory"
 		}
 		c := corebattle.EquipmentResetContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}}}
 		rng := &fixedSequenceRNG{}

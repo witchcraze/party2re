@@ -184,5 +184,5 @@ func (s *NormalRunService) resetContext(ctx context.Context, r *NormalRun, actor
 	if err != nil {
 		return corebattle.EquipmentResetContext{}, err
 	}
-	return r.ResetContext(actorID, &requester.Level)
+	return r.ResetContext(ctx, actorID, &requester.Level)
 }

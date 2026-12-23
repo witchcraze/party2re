@@ -134,7 +134,7 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 		{"item-184", combatTravelInput{DestinationStageID: "stage-24"}, func(*NormalRun) {}},
 		{"item-150", combatTravelInput{Floor: 0}, func(*NormalRun) {}},
 		{"item-150", combatTravelInput{Floor: 11}, func(*NormalRun) {}},
-		{"item-150", combatTravelInput{Floor: 1}, func(r *NormalRun) { r.Actor("b").Gear.AccessoryID = "item-110" }},
+		{"item-150", combatTravelInput{Floor: 1}, func(r *NormalRun) { r.Actor("b").Gear.AccessoryID = "unknown-accessory" }},
 		{"item-150", combatTravelInput{Floor: 1}, func(r *NormalRun) {
 			r.Actor("b").RosterDetached, r.Actor("b").RosterIdentity = true, "dismissed-helper"
 		}},
@@ -186,7 +186,7 @@ func TestTravelInputsListAdmittedDestinations(t *testing.T) {
 			t.Errorf("%s: %+v, want %+v", tool, got, want)
 		}
 	}
-	r.Actor("b").Gear.AccessoryID = "item-110" // No floor is admitted with this member reset.
+	r.Actor("b").Gear.AccessoryID = "unknown-accessory" // No floor is admitted with this member reset.
 	if got := s.travelInputs(r, "a", "item-150", &reset); len(got) != 0 {
 		t.Errorf("unsupported reset lists %+v", got)
 	}

@@ -33,10 +33,12 @@ func newRunPorts(frame corebattle.TargetContext, level *int, seals *corebattle.W
 		Fortress:              corebattle.FortressDefeat(rng),
 	}
 	effect := corebattle.EffectContext{TargetContext: frame, RequesterLevel: level, ActorNPC: npc}
+	status := &corebattle.StatusContext{EffectContext: effect, Defeat: defeat}
+	defeat.Deaths = status
 	return runPorts{
 		damage: corebattle.DamageContext{EffectContext: effect},
 		defeat: defeat,
-		status: &corebattle.StatusContext{EffectContext: effect, Defeat: defeat},
+		status: status,
 	}
 }
 

@@ -354,9 +354,13 @@ func (s *LifetimeState) applyDamageReset(c *DamageContext, id string, rng random
 // bindDefeat points Defeat at this damage's targets before a descendant runs.
 func (c *DamageContext) bindDefeat() func() {
 	c.Defeat.TargetContext = c.TargetContext
+	restore := c.Defeat.bindDeathEffects(&c.EffectContext)
 	if !c.shareCursor {
-		return func() {}
+		return restore
 	}
 	c.Defeat.Cursor = c.Cursor
-	return func() { c.Cursor = c.Defeat.Cursor }
+	return func() {
+		c.Cursor = c.Defeat.Cursor
+		restore()
+	}
 }

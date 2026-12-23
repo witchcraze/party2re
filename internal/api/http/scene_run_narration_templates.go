@@ -58,6 +58,7 @@ var runNarrationTemplates = map[corebattle.NarrationKind]string{
 	corebattle.NarrateDodged:         "{target}は身をかわした！",
 	corebattle.NarrateRevived:        "{target}は瀕死の状態で立ち上がった！",
 	corebattle.NarrateUndying:        "不死の呪いが{target}を蘇らせた！",
+	corebattle.NarrateItemShattered:  "{target}の{item}が砕け散った！",
 	corebattle.NarrateItemShine:      "{target}の{item}が光を放った！",
 	corebattle.NarrateItemEerie:      "{target}の{item}が妖しく光った！",
 	corebattle.NarrateCursed:         "{target}に呪いが降りかかった！",
