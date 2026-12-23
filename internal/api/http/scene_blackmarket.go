@@ -27,20 +27,9 @@ func (h *Handler) blackMarketSceneData(ctx context.Context, r playercontext.Resu
 	if err != nil {
 		return nil, err
 	}
-	n := r.Navigation.Selection
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	candidates := status.SacrificeCandidates
-	start := min(n.Offset, len(candidates))
-	end := min(start+limit, len(candidates))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(candidates) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
-	}
-	data := BlackMarketSceneData{Parent: "oracle", Status: *status, CandidateCount: len(candidates), Page: page}
-	data.SacrificeCandidates = append([]blackmarket.SacrificeCandidate{}, candidates[start:end]...)
+	candidates, page := sliceScenePage(status.SacrificeCandidates, r.Navigation.Selection)
+	data := BlackMarketSceneData{Parent: "oracle", Status: *status, CandidateCount: len(status.SacrificeCandidates), Page: page}
+	data.SacrificeCandidates = candidates
 	return data, nil
 }
 

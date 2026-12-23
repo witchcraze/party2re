@@ -58,21 +58,31 @@ func TestSceneCollectionPagingAndEmptyArrays(t *testing.T) {
 		rows[i] = SceneDestination{ID: fmt.Sprintf("destination-%03d", i)}
 	}
 	for _, tc := range []struct {
-		offset, limit, count int
-		next                 bool
+		name                          string
+		offset, limit, wantLimit, cnt int
+		next                          bool
 	}{
-		{0, 0, 20, true}, {0, 100, 100, true}, {100, 100, 1, false}, {1000000, 20, 0, false},
+		{name: "first default limit", offset: 0, limit: 0, wantLimit: 20, cnt: 20, next: true},
+		{name: "first explicit limit", offset: 0, limit: 100, wantLimit: 100, cnt: 100, next: true},
+		{name: "exactly full", offset: 81, limit: 20, wantLimit: 20, cnt: 20, next: false},
+		{name: "last partial", offset: 100, limit: 100, wantLimit: 100, cnt: 1, next: false},
+		{name: "past end", offset: 1000000, limit: 20, wantLimit: 20, cnt: 0, next: false},
 	} {
-		page := pageDestinations(rows, playercontext.Selection{Destination: "town", Offset: tc.offset, Limit: tc.limit})
-		if page.Destinations == nil || len(page.Destinations) != tc.count || (page.Page.Next != nil) != tc.next {
-			t.Fatalf("page: %+v", page)
-		}
-		if tc.next && (page.Page.Next.Destination != "town" || page.Page.Next.Offset != tc.offset+tc.count || page.Page.Next.Limit != page.Page.Limit) {
-			t.Fatalf("next: %+v", page.Page.Next)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got, page := sliceScenePage(rows, playercontext.Selection{Destination: "town", Offset: tc.offset, Limit: tc.limit})
+			if got == nil || len(got) != tc.cnt || page.Mode != "offset" || page.Offset != tc.offset || page.Limit != tc.wantLimit || (page.Next != nil) != tc.next {
+				t.Fatalf("got %d rows, page %+v", len(got), page)
+			}
+			if tc.cnt > 0 && !slices.Equal(got, rows[tc.offset:tc.offset+tc.cnt]) {
+				t.Fatalf("rows mismatch: got %+v", got)
+			}
+			if tc.next && (page.Next.Destination != "town" || page.Next.Offset != tc.offset+tc.cnt || page.Next.Limit != tc.wantLimit) {
+				t.Fatalf("next: %+v", page.Next)
+			}
+		})
 	}
-	if got := pageDestinations(nil, playercontext.Selection{}); got.Destinations == nil || got.Page.Next != nil {
-		t.Fatalf("empty: %+v", got)
+	if got, page := sliceScenePage[SceneDestination](nil, playercontext.Selection{}); got == nil || len(got) != 0 || page.Limit != 20 || page.Offset != 0 || page.Next != nil {
+		t.Fatalf("empty: %+v %+v", got, page)
 	}
 }
 

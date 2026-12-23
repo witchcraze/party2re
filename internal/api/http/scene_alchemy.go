@@ -28,18 +28,8 @@ func (h *Handler) alchemySceneData(ctx context.Context, r playercontext.Result) 
 	if err != nil {
 		return nil, err
 	}
-	n := r.Navigation.Selection
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	start := min(n.Offset, len(compendium.Entries))
-	end := min(start+limit, len(compendium.Entries))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(compendium.Entries) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
-	}
-	compendium.Entries = append([]alchemy.CompendiumEntry{}, compendium.Entries[start:end]...)
+	var page ScenePage
+	compendium.Entries, page = sliceScenePage(compendium.Entries, r.Navigation.Selection)
 	return AlchemySceneData{Parent: "town", Status: status, Compendium: compendium, Page: page}, nil
 }
 

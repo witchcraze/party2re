@@ -117,6 +117,20 @@ type ScenePage struct {
 	Next   *playercontext.PageParams `json:"next"`
 }
 
+func sliceScenePage[T any](rows []T, n playercontext.Selection) ([]T, ScenePage) {
+	limit := n.Limit
+	if limit == 0 {
+		limit = 20
+	}
+	start := min(n.Offset, len(rows))
+	end := min(start+limit, len(rows))
+	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
+	if end < len(rows) {
+		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
+	}
+	return append([]T{}, rows[start:end]...), page
+}
+
 type TownSceneData struct {
 	Destinations []SceneDestination `json:"destinations"`
 	Page         ScenePage          `json:"page"`
@@ -205,21 +219,8 @@ func (h *Handler) townSceneData(ctx context.Context, result playercontext.Result
 	if result.Navigation != nil {
 		n = result.Navigation.Selection
 	}
-	return pageDestinations(rows, n), nil
-}
-
-func pageDestinations(rows []SceneDestination, n playercontext.Selection) TownSceneData {
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	start := min(n.Offset, len(rows))
-	end := min(start+limit, len(rows))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(rows) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
-	}
-	return TownSceneData{Destinations: append([]SceneDestination{}, rows[start:end]...), Page: page}
+	destinations, page := sliceScenePage(rows, n)
+	return TownSceneData{Destinations: destinations, Page: page}, nil
 }
 
 type resolvedScene struct {

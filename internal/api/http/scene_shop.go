@@ -86,18 +86,9 @@ func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (an
 		return nil, playercontext.ErrSelectionNotFound
 	}
 	slices.SortFunc(products, func(a, b ShopProduct) int { return strings.Compare(a.ID, b.ID) })
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	start := min(n.Offset, len(products))
-	end := min(start+limit, len(products))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(products) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
-	}
+	window, page := sliceScenePage(products, n)
 	single, batch := []ShopProduct{}, []ShopProduct{}
-	for _, p := range products[start:end] {
+	for _, p := range window {
 		if p.Purchasable {
 			single = append(single, p)
 		}
