@@ -1,7 +1,10 @@
 package town
 
 import (
+	_ "embed"
+	jsonv2 "encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -21,68 +24,94 @@ type Town struct {
 	HouseStyles []string `json:"house_styles"`
 }
 
-var towns = map[string]Town{
-	"town1": {
-		ID:        "town1",
-		Name:      "メケメケ村",
-		Price:     500,
-		CycleDays: 5,
-		MaxHouses: 10,
-		HouseStyles: []string{
-			"001", "002", "003", "004",
-		},
-	},
-	"town2": {
-		ID:        "town2",
-		Name:      "キノコ町",
-		Price:     1500,
-		CycleDays: 10,
-		MaxHouses: 10,
-		HouseStyles: []string{
-			"005", "006", "007", "008", "009", "010", "011", "012",
-		},
-	},
-	"town3": {
-		ID:        "town3",
-		Name:      "スライム町",
-		Price:     3000,
-		CycleDays: 15,
-		MaxHouses: 10,
-		HouseStyles: []string{
-			"013", "014", "015", "016", "017", "018", "019", "020",
-		},
-	},
-	"town4": {
-		ID:        "town4",
-		Name:      "ガイア国",
-		Price:     5000,
-		CycleDays: 20,
-		MaxHouses: 10,
-		HouseStyles: []string{
-			"021", "022", "023", "024", "025", "026", "027", "028",
-		},
-	},
+//go:embed towns.json
+var defaultTownsData []byte
+
+var (
+	orderedTowns []Town
+	townsByID    map[string]Town
+)
+
+func init() {
+	list, byID, err := loadTowns(defaultTownsData)
+	if err != nil {
+		panic(fmt.Sprintf("town: %v", err))
+	}
+	orderedTowns = list
+	townsByID = byID
+}
+
+func loadTowns(data []byte) ([]Town, map[string]Town, error) {
+	var rows []Town
+	if err := jsonv2.Unmarshal(data, &rows, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return nil, nil, fmt.Errorf("decode town catalog: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil, errors.New("town catalog is empty")
+	}
+	byID := make(map[string]Town, len(rows))
+	names := make(map[string]bool, len(rows))
+	for i, t := range rows {
+		if t.ID == "" || strings.TrimSpace(t.ID) != t.ID {
+			return nil, nil, fmt.Errorf("town %d: invalid id %q", i, t.ID)
+		}
+		if _, dup := byID[t.ID]; dup {
+			return nil, nil, fmt.Errorf("town %q: duplicate id", t.ID)
+		}
+		if t.Name == "" || strings.TrimSpace(t.Name) != t.Name || names[t.Name] {
+			return nil, nil, fmt.Errorf("town %q: invalid or duplicate name %q", t.ID, t.Name)
+		}
+		if t.Price <= 0 {
+			return nil, nil, fmt.Errorf("town %q: price %d must be positive", t.ID, t.Price)
+		}
+		if t.CycleDays <= 0 {
+			return nil, nil, fmt.Errorf("town %q: cycle_days %d must be positive", t.ID, t.CycleDays)
+		}
+		if t.MaxHouses <= 0 {
+			return nil, nil, fmt.Errorf("town %q: max_houses %d must be positive", t.ID, t.MaxHouses)
+		}
+		if len(t.HouseStyles) == 0 {
+			return nil, nil, fmt.Errorf("town %q: house_styles must not be empty", t.ID)
+		}
+		styles := make(map[string]bool, len(t.HouseStyles))
+		for _, style := range t.HouseStyles {
+			if style == "" || strings.TrimSpace(style) != style || styles[style] {
+				return nil, nil, fmt.Errorf("town %q: invalid or duplicate house style %q", t.ID, style)
+			}
+			styles[style] = true
+		}
+		names[t.Name] = true
+		byID[t.ID] = t
+	}
+	return rows, byID, nil
+}
+
+func cloneTown(t Town) Town {
+	t.HouseStyles = slices.Clone(t.HouseStyles)
+	return t
 }
 
 // GetTown returns the Town metadata for the specified ID.
 func GetTown(id string) (Town, bool) {
-	t, ok := towns[strings.TrimSpace(id)]
-	return t, ok
+	t, ok := townsByID[strings.TrimSpace(id)]
+	if !ok {
+		return Town{}, false
+	}
+	return cloneTown(t), true
 }
 
 // AllTowns returns a list of all configured towns in standard order.
 func AllTowns() []Town {
-	return []Town{
-		towns["town1"],
-		towns["town2"],
-		towns["town3"],
-		towns["town4"],
+	res := make([]Town, len(orderedTowns))
+	for i, t := range orderedTowns {
+		res[i] = cloneTown(t)
 	}
+	return res
 }
 
 // IsValidHouseStyle verifies if the given houseStyle is permitted in townID.
 func IsValidHouseStyle(townID, houseStyle string) bool {
-	t, ok := GetTown(townID)
+	t, ok := townsByID[strings.TrimSpace(townID)]
 	if !ok {
 		return false
 	}
