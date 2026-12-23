@@ -10,7 +10,12 @@ import (
 func (d *BattleDefinitions) RegisterRitualDance(c *corebattle.RitualDanceContext, partySize int) {
 	inv := d.invocations()
 	for _, job := range []int{75, 76} {
-		entries := corebattle.RitualDanceEntries(job, partySize)
+		entries := corebattle.JobEntries(job)
+		for i := range entries {
+			if entries[i].ID == "job-76-entry-5" {
+				entries[i].MPCost *= partySize // The catalog lists the group dance's cost per member.
+			}
+		}
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-75-entry-5" && entry.ID != "job-76-entry-3" {

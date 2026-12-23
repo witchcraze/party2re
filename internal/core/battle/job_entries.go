@@ -42,7 +42,7 @@ func mustLoadDefaultJobEntries() jobEntryCatalog {
 
 // Callbacks bind to IDs and some owners to positions, so a numbered ID must
 // name its own job and position.
-var jobEntryID = regexp.MustCompile(`^(?:npc-)?job-([0-9]+)-(?:(?:entry|position)-([0-9]+)(?:-[a-z]+)?|[a-z]+(?:-[a-z0-9]+)*)$`)
+var jobEntryID = regexp.MustCompile(`^(?:npc-)?job-([0-9]+)-([a-z]+)(?:-([a-z0-9]+))?(?:-[a-z0-9]+)*$`)
 
 func loadJobEntries(data []byte) (jobEntryCatalog, error) {
 	var file map[int][]jobEntryDefinition
@@ -76,7 +76,7 @@ func loadJobEntries(data []byte) (jobEntryCatalog, error) {
 				return jobEntryCatalog{}, fmt.Errorf("job %d entry %q has unknown variant %q", job, row.ID, row.Variant)
 			}
 			id := jobEntryID.FindStringSubmatch(row.ID)
-			if id == nil || id[1] != strconv.Itoa(job) || id[2] != "" && id[2] != strconv.Itoa(position) {
+			if id == nil || id[1] != strconv.Itoa(job) || (id[2] == "entry" || id[2] == "position") && id[3] != strconv.Itoa(position) {
 				return jobEntryCatalog{}, fmt.Errorf("job %d entry %q does not match its job and position %d", job, row.ID, position)
 			}
 			catalog.byID[row.ID] = entry

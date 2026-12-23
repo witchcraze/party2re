@@ -9,18 +9,6 @@ type RitualDanceContext struct {
 	Arguments
 }
 
-// RitualDanceEntries returns job 75 or 76's table. The catalog lists the group
-// dance's cost per member; partySize is frozen at table construction.
-func RitualDanceEntries(job, partySize int) []CallbackEntry {
-	entries := JobEntries(job)
-	for i := range entries {
-		if entries[i].ID == "job-76-entry-5" {
-			entries[i].MPCost *= partySize
-		}
-	}
-	return entries
-}
-
 // ApplyRitualDance executes intrinsic bodies; outer listed costs and indirect
 // cost restoration remain with the existing invocation/consumer boundaries.
 func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng random.Generator) error {
