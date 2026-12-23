@@ -52,20 +52,10 @@ func (h *Handler) depotSceneData(ctx context.Context, r playercontext.Result) (a
 	} else if !errors.Is(err, depot.ErrDepotMaxExpanded) {
 		return nil, err
 	}
-	n := r.Navigation.Selection
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	start := min(n.Offset, len(dep.Items))
-	end := min(start+limit, len(dep.Items))
-	items, err := depotSceneItems(dep.Items[start:end])
+	stored, page := sliceScenePage(dep.Items, r.Navigation.Selection)
+	items, err := depotSceneItems(stored)
 	if err != nil {
 		return nil, err
-	}
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(dep.Items) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
 	}
 	return DepotSceneData{Parent: "town", CharacterID: dep.CharacterID, Capacity: dep.Capacity, ExDepot: dep.ExDepot,
 		NextExpansionCost: nextCost, ItemCount: len(dep.Items), Items: items, Page: page, PendingRemittances: toRemittanceResponses(pending)}, nil

@@ -63,17 +63,8 @@ func (h *Handler) secretShopSceneData(ctx context.Context, r playercontext.Resul
 		return nil, playercontext.ErrSelectionNotFound
 	}
 	slices.SortFunc(products, func(a, b SecretShopProduct) int { return strings.Compare(a.ID, b.ID) })
-	limit := n.Limit
-	if limit == 0 {
-		limit = 20
-	}
-	start := min(n.Offset, len(products))
-	end := min(start+limit, len(products))
-	page := ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}
-	if end < len(products) {
-		page.Next = &playercontext.PageParams{Destination: n.Destination, Offset: end, Limit: limit}
-	}
-	return SecretShopCatalogSceneData{SecretShopSceneInfo: info, Items: append([]SecretShopProduct{}, products[start:end]...), Page: page}, nil
+	items, page := sliceScenePage(products, n)
+	return SecretShopCatalogSceneData{SecretShopSceneInfo: info, Items: items, Page: page}, nil
 }
 
 var secretShopFacility = facility{
