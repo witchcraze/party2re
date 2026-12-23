@@ -9,7 +9,10 @@ import (
 func testAdmissionFixture() (LifetimeState, CallbackContext) {
 	s := LifetimeState{
 		Actors: []LifetimeActor{
-			{Participant: Participant{ID: "p1", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Gear: &BattleGearStats{}}},
+			{
+				Participant: Participant{ID: "p1", TeamID: "party", HP: 100, MaxHP: 100, MP: 50, MaxMP: 50, Gear: &BattleGearStats{}},
+				Jobs:        BattleJobs{JobID: "job-01", SP: 100},
+			},
 			{Participant: Participant{ID: "e1", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &BattleGearStats{}}, NPC: true},
 		},
 	}
@@ -88,12 +91,21 @@ func TestAdmissionCacheSharesAdmittedEntriesAndSeparatesContextKeys(t *testing.T
 		t.Fatalf("StoredTool=true must use distinct cache key, got %d calls", calls)
 	}
 
+	custom := base
+	custom.Custom = true
+	if err := s.ValidateInvocations(&custom, catalog, opOK, random.Default()); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 4 {
+		t.Fatalf("Custom=true must use distinct cache key, got %d calls", calls)
+	}
+
 	withArg := base
 	withArg.Arguments = []string{"target"}
 	if err := s.ValidateInvocations(&withArg, catalog, opOK, random.Default()); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 4 {
+	if calls != 5 {
 		t.Fatalf("non-empty Arguments must use distinct cache key, got %d calls", calls)
 	}
 
@@ -105,7 +117,7 @@ func TestAdmissionCacheSharesAdmittedEntriesAndSeparatesContextKeys(t *testing.T
 	if err := s.ValidateInvocations(&base, catalog, opAlacarte, random.Default()); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 6 {
+	if calls != 7 {
 		t.Fatalf("job-50-entry-7 must never be cached, got %d calls", calls)
 	}
 }
@@ -206,7 +218,156 @@ func TestAdmissionCacheRespectsContinuationBudget(t *testing.T) {
 	if err := s.ValidateInvocations(&c, catalog, []CallbackInvocation{{Kind: "entry", EntryID: "pair"}}, random.Default()); err != ErrUnsupportedEffect {
 		t.Fatalf("expected budget exhaustion ErrUnsupportedEffect, got %v", err)
 	}
-	if heavyCalls != 1 {
-		t.Fatalf("expected heavy to hit cache while still deducting budget, got %d calls", heavyCalls)
+	// Cached pass hits heavy (still 1 call), fails at heavy2, then uncached fallback confirms failure (+1 call).
+	if heavyCalls != 2 {
+		t.Fatalf("expected 2 heavy calls (initial + uncached fallback confirmation), got %d", heavyCalls)
+	}
+}
+
+func TestAdmissionCacheTablePropagatesCycleHitAndPending(t *testing.T) {
+	s, c := testAdmissionFixture()
+	c.AdmissionCache = NewAdmissionCache()
+
+	const need = maxInvocationContinuations/2 + 1
+	skyCalls := 0
+	catalog := CallbackCatalog{
+		JobTables: map[int]CallbackTable{
+			1: {Variants: [][]CallbackEntry{{{ID: "sky-ext", Extended: true}}}},
+		},
+		Entries: map[string]CallbackDefinition{
+			"sky-ext": {
+				Validate: func(_ *LifetimeState, ctx *CallbackContext) error {
+					skyCalls++
+					if *ctx.admissionBudget < need {
+						return ErrUnsupportedEffect
+					}
+					*ctx.admissionBudget -= need
+					return nil
+				},
+				Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{{Kind: "entry", EntryID: "sky-cycle"}}
+				},
+			},
+			"sky-cycle": {
+				Validate: func(*LifetimeState, *CallbackContext) error { return nil },
+				Execute:  func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{{Kind: "entry", EntryID: "sky-ext"}}
+				},
+			},
+			"sky-pair": {
+				Validate: func(*LifetimeState, *CallbackContext) error { return nil },
+				Execute:  func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{
+						{Kind: "entry", EntryID: "sky-cycle"},
+						{Kind: "entry", EntryID: "heavy2"},
+					}
+				},
+			},
+			"heavy2": {
+				Validate: func(_ *LifetimeState, ctx *CallbackContext) error {
+					if *ctx.admissionBudget < need {
+						return ErrUnsupportedEffect
+					}
+					*ctx.admissionBudget -= need
+					return nil
+				},
+				Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+			},
+		},
+	}
+
+	// Visiting gem_secret_art_sky enters table() with explicitTarget=true;
+	// sky-cycle revisits sky-ext in p.seen, setting cycleHit=true.
+	if err := s.ValidateInvocations(&c, catalog, []CallbackInvocation{{Kind: "gem_secret_art_sky"}}, random.Default()); err != nil {
+		t.Fatal(err)
+	}
+	if skyCalls != 1 {
+		t.Fatalf("expected 1 sky-ext call, got %d", skyCalls)
+	}
+
+	// Verify sky-cycle under explicitTarget=true was cached with conservative totalUsed (need),
+	// never with under-counted cost 0.
+	skyCycleKey := admissionCacheKey{
+		callbackVisit: callbackVisit{
+			CallbackInvocation: CallbackInvocation{Kind: "entry", EntryID: "sky-cycle"},
+			afterEffects:       false,
+			explicitTarget:     true,
+		},
+		actorID:  "p1",
+		argCount: 1,
+	}
+	cost, ok := c.AdmissionCache.admitted[skyCycleKey]
+	if !ok {
+		t.Fatal("expected sky-cycle from table() to be committed to AdmissionCache")
+	}
+	if cost < need {
+		t.Fatalf("sky-cycle cached cost = %d, want >= %d (cycleHit must propagate from table())", cost, need)
+	}
+
+	// Repeating gem_secret_art_sky must hit cache without re-running sky-ext.
+	if err := s.ValidateInvocations(&c, catalog, []CallbackInvocation{{Kind: "gem_secret_art_sky"}}, random.Default()); err != nil {
+		t.Fatal(err)
+	}
+	if skyCalls != 1 {
+		t.Fatalf("expected gem_secret_art_sky cache hit, got %d sky-ext calls", skyCalls)
+	}
+}
+
+func TestAdmissionCacheFallsBackOnDoubleCountedBudget(t *testing.T) {
+	s, c := testAdmissionFixture()
+	c.AdmissionCache = NewAdmissionCache()
+
+	const need = maxInvocationContinuations/2 + 1
+	catalog := CallbackCatalog{
+		Entries: map[string]CallbackDefinition{
+			"shared": {
+				Validate: func(_ *LifetimeState, ctx *CallbackContext) error {
+					if *ctx.admissionBudget < need {
+						return ErrUnsupportedEffect
+					}
+					*ctx.admissionBudget -= need
+					return nil
+				},
+				Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+			},
+			"branchB": {
+				Validate: func(*LifetimeState, *CallbackContext) error { return nil },
+				Execute:  func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{{Kind: "entry", EntryID: "shared"}}
+				},
+			},
+			"branchC": {
+				Validate: func(*LifetimeState, *CallbackContext) error { return nil },
+				Execute:  func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{{Kind: "entry", EntryID: "shared"}}
+				},
+			},
+			"dag": {
+				Validate: func(*LifetimeState, *CallbackContext) error { return nil },
+				Execute:  func(*LifetimeState, *CallbackContext, random.Generator) error { return nil },
+				Delegates: func(*LifetimeState, *CallbackContext) []CallbackInvocation {
+					return []CallbackInvocation{
+						{Kind: "entry", EntryID: "branchB"},
+						{Kind: "entry", EntryID: "branchC"},
+					}
+				},
+			},
+		},
+	}
+
+	// Cache branchB (cost = need).
+	if err := s.ValidateInvocations(&c, catalog, []CallbackInvocation{{Kind: "entry", EntryID: "branchB"}}, random.Default()); err != nil {
+		t.Fatal(err)
+	}
+	// dag reaches shared via both branchB and branchC. Without cache, shared is visited once
+	// (cost = need <= maxInvocationContinuations). With cache, branchB hits cache (charging need)
+	// and branchC visits shared again, exceeding budget — fallback to uncached must admit dag.
+	if err := s.ValidateInvocations(&c, catalog, []CallbackInvocation{{Kind: "entry", EntryID: "dag"}}, random.Default()); err != nil {
+		t.Fatalf("expected dag to be admitted via uncached fallback, got %v", err)
 	}
 }

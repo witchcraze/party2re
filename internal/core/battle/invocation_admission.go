@@ -54,6 +54,13 @@ func (s *LifetimeState) admitSequence(c *CallbackContext, d CallbackCatalog, ops
 		p.c.Arguments = append([]string(nil), arguments[i]...)
 		before := remaining
 		if err := p.visit(op, !known || i > 0); err != nil {
+			if p.cacheHit {
+				// A cache hit skips populating p.seen for descendants and may
+				// double-count continuation budget on shared DAGs; confirm uncached.
+				uncached := *c
+				uncached.AdmissionCache = nil
+				return s.admitSequence(&uncached, d, ops, arguments, known, rng)
+			}
 			return err
 		}
 		if p.cache != nil && len(p.pending) > 0 {
@@ -122,6 +129,7 @@ type callbackAdmission struct {
 	cache          *AdmissionCache
 	pending        []pendingAdmission
 	cycleHit       bool
+	cacheHit       bool
 }
 
 // One shared budget bounds the intra-callback outcomes validators enumerate.
@@ -160,6 +168,7 @@ func (p *callbackAdmission) visit(op CallbackInvocation, afterEffects bool) erro
 		if cost, ok := p.cache.admitted[cacheKey]; ok && *p.c.admissionBudget >= cost {
 			*p.c.admissionBudget -= cost
 			p.seen[key] = true
+			p.cacheHit = true
 			return nil
 		}
 	}
@@ -335,9 +344,9 @@ func (p *callbackAdmission) allTables(kind string) error {
 func (p *callbackAdmission) table(job int, kind string, afterEffects bool) error {
 	if _, calling := callingCommand(kind); calling || kind == "gem_secret_art_sky" {
 		child := explicitCallbackTarget(p.c)
-		copy := *p
-		copy.c, copy.explicitTarget = &child, true
-		p = &copy
+		origC, origExplicit := p.c, p.explicitTarget
+		p.c, p.explicitTarget = &child, true
+		defer func() { p.c, p.explicitTarget = origC, origExplicit }()
 	}
 	if job == 73 {
 		a := p.s.actor(p.c.ActorID)

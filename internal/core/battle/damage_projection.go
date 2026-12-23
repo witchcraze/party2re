@@ -127,7 +127,7 @@ func (s *LifetimeState) projectCallbackDamage(c *DamageContext, defeat *DefeatCo
 	return results, nil
 }
 
-// Four optional modifier draws affect these callbacks. Retain143/144's interior
+// Up to five optional modifier draws affect these callbacks. Retain143/144's interior
 // threshold extrema as well as interval endpoints and boost/reduction branches.
 func (s *LifetimeState) callbackPowerBounds(c *DamageContext, t *LifetimeActor, e TargetEffect, upper float64) (float64, float64) {
 	a := s.actor(c.ActorID)
