@@ -109,6 +109,11 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 	if err := s.ValidateStatus(c, e, chance, bypass, death, rng); err != nil {
 		return r, err
 	}
+	return s.applyReachedStatus(c, e, chance, bypass, death, rng)
+}
+
+func (s *LifetimeState) applyReachedStatus(c *StatusContext, e TargetEffect, chance float64, bypass, death bool, rng random.Generator) (StatusApplication, error) {
+	r := StatusApplication{}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)
 	r.TargetResolution = target
 	if err == nil && c.targetResources != nil {
@@ -172,6 +177,7 @@ func (s *LifetimeState) ApplyStatus(c *StatusContext, e TargetEffect, chance flo
 	} else {
 		s.Narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext
+		defer c.Defeat.bindDeathEffects(&c.EffectContext)()
 		if _, err := s.ApplyDefeat(c.Defeat, t.ID, rng); err != nil {
 			return r, err
 		}

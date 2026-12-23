@@ -12,6 +12,10 @@ import (
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
 
+// roomResetKey carries the active operation's callback into nested room
+// creation (e.g. a special boss field). Executable ports never enter State.
+type roomResetKey struct{}
+
 // combatSetup is one operation's ports on the actor's projected combat
 // state. Execution and discovery share it, so a listed choice is admitted by
 // the same definitions that execute it. Ports hold pointers into the setup.
@@ -76,9 +80,10 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	if su.seals, err = battle.BuildWeaponSealTable(findActor(su.state.Actors, actor).Participant, s.cfg.RNG); err != nil {
 		return nil, err
 	}
-	if su.reset, err = r.ResetContext(actor, &su.resetLevel); err != nil {
+	if su.reset, err = r.ResetContext(ctx, actor, &su.resetLevel); err != nil {
 		return nil, err
 	}
+	ctx = context.WithValue(ctx, roomResetKey{}, &su.reset)
 	if s.cfg.CombatRoom != nil {
 		if su.room, err = s.cfg.CombatRoom.Combat(ctx, run, actor, &su.reset, assets != nil); err != nil {
 			return nil, err
@@ -87,6 +92,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	}
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
+	su.reset.Deaths = su.ports.status
 	su.ports.requesterIcon = requesterIcon
 	su.ports.damage.Defeat = su.ports.defeat
 	if s.cfg.BattleSummary && fx != nil {

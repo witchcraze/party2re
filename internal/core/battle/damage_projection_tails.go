@@ -107,7 +107,7 @@ func (s *LifetimeState) projectEquipmentReset(reset EquipmentResetContext, id st
 				v := value
 				draw.first = &v
 			}
-			if err := p.ApplyEquipmentReset(&child, id, draw); err != nil {
+			if err := p.applyEquipmentReset(&child, id, draw, false); err != nil {
 				return nil, cursor, err
 			}
 			cursor = child.Cursor

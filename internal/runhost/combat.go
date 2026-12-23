@@ -17,7 +17,7 @@ import (
 // ResetContext is actor's all-member reset frame on the saved run: actor's
 // side, the living members of the current encounter and everyone else as
 // member-only.
-func (r *State) ResetContext(actorID string, requesterLevel *int) (corebattle.EquipmentResetContext, error) {
+func (r *State) ResetContext(ctx context.Context, actorID string, requesterLevel *int) (corebattle.EquipmentResetContext, error) {
 	actor := r.Actor(actorID)
 	if actor == nil {
 		return corebattle.EquipmentResetContext{}, ErrNotParticipant
@@ -32,7 +32,11 @@ func (r *State) ResetContext(actorID string, requesterLevel *int) (corebattle.Eq
 			frame.MemberOnlyIDs = append(frame.MemberOnlyIDs, a.ID)
 		}
 	}
-	return corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: requesterLevel}, nil
+	var deaths *corebattle.StatusContext
+	if reset, _ := ctx.Value(roomResetKey{}).(*corebattle.EquipmentResetContext); reset != nil {
+		deaths = reset.Deaths
+	}
+	return corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: requesterLevel, Deaths: deaths}, nil
 }
 
 func (s *Service[R, P]) responds(run *R) bool {

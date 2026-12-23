@@ -173,7 +173,7 @@ func (p *LifetimeState) admitNPCVolley(c *DamageContext, effect func(*LifetimeSt
 		q := p.callbackCopy()
 		for _, id := range targets {
 			child := resetContext
-			if err := q.ApplyEquipmentReset(&child, id, boundary); err != nil {
+			if err := q.applyEquipmentReset(&child, id, boundary, false); err != nil {
 				return err
 			}
 		}

@@ -18,7 +18,7 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ## Callback context and failure admission
 
-**Decision:** preserve evidenced bindings and reject broken or unrepresented contexts until each has a traced result: #4499 for item110, #4500 for the other rows except gems 101/102.
+**Decision:** preserve evidenced bindings and reject broken or unrepresented contexts until each has a traced result (#4500; gems 101/102 are separate).
 
 Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests.
 
@@ -33,9 +33,16 @@ Keep the requesting player's data, current effect actor, submitted target, resol
 | Job31 negative HP reversal, `_skill.cgi:2696–2708` | Negative two/three-character HP strings remain unsupported and rejected |
 | Job16 ext & gems41/42/45, `_skill.cgi:1857–1865`; `_data.cgi:2129,2130,2133` | Write an empty-key record after a failed magic-seal check or absent returned target; stay rejected in the affected context |
 | Item212 empty/recursive closure, `_battle.cgi:102–112` | An empty-target tool continuation or a recursive item212 closure without a finite continuation stays rejected |
-| Item110 fallen reset, `_data.cgi:1376–1384` | For a fallen target, overwrites `@partys` with `@enemys` and immediately restores `@partys` before `&_deaths`, removes the item after, then swaps sides without rebuilding. A living wearer is unaffected |
 | Weapon revisions 69/70/71, `_battle.cgi:1728–1759`; `system.cgi:1705–1708` | Read requester `$m{lv}` (capped 99 for 69/70; raw 50/75 thresholds for 71) and current actor `$ms{$m}{ex_tmp}` awakening (since target awakening was already cleared) even when resetting another participant; missing player/actor context rejects |
 | Deferred gems 101/102, `_data.cgi:2194–2195`; `TurnEndProcessor.pm:28–47`; `_battle.cgi:1855–1873` | Registration pushes a bare `CODE` ref that crashes every queue lookup and execution (`$process->{tag}` / `$proces->{action}`); actor death does not make the dereference safe. Whole invoking closures stay rejected; repairing the representation requires an explicit gameplay decision |
+
+### Fallen bracelet: preserve the battle effect, not a corrupted party
+
+A living wearer is unaffected. At a fallen wearer's reset the bracelet strikes the **current actor's opponents**, not the wearer's opponents: when a player kills an NPC wearer the other enemies are at risk; when an NPC kills a party wearer the other players are at risk. The original restores the first temporary side assignment *before* casting. Each target takes the ordinary untyped instant-death check with base chance 60. It skips already fallen targets, so the original wearer does not recurse on itself; another wearer can fall and trigger a nested cast. A separate later reset of the same fallen battle row can trigger again, including an advance with no targets (`_data.cgi:1371–1391`, `_skill.cgi:9193–9240`, `vs_monster.cgi:57–89`).
+
+The original clears the character's saved item, not the battle row. An NPC has no character item to lose. During an NPC response the original requester can even overwrite their own item removal with stale character data at request end (`system.cgi:861–884`, `party.cgi:11–29`). Natively a real character loses the actual held bracelet once; the battle accessory remains until the hand is replaced. An empty side means no victim, not a failed advance.
+
+**Intentional difference:** the original swaps the sides *after* the spell and leaves them reversed for the request. The NPC restore/rotation can then take players as enemies, and the battle writer consumes those arrays (`_npc_action.cgi:90–113,140–152`, `_battle.cgi:518–553`). Do not carry that inversion into subsequent targeting, rewards or persisted membership. A cast never duplicates or removes a participant as a side effect of assigning a roster.
 
 ## Source pitfalls
 

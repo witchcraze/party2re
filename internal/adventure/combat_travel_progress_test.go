@@ -157,3 +157,24 @@ func TestAdvanceWithLivingItem110Wearer(t *testing.T) {
 		t.Fatal(r.Round, err)
 	}
 }
+
+// No enemy survives from the old room and the generated encounter is not a
+// target. A fallen member remains in the saved roster with one consumption.
+func TestAdvanceWithFallenBracelet(t *testing.T) {
+	s, r, _, _ := travelFixture(t)
+	s.cfg.Clock = &testClock{now: time.Unix(100, 0)}
+	r.LeaderID = "a"
+	r.Actor("b").SetHeldTool("item-110")
+	if err := s.advance(context.Background(), r, "a"); err != nil {
+		t.Fatal(err)
+	}
+	b := r.Actor("b")
+	if r.Round != 1 || len(r.Enemies) == 0 || b == nil || b.HP != 0 || !slices.Equal(r.Roster, []string{"b", "a"}) || b.Gear.AccessoryID != "item-110" || b.HeldToolID == nil || *b.HeldToolID != "" || len(b.ConsumedItems) != 1 || b.ConsumedItems[0].ID != "item-110" {
+		t.Fatalf("advance lost party or charged wrong hand: %+v", r)
+	}
+	for _, id := range r.Enemies {
+		if r.Actor(id).HP <= 0 {
+			t.Fatalf("newly generated enemy hit by old room's reset: %s", id)
+		}
+	}
+}

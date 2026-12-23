@@ -8,7 +8,7 @@ import (
 
 // AutomaticRevivalContext supplies the same certified reset used by defeat.
 // Its owner admits current equipment for the separate requester/actor/target,
-// including possible HP0 resets; item110's fallen reset remains unsupported.
+// including resets that still leave HP at zero.
 type AutomaticRevivalContext struct {
 	TargetContext
 	Reset func(string) error

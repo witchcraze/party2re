@@ -93,7 +93,7 @@ func (s *Service[R, P]) teamKaishi(ctx context.Context, r *State, actor string, 
 	if err != nil {
 		return Effects{}, err
 	}
-	if err := s.startTeamRound(r, requester); err != nil {
+	if err := s.startTeamRound(ctx, r, requester); err != nil {
 		return Effects{}, err
 	}
 	result.Started = r.Round
@@ -111,7 +111,7 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 	}
 	now := s.cfg.Clock.Now()
 	r.LastActions[leader.ID] = now
-	if err := s.startTeamRound(r, leader); err != nil {
+	if err := s.startTeamRound(ctx, r, leader); err != nil {
 		return err
 	}
 	r.logCommand(s.logLimit(), now, leader, &LoggedOperation{First: LoggedStep{Name: KaishiLabel}}, Effects{Round: &RoundResult{Started: r.Round}}, nil, false)
@@ -122,8 +122,8 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 // vs_guild.cgi:135–152): reset every status, clear the field, group the room
 // by color in a random color order and restore HP but not MP. The waits it
 // gives other members only drive their countdown display, never the action gate.
-func (s *Service[R, P]) startTeamRound(r *State, requester corecharacter.Character) error {
-	reset, err := r.ResetContext(requester.ID, &requester.Level)
+func (s *Service[R, P]) startTeamRound(ctx context.Context, r *State, requester corecharacter.Character) error {
+	reset, err := r.ResetContext(ctx, requester.ID, &requester.Level)
 	if err != nil {
 		return err
 	}

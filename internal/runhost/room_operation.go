@@ -65,9 +65,29 @@ func (s *Service[R, P]) roomAction(ctx context.Context, run *R, cmd Command, req
 	case "kick":
 		return r.kick(cmd, result)
 	default:
-		var err error
-		result.Effects, err = s.cfg.Room.Act(ctx, run, cmd)
-		return err
+		room, err := s.cfg.Room.Act(ctx, run, cmd)
+		if err != nil {
+			return err
+		}
+		// A reset during the room change can now defeat its own participants.
+		// Keep those earned facts as well as the room owner's return value.
+		for id, earned := range result.Earnings {
+			if room.Earnings == nil {
+				room.Earnings = make(map[string]Earnings)
+			}
+			if room.Earnings[id], err = AddEarnings(room.Earnings[id], earned); err != nil {
+				return err
+			}
+		}
+		for id, kos := range result.KOs {
+			if room.KOs == nil {
+				room.KOs = make(map[string][]DefeatedMonster)
+			}
+			room.KOs[id] = append(room.KOs[id], kos...)
+		}
+		room.Defeats = append(room.Defeats, result.Defeats...)
+		result.Effects = room
+		return nil
 	}
 	return nil
 }
@@ -95,6 +115,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	if err != nil {
 		return result, err
 	}
+	ctx = context.WithValue(ctx, roomResetKey{}, &su.reset)
 	conditional, hadEnemies := s.cfg.Room.Conditional(run), r.LivingEnemies()
 	status, frame := actor.Status, su.ports.damage.TargetContext
 	consumed, names := consumedCounts(su.state), roomNames(&su.state)

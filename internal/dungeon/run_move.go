@@ -160,7 +160,7 @@ func (s *RunService) resetAll(ctx context.Context, r *Run, actorID string) (core
 	if err != nil {
 		return requester, err
 	}
-	reset, err := r.ResetContext(actorID, &requester.Level)
+	reset, err := r.ResetContext(ctx, actorID, &requester.Level)
 	if err != nil {
 		return requester, err
 	}
@@ -227,7 +227,7 @@ func (s *RunService) applyStep(ctx context.Context, r *Run, n *nativeStep) error
 			}
 		}
 		if b.specialField {
-			reset, err := r.ResetContext(n.actor.ID, &n.actor.Level)
+			reset, err := r.ResetContext(ctx, n.actor.ID, &n.actor.Level)
 			if err != nil {
 				return err
 			}

@@ -65,7 +65,7 @@ func (s *LifetimeState) projectDefeatResetBranches(c *DefeatContext, id string) 
 					if p.actor(id).HP <= 0 {
 						draw.first = nil
 					}
-					return p.ApplyEquipmentReset(child, id, draw)
+					return p.applyEquipmentReset(child, id, draw, false)
 				}
 				auto := AutomaticRevivalContext{TargetContext: c.TargetContext, Reset: reset}
 				r, err := p.ApplyAutomaticRevival(&auto, id, resetBoundary(prefix))

@@ -46,6 +46,11 @@ func cloneCallbackContext(c CallbackContext) CallbackContext {
 			fortress := *defeat.Fortress
 			defeat.Fortress = &fortress
 		}
+		if defeat.Deaths != nil {
+			deaths := *defeat.Deaths
+			deaths.Defeat = &defeat
+			defeat.Deaths = &deaths
+		}
 		c.Defeat = &defeat
 	}
 	if c.Status != nil {
