@@ -3,6 +3,9 @@ package database
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -252,5 +255,70 @@ func TestStoreRepositoryListActiveStoresInTownReturnsOwnerNames(t *testing.T) {
 	}
 	if got[1].ID != fixtures[1].ID || got[1].OwnerName != secondOwner.Name || got[1].StoreName != "第二店舗" {
 		t.Errorf("got[1] = %+v, want id=%s owner=%q", got[1], fixtures[1].ID, secondOwner.Name)
+	}
+}
+
+func TestStoreCharacterIDCollationMigration(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "..", "migrations", "186_align_store_character_id_collation.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// DELIMITER is a CLI directive; execute the same statements through the driver.
+	script := strings.NewReplacer("DELIMITER //", "", "DELIMITER ;", "").Replace(string(source))
+
+	db := CreateTestDatabase(t)
+	ctx := t.Context()
+	for _, query := range []string{
+		"CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
+		"CREATE TABLE characters (id CHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL PRIMARY KEY, name VARCHAR(32) NOT NULL)",
+		"CREATE TABLE character_stores (id VARCHAR(64) NOT NULL PRIMARY KEY, character_id VARCHAR(64) NOT NULL UNIQUE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+		"CREATE TABLE store_sales (id VARCHAR(64) NOT NULL PRIMARY KEY, character_id VARCHAR(64) NOT NULL, INDEX idx_store_sales_character (character_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+		"CREATE TABLE store_interiors (id VARCHAR(64) NOT NULL PRIMARY KEY, character_id VARCHAR(64) NOT NULL, INDEX idx_store_interiors_character (character_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+		"INSERT INTO characters (id, name) VALUES ('char01', 'Owner')",
+		"INSERT INTO character_stores (id, character_id) VALUES ('st01', 'char01')",
+	} {
+		if _, err := db.ExecContext(ctx, query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+
+	for range 2 {
+		for _, stmt := range strings.Split(script, "//") {
+			if query := strings.TrimSpace(stmt); query != "" {
+				if _, err := db.ExecContext(ctx, query); err != nil {
+					t.Fatalf("apply migration 186: %v", err)
+				}
+			}
+		}
+	}
+
+	for _, table := range []string{"character_stores", "store_sales", "store_interiors"} {
+		var colType, charset, collation, nullable string
+		err := db.QueryRowContext(ctx, `
+			SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE
+			FROM information_schema.COLUMNS
+			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'character_id'
+		`, table).Scan(&colType, &charset, &collation, &nullable)
+		if err != nil {
+			t.Fatalf("inspect %s.character_id: %v", table, err)
+		}
+		if colType != "char(32)" || charset != "utf8mb4" || collation != "utf8mb4_general_ci" || nullable != "NO" {
+			t.Fatalf("%s.character_id = (%s, %s, %s, nullable=%s), want (char(32), utf8mb4, utf8mb4_general_ci, nullable=NO)",
+				table, colType, charset, collation, nullable)
+		}
+	}
+
+	var ownerName string
+	if err := db.QueryRowContext(ctx, `
+		SELECT c.name FROM character_stores s JOIN characters c ON c.id = s.character_id WHERE s.id = 'st01'
+	`).Scan(&ownerName); err != nil || ownerName != "Owner" {
+		t.Fatalf("plain join after migration = %q, %v; want Owner", ownerName, err)
+	}
+
+	var applied int
+	if err := db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM schema_migrations WHERE version = '186_align_store_character_id_collation'
+	`).Scan(&applied); err != nil || applied != 1 {
+		t.Fatalf("schema_migrations count = %d, %v; want 1", applied, err)
 	}
 }
