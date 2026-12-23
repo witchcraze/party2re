@@ -105,22 +105,10 @@ type guildAssignRequest struct {
 
 const guildAssociationNPC = "@支配人"
 
-var guildCommandIDs = []string{"guild_create", "guild_apply", "guild_mark", "guild_wallpaper", "guild_leave", "guild_disband",
-	"guild_callout", "guild_color", "guild_message", "guild_assign"}
-
 // WithGuild configures the guild association and room scenes, their commands and admin decay.
 func WithGuild(g GuildService) Option {
 	return func(h *Handler) {
 		h.guild = g
-		if h.actionCommands == nil {
-			h.actionCommands = make(map[string]actionCommand)
-		}
-		if g == nil {
-			for _, id := range guildCommandIDs {
-				h.actionCommands[id] = actionCommand{}
-			}
-			return
-		}
 		// Commands outside create/apply act on the actor's current active guild;
 		// the service re-authorizes under its lock, so this read grants nothing.
 		own := func(ctx context.Context, actor string, run func(guild.Guild) (GuildResult, error)) (GuildResult, error) {
@@ -147,14 +135,12 @@ func WithGuild(g GuildService) Option {
 			h.appendNPCRow(ctx, placelog.Place{Kind: "guild", ID: created.ID}, guildAssociationNPC, "設立のお手続きが済みました。皆さん、ようこそ。＠ギルド>"+created.Name, "")
 			// The founder moves into the new room (join_guild.cgi tsukuru sets $m{lib}).
 			// The guild already exists, so a failed move is logged and left to ＠いどう.
-			if h.playerContext != nil && h.playerContext.NavigationConfigured() {
-				selection, err := h.playerContext.Enter(ctx, owner, actor, "guild")
-				if err != nil {
-					slog.WarnContext(ctx, "guild founder not moved to room", slog.String("character_id", actor), slog.String("error", err.Error()))
-				} else {
-					h.leavePlace(ctx, actor)
-					result.Selection = &selection
-				}
+			selection, err := h.playerContext.Enter(ctx, owner, actor, "guild")
+			if err != nil {
+				slog.WarnContext(ctx, "guild founder not moved to room", slog.String("character_id", actor), slog.String("error", err.Error()))
+			} else {
+				h.leavePlace(ctx, actor)
+				result.Selection = &selection
 			}
 			return result, nil
 		})

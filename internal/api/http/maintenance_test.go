@@ -58,7 +58,7 @@ func TestMaintenanceEndpoints(t *testing.T) {
 		isEnable: false,
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		&stubPlayerService{
 			authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
 				return coreplayer.Player{ID: "player-1"}, nil
@@ -244,7 +244,7 @@ func TestMaintenanceMiddleware_WithValkeyRepository_EliminatesRepeatedDBQueries(
 		t.Fatalf("failed to create maintenance service: %v", err)
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		&stubPlayerService{
 			authenticateFn: func(ctx context.Context, sessionID string) (coreplayer.Player, error) {
 				return coreplayer.Player{ID: "player-1"}, nil

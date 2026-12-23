@@ -136,7 +136,7 @@ func setupRankingHandler(rankings apihttp.RankingService) *apihttp.Handler {
 		}}))
 	}
 
-	h, _ := apihttp.NewHandler(players, chars, adventures, shops, opts...)
+	h, _ := apihttp.NewTestHandler(players, chars, adventures, shops, opts...)
 	return h
 }
 
@@ -480,19 +480,6 @@ func TestRankingEndpoints(t *testing.T) {
 				tt.checkBody(t, rec)
 			}
 		})
-	}
-}
-
-func TestRankingEndpoints_NotConfigured(t *testing.T) {
-	h := setupRankingHandler(nil)
-	router := h.Router()
-
-	req := httptest.NewRequest(http.MethodGet, "/rankings/kill_m", nil)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("expected 501 Not Implemented, got %d", rec.Code)
 	}
 }
 

@@ -49,7 +49,7 @@ func TestAdminListPlayers(t *testing.T) {
 		},
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		pService,
 		&stubCharacterService{},
 		&stubAdventureService{},
@@ -173,7 +173,7 @@ func TestAdminUnstuckCharacter(t *testing.T) {
 		},
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		&stubPlayerService{},
 		&stubCharacterService{},
 		&stubAdventureService{},
@@ -278,7 +278,7 @@ func TestAdminBanPlayer(t *testing.T) {
 		},
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		pService,
 		&stubCharacterService{},
 		&stubAdventureService{},
@@ -370,7 +370,7 @@ func TestBannedPlayer_LoginAndAuthenticate_Forbidden(t *testing.T) {
 		},
 	}
 
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		pService,
 		&stubCharacterService{
 			getFn: func(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -413,7 +413,7 @@ func TestBannedPlayer_LoginAndAuthenticate_Forbidden(t *testing.T) {
 }
 
 func TestAdmin_Regression_NonAdminRejected(t *testing.T) {
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		&stubPlayerService{},
 		&stubCharacterService{},
 		&stubAdventureService{},

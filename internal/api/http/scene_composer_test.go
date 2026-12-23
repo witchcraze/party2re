@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
-func TestSelectedScenesAndConnectedChoices(t *testing.T) {
+func TestSelectedScenesAndChoices(t *testing.T) {
 	f, store, available := newGatewayFixture(t), &gatewayNavigationStore{}, true
 	var readErr error
 	router := navigationRouter(t, f, store, &available, &readErr)
@@ -21,8 +20,8 @@ func TestSelectedScenesAndConnectedChoices(t *testing.T) {
 	if status != 200 || town.Scene.Kind != "town" || town.Scene.Subject != nil {
 		t.Fatalf("town: %d %+v", status, town.Scene)
 	}
-	if !slices.EqualFunc(town.AvailableActions, []string{"scene_enter", "npc_talk", "npc_inspect", "park_divinate"}, func(a ContextAction, id string) bool { return a.Action == id }) {
-		t.Fatalf("unconnected or irrelevant commands offered: %+v", town.AvailableActions)
+	if !slices.EqualFunc(town.AvailableActions, []string{"scene_enter", "npc_talk", "npc_inspect", "place_say", "place_whisper", "place_screenshot", "park_divinate", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}, func(a ContextAction, id string) bool { return a.Action == id }) {
+		t.Fatalf("irrelevant commands offered: %+v", town.AvailableActions)
 	}
 	data := decodeSceneData[TownSceneData](t, town)
 	if len(data.Destinations) != 2 || data.Page.Limit != 20 || data.Page.Mode != "offset" || data.Page.Next != nil {
@@ -33,7 +32,7 @@ func TestSelectedScenesAndConnectedChoices(t *testing.T) {
 	if status != 200 || selected.Scene.Kind != "subject" || selected.Scene.LocationID != "shop_weapon" || selected.Scene.Subject == nil || *selected.Scene.Subject != store.selection.Subject {
 		t.Fatalf("selected: %d %+v", status, selected.Scene)
 	}
-	if got := actionIDs(selected.AvailableActions); !slices.Equal(got, []string{"scene_enter", "scene_back", "npc_talk", "npc_inspect", "shop_purchase"}) {
+	if got := actionIDs(selected.AvailableActions); !slices.Equal(got, []string{"scene_enter", "scene_back", "npc_talk", "npc_inspect", "place_say", "place_whisper", "place_screenshot", "shop_purchase", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("detail choices: %v", got)
 	}
 	available = false
@@ -47,7 +46,7 @@ func TestSelectedScenesAndConnectedChoices(t *testing.T) {
 	}
 	store.selection = playercontext.Selection{Destination: "retired_facility"}
 	status, missing = navigationGET(t, router)
-	if status != 200 || missing.Scene.Kind != "selection_unavailable" || len(missing.AvailableActions) != 1 || missing.AvailableActions[0].Action != "scene_enter" || store.writes != 0 {
+	if status != 200 || missing.Scene.Kind != "selection_unavailable" || !slices.Equal(actionIDs(missing.AvailableActions), []string{"scene_enter", "player_inspect", "rescue_request", "presence_enter", "presence_refresh"}) || store.writes != 0 {
 		t.Fatalf("removed registration has no safe parent: %d %+v", status, missing)
 	}
 }
@@ -136,32 +135,15 @@ func TestTownNextInputsDriveSharedSceneComposition(t *testing.T) {
 	}
 }
 
-func TestSceneAdapterFailureAndMissingConnection(t *testing.T) {
+func TestSceneAdapterFailure(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "bank"}}
 	service := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(service))
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(service), WithBank(newBankGatewayFixture(t).service))
 	if err != nil {
 		t.Fatal(err)
 	}
-	status, response := navigationGET(t, h.Router())
-	if status != http.StatusNotImplemented {
-		t.Fatalf("missing Bank service: %d %+v", status, response)
-	}
-	h.bank = newBankGatewayFixture(t).service
-	status, response = navigationGET(t, h.Router())
-	if got := actionIDs(response.AvailableActions); status != 200 || !slices.Equal(got, []string{"scene_enter", "scene_back", "npc_talk", "npc_inspect"}) {
-		t.Fatalf("bank: %d %v", status, got)
-	}
-	if !slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "bank_deposit" && a.EntryEligible && !a.Connected }) {
-		t.Fatalf("connection vs entry: %+v", response.Scene.Support)
-	}
 	adapter := h.sceneAdapters["bank"]
-	adapter.read = nil
-	h.sceneAdapters["bank"] = adapter
-	if status, _ := navigationGET(t, h.Router()); status != http.StatusNotImplemented {
-		t.Fatalf("unconfigured: %d", status)
-	}
 	adapter.read = func(context.Context, playercontext.Result) (any, error) {
 		return nil, errors.New("required adapter failure")
 	}
@@ -170,7 +152,6 @@ func TestSceneAdapterFailureAndMissingConnection(t *testing.T) {
 		t.Fatalf("read failure: %d", status)
 	}
 	store.selection.Destination = "town"
-	store.afterSave = func() { adapter.read = nil; h.sceneAdapters["bank"] = adapter }
 	status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"bank"}}`, nil)
 	if status != 200 || string(raw["success"]) != "true" || string(raw["context"]) != "null" || store.writes != 1 {
 		t.Fatalf("known result: %d %s", status, raw)

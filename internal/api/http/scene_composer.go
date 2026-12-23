@@ -12,7 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/town"
 )
 
-var errSceneNotConfigured = errors.New("selected scene adapter not configured")
+var errSceneUnregistered = errors.New("scene is not registered")
 
 // facility is one Gateway facility's HTTP registration, keyed by scene
 // destination. read observes a typed public-service projection; it must never
@@ -98,7 +98,6 @@ type SceneSupport struct {
 
 type SceneActionSupport struct {
 	Action        string `json:"action"`
-	Connected     bool   `json:"connected"`
 	EntryEligible bool   `json:"entry_eligible"`
 	Mode          string `json:"mode,omitempty"`
 }
@@ -106,7 +105,6 @@ type SceneActionSupport struct {
 type SceneDestination struct {
 	ID          string           `json:"id"`
 	Title       string           `json:"title"`
-	Supported   bool             `json:"supported"`
 	EnterParams sceneEnterParams `json:"enter_params"`
 }
 
@@ -144,36 +142,28 @@ type SelectionSceneData struct {
 
 func (h *Handler) registerScenes(service *playercontext.Service) {
 	h.sceneAdapters = make(map[string]sceneAdapter)
-	definitions := []playercontext.SceneDefinition{{ID: "town"}}
-	if service != nil && service.NavigationConfigured() {
-		definitions = service.SceneDefinitions()
-	}
-	for _, definition := range definitions {
+	for _, definition := range service.SceneDefinitions() {
 		f, ok := facilities[definition.ID]
 		if !ok {
-			// Navigation registration does not manufacture observation support.
-			h.sceneAdapters[definition.ID] = sceneAdapter{definition: definition}
-			continue
+			continue // observing it fails with errSceneUnregistered
 		}
 		adapter := sceneAdapter{definition: definition, facility: f}
-		if service != nil && service.NavigationConfigured() {
-			var shared []string
-			if f.placeLog {
-				shared = append(shared, "place_say", "place_whisper", "place_screenshot")
-			}
-			if f.npc != nil {
-				shared = append(shared, "npc_talk", "npc_inspect")
-			}
-			var subject, owned []string
-			// Clone keeps an empty non-nil list from falling back to commands.
-			if f.subjectCommands != nil {
-				subject = append(slices.Clone(f.subjectCommands), shared...)
-			}
-			if f.ownedSubjectCommands != nil {
-				owned = append(slices.Clone(f.ownedSubjectCommands), shared...)
-			}
-			service.AdmitSceneActions(definition.ID, slices.Concat(f.commands, shared), subject, owned)
+		var shared []string
+		if f.placeLog {
+			shared = append(shared, "place_say", "place_whisper", "place_screenshot")
 		}
+		if f.npc != nil {
+			shared = append(shared, "npc_talk", "npc_inspect")
+		}
+		var subject, owned []string
+		// Clone keeps an empty non-nil list from falling back to commands.
+		if f.subjectCommands != nil {
+			subject = append(slices.Clone(f.subjectCommands), shared...)
+		}
+		if f.ownedSubjectCommands != nil {
+			owned = append(slices.Clone(f.ownedSubjectCommands), shared...)
+		}
+		service.AdmitSceneActions(definition.ID, slices.Concat(f.commands, shared), subject, owned)
 		adapter.read = func(_ context.Context, _ playercontext.Result) (any, error) {
 			return SelectionSceneData{Parent: definition.Parent}, nil
 		}
@@ -211,7 +201,7 @@ func (h *Handler) townSceneData(ctx context.Context, result playercontext.Result
 				continue
 			}
 		}
-		rows = append(rows, SceneDestination{ID: id, Title: adapter.title, Supported: adapter.read != nil, EnterParams: sceneEnterParams{Destination: id}})
+		rows = append(rows, SceneDestination{ID: id, Title: adapter.title, EnterParams: sceneEnterParams{Destination: id}})
 	}
 	// IDs are the stable tie-breaker; no cross-page snapshot is promised.
 	slices.SortFunc(rows, func(a, b SceneDestination) int { return strings.Compare(a.ID, b.ID) })
@@ -254,8 +244,8 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		n, unavailable = result.Navigation.Selection, result.Navigation.Unavailable
 	}
 	adapter, registered := h.sceneAdapters[n.Destination]
-	if !unavailable && (!registered || adapter.read == nil) {
-		return errSceneNotConfigured
+	if !unavailable && !registered {
+		return errSceneUnregistered
 	}
 	scene := &response.Scene
 	scene.LocationID, scene.Kind = n.Destination, "facility"
@@ -270,7 +260,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	// observed facts below only hide offers the owning service would reject.
 	choices := slices.Clone(result.Snapshot.SceneActions)
 	if result.Navigation == nil {
-		// Without a selector, preserve entry discovery for configured commands.
+		// Without a selector, preserve entry discovery.
 		choices = slices.Clone(result.AvailableActions)
 	}
 	hide := func(ids ...string) {
@@ -348,10 +338,9 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 		if !def.GlobalSupport && !slices.Contains(choices, def.ID) {
 			continue
 		}
-		connected := h.actionCommands[def.ID].prepare != nil
 		eligible := slices.Contains(result.AvailableActions, def.ID)
-		scene.Support.Actions = append(scene.Support.Actions, SceneActionSupport{Action: def.ID, Connected: connected, EntryEligible: eligible})
-		if !connected || !eligible {
+		scene.Support.Actions = append(scene.Support.Actions, SceneActionSupport{Action: def.ID, EntryEligible: eligible})
+		if !eligible {
 			continue
 		}
 		action, err := h.contextAction(ctx, def.ID, templates[def.ID], result)

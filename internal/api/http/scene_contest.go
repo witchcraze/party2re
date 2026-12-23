@@ -85,12 +85,6 @@ func (h *Handler) photoNumber(ctx context.Context, actor, id string) (int, error
 
 func (h *Handler) registerContestCommands() {
 	service := h.contest
-	if service == nil {
-		withActionCommand[contestEnterRequest]("contest_enter", nil, nil)(h)
-		withActionCommand[contestVoteRequest]("contest_vote", nil, nil)(h)
-		withActionCommand[contestPhotoRequest]("contest_photo_delete", nil, nil)(h)
-		return
-	}
 	withEchoCommand("contest_enter", func(ctx context.Context, actor string, p contestEnterRequest) (ContestResult, error) {
 		p.PhotoID = strings.TrimSpace(p.PhotoID)
 		n, err := h.photoNumber(ctx, actor, p.PhotoID)
@@ -145,12 +139,6 @@ func (h *Handler) registerContestCommands() {
 }
 
 func (h *Handler) registerScreenshot() {
-	if h.playerContext == nil || h.placeLog == nil || h.contest == nil {
-		return
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
-	}
 	def, _ := playercontext.GetAction("place_screenshot")
 	h.actionCommands["place_screenshot"] = actionCommand{
 		reject: contestRejection,
@@ -239,9 +227,6 @@ func (h *Handler) executePlaceScreenshot(ctx context.Context, actorID, title str
 
 // partyLobbyMembers shows a waiting Party lobby's roster as place members.
 func (h *Handler) partyLobbyMembers(ctx context.Context, partyID string) ([]PlaceMember, error) {
-	if h.parties == nil {
-		return nil, errSceneNotConfigured
-	}
 	d, err := h.parties.GetParty(ctx, partyID)
 	if err != nil {
 		return nil, err
@@ -315,9 +300,6 @@ func entryTitleMessage(err error) string {
 }
 
 func (h *Handler) contestSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.contest == nil {
-		return nil, errSceneNotConfigured
-	}
 	overview, err := h.contest.GetOverview(ctx)
 	if err != nil {
 		return nil, err

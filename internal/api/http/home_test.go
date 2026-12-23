@@ -140,7 +140,7 @@ func TestHomeEndpoints(t *testing.T) {
 	shops := &stubShopService{}
 	homeSvc := &mockHomeService{}
 
-	handler, err := apihttp.NewHandler(
+	handler, err := apihttp.NewTestHandler(
 		players,
 		chars,
 		advs,

@@ -47,7 +47,7 @@ func TestAuthHelpers(t *testing.T) {
 		},
 	}
 
-	handler, err := apihttp.NewHandler(
+	handler, err := apihttp.NewTestHandler(
 		players,
 		chars,
 		&stubAdventureService{},
@@ -76,7 +76,7 @@ func TestAuthHelpers(t *testing.T) {
 				return coreplayer.Player{}, errors.New("unexpected authenticate call")
 			},
 		}
-		h, err := apihttp.NewHandler(p, chars, &stubAdventureService{}, &stubShopService{})
+		h, err := apihttp.NewTestHandler(p, chars, &stubAdventureService{}, &stubShopService{})
 		if err != nil {
 			t.Fatalf("failed to create handler: %v", err)
 		}
@@ -306,7 +306,7 @@ func TestAdminAuth(t *testing.T) {
 	notifs := &mockNotificationService{}
 
 	t.Run("admin disabled when no key configured", func(t *testing.T) {
-		h, err := apihttp.NewHandler(players, chars, advs, shops, apihttp.WithNotification(notifs))
+		h, err := apihttp.NewTestHandler(players, chars, advs, shops, apihttp.WithNotification(notifs))
 		if err != nil {
 			t.Fatalf("failed to create handler: %v", err)
 		}
@@ -325,7 +325,7 @@ func TestAdminAuth(t *testing.T) {
 
 	t.Run("admin key authorization", func(t *testing.T) {
 		const adminKey = "super-secret-admin-key"
-		h, err := apihttp.NewHandler(players, chars, advs, shops, apihttp.WithNotification(notifs), apihttp.WithAdminAPIKey(adminKey))
+		h, err := apihttp.NewTestHandler(players, chars, advs, shops, apihttp.WithNotification(notifs), apihttp.WithAdminAPIKey(adminKey))
 		if err != nil {
 			t.Fatalf("failed to create handler: %v", err)
 		}

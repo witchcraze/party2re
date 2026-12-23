@@ -12,7 +12,7 @@ func TestRetiredSecretShopRoutesDoNotReadOrExecute(t *testing.T) {
 	for _, configured := range []bool{true, false} {
 		f, store, reads, router := secretShopSceneRouter(t)
 		if !configured {
-			h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithSecretShop(nil))
+			h, err := NewTestHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithSecretShop(nil))
 			if err != nil {
 				t.Fatal(err)
 			}

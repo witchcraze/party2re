@@ -52,31 +52,22 @@ func WithActivity(recorder ActivityRecorder) Option {
 	return func(h *Handler) { h.activity = recorder }
 }
 
-// withActionCommand is the package-local seam for subsequent service adapters.
-// Register only catalog IDs, once during Handler construction. A nil execute
-// function represents an unconfigured dependency. No domain adapters are enabled
-// by this common boundary alone.
+// withActionCommand registers a catalog command, once during Handler construction.
 func withActionCommand[P any](id string, execute func(context.Context, string, P) (any, error), reject func(error) (int, ErrorDetail)) Option {
 	def, known := actionDefinition(id)
 	if !known {
 		panic("action command is not in the catalog: " + id)
 	}
-	command := actionCommand{reject: reject}
-	if execute != nil {
-		command.prepare = func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-			var params P
-			if err := decodeActionParams(raw, def.RequiredParams, &params); err != nil {
-				return nil, err
-			}
-			return func(ctx context.Context, _ string, actorID string, _ playercontext.Result) (any, error) {
-				return execute(ctx, actorID, params)
-			}, nil
+	command := actionCommand{reject: reject, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
+		var params P
+		if err := decodeActionParams(raw, def.RequiredParams, &params); err != nil {
+			return nil, err
 		}
-	}
+		return func(ctx context.Context, _ string, actorID string, _ playercontext.Result) (any, error) {
+			return execute(ctx, actorID, params)
+		}, nil
+	}}
 	return func(h *Handler) {
-		if h.actionCommands == nil {
-			h.actionCommands = make(map[string]actionCommand)
-		}
 		if _, exists := h.actionCommands[id]; exists {
 			panic("action command already registered: " + id)
 		}
@@ -109,9 +100,6 @@ type echoResult interface{ placeEcho() commandEcho }
 // ＠verb>target and the NPC reply (lib/system.cgi:660-676).
 func withEchoCommand[P any, R echoResult](id string, execute func(context.Context, string, P) (R, error), reject func(error) (int, ErrorDetail)) Option {
 	legacyVerb(id)
-	if execute == nil {
-		return withActionCommand[P](id, nil, reject)
-	}
 	return withActionCommand(id, func(ctx context.Context, actorID string, params P) (any, error) {
 		result, err := execute(ctx, actorID, params)
 		if err != nil {
@@ -189,13 +177,9 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeError(w, http.StatusBadRequest, "missing action")
 			return
 		}
-		if _, known := actionDefinition(req.Action); !known {
+		command, known := h.actionCommands[req.Action]
+		if !known {
 			writeActionFailure(w, http.StatusNotFound, "ACTION_NOT_FOUND", "Unknown action.")
-			return
-		}
-		command := h.actionCommands[req.Action]
-		if command.prepare == nil || h.playerContext == nil {
-			writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, errors.New("action service not configured"))
 			return
 		}
 		params, err := req.Params, error(nil)
@@ -219,14 +203,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 						h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 						return
 					}
-					if status == http.StatusNotImplemented {
-						writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", cmp.Or(detail.Message, "Action service not configured."), req.Action, err)
-						return
-					}
-				}
-				if errors.Is(err, errSceneNotConfigured) {
-					writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, err)
-					return
 				}
 				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to recover the owned command receipt.", req.Action, err)
 				return
@@ -236,11 +212,9 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 		}
-		if h.casino != nil {
-			if err := h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
-				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
-				return
-			}
+		if err := h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
+			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
+			return
 		}
 		if rec, ok := h.pvp.(pvpDepartureRecoverer); ok {
 			if err := rec.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
@@ -330,10 +304,8 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 		// Preflight writes are not the command's, so they must not commit its save.
-		if h.activity != nil {
-			visit = h.activity.Begin(visit, char.ID)
-			r = r.WithContext(visit)
-		}
+		visit = h.activity.Begin(visit, char.ID)
+		r = r.WithContext(visit)
 		execCtx := visit
 		if command.callerSession {
 			execCtx = context.WithValue(visit, callerSessionKey{}, sessionIDFromRequest(r))
@@ -350,14 +322,6 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 					h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 					return
 				}
-				if status == http.StatusNotImplemented {
-					writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", cmp.Or(detail.Message, "Action service not configured."), req.Action, err)
-					return
-				}
-			}
-			if errors.Is(err, errSceneNotConfigured) {
-				writeActionError(w, http.StatusNotImplemented, "ACTION_NOT_IMPLEMENTED", "Action service not configured.", req.Action, err)
-				return
 			}
 			if errors.Is(err, runhost.ErrBusy) && !errors.Is(err, runhost.ErrRecovery) {
 				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: runBusyCode, Message: "A character has unfinished run work."})
@@ -452,9 +416,6 @@ func (h *Handler) writeActionSuccess(w http.ResponseWriter, r *http.Request, pla
 
 // saveActivity reports an unrecorded save as an unknown outcome, never as success.
 func (h *Handler) saveActivity(w http.ResponseWriter, r *http.Request, charID, action string) bool {
-	if h.activity == nil {
-		return true
-	}
 	if err := h.activity.Save(r.Context(), charID); err != nil {
 		writeActionError(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.", action, err)
 		return false
@@ -467,16 +428,12 @@ func (h *Handler) refreshActionContext(r *http.Request, playerID, charID, action
 	failure := &ErrorDetail{Code: "CONTEXT_REFRESH_FAILED", Message: "状態を再取得してください。操作を再送しないでください。"}
 	result, err := h.playerContext.Query(ctx, charID, playerID)
 	if err != nil {
-		if h.logger != nil {
-			h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
-		}
+		h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
 		return nil, failure
 	}
 	observation, err := h.playerContextResponse(ctx, offeredTo(r, result), time.Now().UTC())
 	if err != nil {
-		if h.logger != nil {
-			h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
-		}
+		h.logger.Error(ctx, "http.action.context_refresh", err, slog.String("action", action), slog.String("character_id", charID))
 		return nil, failure
 	}
 	return &observation, nil

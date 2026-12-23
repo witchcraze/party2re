@@ -46,10 +46,6 @@ func (r godWishResponse) placeEcho() commandEcho {
 func WithGod(service GodService) Option {
 	return func(h *Handler) {
 		h.god = service
-		if service == nil {
-			withActionCommand[godWishRequest]("god_wish", nil, nil)(h)
-			return
-		}
 		withEchoCommand("god_wish", func(ctx context.Context, actor string, p godWishRequest) (godWishResponse, error) {
 			res, err := service.GrantWish(ctx, actor, p.WishID)
 			if err != nil {
@@ -61,9 +57,6 @@ func WithGod(service GodService) Option {
 }
 
 func (h *Handler) godSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.god == nil {
-		return nil, errSceneNotConfigured
-	}
 	realm := god.Realm(r.Snapshot.Character.GodVisit)
 	wishes, err := h.god.GetWishes(ctx, r.Snapshot.Character.ID, realm)
 	if err != nil {

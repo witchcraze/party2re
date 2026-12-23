@@ -56,7 +56,7 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(f.bank), WithHome(homes), WithNormalRuns(f.adventure),
 		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers)))
 	if err != nil {

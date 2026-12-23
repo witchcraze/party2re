@@ -32,10 +32,6 @@ func (h *Handler) writeRateLimitExceeded(w http.ResponseWriter, res ratelimit.Re
 // rateLimitMiddleware applies distributed / in-memory rate limiting to incoming HTTP requests.
 func (h *Handler) rateLimitMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if h.limiter == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
 
 		ip := h.extractClientIP(r)
 

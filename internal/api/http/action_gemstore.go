@@ -100,15 +100,6 @@ type gemStoreSendResponse struct {
 func WithGemStore(service GemStoreService) Option {
 	return func(h *Handler) {
 		h.gemstore = service
-		if service == nil {
-			withEchoCommand[gemStoreBuyRequest, GemStoreBuyResult]("gemstore_buy", nil, nil)(h)
-			withEchoCommand[gemStoreItemRequest, GemStoreSellResult]("gemstore_sell", nil, nil)(h)
-			withEchoCommand[gemStoreSendRequest, gemStoreSendResponse]("gemstore_send", nil, nil)(h)
-			withEchoCommand[gemStoreSynthesizeRequest, GemStoreSynthesizeResult]("gemstore_synthesize", nil, nil)(h)
-			withEchoCommand[gemStoreItemRequest, GemStoreAppraiseResult]("gemstore_appraise", nil, nil)(h)
-			withEchoCommand[struct{}, gemStoreSortResponse]("gemstore_sort", nil, nil)(h)
-			return
-		}
 		withEchoCommand("gemstore_buy", func(ctx context.Context, actor string, p gemStoreBuyRequest) (GemStoreBuyResult, error) {
 			res, err := service.BuyGem(ctx, actor, p.GemID)
 			if err != nil {

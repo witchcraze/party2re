@@ -102,7 +102,7 @@ func (f *secretShopGatewayFixture) PurchaseItem(ctx context.Context, id, itemID 
 }
 
 func (f *secretShopGatewayFixture) router(timers playercontext.TimerReader, options ...Option) http.Handler {
-	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)), WithSecretShop(f), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
 	if err != nil {
 		f.t.Fatal(err)
@@ -331,17 +331,4 @@ func TestSecretShopGatewayDependencyErrors(t *testing.T) {
 		}
 		assertGatewayError(t, got, "EXECUTION_FAILED")
 	})
-}
-
-func TestSecretShopGatewayUnconfigured(t *testing.T) {
-	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())), WithSecretShop(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"secretshop_purchase","params":{"item_id":"x"}}`, nil)
-	if status != 501 || f.queryCalls != 0 {
-		t.Fatalf("status=%d: %s", status, got)
-	}
-	assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
 }

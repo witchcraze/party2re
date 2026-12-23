@@ -79,11 +79,6 @@ func (r TakarakujiBuyResult) placeEcho() commandEcho {
 func WithLottery(service LotteryService) Option {
 	return func(h *Handler) {
 		h.lottery = service
-		if service == nil {
-			withActionCommand[struct{}]("lottery_raffle", nil, nil)(h)
-			withActionCommand[struct{}]("takarakuji_buy", nil, nil)(h)
-			return
-		}
 		withEchoCommand("lottery_raffle", func(ctx context.Context, actor string, _ struct{}) (LotteryRaffleResult, error) {
 			res, remaining, char, err := service.PlayRaffle(ctx, actor)
 			if err != nil {
@@ -114,9 +109,6 @@ func drawDateLabel(t time.Time) string {
 }
 
 func (h *Handler) lotterySceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.lottery == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.lottery.GetRaffleStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
@@ -177,9 +169,6 @@ func rafflePrizeRowName(tier lottery.RafflePrizeTier) string {
 }
 
 func (h *Handler) takarakujiSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.lottery == nil {
-		return nil, errSceneNotConfigured
-	}
 	// Reading the current round provisions it when absent (the legacy shop page did too).
 	status, err := h.lottery.GetTakarakujiStatus(ctx)
 	if err != nil {
@@ -256,9 +245,6 @@ var (
 )
 
 func lotteryWords(h *Handler, ctx context.Context, char corecharacter.Character) ([]string, error) {
-	if h.lottery == nil {
-		return nil, nil
-	}
 	status, err := h.lottery.GetRaffleStatus(ctx, char.ID)
 	if err != nil {
 		return nil, err
@@ -273,9 +259,6 @@ func lotteryWords(h *Handler, ctx context.Context, char corecharacter.Character)
 }
 
 func takarakujiWords(h *Handler, ctx context.Context, _ corecharacter.Character) ([]string, error) {
-	if h.lottery == nil {
-		return nil, nil
-	}
 	status, err := h.lottery.GetTakarakujiStatus(ctx)
 	if err != nil {
 		return nil, err

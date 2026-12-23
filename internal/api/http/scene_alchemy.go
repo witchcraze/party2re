@@ -16,9 +16,6 @@ type AlchemySceneData struct {
 }
 
 func (h *Handler) alchemySceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.alchemy == nil {
-		return nil, errSceneNotConfigured
-	}
 	id := r.Snapshot.Character.ID
 	status, err := h.alchemy.GetStatus(ctx, id)
 	if err != nil {

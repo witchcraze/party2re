@@ -16,9 +16,6 @@ type BlacksmithSceneData struct {
 }
 
 func (h *Handler) blacksmithSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.blacksmith == nil {
-		return nil, errSceneNotConfigured
-	}
 	observation, err := h.blacksmith.Observe(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

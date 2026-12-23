@@ -74,7 +74,7 @@ func secretShopSceneRouterWith(t *testing.T, handlerOptions []Option, options ..
 	for _, option := range options {
 		option(pc)
 	}
-	h, err := NewHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, emptyItemShop{}, WithSecretShop(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }, func(h *Handler) {
+	h, err := NewTestHandler(f.gatewayFixture, f, &struct{ AdventureService }{}, emptyItemShop{}, WithSecretShop(reads), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }, func(h *Handler) {
 		for _, option := range handlerOptions {
 			option(h)
 		}

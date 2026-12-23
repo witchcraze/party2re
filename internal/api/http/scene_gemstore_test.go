@@ -54,7 +54,7 @@ func gemStoreSceneRouter(t *testing.T, service GemStoreService, destination stri
 	if service != nil {
 		options = append(options, WithGemStore(service), WithDepot(append(stored, storedDepot{})[0]))
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestGemStoreSceneObservesOwnedFactsWithoutWrites(t *testing.T) {
 	}
 	store.selection.Destination = "town"
 	if status, town := navigationGET(t, router); status != 200 || !slices.ContainsFunc(decodeSceneData[TownSceneData](t, town).Destinations, func(d SceneDestination) bool {
-		return d.ID == "gemstore" && d.Supported && d.EnterParams.Destination == "gemstore"
+		return d.ID == "gemstore" && d.EnterParams.Destination == "gemstore"
 	}) {
 		t.Fatalf("missing town entry: %d %+v", status, town)
 	}
@@ -134,13 +134,6 @@ func TestGemStoreSceneRequiredReadFailure(t *testing.T) {
 		if status, observation := navigationGET(t, router); status != 500 || observation.Scene.Data != nil || store.writes != 0 {
 			t.Fatalf("partial observation: %d %+v", status, observation)
 		}
-	}
-}
-
-func TestGemStoreSceneUnconfigured(t *testing.T) {
-	_, store, router := gemStoreSceneRouter(t, nil, "gemstore")
-	if status, _ := navigationGET(t, router); status != http.StatusNotImplemented || store.writes != 0 {
-		t.Fatalf("missing service: %d", status)
 	}
 }
 

@@ -51,7 +51,4 @@ func TestGetRegistration(t *testing.T) {
 	if w := getRegistration(t, WithRegistration(fakePopulation{err: errors.New("boom")}, 0)); w.Code != http.StatusInternalServerError {
 		t.Fatalf("failed count: %d %s", w.Code, w.Body)
 	}
-	if w := getRegistration(t); w.Code != http.StatusNotImplemented {
-		t.Fatalf("unconfigured service: %d", w.Code)
-	}
 }

@@ -63,7 +63,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 	}
 
 	readers := &contextReaders{char: char}
-	h, err := apihttp.NewHandler(
+	h, err := apihttp.NewTestHandler(
 		players,
 		chars,
 		&stubAdventureService{},

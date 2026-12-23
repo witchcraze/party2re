@@ -46,10 +46,6 @@ func parsePaginationParams(r *http.Request) (limit int, offset int) {
 }
 
 func (h *Handler) handleGetJobPopularityRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	page, err := h.rankings.GetJobPopularityRanking(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -91,10 +87,6 @@ type playerListEntry struct {
 }
 
 func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	order := r.URL.Query().Get("order")
 	if order != "" && order != "asc" && order != "desc" {
 		writeError(w, http.StatusBadRequest, "invalid order")
@@ -119,10 +111,6 @@ func (h *Handler) handleGetPlayerList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetWeeklyJobChangeRanking(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	limit, offset := parsePaginationParams(r)
 	page, err := h.rankings.GetWeeklyJobChangeRanking(r.Context(), limit, offset)
 	if err != nil {
@@ -133,10 +121,6 @@ func (h *Handler) handleGetWeeklyJobChangeRanking(w http.ResponseWriter, r *http
 }
 
 func (h *Handler) handleGetLegends(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	legends, err := h.rankings.GetLegends(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)
@@ -146,10 +130,6 @@ func (h *Handler) handleGetLegends(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetLegendCategory(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	catStr := r.PathValue("category")
 	category := ranking.LegendCategory(catStr)
 	if !ranking.IsValidLegendCategory(category) {
@@ -169,10 +149,6 @@ func (h *Handler) handleGetLegendCategory(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handler) handleGetRankingByType(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 	typeStr := r.PathValue("type")
 	rankingType := ranking.RankingType(typeStr)
 	if !ranking.IsValidRankingType(rankingType) {
@@ -201,10 +177,6 @@ type refreshRankingsRequest struct {
 }
 
 func (h *Handler) handleRefreshRankings(w http.ResponseWriter, r *http.Request) {
-	if h.rankings == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("ranking service not configured"))
-		return
-	}
 
 	if !h.authenticateAdmin(w, r) {
 		return

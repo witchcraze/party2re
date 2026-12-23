@@ -125,11 +125,11 @@ test.describe("English", () => {
     });
   }
 
-  test("a command the server does not implement never ran, so only its reason is shown", async ({ page }) => {
-    const calls = await play(page, plaza, { [actionKey]: { status: 501, json: { success: false, error: { code: "ACTION_NOT_IMPLEMENTED", message: "x" } } }, [contextKey]: { status: 200, json: bank } });
+  test("a command refused by maintenance never ran, so only its reason is shown", async ({ page }) => {
+    const calls = await play(page, plaza, { [actionKey]: { status: 503, json: { error: { code: "MAINTENANCE_MODE", message: "x" } } }, [contextKey]: { status: 200, json: bank } });
     await page.getByRole("button", { name: "Bank" }).click();
     await expect(page.locator("#scene-title")).toHaveText("Bank");
-    await expect(page.locator("#play-status")).toHaveText("This action is not configured.");
+    await expect(page.locator("#play-status")).toHaveText("The game is under maintenance.");
     expect(commands(calls)).toHaveLength(1);
     expect(count(calls, contextKey)).toBe(1);
   });

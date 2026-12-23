@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -212,7 +213,7 @@ func (s *stubShopService) Synthesize(ctx context.Context, characterID string, re
 
 func newTestHandler(t *testing.T, players apihttp.PlayerService, chars apihttp.CharacterService, advs apihttp.AdventureService, shops apihttp.ShopService, opts ...apihttp.Option) *apihttp.Handler {
 	t.Helper()
-	h, err := apihttp.NewHandler(players, chars, advs, shops, opts...)
+	h, err := apihttp.NewTestHandler(players, chars, advs, shops, opts...)
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
@@ -250,23 +251,18 @@ func decodeResponseBody(t *testing.T, body []byte, dst any) {
 // NewHandler
 // -------------------------------------------------------------------
 
-func TestNewHandler_NilServices(t *testing.T) {
-	p := &stubPlayerService{}
-	c := &stubCharacterService{}
-	a := &stubAdventureService{}
-	s := &stubShopService{}
-
-	if _, err := apihttp.NewHandler(nil, c, a, s); err == nil {
-		t.Error("expected error for nil player service")
+func TestNewHandlerNamesMissingServices(t *testing.T) {
+	var noDepot *stubDepotService
+	_, err := apihttp.NewHandler(nil, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithBank(&stubBankService{}), apihttp.WithDepot(noDepot))
+	if err == nil {
+		t.Fatal("handler without its services was built")
 	}
-	if _, err := apihttp.NewHandler(p, nil, a, s); err == nil {
-		t.Error("expected error for nil character service")
-	}
-	if _, err := apihttp.NewHandler(p, c, nil, s); err == nil {
-		t.Error("expected error for nil adventure service")
-	}
-	if _, err := apihttp.NewHandler(p, c, a, nil); err == nil {
-		t.Error("expected error for nil shop service")
+	_, list, _ := strings.Cut(err.Error(), ": ")
+	missing := strings.Split(list, ", ")
+	for name, want := range map[string]bool{"players": true, "depot": true, "guild": true, "characters": false, "bank": false, "publicBaseURL": false} {
+		if slices.Contains(missing, name) != want {
+			t.Errorf("%s listed as missing = %t: %v", name, !want, err)
+		}
 	}
 }
 

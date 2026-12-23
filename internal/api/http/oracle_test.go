@@ -50,7 +50,7 @@ func (f *oracleFixture) router(t *testing.T, destination string, options ...Opti
 		playercontext.SceneDefinition{ID: "oracle", Parent: "town"},
 		playercontext.SceneDefinition{ID: "blackmarket", Parent: "oracle", ParentOnly: true, CanEnter: playercontext.ByCharacter(func(c corecharacter.Character) bool { return c.JobLevel >= 15 })}))
 	opts := append([]Option{WithOracleShop(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

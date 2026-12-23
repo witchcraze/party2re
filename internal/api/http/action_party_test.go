@@ -274,7 +274,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 		}),
 	)
 	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithParty(partySvc), WithQuestStages(partyTestStageCatalog{}), WithPlayerContext(pc), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
@@ -499,7 +499,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 			return []playercontext.Activity{{Kind: "party", ID: p.ID, Phase: p.Status, Role: "member", Actions: actions}}, nil
 		}),
 	)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithParty(partySvc), WithQuestStages(partyTestStageCatalog{}), WithPlayerContext(pc))
 	if err != nil {
 		t.Fatal(err)

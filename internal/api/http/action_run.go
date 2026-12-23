@@ -27,9 +27,9 @@ type RunService interface {
 	RecordInvite(context.Context, runhost.Invite) error
 }
 
-// NormalRunService adds normal-adventure enrollment to the run port.
+// NormalRunService enrolls normal adventures and lists their rooms.
 type NormalRunService interface {
-	RunService
+	QuestRunLister
 	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
@@ -137,6 +137,10 @@ type soloStartService interface {
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 }
 
+type partyStartService interface {
+	ReplayParty(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error)
+}
+
 // validCommandID matches runhost's non-blank, <=128-byte command identity bound.
 func validCommandID(key string) bool {
 	return strings.TrimSpace(key) != "" && len(key) <= 128
@@ -162,21 +166,19 @@ func registerSoloStartCommand(h *Handler, id string, svc soloStartService, mode 
 			return soloStartResult{res, echo}, nil
 		}
 		return res, nil
-	}, soloStartReplay(svc.ReplaySolo, mode), reject)
+	}, soloStartReplay(svc, mode), reject)
 }
 
-// WithNormalRuns connects normal-adventure enrollment, the run commands and
-// the active run scene. The run commands use WithRunHosts' router when given.
+// WithNormalRuns connects normal-adventure enrollment and the run commands,
+// which go through WithRunHosts' router.
 func WithNormalRuns(runs NormalRunService) Option {
 	return func(h *Handler) {
-		if h.runs == nil {
-			h.runs = runs
-		}
+		h.normalRuns = runs
 		registerSoloStartCommand(h, "adventure_start", runs, adventure.CrawlModeNormal, runRejection)
 		registerRunCommand(h, "party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.ReplayParty, "party_id"))
+		}, partyStartReplay(runs, "party_id"))
 		registerInRunCommand(h, "run_operation", func(player, actor string, p runOperationParams) (runhost.Command, bool) {
 			// These have their own strict commands.
 			if p.Operation == "" || slices.Contains([]string{"chest", "exit", "invite", "comment", "whisper", "screenshot", "cleanup", "enroll", "join"}, p.Operation) {
@@ -278,13 +280,13 @@ func runReceiptReplay[P any](h *Handler, build func(string, string, P) (runhost.
 	}
 }
 
-func partyStartReplay(replay func(ctx context.Context, player, actor, partyID string) (*runhost.Receipt, error), field string) actionReplay {
+func partyStartReplay(svc partyStartService, field string) actionReplay {
 	return func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
 		var params map[string]string
 		if err := json.Unmarshal(raw, &params); err != nil {
 			return nil, err
 		}
-		receipt, err := replay(ctx, player, actor, params[field])
+		receipt, err := svc.ReplayParty(ctx, player, actor, params[field])
 		if errors.Is(err, runhost.ErrForbidden) && !errors.Is(err, runhost.ErrRecovery) {
 			return nil, nil
 		}
@@ -295,7 +297,7 @@ func partyStartReplay(replay func(ctx context.Context, player, actor, partyID st
 	}
 }
 
-func soloStartReplay(replay func(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error), mode string) actionReplay {
+func soloStartReplay(svc soloStartService, mode string) actionReplay {
 	return func(ctx context.Context, player, actor string, raw json.RawMessage) (any, error) {
 		var p soloStartParams
 		if err := json.Unmarshal(raw, &p); err != nil {
@@ -304,7 +306,7 @@ func soloStartReplay(replay func(context.Context, string, string, runhost.Admiss
 		if !validCommandID(p.CommandID) {
 			return nil, nil
 		}
-		receipt, err := replay(ctx, player, p.CommandID, p.admission(actor, mode))
+		receipt, err := svc.ReplaySolo(ctx, player, p.CommandID, p.admission(actor, mode))
 		if err != nil || receipt == nil {
 			return nil, err
 		}
@@ -320,9 +322,6 @@ func registerRunCommandWithRejection[P any](h *Handler, id string, execute func(
 	def, known := actionDefinition(id)
 	if !known {
 		panic("action command is not in the catalog: " + id)
-	}
-	if h.actionCommands == nil {
-		h.actionCommands = make(map[string]actionCommand)
 	}
 	h.actionCommands[id] = actionCommand{reject: reject, replay: replay, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 		var params P

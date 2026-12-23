@@ -40,10 +40,8 @@ type playerInspectParams struct {
 
 // WithPlayerInspect connects the common player_inspect command.
 func WithPlayerInspect(inspector PlayerInspector) Option {
-	if inspector == nil {
-		return withActionCommand[playerInspectParams]("player_inspect", nil, nil)
-	}
 	return func(h *Handler) {
+		h.inspector = inspector
 		withActionCommand("player_inspect", func(ctx context.Context, actorID string, p playerInspectParams) (any, error) {
 			result, err := inspector.InspectPlayer(ctx, actorID, p.TargetCharacterName)
 			if err != nil {
@@ -58,11 +56,11 @@ func WithPlayerInspect(inspector PlayerInspector) Option {
 				case "scene":
 					adapter, ok := h.sceneAdapters[location.SceneID]
 					if !ok || adapter.title == "" {
-						return nil, errSceneNotConfigured
+						return nil, errSceneUnregistered
 					}
 					location.Title = adapter.title
 				default:
-					return nil, errSceneNotConfigured
+					return nil, errSceneUnregistered
 				}
 			}
 			return result, nil

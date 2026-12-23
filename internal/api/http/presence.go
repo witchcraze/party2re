@@ -20,13 +20,6 @@ type PresenceService interface {
 func WithPresence(presence PresenceService) Option {
 	return func(h *Handler) {
 		h.presence = presence
-		if h.actionCommands == nil {
-			h.actionCommands = make(map[string]actionCommand)
-		}
-		if presence == nil {
-			h.actionCommands["presence_enter"] = actionCommand{}
-			return
-		}
 		h.actionCommands["presence_enter"] = actionCommand{verbatim: true, prepare: preparePresenceEnter(presence), reject: presenceEnterRejection}
 	}
 }
@@ -65,10 +58,6 @@ func preparePresenceEnter(presence PresenceService) func(json.RawMessage) (func(
 
 // handleGetPresence is the legacy top page's online list (index.cgi:17-25).
 func (h *Handler) handleGetPresence(w http.ResponseWriter, r *http.Request) {
-	if h.presence == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("presence service not configured"))
-		return
-	}
 	observation, err := h.presence.Observe(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

@@ -150,15 +150,13 @@ func TestPlayerContextHTTP_States(t *testing.T) {
 					t.Fatalf("invalid metadata: %+v", action)
 				}
 				for _, def := range playercontext.DefaultCatalog {
-					if def.ID == action.Action && !reflect.DeepEqual(action.RequiredParams, def.RequiredParams) {
+					if def.ID == action.Action && !slices.Equal(action.RequiredParams, def.RequiredParams) {
 						t.Fatalf("params for %s: %v", def.ID, action.RequiredParams)
 					}
 				}
 			}
 			want := playercontext.Evaluate(playercontext.Snapshot{Character: readers.char, LocationID: "town"})
-			want = slices.DeleteFunc(want, func(id string) bool {
-				return !slices.Contains([]string{"home_sleep", "house_build", "home_color", "home_item_use", "home_phrase_teach", "home_phrase_forget", "home_profile_update", "home_letter_send", "home_letter_read", "home_letter_delete", "home_notice_ack", "home_token_issue", "home_wake", "rescue_request", "shop_purchase", "shop_sell", "shop_batch_purchase", "shop_synthesize", "npc_talk", "npc_inspect", "park_divinate", "secretshop_puffpuff", "job_change", "job_recall", "job_restore", "job_future_recall", "name_change", "password_change", "gender_change"}, id)
-			})
+			want = slices.DeleteFunc(want, func(id string) bool { return id == "scene_page" }) // the town list fits one page
 			if !reflect.DeepEqual(ids, want) {
 				t.Fatalf("actions=%v want=%v", ids, want)
 			}
@@ -169,6 +167,14 @@ func TestPlayerContextHTTP_States(t *testing.T) {
 			}
 		})
 	}
+}
+
+func contextActionIDs(response apihttp.PlayerContextResponse) []string {
+	ids := make([]string, 0, len(response.AvailableActions))
+	for _, action := range response.AvailableActions {
+		ids = append(ids, action.Action)
+	}
+	return ids
 }
 
 func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
@@ -192,7 +198,7 @@ func TestPlayerContextHTTP_MultipleTimers(t *testing.T) {
 			t.Fatalf("overdue timer: %+v", a)
 		}
 	}
-	if len(got.AvailableActions) != 1 || got.AvailableActions[0].Action != "rescue_request" {
+	if ids := contextActionIDs(got); !slices.Equal(ids, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("unfinished work unblocked actions: %+v", got.AvailableActions)
 	}
 }
@@ -211,7 +217,7 @@ func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {
 	if !got.Character.IsSleeping || len(got.OngoingActions) != 1 || got.OngoingActions[0].IsReady || got.OngoingActions[0].RemainingSeconds <= 0 {
 		t.Fatalf("sleep: %+v", got)
 	}
-	if len(got.AvailableActions) != 1 || got.AvailableActions[0].Action != "rescue_request" {
+	if ids := contextActionIDs(got); !slices.Equal(ids, []string{"rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("sleep actions: %+v", got.AvailableActions)
 	}
 	if err := timers.ReleaseLock(ctx, timer.CategorySleep, "hero"); err != nil {
@@ -221,7 +227,7 @@ func TestPlayerContextHTTP_SleepLifecycle(t *testing.T) {
 	if !got.Character.IsSleeping || len(got.OngoingActions) != 1 || !got.OngoingActions[0].IsReady || got.OngoingActions[0].RemainingSeconds != 0 {
 		t.Fatalf("wake recovery: %+v", got)
 	}
-	if len(got.AvailableActions) != 2 || got.AvailableActions[0].Action != "home_wake" {
+	if ids := contextActionIDs(got); !slices.Equal(ids, []string{"home_wake", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("wake actions: %+v", got.AvailableActions)
 	}
 	if err := timers.ReleaseLock(ctx, timer.CategoryAsleep, "hero"); err != nil {

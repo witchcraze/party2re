@@ -28,14 +28,6 @@ type setMaintenanceRequest struct {
 
 // handleGetMaintenance returns the current public maintenance status.
 func (h *Handler) handleGetMaintenance(w http.ResponseWriter, r *http.Request) {
-	if h.maintenance == nil {
-		writeJSON(w, http.StatusOK, maintenance.Status{
-			Enabled:   false,
-			Message:   "System is operating normally.",
-			UpdatedAt: time.Now().UTC(),
-		})
-		return
-	}
 
 	status, err := h.maintenance.GetStatus(r.Context())
 	if err != nil {
@@ -48,11 +40,6 @@ func (h *Handler) handleGetMaintenance(w http.ResponseWriter, r *http.Request) {
 // handleAdminSetMaintenance configures the maintenance mode state (requires admin API key).
 func (h *Handler) handleAdminSetMaintenance(w http.ResponseWriter, r *http.Request) {
 	if !h.authenticateAdmin(w, r) {
-		return
-	}
-
-	if h.maintenance == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("maintenance service not configured"))
 		return
 	}
 

@@ -59,7 +59,7 @@ export function town(overrides: { character?: Partial<Context["character"]>; sce
       bgimg_url: "",
       dialogue: "",
       kind: "town",
-      data: { destinations: [{ id: "bank", title: "銀行", supported: true, enter_params: { destination: "bank" } }], page: { mode: "offset", offset: 0, limit: 20, next: null } },
+      data: { destinations: [{ id: "bank", title: "銀行", enter_params: { destination: "bank" } }], page: { mode: "offset", offset: 0, limit: 20, next: null } },
       support: { observation: "controls", actions: [] },
       place_log: [],
       members: [],

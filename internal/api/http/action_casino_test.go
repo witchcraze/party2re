@@ -402,7 +402,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 	rescueCmd := withActionCommand("rescue_request", func(ctx context.Context, id string, p rescueActionParams) (any, error) {
 		return f.execute(ctx, id, 0)
 	}, gatewayRejection)
-	h, err := NewHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), rescueCmd, func(h *Handler) { h.homes = f }, WithCasino(f.reads))
+	h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), rescueCmd, func(h *Handler) { h.homes = f }, WithCasino(f.reads))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -820,7 +820,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 	if wrap != nil {
 		casinoHandler = wrap(svc)
 	}
-	h, err := NewHandler(chars, chars, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(casinoHandler))
+	h, err := NewTestHandler(chars, chars, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(casinoHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1030,7 +1030,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		}}
 		pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
 		placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-		h, err := NewHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
+		h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {
 			t.Fatal(err)
 		}

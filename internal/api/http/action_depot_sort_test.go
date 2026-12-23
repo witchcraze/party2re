@@ -14,8 +14,6 @@ import (
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/playercontext"
-	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 func TestDepotSortGatewayOutcomeAndRecovery(t *testing.T) {
@@ -96,7 +94,7 @@ func TestDepotSortGatewayInputsErrorsAndDiscovery(t *testing.T) {
 	f, store, _, router := depotExpansionRouter(t)
 	status, observation := navigationGET(t, router)
 	idx := slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "depot_sort" })
-	if status != 200 || idx < 0 || !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_sort" && a.Connected && a.EntryEligible }) {
+	if status != 200 || idx < 0 || !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_sort" && a.EntryEligible }) {
 		t.Fatalf("sort discovery: %d %+v", status, observation)
 	}
 	action := observation.AvailableActions[idx]
@@ -157,14 +155,4 @@ func TestDepotSortGatewayGuards(t *testing.T) {
 			}
 		})
 	}
-	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())))
-	if err != nil {
-		t.Fatal(err)
-	}
-	status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"depot_sort"}`, nil)
-	if status != 501 || f.queryCalls != 0 {
-		t.Fatalf("unconfigured sort: %d %s", status, got)
-	}
-	assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
 }

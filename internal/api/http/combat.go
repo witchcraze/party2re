@@ -12,6 +12,7 @@ import (
 // ChallengeService is the Challenge run host's entry port plus its stage
 // catalog and hall of fame reads; the run commands go through WithRunHosts.
 type ChallengeService interface {
+	QuestRunLister
 	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
@@ -31,23 +32,15 @@ func WithChallenge(c ChallengeService) Option {
 		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(c.ReplayParty, "party_id"))
+		}, partyStartReplay(c, "party_id"))
 	}
 }
 
 func (h *Handler) handleListChallengeTiers(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	writeJSON(w, http.StatusOK, h.challenges.ListTiers())
 }
 
 func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	hof, err := h.challenges.GetHallOfFame(r.Context(), r.PathValue("tier_id"))
 	if errors.Is(err, challenge.ErrTierNotFound) || (err == nil && hof == nil) {
 		writeError(w, http.StatusNotFound, "hall of fame entry not found")
@@ -61,10 +54,6 @@ func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Re
 }
 
 func (h *Handler) handleListChallengeHallOfFame(w http.ResponseWriter, r *http.Request) {
-	if h.challenges == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("challenge service not configured"))
-		return
-	}
 	list, err := h.challenges.ListHallOfFame(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

@@ -221,7 +221,7 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	}
 	opts := []Option{WithPlayerContext(playercontext.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext})), command, func(h *Handler) { h.homes = f }}
 	opts = append(opts, options...)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -517,43 +517,16 @@ func TestActionGatewayRequestContext(t *testing.T) {
 	}
 }
 
-func TestActionGatewayUnsupported(t *testing.T) {
-	for _, tc := range []struct {
-		name, action, code string
-		status             int
-		option             Option
-	}{
-		{"unknown", "nonexistent", "ACTION_NOT_FOUND", 404, nil},
-		{"unconnected", "custom_skill_set", "ACTION_NOT_IMPLEMENTED", 501, nil},
-		{"documented PvP inputs", "pvp_create", "ACTION_NOT_IMPLEMENTED", 501, nil},
-		{"documented seal inputs", "blacksmith_seal", "ACTION_NOT_IMPLEMENTED", 501, nil},
-		{"documented alchemy inputs", "alchemy_synthesize", "ACTION_NOT_IMPLEMENTED", 501, nil},
-		{"unconfigured query", "bank_deposit", "ACTION_NOT_IMPLEMENTED", 501, WithPlayerContext(nil)},
-		{"unconfigured adapter", "bank_withdraw", "ACTION_NOT_IMPLEMENTED", 501, withActionCommand[gatewayParams]("bank_withdraw", nil, nil)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newGatewayFixture(t)
-			status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService(), tc.option), "hero", "session", "application/json", `{"action":"`+tc.action+`","params":{"amount":1}}`, nil)
-			if status != tc.status || f.executions != 0 || f.queryCalls != 0 || f.profileCalls != 0 {
-				t.Fatalf("status=%d response=%s", status, got)
-			}
-			assertGatewayError(t, got, tc.code)
-			if _, ok := got["context"]; ok {
-				t.Fatal("unsupported action exposed context")
-			}
-		})
-	}
-	// This ticket does not connect any fake or real commands by default.
+func TestActionGatewayUnknownAction(t *testing.T) {
 	f := newGatewayFixture(t)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())))
-	if err != nil {
-		t.Fatal(err)
+	status, got := gatewayRequest(t, f.router("bank_deposit", timertest.NewMemoryService()), "hero", "session", "application/json", `{"action":"nonexistent","params":{"amount":1}}`, nil)
+	if status != 404 || f.executions != 0 || f.queryCalls != 0 || f.profileCalls != 0 {
+		t.Fatalf("status=%d response=%s", status, got)
 	}
-	status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":1}}`, nil)
-	if status != 501 || f.queryCalls != 0 {
-		t.Fatalf("production command unexpectedly connected: %d %s", status, got)
+	assertGatewayError(t, got, "ACTION_NOT_FOUND")
+	if _, ok := got["context"]; ok {
+		t.Fatal("unknown action exposed context")
 	}
-	assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
 }
 
 func TestActionGatewayPreflightFailure(t *testing.T) {

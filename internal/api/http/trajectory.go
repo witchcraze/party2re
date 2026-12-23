@@ -40,10 +40,6 @@ type trajectoryResponse struct {
 // handleGetCharacterTrajectory returns the public milestone log and collection
 // completion rates of a character (legacy player.cgi).
 func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Request) {
-	if h.collections == nil || h.alchemy == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("trajectory is not configured"))
-		return
-	}
 	ctx, charID := r.Context(), r.PathValue("id")
 	char, err := h.characters.Get(ctx, charID)
 	if errors.Is(err, corecharacter.ErrNotFound) {

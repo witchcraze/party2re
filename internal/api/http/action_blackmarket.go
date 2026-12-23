@@ -48,11 +48,6 @@ func blackMarketSacrificeReply(res *blackmarket.SacrificeResult) BlackMarketSacr
 func WithBlackMarket(service BlackMarketService) Option {
 	return func(h *Handler) {
 		h.blackmarket = service
-		if service == nil {
-			withEchoCommand[blackMarketSacrificeRequest, BlackMarketSacrificeResult]("blackmarket_sacrifice", nil, nil)(h)
-			withEchoCommand[blackMarketTradeRequest, BlackMarketTradeResult]("blackmarket_trade", nil, nil)(h)
-			return
-		}
 		withEchoCommand("blackmarket_sacrifice", func(ctx context.Context, actor string, p blackMarketSacrificeRequest) (BlackMarketSacrificeResult, error) {
 			res, err := service.SacrificeItem(ctx, actor, p.ItemInstanceID)
 			if err != nil {

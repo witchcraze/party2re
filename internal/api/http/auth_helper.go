@@ -133,9 +133,6 @@ func (h *Handler) withAuthenticatedCharacter(
 
 // sleepingCharacterMessage returns the refusal of a character that sleeps or has not woken yet.
 func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (string, error) {
-	if h.homes == nil {
-		return "", nil
-	}
 	status, err := h.homes.GetSleepStatus(ctx, charID)
 	if err != nil {
 		return "", err

@@ -50,9 +50,6 @@ type CasinoRoomSceneData struct {
 }
 
 func (h *Handler) casinoSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.casino == nil {
-		return nil, errSceneNotConfigured
-	}
 	account, err := h.casino.GetAccount(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
@@ -101,9 +98,6 @@ func casinoRoomTitle(r casino.RoomObservation) string {
 }
 
 func (h *Handler) casinoActivityData(ctx context.Context, result playercontext.Result, fact playercontext.Activity) (*CasinoRoomSceneData, error) {
-	if h.casino == nil {
-		return nil, errSceneNotConfigured
-	}
 	var coins int64
 	var view casino.RoomView
 	var controls casino.RoomControls

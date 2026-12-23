@@ -415,6 +415,13 @@ func checkAdmittedRateLimitHeaders(
 }
 
 // TestOpenAPIMiddlewareResponses derives each operation's 429/503 and rate-limit header declarations from middleware behavior.
+// serveMiddleware observes what the middleware answers or adds; a request it
+// admits may panic in a handler, whose services the test leaves out.
+func serveMiddleware(router http.Handler, rec *httptest.ResponseRecorder, req *http.Request) {
+	defer func() { _ = recover() }()
+	router.ServeHTTP(rec, req)
+}
+
 func TestOpenAPIMiddlewareResponses(t *testing.T) {
 	var root struct {
 		Paths      map[string]map[string]struct{ Responses map[string]map[string]any }
@@ -458,7 +465,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		})},
 	} {
 		t.Run(tc.response, func(t *testing.T) {
-			h, err := gamehttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, tc.option)
+			h, err := gamehttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, tc.option)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -493,7 +500,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 					req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
 					req.Header.Set("Authorization", "Bearer contract-session")
 					rec := httptest.NewRecorder()
-					router.ServeHTTP(rec, req)
+					serveMiddleware(router, rec, req)
 
 					declared, ok := operation.Responses[status]
 					if (rec.Code == tc.status) != ok {
@@ -572,7 +579,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 			logoutFn:       func(context.Context, string) error { return nil },
 			authenticateFn: alwaysAuthPlayer(coreplayer.Player{ID: "p1", Username: "alice"}),
 		}
-		h, err := gamehttp.NewHandler(players, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+		h, err := gamehttp.NewTestHandler(players, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 			gamehttp.WithRateLimiter(allowAllLimiter{}, rateCfg),
 		)
 		if err != nil {
@@ -585,7 +592,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 				req := httptest.NewRequest(strings.ToUpper(method), pathParam.ReplaceAllString(path, "x"), nil)
 				req.Header.Set("Authorization", "Bearer contract-session")
 				rec := httptest.NewRecorder()
-				router.ServeHTTP(rec, req)
+				serveMiddleware(router, rec, req)
 
 				if rec.Code == http.StatusTooManyRequests {
 					t.Fatalf("%s unexpectedly returned 429 under allowAllLimiter", label)
@@ -602,7 +609,7 @@ func TestOpenAPIMiddlewareResponses(t *testing.T) {
 		}
 
 		// Rate-limited maintenance 503 also emits X-RateLimit-* alongside Retry-After.
-		mh, err := gamehttp.NewHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
+		mh, err := gamehttp.NewTestHandler(&stubPlayerService{}, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{},
 			gamehttp.WithRateLimiter(allowAllLimiter{}, rateCfg),
 			gamehttp.WithMaintenance(&stubMaintenanceService{status: maintenance.Status{Enabled: true}, isEnable: true}),
 		)

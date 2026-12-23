@@ -55,9 +55,6 @@ type ShopProductSceneData struct {
 }
 
 func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.shops == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	kind := shop.ShopType(strings.TrimPrefix(n.Destination, "shop_"))
 	catalog, err := h.shops.GetCatalog(ctx, kind, r.Snapshot.Character.ID)

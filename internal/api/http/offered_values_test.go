@@ -30,6 +30,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/plantation"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/store"
@@ -424,7 +425,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 		{
 			name: "chapel_pray.blessing", command: "chapel_pray", input: "blessing",
 			observe: func(t *testing.T) map[string]any {
-				_, _, _, router := chapelGatewayRouter(t, true)
+				_, _, _, router := chapelGatewayRouter(t)
 				return navigationGETMap(t, router)
 			},
 			accept: func(v any) error {
@@ -943,6 +944,8 @@ type questDungeonStub struct {
 	dungeons []dungeon.Dungeon
 }
 
+func (questDungeonStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
 func (s questDungeonStub) ListDungeons(_ context.Context, _ corecharacter.Character) ([]dungeon.Dungeon, error) {
 	return s.dungeons, nil
 }
@@ -954,7 +957,7 @@ func observeTownFacility(t *testing.T, dest string, opts ...Option) map[string]a
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(),
 		playercontext.WithNavigation(navStore, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: dest, Parent: "town"}))
 	all := append([]Option{WithPlayerContext(pc), func(h *Handler) { h.homes = f }}, opts...)
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, all...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, all...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -36,10 +35,6 @@ type inactivityRetention struct {
 
 // handleGetRegistration is the legacy top page's capacity and retention notice (index.cgi:24-26).
 func (h *Handler) handleGetRegistration(w http.ResponseWriter, r *http.Request) {
-	if h.population == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("registration population not configured"))
-		return
-	}
 	registered, limit, err := h.population.Population(r.Context())
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

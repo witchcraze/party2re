@@ -33,21 +33,6 @@ type QuestRunLister interface {
 	ListQuestRooms(context.Context) ([]runhost.QuestRoom, error)
 }
 
-// QuestRunKind is one run kind the quest list shows in progress (quest.cgi:117–126).
-type QuestRunKind struct {
-	// Kind is the rows' kind: normal, dungeon, challenge, pvp or gvg.
-	Kind string
-	Runs QuestRunLister
-	// StageName names a row's stage, Dungeon map or Challenge stage; nil
-	// for PvP and GvG, whose rows name none.
-	StageName func(stageID string) string
-}
-
-// WithQuestRuns connects the quest scene's in-progress runs, listed in kind order.
-func WithQuestRuns(kinds ...QuestRunKind) Option {
-	return func(h *Handler) { h.questRuns = kinds }
-}
-
 type QuestStage struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -143,9 +128,6 @@ type QuestSelectedSceneData struct {
 }
 
 func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.parties == nil || h.questStages == nil {
-		return nil, errSceneNotConfigured
-	}
 	n := r.Navigation.Selection
 	if n.Subject != (playercontext.Subject{}) {
 		p, err := h.parties.GetPartySummary(ctx, n.Subject.ID)
@@ -187,15 +169,13 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 	}
 	// The ＠チャレンジ form offers the ordered prefix for the actor's job level (quest.cgi:272–277).
 	challengeStages := []QuestStage{}
-	if h.challenges != nil {
-		for _, t := range h.challenges.AvailableTiers(r.Snapshot.Character.JobLevel) {
-			challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
-		}
+	for _, t := range h.challenges.AvailableTiers(r.Snapshot.Character.JobLevel) {
+		challengeStages = append(challengeStages, QuestStage{ID: t.ID, Name: t.Name})
 	}
 	// The ＠ダンジョン form appears from job level 1 (quest.cgi:362) and lists the
 	// maps the actor may lead (quest.cgi:236–251).
 	dungeonStages := []QuestStage{}
-	if h.dungeons != nil && r.Snapshot.Character.JobLevel > 0 {
+	if r.Snapshot.Character.JobLevel > 0 {
 		maps, err := h.dungeons.ListDungeons(ctx, r.Snapshot.Character)
 		if err != nil {
 			return nil, err
@@ -205,17 +185,15 @@ func (h *Handler) questSceneData(ctx context.Context, r playercontext.Result) (a
 		}
 	}
 	data := QuestSceneData{Parent: "town", Stages: stages, ChallengeStages: challengeStages, DungeonStages: dungeonStages, MatchStages: h.matchStages(r.Snapshot.Character.JobLevel), Parties: rows, Runs: []QuestRun{}, SealingRooms: []QuestSealingRoom{}, Arenas: []QuestArena{}, GuildBattles: []QuestGuildBattle{}, Destinations: []SceneDestination{}, Page: scenePage}
-	if h.guild != nil {
-		affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
-		if err != nil {
-			return nil, err
-		}
-		data.inGuild = affiliation != nil
+	affiliation, err := h.affiliation(ctx, r.Snapshot.Character.ID)
+	if err != nil {
+		return nil, err
 	}
+	data.inGuild = affiliation != nil
 	// Only Party lobbies page; the other rooms are few and listed on the first page.
 	if n.Offset == 0 {
 		if adapter, ok := h.sceneAdapters["replay"]; ok {
-			data.Destinations = append(data.Destinations, SceneDestination{ID: "replay", Title: adapter.title, Supported: adapter.read != nil, EnterParams: sceneEnterParams{Destination: "replay"}})
+			data.Destinations = append(data.Destinations, SceneDestination{ID: "replay", Title: adapter.title, EnterParams: sceneEnterParams{Destination: "replay"}})
 		}
 		if err := h.questOtherRooms(ctx, &data); err != nil {
 			return nil, err
@@ -237,13 +215,11 @@ func (h *Handler) matchStages(jobLevel int) []QuestMatchStage {
 }
 
 func (h *Handler) matchStageName(stage int) string {
-	if h.questStages != nil {
-		st, err := h.questStages.FindByID(fmt.Sprintf("stage-%02d", stage))
-		if err == nil {
-			return st.Name
-		}
+	st, err := h.questStages.FindByID(fmt.Sprintf("stage-%02d", stage))
+	if err != nil {
+		return ""
 	}
-	return ""
+	return st.Name
 }
 
 // questCreationEcho renders the public facts from the quest creation forms (quest.cgi:608–889).
@@ -258,68 +234,63 @@ func questCreationEcho(name, location string, capacity, speed int, hasPassword b
 
 // questOtherRooms adds the room kinds other than Party lobbies (quest.cgi:80–170).
 func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) error {
-	if h.sealingRooms != nil {
-		rooms, err := h.sealingRooms.QuestRooms(ctx)
-		if err != nil {
-			return err
-		}
-		for _, room := range rooms {
-			row := QuestSealingRoom{QuestRoom: room.QuestRoom}
-			if room.Joinable {
-				row.JoinParams = &QuestSealingJoinParams{RunID: room.RoomID}
-			} else {
-				row.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
-			}
-			data.SealingRooms = append(data.SealingRooms, row)
-		}
+	sealed, err := h.sealingRooms.QuestRooms(ctx)
+	if err != nil {
+		return err
 	}
-	for _, k := range h.questRuns {
-		rooms, err := k.Runs.ListQuestRooms(ctx)
+	for _, room := range sealed {
+		row := QuestSealingRoom{QuestRoom: room.QuestRoom}
+		if room.Joinable {
+			row.JoinParams = &QuestSealingJoinParams{RunID: room.RoomID}
+		} else {
+			row.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
+		}
+		data.SealingRooms = append(data.SealingRooms, row)
+	}
+	// Legacy $type order (quest.cgi:117–126); Sealing rooms list themselves.
+	for _, k := range []struct {
+		kind string
+		runs QuestRunLister
+	}{{"normal", h.normalRuns}, {"dungeon", h.dungeons}, {"challenge", h.challenges}, {"pvp", h.pvpRuns}, {"gvg", h.gvgRuns}} {
+		rooms, err := k.runs.ListQuestRooms(ctx)
 		if err != nil {
 			return err
 		}
 		for _, room := range rooms {
-			run := QuestRun{QuestRoom: room, Kind: k.Kind}
-			if k.StageName != nil {
-				run.StageName = k.StageName(room.StageID)
-			}
+			run := QuestRun{QuestRoom: room, Kind: k.kind, StageName: h.runStageName(k.kind, room.StageID)}
 			if room.AllowSpectators {
 				run.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
 			}
 			data.Runs = append(data.Runs, run)
 		}
 	}
-	if h.pvp != nil {
-		rooms, err := h.pvp.ListRooms(ctx)
-		if err != nil {
-			return err
-		}
-		for _, room := range rooms {
-			row := QuestArena{RoomSummary: room}
-			switch {
-			case room.CurrentMembers < room.MaxMembers:
-				row.JoinParams = &QuestRoomParams{RoomID: room.ID}
-			case room.AllowSpectators:
-				row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
-			}
-			data.Arenas = append(data.Arenas, row)
-		}
+	arenas, err := h.pvp.ListRooms(ctx)
+	if err != nil {
+		return err
 	}
-	if h.gvg != nil {
-		rooms, err := h.gvg.ListRooms(ctx)
-		if err != nil {
-			return err
+	for _, room := range arenas {
+		row := QuestArena{RoomSummary: room}
+		switch {
+		case room.CurrentMembers < room.MaxMembers:
+			row.JoinParams = &QuestRoomParams{RoomID: room.ID}
+		case room.AllowSpectators:
+			row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
 		}
-		for _, room := range rooms {
-			row := QuestGuildBattle{RoomSummary: room}
-			switch {
-			case room.CurrentMembers < room.MaxMembers:
-				row.JoinParams = &QuestRoomParams{RoomID: room.ID}
-			case room.AllowSpectators:
-				row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
-			}
-			data.GuildBattles = append(data.GuildBattles, row)
+		data.Arenas = append(data.Arenas, row)
+	}
+	battles, err := h.gvg.ListRooms(ctx)
+	if err != nil {
+		return err
+	}
+	for _, room := range battles {
+		row := QuestGuildBattle{RoomSummary: room}
+		switch {
+		case room.CurrentMembers < room.MaxMembers:
+			row.JoinParams = &QuestRoomParams{RoomID: room.ID}
+		case room.AllowSpectators:
+			row.SpectateParams = &QuestSpectateParams{RoomID: room.ID}
 		}
+		data.GuildBattles = append(data.GuildBattles, row)
 	}
 	return nil
 }
@@ -363,4 +334,26 @@ var questFacility = facility{
 		}
 		return scenePresentation{}
 	},
+}
+
+// runStageName names a run's stage, Dungeon map or Challenge stage; PvP and
+// GvG runs and removed stages name none.
+func (h *Handler) runStageName(kind, stageID string) string {
+	switch kind {
+	case "normal":
+		if stage, err := h.questStages.FindByID(stageID); err == nil {
+			return stage.Name
+		}
+	case "dungeon":
+		if d, err := h.dungeons.FindDungeon(stageID); err == nil {
+			return d.Name
+		}
+	case "challenge":
+		for _, tier := range h.challenges.ListTiers() {
+			if tier.ID == stageID {
+				return tier.Name
+			}
+		}
+	}
+	return ""
 }

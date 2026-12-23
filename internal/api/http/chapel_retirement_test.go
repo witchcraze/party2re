@@ -38,23 +38,19 @@ func (r *chapelReadRepository) GetBlessing(ctx context.Context, actor string) (c
 	return r.blessing, nil
 }
 
-func chapelReadRouter(t *testing.T, configured bool) (*gatewayFixture, *chapelReadRepository, *gatewayNavigationStore, http.Handler) {
+func chapelReadRouter(t *testing.T) (*gatewayFixture, *chapelReadRepository, *gatewayNavigationStore, http.Handler) {
 	t.Helper()
 	f := newGatewayFixture(t)
 	f.char.Name = "Hero"
 	repo := &chapelReadRepository{fixture: f, blessing: chapel.CharacterBlessing{CharacterID: "hero", ActiveBlessing: chapel.BlessingNone}}
-	var service ChapelService
-	if configured {
-		var err error
-		service, err = chapel.NewService(repo)
-		if err != nil {
-			t.Fatal(err)
-		}
+	service, err := chapel.NewService(repo)
+	if err != nil {
+		t.Fatal(err)
 	}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "chapel"}}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "chapel", Parent: "town"}))
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithChapel(service), WithPlayerContext(pc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,18 +58,16 @@ func chapelReadRouter(t *testing.T, configured bool) (*gatewayFixture, *chapelRe
 }
 
 func TestRetiredChapelRoutesDoNotReadOrExecute(t *testing.T) {
-	for _, configured := range []bool{false, true} {
-		f, repo, store, router := chapelReadRouter(t, configured)
-		for _, route := range []struct{ method, suffix string }{{http.MethodGet, ""}, {http.MethodPost, "/pray"}, {http.MethodPost, "/donate"}} {
-			for _, actor := range []struct{ id, token string }{{"hero", ""}, {"hero", "session"}, {"other", "session"}, {"missing", "session"}} {
-				r := httptest.NewRequest(route.method, "/characters/"+actor.id+"/chapel"+route.suffix, strings.NewReader(`{"blessing":"GOLD"}`))
-				r.Header.Set("Authorization", "Bearer "+actor.token)
-				r.Header.Set("Content-Type", "application/json")
-				w := httptest.NewRecorder()
-				router.ServeHTTP(w, r)
-				if w.Code != 404 || repo.reads != 0 || f.characterCalls != 0 || f.executions != 0 || store.writes != 0 {
-					t.Fatalf("retired GET reached a service: configured=%t actor=%s status=%d reads=%d body=%s", configured, actor.id, w.Code, repo.reads, w.Body.String())
-				}
+	f, repo, store, router := chapelReadRouter(t)
+	for _, route := range []struct{ method, suffix string }{{http.MethodGet, ""}, {http.MethodPost, "/pray"}, {http.MethodPost, "/donate"}} {
+		for _, actor := range []struct{ id, token string }{{"hero", ""}, {"hero", "session"}, {"other", "session"}, {"missing", "session"}} {
+			r := httptest.NewRequest(route.method, "/characters/"+actor.id+"/chapel"+route.suffix, strings.NewReader(`{"blessing":"GOLD"}`))
+			r.Header.Set("Authorization", "Bearer "+actor.token)
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, r)
+			if w.Code != 404 || repo.reads != 0 || f.characterCalls != 0 || f.executions != 0 || store.writes != 0 {
+				t.Fatalf("retired GET reached a service: actor=%s status=%d reads=%d body=%s", actor.id, w.Code, repo.reads, w.Body.String())
 			}
 		}
 	}
@@ -87,7 +81,7 @@ func TestChapelContextPreservesBlessingWithoutMutation(t *testing.T) {
 				continue
 			}
 			t.Run(string(kind)+"/"+map[bool]string{false: "absent", true: "retained record"}[prayed], func(t *testing.T) {
-				f, repo, store, router := chapelReadRouter(t, true)
+				f, repo, store, router := chapelReadRouter(t)
 				repo.blessing.ActiveBlessing = kind
 				if prayed {
 					repo.blessing.PrayedAt, repo.blessing.UpdatedAt = stamp, stamp.Add(time.Minute)
@@ -121,9 +115,9 @@ func TestChapelContextPreservesBlessingWithoutMutation(t *testing.T) {
 }
 
 func TestChapelContextReadBoundary(t *testing.T) {
-	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "unconfigured", "sleep", "work"} {
+	for _, condition := range []string{"anonymous", "foreign", "missing", "snapshot owner", "profile owner", "blessing error", "sleep", "work"} {
 		t.Run(condition, func(t *testing.T) {
-			f, repo, store, router := chapelReadRouter(t, condition != "unconfigured")
+			f, repo, store, router := chapelReadRouter(t)
 			actor, token, want, reads := "hero", "session", 403, 0
 			switch condition {
 			case "anonymous":
@@ -139,8 +133,6 @@ func TestChapelContextReadBoundary(t *testing.T) {
 				want = 500
 			case "blessing error":
 				repo.failAt, want, reads = 1, 500, 1
-			case "unconfigured":
-				want = 501
 			case "sleep":
 				f.char.PendingWake = true
 				want = 200

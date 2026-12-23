@@ -13,10 +13,6 @@ import (
 func WithSecretShop(service SecretShopService) Option {
 	return func(h *Handler) {
 		h.secretshop = service
-		if service == nil {
-			withEchoCommand[secretShopPurchaseRequest, secretShopPurchaseResponse]("secretshop_purchase", nil, nil)(h)
-			return
-		}
 		withEchoCommand("secretshop_purchase", func(ctx context.Context, actorID string, params secretShopPurchaseRequest) (secretShopPurchaseResponse, error) {
 			result, err := service.PurchaseItem(ctx, actorID, params.ItemID)
 			if err != nil {

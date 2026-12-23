@@ -140,7 +140,7 @@ func TestCharacterShareCardStates(t *testing.T) {
 		"missing":        {fakeCards{err: corecharacter.ErrNotFound}, shareBase, http.StatusNotFound},
 		"store failure":  {fakeCards{card: shareCard(), err: errors.New("secret dsn")}, shareBase, http.StatusInternalServerError},
 		"unresolved job": {fakeCards{card: unresolved}, shareBase, http.StatusInternalServerError},
-		"no base URL":    {fakeCards{card: shareCard()}, "", http.StatusNotImplemented},
+		"no base URL":    {fakeCards{card: shareCard()}, "", http.StatusNotFound},
 	} {
 		w := getShare(t, tc.cards, tc.base, "/share/characters/hero-1")
 		if w.Code != tc.status {

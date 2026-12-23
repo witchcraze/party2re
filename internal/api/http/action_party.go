@@ -110,9 +110,6 @@ func leaderChangeText(room, leader string) string {
 }
 
 func (h *Handler) wireRecoveredLeaveHooks() {
-	if h.placeLog == nil {
-		return
-	}
 	if hook, ok := h.pvp.(interface {
 		SetRecoveredLeaveHook(func(context.Context, pvp.RecoveredLeave))
 	}); ok {
@@ -206,9 +203,6 @@ func partyCreationResult(detail party.PartyDetail) partyEntryResult {
 }
 
 func partyCreateCommand(service PartyService) Option {
-	if service == nil {
-		return withEchoCommand[partyCreateParams, partyEntryResult]("party_create", nil, nil)
-	}
 	return withEchoCommand("party_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
 		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
@@ -218,9 +212,6 @@ func partyCreateCommand(service PartyService) Option {
 }
 
 func challengeCreateCommand(service PartyService) Option {
-	if service == nil {
-		return withEchoCommand[challengeCreateParams, partyEntryResult]("challenge_create", nil, nil)
-	}
 	return withEchoCommand("challenge_create", func(ctx context.Context, actor string, p challengeCreateParams) (partyEntryResult, error) {
 		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, Kind: party.KindChallenge, StageID: p.StageID, Speed: p.Speed, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
@@ -230,9 +221,6 @@ func challengeCreateCommand(service PartyService) Option {
 }
 
 func dungeonCreateCommand(service PartyService) Option {
-	if service == nil {
-		return withEchoCommand[partyCreateParams, partyEntryResult]("dungeon_create", nil, nil)
-	}
 	return withEchoCommand("dungeon_create", func(ctx context.Context, actor string, p partyCreateParams) (partyEntryResult, error) {
 		detail, err := service.CreateParty(ctx, actor, party.CreatePartyRequest{
 			Name: p.Name, Kind: party.KindDungeon, StageID: p.StageID, Speed: p.Speed, MaxMembers: p.MaxMembers, NeedJoin: p.NeedJoin, Password: p.Password, AllowSpectators: allowsVisitors(p.AllowSpectators),
@@ -259,9 +247,6 @@ func challengeCreateRejection(err error) (int, ErrorDetail) {
 }
 
 func partyJoinCommand(service PartyService) Option {
-	if service == nil {
-		return withEchoCommand[partyJoinParams, partyEntryResult]("party_join", nil, nil)
-	}
 	return withEchoCommand("party_join", func(ctx context.Context, actor string, p partyJoinParams) (partyEntryResult, error) {
 		detail, err := service.JoinParty(ctx, p.PartyID, actor, p.Password)
 		return partyEntryResult{detail, commandEcho{target: detail.Party.Name}}, err
@@ -269,9 +254,6 @@ func partyJoinCommand(service PartyService) Option {
 }
 
 func partyLeaveCommand(service PartyService) Option {
-	if service == nil {
-		return withEchoCommand[partyLeaveParams, leaveResponse]("party_leave", nil, nil)
-	}
 	return withEchoCommand("party_leave", func(ctx context.Context, actor string, p partyLeaveParams) (leaveResponse, error) {
 		res, err := service.LeaveParty(ctx, p.PartyID, actor)
 		if err != nil {
@@ -300,9 +282,6 @@ func deliveryNoticeText(itemName string, paid bool) string {
 }
 
 func partyKickCommand(service PartyService) Option {
-	if service == nil {
-		return withActionCommand[partyKickParams]("party_kick", nil, nil)
-	}
 	return func(h *Handler) {
 		withActionCommand("party_kick", func(ctx context.Context, actor string, p partyKickParams) (any, error) {
 			res, err := service.KickMember(ctx, p.PartyID, actor, p.TargetCharacterID)

@@ -112,7 +112,7 @@ func (f *bankGatewayFixture) router(timers playercontext.TimerReader) http.Handl
 		WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)),
 		WithBank(f), func(h *Handler) { h.homes = f.gatewayFixture },
 	}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -375,22 +375,6 @@ func TestBankGatewayExplicitErrorMappings(t *testing.T) {
 	}
 }
 
-func TestBankGatewayUnconfigured(t *testing.T) {
-	for _, action := range []string{"bank_deposit", "bank_withdraw"} {
-		f := newBankGatewayFixture(t)
-		h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-			WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService())), WithBank(nil))
-		if err != nil {
-			t.Fatal(err)
-		}
-		status, got := f.request(h.Router(), action, `{"amount":1}`)
-		if status != 501 || f.executions != 0 || f.queryCalls != 0 {
-			t.Fatalf("status=%d: %s", status, got)
-		}
-		assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
-	}
-}
-
 type injectableProfileRepo struct {
 	profiles      map[string]character.Profile
 	getProfileErr error
@@ -544,7 +528,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 	}
 
 	f := newGatewayFixture(t)
-	handler, err := NewHandler(
+	handler, err := NewTestHandler(
 		f,
 		realCharService,
 		&struct{ AdventureService }{},

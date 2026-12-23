@@ -39,17 +39,6 @@ func (ids *depotSaleItemIDs) UnmarshalJSON(raw []byte) error {
 func WithDepot(service DepotService) Option {
 	return func(h *Handler) {
 		h.depot = service
-		if service == nil {
-			withEchoCommand[depositItemRequest, depotEchoResponse]("depot_deposit", nil, nil)(h)
-			withEchoCommand[withdrawItemRequest, withdrawResponse]("depot_withdraw", nil, nil)(h)
-			withEchoCommand[sendItemRequest, sendItemResponse]("depot_send_item", nil, nil)(h)
-			withEchoCommand[sendMoneyRequest, sendMoneyResponse]("depot_send_money", nil, nil)(h)
-			withEchoCommand[struct{}, depotEchoResponse]("depot_sort", nil, nil)(h)
-			withEchoCommand[struct{}, depotEchoResponse]("depot_expand", nil, nil)(h)
-			withEchoCommand[sellDepotItemRequest, sellDepotResponse]("depot_sell", nil, nil)(h)
-			withEchoCommand[depotSaleBatchRequest, sellDepotResponse]("depot_sell_batch", nil, nil)(h)
-			return
-		}
 		withEchoCommand("depot_deposit", func(ctx context.Context, actorID string, params depositItemRequest) (depotEchoResponse, error) {
 			value, err := service.DepositItem(ctx, actorID, params.ItemID)
 			if err != nil {

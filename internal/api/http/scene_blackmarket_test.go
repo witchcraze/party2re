@@ -59,7 +59,7 @@ func blackMarketSceneRouter(t *testing.T, service BlackMarketService, jobLevel i
 	if service != nil {
 		options = append(options, WithBlackMarket(service))
 	}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,13 +180,6 @@ func TestBlackMarketSceneRequiredReadFailureAndGETRecovery(t *testing.T) {
 	service.err = nil
 	if status, _ := navigationGET(t, router); status != 200 || service.mutations != 1 || store.writes != 0 {
 		t.Fatalf("GET recovery replayed: %d", status)
-	}
-}
-
-func TestBlackMarketSceneUnconfigured(t *testing.T) {
-	store, router := blackMarketSceneRouter(t, nil, blackmarket.MinAccessJobLevel)
-	if status, _ := navigationGET(t, router); status != http.StatusNotImplemented || store.writes != 0 {
-		t.Fatalf("missing service: %d", status)
 	}
 }
 

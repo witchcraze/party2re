@@ -61,17 +61,9 @@ func TestFacilityScenePresentation(t *testing.T) {
 			result := playercontext.Result{Snapshot: playercontext.Snapshot{LocationID: tc.destination, SceneActions: choices}, AvailableActions: choices,
 				Navigation: &playercontext.NavigationObservation{Selection: playercontext.Selection{Destination: tc.destination}}}
 			service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, playercontext.SceneDefinition{ID: "town"}))
-			h := &Handler{playerContext: service, actionCommands: map[string]actionCommand{}, sceneAdapters: map[string]sceneAdapter{
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, playerContext: service, sceneAdapters: map[string]sceneAdapter{
 				tc.destination: {facility: f, read: func(context.Context, playercontext.Result) (any, error) { return tc.data, nil }},
 			}}
-			// Connection is independent of registration and entry eligibility.
-			for _, id := range choices {
-				if contextParamsSchemas[id] != nil {
-					h.actionCommands[id] = actionCommand{prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
-						return nil, nil
-					}}
-				}
-			}
 			var response PlayerContextResponse
 			if err := h.composeSelectedScene(context.Background(), result, &response); err != nil {
 				t.Fatal(err)
@@ -89,8 +81,7 @@ func TestFacilityScenePresentation(t *testing.T) {
 			}
 			for _, id := range choices {
 				want := !slices.Contains(tc.hidden, id)
-				connected := contextParamsSchemas[id] != nil
-				if slices.Contains(actionIDs(response.AvailableActions), id) != (want && connected) || slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == id && a.EntryEligible && a.Connected == connected }) != want {
+				if slices.Contains(actionIDs(response.AvailableActions), id) != want || slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == id && a.EntryEligible }) != want {
 					t.Fatalf("%s visibility: %+v", id, response)
 				}
 			}
@@ -163,7 +154,7 @@ func TestScenePresentationCannotAdmitCommands(t *testing.T) {
 					return SelectionSceneData{Parent: "town"}, nil
 				}
 			}
-			h := &Handler{sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
+			h := &Handler{placeLog: idlePlaceLog{}, placeMembers: idlePlaceMembers{}, statusHeader: plainStatusHeader{}, sceneAdapters: map[string]sceneAdapter{destination: adapter}, actionCommands: map[string]actionCommand{}}
 			for _, id := range []string{"scene_page", "shop_sell", "shop_purchase", "bank_deposit"} {
 				h.actionCommands[id] = actionCommand{prepare: func(json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
 					return nil, nil
@@ -196,7 +187,7 @@ func TestScenePresentationCannotAdmitCommands(t *testing.T) {
 			if !called || response.Scene.Title != "" || response.Scene.Support.Observation != wantObservation || !slices.Equal(actionIDs(response.AvailableActions), []string{"scene_page"}) || !slices.Equal(response.Scene.Members, []PlaceMember{{Kind: "npc", Name: "extra"}}) {
 				t.Fatalf("presentation changed eligibility or lost adjustments: %+v", response)
 			}
-			if !slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "shop_purchase" && a.Connected && !a.EntryEligible }) || slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "bank_deposit" || a.Action == "shop_sell" }) {
+			if !slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "shop_purchase" && !a.EntryEligible }) || slices.ContainsFunc(response.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "bank_deposit" || a.Action == "shop_sell" }) {
 				t.Fatalf("support bypassed registered choices: %+v", response.Scene.Support)
 			}
 		})

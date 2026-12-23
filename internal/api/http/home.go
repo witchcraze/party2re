@@ -56,10 +56,6 @@ type HomeService interface {
 }
 
 func (h *Handler) handleGetHomeView(w http.ResponseWriter, r *http.Request) {
-	if h.homes == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("home service not configured"))
-		return
-	}
 
 	view, err := h.homes.GetHomeView(r.Context(), r.PathValue("id"), "", "")
 	if err != nil {

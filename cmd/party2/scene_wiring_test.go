@@ -56,12 +56,6 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 				t.Fatalf("entering %s observed location %q/%q with parent %q; want parent %q",
 					id, scene.Scene.LocationID, first.Scene.LocationID, firstNav.Parent, parentID)
 			}
-			// Offers are drawn from these entries, so each must reach a handler.
-			for _, s := range first.Scene.Support.Actions {
-				if !s.Connected {
-					t.Errorf("%s admits %s without a connected handler", id, s.Action)
-				}
-			}
 			visit(id, first)
 			if parent = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context; parent.Scene.LocationID != parentID {
 				t.Fatalf("scene_back from %s observed %s; want %s", id, parent.Scene.LocationID, parentID)

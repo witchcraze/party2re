@@ -70,7 +70,7 @@ func depotExpansionRouter(t *testing.T) (*depotExpansionFixture, *gatewayNavigat
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
 	opts := []Option{WithDepot(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,18 +213,6 @@ func TestDepotExpansionGatewayGuards(t *testing.T) {
 			}
 		})
 	}
-	t.Run("unconfigured", func(t *testing.T) {
-		f := newGatewayFixture(t)
-		h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(nil), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())))
-		if err != nil {
-			t.Fatal(err)
-		}
-		status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"depot_expand"}`, nil)
-		if status != 501 || f.queryCalls != 0 {
-			t.Fatalf("unconfigured: %d %s", status, got)
-		}
-		assertGatewayError(t, got, "ACTION_NOT_IMPLEMENTED")
-	})
 }
 
 func TestDepotExpansionQuoteAndDiscovery(t *testing.T) {
@@ -251,7 +239,7 @@ func TestDepotExpansionQuoteAndDiscovery(t *testing.T) {
 				t.Fatalf("wrong quote: %s", encoded)
 			}
 			idx := slices.IndexFunc(observation.AvailableActions, func(a ContextAction) bool { return a.Action == "depot_expand" })
-			if idx < 0 || !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_expand" && a.Connected && a.EntryEligible }) {
+			if idx < 0 || !slices.ContainsFunc(observation.Scene.Support.Actions, func(a SceneActionSupport) bool { return a.Action == "depot_expand" && a.EntryEligible }) {
 				t.Fatalf("undiscoverable expansion: %+v", observation)
 			}
 			a := observation.AvailableActions[idx]

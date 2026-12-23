@@ -62,11 +62,6 @@ func (e oracleGoldShort) Unwrap() error { return store.ErrInsufficientFunds }
 func WithOracleShop(service OracleShopService) Option {
 	return func(h *Handler) {
 		h.oracle = service
-		if service == nil {
-			withEchoCommand[oracleBuyRequest, OracleBuyResult]("oracle_buy", nil, nil)(h)
-			withEchoCommand[oracleWallpaperRequest, OracleWallpaperResult]("oracle_wallpaper", nil, nil)(h)
-			return
-		}
 		withEchoCommand("oracle_buy", func(ctx context.Context, actor string, p oracleBuyRequest) (OracleBuyResult, error) {
 			name, err := h.actorName(ctx, actor)
 			if err != nil {
@@ -124,9 +119,6 @@ var hiddenEntries = []hiddenEntry{
 }
 
 func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
-	if service == nil || !service.NavigationConfigured() {
-		return
-	}
 	for _, e := range hiddenEntries {
 		navigationCommand(h, e.action, func(ctx context.Context, owner, actor string, _ struct{}, _ playercontext.Result) (HiddenEntryResult, error) {
 			selection, err := service.Enter(ctx, owner, actor, e.destination)
@@ -140,9 +132,6 @@ func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
 }
 
 func (h *Handler) oracleSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.oracle == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.oracle.GetOracleStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

@@ -44,9 +44,6 @@ func WithBank(service BankService) Option {
 }
 
 func bankDepositCommand(service BankService) Option {
-	if service == nil {
-		return withEchoCommand[bankDepositRequest, BankDepositResult]("bank_deposit", nil, nil)
-	}
 	return withEchoCommand("bank_deposit", func(ctx context.Context, actorID string, params bankDepositRequest) (BankDepositResult, error) {
 		target := fmt.Sprintf("%dG", params.Amount)
 		res, err := service.Deposit(ctx, actorID, params.Amount)
@@ -67,9 +64,6 @@ func bankDepositCommand(service BankService) Option {
 }
 
 func bankWithdrawCommand(service BankService) Option {
-	if service == nil {
-		return withEchoCommand[bankWithdrawRequest, BankWithdrawResult]("bank_withdraw", nil, nil)
-	}
 	return withEchoCommand("bank_withdraw", func(ctx context.Context, actorID string, params bankWithdrawRequest) (BankWithdrawResult, error) {
 		res, err := service.Withdraw(ctx, actorID, params.Amount)
 		if err != nil {

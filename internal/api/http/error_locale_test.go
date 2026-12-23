@@ -15,7 +15,6 @@ import (
 
 // Codes whose message is not a constant, with where its text comes from.
 var computedMessages = map[string]string{
-	"ACTION_NOT_IMPLEMENTED":     "forwards a mapped rejection's message",
 	"ACTION_SLEEPING":            "sleepingCharacterMessage returns legacy sleep text",
 	"CONTEST_REFUSED":            "contest refusal table holds legacy text",
 	"GUILD_INVALID_INPUT":        "guildInputMessage maps validation errors",

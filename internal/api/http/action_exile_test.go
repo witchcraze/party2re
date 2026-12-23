@@ -44,7 +44,7 @@ func exileGatewayRouter(t *testing.T, destination string, options ...Option) (*e
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: destination}}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "exile", Parent: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}))
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append([]Option{WithExile(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}, options...)...)
 	if err != nil {
 		t.Fatal(err)

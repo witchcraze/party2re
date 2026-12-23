@@ -16,6 +16,7 @@ import (
 )
 
 type stubChallengeService struct {
+	apihttp.QuestRunLister
 	enterSoloFn      func(ctx context.Context, player, actor, key, name, stageID string, speed int) (runhost.Receipt, error)
 	enterPartyFn     func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	hallOfFameFn     func(ctx context.Context, tierID string) (*challenge.HallOfFameEntry, error)
@@ -61,6 +62,7 @@ func (s *stubChallengeService) ListHallOfFame(ctx context.Context) ([]challenge.
 
 // stubDungeonService is the Dungeon entry port with a fixed map list.
 type stubDungeonService struct {
+	apihttp.DungeonService
 	enrollFn       func(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	enterPartyFn   func(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
 	listedJobLevel int

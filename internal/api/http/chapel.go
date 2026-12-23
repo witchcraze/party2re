@@ -23,10 +23,6 @@ type ChapelService interface {
 func WithChapel(c ChapelService) Option {
 	return func(h *Handler) {
 		h.chapel = c
-		if c == nil {
-			withActionCommand[prayChapelRequest]("chapel_pray", nil, nil)(h)
-			return
-		}
 		withEchoCommand("chapel_pray", func(ctx context.Context, actorID string, params prayChapelRequest) (chapelBlessingResponse, error) {
 			kind, err := parseChapelBlessing(params.Blessing)
 			if err != nil {

@@ -127,8 +127,7 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 		if !slices.Contains(result.AvailableActions, def.ID) {
 			continue
 		}
-		connected := h.actionCommands[def.ID].prepare != nil
-		support := SceneActionSupport{Action: def.ID, Connected: connected, Mode: "continuation"}
+		support := SceneActionSupport{Action: def.ID, Mode: "continuation"}
 		switch {
 		case def.Recovery:
 			support.Mode = "recovery"
@@ -136,9 +135,6 @@ func (h *Handler) composeActivityScene(ctx context.Context, result playercontext
 			support.Mode, support.EntryEligible = "", true
 		}
 		scene.Support.Actions = append(scene.Support.Actions, support)
-		if !connected {
-			continue
-		}
 		template := make(map[string]any)
 		for _, a := range facts {
 			if a.Kind == def.ActivityKind {

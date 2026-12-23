@@ -17,10 +17,11 @@ import (
 // WithGvGRuns connects gvg_start, the first かいし; later rounds use the run commands.
 func WithGvGRuns(runs MatchRunService) Option {
 	return func(h *Handler) {
+		h.gvgRuns = runs
 		registerRunCommand(h, "gvg_start", func(ctx context.Context, player, actor string, p gvgLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.ReplayParty, "room_id"))
+		}, partyStartReplay(runs, "room_id"))
 	}
 }
 
@@ -53,9 +54,6 @@ type gvgLeaveParams struct {
 }
 
 func gvgLeaveCommand(service GvGService) Option {
-	if service == nil {
-		return withEchoCommand[gvgLeaveParams, leaveResponse]("gvg_leave", nil, nil)
-	}
 	return withEchoCommand("gvg_leave", func(ctx context.Context, actor string, p gvgLeaveParams) (leaveResponse, error) {
 		res, err := service.LeaveRoom(ctx, actor, p.RoomID)
 		if err != nil {
@@ -76,9 +74,6 @@ type gvgKickParams struct {
 
 func gvgKickCommand(service GvGService) Option {
 	const action = "gvg_kick"
-	if service == nil {
-		return withActionCommand[gvgKickParams](action, nil, nil)
-	}
 	return func(h *Handler) {
 		withActionCommand(action, func(ctx context.Context, actor string, p gvgKickParams) (any, error) {
 			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
@@ -188,9 +183,6 @@ func newGvGRoomResult(detail gvg.RoomDetail, echo commandEcho) gvgRoomResult {
 }
 
 func gvgCreateCommand(service GvGService) Option {
-	if service == nil {
-		return withEchoCommand[gvgCreateParams, gvgRoomResult]("gvg_create", nil, nil)
-	}
 	return func(h *Handler) {
 		withEchoCommand("gvg_create", func(ctx context.Context, actor string, p gvgCreateParams) (gvgRoomResult, error) {
 			detail, err := service.CreateRoom(ctx, actor, gvg.CreateRoomRequest{
@@ -207,9 +199,6 @@ func gvgCreateCommand(service GvGService) Option {
 }
 
 func gvgJoinCommand(service GvGService) Option {
-	if service == nil {
-		return withEchoCommand[gvgJoinParams, gvgRoomResult]("gvg_join", nil, nil)
-	}
 	return withEchoCommand("gvg_join", func(ctx context.Context, actor string, p gvgJoinParams) (gvgRoomResult, error) {
 		detail, err := service.JoinRoom(ctx, actor, p.RoomID, p.Password)
 		if err != nil {

@@ -114,11 +114,6 @@ func wishingWellExchangeReply(res wishingwell.ExchangeResult) WishingWellExchang
 func WithAltar(service AltarService) Option {
 	return func(h *Handler) {
 		h.altar = service
-		if service == nil {
-			withActionCommand[struct{}]("altar_pray", nil, nil)(h)
-			withActionCommand[altarWishRequest]("altar_wish", nil, nil)(h)
-			return
-		}
 		withEchoCommand("altar_pray", func(ctx context.Context, actor string, _ struct{}) (AltarPrayResult, error) {
 			res, err := service.Pray(ctx, actor)
 			if err != nil {
@@ -139,10 +134,7 @@ func WithAltar(service AltarService) Option {
 // WithWishingWell configures the wishing well exchange command.
 func WithWishingWell(service WishingWellService) Option {
 	return func(h *Handler) {
-		if service == nil {
-			withActionCommand[wishingWellExchangeRequest]("wishingwell_exchange", nil, nil)(h)
-			return
-		}
+		h.wishingWell = service
 		withEchoCommand("wishingwell_exchange", func(ctx context.Context, actor string, p wishingWellExchangeRequest) (WishingWellExchangeResult, error) {
 			stat, err := parseSPExchangeStat(p.Stat)
 			if err != nil {
@@ -158,9 +150,6 @@ func WithWishingWell(service WishingWellService) Option {
 }
 
 func (h *Handler) altarSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.altar == nil {
-		return nil, errSceneNotConfigured
-	}
 	status, err := h.altar.GetStatus(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err

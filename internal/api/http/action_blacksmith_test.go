@@ -73,7 +73,7 @@ func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, op
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithBlacksmith(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	}
 	f := newGatewayFixture(t)
 	log := &fakePlaceLog{}
-	h, err := NewHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())),
 		func(h *Handler) { h.homes = f })
 	if err != nil {
@@ -233,7 +233,7 @@ func TestBlacksmithGatewayErrors(t *testing.T) {
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
 			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("blacksmith_seal", `{"seal_id":0}`), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
+			if status != tc.status || f.executions != 1 || strings.Contains(string(got["error"]), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 			if tc.status == 500 {
@@ -319,17 +319,6 @@ func TestBlacksmithGatewayGuardsAndDiscovery(t *testing.T) {
 			}
 			if err := json.Unmarshal(schema.Properties["name"], &name); err != nil || name.MinLength != 1 || name.MaxLength != 20 || name.Not.Const != "0" {
 				t.Fatalf("incorrect name constraints: %s", schema.Properties["name"])
-			}
-		}
-		for _, option := range []Option{WithBlacksmith(nil), func(*Handler) {}} {
-			g := newGatewayFixture(t)
-			h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timertest.NewMemoryService())))
-			if err != nil {
-				t.Fatal(err)
-			}
-			status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", saleGatewayBody(input.action, input.params), nil)
-			if status != 501 || g.queryCalls != 0 {
-				t.Fatalf("unconfigured: %d %s", status, got)
 			}
 		}
 	}

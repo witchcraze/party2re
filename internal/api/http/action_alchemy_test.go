@@ -46,7 +46,7 @@ func (f *alchemyGatewayFixture) router(t *testing.T, timers timer.Service, optio
 	t.Helper()
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)
 	opts := []Option{WithAlchemy(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
-	h, err := NewHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestAlchemyGatewayErrors(t *testing.T) {
 			f.executionErr = fmt.Errorf("private wrapped: %w", tc.err)
 			status, got := gatewayRequest(t, f.router(t, timertest.NewMemoryService()), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
 			assertGatewayError(t, got, tc.code)
-			if status != tc.status || f.executions != 1 || strings.Contains(fmt.Sprint(got), "private") {
+			if status != tc.status || f.executions != 1 || strings.Contains(string(got["error"]), "private") {
 				t.Fatalf("error mapping: %d %s", status, got)
 			}
 			if tc.status == 500 {
@@ -178,17 +178,6 @@ func TestAlchemyGatewayGuardsAndDiscovery(t *testing.T) {
 		return a.Action == "alchemy_synthesize" && a.RequiredParams != nil && len(a.ParamsSchema) > 0
 	}) || f.executions != 0 {
 		t.Fatalf("missing discovery: %d %+v", status, observation)
-	}
-	for _, option := range []Option{WithAlchemy(nil), func(*Handler) {}} {
-		g := newGatewayFixture(t)
-		h, err := NewHandler(g, g, &struct{ AdventureService }{}, &struct{ ShopService }{}, option, WithPlayerContext(playercontext.NewService(g, g, timertest.NewMemoryService())))
-		if err != nil {
-			t.Fatal(err)
-		}
-		status, got := gatewayRequest(t, h.Router(), "hero", "session", "application/json", saleGatewayBody("alchemy_synthesize", alchemySynthesizeParams), nil)
-		if status != 501 || g.queryCalls != 0 {
-			t.Fatalf("unconfigured: %d %s", status, got)
-		}
 	}
 	if _, known := actionDefinition("alchemy_claim"); known {
 		t.Fatal("delivery happens on entry; no separate claim command exists")

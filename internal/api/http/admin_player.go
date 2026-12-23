@@ -104,11 +104,6 @@ func (h *Handler) handleAdminUnstuckCharacter(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if h.rescues == nil {
-		writeServerError(w, http.StatusNotImplemented, errors.New("rescue service not available"))
-		return
-	}
-
 	if err := h.rescues.Unstuck(r.Context(), characterID); err != nil {
 		if errors.Is(err, rescue.ErrInvalidCharacterID) {
 			writeError(w, http.StatusBadRequest, "invalid character ID")

@@ -14,9 +14,6 @@ type ChapelSceneData struct {
 }
 
 func (h *Handler) chapelSceneData(ctx context.Context, r playercontext.Result) (any, error) {
-	if h.chapel == nil {
-		return nil, errSceneNotConfigured
-	}
 	blessing, err := h.chapel.GetBlessing(ctx, r.Snapshot.Character.ID)
 	if err != nil {
 		return nil, err
