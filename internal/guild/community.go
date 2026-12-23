@@ -70,7 +70,7 @@ func (s *Service) ApplyToJoin(ctx context.Context, guildID string, applicantID s
 		applicantChar, errA := s.charReader.FindByID(ctx, applicantID)
 		_, errL := s.charReader.FindByID(ctx, g.LeaderCharacterID)
 		if errA == nil && errL == nil {
-			content := "【＋参加申請＋】" + g.Name + " 入団希望者 " + applicantChar.Name
+			content := "【加入希望】" + g.Name + "への加入をお願いします。　" + applicantChar.Name
 			_ = s.letterSender.SendLetter(ctx, applicantID, g.LeaderCharacterID, content)
 		}
 	}

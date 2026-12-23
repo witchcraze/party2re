@@ -1076,7 +1076,7 @@ func TestSettlementAndPrizeDistribution(t *testing.T) {
 		t.Errorf("expected Round 3 preparing, got %s", r3.Status)
 	}
 
-	if want := fmt.Sprintf("★第1回フォトコンテスト1位 %s★", entries[0].CharacterName); len(newsPub.news) != 3 || newsPub.news[0] != want {
+	if want := fmt.Sprintf("第1回フォトコンテストの1位は「%s」さんです。", entries[0].CharacterName); len(newsPub.news) != 3 || newsPub.news[0] != want {
 		t.Errorf("news = %q, want 3 lines from %q", newsPub.news, want)
 	}
 }

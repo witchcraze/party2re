@@ -210,7 +210,7 @@ func TestGuildRemoval_HealthyAndRollback(t *testing.T) {
 		name    string
 		pending bool
 		marker  string
-	}{{"expelActive", false, "【＋追放＋】"}, {"rejectPending", true, "【＋不合格＋】"}} {
+	}{{"expelActive", false, "【追放のお知らせ】"}, {"rejectPending", true, "【申請の結果】"}} {
 		t.Run(mode.name, func(t *testing.T) {
 			f := newRemovalFixture(t, mode.pending)
 			ctx := context.Background()

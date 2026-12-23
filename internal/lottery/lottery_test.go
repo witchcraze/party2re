@@ -1276,9 +1276,9 @@ func TestDrawTakarakuji_CreatesDeliveryNoticesForRealWinnersOnly(t *testing.T) {
 	}
 
 	want := []recordedNotice{
-		{characterID: "char-1", noticeType: depot.NoticeItemTransfer, message: "預かり所に@クラゲから神の錬金レシピが届いています"},
-		{characterID: "char-2", noticeType: depot.NoticeItemTransfer, message: "預かり所に@クラゲから流銀の剣が届いています"},
-		{characterID: "char-3", noticeType: depot.NoticeItemTransfer, message: "預かり所に@クラゲから超魔力水が届いています"},
+		{characterID: "char-1", noticeType: depot.NoticeItemTransfer, message: "@クラゲからの品物「神の錬金レシピ」を預かり所で受け取れます。"},
+		{characterID: "char-2", noticeType: depot.NoticeItemTransfer, message: "@クラゲからの品物「流銀の剣」を預かり所で受け取れます。"},
+		{characterID: "char-3", noticeType: depot.NoticeItemTransfer, message: "@クラゲからの品物「超魔力水」を預かり所で受け取れます。"},
 	}
 	if len(notifier.notices) != len(want) {
 		t.Fatalf("notices = %+v, want %+v", notifier.notices, want)

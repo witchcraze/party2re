@@ -107,7 +107,7 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 			if err := s.repo.ApproveMember(txCtx, guildID, targetID, title); err != nil {
 				return err
 			}
-			if err := s.memories.Record(txCtx, targetID, corecharacter.MemoryGuildJoin, lockedGuild.Name+"ギルドに加入"); err != nil {
+			if err := s.memories.Record(txCtx, targetID, corecharacter.MemoryGuildJoin, lockedGuild.Name+"の一員になりました。"); err != nil {
 				return err
 			}
 		case AssignRetitled:
@@ -134,11 +134,11 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 		var content string
 		switch outcome {
 		case AssignApproved:
-			content = "【＋参加許可証＋】" + sender + " から参加許可をもらいました"
+			content = "【加入のお知らせ】" + sender + "より、加入を歓迎します。これからよろしくお願いします。"
 		case AssignRejected:
-			content = "【＋不合格＋】残念ながら " + sender + " から参加を拒否されました"
+			content = "【申請の結果】" + sender + "より、今回の加入申請はお断りします。"
 		case AssignExpelled:
-			content = "【＋追放＋】" + sender + " から追放されました"
+			content = "【追放のお知らせ】" + sender + "より、あなたをギルドから追放しました。"
 		}
 		//lint:ignore error-swallow existing best-effort membership notification
 		_ = s.letterSender.SendLetter(ctx, leaderID, targetID, content)

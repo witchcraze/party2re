@@ -14914,7 +14914,7 @@
             "type": "integer"
           },
           "sender_name": {
-            "description": "Sender's character name, the arena name for pvp_prize, or the placement (第N回フォトコンテストM位) for contest_prize.",
+            "description": "Sender's character name, the arena name for pvp_prize, or the round and placement for contest_prize.",
             "maxLength": 50,
             "type": "string"
           },

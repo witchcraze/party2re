@@ -34,7 +34,7 @@ func TestGameplayScenario_PlaceScreenshotContestEntryAndPublicFeed(t *testing.T)
 	if err := json.Unmarshal(shotCmd.Result, &shotRes); err != nil {
 		t.Fatalf("decode ScreenshotResult: %v", err)
 	}
-	if shotRes.Message != "スクリーンショットをとりました" || shotCmd.Context.Character.ActionWaitMS != 0 {
+	if shotRes.Message != "アルバムにスクリーンショットを保存しました。" || shotCmd.Context.Character.ActionWaitMS != 0 {
 		t.Fatalf("unexpected screenshot result/wait: %+v wait=%d", shotRes, shotCmd.Context.Character.ActionWaitMS)
 	}
 	if shotRes.Photo.Capture.Title != "銀行" || len(shotRes.Photo.Capture.Members) != 2 ||

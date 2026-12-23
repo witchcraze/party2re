@@ -56,7 +56,7 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 	}
 	want := []recordedNotice{
 		{recipient.ID, NoticeMoneyTransfer, "預かり所で送金分を受け取れます。", true},
-		{recipient.ID, NoticeItemTransfer, "預かり所にSenderからIron Swordが届いています", false},
+		{recipient.ID, NoticeItemTransfer, "Senderからの品物「Iron Sword」を預かり所で受け取れます。", false},
 	}
 	if !reflect.DeepEqual(notifier.notices, want) {
 		t.Fatalf("notices = %+v", notifier.notices)

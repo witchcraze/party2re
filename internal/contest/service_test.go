@@ -187,8 +187,8 @@ func TestSettleContest_DeletedCharacterIsSkippedGracefully(t *testing.T) {
 
 	// Each prize winner that still exists gets one trajectory entry with its rank.
 	wantMemories := []string{
-		"char-1|contest_prize|★第1回フォトコンテスト1位入賞★",
-		"char-3|contest_prize|★第1回フォトコンテスト3位入賞★",
+		"char-1|contest_prize|フォトコンテスト第1回で1位に輝きました。",
+		"char-3|contest_prize|フォトコンテスト第1回で3位に輝きました。",
 	}
 	if !slices.Equal(memories, wantMemories) {
 		t.Fatalf("memories = %q, want %q", memories, wantMemories)

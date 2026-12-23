@@ -145,7 +145,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 		if letter.RecipientID != leaderID {
 			t.Errorf("expected letter recipient %q, got %q", leaderID, letter.RecipientID)
 		}
-		if !strings.Contains(letter.Content, "【＋参加申請＋】") || !strings.Contains(letter.Content, "ApplicantName") {
+		if !strings.Contains(letter.Content, "【加入希望】") || !strings.Contains(letter.Content, "ApplicantName") {
 			t.Errorf("unexpected letter content: %q", letter.Content)
 		}
 	})
@@ -266,7 +266,7 @@ func TestService_AssignApprovesApplicant(t *testing.T) {
 		if letter.RecipientID != applicantID {
 			t.Errorf("expected letter recipient %q, got %q", applicantID, letter.RecipientID)
 		}
-		if !strings.Contains(letter.Content, "【＋参加許可証＋】") || !strings.Contains(letter.Content, "GuildMaster") {
+		if !strings.Contains(letter.Content, "【加入のお知らせ】") || !strings.Contains(letter.Content, "GuildMaster") {
 			t.Errorf("unexpected letter content: %q", letter.Content)
 		}
 	})
@@ -383,7 +383,7 @@ func TestService_AssignRejectsApplicant(t *testing.T) {
 		if letter.RecipientID != applicantID {
 			t.Errorf("expected letter recipient %q, got %q", applicantID, letter.RecipientID)
 		}
-		if !strings.Contains(letter.Content, "【＋不合格＋】") {
+		if !strings.Contains(letter.Content, "【申請の結果】") {
 			t.Errorf("unexpected letter content: %q", letter.Content)
 		}
 	})
@@ -886,7 +886,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		expectedTitle := "ギルド『ひとりギルド』が解散しました"
+		expectedTitle := "【ギルド解散】「ひとりギルド」は活動を終えました。"
 		if news.calls[0].Line != expectedTitle {
 			t.Errorf("news Title = %s, want %s", news.calls[0].Line, expectedTitle)
 		}
@@ -1250,7 +1250,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		expectedTitle := "ギルド『ひとりギルド』が解散しました"
+		expectedTitle := "【ギルド解散】「ひとりギルド」は活動を終えました。"
 		if news.calls[0].Line != expectedTitle {
 			t.Errorf("news Title = %s, want %s", news.calls[0].Line, expectedTitle)
 		}
@@ -1441,8 +1441,8 @@ func TestService_DisbandInactiveGuilds(t *testing.T) {
 	if len(news.calls) != 2 {
 		t.Fatalf("expected 2 news publications, got %d", len(news.calls))
 	}
-	expectedTitle1 := "ギルド『GhostGuild1』が解散しました"
-	expectedTitle2 := "ギルド『GhostGuild2』が解散しました"
+	expectedTitle1 := "【ギルド解散】「GhostGuild1」は活動を終えました。"
+	expectedTitle2 := "【ギルド解散】「GhostGuild2」は活動を終えました。"
 	if news.calls[0].Line != expectedTitle1 || news.calls[1].Line != expectedTitle2 {
 		t.Errorf("news titles = [%s, %s], want [%s, %s]", news.calls[0].Line, news.calls[1].Line, expectedTitle1, expectedTitle2)
 	}

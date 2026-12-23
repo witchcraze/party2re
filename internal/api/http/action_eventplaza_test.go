@@ -129,7 +129,7 @@ func TestEventPlazaBuyUsesTheTierBeforeItsVisit(t *testing.T) {
 	for _, tc := range []struct {
 		depot bool
 		reply string
-	}{{false, "はい、魔法の粉です"}, {true, "魔法の粉は勇者さんの預かり所に送っておきましたよ"}} {
+	}{{false, "魔法の粉、お受け取りください。毎度どうも！"}, {true, "魔法の粉なら預かり所に届けました。勇者さん、そちらでお受け取りくださいね。"}} {
 		f := newPlazaFixture(t, 1, 0)
 		f.depot = tc.depot
 		_, router := f.router(t, "eventplaza")
@@ -154,7 +154,7 @@ func TestEventPlazaBuyErrors(t *testing.T) {
 		status     int
 	}{
 		{eventplaza.ErrItemUnavailable, "EVENTPLAZA_ITEM_UNAVAILABLE", "", 409},
-		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "お金が足らないようですが…", 409},
+		{eventplaza.ErrInsufficientGold, "EVENTPLAZA_INSUFFICIENT_GOLD", "あいにく、お手持ちの金額ではお売りできませんねえ。", 409},
 		{eventplaza.ErrCharacterNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{corecharacter.ErrNotFound, "CHARACTER_NOT_FOUND", "", 404},
 		{eventplaza.ErrDepotNotConfigured, "EXECUTION_FAILED", "", 500},

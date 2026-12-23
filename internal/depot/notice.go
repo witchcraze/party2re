@@ -33,7 +33,7 @@ func notifyMoneySent(ctx context.Context, notifier DeliveryNotifier, recipientID
 }
 
 func ItemNotice(sender, name string) string {
-	return fmt.Sprintf("預かり所に%sから%sが届いています", sender, name)
+	return fmt.Sprintf("%sからの品物「%s」を預かり所で受け取れます。", sender, name)
 }
 
 func (d Delivery) NotifyItem(ctx context.Context, recipientID, senderName, itemID string) error {

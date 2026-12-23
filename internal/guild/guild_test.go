@@ -643,7 +643,7 @@ func TestService_Leave(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		if want := (newsCall{"guild", "ギルド『孤独なギルド』が解散しました"}); news.calls[0] != want {
+		if want := (newsCall{"guild", "【ギルド解散】「孤独なギルド」は活動を終えました。"}); news.calls[0] != want {
 			t.Errorf("news = %+v, want %+v", news.calls[0], want)
 		}
 	})
@@ -1060,7 +1060,7 @@ func TestService_Disband(t *testing.T) {
 		if len(news.calls) != 1 {
 			t.Fatalf("expected 1 news publication, got %d", len(news.calls))
 		}
-		if want := (newsCall{"guild", "ギルド『解散ギルド』が解散しました"}); news.calls[0] != want {
+		if want := (newsCall{"guild", "【ギルド解散】「解散ギルド」は活動を終えました。"}); news.calls[0] != want {
 			t.Errorf("news = %+v, want %+v", news.calls[0], want)
 		}
 		news.err = errors.New("news unavailable")

@@ -73,9 +73,9 @@ func WithEventPlaza(service EventPlazaService) Option {
 			if err != nil {
 				return EventPlazaBuyResult{}, err
 			}
-			message := fmt.Sprintf("はい、%sです", bought.Item.Name)
+			message := fmt.Sprintf("%s、お受け取りください。毎度どうも！", bought.Item.Name)
 			if bought.TransferredToDepot {
-				message = fmt.Sprintf("%sは%sさんの預かり所に送っておきましたよ", bought.Item.Name, char.Name)
+				message = fmt.Sprintf("%sなら預かり所に届けました。%sさん、そちらでお受け取りくださいね。", bought.Item.Name, char.Name)
 			}
 			return EventPlazaBuyResult{
 				ItemID: bought.Item.ItemID, Price: bought.Item.Price, RemainingGold: bought.RemainingGold,
@@ -93,7 +93,7 @@ func eventPlazaRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, eventplaza.ErrItemUnavailable):
 		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_ITEM_UNAVAILABLE", Message: "The traveling merchant does not sell this item now."}
 	case errors.Is(err, eventplaza.ErrInsufficientGold):
-		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "お金が足らないようですが…"}
+		return http.StatusConflict, ErrorDetail{Code: "EVENTPLAZA_INSUFFICIENT_GOLD", Message: "あいにく、お手持ちの金額ではお売りできませんねえ。"}
 	case errors.Is(err, eventplaza.ErrCharacterNotFound), errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	default:
@@ -143,11 +143,11 @@ var eventPlazaFacility = facility{
 	npc: &npcProfile{name: "@旅の商人",
 		absent: func(ctx context.Context) bool { return !plazaMerchantPresent(ctx) },
 		words: []string{
-			"おや、たくさんの人が集まって何かあるんですか？",
-			"バザーでもやるんですかねぇ",
-			"たくさん人がいて、にぎやかですね",
-			"では、商売でもさせてもらいましょうか",
+			"いやはや、この人だかり。何が始まるんでしょうねえ？",
+			"市が立つんでしたら、私も一角を借りたいですねえ。",
+			"いやあ、これだけの人出じゃ、呼び込みにも声を張らなきゃ。",
+			"さて、私もここらで荷をほどきましょう。ひとつ見ていきませんか？",
 		},
-		inspect: "なんと、薬草を見つけた！…が人の物を盗ってはいけない…",
+		inspect: "荷物の隙間から薬草がのぞいている。商人のものだ。そっとしておこう。",
 	},
 }

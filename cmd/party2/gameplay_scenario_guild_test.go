@@ -140,7 +140,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 		t.Fatalf("after founding: %+v; want %+v", got, want)
 	}
 	wantLetters := []string{}
-	wantMemories := []string{master + ":guild_found:新ギルド" + gname + "を設立！"}
+	wantMemories := []string{master + ":guild_found:ギルド「" + gname + "」の初代マスターになりました。"}
 	assertMail(wantLetters, wantMemories)
 
 	// ＠さんか (join_guild.cgi:sanka) adds a pending row and writes to the master.
@@ -167,7 +167,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	if got := load(); got != want {
 		t.Fatalf("after applying: %+v; want %+v", got, want)
 	}
-	wantLetters = append(wantLetters, applicant+">"+master+":【＋参加申請＋】"+gname+" 入団希望者 "+applicantName)
+	wantLetters = append(wantLetters, applicant+">"+master+":【加入希望】"+gname+"への加入をお願いします。　"+applicantName)
 	assertMail(wantLetters, wantMemories)
 
 	// ＠あたえる (guild.cgi:ataeru) with a title approves the applicant observed in the roster.
@@ -181,8 +181,8 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	if got := load(); got != want {
 		t.Fatalf("after approval: %+v; want %+v", got, want)
 	}
-	wantLetters = append(wantLetters, master+">"+applicant+":【＋参加許可証＋】"+gname+" (ギルマス "+masterName+") から参加許可をもらいました")
-	wantMemories = append(wantMemories, applicant+":guild_join:"+gname+"ギルドに加入")
+	wantLetters = append(wantLetters, master+">"+applicant+":【加入のお知らせ】"+gname+" (ギルマス "+masterName+")より、加入を歓迎します。これからよろしくお願いします。")
+	wantMemories = append(wantMemories, applicant+":guild_join:"+gname+"の一員になりました。")
 	assertMail(wantLetters, wantMemories)
 
 	// ＠ぎるど (system.cgi:set_action) now leads the member to the room, where only
@@ -243,7 +243,7 @@ func TestGameplayScenario_GuildMembership(t *testing.T) {
 	if got := load(); got != want {
 		t.Fatalf("after expulsion: %+v; want %+v", got, want)
 	}
-	wantLetters = append(wantLetters, master+">"+applicant+":【＋追放＋】"+gname+" (ギルマス "+masterName+") から追放されました")
+	wantLetters = append(wantLetters, master+">"+applicant+":【追放のお知らせ】"+gname+" (ギルマス "+masterName+")より、あなたをギルドから追放しました。")
 	assertMail(wantLetters, wantMemories)
 
 	// The expelled character's room is gone; it may only go back, and the room stays closed.
@@ -367,7 +367,7 @@ func TestGameplayScenario_GuildClearsStaleApplication(t *testing.T) {
 			if err := json.Unmarshal(got.Result, &reply); err != nil {
 				t.Fatal(err)
 			}
-			if reply.Outcome != "stale_application_removed" || reply.Message != applicant.Name+"は他のギルドに参加したようです" || got.Context.Scene.LocationID != "guild" {
+			if reply.Outcome != "stale_application_removed" || reply.Message != applicant.Name+"さんはすでに別のギルドの一員です。申請を一覧から外しました。" || got.Context.Scene.LocationID != "guild" {
 				t.Fatalf("stale application reply = %+v, scene = %q", reply, got.Context.Scene.LocationID)
 			}
 

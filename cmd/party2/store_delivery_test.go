@@ -169,7 +169,7 @@ func (f storeDeliveryFixture) assertSettled(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(s.Notices[i]) != 1 || s.Notices[i][0].NoticeType != depot.NoticeItemTransfer ||
-			s.Notices[i][0].Message != "預かり所に"+want.sender+"から"+def.Name+"が届いています" {
+			s.Notices[i][0].Message != want.sender+"からの品物「"+def.Name+"」を預かり所で受け取れます。" {
 			t.Fatalf("barter notices = %+v", s.Notices)
 		}
 	}

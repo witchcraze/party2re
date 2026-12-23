@@ -188,7 +188,7 @@ func TestContestPrizeProductionWiringIntegration(t *testing.T) {
 		var wantHeld []depot.Remittance
 		if i < 3 {
 			wantHeld = []depot.Remittance{{CharacterID: char.ID, Amount: gold[i], Source: depot.RemittanceContestPrize,
-				SenderName: fmt.Sprintf("第1回フォトコンテスト%d位", i+1)}}
+				SenderName: fmt.Sprintf("フォトコン（第1回・%d位）", i+1)}}
 		}
 		if got := f.held(t, char.ID); !slices.Equal(got, wantHeld) {
 			t.Errorf("place %d held = %+v, want %+v", i+1, got, wantHeld)
@@ -220,7 +220,7 @@ func TestContestPrizeProductionWiringIntegration(t *testing.T) {
 	}
 
 	money := depot.NoticeMoneyTransfer + "|預かり所で送金分を受け取れます。"
-	medal := depot.NoticeItemTransfer + "|預かり所にフォトコンテストから小さなメダルが届いています"
+	medal := depot.NoticeItemTransfer + "|フォトコンテストからの品物「小さなメダル」を預かり所で受け取れます。"
 	for who, want := range map[string][]string{
 		f.placed[0].ID: {medal, money}, f.placed[1].ID: {medal, money}, f.placed[2].ID: {money},
 		f.placed[3].ID: nil, f.voter.ID: {medal},

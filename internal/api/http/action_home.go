@@ -286,7 +286,7 @@ func homeActionRejection(err error) (int, ErrorDetail) {
 	case errors.Is(err, home.ErrLetterNotFound), errors.Is(err, home.ErrForbidden):
 		return http.StatusNotFound, ErrorDetail{Code: "HOME_LETTER_NOT_FOUND", Message: "Choose one of the observed letters."}
 	case errors.Is(err, home.ErrLetterThrottled):
-		return http.StatusTooManyRequests, ErrorDetail{Code: "HOME_LETTER_THROTTLED", Message: "連続で手紙を送ることはできません。しばらくしてから送ってください"}
+		return http.StatusTooManyRequests, ErrorDetail{Code: "HOME_LETTER_THROTTLED", Message: "手紙を送れませんでした。次の送信まで少しお待ちください。"}
 	case errors.Is(err, home.ErrEmptyContent), errors.Is(err, home.ErrContentTooLong), errors.As(err, new(invalidLetterError)):
 		return http.StatusBadRequest, ErrorDetail{Code: "HOME_INVALID_LETTER", Message: "Letter must be nonempty plain text within the length limit."}
 	default:

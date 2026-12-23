@@ -133,7 +133,7 @@ func TestContestNormalizedRepliesRealService(t *testing.T) {
 					}
 					key, id, want := "photo_id", "p-old", "アルバムから2枚目を取り除きましたわ。"
 					if action == "contest_vote" {
-						key, id, want = "entry_id", "e9", "夕焼けに投票しました"
+						key, id, want = "entry_id", "e9", "「夕焼け」に一票を入れました。"
 					}
 					if padded {
 						// Control characters never reach the service (security rule §6).

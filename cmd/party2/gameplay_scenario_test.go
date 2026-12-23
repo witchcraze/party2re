@@ -984,7 +984,7 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 		t.Fatalf("1st prize item = %s, want %s under deterministic roll", tak.Prizes[0].ItemID, wantPrizeID)
 	}
 	wantPrizeName := tak.Prizes[0].ItemName
-	wantNoticeMsg := fmt.Sprintf("預かり所に%sから%sが届いています", lottery.TakarakujiNPCName, wantPrizeName)
+	wantNoticeMsg := fmt.Sprintf("%sからの品物「%s」を預かり所で受け取れます。", lottery.TakarakujiNPCName, wantPrizeName)
 
 	a.elapseActionWait(hero)
 	bought := a.command(token, hero, "takarakuji_buy", map[string]any{}, http.StatusOK)

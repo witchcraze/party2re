@@ -19,8 +19,8 @@ import (
 // @words and shiraberu_npc). "{name}" stands for the actor's name ($m).
 const (
 	npcColor          = "#FF69B4" // $npc_color, config.cgi
-	npcInspectDefault = "しかし何も見つからなかった…"
-	npcNoWords        = "返事がない、ただのしかばねのようだ…"
+	npcInspectDefault = "目を引くものはありませんでした。"
+	npcNoWords        = "声をかけても、返事はありません。"
 )
 
 var (

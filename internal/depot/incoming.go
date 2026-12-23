@@ -29,7 +29,7 @@ func (d Delivery) HoldGold(ctx context.Context, recipient, sender string, amount
 }
 
 func (d Delivery) HoldContestGold(ctx context.Context, recipient string, amount, round, rank int) error {
-	return d.HoldGold(ctx, recipient, fmt.Sprintf("第%d回フォトコンテスト%d位", round, rank), amount, RemittanceContestPrize)
+	return d.HoldGold(ctx, recipient, fmt.Sprintf("フォトコン（第%d回・%d位）", round, rank), amount, RemittanceContestPrize)
 }
 
 type ItemDelivery struct {
