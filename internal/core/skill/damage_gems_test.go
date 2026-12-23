@@ -140,6 +140,13 @@ func TestDamageGemUnsupportedLaterSlotAndDelegationAreInert(t *testing.T) {
 		if len(ids) == 1 {
 			c.Defeat = nil
 		}
+		// A delegated draw's missing context is found at execution, then rolled back.
+		if ids[0] == "delegated" {
+			if err := assertAtomicAfterUnknown(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				t.Fatal(ids, err)
+			}
+			continue
+		}
 		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}

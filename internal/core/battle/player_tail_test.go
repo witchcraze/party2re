@@ -260,7 +260,7 @@ func TestPlayerTailUnknownAndUnsupportedAreInert(t *testing.T) {
 		s, c := playerTailFixture()
 		a := s.actor("self")
 		if id == "item-194-combat-tail" {
-			a.ItemDefinitionIDs, a.Gear.AccessoryID = []string{"item-194"}, "item-110"
+			a.ItemDefinitionIDs, a.WeaponSeal = []string{"item-194"}, 13
 		} else if id == "item-202-combat-tail" {
 			a.ItemDefinitionIDs, a.Temporary = []string{"item-202"}, TemporaryReflectMagic
 		} else if id == "frenzy-tail" {

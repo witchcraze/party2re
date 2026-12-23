@@ -104,11 +104,6 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 	}
 	s.Actors[0].Jobs.JobID = "job-93"
 	c.Defeat, f.Defeat = nil, nil
-	// Whole-pool validation must retain the missing instant-death descendants,
-	// even if the attempted random draw could have selected life reduction.
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	d.Invocations.Entries["opaque"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute:  func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error { return nil },

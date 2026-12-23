@@ -165,13 +165,11 @@ DB-enabled dedicated tests rather than falling back to the shared database.
 
 ### 5.3 Battle Test Selection
 
-The [workflow rules](../../.agents/rules/01-development-workflow.md#whole-action-admission-regression-coverage)
-own admission requirements; [Battle Test Selection](../../.agents/rules/01-development-workflow.md#battle-test-selection)
-owns mandatory selection criteria. This section explains how to apply them. It
-does not change game rules, supported entries or the boundary between execution,
-admission and state projection. [Battle design](../design/battle.md) owns gameplay
-contracts; verify expected behavior against the original/approved specification
-under the [migration rules](../../.agents/rules/00-migration-constraints.md).
+[Battle Test Selection](../../.agents/rules/01-development-workflow.md#battle-test-selection)
+owns the mandatory criteria; this section explains how to apply them.
+[Battle design](../design/battle.md) owns gameplay and admission contracts;
+verify expected behavior against the original/approved specification under the
+[migration rules](../../.agents/rules/00-migration-constraints.md).
 
 #### Select by changed behavior
 
@@ -221,7 +219,7 @@ boundary diagnosis does not wait for them or use them as the numerical oracle.
 | Many axes with no known shared-state dependency | A small explicit pairwise table, or t-wise table for an identified interaction of t axes; document axes, valid constraints and tuples covered |
 | An earlier effect changes later eligibility or target | Deterministic multi-step scenario at the enclosing boundary, with a nearby accepted/no-effect and rejected case where applicable |
 | Action and tail have different eligibility predicates | Table the enclosing player/NPC guards separately; exercise skipped action with eligible tail, and excluded tail, through the actual operation |
-| Enumerated validator outcomes or large valid numeric range | Bounded property/state-transition test comparing admitted executions with the enumerated bounds plus independent specification vectors |
+| Large valid numeric range | Bounded property/state-transition test plus independent specification vectors |
 | Input encoding or a reproducible generated sequence exposes gaps | Go standard fuzz with valid seed corpus, bounded decoding/sequence length and a specific invariant; keep intentional invalid-context cases separate |
 | Two executions have a specification-backed relationship | Metamorphic test, e.g. uninterrupted vs save/reload continuation with rebuilt context and the same remaining draw tape |
 
@@ -233,14 +231,11 @@ HP changes need their actual multi-step sequence, including three or more effect
 when an intermediate transition enables the last one. Small finite domains can
 be enumerated; no requirement follows to enumerate the full combat catalog.
 
-For property tests, use assertions such as: actual supported outcomes lie within
-a validator's enumerated bounds; an execution-time rejection leaves caller state
-unchanged; validation repeated twice leaves all caller inputs untouched.
-These check relationships, not independent correctness of a damage formula.
-Keep hand-derived source vectors alongside them. Do not recompute the production
-predictor as the expected answer. An admitted external transaction may still fail
-under its documented error contract; test that error and rollback at the owner,
-separately from admission missing an unsupported descendant.
+For property tests, use assertions such as: an execution-time rejection leaves
+caller state unchanged; validation repeated twice leaves all caller inputs
+untouched. These check relationships, not independent correctness of a damage
+formula. Keep hand-derived source vectors alongside them. Test an external
+transaction's documented error and rollback at its owner.
 
 For metamorphic tests, verify the relationship's preconditions. Roster permutation
 is not generally invariant when turn order, fallback or area iteration matters;
@@ -256,17 +251,15 @@ requester facts and the real owner context required by reachable paths. Include
 supported missing-context/no-effect classes deliberately. Label a negative case
 with the precise missing fact or unsupported branch; otherwise an earlier fixture
 error can make a purported admission regression pass for the wrong reason.
-Keep legitimate production candidate/RNG pools intact, including unsupported
-descendants that should cause rejection. Limit a generated test's inputs, not
-the production resolver. Constrain only what the contract actually excludes.
+Limit a generated test's inputs, not the production candidate/RNG pools or
+resolver. Constrain only what the contract actually excludes.
 
 Use independent snapshots of the mutable graph, not `before := context` when its
 pointers/slices/maps alias live data. Observe affected shared referents as well as
 the root, counters, arguments and external hook call counts. A failing-on-draw RNG
 is useful for admission; an explicit draw tape with exhaustion checks protects
 contractual draw order/count during execution. JSON snapshots omit runtime hooks
-and unexported facts, so supplement them with explicit assertions. Owner projection
-runs on isolated validation state; an external `Apply` spy should remain unused.
+and unexported facts, so supplement them with explicit assertions.
 
 Keep exact draw order assertions at source-defined RNG/command boundaries.
 Broader properties can use deterministic seeds or tapes without freezing every
@@ -301,14 +294,9 @@ go test ./<package> -run '^$' -fuzz '^<FuzzName>$' -fuzztime=30s
 go test ./<package> -run '^<FuzzName>/<corpus-hash>$'
 ```
 
-Assess both generated test count and admission's explored states/allocations:
-one generated case can branch over many target/reset/catalog continuations.
-Measure small, typical and largest supported rosters/catalogs with realistic
-branching and depth, including admitted and rejected paths. Record those sizes
-and branch counts where observable; a tiny synthetic catalog gives no evidence
-about production scale. Use `testing.B` and the existing [benchmark procedure](#7-continuous-performance-verification--benchmarking)
-for latency/allocations, never sub-second functional assertions. The existing
-engine simulation benchmarks do not measure every admission path.
+Measure performance with `testing.B` and the existing
+[benchmark procedure](#7-continuous-performance-verification--benchmarking) on
+realistic roster and catalog sizes, never with sub-second functional assertions.
 
 Explicit tables, controlled RNG, bounded loops and JSON continuation tests already
 provide the necessary seams. No universal fixture DSL, second battle engine, new

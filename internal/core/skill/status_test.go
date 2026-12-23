@@ -90,8 +90,8 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 		t.Fatal(err)
 	}
 	for _, ids := range [][]string{{"gem_instant_death_1"}, {"delegated"}, {"random"}, {"gem_cure_poison", "gem_instant_death_1"}, {"tool-110"}} {
-		// A later slot's missing context is found at execution, then rolled back.
-		later := len(ids) > 1
+		// A later slot's or drawn entry's missing context is found at execution, then rolled back.
+		later := len(ids) > 1 || ids[0] == "delegated"
 		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); later != (err == nil) || !later && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}

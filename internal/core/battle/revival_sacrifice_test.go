@@ -17,7 +17,7 @@ func TestSacrificeGemAdmitsMissingContextOnlyWhenUnreachable(t *testing.T) {
 	if err := s.ValidateRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); err != nil || s.actor("fallen").HP != 0 {
 		t.Fatal(err, s)
 	}
-	s.actor("self").Gear.AccessoryID = "item-110"
+	s.actor("self").WeaponSeal = 13
 	before := s.callbackCopy()
 	if _, err := s.ApplyRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 		t.Fatal("unsupported reset ran after healing", err, s)

@@ -146,3 +146,14 @@ func TestCombatTravelReloadedContinuationMatchesUninterrupted(t *testing.T) {
 		}
 	}
 }
+
+// A worn item110 does nothing while its wearer lives (_data.cgi:1376), so it never blocks an advance.
+func TestAdvanceWithLivingItem110Wearer(t *testing.T) {
+	s, r, _, _ := travelFixture(t)
+	s.cfg.Clock = &testClock{now: time.Unix(100, 0)}
+	r.LeaderID = "a"
+	r.Actor("a").Gear.AccessoryID = "item-110"
+	if err := s.advance(context.Background(), r, "a"); err != nil || r.Round != 1 {
+		t.Fatal(r.Round, err)
+	}
+}

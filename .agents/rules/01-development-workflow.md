@@ -70,20 +70,13 @@ Commands, budgets and examples: [`docs/development/testing.md`](../../docs/devel
 - When shared data or concurrency prevents accurate verification, use a dedicated DB, touching only that DB; MUST NOT silently fall back to the shared DB.
 - CI's disposable environment does not waive these rules. Procedure: [`testing.md` §5.1](../../docs/development/testing.md#51-database-ownership-and-isolation).
 
-### Whole-Action Admission Regression Coverage
-Changes to whole-action admission MUST cover the affected representative cases:
-- **Rejection and permission:** unregistered reachable descendants and paths unsupported in the known state reject before execution; a later slot unsupported in the actual state rejects at execution with battle state and callback context restored. Supported nonlethal and permitted no-effect paths are protected from rejection for context used only by unreachable side effects. Rejected, accepted-no-effect and applied outcomes are distinguished.
-- **Pure validation:** admission leaves caller state, context, counters, RNG and nested shared references unchanged on accept and reject, observed independently of shallow snapshots. It MUST NOT call external `Apply` hooks or persistence; external transitions use the owner's validation/projection on isolated state.
-- **Ordered composition:** when earlier effects change later resources, stats, consumption, life state, targets or eligibility, test the sequence at the enclosing operation boundary. Mutually exclusive alternatives are not accumulated. Execution-time rejection or external failure commits no partial effects; assert the restored state.
-
-No exhaustive combination matrix or tests of unrelated behavior.
-
 ### Battle Test Selection
 Apply the [selection procedure](../../docs/development/testing.md#53-battle-test-selection):
 - Identify equivalence classes, boundaries and shared-state interactions; test at the responsible layers. Pairwise sampling MUST NOT replace ordered cases for death/revival, reflection/cover, one-use defenses, equipment reset or external state changes affecting continuation. The full job × skill × status product is not required.
-- Shared helpers or synthetic catalogs MUST NOT certify untested entries; changed entries are checked for binding, parameters/cost, discovery and execution through their invocation paths. Unsupported descendants stay whole-action gates.
+- Shared helpers or synthetic catalogs MUST NOT certify untested entries; changed entries are checked for binding, parameters/cost, discovery and execution through their invocation paths.
+- Admission follows the [battle design](../../docs/design/battle.md#explicit-action-resumption-requirements): it changes no state, context, counter or RNG on accept or reject, and MUST NOT simulate effects. An execution-time rejection or external failure is tested with battle state and callback context restored and nothing committed.
 - Positive fixtures satisfy state and context contracts; missing facts are explicit negative cases. MUST NOT narrow production targets or random pools to pass tests.
-- Expected values come from independently verified vectors or invariants; projection-vs-execution comparison is supplementary only. Changed persisted facts are checked across save/reload.
+- Expected values come from independently verified vectors or invariants. Changed persisted facts are checked across save/reload.
 - Generated failures keep replayable seeds and a minimized sequence. Budget generated cases without capping production behavior. No new generic runner, dependency or CI tier without a demonstrated gap.
 
 ### Unit & Integration Test Time Budget Policy vs. Benchmarking

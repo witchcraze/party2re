@@ -111,7 +111,6 @@ keyed by `$m{lib}`, so the shared run
 host owns enrolled execution while each room library supplies only its
 `vs_*.cgi` rules and combat seams. Hosting other modes inside Adventure was
 rejected (#2649).
-Effects whose ports remain whole-action gates are not certified by this host.
 Gameplay evidence remains in
 [Adventure](../design/adventure.md#resumable-normal-run-transitions) and shared
 effect state in [Battle](../design/battle.md#explicit-action-resumption-requirements).

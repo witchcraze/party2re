@@ -45,73 +45,15 @@ func (s *LifetimeState) admitSequence(c *CallbackContext, d CallbackCatalog, ops
 	context := cloneCallbackContext(*c)
 	remaining := maxInvocationContinuations
 	context.admissionBudget = &remaining
-	p := callbackAdmission{s: &state, c: &context, d: d, cache: c.AdmissionCache}
-	var pending []pendingAdmission
+	p := callbackAdmission{s: &state, c: &context, d: d}
 	for i, op := range ops {
 		p.seen = map[callbackVisit]bool{}
-		p.pending = nil
-		p.cycleHit = false
 		p.c.Arguments = append([]string(nil), arguments[i]...)
-		before := remaining
 		if err := p.visit(op, !known || i > 0); err != nil {
-			if p.cacheHit {
-				// A cache hit skips populating p.seen for descendants and may
-				// double-count continuation budget on shared DAGs; confirm uncached.
-				uncached := *c
-				uncached.AdmissionCache = nil
-				return s.admitSequence(&uncached, d, ops, arguments, known, rng)
-			}
 			return err
-		}
-		if p.cache != nil && len(p.pending) > 0 {
-			totalUsed := before - remaining
-			for _, entry := range p.pending {
-				if p.cycleHit {
-					entry.cost = totalUsed
-				}
-				pending = append(pending, entry)
-			}
-		}
-	}
-	if p.cache != nil {
-		if p.cache.admitted == nil {
-			p.cache.admitted = make(map[admissionCacheKey]int)
-		}
-		for _, entry := range pending {
-			if prev, ok := p.cache.admitted[entry.key]; !ok || entry.cost < prev {
-				p.cache.admitted[entry.key] = entry.cost
-			}
 		}
 	}
 	return nil
-}
-
-// AdmissionCache shares already-admitted invocation keys across read-only
-// discovery checks against the same immutable state and catalog. It must not be
-// reused after state, catalog, or port bindings change, nor for submitted
-// command admission.
-type AdmissionCache struct {
-	admitted map[admissionCacheKey]int
-}
-
-func NewAdmissionCache() *AdmissionCache {
-	return &AdmissionCache{admitted: make(map[admissionCacheKey]int)}
-}
-
-type admissionCacheKey struct {
-	callbackVisit
-	actorID    string
-	custom     bool
-	storedTool bool
-	magicSword bool
-	divisor    int
-	argCount   int
-	arg0       string
-}
-
-type pendingAdmission struct {
-	key  admissionCacheKey
-	cost int
 }
 
 type callbackVisit struct {
@@ -126,64 +68,17 @@ type callbackAdmission struct {
 	d              CallbackCatalog
 	seen           map[callbackVisit]bool
 	explicitTarget bool
-	cache          *AdmissionCache
-	pending        []pendingAdmission
-	cycleHit       bool
-	cacheHit       bool
 }
 
 // One shared budget bounds the intra-callback outcomes validators enumerate.
 const maxInvocationContinuations = 16384
 
-func (p *callbackAdmission) cacheKey(v callbackVisit) (admissionCacheKey, bool) {
-	if p.cache == nil || len(p.c.Arguments) > 1 {
-		return admissionCacheKey{}, false
-	}
-	if v.Kind == "entry" && v.EntryID == "job-50-entry-7" {
-		return admissionCacheKey{}, false
-	}
-	k := admissionCacheKey{
-		callbackVisit: v,
-		actorID:       p.c.ActorID,
-		custom:        p.c.Custom,
-		storedTool:    p.c.StoredTool,
-		magicSword:    magicSwordCommand(p.c.Command),
-		divisor:       p.c.ArithmeticDivisor,
-		argCount:      len(p.c.Arguments),
-	}
-	if len(p.c.Arguments) == 1 {
-		k.arg0 = p.c.Arguments[0]
-	}
-	return k, true
-}
-
 func (p *callbackAdmission) visit(op CallbackInvocation, afterEffects bool) error {
 	key := callbackVisit{op, afterEffects, p.explicitTarget}
 	if p.seen[key] {
-		p.cycleHit = true
 		return nil
 	}
-	cacheKey, cacheable := p.cacheKey(key)
-	if cacheable {
-		if cost, ok := p.cache.admitted[cacheKey]; ok && *p.c.admissionBudget >= cost {
-			*p.c.admissionBudget -= cost
-			p.seen[key] = true
-			p.cacheHit = true
-			return nil
-		}
-	}
 	p.seen[key] = true
-	before := *p.c.admissionBudget
-	if err := p.visitUncached(op, afterEffects); err != nil {
-		return err
-	}
-	if cacheable {
-		p.pending = append(p.pending, pendingAdmission{key: cacheKey, cost: before - *p.c.admissionBudget})
-	}
-	return nil
-}
-
-func (p *callbackAdmission) visitUncached(op CallbackInvocation, afterEffects bool) error {
 	switch op.Kind {
 	case "entry":
 		def, ok := p.d.Entries[op.EntryID]
@@ -355,6 +250,8 @@ func (p *callbackAdmission) table(job int, kind string, afterEffects bool) error
 			job = 8
 		}
 	}
+	// The executor checks the drawn entry after the draw; no other candidate may reject the action.
+	drawn := kind == "random" || kind == "tool-84" || kind == "generated"
 	table, ok := p.d.JobTables[job]
 	if !ok || len(table.Variants) == 0 || len(table.Variants) > 1 && table.Select == nil {
 		return ErrUnsupportedEffect
@@ -401,7 +298,7 @@ func (p *callbackAdmission) table(job int, kind string, afterEffects bool) error
 			if p.d.Entries[entry.ID].Invocation.Kind == "job-82-generated" && job != 82 {
 				return ErrUnsupportedEffect
 			}
-			if err := p.visit(CallbackInvocation{Kind: "entry", EntryID: entry.ID}, afterEffects); err != nil {
+			if err := p.visit(CallbackInvocation{Kind: "entry", EntryID: entry.ID}, afterEffects || drawn); err != nil {
 				return err
 			}
 		}

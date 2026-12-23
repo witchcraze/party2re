@@ -205,12 +205,12 @@ func TestNPC503UnsupportedDefeatOrResetRejectsWholeBody(t *testing.T) {
 		"npc-job-503-position-1":         400, // up to 450 × 1.2
 		"npc-job-503-position-2":         300, // five hits of up to 66 × 1.2
 		"npc-job-503-position-4":         200, // up to 175 × 1.2
-		// Every reachable hit resets its target, so item110 rejects at any HP.
+		// Every reachable hit resets its target, so its invalid seal rejects at any HP.
 		"npc-job-503-position-2-wounded": 2000,
 	} {
 		t.Run(id, func(t *testing.T) {
 			s, f, d := npc50xFixture(t)
-			s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = hp, "item-110"
+			s.Actors[1].HP, s.Actors[1].WeaponSeal = hp, 13
 			before, _ := json.Marshal(s)
 			op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
 			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
@@ -220,7 +220,7 @@ func TestNPC503UnsupportedDefeatOrResetRejectsWholeBody(t *testing.T) {
 			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AreaDamageCalls != 0 {
 				t.Fatal("rejection changed state or counters")
 			}
-			s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 2000, ""
+			s.Actors[1].HP, s.Actors[1].WeaponSeal = 2000, 0
 			if err := d.Invocations.Entries[id].Validate(&s, &f); err != nil {
 				t.Fatal("survivable body rejected", err)
 			}

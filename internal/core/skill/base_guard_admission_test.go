@@ -201,11 +201,12 @@ func TestBaseGuardPreservesRevivalOwnerEitherOrder(t *testing.T) {
 		if entry.ID != "job-3-entry-6" || entry.RequiredSP != 60 || entry.MPCost != 1 || entry.Extended || !d.RevivalSkills[entry.ID] || d.Invocations.Entries[entry.ID].Execute == nil {
 			t.Fatal(entry, d)
 		}
-		// Sacrifice cannot be certified without its independently supplied defeat owner.
+		// Drawn without its independently supplied defeat owner, sacrifice rejects and restores.
+		d.Invocations.JobTables[3] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{entry}}}
 		s.Actors[0].Jobs.JobID = "job-3"
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 	}

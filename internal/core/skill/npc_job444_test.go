@@ -228,7 +228,7 @@ func TestNPC444UnsupportedResetRejectsWholeBody(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			s, f, d := npc50xFixture(t)
 			a := &s.Actors[1]
-			a.HP, a.Gear.AccessoryID, a.Temporary = row.hp, "item-110", row.temporary
+			a.HP, a.WeaponSeal, a.Temporary = row.hp, 13, row.temporary
 			before, _ := json.Marshal(s)
 			op := battle.CallbackInvocation{Kind: "entry", EntryID: row.id}
 			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
@@ -239,7 +239,7 @@ func TestNPC444UnsupportedResetRejectsWholeBody(t *testing.T) {
 				t.Fatal("rejection changed state or context")
 			}
 			if row.id == "npc-job-444-position-4" {
-				a.Gear.AccessoryID = ""
+				a.WeaponSeal = 0
 			}
 			a.HP = 2000
 			if err := d.Invocations.Entries[row.id].Validate(&s, &f); err != nil {

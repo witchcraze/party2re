@@ -200,7 +200,7 @@ func TestNPC400UnsupportedResetRejectsWholeBody(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			s, f, d := npc50xFixture(t)
 			a := &s.Actors[1]
-			a.HP, a.Gear.AccessoryID = hp, "item-110"
+			a.HP, a.WeaponSeal = hp, 13
 			if id == "npc-job-400-position-0" {
 				a.Temporary = battle.TemporaryOneHitDefense
 			}
@@ -214,7 +214,7 @@ func TestNPC400UnsupportedResetRejectsWholeBody(t *testing.T) {
 				t.Fatal("rejection changed state or context")
 			}
 			if id == "npc-job-400-position-5" {
-				a.Gear.AccessoryID = ""
+				a.WeaponSeal = 0
 			}
 			a.HP = 2000
 			if err := d.Invocations.Entries[id].Validate(&s, &f); err != nil {
