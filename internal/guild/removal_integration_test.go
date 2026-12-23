@@ -30,6 +30,9 @@ type removalLetterAdapter struct{ service *home.Service }
 
 func (a removalLetterAdapter) SendLetter(ctx context.Context, senderID, recipientID, content string) error {
 	_, err := a.service.SendLetter(ctx, senderID, recipientID, content)
+	if errors.Is(err, home.ErrLetterThrottled) {
+		return guild.ErrLetterThrottled
+	}
 	return err
 }
 

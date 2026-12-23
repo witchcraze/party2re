@@ -78,14 +78,6 @@ var guildColorSamples = []HomeColorSample{
 	{"アクア", "#33CCFF"}, {"ブルー", "#3333FF"}, {"パープル", "#CC66FF"}, {"グレイ", "#CCCCCC"}, {"ホワイト", "#FFFFFF"},
 }
 
-var guildMarks = func() []string {
-	marks := make([]string, guild.MarkCount)
-	for i := range marks {
-		marks[i] = strconv.Itoa(i)
-	}
-	return marks
-}()
-
 // wallpaperChoices lists the ＠かべがみ catalog cheapest first by the base names the
 // guild and store commands take, as legacy does (join_guild.cgi:103–106, store.cgi:598–617).
 var wallpaperChoices = func() []WallpaperChoice {
@@ -140,7 +132,7 @@ func (h *Handler) guildAssociationSceneData(ctx context.Context, r playercontext
 	}
 	limit := cmp.Or(n.Limit, 20)
 	data := GuildAssociationSceneData{Parent: "town", Affiliation: affiliation, Guilds: []guild.Guild{},
-		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guildMarks, Wallpapers: wallpaperChoices, status: status}
+		Page: ScenePage{Mode: "offset", Offset: n.Offset, Limit: limit}, Marks: guild.Marks, Wallpapers: wallpaperChoices, status: status}
 	if status.Selected != nil {
 		view := toGuildView(*status.Selected)
 		data.Selected = &view

@@ -11,10 +11,10 @@ import (
 )
 
 // errRosterChanged reports membership that changed between unlocked discovery and
-// its locks; the departure is retried with a fresh lock set.
-var errRosterChanged = errors.New("guild roster changed during departure")
+// its locks; the change is retried with a fresh lock set.
+var errRosterChanged = errors.New("guild roster changed before it was locked")
 
-const maxLeaveAttempts = 50
+const maxRosterAttempts = 50
 
 // Leave removes a character from the guild (join_guild.cgi:dattai).
 // If the character is the sole member, the guild is disbanded and dissolution news is published.
@@ -54,20 +54,24 @@ func (s *Service) RemoveFromGuilds(ctx context.Context, characterIDs ...string) 
 // depart retries departLocked until it observes a stable roster. guildID is the
 // explicit Leave target; empty means each character's active guild.
 func (s *Service) depart(ctx context.Context, guildID string, ids []string) error {
-	for attempt := 0; ; attempt++ {
+	return retryRosterChange(ctx, func() error {
+		return s.runInTx(ctx, func(txCtx context.Context) error {
+			return s.departLocked(txCtx, guildID, ids)
+		})
+	})
+}
+
+// retryRosterChange repeats a transaction while it returns errRosterChanged.
+func retryRosterChange(ctx context.Context, transaction func() error) error {
+	for range maxRosterAttempts {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if attempt >= maxLeaveAttempts {
-			return errors.New("guild leave exceeded maximum retry attempts")
-		}
-		err := s.runInTx(ctx, func(txCtx context.Context) error {
-			return s.departLocked(txCtx, guildID, ids)
-		})
-		if !errors.Is(err, errRosterChanged) {
+		if err := transaction(); !errors.Is(err, errRosterChanged) {
 			return err
 		}
 	}
+	return errors.New("guild roster change exceeded maximum retry attempts")
 }
 
 // departLocked locks the departing characters and every member of their guilds in
@@ -153,7 +157,7 @@ func (s *Service) departLocked(ctx context.Context, guildID string, ids []string
 }
 
 // departOne removes one character from a guild whose members are already locked.
-// A leader hands over to the first eligible member, titles containing "ギルマス"
+// A leader hands over to the first eligible member, titles containing DefaultTitleLeader
 // first and then roster order; without one the guild is disbanded.
 func (s *Service) departOne(ctx context.Context, guildID, characterID string, locked map[string]bool, strict bool) error {
 	g, members, err := s.repo.GetGuildForUpdate(ctx, guildID)
@@ -169,7 +173,7 @@ func (s *Service) departOne(ctx context.Context, guildID, characterID string, lo
 		switch {
 		case members[i].CharacterID == characterID:
 			self = &members[i]
-		case strings.Contains(members[i].Title, "ギルマス"):
+		case strings.Contains(members[i].Title, DefaultTitleLeader):
 			titled = append(titled, members[i])
 		default:
 			others = append(others, members[i])
@@ -230,6 +234,5 @@ func (s *Service) removeMember(ctx context.Context, guildID, characterID string)
 	if err := s.repo.RemoveMember(ctx, guildID, characterID); err != nil {
 		return err
 	}
-	s.touchActive(ctx, guildID)
-	return nil
+	return s.repo.TouchActive(ctx, guildID)
 }

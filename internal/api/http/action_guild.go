@@ -312,7 +312,7 @@ func guildRejection(err error) (int, ErrorDetail) {
 		return http.StatusConflict, ErrorDetail{Code: "GUILD_NAME_TAKEN", Message: "A guild with that name already exists."}
 	case errors.Is(err, guild.ErrColorTaken):
 		return http.StatusConflict, ErrorDetail{Code: "GUILD_COLOR_TAKEN", Message: "Another guild already uses that color."}
-	case errors.Is(err, home.ErrLetterThrottled):
+	case errors.Is(err, guild.ErrLetterThrottled):
 		return http.StatusTooManyRequests, ErrorDetail{Code: "GUILD_LETTER_THROTTLED", Message: "Letters are being sent too quickly."}
 	}
 	if message := guildInputMessage(err); message != "" {

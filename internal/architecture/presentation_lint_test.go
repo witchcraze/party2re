@@ -257,18 +257,6 @@ type presentationLiteralFinding struct {
 	line int
 }
 
-var issueRefRegex = regexp.MustCompile(`^#[0-9]+$`)
-
-// presentationLiteralAllowlist ratchets pre-existing Japanese literals caught by
-// TestProhibitJapaneseLiterals. Entries may only be removed as their linked Issues close.
-// Persisted text that intentionally stays should use //lint:ignore presentation <reason>.
-var presentationLiteralAllowlist = map[presentationLiteralSite]string{
-	// Domain comparisons, switch cases and map keys
-	{Kind: "comparison", File: "internal/guild/models.go", Literal: "参加申請中"}: "#4093",
-	{Kind: "comparison", File: "internal/guild/models.go", Literal: "ギルマス"}:  "#4093",
-	{Kind: "comparison", File: "internal/guild/removal.go", Literal: "ギルマス"}: "#4093",
-}
-
 // TestProhibitJapaneseLiterals fails on Japanese literals in domain errors,
 // comparisons/switch cases/map keys outside internal/api/http, and in cmd/party2
 // production files (.agents/rules/03-architecture.md §5).
@@ -277,7 +265,7 @@ func TestProhibitJapaneseLiterals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to determine repository root: %v", err)
 	}
-	violations, err := evaluatePresentationLiterals(repoRoot, presentationLiteralAllowlist)
+	violations, err := evaluatePresentationLiterals(repoRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,37 +275,16 @@ func TestProhibitJapaneseLiterals(t *testing.T) {
 	}
 }
 
-func evaluatePresentationLiterals(repoRoot string, allowlist map[presentationLiteralSite]string) ([]string, error) {
-	var violations []string
-	for site, issue := range allowlist {
-		if !issueRefRegex.MatchString(issue) {
-			violations = append(violations, fmt.Sprintf("invalid allowlist entry (%s %s %q): issue reference %q must match #<number>",
-				site.Kind, site.File, site.Literal, issue))
-		}
-	}
-
+func evaluatePresentationLiterals(repoRoot string) ([]string, error) {
 	findings, err := collectJapaneseLiteralFindings(repoRoot)
 	if err != nil {
 		return nil, err
 	}
-
-	used := make(map[presentationLiteralSite]int, len(allowlist))
+	var violations []string
 	for _, f := range findings {
-		if _, ok := allowlist[f.site]; ok && used[f.site] == 0 {
-			used[f.site]++
-			continue
-		}
 		violations = append(violations, fmt.Sprintf("%s:%d: prohibited Japanese literal in %s (%q); move display text to internal/api/http or annotate persisted text with //lint:ignore presentation <reason>",
 			f.site.File, f.line, f.site.Kind, f.site.Literal))
 	}
-
-	for site, issue := range allowlist {
-		if used[site] == 0 {
-			violations = append(violations, fmt.Sprintf("stale allowlist entry (%s %s %q for %s): remove it from presentationLiteralAllowlist",
-				site.Kind, site.File, site.Literal, issue))
-		}
-	}
-
 	sort.Strings(violations)
 	return violations, nil
 }

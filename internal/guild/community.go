@@ -6,13 +6,14 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
 // ApplyToJoin registers an applicant in the guild with is_pending = true (join_guild.cgi:sanka).
 // Sends an application notification letter to the guild master.
-// Transaction: RunInTx checks affiliation and the roster and inserts the application under locks.
-// Lock Order: characters(2) -> guilds(7) -> guild_members(7).
+// Transaction: RunInTx checks affiliation and the roster, inserts the application and saves the letter under locks.
+// Lock Order: characters(2, applicant and master ascending) -> guilds(7) -> guild_members(7).
 func (s *Service) ApplyToJoin(ctx context.Context, guildID string, applicantID string) error {
 	guildID = strings.TrimSpace(guildID)
 	if guildID == "" {
@@ -23,59 +24,69 @@ func (s *Service) ApplyToJoin(ctx context.Context, guildID string, applicantID s
 		return ErrCharacterNotFound
 	}
 
-	var g Guild
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		if err := s.repo.LockCharacterForUpdate(txCtx, applicantID); err != nil {
-			return err
-		}
-		// Verify applicant is not already in an active guild (join_guild.cgi:sanka)
-		if _, _, err := s.repo.GetGuildByCharacter(txCtx, applicantID); err == nil {
-			return ErrCharacterAlreadyInGuild
-		} else if !errors.Is(err, ErrCharacterNotInGuild) {
-			return err
-		}
-		var members []Member
-		var err error
-		if g, members, err = s.repo.GetGuildForUpdate(txCtx, guildID); err != nil {
-			return err
-		}
-		// Verify applicant does not already have a pending application or membership in this guild (join_guild.cgi:sanka)
-		for i := range members {
-			if members[i].CharacterID == applicantID {
-				if members[i].IsPending {
-					return ErrApplicationAlreadyPending
-				}
-				return ErrCharacterAlreadyInGuild
-			}
-		}
-		if _, err := s.repo.AddMember(txCtx, Member{
-			GuildID:     guildID,
-			CharacterID: applicantID,
-			Role:        RoleMember,
-			Title:       DefaultTitlePending,
-			IsPending:   true,
-			JoinedAt:    s.nowFunc().UTC(),
-		}); err != nil {
-			return err
-		}
-		s.touchActive(txCtx, guildID)
-		return nil
+	return retryRosterChange(ctx, func() error {
+		return s.runInTx(ctx, func(txCtx context.Context) error {
+			return s.applyLocked(txCtx, guildID, applicantID)
+		})
 	})
+}
+
+// applyLocked locks the applicant and the current master, then the guild, and records the
+// application with its letter. A master replaced before the locks returns errRosterChanged.
+func (s *Service) applyLocked(ctx context.Context, guildID, applicantID string) error {
+	// Saving the letter locks both characters, so find the master before locking the guild.
+	found, _, err := s.repo.GetGuild(ctx, guildID)
 	if err != nil {
 		return err
 	}
-
-	// Send application letter to the Guild Master (join_guild.cgi:216-219)
-	if s.letterSender != nil && s.charReader != nil {
-		applicantChar, errA := s.charReader.FindByID(ctx, applicantID)
-		_, errL := s.charReader.FindByID(ctx, g.LeaderCharacterID)
-		if errA == nil && errL == nil {
-			content := "【加入希望】" + g.Name + "への加入をお願いします。　" + applicantChar.Name
-			_ = s.letterSender.SendLetter(ctx, applicantID, g.LeaderCharacterID, content)
+	masterID := found.LeaderCharacterID
+	if err := economy.LockInOrder(ctx, []string{applicantID, masterID}, func(ctx context.Context, id string) error {
+		err := s.repo.LockCharacterForUpdate(ctx, id)
+		if id != applicantID && errors.Is(err, ErrCharacterNotFound) {
+			return errRosterChanged
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	// Verify applicant is not already in an active guild (join_guild.cgi:sanka)
+	if _, _, err := s.repo.GetGuildByCharacter(ctx, applicantID); err == nil {
+		return ErrCharacterAlreadyInGuild
+	} else if !errors.Is(err, ErrCharacterNotInGuild) {
+		return err
+	}
+	g, members, err := s.repo.GetGuildForUpdate(ctx, guildID)
+	if err != nil {
+		return err
+	}
+	if g.LeaderCharacterID != masterID {
+		return errRosterChanged
+	}
+	// Verify applicant does not already have a pending application or membership in this guild (join_guild.cgi:sanka)
+	for i := range members {
+		if members[i].CharacterID == applicantID {
+			if members[i].IsPending {
+				return ErrApplicationAlreadyPending
+			}
+			return ErrCharacterAlreadyInGuild
 		}
 	}
-
-	return nil
+	if _, err := s.repo.AddMember(ctx, Member{
+		GuildID:     guildID,
+		CharacterID: applicantID,
+		Role:        RoleMember,
+		Title:       DefaultTitlePending,
+		IsPending:   true,
+		JoinedAt:    s.nowFunc().UTC(),
+	}); err != nil {
+		return err
+	}
+	if err := s.sendRosterLetter(ctx, applicantID, masterID, func(applicantName string) string {
+		return "【加入希望】" + g.Name + "への加入をお願いします。　" + applicantName
+	}); err != nil {
+		return err
+	}
+	return s.repo.TouchActive(ctx, guildID)
 }
 
 // BroadcastCallout sends a broadcast message to all guild members (including pending applicants) and awards +1 Guild Point (guild.cgi:yobikakeru).
@@ -128,7 +139,8 @@ func (s *Service) BroadcastCallout(ctx context.Context, guildID string, senderID
 	// +1 Guild Point (guild.cgi:63)
 	//lint:ignore error-swallow best-effort guild activity tracking
 	_ = s.repo.AddPoints(ctx, guildID, 1)
-	s.touchActive(ctx, guildID)
+	//lint:ignore error-swallow best-effort guild activity touch after the letters were delivered
+	_ = s.repo.TouchActive(ctx, guildID)
 	return nil
 }
 
@@ -168,11 +180,7 @@ func (s *Service) ChangeMark(ctx context.Context, guildID string, leaderID strin
 		}
 
 		updatedChar, err = s.repo.UpdateMark(txCtx, guildID, mark, MarkChangeFee, leaderID)
-		if err != nil {
-			return err
-		}
-		s.touchActive(txCtx, guildID)
-		return nil
+		return err
 	})
 	if err != nil {
 		return corecharacter.Character{}, err
@@ -218,11 +226,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, guildID string, leaderID 
 		}
 
 		updatedChar, err = s.repo.UpdateWallpaper(txCtx, guildID, normalized, price, leaderID)
-		if err != nil {
-			return err
-		}
-		s.touchActive(txCtx, guildID)
-		return nil
+		return err
 	})
 	if err != nil {
 		return corecharacter.Character{}, err

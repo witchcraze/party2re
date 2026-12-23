@@ -50,12 +50,6 @@ func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) er
 	return fn(ctx)
 }
 
-// touchActive performs a best-effort update of the guild's last_active_at timestamp.
-func (s *Service) touchActive(ctx context.Context, guildID string) {
-	//lint:ignore error-swallow best-effort guild activity touch
-	_ = s.repo.TouchActive(ctx, guildID)
-}
-
 func (s *Service) Create(ctx context.Context, creatorCharID string, name string) (Guild, Member, corecharacter.Character, error) {
 	creatorCharID = strings.TrimSpace(creatorCharID)
 	if creatorCharID == "" {
@@ -269,11 +263,7 @@ func (s *Service) UpdateColor(ctx context.Context, guildID string, requesterChar
 			}
 		}
 
-		if err := s.repo.UpdateColor(txCtx, guildID, normalizedColor); err != nil {
-			return err
-		}
-		s.touchActive(txCtx, guildID)
-		return nil
+		return s.repo.UpdateColor(txCtx, guildID, normalizedColor)
 	})
 }
 
@@ -307,10 +297,6 @@ func (s *Service) UpdateNotice(ctx context.Context, guildID string, requesterCha
 			return err
 		}
 
-		if err := s.repo.UpdateNotice(txCtx, guildID, notice); err != nil {
-			return err
-		}
-		s.touchActive(txCtx, guildID)
-		return nil
+		return s.repo.UpdateNotice(txCtx, guildID, notice)
 	})
 }

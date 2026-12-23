@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/home"
 )
 
@@ -41,7 +42,7 @@ func TestBroadcastCalloutDeliversToSenderAndMembers_RealDB(t *testing.T) {
 		}
 	}
 
-	if err := f.service.BroadcastCallout(ctx, f.g.ID, f.leader.ID, "もう一度"); !errors.Is(err, home.ErrLetterThrottled) {
+	if err := f.service.BroadcastCallout(ctx, f.g.ID, f.leader.ID, "もう一度"); !errors.Is(err, guild.ErrLetterThrottled) {
 		t.Fatalf("expected ErrLetterThrottled, got %v", err)
 	}
 }

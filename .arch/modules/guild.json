@@ -180,7 +180,7 @@
           "table": "characters",
           "tier": 2,
           "mode": "SELECT FOR UPDATE",
-          "note": "Lock the target character before either title assignment or removal to serialize with other character-locked membership changes."
+          "note": "Lock leader and target in ascending ID order before either title assignment or removal, serializing with other character-locked membership changes and covering the letter's own character locks."
         },
         {
           "table": "guilds",
@@ -193,6 +193,12 @@
           "tier": 7,
           "mode": "SELECT FOR UPDATE",
           "note": "Lock the roster in joined_at, character_id order for classification and mutation. The affiliation lookup is an ordinary read under the target character lock."
+        },
+        {
+          "table": "character_letters",
+          "tier": 8,
+          "mode": "INSERT",
+          "note": "Home saves the approval, rejection or expulsion letter in this transaction and evicts overflow rows in ascending letter ID order; a throttled letter is skipped."
         }
       ]
     },
@@ -205,7 +211,7 @@
           "table": "characters",
           "tier": 2,
           "mode": "SELECT FOR UPDATE",
-          "note": "Lock the applicant before the active-affiliation read, serializing with other character-locked membership changes."
+          "note": "Read the current master without a lock, then lock applicant and master in ascending ID order before the active-affiliation read. A master replaced before the guild lock restarts the transaction."
         },
         {
           "table": "guilds",
@@ -217,7 +223,13 @@
           "table": "guild_members",
           "tier": 7,
           "mode": "INSERT",
-          "note": "Check duplicates on the locked roster and insert the pending application; the leader letter is sent after commit."
+          "note": "Check duplicates on the locked roster and insert the pending application."
+        },
+        {
+          "table": "character_letters",
+          "tier": 8,
+          "mode": "INSERT",
+          "note": "Home saves the letter to the master in this transaction and evicts overflow rows in ascending letter ID order; a throttled letter is skipped."
         }
       ]
     },

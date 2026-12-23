@@ -3,6 +3,7 @@ package guild
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +41,6 @@ const (
 	DefaultColor              = "#FFFFFF"
 	NPCColor                  = "#FF69B4"
 	DefaultMark               = "0"
-	MarkCount                 = 66                  // Marks 0-65, as legacy icon/mark/000.gif-065.gif
 	RemovalTitle              = "追放"                // ＠あたえる with this title rejects an applicant or expels a member (guild.cgi:ataeru)
 	MarkChangeFee             = 3000                // Gold required to change guild mark (3,000G in join_guild.cgi)
 	InactivityDisbandDuration = 20 * 24 * time.Hour // 20 days of inactivity before automatic disbandment (join_guild.cgi:29)
@@ -73,6 +73,7 @@ var (
 	ErrMemberIsPending           = errors.New("member is pending approval")
 	ErrEmptyCalloutMessage       = errors.New("callout message cannot be empty")
 	ErrCalloutMessageTooLong     = errors.New("callout message exceeds maximum allowed length")
+	ErrLetterThrottled           = errors.New("letters cannot be sent consecutively")
 	ErrInvalidWallpaper          = errors.New("invalid wallpaper")
 	ErrInvalidMark               = errors.New("invalid guild mark")
 	ErrInvalidDecayFactor        = errors.New("decay factor must be greater than 0 and less than or equal to 1")
@@ -130,7 +131,7 @@ func ValidateRoleTitle(title string) (string, error) {
 	if strings.ContainsAny(normalized, validation.TitleChars+validation.FullwidthAt) {
 		return "", ErrInvalidRoleTitle
 	}
-	if normalized == "参加申請中" || normalized == "ギルマス" {
+	if normalized == DefaultTitlePending || normalized == DefaultTitleLeader {
 		return "", ErrReservedRoleTitle
 	}
 	if CalculateTitleWidth(normalized) > MaxRoleTitleWidth {
@@ -139,10 +140,18 @@ func ValidateRoleTitle(title string) (string, error) {
 	return normalized, nil
 }
 
-// ValidateMark accepts the legacy mark numbers "0" to "65" without leading zeros.
+// Marks lists every selectable mark in order: "0" to "65", as legacy icon/mark/000.gif-065.gif.
+var Marks = func() []string {
+	marks := make([]string, 66)
+	for i := range marks {
+		marks[i] = strconv.Itoa(i)
+	}
+	return marks
+}()
+
+// ValidateMark accepts exactly the offered Marks.
 func ValidateMark(mark string) error {
-	n, err := strconv.Atoi(mark)
-	if err != nil || n < 0 || n >= MarkCount || strconv.Itoa(n) != mark {
+	if !slices.Contains(Marks, mark) {
 		return ErrInvalidMark
 	}
 	return nil

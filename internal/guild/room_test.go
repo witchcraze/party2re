@@ -3,15 +3,19 @@ package guild_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/guild"
 )
 
 func TestValidateMarkAcceptsLegacyMarksOnly(t *testing.T) {
-	for _, ok := range []string{"0", "9", "65"} {
-		if err := guild.ValidateMark(ok); err != nil {
-			t.Fatalf("%q: %v", ok, err)
+	if len(guild.Marks) != 66 {
+		t.Fatalf("offered %d marks, want 66", len(guild.Marks))
+	}
+	for i, mark := range guild.Marks {
+		if err := guild.ValidateMark(mark); err != nil || mark != strconv.Itoa(i) {
+			t.Fatalf("mark %d is %q: %v", i, mark, err)
 		}
 	}
 	for _, bad := range []string{"", "66", "-1", "007", "a", "<b>", " 1"} {

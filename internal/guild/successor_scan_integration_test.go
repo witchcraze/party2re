@@ -264,7 +264,7 @@ func (r *rosterChangeTriggerRepo) GetGuildForUpdate(ctx context.Context, guildID
 }
 
 func TestGuildSuccession_ExceedsLeaveRetryBudget_RetryLimitEnforcedOnRosterChange(t *testing.T) {
-	// Verify that concurrency retry budget (maxLeaveAttempts = 50) is still enforced
+	// Verify that concurrency retry budget (maxRosterAttempts = 50) is still enforced
 	// when roster changes actually occur repeatedly.
 	f := newActiveAffiliationFixture(t)
 	ctx := context.Background()
@@ -282,7 +282,7 @@ func TestGuildSuccession_ExceedsLeaveRetryBudget_RetryLimitEnforcedOnRosterChang
 	}
 
 	err = customService.Leave(ctx, gA.ID, leaderA.ID)
-	if err == nil || !strings.Contains(err.Error(), "guild leave exceeded maximum retry attempts") {
+	if err == nil || !strings.Contains(err.Error(), "guild roster change exceeded maximum retry attempts") {
 		t.Fatalf("expected retry budget exhaustion error, got: %v", err)
 	}
 
