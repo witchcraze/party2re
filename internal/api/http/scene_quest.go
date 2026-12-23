@@ -33,21 +33,6 @@ type QuestRunLister interface {
 	ListQuestRooms(context.Context) ([]runhost.QuestRoom, error)
 }
 
-// QuestRunKind is one run kind the quest list shows in progress (quest.cgi:117–126).
-type QuestRunKind struct {
-	// Kind is the rows' kind: normal, dungeon, challenge, pvp or gvg.
-	Kind string
-	Runs QuestRunLister
-	// StageName names a row's stage, Dungeon map or Challenge stage; nil
-	// for PvP and GvG, whose rows name none.
-	StageName func(stageID string) string
-}
-
-// WithQuestRuns connects the quest scene's in-progress runs, listed in kind order.
-func WithQuestRuns(kinds ...QuestRunKind) Option {
-	return func(h *Handler) { h.questRuns = kinds }
-}
-
 type QuestStage struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -262,16 +247,17 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 		}
 		data.SealingRooms = append(data.SealingRooms, row)
 	}
-	for _, k := range h.questRuns {
-		rooms, err := k.Runs.ListQuestRooms(ctx)
+	// Legacy $type order (quest.cgi:117–126); Sealing rooms list themselves.
+	for _, k := range []struct {
+		kind string
+		runs QuestRunLister
+	}{{"normal", h.normalRuns}, {"dungeon", h.dungeons}, {"challenge", h.challenges}, {"pvp", h.pvpRuns}, {"gvg", h.gvgRuns}} {
+		rooms, err := k.runs.ListQuestRooms(ctx)
 		if err != nil {
 			return err
 		}
 		for _, room := range rooms {
-			run := QuestRun{QuestRoom: room, Kind: k.Kind}
-			if k.StageName != nil {
-				run.StageName = k.StageName(room.StageID)
-			}
+			run := QuestRun{QuestRoom: room, Kind: k.kind, StageName: h.runStageName(k.kind, room.StageID)}
 			if room.AllowSpectators {
 				run.SpectateParams = &QuestSpectateParams{RoomID: room.RoomID}
 			}
@@ -348,4 +334,26 @@ var questFacility = facility{
 		}
 		return scenePresentation{}
 	},
+}
+
+// runStageName names a run's stage, Dungeon map or Challenge stage; PvP and
+// GvG runs and removed stages name none.
+func (h *Handler) runStageName(kind, stageID string) string {
+	switch kind {
+	case "normal":
+		if stage, err := h.questStages.FindByID(stageID); err == nil {
+			return stage.Name
+		}
+	case "dungeon":
+		if d, err := h.dungeons.FindDungeon(stageID); err == nil {
+			return d.Name
+		}
+	case "challenge":
+		for _, tier := range h.challenges.ListTiers() {
+			if tier.ID == stageID {
+				return tier.Name
+			}
+		}
+	}
+	return ""
 }

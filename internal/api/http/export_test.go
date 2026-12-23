@@ -40,8 +40,8 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	h := newHandler(players, characters, adventures, shops, opts...)
 	// Without either, places keep no log, so commands skip the member refresh.
 	unlogged := h.placeLog == nil && h.placeMembers == nil
-	if h.runs == nil && h.normalRuns != nil {
-		h.runs = h.normalRuns
+	if runs, ok := h.normalRuns.(RunService); ok && h.runs == nil {
+		h.runs = runs
 	}
 	if h.playerContext == nil {
 		h.playerContext = &playercontext.Service{}
@@ -55,6 +55,9 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[MaintenanceService](&h.maintenance, idleMaintenance{})
 	setDefault[StatusHeaderReader](&h.statusHeader, plainStatusHeader{})
 	setDefault[RunService](&h.runs, idleRuns{})
+	setDefault[NormalRunService](&h.normalRuns, idleNormalRuns{})
+	setDefault[MatchRunService](&h.pvpRuns, idleMatchRuns{})
+	setDefault[MatchRunService](&h.gvgRuns, idleMatchRuns{})
 	setDefault[BankService](&h.bank, idleBank{})
 	setDefault[BlackMarketService](&h.blackmarket, idleBlackMarket{})
 	setDefault[SecretShopService](&h.secretshop, idleSecretShop{})
@@ -151,6 +154,14 @@ func (idleRuns) ObserveRun(context.Context, string, string) (*runhost.Observatio
 	return nil, nil
 }
 
+type idleNormalRuns struct{ NormalRunService }
+
+func (idleNormalRuns) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
+type idleMatchRuns struct{ MatchRunService }
+
+func (idleMatchRuns) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
 type idleBank struct{ BankService }
 
 func (idleBank) GetState(context.Context, string) (bank.State, error) { return bank.State{}, nil }
@@ -193,10 +204,12 @@ func (idleParties) RenewLobby(context.Context, string, string, func(context.Cont
 
 type idleChallenges struct{ ChallengeService }
 
-func (idleChallenges) AvailableTiers(int) []challenge.ChallengeTier { return nil }
+func (idleChallenges) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+func (idleChallenges) AvailableTiers(int) []challenge.ChallengeTier                { return nil }
 
 type idleDungeons struct{ DungeonService }
 
+func (idleDungeons) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
 func (idleDungeons) ListDungeons(context.Context, corecharacter.Character) ([]dungeon.Dungeon, error) {
 	return nil, nil
 }

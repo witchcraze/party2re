@@ -259,7 +259,7 @@ func TestNewHandlerNamesMissingServices(t *testing.T) {
 	}
 	_, list, _ := strings.Cut(err.Error(), ": ")
 	missing := strings.Split(list, ", ")
-	for name, want := range map[string]bool{"players": true, "depot": true, "guild": true, "characters": false, "bank": false, "questRuns": false, "publicBaseURL": false} {
+	for name, want := range map[string]bool{"players": true, "depot": true, "guild": true, "characters": false, "bank": false, "publicBaseURL": false} {
 		if slices.Contains(missing, name) != want {
 			t.Errorf("%s listed as missing = %t: %v", name, !want, err)
 		}

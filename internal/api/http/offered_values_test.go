@@ -30,6 +30,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/plantation"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/store"
@@ -942,6 +943,8 @@ type questDungeonStub struct {
 	DungeonService
 	dungeons []dungeon.Dungeon
 }
+
+func (questDungeonStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
 
 func (s questDungeonStub) ListDungeons(_ context.Context, _ corecharacter.Character) ([]dungeon.Dungeon, error) {
 	return s.dungeons, nil

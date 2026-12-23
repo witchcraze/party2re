@@ -12,6 +12,7 @@ import (
 // ChallengeService is the Challenge run host's entry port plus its stage
 // catalog and hall of fame reads; the run commands go through WithRunHosts.
 type ChallengeService interface {
+	QuestRunLister
 	Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error)
 	ReplaySolo(context.Context, string, string, runhost.Admission) (*runhost.Receipt, error)
 	EnterParty(ctx context.Context, player, actor, partyID string) (runhost.Receipt, error)
@@ -31,7 +32,7 @@ func WithChallenge(c ChallengeService) Option {
 		registerRunCommand(h, "challenge_party_start", func(ctx context.Context, player, actor string, p partyStartParams) (any, error) {
 			receipt, err := c.EnterParty(ctx, player, actor, p.PartyID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(c.ReplayParty, "party_id"))
+		}, partyStartReplay(c, "party_id"))
 	}
 }
 

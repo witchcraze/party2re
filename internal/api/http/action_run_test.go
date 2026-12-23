@@ -29,6 +29,8 @@ import (
 // runStub records run port calls and keeps receipts like the run host:
 // a stored identity replays only for identical input.
 type runStub struct {
+	rooms        []runhost.QuestRoom
+	roomsErr     error
 	t            *testing.T
 	obs          *runhost.Observation
 	obsQueue     []*runhost.Observation
@@ -928,9 +930,17 @@ func TestRunGatewayChest(t *testing.T) {
 	}
 }
 
+func (s *runStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) {
+	return s.rooms, s.roomsErr
+}
+
 type challengeRunStub struct {
 	ChallengeService
 	runs *runStub
+}
+
+func (s challengeRunStub) ListQuestRooms(ctx context.Context) ([]runhost.QuestRoom, error) {
+	return s.runs.ListQuestRooms(ctx)
 }
 
 func (s challengeRunStub) Enroll(ctx context.Context, player, key string, a runhost.Admission) (runhost.Receipt, error) {

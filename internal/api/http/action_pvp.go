@@ -15,6 +15,7 @@ import (
 
 // MatchRunService is a PvP or GvG first かいし: the lobby's handoff to the run host.
 type MatchRunService interface {
+	QuestRunLister
 	EnterParty(ctx context.Context, player, actor, roomID string) (runhost.Receipt, error)
 	ReplayParty(ctx context.Context, player, actor, roomID string) (*runhost.Receipt, error)
 }
@@ -26,7 +27,7 @@ func WithPvPRuns(runs MatchRunService) Option {
 		registerRunCommand(h, "pvp_start", func(ctx context.Context, player, actor string, p pvpLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.ReplayParty, "room_id"))
+		}, partyStartReplay(runs, "room_id"))
 	}
 }
 

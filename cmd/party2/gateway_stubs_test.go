@@ -115,6 +115,17 @@ func TestGatewayRequiresEveryService(t *testing.T) {
 			t.Errorf("without %s: %v", name, err)
 		}
 	}
+	// Their options also bind replay methods, which must not run on a nil service.
+	for name, option := range map[string]apihttp.Option{
+		"normalRuns": apihttp.WithNormalRuns(nil), "challenges": apihttp.WithChallenge(nil), "dungeons": apihttp.WithDungeon(nil),
+		"pvpRuns": apihttp.WithPvPRuns(nil), "gvgRuns": apihttp.WithGvGRuns(nil),
+	} {
+		services := gatewayStubs()
+		services[name] = option
+		if _, err := buildStubGateway(players, characters, services); err == nil || !strings.HasSuffix(err.Error(), ": "+name) {
+			t.Errorf("nil %s: %v", name, err)
+		}
+	}
 }
 
 type unlimited struct{}

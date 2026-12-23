@@ -72,7 +72,6 @@ type Handler struct {
 	contest         ContestService
 	parties         PartyService
 	questStages     QuestStageLister
-	questRuns       []QuestRunKind
 	sealingRooms    SealingRoomService
 	runs            RunService
 	normalRuns      NormalRunService

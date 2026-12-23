@@ -110,14 +110,8 @@ func (h *Handler) spectatedRoom(ctx context.Context, actor, roomID string, room 
 
 func (h *Handler) spectatedRunView(run *runhost.Spectation) *SpectatedRunView {
 	actors, _ := runActorViews(run.Actors, "")
-	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{},
+	view := &SpectatedRunView{RunID: run.RunID, StageID: run.StageID, Round: run.Round, Speed: run.Speed, Actors: actors, Boxes: []RunBoxView{}, StageName: h.runStageName(run.Kind, run.StageID),
 		RunRoomFacts: runRoomFacts(run.Mode, run.Field, run.Room)}
-	for _, kind := range h.questRuns {
-		if kind.Kind == run.Kind && kind.StageName != nil {
-			view.StageName = kind.StageName(run.StageID)
-			break
-		}
-	}
 	for _, b := range run.Boxes {
 		view.Boxes = append(view.Boxes, RunBoxView{ID: b.ID, Name: b.Name, OpenedBy: b.OpenedBy, ItemName: b.ItemName, Defeated: b.Defeated})
 	}

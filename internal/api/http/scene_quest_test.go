@@ -39,15 +39,6 @@ func (s questStageStub) FindByID(id string) (adventure.Stage, error) {
 	return adventure.Stage{}, adventure.ErrStageNotFound
 }
 
-type questRunStub struct {
-	rooms []runhost.QuestRoom
-	err   error
-}
-
-func (s questRunStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) {
-	return s.rooms, s.err
-}
-
 type questPvPStub struct {
 	PvPService
 	rooms         []pvp.RoomSummary
@@ -195,6 +186,8 @@ type questTierStub struct {
 	available   []challenge.ChallengeTier
 }
 
+func (questTierStub) ListQuestRooms(context.Context) ([]runhost.QuestRoom, error) { return nil, nil }
+
 func (questTierStub) ListTiers() []challenge.ChallengeTier {
 	return []challenge.ChallengeTier{{ID: "novice", Name: "Novice"}}
 }
@@ -293,24 +286,22 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	arena := pvp.RoomSummary{ID: "arena", Name: "Arena", LeaderName: "Duel", MemberNames: []string{"Duel"}, CurrentMembers: 1, MaxMembers: 8, Bet: 10, NeedJoin: "joblv_3_u", Status: pvp.StatusRecruiting}
 	guildBattle := gvg.RoomSummary{ID: "gvg", Name: "Siege", LeaderName: "Guild", MemberNames: []string{"Guild"}, CurrentMembers: 1, MaxMembers: 8, Status: gvg.StatusRecruiting}
 	dungeonRun := runhost.QuestRoom{Name: "Cave", StageID: "native-map-1", Round: 1, LeaderName: "Delve", MemberNames: []string{"Delve"}, MaxMembers: 4}
-	challengeRun := runhost.QuestRoom{Name: "Trial", StageID: "0", Round: 1, LeaderName: "Try", MemberNames: []string{"Try"}, MaxMembers: 2}
+	challengeRun := runhost.QuestRoom{Name: "Trial", StageID: "novice", Round: 1, LeaderName: "Try", MemberNames: []string{"Try"}, MaxMembers: 2}
 	pvpRun := runhost.QuestRoom{Name: "Duel", StageID: "0", Round: 1, LeaderName: "Red", MemberNames: []string{"Red", "Blue"}, MaxMembers: 2, NeedJoin: "joblv_3_u", Bet: 500}
 	gvgRun := runhost.QuestRoom{Name: "War", StageID: "0", Round: 1, LeaderName: "Lord", MemberNames: []string{"Lord", "Foe"}, MaxMembers: 8}
 	removedStageRun := runhost.QuestRoom{Name: "Gone", StageID: "removed", MemberNames: []string{"Lead"}}
-	names := func(m map[string]string) func(string) string { return func(id string) string { return m[id] } }
-	h, quest := questRouter(t, f, store, lobbies, WithQuestRuns(
-		QuestRunKind{Kind: "normal", Runs: questRunStub{rooms: []runhost.QuestRoom{run, removedStageRun}}, StageName: names(map[string]string{"stage-00": "はじまりの森"})},
-		QuestRunKind{Kind: "dungeon", Runs: questRunStub{rooms: []runhost.QuestRoom{dungeonRun}}, StageName: names(map[string]string{"native-map-1": "洞窟"})},
-		QuestRunKind{Kind: "challenge", Runs: questRunStub{rooms: []runhost.QuestRoom{challengeRun}}, StageName: names(map[string]string{"0": "最弱逆襲"})},
-		QuestRunKind{Kind: "pvp", Runs: questRunStub{rooms: []runhost.QuestRoom{pvpRun}}},
-		QuestRunKind{Kind: "gvg", Runs: questRunStub{rooms: []runhost.QuestRoom{gvgRun}}},
-	), WithPvP(&questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(&questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
+	h, quest := questRouter(t, f, store, lobbies,
+		WithNormalRuns(&runStub{t: t, rooms: []runhost.QuestRoom{run, removedStageRun}}),
+		WithDungeon(dungeonQuotaStub{&runStub{t: t, rooms: []runhost.QuestRoom{dungeonRun}}}),
+		WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: &runStub{t: t, rooms: []runhost.QuestRoom{challengeRun}}}),
+		WithPvPRuns(&runStub{t: t, rooms: []runhost.QuestRoom{pvpRun}}), WithGvGRuns(&runStub{t: t, rooms: []runhost.QuestRoom{gvgRun}}),
+		WithPvP(&questPvPStub{rooms: []pvp.RoomSummary{arena}}), WithGvG(&questGvGStub{rooms: []gvg.RoomSummary{guildBattle}}))
 	store.selection = quest
 	status, obs := navigationGET(t, h.Router())
 	data := decodeSceneData[QuestSceneData](t, obs)
 	wantRuns := []QuestRun{
 		{QuestRoom: run, Kind: "normal", StageName: "はじまりの森"}, {QuestRoom: removedStageRun, Kind: "normal"},
-		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "最弱逆襲"},
+		{QuestRoom: dungeonRun, Kind: "dungeon", StageName: "洞窟"}, {QuestRoom: challengeRun, Kind: "challenge", StageName: "Novice"},
 		{QuestRoom: pvpRun, Kind: "pvp"}, {QuestRoom: gvgRun, Kind: "gvg"},
 	}
 	if status != 200 || !reflect.DeepEqual(data.Runs, wantRuns) || !reflect.DeepEqual(data.Arenas, []QuestArena{{RoomSummary: arena, JoinParams: &QuestRoomParams{RoomID: "arena"}}}) || !reflect.DeepEqual(data.GuildBattles, []QuestGuildBattle{{RoomSummary: guildBattle, JoinParams: &QuestRoomParams{RoomID: "gvg"}}}) {
@@ -327,7 +318,7 @@ func TestQuestSceneListsRunsAndPvPGvGRooms(t *testing.T) {
 	}
 
 	// A failed room source fails the scene instead of omitting its rows.
-	failing, quest := questRouter(t, f, store, lobbies, WithQuestRuns(QuestRunKind{Kind: "pvp", Runs: questRunStub{err: errors.New("runs unavailable")}}))
+	failing, quest := questRouter(t, f, store, lobbies, WithPvPRuns(&runStub{t: t, roomsErr: errors.New("runs unavailable")}))
 	store.selection = quest
 	if status, _ := navigationGET(t, failing.Router()); status == 200 {
 		t.Fatal("scene hid a failed run listing")
@@ -436,6 +427,13 @@ func TestQuestCreateJoinRejections(t *testing.T) {
 }
 
 type dungeonQuotaStub struct{ *runStub }
+
+func (dungeonQuotaStub) FindDungeon(id string) (dungeon.Dungeon, error) {
+	if id != "native-map-1" {
+		return dungeon.Dungeon{}, dungeon.ErrDungeonNotFound
+	}
+	return dungeon.Dungeon{ID: id, Name: "洞窟"}, nil
+}
 
 func (dungeonQuotaStub) ListDungeons(context.Context, corecharacter.Character) ([]dungeon.Dungeon, error) {
 	return []dungeon.Dungeon{{ID: "native-map-16", Name: "sealed"}}, nil
@@ -886,12 +884,12 @@ func TestQuestSceneSplitsRoomsByJoinAndWatch(t *testing.T) {
 		{ID: "g-full", Name: "FullG", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: true, Status: gvg.StatusRecruiting},
 		{ID: "g-closed", Name: "ClosedG", MemberNames: []string{"Lead", "Foe"}, CurrentMembers: 2, MaxMembers: 2, AllowSpectators: false, Status: gvg.StatusRecruiting},
 	}}
-	runs := questRunStub{rooms: []runhost.QuestRoom{
+	runs := &runStub{t: t, rooms: []runhost.QuestRoom{
 		{RoomID: "r-watch", Name: "WatchR", Round: 1, MemberNames: []string{"Lead"}, MaxMembers: 4, AllowSpectators: true},
 		{RoomID: "r-closed", Name: "ClosedR", Round: 1, MemberNames: []string{"Lead"}, MaxMembers: 4, AllowSpectators: false},
 	}}
 	h, quest := questRouter(t, f, store, lobbies,
-		WithQuestRuns(QuestRunKind{Kind: "normal", Runs: runs}),
+		WithNormalRuns(runs),
 		WithPvP(arenas),
 		WithGvG(battles),
 	)

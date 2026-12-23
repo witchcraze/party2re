@@ -21,7 +21,7 @@ func WithGvGRuns(runs MatchRunService) Option {
 		registerRunCommand(h, "gvg_start", func(ctx context.Context, player, actor string, p gvgLeaveParams) (any, error) {
 			receipt, err := runs.EnterParty(ctx, player, actor, p.RoomID)
 			return toRunReceipt(receipt), err
-		}, partyStartReplay(runs.ReplayParty, "room_id"))
+		}, partyStartReplay(runs, "room_id"))
 	}
 }
 

@@ -92,22 +92,9 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		playercontext.SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
 			ObserveSubject: playercontext.ObserveSpectatedRoom(rooms)},
 	))
-	names := func(id, name string) func(string) string {
-		return func(stageID string) string {
-			if stageID == id {
-				return name
-			}
-			return ""
-		}
-	}
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
-		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}), WithQuestRuns(
-			QuestRunKind{Kind: "normal", Runs: questRunStub{}, StageName: names("stage-00", "はじまりの森")},
-			QuestRunKind{Kind: "dungeon", Runs: questRunStub{}, StageName: names("native-map-1", "洞窟")},
-			QuestRunKind{Kind: "challenge", Runs: questRunStub{}, StageName: names("0", "最弱逆襲")},
-			QuestRunKind{Kind: "pvp", Runs: questRunStub{}},
-			QuestRunKind{Kind: "gvg", Runs: questRunStub{}},
-		),
+		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),
+		WithDungeon(dungeonQuotaStub{&runStub{t: t}}), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: &runStub{t: t}}),
 		WithSpectating(rooms), WithPlayerContext(service), WithPlaceLog(placeLog))
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +177,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	assertReads(0, 0)
 	for _, tc := range []struct{ kind, stageID, name string }{
 		{"dungeon", "native-map-1", "洞窟"},
-		{"challenge", "0", "最弱逆襲"},
+		{"challenge", "novice", "Novice"},
 		{"pvp", "stage-00", ""},
 		{"gvg", "stage-00", ""},
 	} {
