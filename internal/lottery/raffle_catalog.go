@@ -91,7 +91,7 @@ func (t raffleTable) validate(items *coreitem.Catalog) error {
 		if slot.Color == "" || slot.ColorName == "" {
 			return fmt.Errorf("slot %d has no color", i)
 		}
-		// The prize table shows a repeated tier as one row.
+		// Ball colors identify tiers, and the prize table shows all 4th prizes as one row.
 		if i > 0 && slot.Tier == prev.Tier && (slot.Color != prev.Color || slot.ColorName != prev.ColorName) {
 			return fmt.Errorf("slot %d changes the color of tier %s", i, slot.Tier)
 		}
