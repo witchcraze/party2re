@@ -4,6 +4,11 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 const fallenBracelet = "item-110"
 
+// HasFallenBracelet reports whether this member can cast on an equipment reset.
+func (a LifetimeActor) HasFallenBracelet() bool {
+	return a.HP <= 0 && a.Gear != nil && a.Gear.AccessoryID == fallenBracelet
+}
+
 // The spell belongs to the current operation, not the wearer. Its target
 // helper handles fallen rows, cover, resistance, revival and nested defeat.
 func (s *LifetimeState) breakBracelet(c *EquipmentResetContext, wearer string, rng random.Generator) error {

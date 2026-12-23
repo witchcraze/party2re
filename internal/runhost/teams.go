@@ -93,7 +93,7 @@ func (s *Service[R, P]) teamKaishi(ctx context.Context, r *State, actor string, 
 	if err != nil {
 		return Effects{}, err
 	}
-	if err := s.startTeamRound(ctx, r, requester); err != nil {
+	if err := s.startTeamRound(ctx, r, requester, &fx); err != nil {
 		return Effects{}, err
 	}
 	result.Started = r.Round
@@ -111,7 +111,7 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 	}
 	now := s.cfg.Clock.Now()
 	r.LastActions[leader.ID] = now
-	if err := s.startTeamRound(ctx, r, leader); err != nil {
+	if err := s.startTeamRound(ctx, r, leader, nil); err != nil {
 		return err
 	}
 	r.logCommand(s.logLimit(), now, leader, &LoggedOperation{First: LoggedStep{Name: KaishiLabel}}, Effects{Round: &RoundResult{Started: r.Round}}, nil, false)
@@ -122,10 +122,27 @@ func (s *Service[R, P]) OpenTeamMatch(ctx context.Context, r *State) error {
 // vs_guild.cgi:135–152): reset every status, clear the field, group the room
 // by color in a random color order and restore HP but not MP. The waits it
 // gives other members only drive their countdown display, never the action gate.
-func (s *Service[R, P]) startTeamRound(ctx context.Context, r *State, requester corecharacter.Character) error {
+func (s *Service[R, P]) startTeamRound(ctx context.Context, r *State, requester corecharacter.Character, fx *Effects) error {
 	reset, err := r.ResetContext(ctx, requester.ID, &requester.Level)
 	if err != nil {
 		return err
+	}
+	// A fallen caller dispatches かいし before player-turn setup. Bind the
+	// team room's real reward hooks only for a reached round reset that can
+	// cast; terminal payouts and unrelated starts need no battle setup.
+	// The opening handoff admits only conscious players.
+	if fx != nil && reset.Deaths == nil && len(reset.EnemyIDs) > 0 && slices.ContainsFunc(r.Battle.Actors, corebattle.LifetimeActor.HasFallenBracelet) {
+		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, requester.ID)
+		if err != nil {
+			return err
+		}
+		seals, err := battle.BuildWeaponSealTable(r.Actor(requester.ID).Participant, s.cfg.RNG)
+		if err != nil {
+			return err
+		}
+		reset.Seals = &seals
+		rewards := defeatRewards(r, RoomCombat{Win: true}, requester, blessing, false, s.cfg.RNG, fx)
+		reset.Deaths = newRunPorts(reset.TargetContext, &requester.Level, &seals, r.Battle.Fields.Current(), rewards, false, s.cfg.RNG).status
 	}
 	if err := battle.ResetAll(&r.Battle, &reset, s.cfg.RNG); err != nil {
 		return err

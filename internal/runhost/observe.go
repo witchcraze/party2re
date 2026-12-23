@@ -92,7 +92,7 @@ func (s *Service[R, P]) setupTurn(ctx context.Context, run *R, actor string, req
 	}
 	su.rewards = defeatRewards(r, su.room, *requester, blessing, s.cfg.Room.Conditional(run), s.cfg.RNG, fx)
 	su.ports = newRunPorts(frame, &su.level, &su.seals, su.state.Fields.Current(), su.rewards, false, s.cfg.RNG)
-	su.reset.Deaths = su.ports.status
+	su.reset.Deaths, su.reset.Seals = su.ports.status, &su.seals
 	su.ports.requesterIcon = requesterIcon
 	su.ports.damage.Defeat = su.ports.defeat
 	if s.cfg.BattleSummary && fx != nil {

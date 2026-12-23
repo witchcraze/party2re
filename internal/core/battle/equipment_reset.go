@@ -109,7 +109,7 @@ func (s *LifetimeState) applyEquipmentReset(c *EquipmentResetContext, targetID s
 	if err := s.applyResetAccessory(c, a, rng); err != nil {
 		return err
 	}
-	if reached && a.HP <= 0 && a.Gear.AccessoryID == fallenBracelet {
+	if reached && a.HasFallenBracelet() {
 		if err := s.breakBracelet(c, targetID, rng); err != nil {
 			return err
 		}

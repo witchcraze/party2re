@@ -32,11 +32,11 @@ func (r *State) ResetContext(ctx context.Context, actorID string, requesterLevel
 			frame.MemberOnlyIDs = append(frame.MemberOnlyIDs, a.ID)
 		}
 	}
-	var deaths *corebattle.StatusContext
-	if reset, _ := ctx.Value(roomResetKey{}).(*corebattle.EquipmentResetContext); reset != nil {
-		deaths = reset.Deaths
+	reset := corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: requesterLevel}
+	if parent, _ := ctx.Value(roomResetKey{}).(*corebattle.EquipmentResetContext); parent != nil {
+		reset.Deaths, reset.Seals = parent.Deaths, parent.Seals
 	}
-	return corebattle.EquipmentResetContext{TargetContext: frame, RequesterLevel: requesterLevel, Deaths: deaths}, nil
+	return reset, nil
 }
 
 func (s *Service[R, P]) responds(run *R) bool {
