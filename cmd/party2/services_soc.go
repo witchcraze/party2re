@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
@@ -30,10 +31,10 @@ type homeLetterAdapter struct {
 }
 
 func (a *homeLetterAdapter) SendLetter(ctx context.Context, senderID, recipientID, content string) error {
-	if a.home == nil {
-		return nil
-	}
 	_, err := a.home.SendLetter(ctx, senderID, recipientID, content)
+	if errors.Is(err, home.ErrLetterThrottled) {
+		return guild.ErrLetterThrottled
+	}
 	return err
 }
 

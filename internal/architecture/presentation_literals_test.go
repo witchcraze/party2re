@@ -119,7 +119,7 @@ func TestPresentationLiterals_Errors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeTempGoFile(t, root, tc.file, tc.src)
-			got, err := evaluatePresentationLiterals(root, nil)
+			got, err := evaluatePresentationLiterals(root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +253,7 @@ func TestPresentationLiterals_Comparisons(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeTempGoFile(t, root, tc.file, tc.src)
-			got, err := evaluatePresentationLiterals(root, nil)
+			got, err := evaluatePresentationLiterals(root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +310,7 @@ func TestPresentationLiterals_CmdParty2(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeTempGoFile(t, root, tc.file, tc.src)
-			got, err := evaluatePresentationLiterals(root, nil)
+			got, err := evaluatePresentationLiterals(root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -323,56 +323,4 @@ func TestPresentationLiterals_CmdParty2(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestPresentationLiterals_AllowlistRatchet(t *testing.T) {
-	site := presentationLiteralSite{Kind: "error", File: "internal/sample/sample.go", Literal: "この操作は実行できません"}
-
-	t.Run("exact match passes", func(t *testing.T) {
-		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n")
-		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "#1234"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) != 0 {
-			t.Fatalf("unexpected violations: %v", got)
-		}
-	})
-
-	t.Run("stale allowlist entry fails", func(t *testing.T) {
-		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"fixed\")\n")
-		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "#1234"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) != 1 || !strings.Contains(got[0], "stale allowlist entry") {
-			t.Fatalf("want stale allowlist entry violation, got %v", got)
-		}
-	})
-
-	t.Run("duplicate occurrence fails", func(t *testing.T) {
-		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar a = errors.New(\"この操作は実行できません\")\nvar b = errors.New(\"この操作は実行できません\")\n")
-		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "#1234"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) != 1 || !strings.Contains(got[0], "prohibited Japanese literal") {
-			t.Fatalf("want 1 duplicate violation, got %v", got)
-		}
-	})
-
-	t.Run("invalid issue reference fails", func(t *testing.T) {
-		root := t.TempDir()
-		writeTempGoFile(t, root, site.File, "package sample\nimport \"errors\"\nvar _ = errors.New(\"この操作は実行できません\")\n")
-		got, err := evaluatePresentationLiterals(root, map[presentationLiteralSite]string{site: "1234"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(got) != 1 || !strings.Contains(got[0], "invalid allowlist entry") {
-			t.Fatalf("want invalid allowlist entry violation, got %v", got)
-		}
-	})
 }

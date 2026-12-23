@@ -3,6 +3,7 @@ package guild_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -150,8 +151,45 @@ func TestService_ApplyToJoin(t *testing.T) {
 		}
 	})
 
+	t.Run("a master replaced before the guild lock is read again", func(t *testing.T) {
+		const oldMaster, newMaster = "a-old-master", "z-new-master"
+		letterSender := &mockLetterSender{}
+		var locked []string
+		reads := 0
+		repo := &mockGuildRepo{
+			getGuildFn: func(context.Context, string) (guild.Guild, []guild.Member, error) {
+				reads++
+				if reads == 1 {
+					return guild.Guild{ID: guildID, LeaderCharacterID: oldMaster}, nil, nil
+				}
+				return guild.Guild{ID: guildID, LeaderCharacterID: newMaster}, nil, nil
+			},
+			getGuildForUpdateFn: func(context.Context, string) (guild.Guild, []guild.Member, error) {
+				locked = append(locked, "guild")
+				return guild.Guild{ID: guildID, LeaderCharacterID: newMaster}, nil, nil
+			},
+			lockCharacterForUpdateFn: func(_ context.Context, id string) error {
+				locked = append(locked, id)
+				return nil
+			},
+		}
+		svc, _ := guild.NewService(repo, guild.WithCharacterReader(&mockCharReader{}), guild.WithLetterSender(letterSender))
+		if err := svc.ApplyToJoin(ctx, guildID, applicantID); err != nil {
+			t.Fatal(err)
+		}
+		if want := []string{oldMaster, applicantID, "guild", applicantID, newMaster, "guild"}; !slices.Equal(locked, want) {
+			t.Errorf("locks = %v, want %v", locked, want)
+		}
+		if len(letterSender.letters) != 1 || letterSender.letters[0].RecipientID != newMaster {
+			t.Errorf("letters = %+v, want one to the new master", letterSender.letters)
+		}
+	})
+
 	t.Run("fails if already active member of a guild", func(t *testing.T) {
 		repo := &mockGuildRepo{
+			getGuildFn: func(context.Context, string) (guild.Guild, []guild.Member, error) {
+				return guild.Guild{ID: guildID, LeaderCharacterID: leaderID}, nil, nil
+			},
 			getGuildByCharFn: func(ctx context.Context, characterID string) (guild.Guild, guild.Member, error) {
 				return guild.Guild{ID: "other-guild"}, guild.Member{GuildID: "other-guild", IsPending: false}, nil
 			},

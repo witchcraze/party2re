@@ -28,13 +28,6 @@ type approvalRoleFixture struct {
 	leader, active, pending corecharacter.Character
 }
 
-type approvalRoleLetterAdapter struct{ service *home.Service }
-
-func (a approvalRoleLetterAdapter) SendLetter(ctx context.Context, senderID, recipientID, content string) error {
-	_, err := a.service.SendLetter(ctx, senderID, recipientID, content)
-	return err
-}
-
 func newApprovalRoleFixture(t *testing.T) *approvalRoleFixture {
 	t.Helper()
 	if os.Getenv("PARTY2_DB_DSN") == "" {
@@ -121,7 +114,7 @@ func (f *approvalRoleFixture) newService(t *testing.T, repo guild.Repository) *g
 		repo,
 		guild.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		guild.WithCharacterReader(chars),
-		guild.WithLetterSender(approvalRoleLetterAdapter{letters}),
+		guild.WithLetterSender(removalLetterAdapter{letters}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -430,6 +423,10 @@ func TestGuildApprovalRole_CurrentState(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("unauthorized caller cannot assign", func(t *testing.T) {
+		// A title containing ギルマス only gives succession priority.
+		if err := assigned(f.service.Assign(ctx, f.g.ID, f.leader.ID, f.active.ID, "副ギルマス")); err != nil {
+			t.Fatal(err)
+		}
 		for _, title := range []string{"Title", guild.RemovalTitle} {
 			if err := assigned(f.service.Assign(ctx, f.g.ID, f.active.ID, f.pending.ID, title)); !errors.Is(err, guild.ErrUnauthorized) {
 				t.Fatalf("non-leader assign %s = %v, want %v", title, err, guild.ErrUnauthorized)

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -21,8 +22,8 @@ const (
 )
 
 // Assign applies the current guild leader's title or removal command.
-// Transaction: RunInTx covers authorization, affiliation and roster changes.
-// Lock Order: characters(2) -> guilds(7) -> guild_members(7).
+// Transaction: RunInTx covers authorization, affiliation, roster changes and the target's letter.
+// Lock Order: characters(2, leader and target ascending) -> guilds(7) -> guild_members(7).
 func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title string) (AssignOutcome, error) {
 	guildID = strings.TrimSpace(guildID)
 	if guildID == "" {
@@ -44,12 +45,18 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 	}
 
 	var outcome AssignOutcome
-	var guildName string
 	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		if err := s.repo.LockCharacterForUpdate(txCtx, targetID); err != nil {
+		// Saving the letter locks both characters, so take them before the guild.
+		if err := economy.LockInOrder(txCtx, []string{leaderID, targetID}, func(txCtx context.Context, id string) error {
+			err := s.repo.LockCharacterForUpdate(txCtx, id)
 			if errors.Is(err, ErrCharacterNotFound) {
+				if id == leaderID {
+					return ErrUnauthorized
+				}
 				return ErrTargetNotMember
 			}
+			return err
+		}); err != nil {
 			return err
 		}
 		lockedGuild, members, err := s.repo.GetGuildForUpdate(txCtx, guildID)
@@ -115,33 +122,47 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 				return err
 			}
 		}
-		s.touchActive(txCtx, guildID)
-		guildName = lockedGuild.Name
-		return nil
+		if err := s.sendAssignLetter(txCtx, outcome, lockedGuild.Name, leaderID, targetID); err != nil {
+			return err
+		}
+		return s.repo.TouchActive(txCtx, guildID)
 	})
 	if err != nil {
 		return "", err
 	}
-	if outcome == AssignRetitled || outcome == AssignStaleApplicationRemoved || s.letterSender == nil || s.charReader == nil {
-		return outcome, nil
-	}
-
-	// The incoming transaction, if present, rolls the letter back with the roster change.
-	leader, leaderErr := s.charReader.FindByID(ctx, leaderID)
-	_, targetErr := s.charReader.FindByID(ctx, targetID)
-	if leaderErr == nil && targetErr == nil {
-		sender := guildName + " (ギルマス " + leader.Name + ")"
-		var content string
-		switch outcome {
-		case AssignApproved:
-			content = "【加入のお知らせ】" + sender + "より、加入を歓迎します。これからよろしくお願いします。"
-		case AssignRejected:
-			content = "【申請の結果】" + sender + "より、今回の加入申請はお断りします。"
-		case AssignExpelled:
-			content = "【追放のお知らせ】" + sender + "より、あなたをギルドから追放しました。"
-		}
-		//lint:ignore error-swallow existing best-effort membership notification
-		_ = s.letterSender.SendLetter(ctx, leaderID, targetID, content)
-	}
 	return outcome, nil
+}
+
+// sendAssignLetter tells the target about an approval, rejection or expulsion.
+func (s *Service) sendAssignLetter(ctx context.Context, outcome AssignOutcome, guildName, leaderID, targetID string) error {
+	var before, after string
+	switch outcome {
+	case AssignApproved:
+		before, after = "【加入のお知らせ】", "より、加入を歓迎します。これからよろしくお願いします。"
+	case AssignRejected:
+		before, after = "【申請の結果】", "より、今回の加入申請はお断りします。"
+	case AssignExpelled:
+		before, after = "【追放のお知らせ】", "より、あなたをギルドから追放しました。"
+	default:
+		return nil
+	}
+	return s.sendRosterLetter(ctx, leaderID, targetID, func(leaderName string) string {
+		return before + guildName + " (ギルマス " + leaderName + ")" + after
+	})
+}
+
+// sendRosterLetter saves a letter about a roster change in that change's transaction.
+// A letter refused by the consecutive-letter wait is skipped (lib/system.cgi:send_letter only sets $mes).
+func (s *Service) sendRosterLetter(ctx context.Context, senderID, recipientID string, content func(senderName string) string) error {
+	if s.letterSender == nil || s.charReader == nil {
+		return nil
+	}
+	sender, err := s.charReader.FindByID(ctx, senderID)
+	if err != nil {
+		return err
+	}
+	if err := s.letterSender.SendLetter(ctx, senderID, recipientID, content(sender.Name)); !errors.Is(err, ErrLetterThrottled) {
+		return err
+	}
+	return nil
 }

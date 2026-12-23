@@ -12,6 +12,8 @@ type CharacterReader interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 }
 
+// LetterSender saves letters in the transaction of ctx. It returns ErrLetterThrottled, having
+// written nothing, for a letter refused by the consecutive-letter wait.
 type LetterSender interface {
 	SendLetter(ctx context.Context, senderID, recipientID, content string) error
 }

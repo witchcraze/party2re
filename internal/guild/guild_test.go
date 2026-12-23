@@ -277,6 +277,7 @@ func TestValidateRoleTitle(t *testing.T) {
 		{"Contains full-width at sign", "隊長＠本部", "", guild.ErrInvalidRoleTitle},
 		{"Reserved title 参加申請中", "参加申請中", "", guild.ErrReservedRoleTitle},
 		{"Reserved title ギルマス", "ギルマス", "", guild.ErrReservedRoleTitle},
+		{"Title containing ギルマス", "副ギルマス", "副ギルマス", nil},
 		{"Too long full-width (7 chars = 14 width)", "一二三四五六七", "", guild.ErrRoleTitleTooLong},
 		{"Too long ASCII (13 chars = 13 width)", "1234567890123", "", guild.ErrRoleTitleTooLong},
 		{"Leading space", " 隊長", "", guild.ErrInvalidRoleTitle},
