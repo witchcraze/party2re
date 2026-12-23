@@ -1,11 +1,9 @@
 package blacksmith
 
 import (
-	"bytes"
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -42,14 +40,9 @@ func mustLoadDefaultSeals() []Seal {
 }
 
 func loadSealCatalog(data []byte, items *item.Catalog) ([]Seal, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var seals []Seal
-	if err := dec.Decode(&seals); err != nil {
+	if err := jsonv2.Unmarshal(data, &seals, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, fmt.Errorf("decode seal catalog: %w", err)
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return nil, fmt.Errorf("decode seal catalog: unexpected trailing content")
 	}
 	if len(seals) == 0 {
 		return nil, fmt.Errorf("seal catalog is empty")

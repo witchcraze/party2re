@@ -65,71 +65,11 @@ type RaffleResult struct {
 	TransferredToDepot bool        `json:"transferred_to_depot"`
 }
 
-type raffleSlot struct {
-	upperBound       int
-	tier             string
-	color            string
-	colorName        string
-	itemDefinitionID string
-}
-
-// dayOfWeekGrandPrizeIDs maps JST weekday (0=Sunday .. 6=Saturday) to the legacy grand prize item ($g_prizes[$wday]).
-var dayOfWeekGrandPrizeIDs = [7]string{
-	0: "item-027",
-	1: "item-035",
-	2: "item-036",
-	3: "item-088",
-	4: "item-037",
-	5: "item-038",
-	6: "item-039",
-}
-
-// specialGrandPrizeIDs contains the legacy special raffle materials (90..100, 142).
-var specialGrandPrizeIDs = []string{
-	"item-090",
-	"item-091",
-	"item-092",
-	"item-093",
-	"item-094",
-	"item-095",
-	"item-096",
-	"item-097",
-	"item-098",
-	"item-099",
-	"item-100",
-	"item-142",
-}
-
-var specialRaffleSlots = []raffleSlot{
-	{upperBound: 3, tier: PrizeTierGrand, color: "gold", colorName: "ゴールド"},
-	{upperBound: 15, tier: PrizeTier1st, color: "silver", colorName: "シルバー", itemDefinitionID: "item-060"},
-	{upperBound: 30, tier: PrizeTier2nd, color: "red", colorName: "レッド", itemDefinitionID: "item-061"},
-	{upperBound: 40, tier: PrizeTier3rd, color: "blue", colorName: "ブルー", itemDefinitionID: "item-062"},
-	{upperBound: 50, tier: PrizeTier4th, color: "green", colorName: "グリーン", itemDefinitionID: "item-063"},
-	{upperBound: 60, tier: PrizeTier5th, color: "yellow", colorName: "イエロー", itemDefinitionID: "item-064"},
-	{upperBound: 70, tier: PrizeTier6th, color: "purple", colorName: "パープル", itemDefinitionID: "item-065"},
-}
-
-var standardRaffleSlots = []raffleSlot{
-	{upperBound: 1, tier: PrizeTierGrand, color: "#FFCC33", colorName: "金"},
-	{upperBound: 4, tier: PrizeTier1st, color: "#FF3333", colorName: "赤", itemDefinitionID: "item-030"},
-	{upperBound: 8, tier: PrizeTier2nd, color: "#CC66FF", colorName: "紫", itemDefinitionID: "item-033"},
-	{upperBound: 14, tier: PrizeTier3rd, color: "#FFFF00", colorName: "黄", itemDefinitionID: "item-023"},
-	{upperBound: 20, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-016"},
-	{upperBound: 25, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-017"},
-	{upperBound: 30, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-018"},
-	{upperBound: 35, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-019"},
-	{upperBound: 40, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-020"},
-	{upperBound: 45, tier: PrizeTier4th, color: "#FF33FF", colorName: "桃", itemDefinitionID: "item-021"},
-	{upperBound: 55, tier: PrizeTier5th, color: "#6666FF", colorName: "青", itemDefinitionID: "item-012"},
-	{upperBound: 75, tier: PrizeTier6th, color: "#33FF33", colorName: "緑", itemDefinitionID: "item-125"},
-}
-
 func raffleMode(tickets int) (RaffleType, int, int64) {
 	if tickets >= SpecialRaffleCost {
-		return RaffleSpecial, SpecialRaffleCost, 100
+		return RaffleSpecial, SpecialRaffleCost, raffleTables[RaffleSpecial].rollRange()
 	}
-	return RaffleStandard, StandardRaffleCost, 1000
+	return RaffleStandard, StandardRaffleCost, raffleTables[RaffleStandard].rollRange()
 }
 
 func normalizeWeekday(wday int) int {
@@ -159,56 +99,29 @@ func resolveItemName(provider ItemDefinitionProvider, itemID string) string {
 
 // evaluateRaffleRoll deterministically returns the prize for a roll based on legacy lib/lot.cgi rules.
 func evaluateRaffleRoll(provider ItemDefinitionProvider, raffleType RaffleType, roll int, wday int, specialSubRoll ...int) RafflePrize {
-	if raffleType == RaffleSpecial {
-		for _, slot := range specialRaffleSlots {
-			if roll < slot.upperBound {
-				itemID := slot.itemDefinitionID
-				if slot.tier == PrizeTierGrand {
-					idx := 0
-					if len(specialSubRoll) > 0 && specialSubRoll[0] >= 0 {
-						idx = specialSubRoll[0] % len(specialGrandPrizeIDs)
-					}
-					itemID = specialGrandPrizeIDs[idx]
-				}
-				return RafflePrize{
-					Tier:             slot.tier,
-					Name:             resolveItemName(provider, itemID),
-					Color:            slot.color,
-					ColorName:        slot.colorName,
-					ItemDefinitionID: itemID,
-				}
+	table := raffleTables[raffleType]
+	slot := table.slotFor(roll)
+	prize := RafflePrize{
+		Tier:             slot.Tier,
+		Name:             "なし",
+		Color:            slot.Color,
+		ColorName:        slot.ColorName,
+		ItemDefinitionID: slot.ItemDefinitionID,
+	}
+	if slot.Tier == PrizeTierGrand {
+		idx := normalizeWeekday(wday)
+		if raffleType == RaffleSpecial {
+			idx = 0
+			if len(specialSubRoll) > 0 && specialSubRoll[0] >= 0 {
+				idx = specialSubRoll[0] % len(table.GrandPrizeIDs)
 			}
 		}
-		return RafflePrize{
-			Tier:      PrizeTierMiss,
-			Name:      "なし",
-			Color:     "white",
-			ColorName: "ホワイト",
-		}
+		prize.ItemDefinitionID = table.GrandPrizeIDs[idx]
 	}
-
-	grandPrizeID := dayOfWeekGrandPrizeIDs[normalizeWeekday(wday)]
-	for _, slot := range standardRaffleSlots {
-		if roll < slot.upperBound {
-			itemID := slot.itemDefinitionID
-			if slot.tier == PrizeTierGrand {
-				itemID = grandPrizeID
-			}
-			return RafflePrize{
-				Tier:             slot.tier,
-				Name:             resolveItemName(provider, itemID),
-				Color:            slot.color,
-				ColorName:        slot.colorName,
-				ItemDefinitionID: itemID,
-			}
-		}
+	if prize.ItemDefinitionID != "" {
+		prize.Name = resolveItemName(provider, prize.ItemDefinitionID)
 	}
-	return RafflePrize{
-		Tier:      PrizeTierMiss,
-		Name:      "なし",
-		Color:     "#FFFFFF",
-		ColorName: "白",
-	}
+	return prize
 }
 
 // rafflePrizeTiers builds the public prize table mirroring lib/lot.cgi shouhin.
@@ -223,31 +136,34 @@ func rafflePrizeTiers(provider ItemDefinitionProvider, raffleType RaffleType, wd
 		}
 	}
 
-	grandPrizeID := dayOfWeekGrandPrizeIDs[normalizeWeekday(wday)]
+	table := raffleTables[RaffleStandard]
 	tiers := make([]RafflePrizeTier, 0, 7)
 	addedSeeds := false
-	for _, slot := range standardRaffleSlots {
-		if slot.tier == PrizeTier4th {
+	for _, slot := range table.Slots {
+		if slot.Tier == PrizeTierMiss {
+			continue
+		}
+		if slot.Tier == PrizeTier4th {
 			if addedSeeds {
 				continue
 			}
 			addedSeeds = true
 			tiers = append(tiers, RafflePrizeTier{
-				Tier:      slot.tier,
-				Color:     slot.color,
-				ColorName: slot.colorName,
+				Tier:      slot.Tier,
+				Color:     slot.Color,
+				ColorName: slot.ColorName,
 				Group:     RafflePrizeGroupSeeds,
 			})
 			continue
 		}
-		itemID := slot.itemDefinitionID
-		if slot.tier == PrizeTierGrand {
-			itemID = grandPrizeID
+		itemID := slot.ItemDefinitionID
+		if slot.Tier == PrizeTierGrand {
+			itemID = table.GrandPrizeIDs[normalizeWeekday(wday)]
 		}
 		tiers = append(tiers, RafflePrizeTier{
-			Tier:             slot.tier,
-			Color:            slot.color,
-			ColorName:        slot.colorName,
+			Tier:             slot.Tier,
+			Color:            slot.Color,
+			ColorName:        slot.ColorName,
 			ItemDefinitionID: itemID,
 			Name:             resolveItemName(provider, itemID),
 		})

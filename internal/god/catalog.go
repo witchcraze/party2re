@@ -1,12 +1,9 @@
 package god
 
 import (
-	"bytes"
 	_ "embed"
-	"encoding/json"
-	"errors"
+	jsonv2 "encoding/json/v2"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
@@ -58,17 +55,12 @@ func mustLoadDefaultWishes() wishCatalog {
 }
 
 func loadWishCatalog(data []byte) (wishCatalog, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var file struct {
 		Heaven     []wishDefinition `json:"heaven"`
 		Underworld []wishDefinition `json:"underworld"`
 	}
-	if err := dec.Decode(&file); err != nil {
+	if err := jsonv2.Unmarshal(data, &file, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return wishCatalog{}, fmt.Errorf("decode wish catalog: %w", err)
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return wishCatalog{}, errors.New("decode wish catalog: unexpected trailing content")
 	}
 
 	catalog := wishCatalog{lists: map[Realm][]Wish{}, amounts: map[string]int{}}

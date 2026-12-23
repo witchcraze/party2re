@@ -4,13 +4,11 @@
 package helperquest
 
 import (
-	"bytes"
 	"crypto/rand"
 	_ "embed"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"math/big"
 	"strings"
 	"sync"
@@ -149,14 +147,9 @@ type titleCatalog struct {
 }
 
 func loadTitleCatalog(data []byte) (titleCatalog, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var c titleCatalog
-	if err := dec.Decode(&c); err != nil {
+	if err := jsonv2.Unmarshal(data, &c, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return titleCatalog{}, fmt.Errorf("decode helper title catalog: %w", err)
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return titleCatalog{}, fmt.Errorf("decode helper title catalog: unexpected trailing content")
 	}
 	seen := make(map[string]struct{})
 	for _, pool := range []struct {

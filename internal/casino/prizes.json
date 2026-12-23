@@ -1,0 +1,20 @@
+[
+  {"cost_coins": 100, "item_id": "item-004"},
+  {"cost_coins": 300, "item_id": "item-012"},
+  {"cost_coins": 700, "item_id": "item-006"},
+  {"cost_coins": 2000, "item_id": "item-032"},
+  {"cost_coins": 4000, "item_id": "item-038"},
+  {"cost_coins": 5000, "item_id": "item-039"},
+  {"cost_coins": 8000, "item_id": "armor-34"},
+  {"cost_coins": 30000, "item_id": "weapon-31"},
+  {"cost_coins": 70000, "item_id": "weapon-40"},
+  {"cost_coins": 80000, "item_id": "weapon-38"},
+  {"cost_coins": 180000, "item_id": "item-106"},
+  {"cost_coins": 200000, "item_id": "item-105"},
+  {"cost_coins": 1000000, "item_id": "item-231"},
+  {"cost_coins": 1000001, "item_id": "item-232"},
+  {"cost_coins": 1000002, "item_id": "item-233"},
+  {"cost_coins": 1000003, "item_id": "item-234"},
+  {"cost_coins": 1000004, "item_id": "item-235"},
+  {"cost_coins": 1000005, "item_id": "item-236"}
+]

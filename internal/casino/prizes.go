@@ -2,8 +2,11 @@ package casino
 
 import (
 	"context"
+	_ "embed"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
@@ -22,38 +25,60 @@ type Prize struct {
 	Category  int    `json:"category"` // 1: weapon, 2: armor, 3: consumable
 }
 
-// CasinoPrizes contains the authentic 18 casino prizes from party2/lib/casino.cgi:41-65.
-var CasinoPrizes = []Prize{
-	{CostCoins: 100, ItemID: "item-004", ItemName: "賢者の石", Category: 3},
-	{CostCoins: 300, ItemID: "item-012", ItemName: "祈りの指輪", Category: 3},
-	{CostCoins: 700, ItemID: "item-006", ItemName: "霊樹の葉", Category: 3},
-	{CostCoins: 2000, ItemID: "item-032", ItemName: "物真似の心", Category: 3},
-	{CostCoins: 4000, ItemID: "item-038", ItemName: "幻獣の実", Category: 3},
-	{CostCoins: 5000, ItemID: "item-039", ItemName: "ギャンブルハート", Category: 3},
-	{CostCoins: 8000, ItemID: "armor-34", ItemName: "危ない水着", Category: 2},
-	{CostCoins: 30000, ItemID: "weapon-31", ItemName: "必殺のピアス", Category: 1},
-	{CostCoins: 70000, ItemID: "weapon-40", ItemName: "流銀の剣", Category: 1},
-	{CostCoins: 80000, ItemID: "weapon-38", ItemName: "茨の霊鞭", Category: 1},
-	{CostCoins: 180000, ItemID: "item-106", ItemName: "金の鶏", Category: 3},
-	{CostCoins: 200000, ItemID: "item-105", ItemName: "幸せのくつ", Category: 3},
-	{CostCoins: 1000000, ItemID: "item-231", ItemName: "宇宙の壁紙", Category: 3},
-	{CostCoins: 1000001, ItemID: "item-232", ItemName: "蟻地獄の壁紙", Category: 3},
-	{CostCoins: 1000002, ItemID: "item-233", ItemName: "炎の壁紙", Category: 3},
-	{CostCoins: 1000003, ItemID: "item-234", ItemName: "墓場の壁紙", Category: 3},
-	{CostCoins: 1000004, ItemID: "item-235", ItemName: "図書館の壁紙", Category: 3},
-	{CostCoins: 1000005, ItemID: "item-236", ItemName: "要塞の壁紙", Category: 3},
+//go:embed prizes.json
+var defaultPrizesData []byte
+
+var prizeCatalog = mustLoadPrizes()
+
+func mustLoadPrizes() []Prize {
+	items, err := item.DefaultCatalog()
+	if err != nil {
+		panic(fmt.Sprintf("casino: load item catalog for prizes: %v", err))
+	}
+	prizes, err := loadPrizes(defaultPrizesData, items)
+	if err != nil {
+		panic(fmt.Sprintf("casino: %v", err))
+	}
+	return prizes
+}
+
+// loadPrizes takes names and categories from the item catalog. Players pick a
+// prize by its cost, so costs are unique (party2/lib/casino.cgi:44).
+func loadPrizes(data []byte, items *item.Catalog) ([]Prize, error) {
+	var rows []struct {
+		CostCoins int64  `json:"cost_coins"`
+		ItemID    string `json:"item_id"`
+	}
+	if err := jsonv2.Unmarshal(data, &rows, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return nil, fmt.Errorf("decode prize catalog: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, errors.New("prize catalog is empty")
+	}
+	prizes := make([]Prize, 0, len(rows))
+	costs := make(map[int64]bool, len(rows))
+	for _, row := range rows {
+		if row.CostCoins <= 0 || costs[row.CostCoins] {
+			return nil, fmt.Errorf("prize cost %d is not positive or is duplicated", row.CostCoins)
+		}
+		costs[row.CostCoins] = true
+		def, err := items.FindByID(row.ItemID)
+		if err != nil {
+			return nil, fmt.Errorf("prize for %d coins, item %q: %w", row.CostCoins, row.ItemID, err)
+		}
+		prizes = append(prizes, Prize{CostCoins: row.CostCoins, ItemID: def.ID, ItemName: def.Name, Category: def.LegacyHandKind()})
+	}
+	return prizes, nil
 }
 
 // GetPrizes returns a copy of all available casino prizes.
 func GetPrizes() []Prize {
-	prizes := make([]Prize, len(CasinoPrizes))
-	copy(prizes, CasinoPrizes)
-	return prizes
+	return slices.Clone(prizeCatalog)
 }
 
 // GetPrizeByCost returns the prize associated with the given coin cost.
 func GetPrizeByCost(cost int64) (Prize, error) {
-	for _, p := range CasinoPrizes {
+	for _, p := range prizeCatalog {
 		if p.CostCoins == cost {
 			return p, nil
 		}
