@@ -153,40 +153,23 @@ func TestLotteryRepository_Integration(t *testing.T) {
 }
 
 func TestLotteryRepository_SettleTakarakujiRound_Conflict_Database(t *testing.T) {
-	if os.Getenv("PARTY2_DB_DSN") == "" {
+	dsn := os.Getenv("PARTY2_DB_DSN")
+	if dsn == "" {
 		t.Skip("PARTY2_DB_DSN is not set")
 	}
-	adminDSN := os.Getenv("PARTY2_TEST_DB_ADMIN_DSN")
-	if adminDSN == "" {
-		t.Fatal("PARTY2_TEST_DB_ADMIN_DSN is required for dedicated database tests")
-	}
-	adminCfg, err := mysql.ParseDSN(adminDSN)
+	cfg, err := mysql.ParseDSN(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, foundRows := range []bool{false, true} {
 		t.Run(fmt.Sprintf("clientFoundRows=%t", foundRows), func(t *testing.T) {
-			ctx := context.Background()
-			baseDB := lotteryIsolatedDB(t)
-			var dbName string
-			if err := baseDB.QueryRowContext(ctx, "SELECT DATABASE()").Scan(&dbName); err != nil {
-				t.Fatal(err)
-			}
-
-			cfgCopy := *adminCfg
-			cfgCopy.DBName = dbName
-			cfgCopy.ParseTime = true
+			cfgCopy := *cfg
 			cfgCopy.ClientFoundRows = foundRows
-			db, err := database.OpenWithConfig(database.DefaultConfig(cfgCopy.FormatDSN()))
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				if err := db.Close(); err != nil {
-					t.Error(err)
-				}
-			})
+			t.Setenv("PARTY2_DB_DSN", cfgCopy.FormatDSN())
+
+			ctx := context.Background()
+			db := lotteryIsolatedDB(t)
 
 			repo, err := database.NewLotteryRepository(db)
 			if err != nil {

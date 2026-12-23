@@ -71,6 +71,10 @@ func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore 
 	if err != nil {
 		t.Fatal(err)
 	}
+	sourceParsed, err := mysql.ParseDSN(sourceCfg.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
 	source, err := OpenWithConfig(sourceCfg)
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +106,7 @@ func CreateTestDatabase(t testing.TB, tables ...string) *sql.DB { //lint:ignore 
 	})
 	cfg.DBName = name
 	cfg.ParseTime = true
+	cfg.ClientFoundRows = sourceParsed.ClientFoundRows
 	db, err := OpenWithConfig(DefaultConfig(cfg.FormatDSN()))
 	if err != nil {
 		t.Fatal(err)

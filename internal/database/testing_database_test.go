@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -79,6 +80,62 @@ func TestCreateTestDatabase(t *testing.T) {
 			t.Fatalf("empty table list copied %d tables: %v", tables, err)
 		}
 	})
+}
+
+func TestCreateTestDatabasePropagatesClientFoundRows(t *testing.T) {
+	sourceDSN := os.Getenv("PARTY2_DB_DSN")
+	if sourceDSN == "" {
+		t.Skip("PARTY2_DB_DSN is not configured")
+	}
+	adminDSN := os.Getenv("PARTY2_TEST_DB_ADMIN_DSN")
+	if adminDSN == "" {
+		t.Fatal("PARTY2_TEST_DB_ADMIN_DSN is required for dedicated database tests")
+	}
+	sourceCfg, err := mysql.ParseDSN(sourceDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adminCfg, err := mysql.ParseDSN(adminDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		foundRows    bool
+		wantAffected int64
+	}{
+		{foundRows: false, wantAffected: 0},
+		{foundRows: true, wantAffected: 1},
+	} {
+		t.Run(fmt.Sprintf("clientFoundRows=%t", tc.foundRows), func(t *testing.T) {
+			srcCopy := *sourceCfg
+			srcCopy.ClientFoundRows = tc.foundRows
+			t.Setenv("PARTY2_DB_DSN", srcCopy.FormatDSN())
+
+			// Flip the admin DSN flag so passing requires propagation from PARTY2_DB_DSN.
+			adminCopy := *adminCfg
+			adminCopy.ClientFoundRows = !tc.foundRows
+			t.Setenv("PARTY2_TEST_DB_ADMIN_DSN", adminCopy.FormatDSN())
+
+			db := CreateTestDatabase(t, "players")
+			ctx := context.Background()
+			player, err := CreateTestPlayer(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := db.ExecContext(ctx, "UPDATE players SET last_ip = '' WHERE id = ?", player.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			affected, err := res.RowsAffected()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if affected != tc.wantAffected {
+				t.Fatalf("RowsAffected() = %d, want %d (clientFoundRows=%t)", affected, tc.wantAffected, tc.foundRows)
+			}
+		})
+	}
 }
 
 func TestCreateTestDatabaseSkipsWithoutDSN(t *testing.T) {
