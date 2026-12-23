@@ -396,6 +396,8 @@ test.describe("Private results and offered actions", () => {
       "Gems: 炎の宝石",
       `「${markup}」`,
     ]);
+    await page.getByRole("button", { name: "日本語" }).click();
+    await expect(lines.first()).toHaveText(`${markup}さんの現在地は${markup}の家です。`);
     await expect(page.locator("#play-result img")).toHaveCount(0);
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
   });

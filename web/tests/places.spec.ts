@@ -288,7 +288,7 @@ test.describe("Guilds, contest and stores", () => {
       [409, "FARM_RECIPIENT_FULL", "たろうのモンスター預かり所に空きがないため、送れません。", "The recipient's monster box is full."],
       [409, "GVG_GUILD_LIMIT", "同じギルドから参加できるのは4人までです。", "At most 4 members from the same guild can join."],
       [400, "HOME_ITEM_CANNOT_USE", "やくそうを使えるのは戦闘中だけです。", "That item cannot be used here."],
-      [409, "CONTEST_ALREADY_ENTERED", "「ゆうやけ」で応募を受け付けました。追加の応募はできません。", "You have already entered this photo contest."],
+      [409, "CONTEST_ALREADY_ENTERED", "追加の応募はできません。「ゆうやけ」で応募済みです。", "You have already entered this photo contest."],
       [409, "PLANTATION_ALREADY_FERTILIZED", "この畑にはすでにひりょうを使っています。", "Fertilizer has already been applied."],
       [422, "PVP_TEAMS_NOT_CONFIGURED", "たろうは所属するパーティーをまだ選んでいません。", "Some players have not chosen a team yet."],
       [422, "SEALING_ROOM_SEALED", "封印は終わっています。「＠にげる」で退室してください。", "This sealing room is already sealed."],

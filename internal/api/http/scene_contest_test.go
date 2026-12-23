@@ -196,7 +196,7 @@ func TestContestCommandErrors(t *testing.T) {
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleHasForbiddenChars, "CONTEST_REFUSED", `題名に「,;"'&<>@」は使えませんわ。`, 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrTitleTooLong, "CONTEST_REFUSED", "少し長いですわ。題名は40文字以内に収めてくださる？", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"ignored"}`, contest.ErrInvalidTitle, "CONTEST_REFUSED", "その題名は受け付けられませんわ。別の文字でお願いね。", 409},
-		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "「春光」で応募を受け付けました。追加の応募はできません。", 409},
+		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.AlreadyEnteredError{Title: "春光"}, "CONTEST_ALREADY_ENTERED", "追加の応募はできません。「春光」で応募済みです。", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrDuplicateTitle, "CONTEST_DUPLICATE_TITLE", "その題名はほかの応募作品に使われています。別の題名を選んでください。", 409},
 		{"contest_enter", `{"photo_id":"p-new","title":"夏"}`, contest.ErrConsecutiveEntryDisallowed, "CONTEST_CONSECUTIVE_ENTRY", "今回の出品者は続けて応募できません。", 409},
 		{"contest_vote", `{"entry_id":"e9"}`, contest.ErrAlreadyVoted, "CONTEST_REFUSED", "第3回フォトコンテストでの一票は受け付け済みです。", 409},

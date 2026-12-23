@@ -339,7 +339,7 @@ func contestRejection(err error) (int, ErrorDetail) {
 	case errors.As(err, &refusal):
 		return http.StatusConflict, ErrorDetail{Code: "CONTEST_REFUSED", Message: refusal.message}
 	case errors.As(err, &entered):
-		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: "「" + entered.Title + "」で応募を受け付けました。追加の応募はできません。"}
+		return http.StatusConflict, ErrorDetail{Code: "CONTEST_ALREADY_ENTERED", Message: "追加の応募はできません。「" + entered.Title + "」で応募済みです。"}
 	case errors.Is(err, contest.ErrDuplicateTitle):
 		return http.StatusConflict, ErrorDetail{Code: "CONTEST_DUPLICATE_TITLE", Message: "その題名はほかの応募作品に使われています。別の題名を選んでください。"}
 	case errors.Is(err, contest.ErrConsecutiveEntryDisallowed):

@@ -668,7 +668,7 @@
   "play.customSkillUpdated": "カスタムスキルの設定を保存しました。",
   "play.rescued": "救出が完了しました。",
   "play.inspect.offline": "{name}さんは今、オフラインです。",
-  "play.inspect.at": "{name}は{place}にいます",
+  "play.inspect.at": "{name}さんの現在地は{place}です。",
   "play.inspect.quest": "{name}さんはクエストに出ています。",
   "play.inspect.stats": "疲労：{tired}％ 最大ＨＰ：{hp} 最大ＭＰ：{mp} 攻撃力：{at} 守備力：{df} 素早さ：{ag}",
   "play.inspect.gems": "宝石：{gems}",
