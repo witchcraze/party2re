@@ -101,7 +101,7 @@ func TestRevivalUnsupportedClosuresAreInert(t *testing.T) {
 	s, c, d := revivalRegistryFixture()
 	d.RegisterRevivals(&c)
 	d.Invocations.JobTables[3] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{{ID: "job-3-entry-6", Name: "献命回復"}}}}
-	s.Actors[0].Jobs.JobID = "job-3"
+	s.Actors[0].Jobs.JobID = "job-03"
 	d.Invocations.Entries["delegated"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen"}}

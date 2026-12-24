@@ -131,7 +131,7 @@ func buildHeavenWishes(char corecharacter.Character, inGuild bool) []Wish {
 		case WishGuildRank, WishGuildGorgeous:
 			wish.Available = inGuild
 		case WishCelestialDragon:
-			wish.Available = char.JobID != "job-70" && char.OldJobID != "job-70" && char.JobID != "70" && char.OldJobID != "70"
+			wish.Available = char.JobID != "job-70" && char.OldJobID != "job-70"
 		case WishLimitBreakLevel:
 			if char.Level < 99 || char.OverLevel || char.JobMemory.IsTemporary() {
 				continue

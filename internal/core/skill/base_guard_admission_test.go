@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -134,9 +133,13 @@ func TestBaseGuardOrderedEligibilityAndConservativeUnknown(t *testing.T) {
 }
 
 func TestBaseGuardIndirectTablesAndCosts(t *testing.T) {
-	for _, job := range []int{0, 1, 2} {
+	for _, tc := range []struct {
+		job int
+		id  string
+	}{{0, "starter"}, {1, "job-01"}, {2, "job-02"}} {
+		job := tc.job
 		s, c, d := baseGuardFixture()
-		s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
+		s.Actors[0].Jobs.JobID = tc.id
 		s.Actors[0].MP = 0
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 		draws := []float64{.999}
@@ -167,7 +170,7 @@ func TestBaseGuardIndirectTablesAndCosts(t *testing.T) {
 	}
 	for _, mp := range []int{48, 49} {
 		s, c, d := baseGuardFixture()
-		s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-2", SP: 100}
+		s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-02", SP: 100}
 		s.Actors[0].MP = mp
 		d.Invocations.Entries["extended"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "gem_secret_art_sky"}}
 		draws := []float64(nil)
@@ -203,7 +206,7 @@ func TestBaseGuardPreservesRevivalOwnerEitherOrder(t *testing.T) {
 		}
 		// Drawn without its independently supplied defeat owner, sacrifice rejects and restores.
 		d.Invocations.JobTables[3] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{entry}}}
-		s.Actors[0].Jobs.JobID = "job-3"
+		s.Actors[0].Jobs.JobID = "job-03"
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {

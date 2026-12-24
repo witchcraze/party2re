@@ -1,11 +1,8 @@
 package skill
 
 import (
-	"fmt"
-	"strconv"
-	"strings"
-
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 // PlayerCallback retains callback metadata, including source SP0/extended0,
@@ -19,16 +16,13 @@ type PlayerCallback struct {
 // job ID. Consumers apply ordinary learning/equipment/cost gates and validate
 // the selected frozen Invocation before charging or mutating anything.
 func (d BattleDefinitions) PlayerCallbackTable(s *corebattle.LifetimeState, c *corebattle.CallbackContext, jobID string) ([]PlayerCallback, error) {
-	job, err := strconv.Atoi(strings.TrimPrefix(jobID, "job-"))
-	if jobID == "starter" {
-		job, err = 0, nil
-	}
-	canonical := fmt.Sprintf("job-%02d", job)
-	if job == 0 {
-		canonical = "starter"
-	}
-	if err != nil || canonical != jobID {
-		return nil, ErrUnavailable
+	job := 0
+	if jobID != "starter" {
+		var ok bool
+		job, ok = corecharacter.ParseJobNumber(jobID)
+		if !ok {
+			return nil, ErrUnavailable
+		}
 	}
 	bindings, err := s.CallbackBindings(c, d.Invocations, job)
 	if err != nil {

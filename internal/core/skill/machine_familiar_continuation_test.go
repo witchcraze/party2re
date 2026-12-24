@@ -63,7 +63,7 @@ func TestMachineFamiliarIndirectRestoresOnlyLostMP(t *testing.T) {
 				d.Invocations.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{}}}
 			}
 			d.Invocations.JobTables[1] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{corebattle.JobEntries(81)[0]}}}
-			s.Actors[0].Jobs.JobID = "job-1"
+			s.Actors[0].Jobs.JobID = "job-01"
 			id = "indirect"
 			d.Invocations.Entries[id] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: kind}}
 			draws = append([]float64{0}, draws...)

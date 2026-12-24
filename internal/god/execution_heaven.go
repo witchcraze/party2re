@@ -91,7 +91,7 @@ func (s *Service) executeHeavenWish(
 		char.SetAllOrbs()
 
 	case WishCelestialDragon:
-		if char.JobID == "job-70" || char.OldJobID == "job-70" || char.JobID == "70" || char.OldJobID == "70" {
+		if char.JobID == "job-70" || char.OldJobID == "job-70" {
 			refuse(char, wish, res)
 			return nil
 		}
