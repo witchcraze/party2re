@@ -248,7 +248,7 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 	roomID := d.Detail.Room.ID
 	characterID := d.Member.CharacterID
 	if err := s.departures.CommitDeparture(ctx, d, func(txCtx context.Context) error {
-		return s.runInTx(txCtx, func(txCtx context.Context) error {
+		return s.txProvider.RunInTx(txCtx, func(txCtx context.Context) error {
 			lockedChars := make(map[string]corecharacter.Character)
 			if err := economy.LockInOrder(txCtx, d.ClaimedIDs, func(txCtx context.Context, actorID string) error {
 				locked, err := s.charRepo.FindByIDForUpdate(txCtx, actorID)

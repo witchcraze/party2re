@@ -40,7 +40,7 @@ func (s *Service) BuildHouse(ctx context.Context, characterID, townID, houseStyl
 	var ownerName string
 	expiresAt := now.Add(time.Duration(t.CycleDays) * 24 * time.Hour)
 
-	err := s.inTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0 before the runner's character lock: concurrent builders in one
 		// town must not both see a free slot.
 		if err := s.repo.LockTownHouseCapacityForUpdate(txCtx, townID); err != nil {
@@ -127,13 +127,4 @@ func (s *Service) SetCharacterColor(ctx context.Context, characterID, color stri
 		return "", err
 	}
 	return res.Character.Color, nil
-}
-
-// inTx runs fn in an outer transaction when a provider is configured.
-// shortcut: without a provider (in-memory unit tests) fn runs untransacted; production wires one.
-func (s *Service) inTx(ctx context.Context, fn func(context.Context) error) error {
-	if s.txProvider == nil {
-		return fn(ctx)
-	}
-	return s.txProvider.RunInTx(ctx, fn)
 }

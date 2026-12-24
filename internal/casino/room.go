@@ -277,7 +277,7 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 	if err := s.RecoverCharacterDeparture(ctx, characterID); err != nil {
 		return nil, err
 	}
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		existing, err := s.roomRepo.GetRoomByName(txCtx, name)
 		if err != nil && !errors.Is(err, ErrRoomNotFound) {
 			return err

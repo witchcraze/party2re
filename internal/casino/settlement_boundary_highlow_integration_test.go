@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // hlFaultValkeyClient intercepts Valkey commands and selectively injects
@@ -88,6 +89,7 @@ func TestSettlementBoundary_HighLow_PostPayloadSecondarySyncFailure(t *testing.T
 
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithRoomRepository(roomRepo),
@@ -217,6 +219,7 @@ func TestSettlementBoundary_HighLow_PrePayloadFailureRollback(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithRoomRepository(roomRepo),

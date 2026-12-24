@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -95,7 +96,7 @@ func TestExpiryRechecksActivityUnderLock(t *testing.T) {
 	if err := repo.CreateRoom(ctx, room, member); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
 	if err != nil {
 		t.Fatal(err)
 	}

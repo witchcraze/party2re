@@ -16,7 +16,7 @@ func newSortFixture(t *testing.T, items []item.Instance, opts ...Option) (*Servi
 	charRepo := newMemoryCharRepo()
 	char, _ := corecharacter.NewWithOptions("Sorter", "job-01", "m", nil)
 	charRepo.characters[char.ID] = char
-	service, err := NewService(depotRepo, charRepo, newMemoryInvRepo(), opts...)
+	service, err := newDepotTestService(depotRepo, charRepo, newMemoryInvRepo(), &memoryTxProvider{}, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

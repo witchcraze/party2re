@@ -44,7 +44,8 @@ func TestSendNotifiesOnlyTheRecipient(t *testing.T) {
 	_ = inv.Add(sword)
 	invs.inventories[sender.ID] = inv
 	notifier := &recordingNotifier{}
-	svc, _ := NewService(depots, chars, invs, WithTransactionProvider(&memoryTxProvider{}),
+	svc, _ := newDepotTestService(depots, chars, invs,
+		&memoryTxProvider{},
 		WithRemittanceRepository(depots), WithItemDefinitionProvider(newMemoryItemCatalog()))
 	svc.SetDeliveryNotifier(notifier)
 

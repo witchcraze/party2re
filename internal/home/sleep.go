@@ -399,19 +399,10 @@ func (s *Service) mutateCharacter(ctx context.Context, characterID string, fallb
 		return res.Character, nil
 	}
 	if s.charUpdater != nil {
-		c, err := s.charUpdater.FindByIDForUpdate(ctx, characterID)
-		if err != nil {
-			return corecharacter.Character{}, err
-		}
-		if err := fn(ctx, &c); err != nil {
-			return corecharacter.Character{}, err
-		}
-		if err := s.charUpdater.Update(ctx, c); err != nil {
-			return corecharacter.Character{}, err
-		}
-		return c, nil
+		return s.updateLockedCharacter(ctx, characterID, fn)
 	}
-	if err := fn(ctx, &fallback); err != nil {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error { return fn(txCtx, &fallback) })
+	if err != nil {
 		return corecharacter.Character{}, err
 	}
 	return fallback, nil

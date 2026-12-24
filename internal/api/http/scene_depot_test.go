@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type depotSceneFixture struct {
@@ -84,7 +85,7 @@ func depotSceneRouter(t *testing.T, options ...func(*playercontext.Service)) (*d
 			{ID: "a", DefinitionID: "item-010", Quantity: 8},
 			{ID: "m", DefinitionID: "no-such-definition", Quantity: 1},
 		}}}
-	service, err := depot.NewService(depotSceneRepository{f: f}, depotSceneCharacters{f: f}, &struct{ depot.InventoryRepository }{}, depot.WithRemittanceRepository(depotSceneRemittances{f: f}))
+	service, err := depot.NewService(depotSceneRepository{f: f}, depotSceneCharacters{f: f}, &struct{ depot.InventoryRepository }{}, depot.WithEconomy(txtest.NewEconomy(t, depotSceneCharacters{f: f}, &struct{ depot.InventoryRepository }{}, txtest.Passthrough{})), depot.WithTransactionProvider(txtest.Passthrough{}), depot.WithRemittanceRepository(depotSceneRemittances{f: f}))
 	if err != nil {
 		t.Fatal(err)
 	}

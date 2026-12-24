@@ -67,7 +67,7 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	homes, err := home.NewService(homeRepo, core.charRepo)
+	homes, err := home.NewService(homeRepo, core.charRepo, home.WithTransactionProvider(core.txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

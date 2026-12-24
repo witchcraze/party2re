@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // Admission, departure and win updates lock or change characters, so a service
@@ -19,7 +20,7 @@ func TestRoomMutationsRequireTheCharacterRepository(t *testing.T) {
 	}
 	rooms := casinotest.NewMemoryRoomRepository()
 	departures := casinotest.NewMemoryDepartureRepository()
-	options := []casino.Option{casino.WithRoomRepository(rooms), casino.WithDepartureRepository(departures)}
+	options := []casino.Option{casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(rooms), casino.WithDepartureRepository(departures)}
 	svc, err := casino.NewService(accounts, options...)
 	if err != nil {
 		t.Fatal(err)

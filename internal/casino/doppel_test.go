@@ -8,6 +8,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestParseDoppelMark(t *testing.T) {
@@ -50,7 +51,7 @@ func TestMultiplayerDoppel_ChildrenWin_LeaderTransfer(t *testing.T) {
 	roomRepo := newMockMemoryRoomRepo()
 
 	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -196,7 +197,7 @@ func TestMultiplayerDoppel_ParentWins_LeaderKept(t *testing.T) {
 	roomRepo := newMockMemoryRoomRepo()
 
 	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +263,7 @@ func TestMultiplayerDoppel_MarkOutOfRange(t *testing.T) {
 	p1 := "dp-v1"
 	p2 := "dp-v2"
 	charRepo := newInMemoryCharRepo(p1, p2)
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +303,7 @@ func TestMultiplayerDoppel_EightPlayersCapAndMissingCountFailClosed(t *testing.T
 	roomRepo := newMockMemoryRoomRepo()
 	charRepo := &inMemoryCharRepo{chars: make(map[string]corecharacter.Character)}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}

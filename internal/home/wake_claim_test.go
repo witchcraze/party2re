@@ -19,7 +19,7 @@ import (
 func newWakeTestService(t *testing.T, tm TimerService, chars map[string]corecharacter.Character) (*Service, *mockCharRepo) {
 	t.Helper()
 	repo := &mockCharRepo{chars: chars}
-	svc, err := NewService(newMockHomeRepo(), repo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm), WithCharacterUpdater(repo))
+	svc, err := newHomeTestService(newMockHomeRepo(), repo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm), WithCharacterUpdater(repo))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestWake_HookFailureRetainsPendingWakeInSQL(t *testing.T) {
 			"c1": {ID: "c1", Name: "Hero", Tired: 60, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	svc, err := NewService(newMockHomeRepo(), repo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm), WithCharacterUpdater(repo), WithFullnessResetter(fullness))
+	svc, err := newHomeTestService(newMockHomeRepo(), repo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm), WithCharacterUpdater(repo), WithFullnessResetter(fullness))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -365,10 +365,10 @@ func TestSleep_TimerSetFailurePreservesTemporaryJobMemoryAndRevertsPendingWake(t
 				var runner *mockTransactionRunner
 				if useRunner {
 					runner = &mockTransactionRunner{chars: chars}
-					svc, err = NewService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
+					svc, err = newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithTransactionRunner(runner), WithJobStateRestorer(jobSvc))
 				} else {
 					charRepo = &mockCharRepo{chars: chars}
-					svc, err = NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithCharacterUpdater(charRepo), WithJobStateRestorer(jobSvc))
+					svc, err = newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt), WithCharacterUpdater(charRepo), WithJobStateRestorer(jobSvc))
 				}
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
@@ -487,7 +487,7 @@ func TestWake_KeepAliveRenewsLeaseDuringSlowHook(t *testing.T) {
 		},
 	}
 	// Configure short TTL (60ms) and renewal interval (20ms)
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -571,7 +571,7 @@ func TestWake_AbortsImmediatelyWhenClaimOwnershipLost(t *testing.T) {
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -734,7 +734,7 @@ func TestSleep_ClaimLostImmediatelyBeforeDungeonReset_AbortsWithoutAlteringState
 		},
 	}
 	blessing := &mockBlessingCleaner{}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -778,7 +778,7 @@ func TestWake_ClaimLostDuringCostumeHook_AbortsBeforeFinalizing(t *testing.T) {
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -854,7 +854,7 @@ func TestWake_HookPaused_OwnershipLossDoesNotCorruptSuccessorState(t *testing.T)
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -953,7 +953,7 @@ func TestWake_CostumeClearedOnSuccessfulWake_MemoryRepository(t *testing.T) {
 	costumeRepo := costume.NewMemoryCostumeRepository()
 	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo), store.WithTimer(tm))
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -996,7 +996,7 @@ func TestWake_CostumeRefusesUnsafeDeletionWhenTimerNil(t *testing.T) {
 	storeSvc := store.NewService(nil, nil, nil, nil, nil, store.WithCostumeRepository(costumeRepo)) // timer is nil
 
 	tm := timertest.NewMemoryService()
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -1045,7 +1045,7 @@ func TestWake_LegacyCostumeResetter_ExecutesOnValidWake(t *testing.T) {
 		},
 	}
 	legacyHook := &legacyCostumeHook{}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -1077,7 +1077,7 @@ func TestWake_PauseImmediatelyAfterOwnershipVerification_PreservesSuccessorNewCo
 			"c1": {ID: "c1", Name: "Hero", Tired: 80, Stats: corecharacter.Stats{HP: 10, MaxHP: 100, MP: 5, MaxMP: 50}, PendingWake: true},
 		},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),
@@ -1213,7 +1213,7 @@ func TestSleep_KeepAliveRenewsLeaseDuringSlowStartup(t *testing.T) {
 		},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		repo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(it),
@@ -1343,7 +1343,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 				return jobSvc.RestoreActiveJob(rCtx, characterID, jobID)
 			})
 
-			svc1, err := NewService(
+			svc1, err := newHomeTestService(
 				newMockHomeRepo(),
 				repo,
 				WithOnlineCounter(&mockOnlineCounter{}), WithTimer(it),
@@ -1355,7 +1355,7 @@ func TestSleep_ExpiredClaimPreservesSuccessorSleepState(t *testing.T) {
 				t.Fatalf("NewService svc1: %v", err)
 			}
 
-			svc2, err := NewService(
+			svc2, err := newHomeTestService(
 				newMockHomeRepo(),
 				repo,
 				WithOnlineCounter(&mockOnlineCounter{}), WithTimer(tm),

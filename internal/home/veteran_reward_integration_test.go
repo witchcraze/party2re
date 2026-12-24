@@ -100,6 +100,7 @@ func newVeteranFixture(t *testing.T, level, exp, gold int) veteranFixture {
 	}
 	f.newSvc = func(dm home.DepotManager) *home.Service {
 		svc, err := home.NewService(homeRepo, f.charRepo,
+			home.WithTransactionProvider(database.NewTransactionProvider(db)),
 			home.WithEconomy(eco),
 			home.WithInventoryManager(invService),
 			home.WithDepotManager(dm),

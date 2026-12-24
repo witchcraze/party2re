@@ -323,7 +323,11 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 }
 
 func WithEconomy(eco *economy.Service) Option {
-	return func(s *Service) { s.runner = eco }
+	return func(s *Service) {
+		if eco != nil {
+			s.runner = eco
+		}
+	}
 }
 
 func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
@@ -356,16 +360,8 @@ func NewService(depotRepo Repository, charRepo CharacterRepository, invRepo Inve
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.runner == nil {
-		var ecoOpts []economy.Option
-		if s.txProvider != nil {
-			ecoOpts = append(ecoOpts, economy.WithTransactionProvider(s.txProvider))
-		}
-		eco, err := economy.NewService(charRepo, invRepo, ecoOpts...)
-		if err != nil {
-			return nil, err
-		}
-		s.runner = eco
+	if s.txProvider == nil || s.runner == nil {
+		return nil, errors.New("transaction provider and runner are required")
 	}
 	return s, nil
 }

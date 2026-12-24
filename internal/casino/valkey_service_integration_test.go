@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -228,7 +229,7 @@ func TestCasinoService_EndToEndWithValkeyRoomRepository(t *testing.T) {
 	casinoRepo.accounts[charLeader] = casino.Account{CharacterID: charLeader, Coins: 1000}
 	casinoRepo.accounts[charGuest] = casino.Account{CharacterID: charGuest, Coins: 1000}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(charLeader, charGuest)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(charLeader, charGuest)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -317,7 +318,7 @@ func TestValkeyService_ConcurrentIndianPokerTurns(t *testing.T) {
 		_, _ = casinoRepo.AdjustCoins(ctx, p, 1000)
 	}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(players...)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(players...)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -420,7 +421,7 @@ func TestValkeyService_ConcurrentJoinsRespectMaxPlayers(t *testing.T) {
 		_, _ = casinoRepo.AdjustCoins(ctx, c, 1000)
 	}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(append([]string{leader}, candidates...)...)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(valkeyRepo), casino.WithCharacterRepository(newInMemoryCharRepo(append([]string{leader}, candidates...)...)))
 	if err != nil {
 		t.Fatalf("failed to create casino service: %v", err)
 	}
@@ -491,11 +492,11 @@ func TestValkeyService_PasswordVerifierRoundTrip(t *testing.T) {
 	_, _ = casinoRepo.AdjustCoins(ctx, "joiner", 1000)
 
 	charRepo := newInMemoryCharRepo("leader", "joiner")
-	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo))
+	svc1, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo))
+	svc2, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,11 +557,11 @@ func TestValkeyService_DoppelStartingPlayerCountRoundTrip(t *testing.T) {
 	}
 
 	departures := casinotest.NewMemoryDepartureRepository()
-	svc1, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
+	svc1, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo1), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := casino.NewService(casinoRepo, casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
+	svc2, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo2), casino.WithCharacterRepository(charRepo), casino.WithDepartureRepository(departures))
 	if err != nil {
 		t.Fatal(err)
 	}

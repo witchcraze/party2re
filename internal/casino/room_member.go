@@ -21,7 +21,7 @@ func (s *Service) JoinRoom(ctx context.Context, roomID string, characterID strin
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+		txErr := s.txProvider.RunInTx(lockedCtx, func(txCtx context.Context) error {
 			room, roomErr := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
 			if roomErr != nil && !errors.Is(roomErr, ErrRoomNotFound) {
 				return roomErr
@@ -115,7 +115,7 @@ func (s *Service) SpectateRoom(ctx context.Context, roomID string, characterID s
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+		txErr := s.txProvider.RunInTx(lockedCtx, func(txCtx context.Context) error {
 			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
 			if err != nil {
 				return err

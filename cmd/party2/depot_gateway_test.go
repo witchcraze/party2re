@@ -82,6 +82,7 @@ func TestWireDepotGatewayMovement_Integration(t *testing.T) {
 				if failSave {
 					var err error
 					f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+						depot.WithEconomy(f.core.economy),
 						depot.WithTransactionProvider(f.core.txProvider),
 						depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 					if err != nil {

@@ -174,7 +174,7 @@ func TestWake_SQLRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			svc, err := home.NewService(homeRepo, charRepo, home.WithCharacterUpdater(locked), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
+			svc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(database.NewTransactionProvider(db)), home.WithCharacterUpdater(locked), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -337,7 +337,7 @@ func TestWake_RealTavernFullnessReset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	homeSvc, err := home.NewService(homeRepo, charRepo, home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
+	homeSvc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(txProvider), home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +508,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		svc, err := home.NewService(homeRepo, charRepo, home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
+		svc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(txProvider), home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -627,7 +627,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		svc, err := home.NewService(homeRepo, charRepo, home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
+		svc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(txProvider), home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -658,7 +658,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		defer cancel()
 		char := newChar(t, ctx, "WakeCycleStress")
 
-		svc, err := home.NewService(homeRepo, charRepo, home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
+		svc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(txProvider), home.WithCharacterUpdater(charRepo), home.WithEconomy(eco), home.WithOnlineCounter(noPresence{}), home.WithTimer(timers))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -741,6 +741,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(ft),
@@ -797,6 +798,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -887,6 +889,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -984,6 +987,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(skippedTimer),
@@ -1088,6 +1092,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc1, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(skippedTimer),
@@ -1100,6 +1105,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc2, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -1200,6 +1206,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -1261,6 +1268,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(ft),
@@ -1372,6 +1380,8 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				skippedTimer := &failingRenewTimer{Service: timers}
 				paused := make(chan struct{})
 				resume := make(chan struct{})
+				finishJob := make(chan struct{})
+				jobRevert := mode == "job_revert_error" || mode == "job_revert_proceed"
 				var pauseOnce atomic.Bool
 
 				ft := &failingSleepTimer{
@@ -1381,7 +1391,11 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 							category == timer.CategoryAsleep && pauseOnce.CompareAndSwap(false, true) {
 							skippedTimer.dropRenew.Store(true)
 							close(paused)
-							<-resume
+							select {
+							case <-resume:
+							case <-ctx.Done():
+								return ctx.Err()
+							}
 							if mode == "asleep_error" {
 								return errors.New("injected asleep lock error after lease expiry")
 							}
@@ -1391,11 +1405,14 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				}
 
 				restorer := wakeJobRestorerHook(func(rCtx context.Context, characterID, jobID string) error {
-					if (mode == "job_revert_error" || mode == "job_revert_proceed") &&
-						pauseOnce.CompareAndSwap(false, true) {
+					if jobRevert && pauseOnce.CompareAndSwap(false, true) {
 						skippedTimer.dropRenew.Store(true)
 						close(paused)
-						<-resume
+						select {
+						case <-finishJob:
+						case <-ctx.Done():
+							return ctx.Err()
+						}
 						if mode == "job_revert_error" {
 							return errors.New("injected job restore error after lease expiry")
 						}
@@ -1403,17 +1420,16 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 					return jobSvc.RestoreActiveJob(rCtx, characterID, jobID)
 				})
 
-				// For asleep_*, use WithEconomy(eco) (transaction runner).
-				// For job_revert_*, use WithCharacterUpdater(charRepo) so pausing inside RestoreActiveJob
-				// does not hold an uncommitted MariaDB row lock across the artificial pause barrier.
 				svc1Opts := []home.ServiceOption{
 					home.WithCharacterUpdater(charRepo),
 					home.WithOnlineCounter(noPresence{}), home.WithTimer(ft),
 					home.WithJobStateRestorer(restorer),
 					home.WithWakeClaimTTL(1*time.Second, 200*time.Millisecond),
 				}
-				if mode == "asleep_error" || mode == "asleep_proceed" {
-					svc1Opts = append(svc1Opts, home.WithEconomy(eco))
+				if jobRevert {
+					svc1Opts = append(svc1Opts, home.WithTransactionProvider(pauseAfterRollback{txProvider, resume}))
+				} else {
+					svc1Opts = append(svc1Opts, home.WithTransactionProvider(txProvider), home.WithEconomy(eco))
 				}
 				svc1, err := home.NewService(homeRepo, charRepo, svc1Opts...)
 				if err != nil {
@@ -1423,6 +1439,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				svc2, err := home.NewService(
 					homeRepo,
 					charRepo,
+					home.WithTransactionProvider(txProvider),
 					home.WithCharacterUpdater(charRepo),
 					home.WithEconomy(eco),
 					home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -1433,7 +1450,9 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 				}
 
 				firstSleepDone := make(chan error, 1)
+				defer func() { cancel(); <-firstSleepDone }()
 				go func() {
+					defer close(firstSleepDone)
 					_, err := svc1.Sleep(ctx, char.ID, char.ID)
 					firstSleepDone <- err
 				}()
@@ -1456,10 +1475,22 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 					t.Fatal(err)
 				}
 
+				// Release the character lock before Wake, keeping stale cleanup paused until the next Sleep.
+				if jobRevert {
+					close(finishJob)
+				}
+
 				// 1. Successor Wake acquires a new waking claim and completes recovery in MariaDB + Valkey.
 				wakeRes, err := svc2.Wake(ctx, char.ID)
 				if err != nil || !wakeRes.Recovered {
 					t.Fatalf("successor Wake failed: %+v, %v", wakeRes, err)
+				}
+
+				if jobRevert {
+					state, err := jobRepo.FindByCharacterID(ctx, char.ID)
+					if err != nil || state.CurrentJobID != "warrior" {
+						t.Fatalf("expired sleep changed job before successor: %v, %v", state, err)
+					}
 				}
 
 				// 2. Player resumes play, enters a new temporary job state, and starts a 2nd Sleep.
@@ -1567,6 +1598,7 @@ func TestSleepWake_CycleConsistency(t *testing.T) {
 		svc, err := home.NewService(
 			homeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithCharacterUpdater(charRepo),
 			home.WithEconomy(eco),
 			home.WithOnlineCounter(noPresence{}), home.WithTimer(timers),
@@ -1632,6 +1664,22 @@ func (f *failingSleepTimer) SetLock(ctx context.Context, category, targetID stri
 		}
 	}
 	return f.TimerService.SetLock(ctx, category, targetID, duration)
+}
+
+type pauseAfterRollback struct {
+	home.TransactionProvider
+	resume <-chan struct{}
+}
+
+func (p pauseAfterRollback) RunInTx(ctx context.Context, fn func(context.Context) error) error {
+	err := p.TransactionProvider.RunInTx(ctx, fn)
+	if err != nil {
+		select {
+		case <-p.resume:
+		case <-ctx.Done():
+		}
+	}
+	return err
 }
 
 type wakeJobRestorerHook func(context.Context, string, string) error

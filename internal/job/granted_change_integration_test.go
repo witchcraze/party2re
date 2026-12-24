@@ -239,6 +239,7 @@ func newTestHomeService(t *testing.T, db *sql.DB, chars economy.CharacterReposit
 		t.Fatalf("chars must implement home.CharacterReader")
 	}
 	svc, err := home.NewService(homeRepo, reader,
+		home.WithTransactionProvider(tx),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invSvc),
 		home.WithItemCatalog(cat),

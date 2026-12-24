@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestRoomProjections(t *testing.T) {
@@ -48,7 +49,7 @@ func TestRoomProjections(t *testing.T) {
 					for _, v := range []string{"self", "other", "spectator", "outsider"} {
 						chars.chars[v] = corecharacter.Character{ID: v, PlayerID: "owner"}
 					}
-					svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+					svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -128,7 +129,7 @@ func (r failingProjectionRepo) ListIdleRoomIDs(context.Context, time.Time, int) 
 func TestRoomProjectionExpiryFailure(t *testing.T) {
 	t.Parallel()
 	failure := errors.New("expiry unavailable")
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(failingProjectionRepo{casinotest.NewMemoryRoomRepository(), failure}))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(failingProjectionRepo{casinotest.NewMemoryRoomRepository(), failure}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestGameVisibilityExceptions(t *testing.T) {
 			if err := repo.AddMember(ctx, casino.RoomMember{RoomID: "room", CharacterID: "other", Card: -1}); err != nil {
 				t.Fatal(err)
 			}
-			svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+			svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -193,7 +194,7 @@ func TestRoomViewExpiredAndEmptyLobby(t *testing.T) {
 	ctx := context.Background()
 	repo := casinotest.NewMemoryRoomRepository()
 	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"self": {ID: "self", PlayerID: "owner"}}}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +309,7 @@ func TestListRoomPageAndSummaryResolveNamesInOneRead(t *testing.T) {
 		"cid-leader-2": {ID: "cid-leader-2", Name: "Eve"},
 		"cid-leader-3": {ID: "cid-leader-3", Name: "Frank"},
 	}}
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars))
 	if err != nil {
 		t.Fatal(err)
 	}

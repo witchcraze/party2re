@@ -12,6 +12,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDepotRepositoryNilDB(t *testing.T) {
@@ -175,7 +176,7 @@ func TestDepotRepositoryExecuteTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
+	service, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}

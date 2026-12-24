@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -476,9 +477,11 @@ func TestRoomDetail_SingleLockAcquisitionPerAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(casinoRepo,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
-		casino.WithTransactionProvider(database.NewTransactionProvider(db)),
+		casino.WithTransactionProvider(txProvider),
 		casino.WithRoomRepository(roomRepo))
 	if err != nil {
 		t.Fatal(err)
@@ -674,9 +677,11 @@ func TestValkeyRoomLock_LeaseSafetyAndContentionHoldTiming(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	txProvider := database.NewTransactionProvider(db)
 	svc, err := casino.NewService(casinoRepo,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithCharacterRepository(charRepo),
-		casino.WithTransactionProvider(database.NewTransactionProvider(db)),
+		casino.WithTransactionProvider(txProvider),
 		casino.WithRoomRepository(roomRepo))
 	if err != nil {
 		t.Fatal(err)

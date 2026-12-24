@@ -113,14 +113,10 @@ func NewService(
 		opt(svc)
 	}
 
-	return svc, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider == nil {
-		return fn(ctx)
+	if svc.txProvider == nil {
+		return nil, ErrNilDependency
 	}
-	return s.txProvider.RunInTx(ctx, fn)
+	return svc, nil
 }
 
 // accessibleCharacter keeps storage failures distinct from a missing character.
@@ -372,7 +368,7 @@ func (s *Service) SacrificeItem(ctx context.Context, characterID string, itemIns
 		return nil
 	}
 
-	if err := s.runInTx(ctx, operation); err != nil {
+	if err := s.txProvider.RunInTx(ctx, operation); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -478,7 +474,7 @@ func (s *Service) TradePrize(ctx context.Context, characterID string, prizeID st
 		return nil
 	}
 
-	if err := s.runInTx(ctx, operation); err != nil {
+	if err := s.txProvider.RunInTx(ctx, operation); err != nil {
 		return nil, err
 	}
 	return result, nil

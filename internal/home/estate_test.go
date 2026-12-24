@@ -183,7 +183,7 @@ func TestEstateService(t *testing.T) {
 	runner := &mockTransactionRunner{chars: chars}
 
 	fixedTime := time.Date(2026, 9, 10, 12, 0, 0, 0, time.UTC)
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -256,7 +256,7 @@ func TestEstateService(t *testing.T) {
 	})
 
 	t.Run("build house without transaction runner returns ErrTransactionRunnerRequired", func(t *testing.T) {
-		svcNoRunner, err := NewService(repo, charReader)
+		svcNoRunner, err := newHomeTestService(repo, charReader)
 		if err != nil {
 			t.Fatalf("failed to create service: %v", err)
 		}
@@ -281,7 +281,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		tmr := &mockTimer{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -343,7 +343,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 				gp := &mockGuildPoints{}
 				runner := &mockTransactionRunner{chars: chars}
 
-				svc, err := NewService(
+				svc, err := newHomeTestService(
 					repo,
 					&mockCharReader{chars: chars},
 					WithNowFunc(func() time.Time { return fixedTime }),
@@ -379,7 +379,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		gp := &mockGuildPoints{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -410,7 +410,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		gp := &mockGuildPoints{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -458,7 +458,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		gp := &mockGuildPoints{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -508,7 +508,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -544,7 +544,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		tmr := &mockTimer{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -585,7 +585,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		tmr := &mockTimer{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -620,7 +620,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		tmr := &mockTimer{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -666,7 +666,7 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		tmr := &mockTimer{}
 		runner := &mockTransactionRunner{chars: chars}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			&mockCharReader{chars: chars},
 			WithNowFunc(func() time.Time { return fixedTime }),
@@ -709,7 +709,7 @@ func TestSetCharacterColorKeepsConcurrentResourceUpdates(t *testing.T) {
 	db := map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", PlayerID: "player-1", Name: "Hero", Money: 150, Color: corecharacter.DefaultColor},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(stale),
 		&mockCharReader{chars: stale},
 		WithCharacterUpdater(&mockCharUpdater{chars: db}),
@@ -748,7 +748,7 @@ func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
 	chars := map[string]corecharacter.Character{
 		"char-1": {ID: "char-1", PlayerID: "player-1", Name: "Hero", Money: 100, Color: corecharacter.DefaultColor},
 	}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(chars),
 		&mockCharReader{chars: chars},
 		WithCharacterUpdater(&mockCharUpdater{chars: chars}),
@@ -767,7 +767,7 @@ func TestSetCharacterColorRequiresTransactionRunner(t *testing.T) {
 func TestSetCharacterColorUnknownCharacter(t *testing.T) {
 	t.Parallel()
 	chars := map[string]corecharacter.Character{}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(chars),
 		&mockCharReader{chars: chars},
 		WithCharacterUpdater(&mockCharUpdater{chars: chars}),
@@ -864,7 +864,7 @@ func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
 	if err != nil {
 		t.Fatalf("economy.NewService failed: %v", err)
 	}
-	svc, err := NewService(newMockHomeRepo(), repo, WithTransactionRunner(eco))
+	svc, err := newHomeTestService(newMockHomeRepo(), repo, WithTransactionRunner(eco))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -912,5 +912,11 @@ func TestSetCharacterColorBarrierSerializesWithReward(t *testing.T) {
 	}
 	if got.Color != "#123456" {
 		t.Errorf("expected color #123456, got %s", got.Color)
+	}
+}
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	if _, err := NewService(newMockHomeRepo(), &mockCharReader{}); err == nil {
+		t.Fatal("accepted missing transaction provider")
 	}
 }

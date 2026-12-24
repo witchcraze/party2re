@@ -76,7 +76,7 @@ func TestHomeViewPrivacyAndRequiredReads(t *testing.T) {
 		"visitor": {ID: "visitor", PlayerID: "other"},
 	}}
 	repo := &viewRepository{Repository: newMockHomeRepo(chars.chars), err: errors.New("private read failure")}
-	svc, err := NewService(repo, chars, WithInventoryManager(viewInventory{fail: &repo.fail, err: repo.err}),
+	svc, err := newHomeTestService(repo, chars, WithInventoryManager(viewInventory{fail: &repo.fail, err: repo.err}),
 		WithDepotManager(viewDepot{fail: &repo.fail, err: repo.err}), WithItemCatalog(&mockCatalog{}))
 	if err != nil {
 		t.Fatal(err)

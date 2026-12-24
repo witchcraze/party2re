@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func npcResult(t *testing.T, raw map[string]json.RawMessage) NPCResult {
@@ -270,7 +271,7 @@ func TestPrivateNPCTalkReleasesActionWait(t *testing.T) {
 		f.expectedContext = nil
 		f.repo = &homeSceneRepository{homeGatewayRepository: homeGatewayRepository{fixture: f.homeGatewayFixture}}
 		var err error
-		if f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture); err != nil {
+		if f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture, home.WithTransactionProvider(txtest.Passthrough{})); err != nil {
 			t.Fatal(err)
 		}
 		f.viewService.SetHomePetReader(f)

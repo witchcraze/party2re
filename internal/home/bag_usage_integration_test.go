@@ -102,6 +102,7 @@ func newBagFixture(t *testing.T, name, bagDef, source string, delta int) bagFixt
 			dm = depot.Manager{Repository: f.depotRepo}
 		}
 		svc, err := home.NewService(homeRepo, charRepo,
+			home.WithTransactionProvider(database.NewTransactionProvider(db)),
 			home.WithEconomy(eco), home.WithInventoryManager(invService),
 			home.WithDepotManager(dm), home.WithItemCatalog(cat), home.WithRNG(constRNG{roll}))
 		if err != nil {

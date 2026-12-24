@@ -141,7 +141,7 @@ func TestRecipeScroll_BasicRecipe_Learn(t *testing.T) {
 		result: LearnedRecipe{BaseName: "薬草", MaterialName: "薬草"},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -195,7 +195,7 @@ func TestRecipeScroll_AdvancedRecipe_Learn(t *testing.T) {
 		result: LearnedRecipe{BaseName: "霊樹の葉", MaterialName: "魔法の聖水"},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -239,7 +239,7 @@ func TestRecipeScroll_GodRecipe_Learn(t *testing.T) {
 		result: LearnedRecipe{BaseName: "幸せの帽子", MaterialName: "幸せの種"},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -283,7 +283,7 @@ func TestRecipeScroll_ExhaustedPool_StillConsumesItem(t *testing.T) {
 		err: ErrNoRecipesToLearn,
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -325,7 +325,7 @@ func TestRecipeScroll_LearnerUnavailable(t *testing.T) {
 	invMgr.invs["char-hero"] = inv
 
 	// No recipe learner configured
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -363,7 +363,7 @@ func TestRecipeScroll_LearnerUnexpectedError(t *testing.T) {
 		err: learnerErr,
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -408,7 +408,7 @@ func TestRecipeScroll_WithTransactionRunner(t *testing.T) {
 		result: LearnedRecipe{BaseName: "ひのきの棒", MaterialName: "こんぼう"},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -466,7 +466,7 @@ func TestRecipeScroll_DepotConsumption(t *testing.T) {
 		result: LearnedRecipe{BaseName: "薬草", MaterialName: "薬草"},
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),

@@ -65,7 +65,7 @@ func TestUseHomeItem_CostumeConsumption(t *testing.T) {
 				}
 				invs := map[string]coreinventory.Inventory{"char-1": inv}
 				applier := &mockCostumeApplier{}
-				svc, err := NewService(
+				svc, err := newHomeTestService(
 					&mockHomeRepo{homes: make(map[string]CharacterHome)},
 					reader,
 					WithCharacterUpdater(&mockCharUpdater{chars: chars}),

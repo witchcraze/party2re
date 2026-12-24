@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type prizeDepotFaultRepository struct {
@@ -71,10 +72,12 @@ func newPrizeDatabaseTest(t *testing.T, coins int64, exDepot int, items []item.I
 		depots: &prizeDepotFaultRepository{DepotRepository: depotRepo},
 		coins:  &prizeCoinFaultRepository{CasinoRepository: coinRepo},
 	}
+	txProvider := database.NewTransactionProvider(db)
 	f.svc, err = casino.NewService(f.coins,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithDepotRepository(f.depots),
 		casino.WithCharacterRepository(charRepo),
-		casino.WithTransactionProvider(database.NewTransactionProvider(db)),
+		casino.WithTransactionProvider(txProvider),
 	)
 	if err != nil {
 		t.Fatal(err)

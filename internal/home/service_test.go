@@ -362,7 +362,7 @@ func TestHomeService(t *testing.T) {
 		},
 	}
 
-	service, err := NewService(
+	service, err := newHomeTestService(
 		repo,
 		chars,
 		WithNowFunc(func() time.Time { return fixedTime }),
@@ -791,7 +791,7 @@ func TestTeachCompanionPhraseLimit(t *testing.T) {
 			chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
 			repo := newMockHomeRepo()
 			petReader := &mockPetReader{pets: map[string][]HomePet{"char-1": {{ID: "pet-1"}}}}
-			service, err := NewService(repo, chars)
+			service, err := newHomeTestService(repo, chars)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -839,7 +839,7 @@ func TestCompanionResidentWeighting(t *testing.T) {
 					repo := newMockHomeRepo()
 					repo.phrases["char-1"] = []CompanionPhrase{{ID: "p1", CharacterID: "char-1", Phrase: "こんにちは"}}
 					rng := &scriptedRNG{vals: []int{draw, 0}}
-					svc, err := NewService(repo, chars, WithRNG(rng))
+					svc, err := newHomeTestService(repo, chars, WithRNG(rng))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -878,7 +878,7 @@ func TestCompanionResidentWeighting(t *testing.T) {
 					chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
 					repo := newMockHomeRepo()
 					rng := &scriptedRNG{vals: []int{draw}}
-					svc, err := NewService(repo, chars, WithRNG(rng))
+					svc, err := newHomeTestService(repo, chars, WithRNG(rng))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -903,7 +903,7 @@ func TestCompanionResidentWeighting(t *testing.T) {
 		t.Parallel()
 		chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1"}}}
 		repo := newMockHomeRepo()
-		svc, err := NewService(repo, chars)
+		svc, err := newHomeTestService(repo, chars)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -922,7 +922,7 @@ func TestRandomPhraseNeedsNoResident(t *testing.T) {
 	t.Parallel()
 	repo, rng := newMockHomeRepo(), &scriptedRNG{vals: []int{2}}
 	repo.phrases["char-1"] = []CompanionPhrase{{Phrase: "a"}, {Phrase: "b"}, {Phrase: "c"}}
-	service, err := NewService(repo, &mockCharReader{}, WithRNG(rng))
+	service, err := newHomeTestService(repo, &mockCharReader{}, WithRNG(rng))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -938,7 +938,7 @@ func TestGetShareCardData(t *testing.T) {
 	t.Parallel()
 	newService := func(repo *mockHomeRepo, pets *mockPetReader) *Service {
 		t.Helper()
-		svc, err := NewService(repo, &mockCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner", Name: "家主"}}})
+		svc, err := newHomeTestService(repo, &mockCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner", Name: "家主"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1008,7 +1008,7 @@ func TestConcurrentTalkToCompanion(t *testing.T) {
 			"char-1": {{ID: "pet-1", CustomName: "ポチ"}},
 		},
 	}
-	service, err := NewService(repo, chars)
+	service, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -1048,7 +1048,7 @@ func TestListInboxByCursor(t *testing.T) {
 		},
 	}
 	repo := newMockHomeRepo()
-	service, err := NewService(repo, chars)
+	service, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -1086,7 +1086,7 @@ func TestListOutboxByCursor(t *testing.T) {
 		},
 	}
 	repo := newMockHomeRepo()
-	service, err := NewService(repo, chars)
+	service, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -1118,7 +1118,7 @@ func TestSendLetterStoresBodyWithoutLineBreaks(t *testing.T) {
 	t.Parallel()
 	repo := newMockHomeRepo()
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{"char-1": {ID: "char-1", Name: "Hero"}}}
-	service, err := NewService(repo, chars)
+	service, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1139,7 +1139,7 @@ func TestSendLetterLimits(t *testing.T) {
 		"char-1": {ID: "char-1", Name: "Hero"},
 		"char-2": {ID: "char-2", Name: "Mage"},
 	}}
-	service, err := NewService(repo, chars)
+	service, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatal(err)
 	}

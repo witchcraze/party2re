@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockCasinoRepo struct {
@@ -64,7 +65,7 @@ func TestCasinoService_Exchanges(t *testing.T) {
 		},
 	}
 	runner := &stubTransactionRunner{money: 10000}
-	svc, err := casino.NewService(repo, casino.WithTransactionRunner(runner))
+	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithTransactionRunner(runner))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -135,8 +136,14 @@ func TestCasinoService_Exchanges(t *testing.T) {
 	})
 
 	t.Run("Missing runner returns error", func(t *testing.T) {
-		svcNoRunner, _ := casino.NewService(repo)
-		_, _, err := svcNoRunner.ExchangeGoldToCoins(ctx, "char1", 10)
+		if _, err := casino.NewService(repo, casino.WithTransactionRunner(runner)); err == nil {
+			t.Fatal("accepted missing transaction provider")
+		}
+		svcNoRunner, err := casino.NewService(repo, casino.WithTransactionProvider(&trackingTxProvider{}), casino.WithCharacterRepository(newInMemoryCharRepo("char1")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = svcNoRunner.ExchangeGoldToCoins(ctx, "char1", 10)
 		if err == nil {
 			t.Errorf("expected error when transaction runner is missing")
 		}
@@ -164,7 +171,7 @@ func TestCasinoService_SpinSlot(t *testing.T) {
 			return casino.Account{CharacterID: charID, Coins: currentCoins}, nil
 		},
 	}
-	svc, _ := casino.NewService(repo, casino.WithCharacterRepository(newInMemoryCharRepo("char1")))
+	svc, _ := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithCharacterRepository(newInMemoryCharRepo("char1")))
 
 	// Valid spin with 10 coins
 	res, acc, err := svc.SpinSlot(ctx, "char1", 10)
@@ -251,7 +258,7 @@ func TestCasinoService_Exchanges_WithTransactionRunner(t *testing.T) {
 	}
 
 	runner := &stubTransactionRunner{money: 5000}
-	svc, err := casino.NewService(repo, casino.WithTransactionRunner(runner))
+	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithTransactionRunner(runner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +351,7 @@ func TestCasinoService_Exchanges_WithEconomyService(t *testing.T) {
 	charRepo.chars[char.ID] = char
 
 	invRepo := &inMemoryInvRepo{}
-	eco, err := economy.NewService(charRepo, invRepo)
+	eco, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +371,7 @@ func TestCasinoService_Exchanges_WithEconomyService(t *testing.T) {
 		},
 	}
 
-	svc, err := casino.NewService(repo, casino.WithEconomy(eco))
+	svc, err := casino.NewService(repo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithEconomy(eco))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,6 +429,7 @@ func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
 
 		svc, _ := casino.NewService(
 			casinoRepo,
+			casino.WithTransactionProvider(txtest.Passthrough{}),
 			casino.WithCharacterRepository(charRepo),
 			casino.WithBlessingProvider(blessingProvider),
 			casino.WithReelRoller(func(bet int64) (casino.SpinResult, error) {

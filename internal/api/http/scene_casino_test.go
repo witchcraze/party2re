@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -225,7 +226,7 @@ func newCasinoSceneFixture(t *testing.T, extraOpts ...casino.Option) *casinoScen
 	f := &casinoSceneFixture{gatewayFixture: newGatewayFixture(t), rooms: casinotest.NewMemoryRoomRepository(), accounts: &casinoSceneAccounts{}, store: &gatewayNavigationStore{selection: playercontext.Selection{Destination: "casino"}}}
 	f.characters = &casinoSceneCharacters{f: f.gatewayFixture}
 	var err error
-	opts := append([]casino.Option{
+	opts := append([]casino.Option{casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(f.characters),
 	}, extraOpts...)
 	f.service, err = casino.NewService(f.accounts, opts...)
@@ -513,7 +514,7 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.service, err = casino.NewService(f.accounts, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(f.characters))
+	f.service, err = casino.NewService(f.accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(f.characters))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,6 +646,7 @@ func TestCasinoContextSharesSingleRoomObservation(t *testing.T) {
 	var err error
 	f.service, err = casino.NewService(
 		f.accounts,
+		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 		casino.WithRoomRepository(countingRooms),
 		casino.WithCharacterRepository(f.characters),

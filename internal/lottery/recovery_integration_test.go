@@ -151,7 +151,7 @@ func TestTakarakujiScheduleRecoveryIntegration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			homeSvc, err := home.NewService(homeRepo, charRepo)
+			homeSvc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(database.NewTransactionProvider(db)))
 			if err != nil {
 				t.Fatal(err)
 			}

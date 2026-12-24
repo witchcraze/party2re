@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
@@ -18,7 +19,7 @@ func TestMultiplayerIndianPoker_FullLifecycle(t *testing.T) {
 	p2 := "char-p2"
 	p3 := "char-p3"
 
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2, p3)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2, p3)))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -189,7 +190,7 @@ func TestMultiplayerIndianPoker_AllFoldWinner(t *testing.T) {
 
 	p1 := "char-a"
 	p2 := "char-b"
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}

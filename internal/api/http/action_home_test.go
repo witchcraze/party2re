@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type homeGatewayFixture struct {
@@ -40,6 +41,7 @@ func newHomeGatewayFixture(t *testing.T) *homeGatewayFixture {
 	f.char.Tired = 80
 	f.expectedContext = context.WithValue(context.Background(), struct{}{}, "request")
 	service, err := home.NewService(homeGatewayRepository{fixture: f}, f,
+		home.WithTransactionProvider(txtest.Passthrough{}),
 		home.WithTimer(f.timers), home.WithCharacterUpdater(f), home.WithOnlineCounter(zeroPresence{}))
 	if err != nil {
 		t.Fatal(err)

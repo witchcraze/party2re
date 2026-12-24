@@ -109,6 +109,7 @@ func TestHomeServiceIntegration(t *testing.T) {
 	svc, err := home.NewService(
 		homeRepo,
 		charRepo,
+		home.WithTransactionProvider(txProvider),
 		home.WithCharacterUpdater(charRepo),
 		home.WithEconomy(eco),
 	)
@@ -312,6 +313,7 @@ func TestHomeItemUsage_Integration(t *testing.T) {
 	svc, err := home.NewService(
 		homeRepo,
 		charRepo,
+		home.WithTransactionProvider(txProvider),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),
 		home.WithDepotManager(depotAdapter),
@@ -444,6 +446,7 @@ func TestHomeItemUsage_ConcurrentStress(t *testing.T) {
 	svc, err := home.NewService(
 		homeRepo,
 		charRepo,
+		home.WithTransactionProvider(txProvider),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),
 		home.WithDepotManager(depotAdapter),

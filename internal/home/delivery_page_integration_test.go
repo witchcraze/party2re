@@ -25,7 +25,7 @@ func TestDeliveryNoticesPageIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := home.NewService(repo, chars)
+	svc, err := home.NewService(repo, chars, home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

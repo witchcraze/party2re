@@ -16,6 +16,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var errPublicationFault = errors.New("injected action publication failure")
@@ -143,9 +144,12 @@ func newPublicationFixture(t *testing.T, ctx context.Context, db *sql.DB, raw va
 	if err != nil {
 		t.Fatal(err)
 	}
+	txProvider := database.NewTransactionProvider(db)
+	faultChars := publicationCharacters{CharacterRepository: f.characters, fault: f.fault}
 	f.svc, err = casino.NewService(publicationAccounts{Repository: f.accounts, fault: f.fault},
-		casino.WithCharacterRepository(publicationCharacters{CharacterRepository: f.characters, fault: f.fault}),
-		casino.WithTransactionProvider(database.NewTransactionProvider(db)), casino.WithDepartureRepository(f.accounts), casino.WithRoomRepository(f.rooms))
+		casino.WithEconomy(txtest.NewEconomy(t, faultChars, &inMemoryInvRepo{}, txProvider)),
+		casino.WithCharacterRepository(faultChars),
+		casino.WithTransactionProvider(txProvider), casino.WithDepartureRepository(f.accounts), casino.WithRoomRepository(f.rooms))
 	if err != nil {
 		t.Fatal(err)
 	}

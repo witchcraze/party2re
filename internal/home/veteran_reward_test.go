@@ -113,7 +113,7 @@ func newVeteranRewardService(t *testing.T, level, exp, gold int, rng float64) (*
 	}
 	depots := &transactionalMockDepotManager{depots: map[string]depot.Depot{"vet": dp}}
 	runner := &mockTransactionRunner{chars: chars, invs: invs}
-	svc, err := NewService(newMockHomeRepo(chars), &mockCharReader{chars: chars},
+	svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars},
 		WithInventoryManager(&mockInventoryManager{invs: invs}),
 		WithDepotManager(depots),
 		WithItemCatalog(cat),

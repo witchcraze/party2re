@@ -28,7 +28,7 @@ func TestDeliveryNoticePageBoundary(t *testing.T) {
 	t.Parallel()
 	repo := &noticePageRepository{}
 	chars := &mockCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner", PlayerID: "player"}}}
-	svc, err := NewService(repo, chars)
+	svc, err := newHomeTestService(repo, chars)
 	if err != nil {
 		t.Fatal(err)
 	}

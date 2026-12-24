@@ -99,6 +99,9 @@ func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOpti
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
+	}
 	return s, nil
 }
 
