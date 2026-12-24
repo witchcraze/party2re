@@ -221,6 +221,9 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 			t = s.actor(randomRoster(c.EnemyIDs, rng))
 		}
 		initialTarget := t.ID
+		if a.Agility < 0 || t.Agility < 0 {
+			return results, ErrUnsupportedEffect
+		}
 		critical := s.exceedAg(c, a, t, rng)
 		if critical {
 			s.Narrate(Narration{Kind: NarrateCritical})

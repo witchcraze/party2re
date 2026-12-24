@@ -235,3 +235,19 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 		}
 	})
 }
+
+func TestNormalAttackRejectsNegativeAgilityBeforeExceedAg(t *testing.T) {
+	for _, who := range []string{"self", "enemy"} {
+		t.Run(who, func(t *testing.T) {
+			s, c := damageFixture()
+			s.actor(who).Agility = -1
+			s.actor("enemy").Temporary = TemporaryOneHitDefense
+			rng := &targetRNG{t: t}
+			hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
+			if !errors.Is(err, ErrUnsupportedEffect) || len(hits) != 0 || c.DamageCalls != 0 {
+				t.Fatal(who, hits, err, c)
+			}
+			rng.done()
+		})
+	}
+}
