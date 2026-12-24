@@ -159,7 +159,7 @@ func TestRunPortsVenomAppliesStatusToOrdinaryEnemy(t *testing.T) {
 }
 
 func TestRunPortsVenomStatusRejectionPrecedesAllDamage(t *testing.T) {
-	// Nil Gear causes ValidateStatus to reject the ordinary enemy with ErrUnsupportedEffect.
+	// Nil Gear causes ApplyDamage to reject the ordinary enemy with ErrUnsupportedEffect.
 	state, frame, defs, roster := venomRunPortsFixture(t, nil)
 	before, err := json.Marshal(state)
 	if err != nil {

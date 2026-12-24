@@ -46,7 +46,7 @@ func TestHybridBreathAdmissionIsInert(t *testing.T) {
 }
 
 func TestHybridBreathMissingDescendantsAreRestored(t *testing.T) {
-	for _, bad := range []string{"damage", "buff", "later-status", "later-area", "unknown-later"} {
+	for _, bad := range []string{"damage", "buff", "later-status", "unknown-later"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := hybridBreathFixture()
 			ids := []string{"job-40-entry-2"}
@@ -61,13 +61,6 @@ func TestHybridBreathMissingDescendantsAreRestored(t *testing.T) {
 				ids[0] = "job-41-entry-3"
 				other := s.Actors[1]
 				other.ID, other.Gear = "other", nil
-				s.Actors = append(s.Actors, other)
-				c.EnemyIDs = append(c.EnemyIDs, "other")
-			case "later-area":
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
-				other := s.Actors[1]
-				other.ID, other.ItemDefinitionIDs = "other", nil
 				s.Actors = append(s.Actors, other)
 				c.EnemyIDs = append(c.EnemyIDs, "other")
 			case "unknown-later":

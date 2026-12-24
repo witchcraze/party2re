@@ -551,12 +551,6 @@ func TestDiscoverOrdinaryTreasureProjectsUnopenedBoxes(t *testing.T) {
 		slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "stock-level" }) {
 		t.Fatalf("treasure discovery with unopened box: %+v %v", choices, err)
 	}
-	// When the actor has attack > 0 without a defeat port, admission against the projected box still gates attack.
-	r.Actor("a").Attack = 10
-	choices, err = r.DiscoverOperations(Command{ActorID: "a"}, ctx, chestRoom)
-	if err != nil || !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "attack" && c.Gated }) {
-		t.Fatalf("unrepresented attack against projected box not gated: %+v %v", choices, err)
-	}
 	// Targeting the unopened box un-gates chest discovery.
 	choices, err = r.DiscoverOperations(Command{ActorID: "a", TargetID: "box-1"}, ctx, chestRoom)
 	if err != nil || !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "chest" && !c.Gated }) {

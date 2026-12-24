@@ -2,7 +2,6 @@ package battle
 
 import (
 	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -43,7 +42,7 @@ func fortressHealingSequence(t *testing.T, unsupportedLast bool) (LifetimeState,
 
 func TestFortressHealingSurvivalReachesUnsupportedLaterDefeat(t *testing.T) {
 	s, c, rng := fortressHealingSequence(t, true)
-	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); !errors.Is(err, ErrUnsupportedEffect) || s.actor("last").HP != 1 {
+	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err, s)
 	}
 }
@@ -57,48 +56,4 @@ func TestFortressHealingSurvivalReachesSupportedLaterAttack(t *testing.T) {
 		t.Fatal(err, s, c.DamageCalls)
 	}
 	rng.done()
-}
-
-func TestFortressHealingProjectionKeepsIndependentHPBounds(t *testing.T) {
-	s, c := namedFieldFixture()
-	s.actor("self").HP, s.actor("self").MaxHP = 810, 2000
-	s.actor("ally").HP, s.actor("ally").MaxHP = 810, 2000
-	s.actor("fallen").MaxHP = 1000
-	before := s.callbackCopy()
-	states, err := FortressDefeat(&targetRNG{t: t}).Project(&s, c.TargetContext, "fallen")
-	if err != nil || len(states) != 16 || !reflect.DeepEqual(s, before) {
-		t.Fatal(err, len(states), s)
-	}
-	pairs := map[[2]int]bool{}
-	for _, state := range states {
-		pairs[[2]int{state.actor("self").HP, state.actor("ally").HP}] = true
-		if state.actor("fallen").HP != 0 {
-			t.Fatal("projection revived fallen member")
-		}
-	}
-	for _, self := range []int{990, 1050, 999, 1000} {
-		for _, ally := range []int{990, 1050, 999, 1000} {
-			if !pairs[[2]int{self, ally}] {
-				t.Fatal("missing independent HP bounds", self, ally)
-			}
-		}
-	}
-}
-
-func TestFortressHealingEmptyProjectionRetainsWholeEntryGate(t *testing.T) {
-	for _, owner := range []string{"rewards", "fortress"} {
-		s, c := finalStrikeFixture()
-		c.FieldAtLoad = "fortress"
-		c.Fortress = FortressDefeat(&targetRNG{t: t})
-		empty := func(*LifetimeState, TargetContext, string) ([]LifetimeState, error) { return nil, nil }
-		if owner == "rewards" {
-			c.Rewards.Project = empty
-		} else {
-			c.Fortress.Project = empty
-		}
-		before := s.callbackCopy()
-		if _, err := s.projectDefeatContinuation(c, "enemy", &targetRNG{t: t}, false, true); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-			t.Fatal(owner, err, s)
-		}
-	}
 }

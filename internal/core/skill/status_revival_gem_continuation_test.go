@@ -253,7 +253,7 @@ func TestStatusRevivalGemUnsupportedTailIsAtomicAndUnknownStaysGated(t *testing.
 			t.Fatal(first, err)
 		}
 		// The later death gem lacks defeat context; execution rejects and rolls back.
-		if err = s.ApplyInvocations(&f, d.Invocations, ops, &npcSelectionRNG{value: .5}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err = s.ApplyInvocations(&f, d.Invocations, ops, &npcSelectionRNG{value: 0}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(first, err)
 		}
 		after, err := json.Marshal(s)

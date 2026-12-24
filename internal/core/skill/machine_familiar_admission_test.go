@@ -55,7 +55,7 @@ func TestMachineFamiliarAdmissionIsInertAndDefaultEmpty(t *testing.T) {
 }
 
 func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
-	for _, bad := range []string{"damage", "song205", "stat201", "stat205", "later-target", "later-callback", "prior-effect"} {
+	for _, bad := range []string{"damage", "song205", "stat201", "stat205", "later-callback", "prior-effect"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := machineFamiliarFixture()
 			ids := []string{"job-82-entry-5"}
@@ -70,10 +70,6 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 			case "stat201", "stat205":
 				ids[0] = "job-82-entry-3"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-" + bad[4:]}
-			case "later-target":
-				ids[0] = "job-82-entry-4"
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 			case "later-callback":
 				ids = []string{"job-79-entry-0", "unknown"}
 			case "prior-effect":

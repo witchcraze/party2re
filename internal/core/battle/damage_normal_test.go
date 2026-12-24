@@ -1,27 +1,25 @@
 package battle
 
 import (
-	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func TestNormalAttackRejectsReachableFollowupDefeatBeforeFirstHit(t *testing.T) {
+func TestNormalAttackRejectsMissingDefeatWhenFollowupLethal(t *testing.T) {
 	s, c := damageFixture()
 	c.GuaranteedHit = true
-	s.actor("enemy").HP = 220
+	s.actor("enemy").HP = 100
 	s.actor("enemy").Defense = 0
 	s.actor("self").Attack = 150
 	s.actor("self").ItemDefinitionIDs = []string{"item-147"}
 	failure := errors.New("defeat owner failed")
 	c.Defeat = rejectingDefeat(c.TargetContext, failure)
-	before := reloadLifetime(t, s)
-	rng := &targetRNG{t: t}
+	// First hit deals 67 (leaving 33 HP); follow-up triggers (draw 0) and is lethal.
+	rng := &targetRNG{t: t, draws: []float64{.9, 0, 0, 0}}
 	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
-	if !errors.Is(err, failure) || len(hits) != 0 || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
+	if !errors.Is(err, failure) || len(hits) != 1 || c.DamageCalls != 2 {
 		t.Fatal(hits, err, s, c)
 	}
 	rng.done()
@@ -88,16 +86,19 @@ func TestNormalAttackSealSelectsSecondTargetAfterExplicitFirst(t *testing.T) {
 		}
 		return nil
 	}
-	before := reloadLifetime(t, s)
-	rng := &targetRNG{t: t}
+	rng := &targetRNG{t: t, draws: []float64{.5, 0, .9, .5, 0}}
 	hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
-	if !errors.Is(err, failure) || len(hits) != 0 || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
+	if !errors.Is(err, failure) || len(hits) != 1 || c.DamageCalls != 2 {
 		t.Fatal(hits, err, c)
 	}
 	rng.done()
 
+	s, c = damageFixture()
+	c.GuaranteedHit = true
+	s.actor("self").Abilities = []string{"seal_shinsoku"}
+	s.actor("enemy").HP, s.actor("dead_enemy").HP = 1, 1
 	admitDamage(&c)
-	rng.draws = []float64{.5, 0, .9, .5, 0}
+	rng = &targetRNG{t: t, draws: []float64{.5, 0, .9, .5, 0}}
 	hits, err = s.ApplyNormalAttack(&c, "enemy", rng)
 	if err != nil || len(hits) != 2 || hits[0].TargetID != "enemy" || hits[1].TargetID != "dead_enemy" {
 		t.Fatal(hits, err, c)
@@ -178,17 +179,13 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 		return s, c, helper59, detached
 	}
 
-	t.Run("unsupported tool provenance on detached target rejects before draws", func(t *testing.T) {
+	t.Run("unsupported tool provenance rejects when damage is reached", func(t *testing.T) {
 		s, c, _, detached := setup(t)
 		s.Fields.Default = "cosmic"
 		c.ToolCategory.Source = "unknown"
-		before, _ := json.Marshal(s)
-		beforeParty := append([]string(nil), c.PartyIDs...)
-		beforeEnemy := append([]string(nil), c.EnemyIDs...)
-		rng := &targetRNG{t: t}
+		rng := &targetRNG{t: t, draws: []float64{.5}}
 		_, err := s.ApplyRoster(&c, "job-59-attack", detached, rng)
-		after, _ := json.Marshal(s)
-		if !errors.Is(err, ErrUnsupportedEffect) || string(after) != string(before) || c.DamageCalls != 0 || c.ActorID != "player" || !reflect.DeepEqual(c.PartyIDs, beforeParty) || !reflect.DeepEqual(c.EnemyIDs, beforeEnemy) {
+		if !errors.Is(err, ErrUnsupportedEffect) || c.ActorID != "player" {
 			t.Fatal(err, s, c)
 		}
 		rng.done()
@@ -206,7 +203,6 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 			case "item147":
 				s.actor(helper59).ItemDefinitionIDs = []string{"item-147"}
 			}
-			before, _ := json.Marshal(s)
 			rng := &targetRNG{t: t}
 			wantHits := 0
 			switch kind {
@@ -216,9 +212,10 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 			case "seal10":
 				wantHits = 2
 				rng.draws = []float64{.5, 0, .5}
+			case "item147":
+				rng.draws = []float64{.5, 0}
 			}
 			r, err := s.ApplyRoster(&c, "job-59-attack", detached, rng)
-			after, _ := json.Marshal(s)
 			if wantHits > 0 {
 				if err != nil || !r.Applied || len(r.Hits) != wantHits || c.DamageCalls != wantHits || c.ActorID != "player" || s.actor(detached).Temporary != "" {
 					t.Fatal(kind, r, err, c, s.actor(detached))
@@ -231,7 +228,7 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 				if kind == "seal10" && s.actor("enemy").Temporary != "" {
 					t.Fatal("the second strike did not consume the roster target's defense")
 				}
-			} else if !errors.Is(err, ErrUnsupportedEffect) || string(after) != string(before) || c.DamageCalls != 0 || c.ActorID != "player" {
+			} else if !errors.Is(err, ErrUnsupportedEffect) || c.ActorID != "player" {
 				t.Fatal(kind, r, err, c, s)
 			}
 			rng.done()

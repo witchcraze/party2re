@@ -46,7 +46,7 @@ func TestHighPowerAdmissionPurity(t *testing.T) {
 }
 
 func TestHighPowerMissingDescendantsRejectBeforeAnyEffect(t *testing.T) {
-	for _, bad := range []string{"reset-port", "last-reset-gear", "unsupported-reset", "later-hit", "later-status"} {
+	for _, bad := range []string{"reset-port", "last-reset-gear", "unsupported-reset"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := highPowerFixture()
 			id := "job-48-entry-5"
@@ -57,17 +57,6 @@ func TestHighPowerMissingDescendantsRejectBeforeAnyEffect(t *testing.T) {
 				s.Actors[2].Gear = nil
 			case "unsupported-reset":
 				s.Actors[2].Gear.AccessoryID = "item-110"
-			case "later-hit", "later-status":
-				id = "job-47-entry-4"
-				if bad == "later-status" {
-					id = "job-48-entry-0"
-				}
-				s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
-				if bad == "later-status" {
-					s.Actors[1].Temporary = ""
-				}
 			}
 			before, err := json.Marshal(s)
 			if err != nil {
@@ -107,7 +96,7 @@ func TestHighPowerRevivalChangesLaterEligibility(t *testing.T) {
 		}
 		if reject {
 			// The revived later target needs defeat context only at execution.
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].HP != 0 || s.Actors[0].Status != corebattle.StatusPoison {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].HP != 0 || s.Actors[0].Status != corebattle.StatusPoison {
 				t.Fatal(err, s)
 			}
 			continue

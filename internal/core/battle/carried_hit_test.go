@@ -86,7 +86,7 @@ func TestMultiHitReadsStatsAfterSelfRevival(t *testing.T) {
 				s.actor(d.ActorID).ItemDefinitionIDs = []string{"item-147"}
 				s.actor(d.ActorID).Gear.AccessoryID = "item-147"
 			}
-			return func(r random.Generator) error { return s.ValidateNormalAttack(&d, "enemy", r) },
+			return nil,
 				func(r random.Generator) error { _, err := s.ApplyNormalAttack(&d, "enemy", r); return err },
 				func() int { return d.DamageCalls }
 		}})
@@ -172,17 +172,6 @@ func TestMultiHitReadsStatsAfterSelfRevival(t *testing.T) {
 				rng.done()
 			}
 		})
-	}
-}
-
-func TestDamageCarryPreservesAgilityAlternatives(t *testing.T) {
-	s, c := damageFixture()
-	lower := s.callbackCopy()
-	lower.actor("self").Agility = 1
-	s.carryDamage(&c, []damageContinuation{{State: s.callbackCopy(), Context: c}, {State: lower, Context: c}})
-	paths := c.carriedRevivalPaths(s.actor("self"))
-	if len(paths) != 2 || paths[0].actor.Agility != 150 || paths[1].actor.Agility != 1 {
-		t.Fatalf("carried agility alternatives = %+v", paths)
 	}
 }
 

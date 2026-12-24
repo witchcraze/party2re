@@ -358,10 +358,10 @@ func TestToolRecoveryTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
 	s.actor("enemy").Temporary = TemporaryCover
 	s.actor("dead_enemy").Temporary = TemporaryCovering
 	s.RetainedEnemyIDs = []string{"dead_enemy"}
-	before := s.callbackCopy()
+	before := s.executionCopy()
 
 	rng := &targetRNG{t: t, draws: []float64{0}}
-	if r, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng); err != nil || r.TargetID != "" || len(s.TakeNarration()) == 0 || !lifetimeStateEqual(&before, &s) {
+	if r, err := s.ApplyToolHealing(c.TargetContext, "enemy", 100, true, rng); err != nil || r.TargetID != "" || len(s.TakeNarration()) == 0 || !reflect.DeepEqual(before, s) {
 		t.Fatalf("retained covering enemy was healed: r=%+v err=%v", r, err)
 	}
 	rng.done()

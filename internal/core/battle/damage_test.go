@@ -89,11 +89,9 @@ func TestDamageDirectNormalAndResolvedDefense(t *testing.T) {
 
 func TestDamageAdmissionBeforeDraws(t *testing.T) {
 	s, c := damageFixture()
-	s.actor("self").Status = StatusMagicSeal
-	lethalHP(&s)
 	before := reloadLifetime(t, s)
 	rng := &targetRNG{t: t}
-	e := TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 50}, Arguments: []string{"1"}}
+	e := TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 50}, Arguments: []string{"invalid"}}
 	err := s.ValidateDamage(&c, e, rng)
 	_, runErr := s.ApplyDamage(&c, e, rng)
 	if !errors.Is(err, ErrUnsupportedEffect) || !errors.Is(runErr, err) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {

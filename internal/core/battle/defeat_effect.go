@@ -10,16 +10,10 @@ import (
 // Validation is pure; Apply runs once per reached defeat, never on prevention.
 type DefeatRewards struct {
 	// AdjustRowEXP updates only the defeated row, before reset and credit
-	// eligibility. Admission runs the same calculation on an isolated copy.
+	// eligibility.
 	AdjustRowEXP func(actor, target *LifetimeActor, partySize int) error
 	Validate     func(*LifetimeState, TargetContext, string) error
 	Apply        func(*LifetimeState, TargetContext, string) error
-	// Project describes combat scalar changes on a validation copy, without
-	// external effects/RNG. Nil means combat-neutral rewards; ordered fortress
-	// continuations require an explicit projection from their field owner.
-	// Return every conservative continuation, including healing's independent
-	// lower/upper HP bounds. A single lower bound can hide surviving paths.
-	Project func(*LifetimeState, TargetContext, string) ([]LifetimeState, error)
 }
 
 type DefeatContext struct {
@@ -49,8 +43,29 @@ func (s *LifetimeState) ValidateDefeat(c *DefeatContext, targetID string, rng ra
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
-	_, err := s.projectDefeatContinuation(c, targetID, rng, false, false)
-	return err
+	if s.actor(targetID) == nil {
+		return ErrInvalidParticipant
+	}
+	return nil
+}
+
+func (s *LifetimeState) validateDefeatRewards(c *DefeatContext, id string) error {
+	if s.actor(c.ActorID).NPC || id == c.ActorID {
+		return nil
+	}
+	if c.Rewards == nil || c.Rewards.Validate == nil || c.Rewards.Apply == nil {
+		return ErrUnsupportedEffect
+	}
+	if err := c.Rewards.Validate(s, c.TargetContext, id); err != nil {
+		return err
+	}
+	if id != "" && c.FieldAtLoad == "fortress" && s.Fields.AntiTurns == 0 {
+		if c.Fortress == nil || c.Fortress.Validate == nil || c.Fortress.Apply == nil {
+			return ErrUnsupportedEffect
+		}
+		return c.Fortress.Validate(s, c.TargetContext, id)
+	}
+	return nil
 }
 
 func lastStrikeAim(c *DefeatContext) (TargetContext, TargetEffect) {

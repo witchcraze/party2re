@@ -94,52 +94,12 @@ func TestControlOrderedAdmission(t *testing.T) {
 	if s.Actors[1].Temporary != corebattle.TemporaryNullMagic || s.Actors[0].Temporary != "" || c.DamageCalls != 0 {
 		t.Fatal(s, c)
 	}
-	// A first hit activates195; the later area hit must admit the now-reachable ally.
-	s, c, d = controlFixture()
-	s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-	s.Actors[2].HP, s.Actors[2].Gear = 100, nil
-	f.TargetContext = c.TargetContext
-	if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	// After an unknown earlier callback the later body runs against actual facts.
 	s, c, d = controlFixture()
 	f.TargetContext = c.TargetContext
 	unknown := f
 	unknown.Arguments = []string{"enemy"}
 	assertAtomicAfterUnknown(t, &s, &unknown, d, "job-58-entry-1", "job-70-entry-4")
-	s, c, d = controlFixture()
-	f.TargetContext = c.TargetContext
-	// A reflected magic seal replaces sleep; a later cure leaves the actor
-	// eligible for195 confusion before the third status helper.
-	s, c, d = controlFixture()
-	s.Actors[0].Status = corebattle.StatusSleep
-	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
-	s.Actors[2].HP, s.Actors[2].Gear = 100, nil
-	for _, id := range []string{"second", "third"} {
-		a := s.Actors[1]
-		a.ID = id
-		a.Temporary = ""
-		s.Actors = append(s.Actors, a)
-		c.EnemyIDs = append(c.EnemyIDs, id)
-	}
-	c.Item195Activated = true
-	f.TargetContext = c.TargetContext
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-58-entry-2"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) {
-		t.Fatal(s, c)
-	}
 }
 
 func TestControlPossessionRestoresActorOnErrorAndAlias(t *testing.T) {

@@ -51,7 +51,7 @@ func TestTimeMixedMagicAdmissionIsInert(t *testing.T) {
 }
 
 func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
-	for _, row := range []string{"damage", "defeat", "agility-tail", "stat-tension", "later-hit", "activation", "unknown-later", "unsupported-later-field"} {
+	for _, row := range []string{"damage", "defeat", "agility-tail", "stat-tension", "later-hit", "unknown-later", "unsupported-later-field"} {
 		t.Run(row, func(t *testing.T) {
 			s, c, d := timeMagicFixture()
 			ids, target := []string{"job-30-entry-8"}, "missing"
@@ -70,9 +70,6 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			case "later-hit":
 				lethalHP(&s, c.ActorID)
 				s.Actors[1].Temporary, c.Defeat = corebattle.TemporaryOneHitDefense, nil
-			case "activation":
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 			case "unknown-later":
 				ids = append(ids, "unknown")
 			case "unsupported-later-field":

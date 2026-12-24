@@ -2,7 +2,6 @@ package skill
 
 import (
 	"encoding/json"
-	"errors"
 	"reflect"
 	"testing"
 
@@ -52,30 +51,6 @@ func TestGuardianReloadContinuesWithoutReplay(t *testing.T) {
 	}
 	if !samePersisted(s, loaded.State) || s.Actors[0].HP != 271 || s.Actors[2].HP != 541 || s.Actors[1].HP != 414 || s.Actors[0].Tension != 5 || resumed.DamageCalls != 1 || resumed.HealCalls != 4 || resumed.PartyHealCalls != 0 || !reflect.DeepEqual([]string(c.Arguments), []string(resumed.Arguments)) || !reflect.DeepEqual(c.Cursor, resumed.Cursor) || resumed.Command != "frozen-guardian-command" || !resumed.Custom || *resumed.RequesterLevel != 99 {
 		t.Fatal(s, loaded.State, c, resumed)
-	}
-}
-
-func TestGuardianBarrierMakesLaterDamageReachable(t *testing.T) {
-	s, c, d := guardianFixture()
-	for i := range s.Actors {
-		s.Actors[i].Temporary = corebattle.TemporaryNullMagic
-	}
-	c.Defeat = nil
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	// With all heals blocked, zero damage has no defeat descendant.
-	if _, err := d.InvocationAction(&s, &f, []string{"job-18-entry-7"}, noArithmeticDraws{t}); err != nil {
-		t.Fatal(err)
-	}
-	// The exact barrier transition replaces immunity on living party members.
-	// Reflection now reaches that caster, requiring its defeat owner up front.
-	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
-	s.Actors[0].HP = 1
-	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-17-entry-2"}, {Kind: "entry", EntryID: "job-18-entry-7"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	if s.Actors[0].Temporary != corebattle.TemporaryNullMagic || s.Actors[2].HP != 0 || c.HealCalls != 0 {
-		t.Fatal(s, c)
 	}
 }
 

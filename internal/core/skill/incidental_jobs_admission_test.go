@@ -44,7 +44,7 @@ func TestIncidentalJobAdmissionIsInertForEveryBody(t *testing.T) {
 }
 
 func TestIncidentalJobMissingDescendantsRejectBeforeReset(t *testing.T) {
-	for _, bad := range []string{"lethal-reset", "damage", "later-status", "agility-tail", "tension"} {
+	for _, bad := range []string{"lethal-reset", "damage", "agility-tail", "tension"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := incidentalFixture()
 			id, args := "job-9-entry-9", []string{"enemy"}
@@ -55,11 +55,6 @@ func TestIncidentalJobMissingDescendantsRejectBeforeReset(t *testing.T) {
 			case "damage":
 				id = "job-7-entry-5"
 				c.ToolCategory.Source = "unknown"
-			case "later-status":
-				id = "job-9-entry-7"
-				s.Actors[0].Status = corebattle.StatusPhysicalSeal
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
-				c.Item195Activated = true
 			case "agility-tail":
 				id, args[0] = "job-9-entry-2", "self"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-201"}

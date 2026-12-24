@@ -1,10 +1,6 @@
 package battle
 
-import (
-	"math"
-
-	"github.com/witchcraze/party2re/internal/core/random"
-)
+import "github.com/witchcraze/party2re/internal/core/random"
 
 // ApplyToolDamage has no spell target/category/tension/modifier/counter hooks.
 // Interception uses the current actor's items and a nonlethal direct tool hit.
@@ -31,7 +27,7 @@ func (s *LifetimeState) ApplyToolDamage(c *DamageContext, targetID string, power
 	if err := c.ToolCategory.validate(); err != nil {
 		return r, err
 	}
-	if t.Gear == nil || (!nonlethal && c.Defeat == nil && t.HP <= toolDamageCeiling(t, power, direct)) {
+	if t.Gear == nil {
 		return r, ErrUnsupportedEffect
 	}
 	// Neither absent nor job77's numeric package category equals physical.
@@ -54,19 +50,6 @@ func (s *LifetimeState) ApplyToolDamage(c *DamageContext, targetID string, power
 	r.TargetResolution = TargetResolution{TargetEffect: TargetEffect{TargetID: targetID}, Resolved: true}
 	r.Returned, r.Applied, r.Delta = true, true, t.HP-before
 	return r, nil
-}
-
-// toolDamageCeiling is the highest tool hit roll, including the low draw's 1–2
-// floor.
-func toolDamageCeiling(t *LifetimeActor, power float64, direct bool) int {
-	maximum := rollDamage(power, toolDefense(t), direct, t.BaseStats.Defense, resetBoundary(math.Nextafter(1, 0)))
-	if !direct || t.BaseStats.Defense > 999 {
-		power = power*.5 - toolDefense(t)
-	}
-	if power*.9 < 1 {
-		maximum = max(2, maximum)
-	}
-	return maximum
 }
 
 func toolDefense(t *LifetimeActor) float64 {

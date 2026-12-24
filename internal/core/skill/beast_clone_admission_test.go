@@ -52,7 +52,7 @@ func TestBeastCloneAdmissionIsInert(t *testing.T) {
 }
 
 func TestBeastCloneMissingDescendantsRejectBeforeMutation(t *testing.T) {
-	for _, bad := range []string{"damage", "second-hit", "later-status", "death", "self-buff", "party-buff", "requester", "summon-sequence", "conversion", "unknown-later", "unknown-transition"} {
+	for _, bad := range []string{"damage", "second-hit", "death", "self-buff", "party-buff", "requester", "summon-sequence", "conversion", "unknown-later", "unknown-transition"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := beastCloneFixture()
 			ids := []string{"job-10-entry-0"}
@@ -64,10 +64,6 @@ func TestBeastCloneMissingDescendantsRejectBeforeMutation(t *testing.T) {
 				ids[0] = "job-12-entry-7"
 				s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
 				s.Actors[1].Gear = nil
-			case "later-status":
-				ids[0] = "job-12-entry-4"
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 			case "death":
 				ids[0] = "job-26-entry-5"
 				c.StatusDefeat = nil

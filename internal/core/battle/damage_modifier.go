@@ -121,12 +121,3 @@ func initialDamagePower(a, t *LifetimeActor, v float64, category CallbackCategor
 	}
 	return v
 }
-
-func damageHasPower(a, t *LifetimeActor, e TargetEffect) bool {
-	direct, _ := damageFlags(e)
-	power := initialDamagePower(a, t, e.Payload.Number, e.Category, direct)
-	if hasItem(a.ItemDefinitionIDs, "item-192") && t.Temporary != "" {
-		power = float64(int(power * 1.8))
-	}
-	return power != 0
-}

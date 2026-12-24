@@ -101,15 +101,15 @@ func TestStatusDeathProbabilityAndImmunityBoundaries(t *testing.T) {
 	}
 }
 
-func TestStatusUnavailableDefeatRejectsBeforeDrawsOrMutation(t *testing.T) {
+func TestStatusUnavailableDefeatRejectsWhenReached(t *testing.T) {
 	s, c := statusFixture()
-	s.actor("self").Status = StatusMagicSeal
 	before := reloadLifetime(t, s)
-	rng := &targetRNG{t: t}
+	rng := &targetRNG{t: t, draws: []float64{0}}
 	_, err := s.ApplyStatus(&c, TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Symbol: "death"}}, 20, false, true, rng)
 	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
 		t.Fatal(s, err)
 	}
+	rng.done()
 }
 
 func TestAbilityCureSpecificThenGeneralAndPoisonVariants(t *testing.T) {

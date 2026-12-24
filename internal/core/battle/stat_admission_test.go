@@ -43,9 +43,6 @@ func TestValidatePartyStat(t *testing.T) {
 				return nil
 			}
 		}},
-		{name: "missing context for reachable item205", stat: StatDefense, wantErr: ErrUnsupportedEffect, prepare: func(s *LifetimeState, _ *EffectContext) {
-			s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := recoveryFixture()
@@ -94,133 +91,6 @@ func TestValidatePartyStat(t *testing.T) {
 			}
 			rng.done()
 		})
-	}
-}
-
-func TestStatUpAdmissionFollowsReachableTargets(t *testing.T) {
-	for _, item := range []string{"item-201", "item-205"} {
-		stat := StatAgility
-		if item == "item-205" {
-			stat = StatDefense
-		}
-		for _, tc := range []struct {
-			name, target, holder, want string
-			tmp                        TemporaryEffect
-			status                     string
-			activation, boss, reject   bool
-			draws                      []float64
-		}{
-			{name: "unrelated enemy", target: "ally", holder: "enemy", want: "ally"},
-			{name: "unrelated actor", target: "ally", holder: "self", want: "ally"},
-			{name: "fallen falls back", target: "fallen", holder: "fallen", want: "self"},
-			{name: "enemy falls back to party", target: "enemy", holder: "enemy", want: "ally", draws: []float64{.9}},
-			{name: "missing falls back to party", target: "missing", holder: "enemy", want: "ally", draws: []float64{.9}},
-			{name: "fallback can reach holder", target: "missing", holder: "ally", reject: true},
-			{name: "direct holder", target: "ally", holder: "ally", reject: true},
-			{name: "reflection leaves holder", target: "ally", holder: "ally", tmp: TemporaryReflectMagic, want: "self"},
-			{name: "reflection reaches holder", target: "ally", holder: "self", tmp: TemporaryReflectMagic, reject: true},
-			{name: "other category cannot reflect", target: "ally", holder: "self", tmp: TemporaryReflectAttack, want: "ally"},
-			{name: "cover leaves holder", target: "ally", holder: "ally", tmp: TemporaryCover, want: "self"},
-			{name: "cover reaches holder", target: "ally", holder: "self", tmp: TemporaryCover, reject: true},
-			{name: "cover without covering actor", target: "ally", holder: "enemy", tmp: TemporaryCover, want: "ally"},
-			{name: "phantom stays in party", target: "ally", holder: "enemy", tmp: TemporaryPhantom, want: "self", draws: []float64{0, .9}},
-			{name: "phantom can reach holder", target: "ally", holder: "self", tmp: TemporaryPhantom, reject: true},
-			{name: "confusion can reach enemy", target: "ally", holder: "enemy", status: StatusConfusion, reject: true},
-			{name: "boss confusion can reach enemy", target: "ally", holder: "enemy", status: StatusConfusion, boss: true, reject: true},
-			{name: "activation can reach enemy", target: "ally", holder: "enemy", activation: true, reject: true},
-			{name: "cure then activation can reach enemy", target: "ally", holder: "enemy", status: StatusMagicSeal, activation: true, reject: true},
-			{name: "other status blocks activation", target: "ally", holder: "enemy", status: StatusPoison, activation: true, want: "ally"},
-			{name: "cure without activation", target: "ally", holder: "enemy", status: StatusMagicSeal, want: "ally", draws: []float64{0}},
-		} {
-			t.Run(item+"/"+tc.name, func(t *testing.T) {
-				s, c := recoveryFixture()
-				s.actor(tc.holder).ItemDefinitionIDs = []string{item}
-				s.actor("self").Status = StatusEffect(tc.status)
-				s.actor("ally").Temporary = tc.tmp
-				if tc.tmp == TemporaryCover && tc.holder != "enemy" {
-					s.actor("self").Temporary = TemporaryCovering
-				}
-				c.Item195Activated, s.SpecialBossField = tc.activation, tc.boss
-				before := reloadLifetime(t, s)
-				rng := &targetRNG{t: t, draws: tc.draws}
-				r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: tc.target, Category: CategoryMagic, Payload: CallbackPayload{Number: .25}}, stat, rng)
-				if tc.reject {
-					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-						t.Fatal(r, err, s, c)
-					}
-				} else if err != nil || !r.Applied || r.TargetID != tc.want || *s.actor(tc.want).currentStat(stat) != 175 {
-					t.Fatal(r, err, s)
-				}
-				rng.done()
-			})
-		}
-	}
-}
-
-func TestStatUpDeflectionAdmissionAndDraws(t *testing.T) {
-	for _, reject := range []bool{false, true} {
-		s, c := recoveryFixture()
-		s.actor("ally").Temporary = TemporaryDeflect
-		if reject {
-			s.actor("enemy").ItemDefinitionIDs = []string{"item-201"}
-		}
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		if !reject {
-			rng.draws = []float64{.9, 0}
-		}
-		r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Category: CategoryPhysical, Payload: CallbackPayload{Number: .25}}, StatAgility, rng)
-		if reject {
-			if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-				t.Fatal(r, err, s, c)
-			}
-		} else if err != nil || !r.Applied || r.TargetID != "enemy" {
-			t.Fatal(r, err)
-		}
-		rng.done()
-	}
-}
-
-func TestCompositeStatAdmissionBeforeAnyEffects(t *testing.T) {
-	for _, distributed := range []bool{false, true} {
-		for _, item := range []string{"item-201", "item-205"} {
-			for _, reachable := range []bool{false, true} {
-				s, c := recoveryFixture()
-				holder := "enemy"
-				if reachable {
-					holder = "ally"
-				}
-				s.actor(holder).ItemDefinitionIDs = []string{item}
-				s.actor("self").Attack = 200
-				before := reloadLifetime(t, s)
-				rng := &targetRNG{t: t}
-				var err error
-				if distributed {
-					if reachable {
-						if _, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &fixedDrawRNG{}); !errors.Is(err, ErrUnsupportedEffect) {
-							t.Fatal(item, err)
-						}
-						continue
-					}
-					rng.draws = []float64{.9, .9, .9, .9}
-					_, err = s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, rng)
-				} else {
-					stat := StatAgility
-					if item == "item-205" {
-						stat = StatDefense
-					}
-					_, err = s.ApplyPartyStat(&c, .25, CategoryMagic, stat, false, rng)
-				}
-				if reachable {
-					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-						t.Fatal(distributed, item, err, s, c)
-					}
-				} else if err != nil || reflect.DeepEqual(s, before) {
-					t.Fatal(distributed, item, err, s)
-				}
-				rng.done()
-			}
-		}
 	}
 }
 
@@ -311,80 +181,17 @@ func TestStatUpAdmissionNoEffectGuards(t *testing.T) {
 					power = 0
 				}
 				before := reloadLifetime(t, s)
-				contextBefore := c
 				rng := &targetRNG{t: t}
 				r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: tc.target, Payload: CallbackPayload{Number: power}}, stat, rng)
 				if tc.reject {
-					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(c, contextBefore) {
+					if !errors.Is(err, ErrUnsupportedEffect) {
 						t.Fatal(r, err, c)
 					}
-				} else if err != nil || r.Applied || r.Returned != (!tc.zero && !tc.additional) {
+				} else if err != nil || r.Applied || r.Returned != (!tc.zero && !tc.additional) || !samePersisted(s, before) {
 					t.Fatal(r, err, c)
-				}
-				if !samePersisted(s, before) {
-					t.Fatal("no-effect/rejection changed state", r, s)
 				}
 				rng.done()
 			})
-		}
-	}
-}
-
-func TestStatUpAdmissionMixedReachableCaps(t *testing.T) {
-	for _, path := range []string{"fallback", "confusion", "activation", "reflection", "cover", "phantom"} {
-		for _, item := range []string{"item-201", "item-205"} {
-			for _, uncapped := range []bool{false, true} {
-				s, c := recoveryFixture()
-				stat := StatAgility
-				if item == "item-205" {
-					stat = StatDefense
-				}
-				for i := range s.Actors {
-					s.Actors[i].ItemDefinitionIDs = []string{item}
-					*s.Actors[i].currentStat(stat) = 250
-				}
-				e := TargetEffect{TargetID: "missing", Category: CategoryMagic, Payload: CallbackPayload{Number: .25}}
-				rng := &targetRNG{t: t}
-				switch path {
-				case "fallback":
-					rng.draws = []float64{.9}
-				case "confusion":
-					s.actor("self").Status = StatusConfusion
-					e.TargetID = "ally"
-					rng.draws = []float64{.4}
-				case "activation":
-					c.Item195Activated = true
-					s.actor("self").Status = StatusMagicSeal
-					e.TargetID = "ally"
-					rng.draws = []float64{0, 0, .4}
-				case "reflection":
-					e.TargetID = "ally"
-					s.actor("ally").Temporary = TemporaryReflectMagic
-				case "cover":
-					e.TargetID = "ally"
-					s.actor("ally").Temporary = TemporaryCover
-					s.actor("self").Temporary = TemporaryCovering
-				case "phantom":
-					e.TargetID = "ally"
-					s.actor("ally").Temporary = TemporaryPhantom
-					rng.draws = []float64{0, .9}
-				}
-				if uncapped {
-					*s.actor("self").currentStat(stat) = 249
-					rng.draws = nil
-				}
-				before := reloadLifetime(t, s)
-				contextBefore := c
-				r, err := s.ApplyStatUp(&c, e, stat, rng)
-				if uncapped {
-					if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || !reflect.DeepEqual(c, contextBefore) {
-						t.Fatal(path, item, r, err, s, c)
-					}
-				} else if err != nil || r.Applied || !r.Returned {
-					t.Fatal(path, item, r, err, c)
-				}
-				rng.done()
-			}
 		}
 	}
 }
@@ -430,85 +237,6 @@ func TestStatUpAdmissionZeroPathsPreserveModifierOrder(t *testing.T) {
 				}
 				rng.done()
 			})
-		}
-	}
-}
-
-func TestStatUpAdmissionRoundedZero(t *testing.T) {
-	for _, item := range []string{"item-201", "item-205"} {
-		for _, doubled := range []bool{false, true} {
-			s, c := recoveryFixture()
-			stat := StatAgility
-			if item == "item-205" {
-				stat = StatDefense
-			}
-			a := s.actor("ally")
-			a.ItemDefinitionIDs = []string{item}
-			a.BaseStats = BattleBaseStats{Attack: 1, Defense: 1, Agility: 1}
-			a.Attack, a.Defense, a.Agility = 1, 1, 1
-			if doubled {
-				a.Temporary = TemporaryDouble
-			}
-			before := reloadLifetime(t, s)
-			rng := &targetRNG{t: t}
-			r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: .5}}, stat, rng)
-			if doubled {
-				if !errors.Is(err, ErrUnsupportedEffect) {
-					t.Fatal(r, err, c)
-				}
-			} else if err != nil || r.Returned || r.Applied {
-				t.Fatal(r, err, c)
-			}
-			if !reflect.DeepEqual(s, before) {
-				t.Fatal(r, s)
-			}
-			rng.done()
-		}
-	}
-}
-
-func TestCompositeStatAdmissionAccountsForEarlier205(t *testing.T) {
-	for _, distributed := range []bool{false, true} {
-		for _, prefix205 := range []bool{false, true} {
-			s, c := recoveryFixture()
-			level := 99
-			c.RequesterLevel = &level
-			s.actor("ally").BaseStats.Agility, s.actor("ally").Agility = 1, 1
-			s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
-			if distributed && prefix205 {
-				s.actor("ally").ItemDefinitionIDs = append(s.actor("ally").ItemDefinitionIDs, "item-205")
-			} else if prefix205 {
-				s.actor("self").ItemDefinitionIDs = []string{"item-205"}
-			}
-			if distributed {
-				s.actor("ally").Temporary = TemporaryStrongDefense
-			}
-			if distributed && prefix205 {
-				if _, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &fixedDrawRNG{}); !errors.Is(err, ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-				continue
-			}
-			before := reloadLifetime(t, s)
-			contextBefore := c
-			rng := &targetRNG{t: t}
-			if distributed {
-				rng.draws = []float64{.9, 0, 0, .9}
-			}
-			var err error
-			if distributed {
-				_, err = s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, rng)
-			} else {
-				_, err = s.ApplyPartyStat(&c, .75, CategoryMagic, StatAgility, false, rng)
-			}
-			if prefix205 {
-				if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || !reflect.DeepEqual(c, contextBefore) {
-					t.Fatal(distributed, err, s, c)
-				}
-			} else if err != nil || s.actor("ally").Agility != 1 {
-				t.Fatal(distributed, err, s, c)
-			}
-			rng.done()
 		}
 	}
 }

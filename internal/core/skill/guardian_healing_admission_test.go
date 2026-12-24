@@ -41,7 +41,7 @@ func TestGuardianAdmissionIsInertAndRejectsCompleteAction(t *testing.T) {
 			}
 		}
 	}
-	for _, reason := range []string{"defeat", "revived-target-gear", "status-gear", "conversion", "unknown-later", "unknown-transition"} {
+	for _, reason := range []string{"defeat", "status-gear", "conversion", "unknown-later", "unknown-transition"} {
 		t.Run(reason, func(t *testing.T) {
 			s, c, d := guardianFixture()
 			ids := []string{"job-18-entry-7"}
@@ -49,8 +49,6 @@ func TestGuardianAdmissionIsInertAndRejectsCompleteAction(t *testing.T) {
 			case "defeat":
 				lethalHP(&s, c.ActorID)
 				c.Defeat = nil
-			case "revived-target-gear":
-				s.Actors[0].Status, s.Actors[2].Gear = corebattle.StatusConfusion, nil
 			case "status-gear":
 				ids, s.Actors[1].Gear = []string{"job-18-entry-1"}, nil
 			case "conversion":

@@ -2,7 +2,6 @@ package battle
 
 import (
 	"math"
-	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -35,8 +34,8 @@ func statusImmune(t *LifetimeActor, bypass, death bool, field string) bool {
 	return !bypass && field != "den" && (t.HP > 999 || t.BaseStats.Defense > 999)
 }
 
-// ValidateStatus admits the entire reachable defeat closure before category
-// cures, target replacement, incidental MP, counters or probability draws.
+// ValidateStatus checks the settled facts before a status or instant-death
+// effect starts.
 func (s *LifetimeState) ValidateStatus(c *StatusContext, e TargetEffect, chance float64, bypass, death bool, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
@@ -54,52 +53,8 @@ func (s *LifetimeState) ValidateStatus(c *StatusContext, e TargetEffect, chance 
 	if !death && !StatusEffect(e.Payload.Symbol).Valid() {
 		return ErrUnsupportedEffect
 	}
-	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
-	if err != nil {
-		return err
-	}
-	if len(c.EnemyIDs) == 0 || converted.Payload.Symbol == "" {
-		return nil
-	}
-	dc := DamageContext{EffectContext: c.EffectContext}
-	// A successful category cure can enable item195's confusion activation.
-	projected := *s
-	projected.Actors = slices.Clone(s.Actors)
-	if projected.actor(c.ActorID).categorySealed(converted.Category) {
-		projected.actor(c.ActorID).Status = ""
-	}
-	dc.TargetContext = c.TargetContext
-	candidates, err := projected.statusTargetCandidates(&dc, converted)
-	if err != nil {
-		return err
-	}
-	for _, candidate := range candidates {
-		t := projected.actor(candidate.TargetID)
-		if t.HP <= 0 || candidate.Payload.Symbol == "" || statusImmune(t, bypass, death, projected.Fields.Current()) {
-			continue
-		}
-		probability := TargetEffect{Category: candidate.Category, Payload: CallbackPayload{Number: chance}}
-		if !death && projected.finalEffectPower(&c.EffectContext, projected.initialEffectPower(&c.EffectContext, probability, ModifierStatus)) <= 0 {
-			continue
-		}
-		if t.Gear == nil {
-			return ErrUnsupportedEffect
-		}
-		if !death {
-			continue
-		}
-		if c.Defeat == nil {
-			return ErrUnsupportedEffect
-		}
-		child := *c.Defeat
-		child.TargetContext = c.TargetContext
-		p := projected.defeatCopy()
-		applyStatusResources(&p, candidate)
-		if err := p.ValidateDefeat(&child, t.ID, rng); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
+	return err
 }
 
 // ApplyStatus retains a returned status tuple even on failure/immunity. Death
@@ -153,6 +108,9 @@ func (s *LifetimeState) applyReachedStatus(c *StatusContext, e TargetEffect, cha
 		}
 		return r, nil
 	}
+	if (death || chance > 0) && t.Gear == nil {
+		return r, ErrUnsupportedEffect
+	}
 	draw := rng.Float64() * 100
 	success := chance > draw
 	if death {
@@ -175,6 +133,9 @@ func (s *LifetimeState) applyReachedStatus(c *StatusContext, e TargetEffect, cha
 		t.Status, t.Tension = StatusEffect(target.Payload.Symbol), 1
 		s.Narrate(Narration{Kind: NarrateStatus, Target: t.ID, Status: string(t.Status)})
 	} else {
+		if c.Defeat == nil {
+			return r, ErrUnsupportedEffect
+		}
 		s.Narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext
 		defer c.Defeat.bindDeathEffects(&c.EffectContext)()
