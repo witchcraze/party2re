@@ -17,7 +17,7 @@ func (s *Service) executeUnderworldWish(
 	if tier == nil {
 		return ErrWishNotFound
 	}
-	if *tier >= MaxLimitBreakTier {
+	if *tier >= corecharacter.MaxLimitBreakTier {
 		refuse(char, catalogWish(buildUnderworldWishes(*char), wishID), res)
 		return nil
 	}

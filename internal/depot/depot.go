@@ -17,7 +17,6 @@ const (
 	MaxDepotCapacity     = 500
 	DefaultDepotCapacity = 5
 	MaxExDepot           = 20
-	MaxOverDepot         = 5
 )
 
 var (
@@ -71,8 +70,8 @@ func CalculateCapacity(jobLv, exDepot, overDepot int) int {
 	}
 	if overDepot < 0 {
 		overDepot = 0
-	} else if overDepot > MaxOverDepot {
-		overDepot = MaxOverDepot
+	} else if overDepot > corecharacter.MaxLimitBreakTier {
+		overDepot = corecharacter.MaxLimitBreakTier
 	}
 
 	base := 5
