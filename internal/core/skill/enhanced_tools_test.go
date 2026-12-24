@@ -234,7 +234,7 @@ func TestEnhancedToolNumericArgumentBinding(t *testing.T) {
 			t.Fatal(s.Actors)
 		}
 	})
-	t.Run("item87 admission skips retained enemies like its member draw", func(t *testing.T) {
+	t.Run("item87 member draw skips retained enemies", func(t *testing.T) {
 		s, c, f, d := enhancedFixture("item-087")
 		// A replaced enemy kept only for targeting; its invalid seal rejects a reset.
 		old := s.Actors[1].Clone()
@@ -242,7 +242,8 @@ func TestEnhancedToolNumericArgumentBinding(t *testing.T) {
 		s.Actors = append(s.Actors, old)
 		c.EnemyIDs = append(c.EnemyIDs, old.ID)
 		f.EnemyIDs = append(f.EnemyIDs, old.ID)
-		if _, err := d.InvocationAction(&s, &f, []string{enhancedEntry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: enhancedEntry}}
+		if err := applyAtomically(t, &s, &f, d, ops, constantDraws(.99)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal("a member with an invalid seal must reject", err)
 		}
 		s.RetainedEnemyIDs = []string{old.ID}
@@ -348,7 +349,7 @@ func TestEnhancedToolNPCActorKeepsDurableHand(t *testing.T) {
 
 // Each case misses only the fact its reachable branch needs; the contrast cases
 // prove the same omission does not reject a branch that cannot reach it.
-func TestEnhancedToolAdmissionIsInertAndBranchScoped(t *testing.T) {
+func TestEnhancedToolChecksOnlyTheReachedBranch(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		held   string
@@ -401,18 +402,13 @@ func TestEnhancedToolAdmissionIsInertAndBranchScoped(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c, f, d := enhancedFixture(tc.held)
 			tc.mutate(&s, c, &f)
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
+			if tc.reject {
+				if err := rejectedAction(t, &s, &f, d, enhancedEntry); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					t.Fatal(err)
+				}
+				return
 			}
-			_, err = d.InvocationAction(&s, &f, []string{enhancedEntry}, noArithmeticDraws{t})
-			if tc.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!tc.reject && err != nil) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil || string(before) != string(after) {
-				t.Fatal("admission mutated state", err)
-			}
+			runEnhanced(t, &s, &f, d, 0)
 		})
 	}
 }

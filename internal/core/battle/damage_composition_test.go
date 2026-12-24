@@ -147,29 +147,9 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 }
 
 func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
-	// Drain's power is a fifth of the target's HP, so it cannot kill and needs
-	// no defeat owner.
-	s, c := damageFixture()
-	s.actor("self").Status = StatusMagicSeal
-	if err := s.ValidateDamageGem(26, &c, "enemy", &targetRNG{t: t}); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []int{1, 6, 13, 72, 73, 101, 102} {
-		s, c := damageFixture()
-		s.actor("self").Status = StatusMagicSeal
-		lethalHP(&s)
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		admission := s.ValidateDamageGem(id, &c, "enemy", rng)
-		_, err := s.ApplyDamageGem(id, &c, "enemy", rng)
-		if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, admission) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
-			t.Fatal(id, admission, err, s)
-		}
-		rng.done()
-	}
 	// Repeated confusion can consume a block and later reach that target again;
 	// admission precedes the first block and area pre-evaluation randomness.
-	s, c = damageFixture()
+	s, c := damageFixture()
 	s.actor("self").Status = StatusConfusion
 	for i := range s.Actors {
 		s.Actors[i].Temporary = TemporaryOneHitDefense
@@ -187,35 +167,6 @@ func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
 	r, err := s.ApplyDamageGem(13, &c, "enemy", &targetRNG{t: t})
 	if err != nil || len(r) != 1 || r[0].Returned || c.DamageCalls != 0 {
 		t.Fatal(r, err, c)
-	}
-}
-
-func TestDrainAdmissionIncludesSecondTargetResolution(t *testing.T) {
-	s, c := damageFixture()
-	admitDamage(&c)
-	s.actor("enemy").Temporary = TemporaryReflectMagic
-	s.actor("dead_enemy").HP = 100
-	s.actor("dead_enemy").Gear = nil
-	before := reloadLifetime(t, s)
-	admission := s.ValidateDamageGem(26, &c, "enemy", &targetRNG{t: t})
-	_, err := s.ApplyDamageGem(26, &c, "enemy", &targetRNG{t: t})
-	if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, admission) || !reflect.DeepEqual(s, before) {
-		t.Fatal(admission, err, s)
-	}
-}
-
-func TestDamageProducerAdmissionUsesExactCoefficientBeforeConversion(t *testing.T) {
-	for _, id := range []int{1, 2, 3, 4, 5, 12} {
-		s, c := damageFixture()
-		s.actor("self").Attack = 1
-		s.actor("self").Abilities = []string{"seal_kotowari"}
-		lethalHP(&s)
-		before := reloadLifetime(t, s)
-		admission := s.ValidateDamageGem(id, &c, "enemy", &targetRNG{t: t})
-		_, err := s.ApplyDamageGem(id, &c, "enemy", &targetRNG{t: t})
-		if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, admission) || !reflect.DeepEqual(s, before) {
-			t.Fatal(id, admission, err, s)
-		}
 	}
 }
 

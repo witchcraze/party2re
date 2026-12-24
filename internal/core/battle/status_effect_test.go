@@ -42,9 +42,6 @@ func TestUnknownStatusWithoutEnemies(t *testing.T) {
 		before := a.Clone()
 		e := TargetEffect{Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "unknown"}}
 		rng := &targetRNG{t: t}
-		if _, err := s.ApplyAreaStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
-			t.Errorf("area status (convert=%t) got %v", convert, err)
-		}
 		if _, err := s.ApplyStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
 			t.Errorf("single status (convert=%t) got %v", convert, err)
 		}

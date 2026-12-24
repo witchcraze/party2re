@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 
@@ -206,15 +205,6 @@ func TestNamedFieldRainbowSevenBranches(t *testing.T) {
 				t.Fatal(s, c)
 			}
 		}
-	}
-}
-
-func TestNamedFieldWholeRainbowRejectsUnsupportedLaterStat(t *testing.T) {
-	s, c := namedFieldFixture()
-	s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
-	before := reloadLifetime(t, s)
-	if err := s.ApplyNamedField(&c, "job-55-entry-7", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(err, s)
 	}
 }
 

@@ -20,7 +20,7 @@ func TestLifetimeStateEqualFieldGuards(t *testing.T) {
 		{"EndProcessing", reflect.TypeFor[EndProcessing]().NumField(), 3},
 		{"StatusContext", reflect.TypeFor[StatusContext]().NumField(), 2},
 		{"EffectContext", reflect.TypeFor[EffectContext]().NumField(), 13},
-		{"TargetContext", reflect.TypeFor[TargetContext]().NumField(), 14},
+		{"TargetContext", reflect.TypeFor[TargetContext]().NumField(), 13},
 		{"Narration", reflect.TypeFor[Narration]().NumField(), 13},
 		{"npcResponseFacts", reflect.TypeFor[npcResponseFacts]().NumField(), 3},
 	}

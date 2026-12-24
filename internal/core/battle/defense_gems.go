@@ -74,47 +74,49 @@ func (e DefenseGemEntry) write(s *LifetimeState, c TargetContext, targetID strin
 	return true
 }
 
-// ApplyDefenseGems preflights every occupied slot before any write or draw.
-// Results are already applied facts, including incidental target MP recovery.
-// Persist them with frozen input; restoring committed state never runs callbacks.
-func (s *LifetimeState) ApplyDefenseGems(ids []int, c TargetContext, targetID string, rng random.Generator) ([]TemporaryApplication, error) {
-	if err := s.ValidateDefenseGems(ids, c, targetID, rng); err != nil {
-		return nil, err
+// ValidateDefenseGem checks the entry and its target context only.
+func (s *LifetimeState) ValidateDefenseGem(id int, c TargetContext, rng random.Generator) error {
+	if s == nil {
+		return ErrInvalidRequest
+	}
+	if _, err := defenseGemEntry(id); err != nil {
+		return err
+	}
+	return s.validateTargetContext(c, rng)
+}
+
+// ApplyDefenseGem returns applied facts, including the target's incidental MP recovery.
+func (s *LifetimeState) ApplyDefenseGem(id int, c TargetContext, targetID string, rng random.Generator) (TemporaryApplication, error) {
+	r := TemporaryApplication{}
+	if err := s.ValidateDefenseGem(id, c, rng); err != nil {
+		return r, err
 	}
 	if c.Custom && s.actor(targetID) == nil {
 		targetID = c.ActorID
 	}
-	var results []TemporaryApplication
-	for _, id := range ids {
-		var r TemporaryApplication
-		e, err := defenseGemEntry(id)
-		if err != nil {
-			return results, err
-		}
-		if id == 84 || id == 85 {
-			target := c.ActorID
-			if id == 85 {
-				var resolved TargetResolution
-				resolved, err = s.ResolvePartyTarget(c, e.target(targetID), rng)
-				target = resolved.TargetID
-			}
-			if err == nil {
-				r.Applied = e.write(s, c, target)
-			}
-		} else {
-			r, err = s.ApplyTemporaryGem(id, c, targetID, rng)
-		}
-		if err != nil {
-			return results, err
-		}
-		if r.MPRecoveryTarget != "" {
-			t := s.actor(r.MPRecoveryTarget)
-			t.MP = min(t.MaxMP, t.MP+r.MPRecovery)
-		}
-		results = append(results, r)
-		if s.actor(c.ActorID).HP <= 0 {
-			break
-		}
+	e, err := defenseGemEntry(id)
+	if err != nil {
+		return r, err
 	}
-	return results, nil
+	if id == 84 || id == 85 {
+		target := c.ActorID
+		if id == 85 {
+			var resolved TargetResolution
+			resolved, err = s.ResolvePartyTarget(c, e.target(targetID), rng)
+			target = resolved.TargetID
+		}
+		if err == nil {
+			r.Applied = e.write(s, c, target)
+		}
+	} else {
+		r, err = s.ApplyTemporaryGem(id, c, targetID, rng)
+	}
+	if err != nil {
+		return r, err
+	}
+	if r.MPRecoveryTarget != "" {
+		t := s.actor(r.MPRecoveryTarget)
+		t.MP = min(t.MaxMP, t.MP+r.MPRecovery)
+	}
+	return r, nil
 }

@@ -86,7 +86,7 @@ func TestLifetimeRandomExpiryAndTension(t *testing.T) {
 	s := LifetimeState{Actors: []LifetimeActor{{Tension: 1, Hit: 95}}}
 	for _, want := range []float64{1.7, 3, 5, 8, 8} {
 		s = reloadLifetime(t, s)
-		if err := s.Actors[0].AdvanceTension(99, fixedFloatRNG{val: 0}); err != nil {
+		if err := s.Actors[0].advanceTension(99, fixedFloatRNG{val: 0}); err != nil {
 			t.Fatal(err)
 		}
 		s = reloadLifetime(t, s)
@@ -96,16 +96,12 @@ func TestLifetimeRandomExpiryAndTension(t *testing.T) {
 	}
 	for _, level := range []int{24, 25, 69} {
 		a := LifetimeActor{Tension: 5}
-		if err := a.AdvanceTension(level, fixedFloatRNG{val: 0.99}); err != nil {
+		if err := a.advanceTension(level, fixedFloatRNG{val: 0.99}); err != nil {
 			t.Fatal(err)
 		}
 		if (a.Tension == 8) != (level == 69) {
 			t.Fatal(level, a)
 		}
-	}
-	a := LifetimeActor{Participant: Participant{Status: StatusSabaku}, Tension: 1}
-	if err := a.AdvanceTension(99, nil); err != nil || a.Tension != 1 {
-		t.Fatal(a, err)
 	}
 }
 

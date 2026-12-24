@@ -73,10 +73,10 @@ func TestNamedFieldDarknessUsesSubmittedDiscoveredBindingAndSharesFacts(t *testi
 		old, _ := json.Marshal(s)
 		ops, err := d.InvocationAction(&s, &f, []string{"job-22-entry-5"}, noArithmeticDraws{t})
 		if row.reject {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-22-entry-5"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			current, _ := json.Marshal(s)

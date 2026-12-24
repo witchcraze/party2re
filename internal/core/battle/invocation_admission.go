@@ -43,8 +43,6 @@ func (s *LifetimeState) admitSequence(c *CallbackContext, d CallbackCatalog, ops
 	}
 	state := s.callbackCopy()
 	context := cloneCallbackContext(*c)
-	remaining := maxInvocationContinuations
-	context.admissionBudget = &remaining
 	p := callbackAdmission{s: &state, c: &context, d: d}
 	for i, op := range ops {
 		p.seen = map[callbackVisit]bool{}
@@ -69,9 +67,6 @@ type callbackAdmission struct {
 	seen           map[callbackVisit]bool
 	explicitTarget bool
 }
-
-// One shared budget bounds the intra-callback outcomes validators enumerate.
-const maxInvocationContinuations = 16384
 
 func (p *callbackAdmission) visit(op CallbackInvocation, afterEffects bool) error {
 	key := callbackVisit{op, afterEffects, p.explicitTarget}

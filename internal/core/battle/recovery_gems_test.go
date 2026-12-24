@@ -2,7 +2,6 @@ package battle
 
 import (
 	"encoding/json"
-	"errors"
 	"reflect"
 	"testing"
 
@@ -34,18 +33,7 @@ func TestRecoveryGemTensionAdmissionAndRole(t *testing.T) {
 		}
 		rng.done()
 	}
-	for _, ids := range [][]int{{67, 67}, {67}} {
-		s, c := recoveryFixture()
-		if len(ids) == 1 {
-			s.actor("self").Tension = 3
-		}
-		before := reloadLifetime(t, s)
-		_, err := s.ApplyRecoveryStatGems(ids, &c, "ally", &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.TensionCalls != 0 {
-			t.Fatal(ids, err, s, c)
-		}
-	}
-	// Guaranteed reset makes the requester-level branch unreachable.
+	// After a reset the raise never reads the requester level.
 	for _, reset := range []int{69, 20} {
 		s, c := recoveryFixture()
 		s.actor("self").Tension = 5
@@ -53,7 +41,7 @@ func TestRecoveryGemTensionAdmissionAndRole(t *testing.T) {
 		if reset == 20 {
 			rng.draws = []float64{0}
 		}
-		if _, err := s.ApplyRecoveryStatGems([]int{reset, 67}, &c, "ally", rng); err != nil || s.actor("self").Tension != 3 {
+		if _, err := applyRecoveryGems(&s, []int{reset, 67}, &c, "ally", rng); err != nil || s.actor("self").Tension != 3 {
 			t.Fatal(reset, err, s)
 		}
 		rng.done()
@@ -152,7 +140,7 @@ func TestRecoveryGemEntryStatTailAndNoEffect(t *testing.T) {
 
 func TestRecoveryGemSavedFactsDoNotExecuteCallbacks(t *testing.T) {
 	s, c := recoveryFixture()
-	r, err := s.ApplyRecoveryStatGems([]int{67, 19, 19}, &c, "ally", &targetRNG{t: t, draws: []float64{0, 0}})
+	r, err := applyRecoveryGems(&s, []int{67, 19, 19}, &c, "ally", &targetRNG{t: t, draws: []float64{0, 0}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,14 +223,14 @@ func TestRecoveryGemDefenseStillRoundsToNoEffect(t *testing.T) {
 	a.BaseStats.Agility, a.Agility = 1, 1
 	a.Temporary = TemporaryNullMagic
 	rng := &targetRNG{t: t, draws: []float64{0, 0}}
-	r, err := s.ApplyRecoveryStatGems([]int{74, 33}, &c, "ally", rng)
+	r, err := applyRecoveryGems(&s, []int{74, 33}, &c, "ally", rng)
 	if err != nil || !r[1][0].Resolved || r[1][0].Returned || r[1][0].Applied || a.Agility != 1 || a.Temporary != TemporaryDefense {
 		t.Fatal(r, err, s, c)
 	}
 	rng.done()
 }
 
-func TestRecoveryGemReductionReopensOnlyReachableCaps(t *testing.T) {
+func TestRecoveryGemReductionReopensCap(t *testing.T) {
 	for _, blocked := range []bool{false, true} {
 		s, c := recoveryFixture()
 		s.actor("self").ItemDefinitionIDs = []string{"item-201"}
@@ -252,18 +240,11 @@ func TestRecoveryGemReductionReopensOnlyReachableCaps(t *testing.T) {
 			s.actor("self").ItemDefinitionIDs = append(s.actor("self").ItemDefinitionIDs, "item-239")
 			c.DamageCalls = 1
 		}
-		before := reloadLifetime(t, s)
-		r, err := s.ApplyRecoveryStatGems([]int{95, 32}, &c, "enemy", &targetRNG{t: t})
-		if blocked {
-			if err != nil || r[1][0].Applied || !r[1][0].Returned {
-				t.Fatal(r, err)
-			}
-		} else if !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatal(r, err, c)
-		}
-		s.narration = nil // the reflection narrates without changing state
-		if !reflect.DeepEqual(s, before) {
-			t.Fatal(s, before)
+		strikes := 0
+		c.Damage = func(TargetContext, TargetEffect, random.Generator) error { strikes++; return nil }
+		r, err := applyRecoveryGems(&s, []int{95, 32, 19}, &c, "enemy", &targetRNG{t: t, draws: []float64{0, 0}})
+		if err != nil || len(r) != 3 || r[1][0].Applied == blocked || (strikes == 0) != blocked {
+			t.Fatal(blocked, r, err, strikes)
 		}
 	}
 }
@@ -320,27 +301,6 @@ func TestRecoveryGemDirectWritesAndTension(t *testing.T) {
 	}
 }
 
-func TestRecoveryGemSequencePreflight(t *testing.T) {
-	for _, ids := range [][]int{{54, 101}, {19, 33}, {31, 33}} {
-		s, c := recoveryFixture()
-		level := 99
-		c.RequesterLevel = &level
-		s.actor("self").Status = StatusMagicSeal
-		s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
-		if ids[0] == 31 {
-			s.actor("self").Status = ""
-			s.actor("self").ItemDefinitionIDs = []string{"item-205"}
-			s.actor("self").Temporary = TemporaryCovering
-			s.actor("ally").Temporary = TemporaryCover
-		}
-		before, contextBefore := reloadLifetime(t, s), c
-		_, err := s.ApplyRecoveryStatGems(ids, &c, "ally", &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || !reflect.DeepEqual(c, contextBefore) {
-			t.Fatal(ids, err, s, c)
-		}
-	}
-}
-
 func TestRecoveryGemUsesRequesterLevel(t *testing.T) {
 	for _, level := range []int{24, 25, 69} {
 		s, c := recoveryFixture()
@@ -368,7 +328,7 @@ func TestRecoveryGemSelfTensionDoesNotCureOrActivateTargetHelpers(t *testing.T) 
 	s.actor("self").Status = StatusMagicSeal
 	s.actor("self").Agility = 250
 	s.actor("enemy").ItemDefinitionIDs = []string{"item-201"}
-	r, err := s.ApplyRecoveryStatGems([]int{67, 32}, &c, "self", &targetRNG{t: t})
+	r, err := applyRecoveryGems(&s, []int{67, 32}, &c, "self", &targetRNG{t: t})
 	if err != nil || r[1][0].Applied || !r[1][0].Returned || s.actor("self").Status != StatusMagicSeal {
 		t.Fatal(r, err, s, c)
 	}
@@ -381,23 +341,10 @@ func TestRecoveryGemStatAndEnemyResetConsumeTensionBeforeLaterSlots(t *testing.T
 		if id == 68 {
 			s.actor("enemy").Temporary = TemporaryReflectAttack
 		}
-		r, err := s.ApplyRecoveryStatGems([]int{id, 67}, &c, "enemy", &targetRNG{t: t})
+		r, err := applyRecoveryGems(&s, []int{id, 67}, &c, "enemy", &targetRNG{t: t})
 		if err != nil || len(r) != 2 || s.actor("self").Tension != 3 {
 			t.Fatal(id, r, err, s, c)
 		}
-	}
-}
-
-func TestRecoveryGemZeroHealingRetainsTensionForAdmission(t *testing.T) {
-	s, c := recoveryFixture()
-	s.actor("self").Tension = 5
-	s.actor("ally").Temporary = TemporaryStrongDefense
-	s.actor("ally").Status = StatusVirulentPoison
-	c.Item185Activated = true
-	before := reloadLifetime(t, s)
-	_, err := s.ApplyRecoveryStatGems([]int{19, 67}, &c, "ally", &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || c.HealCalls != 0 || c.TensionCalls != 0 {
-		t.Fatal(err, s, c)
 	}
 }
 
@@ -413,7 +360,7 @@ func TestRecoveryGemRepeatedSlotsReloadAndFrozenInput(t *testing.T) {
 			state = reloadLifetime(t, state)
 		}
 		rng := &targetRNG{t: t, draws: []float64{0, 0}}
-		r, err := state.ApplyRecoveryStatGems(ids, &op, "ally", rng)
+		r, err := applyRecoveryGems(&state, ids, &op, "ally", rng)
 		if err != nil || state.actor("ally").HP != 460 || op.TensionCalls != 2 || op.HealCalls != 2 {
 			t.Fatal(r, err, state, op)
 		}

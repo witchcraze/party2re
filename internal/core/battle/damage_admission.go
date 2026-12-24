@@ -287,24 +287,6 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 	context.Item185Activated = context.Item185Activated || item185
 }
 
-func (s *LifetimeState) validateStateDamageSequence(c *DamageContext, hits int, effectOf func(int, *LifetimeState) (TargetEffect, float64), rng random.Generator) error {
-	projected, context, err := s.startDamageAdmission(c, rng)
-	if err != nil {
-		return err
-	}
-	for hit := range hits {
-		if projected.actor(context.ActorID).HP <= 0 {
-			return nil
-		}
-		if err := projected.admitDamageHitWith(&context, func(state *LifetimeState) (TargetEffect, float64) {
-			return effectOf(hit, state)
-		}, rng); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
 	projected, context, err := s.startDamageAdmission(c, rng)
 	if err != nil {

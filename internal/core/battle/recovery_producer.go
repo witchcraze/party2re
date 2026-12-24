@@ -7,9 +7,9 @@ import (
 )
 
 // ApplyRecoveryStatGem executes a complete native body, including target MP
-// facts. Enclosing admission/costs stay with its invoking consumer.
+// facts. Costs stay with its invoking consumer.
 func (s *LifetimeState) ApplyRecoveryStatGem(sourceID int, c *EffectContext, targetID string, rng random.Generator) ([]EffectApplication, error) {
-	if err := s.ValidateRecoveryStatGems([]int{sourceID}, c, targetID, rng); err != nil {
+	if err := s.ValidateRecoveryStatGem(sourceID, c, rng); err != nil {
 		return nil, err
 	}
 	if c.Custom && s.actor(targetID) == nil {

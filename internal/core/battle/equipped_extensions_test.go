@@ -201,7 +201,7 @@ func TestExtension201GuardAndCursor(t *testing.T) {
 		s, c = setup(150)
 		c.Cursor = cursor
 		before = reloadLifetime(t, s)
-		if _, err := s.ValidateEquippedExtension(&c, "extension-201", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if err := s.ApplyEquippedExtension(&c, "extension-201", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 			t.Fatal(cursor, err)
 		}
 	}
@@ -417,7 +417,7 @@ func TestProjectileBindings(t *testing.T) {
 	// Missing requester level and missing targets reject before any effect.
 	s, c, _ = extensionFixture("item-248")
 	c.RequesterLevel = nil
-	if _, err := s.ValidateEquippedExtension(&c, "extension-248", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyEquippedExtension(&c, "extension-248", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	s, c, _ = extensionFixture()
@@ -440,12 +440,11 @@ func TestProjectileRejectsMissingDefeatOwner(t *testing.T) {
 	s.actor("enemy").HP = 1
 	c.Death = nil
 	c.Arguments = []string{"enemy"}
-	before := reloadLifetime(t, s)
-	if err := s.ApplyEquippedExtension(&c, "extension-248", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if err := s.ApplyEquippedExtension(&c, "extension-248", &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("enemy").HP != 1 {
 		t.Fatal(err, s)
 	}
 	// A nonlethal hit reaches no owner, so its absence must not reject the entry.
-	s.actor("enemy").HP = 900
+	s.actor("enemy").HP, c.Arguments = 900, []string{"enemy"}
 	runExtension(t, &s, &c, "extension-248", 0, 0, .9)
 	if s.actor("enemy").HP >= 900 {
 		t.Fatal(s.actor("enemy"))

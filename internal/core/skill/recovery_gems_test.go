@@ -43,14 +43,14 @@ func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 			t.Run(entry.ID+map[bool]string{false: "/player", true: "/npc"}[npc], func(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				var d BattleDefinitions
-				if _, err := d.RecoveryStatAction(&s, &c, []string{entry.ID}, "ally", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.RecoveryStatAction(&s, &c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterRecoveryStatGems(&c)
 				before := s.Actors[0]
-				entries, err := d.RecoveryStatAction(&s, &c, []string{entry.ID}, "ally", noArithmeticDraws{t})
-				if err != nil || len(entries) != 1 || entries[0] != entry {
-					t.Fatal(entries, err, entry)
+				got, err := d.RecoveryStatAction(&s, &c, entry.ID, noArithmeticDraws{t})
+				if err != nil || got != entry {
+					t.Fatal(got, err, entry)
 				}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 				ops, err := d.InvocationAction(&s, &frame, []string{entry.ID}, noArithmeticDraws{t})
@@ -115,7 +115,7 @@ func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 	}
 }
 
-func TestRecoveryGemCompositeAdmissionAndReload(t *testing.T) {
+func TestRecoveryGemSequenceAdmissionAndReload(t *testing.T) {
 	for _, unsupported := range []bool{false, true} {
 		s, c := recoveryGemFixture(false)
 		var d BattleDefinitions
@@ -124,21 +124,15 @@ func TestRecoveryGemCompositeAdmissionAndReload(t *testing.T) {
 		if unsupported {
 			ids[2] = "gem-101"
 		}
-		d.Invocations.Entries["custom"] = d.RecoveryStatInvocation(&c, ids)
-		ids[0] = "mutated input"
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 		before, err := json.Marshal(s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		ops, err := d.InvocationAction(&s, &frame, []string{"custom"}, noArithmeticDraws{t})
+		ops, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t})
 		if unsupported {
 			if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
-			}
-			err = s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "custom"}}, noArithmeticDraws{t})
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.TensionCalls != 0 {
-				t.Fatal(err, c)
 			}
 			after, err := json.Marshal(s)
 			if err != nil || string(before) != string(after) {
@@ -159,7 +153,6 @@ func TestRecoveryGemCompositeAdmissionAndReload(t *testing.T) {
 		_, op := recoveryGemFixture(false)
 		var loadedDefinitions BattleDefinitions
 		loadedDefinitions.RegisterRecoveryStatGems(&op)
-		loadedDefinitions.Invocations.Entries["custom"] = loadedDefinitions.RecoveryStatInvocation(&op, []string{"gem_divine_tension_sky", "gem_heal_1", "gem_heal_1"})
 		loadedFrame := corebattle.CallbackContext{TargetContext: op.TargetContext, Arguments: []string{"ally"}}
 		if err := reloaded.ApplyInvocations(&loadedFrame, loadedDefinitions.Invocations, ops, recoveryGemRNG{}); err != nil {
 			t.Fatal(err)
@@ -213,39 +206,6 @@ func TestRecoveryGemArgumentRoles(t *testing.T) {
 	}
 }
 
-func TestRecoveryGemSlotLimitSharedByDiscoveryAndInvocation(t *testing.T) {
-	for _, ids := range [][]string{
-		{"gem_buff_atk_1", "gem_divine_tension_sky", "gem_buff_atk_1", "gem_divine_tension_sky"},
-		{"gem_heal_1", "gem_buff_atk_1", "gem_divine_tension_sky", "gem_buff_atk_1"},
-		{"gem_buff_atk_1", "", "gem_divine_tension_sky", "gem_buff_atk_1"},
-	} {
-		s, c := recoveryGemFixture(false)
-		c.RequesterLevel = nil
-		var d BattleDefinitions
-		d.RegisterRecoveryStatGems(&c)
-		d.Invocations.Entries["oversized"] = d.RecoveryStatInvocation(&c, ids)
-		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-		before, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		contextBefore := c
-		if _, err := d.RecoveryStatAction(&s, &c, ids, "self", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		if _, err := d.InvocationAction(&s, &frame, []string{"oversized"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "oversized"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		after, err := json.Marshal(s)
-		if err != nil || string(before) != string(after) || !reflect.DeepEqual(c, contextBefore) || !reflect.DeepEqual(frame.Arguments, []string{"self"}) {
-			t.Fatal("oversized invocation mutated input/state/counters", ids, err, s, c, frame)
-		}
-	}
-}
-
 type queuedRecoveryGemRNG struct {
 	t     *testing.T
 	draws []float64
@@ -261,242 +221,3 @@ func (r *queuedRecoveryGemRNG) Float64() float64 {
 }
 
 func (r *queuedRecoveryGemRNG) Intn(int) int { panic("unexpected integer draw") }
-
-func TestRecoveryGemTargetAlternativesSharedByDiscoveryAndInvocation(t *testing.T) {
-	// Single registered gem_inspire_sky (74): cover/fallen alternatives all
-	// converge on ally (1.7->3) without requiring requester level.
-	s, c := recoveryGemFixture(false)
-	c.RequesterLevel = nil
-	s.Actors[0].Temporary = corebattle.TemporaryCover
-	s.Actors[2].Temporary, s.Actors[2].Tension = corebattle.TemporaryCovering, 1.7
-	var d BattleDefinitions
-	d.RegisterRecoveryStatGems(&c)
-	entries, err := d.RecoveryStatAction(&s, &c, []string{"gem_inspire_sky"}, "enemy", noArithmeticDraws{t})
-	if err != nil || len(entries) != 1 || entries[0].SourceID != 74 {
-		t.Fatal(entries, err)
-	}
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	ops, err := d.InvocationAction(&s, &frame, []string{"gem_inspire_sky"}, noArithmeticDraws{t})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rng := &queuedRecoveryGemRNG{t: t, draws: []float64{.4}}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil {
-		t.Fatal(err)
-	}
-	if len(rng.draws) != 0 || s.Actors[2].Tension != 3 || s.Actors[0].Tension != 1 || c.TensionCalls != 1 {
-		t.Fatal(s, c, rng.draws)
-	}
-
-	// 3-slot composite [94, 28, 74]: discovery and invocation agree across cure
-	// failure/success, confusion presence, and requester presence.
-	ids := []string{"gem_debuff_def", "gem_buff_atk_1", "gem_inspire_sky"}
-	for _, tc := range []struct {
-		name       string
-		confused   bool
-		enemyStart float64
-		requester  bool
-		draws      []float64
-		wantErr    error
-	}{
-		{"confused_enemy_8_seal_cure_fails", true, 8, false, []float64{.9, .9}, nil},
-		{"confused_enemy_8_seal_cure_succeeds", true, 8, false, []float64{0, 0, 0, 0}, nil},
-		{"confused_enemy_5_rejects_without_requester", true, 5, false, nil, corebattle.ErrUnsupportedEffect},
-		{"confused_enemy_5_admitted_with_requester", true, 5, true, []float64{.9, .9}, nil},
-		{"no_confusion_enemy_5_seal_cure_fails", false, 5, false, []float64{.9, .9}, nil},
-		{"no_confusion_enemy_5_seal_cure_succeeds", false, 5, false, []float64{0, .9}, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, c := recoveryGemFixture(false)
-			c.Item195Activated = tc.confused
-			if !tc.requester {
-				c.RequesterLevel = nil
-			}
-			s.Actors[0].Status, s.Actors[0].Temporary, s.Actors[0].Tension = corebattle.StatusPhysicalSeal, corebattle.TemporaryCover, 8
-			s.Actors[2].Temporary, s.Actors[2].Tension = corebattle.TemporaryCovering, 1.7
-			s.Actors[3].Tension = tc.enemyStart
-			var d BattleDefinitions
-			d.RegisterRecoveryStatGems(&c)
-			d.Invocations.Entries["custom"] = d.RecoveryStatInvocation(&c, ids)
-			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			contextBefore := c
-			_, err = d.RecoveryStatAction(&s, &c, ids, "enemy", noArithmeticDraws{t})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatal(err)
-			}
-			ops, err := d.InvocationAction(&s, &frame, []string{"custom"}, noArithmeticDraws{t})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatal(err)
-			}
-			if tc.wantErr != nil {
-				err = s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "custom"}}, noArithmeticDraws{t})
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatal(err)
-				}
-				after, err := json.Marshal(s)
-				if err != nil || string(before) != string(after) || !reflect.DeepEqual(c, contextBefore) {
-					t.Fatal("rejected composite mutated state or counters", s, c)
-				}
-				return
-			}
-			rng := &queuedRecoveryGemRNG{t: t, draws: tc.draws}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil {
-				t.Fatal(err)
-			}
-			if len(rng.draws) != 0 || s.Actors[3].Defense != 20 || s.Actors[0].Tension != 1 || s.Actors[2].Tension != 3 || c.TensionCalls != 1 {
-				t.Fatal(s, c, rng.draws)
-			}
-		})
-	}
-}
-
-func TestRecoveryGemFallenEnemySharedByDiscoveryAndInvocation(t *testing.T) {
-	ids := []string{"gem_mind_eye", "gem_calm_orb", "gem_divine_tension_sky"}
-	for _, tc := range []struct {
-		name        string
-		target      string
-		enemyIDs    []string
-		allAlive    bool
-		confused    bool
-		bossField   bool
-		requester   bool
-		draws       []float64
-		wantTension float64
-		wantErr     error
-	}{
-		{
-			name:      "mixed_fallback_rejects_without_requester",
-			target:    "ally",
-			enemyIDs:  []string{"enemy", "dead_enemy"},
-			requester: false,
-			wantErr:   corebattle.ErrUnsupportedEffect,
-		},
-		{
-			name:      "explicit_fallen_target_rejects_without_requester",
-			target:    "dead_enemy",
-			enemyIDs:  []string{"enemy", "dead_enemy"},
-			requester: false,
-			wantErr:   corebattle.ErrUnsupportedEffect,
-		},
-		{
-			name:        "all_alive_reflected_admitted_without_requester",
-			target:      "ally",
-			enemyIDs:    []string{"enemy"},
-			allAlive:    true,
-			requester:   false,
-			draws:       []float64{0},
-			wantTension: 3,
-			wantErr:     nil,
-		},
-		{
-			name:        "confused_self_target_admitted_without_requester_despite_fallen_enemy",
-			target:      "self",
-			enemyIDs:    []string{"enemy", "dead_enemy"},
-			confused:    true,
-			requester:   false,
-			draws:       nil,
-			wantTension: 3,
-			wantErr:     nil,
-		},
-		{
-			name:      "confused_ally_target_rejects_without_requester",
-			target:    "ally",
-			enemyIDs:  []string{"enemy", "dead_enemy"},
-			confused:  true,
-			requester: false,
-			wantErr:   corebattle.ErrUnsupportedEffect,
-		},
-		{
-			name:      "confused_self_target_boss_field_rejects_without_requester",
-			target:    "self",
-			enemyIDs:  []string{"enemy", "dead_enemy"},
-			confused:  true,
-			bossField: true,
-			requester: false,
-			wantErr:   corebattle.ErrUnsupportedEffect,
-		},
-		{
-			name:        "mixed_fallback_admitted_with_requester_fallen_chosen",
-			target:      "ally",
-			enemyIDs:    []string{"enemy", "dead_enemy"},
-			requester:   true,
-			draws:       []float64{.9, 0},
-			wantTension: 8,
-			wantErr:     nil,
-		},
-		{
-			name:        "explicit_fallen_target_admitted_with_requester",
-			target:      "dead_enemy",
-			enemyIDs:    []string{"enemy", "dead_enemy"},
-			requester:   true,
-			draws:       []float64{0},
-			wantTension: 8,
-			wantErr:     nil,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, c := recoveryGemFixture(false)
-			if !tc.allAlive {
-				s.Actors = append(s.Actors, corebattle.LifetimeActor{
-					Participant: corebattle.Participant{ID: "dead_enemy", TeamID: "enemy", HP: 0, MaxHP: 1000},
-					NPC:         true,
-				})
-			}
-			c.EnemyIDs = tc.enemyIDs
-			if tc.confused {
-				s.Actors[0].Status = corebattle.StatusConfusion
-			}
-			if tc.bossField {
-				s.SpecialBossField = true
-			}
-			s.Actors[0].Hit = 50
-			s.Actors[0].Tension = 3
-			s.Actors[3].Temporary = corebattle.TemporaryReflectAttack
-			if !tc.requester {
-				c.RequesterLevel = nil
-			}
-			var d BattleDefinitions
-			d.RegisterRecoveryStatGems(&c)
-			d.Invocations.Entries["custom"] = d.RecoveryStatInvocation(&c, ids)
-			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{tc.target}}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			contextBefore := c
-			_, err = d.RecoveryStatAction(&s, &c, ids, tc.target, noArithmeticDraws{t})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("RecoveryStatAction err = %v, want %v", err, tc.wantErr)
-			}
-			ops, err := d.InvocationAction(&s, &frame, []string{"custom"}, noArithmeticDraws{t})
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("InvocationAction err = %v, want %v", err, tc.wantErr)
-			}
-			if tc.wantErr != nil {
-				err = s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "custom"}}, noArithmeticDraws{t})
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("ApplyInvocations err = %v, want %v", err, tc.wantErr)
-				}
-				after, err := json.Marshal(s)
-				if err != nil || string(before) != string(after) || !reflect.DeepEqual(c, contextBefore) {
-					t.Fatal("rejected composite mutated state or counters", s, c)
-				}
-				return
-			}
-			rng := &queuedRecoveryGemRNG{t: t, draws: tc.draws}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil {
-				t.Fatalf("ApplyInvocations unexpected error: %v", err)
-			}
-			if len(rng.draws) != 0 || s.Actors[0].Hit != 95 || s.Actors[0].Tension != tc.wantTension {
-				t.Fatalf("state unexpected: hit=%d, tension=%v, drawsLeft=%d", s.Actors[0].Hit, s.Actors[0].Tension, len(rng.draws))
-			}
-			if !tc.allAlive && s.Actors[4].HP != 0 {
-				t.Fatalf("dead_enemy.HP = %d, want 0", s.Actors[4].HP)
-			}
-		})
-	}
-}

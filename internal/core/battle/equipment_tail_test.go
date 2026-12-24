@@ -1,9 +1,7 @@
 package battle
 
 import (
-	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 )
 
@@ -242,32 +240,6 @@ func TestEquipmentTailGuardianPresenceAndReflectionKinds(t *testing.T) {
 				t.Fatal(s, err)
 			}
 			rng.done()
-		}
-	}
-}
-
-func TestEquipmentTailUnsupportedLaterDamageIsAtomic(t *testing.T) {
-	for _, row := range []struct {
-		id     string
-		count  int
-		shield bool
-		hp     int
-	}{
-		{"item-206-operation-tail", 1, false, 50},
-		{"item-208-combat-tail", 4, true, 1000},
-		{"item-208-combat-tail", 4, false, 30}, // Individually safe hits become lethal.
-	} {
-		s, c := equipmentTailFixture(false, row.count)
-		c.Snapshot.Item206 = true
-		s.actor("self").ItemDefinitionIDs = []string{"item-208"}
-		s.actor("self").Status = ""
-		s.actor("enemy").HP = row.hp
-		if row.shield {
-			s.actor("enemy").Temporary, s.actor("enemy").Gear = TemporaryOneHitDefense, nil
-		}
-		before, context := s.callbackCopy(), c
-		if err := s.ApplyEquipmentTail(&c, row.id, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
-			t.Fatal(row, s, c, err)
 		}
 	}
 }

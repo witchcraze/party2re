@@ -107,33 +107,3 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 	}
 	return nil
 }
-
-func (s *LifetimeState) validateRainbow(c *NamedFieldContext, rng random.Generator) error {
-	if err := s.ValidatePartyHealing(&c.EffectContext, 500, CategoryUntyped, rng); err != nil {
-		return err
-	}
-	for _, id := range c.PartyIDs {
-		if err := s.validatePartyTarget(c.TargetContext, controlSymbol(id, string(s.actor(id).Status), CategoryUntyped), rng); err != nil {
-			return err
-		}
-	}
-	for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
-		p := s.callbackCopy()
-		states := []LifetimeState{p}
-		if stat == StatAgility {
-			// Cures can remove binding/confusion on redirected recipients. Admit
-			// both unchanged and cured eligibility before the party stat helper.
-			cured := p.callbackCopy()
-			for i := range cured.Actors {
-				cured.Actors[i].Status = ""
-			}
-			states = append(states, cured)
-		}
-		for _, p := range states {
-			if err := p.ValidatePartyStat(&c.EffectContext, 1, CategoryUntyped, stat, false, rng); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}

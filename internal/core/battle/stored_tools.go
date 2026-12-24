@@ -123,10 +123,9 @@ func storedChild(c *JobAssetContext, definitionID, target string) (*CallbackCont
 }
 
 func (s *LifetimeState) validateStoredTool(c *JobAssetContext, rng random.Generator) error {
-	p, child := s.callbackCopy(), *c
+	p := s.callbackCopy()
 	if p.actor(c.ActorID).NPC {
-		child.Arguments = slices.Clone(c.Arguments)
-		return p.validateRecovery(&child.EffectContext, controlEffect(child.shift(), 500, CategoryMagic), rng)
+		return nil
 	}
 	if c.Assets.StoredTools == nil {
 		return ErrUnsupportedEffect

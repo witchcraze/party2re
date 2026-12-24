@@ -108,10 +108,8 @@ func (s *LifetimeState) playerTailReached(c *PlayerTailContext, id string) bool 
 	return false
 }
 
-// ApplyPlayerTail runs one source boundary after complete native admission.
-// Consumers admit the enclosing operation before charging and compose other
-// owners at their original positions. Save results with a receipt; never replay
-// these callbacks to reload/retry. Counters are finished once by CompleteOperation.
+// ApplyPlayerTail runs one source boundary; the enclosing operation restores
+// state on error. Counters are finished once by CompleteOperation.
 func (s *LifetimeState) ApplyPlayerTail(c *PlayerTailContext, id string, rng random.Generator) error {
 	if err := s.ValidatePlayerTail(c, id, rng); err != nil {
 		return err
@@ -248,5 +246,23 @@ func (s *LifetimeState) ValidatePlayerTail(c *PlayerTailContext, id string, rng 
 	if !s.playerTailReached(c, id) {
 		return nil
 	}
-	return s.validateReachedPlayerTail(c, id, rng)
+	switch id {
+	case "item-210-revival-tail":
+		seen := make(map[string]bool)
+		for _, target := range c.Item210Fallen {
+			if !slices.Contains(c.PartyIDs, target) || seen[target] {
+				return ErrInvalidParticipant
+			}
+			seen[target] = true
+		}
+	case "cmp-recharge-tail":
+		if a := s.actor(c.ActorID); a.CMPCharge >= a.CMPNeedCharge && (c.RequesterLevel == nil || *c.RequesterLevel < 0) {
+			return ErrUnsupportedEffect
+		}
+	case "item-194-combat-tail":
+		if c.DefeatContext == nil {
+			return ErrUnsupportedEffect
+		}
+	}
+	return nil
 }

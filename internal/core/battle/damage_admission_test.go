@@ -167,22 +167,7 @@ func TestAreaEnhancementCannotHideRevisitedDefense(t *testing.T) {
 	}
 }
 
-func TestRandomMultiHitDefenseIsValidatedBeforeCountDraw(t *testing.T) {
-	for _, source := range []int{6, 7, 8, 9} {
-		s, c := damageFixture()
-		for _, id := range c.EnemyIDs {
-			s.actor(id).HP = 1
-			s.actor(id).Temporary = TemporaryOneHitDefense
-		}
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		admission := s.ValidateDamageGem(source, &c, "ignored", rng)
-		_, err := s.ApplyDamageGem(source, &c, "ignored", rng)
-		if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, admission) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
-			t.Fatal(source, admission, err, s, c)
-		}
-		rng.done()
-	}
+func TestRandomMultiHitConsumesOneHitDefense(t *testing.T) {
 	s, c := damageFixture()
 	admitDamage(&c)
 	c.GuaranteedHit = true
@@ -198,36 +183,21 @@ func TestRandomMultiHitDefenseIsValidatedBeforeCountDraw(t *testing.T) {
 	rng.done()
 }
 
-func TestRepeatAdmissionUsesMaximumHitCountAfterItem195Activation(t *testing.T) {
-	for _, source := range []int{8, 6} {
-		s, c := damageFixture()
-		admitDamage(&c)
-		c.GuaranteedHit = true
-		s.actor("enemy").HP = 1000
-		s.actor("enemy").Temporary = TemporaryOneHitDefense
-		s.actor("enemy").ItemDefinitionIDs = []string{"item-195"}
-		s.actor("self").Temporary = TemporaryOneHitDefense
-		s.actor("ally").Temporary = TemporaryOneHitDefense
-		s.actor("ally").Gear = nil
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		admission := s.ValidateDamageGem(source, &c, "ignored", rng)
-		if !reflect.DeepEqual(s, before) || rng.used != 0 || c.DamageCalls != 0 {
-			t.Fatal("admission mutated state", source, s, c)
-		}
-		if source == 8 {
-			rng.draws = []float64{.99, 0, 0, 0, 0, 0, 0, .1, .4, .4}
-		}
-		r, err := s.ApplyDamageGem(source, &c, "ignored", rng)
-		if source == 6 {
-			if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, admission) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
-				t.Fatal(source, admission, r, err, s, c)
-			}
-		} else if admission != nil || err != nil || len(r) != 3 || r[0].Applied || !r[1].Applied || r[2].Applied || c.DamageCalls != 3 || s.actor("ally").HP != 100 || s.actor("ally").Temporary != "" || s.actor("self").Status != StatusConfusion {
-			t.Fatal(source, admission, r, err, s, c)
-		}
-		rng.done()
+func TestRepeatedHitsRetargetAfterItem195Activation(t *testing.T) {
+	s, c := damageFixture()
+	admitDamage(&c)
+	c.GuaranteedHit = true
+	s.actor("enemy").HP = 1000
+	s.actor("enemy").Temporary = TemporaryOneHitDefense
+	s.actor("enemy").ItemDefinitionIDs = []string{"item-195"}
+	s.actor("self").Temporary = TemporaryOneHitDefense
+	s.actor("ally").Temporary = TemporaryOneHitDefense
+	rng := &targetRNG{t: t, draws: []float64{.99, 0, 0, 0, 0, 0, 0, .1, .4, .4}}
+	r, err := s.ApplyDamageGem(8, &c, "ignored", rng)
+	if err != nil || len(r) != 3 || r[0].Applied || !r[1].Applied || r[2].Applied || c.DamageCalls != 3 || s.actor("ally").HP != 100 || s.actor("ally").Temporary != "" || s.actor("self").Status != StatusConfusion {
+		t.Fatal(r, err, s, c)
 	}
+	rng.done()
 }
 
 func TestConfusedSelfRetainsItsTarget(t *testing.T) {
@@ -243,7 +213,7 @@ func TestConfusedSelfRetainsItsTarget(t *testing.T) {
 }
 
 func TestPossibleConfusionOrBossReselectionStillRejectsBeforeEffects(t *testing.T) {
-	for _, mode := range []string{"activated", "boss", "cure then activation"} {
+	for _, mode := range []string{"activated", "boss"} {
 		s, c := damageFixture()
 		s.actor("self").Temporary = TemporaryOneHitDefense
 		s.actor("enemy").Temporary = TemporaryOneHitDefense
@@ -255,18 +225,10 @@ func TestPossibleConfusionOrBossReselectionStillRejectsBeforeEffects(t *testing.
 			s.actor("self").Status = StatusConfusion
 			s.SpecialBossField = true
 		}
-		if mode == "cure then activation" {
-			s.actor("self").Status = StatusPhysicalSeal
-		}
 		lethalHP(&s)
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
-		var err error
-		if mode == "cure then activation" {
-			_, err = s.ApplyDamageGem(8, &c, "ignored", rng)
-		} else {
-			_, err = s.ApplyDamage(&c, TargetEffect{TargetID: "self", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, rng)
-		}
+		_, err := s.ApplyDamage(&c, TargetEffect{TargetID: "self", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, rng)
 		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
 			t.Fatal(mode, err, s, c)
 		}

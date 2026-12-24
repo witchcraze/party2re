@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"slices"
-
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -16,47 +14,24 @@ func (d *BattleDefinitions) RegisterRecoveryStatGems(c *corebattle.EffectContext
 	inv := d.invocations()
 	for _, entry := range corebattle.RecoveryStatGemEntries() {
 		d.RecoveryStatGems[entry.ID] = true
-		inv.Entries[entry.ID] = d.RecoveryStatInvocation(c, []string{entry.ID})
+		inv.Entries[entry.ID] = d.recoveryStatInvocation(c, entry.ID)
 	}
 }
 
-// RecoveryStatAction shares whole-slot admission with the executor. Returned
-// CMP contributions are charged only by the consumer after this gate succeeds.
-func (d BattleDefinitions) RecoveryStatAction(s *corebattle.LifetimeState, c *corebattle.EffectContext, ids []string, targetID string, rng random.Generator) ([]corebattle.RecoveryStatGemEntry, error) {
-	if len(ids) > 3 {
-		return nil, corebattle.ErrUnsupportedEffect
-	}
-	var entries []corebattle.RecoveryStatGemEntry
-	var sources []int
-	for _, id := range ids {
-		if id == "" {
-			continue
-		}
-		if !d.RecoveryStatGems[id] {
-			return nil, corebattle.ErrUnsupportedEffect
-		}
-		found := false
+// RecoveryStatAction returns the entry's metadata after its start check; the
+// consumer charges its CMP contribution.
+func (d BattleDefinitions) RecoveryStatAction(s *corebattle.LifetimeState, c *corebattle.EffectContext, id string, rng random.Generator) (corebattle.RecoveryStatGemEntry, error) {
+	if d.RecoveryStatGems[id] {
 		for _, entry := range corebattle.RecoveryStatGemEntries() {
 			if entry.ID == id {
-				entries, sources = append(entries, entry), append(sources, entry.SourceID)
-				found = true
-				break
+				return entry, s.ValidateRecoveryStatGem(entry.SourceID, c, rng)
 			}
 		}
-		if !found {
-			return nil, corebattle.ErrUnsupportedEffect
-		}
 	}
-	if err := s.ValidateRecoveryStatGems(sources, c, targetID, rng); err != nil {
-		return nil, err
-	}
-	return entries, nil
+	return corebattle.RecoveryStatGemEntry{}, corebattle.ErrUnsupportedEffect
 }
 
-// RecoveryStatInvocation binds an entire ordered custom body to the existing
-// invocation engine. The finite slot sequence is admitted together inside this body.
-func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, ids []string) corebattle.CallbackDefinition {
-	ids = slices.Clone(ids)
+func (d BattleDefinitions) recoveryStatInvocation(c *corebattle.EffectContext, id string) corebattle.CallbackDefinition {
 	context := func(frame *corebattle.CallbackContext) corebattle.EffectContext {
 		child := *c
 		if frame.Damage != nil {
@@ -66,18 +41,13 @@ func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, i
 		child.TargetContext = frame.TargetContext
 		return child
 	}
-	consume := func(frame *corebattle.CallbackContext, entries []corebattle.RecoveryStatGemEntry) {
-		if frame.Custom || len(entries) > 1 || entries[0].TargetScope == corebattle.TargetScopeSingleAlly || entries[0].TargetScope == corebattle.TargetScopeSingleEnemy {
-			consumeFrameTarget(frame)
-		}
-	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
 				return corebattle.ErrUnsupportedEffect
 			}
 			child := context(frame)
-			_, err := d.RecoveryStatAction(s, &child, ids, frameTarget(frame), random.Default())
+			_, err := d.RecoveryStatAction(s, &child, id, random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -87,17 +57,13 @@ func (d BattleDefinitions) RecoveryStatInvocation(c *corebattle.EffectContext, i
 			rollbackContext(frame, c)
 			*c = context(frame)
 			target := frameTarget(frame)
-			entries, err := d.RecoveryStatAction(s, c, ids, target, rng)
+			entry, err := d.RecoveryStatAction(s, c, id, rng)
 			if err != nil {
 				return err
 			}
-			var sources []int
-			for _, entry := range entries {
-				sources = append(sources, entry.SourceID)
-			}
-			_, err = s.ApplyRecoveryStatGems(sources, c, target, rng)
-			if err == nil {
-				consume(frame, entries)
+			_, err = s.ApplyRecoveryStatGem(entry.SourceID, c, target, rng)
+			if err == nil && (frame.Custom || entry.TargetScope == corebattle.TargetScopeSingleAlly || entry.TargetScope == corebattle.TargetScopeSingleEnemy) {
+				consumeFrameTarget(frame)
 			}
 			frame.TargetContext = c.TargetContext
 			if frame.Damage == nil {

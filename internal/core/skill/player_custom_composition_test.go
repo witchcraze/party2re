@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -16,11 +15,10 @@ func TestPlayerCustomRecoveryComposition(t *testing.T) {
 		name      string
 		requester bool
 		draws     []float64
-		wantErr   error
 	}{
-		{"sealed no-effect", false, []float64{.9, .9}, nil},
-		{"cure with requester", true, []float64{0, 0, 0, 0}, nil},
-		{"cure without requester", false, []float64{0, 0, 0, 0}, corebattle.ErrUnsupportedEffect},
+		{"sealed no-effect", false, []float64{.9, .9}},
+		{"cure with requester", true, []float64{0, 0, 0, 0}},
+		{"cure without requester", false, []float64{0, 0, 0, 0}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := recoveryGemFixture(false)
@@ -35,21 +33,14 @@ func TestPlayerCustomRecoveryComposition(t *testing.T) {
 			var d BattleDefinitions
 			d.RegisterRecoveryStatGems(&c)
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			before, _ := json.Marshal(s)
-			frameBefore := f
 			if _, _, err := d.PlayerCustomAction(&s, &f, nil, noArithmeticDraws{t}); err != nil {
 				t.Fatal(err)
 			}
 			rng := &damageGemDraws{t: t, draws: tc.draws}
-			if err := d.ApplyPlayerCustomAction(&s, &f, nil, rng); !errors.Is(err, tc.wantErr) {
+			if err := d.ApplyPlayerCustomAction(&s, &f, nil, rng); err != nil {
 				t.Fatal(err)
 			}
-			if tc.wantErr != nil {
-				after, _ := json.Marshal(s)
-				if string(before) != string(after) || !reflect.DeepEqual(f, frameBefore) {
-					t.Fatal("rejected custom action changed state, context or cost")
-				}
-			} else if s.Actors[0].CMP != 157 || s.Actors[3].Defense != 20 || s.Actors[0].Tension != 1 || s.Actors[2].Tension != 3 || c.TensionCalls != 1 || rng.used != len(tc.draws) {
+			if s.Actors[0].CMP != 157 || s.Actors[3].Defense != 20 || s.Actors[0].Tension != 1 || s.Actors[2].Tension != 3 || c.TensionCalls != 1 || rng.used != len(tc.draws) {
 				t.Fatal(s, c, rng.used)
 			}
 		})

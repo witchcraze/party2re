@@ -85,7 +85,6 @@ func targetContextEqual(a, b *TargetContext) bool {
 		a.sideSwapOriginID == b.sideSwapOriginID &&
 		a.possessionOriginID == b.possessionOriginID &&
 		a.symbolicConversion == b.symbolicConversion &&
-		intPtrEqual(a.admissionBudget, b.admissionBudget) &&
 		stringSliceEqual(a.PartyIDs, b.PartyIDs) &&
 		stringSliceEqual(a.EnemyIDs, b.EnemyIDs) &&
 		stringSliceEqual(a.MemberOnlyIDs, b.MemberOnlyIDs) &&
@@ -104,10 +103,6 @@ func effectContextFactsEqual(a, b *EffectContext) bool {
 		a.ActorNPC == b.ActorNPC &&
 		intPtrEqual(a.RequesterLevel, b.RequesterLevel) &&
 		targetContextEqual(&a.TargetContext, &b.TargetContext)
-}
-
-func statusContextFactsEqual(a, b *StatusContext) bool {
-	return effectContextFactsEqual(&a.EffectContext, &b.EffectContext)
 }
 
 func npcResponseEqual(a, b *npcResponseFacts) bool {

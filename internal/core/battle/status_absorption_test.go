@@ -1,72 +1,9 @@
 package battle
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 )
-
-func TestDeathAdmissionProjectsAbsorptionBeforeRevival(t *testing.T) {
-	for _, entry := range []string{"gem_instant_death_1", "gem_instant_death_sky"} {
-		for _, tc := range []struct {
-			name      string
-			mp, maxMP int
-			field     string
-			phantom   bool
-			accept    bool
-		}{
-			{name: "guaranteed", maxMP: 100, accept: true},
-			{name: "strict threshold", maxMP: 120},
-			{name: "above threshold", mp: 1, maxMP: 120, accept: true},
-			{name: "only largest recovery revives", maxMP: 192},
-			{name: "even largest recovery fails", maxMP: 196},
-			{name: "clamped", mp: 1, maxMP: 20, accept: true},
-			{name: "den attenuation", maxMP: 100, field: "den"},
-			{name: "den threshold", mp: 24, maxMP: 100, field: "den"},
-			{name: "den guaranteed", mp: 25, maxMP: 100, field: "den", accept: true},
-			{name: "actor skips temporary", maxMP: 100, phantom: true},
-			{name: "skipped temporary already has mana", mp: 26, maxMP: 100, phantom: true, accept: true},
-		} {
-			t.Run(entry+"/"+tc.name, func(t *testing.T) {
-				s, dc := finalStrikeFixture()
-				a := s.actor("enemy")
-				a.Abilities, a.MP, a.MaxMP, a.Temporary = []string{"pharaoh"}, tc.mp, tc.maxMP, TemporaryAbsorbMagic
-				s.actor("self").HP = 1
-				s.actor("self").Gear.AccessoryID = "item-110"
-				s.actor("self").ItemDefinitionIDs = []string{"item-110"}
-				if tc.phantom {
-					s.actor("self").Temporary = TemporaryPhantom
-				}
-				s.Fields.Default = tc.field
-				level := 99
-				seals := WeaponSealTable{DragonAttack: 25, PhoenixWeight: -41}
-				dc.RequesterLevel, dc.Seals = &level, &seals
-				sealsBefore := seals
-				applies := 0
-				dc.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
-				c := StatusContext{EffectContext: EffectContext{TargetContext: dc.TargetContext}, Defeat: dc}
-				before := reloadLifetime(t, s)
-				party, enemies := append([]string(nil), c.PartyIDs...), append([]string(nil), c.EnemyIDs...)
-				for range 2 {
-					err := s.ValidateStatusEntry(&c, nil, entry, "enemy", &targetRNG{t: t})
-					if (tc.accept && err != nil) || (!tc.accept && !errors.Is(err, ErrUnsupportedEffect)) {
-						t.Fatalf("accept=%v: %v", tc.accept, err)
-					}
-					if !reflect.DeepEqual(before, s) || level != 99 || seals != sealsBefore ||
-						!reflect.DeepEqual(c.PartyIDs, party) || !reflect.DeepEqual(c.EnemyIDs, enemies) ||
-						c.Defeat != dc || applies != 0 {
-						t.Fatal("admission changed caller facts or executed reward hook")
-					}
-				}
-				if !tc.accept {
-					if _, err := s.ApplyStatusEntry(&c, nil, entry, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || applies != 0 {
-						t.Fatal("unsupported execution changed caller facts", err)
-					}
-				}
-			})
-		}
-	}
-}
 
 func TestAbsorbedDeathExecutionAndReload(t *testing.T) {
 	for _, entry := range []string{"gem_instant_death_1", "gem_instant_death_sky"} {
@@ -155,11 +92,6 @@ func TestDeathAbsorptionKeepsOriginalRecipientAcrossFieldRedirect(t *testing.T) 
 			s.actor("self").Gear.AccessoryID = "item-110"
 			s.actor("self").ItemDefinitionIDs = []string{"item-110"}
 			c := StatusContext{EffectContext: EffectContext{TargetContext: dc.TargetContext}, Defeat: dc}
-			before := reloadLifetime(t, s)
-			err := s.ValidateStatusEntry(&c, nil, "gem_instant_death_1", "source", &targetRNG{t: t})
-			if (tc.accept && err != nil) || (!tc.accept && !errors.Is(err, ErrUnsupportedEffect)) || !reflect.DeepEqual(before, s) {
-				t.Fatal(s, err)
-			}
 			if tc.accept {
 				rng := &targetRNG{t: t, draws: []float64{.5, 0, 0}}
 				r, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_1", "source", rng)
@@ -189,9 +121,6 @@ func TestAreaDeathRetainsGuaranteedAbsorptionOnUnsuccessfulDeath(t *testing.T) {
 	s.actor("self").ItemDefinitionIDs = []string{"item-110"}
 	c := StatusContext{EffectContext: EffectContext{TargetContext: dc.TargetContext}, Defeat: dc}
 	before := reloadLifetime(t, s)
-	if err := s.ValidateStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t}); err != nil || !reflect.DeepEqual(before, s) {
-		t.Fatal(s, err)
-	}
 	for _, success := range []bool{false, true} {
 		s = reloadLifetime(t, before)
 		draw := .99

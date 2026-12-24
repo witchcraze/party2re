@@ -41,16 +41,10 @@ func fortressHealingSequence(t *testing.T, unsupportedLast bool) (LifetimeState,
 	return s, c, rng
 }
 
-func TestFortressHealingSurvivalCannotHideLaterUnsupportedDefeat(t *testing.T) {
+func TestFortressHealingSurvivalReachesUnsupportedLaterDefeat(t *testing.T) {
 	s, c, rng := fortressHealingSequence(t, true)
-	before := s.callbackCopy()
-	admissionErr := s.ValidateNamedField(&c, "job-84-entry-4", rng)
-	if rng.used != 0 || !reflect.DeepEqual(s, before) {
-		t.Fatal("preflight changed state or consumed caller RNG")
-	}
-	executionErr := s.ApplyNamedField(&c, "job-84-entry-4", rng)
-	if !errors.Is(admissionErr, ErrUnsupportedEffect) || !errors.Is(executionErr, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || rng.used != 0 {
-		t.Fatalf("admission=%v execution=%v draws=%d selfHP=%d lastHP=%d; unsupported last defeat must reject before the first effect", admissionErr, executionErr, rng.used, s.actor("self").HP, s.actor("last").HP)
+	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); !errors.Is(err, ErrUnsupportedEffect) || s.actor("last").HP != 1 {
+		t.Fatal(err, s)
 	}
 }
 

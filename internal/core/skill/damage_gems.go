@@ -20,13 +20,13 @@ func (d *BattleDefinitions) RegisterDamageGems(c *corebattle.DamageContext) {
 
 // DamageGemAction shares discovery/submission admission. The consumer owns
 // late outer CMP charging; the returned CMP contribution is never an MP cost.
-func (d BattleDefinitions) DamageGemAction(s *corebattle.LifetimeState, c *corebattle.DamageContext, id, targetID string, rng random.Generator) (corebattle.DamageGemEntry, error) {
+func (d BattleDefinitions) DamageGemAction(s *corebattle.LifetimeState, c *corebattle.DamageContext, id string, rng random.Generator) (corebattle.DamageGemEntry, error) {
 	if !d.DamageGems[id] {
 		return corebattle.DamageGemEntry{}, corebattle.ErrUnsupportedEffect
 	}
 	for _, entry := range corebattle.DamageGemEntries() {
 		if entry.ID == id {
-			if err := s.ValidateDamageGem(entry.SourceID, c, targetID, rng); err != nil {
+			if err := s.ValidateDamageGem(entry.SourceID, c, rng); err != nil {
 				return corebattle.DamageGemEntry{}, err
 			}
 			return entry, nil
@@ -44,7 +44,7 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
-			_, err := d.DamageGemAction(s, &child, id, frameTarget(frame), random.Default())
+			_, err := d.DamageGemAction(s, &child, id, random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -54,7 +54,7 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			rollbackContext(frame, c)
 			c.TargetContext = frame.TargetContext
 			target := frameTarget(frame)
-			entry, err := d.DamageGemAction(s, c, id, target, rng)
+			entry, err := d.DamageGemAction(s, c, id, rng)
 			if err != nil {
 				return err
 			}

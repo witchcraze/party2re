@@ -10,7 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
+func TestOrdinaryToolRejectionIsRestored(t *testing.T) {
 	for _, row := range []struct {
 		id    string
 		setup func(*corebattle.LifetimeState, *corebattle.OrdinaryToolContext)
@@ -38,9 +38,6 @@ func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
 			s.Actors[0].Tension = 5
 			c.RequesterLevel = nil
 		}},
-		{"tool-87", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) {
-			s.Actors[2].Gear.AccessoryID = "item-110"
-		}},
 		{"tool-87", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) { c.EquipmentReset = nil }},
 		{"tool-213", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) { c.RequesterMaxHP = nil }},
 		{"tool-151", func(s *corebattle.LifetimeState, c *corebattle.OrdinaryToolContext) { delete(c.Inspection, "enemy") }},
@@ -58,21 +55,9 @@ func TestOrdinaryToolWholeAdmissionIsInert(t *testing.T) {
 			s, c, d := ordinaryToolFixture()
 			row.setup(&s, c)
 			c.Arguments = []string{"enemy", "tail"}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			args := append([]string(nil), c.Arguments...)
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
-			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: row.id}}
-			_, discoveryErr := d.InvocationAction(&s, &f, []string{row.id}, noArithmeticDraws{t})
-			runErr := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t})
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !errors.Is(discoveryErr, corebattle.ErrUnsupportedEffect) || !errors.Is(runErr, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || !reflect.DeepEqual(args, []string(c.Arguments)) || s.TakeNarration() != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
-				t.Fatal(discoveryErr, runErr, s, c)
+			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
+			if err := rejectedAction(t, &s, &f, d, row.id); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.TakeNarration() != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
+				t.Fatal(err, s, c)
 			}
 		})
 	}

@@ -65,7 +65,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	s.Actors[1].HP = 100
 	c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: rc.TargetContext}}
 	reset := corebattle.EquipmentResetContext{TargetContext: rc.TargetContext}
-	if _, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	d.RegisterStatuses(&c, &reset)
@@ -77,7 +77,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 			t.Fatal(e)
 		}
 	}
-	e, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", "", noArithmeticDraws{t})
+	e, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", noArithmeticDraws{t})
 	if err != nil || e.RequiredSP != 30 || e.MPCost != 30 || e.Extended {
 		t.Fatal(e, err)
 	}
@@ -91,7 +91,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	}
 	for _, ids := range [][]string{{"gem_instant_death_1"}, {"delegated"}, {"random"}, {"gem_cure_poison", "gem_instant_death_1"}, {"tool-110"}} {
 		// A later slot's or drawn entry's missing context is found at execution, then rolled back.
-		later := len(ids) > 1 || ids[0] == "delegated"
+		later := ids[0] != "random" && ids[0] != "tool-110"
 		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); later != (err == nil) || !later && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}

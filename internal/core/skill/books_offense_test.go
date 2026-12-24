@@ -179,20 +179,15 @@ func TestBookAreaOrderAndImmunity(t *testing.T) {
 	}
 }
 
-// A possibly lethal hit without an admitted defeat descendant rejects the whole
-// entry before cost, RNG or any write.
-func TestBookOffenseUnsupportedDefeatRejectsBeforeMutation(t *testing.T) {
+func TestBookOffenseLethalHitWithoutDefeatOwnerIsRestored(t *testing.T) {
 	for _, id := range []string{"book-222", "book-227"} {
 		s, c, d := bookFixture()
 		s.Actors[0].ItemDefinitionIDs = []string{"item-" + id[5:]}
 		s.Actors[1].HP = 10
 		c.Defeat = nil
-		before, _ := json.Marshal(s)
-		if _, err := d.BookAction(&s, c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		if after, _ := json.Marshal(s); string(before) != string(after) || c.DamageCalls != 0 {
-			t.Fatal(id, string(after))
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.DamageCalls != 0 {
+			t.Fatal(id, err, c)
 		}
 	}
 }

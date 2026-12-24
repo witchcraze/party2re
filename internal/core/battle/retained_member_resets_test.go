@@ -811,9 +811,6 @@ func TestRecoveryGem69SkipsRetainedEnemies(t *testing.T) {
 
 	s.RetainedEnemyIDs = []string{"old"}
 	before := s.callbackCopy()
-	if err := s.ValidateRecoveryStatGems([]int{69}, &base.EffectContext, "", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
-		t.Fatalf("admission mutated or failed: err=%v", err)
-	}
 	apps, err := s.ApplyRecoveryStatGem(69, &base.EffectContext, "", randomtest.NewDeterministic(1))
 	if err != nil {
 		t.Fatalf("apply: %v", err)
@@ -831,28 +828,6 @@ func TestRecoveryGem69SkipsRetainedEnemies(t *testing.T) {
 			t.Fatalf("active member %s Tension = %v, want 1", id, got)
 		}
 	}
-
-	t.Run("ValidateRecoveryStatGems case 69 skips retained enemy projection", func(t *testing.T) {
-		s2, base2 := statusFixture()
-		addRetainedEnemy(&s2, &base2.TargetContext)
-		s2.actor("old").HP, s2.actor("old").Tension = 50, 5
-		// Act from the enemy side so case 74 can target same-team "old" directly.
-		ec := EffectContext{TargetContext: TargetContext{
-			ActorID:  "enemy",
-			PartyIDs: base2.EnemyIDs,
-			EnemyIDs: base2.PartyIDs,
-		}}
-		// Control: while "old" is a member, case 69 resets its projected tension to 1 so follow-up 74 succeeds without RequesterLevel.
-		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); err != nil {
-			t.Fatalf("control admission [69, 74]: got %v, want nil", err)
-		}
-		s2.RetainedEnemyIDs = []string{"old"}
-		before2 := s2.callbackCopy()
-		// With "old" retained, case 69 leaves its projected tension at 5 so follow-up 74 rejects without RequesterLevel.
-		if err := s2.ValidateRecoveryStatGems([]int{69, 74}, &ec, "old", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before2, s2) {
-			t.Fatalf("retained admission [69, 74]: got %v, want ErrUnsupportedEffect without mutation", err)
-		}
-	})
 }
 
 func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {

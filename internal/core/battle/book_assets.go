@@ -82,9 +82,6 @@ func (s *LifetimeState) validateBookAssets(c *JobAssetContext, id string, rng ra
 	}
 	a := s.actor(c.ActorID)
 	switch id {
-	case "job-86-entry-2":
-		p := s.callbackCopy()
-		return p.validateRecovery(&c.EffectContext, controlEffect(c.ActorID, float64(a.MaxMP)*.15, CategoryMagic), rng)
 	case "job-86-entry-3":
 		if float64(a.MaxHP)*.15 >= 1e15 {
 			return ErrUnsupportedEffect

@@ -1,10 +1,6 @@
 package battle
 
-import (
-	"slices"
-
-	"github.com/witchcraze/party2re/internal/core/random"
-)
+import "github.com/witchcraze/party2re/internal/core/random"
 
 func damageGemBase(a *LifetimeActor, id int) (TargetEffect, bool) {
 	e := TargetEffect{Category: CategoryPhysical}
@@ -64,68 +60,20 @@ func damageGemHitPower(a *LifetimeActor, sourceID int, draw float64) float64 {
 	return float64(a.Attack) * (.6 + draw*variation)
 }
 
-// ValidateDamageGem is shared by explicit discovery and execution. Whole-entry
-// admission remains separate from these finite formula certifications.
-func (s *LifetimeState) ValidateDamageGem(sourceID int, c *DamageContext, targetID string, rng random.Generator) error {
+// ValidateDamageGem checks the entry and its target context only.
+func (s *LifetimeState) ValidateDamageGem(sourceID int, c *DamageContext, rng random.Generator) error {
 	if sourceID < 1 || (sourceID > 18 && sourceID != 26 && sourceID != 72 && sourceID != 73) {
 		return ErrUnsupportedEffect
 	}
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	if c.Custom && s.actor(targetID) == nil {
-		targetID = c.ActorID
-	}
-	if sourceID == 72 && c.Defeat == nil {
-		return ErrUnsupportedEffect
-	}
-	e, area := damageGemBase(s.actor(c.ActorID), sourceID)
-	e.TargetID = targetID
-	if sourceID == 26 {
-		first := TargetEffect{TargetID: targetID, Category: CategoryMagic, Payload: CallbackPayload{Symbol: "drain"}}
-		converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, first)
-		if err != nil {
-			return err
-		}
-		projected := *s
-		projected.Actors = slices.Clone(s.Actors)
-		if projected.actor(c.ActorID).categorySealed(converted.Category) {
-			projected.actor(c.ActorID).Status = ""
-		}
-		for _, candidate := range projected.damageCandidates(c, converted) {
-			e.TargetID = candidate.TargetID
-			e.Payload.Number = float64(min(300, int(float64(s.actor(candidate.TargetID).HP)*.2)))
-			if err := projected.ValidateDamage(c, e, rng); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if sourceID >= 6 && sourceID <= 9 {
-		base, width := damageGemHitRange(sourceID)
-		return s.validateStateDamageSequence(c, base+width-1, func(_ int, state *LifetimeState) (TargetEffect, float64) {
-			actor := state.actor(c.ActorID)
-			hit, _ := damageGemBase(actor, sourceID)
-			low, high := damageGemHitPower(actor, sourceID, 0), damageGemHitPower(actor, sourceID, 1)
-			hit.Payload.Number = min(low, high)
-			return hit, max(low, high)
-		}, rng)
-	}
-	if area {
-		e.TargetID = ""
-		return s.validateAreaDamage(c, e, rng)
-	}
-	return s.ValidateDamage(c, e, rng)
+	return s.validateTargetContext(c.TargetContext, rng)
 }
 
-// ApplyDamageGem certifies only these concrete formulas and their tails at
-// _data.cgi:2089–2106,2114,2160–2161. It does not register scalar batch DTOs or
-// admit an enclosing custom/random/delegated callback. 101/102 always reject.
+// ApplyDamageGem executes the bodies at _data.cgi:2089–2106,2114,2160–2161.
 func (s *LifetimeState) ApplyDamageGem(sourceID int, c *DamageContext, targetID string, rng random.Generator) ([]EffectApplication, error) {
-	if err := s.ValidateDamageGem(sourceID, c, targetID, rng); err != nil {
+	if err := s.ValidateDamageGem(sourceID, c, rng); err != nil {
 		return nil, err
 	}
 	if c.Custom && s.actor(targetID) == nil {
@@ -346,43 +294,32 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 }
 
 // ApplyExtension201 uses the submitted damage target, then the post-damage
-// package cursor. A fully admitted reset hook may change that cursor (item159).
+// package cursor. A reset hook of the hit may change that cursor (item159).
 // An absent cursor writes the source's empty-key record, which no participant
 // reads: the actor's own reset still runs and self is never substituted.
-func (s *LifetimeState) ValidateExtension201(c *DamageContext, targetID string, rng random.Generator) error {
-	if c == nil {
-		return ErrInvalidRequest
-	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	a := s.actor(c.ActorID)
-	if a.Agility <= a.BaseStats.Agility {
-		return nil
-	}
-	if err := s.validateToolCursor(c.Cursor); err != nil {
-		return err
-	}
-	if t := s.actor(c.Cursor.ActorID); t != nil && t.Gear == nil {
-		return ErrUnsupportedEffect
-	}
-	return s.ValidateDamage(c, TargetEffect{TargetID: targetID, Payload: CallbackPayload{Number: float64(a.Agility) * 1.6}, Arguments: []string{"1"}}, rng)
-}
-
 func (s *LifetimeState) ApplyExtension201(c *DamageContext, targetID string, rng random.Generator) (EffectApplication, error) {
 	r := EffectApplication{}
-	if err := s.ValidateExtension201(c, targetID, rng); err != nil {
+	if c == nil {
+		return r, ErrInvalidRequest
+	}
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return r, err
 	}
 	a := s.actor(c.ActorID)
 	if a.Agility <= a.BaseStats.Agility {
 		return r, nil
 	}
+	if err := s.validateToolCursor(c.Cursor); err != nil {
+		return r, err
+	}
 	r, err := s.ApplyDamage(c, TargetEffect{TargetID: targetID, Payload: CallbackPayload{Number: float64(a.Agility) * 1.6}, Arguments: []string{"1"}}, rng)
 	if err != nil {
 		return r, err
 	}
 	if t := s.actor(c.Cursor.ActorID); t != nil {
+		if t.Gear == nil {
+			return r, ErrUnsupportedEffect
+		}
 		t.Agility = t.BaseStats.Agility - t.Gear.WeaponWeight - t.Gear.ArmorWeight
 	}
 	a = s.actor(c.ActorID)
