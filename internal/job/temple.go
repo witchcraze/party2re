@@ -79,7 +79,7 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 	}
 	// job_change.cgi:118-127 offers only the memory commands that apply.
 	status.CanRecall = char.JobMemory == nil && status.RecallItem != "" && len(status.Recallable) >= 2
-	status.CanRestore = char.JobMemory.IsPersistent()
+	status.CanRestore = char.JobMemory.IsPersistent() && !char.OverLevel
 	status.CanRecallFuture = char.JobMemory == nil && len(status.FutureMemories) > 0
 	return status, nil
 }
