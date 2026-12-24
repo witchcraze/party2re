@@ -95,8 +95,8 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The lobby does not yet advertise Try. Exercise its frozen
-	// admission contract without enabling a production start before #1330.
+	// Room creation never offers Try (quest.cgi:38-47,317-320); overwrite
+	// the stored lobby mode to exercise the admission contract directly.
 	if mode != "normal" {
 		p.Party.Mode = mode
 		members, err := repo.GetMembers(context.Background(), p.Party.ID)
