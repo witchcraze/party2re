@@ -69,7 +69,7 @@ func (s *Service) TempleStatus(ctx context.Context, characterID string) (TempleS
 		if char.JobMemory != nil || corejob.ValidateRequirements(def, reqCtx) != nil {
 			continue
 		}
-		if corejob.RequiresItemPossession(def, char.JobID, char.OldJobID) && inv.Quantity(def.RequiredItem()) < 1 {
+		if corejob.RequiresItemPossession(def, char.JobID, char.OldJobID) && inv.Quantity(def.RequiredItemID) < 1 {
 			continue
 		}
 		if corejob.IsArmorConsumed(def.ID, char.JobID, char.OldJobID) && !armorEquipped(equip, inv) {

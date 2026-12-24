@@ -25,7 +25,7 @@ func setupNearCompleteState(svc *Service, charID string, currentJob string) core
 	// When changing from currentJob, currentJob will be mastered, completing all jobs.
 	for _, def := range svc.catalog.Definitions() {
 		if def.ID != currentJob && corejob.IsCompletionJob(def.ID) {
-			state.RecordMastery(def.ID, def.MasteryThreshold(), def.MasteryThreshold())
+			state.RecordMastery(def.ID, def.MasterySP, def.MasterySP)
 		}
 	}
 	return state

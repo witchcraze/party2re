@@ -262,5 +262,5 @@ func (s *Service) masterySP(def corejob.Definition) int {
 			return skills[len(skills)-1].RequiredSP
 		}
 	}
-	return def.MasteryThreshold()
+	return def.MasterySP
 }

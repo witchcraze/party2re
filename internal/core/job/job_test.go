@@ -53,15 +53,44 @@ func TestCharacterJobRecordsMasterySP(t *testing.T) {
 	}
 }
 
-func TestLegacyRequirementsUseFinalSkillThresholdsAndCatalogItems(t *testing.T) {
-	if got := (Definition{ID: "job-22"}).MasteryThreshold(); got != 140 {
-		t.Fatalf("job-22 mastery threshold = %d, want 140", got)
+func TestInitialCatalogProvidesMasterySPAndRequiredItems(t *testing.T) {
+	catalog, err := InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := (Definition{ID: "job-70"}).MasteryThreshold(); got != 200 {
-		t.Fatalf("job-70 mastery threshold = %d, want 200", got)
+	for id, wantSP := range map[string]int{
+		"starter": 0,
+		"job-22":  140,
+		"job-70":  200,
+		"job-73":  0,
+	} {
+		def, err := catalog.FindByID(id)
+		if err != nil {
+			t.Fatalf("FindByID(%q): %v", id, err)
+		}
+		if def.MasterySP != wantSP {
+			t.Fatalf("%s MasterySP = %d, want %d", id, def.MasterySP, wantSP)
+		}
 	}
-	if got := (Definition{ID: "job-84"}).RequiredItem(); got != "armor-29" {
-		t.Fatalf("job-84 required item = %q, want armor-29", got)
+	def, err := catalog.FindByID("job-84")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.RequiredItemID != "armor-29" {
+		t.Fatalf("job-84 RequiredItemID = %q, want armor-29", def.RequiredItemID)
+	}
+
+	// Custom catalogs must not silently populate omitted MasterySP or RequiredItemID.
+	custom, err := NewCatalog([]Definition{{ID: "job-84", Name: "Custom", CMPTier: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := custom.FindByID("job-84")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MasterySP != 0 || got.RequiredItemID != "" {
+		t.Fatalf("custom catalog populated fallback values: %+v", got)
 	}
 }
 
