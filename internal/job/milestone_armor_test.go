@@ -235,7 +235,7 @@ func TestChangeJob_FireFighter_MissingArmor_DoesNotMutateJob(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(ecoCharRepo),
-		WithInventoryRepository(invRepo), withTestEconomy(t),
+		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
 		WithEconomy(ecoSvc),
 	)
@@ -292,7 +292,7 @@ func TestChangeJob_FireFighter_WrongArmor_DoesNotMutateJob(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(ecoCharRepo),
-		WithInventoryRepository(invRepo), withTestEconomy(t),
+		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
 		WithEconomy(ecoSvc),
 	)
@@ -360,7 +360,7 @@ func TestChangeJob_FireFighter_ArmorSaveFailure_RollsBack(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(ecoCharRepo),
-		WithInventoryRepository(invRepo), withTestEconomy(t),
+		WithInventoryRepository(invRepo),
 		WithEquipmentRepository(equipRepo),
 		WithEconomy(ecoSvc),
 	)
@@ -480,7 +480,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 		svc, err := NewService(
 			repo,
 			WithCharacterRepository(ecoCharRepo),
-			WithInventoryRepository(invRepo), withTestEconomy(t),
+			WithInventoryRepository(invRepo),
 			WithEquipmentRepository(equipRepo),
 			WithEconomy(ecoSvc),
 		)

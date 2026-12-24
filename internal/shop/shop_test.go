@@ -12,6 +12,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/shop"
 )
 
@@ -423,6 +424,9 @@ func TestShopNewServiceNilDependencies(t *testing.T) {
 	}
 	if _, err := shop.NewService(charRepo, invRepo, nil, shop.WithTransactionProvider(&mockTxProvider{})); err == nil {
 		t.Error("NewService(char, inv, nil) expected error, got nil")
+	}
+	if svc, err := shop.NewService(charRepo, invRepo, catalog); svc != nil || !errors.Is(err, economy.ErrNilDependency) {
+		t.Errorf("missing transaction provider: svc=%v err=%v", svc, err)
 	}
 }
 
