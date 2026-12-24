@@ -195,15 +195,15 @@ func (s *Service) TradeItem(ctx context.Context, buyerCharacterID, storeID, sale
 		if err != nil {
 			return err
 		}
+		if s.delivery == nil {
+			return errors.New("store delivery service is required")
+		}
 
 		return depot.DeliverItems(txCtx, s.depotRepo, func() error {
 			if err := s.repo.DeleteSale(txCtx, saleID); err != nil {
 				return err
 			}
 
-			if s.delivery == nil {
-				return errors.New("store delivery service is required")
-			}
 			buyer, seller := char1, char2
 			if buyer.ID != buyerCharacterID {
 				buyer, seller = seller, buyer
