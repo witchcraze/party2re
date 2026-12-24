@@ -3,10 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	apihttp "github.com/witchcraze/party2re/internal/api/http"
 )
 
 type matchWins struct {
@@ -24,6 +29,7 @@ type runObserved struct {
 		Kind  string `json:"kind"`
 		Title string `json:"title"`
 		Data  struct {
+			Stages     []apihttp.QuestStage `json:"stages"`
 			Activities []struct {
 				Kind    string   `json:"kind"`
 				ID      string   `json:"id"`
@@ -145,6 +151,90 @@ func (a *scenarioApp) expireRunInterval(runID, actor string) {
 	})
 }
 
+func requireQuestStageID(t testing.TB, stages []apihttp.QuestStage, wantID string) string {
+	t.Helper()
+	i := slices.IndexFunc(stages, func(s apihttp.QuestStage) bool { return s.ID == wantID })
+	if i < 0 {
+		t.Fatalf("required quest stage %q is not offered: %+v", wantID, stages)
+	}
+	return stages[i].ID
+}
+
+func offeredQuestStageID(t testing.TB, observed scenarioContext, wantID string) string {
+	t.Helper()
+	stages := sceneData[struct {
+		Stages []apihttp.QuestStage `json:"stages"`
+	}](t, observed).Stages
+	return requireQuestStageID(t, stages, wantID)
+}
+
+type fatalCaptureTB struct {
+	testing.TB
+	message string
+}
+
+func (f *fatalCaptureTB) Helper() {}
+
+func (f *fatalCaptureTB) Fatalf(format string, args ...any) {
+	f.message = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+func TestQuestStageSelection(t *testing.T) {
+	t.Parallel()
+
+	reordered := []apihttp.QuestStage{
+		{ID: "stage-02", Name: "沼"},
+		{ID: "stage-01", Name: "森"},
+		{ID: "stage-00", Name: "平原"},
+	}
+	if got := requireQuestStageID(t, reordered, "stage-00"); got != "stage-00" {
+		t.Fatalf("requireQuestStageID(stage-00) = %q, want stage-00", got)
+	}
+	if got := requireQuestStageID(t, reordered, "stage-01"); got != "stage-01" {
+		t.Fatalf("requireQuestStageID(stage-01) = %q, want stage-01", got)
+	}
+
+	var reorderedCtx scenarioContext
+	reorderedCtx.Scene.LocationID = "quest"
+	reorderedCtx.Scene.Data = json.RawMessage(`{"stages":[{"id":"stage-01","name":"森"},{"id":"stage-00","name":"平原"}]}`)
+	if got := offeredQuestStageID(t, reorderedCtx, "stage-00"); got != "stage-00" {
+		t.Fatalf("offeredQuestStageID(stage-00) = %q, want stage-00", got)
+	}
+	if got := offeredQuestStageID(t, reorderedCtx, "stage-01"); got != "stage-01" {
+		t.Fatalf("offeredQuestStageID(stage-01) = %q, want stage-01", got)
+	}
+
+	assertMissingFails := func(name string, call func(tb testing.TB)) {
+		t.Helper()
+		capture := &fatalCaptureTB{TB: t}
+		done := make(chan struct{})
+		completed := false
+		go func() {
+			defer close(done)
+			call(capture)
+			completed = true
+		}()
+		<-done
+		if completed || !strings.Contains(capture.message, "stage-01") {
+			t.Fatalf("%s: completed=%v message=%q, want fatal mentioning stage-01", name, completed, capture.message)
+		}
+	}
+
+	assertMissingFails("requireQuestStageID missing", func(tb testing.TB) {
+		requireQuestStageID(tb, []apihttp.QuestStage{{ID: "stage-00", Name: "平原"}}, "stage-01")
+	})
+	assertMissingFails("requireQuestStageID empty", func(tb testing.TB) {
+		requireQuestStageID(tb, nil, "stage-01")
+	})
+	assertMissingFails("offeredQuestStageID missing", func(tb testing.TB) {
+		var missingCtx scenarioContext
+		missingCtx.Scene.LocationID = "quest"
+		missingCtx.Scene.Data = json.RawMessage(`{"stages":[{"id":"stage-00","name":"平原"}]}`)
+		offeredQuestStageID(tb, missingCtx, "stage-01")
+	})
+}
+
 func submittable(o runObserved, operation string) bool {
 	return o.Scene.Data.Run != nil && slices.ContainsFunc(o.Scene.Data.Run.Operations, func(op struct {
 		Operation   string `json:"operation"`
@@ -163,7 +253,8 @@ func TestGameplayScenario_NormalAdventureSoloRun(t *testing.T) {
 	token, hero := a.register()
 
 	a.enter(token, hero, a.context(token, hero), "quest")
-	started := a.runCommand(token, hero, a.runContext(token, hero), "adventure_start", map[string]any{"name": "solo-quest", "stage_id": "stage-00", "speed": 3, "command_id": "start-1"}, http.StatusOK)
+	quest := a.runContext(token, hero)
+	started := a.runCommand(token, hero, quest, "adventure_start", map[string]any{"name": "solo-quest", "stage_id": requireQuestStageID(t, quest.Scene.Data.Stages, "stage-00"), "speed": 3, "command_id": "start-1"}, http.StatusOK)
 	run := started.Context.Scene.Data.Run
 	if started.Result.Version != 1 || started.Result.Round != 0 || run == nil || run.Round != 0 || run.LeaderID != hero ||
 		slices.ContainsFunc(run.Actors, func(a struct {
@@ -299,8 +390,8 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Both meet at 冒険に出る: the leader creates, the member selects the lobby and joins.
-	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
-	a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": "scenario", "stage_id": "stage-01", "speed": 3, "max_members": 4}, http.StatusOK)
+	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
+	a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": "scenario", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-01"), "speed": 3, "max_members": 4}, http.StatusOK)
 	quest := a.enter(memberToken, member, a.context(memberToken, member), "quest")
 	parties := sceneData[struct {
 		Parties []questPartyRow `json:"parties"`
@@ -418,7 +509,7 @@ func TestGameplayScenario_NormalAdventurePartyRun(t *testing.T) {
 	if !quest.offers("party_create") {
 		quest = a.enter(leaderToken, leader, quest, "quest")
 	}
-	a.offered(leaderToken, leader, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK)
+	a.offered(leaderToken, leader, quest, "party_create", map[string]any{"name": "next-lobby", "stage_id": offeredQuestStageID(t, quest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK)
 	defer func() {
 		a.resetRateLimits(leaderToken)
 		a.elapseActionWait(leader)

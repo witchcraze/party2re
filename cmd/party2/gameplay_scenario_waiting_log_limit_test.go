@@ -70,10 +70,10 @@ func TestGameplayScenario_WaitingRoomLogLimitAcrossHandoff(t *testing.T) {
 	_, memberName, memberToken, member := a.registerAccount(true)
 	_, _, watcherToken, watcher := a.registerAccount(true)
 
-	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
+	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	var lobby party.PartyDetail
-	if err := json.Unmarshal(a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{
-		"name": "limit-party", "stage_id": "stage-00", "speed": 3, "max_members": 4, "allow_spectators": true,
+	if err := json.Unmarshal(a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{
+		"name": "limit-party", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true,
 	}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
