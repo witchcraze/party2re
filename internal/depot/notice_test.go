@@ -129,3 +129,48 @@ func TestDeliveryRejectsMissingDependenciesBeforeSave(t *testing.T) {
 		t.Fatal("incomplete delivery wrote items or notices")
 	}
 }
+
+func TestDeliverContestMedalsRejectsMissingDependenciesBeforeSave(t *testing.T) {
+	ctx := context.Background()
+	items, err := item.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipient := corecharacter.Character{ID: "recipient"}
+
+	for name, tc := range map[string]struct {
+		items    ItemDefinitionProvider
+		notifier DeliveryNotifier
+	}{
+		"nil_items":    {items: nil, notifier: &recordingNotifier{}},
+		"nil_notifier": {items: items, notifier: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := newMemoryDepotRepo()
+			d := Delivery{Depots: repo, Items: tc.items, Notifier: tc.notifier}
+			if err := d.DeliverContestMedals(ctx, recipient, "item-023", 1, 1); err == nil {
+				t.Fatal("expected error for missing notification dependency")
+			}
+			if _, saved := repo.depots[recipient.ID]; saved {
+				t.Fatal("expected Depots.Save not to be called")
+			}
+		})
+	}
+
+	for name, notified := range map[string]int{
+		"zero_notified":     0,
+		"negative_notified": -1,
+	} {
+		t.Run(name+"_allows_nil_notice_deps", func(t *testing.T) {
+			repo := newMemoryDepotRepo()
+			d := Delivery{Depots: repo}
+			if err := d.DeliverContestMedals(ctx, recipient, "item-023", 2, notified); err != nil {
+				t.Fatalf("unexpected error when notified == %d: %v", notified, err)
+			}
+			dep, saved := repo.depots[recipient.ID]
+			if !saved || dep.Quantity("item-023") != 2 {
+				t.Fatalf("expected 2 medals saved to depot, got saved=%v items=%+v", saved, dep.Items)
+			}
+		})
+	}
+}

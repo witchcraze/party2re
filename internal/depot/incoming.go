@@ -52,6 +52,9 @@ func DeliverItems(ctx context.Context, repo DepotDeliveryRepository, notify func
 }
 
 func (d Delivery) DeliverContestMedals(ctx context.Context, recipient corecharacter.Character, itemID string, quantity, notified int) error {
+	if notified > 0 && (d.Items == nil || d.Notifier == nil) {
+		return errors.New("depot item notices require item definitions and a notifier")
+	}
 	inst, err := item.NewInstance(itemID, quantity)
 	if err != nil {
 		return err
