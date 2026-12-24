@@ -64,15 +64,31 @@ func (c *Character) ClearArmorCustomization() {
 	c.ArmorCustomName = ""
 }
 
+// ParseJobNumber parses a canonical persisted job ID ("job-01", "job-70", "job-400")
+// into its positive job number, rejecting bare numbers, signs, surrounding whitespace,
+// uppercase, and non-canonical zero-padding.
+func ParseJobNumber(jobID string) (int, bool) {
+	numStr, ok := strings.CutPrefix(jobID, "job-")
+	if !ok || len(numStr) < 2 {
+		return 0, false
+	}
+	for i := range len(numStr) {
+		if numStr[i] < '0' || numStr[i] > '9' {
+			return 0, false
+		}
+	}
+	num, err := strconv.Atoi(numStr)
+	if err != nil || num <= 0 || fmt.Sprintf("job-%02d", num) != jobID {
+		return 0, false
+	}
+	return num, true
+}
+
 // JobAppearance derives the default job appearance asset ID ("job_<n>_<sex>")
 // from jobID and gender (docs/architecture/content-data.md).
 func JobAppearance(jobID string, gender Gender) string {
-	trimmedJob := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(jobID)), "job-")
-	num, err := strconv.Atoi(trimmedJob)
-	if err != nil || num <= 0 {
-		return ""
-	}
-	if !gender.Valid() {
+	num, ok := ParseJobNumber(jobID)
+	if !ok || !gender.Valid() {
 		return ""
 	}
 	return fmt.Sprintf("job_%d_%s", num, gender)

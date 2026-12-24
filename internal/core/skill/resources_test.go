@@ -85,7 +85,7 @@ func TestResourceRandomWrapperRestoresDecreaseRetainsIncrease(t *testing.T) {
 		s, base := recoveryGemFixture(false)
 		s.Fields.Default = "sanctuary"
 		s.Actors[0].MP, s.Actors[0].MaxMP = tc.mp, 100
-		s.Actors[0].Jobs.JobID = "50"
+		s.Actors[0].Jobs.JobID = "job-50"
 		base.Custom = false
 		c := corebattle.DamageContext{EffectContext: base}
 		var d BattleDefinitions

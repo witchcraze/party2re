@@ -1,12 +1,10 @@
 package skill
 
 import (
-	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 // NPCChoice preserves a weighted name position and its last eligible binding.
@@ -37,9 +35,9 @@ func npcActor(s *corebattle.LifetimeState, c *corebattle.CallbackContext) (*core
 func (d BattleDefinitions) npcTable(s *corebattle.LifetimeState, c *corebattle.CallbackContext, id string) ([]corebattle.CallbackBinding, error) {
 	job := 0
 	if id != "" && id != "starter" { // Both are legacy job 0; a summoned helper holds none.
-		var err error
-		job, err = strconv.Atoi(strings.TrimPrefix(id, "job-"))
-		if err != nil || id != fmt.Sprintf("job-%02d", job) {
+		var ok bool
+		job, ok = corecharacter.ParseJobNumber(id)
+		if !ok {
 			return nil, corebattle.ErrUnsupportedEffect
 		}
 	}

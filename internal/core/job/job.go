@@ -24,21 +24,8 @@ const (
 // IsCompletionJob reports whether jobID is one of the original 72 jobs (job-01 .. job-72)
 // that contribute to the all-job mastery completion condition.
 func IsCompletionJob(jobID string) bool {
-	if !strings.HasPrefix(jobID, "job-") {
-		return false
-	}
-	numStr := strings.TrimPrefix(jobID, "job-")
-	if len(numStr) != 2 {
-		return false
-	}
-	var n int
-	for _, ch := range numStr {
-		if ch < '0' || ch > '9' {
-			return false
-		}
-		n = n*10 + int(ch-'0')
-	}
-	return n >= 1 && n <= CompletionJobCount
+	n, ok := corecharacter.ParseJobNumber(jobID)
+	return ok && n <= CompletionJobCount
 }
 
 type Definition struct {

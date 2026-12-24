@@ -2,9 +2,8 @@ package battle
 
 import (
 	"slices"
-	"strconv"
-	"strings"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
@@ -428,8 +427,8 @@ func callbackJob(id string) int {
 	if id == "starter" {
 		return 0
 	}
-	job, err := strconv.Atoi(strings.TrimPrefix(id, "job-"))
-	if err != nil {
+	job, ok := corecharacter.ParseJobNumber(id)
+	if !ok {
 		return -1
 	}
 	return job

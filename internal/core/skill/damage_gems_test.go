@@ -126,7 +126,7 @@ func TestDamageGemUnsupportedLaterSlotAndDelegationAreInert(t *testing.T) {
 	d.RegisterDamageGems(&c)
 	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	d.Invocations.Entries["delegated"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	s.Actors[0].Jobs.JobID = "job-1"
+	s.Actors[0].Jobs.JobID = "job-01"
 	d.Invocations.JobTables = map[int]corebattle.CallbackTable{1: {Variants: [][]corebattle.CallbackEntry{{{ID: "gem_kamikaze_sky", Name: "sacrifice"}}}}}
 	defeat := c.Defeat
 	lethalHP(&s, c.ActorID)

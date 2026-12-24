@@ -10,7 +10,7 @@ import (
 
 func invocationFixture() (LifetimeState, CallbackContext, CallbackCatalog) {
 	s := LifetimeState{Actors: []LifetimeActor{
-		{Participant: Participant{ID: "self", TeamID: "party", HP: 100, MP: 20, Attack: 1}, Jobs: BattleJobs{JobID: "job-1"}},
+		{Participant: Participant{ID: "self", TeamID: "party", HP: 100, MP: 20, Attack: 1}, Jobs: BattleJobs{JobID: "job-01"}},
 		{Participant: Participant{ID: "ally", TeamID: "party", HP: 100, MP: 20}},
 		{Participant: Participant{ID: "enemy", TeamID: "enemy", HP: 100}},
 	}}

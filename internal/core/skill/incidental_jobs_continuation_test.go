@@ -55,7 +55,7 @@ func TestIncidentalJobReloadContinuesFrozenFactsWithoutReplay(t *testing.T) {
 
 func TestIncidentalJobRealExtendedInvocationChargesAfterBody(t *testing.T) {
 	s, c, d := incidentalFixture()
-	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-9", SP: 90}
+	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-09", SP: 90}
 	s.Actors[0].MP = 20
 	d.Invocations.Entries["extended"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "gem_secret_art_sky"}}
 	executeIncidental(t, &s, c, d, "extended", []string{"enemy", "ignored"}, 0, 0)
@@ -74,7 +74,7 @@ func TestIncidentalJobRealToolPoolWaivesListedCost(t *testing.T) {
 	s, c, d := incidentalFixture()
 	_, inspection, _ := ordinaryToolFixture()
 	d.RegisterOrdinaryTools(inspection)
-	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-9"}
+	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-09"}
 	s.Actors[0].MP = 0
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 	// The complete real job9 table admits its extended entries too. Selection

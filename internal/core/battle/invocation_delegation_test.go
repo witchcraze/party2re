@@ -24,7 +24,7 @@ func TestInvocationExtendedHandledVersusFallback(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c, d := invocationFixture()
 			a := s.actor("self")
-			a.Jobs = BattleJobs{JobID: "job-1", SP: tc.sp, OldJobID: "job-2", OldSP: 100}
+			a.Jobs = BattleJobs{JobID: "job-01", SP: tc.sp, OldJobID: "job-02", OldSP: 100}
 			a.MP = tc.mp
 			called := ""
 			for _, id := range []string{"current", "previous"} {
@@ -60,7 +60,7 @@ func TestInvocationExtendedJob73(t *testing.T) {
 		for _, mp := range []int{0, 1} {
 			s, c, d := invocationFixture()
 			a := s.actor("self")
-			a.Jobs, a.Attack, a.MP = BattleJobs{JobID: "job-73", OldJobID: "job-2", OldSP: 999}, attack, mp
+			a.Jobs, a.Attack, a.MP = BattleJobs{JobID: "job-73", OldJobID: "job-02", OldSP: 999}, attack, mp
 			d.JobTables[2] = invocationTable(CallbackEntry{ID: "missing", Extended: true})
 			// No SP, item admission or proxied table is required by this special case.
 			d.JobTables = map[int]CallbackTable{2: d.JobTables[2]}
@@ -110,7 +110,7 @@ func TestInvocationCallingFirstMatchAndPreviousPreference(t *testing.T) {
 			t.Fatal(source, selected, err)
 		}
 		// With no calling previous job, the current job supplies the command.
-		s.actor("self").Jobs.OldJobID = "job-1"
+		s.actor("self").Jobs.OldJobID = "job-01"
 		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: kind}}, &targetRNG{t: t}); err != nil || selected != "current" {
 			t.Fatal(source, selected, err)
 		}
