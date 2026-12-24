@@ -116,7 +116,7 @@ func TestArithmeticRegisteredLookupCapturedIdentityAndOperationDivisor(t *testin
 		t.Fatal(err, s, frame, c)
 	}
 	c.Discovered = append(c.Discovered, corebattle.CallbackEntry{ID: "unknown", Name: "×重複"})
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatal(err)
 	}
 	// Captured positional leaf ignores the changed last-match discovery map.

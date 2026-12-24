@@ -20,7 +20,7 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				c.RequesterLevel = nil // These producers have no requester dependency.
 				var d BattleDefinitions
-				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(err)
 				}
 				d.RegisterDefenseGems()

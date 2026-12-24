@@ -19,7 +19,7 @@ func damageGemInvocation(c *corebattle.DamageContext, entry corebattle.DamageGem
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
@@ -27,7 +27,7 @@ func damageGemInvocation(c *corebattle.DamageContext, entry corebattle.DamageGem
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(frame, c)
 			c.TargetContext = frame.TargetContext

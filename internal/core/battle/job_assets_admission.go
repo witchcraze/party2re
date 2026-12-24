@@ -12,7 +12,7 @@ func (s *LifetimeState) ValidateJobAssets(c *JobAssetContext, id string, rng ran
 		return err
 	}
 	if c.Assets == nil || c.Assets.RequesterID == "" || c.Assets.Wallet < 0 || s.actor(c.Assets.RequesterID) == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	switch id {
 	case "job-78-entry-0":
@@ -23,19 +23,19 @@ func (s *LifetimeState) ValidateJobAssets(c *JobAssetContext, id string, rng ran
 		return s.validateBookAssets(c, id, rng)
 	case "job-7-entry-0", "job-7-entry-2", "job-8-entry-0", "job-28-entry-3", "job-78-entry-5", "job-81-entry-2":
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if (id == "job-7-entry-2" || id == "job-81-entry-2") && c.Assets.AddWallet == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if id == "job-78-entry-5" {
 		// Only a player actor writes the durable hand; only an empty hand draws.
 		a := s.actor(c.ActorID)
 		if a.HeldToolID == nil || (!a.NPC && c.Assets.HeldToolID == nil) || (*a.HeldToolID == "" && c.Assets.HelperToolIDs == nil) {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		if !a.NPC && *a.HeldToolID == "" && *c.Assets.HeldToolID != "" {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil

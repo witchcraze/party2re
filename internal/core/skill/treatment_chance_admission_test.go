@@ -56,7 +56,7 @@ func TestTreatmentChanceMissingDescendantsRejectWholeAction(t *testing.T) {
 		lethalHP(&s, c.ActorID)
 		before := s.Actors[0].Participant
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(map[string]float64{"job-46-entry-0": .8}[id])); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(map[string]float64{"job-46-entry-0": .8}[id])); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 		if !reflect.DeepEqual(s.Actors[0].Participant, before) || c.DamageCalls != 0 {
@@ -68,7 +68,7 @@ func TestTreatmentChanceMissingDescendantsRejectWholeAction(t *testing.T) {
 	c.Defeat = nil
 	lethalHP(&s, c.ActorID)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := applyAtomically(t, &s, &f, d, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-46-entry-0"}}, &damageGemDraws{t: t, draws: []float64{.8, .8, .6, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := applyAtomically(t, &s, &f, d, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-46-entry-0"}}, &damageGemDraws{t: t, draws: []float64{.8, .8, .6, 0}}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }
@@ -126,7 +126,7 @@ func TestTreatmentChanceDefaultEmptyRevivalAndIndirectAdmission(t *testing.T) {
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 	for _, empty := range []BattleDefinitions{{}, nilContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-43-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-43-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -153,7 +153,7 @@ func TestTreatmentChanceDefaultEmptyRevivalAndIndirectAdmission(t *testing.T) {
 		t.Fatal(s.Actors)
 	}
 	delete(d.Invocations.Entries, "job-43-entry-6")
-	if _, err := d.InvocationAction(&s, &f, []string{"job-43-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-43-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

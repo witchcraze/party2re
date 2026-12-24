@@ -48,7 +48,7 @@ func TestMachineFamiliarAdmissionIsInertAndDefaultEmpty(t *testing.T) {
 	var missing BattleDefinitions
 	missing.RegisterMachineFamiliar(nil)
 	for _, d := range []BattleDefinitions{{}, missing} {
-		if _, err := d.InvocationAction(&s, &f, []string{"job-82-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-82-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, draw); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, draw); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -139,7 +139,7 @@ func TestMachineFamiliarFullTablesKeepOtherOwners(t *testing.T) {
 		// No table may silently drop the time, inspection, wallet or generated
 		// positions while their complete callback bindings remain unprovided.
 		for _, id := range []string{"job-79-entry-2", "job-81-entry-1", "job-81-entry-2", "job-82-entry-0"} {
-			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(id, err)
 			}
 		}

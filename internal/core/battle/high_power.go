@@ -23,7 +23,7 @@ func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {
 
 func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator) error {
 	if c.EquipmentReset == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	child := *c.EquipmentReset
 	child.TargetContext = c.TargetContext
@@ -186,7 +186,7 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 		}
 		return err
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

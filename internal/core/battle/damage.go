@@ -34,7 +34,7 @@ func (c ToolCategoryContext) validate() error {
 	if c.Source == "job77" && c.SavedAttack >= 0 && c.SavedAttack < 1e15 {
 		return nil
 	}
-	return ErrUnsupportedEffect
+	return ErrInternal
 }
 
 func damageFlags(e TargetEffect) (direct, normal bool) {
@@ -58,14 +58,14 @@ func (s *LifetimeState) ValidateDamage(c *DamageContext, e TargetEffect, rng ran
 	// Wound-based callbacks can supply negative power above MaxHP; the damage
 	// roll retains its original positive floor. Recovery still rejects negatives.
 	if err := e.validate(); err != nil || e.Payload.Symbol != "" {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if len(e.Arguments) > 2 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for _, arg := range e.Arguments {
 		if arg != "0" && arg != "1" && arg != "" {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return c.End.Validate()
@@ -80,7 +80,7 @@ func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng
 
 func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng random.Generator) error {
 	if c.Defeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	defer c.bindDefeat()()
 	var err error
@@ -94,7 +94,7 @@ func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng rando
 
 func (s *LifetimeState) applyDamageReset(c *DamageContext, id string, rng random.Generator) error {
 	if c.Defeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	defer c.bindDefeat()()
 	return s.ApplyEquipmentReset(&c.Defeat.EquipmentResetContext, id, rng)
@@ -148,7 +148,7 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	}
 	if target.Category == CategoryPhysical && !c.GuaranteedHit {
 		if a.Agility < 0 || t.Agility < 0 {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		miss := float64(a.Hit) < rng.Float64()*100 || s.exceedAg(c, t, a, rng)
 		if miss && t.Status != StatusKinju && t.Status != StatusSabaku && !hasItem(a.ItemDefinitionIDs, "weapon-63") {
@@ -168,7 +168,7 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		return r, err
 	}
 	if t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	fieldPower := v
 	if a.Extended == ExtendedPurification {

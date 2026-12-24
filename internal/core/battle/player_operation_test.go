@@ -80,15 +80,15 @@ func TestPlayerOperationExecutionFailureRestoresState(t *testing.T) {
 	s, op, _ := playerOperationFixture()
 	op.First.Execute = func(s *LifetimeState, _ random.Generator) (PlayerActionFacts, error) {
 		s.actor("e").HP = 0
-		return PlayerActionFacts{}, ErrUnsupportedEffect
+		return PlayerActionFacts{}, ErrInternal
 	}
 	before := reloadLifetime(t, s)
-	if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+	if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 		t.Fatal(err, s)
 	}
 	s, op, calls := playerOperationFixture()
-	op.First.Validate = func(*LifetimeState) error { return ErrUnsupportedEffect }
-	if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrUnsupportedEffect) || *calls != 0 {
+	op.First.Validate = func(*LifetimeState) error { return ErrInternal }
+	if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrInternal) || *calls != 0 {
 		t.Fatal(err, *calls)
 	}
 }
@@ -200,7 +200,7 @@ func TestPlayerOperationSecondValidationAvoidedPaths(t *testing.T) {
 			second := op.First
 			second.Validate = func(*LifetimeState) error {
 				secondValCalls++
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			op.Second = &second
 			tc.setup(&s, op, &secondValCalls)
@@ -228,7 +228,7 @@ func TestPlayerOperationSecondValidationPostFirstState(t *testing.T) {
 			second.Validate = func(s *LifetimeState) error {
 				secondValCalls++
 				if s.actor("e").HP != 90 || s.actor("a").MP != 7 {
-					return ErrUnsupportedEffect
+					return ErrInternal
 				}
 				return nil
 			}
@@ -249,14 +249,14 @@ func TestPlayerOperationSecondValidationPostFirstState(t *testing.T) {
 		second.Cost = 6
 		second.Validate = func(s *LifetimeState) error {
 			if s.actor("e").HP != 100 {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return nil
 		}
 		op.Second = &second
 		before := reloadLifetime(t, s)
 		result, err := s.ApplyPlayerOperation(op, &playerOperationRNG{})
-		if !errors.Is(err, ErrUnsupportedEffect) || result.Accepted || *calls != 1 || !reflect.DeepEqual(before, s) {
+		if !errors.Is(err, ErrInternal) || result.Accepted || *calls != 1 || !reflect.DeepEqual(before, s) {
 			t.Fatal(result, err, *calls, s)
 		}
 
@@ -285,7 +285,7 @@ func TestPlayerOperationSecondAndRestoresExecutionRejection(t *testing.T) {
 			d.Entries["child"] = CallbackDefinition{
 				Validate: func(s *LifetimeState, _ *CallbackContext) error {
 					if s.actor("e").HP != 100 {
-						return ErrUnsupportedEffect
+						return ErrInternal
 					}
 					return nil
 				},
@@ -327,7 +327,7 @@ func TestPlayerOperationSecondAndRestoresExecutionRejection(t *testing.T) {
 		op.First.Cost, op.First.Whitelisted = 3, true
 		bindSecond(op)
 		before := reloadLifetime(t, s)
-		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrUnsupportedEffect) || *calls != 1 || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrInternal) || *calls != 1 || !reflect.DeepEqual(before, s) {
 			t.Fatal(err, *calls, s)
 		}
 	})
@@ -341,11 +341,11 @@ func TestPlayerOperationSecondAndRestoresExecutionRejection(t *testing.T) {
 			Validate: func(*LifetimeState) error { return nil },
 			Execute: func(s *LifetimeState, _ random.Generator) (PlayerActionFacts, error) {
 				s.actor("e").HP = 1
-				return PlayerActionFacts{}, ErrUnsupportedEffect
+				return PlayerActionFacts{}, ErrInternal
 			},
 		}
 		before := reloadLifetime(t, s)
-		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrUnsupportedEffect) || *calls != 1 || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{}); !errors.Is(err, ErrInternal) || *calls != 1 || !reflect.DeepEqual(before, s) {
 			t.Fatal(err, *calls, s)
 		}
 	})
@@ -355,13 +355,13 @@ func TestPlayerOperationSecondAndRestoresExecutionRejection(t *testing.T) {
 		s.Actors[0].Status = StatusConfusion
 		op.First.Validate = func(s *LifetimeState) error {
 			if s.actor("a").Status == "" {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return nil
 		}
 		before := reloadLifetime(t, s)
 		// Draw 0.1 cures confusion in CheckIncapacitation; post-cure validation rejects and restores state.
-		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{values: []float64{.1}}); !errors.Is(err, ErrUnsupportedEffect) || *calls != 0 || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyPlayerOperation(op, &playerOperationRNG{values: []float64{.1}}); !errors.Is(err, ErrInternal) || *calls != 0 || !reflect.DeepEqual(before, s) {
 			t.Fatal(err, *calls, s)
 		}
 	})
@@ -670,11 +670,11 @@ func TestPlayerOperationCMPChargeSingleIncrementClampAndRestore(t *testing.T) {
 			return PlayerActionFacts{}, nil
 		}
 		op.Tail.DefeatContext.Rewards.Apply = func(*LifetimeState, TargetContext, string) error {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		before := reloadLifetime(t, s)
 		result, err := s.ApplyPlayerOperation(op, &playerOperationRNG{values: []float64{.9, 0, 0, .9, 0, 0, .9, .9}})
-		if !errors.Is(err, ErrUnsupportedEffect) || result.Accepted || result.CMPRecharged || result.ResponseReached || !reflect.DeepEqual(before, s) {
+		if !errors.Is(err, ErrInternal) || result.Accepted || result.CMPRecharged || result.ResponseReached || !reflect.DeepEqual(before, s) {
 			t.Fatal(result, err, s)
 		}
 	})

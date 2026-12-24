@@ -109,7 +109,7 @@ func TestWeaponSealRegistrationAndAtomicSequence(t *testing.T) {
 	s, c := weaponSealFixture(7)
 	var d BattleDefinitions
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &frame, []string{"seal-7-breath"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{"seal-7-breath"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// After a nontrivial earlier callback the second runs on actual state.

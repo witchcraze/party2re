@@ -214,7 +214,7 @@ func (s *LifetimeState) applyCallingBody(c *RosterContext, job int, helperID, ta
 			}
 		}
 	default:
-		err = ErrUnsupportedEffect
+		err = ErrInternal
 	}
 	for _, v := range r.Effects {
 		r.Applied = r.Applied || v.Applied

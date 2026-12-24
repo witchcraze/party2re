@@ -27,7 +27,7 @@ func (s *NormalRunService) prepareJobEncounters(ctx context.Context, r *NormalRu
 			return nil
 		}
 		if r.Stage.Ordinary == nil || r.Round < 0 || r.Round > TreasureRoomFloor {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrChoiceUnavailable
 		}
 		if r.Round < TreasureRoomFloor {
 			return s.validateTravelEncounter(r.Stage)

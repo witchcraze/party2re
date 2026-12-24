@@ -80,7 +80,7 @@ func TestProtectiveMagicEarlierBarrierChangesLaterEligibility(t *testing.T) {
 		}
 		if !supported {
 			// The barrier exposes the damage descendant only at execution.
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != corebattle.TemporaryNullMagic {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Temporary != corebattle.TemporaryNullMagic {
 				t.Fatal(err, s)
 			}
 			continue

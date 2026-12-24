@@ -32,7 +32,7 @@ func arithmeticEntry(id string) bool {
 func arithmeticInvocation(c *corebattle.ArithmeticContext, id string) corebattle.CallbackDefinition {
 	context := func(frame *corebattle.CallbackContext) (corebattle.ArithmeticContext, string, error) {
 		if c == nil {
-			return corebattle.ArithmeticContext{}, "", corebattle.ErrUnsupportedEffect
+			return corebattle.ArithmeticContext{}, "", corebattle.ErrInternal
 		}
 		child := *c
 		child.TargetContext, child.Divisor = frame.TargetContext, frame.ArithmeticDivisor

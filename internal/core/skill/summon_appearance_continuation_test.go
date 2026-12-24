@@ -34,7 +34,7 @@ func TestSummonGemRegisteredSkippedAndMissingPool(t *testing.T) {
 		ids := []string{"gem_summon_sky", "gem_guard_1"}
 		ops, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t})
 		if count == 1 || count == 9 {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(count, "reachable summon lost stage prerequisite", err)
 			}
 			continue

@@ -197,7 +197,7 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(a.ID, 200, CategoryUntyped), rng)
 		return err
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

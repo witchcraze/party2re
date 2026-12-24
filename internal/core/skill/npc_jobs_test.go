@@ -79,7 +79,7 @@ func TestNPCJobPositionsRegistrationAndWeightedInvocation(t *testing.T) {
 	for _, draw := range []float64{0, .999} {
 		s, c, d := npcJobFixture(true)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &frame, []string{want[0].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{want[0].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 		d.RegisterNPCJobs(&c)
@@ -166,7 +166,7 @@ func TestNPCJobsRejectWholeEntryBeforeMutation(t *testing.T) {
 		d.RegisterNPCJobs(&c)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		before, _ := json.Marshal(s)
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}, {Kind: "entry", EntryID: "unsupported-later"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}, {Kind: "entry", EntryID: "unsupported-later"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 		after, _ := json.Marshal(s)
@@ -182,7 +182,7 @@ func TestNPCJobsRejectWholeEntryBeforeMutation(t *testing.T) {
 	c.EnemyPool = nil
 	d.RegisterNPCJobs(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &frame, []string{"npc-job-95-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{"npc-job-95-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	c.EnemyPool = []corebattle.LifetimeActor{{Participant: corebattle.Participant{ID: "invalid"}}}
@@ -358,7 +358,7 @@ func TestNPCJob101HatchThresholdsAndSummonFallback(t *testing.T) {
 	c.EnemyPool = nil
 	d.RegisterNPCJobs(&c)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &frame, []string{want[1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{want[1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

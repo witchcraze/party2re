@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterJobAssets(c *corebattle.JobAssetContext) {
 		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				child := *c
 				child.TargetContext, child.Arguments, child.Assets = f.TargetContext, append([]string(nil), f.Arguments...), f.Assets
@@ -33,7 +33,7 @@ func (d *BattleDefinitions) RegisterJobAssets(c *corebattle.JobAssetContext) {
 			},
 			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				snapshotOwner(f, c)
 				rollbackContext(f, c.DefeatContext)

@@ -84,7 +84,7 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -104,7 +104,7 @@ func TestTimeMixedMagicDefaultsSeparateOwnersAndRegistrationOrder(t *testing.T) 
 	var missing BattleDefinitions
 	missing.RegisterTimeMixedMagic(nil)
 	for _, empty := range []BattleDefinitions{{}, missing} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-30-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-30-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -128,11 +128,11 @@ func TestTimeMixedMagicDefaultsSeparateOwnersAndRegistrationOrder(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-31-gravity"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-31-gravity"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	for _, forbidden := range []string{"job-29-entry-7", "item-110", "gem-101", "gem-102"} {
-		if _, err := d.InvocationAction(&s, &f, []string{forbidden}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{forbidden}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(forbidden, err)
 		}
 	}

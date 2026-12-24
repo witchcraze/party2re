@@ -28,7 +28,7 @@ func fortressHealingSequence(t *testing.T, unsupportedLast bool) (LifetimeState,
 	if unsupportedLast {
 		c.Death.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, id string) error {
 			if id == "last" {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return nil
 		}
@@ -42,7 +42,7 @@ func fortressHealingSequence(t *testing.T, unsupportedLast bool) (LifetimeState,
 
 func TestFortressHealingSurvivalReachesUnsupportedLaterDefeat(t *testing.T) {
 	s, c, rng := fortressHealingSequence(t, true)
-	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyNamedField(&c, "job-84-entry-4", rng); !errors.Is(err, ErrInternal) {
 		t.Fatal(err, s)
 	}
 }

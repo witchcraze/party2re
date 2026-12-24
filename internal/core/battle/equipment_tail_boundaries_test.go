@@ -171,7 +171,7 @@ func TestEquipmentTailAdmissionPreservesNestedReferencesAndRequester(t *testing.
 		// Only the requesting player's original level admits high tension.
 		if id == "item-164-operation-tail" {
 			c.RequesterLevel = nil
-			if err := s.ApplyEquipmentTail(&c, id, &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrUnsupportedEffect) {
+			if err := s.ApplyEquipmentTail(&c, id, &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrInternal) {
 				t.Fatal(err, s)
 			}
 		}

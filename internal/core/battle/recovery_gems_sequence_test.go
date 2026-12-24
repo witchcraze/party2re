@@ -162,7 +162,7 @@ func TestRecoveryGemCappedStatRetainsTension(t *testing.T) {
 
 func TestRecoveryGemRaiseAboveThreeNeedsRequesterLevelWhenReached(t *testing.T) {
 	s, c := recoveryFixture()
-	if _, err := applyRecoveryGems(&s, []int{67, 67}, &c, "self", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("self").Tension != 5 {
+	if _, err := applyRecoveryGems(&s, []int{67, 67}, &c, "self", &targetRNG{t: t}); !errors.Is(err, ErrInternal) || s.actor("self").Tension != 5 {
 		t.Fatal(err, s)
 	}
 }

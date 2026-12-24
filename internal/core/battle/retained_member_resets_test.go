@@ -72,8 +72,8 @@ func TestAllMemberResetsSkipRetainedEnemies(t *testing.T) {
 			s.actor("ally").HP = 50
 			// Control: while "old" is still a member, its reset fails.
 			control := s.callbackCopy()
-			if err := apply(&control, randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-				t.Fatalf("member with invalid seal: got %v, want ErrUnsupportedEffect", err)
+			if err := apply(&control, randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+				t.Fatalf("member with invalid seal: got %v, want ErrInternal", err)
 			}
 			s.RetainedEnemyIDs = []string{"old"}
 			before := s.callbackCopy()
@@ -156,8 +156,8 @@ func TestProvokeEffectsSkipRetainedEnemies(t *testing.T) {
 			}
 			// Control: while "old" is a member, Tension 5 without RequesterLevel fails.
 			control := s.callbackCopy()
-			if err := apply(&control, &fixedDrawRNG{val: 0.6}); !errors.Is(err, ErrUnsupportedEffect) {
-				t.Fatalf("member with tension 5 and nil RequesterLevel: got %v, want ErrUnsupportedEffect", err)
+			if err := apply(&control, &fixedDrawRNG{val: 0.6}); !errors.Is(err, ErrInternal) {
+				t.Fatalf("member with tension 5 and nil RequesterLevel: got %v, want ErrInternal", err)
 			}
 			s.RetainedEnemyIDs = []string{"old"}
 			before := s.callbackCopy()
@@ -301,8 +301,8 @@ func TestAutomaticRevivalSkipsRetainedEnemies(t *testing.T) {
 		s.Actors = append(s.Actors, old)
 		c.EnemyIDs = append(c.EnemyIDs, old.ID)
 
-		if err := s.ValidateAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatalf("member with nil Gear: got %v, want ErrUnsupportedEffect", err)
+		if err := s.ValidateAutomaticRevival(&c, "enemy", randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+			t.Fatalf("member with nil Gear: got %v, want ErrInternal", err)
 		}
 		s.RetainedEnemyIDs = []string{"old"}
 		before := s.callbackCopy()
@@ -592,8 +592,8 @@ func TestArithmeticSkipsRetainedEnemies(t *testing.T) {
 		c := ArithmeticContext{TargetContext: base.TargetContext}
 
 		control := s.callbackCopy()
-		if _, err := control.ApplyArithmetic(&c, "job-31-death", "", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatalf("member eligible without Defeat: got %v, want ErrUnsupportedEffect", err)
+		if _, err := control.ApplyArithmetic(&c, "job-31-death", "", randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+			t.Fatalf("member eligible without Defeat: got %v, want ErrInternal", err)
 		}
 		s.RetainedEnemyIDs = []string{"old"}
 		before := s.callbackCopy()
@@ -660,8 +660,8 @@ func TestDeathRouletteSkipsRetainedEnemies(t *testing.T) {
 		s, tc := setup()
 		cNoDefeat := TimeMixedMagicContext{DamageContext: DamageContext{EffectContext: EffectContext{TargetContext: tc}}}
 		control := s.callbackCopy()
-		if err := control.ApplyTimeMixedMagic(&cNoDefeat, "job-31-entry-1", &fixedDrawRNG{val: 0}); !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatalf("control without Defeat: got %v, want ErrUnsupportedEffect", err)
+		if err := control.ApplyTimeMixedMagic(&cNoDefeat, "job-31-entry-1", &fixedDrawRNG{val: 0}); !errors.Is(err, ErrInternal) {
+			t.Fatalf("control without Defeat: got %v, want ErrInternal", err)
 		}
 		s.RetainedEnemyIDs = []string{"old"}
 		before := s.callbackCopy()
@@ -697,8 +697,8 @@ func TestDeathRouletteSkipsRetainedEnemies(t *testing.T) {
 			Status:        StatusContext{EffectContext: EffectContext{TargetContext: tc}},
 		}
 		control := s.callbackCopy()
-		if err := control.ApplyTreatmentChance(&cNoDefeat, "job-46-entry-3", &fixedDrawRNG{val: 0}); !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatalf("control without Defeat: got %v, want ErrUnsupportedEffect", err)
+		if err := control.ApplyTreatmentChance(&cNoDefeat, "job-46-entry-3", &fixedDrawRNG{val: 0}); !errors.Is(err, ErrInternal) {
+			t.Fatalf("control without Defeat: got %v, want ErrInternal", err)
 		}
 		s.RetainedEnemyIDs = []string{"old"}
 		before := s.callbackCopy()
@@ -842,8 +842,8 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 		Inspection:    inspection,
 	}
 
-	if err := s.ValidateOrdinaryTool(&c, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("member missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	if err := s.ValidateOrdinaryTool(&c, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+		t.Fatalf("member missing Inspection metadata: got %v, want ErrInternal", err)
 	}
 	s.RetainedEnemyIDs = []string{"old"}
 	before := s.callbackCopy()
@@ -853,8 +853,8 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 	// Explicit retained target still resolves via actor(target) in inspectMember, so admission must reject it.
 	cExplicit := c
 	cExplicit.Arguments = []string{"old"}
-	if err := s.ValidateOrdinaryTool(&cExplicit, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("explicit retained target missing Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	if err := s.ValidateOrdinaryTool(&cExplicit, "job-7-entry-4", randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+		t.Fatalf("explicit retained target missing Inspection metadata: got %v, want ErrInternal", err)
 	}
 	// job-78-entry-1 fallback path (empty target) skips retained enemies, while item-name search inspects all c.EnemyIDs.
 	if err := s.ValidateOrdinaryTool(&c, "job-78-entry-1", randomtest.NewDeterministic(1)); err != nil || !reflect.DeepEqual(before, s) {
@@ -862,8 +862,8 @@ func TestValidateInspectionSkipsRetainedEnemies(t *testing.T) {
 	}
 	cSearch := c
 	cSearch.Arguments = []string{"item-1"}
-	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("job-78-entry-1 search with missing retained Inspection metadata: got %v, want ErrUnsupportedEffect", err)
+	if err := s.ValidateOrdinaryTool(&cSearch, "job-78-entry-1", randomtest.NewDeterministic(1)); !errors.Is(err, ErrInternal) {
+		t.Fatalf("job-78-entry-1 search with missing retained Inspection metadata: got %v, want ErrInternal", err)
 	}
 	cSearch.Inspection = map[string]InspectionContent{"old": {Empty: true}}
 	for k, v := range c.Inspection {
@@ -946,8 +946,8 @@ func TestEnemySummonCapSkipsRetainedEnemies(t *testing.T) {
 
 	// With 9 active members and 1 retained enemy, admission must not hit the 10-member cap early.
 	c.EnemyPool = nil
-	if err := s.ValidateRoster(&c, "tool-78", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("ValidateRoster with 9 active + 1 retained and empty pool: got %v, want ErrUnsupportedEffect", err)
+	if err := s.ValidateRoster(&c, "tool-78", "", &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
+		t.Fatalf("ValidateRoster with 9 active + 1 retained and empty pool: got %v, want ErrInternal", err)
 	}
 
 	// With a valid EnemyPool, summoning adds the 10th active member instead of emitting NarrateNothing.

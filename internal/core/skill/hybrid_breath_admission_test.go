@@ -67,7 +67,7 @@ func TestHybridBreathMissingDescendantsAreRestored(t *testing.T) {
 				ids = append(ids, "unknown")
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.DamageCalls != 0 {
+			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrInternal) || c.DamageCalls != 0 {
 				t.Fatal(err, c)
 			}
 		})
@@ -80,13 +80,13 @@ func TestHybridBreathDefaultEmptyAndSeparateRevivalOwner(t *testing.T) {
 	var missingContext BattleDefinitions
 	missingContext.RegisterHybridBreath(nil)
 	for _, empty := range []BattleDefinitions{{}, missingContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-40-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-40-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
 	s.Actors[0].Jobs.JobID = "job-39"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-39-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-39-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext}

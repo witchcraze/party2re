@@ -60,7 +60,7 @@ func (s *LifetimeState) absorbSpecter(c *EquipmentTailContext, rng random.Genera
 		return nil
 	}
 	if c.Defeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	s.Narrate(Narration{Kind: NarrateSpecterAbsorbed, Actor: c.ActorID, Target: ally.ID})
 	ally.Status = ""

@@ -47,11 +47,11 @@ func (s *LifetimeState) ValidateStatus(c *StatusContext, e TargetEffect, chance 
 		return err
 	}
 	if math.IsNaN(chance) || math.IsInf(chance, 0) || chance < 0 || chance > 1e12 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	// Category conversion can erase a symbol before charging MP.
 	if !death && !StatusEffect(e.Payload.Symbol).Valid() {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	_, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
 	return err
@@ -109,7 +109,7 @@ func (s *LifetimeState) applyReachedStatus(c *StatusContext, e TargetEffect, cha
 		return r, nil
 	}
 	if (death || chance > 0) && t.Gear == nil {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	draw := rng.Float64() * 100
 	success := chance > draw
@@ -134,7 +134,7 @@ func (s *LifetimeState) applyReachedStatus(c *StatusContext, e TargetEffect, cha
 		s.Narrate(Narration{Kind: NarrateStatus, Target: t.ID, Status: string(t.Status)})
 	} else {
 		if c.Defeat == nil {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		s.Narrate(Narration{Kind: NarrateDied, Target: t.ID})
 		c.Defeat.TargetContext = c.TargetContext

@@ -26,7 +26,7 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 	d.RegisterCallingJobs(&c)
 	d.Invocations.Entries["calling"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "gem_call_summon"}}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"calling"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"calling"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	ops, err := d.InvocationAction(&s, &frame, []string{"calling"}, noArithmeticDraws{t})
@@ -72,14 +72,14 @@ func TestRosterIndirectUnsupportedRejectsBeforeAnyMutation(t *testing.T) {
 	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	before, _ := json.Marshal(s)
 	for _, ids := range [][]string{{"unsupported"}, {"random"}} {
-		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 		ops := make([]corebattle.CallbackInvocation, len(ids))
 		for i, id := range ids {
 			ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 	}

@@ -113,7 +113,7 @@ func TestPlayerShiftGearDiscoveryExecutionAndCaps(t *testing.T) {
 				}
 				ops, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t})
 				if missing != "" {
-					if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					if !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 						t.Fatal(missing, err)
 					}
 					continue

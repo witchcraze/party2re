@@ -260,7 +260,7 @@ func TestPlayerTailUnknownIsInert(t *testing.T) {
 		s, c := playerTailFixture()
 		before, context := s.callbackCopy(), c
 		rng := &targetRNG{t: t}
-		if err := s.ApplyPlayerTail(&c, id, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
+		if err := s.ApplyPlayerTail(&c, id, rng); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {
 			t.Fatal(id, err, s, c)
 		}
 		rng.done()

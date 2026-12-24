@@ -17,7 +17,7 @@ func (s *LifetimeState) ApplyRecoil(c *EffectContext, end *EndProcessing, power 
 		return r, err
 	}
 	if power < 0 || math.IsNaN(power) || math.IsInf(power, 0) || power >= 1e15 {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	a := s.actor(c.ActorID)
 	if a.HP <= 0 {

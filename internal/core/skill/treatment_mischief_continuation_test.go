@@ -56,7 +56,7 @@ func TestTreatmentMischiefDefaultEmptyAndOwnerRegistrationOrder(t *testing.T) {
 	nilContext.RegisterTreatmentMischief(nil)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 	for _, empty := range []BattleDefinitions{{}, nilContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-50-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-50-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -81,7 +81,7 @@ func TestTreatmentMischiefDefaultEmptyAndOwnerRegistrationOrder(t *testing.T) {
 			t.Fatal(job)
 		}
 	}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-50-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-50-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }
@@ -107,7 +107,7 @@ func TestTreatmentMischiefIndirectCostsAndCompleteDescendants(t *testing.T) {
 		}
 		delete(d.Invocations.Entries, "job-57-entry-5")
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"job-57-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-57-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}

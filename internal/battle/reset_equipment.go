@@ -10,7 +10,7 @@ import (
 // current actor/reset target, and retains these facts through continuation.
 func BuildWeaponSealTable(requester corebattle.Participant, rng random.Generator) (corebattle.WeaponSealTable, error) {
 	if rng == nil || requester.Gear == nil || (requester.Gear.WeaponID != "" && requester.Gear.WeaponAttack == nil) {
-		return corebattle.WeaponSealTable{}, corebattle.ErrUnsupportedEffect
+		return corebattle.WeaponSealTable{}, corebattle.ErrInternal
 	}
 	attack := 0
 	if requester.Gear.WeaponAttack != nil {

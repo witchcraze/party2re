@@ -189,7 +189,7 @@ func (s *LifetimeState) ValidateBookAction(c *BookContext, id string, rng random
 			continue
 		}
 		if a.NPC || c.ActorNPC || !hasItem(a.ItemDefinitionIDs, "item-"+id[len("book-"):]) || len(c.EnemyIDs) == 0 {
-			return CallbackEntry{}, ErrUnsupportedEffect
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		if hasItem(a.ItemDefinitionIDs, "item-249") {
 			if bookMagician(id) {
@@ -199,11 +199,11 @@ func (s *LifetimeState) ValidateBookAction(c *BookContext, id string, rng random
 			}
 		}
 		if a.MP < entry.MPCost {
-			return CallbackEntry{}, ErrUnsupportedEffect
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		return entry, nil
 	}
-	return CallbackEntry{}, ErrUnsupportedEffect
+	return CallbackEntry{}, ErrInternal
 }
 
 // ValidateBook checks the entry and its target context only.
@@ -212,7 +212,7 @@ func (s *LifetimeState) ValidateBook(c *BookContext, id string, rng random.Gener
 		return ErrInvalidRequest
 	}
 	if _, ok := bookSpec(id); !ok {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return s.validateTargetContext(c.TargetContext, rng)
 }

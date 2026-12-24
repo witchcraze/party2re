@@ -148,7 +148,7 @@ func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, r
 	case "job-9-entry-9":
 		return s.applyIncidentalDrain(c, rng)
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

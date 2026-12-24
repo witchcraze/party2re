@@ -41,7 +41,7 @@ func (s *LifetimeState) ValidateResource(c *DamageContext, id string, rng random
 		return ErrInvalidRequest
 	}
 	if _, ok := resourceEntry(id); !ok {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return s.validateTargetContext(c.TargetContext, rng)
 }
@@ -96,7 +96,7 @@ func (s *LifetimeState) ApplyResource(c *DamageContext, id, targetID string, rng
 		}
 		return r, nil
 	}
-	return nil, ErrUnsupportedEffect
+	return nil, ErrInternal
 }
 
 // applyExactResource applies the deterministic 103/104 bodies; false leaves the

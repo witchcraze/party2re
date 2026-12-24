@@ -14,11 +14,11 @@ func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	if len(d.Invocations.Entries) != 4 || len(d.Invocations.JobTables[403].Variants[0]) != 4 {
 		t.Fatal(d)
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-403-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-403-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"npc-job-403-position-4", "item-110", "gem-101", "gem-102"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
@@ -27,7 +27,7 @@ func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Defeat, f.Defeat = nil, nil
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-403-position-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Defense != 80 || s.Actors[0].Temporary != "" {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-403-position-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Defense != 80 || s.Actors[0].Temporary != "" {
 		t.Fatal(err, s)
 	}
 	d.Invocations.Entries["opaque"] = corebattle.CallbackDefinition{

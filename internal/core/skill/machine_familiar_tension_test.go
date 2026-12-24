@@ -66,7 +66,7 @@ func TestMachineFamiliarTensionFollowsTheHit(t *testing.T) {
 	s.Actors[0].ItemDefinitionIDs = []string{"item-145"}
 	s.Actors[1].HP, c.RequesterLevel, c.Defeat = 1, nil, nativeDefeatContext(c.TargetContext)
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := rejectedAction(t, &s, &frame, d, "job-79-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &frame, d, "job-79-entry-4"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err, s, c)
 	}
 }

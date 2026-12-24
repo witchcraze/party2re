@@ -42,7 +42,7 @@ func TestControlClimaxDeathStillRequiresPrimaryDamage(t *testing.T) {
 				s.Actors[0].Gear = nil
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-			if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			if s.Actors[0].HP != 1 || c.DamageCalls != 0 {
@@ -162,7 +162,7 @@ func TestControlBuffAndTensionGuards(t *testing.T) {
 	s, c, d = controlFixture()
 	s.Actors[0].Tension = 3
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := rejectedAction(t, &s, &f, d, "job-58-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-58-entry-4"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

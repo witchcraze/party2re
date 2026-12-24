@@ -103,17 +103,17 @@ func (s *RunService) treasureRetry(ctx context.Context, r *Run, actorID string) 
 			h, ok = floor.mine.(treasureHolder)
 		}
 		if !ok {
-			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
+			return treasureEvent{}, 0, corebattle.ErrChoiceUnavailable
 		}
 		ev, ok := h.treasure()
 		if !ok {
-			return treasureEvent{}, 0, corebattle.ErrUnsupportedEffect
+			return treasureEvent{}, 0, corebattle.ErrChoiceUnavailable
 		}
 		return ev, cell, nil
 	}
 	room.Validate = func(id string) error {
 		if id != "job-78-entry-6" {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrChoiceUnavailable
 		}
 		_, _, err := source()
 		return err

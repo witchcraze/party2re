@@ -40,7 +40,7 @@ func (s *LifetimeState) ownTargetResources(c *EffectContext) func() {
 // facts back to both c and status while preserving status's own targetResources.
 func withStatusContext(c *EffectContext, status *StatusContext, fn func(*StatusContext) error) error {
 	if status == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	previous := status.targetResources
 	child := *status
@@ -92,7 +92,7 @@ func (s *LifetimeState) ModifyEffect(c *EffectContext, e TargetEffect, kind Modi
 		return 0, nil, err
 	}
 	if err := e.validate(); err != nil || e.Payload.Symbol != "" {
-		return 0, nil, ErrUnsupportedEffect
+		return 0, nil, ErrInternal
 	}
 	target := s.actor(e.TargetID)
 	if target == nil {
@@ -101,10 +101,10 @@ func (s *LifetimeState) ModifyEffect(c *EffectContext, e TargetEffect, kind Modi
 	switch kind {
 	case ModifierHPHealing, ModifierMPHealing, ModifierStatUp, ModifierStatDown, ModifierStatus, ModifierInstantDeath:
 	default:
-		return 0, nil, ErrUnsupportedEffect
+		return 0, nil, ErrInternal
 	}
 	if kind == ModifierStatUp && !stat.canRaise() {
-		return 0, nil, ErrUnsupportedEffect
+		return 0, nil, ErrInternal
 	}
 	a := s.actor(c.ActorID)
 	v := s.initialEffectPower(c, e, kind)

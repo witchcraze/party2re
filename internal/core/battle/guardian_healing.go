@@ -92,7 +92,7 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 			case "job-18-entry-2":
 				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategorySong), rng)
 			default:
-				err = ErrUnsupportedEffect
+				err = ErrInternal
 			}
 			return err
 		})

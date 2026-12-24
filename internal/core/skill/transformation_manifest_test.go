@@ -136,7 +136,7 @@ func TestTransformationMissingDescendantsRejectBeforeExecution(t *testing.T) {
 		before := append([]corebattle.LifetimeActor(nil), s.Actors...)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-82-form"}, {Kind: "entry", EntryID: id}}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || c.DamageCalls != 0 {
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) || c.DamageCalls != 0 {
 			t.Fatal(id, err, s, c)
 		}
 	}

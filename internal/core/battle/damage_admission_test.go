@@ -223,7 +223,7 @@ func TestNegativePowerHitStillReachesDefeat(t *testing.T) {
 	c.GuaranteedHit = true
 	s.actor("enemy").HP = 1
 	c.Defeat = nil
-	if _, err := s.ApplyDamage(&c, e, &targetRNG{t: t, draws: []float64{0, 0}}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.ApplyDamage(&c, e, &targetRNG{t: t, draws: []float64{0, 0}}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err, s)
 	}
 }

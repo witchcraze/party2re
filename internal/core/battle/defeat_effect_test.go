@@ -165,7 +165,7 @@ func TestDefeatRejectsMissingContext(t *testing.T) {
 			s.actor("enemy").Gear.AccessoryID = "item-212"
 			rng.draws = []float64{0}
 		}
-		if _, err := s.ApplyDefeat(dc, "enemy", rng); !errors.Is(err, ErrUnsupportedEffect) {
+		if _, err := s.ApplyDefeat(dc, "enemy", rng); !errors.Is(err, ErrInternal) {
 			t.Fatal(kind, s, err)
 		}
 		rng.done()

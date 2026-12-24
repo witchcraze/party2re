@@ -132,8 +132,11 @@ func hasBoxes(r *Run) bool { return slices.ContainsFunc(r.Boxes, runhost.Treasur
 // @treasures (vs_challenge.cgi:58–60), so a retried chest holds the weekday orb.
 func (room stageRoom) treasureRetry(ctx context.Context, r *Run, actorID string) runhost.JobRoom {
 	validate := func(id string) error {
-		if id != "job-78-entry-6" || r.Actor(actorID) == nil {
-			return corebattle.ErrUnsupportedEffect
+		if id != "job-78-entry-6" {
+			return corebattle.ErrChoiceUnavailable
+		}
+		if r.Actor(actorID) == nil {
+			return corebattle.ErrInternal
 		}
 		return nil
 	}

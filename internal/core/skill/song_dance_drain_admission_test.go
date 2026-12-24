@@ -30,7 +30,7 @@ func TestSongDanceDrainRegistrationAndPureAdmission(t *testing.T) {
 			}
 			_, err = d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t})
 			if entry.ID == "job-14-entry-4" {
-				if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(entry, err)
 				}
 			} else if err != nil {
@@ -43,11 +43,11 @@ func TestSongDanceDrainRegistrationAndPureAdmission(t *testing.T) {
 			if string(before) != string(after) || !reflect.DeepEqual(original, f) || !reflect.DeepEqual(gear, *s.Actors[1].Gear) || c.Arguments != nil || c.DamageCalls != 0 {
 				t.Fatal(entry, s, c, f)
 			}
-			if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(entry, err)
 			}
 			d.RegisterSongDanceDrain(nil)
-			if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(entry, err)
 			}
 		}
@@ -103,7 +103,7 @@ func TestSongDanceDrainWholeActionRejection(t *testing.T) {
 			for _, id := range ids {
 				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			after, err := json.Marshal(s)
@@ -128,7 +128,7 @@ func TestSongDanceDrainWholeActionRejection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != corebattle.TemporaryOneHitDefense {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Temporary != corebattle.TemporaryOneHitDefense {
 		t.Fatal("exposed later target was not rejected atomically", err, s)
 	}
 }
@@ -168,7 +168,7 @@ func TestSongDanceDrainDelegatedCostsAndCompletePools(t *testing.T) {
 	s.Actors[0].Jobs.JobID = "job-14"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("missing14.4 must reject direct invocation", err)
 	}
 	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
@@ -178,7 +178,7 @@ func TestSongDanceDrainDelegatedCostsAndCompletePools(t *testing.T) {
 		t.Fatal(s)
 	}
 	delete(d.Invocations.Entries, "job-14-entry-6")
-	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("missing body must reject direct invocation", err)
 	}
 }

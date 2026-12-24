@@ -146,7 +146,7 @@ func TestInvocationJob73ResiduesAndTool300Extended(t *testing.T) {
 	s.actor("self").Jobs.JobID = "job-300"
 	d.JobTables[300] = invocationTable(CallbackEntry{ID: "missing"}, CallbackEntry{ID: "noop", Extended: true})
 	// Missing entries reject when drawn; unselected entries do not block another draw.
-	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t, draws: []float64{.99}}); err != nil {

@@ -48,12 +48,12 @@ func TestSummonAppearanceGemBindingsAndGates(t *testing.T) {
 		}
 		var empty BattleDefinitions
 		empty.RegisterSummonAppearanceGems(nil, nil)
-		if _, err := empty.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
 	for _, id := range []string{"gem-101", "gem-102", "gem-104"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
@@ -122,7 +122,7 @@ func TestSummonGemRejectsNewUnsupportedTargetAtomically(t *testing.T) {
 		// helper lacks requester level.
 		err = s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .5}})
 		after, _ := json.Marshal(s)
-		if !errors.Is(err, corebattle.ErrUnsupportedEffect) || string(before) != string(after) || len(c.EnemyIDs) != 1 || c.DamageCalls != 0 || len(f.EnemyIDs) != 1 {
+		if !errors.Is(err, corebattle.ErrInternal) || string(before) != string(after) || len(c.EnemyIDs) != 1 || c.DamageCalls != 0 || len(f.EnemyIDs) != 1 {
 			t.Fatal(discovery, err, s, c, f)
 		}
 	}
@@ -192,7 +192,7 @@ func TestAppearanceGemBeforeRegisteredCallingHelper(t *testing.T) {
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 		probe, pf := s, f
 		probe.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
-		if ops, err := d.InvocationAction(&probe, &pf, []string{"helper-bridge"}, noArithmeticDraws{t}); unsupported != errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if ops, err := d.InvocationAction(&probe, &pf, []string{"helper-bridge"}, noArithmeticDraws{t}); unsupported != errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal("untransformed member must answer the helper lookup", unsupported, err)
 		} else if !unsupported {
 			if err := probe.ApplyInvocations(&pf, d.Invocations, ops, &damageGemDraws{t: t}); err != nil || probe.Actors[0].Temporary != corebattle.TemporaryDefense {

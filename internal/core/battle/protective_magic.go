@@ -155,7 +155,7 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 		}
 		return err
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

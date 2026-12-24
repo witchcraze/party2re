@@ -10,7 +10,7 @@ import (
 // ValidateResetAll admits every member before revival, reset or random draws.
 func ValidateResetAll(s *corebattle.LifetimeState, c *corebattle.EquipmentResetContext, rng random.Generator) error {
 	if s == nil || c == nil {
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrInvalidRequest
 	}
 	for _, a := range s.Actors {
 		if slices.Contains(s.RetainedEnemyIDs, a.ID) {

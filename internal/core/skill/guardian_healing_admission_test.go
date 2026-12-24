@@ -71,7 +71,7 @@ func TestGuardianAdmissionIsInertAndRejectsCompleteAction(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -91,7 +91,7 @@ func TestGuardianRegistrationAndRevivalOwners(t *testing.T) {
 	var missing BattleDefinitions
 	missing.RegisterGuardianHealing(nil)
 	for _, d := range []BattleDefinitions{{}, missing} {
-		if _, err := d.InvocationAction(&s, &f, []string{"job-17-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-17-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -125,7 +125,7 @@ func TestGuardianRegistrationAndRevivalOwners(t *testing.T) {
 			}
 			missing := fmt.Sprintf("job-%d-entry-4", job)
 			delete(d.Invocations.Entries, missing)
-			if _, err := d.InvocationAction(&s, &f, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(job, err)
 			}
 		}

@@ -80,7 +80,7 @@ func TestProtectiveMagicRejectsCompleteAction(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -131,14 +131,14 @@ func TestProtectiveMagicEmptyAndIncompleteRegistration(t *testing.T) {
 	var missingContext BattleDefinitions
 	missingContext.RegisterProtectiveMagic(nil)
 	for _, d := range []BattleDefinitions{{}, missingContext} {
-		if _, err := d.InvocationAction(&s, &f, []string{"job-32-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-32-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
 	s, c, d := protectiveMagicFixture()
 	delete(d.Invocations.Entries, "job-34-entry-6")
 	f.TargetContext = c.TargetContext
-	if _, err := d.InvocationAction(&s, &f, []string{"job-34-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-34-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

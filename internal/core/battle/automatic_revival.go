@@ -51,7 +51,7 @@ func (s *LifetimeState) ValidateAutomaticRevival(c *AutomaticRevivalContext, tar
 	}
 	branch := automaticRevivalBranch(a)
 	if branch != "" && c.Reset == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if branch == "temporary" || branch == "pharaoh" {
 		return nil
@@ -59,7 +59,7 @@ func (s *LifetimeState) ValidateAutomaticRevival(c *AutomaticRevivalContext, tar
 	for _, memberID := range s.appendMemberIDs(nil) {
 		member := s.actor(memberID)
 		if member.ID != targetID && member.Gear == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil

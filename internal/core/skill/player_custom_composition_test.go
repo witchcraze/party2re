@@ -64,7 +64,7 @@ func TestPlayerCustomFallenEnemyAndRequester(t *testing.T) {
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{dead.ID}}
 		if !requester {
 			before, _ := json.Marshal(s)
-			if err := d.ApplyPlayerCustomAction(&s, &f, nil, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := d.ApplyPlayerCustomAction(&s, &f, nil, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, _ := json.Marshal(s)

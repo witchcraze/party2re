@@ -20,7 +20,7 @@ func (s *LifetimeState) ApplyTemporaryGem(sourceID int, c TargetContext, targetI
 	}
 	entry, err := defenseGemEntry(sourceID)
 	if err != nil || entry.temporary == "" {
-		return result, ErrUnsupportedEffect
+		return result, ErrInternal
 	}
 	scope, category := entry.TargetScope, entry.Category
 	a := s.actor(c.ActorID)

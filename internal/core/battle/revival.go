@@ -44,7 +44,7 @@ func (s *LifetimeState) ValidateRevival(c *RevivalContext, id string, rng random
 		return err
 	}
 	if _, ok := revivalSpec(id); !ok {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for _, a := range s.Actors {
 		if a.MaxHP < 0 || a.MaxHP > 1e12 || a.MaxMP < 0 || a.MaxMP > 1e12 || a.MP < 0 || a.MP > 1e12 {
@@ -61,10 +61,10 @@ func (s *LifetimeState) ValidateRevivalAction(c *RevivalContext, id string, rng 
 		return err
 	}
 	if s.SkillBans[id] > 0 {
-		return ErrUnsupportedEffect
+		return ErrChoiceUnavailable
 	}
 	if s.actor(c.ActorID).HP <= 0 && id != "job-66-revive" {
-		return ErrUnsupportedEffect
+		return ErrChoiceUnavailable
 	}
 	return nil
 }
@@ -118,7 +118,7 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 	} else if b.mode == "sacrifice" || b.mode == "death-sacrifice" {
 		if b.mode == "death-sacrifice" {
 			if c.Deaths == nil {
-				return r, ErrUnsupportedEffect
+				return r, ErrInternal
 			}
 			status := *c.Deaths
 			status.TargetContext = c.TargetContext
@@ -200,7 +200,7 @@ func (s *LifetimeState) narrateFullRecovery(t *LifetimeActor, stat BattleStat) {
 
 func (s *LifetimeState) finishSacrifice(c *RevivalContext, id string, r RevivalActionResult, rng random.Generator) (RevivalActionResult, error) {
 	if c.Defeat == nil {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	// Do not clear HP first: defeat can prevent the sacrifice by reviving actor.
 	c.Defeat.TargetContext = c.TargetContext

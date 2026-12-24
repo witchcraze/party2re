@@ -94,7 +94,7 @@ func TestRevivalClosureErrorsStopBeforeFinalMPWrite(t *testing.T) {
 	attack := 10
 	s.actor("self").Gear.WeaponID, s.actor("self").Gear.WeaponAttack = "weapon-69", &attack
 	c.Defeat = nativeDefeatContext(c.TargetContext)
-	if _, err := s.ApplyRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("self").MP != 3 {
+	if _, err := s.ApplyRevival(&c, "gem_sacrifice_soul", "", &targetRNG{t: t}); !errors.Is(err, ErrInternal) || s.actor("self").MP != 3 {
 		t.Fatal(s, err)
 	}
 	s.actor("self").Gear.WeaponID = ""

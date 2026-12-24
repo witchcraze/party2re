@@ -77,7 +77,7 @@ func TestArithmeticRegistryDefaults(t *testing.T) {
 	s, c, _ := arithmeticRegistryFixture()
 	c.SubmittedText = "＠倍数指定＠×反射 "
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

@@ -93,7 +93,7 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 			}
 			r, err := reloaded.ApplyTransformation(&c, "tool-168-memory", tc.target, random.Default())
 			if tc.unknown {
-				if !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(s, reloaded) {
+				if !errors.Is(err, corebattle.ErrChoiceUnavailable) || !reflect.DeepEqual(s, reloaded) {
 					t.Fatal(r, err, reloaded)
 				}
 			} else if err != nil || r.Applied != tc.recorded || tc.recorded && (reloaded.Actors[0].Jobs.OldJobID != tc.target || reloaded.Actors[0].Jobs.OldSP != tc.wantSP) {

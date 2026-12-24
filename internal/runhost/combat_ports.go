@@ -123,6 +123,12 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 			break
 		}
 	}
+	if enemyTeam == "" {
+		enemyTeam = "enemies"
+		if actor != nil && actor.TeamID == "enemies" {
+			enemyTeam = "npc"
+		}
+	}
 	prior := make(map[string]corebattle.TemporaryEffect, len(state.Actors))
 	for _, a := range state.Actors {
 		prior[a.ID] = a.Temporary

@@ -87,7 +87,7 @@ func TestJobSkillsRefuseAnEntryWithoutABody(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s, c := damageFixture()
 			before, _ := damageFixture()
-			if err := apply(&s, c, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+			if err := apply(&s, c, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 				t.Fatal(err)
 			}
 		})

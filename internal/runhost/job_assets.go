@@ -29,7 +29,7 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 		return ErrForbidden
 	}
 	if s.cfg.JobAssetRunner == nil || apply == nil {
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrInternal
 	}
 	_, err := s.cfg.JobAssetRunner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: cmd.ActorID, LockInventory: true}, func(tc *economy.TxContext) error {
 		if tc.Character.PlayerID != cmd.PlayerID {
@@ -71,7 +71,7 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 		}
 		if len(assets.StoredOutcomes) > 0 {
 			if stored == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			for _, o := range assets.StoredOutcomes {
 				var err error
@@ -113,7 +113,7 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 					return err
 				}
 			default:
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 		}
 		return s.saveHeldGear(tc, eq, heldBefore.ID)

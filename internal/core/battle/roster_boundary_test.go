@@ -50,7 +50,7 @@ func TestMissingDistributionHelperDoesNotRequireSkippedCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	addRosterHelper(t, &s, &c, 80)
-	if _, err := s.ApplyRoster(&c, "job-80-distribution", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.ApplyRoster(&c, "job-80-distribution", "", &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 }

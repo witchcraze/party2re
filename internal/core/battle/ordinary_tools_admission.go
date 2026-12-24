@@ -22,7 +22,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		found = found || entry.ID == id
 	}
 	if !found {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	switch id {
 	case "tool-41", "tool-42", "tool-75", "tool-77", "tool-82", "tool-213", "tool-248":
@@ -35,7 +35,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		return s.validateToolCursor(c.Cursor)
 	case "tool-87":
 		if c.EquipmentReset == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	case "tool-151":
 		for _, target := range c.EnemyIDs[:min(10, len(c.EnemyIDs))] {
@@ -45,7 +45,7 @@ func (s *LifetimeState) ValidateOrdinaryTool(c *OrdinaryToolContext, id string, 
 		}
 	case "tool-213":
 		if c.RequesterMaxHP == nil || *c.RequesterMaxHP < 0 {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil
@@ -62,5 +62,5 @@ func (s *LifetimeState) validateToolCursor(cursor TargetCursor) error {
 			return nil
 		}
 	}
-	return ErrUnsupportedEffect
+	return ErrInternal
 }

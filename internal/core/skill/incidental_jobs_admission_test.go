@@ -29,7 +29,7 @@ func TestIncidentalJobAdmissionIsInertForEveryBody(t *testing.T) {
 				t.Fatal(err)
 			}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}, {Kind: "entry", EntryID: "missing-descendant"}}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -71,7 +71,7 @@ func TestIncidentalJobMissingDescendantsRejectBeforeReset(t *testing.T) {
 			if bad == "tension" {
 				ops = ops[1:]
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -89,7 +89,7 @@ func TestIncidentalJobResetProjectsLaterEligibility(t *testing.T) {
 	s, c, d := incidentalFixture()
 	s.Actors[1].Tension = 5
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := rejectedAction(t, &s, &f, d, "job-8-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-8-entry-6"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	ops, err := d.InvocationAction(&s, &f, []string{"job-8-entry-8", "job-8-entry-6"}, noArithmeticDraws{t})
@@ -118,7 +118,7 @@ func TestIncidentalJobDefaultEmptyAndCompleteTableBoundaries(t *testing.T) {
 	nilContext.RegisterIncidentalJobs(nil)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 	for _, empty := range []BattleDefinitions{{}, nilContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-8-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-8-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}

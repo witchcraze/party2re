@@ -159,7 +159,7 @@ func TestRunPortsVenomAppliesStatusToOrdinaryEnemy(t *testing.T) {
 }
 
 func TestRunPortsVenomStatusRejectionPrecedesAllDamage(t *testing.T) {
-	// Nil Gear causes ApplyDamage to reject the ordinary enemy with ErrUnsupportedEffect.
+	// Nil Gear causes ApplyDamage to reject the ordinary enemy with ErrInternal.
 	state, frame, defs, roster := venomRunPortsFixture(t, nil)
 	before, err := json.Marshal(state)
 	if err != nil {
@@ -168,8 +168,8 @@ func TestRunPortsVenomStatusRejectionPrecedesAllDamage(t *testing.T) {
 
 	rng := &queuedFloatRNG{t: t}
 	err = state.ApplyInvocations(&frame, defs.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-87-venom"}}, rng)
-	if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("expected ErrUnsupportedEffect, got %v", err)
+	if !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("expected ErrInternal, got %v", err)
 	}
 	rng.done()
 
@@ -532,10 +532,10 @@ func TestRunPortsItem201PreservesLatestCursor(t *testing.T) {
 	defs.Invocations.Entries["reject"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		},
 	}
-	if err := state.ApplyInvocations(&frame, defs.Invocations, ops, &fixedRNG{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := state.ApplyInvocations(&frame, defs.Invocations, ops, &fixedRNG{}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatalf("later slot rejection = %v", err)
 	}
 	if damage.Cursor != before || frame.Defeat.Cursor != before || cb.TimeMixedMagic.Cursor != (corebattle.TargetCursor{}) || state.Actors[1].HP != 1 {

@@ -61,7 +61,7 @@ func NPCJob505Definition(id string, roster *RosterContext) CallbackDefinition {
 					continue
 				}
 				if roster == nil {
-					return ErrUnsupportedEffect
+					return ErrInternal
 				}
 				payload := specterPayload(t)
 				if err := s.validateHelperRoll(c, payload); err != nil {

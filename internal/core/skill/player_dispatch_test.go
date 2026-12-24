@@ -123,7 +123,7 @@ func TestPlayerDispatchMissingDirectEntryRejectsBeforeMutation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-3-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-3-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	after, err := json.Marshal(s)
@@ -142,7 +142,7 @@ func TestPlayerGeneratedProjectionCarriesEarlierEligibility(t *testing.T) {
 	d.Invocations.Entries["later"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if s.Actors[0].Temporary != corebattle.TemporaryStrongDefense {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			return nil
 		},
@@ -168,7 +168,7 @@ func TestPlayerCapturedGeneratedMPGuardSkipsUnavailableChild(t *testing.T) {
 		t.Fatal(err, s.Actors[0])
 	}
 	s.Actors[0].MP = 3
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

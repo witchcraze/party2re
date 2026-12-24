@@ -44,7 +44,7 @@ func rejectStored(t *testing.T, s corebattle.LifetimeState, f corebattle.Callbac
 		return string(raw)
 	}
 	before := snapshot()
-	if _, err := d.InvocationAction(&s, &f, []string{storedEntry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{storedEntry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("admitted", err)
 	}
 	if after := snapshot(); after != before {
@@ -198,7 +198,7 @@ func TestStoredToolTravelSelectionErrorKeepsHistory(t *testing.T) {
 			f.Assets.StoredTarget = " 3 "
 			var applied []travelCall
 			travel := &corebattle.StoredToolTravel{
-				Validate: func(tool, target string) error { return tc.err },
+				Validate: func(tool, target string) (bool, error) { return true, tc.err },
 				Apply: func(_ *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
 					applied = append(applied, travelCall{tool, target})
 					frame.EnemyIDs = []string{"replacement"}
@@ -224,9 +224,11 @@ func TestStoredToolTravelSelectionErrorKeepsHistory(t *testing.T) {
 	}
 	s, f, d := storedFixture("item-150", wing)
 	d.Invocations.Entries[storedEntry] = storedWithTravel(d, &corebattle.StoredToolTravel{
-		Validate: func(string, string) error { return corebattle.ErrUnsupportedEffect },
+		Validate: func(string, string) (bool, error) { return false, nil },
 	})
-	rejectStored(t, s, f, d)
+	if _, err := d.InvocationAction(&s, &f, []string{storedEntry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
+		t.Fatal("admitted", err)
+	}
 }
 
 // storedWithTravel rebinds job50 to a context carrying the travel port, as the
@@ -288,7 +290,7 @@ func TestStoredToolReturnWingFallsBackOutsideTravelAndUsesTravelPortInAdventure(
 	s, f, d = storedFixture("item-083", wing)
 	var applied []travelCall
 	travel := &corebattle.StoredToolTravel{
-		Validate: func(tool, target string) error { return nil },
+		Validate: func(tool, target string) (bool, error) { return true, nil },
 		Apply: func(st *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
 			applied = append(applied, travelCall{tool, target})
 			st.Narrate(corebattle.Narration{Kind: corebattle.NarrateWingThrown, Actor: frame.ActorID, Item: tool})
@@ -325,7 +327,7 @@ func TestSoloCopyToolSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) ||
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) ||
 		*s.Actors[0].HeldToolID != "item-214" || *f.Assets.HeldToolID != "item-214" {
 		t.Fatalf("held copy: err=%v assets=%+v", err, f.Assets)
 	}

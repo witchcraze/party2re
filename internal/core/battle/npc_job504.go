@@ -100,7 +100,7 @@ func npcFogKillable(t *LifetimeActor) bool { return t.HP <= 999 && t.BaseStats.D
 
 func (s *LifetimeState) applyNPCDefeat(c *DamageContext, id string, rng random.Generator) error {
 	if c.Defeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	s.Narrate(Narration{Kind: NarrateDied, Target: id})
 	c.Defeat.TargetContext = c.TargetContext

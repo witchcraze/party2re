@@ -14,7 +14,7 @@ func (s *LifetimeState) validateRecovery(c *EffectContext, e TargetEffect, rng r
 		return err
 	}
 	if err := e.validate(); err != nil || e.Payload.Symbol != "" || e.Payload.Number < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

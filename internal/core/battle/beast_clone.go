@@ -146,7 +146,7 @@ func (s *LifetimeState) ApplyBeastClone(c *BeastCloneContext, id string, rng ran
 	case "job-26-entry-8":
 		return s.applyCoverClone(c, rng)
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

@@ -27,14 +27,14 @@ func recoveryStatInvocation(c *corebattle.EffectContext, entry corebattle.Recove
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := context(frame)
 			return s.ValidateRecoveryStatGem(entry.SourceID, &child, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(frame, c)
 			*c = context(frame)

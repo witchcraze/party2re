@@ -155,7 +155,7 @@ func TestPlayerOperationRollbackRestoresRetainedAssetsAndHands(t *testing.T) {
 			EntryID: "second", Whitelisted: true,
 			Validate: func(state *corebattle.LifetimeState) error {
 				if *state.Actors[0].HeldToolID == "item-170" {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				return nil
 			},
@@ -163,8 +163,8 @@ func TestPlayerOperationRollbackRestoresRetainedAssetsAndHands(t *testing.T) {
 				return corebattle.PlayerActionFacts{}, nil
 			},
 		}
-		if _, err := s.ApplyPlayerOperation(op, zeroDraws{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
+		if _, err := s.ApplyPlayerOperation(op, zeroDraws{}); !errors.Is(err, corebattle.ErrInternal) {
+			t.Fatalf("err = %v, want ErrInternal", err)
 		}
 		if *origActorHeld != "item-169" || *s.Actors[0].HeldToolID != "item-169" || *origAssetsHeld != "item-169" || *origAssets.HeldToolID != "item-169" {
 			t.Fatalf("hands leaked: actor=%q assets=%q", *origActorHeld, *origAssetsHeld)

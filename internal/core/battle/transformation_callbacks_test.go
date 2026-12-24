@@ -72,7 +72,7 @@ func TestFormTuneOrder(t *testing.T) {
 		s, c = transformationFixture()
 		s.actor("self").ItemDefinitionIDs = []string{"item-201"}
 		r, err = s.ApplyTransformation(&c, id, "", &fixedDrawRNG{})
-		if !errors.Is(err, ErrUnsupportedEffect) {
+		if !errors.Is(err, ErrInternal) {
 			t.Fatal(id, r, err, s)
 		}
 		// At cap, the damage tail never runs and needs no executor.
@@ -209,7 +209,7 @@ func TestTransformationUnsupportedAndFailureDoNotAdvance(t *testing.T) {
 		rng := &targetRNG{t: t}
 		admission := s.ValidateTransformation(&c, id, "enemy", rng)
 		_, err := s.ApplyTransformation(&c, id, "enemy", rng)
-		if !errors.Is(admission, ErrUnsupportedEffect) || !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
+		if !errors.Is(admission, ErrInternal) || !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
 			t.Fatal(id, admission, err, s)
 		}
 		rng.done()

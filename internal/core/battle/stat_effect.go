@@ -79,7 +79,7 @@ func (s *LifetimeState) ValidateStatUp(c *EffectContext, e TargetEffect, stat Ba
 		return err
 	}
 	if !stat.canRaise() {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
 		return err
@@ -141,7 +141,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	r.Returned, r.Delta, r.Applied = true, *value-before, *value != before
 	if stat == StatAgility && hasItem(t.ItemDefinitionIDs, "item-201") {
 		if c.Damage == nil {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		// Execute here: defeat/reset during this hit precedes the item205 test.
 		hit := TargetEffect{Payload: CallbackPayload{Number: float64(t.Agility) * .5}, Arguments: []string{"1"}}
@@ -152,7 +152,7 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	}
 	if stat != StatAttack && hasItem(t.ItemDefinitionIDs, "item-205") {
 		if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		t.Attack = min(999, t.Attack+r.Amount)
 		s.Narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: StatAttack, Amount: r.Amount})
@@ -181,7 +181,7 @@ func (s *LifetimeState) statTension(c *EffectContext, t *LifetimeActor, recursiv
 	before := t.Tension
 	// Only the rise above 3 reads the requester's level.
 	if before > 3 && before < 8 && (c.RequesterLevel == nil || level < 0) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := t.advanceTension(level, rng); err != nil {
 		return err
@@ -227,7 +227,7 @@ func (s *LifetimeState) ApplyStatDown(c *EffectContext, e TargetEffect, stat Bat
 		return r, err
 	}
 	if !stat.canLower() {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)
 	if err == nil && c.targetResources != nil {
@@ -285,7 +285,7 @@ func (s *LifetimeState) ValidatePartyStat(c *EffectContext, coefficient float64,
 	}
 	if down {
 		if !stat.canLower() {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return nil
 	}

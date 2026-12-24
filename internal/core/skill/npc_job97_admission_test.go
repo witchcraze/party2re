@@ -14,11 +14,11 @@ func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 		t.Fatal(d)
 	}
 	for _, id := range []string{"npc-job-97-position-11", "item-110", "gem-101", "gem-102"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-97-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-97-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	d.Invocations.Entries["current-job"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
@@ -31,7 +31,7 @@ func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	s, c, d = npc97Fixture()
 	c.Defeat = &corebattle.DefeatContext{}
 	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-6"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 1 {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-6"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 1 {
 		t.Fatal(err, s)
 	}
 	// Accepted no-target paths still execute count rolls and unconditional tails.

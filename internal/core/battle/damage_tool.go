@@ -28,7 +28,7 @@ func (s *LifetimeState) ApplyToolDamage(c *DamageContext, targetID string, power
 		return r, err
 	}
 	if t.Gear == nil {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	// Neither absent nor job77's numeric package category equals physical.
 	r.Amount = rollDamage(power, toolDefense(t), direct, t.BaseStats.Defense, rng)

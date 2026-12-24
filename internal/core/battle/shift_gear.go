@@ -25,7 +25,7 @@ func ShiftGearCallback(previous bool) CallbackDefinition {
 			job, sp = a.Jobs.OldJobID, a.Jobs.OldSP
 		}
 		if job != "job-73" || sp == 0 || !a.HasExtendedSkillAmulet() || a.MP < 1 {
-			return ErrUnsupportedEffect
+			return ErrChoiceUnavailable
 		}
 		return nil
 	}

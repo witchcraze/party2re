@@ -16,7 +16,7 @@ func (s *LifetimeState) ValidateNamedField(c *NamedFieldContext, id string, rng 
 	}
 	name, base, _ := namedFieldSpec(id)
 	if name == "" {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if fields := s.Fields; !fields.Create(name, base) {
 		return nil
@@ -27,7 +27,7 @@ func (s *LifetimeState) ValidateNamedField(c *NamedFieldContext, id string, rng 
 		return err
 	case "burn":
 		if c.Death == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil

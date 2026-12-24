@@ -34,11 +34,12 @@ type StoredToolOutcome struct {
 	Result     StoredToolResult
 }
 
-// StoredToolTravel is Adventure's operation-local travel port. Validate errors
-// other than ErrUnsupportedEffect are source selection errors. Apply never
-// consumes the stored instance; the outcome does.
+// StoredToolTravel is Adventure's operation-local travel port. Validate returns
+// ok=false when tool is not a travel tool; non-nil errors for ok=true are source
+// selection errors unless they are internal/request/participant defects. Apply
+// never consumes the stored instance; the outcome does.
 type StoredToolTravel struct {
-	Validate func(tool, target string) error
+	Validate func(tool, target string) (ok bool, err error)
 	Apply    func(s *LifetimeState, tool, target string, frame TargetContext) (TargetContext, error)
 }
 
@@ -122,13 +123,17 @@ func storedChild(c *JobAssetContext, definitionID, target string) (*CallbackCont
 	return &child, []CallbackInvocation{{Kind: "entry", EntryID: entry}}
 }
 
+func isInternalBattleError(err error) bool {
+	return errors.Is(err, ErrInternal) || errors.Is(err, ErrInvalidRequest) || errors.Is(err, ErrInvalidParticipant)
+}
+
 func (s *LifetimeState) validateStoredTool(c *JobAssetContext, rng random.Generator) error {
 	p := s.callbackCopy()
 	if p.actor(c.ActorID).NPC {
 		return nil
 	}
 	if c.Assets.StoredTools == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	row, ok := p.storedTool(c.ActorID, c.Assets)
 	if !ok {
@@ -136,21 +141,27 @@ func (s *LifetimeState) validateStoredTool(c *JobAssetContext, rng random.Genera
 	}
 	if row.Category != item.UsageCategoryCombatOnly {
 		if c.Assets.HeldToolID == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return nil
 	}
 	p.recordStoredTool(p.actor(c.ActorID).TeamID, row.DefinitionID)
 	target := storedToolTarget(c.Assets.StoredTarget)
 	if c.Travel != nil {
-		if err := c.Travel.Validate(row.DefinitionID, target); !errors.Is(err, ErrUnsupportedEffect) {
+		if handled, err := c.Travel.Validate(row.DefinitionID, target); handled {
+			if isInternalBattleError(err) {
+				return err
+			}
 			return nil
 		}
+	}
+	if c.Frame == nil {
+		return ErrInternal
 	}
 	if frame, ops := storedChild(c, row.DefinitionID, target); frame != nil {
 		return p.ValidateInvocations(frame, c.Catalog, ops, rng)
 	}
-	return ErrUnsupportedEffect
+	return ErrChoiceUnavailable
 }
 
 // applyStoredTool is job50's extended body. History is written before the child,
@@ -182,7 +193,10 @@ func (s *LifetimeState) applyStoredTool(c *JobAssetContext, rng random.Generator
 	s.Narrate(Narration{Kind: NarrateToolUsed, Item: row.DefinitionID})
 	handled := false
 	if c.Travel != nil {
-		if err := c.Travel.Validate(row.DefinitionID, target); !errors.Is(err, ErrUnsupportedEffect) {
+		if ok, err := c.Travel.Validate(row.DefinitionID, target); ok {
+			if isInternalBattleError(err) {
+				return err
+			}
 			handled = true
 			if err != nil {
 				assets.SelectionError = true
@@ -192,9 +206,12 @@ func (s *LifetimeState) applyStoredTool(c *JobAssetContext, rng random.Generator
 		}
 	}
 	if !handled {
+		if c.Frame == nil {
+			return ErrInternal
+		}
 		frame, ops := storedChild(c, row.DefinitionID, target)
 		if frame == nil {
-			return ErrUnsupportedEffect
+			return ErrChoiceUnavailable
 		}
 		if err := s.ApplyInvocations(frame, c.Catalog, ops, rng); err != nil {
 			return err

@@ -82,7 +82,7 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 	case "job-84-entry-1", "job-84-entry-2", "job-86-entry-4":
 		book, ok := a.heldBook()
 		if id == "job-86-entry-4" && !ok {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		e := s.lateSongDamage(c, id, c.shift())
 		_, err := s.ApplyDamage(&c.DamageContext, e, rng)
@@ -138,7 +138,7 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 		_, err = s.ApplyDamage(&c.DamageContext, s.lateSongDamage(c, id, target), rng)
 		return err
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

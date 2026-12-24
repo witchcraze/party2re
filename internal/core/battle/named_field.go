@@ -90,7 +90,7 @@ func (c *NamedFieldContext) darknessContinuation() (string, string, error) {
 		}
 	}
 	if id == "" {
-		return "", "", ErrUnsupportedEffect
+		return "", "", ErrInternal
 	}
 	return id, c.SubmittedTarget, nil
 }

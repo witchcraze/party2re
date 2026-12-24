@@ -77,7 +77,7 @@ func storedToolsBenchFixture(tb testing.TB, stored []corebattle.StoredTool, held
 	if err != nil {
 		tb.Fatal(err)
 	}
-	summon := corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "summon", Name: "Summon", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true}
+	summon := corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "summon", Name: "Summon", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true, EncounterIdentity: "summon"}
 	room := RoomCombat{
 		NormalStage: true,
 		JobRoom: JobRoom{

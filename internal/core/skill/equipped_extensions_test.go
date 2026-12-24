@@ -12,12 +12,12 @@ func TestEquippedExtensionRegistrationAndExecution(t *testing.T) {
 	var empty BattleDefinitions
 	s, base, _ := dualAgilityFixture()
 	c := &corebattle.EquippedExtensionContext{DamageContext: base.DamageContext}
-	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"extension-212"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"extension-212"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("unregistered", err)
 	}
 	var nilContext BattleDefinitions
 	nilContext.RegisterEquippedExtensions(nil)
-	if _, err := nilContext.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"extension-212"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := nilContext.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"extension-212"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("nil context", err)
 	}
 	for _, entry := range corebattle.EquippedExtensionEntries() {
@@ -29,12 +29,12 @@ func TestEquippedExtensionRegistrationAndExecution(t *testing.T) {
 		s, base, _ := dualAgilityFixture()
 		c := &corebattle.EquippedExtensionContext{DamageContext: base.DamageContext}
 		d.RegisterEquippedExtensions(c)
-		if _, err := s.ValidateEquippedExtension(c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateEquippedExtension(c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 			t.Fatal(entry.ID, "unequipped", err)
 		}
 		s.Actors[0].ItemDefinitionIDs = []string{entry.DefinitionID}
 		s.Actors[0].MP = 100
-		if _, err := s.ValidateEquippedExtension(c, "extension-244", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateEquippedExtension(c, "extension-244", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal("foreign identity", err)
 		}
 	}

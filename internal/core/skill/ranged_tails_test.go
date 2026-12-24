@@ -105,7 +105,7 @@ func TestRangedEarlierHitExposesDeathDescendant(t *testing.T) {
 	if _, err := d.InvocationAction(&s, &f, []string{"job-42-entry-0"}, noArithmeticDraws{t}); err != nil {
 		t.Fatal("initial immunity must skip unreachable gear", err)
 	}
-	if err := rejectedAction(t, &s, &f, d, "job-42-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-42-entry-6"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	if s.Actors[1].HP != 1050 || c.Item195Activated || s.Actors[0].MP != 80 {

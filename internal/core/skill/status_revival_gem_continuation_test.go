@@ -253,7 +253,7 @@ func TestStatusRevivalGemUnsupportedTailIsAtomicAndUnknownStaysGated(t *testing.
 			t.Fatal(first, err)
 		}
 		// The later death gem lacks defeat context; execution rejects and rolls back.
-		if err = s.ApplyInvocations(&f, d.Invocations, ops, &npcSelectionRNG{value: 0}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err = s.ApplyInvocations(&f, d.Invocations, ops, &npcSelectionRNG{value: 0}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(first, err)
 		}
 		after, err := json.Marshal(s)
@@ -288,7 +288,7 @@ func TestRegisteredInstantDeathRejectsUnsupportedAwakenedResetTailAtomically(t *
 	d.Invocations.Entries["audit-tail"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, _ *corebattle.CallbackContext) error {
 			if s.Actors[1].Attack > 270 {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			return nil
 		},
@@ -308,7 +308,7 @@ func TestRegisteredInstantDeathRejectsUnsupportedAwakenedResetTailAtomically(t *
 		t.Fatal("registered discovery rejected a registered later slot", err)
 	}
 	// The tail sees the actual awakened reset at execution and rolls back.
-	if err = s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .9, .9}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err = s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, .9, .9}}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("execution accepted unsupported continuation", err)
 	}
 	stateAfter, err := json.Marshal(s)
@@ -361,7 +361,7 @@ func TestRevivalGemSealAlternativesAndItem195RejectLaterBody(t *testing.T) {
 		if err != nil {
 			t.Fatal(activate, err)
 		}
-		if err = s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{.25}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err = s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{.25}}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(activate, err)
 		}
 		after, err := json.Marshal(s)
@@ -410,10 +410,10 @@ func TestSacrificeGemNativeContinuationAndEarlyRejection(t *testing.T) {
 			before.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
 			ids := []string{"gem_sacrifice_soul", "missing"}
 			// Later slots need registration even when the actor may die first.
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_sacrifice_soul"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_sacrifice_soul"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(before, s) || c.Defeat.Cursor != (corebattle.TargetCursor{}) {

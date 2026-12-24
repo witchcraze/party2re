@@ -68,7 +68,7 @@ func (s *LifetimeState) validateInspection(c *OrdinaryToolContext, id string) er
 func (c *OrdinaryToolContext) validateInspectionContent(target string) error {
 	content, ok := c.Inspection[target]
 	if !ok || content.Price < 0 || (!content.Empty && content.DefinitionID == "") {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }
@@ -107,7 +107,7 @@ func (s *LifetimeState) inspectMember(c *OrdinaryToolContext, target string, che
 // assets. Job78 tests treasure first, then nonparty search, then member fallback.
 func (s *LifetimeState) ApplyInspection(c *OrdinaryToolContext, id string, rng random.Generator) error {
 	if !inspectionEntry(id) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := s.ValidateOrdinaryTool(c, id, rng); err != nil {
 		return err

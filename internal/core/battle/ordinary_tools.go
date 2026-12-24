@@ -1,14 +1,13 @@
 package battle
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-var ErrNoBattleTarget = errors.New("no battle target available")
+var ErrNoBattleTarget = fmt.Errorf("%w: no battle target available", ErrChoiceUnavailable)
 
 type OrdinaryToolEntry struct {
 	CallbackEntry
@@ -109,7 +108,7 @@ func ordinaryToolHealing(id string) float64 {
 // consumption is owned by the consumer.
 func (s *LifetimeState) ApplyOrdinaryTool(c *OrdinaryToolContext, id string, rng random.Generator) error {
 	if inspectionEntry(id) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := s.ValidateOrdinaryTool(c, id, rng); err != nil {
 		return err

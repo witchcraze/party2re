@@ -62,7 +62,7 @@ func TestBookOffenseCureManifest(t *testing.T) {
 				t.Fatal(row.line, entry, err)
 			}
 			s.Actors[0].MP = row.mp - 1
-			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 				t.Fatal(row.line, "MP below listed cost", err)
 			}
 			s.Actors[0].Status = corebattle.StatusEffect(row.status)
@@ -106,7 +106,7 @@ func TestBookOffenseItem249Costs(t *testing.T) {
 			t.Fatal(row, entry, err)
 		}
 		s.Actors[0].MP = row.cost - 1
-		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 			t.Fatal(row, err)
 		}
 	}
@@ -186,7 +186,7 @@ func TestBookOffenseLethalHitWithoutDefeatOwnerIsRestored(t *testing.T) {
 		s.Actors[1].HP = 10
 		c.Defeat = nil
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.DamageCalls != 0 {
+		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrInternal) || c.DamageCalls != 0 {
 			t.Fatal(id, err, c)
 		}
 	}

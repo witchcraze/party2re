@@ -46,7 +46,7 @@ func (s *LifetimeState) ValidateRecoveryStatGem(id int, c *EffectContext, rng ra
 		return ErrInvalidRequest
 	}
 	if !slices.ContainsFunc(RecoveryStatGemEntries(), func(e RecoveryStatGemEntry) bool { return e.SourceID == id }) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return s.validateTargetContext(c.TargetContext, rng)
 }

@@ -155,7 +155,7 @@ func TestDamageShieldBaseDefenseAndToolContext(t *testing.T) {
 		}
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyToolDamage(&c, "enemy", 10, true, true, rng)
-		if source != "" && source != "job77" && (!errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before)) {
+		if source != "" && source != "job77" && (!errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before)) {
 			t.Fatal(source, err)
 		}
 		rng.done()

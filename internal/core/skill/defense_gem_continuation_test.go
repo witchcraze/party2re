@@ -25,7 +25,7 @@ func TestDefenseGemProjectionBeforeLaterCallbacks(t *testing.T) {
 	s.Actors[2].Temporary = corebattle.TemporaryAbsorbMagic
 	f = corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 	before := s.Actors[2]
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_guard_2"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(s.Actors[2], before) {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_guard_2"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(s.Actors[2], before) {
 		t.Fatal(err, s)
 	}
 }

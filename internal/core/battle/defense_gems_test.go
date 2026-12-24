@@ -26,7 +26,7 @@ func TestDefenseGemAdmissionAndOrderedTargets(t *testing.T) {
 	for _, id := range []int{33, 101, 102, 110} {
 		s, c := targetFixture()
 		before := reloadLifetime(t, s)
-		if _, err := s.ApplyDefenseGem(id, c, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyDefenseGem(id, c, "ally", &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 			t.Fatal(id, err, s)
 		}
 	}

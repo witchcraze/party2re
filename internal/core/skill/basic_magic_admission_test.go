@@ -72,14 +72,14 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			}
 			before := basicMagicSnapshot(t, s)
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{target, "tail"}}
-			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			ops := make([]corebattle.CallbackInvocation, len(ids))
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			if before != basicMagicSnapshot(t, s) || c.Arguments != nil || c.DamageCalls != 0 || f.Arguments[0] != target {
@@ -95,12 +95,12 @@ func TestBasicMagicDefaultEmptyAndSeparateOwners(t *testing.T) {
 	var missing BattleDefinitions
 	missing.RegisterBasicMagic(nil)
 	for _, empty := range []BattleDefinitions{{}, missing} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-6-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-6-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
 	for _, id := range []string{"job-5-entry-3", "job-5-entry-7", "job-6-entry-1", "job-6-entry-3", "item-110", "gem-101", "gem-102"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}

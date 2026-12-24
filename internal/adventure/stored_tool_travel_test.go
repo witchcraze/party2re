@@ -48,7 +48,7 @@ func TestStoredToolTravelThroughJob50(t *testing.T) {
 	}
 	s, r, _, _ := travelFixture(t)
 	travel, _ := s.prepareStoredToolTravel(context.Background(), r, "a", nil)
-	if err := travel.Validate("item-168", ""); err != corebattle.ErrUnsupportedEffect {
-		t.Fatal("non-travel tool admitted", err)
+	if ok, err := travel.Validate("item-168", ""); ok || err != nil {
+		t.Fatalf("non-travel tool admitted: ok=%v err=%v", ok, err)
 	}
 }

@@ -46,7 +46,7 @@ func TestTransformationCurrentJobDelegationRebuildsAfterFormWithoutCharging(t *t
 	d.RegisterTransformations(&c)
 	delete(d.Invocations.Entries, "job-300-tune")
 	frame.TargetContext = c.TargetContext
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Jobs.JobID != "job-82" || s.Actors[0].MP != 200 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Jobs.JobID != "job-82" || s.Actors[0].MP != 200 {
 		t.Fatal(err, s)
 	}
 }
@@ -71,7 +71,7 @@ func TestTransformationRegistrationAndOrderedTables(t *testing.T) {
 		}
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-82-form"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-82-form"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	before := s.Actors[0]
@@ -96,7 +96,7 @@ func TestTransformationProjectionAdmitsChangedJobsAndCopyEligibility(t *testing.
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-36-copy"}, {Kind: "entry", EntryID: "job-79-speed"}}
 		err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t})
 		if copyAllowed {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(s.Actors[0], before) || len(frame.Arguments) != 2 {
+			if !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(s.Actors[0], before) || len(frame.Arguments) != 2 {
 				t.Fatal("copy reopened an unsupported agility tail", err, s, c)
 			}
 		} else if err != nil || s.Actors[0].Agility != 250 {

@@ -59,7 +59,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	s.Actors[1].HP = 100
 	c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: rc.TargetContext}}
 	reset := corebattle.EquipmentResetContext{TargetContext: rc.TargetContext}
-	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: rc.TargetContext}, []string{"job-35-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: rc.TargetContext}, []string{"job-35-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	d.RegisterStatuses(&c, &reset)
@@ -89,14 +89,14 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	for _, ids := range [][]string{{"gem_instant_death_1"}, {"delegated"}, {"gem_cure_poison", "gem_instant_death_1"}, {"tool-110"}} {
 		// A later slot's or drawn entry's missing context is found at execution, then rolled back.
 		later := ids[0] != "tool-110"
-		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); later != (err == nil) || !later && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); later != (err == nil) || !later && !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 		var ops []corebattle.CallbackInvocation
 		for _, id := range ids {
 			ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, &npcSelectionRNG{value: 0}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, &npcSelectionRNG{value: 0}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 	}
@@ -175,7 +175,7 @@ func TestStatusRegistryAbsorbedDeathDirectAndDelegatedAfterReload(t *testing.T) 
 				c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: rc.TargetContext}}
 				c.Defeat = &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c.TargetContext}, Rewards: &corebattle.DefeatRewards{
 					Validate: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
-						return corebattle.ErrUnsupportedEffect
+						return corebattle.ErrInternal
 					},
 					Apply: func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
 						t.Fatal("unreachable rewards executed")
@@ -296,15 +296,15 @@ func TestStatusInvocationResetCursorAndSharedPointers(t *testing.T) {
 		d.Invocations.Entries["reject-late"] = corebattle.CallbackDefinition{
 			Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 			Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			},
 		}
 		ops := []corebattle.CallbackInvocation{
 			{Kind: "entry", EntryID: "job-35-entry-1"},
 			{Kind: "entry", EntryID: "reject-late"},
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatalf("ApplyInvocations err = %v, want ErrUnsupportedEffect", err)
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, randomtest.NewDeterministic(1)); !errors.Is(err, corebattle.ErrInternal) {
+			t.Fatalf("ApplyInvocations err = %v, want ErrInternal", err)
 		}
 		if frame.Damage != origDamage || frame.Defeat != origDefeat {
 			t.Fatalf("frame pointers not preserved on rollback")

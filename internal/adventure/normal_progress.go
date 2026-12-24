@@ -28,7 +28,7 @@ func (s *NormalRunService) advance(ctx context.Context, r *NormalRun, actorID st
 		return ErrInvalidFloorAction
 	case r.Round == EXBossFloor && len(r.Stage.exTreasureItems()) == 0,
 		r.Round == TreasureRoomFloor && (r.Stage.Ordinary == nil || len(r.Stage.Ordinary.EXRoster) == 0):
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrChoiceUnavailable
 	}
 	// Required reads precede reset, random draws, consumption and publication.
 	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
@@ -93,7 +93,7 @@ func (s *NormalRunService) createEncounter(ctx context.Context, r *NormalRun, ac
 			return err
 		}
 		if !r.Battle.SpecialBossField {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		}
 	}
 	r.markEncounterCreated()

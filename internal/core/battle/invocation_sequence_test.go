@@ -23,7 +23,7 @@ func TestInvocationLaterSlotsAdmitRegistrationOnly(t *testing.T) {
 		Validate: func(s *LifetimeState, c *CallbackContext) error {
 			seen = append(seen, s.actor(c.ActorID).MP)
 			if reject {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return nil
 		},
@@ -34,12 +34,12 @@ func TestInvocationLaterSlotsAdmitRegistrationOnly(t *testing.T) {
 		t.Fatal("later slot validated before its predecessor ran", err, seen)
 	}
 	missing := []CallbackInvocation{ops[0], {Kind: "entry", EntryID: "missing"}}
-	if err := s.ValidateInvocations(&c, d, missing, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ValidateInvocations(&c, d, missing, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal("unregistered later slot admitted", err)
 	}
 	before := s.callbackCopy()
 	reject = true
-	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(seen, []int{0}) || !reflect.DeepEqual(s, before) {
+	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(seen, []int{0}) || !reflect.DeepEqual(s, before) {
 		t.Fatal("execution-time rejection did not see actual state or restore it", err, seen, s)
 	}
 	reject, seen = false, nil
@@ -72,14 +72,14 @@ func TestInvocationExecutionRejectionRestoresNestedStateAndContext(t *testing.T)
 	}
 	d := CallbackCatalog{Entries: map[string]CallbackDefinition{
 		"prior": {Validate: func(*LifetimeState, *CallbackContext) error { return nil }, Execute: mutate},
-		"later": {Validate: func(*LifetimeState, *CallbackContext) error { return ErrUnsupportedEffect },
+		"later": {Validate: func(*LifetimeState, *CallbackContext) error { return ErrInternal },
 			Execute: func(*LifetimeState, *CallbackContext, random.Generator) error {
 				t.Fatal("rejected execution")
 				return nil
 			}},
 	}}
 	ops := []CallbackInvocation{{Kind: "entry", EntryID: "prior"}, {Kind: "entry", EntryID: "later"}}
-	if err := s.ApplyInvocations(&frame, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&frame, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 	if abilities[0] != "original" || items[0] != "item-1" {
@@ -105,7 +105,7 @@ func TestInvocationCyclesCheckLaterRegistration(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(d.Entries, "later")
-	if err := s.ValidateInvocations(&frame, d, []CallbackInvocation{{Kind: "entry", EntryID: "loop"}, {Kind: "entry", EntryID: "later"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ValidateInvocations(&frame, d, []CallbackInvocation{{Kind: "entry", EntryID: "loop"}, {Kind: "entry", EntryID: "later"}}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal("unregistered later admitted", err)
 	}
 }
@@ -174,7 +174,7 @@ func TestDrawnCandidateRejectsOnlyOnceDrawn(t *testing.T) {
 		for _, drawn := range []bool{false, true} {
 			s, c, d := invocationFixture()
 			d.Entries["unsupported"] = CallbackDefinition{
-				Validate: func(*LifetimeState, *CallbackContext) error { return ErrUnsupportedEffect },
+				Validate: func(*LifetimeState, *CallbackContext) error { return ErrInternal },
 				Execute:  d.Entries["noop"].Execute,
 			}
 			d.JobTables[1] = invocationTable(CallbackEntry{ID: "noop"}, CallbackEntry{ID: "unsupported"})
@@ -192,7 +192,7 @@ func TestDrawnCandidateRejectsOnlyOnceDrawn(t *testing.T) {
 			}
 			rng := &targetRNG{t: t, draws: draws}
 			err := s.ApplyInvocations(&c, d, ops, rng)
-			if errors.Is(err, ErrUnsupportedEffect) != drawn || !drawn && err != nil || !reflect.DeepEqual(s, before) {
+			if errors.Is(err, ErrInternal) != drawn || !drawn && err != nil || !reflect.DeepEqual(s, before) {
 				t.Fatal(kind, drawn, err, s)
 			}
 			rng.done()

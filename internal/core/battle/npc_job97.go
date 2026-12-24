@@ -7,7 +7,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 func npcDispelBody() CallbackDefinition {
 	return npcBody(func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 		if c.Defeat == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		reset := c.Defeat.EquipmentResetContext
 		reset.TargetContext, reset.Cursor = c.TargetContext, c.Cursor

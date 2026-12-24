@@ -51,7 +51,7 @@ func (s StatusEffect) Valid() bool {
 func (s *StatusEffect) UnmarshalText(text []byte) error {
 	e := StatusEffect(text)
 	if !e.Valid() {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	*s = e
 	return nil

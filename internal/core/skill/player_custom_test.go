@@ -59,7 +59,7 @@ func TestPlayerCustomUnsupportedSlotRejectsBeforeEffectOrCost(t *testing.T) {
 		s, c, d := playerCustomFixture(gems, 30)
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 		before, _ := json.Marshal(s)
-		if err := d.ApplyPlayerCustomAction(&s, &f, nil, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := d.ApplyPlayerCustomAction(&s, &f, nil, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(gems, err)
 		}
 		after, _ := json.Marshal(s)

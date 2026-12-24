@@ -23,14 +23,14 @@ func (d *BattleDefinitions) RegisterNamedFields(c *corebattle.NamedFieldContext)
 		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				child := context(f)
 				return s.ValidateNamedField(&child, id, random.Default())
 			},
 			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				snapshotOwner(f, c)
 				rollbackContext(f, c.Death)

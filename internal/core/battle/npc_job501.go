@@ -13,13 +13,13 @@ func npcBodyArgs(apply func(s *LifetimeState, c *DamageContext, args *Arguments,
 	return CallbackDefinition{
 		Validate: func(s *LifetimeState, f *CallbackContext) error {
 			if f == nil || f.Damage == nil || !f.Damage.ActorNPC {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			if err := s.validateTargetContext(f.TargetContext, random.Default()); err != nil {
 				return err
 			}
 			if !s.actor(f.ActorID).NPC {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return nil
 		},

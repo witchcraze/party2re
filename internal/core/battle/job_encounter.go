@@ -22,7 +22,7 @@ type JobRoomContext struct {
 
 func (r *JobRoomContext) validate(id string) error {
 	if r.Validate == nil || r.Apply == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return r.Validate(id)
 }
@@ -45,11 +45,11 @@ func (s *LifetimeState) treasureView(c *JobEncounterContext) (LifetimeState, Tar
 	actor := p.actor(c.ActorID)
 	for _, id := range c.Room.TreasureIDs {
 		if id == "" {
-			return p, frame, ErrUnsupportedEffect
+			return p, frame, ErrInternal
 		}
 		if existing := p.actor(id); existing != nil {
 			if actor != nil && existing.TeamID == actor.TeamID {
-				return p, frame, ErrUnsupportedEffect
+				return p, frame, ErrInternal
 			}
 			continue
 		}
@@ -69,7 +69,7 @@ func (s *LifetimeState) ValidateJobEncounter(c *JobEncounterContext, id string, 
 	switch id {
 	case "job-78-entry-2", "job-78-entry-6":
 		if c.Room == nil || c.Room.ActorID != "" && c.Room.ActorID != c.ActorID {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		// Outside vs_monster the jump finds no passage without drawing (_skill.cgi:6120).
 		if id == "job-78-entry-2" && (!c.Room.NormalStage || c.Room.Floor >= 9) {
@@ -84,11 +84,11 @@ func (s *LifetimeState) ValidateJobEncounter(c *JobEncounterContext, id string, 
 		return s.validateToolCursor(c.Cursor)
 	case "job-79-entry-2":
 		if s.actor(c.ActorID).NPC && c.Invoke == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return nil
 	}
-	return ErrUnsupportedEffect
+	return ErrInternal
 }
 
 // ApplyJobEncounter runs the intrinsic body only. Costs, action tails, response

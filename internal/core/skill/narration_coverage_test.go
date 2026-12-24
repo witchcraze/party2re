@@ -405,7 +405,7 @@ func TestJobMemoryToolRejectsAnUnknownJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatal(err)
 	}
 }
@@ -424,7 +424,7 @@ func TestFormScrollRejectsOnlyWhenAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(alone, err)
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); errors.Is(err, corebattle.ErrUnsupportedEffect) != alone || !alone && err != nil {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); errors.Is(err, corebattle.ErrChoiceUnavailable) != alone || !alone && err != nil {
 			t.Fatal(alone, err)
 		}
 	}
@@ -712,7 +712,7 @@ func TestRejectedJobOperationRecordsNoNarration(t *testing.T) {
 	}
 	// An unregistered descendant rejects the later slot.
 	ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: "missing-descendant"})
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, lowDraws{}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	if n := s.TakeNarration(); n != nil {

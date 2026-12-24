@@ -125,7 +125,7 @@ func TestBeastCloneEmptyRegistrationAndFullPools(t *testing.T) {
 	var missingContext BattleDefinitions
 	missingContext.RegisterBeastClone(nil)
 	for _, empty := range []BattleDefinitions{{}, missingContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -134,7 +134,7 @@ func TestBeastCloneEmptyRegistrationAndFullPools(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(d.Invocations.Entries, "job-26-entry-8")
-	if _, err := d.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("missing entry must reject direct invocation", err)
 	}
 }

@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.Rost
 	inv.Entries["gem-100-appearance"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if appearance == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *appearance
 			child.TargetContext = f.TargetContext
@@ -21,7 +21,7 @@ func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.Rost
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if appearance == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			appearance.TargetContext = f.TargetContext
 			_, err := s.ApplyTransformation(appearance, "gem-100-appearance", "", rng)

@@ -250,8 +250,12 @@ func (r *State) chestAdmitted(actor string, ctx OperationContext, room []Choice)
 		if !b.IsUnopened() {
 			continue
 		}
-		if _, err := ops.bind(c, b.ID, ""); err == nil {
+		_, err := ops.bind(c, b.ID, "")
+		if err == nil {
 			return true, nil
+		}
+		if !isChoiceRejection(err) {
+			return false, err
 		}
 	}
 	return false, nil

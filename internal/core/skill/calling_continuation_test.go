@@ -70,7 +70,7 @@ func TestCallingDelegationUsesCompleteOrderedNativeContribution(t *testing.T) {
 				ops := []corebattle.CallbackInvocation{{Kind: callingGemIDs[87+offset]}}
 				id := fmt.Sprintf("job-%d-%s", row.job, command)
 				if _, ok := d.Invocations.Entries[id]; !ok {
-					if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 						t.Fatal(err)
 					}
 					return

@@ -102,7 +102,7 @@ func TestAutomaticRevivalAdmissionAndErrorPropagation(t *testing.T) {
 	s.actor("self").Temporary = TemporaryRevival
 	c.Reset = nil
 	before := reloadLifetime(t, s)
-	if _, err := s.ApplyAutomaticRevival(&c, "self", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+	if _, err := s.ApplyAutomaticRevival(&c, "self", &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 		t.Fatal(s, err)
 	}
 	failure := errors.New("reset failure")

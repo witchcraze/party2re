@@ -235,7 +235,7 @@ func (s *LifetimeState) ValidatePlayerTail(c *PlayerTailContext, id string, rng 
 		return ErrInvalidRequest
 	}
 	if !slices.Contains(PlayerTailEntries(), id) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
@@ -257,11 +257,11 @@ func (s *LifetimeState) ValidatePlayerTail(c *PlayerTailContext, id string, rng 
 		}
 	case "cmp-recharge-tail":
 		if a := s.actor(c.ActorID); a.CMPCharge >= a.CMPNeedCharge && (c.RequesterLevel == nil || *c.RequesterLevel < 0) {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	case "item-194-combat-tail":
 		if c.DefeatContext == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil

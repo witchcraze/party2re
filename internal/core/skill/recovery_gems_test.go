@@ -43,7 +43,7 @@ func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 			t.Run(entry.ID+map[bool]string{false: "/player", true: "/npc"}[npc], func(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				var d BattleDefinitions
-				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(err)
 				}
 				d.RegisterRecoveryStatGems(&c)
@@ -130,7 +130,7 @@ func TestRecoveryGemSequenceAdmissionAndReload(t *testing.T) {
 		}
 		ops, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t})
 		if unsupported {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

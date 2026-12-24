@@ -73,7 +73,7 @@ func TestNPC505CurseWipeAndRejection(t *testing.T) {
 	before, _ := json.Marshal(s)
 	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	after, _ := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(before) != string(after) {
+	if !errors.Is(err, battle.ErrInternal) || string(before) != string(after) {
 		t.Fatal(err, s.Actors)
 	}
 	s.Actors[1].Gear.AccessoryID = ""
@@ -123,7 +123,7 @@ func TestNPC505SpecterReloadAndAbsorption(t *testing.T) {
 	s.Actors[0].HP = 0
 	noDefeat := op
 	noDefeat.Defeat = nil
-	if _, err := ApplyNPCOperation(&s, noDefeat, NPCDefaultSeed(), registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusSabaku || s.Actors[4].HP != 9 {
+	if _, err := ApplyNPCOperation(&s, noDefeat, NPCDefaultSeed(), registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrInternal) || s.Actors[0].Status != battle.StatusSabaku || s.Actors[4].HP != 9 {
 		t.Fatal(err, s.Actors)
 	}
 	got, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
@@ -151,7 +151,7 @@ func TestNPC505RejectionAfterCurseRestoresCurse(t *testing.T) {
 	s.Actors[1].Gear.AccessoryID = "item-110"
 	// The curse consumes the guard, exposing the lethal normal attack.
 	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Curse != 1 || s.Actors[1].Temporary != battle.TemporaryOneHitDefense || len(s.TakeNarration()) != 0 {
+	if !errors.Is(err, battle.ErrInternal) || s.Actors[0].Curse != 1 || s.Actors[1].Temporary != battle.TemporaryOneHitDefense || len(s.TakeNarration()) != 0 {
 		t.Fatal(err, s.Actors)
 	}
 }
@@ -162,7 +162,7 @@ func TestNPC505SpecterTailAfterSleep(t *testing.T) {
 	s.Actors[2].Abilities = []string{"pharaoh"}
 	s.Actors[2].Status = battle.StatusPoison
 	op.Defeat = nil
-	if _, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, highDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[2].Status != battle.StatusPoison {
+	if _, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, highDraws{}); !errors.Is(err, battle.ErrInternal) || s.Actors[2].Status != battle.StatusPoison {
 		t.Fatal(err, s.Actors)
 	}
 	op.Defeat = nativeDefeatContext(op.Damage.TargetContext)
@@ -217,7 +217,7 @@ func TestNPC505CurseCasterDeathStillActs(t *testing.T) {
 	before, _ := json.Marshal(s)
 	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	after, _ := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(before) != string(after) {
+	if !errors.Is(err, battle.ErrInternal) || string(before) != string(after) {
 		t.Fatalf("rejected action: err=%v actors=%+v", err, s.Actors)
 	}
 

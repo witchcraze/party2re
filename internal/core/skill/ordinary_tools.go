@@ -40,7 +40,7 @@ func ordinaryToolInvocation(c *corebattle.OrdinaryToolContext, id string, tool b
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *c
 			child.TargetContext, child.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)
@@ -49,7 +49,7 @@ func ordinaryToolInvocation(c *corebattle.OrdinaryToolContext, id string, tool b
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(f, c)
 			c.TargetContext, c.Arguments = f.TargetContext, append([]string(nil), f.Arguments...)

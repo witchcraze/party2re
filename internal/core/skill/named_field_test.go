@@ -25,14 +25,14 @@ func TestNamedFieldRegistrationKeepsTablesAndWholeEntryGates(t *testing.T) {
 			t.Fatal(entry)
 		}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(entry, err)
 		}
 	}
 	// Later missing/custom descendants reject before the first direct write.
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	old, _ := json.Marshal(s)
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-56-entry-3"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-56-entry-3"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	current, _ := json.Marshal(s)
@@ -71,7 +71,7 @@ func TestNamedFieldDarknessUsesSubmittedDiscoveredBindingAndSharesFacts(t *testi
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			current, _ := json.Marshal(s)
@@ -130,11 +130,11 @@ func TestNamedFieldMalformedGemsRejectBeforeOrAfterTaggedDarkness(t *testing.T) 
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: &c.DamageContext}
 			before, _ := json.Marshal(s)
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: ids[0]}, {Kind: "entry", EntryID: ids[1]}}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			after, _ := json.Marshal(s)

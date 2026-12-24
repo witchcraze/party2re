@@ -43,7 +43,7 @@ func FormationCallback(front bool) CallbackDefinition {
 	return CallbackDefinition{
 		Validate: func(s *LifetimeState, c *CallbackContext) error {
 			if len(c.PartyIDs) < 2 {
-				return ErrUnsupportedEffect
+				return ErrChoiceUnavailable
 			}
 			return s.validateTargetContext(c.TargetContext, random.Default())
 		},

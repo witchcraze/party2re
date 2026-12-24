@@ -160,7 +160,7 @@ func TestResourceRejectsUnsupportedClosureBeforeEffects(t *testing.T) {
 	assertAtomicAfterUnknown(t, &s, &f, d, "gem_mp_heal_sky_1", "gem_mp_burst")
 	for _, ids := range [][]string{{"gem_mp_heal_sky_1", "missing"}} {
 		_, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t})
-		if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 		after, _ := json.Marshal(s)
@@ -186,7 +186,7 @@ func TestResourceBurstRejectsMissingDamageContextBeforeEffects(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 		after, err := json.Marshal(s)
@@ -197,7 +197,7 @@ func TestResourceBurstRejectsMissingDamageContextBeforeEffects(t *testing.T) {
 			t.Fatal("partial resource execution", s, c)
 		}
 		// Direct execution outside ApplyInvocations still rejects when reached.
-		if _, err := s.ApplyResource(&c, id, "", constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ApplyResource(&c, id, "", constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}

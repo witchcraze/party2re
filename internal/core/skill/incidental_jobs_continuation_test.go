@@ -79,7 +79,7 @@ func TestIncidentalJobRealToolPoolWaivesListedCost(t *testing.T) {
 	}
 	delete(d.Invocations.Entries, "job-9-entry-9")
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-9-entry-9"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-9-entry-9"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

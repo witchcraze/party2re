@@ -109,5 +109,5 @@ func (s *LifetimeState) ApplyHybridBreath(c *HybridBreathContext, id string, rng
 		_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(c.ActorID, .5, CategoryUntyped), StatDefense, rng)
 		return err
 	}
-	return ErrUnsupportedEffect
+	return ErrInternal
 }
