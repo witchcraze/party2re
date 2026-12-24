@@ -23,7 +23,7 @@ func newTrackingInvRepo() *trackingInvRepo {
 	}
 }
 
-func (r *trackingInvRepo) FindByCharacterID(_ context.Context, characterID string) (coreinventory.Inventory, error) {
+func (r *trackingInvRepo) FindByCharacterIDForUpdate(_ context.Context, characterID string) (coreinventory.Inventory, error) {
 	if r.readErr != nil {
 		return coreinventory.Inventory{}, r.readErr
 	}
@@ -31,10 +31,6 @@ func (r *trackingInvRepo) FindByCharacterID(_ context.Context, characterID strin
 		return inv, nil
 	}
 	return coreinventory.New(characterID)
-}
-
-func (r *trackingInvRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
-	return r.FindByCharacterID(ctx, characterID)
 }
 
 func (r *trackingInvRepo) Save(_ context.Context, inv coreinventory.Inventory) error {
@@ -50,7 +46,7 @@ func TestExecuteTransaction_TrimsCharacterID(t *testing.T) {
 	charRepo := newMockCharRepo()
 	charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1"}
 	invRepo := newTrackingInvRepo()
-	svc, err := economy.NewService(charRepo, invRepo)
+	svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

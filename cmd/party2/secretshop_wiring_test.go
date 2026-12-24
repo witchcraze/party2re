@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/helperquest"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -108,7 +109,7 @@ type secretShopFailingQuests struct {
 	ctx context.Context
 }
 
-type secretShopUntouchedInventory struct{ secretshop.InventoryRepository }
+type secretShopUntouchedInventory struct{ economy.InventoryRepository }
 
 func (r *secretShopFailingQuests) ListUncompleted(ctx context.Context) ([]helperquest.Quest, error) {
 	r.ctx = ctx

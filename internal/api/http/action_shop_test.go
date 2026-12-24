@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestShopSellUsesObservedHandOffer(t *testing.T) {
@@ -239,7 +240,7 @@ func TestShopSynthesizeHTTPUsesCleanRoomNamesOnly(t *testing.T) {
 	_ = dep.AddItem(mat2)
 	depotStub := &shopDepotStub{dep: dep}
 
-	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithDepotRepository(depotStub))
+	svc, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithDepotRepository(depotStub), shop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

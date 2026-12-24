@@ -10,7 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func templeService(t *testing.T, char corecharacter.Character, items ...string) (*Service, *inventoryRepoStub) {
@@ -242,10 +242,7 @@ func TestTempleStatusFailsOnRequiredRead(t *testing.T) {
 func TestExchangeJobRequiresAHeldRecallItem(t *testing.T) {
 	char := corecharacter.Character{ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25}
 	svc, invRepo := templeService(t, char)
-	runner, err := economy.NewService(&charRepoStub{char: char}, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	runner := txtest.NewEconomy(t, &charRepoStub{char: char}, invRepo, txtest.Passthrough{})
 	svc.economy = runner
 	if _, _, err := svc.ExchangeJob(context.Background(), char.ID, "job-01", "job-05"); !errors.Is(err, ErrRequiredItem) {
 		t.Fatalf("empty hand: %v", err)

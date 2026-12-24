@@ -169,7 +169,7 @@ func newTestSetup(t *testing.T) (*shop.Service, *characterRepoStub, *inventoryRe
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
 
-	service, err := shop.NewService(charRepo, invRepo, catalog, shop.WithDepotRepository(depotRepo))
+	service, err := shop.NewService(charRepo, invRepo, catalog, shop.WithDepotRepository(depotRepo), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,13 +415,13 @@ func TestShopNewServiceNilDependencies(t *testing.T) {
 	invRepo := newInventoryRepoStub()
 	catalog, _ := item.NewCatalog([]item.Definition{})
 
-	if _, err := shop.NewService(nil, invRepo, catalog); err == nil {
+	if _, err := shop.NewService(nil, invRepo, catalog, shop.WithTransactionProvider(&mockTxProvider{})); err == nil {
 		t.Error("NewService(nil, inv, cat) expected error, got nil")
 	}
-	if _, err := shop.NewService(charRepo, nil, catalog); err == nil {
+	if _, err := shop.NewService(charRepo, nil, catalog, shop.WithTransactionProvider(&mockTxProvider{})); err == nil {
 		t.Error("NewService(char, nil, cat) expected error, got nil")
 	}
-	if _, err := shop.NewService(charRepo, invRepo, nil); err == nil {
+	if _, err := shop.NewService(charRepo, invRepo, nil, shop.WithTransactionProvider(&mockTxProvider{})); err == nil {
 		t.Error("NewService(char, inv, nil) expected error, got nil")
 	}
 }
@@ -434,7 +434,7 @@ func TestPurchase_IntegerOverflowProtection(t *testing.T) {
 	// The item shop's doubled retail price overflows.
 	hugeItem := item.Definition{ID: "huge_item", Name: "Huge Item", Price: 5_000_000_000_000_000_000}
 	catalog, _ := item.NewCatalog([]item.Definition{hugeItem})
-	service, _ := shop.NewService(charRepo, invRepo, catalog)
+	service, _ := shop.NewService(charRepo, invRepo, catalog, shop.WithTransactionProvider(&mockTxProvider{}))
 
 	_, err := service.PurchaseInShop(context.Background(), char.ID, shop.ShopTypeItem, "huge_item")
 	if !errors.Is(err, shop.ErrPriceOverflow) {
@@ -683,7 +683,7 @@ func TestSellWeapon40ResalePayout(t *testing.T) {
 	charRepo := newCharacterRepoStub()
 	invRepo := newInventoryRepoStub()
 	depotRepo := newDepotRepoStub()
-	service, err := shop.NewService(charRepo, invRepo, cat, shop.WithDepotRepository(depotRepo))
+	service, err := shop.NewService(charRepo, invRepo, cat, shop.WithDepotRepository(depotRepo), shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatalf("NewService(): %v", err)
 	}
@@ -725,6 +725,7 @@ func TestPurchaseEquipsGearInEmptySlot(t *testing.T) {
 		cat,
 		shop.WithDepotRepository(depotRepo),
 		shop.WithEquipmentRepository(equipRepo),
+		shop.WithTransactionProvider(&mockTxProvider{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService(): %v", err)

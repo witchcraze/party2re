@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -36,12 +35,6 @@ type CharacterRepository interface {
 	Update(ctx context.Context, value corecharacter.Character) error
 }
 
-type InventoryRepository interface {
-	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, value coreinventory.Inventory) error
-}
-
 type DepotRepository interface {
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error)
 	Save(ctx context.Context, value depot.Depot) error
@@ -51,17 +44,13 @@ type HelperQuestFilter interface {
 	GetActiveHelperItemIDs(ctx context.Context) ([]string, error)
 }
 
-type TransactionProvider interface {
-	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
-}
-
 type CollectionRecorder interface {
 	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
 }
 
 type Option func(*Service)
 
-func WithTransactionProvider(txProvider TransactionProvider) Option {
+func WithTransactionProvider(txProvider economy.TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
 	}
@@ -83,7 +72,7 @@ type Service struct {
 	characterRepo      CharacterRepository
 	catalog            *Catalog
 	helperFilter       HelperQuestFilter
-	txProvider         TransactionProvider
+	txProvider         economy.TransactionProvider
 	economy            *economy.Service
 	depotRepo          DepotRepository
 	collectionRecorder CollectionRecorder
@@ -95,7 +84,7 @@ func (s *Service) SetCollectionRecorder(recorder CollectionRecorder) {
 
 func NewService(
 	characterRepo CharacterRepository,
-	inventoryRepo InventoryRepository,
+	inventoryRepo economy.InventoryRepository,
 	catalog *Catalog,
 	opts ...Option,
 ) (*Service, error) {
@@ -116,11 +105,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	var ecoOpts []economy.Option
-	if s.txProvider != nil {
-		ecoOpts = append(ecoOpts, economy.WithTransactionProvider(s.txProvider))
-	}
-	eco, err := economy.NewService(characterRepo, inventoryRepo, ecoOpts...)
+	eco, err := economy.NewService(characterRepo, inventoryRepo, economy.WithTransactionProvider(s.txProvider))
 	if err != nil {
 		return nil, err
 	}

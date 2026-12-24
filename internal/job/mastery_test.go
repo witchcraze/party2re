@@ -10,6 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/job"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type memoryJobRepository struct {
@@ -347,6 +348,7 @@ func TestChangeJob_AllJobsMastered_LegendInduction(t *testing.T) {
 		jobRepo,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
+		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		job.WithLegendInductor(legend),
 		job.WithNewsPublisher(news.PublishNews),
 	)
@@ -627,6 +629,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		jobRepo,
 		job.WithCharacterRepository(charRepo),
 		job.WithInventoryRepository(invRepo),
+		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 	)
 	if err != nil {
 		t.Fatalf("failed to create job service: %v", err)

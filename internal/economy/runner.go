@@ -221,7 +221,7 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 		inventoryLoaded := false
 
 		if needsInventory {
-			inv, err = s.findInventory(txCtx, charID)
+			inv, err = s.inventories.FindByCharacterIDForUpdate(txCtx, charID)
 			if err != nil {
 				return err
 			}
@@ -303,7 +303,7 @@ func (s *Service) ExecuteTransaction(ctx context.Context, req TransactionRequest
 			}
 			if g.ItemDefinitionID != "" && g.ItemQuantity > 0 {
 				if !inventoryLoaded {
-					inv, err = s.findInventory(txCtx, charID)
+					inv, err = s.inventories.FindByCharacterIDForUpdate(txCtx, charID)
 					if err != nil {
 						return err
 					}

@@ -10,7 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testing.T) {
@@ -30,10 +30,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		_ = inv.Add(dice)
 		invRepo := &errInventoryRepoStub{inv: inv}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: preflight.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
 			jobRepo,
@@ -79,10 +76,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		_ = inv.Add(dice)
 		invRepo := &errInventoryRepoStub{inv: inv}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -123,10 +117,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		_ = inv.Add(dice)
 		invRepo := &errInventoryRepoStub{inv: inv}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -165,10 +156,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		inv, _ := coreinventory.New(preflight.ID)
 		invRepo := &errInventoryRepoStub{inv: inv}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -206,10 +194,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		equip.Slots[item.SlotBody] = armor.ID
 		equipRepo := &equipmentRepoStub{equipment: equip}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: locked.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -242,10 +227,7 @@ func TestChangeJob_StalePreflight_RevalidatesCharacterAndItemsUnderLock(t *testi
 		inv, _ := coreinventory.New(char.ID)
 		invRepo := &errInventoryRepoStub{inv: inv}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -278,10 +260,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		invRepo := &errInventoryRepoStub{findErr: readErr}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
 			jobRepo,
@@ -317,10 +296,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		charRepo := &stalePreflightCharRepoStub{preflightChar: char, lockedChar: char}
 		invRepo := &errInventoryRepoStub{findErr: readErr}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -352,10 +328,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		invRepo := &errInventoryRepoStub{inv: inv}
 		equipRepo := &equipmentRepoStub{findErr: readErr}
 		jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID}}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		var memories int
 		svc, err := NewService(
 			jobRepo,
@@ -398,10 +371,7 @@ func TestChangeJob_ReadErrorsPropagateWithoutPartialSaves(t *testing.T) {
 		equip.Slots[item.SlotBody] = armor.ID
 		equipRepo := &equipmentRepoStub{equipment: equip}
 		jobRepo := &errRepoStub{findErr: readErr}
-		ecoSvc, err := economy.NewService(charRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			jobRepo,
 			WithCharacterRepository(charRepo),
@@ -446,10 +416,7 @@ func TestRestoreJobMemory_StalePreflight_OverLevelRejectedUnderLock(t *testing.T
 	inv, _ := coreinventory.New(preflight.ID)
 	invRepo := &errInventoryRepoStub{inv: inv}
 	jobRepo := &trackingJobRepoStub{state: corejob.CharacterJob{CharacterID: preflight.ID, CurrentJobID: preflight.JobID}}
-	ecoSvc, err := economy.NewService(charRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 	var memories int
 	svc, err := NewService(
 		jobRepo,

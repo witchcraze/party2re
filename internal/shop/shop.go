@@ -35,9 +35,8 @@ type CharacterRepository interface {
 }
 
 type InventoryRepository interface {
+	economy.InventoryRepository
 	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, value coreinventory.Inventory) error
 }
 
 type DepotRepository interface {
@@ -59,13 +58,9 @@ type CollectionRecorder interface {
 	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
 }
 
-type TransactionProvider interface {
-	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
-}
-
 type Option func(*Service)
 
-func WithTransactionProvider(txProvider TransactionProvider) Option {
+func WithTransactionProvider(txProvider economy.TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
 	}
@@ -98,7 +93,7 @@ type Service struct {
 	equipment   EquipmentRepository
 	helper      HelperProvider
 	recorder    CollectionRecorder
-	txProvider  TransactionProvider
+	txProvider  economy.TransactionProvider
 	catalog     item.DefinitionProvider
 	economy     *economy.Service
 }
@@ -115,11 +110,7 @@ func NewService(characters CharacterRepository, inventories InventoryRepository,
 	for _, opt := range opts {
 		opt(s)
 	}
-	var ecoOpts []economy.Option
-	if s.txProvider != nil {
-		ecoOpts = append(ecoOpts, economy.WithTransactionProvider(s.txProvider))
-	}
-	eco, err := economy.NewService(characters, inventories, ecoOpts...)
+	eco, err := economy.NewService(characters, inventories, economy.WithTransactionProvider(s.txProvider))
 	if err != nil {
 		return nil, err
 	}

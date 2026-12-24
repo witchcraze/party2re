@@ -146,11 +146,6 @@ func NewService(repository Repository, opts ...Option) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.economy == nil && s.characters != nil && s.inventories != nil {
-		if eco, err := economy.NewService(s.characters, s.inventories); err == nil {
-			s.economy = eco
-		}
-	}
 	if s.catalog == nil {
 		s.catalog, _ = corejob.InitialCatalog()
 	}

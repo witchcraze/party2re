@@ -17,6 +17,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
@@ -27,6 +28,7 @@ import (
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestRoomWiringRequiresValkey(t *testing.T) {
@@ -240,7 +242,7 @@ func TestWireBossVictoryBanquetHook(t *testing.T) {
 	tracker := &victoryCrowdTracker{}
 	// Embedded nil interfaces fail on any character or inventory access.
 	plaza, err := eventplaza.NewService(
-		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, eventplaza.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

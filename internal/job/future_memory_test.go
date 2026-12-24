@@ -10,8 +10,8 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/job"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type testFutureMemoryRepo struct {
@@ -129,10 +129,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 	_ = inventory.Add(frag)
 	invRepo := &testInventoryRepo{inventory: inventory}
 
-	economySvc, err := economy.NewService(charRepo, invRepo)
-	if err != nil {
-		t.Fatalf("economy.NewService failed: %v", err)
-	}
+	economySvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := job.NewService(
 		jobRepo,
@@ -145,7 +142,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 		t.Fatalf("job.NewService failed: %v", err)
 	}
 
-	// 1. Save future memory through economy transaction runner
+	// Save future memory through economy transaction runner
 	snapshot, err := saveWithFragment(ctx, economySvc, svc, char.ID)
 	if err != nil {
 		t.Fatalf("save failed: %v", err)
@@ -162,7 +159,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 		t.Fatalf("expected SP recorded in state: %#v", jobRepo.value.RecordedJobSP)
 	}
 
-	// 2. Mutate character state (e.g. changed to a new job at level 1)
+	// Mutate character state (e.g. changed to a new job at level 1)
 	charRepo.char.JobID = "job-02"
 	charRepo.char.OldJobID = "job-05"
 	charRepo.char.Level = 1
@@ -172,7 +169,7 @@ func TestFutureMemory_TransactionalLifecycle(t *testing.T) {
 	charRepo.char.OldSP = 80
 	charRepo.char.OverLevel = false
 
-	// 3. Recall future memory through economy transaction runner
+	// Recall future memory through economy transaction runner
 	restoredChar, restoredState, err := svc.RecallFutureMemory(ctx, char.ID, snapshot.ID)
 	if err != nil {
 		t.Fatalf("RecallFutureMemory failed: %v", err)
@@ -230,13 +227,13 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 	jobRepo := &testJobRepo{value: state}
 	futureRepo := &testFutureMemoryRepo{}
 
-	// 1. Service without character repository
+	// Service without character repository
 	svcNoChar, _ := job.NewService(jobRepo, job.WithFutureMemoryRepository(futureRepo))
 	if _, _, err := svcNoChar.RecallFutureMemory(ctx, char.ID, "mem-1"); err == nil || err.Error() != "character repository is nil" {
 		t.Fatalf("expected character repository is nil error in recall, got %v", err)
 	}
 
-	// 2. Service without future memory repository
+	// Service without future memory repository
 	charRepo := &testCharRepo{char: char}
 	svcNoFuture, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepo))
 	if _, err := svcNoFuture.SaveFutureMemorySnapshot(ctx, char); err == nil || err.Error() != "future memory repository is nil" {
@@ -250,22 +247,25 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 		t.Fatalf("expected nil, nil when future repo is nil: mems=%v, err=%v", mems, err)
 	}
 
-	// 3. Save & recall when character has JobMemory
+	// Save & recall when character has JobMemory
 	charWithMemory := char
 	charWithMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-02", SP: 10}
 	charRepoMem := &testCharRepo{char: charWithMemory}
-	svcWithMem, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepoMem), job.WithFutureMemoryRepository(futureRepo))
+	svcWithMem, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepoMem), job.WithFutureMemoryRepository(futureRepo),
+		job.WithEconomy(txtest.NewEconomy(t, charRepoMem, &testInventoryRepo{}, txtest.Passthrough{})))
 	if _, err := svcWithMem.SaveFutureMemorySnapshot(ctx, charWithMemory); !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("expected ErrJobUnavailable when JobMemory is present, got %v", err)
 	}
+
 	if _, _, err := svcWithMem.RecallFutureMemory(ctx, char.ID, "mem-1"); !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("expected ErrJobUnavailable in recall when JobMemory is present, got %v", err)
 	}
 
-	// 4. Saved snapshot, then OverFuture=0 allows no second one
+	// Saved snapshot, then OverFuture=0 allows no second one
 	emptyInv, _ := coreinventory.New(char.ID)
 	invRepo := &testInventoryRepo{inventory: emptyInv}
-	svcWithInv, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepo), job.WithInventoryRepository(invRepo), job.WithFutureMemoryRepository(futureRepo))
+	svcWithInv, _ := job.NewService(jobRepo, job.WithCharacterRepository(charRepo), job.WithInventoryRepository(invRepo),
+		job.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})), job.WithFutureMemoryRepository(futureRepo))
 	snapshot, err := svcWithInv.SaveFutureMemorySnapshot(ctx, char)
 	if err != nil {
 		t.Fatalf("save failed: %v", err)
@@ -274,51 +274,21 @@ func TestFutureMemory_ValidationAndErrors(t *testing.T) {
 		t.Fatalf("expected future memory slot limit reached error, got %v", err)
 	}
 
-	// 8. RecallFutureMemory when memory ID does not exist -> error "future memory not found"
+	// RecallFutureMemory when memory ID does not exist -> error "future memory not found"
 	if _, _, err := svcWithInv.RecallFutureMemory(ctx, char.ID, "non-existent-id"); err == nil || err.Error() != "future memory not found" {
 		t.Fatalf("expected future memory not found error, got %v", err)
 	}
 
-	// 9. RecallFutureMemory in non-economy mode -> succeeds
+	// RecallFutureMemory -> succeeds
 	charRepo.char.JobID = "job-01"
 	recalledChar, _, err := svcWithInv.RecallFutureMemory(ctx, char.ID, snapshot.ID)
 	if err != nil {
-		t.Fatalf("RecallFutureMemory in non-economy mode failed: %v", err)
+		t.Fatalf("RecallFutureMemory failed: %v", err)
 	}
 	if recalledChar.JobID != "job-05" {
 		t.Fatalf("expected job-05 restored, got %s", recalledChar.JobID)
 	}
 
-	// 10. RecallFutureMemory with economy mode when memory not found
-	ecoCharRepo := &testCharRepo{char: char}
-	ecoInvRepo := &testInventoryRepo{inventory: emptyInv}
-	ecoSvc, _ := economy.NewService(ecoCharRepo, ecoInvRepo)
-	svcEco, _ := job.NewService(
-		jobRepo,
-		job.WithCharacterRepository(charRepo),
-		job.WithInventoryRepository(ecoInvRepo),
-		job.WithEconomy(ecoSvc),
-		job.WithFutureMemoryRepository(futureRepo),
-	)
-	if _, _, err := svcEco.RecallFutureMemory(ctx, char.ID, "non-existent-id"); err == nil || err.Error() != "future memory not found" {
-		t.Fatalf("expected future memory not found error in economy mode, got %v", err)
-	}
-
-	// 11. RecallFutureMemory with economy mode when character has JobMemory inside tx
-	charEcoWithMem := char
-	charEcoWithMem.JobMemory = &corecharacter.JobMemory{JobID: "job-02", SP: 10}
-	ecoCharRepoWithMem := &testCharRepo{char: charEcoWithMem}
-	ecoSvcWithMem, _ := economy.NewService(ecoCharRepoWithMem, ecoInvRepo)
-	svcEcoMem, _ := job.NewService(
-		jobRepo,
-		job.WithCharacterRepository(ecoCharRepoWithMem),
-		job.WithInventoryRepository(ecoInvRepo),
-		job.WithEconomy(ecoSvcWithMem),
-		job.WithFutureMemoryRepository(futureRepo),
-	)
-	if _, _, err := svcEcoMem.RecallFutureMemory(ctx, char.ID, "any-id"); !errors.Is(err, corejob.ErrJobUnavailable) {
-		t.Fatalf("expected ErrJobUnavailable in economy recall, got %v", err)
-	}
 }
 
 type futureCostumeResetter struct {
@@ -355,10 +325,7 @@ func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 		if withEconomy {
 			emptyInv, _ := coreinventory.New(char.ID)
 			invRepo := &testInventoryRepo{inventory: emptyInv}
-			ecoSvc, err := economy.NewService(charRepo, invRepo)
-			if err != nil {
-				t.Fatal(err)
-			}
+			ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 			opts = append(opts, job.WithInventoryRepository(invRepo), job.WithEconomy(ecoSvc))
 		}
 		svc, err := job.NewService(jobRepo, opts...)
@@ -368,21 +335,26 @@ func TestRecallFutureMemory_ResetsCostume(t *testing.T) {
 		return svc, charRepo, futureRepo, resetter, snap.ID
 	}
 
-	for _, withEconomy := range []bool{true, false} {
-		name := "non-economy"
-		if withEconomy {
-			name = "economy"
+	t.Run("missing_runner", func(t *testing.T) {
+		svc, chars, snapshots, resetter, id := setup(false)
+		_, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", id)
+		if err == nil || chars.char.JobID != "job-02" || len(resetter.calledFor) != 0 {
+			t.Fatalf("unwired recall: err=%v job=%s resets=%v", err, chars.char.JobID, resetter.calledFor)
 		}
-		t.Run(name+"_success", func(t *testing.T) {
-			svc, _, _, resetter, memID := setup(withEconomy)
-			if _, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", memID); err != nil {
-				t.Fatalf("RecallFutureMemory failed: %v", err)
-			}
-			if len(resetter.calledFor) != 1 || resetter.calledFor[0] != "char-future-costume" {
-				t.Fatalf("expected ResetCostume called once for char-future-costume, got %v", resetter.calledFor)
-			}
-		})
-	}
+		if saved, err := snapshots.FindByCharacterID(ctx, "char-future-costume"); err != nil || len(saved) != 1 || saved[0].ID != id {
+			t.Fatalf("snapshot changed: %v, %v", saved, err)
+		}
+	})
+
+	t.Run("success", func(t *testing.T) {
+		svc, _, _, resetter, memID := setup(true)
+		if _, _, err := svc.RecallFutureMemory(ctx, "char-future-costume", memID); err != nil {
+			t.Fatalf("RecallFutureMemory failed: %v", err)
+		}
+		if len(resetter.calledFor) != 1 || resetter.calledFor[0] != "char-future-costume" {
+			t.Fatalf("expected ResetCostume called once for char-future-costume, got %v", resetter.calledFor)
+		}
+	})
 
 	t.Run("economy_reset_error_preserves_snapshot", func(t *testing.T) {
 		svc, charRepo, futureRepo, resetter, memID := setup(true)

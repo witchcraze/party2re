@@ -23,7 +23,7 @@ func TestVisitorsAndCrowdSelectTheMerchant(t *testing.T) {
 				t.Fatal(err)
 			}
 			visitors := func(context.Context) (int, error) { return count - 4, nil }
-			svc, err := NewService(tracker, visitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(&mockClock{now: now}))
+			svc, err := NewService(tracker, visitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -55,7 +55,7 @@ func TestVisitorCountFailure(t *testing.T) {
 	down := errors.New("down")
 	store := newMockSortedSetStore()
 	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), func(context.Context) (int, error) { return 0, down },
-		newMemoryCharacterRepo(), newMemoryInventoryRepo())
+		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

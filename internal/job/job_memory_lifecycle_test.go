@@ -10,8 +10,8 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/job"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type memoryTestCharRepo struct {
@@ -92,10 +92,7 @@ func setupJobMemoryService(t *testing.T, opts ...job.Option) (*job.Service, *mem
 	jobRepo := newMemoryTestJobRepo()
 	invRepo := newMemoryTestInvRepo()
 
-	ecoSvc, err := economy.NewService(charRepo, invRepo)
-	if err != nil {
-		t.Fatalf("failed to create economy service: %v", err)
-	}
+	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 	jobSvc, err := job.NewService(jobRepo, append([]job.Option{
 		job.WithCharacterRepository(charRepo),
