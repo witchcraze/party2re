@@ -13,21 +13,6 @@ import (
 	"time"
 )
 
-// knownLegacyUnusedConstants documents existing top-level constants without active references
-// preserved for schema completeness, future domain expansion, or scheduled for cleanup in domain issues.
-// No new unused constants may be added to this map without explicit review;
-// use //lint:ignore <reason> directly on the definition for intentional schema compatibility.
-var knownLegacyUnusedConstants = map[string]string{
-	"notification.MaxCategoryLen":      "schema constraint constant for news categories",
-	"notification.CategoryMaintenance": "pre-defined news category",
-	"notification.CategoryEvent":       "pre-defined news category",
-	"notification.CategoryMilestone":   "pre-defined news category",
-}
-
-// knownLegacyUnusedStructFields documents existing DTO/API struct fields without active readers/writers.
-// No new unused struct fields may be added without review; use //lint:ignore on the field for OpenAPI compatibility.
-var knownLegacyUnusedStructFields = map[string]string{}
-
 type constTarget struct {
 	Key       string // e.g. "fleamarket.MaxGoldCap"
 	Pkg       string
@@ -349,9 +334,6 @@ func TestUnusedDefinitions(t *testing.T) {
 			if target.HasOptOut {
 				continue
 			}
-			if _, known := knownLegacyUnusedConstants[target.Key]; known {
-				continue
-			}
 
 			if hasConstReference(target, repoFiles, fileASTs, fset) {
 				continue
@@ -365,8 +347,8 @@ func TestUnusedDefinitions(t *testing.T) {
 				len(unhandledConsts), strings.Join(unhandledConsts, "\n  - "))
 		}
 
-		t.Logf("Checked %d top-level constants across %d Go files (unused: %d, legacy exempt: %d)",
-			len(constTargets), len(repoFiles), len(unhandledConsts), len(knownLegacyUnusedConstants))
+		t.Logf("Checked %d top-level constants across %d Go files (unused: %d)",
+			len(constTargets), len(repoFiles), len(unhandledConsts))
 	})
 
 	t.Run("DTOStructFields", func(t *testing.T) {
@@ -375,9 +357,6 @@ func TestUnusedDefinitions(t *testing.T) {
 
 		for _, target := range fieldTargets {
 			if target.HasOptOut {
-				continue
-			}
-			if _, known := knownLegacyUnusedStructFields[target.Key]; known {
 				continue
 			}
 
@@ -393,8 +372,8 @@ func TestUnusedDefinitions(t *testing.T) {
 				len(unhandledFields), strings.Join(unhandledFields, "\n  - "))
 		}
 
-		t.Logf("Checked %d DTO/API struct fields across %d Go files (unused: %d, legacy exempt: %d)",
-			len(fieldTargets), len(repoFiles), len(unhandledFields), len(knownLegacyUnusedStructFields))
+		t.Logf("Checked %d DTO/API struct fields across %d Go files (unused: %d)",
+			len(fieldTargets), len(repoFiles), len(unhandledFields))
 	})
 
 	t.Logf("TestUnusedDefinitions completed in %v", time.Since(start))

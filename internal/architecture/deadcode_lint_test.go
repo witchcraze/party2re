@@ -13,19 +13,6 @@ import (
 	"time"
 )
 
-// knownLegacyOrphanedMethods was previously used to document legacy orphaned methods.
-// All legacy orphaned methods have been eliminated (#428). This map must remain empty (Issue #438).
-// Adding any entry to this map is permanently prohibited and guarded by TestDeadCodeZeroWhitelistRatchet.
-var knownLegacyOrphanedMethods = map[string]string{}
-
-// verifyZeroWhitelist returns an error if the whitelist contains any entries.
-func verifyZeroWhitelist(whitelist map[string]string) error {
-	if len(whitelist) > 0 {
-		return fmt.Errorf("knownLegacyOrphanedMethods must remain empty (found %d entries); whitelisting is permanently prohibited (Issue #438)", len(whitelist))
-	}
-	return nil
-}
-
 type methodTarget struct {
 	Key      string // e.g. "item.ItemRepository.FindByID"
 	Pkg      string
@@ -197,11 +184,6 @@ func TestDeadCodeOrphanedMethods(t *testing.T) {
 	repoRoot := "../.."
 	start := time.Now()
 
-	// Issue #438: Strict zero-tolerance ratchet. Whitelist must remain empty.
-	if err := verifyZeroWhitelist(knownLegacyOrphanedMethods); err != nil {
-		t.Errorf("zero-whitelist ratchet violation: %v", err)
-	}
-
 	targets, err := collectTargetMethods(repoRoot)
 	if err != nil {
 		t.Fatalf("failed to collect target methods: %v", err)
@@ -220,23 +202,8 @@ func TestDeadCodeOrphanedMethods(t *testing.T) {
 			len(unhandledOrphans), strings.Join(unhandledOrphans, "\n  - "))
 	}
 
-	t.Logf("Dead code linter checked %d methods across %d Go files in %s (orphans: %d, known: %d)",
-		len(targets), len(repoFiles), time.Since(start), len(unhandledOrphans), len(knownLegacyOrphanedMethods))
-}
-
-func TestDeadCodeZeroWhitelistRatchet(t *testing.T) {
-	if err := verifyZeroWhitelist(knownLegacyOrphanedMethods); err != nil {
-		t.Fatalf("ratchet violation: %v", err)
-	}
-}
-
-func TestDeadCodeZeroWhitelistRatchetRejectsAdditions(t *testing.T) {
-	mockWhitelist := map[string]string{
-		"sample.ItemRepository.LegacyMethod": "prohibited bypass entry",
-	}
-	if err := verifyZeroWhitelist(mockWhitelist); err == nil {
-		t.Fatal("expected verifyZeroWhitelist to return error for non-empty whitelist, got nil")
-	}
+	t.Logf("Dead code linter checked %d methods across %d Go files in %s (orphans: %d)",
+		len(targets), len(repoFiles), time.Since(start), len(unhandledOrphans))
 }
 
 func TestDeadCodeDetectorDetectsOrphan(t *testing.T) {

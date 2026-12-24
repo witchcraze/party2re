@@ -27,9 +27,6 @@ const (
 const (
 	CategoryAnnouncement = "announcement"
 	CategoryUpdate       = "update"
-	CategoryMaintenance  = "maintenance"
-	CategoryEvent        = "event"
-	CategoryMilestone    = "milestone"
 )
 
 // NewsArticle represents a system-wide news or announcement entry.

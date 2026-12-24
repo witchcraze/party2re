@@ -12,13 +12,6 @@ import (
 	"time"
 )
 
-// whitelistedLegacyInterfaceLimits defines pre-existing domain interfaces exceeding 10 direct methods.
-// No new interfaces may be added to this map.
-// Each entry records the exact baseline direct method count as of Issue #439.
-// If any whitelisted interface grows larger than its baseline, the test fails.
-// When an interface is refactored to <= 10 direct methods, it MUST be removed from this list.
-var whitelistedLegacyInterfaceLimits = map[string]int{}
-
 const maxDirectInterfaceMethods = 10
 
 type interfaceTarget struct {
@@ -47,19 +40,7 @@ func countDirectInterfaceMethods(iface *ast.InterfaceType) int {
 
 // evaluateInterfaceSize checks if an interface satisfies direct method count limits.
 // Returns an error message if any rule is violated, or empty string if valid.
-func evaluateInterfaceSize(key string, directMethods int, whitelist map[string]int) string {
-	if baseline, isWhitelisted := whitelist[key]; isWhitelisted {
-		if directMethods > baseline {
-			return fmt.Sprintf("whitelisted legacy interface %s grew from baseline %d direct methods to %d (ratchet regression)",
-				key, baseline, directMethods)
-		}
-		if directMethods <= maxDirectInterfaceMethods {
-			return fmt.Sprintf("whitelisted interface %s now has %d direct methods (<= %d); please remove it from whitelistedLegacyInterfaceLimits to ratchet down",
-				key, directMethods, maxDirectInterfaceMethods)
-		}
-		return ""
-	}
-
+func evaluateInterfaceSize(key string, directMethods int) string {
 	if directMethods > maxDirectInterfaceMethods {
 		return fmt.Sprintf("interface %s has %d direct methods, exceeding limit of %d. Decompose into composite sub-interfaces per .agents/rules/03-architecture.md Section 9",
 			key, directMethods, maxDirectInterfaceMethods)
@@ -145,23 +126,12 @@ func TestInterfaceSizeLimits(t *testing.T) {
 		t.Fatalf("failed to collect domain interfaces: %v", err)
 	}
 
-	seenWhitelisted := make(map[string]bool)
 	var violations []string
 
 	for _, target := range targets {
-		if _, isWhitelisted := whitelistedLegacyInterfaceLimits[target.Key]; isWhitelisted {
-			seenWhitelisted[target.Key] = true
-		}
-
-		if violation := evaluateInterfaceSize(target.Key, target.DirectMethods, whitelistedLegacyInterfaceLimits); violation != "" {
+		if violation := evaluateInterfaceSize(target.Key, target.DirectMethods); violation != "" {
 			relPath, _ := filepath.Rel(repoRoot, target.FilePath)
 			violations = append(violations, fmt.Sprintf("%s (%s:%d)", violation, relPath, target.Line))
-		}
-	}
-
-	for whitelistedKey := range whitelistedLegacyInterfaceLimits {
-		if !seenWhitelisted[whitelistedKey] {
-			violations = append(violations, fmt.Sprintf("whitelisted interface %s no longer exists; remove obsolete entry from whitelistedLegacyInterfaceLimits", whitelistedKey))
 		}
 	}
 
@@ -170,20 +140,15 @@ func TestInterfaceSizeLimits(t *testing.T) {
 			len(violations), strings.Join(violations, "\n  - "))
 	}
 
-	t.Logf("Checked %d domain interfaces in %s (violations: %d, whitelisted: %d)",
-		len(targets), time.Since(start), len(violations), len(whitelistedLegacyInterfaceLimits))
+	t.Logf("Checked %d domain interfaces in %s (violations: %d)",
+		len(targets), time.Since(start), len(violations))
 }
 
 func TestEvaluateInterfaceSizeLogic(t *testing.T) {
-	mockWhitelist := map[string]int{
-		"sample.LegacyRepository": 15,
-	}
-
 	tests := []struct {
 		name          string
 		key           string
 		directMethods int
-		whitelist     map[string]int
 		expectError   bool
 		errorSubstr   string
 	}{
@@ -191,60 +156,26 @@ func TestEvaluateInterfaceSizeLogic(t *testing.T) {
 			name:          "valid interface within limit",
 			key:           "shop.Repository",
 			directMethods: 6,
-			whitelist:     mockWhitelist,
 			expectError:   false,
 		},
 		{
 			name:          "interface at exact limit",
 			key:           "shop.Repository",
 			directMethods: 10,
-			whitelist:     mockWhitelist,
 			expectError:   false,
 		},
 		{
-			name:          "oversized unlisted interface",
+			name:          "oversized interface",
 			key:           "newmodule.Repository",
 			directMethods: 11,
-			whitelist:     mockWhitelist,
 			expectError:   true,
 			errorSubstr:   "exceeding limit of 10",
-		},
-		{
-			name:          "whitelisted interface within baseline",
-			key:           "sample.LegacyRepository",
-			directMethods: 15,
-			whitelist:     mockWhitelist,
-			expectError:   false,
-		},
-		{
-			name:          "whitelisted interface grew beyond baseline",
-			key:           "sample.LegacyRepository",
-			directMethods: 16,
-			whitelist:     mockWhitelist,
-			expectError:   true,
-			errorSubstr:   "ratchet regression",
-		},
-		{
-			name:          "whitelisted interface refactored below 10 should ratchet down",
-			key:           "sample.LegacyRepository",
-			directMethods: 5,
-			whitelist:     mockWhitelist,
-			expectError:   true,
-			errorSubstr:   "please remove it from whitelistedLegacyInterfaceLimits to ratchet down",
-		},
-		{
-			name:          "whitelisted interface refactored to exactly 10 should ratchet down",
-			key:           "sample.LegacyRepository",
-			directMethods: 10,
-			whitelist:     mockWhitelist,
-			expectError:   true,
-			errorSubstr:   "please remove it from whitelistedLegacyInterfaceLimits to ratchet down",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			res := evaluateInterfaceSize(tc.key, tc.directMethods, tc.whitelist)
+			res := evaluateInterfaceSize(tc.key, tc.directMethods)
 			if tc.expectError {
 				if res == "" {
 					t.Fatalf("expected error containing %q, got empty string", tc.errorSubstr)
