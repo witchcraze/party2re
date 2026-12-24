@@ -15,6 +15,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/eventplaza"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
@@ -22,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestMonsterTamerProductionHook(t *testing.T) {
@@ -57,7 +59,7 @@ func TestBossVictoryBanquetProductionHook(t *testing.T) {
 	f := newHookWiringFixture(t, client)
 	tracker := &victoryCrowdTracker{}
 	plaza, err := eventplaza.NewService(
-		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ eventplaza.InventoryRepository }{})
+		tracker, noVisitors, &struct{ eventplaza.CharacterRepository }{}, &struct{ economy.InventoryRepository }{}, eventplaza.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

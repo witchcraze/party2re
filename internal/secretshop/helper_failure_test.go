@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/secretshop"
 )
 
@@ -26,7 +27,7 @@ func (helperFailureTransaction) RunInTx(ctx context.Context, fn func(context.Con
 	return fn(context.WithValue(ctx, helperTransactionKey{}, true))
 }
 
-type unwrittenInventory struct{ secretshop.InventoryRepository }
+type unwrittenInventory struct{ economy.InventoryRepository }
 
 func (unwrittenInventory) FindByCharacterIDForUpdate(_ context.Context, characterID string) (coreinventory.Inventory, error) {
 	return coreinventory.New(characterID)

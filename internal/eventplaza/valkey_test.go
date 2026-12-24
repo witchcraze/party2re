@@ -110,7 +110,7 @@ func visitPlaza(t *testing.T, svc *Service, store *mockSortedSetStore) (stored, 
 func newTrackedService(t *testing.T, store *mockSortedSetStore, clock *mockClock) *Service {
 	t.Helper()
 	svc, err := NewService(NewValkeyPresenceTracker(store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
-		WithClock(clock))
+		WithClock(clock), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

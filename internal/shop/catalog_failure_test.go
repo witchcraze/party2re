@@ -40,7 +40,7 @@ func TestGetCatalogFailsWithoutPartialDefinitionOrPriceProjection(t *testing.T) 
 			}
 			chars := newCharacterRepoStub()
 			char := createTestCharacter(t, chars, "Hero", 0)
-			svc, err := shop.NewService(chars, newInventoryRepoStub(), provider)
+			svc, err := shop.NewService(chars, newInventoryRepoStub(), provider, shop.WithTransactionProvider(&mockTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}

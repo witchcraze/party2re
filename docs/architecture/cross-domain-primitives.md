@@ -1,10 +1,9 @@
 # Cross-Domain Application Runtime Primitives
 
-Primitive selection between `economy.TransactionRunner` and `TransactionProvider`
-is owned by [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives).
-Feature services own prices and game rules; the
-[transaction runner](../../internal/economy/runner.go) applies costs, grants,
-and single-character wallet/inventory locking.
+See [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives)
+for transaction selection. Features own prices and rules.
+The [economy runner](../../internal/economy/runner.go) requires a transaction
+provider. It locks the character and, when needed, inventory for costs and grants.
 
 ## Lock acquisition and ambient transactions
 
@@ -47,12 +46,10 @@ runner propagates their errors. `SubscribeAsync` handlers run in goroutines
 without durable delivery or retry guarantees. Their errors are currently
 discarded by the dispatcher, so they must not carry indispensable settlement.
 
-For a top-level transaction, the runner calls `PublishAsync` after its
-transaction function succeeds. **An ambient outer transaction is a known
-limitation**: success of the inner `RunInTx` means callback completion, not outer
-commit. The current runner has no outer-commit hook, so documentation must not
-promise post-commit delivery in that case.
-The dispatcher itself cannot detect a SQL commit or provide an atomic outbox.
+The runner calls `PublishAsync` after its transaction function succeeds.
+Inside an ambient transaction this can precede the outer commit, even if
+that transaction later rolls back. The dispatcher has no commit hook or
+atomic outbox.
 
 Auxiliary progression hooks may be best-effort when their owning service
 explicitly accepts missing records during failures. Their

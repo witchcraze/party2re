@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type legendCallEntry struct {
@@ -58,10 +59,7 @@ func TestChangeJob_TransactionFailure_DoesNotTriggerSideEffects(t *testing.T) {
 		saveErr:   errors.New("simulated equipment save error"),
 	}
 
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	var legendCalls []legendCallEntry
 	legend := LegendInductorFunc(func(_ context.Context, category, characterID string) error {
@@ -124,10 +122,7 @@ func TestChangeJob_TransactionSuccess_TriggersSideEffectsExactlyOnce(t *testing.
 	inv, _ := coreinventory.New(char.ID)
 	invRepo := &errInventoryRepoStub{inv: inv}
 
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	var legendCalls []legendCallEntry
 	legend := LegendInductorFunc(func(_ context.Context, category, characterID string) error {
@@ -205,10 +200,7 @@ func TestChangeJob_NearCompleteMasteryNotifiesNewsAndLegend(t *testing.T) {
 	charRepo := &errCharRepoStub{char: char}
 	inv, _ := coreinventory.New(char.ID)
 	invRepo := &errInventoryRepoStub{inv: inv}
-	ecoSvc, err := economy.NewService(charRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 	var legendCalls []legendCallEntry
 	legend := LegendInductorFunc(func(_ context.Context, category, characterID string) error {
@@ -364,10 +356,7 @@ func TestChangeJob_StalePreflight_ActiveJobMemoryUnderLock(t *testing.T) {
 			equip.Slots[item.SlotBody] = fireArmor.ID
 			equipRepo := &equipmentRepoStub{equipment: equip}
 
-			ecoSvc, err := economy.NewService(charRepo, invRepo)
-			if err != nil {
-				t.Fatal(err)
-			}
+			ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 			var legendCalls []legendCallEntry
 			legend := LegendInductorFunc(func(_ context.Context, category, characterID string) error {
@@ -504,10 +493,7 @@ func TestChangeJob_CostumeResetError_RollsBackAndSkipsSideEffects(t *testing.T) 
 	equip.Slots[item.SlotBody] = fireArmor.ID
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
-	ecoSvc, err := economy.NewService(charRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 
 	tracker := &jobTrackerStub{}
 	guildAwarder := &guildAwarderStub{points: make(map[string]int)}

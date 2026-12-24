@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type secretShopGatewayFixture struct {
@@ -67,7 +68,7 @@ func newSecretShopGatewayFixture(t *testing.T) *secretShopGatewayFixture {
 	r := &shopSceneRepository{gatewayFixture: newGatewayFixture(t), catalog: definitions, inv: coreinventory.Inventory{CharacterID: "hero"}}
 	r.char.Name, r.char.JobLevel, r.char.Money = "テスト勇者", 7, 100000
 	f := &secretShopGatewayFixture{shopSceneRepository: r, dep: depot.Depot{CharacterID: "hero", Capacity: 40}}
-	f.service, err = secretshop.NewService(r, r, catalog, secretshop.WithHelperFilter(secretShopGatewayHelper{r}), secretshop.WithDepotRepository(secretShopGatewayDepot{f}))
+	f.service, err = secretshop.NewService(r, r, catalog, secretshop.WithHelperFilter(secretShopGatewayHelper{r}), secretshop.WithDepotRepository(secretShopGatewayDepot{f}), secretshop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

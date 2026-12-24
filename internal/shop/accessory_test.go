@@ -32,6 +32,7 @@ func setupAccessoryTestService(t *testing.T) (*shop.Service, *characterRepoStub,
 		cat,
 		shop.WithDepotRepository(depotRepo),
 		shop.WithCollectionRecorder(recorder),
+		shop.WithTransactionProvider(&mockTxProvider{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create shop service: %v", err)

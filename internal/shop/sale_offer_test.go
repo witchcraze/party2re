@@ -43,7 +43,7 @@ func TestGetCatalogShowsNominalWeaponAndArmorStats(t *testing.T) {
 	}
 	chars := newCharacterRepoStub()
 	char := createTestCharacter(t, chars, "Hero", 0)
-	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog)
+	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, shop.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

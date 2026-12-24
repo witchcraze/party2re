@@ -31,7 +31,7 @@ func TestChangeJobRecordsUnmasteredAndLatestMasteredPoints(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(chars), WithInventoryRepository(&inventoryRepoStub{inventory: inv}))
+		svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(chars), WithInventoryRepository(&inventoryRepoStub{inventory: inv}), withTestEconomy(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestChangeJobRestoresLatestMasteredSPAndNotStaleOrUnmastered(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(chars), WithInventoryRepository(&inventoryRepoStub{inventory: inv}))
+	svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(chars), WithInventoryRepository(&inventoryRepoStub{inventory: inv}), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestExchangeJobUnmasteredRecordedJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	invRepo := &inventoryRepoStub{inventory: inventory}
-	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestExchangeJobRejectsUnrecordedAndUnknownSP(t *testing.T) {
 	token, _ := item.NewInstance("item-168", 10)
 	_ = inventory.Add(token)
 	invRepo := &inventoryRepoStub{inventory: inventory}
-	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}

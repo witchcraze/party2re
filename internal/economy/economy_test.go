@@ -89,11 +89,11 @@ func (m *mockInvRepo) Save(ctx context.Context, inv coreinventory.Inventory) err
 }
 
 type mockTxProvider struct {
-	executed bool
+	calls int
 }
 
 func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	m.executed = true
+	m.calls++
 	return fn(ctx)
 }
 
@@ -159,13 +159,16 @@ func TestNewService_NilDependencies(t *testing.T) {
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 
-	if _, err := economy.NewService(nil, invRepo); !errors.Is(err, economy.ErrNilDependency) {
+	if _, err := economy.NewService(nil, invRepo, economy.WithTransactionProvider(&mockTxProvider{})); !errors.Is(err, economy.ErrNilDependency) {
 		t.Fatalf("expected ErrNilDependency for nil charRepo, got %v", err)
 	}
-	if _, err := economy.NewService(charRepo, nil); !errors.Is(err, economy.ErrNilDependency) {
+	if _, err := economy.NewService(charRepo, nil, economy.WithTransactionProvider(&mockTxProvider{})); !errors.Is(err, economy.ErrNilDependency) {
 		t.Fatalf("expected ErrNilDependency for nil invRepo, got %v", err)
 	}
 
+	if svc, err := economy.NewService(charRepo, invRepo); svc != nil || !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("missing transaction provider: svc=%v err=%v", svc, err)
+	}
 	svc, err := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatalf("unexpected error creating service: %v", err)

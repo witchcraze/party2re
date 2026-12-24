@@ -8,7 +8,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -63,12 +62,6 @@ type CharacterRepository interface {
 	Update(ctx context.Context, value corecharacter.Character) error
 }
 
-type InventoryRepository interface {
-	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, value coreinventory.Inventory) error
-}
-
 type DepotRepository interface {
 	FindByCharacterID(ctx context.Context, characterID string) (depot.Depot, error)
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error)
@@ -81,10 +74,6 @@ type HelperProvider interface {
 
 type CollectionRecorder interface {
 	RecordItemDiscovered(ctx context.Context, characterID, itemID string) error
-}
-
-type TransactionProvider interface {
-	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
 type Clock interface {
@@ -103,7 +92,7 @@ type Service struct {
 	depotRepo       DepotRepository
 	helper          HelperProvider
 	recorder        CollectionRecorder
-	txProvider      TransactionProvider
+	txProvider      economy.TransactionProvider
 	clock           Clock
 	bazaarCatalog   []BazaarItem
 	economy         *economy.Service
@@ -112,7 +101,7 @@ type Service struct {
 
 type Option func(*Service)
 
-func WithTransactionProvider(txProvider TransactionProvider) Option {
+func WithTransactionProvider(txProvider economy.TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
 	}
@@ -136,7 +125,7 @@ func NewService(
 	tracker PresenceTracker,
 	visitors VisitorCount,
 	characterRepo CharacterRepository,
-	inventoryRepo InventoryRepository,
+	inventoryRepo economy.InventoryRepository,
 	opts ...Option,
 ) (*Service, error) {
 	if tracker == nil || visitors == nil || characterRepo == nil || inventoryRepo == nil {
@@ -160,11 +149,7 @@ func NewService(
 		opt(svc)
 	}
 
-	var ecoOpts []economy.Option
-	if svc.txProvider != nil {
-		ecoOpts = append(ecoOpts, economy.WithTransactionProvider(svc.txProvider))
-	}
-	eco, err := economy.NewService(characterRepo, inventoryRepo, ecoOpts...)
+	eco, err := economy.NewService(characterRepo, inventoryRepo, economy.WithTransactionProvider(svc.txProvider))
 	if err != nil {
 		return nil, err
 	}

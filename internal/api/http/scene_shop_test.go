@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/secretshop"
 	"github.com/witchcraze/party2re/internal/shop"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type shopSceneRepository struct {
@@ -75,7 +76,7 @@ func shopSceneRouter(t *testing.T, options ...Option) (*shopSceneRepository, *ga
 		t.Fatal(err)
 	}
 	f := &shopSceneRepository{gatewayFixture: newGatewayFixture(t), catalog: catalog, inv: coreinventory.Inventory{CharacterID: "hero"}}
-	service, err := shop.NewService(f, f, shopSceneDefinitions{f})
+	service, err := shop.NewService(f, f, shopSceneDefinitions{f}, shop.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // equipmentRepoStub implements EquipmentRepository for tests.
@@ -59,7 +59,7 @@ func TestChangeJob_MilestoneGating(t *testing.T) {
 	makeSvc := func(char corecharacter.Character, state corejob.CharacterJob) *Service {
 		repo := &repositoryStub{value: state}
 		charRepo := &charRepoStub{char: char}
-		svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+		svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		return svc
 	}
 
@@ -145,7 +145,7 @@ func TestChangeJob_FireFighterArmorConsumption(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(invRepo),
+		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
 	)
 	if err != nil {
@@ -199,7 +199,7 @@ func TestChangeJob_FireFighterWithoutArmor(t *testing.T) {
 	svc, _ := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(invRepo),
+		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
 	)
 
@@ -227,10 +227,7 @@ func TestChangeJob_FireFighter_MissingArmor_DoesNotMutateJob(t *testing.T) {
 	ecoCharRepo := &errCharRepoStub{char: char}
 	inv, _ := coreinventory.New(char.ID)
 	invRepo := &errInventoryRepoStub{inv: inv}
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	equip, _ := coreequipment.New(char.ID)
 	equipRepo := &equipmentRepoStub{equipment: equip}
@@ -290,10 +287,7 @@ func TestChangeJob_FireFighter_WrongArmor_DoesNotMutateJob(t *testing.T) {
 	equip.Slots[item.SlotBody] = wrongArmor.ID
 	equipRepo := &equipmentRepoStub{equipment: equip}
 
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := NewService(
 		repo,
@@ -361,10 +355,7 @@ func TestChangeJob_FireFighter_ArmorSaveFailure_RollsBack(t *testing.T) {
 		saveErr:   errors.New("simulated equipment save error"),
 	}
 
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := NewService(
 		repo,
@@ -415,10 +406,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership(t *testing.T) {
 		invEmpty, _ := coreinventory.New(char.ID)
 		invRepo := &errInventoryRepoStub{inv: invEmpty}
 
-		ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 		svc, err := NewService(
 			repo,
@@ -488,10 +476,7 @@ func TestChangeJob_FireFighter_MasteredTargetStillRequiresTreeAndArmor(t *testin
 		invRepo := &errInventoryRepoStub{inv: inv}
 		equipRepo := &equipmentRepoStub{equipment: equip}
 
-		ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-		if err != nil {
-			t.Fatal(err)
-		}
+		ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 		svc, err := NewService(
 			repo,
 			WithCharacterRepository(ecoCharRepo),

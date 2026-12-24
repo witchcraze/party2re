@@ -55,7 +55,6 @@ type CharacterRepository interface {
 
 // InventoryRepository defines inventory persistence for economy transactions.
 type InventoryRepository interface {
-	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
 	Save(ctx context.Context, inventory coreinventory.Inventory) error
 }
@@ -65,7 +64,7 @@ type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// Option configures optional Service dependencies.
+// Option configures a Service.
 type Option func(*Service)
 
 // WithTransactionProvider sets the TransactionProvider for the Service.
@@ -84,7 +83,7 @@ type Service struct {
 	dispatcher    *event.Dispatcher
 }
 
-// NewService creates a new transactional economy Service.
+// NewService requires WithTransactionProvider.
 func NewService(characters CharacterRepository, inventories InventoryRepository, opts ...Option) (*Service, error) {
 	if characters == nil {
 		return nil, fmt.Errorf("%w: character repository", ErrNilDependency)
@@ -99,6 +98,9 @@ func NewService(characters CharacterRepository, inventories InventoryRepository,
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, fmt.Errorf("%w: transaction provider", ErrNilDependency)
+	}
 	return s, nil
 }
 
@@ -111,17 +113,9 @@ func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) erro
 	if ctx.Value(txContextKey{}) != nil {
 		return WithRollbackScope(ctx, fn)
 	}
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-			return WithRollbackScope(txCtx, func(scopedCtx context.Context) error {
-				if scopedCtx.Value(txContextKey{}) != nil {
-					return fn(scopedCtx)
-				}
-				return fn(context.WithValue(scopedCtx, txContextKey{}, struct{}{}))
-			})
-		})
-	}
-	return WithRollbackScope(context.WithValue(ctx, txContextKey{}, struct{}{}), fn)
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		return WithRollbackScope(context.WithValue(txCtx, txContextKey{}, struct{}{}), fn)
+	})
 }
 
 func characterLookupError(err error) error {
@@ -129,11 +123,4 @@ func characterLookupError(err error) error {
 		return ErrCharacterNotFound
 	}
 	return err
-}
-
-func (s *Service) findInventory(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
-	if s.txProvider != nil {
-		return s.inventories.FindByCharacterIDForUpdate(ctx, characterID)
-	}
-	return s.inventories.FindByCharacterID(ctx, characterID)
 }

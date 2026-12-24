@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/skill"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockNewsPublisher struct {
@@ -86,7 +87,7 @@ func TestServiceChangeJobMasteryThresholdAndIdempotency(t *testing.T) {
 		repo,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithMemoryRecorder(func(_ context.Context, _ string, kind corecharacter.MemoryKind, _ string) error {
 			if kind == corecharacter.MemoryJobMaster {
 				masteryMemories++
@@ -196,7 +197,7 @@ func TestServiceListAndChangeJob(t *testing.T) {
 		OverLevel: true,
 	}
 	charRepo := &charRepoStub{char: char}
-	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+	svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			Stats:     corecharacter.Stats{MaxHP: 200, MaxMP: 100, HP: 50, MP: 50, Attack: 60, Defense: 40, Agility: 40},
 		}
 		charRepo := &charRepoStub{char: char}
-		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -273,7 +274,7 @@ func TestServiceChangeJob_SameJobPreservesOverLevel(t *testing.T) {
 			OverLevel: false,
 		}
 		charRepo := &charRepoStub{char: char}
-		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+		svc, err := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,7 +305,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithGuildPointAwarder(guildAwarder),
 	)
 	if err != nil {
@@ -326,7 +327,7 @@ func TestServiceChangeJobAwardsGuildPoints(t *testing.T) {
 	svc, err = NewService(
 		&repositoryStub{value: state},
 		WithCharacterRepository(&charRepoStub{char: char}),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithGuildPointAwarder(failing),
 	)
 	if err != nil {
@@ -353,7 +354,7 @@ func TestServiceChangeJobUsesSPMasteryAndConsumesRequiredItem(t *testing.T) {
 		{ID: "job-old", Name: "Old", CMPTier: 1, MasterySP: 10},
 		{ID: "job-new", Name: "New", CMPTier: 1, RequiredItemID: "job-token"},
 	})
-	svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +385,7 @@ func TestServiceChangeJobRejectsLowLevelAndMissingItem(t *testing.T) {
 		{ID: "job-old", Name: "Old", CMPTier: 1},
 		{ID: "job-new", Name: "New", CMPTier: 1, RequiredItemID: "token"},
 	})
-	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	if _, _, err := svc.ChangeJob(context.Background(), char.ID, "job-new"); !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("low-level error = %v", err)
 	}
@@ -411,7 +412,7 @@ func TestServiceExchangeJobRestoresRememberedPair(t *testing.T) {
 	token, _ := item.NewInstance("item-168", 1)
 	_ = inventory.Add(token)
 	invRepo := &inventoryRepoStub{inventory: inventory}
-	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 
 	updated, updatedState, err := svc.ExchangeJob(context.Background(), char.ID, "job-03", "job-04")
 	if err != nil {
@@ -460,7 +461,7 @@ func TestExchangeJobAndRestore_ResetsCostume(t *testing.T) {
 		_ = inv.Add(token)
 		invRepo := &inventoryRepoStub{inventory: inv}
 		resetter := &failingCostumeResetter{}
-		svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), WithCostumeResetter(resetter))
+		svc, err := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t), WithCostumeResetter(resetter))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -564,7 +565,7 @@ func TestServiceMasteryUsesFinalSkillSPInsteadOfLevel(t *testing.T) {
 		{ID: "first", RequiredSP: 2, Effect: corebattle.Effect{Kind: "damage"}},
 		{ID: "final", RequiredSP: 7, Effect: corebattle.Effect{Kind: "damage"}},
 	}}
-	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), WithSkillProvider(skills))
+	svc, _ := NewService(repo, WithCatalog(catalog), WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t), WithSkillProvider(skills))
 
 	// Level 20 >= 7, but SP 6 < final skill RequiredSP 7 -> must not master mage.
 	if _, got, err := svc.ChangeJob(ctx, char.ID, "warrior"); err != nil || got.IsMastered("mage") {
@@ -606,7 +607,7 @@ func TestServiceAllJobsCompletionNotification(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithNewsPublisher(newsPub.PublishNews),
 		WithMemoryRecorder(func(_ context.Context, _ string, kind corecharacter.MemoryKind, _ string) error {
 			if kind == corecharacter.MemoryCompletion {
@@ -694,7 +695,7 @@ func TestServiceFutureMemorySaveAndRecall(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(invRepo),
+		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithFutureMemoryRepository(futureRepo),
 	)
 	if err != nil {
@@ -788,7 +789,7 @@ func TestChangeJob_ResetsCostume(t *testing.T) {
 		repo,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithCostumeResetter(costumeResetter),
 	)
 	if err != nil {
@@ -827,7 +828,7 @@ func TestChangeJob_SameJobPreservesCostume(t *testing.T) {
 		repo,
 		WithCatalog(catalog),
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithCostumeResetter(costumeResetter),
 	)
 	if err != nil {
@@ -872,7 +873,7 @@ func TestServiceChangeJobRecordsWeeklyJobChange(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobChangeTracker(tracker),
 	)
 	if err != nil {
@@ -905,7 +906,7 @@ func TestServiceChangeJob_JobTrackerErrorPropagates(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobChangeTracker(tracker),
 	)
 	if err != nil {
@@ -957,7 +958,7 @@ func TestServiceChangeJobRecordsJobPopularityPoints(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
 	)
 	if err != nil {
@@ -1010,7 +1011,7 @@ func TestServiceChangeJob_JobPopularityOddLevelFloorHalving(t *testing.T) {
 		svc, err := NewService(
 			repo,
 			WithCharacterRepository(charRepo),
-			WithInventoryRepository(&inventoryRepoStub{}),
+			WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 			WithJobPopularityTracker(tracker),
 		)
 		if err != nil {
@@ -1047,7 +1048,7 @@ func TestServiceChangeJob_JobPopularityErrorPropagates(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
 	)
 	if err != nil {
@@ -1076,7 +1077,7 @@ func TestServiceChangeJob_SameJobRecordsPoints(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithJobPopularityTracker(tracker),
 	)
 	if err != nil {
@@ -1118,7 +1119,7 @@ func TestChangeJob_FireFighter_RequiresEquippedArmor_PreValidation(t *testing.T)
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(invRepo),
+		WithInventoryRepository(invRepo), withTestEconomy(t),
 		WithEquipmentRepository(equipRepo),
 	)
 	if err != nil {
@@ -1157,7 +1158,7 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership_PreValidation(t *te
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(invRepo),
+		WithInventoryRepository(invRepo), withTestEconomy(t),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1185,5 +1186,11 @@ func TestChangeJob_Gambler_FromPlayboy_RequiresItemOwnership_PreValidation(t *te
 	}
 	if invRepo.inventory.Quantity("item-039") != 1 {
 		t.Fatalf("expected item-039 preserved (not consumed), got %d", invRepo.inventory.Quantity("item-039"))
+	}
+}
+
+func withTestEconomy(t testing.TB) Option {
+	return func(s *Service) {
+		s.economy = txtest.NewEconomy(t, s.characters, s.inventories, txtest.Passthrough{})
 	}
 }

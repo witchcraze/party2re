@@ -38,7 +38,7 @@ func TestRealValkeyPresenceRetention(t *testing.T) {
 	ctx := context.Background()
 	clock := &mockClock{now: time.Now().UTC().Truncate(time.Second)}
 	start := clock.now
-	svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(clock))
+	svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithClock(clock), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

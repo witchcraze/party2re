@@ -34,7 +34,7 @@ func TestVictoryCrowdIndependentDraws(t *testing.T) {
 			store := newMockSortedSetStore()
 			rng := &crowdRNG{counts: []int{counts[0], counts[1], counts[0], counts[1]}}
 			svc, err := NewService(NewValkeyPresenceTracker(store.Client()), noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
-				WithClock(clock), WithRNG(rng))
+				WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -183,7 +183,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
 		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
-			WithClock(clock), WithRNG(rng))
+			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,7 +219,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
 		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
-			WithClock(clock), WithRNG(rng))
+			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +252,7 @@ func TestPostReviewCrowdDuplicateSlots(t *testing.T) {
 		}
 		tracker := NewValkeyPresenceTracker(store.Client())
 		svc, err := NewService(tracker, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(),
-			WithClock(clock), WithRNG(rng))
+			WithClock(clock), WithRNG(rng), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
 		}

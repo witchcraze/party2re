@@ -9,7 +9,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type errRepoStub struct {
@@ -155,7 +155,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 
 	// Character lookup fails
 	charRepoErr := &errCharRepoStub{findErr: errors.New("db error")}
-	svcCharErr, _ := NewService(repo, WithCharacterRepository(charRepoErr), WithInventoryRepository(&errInventoryRepoStub{}))
+	svcCharErr, _ := NewService(repo, WithCharacterRepository(charRepoErr), WithInventoryRepository(&errInventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcCharErr.ChangeJob(ctx, "char-1", "job-02")
 	if err == nil || err.Error() != "db error" {
 		t.Fatalf("expected db error, got %v", err)
@@ -164,7 +164,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	// Target definition not found
 	char := corecharacter.Character{ID: "char-1", Name: "Hero", JobID: "job-01", Level: 50, Gender: corecharacter.GenderMale, OverLevel: true}
 	charRepo := &charRepoStub{char: char}
-	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svc.ChangeJob(ctx, "char-1", "non-existent-job")
 	if err == nil {
 		t.Fatal("expected error for non-existent target job")
@@ -174,7 +174,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	charWithMemory := char
 	charWithMemory.JobMemory = &corecharacter.JobMemory{JobID: "job-03", SP: 50}
 	charRepoMem := &charRepoStub{char: charWithMemory}
-	svcMem, _ := NewService(repo, WithCharacterRepository(charRepoMem), WithInventoryRepository(&inventoryRepoStub{}))
+	svcMem, _ := NewService(repo, WithCharacterRepository(charRepoMem), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcMem.ChangeJob(ctx, "char-1", "job-02")
 	if !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("expected ErrJobUnavailable when JobMemory is present, got %v", err)
@@ -184,7 +184,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	charLowLevel := char
 	charLowLevel.Level = 5
 	charRepoLow := &charRepoStub{char: charLowLevel}
-	svcLow, _ := NewService(repo, WithCharacterRepository(charRepoLow), WithInventoryRepository(&inventoryRepoStub{}))
+	svcLow, _ := NewService(repo, WithCharacterRepository(charRepoLow), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcLow.ChangeJob(ctx, "char-1", "job-02")
 	if err == nil {
 		t.Fatal("expected level requirement error")
@@ -195,7 +195,7 @@ func TestChangeJob_ValidationAndPrerequisites(t *testing.T) {
 	charMale.Level = 50
 	charMale.Gender = corecharacter.GenderMale
 	charRepoMale := &charRepoStub{char: charMale}
-	svcMale, _ := NewService(repo, WithCharacterRepository(charRepoMale), WithInventoryRepository(&inventoryRepoStub{}))
+	svcMale, _ := NewService(repo, WithCharacterRepository(charRepoMale), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcMale.ChangeJob(ctx, "char-1", "job-81")
 	if err == nil {
 		t.Fatal("expected gender requirement error for job-81")
@@ -218,7 +218,7 @@ func TestChangeJob_ItemRequirementsAndExemptions(t *testing.T) {
 			emptyInv, _ := coreinventory.New(char.ID)
 			invRepo = &inventoryRepoStub{inventory: emptyInv}
 		}
-		opts = append(opts, WithInventoryRepository(invRepo))
+		opts = append(opts, WithInventoryRepository(invRepo), withTestEconomy(t))
 		svc, _ := NewService(repo, opts...)
 		return svc, repo, charRepo, invRepo
 	}
@@ -403,10 +403,7 @@ func TestChangeJob_EconomyBranches(t *testing.T) {
 	inv, _ := coreinventory.New(char.ID)
 	invRepo := &errInventoryRepoStub{inv: inv}
 	ecoCharRepo := &errCharRepoStub{char: char}
-	ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 
 	svc, err := NewService(
 		repo,
@@ -479,7 +476,7 @@ func TestChangeJob_GuildPointsAndNews(t *testing.T) {
 	svc, err := NewService(
 		repo,
 		WithCharacterRepository(charRepo),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 		WithGuildPointAwarder(awarder),
 		WithNewsPublisher(news.PublishNews),
 	)
@@ -535,7 +532,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 
 	// 2. Character lookup error
 	charRepoErr := &errCharRepoStub{findErr: errors.New("char find err")}
-	svcCharErr, _ := NewService(&repositoryStub{value: state}, WithCharacterRepository(charRepoErr), WithInventoryRepository(&errInventoryRepoStub{}))
+	svcCharErr, _ := NewService(&repositoryStub{value: state}, WithCharacterRepository(charRepoErr), WithInventoryRepository(&errInventoryRepoStub{}), withTestEconomy(t))
 	_, _, err = svcCharErr.ExchangeJob(ctx, char.ID, "job-03", "job-04")
 	if err == nil || err.Error() != "char find err" {
 		t.Fatalf("expected char find err, got %v", err)
@@ -551,7 +548,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 	}
 	repo := &repositoryStub{value: state}
 	charRepo := &charRepoStub{char: charWithMemory}
-	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	restoredChar, _, err := svc.RestoreJobMemory(ctx, char.ID)
 	if err != nil {
 		t.Fatalf("RestoreJobMemory failed: %v", err)
@@ -576,7 +573,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 		{"targetOld not recorded", "job-03", "job-05"},
 	}
 	charRepo = &charRepoStub{char: char}
-	svc, _ = NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
+	svc, _ = NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t))
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, _, err := svc.ExchangeJob(ctx, char.ID, tc.target, tc.targetOld)
@@ -587,7 +584,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 	}
 
 	// 5. Calling ExchangeJob when s.economy == nil returns "economy service not configured"
-	svcNoEco, _ := NewService(repo, WithCharacterRepository(charRepo))
+	svcNoEco, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(&inventoryRepoStub{}))
 	_, _, err = svcNoEco.ExchangeJob(ctx, char.ID, "job-03", "job-04")
 	if err == nil || err.Error() != "economy service not configured" {
 		t.Fatalf("expected economy service not configured error, got %v", err)
@@ -596,7 +593,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 	// 6. Missing item-168 -> ErrRequiredItem
 	inv, _ := coreinventory.New(char.ID)
 	invRepo := &inventoryRepoStub{inventory: inv}
-	svcInv, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svcInv, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 	_, _, err = svcInv.ExchangeJob(ctx, char.ID, "job-03", "job-04")
 	if !errors.Is(err, ErrRequiredItem) {
 		t.Fatalf("expected ErrRequiredItem when item-168 is missing, got %v", err)
@@ -623,7 +620,7 @@ func TestExchangeJob_Comprehensive(t *testing.T) {
 	ecoInv, _ := coreinventory.New(char.ID)
 	ecoInvRepo := &errInventoryRepoStub{inv: ecoInv}
 	ecoCharRepo := &errCharRepoStub{char: char}
-	ecoSvc, _ := economy.NewService(ecoCharRepo, ecoInvRepo)
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, ecoInvRepo, txtest.Passthrough{})
 	svcEco, _ := NewService(repo, WithCharacterRepository(ecoCharRepo), WithInventoryRepository(ecoInvRepo), WithEconomy(ecoSvc))
 
 	_, _, err = svcEco.ExchangeJob(ctx, char.ID, "job-03", "job-04")
@@ -650,7 +647,7 @@ func TestChangeJob_RepositoryErrorPropagation(t *testing.T) {
 	svcFindErr, _ := NewService(
 		&errRepoStub{findErr: findErr},
 		WithCharacterRepository(&charRepoStub{char: char}),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 	)
 	if _, _, err := svcFindErr.ChangeJob(ctx, char.ID, "job-02"); !errors.Is(err, findErr) {
 		t.Fatalf("expected repo find error, got %v", err)
@@ -662,7 +659,7 @@ func TestChangeJob_RepositoryErrorPropagation(t *testing.T) {
 	svcSaveErr, _ := NewService(
 		&errRepoStub{value: state, saveErr: saveErr},
 		WithCharacterRepository(&charRepoStub{char: char}),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 	)
 	if _, _, err := svcSaveErr.ChangeJob(ctx, char.ID, "job-02"); !errors.Is(err, saveErr) {
 		t.Fatalf("expected save error, got %v", err)
@@ -675,7 +672,7 @@ func TestChangeJob_RepositoryErrorPropagation(t *testing.T) {
 	svcUnknown, _ := NewService(
 		repoUnknown,
 		WithCharacterRepository(&charRepoStub{char: unknownChar}),
-		WithInventoryRepository(&inventoryRepoStub{}),
+		WithInventoryRepository(&inventoryRepoStub{}), withTestEconomy(t),
 	)
 	if _, got, err := svcUnknown.ChangeJob(ctx, unknownChar.ID, "job-01"); err != nil || got.IsMastered("unknown-job") {
 		t.Fatalf("unexpected result for unknown departing job: err=%v, state=%#v", err, got)
@@ -704,7 +701,7 @@ func TestExchangeJob_OverLevel_Rejected(t *testing.T) {
 	_ = inv.Add(crystal)
 	invRepo := &inventoryRepoStub{inventory: inv}
 
-	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo))
+	svc, _ := NewService(repo, WithCharacterRepository(charRepo), WithInventoryRepository(invRepo), withTestEconomy(t))
 
 	// 1. OverLevel character cannot exchange jobs (item-168 present, mastered jobs)
 	_, _, err := svc.ExchangeJob(ctx, char.ID, "job-03", "job-04")
@@ -715,7 +712,7 @@ func TestExchangeJob_OverLevel_Rejected(t *testing.T) {
 	// 2. OverLevel character cannot exchange jobs in economy mode
 	ecoCharRepo := &errCharRepoStub{char: char}
 	ecoInvRepo := &errInventoryRepoStub{inv: inv}
-	ecoSvc, _ := economy.NewService(ecoCharRepo, ecoInvRepo)
+	ecoSvc := txtest.NewEconomy(t, ecoCharRepo, ecoInvRepo, txtest.Passthrough{})
 	svcEco, _ := NewService(repo, WithCharacterRepository(ecoCharRepo), WithInventoryRepository(ecoInvRepo), WithEconomy(ecoSvc))
 	_, _, err = svcEco.ExchangeJob(ctx, char.ID, "job-03", "job-04")
 	if !errors.Is(err, corejob.ErrJobUnavailable) {
@@ -731,7 +728,7 @@ func TestExchangeJob_OverLevel_Rejected(t *testing.T) {
 		OldSP:    40,
 	}
 	charRepoMemory := &charRepoStub{char: charWithMemory}
-	svcMemory, _ := NewService(repo, WithCharacterRepository(charRepoMemory), WithInventoryRepository(invRepo))
+	svcMemory, _ := NewService(repo, WithCharacterRepository(charRepoMemory), WithInventoryRepository(invRepo), withTestEconomy(t))
 	_, _, err = svcMemory.RestoreJobMemory(ctx, char.ID)
 	if !errors.Is(err, corejob.ErrJobUnavailable) {
 		t.Fatalf("expected ErrJobUnavailable when restoring job memory for OverLevel character, got %v", err)
@@ -765,7 +762,7 @@ func TestExchangeJob_GenderMismatch_Rejected(t *testing.T) {
 	maleRepo := &repositoryStub{value: maleState}
 	maleCharRepo := &charRepoStub{char: maleChar}
 	maleInvRepo := &inventoryRepoStub{inventory: invMale}
-	svcMale, _ := NewService(maleRepo, WithCharacterRepository(maleCharRepo), WithInventoryRepository(maleInvRepo))
+	svcMale, _ := NewService(maleRepo, WithCharacterRepository(maleCharRepo), WithInventoryRepository(maleInvRepo), withTestEconomy(t))
 
 	// Male attempting to recall female-exclusive job as targetJobID
 	_, _, err := svcMale.ExchangeJob(ctx, maleChar.ID, "job-14", "job-03")
@@ -818,7 +815,7 @@ func TestExchangeJob_GenderMismatch_Rejected(t *testing.T) {
 	femaleRepo := &repositoryStub{value: femaleState}
 	femaleCharRepo := &charRepoStub{char: femaleChar}
 	femaleInvRepo := &inventoryRepoStub{inventory: invFemale}
-	svcFemale, _ := NewService(femaleRepo, WithCharacterRepository(femaleCharRepo), WithInventoryRepository(femaleInvRepo))
+	svcFemale, _ := NewService(femaleRepo, WithCharacterRepository(femaleCharRepo), WithInventoryRepository(femaleInvRepo), withTestEconomy(t))
 
 	// Female attempting to recall male-exclusive job-13 as targetJobID
 	_, _, err = svcFemale.ExchangeJob(ctx, femaleChar.ID, "job-13", "job-03")
@@ -957,10 +954,7 @@ func TestChangeJob_MasteredTargetStillRequiresPrerequisitesAndLeavesStateUnchang
 			_ = inv.Add(sampleItem)
 			invRepo := &errInventoryRepoStub{inv: inv}
 
-			ecoSvc, err := economy.NewService(ecoCharRepo, invRepo)
-			if err != nil {
-				t.Fatal(err)
-			}
+			ecoSvc := txtest.NewEconomy(t, ecoCharRepo, invRepo, txtest.Passthrough{})
 			svc, err := NewService(
 				repo,
 				WithCharacterRepository(ecoCharRepo),

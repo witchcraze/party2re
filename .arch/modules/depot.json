@@ -1,7 +1,7 @@
 {
   "module": "depot",
   "tier": 2,
-  "description": "Owned storage and sale transactions (C1/C2), with direct P2P transfers (C3). Production injects a transaction provider into the economy runner; test adapters may omit it.",
+  "description": "Owned storage and sale transactions (C1/C2), with direct P2P transfers (C3).",
   "package": "internal/depot",
   "implementation_package": "internal/depot",
   "dependencies": [

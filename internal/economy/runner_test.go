@@ -27,7 +27,7 @@ func TestExecuteTransaction_InvalidInputs(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 	// Empty CharacterID
 	_, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
@@ -94,7 +94,7 @@ func TestExecuteTransaction_StaticCost_CurrencyDeduction(t *testing.T) {
 	if res.Character.SmallMedals != 15 {
 		t.Errorf("expected 15 medals, got %d", res.Character.SmallMedals)
 	}
-	if !txProv.executed {
+	if txProv.calls != 1 {
 		t.Error("expected transaction provider to execute")
 	}
 
@@ -122,7 +122,7 @@ func TestExecuteTransaction_DynamicCostFunc(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 	char := corecharacter.Character{ID: "char-level5", Level: 5, Money: 100}
 	_ = charRepo.Update(context.Background(), char)
@@ -160,7 +160,7 @@ func TestExecuteTransaction_ItemCostAndGrants(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 	char := corecharacter.Character{ID: "char-crafter", Money: 100}
 	_ = charRepo.Update(context.Background(), char)
@@ -215,7 +215,7 @@ func TestExecuteTransaction_GrantItem_InventoryFull(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 	char := corecharacter.Character{ID: "char-full", Money: 100}
 	_ = charRepo.Update(context.Background(), char)
@@ -246,7 +246,7 @@ func TestExecuteTransaction_CallbackMutationAndRollback(t *testing.T) {
 
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc, _ := economy.NewService(charRepo, invRepo)
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 	char := corecharacter.Character{
 		ID:    "char-sleepy",
@@ -307,7 +307,7 @@ func TestExecuteTransaction_TwoPhaseEventDispatching(t *testing.T) {
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 	dispatcher := &event.Dispatcher{}
-	svc, _ := economy.NewService(charRepo, invRepo, economy.WithEventDispatcher(dispatcher))
+	svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}), economy.WithEventDispatcher(dispatcher))
 
 	char := corecharacter.Character{ID: "char-event", Money: 100}
 	_ = charRepo.Update(context.Background(), char)
@@ -420,7 +420,7 @@ func TestExecuteTransaction_NegativeStaticGrantRejected(t *testing.T) {
 
 		charRepo := newMockCharRepo()
 		invRepo := newTrackingInvRepo()
-		svc, _ := economy.NewService(charRepo, invRepo)
+		svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 10}
 
 		res, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
@@ -440,7 +440,7 @@ func TestExecuteTransaction_NegativeStaticGrantRejected(t *testing.T) {
 
 		charRepo := newMockCharRepo()
 		invRepo := newTrackingInvRepo()
-		svc, _ := economy.NewService(charRepo, invRepo)
+		svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 10}
 
 		_, err := svc.ExecuteTransaction(context.Background(), economy.TransactionRequest{
@@ -494,10 +494,7 @@ func TestExecuteTransaction_DefinitionCostAcrossMultipleRows(t *testing.T) {
 			t.Fatalf("expected 1 item-002 in result, got %d", res.Inventory.Quantity("item-002"))
 		}
 
-		savedInv, err := invRepo.FindByCharacterID(context.Background(), "char-1")
-		if err != nil {
-			t.Fatalf("FindByCharacterID failed: %v", err)
-		}
+		savedInv := invRepo.invs["char-1"]
 		if savedInv.Quantity("item-001") != 0 {
 			t.Fatalf("expected 0 item-001 saved, got %d", savedInv.Quantity("item-001"))
 		}
@@ -511,7 +508,7 @@ func TestExecuteTransaction_DefinitionCostAcrossMultipleRows(t *testing.T) {
 
 		charRepo := newMockCharRepo()
 		invRepo := newTrackingInvRepo()
-		svc, _ := economy.NewService(charRepo, invRepo)
+		svc, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(&mockTxProvider{}))
 
 		charRepo.chars["char-1"] = corecharacter.Character{ID: "char-1", Money: 100}
 		inv, _ := coreinventory.New("char-1")
@@ -535,4 +532,31 @@ func TestExecuteTransaction_DefinitionCostAcrossMultipleRows(t *testing.T) {
 			t.Fatalf("expected 0 writes on insufficient items, got updateHits=%d saveHits=%d", charRepo.updateHits, invRepo.saveHits)
 		}
 	})
+}
+
+func TestNestedTransactionPromotesRollback(t *testing.T) {
+	chars := newMockCharRepo()
+	chars.chars["outer"] = corecharacter.Character{ID: "outer"}
+	chars.chars["inner"] = corecharacter.Character{ID: "inner"}
+	tx := &mockTxProvider{}
+	svc, err := economy.NewService(chars, newMockInvRepo(), economy.WithTransactionProvider(tx))
+	if err != nil {
+		t.Fatal(err)
+	}
+	abort := errors.New("abort outer")
+	var hooks string
+	_, err = svc.ExecuteTransaction(t.Context(), economy.TransactionRequest{CharacterID: "outer"}, func(outer *economy.TxContext) error {
+		economy.OnRollback(outer.Context, func(context.Context) error { hooks += "outer"; return nil })
+		_, err := svc.ExecuteTransaction(outer.Context, economy.TransactionRequest{CharacterID: "inner"}, func(inner *economy.TxContext) error {
+			economy.OnRollback(inner.Context, func(context.Context) error { hooks += "inner"; return nil })
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return abort
+	})
+	if !errors.Is(err, abort) || tx.calls != 1 || hooks != "innerouter" {
+		t.Fatalf("err=%v transactions=%d hooks=%q", err, tx.calls, hooks)
+	}
 }

@@ -25,7 +25,7 @@ func (m *mockClock) Now() time.Time {
 }
 
 func TestNewServiceRequiresPresenceTracker(t *testing.T) {
-	if svc, err := NewService(nil, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo()); svc != nil || !errors.Is(err, ErrNilDependency) {
+	if svc, err := NewService(nil, noVisitors, newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithTransactionProvider(noopTxProvider{})); svc != nil || !errors.Is(err, ErrNilDependency) {
 		t.Fatalf("missing presence tracker error = %v, want %v", err, ErrNilDependency)
 	}
 }
@@ -247,7 +247,7 @@ func TestGoodsExcludeHelperQuestItems(t *testing.T) {
 	helper := &mockHelperProvider{activeIDs: []string{"item-081"}}
 	svc, err := NewService(NewValkeyPresenceTracker(newMockSortedSetStore().Client()),
 		func(context.Context) (int, error) { return Tier1Threshold, nil },
-		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithHelperProvider(helper))
+		newMemoryCharacterRepo(), newMemoryInventoryRepo(), WithHelperProvider(helper), WithTransactionProvider(noopTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,6 +290,7 @@ func TestPurchaseBazaarItem_InventoryAndDepotRouting(t *testing.T) {
 		WithDepotRepository(depotRepo),
 		WithHelperProvider(helperMock),
 		WithCollectionRecorder(recorderMock),
+		WithTransactionProvider(noopTxProvider{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to init service: %v", err)
@@ -443,6 +444,7 @@ func TestPurchaseBazaarItem_RecordsAccessoryID(t *testing.T) {
 		WithClock(clock),
 		WithDepotRepository(depotRepo),
 		WithCollectionRecorder(recorder),
+		WithTransactionProvider(noopTxProvider{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -566,7 +568,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 			invRepo := newMemoryInventoryRepo()
 			charRepo.characters["hero"] = corecharacter.Character{ID: "hero", Name: "Hero", Money: 50000}
 			tracker := NewValkeyPresenceTracker(newMockSortedSetStore().Client())
-			svc, err := NewService(tracker, func(context.Context) (int, error) { return tc.visitors, nil }, charRepo, invRepo, WithClock(&mockClock{now: now}))
+			svc, err := NewService(tracker, func(context.Context) (int, error) { return tc.visitors, nil }, charRepo, invRepo, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -596,7 +598,7 @@ func TestPurchaseBazaarItem_RefusesWrongTierGoods(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		svc, err := NewService(tracker, noVisitors, charRepo, invRepo, WithClock(&mockClock{now: now}))
+		svc, err := NewService(tracker, noVisitors, charRepo, invRepo, WithClock(&mockClock{now: now}), WithTransactionProvider(noopTxProvider{}))
 		if err != nil {
 			t.Fatal(err)
 		}
