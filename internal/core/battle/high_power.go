@@ -185,6 +185,8 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 			s.actor(c.ActorID).Temporary = TemporaryDouble
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

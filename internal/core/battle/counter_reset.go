@@ -108,6 +108,8 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
 			case "job-37-entry-5":
 				_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
+			default:
+				err = ErrUnsupportedEffect
 			}
 			return err
 		})

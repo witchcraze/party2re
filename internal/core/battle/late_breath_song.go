@@ -137,6 +137,8 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 		}
 		_, err = s.ApplyDamage(&c.DamageContext, s.lateSongDamage(c, id, target), rng)
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

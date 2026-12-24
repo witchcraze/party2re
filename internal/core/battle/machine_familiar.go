@@ -104,6 +104,8 @@ func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id strin
 				return err
 			}
 		}
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

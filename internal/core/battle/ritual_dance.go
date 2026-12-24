@@ -132,6 +132,8 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 				}
 			}
 		}
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

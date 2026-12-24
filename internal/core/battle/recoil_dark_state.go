@@ -105,7 +105,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		}
 		_, err = s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, power, CategoryMagic), rng)
 		return err
-	default:
+	case "job-21-entry-0", "job-21-entry-3", "job-21-entry-4", "job-22-entry-0", "job-22-entry-3", "job-22-entry-4", "job-38-entry-0":
 		if id == "job-22-entry-3" {
 			c.AdditionalEffect = true
 		}
@@ -148,6 +148,8 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 			}
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

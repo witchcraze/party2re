@@ -91,6 +91,8 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
 			case "job-18-entry-2":
 				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategorySong), rng)
+			default:
+				err = ErrUnsupportedEffect
 			}
 			return err
 		})

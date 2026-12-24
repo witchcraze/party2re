@@ -134,6 +134,8 @@ func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, 
 			_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDofuu, CategoryPhysical), 65, false, false, rng)
 		case "job-28-entry-6":
 			_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), "death", CategoryPhysical), 25, false, true, rng)
+		default:
+			err = ErrUnsupportedEffect
 		}
 		return err
 	})

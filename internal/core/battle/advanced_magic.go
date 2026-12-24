@@ -111,6 +111,10 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 		return err
 	case "job-19-entry-8":
 		return s.applyAdvancedMagicLoop(c, rng)
+	case "job-15-entry-1", "job-15-entry-6", "job-15-entry-7", "job-16-entry-7":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	power := 35.0
 	if id == "job-15-entry-6" {

@@ -89,6 +89,10 @@ func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Ge
 			s.actor(c.ActorID).Hit = 95
 		}
 		return err
+	case "job-4-entry-3", "job-4-entry-6", "job-4-entry-7", "job-23-entry-0", "job-23-entry-2", "job-23-entry-3", "job-23-entry-4", "job-25-entry-2":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	if id == "job-25-entry-2" {
 		s.Narrate(Narration{Kind: NarrateReckless, Actor: c.ActorID})

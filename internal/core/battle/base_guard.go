@@ -116,6 +116,10 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 	case "job-3-entry-5":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .25, CategoryMagic, StatDefense, false, rng)
 		return err
+	case "job-1-entry-0", "job-1-entry-1", "job-1-entry-4", "job-1-entry-5", "job-1-entry-6", "job-2-entry-0", "job-2-entry-1", "job-2-entry-5", "job-2-entry-6", "job-2-entry-7", "job-2-entry-8", "job-3-entry-0", "job-3-entry-3", "job-3-entry-7":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	target := ""
 	switch id {

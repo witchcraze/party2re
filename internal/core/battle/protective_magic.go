@@ -154,6 +154,8 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 			_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(r.TargetID, power, CategoryMagic, true), rng)
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

@@ -201,6 +201,8 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 				t.HP = max(1, t.HP-t.HP/2)
 			}
 		}
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

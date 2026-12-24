@@ -75,8 +75,8 @@ func (s *LifetimeState) ValidateJobEncounter(c *JobEncounterContext, id string, 
 		if id == "job-78-entry-2" && (!c.Room.NormalStage || c.Room.Floor >= 9) {
 			return nil
 		}
-		// Only a treasure target reaches the room's retry rule.
-		if id == "job-78-entry-6" {
+		// Without a chest the retry finds no treasure in any room.
+		if id == "job-78-entry-6" && len(c.Room.TreasureIDs) == 0 {
 			return nil
 		}
 		return c.Room.validate(id)
@@ -126,9 +126,6 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		if !r.Resolved || !slices.Contains(c.Room.TreasureIDs, r.TargetID) {
 			s.Narrate(Narration{Kind: NarrateNoTreasure})
 			return nil
-		}
-		if err := c.Room.validate(id); err != nil {
-			return err
 		}
 		ids, found := []string{c.ActorID}, rng.Float64()*5 < 3
 		if found {

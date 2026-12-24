@@ -178,6 +178,8 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		return err
 	case "job-70-entry-4":
 		return s.applyClimax(c, rng)
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }
