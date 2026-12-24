@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map[string]int64) (*casino.Service, *mockPrizeCasinoRepo, *casinotest.MemoryRoomRepository, *inMemoryCharRepo, string) {
@@ -23,6 +24,7 @@ func setupThreePlayerDepartureRoom(t *testing.T, game casino.GameType, coins map
 	}
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),

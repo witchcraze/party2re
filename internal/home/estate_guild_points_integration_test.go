@@ -160,6 +160,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(faultGP),
 		)
@@ -202,6 +203,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(faultGP),
 		)
@@ -249,6 +251,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			faultHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -305,6 +308,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		faultSvc, err := home.NewService(
 			faultHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -349,6 +353,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		healthySvc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -395,6 +400,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -442,6 +448,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -482,6 +489,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -521,6 +529,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(transientGP),
 		)
@@ -615,6 +624,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 				svc, err := home.NewService(
 					realHomeRepo,
 					charRepo,
+					home.WithTransactionProvider(txProvider),
 					home.WithEconomy(eco),
 					home.WithGuildPoints(guildRepo),
 				)
@@ -648,6 +658,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)
@@ -745,6 +756,7 @@ func TestPostReviewSQLHouseGPMutationFailure(t *testing.T) {
 		svc, err := home.NewService(
 			realHomeRepo,
 			charRepo,
+			home.WithTransactionProvider(txProvider),
 			home.WithEconomy(eco),
 			home.WithGuildPoints(guildRepo),
 		)

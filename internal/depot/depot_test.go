@@ -479,8 +479,9 @@ func TestDepositAndWithdrawItem(t *testing.T) {
 	inv.Items = []item.Instance{potion} // An older inventory can still contain a stack.
 	invRepo.inventories[char.ID] = inv
 
-	service, _ := NewService(
+	service, _ := newDepotTestService(
 		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
 		WithItemDefinitionProvider(catalog),
 		WithCollectionRecorder(collector),
 	)
@@ -561,8 +562,9 @@ func TestWithdrawItem_PropagatesCollectionError(t *testing.T) {
 	inv, _ := coreinventory.New(char.ID)
 	invRepo.inventories[char.ID] = inv
 
-	service, _ := NewService(
+	service, _ := newDepotTestService(
 		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
 		WithItemDefinitionProvider(catalog),
 		WithCollectionRecorder(collector),
 	)
@@ -591,8 +593,9 @@ func TestDepositAndWithdrawItem_EnhancedEquipment(t *testing.T) {
 	}
 	invRepo.inventories[char.ID] = inv
 
-	service, _ := NewService(
+	service, _ := newDepotTestService(
 		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
 		WithItemDefinitionProvider(catalog),
 	)
 
@@ -662,7 +665,7 @@ func TestSellItemAndBatch(t *testing.T) {
 	char.Money = 100
 	charRepo.characters[char.ID] = char
 
-	service, _ := NewService(depotRepo, charRepo, invRepo, WithItemDefinitionProvider(catalog))
+	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, &memoryTxProvider{}, WithItemDefinitionProvider(catalog))
 
 	dep, _ := NewDepotWithCapacity(char.ID, 0, 0, 0)
 	sword, _ := item.NewInstance("wea-01", 1)     // Price 1000 -> 50% = 500
@@ -721,7 +724,7 @@ func TestExpand(t *testing.T) {
 	char.Money = 500000 // 500k G
 	charRepo.characters[char.ID] = char
 
-	service, _ := NewService(depotRepo, charRepo, invRepo)
+	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, &memoryTxProvider{})
 
 	// First expansion: costs 200k G
 	dep, err := service.Expand(ctx, char.ID)
@@ -775,7 +778,7 @@ func TestSendMoneyAndItem(t *testing.T) {
 	_ = inv.Add(sword)
 	invRepo.inventories[sender.ID] = inv
 
-	service, _ := NewService(depotRepo, charRepo, invRepo, WithTransactionProvider(txProv), WithRemittanceRepository(depotRepo))
+	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, txProv, WithRemittanceRepository(depotRepo))
 
 	// Send money
 	_, err := service.SendMoney(ctx, sender.ID, recipient.ID, 300)
@@ -834,7 +837,7 @@ func TestSendToFullRecipientDepotIsRejected(t *testing.T) {
 		full.Items = append(full.Items, item.Instance{ID: "row-" + strconv.Itoa(i), DefinitionID: "item-00" + strconv.Itoa(i+1), Quantity: 1})
 	}
 	_ = depotRepo.Save(ctx, full)
-	service, _ := NewService(depotRepo, charRepo, invRepo, WithTransactionProvider(&memoryTxProvider{}), WithRemittanceRepository(depotRepo))
+	service, _ := newDepotTestService(depotRepo, charRepo, invRepo, &memoryTxProvider{}, WithRemittanceRepository(depotRepo))
 
 	if _, err := service.SendMoney(ctx, sender.ID, recipient.ID, 100); !errors.Is(err, ErrRecipientDepotFull) {
 		t.Fatalf("gold to full depot: %v", err)
@@ -1070,8 +1073,9 @@ func TestWithdrawItem_RecordsItemID(t *testing.T) {
 	invRepo := newMemoryInvRepo()
 	collector := &memoryCollectionRecorder{}
 
-	service, err := NewService(
+	service, err := newDepotTestService(
 		depotRepo, charRepo, invRepo,
+		&memoryTxProvider{},
 		WithItemDefinitionProvider(catalog),
 		WithCollectionRecorder(collector),
 	)

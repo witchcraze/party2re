@@ -738,7 +738,7 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	homeSvc, err := home.NewService(homeRepo, charRepo)
+	homeSvc, err := home.NewService(homeRepo, charRepo, home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

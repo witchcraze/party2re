@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var errDepotEquipmentPersistence = errors.New("equipment movement persistence failed")
@@ -126,6 +127,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 					storage = depotMovementStorageFailure{f.econ.depotRepo}
 				}
 				svc, err := depot.NewService(storage, chars, inv,
+					depot.WithEconomy(txtest.NewEconomy(t, chars, inv, f.core.txProvider)),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog),
 					depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}))
@@ -141,6 +143,7 @@ func TestWireDepotEquipmentPersistenceRollback_Integration(t *testing.T) {
 					t.Fatalf("failed %s changed state:\nbefore=%+v\nafter=%+v", stage, before, after)
 				}
 				f.econ.depot, err = depot.NewService(f.econ.depotRepo, f.core.charRepo, f.core.invRepo,
+					depot.WithEconomy(f.core.economy),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 				if err != nil {

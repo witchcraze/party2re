@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type homeSceneFixture struct {
@@ -182,7 +183,7 @@ func homeSceneRouterWith(t *testing.T, wait bool, options ...Option) (*homeScene
 		{ID: "letter-2", Content: "private letter", CreatedAt: time.Unix(2, 0)}, {ID: "letter-1", Content: "older letter", CreatedAt: time.Unix(1, 0)},
 	}}
 	var err error
-	f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture)
+	f.viewService, err = home.NewService(f.repo, f.homeGatewayFixture, home.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

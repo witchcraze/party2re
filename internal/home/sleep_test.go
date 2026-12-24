@@ -174,7 +174,7 @@ func TestSleepAndWake_Lifecycle(t *testing.T) {
 
 	mockHomeRepo := newMockHomeRepo()
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithTimer(timerSvc),
@@ -306,7 +306,7 @@ func TestSleep_JobMemoryReversal(t *testing.T) {
 		t.Fatalf("failed to create job service: %v", err)
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -373,7 +373,7 @@ func TestSleep_PersistentJobMemoryRetained(t *testing.T) {
 		t.Fatalf("failed to create job service: %v", err)
 	}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -436,7 +436,7 @@ func TestSleep_VisitingPrivateHome(t *testing.T) {
 	})
 
 	timerSvc := timertest.NewMemoryService()
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -525,7 +525,7 @@ func TestSleep_JobMemoryRevertUpdateErrorPropagates(t *testing.T) {
 	mockHomeRepo := newMockHomeRepo()
 	timerSvc := timertest.NewMemoryService()
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -575,7 +575,7 @@ func TestSleep_JobStateRestorerErrorPropagates(t *testing.T) {
 	timerSvc := timertest.NewMemoryService()
 	jobRestorer := &mockJobStateRestorer{restoreErr: errors.New("job restorer db error")}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -640,7 +640,7 @@ func TestSleep_TransactionalJobMemoryReversal(t *testing.T) {
 
 	runner := &mockTransactionRunner{chars: chars}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charReader,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -696,7 +696,7 @@ func TestSleep_TransactionalJobStateRestorerFailureRollback(t *testing.T) {
 	failingJobRestorer := &mockJobStateRestorer{restoreErr: errors.New("simulated job restorer failure")}
 	runner := &mockTransactionRunner{chars: chars}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charReader,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -743,7 +743,7 @@ func TestWake_ResetsCostume(t *testing.T) {
 	mockHomeRepo := newMockHomeRepo()
 	timerSvc := timertest.NewMemoryService()
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		mockHomeRepo,
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(timerSvc),
@@ -797,7 +797,7 @@ func TestSleep_AppliesNeruEffects_AndPenaltyWakePreservesThem(t *testing.T) {
 	alchemy := &mockAlchemyCompleter{}
 	costume := &mockCostumeResetter{}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}),
@@ -895,7 +895,7 @@ func TestSleep_PropagatesNeruHookErrors_AndRollsBack(t *testing.T) {
 
 			alchemy := &mockAlchemyCompleter{err: tc.alchemyErr}
 			blessing := &mockBlessingCleaner{err: tc.blessingErr}
-			svc, err := NewService(
+			svc, err := newHomeTestService(
 				newMockHomeRepo(),
 				charRepo,
 				WithOnlineCounter(&mockOnlineCounter{}),
@@ -1006,7 +1006,7 @@ func TestWake_PropagatesHookErrors_AndDoesNotFinalizeRecovery(t *testing.T) {
 			fullness := &mockFullnessResetter{err: tc.fullnessErr}
 			costume := &mockCostumeResetter{err: tc.costumeErr}
 
-			svc, err := NewService(
+			svc, err := newHomeTestService(
 				newMockHomeRepo(),
 				charRepo,
 				WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
@@ -1076,7 +1076,7 @@ func TestWake_HealthyContrast_CompletesAllHooksAndClearsRecovery(t *testing.T) {
 	alchemy := &mockAlchemyCompleter{}
 	costume := &mockCostumeResetter{}
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
@@ -1142,7 +1142,7 @@ func TestWake_RetryAfterHookFailure(t *testing.T) {
 	_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
 	fullness := &mockFullnessResetter{err: errors.New("transient tavern error")}
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		newMockHomeRepo(),
 		charRepo,
 		WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
@@ -1191,7 +1191,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 
 	t.Run("duration read failure propagates", func(t *testing.T) {
 		mt := &mockTimer{getRemainingLockErr: errors.New("valkey sleep lock failure")}
-		svc, err := NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1203,7 +1203,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 
 	t.Run("pending-recovery read failure propagates when duration lock expired", func(t *testing.T) {
 		mt := &mockTimer{isLockedErr: errors.New("valkey asleep lock failure")}
-		svc, err := NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1217,7 +1217,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		mt := &mockTimer{}
 		_ = mt.SetLock(ctx, timer.CategorySleep, "c1", 10*time.Minute)
 		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-		svc, err := NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1233,7 +1233,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 	t.Run("pending wake contrast when duration lock expired but asleep locked", func(t *testing.T) {
 		mt := &mockTimer{}
 		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
-		svc, err := NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1248,7 +1248,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 
 	t.Run("awake contrast when neither lock active", func(t *testing.T) {
 		mt := &mockTimer{}
-		svc, err := NewService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), charRepo, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1265,7 +1265,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 		dbReadErr := errors.New("sql pending_wake read failure")
 		reader := &failingCharReader{err: dbReadErr}
 		mt := &mockTimer{}
-		svc, err := NewService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1285,7 +1285,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 			"c1": {ID: "c1", Name: "Hero", PendingWake: true},
 		}}
 		mt := &mockTimer{}
-		svc, err := NewService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1298,7 +1298,7 @@ func TestGetSleepStatus_PrerequisiteReadFailuresAndContrasts(t *testing.T) {
 	t.Run("true non-existent character returns ErrCharacterNotFound", func(t *testing.T) {
 		reader := &mockCharReader{chars: map[string]corecharacter.Character{}}
 		mt := &mockTimer{}
-		svc, err := NewService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
+		svc, err := newHomeTestService(newMockHomeRepo(), reader, WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1396,7 +1396,7 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		alchemy := &mockAlchemyCompleter{}
 		costume := &mockCostumeResetter{}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			newMockHomeRepo(),
 			reader,
 			WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
@@ -1464,7 +1464,7 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		alchemy := &mockAlchemyCompleter{}
 		costume := &mockCostumeResetter{}
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			newMockHomeRepo(),
 			charRepo,
 			WithOnlineCounter(&mockOnlineCounter{}), WithTimer(ct),
@@ -1527,7 +1527,7 @@ func TestWake_PostClaimRecheckReadFailures(t *testing.T) {
 		_ = mt.SetLock(ctx, timer.CategoryAsleep, "c1", 24*time.Hour)
 
 		fullness := &mockFullnessResetter{}
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			newMockHomeRepo(),
 			reader,
 			WithOnlineCounter(&mockOnlineCounter{}), WithTimer(mt),
@@ -1563,5 +1563,27 @@ func TestMaxBaseSleepDuration(t *testing.T) {
 	}
 	if got := MaxBaseSleepDuration / time.Second; got != 3074457345 {
 		t.Fatalf("MaxBaseSleepDuration/time.Second = %d, want 3074457345", got)
+	}
+}
+
+type unavailableTx struct{ err error }
+
+func (tx unavailableTx) RunInTx(context.Context, func(context.Context) error) error {
+	return tx.err
+}
+
+func TestSleepUpdaterRequiresTransaction(t *testing.T) {
+	chars := &mockCharRepo{chars: map[string]corecharacter.Character{"c": {ID: "c"}}}
+	failed := errors.New("transaction unavailable")
+	svc, err := NewService(newMockHomeRepo(), chars, WithCharacterUpdater(chars), WithTransactionProvider(unavailableTx{failed}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.mutateCharacter(t.Context(), "c", corecharacter.Character{}, func(_ context.Context, c *corecharacter.Character) error {
+		c.PendingWake = true
+		return nil
+	})
+	if !errors.Is(err, failed) || chars.chars["c"].PendingWake {
+		t.Fatalf("transaction failure: err=%v pending=%v", err, chars.chars["c"].PendingWake)
 	}
 }

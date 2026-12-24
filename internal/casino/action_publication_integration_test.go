@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // Fail every required store operation, including result reads after the final payload SET.
@@ -215,10 +216,13 @@ func TestActionPublication_MultipleWinnersReadFailure(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
+					txProvider := database.NewTransactionProvider(db)
+					faultChars := publicationCharacters{CharacterRepository: characters, fault: fault}
 					svc, err := casino.NewService(
 						publicationAccounts{Repository: accounts, fault: fault},
-						casino.WithCharacterRepository(publicationCharacters{CharacterRepository: characters, fault: fault}),
-						casino.WithTransactionProvider(database.NewTransactionProvider(db)),
+						casino.WithEconomy(txtest.NewEconomy(t, faultChars, &inMemoryInvRepo{}, txProvider)),
+						casino.WithCharacterRepository(faultChars),
+						casino.WithTransactionProvider(txProvider),
 						casino.WithRoomRepository(rooms),
 					)
 					if err != nil {

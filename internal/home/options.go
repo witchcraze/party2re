@@ -136,7 +136,9 @@ func WithTransactionProvider(p TransactionProvider) ServiceOption {
 // WithEconomy sets the economy service as the transaction runner.
 func WithEconomy(eco *economy.Service) ServiceOption {
 	return func(s *Service) {
-		s.runner = eco
+		if eco != nil {
+			s.runner = eco
+		}
 	}
 }
 

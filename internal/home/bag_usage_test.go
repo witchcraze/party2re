@@ -133,7 +133,7 @@ func TestUseHomeItem_RewardBag_BothSourcesDeliverAboveCapacity(t *testing.T) {
 			invs := &mockInventoryManager{invs: map[string]coreinventory.Inventory{charID: inv}}
 			depots := &mockDepotManager{depots: map[string]depot.Depot{charID: dp}}
 			// Slot 72 of 福袋 is item-125: the bag itself is the reward.
-			svc, err := NewService(newMockHomeRepo(chars), &mockCharReader{chars: chars},
+			svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars},
 				WithCharacterUpdater(&mockCharUpdater{chars: chars}), WithTransactionRunner(&mockTransactionRunner{chars: chars, invs: invs.invs}),
 				WithInventoryManager(invs), WithDepotManager(depots), WithItemCatalog(cat),
 				WithRNG(&scriptedRNG{vals: []int{0, 71}}))

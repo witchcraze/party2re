@@ -71,7 +71,7 @@ func newSwapFixture(t *testing.T, hand []item.Instance, slots map[item.Slot]stri
 	dep, _ := NewDepotWithCapacity(f.char.ID, 0, 0, 0)
 	dep.Items = stored
 	f.depots.depots[f.char.ID] = dep
-	f.service, err = NewService(f.depots, f.chars, f.invs, WithItemDefinitionProvider(catalog), WithEquipmentRepository(f.equip), WithRemittanceRepository(f.depots))
+	f.service, err = newDepotTestService(f.depots, f.chars, f.invs, &memoryTxProvider{}, WithItemDefinitionProvider(catalog), WithEquipmentRepository(f.equip), WithRemittanceRepository(f.depots))
 	if err != nil {
 		t.Fatal(err)
 	}

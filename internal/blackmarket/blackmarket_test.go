@@ -804,16 +804,19 @@ func TestNewService_NilDependencies(t *testing.T) {
 	bmRepo := newMockBlackMarketRepo()
 	catalog, _ := blackmarket.LoadDefaultCatalog()
 
-	if _, err := blackmarket.NewService(nil, invRepo, bmRepo, catalog); err != blackmarket.ErrNilDependency {
+	if _, err := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog); err != blackmarket.ErrNilDependency {
+		t.Fatalf("missing provider: %v", err)
+	}
+	if _, err := blackmarket.NewService(nil, invRepo, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
 		t.Errorf("expected ErrNilDependency, got %v", err)
 	}
-	if _, err := blackmarket.NewService(charRepo, nil, bmRepo, catalog); err != blackmarket.ErrNilDependency {
+	if _, err := blackmarket.NewService(charRepo, nil, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
 		t.Errorf("expected ErrNilDependency, got %v", err)
 	}
-	if _, err := blackmarket.NewService(charRepo, invRepo, nil, catalog); err != blackmarket.ErrNilDependency {
+	if _, err := blackmarket.NewService(charRepo, invRepo, nil, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
 		t.Errorf("expected ErrNilDependency, got %v", err)
 	}
-	if _, err := blackmarket.NewService(charRepo, invRepo, bmRepo, nil); err != blackmarket.ErrNilDependency {
+	if _, err := blackmarket.NewService(charRepo, invRepo, bmRepo, nil, blackmarket.WithTransactionProvider(&mockTxProvider{})); err != blackmarket.ErrNilDependency {
 		t.Errorf("expected ErrNilDependency, got %v", err)
 	}
 }
@@ -825,7 +828,7 @@ func TestValidationErrors(t *testing.T) {
 	bmRepo := newMockBlackMarketRepo()
 	catalog, _ := blackmarket.LoadDefaultCatalog()
 
-	svc, _ := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog)
+	svc, _ := blackmarket.NewService(charRepo, invRepo, bmRepo, catalog, blackmarket.WithTransactionProvider(&mockTxProvider{}))
 
 	// Blank character ID checks
 	if _, err := svc.GetStatus(ctx, ""); err != blackmarket.ErrCharacterNotFound {
@@ -1087,7 +1090,7 @@ var errBlackMarketStorage = errors.New("private storage failure")
 func TestGetStatusTreatsMissingDepotAsEmptyWithoutCreatingIt(t *testing.T) {
 	f := newBlackMarketObservationFixture(t, blackmarket.MinAccessJobLevel)
 	catalog, _ := blackmarket.LoadDefaultCatalog()
-	svc, err := blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(missingDepotRows{f.dep}))
+	svc, err := blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(missingDepotRows{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1103,13 +1106,13 @@ func TestGetStatusRequiredReadFailuresKeepTheirCause(t *testing.T) {
 	catalog, _ := blackmarket.LoadDefaultCatalog()
 	for name, build := range map[string]func() (*blackmarket.Service, error){
 		"character": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(failingCharacterReads{f.chars}, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(f.dep))
+			return blackmarket.NewService(failingCharacterReads{f.chars}, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 		"inventory": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(f.chars, failingInventoryReads{f.inv}, f.bm, catalog, blackmarket.WithDepotRepository(f.dep))
+			return blackmarket.NewService(f.chars, failingInventoryReads{f.inv}, f.bm, catalog, blackmarket.WithDepotRepository(f.dep), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 		"depot": func() (*blackmarket.Service, error) {
-			return blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(failingDepotReads{f.dep}))
+			return blackmarket.NewService(f.chars, f.inv, f.bm, catalog, blackmarket.WithDepotRepository(failingDepotReads{f.dep}), blackmarket.WithTransactionProvider(&mockTxProvider{}))
 		},
 	} {
 		svc, err := build()

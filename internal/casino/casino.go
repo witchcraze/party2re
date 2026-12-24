@@ -10,7 +10,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -48,21 +47,6 @@ type CharacterRepository interface {
 	Update(ctx context.Context, character corecharacter.Character) error
 }
 
-type noopInventoryRepo struct{}
-
-func (noopInventoryRepo) FindByCharacterID(_ context.Context, charID string) (coreinventory.Inventory, error) {
-	return coreinventory.New(charID)
-}
-
-func (noopInventoryRepo) FindByCharacterIDForUpdate(_ context.Context, charID string) (coreinventory.Inventory, error) {
-	return coreinventory.New(charID)
-}
-
-func (noopInventoryRepo) Save(_ context.Context, _ coreinventory.Inventory) error {
-	return nil
-}
-
-// TransactionProvider can be injected into Service to orchestrate database transactions.
 type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
@@ -104,7 +88,9 @@ func WithTransactionProvider(tx TransactionProvider) Option {
 
 func WithEconomy(eco *economy.Service) Option {
 	return func(s *Service) {
-		s.runner = eco
+		if eco != nil {
+			s.runner = eco
+		}
 	}
 }
 
@@ -132,13 +118,6 @@ func WithBlessingProvider(provider BlessingProvider) Option {
 	}
 }
 
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
-}
-
 func NewService(repo Repository, opts ...Option) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("casino repository is required")
@@ -147,16 +126,8 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.runner == nil && s.charRepo != nil {
-		var ecoOpts []economy.Option
-		if s.txProvider != nil {
-			ecoOpts = append(ecoOpts, economy.WithTransactionProvider(s.txProvider))
-		}
-		eco, err := economy.NewService(s.charRepo, noopInventoryRepo{}, ecoOpts...)
-		if err != nil {
-			return nil, err
-		}
-		s.runner = eco
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
 	}
 	return s, nil
 }
@@ -231,7 +202,7 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 	var res SpinResult
 	var acc Account
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err

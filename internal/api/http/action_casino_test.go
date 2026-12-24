@@ -27,6 +27,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -388,7 +389,7 @@ func newMultiActorKickFixture(t *testing.T) (f *casinoSceneFixture, waits *fault
 	chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
 	waits = &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 	var err error
-	f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
+	f.service, err = casino.NewService(f.accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -777,7 +778,7 @@ func newRaceSafeKickLeaveSetup(t *testing.T, useValkey bool, wrap func(CasinoSer
 		waits = timertest.NewMemoryService()
 	}
 
-	svc, err := casino.NewService(chars, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
+	svc, err := casino.NewService(chars, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1019,7 +1020,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
 		waits := &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
 		var err error
-		f.service, err = casino.NewService(f.accounts, casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
+		f.service, err = casino.NewService(f.accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 		if err != nil {
 			t.Fatal(err)
 		}

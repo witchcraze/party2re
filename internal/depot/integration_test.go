@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDepotLifecycle_Integration(t *testing.T) {
@@ -44,7 +45,7 @@ func TestDepotLifecycle_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo), depot.WithItemDefinitionProvider(catalog))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +164,7 @@ func TestDepotStackWithdrawRollbackAndConcurrent_Integration(t *testing.T) {
 	}
 	colSvc.SetLegendInductor(inductor)
 	svc, err := depot.NewService(depotRepo, charRepo, invRepo,
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithCollectionRecorder(colSvc),
@@ -240,7 +242,7 @@ func TestConcurrentDepotExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(depotRepo))
+	depotService, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)), depot.WithTransactionProvider(depotRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,6 +327,7 @@ func TestDepotIntegration_MandatoryInductionRollback(t *testing.T) {
 	colSvc.SetLegendInductor(inductor)
 
 	depotService, err := depot.NewService(depotRepo, charRepo, invRepo,
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
 		depot.WithTransactionProvider(txProvider),
 		depot.WithItemDefinitionProvider(catalog),
 		depot.WithCollectionRecorder(colSvc),
@@ -452,7 +455,7 @@ func expansionDBFixture(t *testing.T, count, funds int, failSave bool) (*depot.S
 	if failSave {
 		storage = failingDepotSave{depots}
 	}
-	svc, err := depot.NewService(storage, chars, inventories, depot.WithTransactionProvider(depots))
+	svc, err := depot.NewService(storage, chars, inventories, depot.WithEconomy(txtest.NewEconomy(t, chars, inventories, depots)), depot.WithTransactionProvider(depots))
 	if err != nil {
 		t.Fatal(err)
 	}

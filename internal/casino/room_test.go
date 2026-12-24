@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func newMockMemoryRoomRepo() *casinotest.MemoryRoomRepository {
@@ -24,7 +25,7 @@ func TestCasinoRoomLobby(t *testing.T) {
 	roomRepo := casinotest.NewMemoryRoomRepository()
 	charRepo := newInMemoryCharRepo("char-leader", "char-50-runes", "char-nfc", "char-nfc-2", "char-poor", "char-p2", "char-spec")
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -288,7 +289,7 @@ func TestRoom_UnifiedStartAndActionDispatch(t *testing.T) {
 
 	p1 := "u-p1"
 	p2 := "u-p2"
-	svc, err := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo(p1, p2)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,6 +368,7 @@ func TestRoom_LeaveRoomFatigue(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
 	)
@@ -437,7 +439,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		casinoRepo.accounts[p1] = casino.Account{CharacterID: p1, Coins: 500}
 		casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
 
-		svc, _ := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+		svc, _ := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 		room, _ := svc.CreateRoom(ctx, p1, casino.CreateRoomRequest{
 			Name: "IPWins", GameType: casino.GameTypeIndian, Speed: casino.SpeedFast, MaxPlayers: 2, Rate: 10,
 		})
@@ -483,7 +485,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		casinoRepo.accounts[p2] = casino.Account{CharacterID: p2, Coins: 500}
 		casinoRepo.accounts[p3] = casino.Account{CharacterID: p3, Coins: 500}
 
-		svc, _ := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+		svc, _ := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 		room, _ := svc.CreateRoom(ctx, p1, casino.CreateRoomRequest{
 			Name: "HLWins", GameType: casino.GameTypeHighLow, Speed: casino.SpeedFast, MaxPlayers: 3, Rate: 10,
 		})
@@ -535,7 +537,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 		casinoRepo.accounts[leader] = casino.Account{CharacterID: leader, Coins: 500}
 		casinoRepo.accounts[child] = casino.Account{CharacterID: child, Coins: 500}
 
-		svc, _ := casino.NewService(casinoRepo, casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
+		svc, _ := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(charRepo))
 		room, _ := svc.CreateRoom(ctx, leader, casino.CreateRoomRequest{
 			Name: "DPWins", GameType: casino.GameTypeDoppel, Speed: casino.SpeedFast, MaxPlayers: 2, Rate: 10,
 		})
@@ -574,6 +576,7 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
@@ -616,7 +619,7 @@ func TestCasino_PasswordVerifierContract(t *testing.T) {
 	casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
 	casinoRepo.accounts["joiner"] = casino.Account{CharacterID: "joiner", Coins: 500}
 
-	svc, err := casino.NewService(casinoRepo, casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo("leader", "joiner", "spectator", "outsider", "outsider-spec")))
+	svc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()), casino.WithRoomRepository(roomRepo), casino.WithCharacterRepository(newInMemoryCharRepo("leader", "joiner", "spectator", "outsider", "outsider-spec")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,6 +697,7 @@ func TestJoinRoom_FatigueGate(t *testing.T) {
 		accounts.accounts["guest"] = casino.Account{CharacterID: "guest", Coins: 500}
 		svc, err := casino.NewService(
 			accounts,
+			casino.WithTransactionProvider(txtest.Passthrough{}),
 			casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 			casino.WithRoomRepository(rooms),
 			casino.WithCharacterRepository(chars),
@@ -755,7 +759,7 @@ func TestJoinRoom_FatigueGate(t *testing.T) {
 		if _, err := svc.JoinRoom(ctx, roomID, "unknown", "secret"); !errors.Is(err, corecharacter.ErrNotFound) {
 			t.Fatalf("unknown character: got %v, want ErrNotFound", err)
 		}
-		noCharRepoSvc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(rooms))
+		noCharRepoSvc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(rooms))
 		if err != nil {
 			t.Fatal(err)
 		}

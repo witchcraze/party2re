@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // failingRemittances fails the Nth remittance write to prove rollback.
@@ -45,7 +46,8 @@ func TestDepotRemittancesHoldCollectAndRollBack_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := func(remittances depot.RemittanceRepository) *depot.Service {
-		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithTransactionProvider(NewTransactionProvider(db)), depot.WithRemittanceRepository(remittances))
+		txProvider := NewTransactionProvider(db)
+		s, err := depot.NewService(depotRepo, charRepo, invRepo, depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)), depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(remittances))
 		if err != nil {
 			t.Fatal(err)
 		}

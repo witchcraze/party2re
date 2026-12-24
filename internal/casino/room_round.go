@@ -20,7 +20,7 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 
 	var detail *RoomDetail
 	err := s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+		txErr := s.txProvider.RunInTx(lockedCtx, func(txCtx context.Context) error {
 			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
 			if err != nil {
 				return err
@@ -128,7 +128,7 @@ func (s *Service) runRoomAction(
 	var secondarySyncErr error
 
 	err := s.withRoomMutationLock(ctx, roomID, characterID, func(lockedCtx context.Context) error {
-		txErr := s.runInTx(lockedCtx, func(txCtx context.Context) error {
+		txErr := s.txProvider.RunInTx(lockedCtx, func(txCtx context.Context) error {
 			room, err := s.roomRepo.GetRoomForUpdate(txCtx, roomID)
 			if err != nil {
 				return err

@@ -31,7 +31,7 @@ func newSQLPrizeRemitter(t *testing.T, db *sql.DB) sqlPrizeRemitter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := home.NewService(h, c)
+	s, err := home.NewService(h, c, home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/random"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func WithNowFunc(fn func() time.Time) ServiceOption {
@@ -68,4 +69,8 @@ func WithRecipeLearner(l RecipeLearner) ServiceOption {
 	return func(s *Service) {
 		s.recipeLearner = l
 	}
+}
+
+func newHomeTestService(repo Repository, reader CharacterReader, opts ...ServiceOption) (*Service, error) {
+	return NewService(repo, reader, append([]ServiceOption{WithTransactionProvider(txtest.Passthrough{})}, opts...)...)
 }

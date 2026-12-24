@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type inMemoryRealTimer struct {
@@ -194,6 +195,7 @@ func setupRealHomeGuardTest(
 	homeSvc, err := home.NewService(
 		&inMemoryRealHomeRepo{},
 		charRepo,
+		home.WithTransactionProvider(txtest.Passthrough{}),
 		home.WithTimer(timerSvc),
 		home.WithOnlineCounter(realZeroPresence{}),
 		home.WithCharacterUpdater(charRepo),

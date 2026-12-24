@@ -19,7 +19,7 @@ func newPopulationSleepService(t *testing.T, counter OnlineCounter, opts ...Serv
 	if counter != nil {
 		base = append(base, WithOnlineCounter(counter))
 	}
-	svc, err := NewService(newMockHomeRepo(), chars, append(base, opts...)...)
+	svc, err := newHomeTestService(newMockHomeRepo(), chars, append(base, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/shop"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var errOutOfStock = errors.New("out of stock")
@@ -307,8 +308,10 @@ func TestConcurrencyStressDepotRemittanceCrossTransfers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	txProvider := NewTransactionProvider(db)
 	depotSvc, err := depot.NewService(depotRepo, charRepo, invRepo,
-		depot.WithTransactionProvider(NewTransactionProvider(db)), depot.WithRemittanceRepository(depotRepo))
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, txProvider)),
+		depot.WithTransactionProvider(txProvider), depot.WithRemittanceRepository(depotRepo))
 	if err != nil {
 		t.Fatal(err)
 	}

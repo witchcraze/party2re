@@ -126,7 +126,7 @@ func (s *Service) ExchangePrize(ctx context.Context, characterID string, costCoi
 	totalCost := int64(totalCostInt)
 	var remainingCoins int64
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err

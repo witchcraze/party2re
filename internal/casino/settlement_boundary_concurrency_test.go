@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // concurrentFaultValkeyClient intercepts Valkey commands and injects an active-index ZADD failure
@@ -84,6 +85,7 @@ func TestSettlementBoundary_ConcurrencyStress(t *testing.T) {
 
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithEconomy(txtest.NewEconomy(t, charRepo, &inMemoryInvRepo{}, txProvider)),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithRoomRepository(roomRepo),

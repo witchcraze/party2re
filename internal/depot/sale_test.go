@@ -58,7 +58,7 @@ func TestSaleValuationFailuresPreserveAssets(t *testing.T) {
 					return Depot{CharacterID: "char", Items: items}, nil
 				}, saveFn: func(context.Context, Depot) error { saves++; return nil }}
 				chars := &stubCharRepo{updateFn: func(context.Context, corecharacter.Character) error { credits++; return nil }}
-				svc, err := NewService(repo, chars, &stubInvRepo{}, WithItemDefinitionProvider(tc.catalog))
+				svc, err := newDepotTestService(repo, chars, &stubInvRepo{}, &memoryTxProvider{}, WithItemDefinitionProvider(tc.catalog))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -91,7 +91,7 @@ func TestSaleExactBasePrice(t *testing.T) {
 			stored := item.Instance{ID: "sold", DefinitionID: "weapon", Quantity: tc.quantity, EnhancementLevel: 6}
 			survivor := item.Instance{ID: "survivor", DefinitionID: "other", Quantity: 1}
 			repo.depots["char"] = Depot{CharacterID: "char", Items: []item.Instance{stored, survivor}}
-			svc, err := NewService(repo, chars, newMemoryInvRepo(), WithItemDefinitionProvider(saleCatalog{price: tc.price}))
+			svc, err := newDepotTestService(repo, chars, newMemoryInvRepo(), &memoryTxProvider{}, WithItemDefinitionProvider(saleCatalog{price: tc.price}))
 			if err != nil {
 				t.Fatal(err)
 			}

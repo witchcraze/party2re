@@ -235,6 +235,7 @@ func newBookFixture(t *testing.T, fail bookFailures) *bookFixture {
 		depots = failingDepotConsume{depot.Manager{Repository: f.depots}, &f.beforeDepotFail}
 	}
 	f.svc, err = home.NewService(homeRepo, f.charRepo,
+		home.WithTransactionProvider(tx),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),
 		home.WithDepotManager(depots),

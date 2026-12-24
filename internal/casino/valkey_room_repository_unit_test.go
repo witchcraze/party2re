@@ -9,6 +9,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -485,7 +486,7 @@ func TestValkeyRoomRepository_PurgeMissingRoomIndex(t *testing.T) {
 	}))
 
 	repo, _ := casino.NewValkeyRoomRepository(client)
-	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo))
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(repo))
 	if err != nil {
 		t.Fatal(err)
 	}

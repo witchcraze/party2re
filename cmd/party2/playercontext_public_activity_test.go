@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type normalPublicRunStoreStub struct {
@@ -109,7 +110,7 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 				t.Fatal(err)
 			}
 			casinoRooms := casinotest.NewMemoryRoomRepository()
-			casinoSvc, err := casino.NewService(accounts, casino.WithRoomRepository(casinoRooms), casino.WithCharacterRepository(chars))
+			casinoSvc, err := casino.NewService(accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithRoomRepository(casinoRooms), casino.WithCharacterRepository(chars))
 			if err != nil {
 				t.Fatal(err)
 			}

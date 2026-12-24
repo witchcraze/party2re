@@ -179,7 +179,7 @@ func TestItemUsage(t *testing.T) {
 	)
 	depotMgr.depots["char-1"] = dp
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -496,7 +496,7 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 					invMgr := &mockInventoryManager{invs: map[string]coreinventory.Inventory{char.ID: inv}}
 					depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
 
-					svc, err := NewService(
+					svc, err := newHomeTestService(
 						repo,
 						charReader,
 						WithCharacterUpdater(charUpdater),
@@ -530,7 +530,7 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 					invMgr := &mockInventoryManager{invs: map[string]coreinventory.Inventory{char.ID: inv}}
 					depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
 
-					svc, err := NewService(
+					svc, err := newHomeTestService(
 						repo,
 						charReader,
 						WithCharacterUpdater(charUpdater),
@@ -729,7 +729,7 @@ func TestUseHomeItem_TransactionalSuccess(t *testing.T) {
 	charReader := &mockCharReader{chars: chars}
 	repo := newMockHomeRepo(chars)
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithInventoryManager(invMgr),
@@ -810,7 +810,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 		charReader := &mockCharReader{chars: chars}
 		repo := newMockHomeRepo(chars)
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			charReader,
 			WithInventoryManager(invMgr),
@@ -861,7 +861,7 @@ func TestUseHomeItem_TransactionalRollback(t *testing.T) {
 		charReader := &mockCharReader{chars: chars}
 		repo := newMockHomeRepo(chars)
 
-		svc, err := NewService(
+		svc, err := newHomeTestService(
 			repo,
 			charReader,
 			WithDepotManager(depotMgr),
@@ -920,7 +920,7 @@ func TestUseHomeItem_Depot_StackedItem(t *testing.T) {
 	charReader := &mockCharReader{chars: chars}
 	repo := newMockHomeRepo(chars)
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithDepotManager(depotMgr),
@@ -1027,7 +1027,7 @@ func TestUseHomeItem_CrystalOre(t *testing.T) {
 	}
 
 	repo := newMockHomeRepo(chars)
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -1125,7 +1125,7 @@ func TestItemUsage_AuthenticEquipmentAppraisal(t *testing.T) {
 	)
 	depotMgr.depots[charID] = dp
 
-	svc, err := NewService(
+	svc, err := newHomeTestService(
 		repo,
 		charReader,
 		WithCharacterUpdater(charUpdater),
@@ -1441,7 +1441,7 @@ func TestUseHomeItem_Seeds_ParityAndVitality(t *testing.T) {
 
 			rng := &fixedDeterministicRNG{val: tc.roll}
 
-			svc, err := NewService(
+			svc, err := newHomeTestService(
 				repo,
 				charReader,
 				WithInventoryManager(invMgr),
@@ -1510,7 +1510,7 @@ func TestUseHomeItem_RejectsWithoutRunnerOrDispatch(t *testing.T) {
 	}}
 	newSvc := func(opts ...ServiceOption) *Service {
 		opts = append(opts, WithInventoryManager(&mockInventoryManager{invs: invs}), WithItemCatalog(catalog))
-		svc, err := NewService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, opts...)
+		svc, err := newHomeTestService(newMockHomeRepo(chars), &mockCharReader{chars: chars}, opts...)
 		if err != nil {
 			t.Fatal(err)
 		}

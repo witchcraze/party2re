@@ -140,6 +140,7 @@ func newFutureMemoryFixture(t *testing.T, name string, overFuture int, inventory
 		t.Fatal(err)
 	}
 	if f.svc, err = home.NewService(homeRepo, f.charRepo,
+		home.WithTransactionProvider(database.NewTransactionProvider(db)),
 		home.WithEconomy(eco),
 		home.WithInventoryManager(invService),
 		home.WithDepotManager(depot.Manager{Repository: f.depotRepo}),

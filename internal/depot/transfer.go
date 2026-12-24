@@ -31,8 +31,7 @@ func (s *Service) SendMoney(ctx context.Context, fromCharacterID, toCharacterID 
 	var senderDepot Depot
 	var recipientName string
 
-	runInTx := s.txProvider.RunInTx
-	err := runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		c1, err := s.charRepo.FindByIDForUpdate(txCtx, firstID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -119,8 +118,7 @@ func (s *Service) SendItem(ctx context.Context, fromCharacterID, toCharacterID, 
 	var senderDepot Depot
 	var itemName, recipientName string
 
-	runInTx := s.txProvider.RunInTx
-	err := runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Characters in ascending order
 		c1, err := s.charRepo.FindByIDForUpdate(txCtx, firstID)
 		if err != nil {

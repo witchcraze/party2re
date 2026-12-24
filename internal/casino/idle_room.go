@@ -123,9 +123,6 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 	if len(ids) == 0 {
 		return nil
 	}
-	if s.txProvider == nil {
-		return errors.New("transaction provider is required")
-	}
 	if s.charRepo == nil {
 		return errors.New("character repository is required")
 	}

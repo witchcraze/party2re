@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // withSwapStorage stores rows ahead of the fixture's equipped main-hand weapon.
@@ -84,6 +85,7 @@ func TestWireDepotWithdrawSwapRollback_Integration(t *testing.T) {
 				storage = depotMovementStorageFailure{f.econ.depotRepo}
 			}
 			svc, err := depot.NewService(storage, chars, inv,
+				depot.WithEconomy(txtest.NewEconomy(t, chars, inv, f.core.txProvider)),
 				depot.WithTransactionProvider(f.core.txProvider),
 				depot.WithItemDefinitionProvider(f.core.itemCatalog),
 				depot.WithEquipmentRepository(depotEquipmentFailure{f.econ.equipRepo, stage}))
@@ -146,6 +148,7 @@ func TestWireDepotGatewayWithdrawSwap_Integration(t *testing.T) {
 			if failSave {
 				var err error
 				f.econ.depot, err = depot.NewService(depotMovementStorageFailure{f.econ.depotRepo}, f.core.charRepo, f.core.invRepo,
+					depot.WithEconomy(f.core.economy),
 					depot.WithTransactionProvider(f.core.txProvider),
 					depot.WithItemDefinitionProvider(f.core.itemCatalog), depot.WithEquipmentRepository(f.econ.equipRepo))
 				if err != nil {

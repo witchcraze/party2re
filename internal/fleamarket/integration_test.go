@@ -109,7 +109,7 @@ func newFleaMarketDBFixture(t *testing.T) *fleaMarketDBFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	homes, err := home.NewService(homeRepo, chars)
+	homes, err := home.NewService(homeRepo, chars, home.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

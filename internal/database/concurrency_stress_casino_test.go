@@ -35,7 +35,7 @@ func TestConcurrencyStressCasinoExchanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	casinoSvc, err := casino.NewService(casinoRepo, casino.WithEconomy(eco))
+	casinoSvc, err := casino.NewService(casinoRepo, casino.WithTransactionProvider(txProvider), casino.WithEconomy(eco))
 	if err != nil {
 		t.Fatal(err)
 	}
