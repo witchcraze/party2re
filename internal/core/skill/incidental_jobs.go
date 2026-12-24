@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterIncidentalJobs(c *corebattle.IncidentalJobCo
 			if job == 7 && (pos == 0 || pos == 2 || pos == 4 || pos == 8) || job == 8 && pos == 0 || job == 9 && (pos == 4 || pos == 6) {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateIncidentalJob, (*corebattle.LifetimeState).ApplyIncidentalJob)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyIncidentalJob)
 		}
 	}
 }

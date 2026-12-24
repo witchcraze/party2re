@@ -54,7 +54,7 @@ func rangedDamage(a *LifetimeActor, id, target string) TargetEffect {
 
 // ApplyRanged executes intrinsic bodies; enclosing invocations own listed costs.
 func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Generator) error {
-	if err := s.ValidateRanged(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	a := s.actor(c.ActorID)
@@ -132,6 +132,10 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 			}
 		}
 		return nil
+	case "job-11-entry-0", "job-11-entry-5", "job-11-entry-6", "job-42-entry-3", "job-42-entry-4", "job-42-entry-6", "job-42-entry-7", "job-54-entry-1", "job-54-entry-3":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	symbol, chance, death := rangedTail(id)
 	if chance != 0 {

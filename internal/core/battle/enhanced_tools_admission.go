@@ -50,7 +50,7 @@ func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Gene
 		}
 		return p.ValidatePartyHealing(&child.EffectContext, power, CategoryUntyped, rng)
 	case 6:
-		return p.ValidateRevival(&RevivalContext{TargetContext: c.TargetContext}, "tool-6", argument, rng)
+		return p.ValidateRevival(&RevivalContext{TargetContext: c.TargetContext}, "tool-6", rng)
 	case 13:
 		e := controlSymbol(argument, enhancedToolSymbol, CategoryUntyped)
 		if err := p.validatePartyTarget(c.TargetContext, e, rng); err != nil {

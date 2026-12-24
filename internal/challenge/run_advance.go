@@ -81,15 +81,7 @@ const fallenIcon = "chr_099"
 func (s *RunService) spawn(ctx context.Context, r *Run, actorID, team string) error {
 	tier := s.cfg.Tiers[r.Admission.StageID]
 	rng := s.cfg.RNG
-	party, alive := 0, 0
-	for _, a := range r.Battle.Actors {
-		if a.TeamID == team && !a.Banished && !a.RosterDetached {
-			party++
-			if a.HP > 0 {
-				alive++
-			}
-		}
-	}
+	party, _ := partys(r, team)
 	threshold := tier.TreasureRound + int(rng.Float64()*float64(max(tier.TreasureRoundMax-tier.TreasureRound+1, 1)))
 	jobs := make([]string, len(tier.Monsters))
 	for i, m := range tier.Monsters {
@@ -98,13 +90,7 @@ func (s *RunService) spawn(ctx context.Context, r *Run, actorID, team string) er
 		}
 	}
 	if r.Recipients[actorID].Inspected == 0 && r.Round >= threshold && rng.Float64()*10 < 1 {
-		blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
-		if err != nil {
-			return fmt.Errorf("treasure blessing: %w", err)
-		}
-		count := runhost.TreasureCount(0, party, party-alive, blessing == battle.BlessingTreasure, rng.Intn)
-		r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools{Items: tier.TreasureItemPool}, s.cfg.Clock.Now(), rng.Intn)
-		return nil
+		return s.addTreasure(ctx, r, actorID, team, tier.TreasureItemPool)
 	}
 	// add_monster(0, 1 + 0.1 × round) (_npc_action.cgi:635–680).
 	strength := 1 + 0.1*float64(r.Round)
@@ -130,6 +116,32 @@ func (s *RunService) spawn(ctx context.Context, r *Run, actorID, team string) er
 		r.Battle.Actors = append(r.Battle.Actors, a)
 		r.Enemies = append(r.Enemies, a.ID)
 	}
+	return nil
+}
+
+// partys counts @partys, fallen included, and its fallen members.
+func partys(r *Run, team string) (total, fallen int) {
+	for _, a := range r.Battle.Actors {
+		if a.TeamID == team && !a.Banished && !a.RosterDetached {
+			total++
+			if a.HP <= 0 {
+				fallen++
+			}
+		}
+	}
+	return total, fallen
+}
+
+// addTreasure is add_treasure (_npc_action.cgi:498–549): it replaces the
+// chests with ones drawn from items plus the weekday orb.
+func (s *RunService) addTreasure(ctx context.Context, r *Run, actorID, team string, items []string) error {
+	blessing, err := battle.ActiveBlessing(ctx, s.cfg.Blessings, actorID)
+	if err != nil {
+		return fmt.Errorf("treasure blessing: %w", err)
+	}
+	total, fallen := partys(r, team)
+	count := runhost.TreasureCount(0, total, fallen, blessing == battle.BlessingTreasure, s.cfg.RNG.Intn)
+	r.Boxes = runhost.GenerateTreasureBoxes(count, runhost.TreasurePools{Items: items}, s.cfg.Clock.Now(), s.cfg.RNG.Intn)
 	return nil
 }
 

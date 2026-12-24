@@ -1,128 +1,30 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func TestControlClimaxCasterDeathAdmission(t *testing.T) {
-	for _, row := range []struct {
-		name            string
-		hp              int
-		revived, halved bool
-		reject          bool
-	}{
-		{name: "certain-death", hp: 1},
-		{name: "damage-boundary-certain-death", hp: 90},
-		{name: "survives", hp: 1000, reject: true},
-		{name: "damage-boundary-can-survive", hp: 91, reject: true},
-		{name: "revival-can-survive", hp: 1, revived: true, reject: true},
-		{name: "halved-hit-survives-without-reset", hp: 60, revived: true, halved: true, reject: true},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, c, d := controlFixture()
-			a := &s.Actors[0]
-			a.HP, a.Attack, a.BaseStats.Attack, a.Defense, a.Agility, a.BaseStats.Agility = row.hp, 50, 50, 60, 100, 100
-			a.Status = corebattle.StatusConfusion
-			a.ItemDefinitionIDs = []string{"item-201"}
-			if row.revived {
-				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-193")
-			}
-			if row.halved {
-				a.BaseStats.Attack = 100 // Revival selects the attack tail; surviving without a reset selects agility.
-				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-190")
-			}
-			c.Defeat = nativeDefeatContext(c.TargetContext)
-			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-			original := frame
-			original.Arguments = []string{"self"}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ops, err := d.InvocationAction(&s, &frame, []string{"job-70-entry-4"}, noArithmeticDraws{t})
-			if row.reject {
-				if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-				if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-70-entry-4"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-			} else if err != nil {
-				t.Fatalf("unreachable AG hook was required: %v", err)
-			}
-			after, marshalErr := json.Marshal(s)
-			if marshalErr != nil {
-				t.Fatal(marshalErr)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(frame, original) || c.DamageCalls != 0 {
-				t.Fatal("admission changed inputs", s, c, frame)
-			}
-			if row.reject {
-				return
-			}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); err != nil {
-				t.Fatal(err)
-			}
-			if s.Actors[0].HP != 0 || s.Actors[0].Agility != 100 || c.DamageCalls != 1 {
-				t.Fatal(s, c)
-			}
-		})
-	}
-}
-
-func TestControlClimaxLivingAlternativesRemainGated(t *testing.T) {
-	for _, name := range []string{"other-target", "confused-target-alternatives", "pharaoh", "retained-revival-tension", "random-damage-can-survive"} {
-		t.Run(name, func(t *testing.T) {
-			s, c, d := controlFixture()
-			a := &s.Actors[0]
-			a.HP, a.Attack, a.BaseStats.Attack, a.Defense, a.Agility, a.BaseStats.Agility = 1, 50, 50, 60, 100, 100
-			a.Status = corebattle.StatusConfusion
-			a.ItemDefinitionIDs = []string{"item-201"}
-			args := []string{"self"}
-			switch name {
-			case "other-target":
-				a.Status = ""
-				args[0] = "enemy"
-			case "confused-target-alternatives":
-				args[0] = "enemy"
-			case "pharaoh":
-				a.Abilities = append(a.Abilities, "pharaoh")
-			case "retained-revival-tension":
-				a.Tension = 8
-				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-161", "item-149")
-			case "random-damage-can-survive":
-				a.HP = 50
-				a.ItemDefinitionIDs = append(a.ItemDefinitionIDs, "item-190")
-			}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
-			if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-		})
-	}
-	// A pre-hit reset that cannot save the caster leaves the tail unreachable.
-	s, c, d := controlFixture()
-	a := &s.Actors[0]
-	a.HP, a.Attack, a.Defense, a.Agility, a.BaseStats.Agility = 1, 50, 60, 100, 100
-	a.Status, a.Extended = corebattle.StatusConfusion, corebattle.ExtendedPurification
-	a.ItemDefinitionIDs = []string{"item-201"}
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); err != nil {
-		t.Fatal(err)
+func TestControlClimaxCasterDeathStopsTail(t *testing.T) {
+	for _, hp := range []int{1, 90} {
+		s, c, d := controlFixture()
+		a := &s.Actors[0]
+		a.HP, a.Attack, a.BaseStats.Attack, a.Defense, a.Agility, a.BaseStats.Agility = hp, 50, 50, 60, 100, 100
+		a.Status = corebattle.StatusConfusion
+		a.ItemDefinitionIDs = []string{"item-201"}
+		executeControl(t, &s, c, d, "job-70-entry-4", []string{"self"}, 0)
+		if s.Actors[0].HP != 0 || s.Actors[0].Agility != 100 || c.DamageCalls != 1 {
+			t.Fatal(hp, s, c)
+		}
 	}
 	// The selected self target loses its revival temporary before the hit.
-	s, c, d = controlFixture()
+	s, c, d := controlFixture()
 	s.Actors[0].HP, s.Actors[0].Status, s.Actors[0].Temporary = 1, corebattle.StatusConfusion, corebattle.TemporaryRevival
-	s.Actors[0].Agility, s.Actors[0].BaseStats.Agility = 200, 200
-	s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
 	executeControl(t, &s, c, d, "job-70-entry-4", []string{"self"}, 0)
-	if s.Actors[0].HP != 0 || s.Actors[0].Agility != 200 {
+	if s.Actors[0].HP != 0 {
 		t.Fatal(s, c)
 	}
 }
@@ -140,7 +42,7 @@ func TestControlClimaxDeathStillRequiresPrimaryDamage(t *testing.T) {
 				s.Actors[0].Gear = nil
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-			if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			if s.Actors[0].HP != 1 || c.DamageCalls != 0 {
@@ -260,7 +162,7 @@ func TestControlBuffAndTensionGuards(t *testing.T) {
 	s, c, d = controlFixture()
 	s.Actors[0].Tension = 3
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-58-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-58-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }
@@ -358,66 +260,28 @@ func TestControlClimaxBranches(t *testing.T) {
 	}
 }
 
-func TestControlClimaxAreaTailRolledDamageAdmission(t *testing.T) {
+func TestControlClimaxAreaTailRolledDamage(t *testing.T) {
 	maxDraw := math.Nextafter(1, 0)
 	for _, row := range []struct {
-		name              string
-		attack, enemyHP   int
-		tension           float64
-		item144, twoEnemy bool
-		temp              corebattle.TemporaryEffect
-		reject            bool
-		wantEnemyHP       int
+		name            string
+		attack, enemyHP int
+		tension         float64
+		temp            corebattle.TemporaryEffect
+		wantEnemyHP     int
 	}{
 		{name: "repro-180hp-nonlethal", attack: 100, enemyHP: 180, tension: 1, wantEnemyHP: 17},
 		{name: "exact-nonlethal-164hp", attack: 100, enemyHP: 164, tension: 1, wantEnemyHP: 1},
-		{name: "exact-lethal-163hp", attack: 100, enemyHP: 163, tension: 1, reject: true},
-		{name: "amplified-tension-exceeds-stat", attack: 100, enemyHP: 750, tension: 5, reject: true},
-		{name: "item144-interior-peak", attack: 999, enemyHP: 1500, tension: 1, item144: true, twoEnemy: true, reject: true},
-		{name: "restored-double-lethal", attack: 100, enemyHP: 180, tension: 1, temp: corebattle.TemporaryDouble, reject: true},
 		{name: "restored-one-hit-defense-nonlethal", attack: 100, enemyHP: 163, tension: 1, temp: corebattle.TemporaryOneHitDefense, wantEnemyHP: 43},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s, c, d := controlFixture()
 			s.Actors[0].Attack, s.Actors[0].BaseStats.Attack, s.Actors[0].Tension = row.attack, row.attack, row.tension
-			if row.item144 {
-				s.Actors[0].ItemDefinitionIDs = []string{"item-144"}
-			}
 			s.Actors[1].HP, s.Actors[1].MaxHP, s.Actors[1].Temporary = row.enemyHP, row.enemyHP, row.temp
-			if row.twoEnemy {
-				enemy2 := s.Actors[1]
-				enemy2.ID, enemy2.HP, enemy2.MaxHP = "enemy2", 450, 450
-				s.Actors = append(s.Actors, enemy2)
-				c.EnemyIDs = []string{"enemy", "enemy2"}
-			}
 			c.Defeat = nil
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			original := frame
-			original.Arguments = []string{"enemy"}
-			before, err := json.Marshal(s)
+			ops, err := d.InvocationAction(&s, &frame, []string{"job-70-entry-4"}, noArithmeticDraws{t})
 			if err != nil {
 				t.Fatal(err)
-			}
-			ops, err := d.InvocationAction(&s, &frame, []string{"job-70-entry-4"}, noArithmeticDraws{t})
-			if row.reject {
-				if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-				if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-70-entry-4"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-			} else if err != nil {
-				t.Fatalf("expected nonlethal admission, got: %v", err)
-			}
-			after, marshalErr := json.Marshal(s)
-			if marshalErr != nil {
-				t.Fatal(marshalErr)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(frame, original) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
-				t.Fatal("admission changed inputs", s, c, frame)
-			}
-			if row.reject {
-				return
 			}
 			draws := []float64{maxDraw, maxDraw}
 			if row.temp == corebattle.TemporaryOneHitDefense {

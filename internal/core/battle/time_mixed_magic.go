@@ -24,7 +24,7 @@ func timeMagicTemporary(id string) TemporaryEffect {
 // ApplyTimeMixedMagic runs intrinsic bodies only; listed costs belong to the
 // invoking consumer and indirect cost/restoration rules to ApplyInvocations.
 func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateTimeMixedMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -121,6 +121,8 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 		target, power = c.shift(), float64(a.HP)
 	case "job-31-entry-2":
 		target, power = c.shift(), float64(a.MaxHP-a.HP+5)
+	default:
+		return ErrUnsupportedEffect
 	}
 	if id == "job-31-entry-0" {
 		s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})

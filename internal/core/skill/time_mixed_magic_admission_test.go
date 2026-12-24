@@ -87,10 +87,7 @@ func TestTimeMixedMagicMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

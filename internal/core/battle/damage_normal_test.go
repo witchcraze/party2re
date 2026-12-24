@@ -186,18 +186,10 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 		beforeParty := append([]string(nil), c.PartyIDs...)
 		beforeEnemy := append([]string(nil), c.EnemyIDs...)
 		rng := &targetRNG{t: t}
-		err := s.ValidateRoster(&c, "job-59-attack", detached, rng)
-		_, runErr := s.ApplyRoster(&c, "job-59-attack", detached, rng)
+		_, err := s.ApplyRoster(&c, "job-59-attack", detached, rng)
 		after, _ := json.Marshal(s)
-		if !errors.Is(err, ErrUnsupportedEffect) || !errors.Is(runErr, ErrUnsupportedEffect) || string(after) != string(before) || c.DamageCalls != 0 || c.ActorID != "player" || !reflect.DeepEqual(c.PartyIDs, beforeParty) || !reflect.DeepEqual(c.EnemyIDs, beforeEnemy) {
-			t.Fatal(err, runErr, s, c)
-		}
-		rng.done()
-
-		s.PruneRoster(&c.TargetContext)
-		beforePruned := reloadLifetime(t, s)
-		if err := s.ValidateRoster(&c, "job-59-attack", detached, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, beforePruned) {
-			t.Fatal(err, s)
+		if !errors.Is(err, ErrUnsupportedEffect) || string(after) != string(before) || c.DamageCalls != 0 || c.ActorID != "player" || !reflect.DeepEqual(c.PartyIDs, beforeParty) || !reflect.DeepEqual(c.EnemyIDs, beforeEnemy) {
+			t.Fatal(err, s, c)
 		}
 		rng.done()
 	})

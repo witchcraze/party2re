@@ -7,9 +7,8 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// ValidateRoster is shared by discovery and execution. It certifies only this
-// producer; missing status/death/MP/field closures remain named whole-entry
-// gates. Ordinary costs belong to the caller, delegated listed costs are waived.
+// ValidateRoster is shared by discovery and execution. Ordinary costs belong to
+// the caller, delegated listed costs are waived.
 func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rng random.Generator) error {
 	if c == nil {
 		return ErrInvalidRequest
@@ -18,7 +17,7 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 		return err
 	}
 	if id == "job-66-revive" {
-		return s.ValidateRevival(&RevivalContext{TargetContext: c.TargetContext}, id, targetID, rng)
+		return s.ValidateRevival(&RevivalContext{TargetContext: c.TargetContext}, id, rng)
 	}
 	if npcRosterCommand(id) == "hatch" && s.npc101Hatches(c, id) {
 		return nil
@@ -57,11 +56,9 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 	if command == "duplicate" {
 		one, two := s.rosterIdentity(callingIdentity(63)), s.rosterIdentity("calling-63-copy")
 		if one != nil && one.HP > 0 && two == nil || two != nil && two.HP > 0 && one == nil {
-			if err := validateSummonRequester(c); err != nil {
-				return err
-			}
+			return validateSummonRequester(c)
 		}
-		return s.ValidatePartyHealing(&c.EffectContext, 100, CategoryUntyped, rng)
+		return nil
 	}
 	helperID := s.FindCallingHelper(c.TargetContext, job)
 	if command == "dismiss" {
@@ -71,10 +68,6 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 		}
 	}
 	h := s.actor(helperID)
-	// Distribution has its dance-state check even when no helper can act.
-	if command == "distribution" {
-		return s.ValidateDistributedAttack(&c.EffectContext, helperID, c.Cursor, rng)
-	}
 	if h == nil || h.HP <= 0 {
 		return nil
 	}
@@ -96,61 +89,10 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 		if c.EnemyTeamID == "" || c.EnemyTeamID == s.actor(c.ActorID).TeamID {
 			return ErrUnsupportedEffect
 		}
-	case "defend", "merge", "revive-party":
-		return nil
-	case "attack":
-		child := c.DamageContext
-		child.ActorID, child.ActorNPC = helperID, h.NPC
-		return s.ValidateNormalAttack(&child, targetID, rng)
 	case "small":
 		return validateSummonRequester(c)
-	case "party-heal":
-		return s.ValidatePartyHealing(&c.EffectContext, 999, CategoryMagic, rng)
-	case "rain":
-		if err := s.validateAreaDamage(&c.DamageContext, rosterEffect("", 170, CategoryMagic, true), rng); err != nil {
-			return err
-		}
-		return s.ValidatePartyHealing(&c.EffectContext, 150, CategoryMagic, rng)
-	case "barrage":
-		dc := c.DamageContext
-		dc.carryFallenIDs = []string{helperID}
-		return s.validateRepeatedStateDamage(&dc, 4, func(_ int, state *LifetimeState) TargetEffect {
-			return rosterEffect("", float64(state.actor(helperID).Agility)*2, CategoryPhysical, false)
-		}, rng)
-	case "fallen-power":
-		return s.validateAreaDamage(&c.DamageContext, rosterEffect("", float64(s.fallenPower(c)), CategoryUntyped, true), rng)
-	case "ride":
-		a := s.actor(c.ActorID)
-		if s.actor(targetID) != nil {
-			return s.ValidateDamage(&c.DamageContext, rosterEffect(targetID, float64(a.Agility+h.Agility)*.6, CategoryPhysical, true), rng)
-		}
-		return s.validateDamageSequence(&c.DamageContext, []TargetEffect{rosterEffect("", float64(a.Agility)*.7, CategoryPhysical, true), rosterEffect("", float64(h.Agility)*.7, CategoryPhysical, true)}, rng)
-	case "share-mp":
-		// The symbolic target pass can spend MP, redirect and reject independently
-		// of the following damage. Admit the maximum downstream power first.
-		converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, TargetEffect{Category: CategoryMagic, Payload: CallbackPayload{Symbol: "party-power"}})
-		if err != nil {
-			return err
-		}
-		child := c.DamageContext
-		projected := *s
-		projected.Actors = append([]LifetimeActor(nil), s.Actors...)
-		if projected.actor(c.ActorID).categorySealed(converted.Category) {
-			projected.actor(c.ActorID).Status = ""
-		}
-		return projected.ValidateDamage(&child, rosterEffect("", float64(100+85*(len(c.PartyIDs)-1)), CategoryMagic, true), rng)
-	case "special":
-		return s.validateCallingSpecial(c, job, helperID, targetID, rng)
-	case "double-tail":
-		return s.validateDoubleTail(c, rng)
-	case "venom":
-		return s.validateVenom(c, helperID, rng)
-	case "drain-barrage":
-		return s.validateCallingDrain(c, helperID, rng)
 	case "grave":
 		// #1365 status/defeat, #1366 fields, #1337 MP drain.
-		return ErrUnsupportedEffect
-	default:
 		return ErrUnsupportedEffect
 	}
 	return nil

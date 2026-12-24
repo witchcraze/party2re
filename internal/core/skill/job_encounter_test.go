@@ -84,7 +84,6 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		draws := []float64{tc.draw}
 		if tc.target != "box" {
 			draws = nil
-			c.Room.Apply, c.Room.Validate = nil, nil
 		}
 		executeJobEncounter(t, &s, &f, d, "job-78-entry-6", draws...)
 		selfSP := 240
@@ -98,6 +97,16 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		if calls != map[bool]int{true: 1}[tc.success] || s.Actors[0].Jobs.SP != selfSP || s.Actors[2].Jobs.SP != allySP ||
 			s.Actors[0].Jobs.OldSP != map[bool]int{true: 100, false: 230}[tc.target == "box"] || s.Actors[2].Jobs.OldSP != map[bool]int{true: 100, false: 440}[tc.success] || len(c.Arguments) != 1 {
 			t.Fatal(tc, calls, s.Actors, f.Arguments)
+		}
+	}
+
+	// The room rule is settled by the chests, before any draw.
+	for _, boxes := range [][]string{nil, {"box"}} {
+		s, c, f, d := jobEncounterFixture()
+		c.Room = &corebattle.JobRoomContext{TreasureIDs: boxes}
+		_, err := d.InvocationAction(&s, &f, []string{"job-78-entry-6"}, noArithmeticDraws{t})
+		if refused := errors.Is(err, corebattle.ErrUnsupportedEffect); refused != (boxes != nil) || err != nil && !refused {
+			t.Fatal(boxes, err)
 		}
 	}
 
@@ -119,7 +128,7 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		t.Fatalf("already-projected chest failed: calls=%d actor=%+v", calls, s.Actors[0])
 	}
 	c.Room.TreasureIDs = []string{"self"}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-78-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatalf("party ID collision in TreasureIDs accepted: %v", err)
 	}
 }

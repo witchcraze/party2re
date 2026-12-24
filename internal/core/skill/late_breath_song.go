@@ -16,7 +16,7 @@ func (d *BattleDefinitions) RegisterLateBreathSong(c *corebattle.LateBreathSongC
 			if job == 84 && pos == 4 || job == 86 && pos != 4 {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateLateBreathSong, (*corebattle.LifetimeState).ApplyLateBreathSong)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyLateBreathSong)
 		}
 	}
 }

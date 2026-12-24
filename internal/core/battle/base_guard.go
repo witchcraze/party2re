@@ -72,7 +72,7 @@ func (s *LifetimeState) baseGuardDamage(a *LifetimeActor, id, target string) (Ta
 
 // ApplyBaseGuard executes bodies only; the invocation/consumer owns outer costs.
 func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng random.Generator) error {
-	if err := s.ValidateBaseGuard(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	a := s.actor(c.ActorID)
@@ -116,6 +116,10 @@ func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng rando
 	case "job-3-entry-5":
 		_, err := s.ApplyPartyStat(&c.EffectContext, .25, CategoryMagic, StatDefense, false, rng)
 		return err
+	case "job-1-entry-0", "job-1-entry-1", "job-1-entry-4", "job-1-entry-5", "job-1-entry-6", "job-2-entry-0", "job-2-entry-1", "job-2-entry-5", "job-2-entry-6", "job-2-entry-7", "job-2-entry-8", "job-3-entry-0", "job-3-entry-3", "job-3-entry-7":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	target := ""
 	switch id {

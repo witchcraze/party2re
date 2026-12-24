@@ -25,10 +25,7 @@ func TestDualAgilityWholeActionAdmissionIsInert(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
 		after, err := json.Marshal(s)
@@ -39,24 +36,11 @@ func TestDualAgilityWholeActionAdmissionIsInert(t *testing.T) {
 			t.Fatal(id, s, frame)
 		}
 	}
-	// A single blocked strike needs no unsupported tail; a possible item147
-	// followup must be admitted before the defense is consumed.
-	for _, extra := range []bool{false, true} {
-		s, c, d := dualAgilityFixture()
-		c.ToolCategory.Source = "unknown"
-		s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
-		if extra {
-			s.Actors[0].ItemDefinitionIDs = []string{"item-147"}
-		}
-		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-		_, err := d.InvocationAction(&s, &frame, []string{"job-83-entry-0"}, noArithmeticDraws{t})
-		if extra != errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(extra, err)
-		}
-		if !extra {
-			executeDual(t, &s, c, d, "job-83-entry-0", []string{"enemy"}, .5)
-		}
-	}
+	// A blocked strike never reads the unsupported tool category.
+	s, c, d := dualAgilityFixture()
+	c.ToolCategory.Source = "unknown"
+	s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
+	executeDual(t, &s, c, d, "job-83-entry-0", []string{"enemy"}, .5)
 }
 
 func TestDualAgilityRegistrationMissingDescendantsAndExactProjection(t *testing.T) {

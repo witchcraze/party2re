@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func controlFixture() (corebattle.LifetimeState, *corebattle.ControlClimaxContext, BattleDefinitions) {
@@ -52,18 +51,6 @@ func TestControlClimaxManifest(t *testing.T) {
 		id := fmt.Sprintf("job-%d-entry-%d", row.job, row.pos)
 		t.Run(id, func(t *testing.T) {
 			s, c, d := controlFixture()
-			c.MPDrain = &corebattle.ControlMPDrain{
-				Validate: func(_ *corebattle.LifetimeState, _ *corebattle.EffectContext, e corebattle.TargetEffect) error {
-					if e.TargetID != "enemy" || e.Category != corebattle.CategoryMagic || e.Payload.Number != .4 {
-						t.Fatal(e)
-					}
-					return nil
-				},
-				Apply: func(s *corebattle.LifetimeState, _ *corebattle.EffectContext, e corebattle.TargetEffect, _ random.Generator) (corebattle.EffectApplication, error) {
-					s.Actors[1].MP = 60
-					return corebattle.EffectApplication{}, nil
-				},
-			}
 			entry := d.Invocations.JobTables[row.job].Variants[0][row.pos]
 			if entry.ID != id || entry.RequiredSP != row.sp || entry.MPCost != row.mp || entry.Extended != (row.job == 58 && row.pos == 6 || row.job == 70 && row.pos == 4) {
 				t.Fatal(entry)

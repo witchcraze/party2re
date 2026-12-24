@@ -13,7 +13,7 @@ type MachineFamiliarContext struct {
 // ApplyMachineFamiliar executes intrinsic bodies, leaving listed costs and
 // indirect MP restoration with the enclosing invocation owner.
 func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id string, rng random.Generator) error {
-	if err := s.ValidateMachineFamiliar(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -104,6 +104,8 @@ func (s *LifetimeState) ApplyMachineFamiliar(c *MachineFamiliarContext, id strin
 				return err
 			}
 		}
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

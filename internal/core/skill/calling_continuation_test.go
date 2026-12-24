@@ -11,38 +11,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
-func TestCallingRevivalProjectsNewlyReachableUnsupportedTail(t *testing.T) {
-	s, c, d := callingManifestFixture()
-	d.RegisterCallingJobs(&c)
-	addCallingManifestHelper(&s, &c, 61)
-	addCallingManifestHelper(&s, &c, 87)
-	s.Actors[4].ID = "snake"
-	c.PartyIDs[len(c.PartyIDs)-1] = "snake"
-	s.Actors[4].HP = 0
-	s.Actors[1].MaxHP = 999
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	// With a fallen helper this concrete body is accepted no-effect. Revival
-	// makes its missing status port reachable and must reject the entire pair.
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-87-venom"}, noArithmeticDraws{t}); err != nil {
-		t.Fatal(err)
-	}
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-61-revive-party"}, {Kind: "entry", EntryID: "job-87-venom"}}
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) || c.DamageCalls != 0 || s.Actors[4].HP != 0 {
-		t.Fatal("partial revival/damage")
-	}
-}
-
 func TestCallingReloadRebuildsClosuresWithoutRepeatingIncarnation(t *testing.T) {
 	for _, row := range callingManifest {
 		t.Run(fmt.Sprint(row.job), func(t *testing.T) {

@@ -109,18 +109,15 @@ func TestJobAssetDefeatCompletesBeforeCredit(t *testing.T) {
 	}
 }
 
-func TestJobAssetLethalClosureRejectsBeforeWalletMutation(t *testing.T) {
+func TestJobAssetLethalClosureRestoresWallet(t *testing.T) {
 	for _, id := range []string{"job-7-entry-0", "job-7-entry-2", "job-8-entry-0", "job-28-entry-3", "job-78-entry-5", "job-81-entry-2"} {
 		s, c, f, d := jobAssetFixture()
-		s.Actors[1].HP = 1
+		s.Actors[1].HP, c.Defeat = 1, nil
 		before, err := json.Marshal(s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
 		after, err := json.Marshal(s)

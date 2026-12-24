@@ -2,7 +2,6 @@ package battle
 
 import (
 	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -130,7 +129,7 @@ func TestHelperRevivalBranchesBanAndReload(t *testing.T) {
 					s.actor("ally").RosterIdentity, s.actor("ally").HP = "calling-66", helperHP
 				}
 				if hp <= 0 {
-					if err := s.ValidateRevivalAction(&c, "job-66-revive", "fallen", &targetRNG{t: t}); err != nil {
+					if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); err != nil {
 						t.Fatal(hp, mp, helperHP, err)
 					}
 				}
@@ -156,13 +155,13 @@ func TestHelperRevivalBranchesBanAndReload(t *testing.T) {
 						t.Fatal(s)
 					}
 					s = reloadLifetime(t, s)
-					if err := s.ValidateRevivalAction(&c, "job-66-revive", "fallen", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+					if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 						t.Fatal("ban bypass", err)
 					}
 					for range 3 {
 						s.TickSkillBans()
 					}
-					if err := s.ValidateRevivalAction(&c, "job-66-revive", "fallen", &targetRNG{t: t}); err != nil {
+					if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -190,7 +189,7 @@ func TestHelperRevivalBranchesBanAndReload(t *testing.T) {
 			if tc.iconHP >= 0 {
 				s.actor("ally").Icon, s.actor("ally").HP = nativeFormIcon("job-66", ""), tc.iconHP
 			}
-			if err := s.ValidateRevivalAction(&c, "job-66-revive", "", &targetRNG{t: t}); err != nil {
+			if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); err != nil {
 				t.Fatal(err)
 			}
 			r, err := s.ApplyRevival(&c, "job-66-revive", "", &targetRNG{t: t})
@@ -211,10 +210,10 @@ func TestSacrificeAdmissionAndOrder(t *testing.T) {
 	for _, id := range []string{"gem_sacrifice_soul", "job-3-entry-6", "job-14-entry-4", "job-17-entry-4", "job-76-entry-3", "job-50-entry-6", "job-7-entry-8"} {
 		t.Run(id, func(t *testing.T) {
 			s, c := revivalFixture()
-			before := reloadLifetime(t, s)
-			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-				t.Fatal("missing closure admitted", err)
+			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+				t.Fatal("missing defeat owner accepted", err)
 			}
+			s, c = revivalFixture()
 			// Pharaoh's automatic revival protects the sacrifice; the final MP write follows.
 			s.actor("self").Abilities, s.actor("self").MP = []string{"pharaoh"}, 100
 			c.Defeat = nativeDefeatContext(c.TargetContext)

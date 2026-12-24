@@ -52,7 +52,7 @@ func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 }
 
 func TestLateSongMissingDescendantsAndOrderedProjection(t *testing.T) {
-	for _, bad := range []string{"unknown", "gear", "death", "book", "book-changed", "tension-level", "later-tension", "opaque", "undo-exposes-gear"} {
+	for _, bad := range []string{"unknown", "gear", "death", "book", "book-changed", "tension-level", "opaque", "undo-exposes-gear"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := lateSongFixture()
 			ids := []string{"job-84-entry-0", "missing"}
@@ -78,12 +78,6 @@ func TestLateSongMissingDescendantsAndOrderedProjection(t *testing.T) {
 			case "tension-level":
 				s.Actors[0].Tension = 5
 				ids, args = []string{"job-84-entry-3"}, []string{"self"}
-			case "later-tension":
-				// A successful dance cure enables195 confusion, so an enemy can
-				// receive the second tension even with an explicit self target.
-				s.Actors[0].Status, s.Actors[1].Tension = corebattle.StatusDanceSeal, 5
-				c.Item195Activated = true
-				ids, args = []string{"job-84-entry-3"}, []string{"self"}
 			case "opaque":
 				ids = []string{"job-85-entry-3", "job-85-entry-4"}
 			case "undo-exposes-gear":
@@ -104,7 +98,7 @@ func TestLateSongMissingDescendantsAndOrderedProjection(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

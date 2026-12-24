@@ -10,7 +10,7 @@ import (
 )
 
 func TestRangedRegistrationAndPureAdmission(t *testing.T) {
-	s, _, d := rangedFixture()
+	_, _, d := rangedFixture()
 	if len(d.Invocations.Entries) != 23 || len(d.Invocations.JobTables[11].Variants[0]) != 9 || len(d.Invocations.JobTables[42].Variants[0]) != 8 || len(d.Invocations.JobTables[54].Variants[0]) != 6 {
 		t.Fatal(d)
 	}
@@ -48,9 +48,6 @@ func TestRangedRegistrationAndPureAdmission(t *testing.T) {
 			})
 		}
 	}
-	if err := s.ValidateRanged(nil, "job-11-entry-0", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInvalidRequest) {
-		t.Fatal(err)
-	}
 }
 
 func TestRangedWholeActionRejection(t *testing.T) {
@@ -86,10 +83,7 @@ func TestRangedWholeActionRejection(t *testing.T) {
 			for _, id := range ids {
 				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 			}
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(ids, err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(ids, err)
 			}
 			after, err := json.Marshal(s)

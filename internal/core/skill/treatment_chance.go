@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterTreatmentChance(c *corebattle.TreatmentChanc
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-43-entry-6" {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateTreatmentChance, (*corebattle.LifetimeState).ApplyTreatmentChance)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyTreatmentChance)
 			}
 		}
 	}

@@ -16,7 +16,7 @@ func (d *BattleDefinitions) RegisterTimeMixedMagic(c *corebattle.TimeMixedMagicC
 			if entry.ID == "job-29-entry-7" || arithmeticEntry(entry.ID) {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateTimeMixedMagic, (*corebattle.LifetimeState).ApplyTimeMixedMagic)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyTimeMixedMagic)
 		}
 	}
 }

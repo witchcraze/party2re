@@ -11,7 +11,7 @@ func (d *BattleDefinitions) RegisterRanged(c *corebattle.RangedContext) {
 		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateRanged, (*corebattle.LifetimeState).ApplyRanged)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyRanged)
 		}
 	}
 }

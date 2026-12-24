@@ -26,7 +26,7 @@ func advancedMagicTemporary(id string) TemporaryEffect {
 // ApplyAdvancedMagic composes intrinsic bodies. Listed ordinary costs and
 // indirect restoration/debits remain with the invoking consumer.
 func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateAdvancedMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if id == "job-15-entry-0" || id == "job-19-entry-8" {
@@ -111,6 +111,10 @@ func (s *LifetimeState) ApplyAdvancedMagic(c *AdvancedMagicContext, id string, r
 		return err
 	case "job-19-entry-8":
 		return s.applyAdvancedMagicLoop(c, rng)
+	case "job-15-entry-1", "job-15-entry-6", "job-15-entry-7", "job-16-entry-7":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	power := 35.0
 	if id == "job-15-entry-6" {

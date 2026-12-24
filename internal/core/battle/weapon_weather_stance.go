@@ -34,8 +34,7 @@ func weaponWeatherDamage(id string, a *LifetimeActor) (TargetEffect, bool, bool)
 	return e, area, true
 }
 
-// These assignments have no helper category/living gate or RNG. Keep their
-// exact writes available to ordered admission as well as execution.
+// These assignments have no helper category/living gate or RNG.
 func (s *LifetimeState) applyWeaponStanceRaw(c *WeaponWeatherStanceContext, id string) bool {
 	a := s.actor(c.ActorID)
 	switch id {
@@ -67,7 +66,7 @@ func (s *LifetimeState) applyWeaponStanceRaw(c *WeaponWeatherStanceContext, id s
 // ApplyWeaponWeatherStance runs complete intrinsic bodies. Listed MP belongs
 // to the invoking owner; indirect charges/restoration stay in ApplyInvocations.
 func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, id string, rng random.Generator) error {
-	if err := s.ValidateWeaponWeatherStance(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if s.applyWeaponStanceRaw(c, id) {
@@ -135,6 +134,8 @@ func (s *LifetimeState) ApplyWeaponWeatherStance(c *WeaponWeatherStanceContext, 
 			_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDofuu, CategoryPhysical), 65, false, false, rng)
 		case "job-28-entry-6":
 			_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), "death", CategoryPhysical), 25, false, true, rng)
+		default:
+			err = ErrUnsupportedEffect
 		}
 		return err
 	})

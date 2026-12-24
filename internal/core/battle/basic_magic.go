@@ -38,7 +38,7 @@ func (s *LifetimeState) basicMagicDamage(c *BasicMagicContext, id string) (base,
 // ApplyBasicMagic composes intrinsic bodies; ordinary costs and indirect MP
 // restoration remain with their invoking consumer.
 func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateBasicMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -72,6 +72,10 @@ func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng ran
 			_, err := s.ApplyStatus(sc, controlSymbol(c.shift(), StatusSleep, CategoryMagic), 65, false, false, rng)
 			return err
 		})
+	case "job-5-entry-0", "job-5-entry-4", "job-5-entry-6", "job-5-entry-9", "job-6-entry-0", "job-6-entry-1", "job-6-entry-3", "job-6-entry-5", "job-6-entry-7", "job-6-entry-8", "job-6-entry-9":
+		// These share the strike below.
+	default:
+		return ErrUnsupportedEffect
 	}
 	power, width, area := s.basicMagicDamage(c, id)
 	if width != 0 {

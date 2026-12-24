@@ -208,7 +208,7 @@ func TestResetWeaponsRequesterActorTargetBoundaries(t *testing.T) {
 	}
 }
 
-func TestJob35DispelPreservesEveryOrderedTensionAndRejectsMissingLaterContext(t *testing.T) {
+func TestJob35DispelPreservesEveryOrderedTension(t *testing.T) {
 	s, c := resetFixture()
 	status := StatusContext{EffectContext: EffectContext{TargetContext: c.TargetContext}}
 	for i := range s.Actors {
@@ -228,14 +228,6 @@ func TestJob35DispelPreservesEveryOrderedTensionAndRejectsMissingLaterContext(t 
 		if a.Tension != before.Actors[i].Tension || a.Status != StatusDofuu || a.Temporary != "" || a.Extended != "" || a.Attack != 130 || a.HP != before.Actors[i].HP {
 			t.Fatal(a)
 		}
-	}
-	s = before
-	s.actor("self").Gear.AccessoryID = "item-111"
-	raw := 30
-	s.Actors[len(s.Actors)-1].Gear = &BattleGearStats{WeaponID: "weapon-69", WeaponAttack: &raw}
-	before = reloadLifetime(t, s)
-	if _, err := s.ApplyStatusEntry(&status, &c, "job-35-entry-1", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(s, err)
 	}
 }
 

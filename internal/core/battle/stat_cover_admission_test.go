@@ -53,11 +53,17 @@ func TestCompositeStatAdmissionTracks205CoverChanges(t *testing.T) {
 					ally.ItemDefinitionIDs = nil
 					s.actor("enemy").ItemDefinitionIDs = []string{"item-201"}
 				}
+				if distributed && tc.reject {
+					if _, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &fixedDrawRNG{}); !errors.Is(err, ErrUnsupportedEffect) {
+						t.Fatal(err)
+					}
+					return
+				}
 				before := reloadLifetime(t, s)
 				contextBefore := c
 				rng := &targetRNG{t: t}
-				if distributed && !tc.reject {
-					// Take DF and AG tails; the outer operation must admit them first.
+				if distributed {
+					// Take the DF and AG tails.
 					rng.draws = []float64{.9, 0, 0, .9}
 				}
 				var err error

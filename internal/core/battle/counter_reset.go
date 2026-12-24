@@ -28,7 +28,7 @@ func counterResetTemporary(id string) TemporaryEffect {
 // ApplyCounterReset executes intrinsic callbacks. The enclosing invocation
 // retains ordinary costs and indirect MP restoration, including no-effect.
 func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng random.Generator) error {
-	if err := s.ValidateCounterReset(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -108,6 +108,8 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
 			case "job-37-entry-5":
 				_, err = s.ApplyStatus(sc, controlSymbol(c.shift(), StatusPhysicalSeal, CategoryUntyped), 80, false, false, rng)
+			default:
+				err = ErrUnsupportedEffect
 			}
 			return err
 		})

@@ -71,7 +71,7 @@ func TestGuardianBarrierMakesLaterDamageReachable(t *testing.T) {
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
 	s.Actors[0].HP = 1
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-17-entry-2"}, {Kind: "entry", EntryID: "job-18-entry-7"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if s.Actors[0].Temporary != corebattle.TemporaryNullMagic || s.Actors[2].HP != 0 || c.HealCalls != 0 {

@@ -33,12 +33,9 @@ func recoilDarkStateInvocation(c *corebattle.RecoilDarkStateContext, id string) 
 		return child, nil
 	}
 	return corebattle.CallbackDefinition{
-		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
-			child, err := context(f)
-			if err != nil {
-				return err
-			}
-			return s.ValidateRecoilDarkState(&child, id, random.Default())
+		Validate: func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
+			_, err := context(f)
+			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {

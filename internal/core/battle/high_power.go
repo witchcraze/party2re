@@ -22,6 +22,9 @@ func (s *LifetimeState) highPowerWeapon(c *HighPowerContext) {
 }
 
 func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator) error {
+	if c.EquipmentReset == nil {
+		return ErrUnsupportedEffect
+	}
 	child := *c.EquipmentReset
 	child.TargetContext = c.TargetContext
 	if c.Cursor != (TargetCursor{}) {
@@ -49,7 +52,7 @@ func (s *LifetimeState) highPowerReset(c *HighPowerContext, rng random.Generator
 // ApplyHighPower executes intrinsic bodies only. Outer costs and indirect MP
 // restoration belong to ApplyInvocations/the submitting consumer.
 func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng random.Generator) error {
-	if err := s.ValidateHighPower(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -182,6 +185,8 @@ func (s *LifetimeState) ApplyHighPower(c *HighPowerContext, id string, rng rando
 			s.actor(c.ActorID).Temporary = TemporaryDouble
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

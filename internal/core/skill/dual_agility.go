@@ -23,7 +23,7 @@ func (d *BattleDefinitions) RegisterDualAgility(c *corebattle.DualAgilityContext
 		inv.JobTables[job] = table
 		for _, entries := range table.Variants {
 			for _, entry := range entries {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDualAgility, (*corebattle.LifetimeState).ApplyDualAgility)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyDualAgility)
 			}
 		}
 	}

@@ -46,7 +46,7 @@ func treatmentAreaDamage(id string, a *LifetimeActor) (TargetEffect, bool) {
 // ApplyTreatmentMischief executes intrinsic bodies; enclosing invocation owns
 // listed MP charges and random/delegated MP decrease restoration.
 func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id string, rng random.Generator) error {
-	if err := s.ValidateTreatmentMischief(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if s.applyExactTreatmentMischief(c, id) {
@@ -196,6 +196,8 @@ func (s *LifetimeState) ApplyTreatmentMischief(c *TreatmentMischiefContext, id s
 		s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatDefense, Amount: v})
 		_, err := s.ApplyHealing(&c.EffectContext, controlEffect(a.ID, 200, CategoryUntyped), rng)
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }
@@ -211,9 +213,4 @@ func (s *LifetimeState) applyExactTreatmentMischief(c *TreatmentMischiefContext,
 	}
 	s.Narrate(Narration{Kind: NarrateHitRestored, Actor: c.ActorID})
 	return true
-}
-
-func treatmentMischiefOwns(job, pos int) bool {
-	return job == 50 && pos < 5 || job == 51 && pos != 5 || job == 55 && pos < 6 ||
-		job == 56 && pos != 3 && pos != 5 || job == 57 && pos != 4 || job == 78 && pos == 3
 }

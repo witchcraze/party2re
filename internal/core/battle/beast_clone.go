@@ -52,7 +52,7 @@ func (s *LifetimeState) applyBeastStatus(c *BeastCloneContext, e TargetEffect, c
 // ApplyBeastClone composes intrinsic bodies. Listed charges and indirect MP
 // restoration remain with the invoking owner, before/after this boundary.
 func (s *LifetimeState) ApplyBeastClone(c *BeastCloneContext, id string, rng random.Generator) error {
-	if err := s.ValidateBeastClone(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -145,6 +145,8 @@ func (s *LifetimeState) ApplyBeastClone(c *BeastCloneContext, id string, rng ran
 		return err
 	case "job-26-entry-8":
 		return s.applyCoverClone(c, rng)
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

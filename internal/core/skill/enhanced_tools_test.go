@@ -169,6 +169,22 @@ func TestEnhancedToolConsumptionFollowsTheReturnValue(t *testing.T) {
 			}
 		})
 	}
+	// _skill.cgi:10264–10268 checks the ally even when the theft returned nothing.
+	for draw, want := range map[float64]struct {
+		status corebattle.StatusEffect
+		kind   corebattle.NarrationKind
+	}{
+		0:   {"", corebattle.NarrateSealCured},
+		.25: {corebattle.StatusPhysicalSeal, corebattle.NarrateSealed},
+	} {
+		s, _, f, d := enhancedFixture("item-084")
+		s.Actors[0].Status, s.Actors[1].MP = corebattle.StatusPhysicalSeal, 20
+		runEnhanced(t, &s, &f, d, draw)
+		n := s.TakeNarration()
+		if last := n[len(n)-1]; s.Actors[0].Status != want.status || last.Kind != want.kind || s.Actors[0].MP != 80 {
+			t.Fatal(draw, s.Actors[0], n)
+		}
+	}
 	t.Run("item41 without enemies", func(t *testing.T) {
 		s, c, f, d := enhancedFixture("item-041")
 		s.Actors = s.Actors[:1:1]

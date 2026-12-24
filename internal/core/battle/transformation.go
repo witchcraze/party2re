@@ -13,8 +13,7 @@ type BattleJobs struct {
 }
 
 // TransformationContext retains the requesting player's appearance, even when
-// a delegated/NPC actor differs. Damage hooks must already admit their complete
-// enclosing callback (#1363); nil keeps those callbacks wholly unsupported.
+// a delegated/NPC actor differs. A nil damage hook leaves its callbacks unsupported.
 // MonsterForms holds the species of the 108 equally likely positions; an empty one falls back.
 type TransformationContext struct {
 	EffectContext
@@ -29,9 +28,8 @@ type TransformationResult struct {
 	Stats    []EffectApplication
 }
 
-// ValidateTransformation is shared by explicit discovery and execution. It
-// admits payloads, not ordinary SP/cost/ownership or indirect closure (#1357).
-// No random draw, counter, resource or lifetime fact changes during admission.
+// ValidateTransformation is shared by discovery and execution. Ordinary
+// SP, cost and ownership rules belong to the enclosing action.
 func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, targetID string, rng random.Generator) error {
 	if c == nil {
 		return ErrInvalidRequest
@@ -41,7 +39,7 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 	}
 	a := s.actor(c.ActorID)
 	switch id {
-	case "job-36-copy", "book-211-copy", "tool-214-copy", "gem-100-appearance", "job-300-form":
+	case "job-36-copy", "book-211-copy", "tool-214-copy", "gem-100-appearance", "job-300-form", "job-300-tune":
 		return nil
 	case "tool-168-memory":
 		if targetID != a.Jobs.JobID && targetID != a.Jobs.OldJobID {
@@ -61,11 +59,6 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 		if id == "job-79-breath" && c.AreaDamage == nil {
 			return ErrUnsupportedEffect
 		}
-		if id == "job-79-speed" {
-			return s.ValidateStatUp(&c.EffectContext, TargetEffect{TargetID: a.ID, Payload: CallbackPayload{Number: 1.5}}, StatAgility, rng)
-		}
-	case "job-300-tune":
-		return s.validateFormTune(c, rng)
 	case "job-300-strike", "job-300-burst":
 		if c.Damage == nil {
 			return ErrUnsupportedEffect
@@ -237,23 +230,6 @@ func (a *LifetimeActor) switchForm(from, to string) bool {
 		return true
 	}
 	return false
-}
-
-func (s *LifetimeState) validateFormTune(c *TransformationContext, rng random.Generator) error {
-	e := TargetEffect{TargetID: c.ActorID, Payload: CallbackPayload{Number: .5}}
-	admission := statUpAdmission{mayReplace: make(map[string]float64)}
-	for _, stat := range []BattleStat{StatAgility, StatDefense, StatAttack} {
-		if err := s.validateStatUp(&c.EffectContext, e, stat, rng, statUpAdmission{}); err != nil {
-			return err
-		}
-		s.recordStatUp205(&c.EffectContext, e, stat, &admission)
-	}
-	for _, stat := range []BattleStat{StatAgility, StatDefense, StatAttack} {
-		if err := s.validateStatUp(&c.EffectContext, e, stat, rng, admission); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (s *LifetimeState) applyFormDamage(c *TransformationContext, id, targetID string, rng random.Generator) (TransformationResult, error) {

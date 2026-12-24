@@ -29,16 +29,7 @@ type RosterContext struct {
 	ReloadDraws     int
 	RebuildPool     func(summoner LifetimeActor, rng random.Generator) []LifetimeActor
 	StageLoaded     *bool
-	Status          *RosterStatusCallbacks
 	Death           *DefeatContext
-}
-
-// RosterStatusCallbacks connects the status owner's fully certified targeted
-// helper. Validate is pure and includes all reachable redirects/reset effects;
-// a missing half rejects the enclosing roster producer before any damage.
-type RosterStatusCallbacks struct {
-	Validate func(*LifetimeState, TargetContext, TargetEffect, float64) error
-	Execute  func(*LifetimeState, TargetContext, TargetEffect, float64, random.Generator) error
 }
 
 type RosterResult struct {

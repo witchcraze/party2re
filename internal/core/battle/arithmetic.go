@@ -105,38 +105,11 @@ func arithmeticEligible(a *LifetimeActor, id string, divisor int) bool {
 
 // ValidateArithmetic is shared by discovery/submission and never draws or
 // changes state. Formulas below bypass spell target/modifier helpers entirely.
-func (s *LifetimeState) ValidateArithmetic(c *ArithmeticContext, id, targetID string, rng random.Generator) error {
-	callback, divisor, err := c.ArithmeticSelection(id)
-	if err != nil {
+func (s *LifetimeState) ValidateArithmetic(c *ArithmeticContext, id string, rng random.Generator) error {
+	if _, _, err := c.ArithmeticSelection(id); err != nil {
 		return err
 	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	if callback == "job-31-reverse" {
-		return nil
-	}
-	if callback == "" {
-		return nil
-	}
-	for _, memberID := range s.appendMemberIDs(nil) {
-		a := s.actor(memberID)
-		if !arithmeticEligible(a, callback, divisor) {
-			continue
-		}
-		lethal := callback == "job-31-death" || callback == "job-72-death"
-		if callback == "job-72-damage" {
-			maximum := 311
-			if a.BaseStats.Defense > 999 {
-				maximum = 2
-			}
-			lethal = a.HP <= maximum
-		}
-		if lethal && c.Defeat == nil {
-			return ErrUnsupportedEffect
-		}
-	}
-	return nil
+	return s.validateTargetContext(c.TargetContext, rng)
 }
 
 // ApplyArithmetic reconstructs _skill.cgi:2653–2713,5450–5581. Ordinary
@@ -144,7 +117,7 @@ func (s *LifetimeState) ValidateArithmetic(c *ArithmeticContext, id, targetID st
 // invoking owner. No ordinary damage/heal/status counter is incremented.
 func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID string, rng random.Generator) (ArithmeticResult, error) {
 	r := ArithmeticResult{}
-	if err := s.ValidateArithmetic(c, id, targetID, rng); err != nil {
+	if err := s.ValidateArithmetic(c, id, rng); err != nil {
 		return r, err
 	}
 	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), CategoryMagic, rng)
@@ -195,6 +168,9 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 		}
 		s.Narrate(arithmeticNarration(callback, a, amount)...)
 		if a.HP == 0 && (callback == "job-31-death" || callback == "job-72-death" || callback == "job-72-damage") {
+			if c.Defeat == nil {
+				return r, ErrUnsupportedEffect
+			}
 			c.Defeat.TargetContext = c.TargetContext
 			if _, err := s.ApplyDefeat(c.Defeat, targetID, rng); err != nil {
 				return r, err

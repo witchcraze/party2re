@@ -196,9 +196,13 @@ func TestCompositeStatAdmissionBeforeAnyEffects(t *testing.T) {
 				rng := &targetRNG{t: t}
 				var err error
 				if distributed {
-					if !reachable {
-						rng.draws = []float64{.9, .9, .9, .9}
+					if reachable {
+						if _, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &fixedDrawRNG{}); !errors.Is(err, ErrUnsupportedEffect) {
+							t.Fatal(item, err)
+						}
+						continue
 					}
+					rng.draws = []float64{.9, .9, .9, .9}
 					_, err = s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, rng)
 				} else {
 					stat := StatAgility
@@ -479,10 +483,16 @@ func TestCompositeStatAdmissionAccountsForEarlier205(t *testing.T) {
 			if distributed {
 				s.actor("ally").Temporary = TemporaryStrongDefense
 			}
+			if distributed && prefix205 {
+				if _, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &fixedDrawRNG{}); !errors.Is(err, ErrUnsupportedEffect) {
+					t.Fatal(err)
+				}
+				continue
+			}
 			before := reloadLifetime(t, s)
 			contextBefore := c
 			rng := &targetRNG{t: t}
-			if distributed && !prefix205 {
+			if distributed {
 				rng.draws = []float64{.9, 0, 0, .9}
 			}
 			var err error

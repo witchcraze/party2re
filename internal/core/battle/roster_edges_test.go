@@ -206,19 +206,12 @@ func TestHelperEncounterIdentityOnOverwrite(t *testing.T) {
 	}
 }
 
-func TestRosterAdmissionKeepsStateCountersAndRNGUnchanged(t *testing.T) {
-	for _, id := range []string{"job-61-special", "job-62-special", "job-63-special", "job-64-special", "job-66-special", "job-67-special", "job-71-special", "job-80-special", "job-87-special", "job-87-venom", "job-64-grave", "tool-110"} {
+func TestUnsupportedRosterEntriesChangeNothing(t *testing.T) {
+	for _, id := range []string{"job-64-grave", "tool-110"} {
 		s, c := rosterFixture()
 		if job, _, ok := rosterCommand(id); ok {
 			addRosterHelper(t, &s, &c, job)
 		}
-		if id == "job-87-venom" {
-			s.actor("enemy").MaxHP = 999
-		}
-		// Every supported body still rejects a missing reached damage/status
-		// prerequisite; unsupported identities remain rejected independently.
-		s.actor("enemy").HP, s.actor("enemy").MaxHP = 999, 999
-		s.actor("enemy").Gear = nil
 		before, _ := json.Marshal(s)
 		context := c
 		if _, err := s.ApplyRoster(&c, id, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {

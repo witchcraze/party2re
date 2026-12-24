@@ -81,7 +81,7 @@ func TestBaseGuardMissingDescendantsRejectWholeAction(t *testing.T) {
 			}
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-0-entry-4"}, {Kind: "entry", EntryID: id}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -121,7 +121,7 @@ func TestBaseGuardOrderedEligibilityAndConservativeUnknown(t *testing.T) {
 	// Capped first party buff leaves tension for the later item205 helper.
 	s.Actors[0].Defense, s.Actors[0].Tension = 200, 3
 	s.Actors[2].ItemDefinitionIDs = []string{"item-205"}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-3-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-3-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	level := 99

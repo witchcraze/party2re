@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterProtectiveMagic(c *corebattle.ProtectiveMagi
 			if entry.ID == "job-32-entry-4" || entry.ID == "job-33-entry-6" {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateProtectiveMagic, (*corebattle.LifetimeState).ApplyProtectiveMagic)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyProtectiveMagic)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"testing"
-	"time"
 )
 
 func TestAreaAllOneHitDefensesAreAccepted(t *testing.T) {
@@ -369,35 +368,6 @@ func TestNormal147FallenTargetCannotAddAnotherHit(t *testing.T) {
 			t.Fatal(double, r, err, s, c)
 		}
 		rng.done()
-	}
-}
-
-// Each hit carries one projection instead of its branches, so many repeated
-// areas stay linear while later hits still see the cumulative damage.
-func TestRepeatedAreaAdmissionCarriesOneProjection(t *testing.T) {
-	s, c := damageFixture()
-	admitDamage(&c)
-	s.actor("enemy").HP, s.actor("dead_enemy").HP = 1000, 1000
-	e := TargetEffect{Category: CategoryMagic, Payload: CallbackPayload{Number: 5}, Arguments: []string{"1"}}
-	done := make(chan error, 1)
-	p, context := s.callbackCopy(), c
-	go func() {
-		for range 64 {
-			if err := p.admitAreaDamage(&context, e, &targetRNG{t: t}); err != nil {
-				done <- err
-				return
-			}
-		}
-		done <- nil
-	}()
-	select {
-	case err := <-done:
-		// Each nonlethal hit deals 4–6; the carry keeps the lowest reachable HP.
-		if err != nil || p.actor("enemy").HP != 1000-64*6 || context.AreaDamageCalls != 64 {
-			t.Fatal(err, p.actor("enemy").HP, context.AreaDamageCalls)
-		}
-	case <-time.After(5 * time.Second): // dead-man bound for exponential branching
-		t.Fatal("repeated area admission did not finish")
 	}
 }
 

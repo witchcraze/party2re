@@ -10,7 +10,7 @@ type GuardianHealingContext struct {
 
 // ApplyGuardianHealing composes existing effect owners, without outer costs.
 func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id string, rng random.Generator) error {
-	if err := s.ValidateGuardianHealing(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -91,6 +91,8 @@ func (s *LifetimeState) ApplyGuardianHealing(c *GuardianHealingContext, id strin
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusDanceSeal, CategoryDance), 70, false, false, rng)
 			case "job-18-entry-2":
 				_, err = s.ApplyPartyCure(sc, controlSymbol("", StatusSleep, CategorySong), rng)
+			default:
+				err = ErrUnsupportedEffect
 			}
 			return err
 		})

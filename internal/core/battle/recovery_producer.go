@@ -188,22 +188,7 @@ func (s *LifetimeState) validateDistributedAttack(c *EffectContext, helperID str
 	if helper != nil && !slices.Contains(c.PartyIDs, helperID) {
 		return r, ErrUnsupportedEffect
 	}
-	if helper != nil && helper.HP > 0 {
-		// Earlier205 tails can change both later power and target resolution.
-		admission := statUpAdmission{mayReplace: make(map[string]float64)}
-		e := controlEffect("", .5, CategoryDance)
-		for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
-			if err := s.validatePartyStatUp(c, e, stat, rng, &admission); err != nil {
-				return r, err
-			}
-		}
-	}
 	return r, nil
-}
-
-func (s *LifetimeState) ValidateDistributedAttack(c *EffectContext, helperID string, cursor TargetCursor, rng random.Generator) error {
-	_, err := s.validateDistributedAttack(c, helperID, cursor, rng)
-	return err
 }
 
 // ApplyDistributedAttack implements calling80's distribution and four ordered

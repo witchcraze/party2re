@@ -47,9 +47,6 @@ func (s *LifetimeState) ValidateWeaponSeal(c *DamageContext, id string, rng rand
 		if a.MP < entry.MPCost {
 			return CallbackEntry{}, ErrUnsupportedEffect
 		}
-		if err := s.validateAreaDamage(c, weaponSealEffect(id), rng); err != nil {
-			return CallbackEntry{}, err
-		}
 		return entry, nil
 	}
 	return CallbackEntry{}, ErrUnsupportedEffect

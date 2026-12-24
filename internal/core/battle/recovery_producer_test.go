@@ -98,7 +98,7 @@ func TestDistributionCursorMaximumAndTails(t *testing.T) {
 	rng.done()
 }
 
-func TestDistributionGuardsAndWholePreflight(t *testing.T) {
+func TestDistributionGuards(t *testing.T) {
 	for _, helper := range []string{"", "fallen"} {
 		s, c := recoveryFixture()
 		before := reloadLifetime(t, s)
@@ -120,13 +120,6 @@ func TestDistributionGuardsAndWholePreflight(t *testing.T) {
 	r, err := s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &targetRNG{t: t, draws: []float64{.25}})
 	if err != nil || r.HolderID != "" || s.actor("self").Status != StatusDanceSeal {
 		t.Fatal(r, err, s)
-	}
-	// Unsupported AG child prevents even the outer dance-cure draw and AT write.
-	s.actor("ally").ItemDefinitionIDs = []string{"item-201"}
-	before := reloadLifetime(t, s)
-	_, err = s.ApplyDistributedAttack(&c, "ally", TargetCursor{}, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !samePersisted(s, before) {
-		t.Fatal(err, s)
 	}
 	// No positive maximum is not a failure: tails still draw.
 	s, c = recoveryFixture()

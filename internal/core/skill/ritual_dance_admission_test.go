@@ -111,7 +111,7 @@ func TestRitualDanceGroupOrderedAdmissionAndActorRestoration(t *testing.T) {
 	s.Actors[2].HP, s.Actors[2].Attack = 100, 100
 	s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-76-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].Temporary != corebattle.TemporaryOneHitDefense || c.ActorID != "self" {
+	if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].Temporary != corebattle.TemporaryOneHitDefense || c.ActorID != "self" {
 		t.Fatal(err, s, c)
 	}
 	// The shield-only single living actor remains a supported no-effect.
@@ -170,15 +170,11 @@ func TestRitualDanceGroupAdmitsTargetsAfterCoverDefeat(t *testing.T) {
 		calls := 0
 		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { calls++; return nil })
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		_, err := d.InvocationAction(&s, &f, []string{"job-76-entry-5"}, noArithmeticDraws{t})
 		if missing == "protected" || missing == "next-coverer" {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) || calls != 0 || s.Actors[3].HP != 1 || s.Actors[3].Temporary != corebattle.TemporaryCovering || c.ActorID != "self" {
+			if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[3].HP != 1 || s.Actors[3].Temporary != corebattle.TemporaryCovering || c.ActorID != "self" {
 				t.Fatal(missing, err, calls, s, c)
 			}
 			continue
-		}
-		if err != nil {
-			t.Fatal(err)
 		}
 		executeRitualDance(t, &s, c, d, "job-76-entry-5", nil, 0, 0, 0, 0, 0, 0)
 		wantHP := 810

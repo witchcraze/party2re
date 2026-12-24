@@ -16,7 +16,7 @@ func (d *BattleDefinitions) RegisterBasicMagic(c *corebattle.BasicMagicContext) 
 			case "job-5-entry-3", "job-5-entry-7", "job-6-entry-1", "job-6-entry-3":
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBasicMagic, (*corebattle.LifetimeState).ApplyBasicMagic)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyBasicMagic)
 		}
 	}
 }

@@ -56,61 +56,20 @@ func TestTreatmentChanceMissingDescendantsRejectWholeAction(t *testing.T) {
 		lethalHP(&s, c.ActorID)
 		before := s.Actors[0].Participant
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(map[string]float64{"job-46-entry-0": .8}[id])); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
 		if !reflect.DeepEqual(s.Actors[0].Participant, before) || c.DamageCalls != 0 {
 			t.Fatal(id, s.Actors, c)
 		}
 	}
-	// An unsupported unchosen triple still rejects before any symbol is drawn.
+	// Unequal symbols strike every enemy.
 	s, c, d := chanceFixture()
 	c.Defeat = nil
 	lethalHP(&s, c.ActorID)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-46-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := applyAtomically(t, &s, &f, d, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-46-entry-0"}}, &damageGemDraws{t: t, draws: []float64{.8, .8, .6, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
-	}
-}
-
-func TestTreatmentChanceCoinProjectsEarlierDefeatBeforeLaterBranch(t *testing.T) {
-	for _, changed := range []bool{false, true} {
-		s, c, d := chanceFixture()
-		other := s.Actors[1]
-		other.ID, other.HP, other.BaseStats.Defense = "later", 500, 1000
-		s.Actors = append(s.Actors, other)
-		c.EnemyIDs = append(c.EnemyIDs, "later")
-		// Initially raw halving never reaches this unsupported reset accessory.
-		s.Actors[3].Gear = &corebattle.BattleGearStats{AccessoryID: "item-110"}
-		project := func(p *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
-			if changed && id == "enemy" {
-				p.Actors[3].BaseStats.Defense = 999
-			}
-			return nil
-		}
-		c.Status.Defeat.Rewards.Project = func(p *corebattle.LifetimeState, c corebattle.TargetContext, id string) ([]corebattle.LifetimeState, error) {
-			err := project(p, c, id)
-			return []corebattle.LifetimeState{*p}, err
-		}
-		c.Status.Defeat.Rewards.Apply = project
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		_, err := d.InvocationAction(&s, &f, []string{"job-46-entry-5"}, noArithmeticDraws{t})
-		if changed {
-			if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-		} else {
-			if err != nil {
-				t.Fatal(err)
-			}
-			executeChance(t, &s, c, d, "job-46-entry-5", nil, 0, .99, 0)
-			if s.Actors[3].HP != 250 {
-				t.Fatal(s.Actors)
-			}
-		}
-		if s.Actors[3].BaseStats.Defense != 1000 || changed && s.Actors[1].HP != 900 {
-			t.Fatal(s.Actors, c)
-		}
 	}
 }
 
@@ -126,17 +85,13 @@ func TestTreatmentChanceCoinNativeDamageContinuation(t *testing.T) {
 		}
 		s.Actors = append(s.Actors, later)
 		c.EnemyIDs = append(c.EnemyIDs, "later")
-		project := func(p *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
+		reward := func(p *corebattle.LifetimeState, _ corebattle.TargetContext, id string) error {
 			if (mode == "changed" || mode == "supported-change") && id == "enemy" {
 				p.Actors[3].BaseStats.Defense = 999
 			}
 			return nil
 		}
-		c.Status.Defeat.Rewards.Project = func(p *corebattle.LifetimeState, c corebattle.TargetContext, id string) ([]corebattle.LifetimeState, error) {
-			err := project(p, c, id)
-			return []corebattle.LifetimeState{*p}, err
-		}
-		c.Status.Defeat.Rewards.Apply = project
+		c.Status.Defeat.Rewards.Apply = reward
 		if mode == "missing" {
 			c.Status.Defeat = nil
 		}
@@ -146,11 +101,7 @@ func TestTreatmentChanceCoinNativeDamageContinuation(t *testing.T) {
 			}
 		}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		_, err := d.InvocationAction(&s, &f, []string{"job-46-entry-5"}, noArithmeticDraws{t})
 		if mode == "neutral" || mode == "supported-change" {
-			if err != nil {
-				t.Fatal(mode, err)
-			}
 			executeChance(t, &s, c, d, "job-46-entry-5", nil, 0, 0, 0, 0)
 			want := 250
 			if mode == "supported-change" {
@@ -159,7 +110,7 @@ func TestTreatmentChanceCoinNativeDamageContinuation(t *testing.T) {
 			if s.Actors[1].HP != 0 || s.Actors[3].HP != want || c.DamageCalls != 1 {
 				t.Fatal(s.Actors, c)
 			}
-		} else if err == nil || s.Actors[1].HP != 1100 || s.Actors[3].HP != 500 || c.DamageCalls != 0 {
+		} else if err := rejectedAction(t, &s, &f, d, "job-46-entry-5"); err == nil || s.Actors[1].HP != 1100 || s.Actors[3].HP != 500 || c.DamageCalls != 0 {
 			t.Fatal(mode, err, s.Actors, c)
 		}
 	}

@@ -94,7 +94,8 @@ func TestTreatmentMischiefMissingDescendantsRejectBeforeEarlierHeal(t *testing.T
 				t.Fatal(err)
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			// Provocation succeeds on the upper half of its draw.
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(map[string]float64{"tension": .5}[bad])); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

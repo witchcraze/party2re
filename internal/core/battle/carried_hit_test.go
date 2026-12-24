@@ -9,8 +9,9 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
+func TestMultiHitReadsStatsAfterSelfRevival(t *testing.T) {
 	type check func(random.Generator) error
+	// Job skills have no validator of their own hits; gems and the normal attack do.
 	type entry struct {
 		name  string
 		stat  BattleStat
@@ -19,37 +20,37 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 	entries := []entry{
 		{"job-10-entry-8", StatAgility, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := BeastCloneContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateBeastClone(&c, "job-10-entry-8", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyBeastClone(&c, "job-10-entry-8", r) },
 				func() int { return c.DamageCalls }
 		}},
 		{"job-12-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := BeastCloneContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateBeastClone(&c, "job-12-entry-7", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyBeastClone(&c, "job-12-entry-7", r) },
 				func() int { return c.DamageCalls }
 		}},
 		{"job-14-entry-5", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := SongDanceDrainContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateSongDanceDrain(&c, "job-14-entry-5", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplySongDanceDrain(&c, "job-14-entry-5", r) },
 				func() int { return c.DamageCalls }
 		}},
 		{"job-4-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := MartialContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateMartial(&c, "job-4-entry-7", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyMartial(&c, "job-4-entry-7", r) },
 				func() int { return c.DamageCalls }
 		}},
 		{"job-23-entry-3", StatAgility, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := MartialContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateMartial(&c, "job-23-entry-3", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyMartial(&c, "job-23-entry-3", r) },
 				func() int { return c.DamageCalls }
 		}},
 		{"job-2-entry-6", StatAgility, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := BaseGuardContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateBaseGuard(&c, "job-2-entry-6", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyBaseGuard(&c, "job-2-entry-6", r) },
 				func() int { return c.DamageCalls }
 		}},
@@ -57,7 +58,7 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 	for _, id := range []string{"job-11-entry-7", "job-54-entry-5"} {
 		entries = append(entries, entry{id, StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := RangedContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateRanged(&c, id, r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyRanged(&c, id, r) },
 				func() int { return c.DamageCalls }
 		}})
@@ -65,7 +66,7 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 	for _, stat := range []BattleStat{StatDefense, StatAgility} {
 		entries = append(entries, entry{"job-30-entry-8/" + string(stat), stat, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := TimeMixedMagicContext{DamageContext: d}
-			return func(r random.Generator) error { return s.ValidateTimeMixedMagic(&c, "job-30-entry-8", r) },
+			return nil,
 				func(r random.Generator) error { return s.ApplyTimeMixedMagic(&c, "job-30-entry-8", r) },
 				func() int { return c.DamageCalls }
 		}})
@@ -114,11 +115,13 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 			validate, apply, calls := tc.setup(&s, d)
 			before := reloadLifetime(t, s)
 			rng := &targetRNG{t: t}
-			if err := validate(rng); !errors.Is(err, denied) {
-				t.Fatalf("validation = %v, want %v", err, denied)
-			}
-			if err := apply(rng); !errors.Is(err, denied) || calls() != 0 || !reflect.DeepEqual(s, before) {
-				t.Fatalf("rejected execution = %v, calls = %d, state = %+v", err, calls(), s)
+			if validate != nil {
+				if err := validate(rng); !errors.Is(err, denied) {
+					t.Fatalf("validation = %v, want %v", err, denied)
+				}
+				if err := apply(rng); !errors.Is(err, denied) || calls() != 0 || !reflect.DeepEqual(s, before) {
+					t.Fatalf("rejected execution = %v, calls = %d, state = %+v", err, calls(), s)
+				}
 			}
 			rng.done()
 
@@ -151,8 +154,10 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 				admitDamage(&d)
 				validate, apply, calls = tc.setup(&s, d)
 				before = reloadLifetime(t, s)
-				if err := validate(rng); err != nil || calls() != 0 || !reflect.DeepEqual(s, before) {
-					t.Fatalf("revive=%t: validation = %v, calls = %d", revive, err, calls())
+				if validate != nil {
+					if err := validate(rng); err != nil || calls() != 0 || !reflect.DeepEqual(s, before) {
+						t.Fatalf("revive=%t: validation = %v, calls = %d", revive, err, calls())
+					}
 				}
 				err := apply(fixedFloatRNG{0})
 				gotStat := s.actor("self").Attack
@@ -181,138 +186,39 @@ func TestDamageCarryPreservesAgilityAlternatives(t *testing.T) {
 	}
 }
 
-func TestMultiHitAdmissionSurvivingRevivalAndFallenStop(t *testing.T) {
-	type hooks struct {
-		validate func(*LifetimeState, DamageContext, random.Generator) error
-		apply    func(*LifetimeState, DamageContext, random.Generator) (int, error)
+func TestMultiHitStopsWhenTheActorFalls(t *testing.T) {
+	type apply func(*LifetimeState, DamageContext, random.Generator) (int, error)
+	beast := func(id string) apply {
+		return func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+			c := BeastCloneContext{DamageContext: d}
+			err := s.ApplyBeastClone(&c, id, r)
+			return c.DamageCalls, err
+		}
 	}
-	statEntries := []struct {
-		name string
-		stat BattleStat
-		make func() hooks
-	}{
-		{"job-10-entry-8", StatAgility, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := BeastCloneContext{DamageContext: d}
-					return s.ValidateBeastClone(&c, "job-10-entry-8", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := BeastCloneContext{DamageContext: d}
-					err := s.ApplyBeastClone(&c, "job-10-entry-8", r)
-					return c.DamageCalls, err
-				},
-			}
-		}},
-		{"job-12-entry-7", StatAttack, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := BeastCloneContext{DamageContext: d}
-					return s.ValidateBeastClone(&c, "job-12-entry-7", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := BeastCloneContext{DamageContext: d}
-					err := s.ApplyBeastClone(&c, "job-12-entry-7", r)
-					return c.DamageCalls, err
-				},
-			}
-		}},
-		{"job-14-entry-5", StatAttack, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := SongDanceDrainContext{DamageContext: d}
-					return s.ValidateSongDanceDrain(&c, "job-14-entry-5", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := SongDanceDrainContext{DamageContext: d}
-					err := s.ApplySongDanceDrain(&c, "job-14-entry-5", r)
-					return c.DamageCalls, err
-				},
-			}
-		}},
+	mixed := func(id string) apply {
+		return func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+			c := TimeMixedMagicContext{DamageContext: d}
+			err := s.ApplyTimeMixedMagic(&c, id, r)
+			return c.DamageCalls, err
+		}
 	}
-	denied := errors.New("defeat reward refused")
-	for _, tc := range statEntries {
-		t.Run(tc.name+"/surviving-revival", func(t *testing.T) {
-			s, d := damageFixture()
-			self, enemy := s.actor("self"), s.actor("enemy")
-			self.HP = 1
-			self.Attack, self.BaseStats.Attack = 10, 10
-			self.Agility, self.BaseStats.Agility = 10, 10
-			if tc.stat == StatAgility {
-				self.Agility = 500
-			} else {
-				self.Attack = 500
-			}
-			self.Temporary, self.Status = TemporaryRevival, StatusConfusion
-			enemy.HP, enemy.MaxHP, enemy.Defense = 400, 400, 0
-			s.Actors = []LifetimeActor{*self, *enemy}
-			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
-			d.GuaranteedHit = true
-			d.Defeat = rejectingDefeat(d.TargetContext, denied)
-			h := tc.make()
-			before := reloadLifetime(t, s)
-			rng := &targetRNG{t: t}
-			if err := h.validate(&s, d, rng); !errors.Is(err, denied) {
-				t.Fatalf("validation = %v, want %v", err, denied)
-			}
-			if !reflect.DeepEqual(s, before) {
-				t.Fatal("validation mutated state")
-			}
-			rng.done()
-		})
-	}
-
-	stopEntries := []struct {
+	for _, tc := range []struct {
 		name    string
 		reflect TemporaryEffect
-		make    func() hooks
+		apply   apply
 	}{
-		{"job-10-entry-8", TemporaryReflectAttack, statEntries[0].make},
-		{"job-12-entry-7", TemporaryReflectAttack, statEntries[1].make},
-		{"job-14-entry-5", TemporaryReflectDance, statEntries[2].make},
-		{"job-29-entry-2", TemporaryReflectMagic, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := TimeMixedMagicContext{DamageContext: d}
-					return s.ValidateTimeMixedMagic(&c, "job-29-entry-2", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := TimeMixedMagicContext{DamageContext: d}
-					err := s.ApplyTimeMixedMagic(&c, "job-29-entry-2", r)
-					return c.DamageCalls, err
-				},
-			}
+		{"job-10-entry-8", TemporaryReflectAttack, beast("job-10-entry-8")},
+		{"job-12-entry-7", TemporaryReflectAttack, beast("job-12-entry-7")},
+		{"job-14-entry-5", TemporaryReflectDance, func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
+			c := SongDanceDrainContext{DamageContext: d}
+			err := s.ApplySongDanceDrain(&c, "job-14-entry-5", r)
+			return c.DamageCalls, err
 		}},
-		{"job-29-entry-6", TemporaryReflectMagic, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := TimeMixedMagicContext{DamageContext: d}
-					return s.ValidateTimeMixedMagic(&c, "job-29-entry-6", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := TimeMixedMagicContext{DamageContext: d}
-					err := s.ApplyTimeMixedMagic(&c, "job-29-entry-6", r)
-					return c.DamageCalls, err
-				},
-			}
-		}},
-		{"job-30-entry-7", TemporaryReflectMagic, func() hooks {
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					c := TimeMixedMagicContext{DamageContext: d}
-					return s.ValidateTimeMixedMagic(&c, "job-30-entry-7", r)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					c := TimeMixedMagicContext{DamageContext: d}
-					err := s.ApplyTimeMixedMagic(&c, "job-30-entry-7", r)
-					return c.DamageCalls, err
-				},
-			}
-		}},
-	}
-	for _, tc := range stopEntries {
-		t.Run(tc.name+"/fallen-stop", func(t *testing.T) {
+		{"job-29-entry-2", TemporaryReflectMagic, mixed("job-29-entry-2")},
+		{"job-29-entry-6", TemporaryReflectMagic, mixed("job-29-entry-6")},
+		{"job-30-entry-7", TemporaryReflectMagic, mixed("job-30-entry-7")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			s, d := damageFixture()
 			self, enemy := s.actor("self"), s.actor("enemy")
 			self.HP, self.Attack, self.Agility = 1, 500, 200
@@ -322,32 +228,16 @@ func TestMultiHitAdmissionSurvivingRevivalAndFallenStop(t *testing.T) {
 			s.Actors = []LifetimeActor{*self, *enemy}
 			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
 			d.GuaranteedHit = true
-			d.Defeat = rejectingDefeat(d.TargetContext, denied)
-			h := tc.make()
-			before := reloadLifetime(t, s)
-			rng := &targetRNG{t: t}
-			if err := h.validate(&s, d, rng); err != nil {
-				t.Fatalf("validation = %v", err)
-			}
-			if !reflect.DeepEqual(s, before) {
-				t.Fatal("validation mutated state")
-			}
-			rng.done()
-			if calls, err := h.apply(&s, d, fixedFloatRNG{0}); err != nil || s.actor("self").HP != 0 || s.actor("enemy").HP <= 0 || calls != 1 {
+			d.Defeat = nativeDefeatContext(d.TargetContext)
+			if calls, err := tc.apply(&s, d, fixedFloatRNG{0}); err != nil || s.actor("self").HP != 0 || s.actor("enemy").HP <= 0 || calls != 1 {
 				t.Fatalf("execution = %v, calls = %d, self.HP = %d, enemy.HP = %d", err, calls, s.actor("self").HP, s.actor("enemy").HP)
 			}
 
-			// Fallen actor at entry admits and executes zero hits.
+			// An actor fallen at entry strikes nobody.
 			s, d = damageFixture()
 			s.actor("self").HP = 0
 			d.GuaranteedHit = true
-			d.Defeat = rejectingDefeat(d.TargetContext, denied)
-			before = reloadLifetime(t, s)
-			if err := h.validate(&s, d, rng); err != nil || !reflect.DeepEqual(s, before) {
-				t.Fatalf("fallen entry validation = %v", err)
-			}
-			rng.done()
-			if calls, err := h.apply(&s, d, fixedFloatRNG{0}); err != nil || calls != 0 {
+			if calls, err := tc.apply(&s, d, fixedFloatRNG{0}); err != nil || calls != 0 {
 				t.Fatalf("fallen entry execution = %v, calls = %d", err, calls)
 			}
 		})
@@ -356,8 +246,6 @@ func TestMultiHitAdmissionSurvivingRevivalAndFallenStop(t *testing.T) {
 
 func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	const id = "job-65-barrage"
-	denied := errors.New("defeat reward refused")
-
 	// 1. Confused hit redirected to helper revives/resets helper Agility (10 -> 500), making later hits lethal.
 	s, c := rosterFixture()
 	helperID := addRosterHelper(t, &s, &c, 65)
@@ -367,17 +255,7 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	helper.Temporary = TemporaryRevival
 	enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	before := reloadLifetime(t, s)
 	rng := &targetRNG{t: t}
-	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) {
-		t.Fatalf("post-reset validation = %v, want %v", err, denied)
-	}
-	if _, err := s.ApplyRoster(&c, id, "", rng); !errors.Is(err, denied) || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
-		t.Fatalf("post-reset rejected execution = %v, calls = %d", err, c.DamageCalls)
-	}
-	rng.done()
-
 	admitRosterDamage(&s, &c)
 	s.actor("player").HP, s.actor("player").MaxHP = 2000, 2000
 	// Hit count draw 0 -> 3 hits; each confused non-self hit draws target twice plus damage variance, and TemporaryRevival draws once.
@@ -387,50 +265,15 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	}
 	applyRNG.done()
 
-	// 2. Unspent-revival path on helper retains higher Agility (500) even when reset path lowers it (500 -> 10).
+	// 2. A helper felled without revival strikes with its reset Agility (10 -> 500).
 	s, c = rosterFixture()
 	helperID = addRosterHelper(t, &s, &c, 65)
 	s.actor("player").Status = StatusConfusion
 	helper = s.actor(helperID)
-	helper.HP, helper.Agility, helper.BaseStats.Agility = 1, 500, 10
-	helper.Temporary = TemporaryRevival
+	helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
 	enemy = s.actor("enemy")
 	enemy.HP, enemy.MaxHP, enemy.Defense = 900, 900, 0
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	before = reloadLifetime(t, s)
-	if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
-		t.Fatalf("surviving-revival validation = %v, want %v", err, denied)
-	}
-	rng.done()
-
-	// Dead helper without revival carries its post-defeat reset Agility (10 -> 500) across mixed living/dead paths while effect actor survives.
-	for _, enemyHP := range []int{100, 900} {
-		s, c = rosterFixture()
-		helperID = addRosterHelper(t, &s, &c, 65)
-		s.actor("player").Status = StatusConfusion
-		helper = s.actor(helperID)
-		helper.HP, helper.Agility, helper.Defense, helper.BaseStats.Agility = 1, 10, 0, 500
-		enemy = s.actor("enemy")
-		enemy.HP, enemy.MaxHP, enemy.Defense = enemyHP, enemyHP, 0
-		c.GuaranteedHit = true
-		c.Defeat = nativeDefeatContext(c.TargetContext)
-		c.Defeat.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, targetID string) error {
-			if targetID == "enemy" {
-				return denied
-			}
-			return nil
-		}
-		before = reloadLifetime(t, s)
-		if err := s.ValidateRoster(&c, id, "", rng); !errors.Is(err, denied) || !reflect.DeepEqual(s, before) {
-			t.Fatalf("dead-helper reset validation (enemyHP=%d) = %v, want %v", enemyHP, err, denied)
-		}
-		if _, err := s.ApplyRoster(&c, id, "", rng); !errors.Is(err, denied) || c.DamageCalls != 0 || !reflect.DeepEqual(s, before) {
-			t.Fatalf("dead-helper reset rejected execution (enemyHP=%d) = %v, calls = %d", enemyHP, err, c.DamageCalls)
-		}
-		rng.done()
-	}
-
 	admitRosterDamage(&s, &c)
 	s.actor("player").HP, s.actor("player").MaxHP = 2000, 2000
 	// Hit count draw 0 -> 3 hits: hit 1 kills helper (.9, .9, 0 -> AG=500, HP=0), hits 2-3 hit enemy (.5, .5, 0 each).
@@ -450,12 +293,7 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	enemy.HP, enemy.MaxHP, enemy.Defense = 500, 500, 0
 	enemy.Temporary = TemporaryReflectAttack
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	before = reloadLifetime(t, s)
-	if err := s.ValidateRoster(&c, id, "", rng); err != nil || !reflect.DeepEqual(s, before) {
-		t.Fatalf("actor-death validation = %v", err)
-	}
-	rng.done()
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	if _, err := s.ApplyRoster(&c, id, "", fixedFloatRNG{0}); err != nil || s.actor("player").HP != 0 || s.actor("enemy").HP <= 0 || c.DamageCalls != 1 {
 		t.Fatalf("actor-death execution = %v, player.HP = %d, enemy.HP = %d, calls = %d", err, s.actor("player").HP, s.actor("enemy").HP, c.DamageCalls)
 	}
@@ -465,10 +303,7 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	helperID = addRosterHelper(t, &s, &c, 65)
 	s.actor(helperID).HP = 0
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	if err := s.ValidateRoster(&c, id, "", rng); err != nil {
-		t.Fatalf("fallen helper validation = %v", err)
-	}
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	if r, err := s.ApplyRoster(&c, id, "", rng); err != nil || r.Applied || c.DamageCalls != 0 {
 		t.Fatalf("fallen helper execution = %+v %v calls=%d", r, err, c.DamageCalls)
 	}
@@ -479,11 +314,7 @@ func TestRosterBarrageCarriesHelperAgilityAndActorDeath(t *testing.T) {
 	s.actor("player").HP = 0
 	s.actor(helperID).HP = 50
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	if err := s.ValidateRoster(&c, id, "", rng); err != nil {
-		t.Fatalf("fallen actor validation = %v", err)
-	}
-	rng.done()
+	c.Defeat = nativeDefeatContext(c.TargetContext)
 	countRNG := &targetRNG{t: t, draws: []float64{0}}
 	if r, err := s.ApplyRoster(&c, id, "", countRNG); err != nil || r.Applied || c.DamageCalls != 0 {
 		t.Fatalf("fallen actor execution = %+v %v calls=%d", r, err, c.DamageCalls)

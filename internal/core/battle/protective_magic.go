@@ -54,7 +54,7 @@ func (s *LifetimeState) protectiveGroupPower(c *ProtectiveMagicContext) float64 
 // ApplyProtectiveMagic composes intrinsic bodies with the existing effect owners.
 // Ordinary costs and random/tool MP restoration remain with the invoking owner.
 func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateProtectiveMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -154,6 +154,8 @@ func (s *LifetimeState) ApplyProtectiveMagic(c *ProtectiveMagicContext, id strin
 			_, err = s.ApplyDamage(&c.DamageContext, dualAgilityEffect(r.TargetID, power, CategoryMagic, true), rng)
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

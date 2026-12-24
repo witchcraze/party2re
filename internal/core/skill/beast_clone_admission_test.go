@@ -108,7 +108,7 @@ func TestBeastCloneMissingDescendantsRejectBeforeMutation(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			err = s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t})
+			err = s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0))
 			if err == nil {
 				t.Fatal("missing descendant admitted", bad)
 			}

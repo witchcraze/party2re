@@ -12,7 +12,7 @@ type RitualDanceContext struct {
 // ApplyRitualDance executes intrinsic bodies; outer listed costs and indirect
 // cost restoration remain with the existing invocation/consumer boundaries.
 func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng random.Generator) error {
-	if err := s.ValidateRitualDance(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -132,6 +132,8 @@ func (s *LifetimeState) ApplyRitualDance(c *RitualDanceContext, id string, rng r
 				}
 			}
 		}
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }

@@ -20,8 +20,6 @@ type DamageContext struct {
 	shareCursor bool
 	// revivalPaths is set only on the private context owned by damage admission.
 	revivalPaths map[string][]damageSurvival
-	// Keep fallen alternatives when a later effect reads the defeated member.
-	carryFallenIDs []string
 }
 
 // ToolCategoryContext records the only checked package-category producers.

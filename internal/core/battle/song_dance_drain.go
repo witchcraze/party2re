@@ -13,7 +13,7 @@ type SongDanceDrainContext struct {
 // ApplySongDanceDrain executes intrinsic bodies only. Ordinary listed charges
 // and random/delegated cost handling remain with the invocation/consumer owner.
 func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string, rng random.Generator) error {
-	if err := s.ValidateSongDanceDrain(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if s.applyExactSongDanceDrain(c, id) {
@@ -91,6 +91,8 @@ func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string,
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", StatusConfusion, CategoryDance), 60, false, false, rng)
 			case "job-20-entry-5":
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", "instant_death", CategoryDance), 17, false, true, rng)
+			default:
+				err = ErrUnsupportedEffect
 			}
 			return err
 		})

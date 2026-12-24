@@ -23,7 +23,7 @@ func (d *BattleDefinitions) RegisterMachineFamiliar(c *corebattle.MachineFamilia
 			case "job-79-entry-0", "job-79-entry-1", "job-79-entry-4",
 				"job-81-entry-0", "job-81-entry-3", "job-81-entry-4",
 				"job-82-entry-1", "job-82-entry-2", "job-82-entry-3", "job-82-entry-4", "job-82-entry-5":
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateMachineFamiliar, (*corebattle.LifetimeState).ApplyMachineFamiliar)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyMachineFamiliar)
 			}
 		}
 	}

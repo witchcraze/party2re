@@ -43,7 +43,7 @@ func recoilDarkStatus(id string) (string, CallbackCategory, float64) {
 // ApplyRecoilDarkState runs intrinsic bodies; the invocation/command owner
 // retains listed costs and random/delegated MP restoration.
 func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id string, rng random.Generator) error {
-	if err := s.ValidateRecoilDarkState(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -105,7 +105,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		}
 		_, err = s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, power, CategoryMagic), rng)
 		return err
-	default:
+	case "job-21-entry-0", "job-21-entry-3", "job-21-entry-4", "job-22-entry-0", "job-22-entry-3", "job-22-entry-4", "job-38-entry-0":
 		if id == "job-22-entry-3" {
 			c.AdditionalEffect = true
 		}
@@ -148,6 +148,8 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 			}
 		}
 		return err
+	default:
+		return ErrUnsupportedEffect
 	}
 	return nil
 }
@@ -174,6 +176,9 @@ func (s *LifetimeState) applyRawRecoilStrike(c *RecoilDarkStateContext, rng rand
 		return nil
 	}
 	s.Narrate(Narration{Kind: NarrateFelled, Target: t.ID})
+	if c.RawDefeat == nil {
+		return ErrUnsupportedEffect
+	}
 	child := *c.RawDefeat
 	child.TargetContext = c.TargetContext
 	_, err := s.ApplyDefeat(&child, t.ID, rng)
