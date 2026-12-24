@@ -195,7 +195,7 @@ func defeatFact(actor, target *corebattle.LifetimeActor, status corebattle.Statu
 		food := foodID == "item-077" || foodID == "item-77"
 		dragonSet := actor.Gear != nil && actor.Gear.WeaponID == "weapon-36" && actor.Gear.ArmorID == "armor-39"
 		chance := battle.CalculateTamePar(strong, actor.Jobs.JobID, food, blessing == battle.BlessingMonster, dragonSet, status == corebattle.StatusCapture)
-		fact.Capture = rng.Float64()*200 < chance && !strings.HasPrefix(target.Icon, "upload/")
+		fact.Capture = rng.Float64()*200 < chance
 	}
 	return fact
 }

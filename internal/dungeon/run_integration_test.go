@@ -127,11 +127,11 @@ const testDungeonID = "test-delve"
 
 // testDungeon is a 3×3 corridor: S at the bottom, a passage that spawns one
 // monster under the zero RNG, and a boss B at the top. Its monsters are
-// undodgeable, uncapturable and die to one hit, each paying 20 EXP and 5 G.
+// undodgeable and die to one hit, each paying 20 EXP and 5 G.
 func testDungeon() dungeon.Dungeon {
 	weak := func(id, name string) dungeon.DungeonMonster {
 		return dungeon.DungeonMonster{ID: id, Name: name, HP: 2, ExpReward: 20, GoldReward: 5}.WithCombatForTest(corebattle.LifetimeActor{
-			Participant: corebattle.Participant{Status: corebattle.StatusKinju, Icon: "upload/test"},
+			Participant: corebattle.Participant{Status: corebattle.StatusKinju},
 		})
 	}
 	return dungeon.Dungeon{ID: testDungeonID, Name: "Delve", RoundLimit: 20, Variants: []dungeon.Floor{{
@@ -139,6 +139,10 @@ func testDungeon() dungeon.Dungeon {
 		Pools: []dungeon.EncounterPool{{Monsters: []dungeon.DungeonMonster{weak("test-slime", "Slime")}, Bosses: []dungeon.DungeonMonster{weak("test-king", "King")}}},
 	}}}
 }
+
+type noopMonsterTamer struct{}
+
+func (noopMonsterTamer) TameMonster(context.Context, string, string, string) error { return nil }
 
 type runFixture struct {
 	db     *sql.DB
@@ -195,6 +199,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		t.Fatal(err)
 	}
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter.SetMonsterTamer(noopMonsterTamer{})
 	jobs, err := job.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)

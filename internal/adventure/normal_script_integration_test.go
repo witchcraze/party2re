@@ -19,11 +19,11 @@ func (f *normalFixture) stage(t *testing.T, runID string, edit func(*adventure.N
 }
 
 // rewardEnemy is an NPC any attack fells under the fixture RNG: bound (no
-// dodge), 1 HP, and an uploaded icon (no capture roll). It is worth 3 EXP,
-// 5 gold and a crystal before party bonuses.
+// dodge) and 1 HP. It is worth 3 EXP, 5 gold and a crystal before party
+// bonuses.
 func rewardEnemy(id string) corebattle.LifetimeActor {
 	e := runEnemy(id, 1)
-	e.Status, e.Icon = corebattle.StatusKinju, "upload/test"
+	e.Status = corebattle.StatusKinju
 	e.ExperienceReward, e.GoldReward, e.CrystalReward = 3, 5, 1
 	return e
 }

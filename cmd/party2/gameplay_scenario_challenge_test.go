@@ -182,7 +182,7 @@ func TestGameplayScenario_ChallengeLobbyRecord(t *testing.T) {
 			a.editRun(runID, func(state map[string]any) {
 				for _, raw := range state["battle"].(map[string]any)["actors"].([]any) {
 					if foe := raw.(map[string]any); foe["npc"] == true {
-						foe["MaxHP"], foe["Icon"] = 10000, "upload/test"
+						foe["MaxHP"] = 10000
 					}
 				}
 			})
