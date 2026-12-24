@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	battle "github.com/witchcraze/party2re/internal/core/battle"
@@ -357,6 +358,37 @@ func TestNPCOperationLateRejectionRestoresStateAndPorts(t *testing.T) {
 		level != 20 || loadout.CustomCost != 5 || op.Damage.PartyIDs[0] != "self" || len(rng.draws) != 0 ||
 		op.Assets.Wallet != 100 || !reflect.DeepEqual(res, battle.NPCOperationResult{}) {
 		t.Fatalf("result %+v executed %t level %d wallet %d state changed %t error %v", res, executed, level, op.Assets.Wallet, string(before) != string(after), err)
+	}
+}
+
+// The choice succeeds and the poison death after it rejects, so only the
+// operation itself can restore what the choice wrote through shared pointers.
+func TestNPCOperationRejectionAfterChoiceRestoresPointersAndPorts(t *testing.T) {
+	s, op := runNPCFixture(t)
+	held, stageLoaded := "item-1", false
+	a := &s.Actors[0]
+	a.HP, a.Status, a.HeldToolID, a.ItemDefinitionIDs = 1, battle.StatusPoison, &held, []string{held}
+	a.Gear.AccessoryID = held
+	op.Defeat = nil
+	register := func(d *BattleDefinitions, w *battle.LifetimeState, f *battle.CallbackContext) {
+		registerNPCFixture(d, w, f)
+		d.Invocations.Entries["swap"] = responseCallback(func(s *battle.LifetimeState, c *battle.CallbackContext, _ random.Generator) error {
+			rollbackStageLoaded(c, &stageLoaded)
+			stageLoaded = true
+			s.Actors[0].SetHeldTool("item-2")
+			return nil
+		})
+	}
+	seed := []battle.CallbackBinding{responseBinding("swap")}
+	_, err := ApplyNPCOperation(&s, op, seed, register, lowDraws{})
+	if a := s.Actors[0]; !errors.Is(err, battle.ErrUnsupportedEffect) || a.HP != 1 || held != "item-1" || a.Gear.AccessoryID != "item-1" ||
+		!slices.Equal(a.ItemDefinitionIDs, []string{"item-1"}) || stageLoaded {
+		t.Fatalf("held %q gear %q items %v stage loaded %t error %v", held, a.Gear.AccessoryID, a.ItemDefinitionIDs, stageLoaded, err)
+	}
+	op.Defeat = &battle.DefeatContext{}
+	s.Actors[0].Status = ""
+	if _, err := ApplyNPCOperation(&s, op, seed, register, lowDraws{}); err != nil || *s.Actors[0].HeldToolID != "item-2" || !stageLoaded {
+		t.Fatalf("accepted swap: held %q stage loaded %t error %v", *s.Actors[0].HeldToolID, stageLoaded, err)
 	}
 }
 

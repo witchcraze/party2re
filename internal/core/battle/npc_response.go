@@ -66,7 +66,7 @@ func mergeNPCEffects(dst, src *EffectContext) {
 // ApplyNPCOperation executes one response on isolated state and publishes the
 // result only after all tails succeed. prepare binds fresh, operation-local
 // callbacks to the working frame. It must not execute effects.
-func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBinding, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
+func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBinding, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (_ NPCOperationResult, err error) {
 	if s == nil || prepare == nil || !op.Damage.ActorNPC {
 		return NPCOperationResult{}, ErrInvalidRequest
 	}
@@ -80,7 +80,15 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	if err := a.ValidateOrdinaryNPC(); err != nil {
 		return NPCOperationResult{}, err
 	}
-	work := s.callbackCopy()
+	// The choice may write through actor pointers, so a later rejection needs a full copy.
+	work := s.executionCopy()
+	var rollbacks []func()
+	work.rollbacks = &rollbacks
+	defer func() {
+		if err != nil {
+			runRollbacks(rollbacks)
+		}
+	}()
 	op.Damage.Item185Activated, op.Damage.Item195Activated = false, false
 	op.Damage.DamageCalls, op.Damage.AreaDamageCalls = 0, 0
 	op.Damage.HealCalls, op.Damage.PartyHealCalls, op.Damage.TensionCalls = 0, 0, 0
@@ -98,8 +106,7 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 		frame.Damage.Defeat = frame.Defeat
 	}
 	if op.Field.Death != nil {
-		death := *op.Field.Death
-		op.Field.Death = &death
+		op.Field.Death = cloneCallbackContext(CallbackContext{Defeat: op.Field.Death}).Defeat
 	}
 	work.npcResponse = &npcResponseFacts{}
 	if a.Curse > 0 {
@@ -112,7 +119,6 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	}
 	var result NPCOperationResult
 	if len(frame.EnemyIDs) > 0 {
-		var err error
 		result, err = work.applyNPCResponse(&op.Field, &frame, prepare, rng)
 		if err != nil {
 			return NPCOperationResult{}, err
@@ -133,7 +139,10 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 			result.Consumed[a.ID] = slices.Clone(a.ConsumedItems[count:])
 		}
 	}
-	work.npcResponse = nil
+	work.npcResponse, work.rollbacks = nil, s.rollbacks
+	if s.rollbacks != nil {
+		*s.rollbacks = append(*s.rollbacks, rollbacks...)
+	}
 	*s = work
 	if op.Assets != nil {
 		*op.Assets = *frame.Assets
