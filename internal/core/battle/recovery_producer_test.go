@@ -44,7 +44,7 @@ func TestFiniteRecoveryStatProducers(t *testing.T) {
 		s, c := recoveryFixture()
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyRecoveryStatGem(id, &c, "ally", &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 			t.Fatal(id, err, s)
 		}
 	}
@@ -111,7 +111,7 @@ func TestDistributionGuards(t *testing.T) {
 		s, c := recoveryFixture()
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyDistributedAttack(&c, "ally", cursor, &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 			t.Fatal(cursor, err, s)
 		}
 	}

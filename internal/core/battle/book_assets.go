@@ -20,14 +20,14 @@ func (s *LifetimeState) bookAssets(c *JobAssetContext, id string) (bool, error) 
 		return false, nil
 	}
 	if a == nil || a.HeldToolID == nil {
-		return false, ErrUnsupportedEffect
+		return false, ErrInternal
 	}
 	held := *a.HeldToolID
 	run := heldBookKind(held) != "none"
 	if id == "job-86-entry-0" && !run && s.Fields.Current() == "library" {
 		// The library exception reads the requester's durable hand.
 		if c.Assets.HeldToolID == nil {
-			return false, ErrUnsupportedEffect
+			return false, ErrInternal
 		}
 		run = *c.Assets.HeldToolID == ""
 	}
@@ -35,7 +35,7 @@ func (s *LifetimeState) bookAssets(c *JobAssetContext, id string) (bool, error) 
 		return false, nil
 	}
 	if a.NPC || c.ActorID != c.Assets.RequesterID || c.Assets.HeldToolID == nil || *c.Assets.HeldToolID != held || c.Assets.StoredTools == nil {
-		return false, ErrUnsupportedEffect
+		return false, ErrInternal
 	}
 	return true, nil
 }
@@ -55,12 +55,12 @@ func (s *LifetimeState) BookSkillRuns(actorID, id string, a *JobAssets) bool {
 // chosen twice. Malformed or foreign pairs reject instead of the source scan.
 func (c *JobAssetContext) bookTargets() ([]string, error) {
 	if len(c.Arguments) < 2 {
-		return nil, ErrUnsupportedEffect
+		return nil, ErrChoiceUnavailable
 	}
 	targets := c.Arguments[:2]
 	for _, target := range targets {
 		if !slices.Contains(c.PartyIDs, target) && !slices.Contains(c.EnemyIDs, target) {
-			return nil, ErrUnsupportedEffect
+			return nil, ErrChoiceUnavailable
 		}
 	}
 	return targets, nil
@@ -68,7 +68,7 @@ func (c *JobAssetContext) bookTargets() ([]string, error) {
 
 func (c *JobAssetContext) bookFrame() (CallbackContext, error) {
 	if c.Frame == nil {
-		return CallbackContext{}, ErrUnsupportedEffect
+		return CallbackContext{}, ErrInternal
 	}
 	frame := *c.Frame
 	frame.TargetContext = c.TargetContext
@@ -84,7 +84,7 @@ func (s *LifetimeState) validateBookAssets(c *JobAssetContext, id string, rng ra
 	switch id {
 	case "job-86-entry-3":
 		if float64(a.MaxHP)*.15 >= 1e15 {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	case "job-86-entry-5":
 		targets, err := c.bookTargets()

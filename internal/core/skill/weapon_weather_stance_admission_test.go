@@ -89,7 +89,7 @@ func TestWeaponWeatherStanceRejectsMissingDescendantsBeforeMutation(t *testing.T
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -109,11 +109,11 @@ func TestWeaponWeatherStanceDefaultEmptyAndWalletOwner(t *testing.T) {
 	var missing BattleDefinitions
 	missing.RegisterWeaponWeatherStance(nil)
 	for _, empty := range []BattleDefinitions{{}, missing} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-24-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-24-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-28-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-28-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	called := false

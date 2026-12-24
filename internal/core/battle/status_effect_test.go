@@ -10,7 +10,7 @@ import (
 func TestActorEffectDecoding(t *testing.T) {
 	var a LifetimeActor
 	for _, data := range []string{`{"Status":"defense"}`, `{"temporary":"sleep"}`} {
-		if err := json.Unmarshal([]byte(data), &a); !errors.Is(err, ErrUnsupportedEffect) {
+		if err := json.Unmarshal([]byte(data), &a); !errors.Is(err, ErrInternal) {
 			t.Errorf("decoding %s got %v", data, err)
 		}
 	}
@@ -22,7 +22,7 @@ func TestActorEffectDecoding(t *testing.T) {
 func TestUnknownStatusRejectedBeforeDraw(t *testing.T) {
 	s, c := statusFixture()
 	e := TargetEffect{TargetID: "enemy", Payload: CallbackPayload{Symbol: "unknown"}}
-	if _, err := s.ApplyStatus(&c, e, 100, false, false, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.ApplyStatus(&c, e, 100, false, false, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatalf("unknown status got %v", err)
 	}
 }
@@ -42,7 +42,7 @@ func TestUnknownStatusWithoutEnemies(t *testing.T) {
 		before := a.Clone()
 		e := TargetEffect{Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "unknown"}}
 		rng := &targetRNG{t: t}
-		if _, err := s.ApplyStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrUnsupportedEffect) {
+		if _, err := s.ApplyStatus(&c, e, 100, false, false, rng); !errors.Is(err, ErrInternal) {
 			t.Errorf("single status (convert=%t) got %v", convert, err)
 		}
 		if !reflect.DeepEqual(*a, before) {
@@ -106,7 +106,7 @@ func TestStatusUnavailableDefeatRejectsWhenReached(t *testing.T) {
 	before := reloadLifetime(t, s)
 	rng := &targetRNG{t: t, draws: []float64{0}}
 	_, err := s.ApplyStatus(&c, TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Symbol: "death"}}, 20, false, true, rng)
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+	if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 		t.Fatal(s, err)
 	}
 	rng.done()

@@ -56,7 +56,7 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		NormalStage: true,
 		JobRoom:     jobRoom,
 		Tools:       s.heldTravelTools(ctx, r, actor, reset, held),
-		ToolInputs: func(tool string) []runhost.InputChoice {
+		ToolInputs: func(tool string) ([]runhost.InputChoice, error) {
 			return s.travelInputs(r, actor, tool, reset)
 		},
 		StoredTravel: storedTravel,
@@ -68,6 +68,7 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 				}
 			}
 			summons := runhost.Summons{
+				EnemyTeamID: "enemies",
 				Hard:        r.Mode == CrawlModeHard,
 				StageLoaded: &stageLoaded,
 			}
@@ -128,7 +129,11 @@ func (s *NormalRunService) heldTravelTools(ctx context.Context, r *NormalRun, ac
 			if len(f.Arguments) > 0 {
 				target = f.Arguments[0]
 			}
-			return travelInput(tool, target)
+			value, ok := travelInput(tool, target)
+			if !ok {
+				return value, corebattle.ErrInternal
+			}
+			return value, nil
 		}
 		tools[tool] = corebattle.CallbackDefinition{
 			Validate: func(_ *corebattle.LifetimeState, f *corebattle.CallbackContext) error {

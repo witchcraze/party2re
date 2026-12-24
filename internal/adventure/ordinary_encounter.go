@@ -42,7 +42,7 @@ func (s Stage) BuildOrdinaryEncounter(catalog *MonsterCatalog, party []corebattl
 		return OrdinaryEncounter{}, ErrInvalidMonster
 	}
 	if s.Ordinary == nil || floor == EXBossFloor && len(s.Ordinary.EXRoster) == 0 {
-		return OrdinaryEncounter{}, corebattle.ErrUnsupportedEffect
+		return OrdinaryEncounter{}, corebattle.ErrChoiceUnavailable
 	}
 	table := s.Ordinary
 	if floor == EXBossFloor {

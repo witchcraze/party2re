@@ -18,7 +18,7 @@ func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry)
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *c
 			child.TargetContext = f.TargetContext
@@ -26,7 +26,7 @@ func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry)
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(f, c)
 			c.TargetContext = f.TargetContext

@@ -276,7 +276,7 @@ func TestItem110OnlyFallenResetNeedsDeathPort(t *testing.T) {
 					}
 					continue
 				}
-				if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+				if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 					t.Fatal(id, npc, empty, err)
 				}
 			}

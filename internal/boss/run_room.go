@@ -187,8 +187,11 @@ func (room sealingRoom) Combat(ctx context.Context, r *Run, actor string, _ *cor
 	// vs_king.cgi:19–23 loads the stage file on every request, drawing its pool.
 	pool := stage.summonPool(s.cfg.RNG)
 	jobRoom := runhost.JobRoom{Validate: func(id string) error {
-		if id != "job-78-entry-6" || !ok || r.Actor(actor) == nil {
-			return corebattle.ErrUnsupportedEffect
+		if id != "job-78-entry-6" {
+			return corebattle.ErrChoiceUnavailable
+		}
+		if !ok || r.Actor(actor) == nil {
+			return corebattle.ErrInternal
 		}
 		return nil
 	}}
@@ -202,7 +205,7 @@ func (room sealingRoom) Combat(ctx context.Context, r *Run, actor string, _ *cor
 		JobRoom: jobRoom,
 		// The monster book names every sealing room's habitat 封印戦 (_add_monster_book.cgi).
 		Habitat: func() string { return "封印戦" },
-		Summons: func() runhost.Summons { return runhost.Summons{EnemyPool: pool} },
+		Summons: func() runhost.Summons { return runhost.Summons{EnemyPool: pool, EnemyTeamID: "enemies"} },
 		Scale: func(e runhost.Earnings) runhost.Earnings {
 			if unsealedAt != nil {
 				e.Crystals = scaleCrystals(e.Crystals, now.Sub(*unsealedAt))

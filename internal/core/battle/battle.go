@@ -5,7 +5,8 @@ import "errors"
 var (
 	ErrInvalidRequest     = errors.New("battle request is invalid")
 	ErrInvalidParticipant = errors.New("battle participant is invalid")
-	ErrUnsupportedEffect  = errors.New("battle effect is unsupported")
+	ErrChoiceUnavailable  = errors.New("battle choice is unavailable")
+	ErrInternal           = errors.New("battle internal error")
 )
 
 type Participant struct {

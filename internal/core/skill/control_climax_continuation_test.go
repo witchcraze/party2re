@@ -48,7 +48,7 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 	}
 	s, c, d := controlFixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-58-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-58-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// Full table contributions retain the other owners' entries and registrations.
@@ -75,7 +75,7 @@ func TestControlOrderedAdmission(t *testing.T) {
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
 	s.Actors[1].Gear = nil
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// Transferred nullification replaces reflection, so the caster's missing
@@ -108,7 +108,7 @@ func TestControlPossessionRestoresActorOnErrorAndAlias(t *testing.T) {
 	c.Defeat = nativeDefeatContext(c.TargetContext)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-53-entry-5"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	if c.ActorID != "self" || c.ActorNPC || f.ActorID != "self" || len(c.Arguments) != 0 || !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) {

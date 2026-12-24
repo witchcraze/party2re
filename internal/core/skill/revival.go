@@ -28,7 +28,7 @@ func revivalInvocation(c *corebattle.RevivalContext, id string) corebattle.Callb
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *c
 			if c.Defeat != nil {
@@ -40,7 +40,7 @@ func revivalInvocation(c *corebattle.RevivalContext, id string) corebattle.Callb
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(frame, c)
 			rollbackContext(frame, c.Defeat)

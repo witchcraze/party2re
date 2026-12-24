@@ -39,14 +39,14 @@ func TestNPC402WholePoolRegistrationAndUnknownDescendants(t *testing.T) {
 		t.Fatal(d)
 	}
 	for _, id := range []string{"npc-job-402-position-6", "item-110", "gem-101", "gem-102"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-402-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-402-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-402-position-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Attack != 100 {
+	if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "npc-job-402-position-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Attack != 100 {
 		t.Fatal(err, s)
 	}
 	// Original current-job random invocation visits all six positions, including

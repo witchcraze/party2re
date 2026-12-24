@@ -41,7 +41,7 @@ func TestRangedRegistrationAndPureAdmission(t *testing.T) {
 					t.Fatal(s, c, f)
 				}
 				for _, empty := range []BattleDefinitions{{}, func() BattleDefinitions { d.RegisterRanged(nil); return d }()} {
-					if _, err := empty.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					if _, err := empty.InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 						t.Fatal(entry, err)
 					}
 				}
@@ -83,7 +83,7 @@ func TestRangedWholeActionRejection(t *testing.T) {
 			for _, id := range ids {
 				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			after, err := json.Marshal(s)
@@ -156,7 +156,7 @@ func TestRangedDelegatedCostsAndCompletePools(t *testing.T) {
 	s, c, d := rangedFixture()
 	delete(d.Invocations.Entries, "job-54-entry-5")
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-54-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-54-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

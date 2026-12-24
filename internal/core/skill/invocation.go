@@ -38,7 +38,7 @@ func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply f
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			if validate == nil {
 				return nil
@@ -49,7 +49,7 @@ func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply f
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext[T](f, c)
 			for _, rollback := range extra {

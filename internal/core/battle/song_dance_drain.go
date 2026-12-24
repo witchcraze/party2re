@@ -92,7 +92,7 @@ func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string,
 			case "job-20-entry-5":
 				_, err = s.ApplyAreaStatus(sc, controlSymbol("", "instant_death", CategoryDance), 17, false, true, rng)
 			default:
-				err = ErrUnsupportedEffect
+				err = ErrInternal
 			}
 			return err
 		})

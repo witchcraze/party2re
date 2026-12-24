@@ -27,11 +27,16 @@ func stored(instance, definition string) corebattle.StoredTool {
 
 func rejectBook(t *testing.T, s corebattle.LifetimeState, f corebattle.CallbackContext, d BattleDefinitions, id string) {
 	t.Helper()
+	rejectBookErr(t, s, f, d, id, corebattle.ErrInternal)
+}
+
+func rejectBookErr(t *testing.T, s corebattle.LifetimeState, f corebattle.CallbackContext, d BattleDefinitions, id string, want error) {
+	t.Helper()
 	before, err := json.Marshal([]any{s, f.Assets})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, want) {
 		t.Fatal("admitted", id, err)
 	}
 	if after, _ := json.Marshal([]any{s, f.Assets}); string(after) != string(before) {
@@ -249,15 +254,18 @@ func TestBookDoubleUseCostDeathAndReturnOrder(t *testing.T) {
 }
 
 func TestBookDoubleUseGatesBeforeMutation(t *testing.T) {
-	for name, prepare := range map[string]func(*corebattle.CallbackContext, *BattleDefinitions){
-		"one target":         func(f *corebattle.CallbackContext, _ *BattleDefinitions) { f.Arguments = []string{"enemy"} },
-		"foreign target":     func(f *corebattle.CallbackContext, _ *BattleDefinitions) { f.Arguments = []string{"enemy", "stale"} },
-		"unregistered child": func(*corebattle.CallbackContext, *BattleDefinitions) {},
+	for name, tc := range map[string]struct {
+		prepare func(*corebattle.CallbackContext, *BattleDefinitions)
+		wantErr error
+	}{
+		"one target":         {func(f *corebattle.CallbackContext, _ *BattleDefinitions) { f.Arguments = []string{"enemy"} }, corebattle.ErrChoiceUnavailable},
+		"foreign target":     {func(f *corebattle.CallbackContext, _ *BattleDefinitions) { f.Arguments = []string{"enemy", "stale"} }, corebattle.ErrChoiceUnavailable},
+		"unregistered child": {func(*corebattle.CallbackContext, *BattleDefinitions) {}, corebattle.ErrInternal},
 	} {
 		s, f, d := heldBookFixture("item-169")
 		f.Arguments = []string{"enemy", "enemy"}
-		prepare(&f, &d)
-		t.Run(name, func(t *testing.T) { rejectBook(t, s, f, d, "job-86-entry-5") })
+		tc.prepare(&f, &d)
+		t.Run(name, func(t *testing.T) { rejectBookErr(t, s, f, d, "job-86-entry-5", tc.wantErr) })
 	}
 }
 
@@ -304,7 +312,7 @@ func TestBookWithdrawalRollbackRestoresRetainedReferentsAndHealthyContrast(t *te
 		d.Invocations.Entries["reject-if-item-170"] = corebattle.CallbackDefinition{
 			Validate: func(state *corebattle.LifetimeState, _ *corebattle.CallbackContext) error {
 				if state.Actors[0].HeldToolID != nil && *state.Actors[0].HeldToolID == "item-170" {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				return nil
 			},
@@ -324,8 +332,8 @@ func TestBookWithdrawalRollbackRestoresRetainedReferentsAndHealthyContrast(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("err = %v, want ErrInternal", err)
 	}
 	if *origActorHeld != "item-169" || *s.Actors[0].HeldToolID != "item-169" {
 		t.Fatalf("actor hand = %q / %q, want item-169", *origActorHeld, *s.Actors[0].HeldToolID)
@@ -348,8 +356,8 @@ func TestBookWithdrawalRollbackRestoresRetainedReferentsAndHealthyContrast(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, 0}}); !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("err = %v, want ErrInternal", err)
 	}
 	if origAssets.Wallet != 100 || *origActorHeld != "item-169" || *origAssetsHeld != "item-169" || len(origAssets.StoredOutcomes) != 0 || len(s.SkillBans) != 0 || s.Actors[0].HP != 500 {
 		t.Fatalf("state/assets leaked after job-86-entry-3 + job-28-entry-3: wallet=%d hand=%q outcomes=%+v bans=%v hp=%d", origAssets.Wallet, *origActorHeld, origAssets.StoredOutcomes, s.SkillBans, s.Actors[0].HP)

@@ -175,7 +175,7 @@ func TestJobAssetAdmissionAndNoTargetGuards(t *testing.T) {
 		for _, id := range ids {
 			ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(bad, err)
 		}
 		after, _ := json.Marshal(s)

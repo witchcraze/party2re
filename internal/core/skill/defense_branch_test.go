@@ -87,7 +87,7 @@ func TestDefenseBranchesFailedCureRejectsLaterBodyAtExecution(t *testing.T) {
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_guard_2"}, {Kind: "entry", EntryID: later}}
 		// A registered later body rejects at execution, after the failed cure draw.
 		rng := &queuedRecoveryGemRNG{t: t, draws: []float64{.25}}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(later, err)
 		}
 		after, _ := json.Marshal(s)

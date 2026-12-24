@@ -94,7 +94,7 @@ func TestDamageAdmissionBeforeDraws(t *testing.T) {
 	e := TargetEffect{TargetID: "enemy", Category: CategoryMagic, Payload: CallbackPayload{Number: 50}, Arguments: []string{"invalid"}}
 	err := s.ValidateDamage(&c, e, rng)
 	_, runErr := s.ApplyDamage(&c, e, rng)
-	if !errors.Is(err, ErrUnsupportedEffect) || !errors.Is(runErr, err) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
+	if !errors.Is(err, ErrInternal) || !errors.Is(runErr, err) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
 		t.Fatal(err, runErr, s)
 	}
 	rng.done()

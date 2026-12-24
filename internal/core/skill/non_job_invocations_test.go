@@ -195,14 +195,14 @@ func TestNonJobInvocationMissingDescendantsRejectWithoutMutation(t *testing.T) {
 	}
 	args, party, gear := append([]string(nil), f.Arguments...), append([]string(nil), f.PartyIDs...), *s.Actors[0].Gear
 	for _, ids := range [][]string{{"gem_call_summon", "tool-110"}, {"gem-101"}, {"gem-102"}} {
-		if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 		ops := make([]corebattle.CallbackInvocation, len(ids))
 		for i, id := range ids {
 			ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 	}

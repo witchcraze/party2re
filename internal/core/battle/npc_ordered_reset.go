@@ -4,7 +4,7 @@ import "github.com/witchcraze/party2re/internal/core/random"
 
 func (s *LifetimeState) npcOrderedReset(c *DamageContext, target string, rng random.Generator) error {
 	if c.Defeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	c.Defeat.Cursor = c.Cursor
 	if err := s.applyDamageReset(c, target, rng); err != nil {

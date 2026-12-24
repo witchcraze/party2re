@@ -64,7 +64,7 @@ func TestHighPowerMissingDescendantsRejectBeforeAnyEffect(t *testing.T) {
 			}
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(bad, err)
 			}
 			after, err := json.Marshal(s)
@@ -96,7 +96,7 @@ func TestHighPowerRevivalChangesLaterEligibility(t *testing.T) {
 		}
 		if reject {
 			// The revived later target needs defeat context only at execution.
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].HP != 0 || s.Actors[0].Status != corebattle.StatusPoison {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) || s.Actors[1].HP != 0 || s.Actors[0].Status != corebattle.StatusPoison {
 				t.Fatal(err, s)
 			}
 			continue
@@ -122,7 +122,7 @@ func TestHighPowerEmptyRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 	s, c, d := highPowerFixture()
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	for _, definitions := range []BattleDefinitions{{}, func() BattleDefinitions { var d BattleDefinitions; d.RegisterHighPower(nil); return d }()} {
-		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-47-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-47-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -139,7 +139,7 @@ func TestHighPowerEmptyRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 		missing := corebattle.JobEntries(job)[len(corebattle.JobEntries(job))-1].ID
 		delete(d.Invocations.Entries, missing)
 		frame.TargetContext = c.TargetContext
-		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(job, err)
 		}
 	}

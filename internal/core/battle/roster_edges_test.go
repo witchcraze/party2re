@@ -173,7 +173,7 @@ func TestToolIdentitiesJobPayloadAndNoEffectPrerequisites(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := HelperPayload{Identity: "payload", Name: "援護者", Stats: [5]float64{10, 20, 30, 40, 50}, Jobs: BattleJobs{JobID: "job-2", SP: 42, OldJobID: "job-3", OldSP: 17}}
-	if _, err := s.AddHelper(&c, p, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.AddHelper(&c, p, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 	level := 40
@@ -214,7 +214,7 @@ func TestUnsupportedRosterEntriesChangeNothing(t *testing.T) {
 		}
 		before, _ := json.Marshal(s)
 		context := c
-		if _, err := s.ApplyRoster(&c, id, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+		if _, err := s.ApplyRoster(&c, id, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 			t.Fatal(id, err)
 		}
 		after, _ := json.Marshal(s)

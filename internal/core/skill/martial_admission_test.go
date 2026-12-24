@@ -30,7 +30,7 @@ func TestMartialWholeActionAdmissionIsInert(t *testing.T) {
 			}
 			if rejected {
 				ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-4-entry-1"}, {Kind: "entry", EntryID: id}}
-				if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(err)
 				}
 			}
@@ -51,7 +51,7 @@ func TestMartialMissingRegistrationDescendantsAndNoEffect(t *testing.T) {
 	var missing BattleDefinitions
 	missing.RegisterMartial(nil)
 	for _, definitions := range []BattleDefinitions{{}, missing} {
-		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-4-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-4-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -60,7 +60,7 @@ func TestMartialMissingRegistrationDescendantsAndNoEffect(t *testing.T) {
 	}
 	// A reached death helper requires its complete defeat owner at HP999.
 	s.Actors[1].HP = 999
-	if err := rejectedAction(t, &s, &frame, d, "job-4-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &frame, d, "job-4-entry-5"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// No enemy is accepted no-effect and does not need damage/defeat context.
@@ -85,7 +85,7 @@ func TestMartialStatDescendantsAndOrderedTension(t *testing.T) {
 		s, c, d := martialFixture()
 		s.Actors[0].ItemDefinitionIDs = []string{item}
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if err := rejectedAction(t, &s, &frame, d, "job-4-entry-2"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, "job-4-entry-2"); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(item, err)
 		}
 	}
@@ -101,7 +101,7 @@ func TestMartialStatDescendantsAndOrderedTension(t *testing.T) {
 	s.Actors[0].Attack, s.Actors[0].Tension = 250, 3
 	s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := rejectedAction(t, &s, &frame, d, "job-4-entry-8"); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Extended != "" || s.Actors[0].Attack != 250 {
+	if err := rejectedAction(t, &s, &frame, d, "job-4-entry-8"); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Extended != "" || s.Actors[0].Attack != 250 {
 		t.Fatal(err, s, c)
 	}
 	level := 99

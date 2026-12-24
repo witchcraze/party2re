@@ -34,7 +34,7 @@ func enhancedPurchaseCost(number int) (int, error) {
 	}
 	d, err := catalog.FindByID(toolDefinitionID(number))
 	if err != nil {
-		return 0, ErrUnsupportedEffect
+		return 0, ErrInternal
 	}
 	return d.Price * 5 / 2, nil
 }
@@ -244,7 +244,7 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 
 func (s *LifetimeState) enhancedReset(c *JobAssetContext, target string, rng random.Generator) error {
 	if c.DefeatContext == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	reset := c.DefeatContext.EquipmentResetContext
 	reset.TargetContext = c.TargetContext

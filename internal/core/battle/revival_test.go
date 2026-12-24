@@ -155,7 +155,7 @@ func TestHelperRevivalBranchesBanAndReload(t *testing.T) {
 						t.Fatal(s)
 					}
 					s = reloadLifetime(t, s)
-					if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+					if err := s.ValidateRevivalAction(&c, "job-66-revive", &targetRNG{t: t}); !errors.Is(err, ErrChoiceUnavailable) {
 						t.Fatal("ban bypass", err)
 					}
 					for range 3 {
@@ -210,7 +210,7 @@ func TestSacrificeAdmissionAndOrder(t *testing.T) {
 	for _, id := range []string{"gem_sacrifice_soul", "job-3-entry-6", "job-14-entry-4", "job-17-entry-4", "job-76-entry-3", "job-50-entry-6", "job-7-entry-8"} {
 		t.Run(id, func(t *testing.T) {
 			s, c := revivalFixture()
-			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+			if _, err := s.ApplyRevival(&c, id, "ally", &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 				t.Fatal("missing defeat owner accepted", err)
 			}
 			s, c = revivalFixture()

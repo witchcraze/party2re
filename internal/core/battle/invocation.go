@@ -214,14 +214,14 @@ func (s *LifetimeState) callbackTable(c *CallbackContext, d CallbackCatalog, job
 	}
 	table, ok := d.JobTables[job]
 	if !ok || len(table.Variants) == 0 {
-		return nil, ErrUnsupportedEffect
+		return nil, ErrInternal
 	}
 	variant := 0
 	if table.Select != nil {
 		variant = table.Select(s, c)
 	}
 	if variant < 0 || variant >= len(table.Variants) {
-		return nil, ErrUnsupportedEffect
+		return nil, ErrInternal
 	}
 	entries := table.Variants[variant]
 	selected := make([]callbackSelection, 0, len(entries))
@@ -251,7 +251,7 @@ func (s *LifetimeState) generatedCallback(c *CallbackContext, d CallbackCatalog)
 		return callbackSelection{}, err
 	}
 	if len(entries) == 0 || sum < 0 {
-		return callbackSelection{}, ErrUnsupportedEffect
+		return callbackSelection{}, ErrInternal
 	}
 	return entries[sum%len(entries)], nil
 }
@@ -337,7 +337,7 @@ func (s *LifetimeState) invokeCallback(c *CallbackContext, d CallbackCatalog, op
 	default:
 		name, ok := callingCommand(op.Kind)
 		if !ok {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		job := callingJob(s.actor(c.ActorID).Jobs)
 		if job == 0 {
@@ -379,7 +379,7 @@ func (s *LifetimeState) executeCallback(c *CallbackContext, d CallbackCatalog, e
 	}
 	def, ok := d.Entries[entry.ID]
 	if !ok {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if def.Invocation.Kind != "" {
 		return s.invokeCallback(c, d, def.Invocation, rng)
@@ -396,7 +396,7 @@ func (s *LifetimeState) executeCallback(c *CallbackContext, d CallbackCatalog, e
 	invoke := c.Invoke
 	c.Invoke = func(op CallbackInvocation) error {
 		if !slices.Contains(def.Children, op) && !slices.Contains(delegates, op) {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return s.invokeCallback(c, d, op, rng)
 	}

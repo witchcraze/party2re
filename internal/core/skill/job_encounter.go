@@ -12,7 +12,7 @@ func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterCont
 	for _, id := range []string{"job-78-entry-2", "job-78-entry-4", "job-78-entry-6", "job-79-entry-2"} {
 		context := func(f *corebattle.CallbackContext) (corebattle.JobEncounterContext, error) {
 			if c == nil {
-				return corebattle.JobEncounterContext{}, corebattle.ErrUnsupportedEffect
+				return corebattle.JobEncounterContext{}, corebattle.ErrInternal
 			}
 			child := *c
 			if f.Damage != nil {
@@ -44,7 +44,7 @@ func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterCont
 					return err
 				}
 				// Admission traverses declared children without an executable port.
-				child.Invoke = func(corebattle.CallbackInvocation) error { return corebattle.ErrUnsupportedEffect }
+				child.Invoke = func(corebattle.CallbackInvocation) error { return corebattle.ErrInternal }
 				return s.ValidateJobEncounter(&child, id, random.Default())
 			},
 			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {

@@ -74,7 +74,7 @@ func TestNPC402AllPositionsAndRoles(t *testing.T) {
 			s, c, d = npc402Fixture()
 			s.Actors[0].NPC, c.ActorNPC = false, false
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args, Damage: c, Defeat: c.Defeat}
-			if _, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 		})

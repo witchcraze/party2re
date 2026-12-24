@@ -212,7 +212,7 @@ func TestRecoveryRejectsInvalidInputWithoutDraws(t *testing.T) {
 		s, c := recoveryFixture()
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyHealing(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: power}}, &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 			t.Fatal(power, err, s)
 		}
 	}
@@ -283,7 +283,7 @@ func TestValidatePartyHealing(t *testing.T) {
 		wantHP     int
 	}{
 		{name: "heal party", power: 100, category: CategoryMagic, applyDraws: []float64{0, 0, 0}, wantHP: 190},
-		{name: "negative power", power: -1, category: CategoryMagic, wantErr: ErrUnsupportedEffect},
+		{name: "negative power", power: -1, category: CategoryMagic, wantErr: ErrInternal},
 		{name: "missing caster side", power: 100, category: CategoryMagic, wantErr: ErrInvalidParticipant, prepare: func(_ *LifetimeState, c *EffectContext) {
 			c.PartyIDs = nil
 		}},

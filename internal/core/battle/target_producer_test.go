@@ -88,7 +88,7 @@ func TestTemporaryGemGuardsAndRejection(t *testing.T) {
 	}
 	before := reloadLifetime(t, s)
 	_, err = s.ApplyTemporaryGem(54, c, "ally", &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+	if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(before, s) {
 		t.Fatal(err, s)
 	}
 	// Reflection affects producer target once, with no positive/numeric coercion.

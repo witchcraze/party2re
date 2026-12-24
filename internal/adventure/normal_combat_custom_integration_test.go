@@ -142,7 +142,7 @@ func TestRunCombatCustomLaterSlots(t *testing.T) {
 		cmd := customRoom(t, f, 30, nil, runEnemy("foe", 900))
 		before := readStockRoom(t, f, cmd.RunID)
 		custom := combatCommand(cmd, "custom", "なぞ", "", "")
-		if _, err := f.svc.Command(t.Context(), custom); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := f.svc.Command(t.Context(), custom); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 		if after := readStockRoom(t, f, cmd.RunID); !reflect.DeepEqual(before, after) {

@@ -202,7 +202,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 			}
 		}
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

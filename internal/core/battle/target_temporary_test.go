@@ -243,7 +243,7 @@ func TestAbsentTargetsResolveToNobody(t *testing.T) {
 	s.Actors[0].Extended, c.Command, c.Item195Activated = ExtendedMagicSword, "attack", true
 	before := reloadLifetime(t, s)
 	e := TargetEffect{TargetID: "missing", Category: CategoryPhysical, Payload: CallbackPayload{Symbol: "revival"}}
-	if _, err := s.ResolveEnemyTarget(c, e, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if _, err := s.ResolveEnemyTarget(c, e, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 		t.Fatal("symbol conversion", err, s)
 	}
 }

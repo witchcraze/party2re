@@ -22,19 +22,22 @@ var chestRoom = []Choice{{Action: "chest", Source: "しらべる"}}
 
 func operationFixture() (*State, OperationContext) {
 	r := &State{Round: 1, LeaderID: "a", Roster: []string{"a", "b"}, Enemies: []string{"c"}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
-		{Participant: corebattle.Participant{ID: "a", Name: "Alice", TeamID: "party", HP: 100, MaxHP: 100, MP: 120, MaxMP: 120}},
-		{Participant: corebattle.Participant{ID: "b", Name: "Bob", TeamID: "party", HP: 100, MaxHP: 100}},
-		{Participant: corebattle.Participant{ID: "c", Name: "Enemy", TeamID: "enemy", HP: 100, MaxHP: 100}, NPC: true},
+		{Participant: corebattle.Participant{ID: "a", Name: "Alice", TeamID: "party", HP: 100, MaxHP: 100, MP: 120, MaxMP: 120, Gear: &corebattle.BattleGearStats{}}},
+		{Participant: corebattle.Participant{ID: "b", Name: "Bob", TeamID: "party", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}},
+		{Participant: corebattle.Participant{ID: "c", Name: "Enemy", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true},
 	}}}
 	level := 10
-	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{RequesterLevel: &level}}
-	ctx := OperationContext{Callback: corebattle.CallbackContext{Damage: &damage}}
+	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, EnemyIDs: []string{"c"}}, RequesterLevel: &level}}
+	ctx := OperationContext{Callback: corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage}}
 	ctx.Definitions.RegisterPlayerCallbacks(skill.PlayerCallbackContexts{
 		BaseGuard:       &corebattle.BaseGuardContext{DamageContext: damage},
 		BasicMagic:      &corebattle.BasicMagicContext{DamageContext: damage},
 		ProtectiveMagic: &corebattle.ProtectiveMagicContext{DamageContext: damage},
-		Transformations: &corebattle.TransformationContext{},
+		Transformations: &corebattle.TransformationContext{EffectContext: damage.EffectContext, RequesterGender: "m"},
 		Revival:         &corebattle.RevivalContext{},
+		Books:           &corebattle.BookContext{DamageContext: damage},
+		Roster:          &corebattle.RosterContext{DamageContext: damage},
+		Tools:           &corebattle.OrdinaryToolContext{DamageContext: damage},
 	}, 2)
 	return r, ctx
 }
@@ -82,7 +85,7 @@ func TestHeldJobRecallOperation(t *testing.T) {
 			t.Fatalf("input %q: %+v, %v", input, selection, err)
 		}
 	}
-	if _, err := r.parseOperation(Command{ActorID: "a", Action: "tool", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := r.parseOperation(Command{ActorID: "a", Action: "tool", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatalf("unknown historical SP: %v", err)
 	}
 	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
@@ -151,7 +154,7 @@ func TestStoredJobRecallOperation(t *testing.T) {
 		StoredTools: []corebattle.StoredTool{{InstanceID: "mem", DefinitionID: "item-168", Category: coreitem.UsageCategoryCombatOnly}},
 	}
 	ctx.Definitions.RegisterJobAssets(&corebattle.JobAssetContext{DamageContext: *ctx.Callback.Damage})
-	if _, err := r.parseOperation(Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-168", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := r.parseOperation(Command{ActorID: "a", Action: "job-50-entry-7", TargetID: "item-168", Input: "僧侶"}, ctx, nil); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatalf("unknown historical SP: %v", err)
 	}
 }
@@ -192,9 +195,12 @@ func TestDiscoverNormalOperationGates(t *testing.T) {
 			a := r.Actor("a")
 			a.Jobs.JobID, a.Jobs.SP, a.ItemDefinitionIDs = "job-06", 1, []string{"item-181"}
 		}, false, 0},
-		{"shift gear via item240", "job-73-gear-previous", func(r *State, _ *OperationContext) {
+		{"shift gear via item240", "job-73-gear-previous", func(r *State, ctx *OperationContext) {
 			a := r.Actor("a")
 			a.Jobs.OldJobID, a.Jobs.OldSP, a.ItemDefinitionIDs = "job-73", 1, []string{"item-240"}
+			ctx.Callback.Assets = &corebattle.JobAssets{RequesterID: "a", Wallet: 100, HeldToolID: new(""), HelperToolIDs: []int{}, AddWallet: func(x, y int) (int, error) { return x + y, nil }}
+			ctx.Definitions.RegisterJobAssets(&corebattle.JobAssetContext{DamageContext: *ctx.Callback.Damage})
+			ctx.Definitions.RegisterIncidentalJobs(&corebattle.IncidentalJobContext{DamageContext: *ctx.Callback.Damage})
 		}, true, 1},
 		{"curse hides job but keeps book", "book-172", func(r *State, _ *OperationContext) {
 			r.Actor("a").Abilities, r.Actor("a").ItemDefinitionIDs = []string{"cursed"}, []string{"item-249", "item-172"}
@@ -436,19 +442,18 @@ func TestParseNormalOperationCustomAndUnsupportedAdmissionArePure(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	choices, err := r.DiscoverOperations(cmd, ctx, nil)
-	if err != nil || !slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "custom" && c.Name == "Echo" && c.Gated }) {
-		t.Fatalf("missing unsupported choice: %+v %v", choices, err)
+	if _, err := r.DiscoverOperations(cmd, ctx, nil); !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("missing custom gem did not return ErrInternal")
 	}
-	if _, err = r.parseOperation(cmd, ctx, nil); err == nil {
-		t.Fatal("missing descendant admitted")
+	if _, err = r.parseOperation(cmd, ctx, nil); !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("missing descendant err=%v, want ErrInternal", err)
 	}
 	after, err := json.Marshal(r)
 	if err != nil || string(before) != string(after) {
 		t.Fatal("admission changed run", err)
 	}
 	a.Custom.Name = "こうげき"
-	choices, err = r.DiscoverOperations(cmd, ctx, nil)
+	choices, err := r.DiscoverOperations(cmd, ctx, nil)
 	if err != nil || slices.ContainsFunc(choices, func(c OperationChoice) bool { return c.Action == "custom" }) {
 		t.Fatalf("colliding custom was listed: %+v %v", choices, err)
 	}
@@ -614,14 +619,24 @@ func TestNormalOperationTreasureCallbacksAndValuationSearch(t *testing.T) {
 		Apply:    func(string) (corebattle.TargetContext, error) { return corebattle.TargetContext{}, nil },
 	}}
 	ctx.Definitions.RegisterPlayerCallbacks(skill.PlayerCallbackContexts{
-		BaseGuard:       &corebattle.BaseGuardContext{DamageContext: *ctx.Callback.Damage},
-		BasicMagic:      &corebattle.BasicMagicContext{DamageContext: *ctx.Callback.Damage},
-		ProtectiveMagic: &corebattle.ProtectiveMagicContext{DamageContext: *ctx.Callback.Damage},
-		Transformations: &corebattle.TransformationContext{},
-		Revival:         &corebattle.RevivalContext{},
-		Tools:           tools,
-		JobEncounters:   jobEnc,
+		BaseGuard:         &corebattle.BaseGuardContext{DamageContext: *ctx.Callback.Damage},
+		BasicMagic:        &corebattle.BasicMagicContext{DamageContext: *ctx.Callback.Damage},
+		ProtectiveMagic:   &corebattle.ProtectiveMagicContext{DamageContext: *ctx.Callback.Damage},
+		Transformations:   &corebattle.TransformationContext{RequesterGender: "m"},
+		Revival:           &corebattle.RevivalContext{},
+		Books:             &corebattle.BookContext{DamageContext: *ctx.Callback.Damage},
+		Roster:            &corebattle.RosterContext{DamageContext: *ctx.Callback.Damage},
+		Tools:             tools,
+		JobEncounters:     jobEnc,
+		JobAssets:         &corebattle.JobAssetContext{DamageContext: *ctx.Callback.Damage},
+		TreatmentMischief: &corebattle.TreatmentMischiefContext{DamageContext: *ctx.Callback.Damage},
+		MachineFamiliar:   &corebattle.MachineFamiliarContext{DamageContext: *ctx.Callback.Damage},
+		SongDanceDrain:    &corebattle.SongDanceDrainContext{DamageContext: *ctx.Callback.Damage},
+		LateBreathSong:    &corebattle.LateBreathSongContext{DamageContext: *ctx.Callback.Damage},
+		DualAgility:       &corebattle.DualAgilityContext{DamageContext: *ctx.Callback.Damage},
+		Status:            &corebattle.StatusContext{EffectContext: ctx.Callback.Damage.EffectContext},
 	}, 2)
+	ctx.Callback.Assets = &corebattle.JobAssets{RequesterID: "a", Wallet: 100, HeldToolID: new("item-151"), HelperToolIDs: []int{}, AddWallet: func(x, y int) (int, error) { return x + y, nil }}
 	ctx.Definitions.RegisterOrdinaryTools(tools)
 
 	choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, chestRoom)

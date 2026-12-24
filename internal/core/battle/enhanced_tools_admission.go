@@ -9,20 +9,20 @@ import "github.com/witchcraze/party2re/internal/core/random"
 func (s *LifetimeState) validateEnhancedTool(c *JobAssetContext, rng random.Generator) error {
 	a := s.actor(c.ActorID)
 	if a.HeldToolID == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if !a.NPC && (c.Assets.HeldToolID == nil || *c.Assets.HeldToolID != *a.HeldToolID) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if *a.HeldToolID == "" {
 		if c.Assets.HelperToolIDs == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return nil
 	}
 	if number, ok := enhancedToolNumber(*a.HeldToolID); ok && number == 78 {
 		if c.Roster == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		roster := *c.Roster
 		roster.TargetContext = c.TargetContext

@@ -126,8 +126,8 @@ func TestEXEntryGatesPreserveStateAndDraws(t *testing.T) {
 		{"ordinary end without marker", func(r *NormalRun) { r.EXUnlocked = false }, ErrInvalidFloorAction},
 		{"marker on non-EX destination", func(r *NormalRun) { r.Stage.ID, r.Stage.EX = "stage-15", nil }, ErrInvalidFloorAction},
 		{"unopened chest", func(r *NormalRun) { r.Boxes = []runhost.TreasureBox{{ID: "box"}} }, ErrInvalidFloorAction},
-		{"missing roster", func(r *NormalRun) { cp := *r.Stage.Ordinary; cp.EXRoster = nil; r.Stage.Ordinary = &cp }, corebattle.ErrUnsupportedEffect},
-		{"missing EX pool", func(r *NormalRun) { ex := *r.Stage.EX; ex.TreasureItems, r.Round, r.Stage.EX = nil, EXBossFloor, &ex }, corebattle.ErrUnsupportedEffect},
+		{"missing roster", func(r *NormalRun) { cp := *r.Stage.Ordinary; cp.EXRoster = nil; r.Stage.Ordinary = &cp }, corebattle.ErrChoiceUnavailable},
+		{"missing EX pool", func(r *NormalRun) { ex := *r.Stage.EX; ex.TreasureItems, r.Round, r.Stage.EX = nil, EXBossFloor, &ex }, corebattle.ErrChoiceUnavailable},
 		{"living EX enemy", func(r *NormalRun) {
 			r.Round = EXBossFloor
 			e := r.Battle.Actors[0].Clone()

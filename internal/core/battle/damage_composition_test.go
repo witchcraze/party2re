@@ -270,7 +270,7 @@ func TestExtension201CursorAfterDamage(t *testing.T) {
 		c.Cursor = cursor
 		before := reloadLifetime(t, s)
 		_, err := s.ApplyExtension201(&c, "enemy", &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 			t.Fatal(cursor, err, s)
 		}
 	}

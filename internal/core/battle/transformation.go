@@ -45,7 +45,7 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 		if targetID != a.Jobs.JobID && targetID != a.Jobs.OldJobID {
 			if sp, recorded := a.JobHistory[targetID]; recorded {
 				if sp == nil {
-					return ErrUnsupportedEffect
+					return ErrChoiceUnavailable
 				}
 				if *sp < 0 {
 					return ErrInvalidParticipant
@@ -57,14 +57,14 @@ func (s *LifetimeState) ValidateTransformation(c *TransformationContext, id, tar
 			return ErrInvalidRequest
 		}
 		if id == "job-79-breath" && c.AreaDamage == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	case "job-300-strike", "job-300-burst":
 		if c.Damage == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

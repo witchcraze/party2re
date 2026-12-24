@@ -80,18 +80,18 @@ func (c *ArithmeticContext) ArithmeticSelection(id string) (string, int, error) 
 			}
 		}
 		if found && !arithmeticLeaf(selected) {
-			return "", 0, ErrUnsupportedEffect
+			return "", 0, ErrChoiceUnavailable
 		}
 		return selected, divisor, nil
 	default:
 		if !arithmeticLeaf(id) {
-			return "", 0, ErrUnsupportedEffect
+			return "", 0, ErrInternal
 		}
 		if c.Divisor == 0 {
 			return "", 0, nil
 		}
 		if c.Divisor < 3 || c.Divisor > 5 {
-			return "", 0, ErrUnsupportedEffect
+			return "", 0, ErrInternal
 		}
 		return id, c.Divisor, nil
 	}
@@ -169,7 +169,7 @@ func (s *LifetimeState) ApplyArithmetic(c *ArithmeticContext, id, targetID strin
 		s.Narrate(arithmeticNarration(callback, a, amount)...)
 		if a.HP == 0 && (callback == "job-31-death" || callback == "job-72-death" || callback == "job-72-damage") {
 			if c.Defeat == nil {
-				return r, ErrUnsupportedEffect
+				return r, ErrInternal
 			}
 			c.Defeat.TargetContext = c.TargetContext
 			if _, err := s.ApplyDefeat(c.Defeat, targetID, rng); err != nil {

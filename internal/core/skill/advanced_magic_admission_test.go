@@ -17,7 +17,7 @@ func assertAdvancedMagicRejected(t *testing.T, s *corebattle.LifetimeState, c *c
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	original := f
-	if err := rejectedAction(t, s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, s, &f, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(ids, err)
 	}
 	after, err := json.Marshal(s)
@@ -52,7 +52,7 @@ func TestAdvancedMagicFullTableMissingSiblingRejection(t *testing.T) {
 	s.Actors[0].Jobs.JobID = "job-19"
 	delete(d.Invocations.Entries, "job-19-entry-7")
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-19-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-19-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

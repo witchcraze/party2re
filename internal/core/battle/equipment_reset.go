@@ -37,21 +37,21 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 		return ErrInvalidParticipant
 	}
 	if a.Gear == nil || (a.Gear.WeaponID != "" && a.Gear.WeaponAttack == nil) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if a.WeaponSeal < 0 || a.WeaponSeal > 12 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if (a.WeaponSeal == 3 || a.WeaponSeal == 6) && c.Seals == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if c.Seals != nil && (c.Seals.PhoenixWeight > 0 || c.Seals.PhoenixWeight < -49) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	switch a.Gear.WeaponID {
 	case "weapon-69", "weapon-70", "weapon-71":
 		if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	if a.Gear.AccessoryID == "" {
@@ -63,14 +63,14 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 	}
 	d, err := catalog.FindByID(a.Gear.AccessoryID)
 	if err != nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if d.UsageCategory != item.UsageCategoryCombatPassive {
 		return nil
 	}
 	if a.Gear.AccessoryID == "item-110" {
 		if a.HP <= 0 && len(c.EnemyIDs) > 0 && (c.Deaths == nil || c.Deaths.Defeat == nil) {
-			return ErrUnsupportedEffect // missing operation port, not a predicted defeat
+			return ErrInternal // missing operation port, not a predicted defeat
 		}
 		return nil
 	}
@@ -79,7 +79,7 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 		return err
 	}
 	if !resetAccessorySupported(a.Gear.AccessoryID) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }
@@ -164,7 +164,7 @@ func resetJobWeights(id string) (BattleBaseStats, error) {
 	}
 	d, err := catalog.FindByID(fmt.Sprintf("job-%02d", n))
 	if err != nil || d.AttackGrowth+d.DefenseGrowth+d.AgilityGrowth == 0 {
-		return BattleBaseStats{}, ErrUnsupportedEffect
+		return BattleBaseStats{}, ErrInternal
 	}
 	return BattleBaseStats{d.AttackGrowth, d.DefenseGrowth, d.AgilityGrowth}, nil
 }

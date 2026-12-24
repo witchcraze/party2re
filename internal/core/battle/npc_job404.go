@@ -34,7 +34,7 @@ func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
 	case "npc-job-404-shadow-call":
 		return npcBody(func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
 			if roster == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			return s.callNPCPhantom(c, roster.RequesterItemID, target, rng)
 		})

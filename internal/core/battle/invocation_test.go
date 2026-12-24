@@ -84,7 +84,7 @@ func TestInvocationAdmissionDoesNotWalkDescendantsAndExecutionRollsBack(t *testi
 				return f.Invoke(CallbackInvocation{Kind: "entry", EntryID: "missing"})
 			}}
 		before := reloadLifetime(t, s)
-		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "outer"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "outer"}}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 			t.Fatal(edge, s, err)
 		}
 	}
@@ -169,7 +169,7 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 		d.Entries["reject-if-debited"] = CallbackDefinition{
 			Validate: func(state *LifetimeState, frame *CallbackContext) error {
 				if frame.Assets.Wallet == 70 && *state.Actors[0].HeldToolID == "item-170" {
-					return ErrUnsupportedEffect
+					return ErrInternal
 				}
 				return nil
 			},
@@ -187,8 +187,8 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 	origStoredInner := s.StoredToolHistory["party"]
 	origInspection := c.Inspection
 	ops := []CallbackInvocation{{Kind: "entry", EntryID: "debit-and-swap"}, {Kind: "entry", EntryID: "reject-if-debited"}}
-	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
+	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
+		t.Fatalf("err = %v, want ErrInternal", err)
 	}
 	if *actorHeld != "item-169" || *s.Actors[0].HeldToolID != "item-169" || *origActors[0].HeldToolID != "item-169" {
 		t.Fatalf("actor hand leaked: %q %q", *actorHeld, *s.Actors[0].HeldToolID)
@@ -226,8 +226,8 @@ func TestApplyInvocationsRestoresRetainedReferentsAndHealthyContrast(t *testing.
 			return nil
 		},
 	}
-	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "mutate-independent-defeats"}, {Kind: "entry", EntryID: "reject-if-debited"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("err = %v, want ErrUnsupportedEffect", err)
+	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "mutate-independent-defeats"}, {Kind: "entry", EntryID: "reject-if-debited"}}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
+		t.Fatalf("err = %v, want ErrInternal", err)
 	}
 	if origDefeat.Cursor.ActorID != "" || statusDefeat.Cursor.ActorID != "status-orig" || respDefeat.Cursor.ActorID != "resp-orig" || origStatus.Defeat != statusDefeat || origDamage.Defeat != respDefeat {
 		t.Fatalf("independent defeat referents leaked: defeat=%+v status=%+v resp=%+v", origDefeat.Cursor, statusDefeat.Cursor, respDefeat.Cursor)
@@ -291,9 +291,9 @@ func checkNestedCounters(t *testing.T, child CallbackInvocation) {
 		outer.DamageCalls++
 		return nil
 	}}
-	d.Entries["reject"] = CallbackDefinition{Validate: accept, Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return ErrUnsupportedEffect }}
+	d.Entries["reject"] = CallbackDefinition{Validate: accept, Execute: func(*LifetimeState, *CallbackContext, random.Generator) error { return ErrInternal }}
 	ops := []CallbackInvocation{{Kind: "entry", EntryID: "outer"}, {Kind: "entry", EntryID: "reject"}}
-	if err := s.ApplyInvocations(&c, d, ops, random.Default()); !errors.Is(err, ErrUnsupportedEffect) || c.Damage.End != (EndProcessing{}) || c.Damage.GuaranteedHit || c.Damage.Cursor != (TargetCursor{}) {
+	if err := s.ApplyInvocations(&c, d, ops, random.Default()); !errors.Is(err, ErrInternal) || c.Damage.End != (EndProcessing{}) || c.Damage.GuaranteedHit || c.Damage.Cursor != (TargetCursor{}) {
 		t.Fatalf("rollback: %v, %+v", err, c.Damage)
 	}
 	if err := s.ApplyInvocations(&c, d, ops[:1], random.Default()); err != nil {

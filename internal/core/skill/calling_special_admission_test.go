@@ -47,7 +47,7 @@ func TestCallingFairyConditionalRandomClosureAndCycles(t *testing.T) {
 	before = s
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-80-defend"}, {Kind: "entry", EntryID: "job-80-special"}}
 	rng = &damageGemDraws{t: t, draws: []float64{.5, 0, 0}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || c.PartyHealCalls != 0 {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s) || c.PartyHealCalls != 0 {
 		t.Fatal(err, s)
 	}
 	// Archer and absent/fallen-helper guards never require general random.
@@ -72,7 +72,7 @@ func TestCallingSpecialRegistrationArgumentConsumptionAndDefaultRejection(t *tes
 	for _, id := range []string{"job-61-special", "job-62-special", "job-62-drain-barrage", "job-63-special", "job-64-special", "job-66-special", "job-67-special", "job-71-special", "job-80-special", "job-87-special"} {
 		s, c, d := callingManifestFixture()
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-		if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 		d.RegisterCallingJobs(&c)

@@ -156,11 +156,11 @@ func TestCombatTravelRejectsWithoutMutation(t *testing.T) {
 	}
 	for _, input := range []string{"", "0", "11", "-1", "1.5", "stage-23", "99999999999999999999"} {
 		s, r, _, reset := travelFixture(t)
-		value, err := travelInput("item-150", input)
-		if err == nil {
-			err = s.validateCombatTravel(r, "a", "item-150", value, &reset)
+		value, ok := travelInput("item-150", input)
+		if !ok {
+			t.Fatal("item-150 not recognized as travel tool")
 		}
-		if err == nil {
+		if err := s.validateCombatTravel(r, "a", "item-150", value, &reset); err == nil {
 			t.Fatal("invalid typed input accepted", input)
 		}
 	}
@@ -182,17 +182,23 @@ func TestTravelInputsListAdmittedDestinations(t *testing.T) {
 		stages = append(stages, runhost.InputChoice{Value: id, Name: stage.Name})
 	}
 	for tool, want := range map[string][]runhost.InputChoice{"item-150": floors, "item-184": stages, "item-066": nil, "item-168": nil} {
-		if got := s.travelInputs(r, "a", tool, &reset); !slices.Equal(got, want) {
-			t.Errorf("%s: %+v, want %+v", tool, got, want)
+		got, err := s.travelInputs(r, "a", tool, &reset)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %+v err=%v, want %+v", tool, got, err, want)
 		}
 	}
-	r.Actor("b").Gear.AccessoryID = "unknown-accessory" // No floor is admitted with this member reset.
-	if got := s.travelInputs(r, "a", "item-150", &reset); len(got) != 0 {
-		t.Errorf("unsupported reset lists %+v", got)
+	r.Actor("b").RosterDetached = true // Detached member blocks item-150 as a choice rule.
+	if got, err := s.travelInputs(r, "a", "item-150", &reset); err != nil || len(got) != 0 {
+		t.Errorf("detached member lists %+v err=%v", got, err)
+	}
+	r.Actor("b").RosterDetached = false
+	r.Actor("b").Gear.AccessoryID = "unknown-accessory" // Corrupt accessory surfaces as an internal error.
+	if _, err := s.travelInputs(r, "a", "item-150", &reset); err == nil {
+		t.Errorf("unknown accessory did not return internal error")
 	}
 	r.Mode = "challenge"
-	if got := s.travelInputs(r, "a", "item-184", &reset); len(got) != 0 {
-		t.Errorf("another room lists %+v", got)
+	if got, err := s.travelInputs(r, "a", "item-184", &reset); err != nil || len(got) != 0 {
+		t.Errorf("another room lists %+v err=%v", got, err)
 	}
 }
 

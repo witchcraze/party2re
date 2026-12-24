@@ -123,7 +123,7 @@ func TestRunTreasureRetryNeedsACellSource(t *testing.T) {
 	d := eventFloors()
 	s := adapterService(d)
 	r := adapterRun(d, 1, 0, [2]int{100, 100}) // the trap
-	if err := s.treasureRetry(context.Background(), r, "a").Validate("job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.treasureRetry(context.Background(), r, "a").Validate("job-78-entry-6"); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatal("retry without a source", err)
 	}
 }
@@ -137,7 +137,7 @@ func TestRunTreasureRetryReplacesChests(t *testing.T) {
 	}
 	r.Boxes[0].OpenedBy = "a"
 	room := s.treasureRetry(context.Background(), r, "a")
-	if err := room.Validate("job-78-entry-2"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := room.Validate("job-78-entry-2"); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatal(err)
 	}
 	if err := room.Apply("job-78-entry-6"); err != nil {

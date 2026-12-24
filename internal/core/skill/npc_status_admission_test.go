@@ -30,11 +30,11 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
 	for _, id := range []string{"npc-job-88-position-4", "npc-job-89-position-0", "item-110", "tool-110", "gem-101", "gem-102", "job-88-entry-0"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-90-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"npc-job-90-position-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	s.Actors[0].Jobs.JobID = "job-93"
@@ -44,7 +44,7 @@ func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 		Execute:  func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error { return nil },
 	}
 	assertAtomicAfterUnknown(t, &s, &f, d, "opaque", "npc-job-94-position-1")
-	if _, err := d.InvocationAction(&s, &f, []string{"npc-job-88-position-3", "missing"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"npc-job-88-position-3", "missing"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }

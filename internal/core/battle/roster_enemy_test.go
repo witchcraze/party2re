@@ -124,7 +124,7 @@ func TestEnemySummonWeightsFallbackAndReloadContinuation(t *testing.T) {
 	// Missing certification/payload rejects before suffix/selection draws.
 	s, c = rosterFixture()
 	before, _ := json.Marshal(s)
-	if _, err := s.ApplyRoster(&c, "tool-78", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.ApplyRoster(&c, "tool-78", "", &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 	after, _ := json.Marshal(s)
@@ -226,7 +226,7 @@ func TestEnemySummonStageReloadDrawsOnceAndRebuildsPool(t *testing.T) {
 	s, c = rosterFixture()
 	c.EnemyPool = []LifetimeActor{stale}
 	c.ReloadDraws = -1
-	if err := s.ValidateRoster(&c, "tool-78", "", rng); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ValidateRoster(&c, "tool-78", "", rng); !errors.Is(err, ErrInternal) {
 		t.Fatalf("negative ReloadDraws: err=%v", err)
 	}
 

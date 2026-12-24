@@ -125,7 +125,7 @@ func (s *LifetimeState) applyRecoveryStatGem(sourceID int, c *EffectContext, tar
 		t.Tension = 1
 		s.Narrate(Narration{Kind: NarrateTensionReset, Target: t.ID})
 	default:
-		return nil, ErrUnsupportedEffect
+		return nil, ErrInternal
 	}
 	return []EffectApplication{r}, err
 }
@@ -172,21 +172,21 @@ func (s *LifetimeState) validateDistributedAttack(c *EffectContext, helperID str
 	switch cursor.Source {
 	case "":
 		if cursor.ActorID != "" {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 	case "item150", "item159":
 		a := s.actor(cursor.ActorID)
 		if a == nil {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		if a.OverLevel {
 			r.Cap = 1998
 		}
 	default:
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	if helper != nil && !slices.Contains(c.PartyIDs, helperID) {
-		return r, ErrUnsupportedEffect
+		return r, ErrInternal
 	}
 	return r, nil
 }

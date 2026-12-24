@@ -16,7 +16,7 @@ func (d *BattleDefinitions) RegisterNPCJob407(c *corebattle.RosterContext) {
 		inv.Entries[id] = corebattle.CallbackDefinition{
 			Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				child := *c
 				child.TargetContext = f.TargetContext
@@ -24,7 +24,7 @@ func (d *BattleDefinitions) RegisterNPCJob407(c *corebattle.RosterContext) {
 			},
 			Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 				if c == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				rollbackContext(f, c)
 				rollbackContext(f, c.Death)

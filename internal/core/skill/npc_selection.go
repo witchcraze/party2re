@@ -38,7 +38,7 @@ func (d BattleDefinitions) npcTable(s *corebattle.LifetimeState, c *corebattle.C
 		var ok bool
 		job, ok = corecharacter.ParseJobNumber(id)
 		if !ok {
-			return nil, corebattle.ErrUnsupportedEffect
+			return nil, corebattle.ErrInternal
 		}
 	}
 	return s.CallbackBindings(c, d.Invocations, job)

@@ -46,7 +46,7 @@ func defenseGemEntry(id int) (DefenseGemEntry, error) {
 			return entry, nil
 		}
 	}
-	return DefenseGemEntry{}, ErrUnsupportedEffect
+	return DefenseGemEntry{}, ErrInternal
 }
 
 func (e DefenseGemEntry) target(id string) TargetEffect {

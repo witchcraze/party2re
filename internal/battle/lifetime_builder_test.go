@@ -279,8 +279,8 @@ func TestLifetimeUnknownHeldToolRejectsScavengingAdmission(t *testing.T) {
 	}
 
 	err = state.ApplyJobAssets(&ctx, "job-78-entry-5", noDraws{t})
-	if !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("expected ErrUnsupportedEffect, got %v", err)
+	if !errors.Is(err, corebattle.ErrInternal) {
+		t.Fatalf("expected ErrInternal, got %v", err)
 	}
 	if assets.Wallet != 100 {
 		t.Fatalf("wallet modified on error: %d", assets.Wallet)

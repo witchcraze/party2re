@@ -72,7 +72,7 @@ func (s *LifetimeState) validateHelperRoll(c *DamageContext, p HelperPayload) er
 		return ErrInvalidParticipant
 	}
 	if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for _, v := range p.Stats {
 		if v < 0 || v > 1e12 || v != v {

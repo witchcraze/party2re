@@ -88,7 +88,7 @@ func TestRecoilDarkMissingDescendantsRejectBeforeEffects(t *testing.T) {
 			if id == "job-21-entry-5" {
 				rng = &damageGemDraws{t: t, draws: []float64{.25, 0, 0, .99}} // The raw strike picks the enemy side.
 			}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(bad, err)
 			}
 			after, err := json.Marshal(s)
@@ -106,7 +106,7 @@ func TestRecoilDarkRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 	s, c, d := recoilDarkFixture()
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	for _, definitions := range []BattleDefinitions{{}, func() BattleDefinitions { var d BattleDefinitions; d.RegisterRecoilDarkState(nil); return d }()} {
-		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-21-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := definitions.InvocationAction(&s, &frame, []string{"job-21-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
@@ -126,7 +126,7 @@ func TestRecoilDarkRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 			delete(d.Invocations.Entries, id)
 		}
 		frame.TargetContext = c.TargetContext
-		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(job, err)
 		}
 	}

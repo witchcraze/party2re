@@ -387,7 +387,7 @@ func TestEnhancedToolSQLUnknownHandRejectsBeforeAssets(t *testing.T) {
 	run := entry.Command.RunID
 	seedAssetEncounter(t, f, run)
 	cmd := assetCommand(t, f, run, 0, "job-78-entry-0", "unknown-hand")
-	if _, err := f.svc.Command(context.Background(), cmd); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := f.svc.Command(context.Background(), cmd); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	assertAssets(t, f, cmd.ActorID, 100, 1)

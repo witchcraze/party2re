@@ -36,8 +36,11 @@ func (s *LifetimeState) ValidateWeaponSeal(c *DamageContext, id string, rng rand
 		if entry.ID != id {
 			continue
 		}
-		if a.NPC || c.ActorNPC || a.Gear == nil || a.Gear.WeaponID == "" || a.WeaponSeal != i+7 || len(c.EnemyIDs) == 0 || hasAbility(a.Abilities, "cursed") || a.Jobs.OldSP < entry.RequiredSP {
-			return CallbackEntry{}, ErrUnsupportedEffect
+		if a.Gear == nil {
+			return CallbackEntry{}, ErrInternal
+		}
+		if a.NPC || c.ActorNPC || a.Gear.WeaponID == "" || a.WeaponSeal != i+7 || len(c.EnemyIDs) == 0 || hasAbility(a.Abilities, "cursed") || a.Jobs.OldSP < entry.RequiredSP {
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		// All three source names are absent from _is_magician_skill's list
 		// (_battle.cgi:1804–1825); magic category alone never halves their cost.
@@ -45,11 +48,11 @@ func (s *LifetimeState) ValidateWeaponSeal(c *DamageContext, id string, rng rand
 			entry.MPCost *= 2
 		}
 		if a.MP < entry.MPCost {
-			return CallbackEntry{}, ErrUnsupportedEffect
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		return entry, nil
 	}
-	return CallbackEntry{}, ErrUnsupportedEffect
+	return CallbackEntry{}, ErrInternal
 }
 
 // ApplyWeaponSeal uses the shared ordered target/modifier/reflection/tail

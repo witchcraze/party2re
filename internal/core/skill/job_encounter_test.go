@@ -105,7 +105,7 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		s, c, f, d := jobEncounterFixture()
 		c.Room = &corebattle.JobRoomContext{TreasureIDs: boxes}
 		_, err := d.InvocationAction(&s, &f, []string{"job-78-entry-6"}, noArithmeticDraws{t})
-		if refused := errors.Is(err, corebattle.ErrUnsupportedEffect); refused != (boxes != nil) || err != nil && !refused {
+		if refused := errors.Is(err, corebattle.ErrInternal); refused != (boxes != nil) || err != nil && !refused {
 			t.Fatal(boxes, err)
 		}
 	}
@@ -128,7 +128,7 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		t.Fatalf("already-projected chest failed: calls=%d actor=%+v", calls, s.Actors[0])
 	}
 	c.Room.TreasureIDs = []string{"self"}
-	if err := rejectedAction(t, &s, &f, d, "job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-78-entry-6"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatalf("party ID collision in TreasureIDs accepted: %v", err)
 	}
 }
@@ -288,7 +288,7 @@ func TestJobEncounterAdmissionRejectsMissingContextBeforeDraw(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(mode, err)
 		}
 		after, err := json.Marshal(s)

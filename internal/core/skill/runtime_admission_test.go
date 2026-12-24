@@ -19,7 +19,7 @@ func registerUnsupported(d *BattleDefinitions) {
 	d.Invocations.Entries["unsupported"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		},
 	}
 }
@@ -34,7 +34,7 @@ func assertAtomicAfterUnknown(t *testing.T, s *corebattle.LifetimeState, f *core
 		t.Fatal("unknown predecessor rejected at admission", ids, err)
 	}
 	err = applyAtomically(t, s, f, d, ops, constantDraws(.5))
-	if err != nil && !errors.Is(err, corebattle.ErrUnsupportedEffect) && !errors.Is(err, corebattle.ErrInvalidParticipant) {
+	if err != nil && !errors.Is(err, corebattle.ErrInternal) && !errors.Is(err, corebattle.ErrInvalidParticipant) {
 		t.Fatal(ids, err)
 	}
 	return err

@@ -20,7 +20,7 @@ func revivalRegistryFixture() (corebattle.LifetimeState, corebattle.RevivalConte
 
 func TestRevivalRegistrationConcreteProducersAndMetadata(t *testing.T) {
 	s, c, d := revivalRegistryFixture()
-	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"gem_revive_sky_1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"gem_revive_sky_1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	d.RegisterRevivals(&c)
@@ -111,19 +111,19 @@ func TestRevivalUnsupportedClosuresAreInert(t *testing.T) {
 	for _, ids := range [][]string{{"gem_sacrifice_soul"}, {"job-7-entry-8"}, {"delegated"}, {"random"}, {"tool-110"}} {
 		// A delegated draw's missing context is found at execution, then rolled back.
 		if ids[0] == "delegated" {
-			if err := assertAtomicAfterUnknown(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := assertAtomicAfterUnknown(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			continue
 		}
-		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 		var ops []corebattle.CallbackInvocation
 		for _, id := range ids {
 			ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 	}
@@ -192,7 +192,7 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 		if err := s.ValidateRevivalAction(&c, "job-66-revive", noArithmeticDraws{t}); err != nil {
 			t.Fatal(helperHP, err)
 		}
-		if err := s.ValidateRevivalAction(&c, "gem_revive_sky_2", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ValidateRevivalAction(&c, "gem_revive_sky_2", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 			t.Fatal(err)
 		}
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
@@ -216,7 +216,7 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 	s.Actors[1].RosterIdentity = "calling-66"
 	s.SkillBans = map[string]int{"job-66-revive": 3}
 	d.RegisterRevivals(&c)
-	if err := s.ValidateRevivalAction(&c, "job-66-revive", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ValidateRevivalAction(&c, "job-66-revive", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Fatal(err)
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen"}}
@@ -241,7 +241,7 @@ func TestRevivalInvocationSharedDefeat(t *testing.T) {
 	d.Invocations.Entries["reject"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		},
 	}
 	checkOriginal := func() {
@@ -254,7 +254,7 @@ func TestRevivalInvocationSharedDefeat(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkOriginal()
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	checkOriginal()

@@ -381,7 +381,7 @@ func TestNPC407RosterGatesBeforeMutation(t *testing.T) {
 			edit(c)
 			before, _ := json.Marshal(s)
 			rng := &npc407Draws{}
-			if err := s.ApplyNPCJob407(c, "npc-job-407-position-0", rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyNPCJob407(c, "npc-job-407-position-0", rng); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			if after, _ := json.Marshal(s); string(after) != string(before) || rng.used != 0 {
@@ -429,12 +429,12 @@ func TestNPC407AndEnemySummonShareStageLoadedFlagAndRollback(t *testing.T) {
 	d.Invocations.Entries["fail-at-exec"] = corebattle.CallbackDefinition{
 		Validate: func(*corebattle.LifetimeState, *corebattle.CallbackContext) error { return nil },
 		Execute: func(*corebattle.LifetimeState, *corebattle.CallbackContext, random.Generator) error {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		},
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_summon_sky"}, {Kind: "entry", EntryID: "fail-at-exec"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, 0, 0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || loaded {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0, 0, 0}}); !errors.Is(err, corebattle.ErrInternal) || loaded {
 		t.Fatalf("failed sequence did not roll back StageLoaded: err=%v loaded=%v", err, loaded)
 	}
 

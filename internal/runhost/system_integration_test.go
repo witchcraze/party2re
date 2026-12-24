@@ -353,7 +353,7 @@ func TestSoloHeldCopyRejectsSelfTarget(t *testing.T) {
 	}
 	f.clock.nanos.Add(int64(time.Minute))
 	cmd := runhost.Command{PlayerID: c.PlayerID, ActorID: c.ID, RunID: runID, ID: "copy", Version: joined.Version, Action: "tool", TargetID: c.ID}
-	if _, err := f.svc.Command(ctx, cmd); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := f.svc.Command(ctx, cmd); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 		t.Errorf("held copy: %v", err)
 	}
 	if receipt, err := f.svc.GetRunReceipt(ctx, cmd); err != nil || receipt != nil {

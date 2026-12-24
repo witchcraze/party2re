@@ -70,7 +70,7 @@ func NPCJob503Definition(id string, roster *RosterContext) CallbackDefinition {
 	case "npc-job-503-position-5", "npc-job-503-position-6":
 		return npcBody(func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 			if roster == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			child := *roster
 			child.DamageContext = *c

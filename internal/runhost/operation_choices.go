@@ -61,7 +61,7 @@ type OperationContext struct {
 	Arithmetic *corebattle.ArithmeticContext
 	Fields     *corebattle.NamedFieldContext
 	// ToolInputs is the room's RoomCombat.ToolInputs.
-	ToolInputs func(tool string) []InputChoice
+	ToolInputs func(tool string) ([]InputChoice, error)
 }
 
 type candidate struct {
@@ -86,6 +86,18 @@ type operations struct {
 
 var separatorKey = skill.OperationNameKey("br")
 
+func isChoiceRejection(err error) bool {
+	return errors.Is(err, ErrUnavailable) ||
+		errors.Is(err, ErrInvalidAction) ||
+		errors.Is(err, ErrConflict) ||
+		errors.Is(err, ErrActorUnconscious) ||
+		errors.Is(err, ErrNoUnopenedTreasure) ||
+		errors.Is(err, ErrTreasureLimitReached) ||
+		errors.Is(err, ErrNotParticipant) ||
+		errors.Is(err, corebattle.ErrChoiceUnavailable) ||
+		errors.Is(err, skill.ErrUnavailable)
+}
+
 // DiscoverOperations uses saved encounter membership and the same
 // argument-dependent admission as parsing; room holds the room library's
 // add_battle_action entries. Authorization belongs to the caller.
@@ -108,13 +120,22 @@ func (r *State) DiscoverOperations(cmd Command, ctx OperationContext, room []Cho
 			idle := choice.Action == "job-86-entry-5" && !ops.state.BookSkillRuns(ops.actor.ID, choice.Action, ops.ctx.Callback.Assets)
 			choice.FollowUp, choice.NoTarget, choice.TypedTarget = choice.Action == darknessAction, idle || toolSelector(candidate.heldTool), choice.Action == "job-78-entry-1"
 			if !idle {
-				choice.Inputs = ops.inputChoices(candidate, candidate.heldTool, "")
+				choice.Inputs, err = ops.inputChoices(candidate, candidate.heldTool, "")
+				if err != nil {
+					return nil, err
+				}
 			}
 			// Unless the caller names one, an operation that needs an input is gated only while it admits none.
 			_, err := ops.bind(candidate, cmd.TargetID, cmd.Input)
+			if err != nil && !isChoiceRejection(err) {
+				return nil, err
+			}
 			choice.Gated = err != nil && (cmd.TargetID != "" || cmd.Input != "" || len(choice.Inputs) == 0)
 			if !choice.Gated {
-				choice.StoredTools = ops.storedToolChoices(candidate)
+				choice.StoredTools, err = ops.storedToolChoices(candidate)
+				if err != nil {
+					return nil, err
+				}
 			}
 			checked[key] = choice
 		}

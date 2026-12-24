@@ -108,7 +108,7 @@ func (s *LifetimeState) ApplyDualAgility(c *DualAgilityContext, id string, rng r
 		a.Temporary, count = "", 6
 	case "job-83-entry-5":
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for range count {
 		a = s.actor(c.ActorID)

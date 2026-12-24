@@ -117,7 +117,7 @@ var fixedBoxNames = []string{"煤けた宝箱", "金の宝箱"}
 func (s *NormalRunService) createEXTreasure(r *NormalRun, actorID string, blessing battle.Blessing) error {
 	items := r.Stage.exTreasureItems()
 	if len(items) == 0 {
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrChoiceUnavailable
 	}
 	count, real := r.treasureCount(actorID, blessing, s.cfg.RNG.Intn)
 	for _, id := range r.Roster {

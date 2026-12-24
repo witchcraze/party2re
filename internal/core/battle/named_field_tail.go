@@ -43,7 +43,7 @@ func (s *LifetimeState) ValidateNamedFieldTail(c *NamedFieldContext, tail NamedF
 		a := s.rosterIdentity(callingIdentity(64))
 		if a == nil {
 			if c.Roster == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			roster := *c.Roster
 			roster.TargetContext = c.TargetContext

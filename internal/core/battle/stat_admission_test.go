@@ -22,8 +22,8 @@ func TestValidatePartyStat(t *testing.T) {
 	}{
 		{name: "raise party", stat: StatAttack, wantTarget: "ally", wantAttack: 175},
 		{name: "lower enemies", stat: StatAttack, down: true, wantTarget: "enemy", wantAttack: 113},
-		{name: "unsupported raise", stat: StatMP, wantErr: ErrUnsupportedEffect},
-		{name: "unsupported reduction", stat: "unknown", down: true, wantErr: ErrUnsupportedEffect},
+		{name: "unsupported raise", stat: StatMP, wantErr: ErrInternal},
+		{name: "unsupported reduction", stat: "unknown", down: true, wantErr: ErrInternal},
 		{name: "sealed raise", stat: StatAttack, status: StatusMagicSeal},
 		{name: "sealed reduction", stat: StatAttack, down: true, status: StatusMagicSeal},
 		{name: "empty enemies", stat: StatAttack, down: true, prepare: func(_ *LifetimeState, c *EffectContext) {
@@ -184,7 +184,7 @@ func TestStatUpAdmissionNoEffectGuards(t *testing.T) {
 				rng := &targetRNG{t: t}
 				r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: tc.target, Payload: CallbackPayload{Number: power}}, stat, rng)
 				if tc.reject {
-					if !errors.Is(err, ErrUnsupportedEffect) {
+					if !errors.Is(err, ErrInternal) {
 						t.Fatal(r, err, c)
 					}
 				} else if err != nil || r.Applied || r.Returned != (!tc.zero && !tc.additional) || !samePersisted(s, before) {

@@ -279,7 +279,7 @@ func TestNPCJobWithoutTableRemainsWholeActionGate(t *testing.T) {
 	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-999", SP: 1000, OldJobID: "starter"}
 	before, _ := json.Marshal(s)
 	rng := &npcSelectionRNG{}
-	if _, err := npcChoices(d, &s, &f, NPCDefaultSeed()); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := npcChoices(d, &s, &f, NPCDefaultSeed()); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	if after, _ := json.Marshal(s); string(after) != string(before) || rng.calls != 0 {

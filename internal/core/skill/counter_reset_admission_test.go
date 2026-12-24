@@ -86,7 +86,7 @@ func TestCounterResetRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -143,13 +143,13 @@ func TestCounterResetEmptyRegistrationAndIndirectCosts(t *testing.T) {
 	var missingContext BattleDefinitions
 	missingContext.RegisterCounterReset(nil)
 	for _, empty := range []BattleDefinitions{{}, missingContext} {
-		if _, err := empty.InvocationAction(&s, &f, []string{"job-35-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := empty.InvocationAction(&s, &f, []string{"job-35-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}
 	s, c, d = counterResetFixture()
 	delete(d.Invocations.Entries, "job-37-entry-7")
-	if _, err := d.InvocationAction(&s, &f, []string{"job-37-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-37-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{"tool-84", "random", "gem_secret_art_sky"} {

@@ -56,7 +56,7 @@ func TestOrdinaryToolRejectionIsRestored(t *testing.T) {
 			row.setup(&s, c)
 			c.Arguments = []string{"enemy", "tail"}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-			if err := rejectedAction(t, &s, &f, d, row.id); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.TakeNarration() != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
+			if err := rejectedAction(t, &s, &f, d, row.id); !errors.Is(err, corebattle.ErrInternal) || s.TakeNarration() != nil || c.DamageCalls != 0 || c.TensionCalls != 0 {
 				t.Fatal(err, s, c)
 			}
 		})
@@ -65,10 +65,10 @@ func TestOrdinaryToolRejectionIsRestored(t *testing.T) {
 
 func TestOrdinaryToolDirectExecutorsRejectWrongFamily(t *testing.T) {
 	s, c, _ := ordinaryToolFixture()
-	if err := s.ApplyOrdinaryTool(c, "job-9-entry-6", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyOrdinaryTool(c, "job-9-entry-6", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInspection(c, "tool-130", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInspection(c, "tool-130", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	if s.TakeNarration() != nil || len(c.Arguments) != 0 {
@@ -115,11 +115,11 @@ func TestOrdinaryToolLaterUnsupportedAndUnknownEffects(t *testing.T) {
 	c.EquipmentReset = nil
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 	// The reset after the random heal lacks its context: rejected and restored.
-	if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool-1", "tool-87"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool-1", "tool-87"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"tool-110", "gem-101", "gem-102", "tool-999"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}

@@ -25,7 +25,7 @@ func TestDualAgilityWholeActionAdmissionIsInert(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 		after, err := json.Marshal(s)
@@ -49,7 +49,7 @@ func TestDualAgilityRegistrationMissingDescendantsAndExactProjection(t *testing.
 	if len(d.Invocations.Entries) != 12 || len(d.Invocations.JobTables[77].Variants) != 2 {
 		t.Fatal(d)
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-77-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-77-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// An inline stance projection removes phantom before the following attack.
@@ -67,7 +67,7 @@ func TestDualAgilityRegistrationMissingDescendantsAndExactProjection(t *testing.
 	}
 	// Missing reachable work rejects before an earlier inline mutation.
 	s.Actors[0].Hit = 50
-	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-83-entry-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Hit != 50 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-83-entry-1"}, {Kind: "entry", EntryID: "missing"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || s.Actors[0].Hit != 50 {
 		t.Fatal(err, s)
 	}
 	// After opaque earlier effects the damage body runs against the actual state.

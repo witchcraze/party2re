@@ -7,7 +7,7 @@ func (s *LifetimeState) validateEnemySummon(c *RosterContext, id string) error {
 		return nil
 	}
 	if len(c.EnemyPool) == 0 || c.EnemyTeamID == "" || c.ReloadDraws < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if s.RosterSequence >= 1e15 {
 		return ErrInvalidParticipant

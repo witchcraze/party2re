@@ -43,7 +43,7 @@ func (s *LifetimeState) beginNPCAction(c *EquipmentTailContext, rng random.Gener
 	s.Narrate(decision.Narration...)
 	if decision.NeedsDefeat {
 		if c.Defeat == nil {
-			return StatusDecision{}, ErrUnsupportedEffect
+			return StatusDecision{}, ErrInternal
 		}
 		if _, err := s.ApplyDefeat(c.Defeat, a.ID, rng); err != nil {
 			return StatusDecision{}, err
@@ -69,7 +69,7 @@ func (s *LifetimeState) FinishNPCNormalAction(c *EquipmentTailContext, rng rando
 	poison := func() error {
 		return s.poison(c.ActorID, func(id string) error {
 			if c.Defeat == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			_, err := s.ApplyDefeat(c.Defeat, id, rng)
 			return err

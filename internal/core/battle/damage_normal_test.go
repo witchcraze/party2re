@@ -185,7 +185,7 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 		c.ToolCategory.Source = "unknown"
 		rng := &targetRNG{t: t, draws: []float64{.5}}
 		_, err := s.ApplyRoster(&c, "job-59-attack", detached, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || c.ActorID != "player" {
+		if !errors.Is(err, ErrInternal) || c.ActorID != "player" {
 			t.Fatal(err, s, c)
 		}
 		rng.done()
@@ -228,7 +228,7 @@ func TestNormalAttackDetachedTargetAdmission(t *testing.T) {
 				if kind == "seal10" && s.actor("enemy").Temporary != "" {
 					t.Fatal("the second strike did not consume the roster target's defense")
 				}
-			} else if !errors.Is(err, ErrUnsupportedEffect) || c.ActorID != "player" {
+			} else if !errors.Is(err, ErrInternal) || c.ActorID != "player" {
 				t.Fatal(kind, r, err, c, s)
 			}
 			rng.done()
@@ -244,7 +244,7 @@ func TestNormalAttackRejectsNegativeAgilityBeforeExceedAg(t *testing.T) {
 			s.actor("enemy").Temporary = TemporaryOneHitDefense
 			rng := &targetRNG{t: t}
 			hits, err := s.ApplyNormalAttack(&c, "enemy", rng)
-			if !errors.Is(err, ErrUnsupportedEffect) || len(hits) != 0 || c.DamageCalls != 0 {
+			if !errors.Is(err, ErrInternal) || len(hits) != 0 || c.DamageCalls != 0 {
 				t.Fatal(who, hits, err, c)
 			}
 			rng.done()

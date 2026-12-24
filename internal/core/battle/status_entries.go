@@ -88,7 +88,7 @@ func (s *LifetimeState) ValidateStatusEntry(c *StatusContext, reset *EquipmentRe
 		return ErrInvalidRequest
 	}
 	if !slices.ContainsFunc(StatusEntries(), func(e StatusEntry) bool { return e.ID == id }) || id == "job-35-entry-1" && reset == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return s.validateTargetContext(c.TargetContext, rng)
 }
@@ -143,5 +143,5 @@ func (s *LifetimeState) ApplyStatusEntry(c *StatusContext, reset *EquipmentReset
 			return s.ApplyAreaStatus(c, e, chance, false, entry.SourceID == 71, rng)
 		}
 	}
-	return nil, ErrUnsupportedEffect
+	return nil, ErrInternal
 }

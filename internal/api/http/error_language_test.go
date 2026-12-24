@@ -6,6 +6,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/boss"
 	"github.com/witchcraze/party2re/internal/challenge"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
@@ -52,6 +53,9 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"spectateRejection password mismatch", spectateRejection, runhost.ErrInvalidPassword, 403, "SPECTATE_PASSWORD_MISMATCH", "合言葉が一致しないため、見学できません。入力を確認してください。"},
 		{"runRejection job recall", runRejection, &runhost.JobRecallSelectionError{ActorName: "Hero"}, 422, "RUN_JOB_RECALL_UNAVAILABLE", "Heroには思い出せる職業の記憶がありません。"},
 		{"runRejection unavailable", runRejection, runhost.ErrUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
+		{"runRejection choice unavailable", runRejection, corebattle.ErrChoiceUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
+		{"runRejection no battle target", runRejection, corebattle.ErrNoBattleTarget, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
+		{"runRejection internal unmapped", runRejection, corebattle.ErrInternal, 0, "", ""},
 		{"dungeonRunRejection unavailable", dungeonRunRejection, dungeon.ErrNotStarted, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 	}
 	for _, tc := range cases {

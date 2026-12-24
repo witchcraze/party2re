@@ -122,7 +122,7 @@ func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string,
 	case "job-31-entry-2":
 		target, power = c.shift(), float64(a.MaxHP-a.HP+5)
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if id == "job-31-entry-0" {
 		s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})

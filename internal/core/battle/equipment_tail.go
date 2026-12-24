@@ -84,7 +84,7 @@ func (s *LifetimeState) ValidateEquipmentTail(c *EquipmentTailContext, id string
 		return ErrInvalidRequest
 	}
 	if !slices.Contains(EquipmentTailEntries(), id) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err

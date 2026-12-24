@@ -81,7 +81,7 @@ func TestBaseGuardMissingDescendantsRejectWholeAction(t *testing.T) {
 			}
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-0-entry-4"}, {Kind: "entry", EntryID: id}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -121,7 +121,7 @@ func TestBaseGuardOrderedEligibilityAndConservativeUnknown(t *testing.T) {
 	// Capped first party buff leaves tension for the later item205 helper.
 	s.Actors[0].Defense, s.Actors[0].Tension = 200, 3
 	s.Actors[2].ItemDefinitionIDs = []string{"item-205"}
-	if err := rejectedAction(t, &s, &f, d, "job-3-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-3-entry-5"); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	level := 99
@@ -159,7 +159,7 @@ func TestBaseGuardIndirectTablesAndCosts(t *testing.T) {
 		entries := d.Invocations.JobTables[job].Variants[0]
 		delete(d.Invocations.Entries, entries[len(entries)-1].ID)
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &f, []string{entries[len(entries)-1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{entries[len(entries)-1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(job, err)
 		}
 	}
@@ -204,7 +204,7 @@ func TestBaseGuardPreservesRevivalOwnerEitherOrder(t *testing.T) {
 		s.Actors[0].Jobs.JobID = "job-03"
 		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := assertAtomicAfterUnknown(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}

@@ -135,7 +135,7 @@ func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Gene
 	case "job-11-entry-0", "job-11-entry-5", "job-11-entry-6", "job-42-entry-3", "job-42-entry-4", "job-42-entry-6", "job-42-entry-7", "job-54-entry-1", "job-54-entry-3":
 		// These share the strike below.
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	symbol, chance, death := rangedTail(id)
 	if chance != 0 {

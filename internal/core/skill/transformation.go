@@ -23,7 +23,7 @@ func (d *BattleDefinitions) RegisterTransformations(c *corebattle.Transformation
 func transformationInvocation(c *corebattle.TransformationContext, id string) corebattle.CallbackDefinition {
 	context := func(frame *corebattle.CallbackContext) (corebattle.TransformationContext, string, error) {
 		if c == nil {
-			return corebattle.TransformationContext{}, "", corebattle.ErrUnsupportedEffect
+			return corebattle.TransformationContext{}, "", corebattle.ErrInternal
 		}
 		child := *c
 		child.TargetContext = frame.TargetContext
@@ -51,7 +51,7 @@ func transformationInvocation(c *corebattle.TransformationContext, id string) co
 				if frame.StoredTool && frame.Assets != nil {
 					frame.Assets.SelectionError = true
 				} else {
-					err = corebattle.ErrUnsupportedEffect
+					err = corebattle.ErrChoiceUnavailable
 				}
 			}
 			frame.TargetContext = c.TargetContext

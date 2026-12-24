@@ -64,7 +64,7 @@ func (plan NPCActionPlan) SelectChoice(rng random.Generator) (NPCChoice, error) 
 		return NPCChoice{}, ErrInvalidRequest
 	}
 	if len(plan.Choices) == 0 {
-		return NPCChoice{}, ErrUnsupportedEffect
+		return NPCChoice{}, ErrInternal
 	}
 	idx := int(rng.Float64() * float64(len(plan.Choices)))
 	idx = max(0, min(len(plan.Choices)-1, idx))
@@ -82,7 +82,7 @@ func (s *LifetimeState) ApplyNPCChoice(c *CallbackContext, d CallbackCatalog, ch
 	frame := choice.frame(c)
 	if choice.ID == "npc-normal-attack" {
 		if c.Damage == nil || !c.Damage.ActorNPC {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		c.Damage.TargetContext = frame.TargetContext
 		if _, err := s.ApplyNormalAttack(c.Damage, "", rng); err != nil {

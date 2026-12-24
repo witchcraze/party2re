@@ -136,7 +136,7 @@ func TestOrdinarySpecialBossFieldCapsAndResetExcludesDefault(t *testing.T) {
 	s, c = equipmentTailFixture(false, 1)
 	s.actor("self").WeaponSeal = 13
 	before := s.callbackCopy()
-	if err := s.ApplySpecialBossField(&EquipmentResetContext{TargetContext: c.TargetContext}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if err := s.ApplySpecialBossField(&EquipmentResetContext{TargetContext: c.TargetContext}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || !reflect.DeepEqual(s, before) {
 		t.Fatal(s, err)
 	}
 }
@@ -145,8 +145,8 @@ func TestNPCActionPlanSelectChoiceBounds(t *testing.T) {
 	if _, err := (NPCActionPlan{}).SelectChoice(nil); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("nil rng err=%v, want %v", err, ErrInvalidRequest)
 	}
-	if _, err := (NPCActionPlan{}).SelectChoice(&targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("empty choices err=%v, want %v", err, ErrUnsupportedEffect)
+	if _, err := (NPCActionPlan{}).SelectChoice(&targetRNG{t: t}); !errors.Is(err, ErrInternal) {
+		t.Fatalf("empty choices err=%v, want %v", err, ErrInternal)
 	}
 	plan := NPCActionPlan{Choices: []NPCChoice{
 		{CallbackBinding: CallbackBinding{CallbackEntry: CallbackEntry{ID: "first"}}},

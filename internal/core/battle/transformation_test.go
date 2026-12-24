@@ -182,7 +182,7 @@ func TestJobMemoryAndCosmeticReload(t *testing.T) {
 			t.Fatal(id, r, err)
 		}
 	}
-	if _, err := s.ApplyTransformation(&c, "tool-168-memory", "job-02", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if _, err := s.ApplyTransformation(&c, "tool-168-memory", "job-02", &targetRNG{t: t}); !errors.Is(err, ErrChoiceUnavailable) {
 		t.Fatal(err)
 	}
 	r, err := s.ApplyTransformation(&c, "tool-168-memory", "job-01", &targetRNG{t: t})

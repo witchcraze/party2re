@@ -14,12 +14,12 @@ func TestRitualDanceRegistrationAndWholeActionRejection(t *testing.T) {
 	if len(d.Invocations.Entries) != 11 || len(d.Invocations.JobTables[75].Variants[0]) != 7 || len(d.Invocations.JobTables[76].Variants[0]) != 6 {
 		t.Fatal(d)
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-75-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-75-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// Revival positions remain unbound until their owner registers them.
 	for _, id := range []string{"job-75-entry-5", "job-76-entry-3"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
@@ -29,7 +29,7 @@ func TestRitualDanceRegistrationAndWholeActionRejection(t *testing.T) {
 		s, c, d := ritualDanceFixture()
 		c.ToolCategory.Source = "unknown"
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-		if err := assertAtomicAfterUnknown(t, &s, &f, d, "job-75-entry-4", id); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := assertAtomicAfterUnknown(t, &s, &f, d, "job-75-entry-4", id); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
@@ -109,7 +109,7 @@ func TestRitualDanceGroupOrderedAdmissionAndActorRestoration(t *testing.T) {
 	s.Actors[2].HP, s.Actors[2].Attack = 100, 100
 	s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[1].Temporary != corebattle.TemporaryOneHitDefense || c.ActorID != "self" {
+	if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrInternal) || s.Actors[1].Temporary != corebattle.TemporaryOneHitDefense || c.ActorID != "self" {
 		t.Fatal(err, s, c)
 	}
 	// The shield-only single living actor remains a supported no-effect.
@@ -136,7 +136,7 @@ func TestRitualDanceGroupOrderedAdmissionAndActorRestoration(t *testing.T) {
 	s.Actors[1].Gear = &corebattle.BattleGearStats{WeaponID: "weapon-69", WeaponAttack: &attack}
 	f = corebattle.CallbackContext{TargetContext: c.TargetContext}
 	err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-76-entry-5"}}, &damageGemDraws{t: t, draws: []float64{0, 0, 0, 0, 0}})
-	if !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.ActorID != "self" || c.ActorNPC || s.Actors[2].Tension != 5 || f.ActorID != "self" {
+	if !errors.Is(err, corebattle.ErrInternal) || c.ActorID != "self" || c.ActorNPC || s.Actors[2].Tension != 5 || f.ActorID != "self" {
 		t.Fatal(err, s, c, f)
 	}
 }
@@ -169,7 +169,7 @@ func TestRitualDanceGroupAdmitsTargetsAfterCoverDefeat(t *testing.T) {
 		c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { calls++; return nil })
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 		if missing == "protected" || missing == "next-coverer" {
-			if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[3].HP != 1 || s.Actors[3].Temporary != corebattle.TemporaryCovering || c.ActorID != "self" {
+			if err := rejectedAction(t, &s, &f, d, "job-76-entry-5"); !errors.Is(err, corebattle.ErrInternal) || s.Actors[3].HP != 1 || s.Actors[3].Temporary != corebattle.TemporaryCovering || c.ActorID != "self" {
 				t.Fatal(missing, err, calls, s, c)
 			}
 			continue

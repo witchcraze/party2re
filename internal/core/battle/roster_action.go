@@ -36,7 +36,7 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 	}
 	job, command, ok := rosterCommand(id)
 	if !ok {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	} // Includes recursive item110.
 	if command == "summon" {
 		if s.rosterIdentity(callingIdentity(job)) != nil {
@@ -87,20 +87,20 @@ func (s *LifetimeState) ValidateRoster(c *RosterContext, id, targetID string, rn
 	switch command {
 	case "dismiss":
 		if c.EnemyTeamID == "" || c.EnemyTeamID == s.actor(c.ActorID).TeamID {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	case "small":
 		return validateSummonRequester(c)
 	case "grave":
 		// #1365 status/defeat, #1366 fields, #1337 MP drain.
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }
 
 func validateSummonRequester(c *RosterContext) error {
 	if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

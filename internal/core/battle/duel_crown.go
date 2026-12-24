@@ -48,7 +48,7 @@ func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng rando
 	case "job-74-entry-5":
 		return s.applyCrownFlurry(c, rng)
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }

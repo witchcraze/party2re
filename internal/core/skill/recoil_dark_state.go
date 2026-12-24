@@ -23,7 +23,7 @@ func (d *BattleDefinitions) RegisterRecoilDarkState(c *corebattle.RecoilDarkStat
 func recoilDarkStateInvocation(c *corebattle.RecoilDarkStateContext, id string) corebattle.CallbackDefinition {
 	context := func(f *corebattle.CallbackContext) (corebattle.RecoilDarkStateContext, error) {
 		if c == nil {
-			return corebattle.RecoilDarkStateContext{}, corebattle.ErrUnsupportedEffect
+			return corebattle.RecoilDarkStateContext{}, corebattle.ErrInternal
 		}
 		child := *c
 		if f.Damage != nil {
@@ -39,7 +39,7 @@ func recoilDarkStateInvocation(c *corebattle.RecoilDarkStateContext, id string) 
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child, err := context(f)
 			if err != nil {

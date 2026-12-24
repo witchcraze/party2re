@@ -79,7 +79,7 @@ func TestMartialIndirectTablesAndExtendedCharge(t *testing.T) {
 		missing := last[len(last)-1].ID
 		delete(d.Invocations.Entries, missing)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(err)
 		}
 	}

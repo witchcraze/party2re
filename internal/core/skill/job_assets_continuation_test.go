@@ -117,7 +117,7 @@ func TestJobAssetLethalClosureRestoresWallet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 		after, err := json.Marshal(s)

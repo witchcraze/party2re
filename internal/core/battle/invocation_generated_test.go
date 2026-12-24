@@ -102,7 +102,7 @@ func TestInvocationTableVariantsRebuiltAfterEarlierEffect(t *testing.T) {
 	// An unsupported alternate rejects once reached and rolls back slot 1's change.
 	s.actor("self").Attack = 1
 	delete(d.Entries, "after")
-	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("self").Attack != 1 {
+	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrInternal) || s.actor("self").Attack != 1 {
 		t.Fatal(s, err)
 	}
 }
@@ -120,12 +120,12 @@ func TestInvocationErrorsAndMalformedDefinitions(t *testing.T) {
 		{Invocation: CallbackInvocation{Kind: "random"}, Execute: d.Entries["noop"].Execute},
 	} {
 		d.Entries["bad"] = def
-		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "bad"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "bad"}}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 			t.Fatal(err)
 		}
 	}
 	d.JobTables[1] = CallbackTable{Variants: [][]CallbackEntry{{{ID: "noop"}}}, Select: func(*LifetimeState, *CallbackContext) int { return 3 }}
-	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t}); !errors.Is(err, ErrInternal) {
 		t.Fatal(err)
 	}
 }

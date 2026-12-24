@@ -2,6 +2,8 @@ package adventure
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 
@@ -20,7 +22,7 @@ type combatTravelInput struct {
 var selectableStages = []string{"stage-23", "stage-25"}
 
 // travelInputs lists the floors or stages tool admits as its input now.
-func (s *NormalRunService) travelInputs(r *NormalRun, actor, tool string, reset *corebattle.EquipmentResetContext) []runhost.InputChoice {
+func (s *NormalRunService) travelInputs(r *NormalRun, actor, tool string, reset *corebattle.EquipmentResetContext) ([]runhost.InputChoice, error) {
 	var inputs []runhost.InputChoice
 	switch tool {
 	case "item-150":
@@ -29,15 +31,35 @@ func (s *NormalRunService) travelInputs(r *NormalRun, actor, tool string, reset 
 		}
 	case "item-184":
 		for _, id := range selectableStages {
-			if stage, err := s.cfg.Stages.FindByID(id); err == nil {
-				inputs = append(inputs, runhost.InputChoice{Value: id, Name: stage.Name})
+			stage, err := s.cfg.Stages.FindByID(id)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
 			}
+			inputs = append(inputs, runhost.InputChoice{Value: id, Name: stage.Name})
 		}
 	}
-	return slices.DeleteFunc(inputs, func(choice runhost.InputChoice) bool {
-		input, err := travelInput(tool, choice.Value)
-		return err != nil || s.validateCombatTravel(r, actor, tool, input, reset) != nil
-	})
+	kept := make([]runhost.InputChoice, 0, len(inputs))
+	for _, choice := range inputs {
+		input, ok := travelInput(tool, choice.Value)
+		if !ok {
+			continue
+		}
+		err := s.validateCombatTravel(r, actor, tool, input, reset)
+		if err == nil {
+			kept = append(kept, choice)
+			continue
+		}
+		if errors.Is(err, corebattle.ErrChoiceUnavailable) ||
+			errors.Is(err, ErrInvalidCrawlMode) ||
+			errors.Is(err, ErrInvalidFloorAction) ||
+			errors.Is(err, runhost.ErrConflict) ||
+			errors.Is(err, ErrNotParticipant) ||
+			errors.Is(err, ErrUnconsciousCharacter) {
+			continue
+		}
+		return nil, err
+	}
+	return kept, nil
 }
 
 // combatTravelTransition is operation-local. The command consumer binds and
@@ -60,7 +82,7 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 		return ErrUnconsciousCharacter
 	}
 	if _, err := ValidateCrawlMode(r.Mode); err != nil && tool != "item-083" {
-		return err
+		return fmt.Errorf("%w: %w", corebattle.ErrChoiceUnavailable, err)
 	}
 	stage := travelStage(tool, input)
 	switch tool {
@@ -77,21 +99,24 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 		if input.Floor < 1 || input.Floor > BossFloor {
 			return ErrInvalidFloorAction
 		}
-		if reset == nil || reset.ActorID != actor || r.Stage.Ordinary == nil {
-			return corebattle.ErrUnsupportedEffect
+		if reset == nil || reset.ActorID != actor {
+			return corebattle.ErrInternal
+		}
+		if r.Stage.Ordinary == nil {
+			return corebattle.ErrChoiceUnavailable
 		}
 		if !slices.Equal(reset.EnemyIDs, r.Enemies) {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		}
 		for _, a := range r.Battle.Actors {
 			// shortcut: a member dismissed earlier in the operation stays a gate; upgrade with an original-side projection.
 			if a.RosterDetached {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrChoiceUnavailable
 			}
 		}
 		for _, id := range r.Enemies {
 			if a := r.Actor(id); a == nil || !a.NPC || a.EncounterIdentity == "" {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 		}
 		if err := battle.ValidateResetAll(&r.Battle, reset, s.cfg.RNG); err != nil {
@@ -102,11 +127,12 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 		}
 	case "item-066", "item-067", "item-068", "item-069", "item-070", "item-104", "item-083", "item-107":
 	default:
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrChoiceUnavailable
 	}
 	if stage != "" {
-		_, err := s.cfg.Stages.FindByID(stage)
-		return err
+		if _, err := s.cfg.Stages.FindByID(stage); err != nil {
+			return fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
+		}
 	}
 	return nil
 }
@@ -207,21 +233,21 @@ func (s *NormalRunService) validateTravelEncounter(stage Stage) error {
 		return nil
 	}
 	if len(table.BossRosters) == 0 || len(table.MonsterIDs) == 0 {
-		return corebattle.ErrUnsupportedEffect
+		return corebattle.ErrInternal
 	}
 	for _, branch := range append([][]string{table.MonsterIDs}, table.BossRosters...) {
 		if len(branch) == 0 {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		}
 		for _, id := range branch {
 			if _, err := s.cfg.Monsters.FindByID(id); err != nil {
-				return err
+				return fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
 			}
 		}
 	}
 	for _, position := range table.Appears {
 		if position < 0 || position >= len(table.MonsterIDs) {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrInternal
 		}
 	}
 	return nil
@@ -254,17 +280,17 @@ func (s *NormalRunService) prepareStoredToolTravel(ctx context.Context, r *Norma
 	transition := &combatTravelTransition{}
 	input := travelInput
 	return &corebattle.StoredToolTravel{
-		Validate: func(tool, target string) error {
-			value, err := input(tool, target)
-			if err != nil {
-				return err
+		Validate: func(tool, target string) (bool, error) {
+			value, ok := input(tool, target)
+			if !ok {
+				return false, nil
 			}
-			return s.validateCombatTravel(r, actor, tool, value, reset)
+			return true, s.validateCombatTravel(r, actor, tool, value, reset)
 		},
 		Apply: func(state *corebattle.LifetimeState, tool, target string, frame corebattle.TargetContext) (corebattle.TargetContext, error) {
-			value, err := input(tool, target)
-			if err != nil {
-				return frame, err
+			value, ok := input(tool, target)
+			if !ok {
+				return frame, corebattle.ErrInternal
 			}
 			t, err := s.applyCombatTravel(ctx, r, actor, tool, value, reset)
 			if err != nil {
@@ -283,7 +309,8 @@ func (s *NormalRunService) prepareStoredToolTravel(ctx context.Context, r *Norma
 var travelTools = []string{"item-066", "item-067", "item-068", "item-069", "item-070", "item-071", "item-083", "item-104", "item-107", "item-150", "item-184"}
 
 // travelInput reads tool's destination; the other travel tools ignore the text.
-func travelInput(tool, target string) (combatTravelInput, error) {
+// It returns ok=false when tool is not a travel tool.
+func travelInput(tool, target string) (combatTravelInput, bool) {
 	var input combatTravelInput
 	switch tool {
 	case "item-150":
@@ -292,8 +319,8 @@ func travelInput(tool, target string) (combatTravelInput, error) {
 		input.DestinationStageID = target
 	default:
 		if !slices.Contains(travelTools, tool) {
-			return input, corebattle.ErrUnsupportedEffect
+			return input, false
 		}
 	}
-	return input, nil
+	return input, true
 }

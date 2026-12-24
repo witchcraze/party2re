@@ -243,7 +243,7 @@ func TestEnhancedToolNumericArgumentBinding(t *testing.T) {
 		c.EnemyIDs = append(c.EnemyIDs, old.ID)
 		f.EnemyIDs = append(f.EnemyIDs, old.ID)
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: enhancedEntry}}
-		if err := applyAtomically(t, &s, &f, d, ops, constantDraws(.99)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := applyAtomically(t, &s, &f, d, ops, constantDraws(.99)); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal("a member with an invalid seal must reject", err)
 		}
 		s.RetainedEnemyIDs = []string{old.ID}
@@ -403,7 +403,7 @@ func TestEnhancedToolChecksOnlyTheReachedBranch(t *testing.T) {
 			s, c, f, d := enhancedFixture(tc.held)
 			tc.mutate(&s, c, &f)
 			if tc.reject {
-				if err := rejectedAction(t, &s, &f, d, enhancedEntry); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if err := rejectedAction(t, &s, &f, d, enhancedEntry); !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(err)
 				}
 				return

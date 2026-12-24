@@ -33,7 +33,7 @@ func (s *LifetimeState) ValidateNPCJob407(c *RosterContext, id string, rng rando
 	case "npc-job-407-position-2", "npc-job-407-position-3":
 		return nil
 	}
-	return ErrUnsupportedEffect
+	return ErrInternal
 }
 
 // ApplyNPCJob407 executes one body of the stage25 EX statue.
@@ -122,7 +122,7 @@ func validNPC407Payload(a LifetimeActor) bool {
 
 func (s *LifetimeState) validateNPC407Roster(c *RosterContext) error {
 	if c.RequesterLevel == nil || *c.RequesterLevel < 0 || len(c.EnemyPool) < 12 || len(c.EXPool) < 2 || len(c.EXXPool) < 1 || c.ReloadDraws < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for _, a := range append([]LifetimeActor{c.EXPool[1], c.EXXPool[0]}, c.EnemyPool...) {
 		if !validNPC407Payload(a) {

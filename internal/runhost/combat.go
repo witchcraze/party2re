@@ -365,14 +365,14 @@ func (s *Service[R, P]) npcEncounters(r *State, work *corebattle.LifetimeState, 
 	}
 	room.Validate = func(id string) error {
 		if id != "job-78-entry-2" {
-			return corebattle.ErrUnsupportedEffect
+			return corebattle.ErrChoiceUnavailable
 		}
 		current := reset()
 		return battle.ValidateResetAll(work, &current, random.Default())
 	}
 	room.Apply = func(id string) (corebattle.TargetContext, error) {
 		if id != "job-78-entry-2" {
-			return f.TargetContext, corebattle.ErrUnsupportedEffect
+			return f.TargetContext, corebattle.ErrChoiceUnavailable
 		}
 		current := reset()
 		if err := battle.ResetAll(work, &current, s.cfg.RNG); err != nil {

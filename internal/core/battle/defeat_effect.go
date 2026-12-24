@@ -54,14 +54,14 @@ func (s *LifetimeState) validateDefeatRewards(c *DefeatContext, id string) error
 		return nil
 	}
 	if c.Rewards == nil || c.Rewards.Validate == nil || c.Rewards.Apply == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if err := c.Rewards.Validate(s, c.TargetContext, id); err != nil {
 		return err
 	}
 	if id != "" && c.FieldAtLoad == "fortress" && s.Fields.AntiTurns == 0 {
 		if c.Fortress == nil || c.Fortress.Validate == nil || c.Fortress.Apply == nil {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return c.Fortress.Validate(s, c.TargetContext, id)
 	}
@@ -151,7 +151,7 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 				strikeHolder: id,
 			}
 			if c.strikes == maxNestedStrikes {
-				return r, ErrUnsupportedEffect
+				return r, ErrInternal
 			}
 			c.strikes++
 			strike, err := s.ApplyToolDamage(&damage, target.TargetID, power, false, false, rng)

@@ -3,7 +3,6 @@ package runhost
 import (
 	"slices"
 
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/item"
 )
 
@@ -18,31 +17,38 @@ type StoredToolChoice struct {
 }
 
 // storedToolChoices are the depot tools c admits as its target.
-func (o *operations) storedToolChoices(c candidate) []StoredToolChoice {
+func (o *operations) storedToolChoices(c candidate) ([]StoredToolChoice, error) {
 	if o.ctx.Callback.Assets == nil {
-		return nil
+		return nil, nil
 	}
 	rows := o.state.SelectableStoredTools(o.actor.ID, c.Action, o.ctx.Callback.Assets)
 	if rows == nil {
-		return nil
+		return nil, nil
 	}
 	choices := []StoredToolChoice{}
 	for _, row := range rows {
 		if _, err := o.bind(c, row.DefinitionID, ""); err != nil {
+			if !isChoiceRejection(err) {
+				return nil, err
+			}
 			continue
 		}
 		choice := StoredToolChoice{ID: row.DefinitionID}
 		if row.Category == item.UsageCategoryCombatOnly { // Any other tool moves to the hand unused.
-			choice.Inputs = o.inputChoices(c, row.DefinitionID, row.DefinitionID)
+			inputs, err := o.inputChoices(c, row.DefinitionID, row.DefinitionID)
+			if err != nil {
+				return nil, err
+			}
+			choice.Inputs = inputs
 		}
 		choices = append(choices, choice)
 	}
-	return choices
+	return choices, nil
 }
 
 // inputChoices are the destinations, jobs or recipients c takes as its input
 // for tool, which is its held tool or the stored one it targets.
-func (o *operations) inputChoices(c candidate, tool, target string) []InputChoice {
+func (o *operations) inputChoices(c candidate, tool, target string) ([]InputChoice, error) {
 	var listed []InputChoice
 	rule := entryTargetRules(c, c.Action)
 	switch {
@@ -54,7 +60,11 @@ func (o *operations) inputChoices(c candidate, tool, target string) []InputChoic
 		}
 	case toolSelector(tool):
 		if o.ctx.ToolInputs != nil {
-			listed = o.ctx.ToolInputs(tool)
+			var err error
+			listed, err = o.ctx.ToolInputs(tool)
+			if err != nil {
+				return nil, err
+			}
 		}
 	case rule.input != 0 && (target != "" || rule.target == targetParticipant):
 		frame := o.ctx.Callback.TargetContext
@@ -66,16 +76,37 @@ func (o *operations) inputChoices(c candidate, tool, target string) []InputChoic
 		if target != "" {
 			// As with any target, the command settles a recipient; admitting each
 			// one repeats the whole closure of a tool with random effects.
-			return listed
+			return listed, nil
 		}
 	}
-	return slices.DeleteFunc(listed, func(choice InputChoice) bool {
-		admitted := func(target string) bool {
+	kept := make([]InputChoice, 0, len(listed))
+	for _, choice := range listed {
+		admitted := func(target string) (bool, error) {
 			_, err := o.bind(c, target, choice.Value)
-			return err == nil
+			if err != nil && !isChoiceRejection(err) {
+				return false, err
+			}
+			return err == nil, nil
 		}
-		// A skill whose target is a participant too needs one to admit the pair.
-		return !admitted(target) && (rule.target != targetParticipant ||
-			!slices.ContainsFunc(o.state.Actors, func(a corebattle.LifetimeActor) bool { return admitted(a.ID) }))
-	})
+		ok, err := admitted(target)
+		if err != nil {
+			return nil, err
+		}
+		if !ok && rule.target == targetParticipant {
+			// A skill whose target is a participant too needs one to admit the pair.
+			for _, a := range o.state.Actors {
+				ok, err = admitted(a.ID)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					break
+				}
+			}
+		}
+		if ok {
+			kept = append(kept, choice)
+		}
+	}
+	return kept, nil
 }

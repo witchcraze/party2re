@@ -25,7 +25,7 @@ func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 			if bound != (err == nil) {
 				t.Fatal(entry.ID, bound, err)
 			}
-			if !bound && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if !bound && !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -35,7 +35,7 @@ func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 			if string(before) != string(after) || !reflect.DeepEqual(f, original) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.Arguments != nil {
 				t.Fatal(entry.ID, s, c, f)
 			}
-			if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(entry.ID, err)
 			}
 		}
@@ -46,7 +46,7 @@ func TestLateSongRegistrationAndPureAdmission(t *testing.T) {
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	d.RegisterLateBreathSong(nil)
-	if _, err := d.InvocationAction(&s, &f, []string{"job-84-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-84-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 }
@@ -98,7 +98,7 @@ func TestLateSongMissingDescendantsAndOrderedProjection(t *testing.T) {
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

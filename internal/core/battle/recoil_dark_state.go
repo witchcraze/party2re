@@ -149,7 +149,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 		}
 		return err
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func (s *LifetimeState) applyRawRecoilStrike(c *RecoilDarkStateContext, rng rand
 	}
 	s.Narrate(Narration{Kind: NarrateFelled, Target: t.ID})
 	if c.RawDefeat == nil {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	child := *c.RawDefeat
 	child.TargetContext = c.TargetContext

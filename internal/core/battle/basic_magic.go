@@ -75,7 +75,7 @@ func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng ran
 	case "job-5-entry-0", "job-5-entry-4", "job-5-entry-6", "job-5-entry-9", "job-6-entry-0", "job-6-entry-1", "job-6-entry-3", "job-6-entry-5", "job-6-entry-7", "job-6-entry-8", "job-6-entry-9":
 		// These share the strike below.
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	power, width, area := s.basicMagicDamage(c, id)
 	if width != 0 {

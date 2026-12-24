@@ -28,14 +28,14 @@ func TestInvocationRegistrySharesWholeActionAdmission(t *testing.T) {
 	}
 	for _, registry := range []BattleDefinitions{{}, d} {
 		for _, ids := range [][]string{{"unregistered"}, {"extended", "missing"}} {
-			if _, err := registry.InvocationAction(&s, &c, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := registry.InvocationAction(&s, &c, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 			ops := []corebattle.CallbackInvocation{}
 			for _, id := range ids {
 				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 			}
-			if err := s.ApplyInvocations(&c, registry.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&c, registry.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 				t.Fatal(ids, err)
 			}
 		}

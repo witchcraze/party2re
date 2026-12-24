@@ -82,14 +82,14 @@ func statusInvocation(c *corebattle.StatusContext, reset *corebattle.EquipmentRe
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := context(frame, true)
 			return s.ValidateStatusEntry(&child, reset, id, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(frame, c)
 			rollbackContext(frame, c.Defeat)

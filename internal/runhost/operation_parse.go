@@ -86,8 +86,11 @@ const darknessAction = "job-22-entry-5"
 // names no participant; the second action's ID stands in for it.
 func (ops *operations) followUp(c candidate, cmd Command) (string, error) {
 	f := ops.ctx.Fields
-	if c.Action != darknessAction || f == nil {
+	if c.Action != darknessAction {
 		return "", ErrUnavailable
+	}
+	if f == nil {
+		return "", corebattle.ErrInternal
 	}
 	follow, ok := ops.typed(cmd.FollowUpAction)
 	if !ok {
@@ -196,7 +199,7 @@ func (o *operations) bind(c candidate, target, input string) (parsedAction, erro
 		_, _, err = o.ctx.Definitions.PlayerCustomAction(state, &frame, nil, rng)
 	case c.Action == "attack":
 		if frame.Damage == nil {
-			return parsedAction{}, ErrUnavailable
+			return parsedAction{}, corebattle.ErrInternal
 		}
 		damage := *frame.Damage
 		damage.TargetContext = frame.TargetContext

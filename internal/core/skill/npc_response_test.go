@@ -58,7 +58,7 @@ func TestNPCOperationWithoutJobTableRejectsPurely(t *testing.T) {
 	}
 	result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t})
 	after, marshalErr := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || marshalErr != nil || string(after) != string(before) ||
+	if !errors.Is(err, battle.ErrInternal) || marshalErr != nil || string(after) != string(before) ||
 		!reflect.DeepEqual(result, battle.NPCOperationResult{}) {
 		t.Fatalf("result %+v state changed %t error %v marshal %v", result, string(after) != string(before), err, marshalErr)
 	}
@@ -71,7 +71,7 @@ func TestNPCOperationRestoresUnsupportedTailsAndDefeat(t *testing.T) {
 	seed := []battle.CallbackBinding{responseBinding("job-0-entry-4")}
 	// The tail after an invocation is validated at execution, then rolled back.
 	_, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, &npcSelectionRNG{value: 0})
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 5 {
+	if !errors.Is(err, battle.ErrInternal) || s.Actors[0].Temporary != "" || s.Actors[0].Tension != 5 {
 		t.Fatalf("known equipment tail state %+v error %v", s.Actors[0], err)
 	}
 
@@ -79,7 +79,7 @@ func TestNPCOperationRestoresUnsupportedTailsAndDefeat(t *testing.T) {
 	s.Actors[1].Gear.WeaponID = "weapon-1"
 	s.Actors[1].HP = 1
 	_, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[1].HP != 1 {
+	if !errors.Is(err, battle.ErrInternal) || s.Actors[1].HP != 1 {
 		t.Fatalf("unsupported defeat HP %d error %v", s.Actors[1].HP, err)
 	}
 	s.Actors[1].HP = 1000
@@ -103,7 +103,7 @@ func TestNPCOperationNormalAttackRestoresAfterEquipmentTail(t *testing.T) {
 			}
 			targetTemporary := s.Actors[1].Temporary
 			result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t, draws: []float64{.95, .95, .95, .95, 0}})
-			if !errors.Is(err, battle.ErrUnsupportedEffect) || !reflect.DeepEqual(result, battle.NPCOperationResult{}) ||
+			if !errors.Is(err, battle.ErrInternal) || !reflect.DeepEqual(result, battle.NPCOperationResult{}) ||
 				s.Actors[0].Temporary != battle.TemporaryCovering || s.Actors[0].Tension != 5 ||
 				s.Actors[1].HP != 1000 || s.Actors[1].Temporary != targetTemporary {
 				t.Fatalf("result %+v, actors %+v, error %v", result, s.Actors, err)
@@ -137,7 +137,7 @@ func TestNPCOperationNormalAttackRestoresAfterField(t *testing.T) {
 	// The nonlethal normal attack leaves the target in reach of item206
 	// after the burn field cures the actor. Its defeat needs a weapon reset.
 	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusMagicSeal || s.Actors[1].HP != 150 {
+	if !errors.Is(err, battle.ErrInternal) || s.Actors[0].Status != battle.StatusMagicSeal || s.Actors[1].HP != 150 {
 		t.Fatalf("actors %+v, error %v", s.Actors, err)
 	}
 	s.Fields.AntiTurns = 1
@@ -343,7 +343,7 @@ func TestNPCOperationLateRejectionRestoresStateAndPorts(t *testing.T) {
 					if c.Assets.Wallet != 75 {
 						t.Fatalf("later callback did not see the wallet debit: %+v", c.Assets)
 					}
-					return battle.ErrUnsupportedEffect
+					return battle.ErrInternal
 				}
 				return nil
 			},
@@ -354,7 +354,7 @@ func TestNPCOperationLateRejectionRestoresStateAndPorts(t *testing.T) {
 		}
 	}, rng)
 	after, marshalErr := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || !executed || marshalErr != nil || string(before) != string(after) ||
+	if !errors.Is(err, battle.ErrInternal) || !executed || marshalErr != nil || string(before) != string(after) ||
 		level != 20 || loadout.CustomCost != 5 || op.Damage.PartyIDs[0] != "self" || len(rng.draws) != 0 ||
 		op.Assets.Wallet != 100 || !reflect.DeepEqual(res, battle.NPCOperationResult{}) {
 		t.Fatalf("result %+v executed %t level %d wallet %d state changed %t error %v", res, executed, level, op.Assets.Wallet, string(before) != string(after), err)
@@ -381,7 +381,7 @@ func TestNPCOperationRejectionAfterChoiceRestoresPointersAndPorts(t *testing.T) 
 	}
 	seed := []battle.CallbackBinding{responseBinding("swap")}
 	_, err := ApplyNPCOperation(&s, op, seed, register, lowDraws{})
-	if a := s.Actors[0]; !errors.Is(err, battle.ErrUnsupportedEffect) || a.HP != 1 || held != "item-1" || a.Gear.AccessoryID != "item-1" ||
+	if a := s.Actors[0]; !errors.Is(err, battle.ErrInternal) || a.HP != 1 || held != "item-1" || a.Gear.AccessoryID != "item-1" ||
 		!slices.Equal(a.ItemDefinitionIDs, []string{"item-1"}) || stageLoaded {
 		t.Fatalf("held %q gear %q items %v stage loaded %t error %v", held, a.Gear.AccessoryID, a.ItemDefinitionIDs, stageLoaded, err)
 	}
@@ -398,7 +398,7 @@ func TestNPCOperationRejectsOnlyTheDrawnChoice(t *testing.T) {
 	before, _ := json.Marshal(s)
 	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, &npcSelectionRNG{value: .95})
 	after, _ := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
+	if !errors.Is(err, battle.ErrInternal) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
 		t.Fatalf("drawn unsupported choice: result %+v actor %+v error %v", got, s.Actors[0], err)
 	}
 	got, err = ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
@@ -422,7 +422,7 @@ func TestNPCOperationKinjuTails(t *testing.T) {
 	}
 	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
 	after, marshalErr := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || marshalErr != nil || string(after) != string(before) ||
+	if !errors.Is(err, battle.ErrInternal) || marshalErr != nil || string(after) != string(before) ||
 		!reflect.DeepEqual(got, battle.NPCOperationResult{}) {
 		t.Fatalf("result %+v state changed %t actors %+v error %v marshal %v", got, string(after) != string(before), s.Actors, err, marshalErr)
 	}
@@ -503,14 +503,14 @@ func TestNPCOperationKinjuFatalAndDeathPrevention(t *testing.T) {
 		before, _ := json.Marshal(s)
 		got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
 		after, _ := json.Marshal(s)
-		if !errors.Is(err, battle.ErrUnsupportedEffect) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
+		if !errors.Is(err, battle.ErrInternal) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
 			t.Fatalf("%s: result %+v actors %+v error %v", name, got, s.Actors, err)
 		}
 	}
 	s, op := runNPCFixture(t)
 	op.Defeat = nil
 	s.Actors[0].HP, s.Actors[0].MaxHP, s.Actors[0].Status = 10, 100, battle.StatusKinju
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].HP != 10 {
+	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrInternal) || s.Actors[0].HP != 10 {
 		t.Fatalf("missing defeat context: actor %+v error %v", s.Actors[0], err)
 	}
 
@@ -552,7 +552,7 @@ func TestNPCOperationKinjuFatalAndDeathPrevention(t *testing.T) {
 	s.Actors[0].Gear.AccessoryID = "item-193"
 	s.Actors[1].HP = 1
 	s.Actors[1].Gear.WeaponID = "weapon-1"
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].HP != 10 || s.Actors[1].HP != 1 {
+	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrInternal) || s.Actors[0].HP != 10 || s.Actors[1].HP != 1 {
 		t.Fatalf("item-193 under burn field actors %+v error %v", s.Actors, err)
 	}
 

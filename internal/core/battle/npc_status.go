@@ -19,7 +19,7 @@ func NPCStatusDefinition(id string) CallbackDefinition {
 		return npcBody(func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
 			a := s.actor(c.ActorID)
 			if a.Gear == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			coefficient := 1.5
 			if a.Gear.WeaponID != "" {
@@ -87,7 +87,7 @@ func NPCStatusDefinition(id string) CallbackDefinition {
 	case "npc-job-94-position-0":
 		return npcBody(func(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 			if c.Defeat == nil {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
 			if err := s.npcStatus(c, controlSymbol("", "death", CategoryUntyped), 60, true, true, rng); err != nil {

@@ -95,7 +95,7 @@ func TestStatIncidentalTailsAndAdmission(t *testing.T) {
 	s, c := recoveryFixture()
 	s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
 	_, err := s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: .25}}, StatDefense, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) {
+	if !errors.Is(err, ErrInternal) {
 		t.Fatal(err, s)
 	}
 	s, c = recoveryFixture()
@@ -112,7 +112,7 @@ func TestStatIncidentalTailsAndAdmission(t *testing.T) {
 	a.Agility = 240
 	a.ItemDefinitionIDs = []string{"item-201", "item-205"}
 	_, err = s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: 1}}, StatAgility, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) {
+	if !errors.Is(err, ErrInternal) {
 		t.Fatal(err, s)
 	}
 	s, c = recoveryFixture()
@@ -178,7 +178,7 @@ func TestStatModifiersAndTargetReflection(t *testing.T) {
 	// Unknown/native flat kinds are not certified here.
 	before := reloadLifetime(t, s)
 	_, err = s.ApplyStatDown(&c, TargetEffect{TargetID: "enemy", Payload: CallbackPayload{Number: .25}}, BattleStat("unknown"), &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !samePersisted(s, before) {
+	if !errors.Is(err, ErrInternal) || !samePersisted(s, before) {
 		t.Fatal(err, s)
 	}
 }

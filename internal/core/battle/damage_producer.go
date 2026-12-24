@@ -63,7 +63,7 @@ func damageGemHitPower(a *LifetimeActor, sourceID int, draw float64) float64 {
 // ValidateDamageGem checks the entry and its target context only.
 func (s *LifetimeState) ValidateDamageGem(sourceID int, c *DamageContext, rng random.Generator) error {
 	if sourceID < 1 || (sourceID > 18 && sourceID != 26 && sourceID != 72 && sourceID != 73) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if s == nil || c == nil {
 		return ErrInvalidRequest
@@ -222,7 +222,7 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 		}
 		initialTarget := t.ID
 		if a.Agility < 0 || t.Agility < 0 {
-			return results, ErrUnsupportedEffect
+			return results, ErrInternal
 		}
 		critical := s.exceedAg(c, a, t, rng)
 		if critical {
@@ -271,7 +271,7 @@ func (s *LifetimeState) ApplyExtension201(c *DamageContext, targetID string, rng
 	}
 	if t := s.actor(c.Cursor.ActorID); t != nil {
 		if t.Gear == nil {
-			return r, ErrUnsupportedEffect
+			return r, ErrInternal
 		}
 		t.Agility = t.BaseStats.Agility - t.Gear.WeaponWeight - t.Gear.ArmorWeight
 	}

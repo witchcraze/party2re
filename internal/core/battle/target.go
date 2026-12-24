@@ -86,10 +86,10 @@ func (e TargetEffect) validate() error {
 	switch e.Category {
 	case CategoryUntyped, CategoryPhysical, CategoryMagic, CategoryBreath, CategoryDance, CategorySong, CategoryTool:
 	default:
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	if math.IsNaN(e.Payload.Number) || math.IsInf(e.Payload.Number, 0) || (e.Payload.Symbol != "" && e.Payload.Number != 0) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	return nil
 }
@@ -142,11 +142,11 @@ func (s *LifetimeState) validateTargetContext(c TargetContext, rng random.Genera
 		return ErrInvalidParticipant
 	}
 	if c.PhantomTargetID != "" && !slices.Contains(enemy, c.PhantomTargetID) {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	for _, id := range c.PhantomEnemyIDs {
 		if !slices.Contains(enemy, id) || id == c.PhantomTargetID {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 	}
 	return nil
@@ -201,7 +201,7 @@ func (a LifetimeActor) ConvertEnemyCategory(c TargetContext, e TargetEffect) (Ta
 	if a.Extended == ExtendedMagicSword && !c.Custom && magicSwordCommand(c.Command) {
 		if e.Payload.Symbol != "" {
 			if !c.symbolicConversion {
-				return TargetEffect{}, 0, ErrUnsupportedEffect
+				return TargetEffect{}, 0, ErrInternal
 			}
 			e.Payload = CallbackPayload{} // Source arithmetic coerces a symbolic effect to zero.
 		}
@@ -215,7 +215,7 @@ func (a LifetimeActor) ConvertEnemyCategory(c TargetContext, e TargetEffect) (Ta
 	if e.Category == CategoryPhysical && hasAbility(a.Abilities, "seal_kotowari") {
 		if e.Payload.Symbol != "" {
 			if !c.symbolicConversion {
-				return TargetEffect{}, 0, ErrUnsupportedEffect
+				return TargetEffect{}, 0, ErrInternal
 			}
 			e.Payload = CallbackPayload{}
 		}

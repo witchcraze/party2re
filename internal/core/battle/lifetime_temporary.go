@@ -53,7 +53,7 @@ func (e TemporaryEffect) Valid() bool {
 func (e *TemporaryEffect) UnmarshalText(text []byte) error {
 	v := TemporaryEffect(text)
 	if !v.Valid() {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	*e = v
 	return nil

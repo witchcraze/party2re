@@ -39,7 +39,7 @@ func TestArithmeticEarlierIntrinsicChangesLaterEligibility(t *testing.T) {
 			if _, err := d.InvocationAction(&s, &frame, []string{tc.prior, tc.later}, noArithmeticDraws{t}); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || args[0] != "enemy" || frame.PartyIDs[0] != "self" || c.Divisor != 0 {
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) || args[0] != "enemy" || frame.PartyIDs[0] != "self" || c.Divisor != 0 {
 				t.Fatal("late rejection changed caller facts", err, s, frame, c)
 			}
 			c.Defeat = nativeDefeatContext(c.TargetContext)

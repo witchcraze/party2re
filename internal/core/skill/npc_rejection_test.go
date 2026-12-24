@@ -15,7 +15,7 @@ func assertNPCBodyRejects(t *testing.T, s battle.LifetimeState, f battle.Callbac
 	before, _ := json.Marshal(s)
 	err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{{Kind: "entry", EntryID: id}}, lowDraws{})
 	after, _ := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(after) != string(before) ||
+	if !errors.Is(err, battle.ErrInternal) || string(after) != string(before) ||
 		f.Damage.DamageCalls != 0 || f.Damage.AreaDamageCalls != 0 || f.Damage.AdditionalEffect ||
 		f.Defeat != nil && f.Defeat.Cursor != (battle.TargetCursor{}) {
 		t.Errorf("%s: error %v, state restored %t, context %+v", id, err, string(after) == string(before), f.Damage)

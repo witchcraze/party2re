@@ -37,19 +37,19 @@ type callbackAdmission struct {
 func (p *callbackAdmission) checkEntry(op CallbackInvocation) (CallbackDefinition, error) {
 	def, ok := p.d.Entries[op.EntryID]
 	if !ok {
-		return CallbackDefinition{}, ErrUnsupportedEffect
+		return CallbackDefinition{}, ErrInternal
 	}
 	if op.GeneratedChildID != "" {
 		if def.Invocation.Kind != "job-82-generated" || op.GeneratedChildMP < 0 {
-			return CallbackDefinition{}, ErrUnsupportedEffect
+			return CallbackDefinition{}, ErrInternal
 		}
 	}
 	if def.Invocation.Kind != "" {
 		if def.Execute != nil || def.Invocation.Kind == "entry" {
-			return CallbackDefinition{}, ErrUnsupportedEffect
+			return CallbackDefinition{}, ErrInternal
 		}
 	} else if def.Execute == nil || def.Validate == nil {
-		return CallbackDefinition{}, ErrUnsupportedEffect
+		return CallbackDefinition{}, ErrInternal
 	}
 	return def, nil
 }
@@ -63,7 +63,7 @@ func (p *callbackAdmission) checkDirect(op CallbackInvocation) error {
 		return nil
 	default:
 		if _, ok := callingCommand(op.Kind); !ok {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		return nil
 	}
@@ -121,7 +121,7 @@ func (p *callbackAdmission) visit(op CallbackInvocation) error {
 			}
 			entry := entries[len(entries)-1]
 			if entry.MPCost < 0 || entry.RequiredSP < 0 {
-				return ErrUnsupportedEffect
+				return ErrInternal
 			}
 			if entry.MPCost > a.MP || entry.RequiredSP > job.sp {
 				return nil // Handled without executing: no fallback/child context.
@@ -132,7 +132,7 @@ func (p *callbackAdmission) visit(op CallbackInvocation) error {
 	default:
 		name, ok := callingCommand(op.Kind)
 		if !ok {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		job := callingJob(p.s.actor(p.c.ActorID).Jobs)
 		if job == 0 {
@@ -153,7 +153,7 @@ func (p *callbackAdmission) visit(op CallbackInvocation) error {
 
 func (p *callbackAdmission) visitExplicit(entry callbackSelection) error {
 	if entry.ID == "" || entry.RequiredSP < 0 || entry.MPCost < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	op := CallbackInvocation{Kind: "entry", EntryID: entry.ID}
 	if entry.child != nil {

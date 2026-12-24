@@ -65,10 +65,10 @@ func TestDuelCrownIndirectCostsAndDefaultRejection(t *testing.T) {
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 	delete(d.Invocations.Entries, "job-74-entry-5")
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
-	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-74-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-74-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal(err)
 	}
 	// Accepted no-effect is distinct from missing registration/descendants.

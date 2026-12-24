@@ -60,18 +60,18 @@ func (s *LifetimeState) ValidateEquippedExtension(c *EquippedExtensionContext, i
 			continue
 		}
 		if a.NPC || c.ActorNPC || !hasItem(a.ItemDefinitionIDs, entry.DefinitionID) || len(c.EnemyIDs) == 0 {
-			return CallbackEntry{}, ErrUnsupportedEffect
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		// None of these source names is in _is_magician_skill (_battle.cgi:1804–1825).
 		if hasItem(a.ItemDefinitionIDs, "item-249") {
 			entry.MPCost *= 2
 		}
 		if a.MP < entry.MPCost {
-			return CallbackEntry{}, ErrUnsupportedEffect
+			return CallbackEntry{}, ErrChoiceUnavailable
 		}
 		return entry.CallbackEntry, nil
 	}
-	return CallbackEntry{}, ErrUnsupportedEffect
+	return CallbackEntry{}, ErrInternal
 }
 
 // ApplyEquippedExtension executes the intrinsic body; the consumer debits its MP.
@@ -181,7 +181,7 @@ func bindDamageDefeat(c *DamageContext, defeat *DefeatContext) func() {
 // The caller owns target resources and an admitted, bound damage context.
 func (s *LifetimeState) applyProjectile(c *DamageContext, defeat *DefeatContext, target string, v projectileVariant, rng random.Generator) error {
 	if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-		return ErrUnsupportedEffect
+		return ErrInternal
 	}
 	previousConversion := c.symbolicConversion
 	c.symbolicConversion = true // Seal12 zeroes both symbolic checks; the tail then ends.

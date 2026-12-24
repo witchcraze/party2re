@@ -175,7 +175,7 @@ func TestArithmeticSubmissionAndAdmission(t *testing.T) {
 		s.actor("self").Status = StatusMagicSeal
 		before := reloadLifetime(t, s)
 		rng := &targetRNG{t: t}
-		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", rng); !errors.Is(err, ErrChoiceUnavailable) || !reflect.DeepEqual(before, s) {
 			t.Fatal(err, s)
 		}
 		rng.done()

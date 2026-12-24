@@ -12,7 +12,7 @@ import (
 var NPCJob96Puppet = CallbackDefinition{
 	Validate: func(s *LifetimeState, f *CallbackContext) error {
 		if f == nil || f.Damage == nil || !f.Damage.ActorNPC {
-			return ErrUnsupportedEffect
+			return ErrInternal
 		}
 		if err := s.validateTargetContext(f.TargetContext, random.Default()); err != nil {
 			return err

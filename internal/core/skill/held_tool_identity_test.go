@@ -52,7 +52,7 @@ func TestStoredToolExchangeBookIdentity(t *testing.T) {
 			book := &corebattle.BookContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: f.TargetContext}}}
 			var books BattleDefinitions
 			books.RegisterBooks(book)
-			if _, err := s.ValidateBookAction(book, "book-169", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(book, "book-169", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 				t.Fatal("old book discoverable", err)
 			}
 			if _, err := s.ValidateBookAction(book, "book-175", noArithmeticDraws{t}); err != nil {
@@ -81,7 +81,7 @@ func TestStoredToolExchangePassiveResetAndExtension(t *testing.T) {
 			runStored(t, &s, &f, d)
 			ext := &corebattle.EquippedExtensionContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: f.TargetContext}}}
 			_, err := s.ValidateEquippedExtension(ext, "extension-163", noArithmeticDraws{t})
-			if next == "item-163" && err != nil || next != "item-163" && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if next == "item-163" && err != nil || next != "item-163" && !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 				t.Fatal("extension identity", next, err)
 			}
 			reset := &corebattle.EquipmentResetContext{TargetContext: f.TargetContext}
@@ -186,7 +186,7 @@ func TestAutomaticRevivalAmuletClearsHandForSubsequentJobAssets(t *testing.T) {
 					t.Fatalf("durable hand mutated by revival: %q", *f.Assets.HeldToolID)
 				}
 				if !npc {
-					if _, err := d.InvocationAction(&s, &f, []string{entry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+					if _, err := d.InvocationAction(&s, &f, []string{entry}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 						t.Fatalf("expected mismatch before durable sync, got %v", err)
 					}
 					*f.Assets.HeldToolID = ""

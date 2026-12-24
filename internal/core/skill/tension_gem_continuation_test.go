@@ -66,7 +66,7 @@ func TestTensionGemRegisteredFallenContinuation(t *testing.T) {
 		rng := &queuedRecoveryGemRNG{t: t, draws: []float64{.9, 0}}
 		if !requester {
 			// The later slot needs requester level only on the actual path.
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
 				t.Fatal("fallen no-effect lost", err, s, c)
 			}
 			continue
@@ -88,7 +88,7 @@ func TestTensionGemRejectsLaterBodyBeforeEffects(t *testing.T) {
 	before := append([]corebattle.LifetimeActor(nil), s.Actors...)
 	for _, later := range []string{"unsupported", "missing"} {
 		ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "gem_mind_eye"}, {Kind: "entry", EntryID: later}}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
 			t.Fatal(err, s, c)
 		}
 	}
@@ -138,7 +138,7 @@ func TestTensionGemCoverReplacementChangesLaterEligibility(t *testing.T) {
 		rng := &queuedRecoveryGemRNG{t: t, draws: []float64{0, 0, .9, 0, 0}}
 		if !requester {
 			// Item161 reopens the actor's high-stage branch, found at execution.
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) || c.TensionCalls != 0 {
 				t.Fatal("161 can reopen the actor's high-stage branch", err, s, c)
 			}
 			continue

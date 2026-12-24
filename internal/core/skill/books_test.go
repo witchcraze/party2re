@@ -78,7 +78,7 @@ func TestBookManifest(t *testing.T) {
 				t.Fatal(row.line, entry, err)
 			}
 			s.Actors[0].MP = row.mp - 1
-			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 				t.Fatal(row.line, "MP below listed cost", err)
 			}
 			executeBook(t, &s, c, d, row.id, []string{"self", "tail"}, row.draws...)
@@ -106,12 +106,12 @@ func TestBookDiscoveryGates(t *testing.T) {
 	var empty BattleDefinitions
 	s, c, d := bookFixture()
 	s.Actors[0].ItemDefinitionIDs = []string{"item-169"}
-	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"book-169"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"book-169"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("unregistered", err)
 	}
 	var nilContext BattleDefinitions
 	nilContext.RegisterBooks(nil)
-	if _, err := nilContext.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"book-169"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := nilContext.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"book-169"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 		t.Fatal("nil context", err)
 	}
 	if len(d.Invocations.JobTables) != 0 || len(d.Invocations.Entries) != len(corebattle.BookEntries()) {
@@ -119,7 +119,7 @@ func TestBookDiscoveryGates(t *testing.T) {
 	}
 	// Revival, copy and the double-use wrapper keep their owners.
 	for _, id := range []string{"book-173", "book-196", "book-211", "job-86-entry-5"} {
-		if _, err := s.ValidateBookAction(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}
@@ -162,7 +162,7 @@ func TestBookItem249Costs(t *testing.T) {
 			t.Fatal(row, entry, err)
 		}
 		s.Actors[0].MP = row.cost - 1
-		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrChoiceUnavailable) {
 			t.Fatal(row, err)
 		}
 	}
@@ -245,7 +245,7 @@ func TestBookWithoutItem201OwnerIsRestored(t *testing.T) {
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
 	// The second book is not carried.
 	for _, id := range []string{"book-177", "book-178"} {
-		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(id, err)
 		}
 	}

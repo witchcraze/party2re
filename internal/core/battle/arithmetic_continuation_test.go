@@ -65,7 +65,7 @@ func TestArithmeticDirectCallbackRetainsCapturedIdentity(t *testing.T) {
 		c.Discovered = append(c.Discovered, CallbackEntry{ID: id, Name: "×重複"})
 		s.TakeNarration()
 		before := reloadLifetime(t, s)
-		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if _, err := s.ApplyArithmetic(&c, "job-72-divisor-4", "", &targetRNG{t: t}); !errors.Is(err, ErrChoiceUnavailable) || !reflect.DeepEqual(s, before) {
 			t.Fatal(id, err, s)
 		}
 	}

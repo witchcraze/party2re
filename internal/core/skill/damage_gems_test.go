@@ -80,7 +80,7 @@ func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 			for _, npc := range []bool{false, true} {
 				s, c, d := damageGemRegistryFixture()
 				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{tc.id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{tc.id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInternal) {
 					t.Fatal(err)
 				}
 				d.RegisterDamageGems(&c)
@@ -139,7 +139,7 @@ func TestDamageGemUnsupportedLaterSlotAndDelegationAreInert(t *testing.T) {
 		if len(ids) == 1 {
 			c.Defeat = nil
 		}
-		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrInternal) {
 			t.Fatal(ids, err)
 		}
 	}

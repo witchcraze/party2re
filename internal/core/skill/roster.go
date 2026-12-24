@@ -21,7 +21,7 @@ func rosterInvocation(c *corebattle.RosterContext, id string) corebattle.Callbac
 		Delegates: delegates,
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
@@ -29,7 +29,7 @@ func rosterInvocation(c *corebattle.RosterContext, id string) corebattle.Callbac
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
-				return corebattle.ErrUnsupportedEffect
+				return corebattle.ErrInternal
 			}
 			rollbackContext(frame, c)
 			rollbackContext(frame, c.Death)
@@ -43,7 +43,7 @@ func rosterInvocation(c *corebattle.RosterContext, id string) corebattle.Callbac
 			frame.TargetContext = c.TargetContext
 			if err == nil && result.Delegation.Kind != "" {
 				if frame.Invoke == nil {
-					return corebattle.ErrUnsupportedEffect
+					return corebattle.ErrInternal
 				}
 				return frame.Invoke(result.Delegation)
 			}
