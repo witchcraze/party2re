@@ -2,6 +2,7 @@ package playercontext
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -55,6 +56,9 @@ func WithPublicActivities(read PublicActivityReader) func(*Service) {
 
 // InspectLocation requires WithPublicActivities. It never queries owned context, validates selected products, or writes.
 func (s *Service) InspectLocation(ctx context.Context, characterID string) (PublicLocation, error) {
+	if s.publicActivities == nil {
+		return PublicLocation{}, errors.New("playercontext: public activities reader is required")
+	}
 	if err := ctx.Err(); err != nil {
 		return PublicLocation{}, err
 	}

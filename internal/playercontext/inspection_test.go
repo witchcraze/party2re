@@ -65,6 +65,18 @@ func TestInspectLocation(t *testing.T) {
 	}
 }
 
+func TestInspectLocationRequiresPublicActivities(t *testing.T) {
+	// navigationFixture builds a Service with WithNavigation but no WithPublicActivities.
+	s, nav, chars, _ := navigationFixture(t)
+	got, err := s.InspectLocation(chars.ctx, "hero")
+	if err == nil || !reflect.DeepEqual(got, PublicLocation{}) {
+		t.Fatalf("got=%+v err=%v, want zero location and non-nil error", got, err)
+	}
+	if nav.reads != 0 || nav.writes != 0 || len(chars.calls) != 0 {
+		t.Fatalf("reads=%d writes=%d character calls=%d", nav.reads, nav.writes, len(chars.calls))
+	}
+}
+
 func TestInspectLocationFailsRequiredReads(t *testing.T) {
 	want := errors.New("source unavailable")
 	for _, stage := range []string{"activity", "navigation", "owner", "unknown scene", "invalid subject"} {
