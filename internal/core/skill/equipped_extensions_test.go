@@ -12,7 +12,7 @@ func TestEquippedExtensionRegistrationAndExecution(t *testing.T) {
 	var empty BattleDefinitions
 	s, base, _ := dualAgilityFixture()
 	c := &corebattle.EquippedExtensionContext{DamageContext: base.DamageContext}
-	if _, err := empty.EquippedExtensionAction(&s, c, "extension-212", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"extension-212"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal("unregistered", err)
 	}
 	var nilContext BattleDefinitions
@@ -29,12 +29,12 @@ func TestEquippedExtensionRegistrationAndExecution(t *testing.T) {
 		s, base, _ := dualAgilityFixture()
 		c := &corebattle.EquippedExtensionContext{DamageContext: base.DamageContext}
 		d.RegisterEquippedExtensions(c)
-		if _, err := d.EquippedExtensionAction(&s, c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateEquippedExtension(c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(entry.ID, "unequipped", err)
 		}
 		s.Actors[0].ItemDefinitionIDs = []string{entry.DefinitionID}
 		s.Actors[0].MP = 100
-		if _, err := d.EquippedExtensionAction(&s, c, "extension-244", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateEquippedExtension(c, "extension-244", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal("foreign identity", err)
 		}
 	}
@@ -45,7 +45,7 @@ func TestEquippedExtensionRegistrationAndExecution(t *testing.T) {
 	s.Actors[0].ItemDefinitionIDs = []string{"item-212"}
 	s.Actors[0].MP = 100
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	entry, err := d.EquippedExtensionAction(&s, c, "extension-212", noArithmeticDraws{t})
+	entry, err := s.ValidateEquippedExtension(c, "extension-212", noArithmeticDraws{t})
 	if err != nil || entry.MPCost != 5 {
 		t.Fatal(entry, err)
 	}

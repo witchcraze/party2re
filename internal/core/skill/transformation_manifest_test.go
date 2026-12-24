@@ -62,9 +62,12 @@ func TestTransformationManifestIntrinsicResults(t *testing.T) {
 			if tc.id == "job-36-copy" {
 				target = "ally"
 			}
-			entry, err := d.TransformationAction(&s, &c, tc.id, target, noArithmeticDraws{t})
-			if err != nil || entry.ID != tc.id || entry.Name != tc.name || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp || entry.Extended {
-				t.Fatal(tc.span, entry, err)
+			if err := s.ValidateTransformation(&c, tc.id, target, noArithmeticDraws{t}); err != nil {
+				t.Fatal(tc.span, err)
+			}
+			entry := corebattle.MustJobEntry(tc.id)
+			if entry.ID != tc.id || entry.Name != tc.name || entry.RequiredSP != tc.sp || entry.MPCost != tc.mp || entry.Extended {
+				t.Fatal(tc.span, entry)
 			}
 			variant := 0
 			if tc.id == "job-79-speed" {

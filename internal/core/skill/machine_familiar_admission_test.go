@@ -143,13 +143,6 @@ func TestMachineFamiliarFullTablesKeepOtherOwners(t *testing.T) {
 				t.Fatal(id, err)
 			}
 		}
-		for _, job := range []string{"job-79", "job-81", "job-82"} {
-			s.Actors[0].Jobs.JobID = job
-			d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-			if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(job, err)
-			}
-		}
 	}
 }
 

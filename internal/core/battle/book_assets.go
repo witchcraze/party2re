@@ -101,7 +101,8 @@ func (s *LifetimeState) validateBookAssets(c *JobAssetContext, id string, rng ra
 		}
 		// The second use follows an effect, so execution validates it.
 		op := CallbackInvocation{Kind: "entry", EntryID: entry}
-		return s.validateSequence(&frame, c.Catalog, []CallbackInvocation{op, op}, [][]string{targets[:1], targets[1:]}, rng)
+		frame.Arguments = targets[:1]
+		return s.ValidateInvocations(&frame, c.Catalog, []CallbackInvocation{op}, rng)
 	}
 	return nil
 }

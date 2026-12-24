@@ -70,11 +70,7 @@ func TestDualAgilityIndirectFullTablesAndCostWaiver(t *testing.T) {
 			t.Fatal(s)
 		}
 		delete(d.Invocations.Entries, missing)
-		if _, err := d.InvocationAction(&s, &frame, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
-		d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
-		if _, err := d.InvocationAction(&s, &frame, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 	}

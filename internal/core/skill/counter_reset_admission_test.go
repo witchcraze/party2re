@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -148,16 +147,10 @@ func TestCounterResetEmptyRegistrationAndIndirectCosts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, job := range []int{35, 36, 37} {
-		s, c, d = counterResetFixture()
-		s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
-		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		//35.1/36.4 stay in their pools; a selected supported slot cannot hide
-		// their missing bindings.37 rejects a missing final break similarly.
-		delete(d.Invocations.Entries, "job-37-entry-7")
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(job, err)
-		}
+	s, c, d = counterResetFixture()
+	delete(d.Invocations.Entries, "job-37-entry-7")
+	if _, err := d.InvocationAction(&s, &f, []string{"job-37-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 	for _, kind := range []string{"tool-84", "random", "gem_secret_art_sky"} {
 		s, c, d = counterResetFixture()

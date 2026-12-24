@@ -136,10 +136,10 @@ func TestHighPowerEmptyRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 	for _, job := range []int{47, 48, 49, 52} {
 		s, c, d = highPowerFixture()
 		s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
-		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		delete(d.Invocations.Entries, corebattle.JobEntries(job)[len(corebattle.JobEntries(job))-1].ID)
+		missing := corebattle.JobEntries(job)[len(corebattle.JobEntries(job))-1].ID
+		delete(d.Invocations.Entries, missing)
 		frame.TargetContext = c.TargetContext
-		if _, err := d.InvocationAction(&s, &frame, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(job, err)
 		}
 	}

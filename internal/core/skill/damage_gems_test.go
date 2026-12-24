@@ -80,13 +80,12 @@ func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 			for _, npc := range []bool{false, true} {
 				s, c, d := damageGemRegistryFixture()
 				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				if _, err := d.DamageGemAction(&s, &c, tc.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{tc.id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterDamageGems(&c)
-				entry, err := d.DamageGemAction(&s, &c, tc.id, noArithmeticDraws{t})
-				if err != nil || entry.SourceID != tc.source || entry.Name == "" {
-					t.Fatal(entry, err)
+				if err := s.ValidateDamageGem(tc.source, &c, noArithmeticDraws{t}); err != nil {
+					t.Fatal(err)
 				}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 				draws := []float64{0}
@@ -97,7 +96,7 @@ func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 					draws = []float64{0, 0}
 				}
 				rng := &damageGemDraws{t: t, draws: draws}
-				if err = d.Invocations.Entries[tc.id].Execute(&s, &frame, rng); err != nil {
+				if err := d.Invocations.Entries[tc.id].Execute(&s, &frame, rng); err != nil {
 					t.Fatal(err)
 				}
 				if s.Actors[1].HP != 1000-tc.damage*tc.hits || c.DamageCalls != tc.hits || rng.used != len(draws) {

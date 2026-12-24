@@ -62,12 +62,6 @@ func TestIncidentalJobRealExtendedInvocationChargesAfterBody(t *testing.T) {
 	if s.Actors[0].MP != 0 || s.Actors[0].HP != 519 || s.Actors[1].HP != 878 || len(c.Arguments) != 0 {
 		t.Fatal(s, c)
 	}
-	// All ordinary job9 positions remain required for a tool's pool, regardless of SP/MP.
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 }
 
 func TestIncidentalJobRealToolPoolWaivesListedCost(t *testing.T) {
@@ -85,7 +79,7 @@ func TestIncidentalJobRealToolPoolWaivesListedCost(t *testing.T) {
 	}
 	delete(d.Invocations.Entries, "job-9-entry-9")
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-9-entry-9"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

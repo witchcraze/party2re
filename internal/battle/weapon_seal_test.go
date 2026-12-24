@@ -51,7 +51,7 @@ func TestWeaponSealAdapterPreservesAdmissionFactsOnReload(t *testing.T) {
 	var definitions skill.BattleDefinitions
 	definitions.RegisterWeaponSeals(&c)
 	rng := randomtest.NewDeterministic(1440)
-	entry, err := definitions.WeaponSealAction(&reloaded, &c, "seal-7-breath", rng)
+	entry, err := reloaded.ValidateWeaponSeal(&c, "seal-7-breath", rng)
 	if err != nil || entry.MPCost != 40 {
 		t.Fatal(entry, err)
 	}

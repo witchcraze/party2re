@@ -62,7 +62,7 @@ func TestCallingManifestMetadataAndIntrinsicResults(t *testing.T) {
 			t.Fatal(row.job, row.positions, "metadata mismatch")
 		}
 		for _, e := range want {
-			if !d.RosterSkills[e.ID] {
+			if _, ok := d.Invocations.Entries[e.ID]; !ok {
 				continue // Separate body owners retain their complete table positions.
 			}
 			count++

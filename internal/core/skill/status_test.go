@@ -38,12 +38,6 @@ func TestNonlethalFinalStrikeThroughRegisteredAndDelegatedInvocation(t *testing.
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, ids := range [][]string{{"random"}} {
-				d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
-				if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(ids, err)
-				}
-			}
 			after, err := json.Marshal(s)
 			if err != nil || !reflect.DeepEqual(before, after) {
 				t.Fatal(s, err)
@@ -65,21 +59,24 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	s.Actors[1].HP = 100
 	c := corebattle.StatusContext{EffectContext: corebattle.EffectContext{TargetContext: rc.TargetContext}}
 	reset := corebattle.EquipmentResetContext{TargetContext: rc.TargetContext}
-	if _, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: rc.TargetContext}, []string{"job-35-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	d.RegisterStatuses(&c, &reset)
-	if len(d.StatusSkills) != 18 || len(d.Invocations.JobTables) != 0 {
+	if len(d.Invocations.Entries) != 18 || len(d.Invocations.JobTables) != 0 {
 		t.Fatal(d)
 	}
 	for _, e := range corebattle.StatusEntries() {
-		if d.Invocations.Entries[e.ID].Execute == nil || !d.StatusSkills[e.ID] {
+		if d.Invocations.Entries[e.ID].Execute == nil {
 			t.Fatal(e)
 		}
 	}
-	e, err := d.StatusAction(&s, &c, &reset, "job-35-entry-1", noArithmeticDraws{t})
-	if err != nil || e.RequiredSP != 30 || e.MPCost != 30 || e.Extended {
-		t.Fatal(e, err)
+	if err := s.ValidateStatusEntry(&c, &reset, "job-35-entry-1", noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
+	}
+	e := corebattle.MustJobEntry("job-35-entry-1")
+	if e.RequiredSP != 30 || e.MPCost != 30 || e.Extended {
+		t.Fatal(e)
 	}
 	d.Invocations.Entries["delegated"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
@@ -89,9 +86,9 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, ids := range [][]string{{"gem_instant_death_1"}, {"delegated"}, {"random"}, {"gem_cure_poison", "gem_instant_death_1"}, {"tool-110"}} {
+	for _, ids := range [][]string{{"gem_instant_death_1"}, {"delegated"}, {"gem_cure_poison", "gem_instant_death_1"}, {"tool-110"}} {
 		// A later slot's or drawn entry's missing context is found at execution, then rolled back.
-		later := ids[0] != "random" && ids[0] != "tool-110"
+		later := ids[0] != "tool-110"
 		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); later != (err == nil) || !later && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}
@@ -112,7 +109,7 @@ func TestStatusRegistryConcreteBindingsAndWholeInvocationAdmission(t *testing.T)
 	}
 	// A real registered body is used through delegation once its complete
 	// descendant context is available, without ordinary MP/CMP charging.
-	d.Invocations.JobTables[60] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{e.CallbackEntry}}}
+	d.Invocations.JobTables[60] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{e}}}
 	s.Actors[1].Status = corebattle.StatusSleep
 	s.Actors[1].Tension = 5
 	ops, err := d.InvocationAction(&s, &frame, []string{"delegated"}, noArithmeticDraws{t})

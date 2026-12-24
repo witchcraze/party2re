@@ -73,12 +73,12 @@ func TestBookManifest(t *testing.T) {
 			}
 			s.Actors[0].ItemDefinitionIDs = []string{"item-" + row.id[5:]}
 			s.Actors[0].MP = row.mp
-			entry, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t})
+			entry, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t})
 			if err != nil || entry.MPCost != row.mp || entry.RequiredSP != 0 || entry.Extended {
 				t.Fatal(row.line, entry, err)
 			}
 			s.Actors[0].MP = row.mp - 1
-			if _, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(row.line, "MP below listed cost", err)
 			}
 			executeBook(t, &s, c, d, row.id, []string{"self", "tail"}, row.draws...)
@@ -106,7 +106,7 @@ func TestBookDiscoveryGates(t *testing.T) {
 	var empty BattleDefinitions
 	s, c, d := bookFixture()
 	s.Actors[0].ItemDefinitionIDs = []string{"item-169"}
-	if _, err := empty.BookAction(&s, c, "book-169", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := empty.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"book-169"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal("unregistered", err)
 	}
 	var nilContext BattleDefinitions
@@ -119,7 +119,7 @@ func TestBookDiscoveryGates(t *testing.T) {
 	}
 	// Revival, copy and the double-use wrapper keep their owners.
 	for _, id := range []string{"book-173", "book-196", "book-211", "job-86-entry-5"} {
-		if _, err := d.BookAction(&s, c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
 	}
@@ -131,10 +131,10 @@ func TestBookDiscoveryGates(t *testing.T) {
 		"npc actor":   func(s *corebattle.LifetimeState, _ *corebattle.BookContext) { s.Actors[0].NPC = true },
 		"npc context": func(_ *corebattle.LifetimeState, c *corebattle.BookContext) { c.ActorNPC = true },
 	} {
-		s, c, d := bookFixture()
+		s, c, _ := bookFixture()
 		s.Actors[0].ItemDefinitionIDs = []string{"item-169"}
 		mutate(&s, c)
-		if _, err := d.BookAction(&s, c, "book-169", noArithmeticDraws{t}); err == nil {
+		if _, err := s.ValidateBookAction(c, "book-169", noArithmeticDraws{t}); err == nil {
 			t.Fatal(name)
 		}
 	}
@@ -143,7 +143,7 @@ func TestBookDiscoveryGates(t *testing.T) {
 	s.Actors[0].ItemDefinitionIDs = []string{"item-169"}
 	s.Actors[0].Jobs = corebattle.BattleJobs{}
 	s.Actors[0].Abilities = []string{"cursed"}
-	if _, err := d.BookAction(&s, c, "book-169", noArithmeticDraws{t}); err != nil {
+	if _, err := s.ValidateBookAction(c, "book-169", noArithmeticDraws{t}); err != nil {
 		t.Fatal("sp/curse", err)
 	}
 }
@@ -154,15 +154,15 @@ func TestBookItem249Costs(t *testing.T) {
 		id   string
 		cost int
 	}{{"book-169", 12}, {"book-171", 100}, {"book-172", 18}, {"book-179", 96}, {"book-250", 240}} {
-		s, c, d := bookFixture()
+		s, c, _ := bookFixture()
 		s.Actors[0].ItemDefinitionIDs = []string{"item-" + row.id[5:], "item-249"}
 		s.Actors[0].MP = row.cost
-		entry, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t})
+		entry, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t})
 		if err != nil || entry.MPCost != row.cost {
 			t.Fatal(row, entry, err)
 		}
 		s.Actors[0].MP = row.cost - 1
-		if _, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(row, err)
 		}
 	}

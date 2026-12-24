@@ -86,7 +86,7 @@ func TestHybridBreathDefaultEmptyAndSeparateRevivalOwner(t *testing.T) {
 	}
 	s.Actors[0].Jobs.JobID = "job-39"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-39-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext}

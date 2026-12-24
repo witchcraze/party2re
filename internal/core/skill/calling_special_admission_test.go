@@ -40,14 +40,14 @@ func TestCallingFairyConditionalRandomClosureAndCycles(t *testing.T) {
 	if rng.used != len(rng.draws) || s.Actors[1].HP != 9955 || s.Actors[0].MP != 100 || c.ActorID != "self" || f.ActorID != "self" || !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) {
 		t.Fatal(s, c, f, rng.used)
 	}
-	// An unsupported reachable table rejects even the healing branch, before
-	// costs, RNG, arguments, counters or any preceding callback can change.
+	// A missing entry drawn from random rejects and rolls back the preceding callback.
 	s, c, d = callingFairyRegistry()
 	f.TargetContext = c.TargetContext
 	d.Invocations.JobTables[1] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{{{ID: "missing"}}}}
 	before = s
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-80-defend"}, {Kind: "entry", EntryID: "job-80-special"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || c.PartyHealCalls != 0 {
+	rng = &damageGemDraws{t: t, draws: []float64{.5, 0, 0}}
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || c.PartyHealCalls != 0 {
 		t.Fatal(err, s)
 	}
 	// Archer and absent/fallen-helper guards never require general random.
@@ -62,7 +62,7 @@ func TestCallingFairyConditionalRandomClosureAndCycles(t *testing.T) {
 			s.Actors[3].RosterIdentity = "other"
 		}
 		d.Invocations.JobTables = nil
-		if err := d.RosterAction(&s, &c, "job-80-special", "enemy", noArithmeticDraws{t}); err != nil {
+		if err := s.ValidateRoster(&c, "job-80-special", "enemy", noArithmeticDraws{t}); err != nil {
 			t.Fatal(guard, err)
 		}
 	}

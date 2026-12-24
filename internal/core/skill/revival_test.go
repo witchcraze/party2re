@@ -20,7 +20,7 @@ func revivalRegistryFixture() (corebattle.LifetimeState, corebattle.RevivalConte
 
 func TestRevivalRegistrationConcreteProducersAndMetadata(t *testing.T) {
 	s, c, d := revivalRegistryFixture()
-	if _, err := d.RevivalAction(&s, &c, "gem_revive_sky_1", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{"gem_revive_sky_1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	d.RegisterRevivals(&c)
@@ -34,7 +34,7 @@ func TestRevivalRegistrationConcreteProducersAndMetadata(t *testing.T) {
 		if strings.HasPrefix(entry.ID, "job-") {
 			jobs++
 		}
-		if d.Invocations.Entries[entry.ID].Execute == nil || !d.RevivalSkills[entry.ID] {
+		if d.Invocations.Entries[entry.ID].Execute == nil {
 			t.Fatal(entry)
 		}
 	}
@@ -67,9 +67,8 @@ func TestRevivalRegistrationConcreteProducersAndMetadata(t *testing.T) {
 	if len(d.Invocations.JobTables) != 0 {
 		t.Fatal("registered partial job table")
 	}
-	entry, err := d.RevivalAction(&s, &c, "gem_revive_sky_1", noArithmeticDraws{t})
-	if err != nil || entry.ID != "gem_revive_sky_1" {
-		t.Fatal(entry, err)
+	if err := s.ValidateRevivalAction(&c, "gem_revive_sky_1", noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen", "tail"}}
 	ops, err := d.InvocationAction(&s, &frame, []string{"gem_revive_sky_1"}, noArithmeticDraws{t})
@@ -190,10 +189,10 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 			s.Actors[2].RosterIdentity, s.Actors[2].HP = "calling-66", helperHP
 		}
 		d.RegisterRevivals(&c)
-		if _, err := d.RevivalAction(&s, &c, "job-66-revive", noArithmeticDraws{t}); err != nil {
+		if err := s.ValidateRevivalAction(&c, "job-66-revive", noArithmeticDraws{t}); err != nil {
 			t.Fatal(helperHP, err)
 		}
-		if _, err := d.RevivalAction(&s, &c, "gem_revive_sky_2", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ValidateRevivalAction(&c, "gem_revive_sky_2", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
@@ -217,7 +216,7 @@ func TestRevivalOrdinaryFallenAndBanGatesRetainIndirectBodySemantics(t *testing.
 	s.Actors[1].RosterIdentity = "calling-66"
 	s.SkillBans = map[string]int{"job-66-revive": 3}
 	d.RegisterRevivals(&c)
-	if _, err := d.RevivalAction(&s, &c, "job-66-revive", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ValidateRevivalAction(&c, "job-66-revive", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen"}}

@@ -17,12 +17,10 @@ func TestRitualDanceRegistrationAndWholeActionRejection(t *testing.T) {
 	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-75-entry-1"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
-	// Tool84 must admit all positions, including each separately owned revival.
-	for _, job := range []string{"job-75", "job-76"} {
-		s.Actors[0].Jobs.JobID = job
-		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(job, err)
+	// Revival positions remain unbound until their owner registers them.
+	for _, id := range []string{"job-75-entry-5", "job-76-entry-3"} {
+		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal(id, err)
 		}
 	}
 	// After the unknown first dance the later body meets its invalid tool

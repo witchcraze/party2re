@@ -75,9 +75,6 @@ func TestPlayerOperationCertifiedConcreteSecondPair(t *testing.T) {
 		inv := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}
 		return corebattle.PlayerAction{
 			EntryID: id, Cost: cost, Whitelisted: true,
-			Certify: func(s *corebattle.LifetimeState) error {
-				return s.CertifyInvocations(&frame, d.Invocations, inv, zeroDraws{})
-			},
 			Validate: func(s *corebattle.LifetimeState) error {
 				return s.ValidateInvocations(&frame, d.Invocations, inv, zeroDraws{})
 			},
@@ -110,26 +107,6 @@ func TestPlayerOperationCertifiedConcreteSecondPair(t *testing.T) {
 			t.Fatalf("mp=%d res=%+v err=%v actor=%+v", tc.mp, res, err, s.Actors[0])
 		}
 	}
-
-	// Unregistered reachable descendant on the concrete pair rejects at admission even at MP=13.
-	s, c, d, frame := newState(13)
-	def := d.Invocations.Entries["job-33-entry-2"]
-	def.Children = []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "unregistered-child"}}
-	d.Invocations.Entries["job-33-entry-2"] = def
-	second := bind(d, frame, "job-33-entry-2", 7)
-	op := &corebattle.PlayerOperation{
-		First:  bind(d, frame, "job-33-entry-0", 6),
-		Second: &second,
-		Tail: corebattle.PlayerTailContext{
-			DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: c, RequesterLevel: &level}},
-			DefeatContext: &corebattle.DefeatContext{EquipmentResetContext: corebattle.EquipmentResetContext{TargetContext: c, RequesterLevel: &level}},
-		},
-	}
-	before := s
-	before.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
-	if _, err := s.ApplyPlayerOperation(op, zeroDraws{}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(err, s)
-	}
 }
 
 func TestPlayerOperationRollbackRestoresRetainedAssetsAndHands(t *testing.T) {
@@ -145,9 +122,6 @@ func TestPlayerOperationRollbackRestoresRetainedAssetsAndHands(t *testing.T) {
 		}
 		first := corebattle.PlayerAction{
 			EntryID: "job-86-entry-3", Whitelisted: true,
-			Certify: func(state *corebattle.LifetimeState) error {
-				return state.CertifyInvocations(&f, d.Invocations, firstOps, zeroDraws{})
-			},
 			Validate: func(state *corebattle.LifetimeState) error {
 				return state.ValidateInvocations(&f, d.Invocations, firstOps, zeroDraws{})
 			},

@@ -9,11 +9,7 @@ import (
 // Rebuild operation ports from frozen stage/appearance facts after reload.
 func (d *BattleDefinitions) RegisterSummonAppearanceGems(roster *corebattle.RosterContext, appearance *corebattle.TransformationContext) {
 	inv := d.invocations()
-	if d.RosterSkills == nil {
-		d.RosterSkills = make(map[string]bool)
-	}
-	d.RosterSkills["gem_summon_sky"] = true
-	inv.Entries["gem_summon_sky"] = d.RosterInvocation(roster, "gem_summon_sky")
+	inv.Entries["gem_summon_sky"] = rosterInvocation(roster, "gem_summon_sky")
 	inv.Entries["gem-100-appearance"] = corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if appearance == nil {

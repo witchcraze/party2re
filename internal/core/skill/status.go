@@ -8,32 +8,13 @@ import (
 // RegisterStatuses binds this owner's concrete bodies, never a partial job
 // table. The consumer reconstructs operation contexts after loading saved facts.
 func (d *BattleDefinitions) RegisterStatuses(c *corebattle.StatusContext, reset *corebattle.EquipmentResetContext) {
-	if d.StatusSkills == nil {
-		d.StatusSkills = map[string]bool{}
-	}
 	inv := d.invocations()
 	for _, entry := range corebattle.StatusEntries() {
-		d.StatusSkills[entry.ID] = true
-		inv.Entries[entry.ID] = d.StatusInvocation(c, reset, entry.ID)
+		inv.Entries[entry.ID] = statusInvocation(c, reset, entry.ID)
 	}
 }
 
-func (d BattleDefinitions) StatusAction(s *corebattle.LifetimeState, c *corebattle.StatusContext, reset *corebattle.EquipmentResetContext, id string, rng random.Generator) (corebattle.StatusEntry, error) {
-	if !d.StatusSkills[id] {
-		return corebattle.StatusEntry{}, corebattle.ErrUnsupportedEffect
-	}
-	if err := s.ValidateStatusEntry(c, reset, id, rng); err != nil {
-		return corebattle.StatusEntry{}, err
-	}
-	for _, entry := range corebattle.StatusEntries() {
-		if entry.ID == id {
-			return entry, nil
-		}
-	}
-	return corebattle.StatusEntry{}, corebattle.ErrUnsupportedEffect
-}
-
-func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *corebattle.EquipmentResetContext, id string) corebattle.CallbackDefinition {
+func statusInvocation(c *corebattle.StatusContext, reset *corebattle.EquipmentResetContext, id string) corebattle.CallbackDefinition {
 	context := func(frame *corebattle.CallbackContext, copyDefeat bool) corebattle.StatusContext {
 		child := *c
 		if frame.Status != nil {
@@ -104,8 +85,7 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 				return corebattle.ErrUnsupportedEffect
 			}
 			child := context(frame, true)
-			_, err := d.StatusAction(s, &child, reset, id, random.Default())
-			return err
+			return s.ValidateStatusEntry(&child, reset, id, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
@@ -128,11 +108,7 @@ func (d BattleDefinitions) StatusInvocation(c *corebattle.StatusContext, reset *
 				}
 			}
 			target := frameTarget(frame)
-			_, err := d.StatusAction(s, c, reset, id, rng)
-			if err != nil {
-				return err
-			}
-			_, err = s.ApplyStatusEntry(c, reset, id, target, rng)
+			_, err := s.ApplyStatusEntry(c, reset, id, target, rng)
 			write(frame, *c, prevDefeatCursor)
 			return err
 		},

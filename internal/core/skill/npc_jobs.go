@@ -6,16 +6,12 @@ import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 // roster admission/executor. Rebuild closures after reload; NPC eligibility,
 // name binding, selection, post-callback cost and tails belong to the consumer.
 func (d *BattleDefinitions) RegisterNPCJobs(c *corebattle.RosterContext) {
-	if d.RosterSkills == nil {
-		d.RosterSkills = make(map[string]bool)
-	}
 	inv := d.invocations()
 	for _, job := range []int{95, 99, 101} {
 		entries := corebattle.JobEntries(job)
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
-			d.RosterSkills[entry.ID] = true
-			inv.Entries[entry.ID] = d.RosterInvocation(c, entry.ID)
+			inv.Entries[entry.ID] = rosterInvocation(c, entry.ID)
 		}
 	}
 }

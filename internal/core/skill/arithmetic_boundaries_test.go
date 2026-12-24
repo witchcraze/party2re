@@ -143,11 +143,6 @@ func TestArithmeticRegisteredDelegationCostsAndCompletePools(t *testing.T) {
 	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "gem_secret_art_sky"}}, noArithmeticDraws{t}); err != nil || s.Actors[2].HP != 21 || s.Actors[0].MP != 5 {
 		t.Fatal(err, s)
 	}
-	for _, kind := range []string{"tool-84", "random"} {
-		if err := s.ValidateInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: kind}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal("partial table was certified", kind, err)
-		}
-	}
 	// The complete job72 table can select a naked leaf without charging its
 	// listed MP; a missing divisor is an accepted failed cast.
 	s.Actors[0].Jobs.JobID = "job-72"

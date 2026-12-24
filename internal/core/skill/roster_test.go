@@ -17,7 +17,7 @@ func rosterRegistryFixture() (corebattle.LifetimeState, corebattle.RosterContext
 		{Participant: corebattle.Participant{ID: "enemy", TeamID: "npc", HP: 1000, MaxHP: 1000, Gear: &corebattle.BattleGearStats{}}, NPC: true, Hit: 95, Tension: 1},
 	}}
 	c := corebattle.RosterContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "self", PartyIDs: []string{"self"}, EnemyIDs: []string{"enemy"}}, RequesterLevel: &level}, GuaranteedHit: true, Defeat: nativeDefeatContext(corebattle.TargetContext{})}, EnemyTeamID: "npc"}
-	d := BattleDefinitions{RosterSkills: map[string]bool{}, Invocations: corebattle.CallbackCatalog{JobTables: map[int]corebattle.CallbackTable{}, Entries: map[string]corebattle.CallbackDefinition{}}}
+	d := BattleDefinitions{Invocations: corebattle.CallbackCatalog{JobTables: map[int]corebattle.CallbackTable{}, Entries: map[string]corebattle.CallbackDefinition{}}}
 	return s, c, d
 }
 
@@ -26,7 +26,7 @@ func TestRosterDiscoveryDelegationOldJobAndListedCostWaiver(t *testing.T) {
 	d.RegisterCallingJobs(&c)
 	d.Invocations.Entries["calling"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "gem_call_summon"}}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if err := (BattleDefinitions{}).RosterAction(&s, &c, "job-59-summon", "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"calling"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	ops, err := d.InvocationAction(&s, &frame, []string{"calling"}, noArithmeticDraws{t})

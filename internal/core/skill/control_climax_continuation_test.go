@@ -56,12 +56,7 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 		t.Fatal(d)
 	}
 	if _, ok := d.Invocations.Entries["job-53-entry-6"]; ok {
-		t.Fatal("field was certified")
-	}
-	s.Actors[0].Jobs.JobID = "job-53"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if err := rejectedAction(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
+		t.Fatal("field was registered")
 	}
 	rc := &corebattle.RevivalContext{TargetContext: c.TargetContext}
 	d.RegisterRevivals(rc)

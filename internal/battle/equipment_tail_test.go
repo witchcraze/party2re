@@ -13,7 +13,6 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	coreskill "github.com/witchcraze/party2re/internal/core/skill"
 )
 
 type equipmentTailRNG struct{ draws int }
@@ -87,19 +86,16 @@ func TestEquipmentTailAdapterEquipmentAndReload(t *testing.T) {
 			}
 			state, c.Snapshot = frozen.State, frozen.Snapshot
 			rng := &equipmentTailRNG{}
-			var definitions coreskill.BattleDefinitions
-			definitions.RegisterEquipmentTails()
 			if n == 202 {
-				definitions.RegisterPlayerTails()
 				player := corebattle.PlayerTailContext{DamageContext: c.DamageContext, Completion: c.Completion}
-				if err := definitions.PlayerTailAction(&state, &player, id, rng); err != nil {
+				if err := state.ValidatePlayerTail(&player, id, rng); err != nil {
 					t.Fatal(err)
 				}
 				if err := state.ApplyPlayerTail(&player, id, rng); err != nil {
 					t.Fatal(err)
 				}
 			} else {
-				if err := definitions.EquipmentTailAction(&state, &c, id, rng); err != nil || rng.draws != 0 {
+				if err := state.ValidateEquipmentTail(&c, id, rng); err != nil || rng.draws != 0 {
 					t.Fatal(err, rng.draws)
 				}
 				if err := state.ApplyEquipmentTail(&c, id, rng); err != nil {

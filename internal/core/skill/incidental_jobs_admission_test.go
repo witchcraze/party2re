@@ -132,14 +132,6 @@ func TestIncidentalJobDefaultEmptyAndCompleteTableBoundaries(t *testing.T) {
 			t.Fatal(id)
 		}
 	}
-	// These real tables retain missing wallet descendants; tool/random cannot narrow them.
-	for _, job := range []string{"job-07", "job-08"} {
-		s.Actors[0].Jobs.JobID = job
-		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
-	}
 	// Both registration orders retain the separately owned inspection and sacrifice.
 	for _, reverse := range []bool{false, true} {
 		var composed BattleDefinitions

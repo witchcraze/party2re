@@ -2,7 +2,6 @@ package skill
 
 import (
 	"errors"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -74,18 +73,26 @@ func TestArithmeticManifestIntrinsicResults(t *testing.T) {
 	}
 }
 
-func TestArithmeticRegistryDefaultsAndMissingDescendant(t *testing.T) {
-	s, c, d := arithmeticRegistryFixture()
+func TestArithmeticRegistryDefaults(t *testing.T) {
+	s, c, _ := arithmeticRegistryFixture()
 	c.SubmittedText = "＠倍数指定＠×反射 "
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	for _, registry := range []BattleDefinitions{{}, {ArithmeticSkills: d.ArithmeticSkills}} {
-		if _, err := registry.InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
-	}
-	delete(d.Invocations.Entries, "job-72-reflect")
-	before := append([]corebattle.LifetimeActor(nil), s.Actors...)
-	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-31-gravity"}, {Kind: "entry", EntryID: "job-72-divisor-4"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || !reflect.DeepEqual(before, s.Actors) {
-		t.Fatal(err, s)
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-72-divisor-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 }
+
+// lethalHP makes every landed hit on another living actor lethal, so a missing
+// defeat owner rejects.
+func lethalHP(s *corebattle.LifetimeState, actorID string) {
+	for i := range s.Actors {
+		if a := &s.Actors[i]; a.ID != actorID && a.HP > 0 {
+			a.HP = 1
+		}
+	}
+}
+
+type noArithmeticDraws struct{ t *testing.T }
+
+func (r noArithmeticDraws) Float64() float64 { r.t.Fatal("admission consumed RNG"); return 0 }
+func (r noArithmeticDraws) Intn(int) int     { r.t.Fatal("admission consumed RNG"); return 0 }

@@ -64,7 +64,7 @@ func TestTreatmentMischiefDefaultEmptyAndOwnerRegistrationOrder(t *testing.T) {
 	d.RegisterResources(&c.DamageContext)
 	for range 2 {
 		d.RegisterTreatmentMischief(c)
-		if !d.RevivalSkills["job-57-entry-4"] {
+		if d.Invocations.Entries["job-57-entry-4"].Execute == nil {
 			t.Fatal(d)
 		}
 		executeTreatment(t, &s, c, d, "job-50-entry-5", []string{"self"}, 0)
@@ -81,9 +81,7 @@ func TestTreatmentMischiefDefaultEmptyAndOwnerRegistrationOrder(t *testing.T) {
 			t.Fatal(job)
 		}
 	}
-	s.Actors[0].Jobs.JobID = "job-50"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-50-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }
@@ -107,10 +105,9 @@ func TestTreatmentMischiefIndirectCostsAndCompleteDescendants(t *testing.T) {
 		if s.Actors[0].HP != 527 || s.Actors[0].MP != 0 {
 			t.Fatal(s.Actors[0])
 		}
-		// Losing an unselected successful descendant must reject before draw/cost.
 		delete(d.Invocations.Entries, "job-57-entry-5")
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"invoke"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-57-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 	}

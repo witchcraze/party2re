@@ -108,7 +108,7 @@ func TestGuardianRegistrationAndRevivalOwners(t *testing.T) {
 		}
 		for _, row := range []struct{ job, pos, sp, mp int }{{17, 4, 100, 1}, {17, 6, 160, 80}, {18, 4, 70, 27}, {18, 6, 120, 80}} {
 			e := d.Invocations.JobTables[row.job].Variants[0][row.pos]
-			if e.ID != fmt.Sprintf("job-%d-entry-%d", row.job, row.pos) || e.RequiredSP != row.sp || e.MPCost != row.mp || !d.RevivalSkills[e.ID] {
+			if e.ID != fmt.Sprintf("job-%d-entry-%d", row.job, row.pos) || e.RequiredSP != row.sp || e.MPCost != row.mp || d.Invocations.Entries[e.ID].Execute == nil {
 				t.Fatal(e)
 			}
 		}
@@ -123,8 +123,9 @@ func TestGuardianRegistrationAndRevivalOwners(t *testing.T) {
 			if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); err != nil {
 				t.Fatal(job, err)
 			}
-			delete(d.Invocations.Entries, fmt.Sprintf("job-%d-entry-4", job))
-			if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			missing := fmt.Sprintf("job-%d-entry-4", job)
+			delete(d.Invocations.Entries, missing)
+			if _, err := d.InvocationAction(&s, &f, []string{missing}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(job, err)
 			}
 		}

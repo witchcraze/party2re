@@ -64,11 +64,12 @@ func TestDuelCrownIndirectCostsAndDefaultRejection(t *testing.T) {
 		t.Fatal(s)
 	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	for _, definitions := range []BattleDefinitions{{}, d} {
-		delete(definitions.Invocations.Entries, "job-74-entry-5")
-		if _, err := definitions.InvocationAction(&s, &frame, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
+	delete(d.Invocations.Entries, "job-74-entry-5")
+	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
+	}
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-74-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 	// Accepted no-effect is distinct from missing registration/descendants.
 	s, c, d = duelFixture()

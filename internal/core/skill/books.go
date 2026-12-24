@@ -1,9 +1,6 @@
 package skill
 
-import (
-	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
-)
+import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 
 // RegisterBooks binds the certified book identities. Rebuild the closures after
 // reload. They are never appended to NPC or job tables.
@@ -12,17 +9,4 @@ func (d *BattleDefinitions) RegisterBooks(c *corebattle.BookContext) {
 	for _, entry := range corebattle.BookEntries() {
 		inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateBook, (*corebattle.LifetimeState).ApplyBook)
 	}
-}
-
-// BookAction requires explicit registration and the same whole-entry gate as
-// execution. Its adjusted MP cost is charged by the consumer afterward.
-func (d BattleDefinitions) BookAction(s *corebattle.LifetimeState, c *corebattle.BookContext, id string, rng random.Generator) (corebattle.CallbackEntry, error) {
-	if s == nil || c == nil {
-		return corebattle.CallbackEntry{}, corebattle.ErrInvalidRequest
-	}
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: c.Arguments}
-	if _, err := d.InvocationAction(s, &frame, []string{id}, rng); err != nil {
-		return corebattle.CallbackEntry{}, err
-	}
-	return s.ValidateBookAction(c, id, rng)
 }

@@ -19,9 +19,6 @@ type PlayerAction struct {
 	FallenSelf  bool // the only entry a fallen actor may execute
 	// A custom entry's listed cost is 0 and it is never whitelisted, so its
 	// bound ApplyPlayerCustomAction charges CMP in the source position.
-	// Certify verifies static registration for potentially reachable callbacks
-	// at admission without state-dependent validation.
-	Certify  func(*LifetimeState) error
 	Validate func(*LifetimeState) error
 	Execute  func(*LifetimeState, random.Generator) (PlayerActionFacts, error)
 }
@@ -95,24 +92,14 @@ func (s *LifetimeState) ApplyPlayerOperation(op *PlayerOperation, rng random.Gen
 	}
 	secondReachable := op.Second != nil && a.Extended == ExtendedAdditional && op.First.Whitelisted && op.Second.Whitelisted
 	if op.Second != nil && (op.Second.Validate == nil || op.Second.Execute == nil) &&
-		(secondReachable || op.Second.EntryID != "" || op.Second.Validate != nil || op.Second.Execute != nil || op.Second.Certify != nil) {
+		(secondReachable || op.Second.EntryID != "" || op.Second.Validate != nil || op.Second.Execute != nil) {
 		return PlayerOperationResult{}, ErrInvalidRequest
 	}
 	if (a.HP <= 0 && !op.First.FallenSelf) || s.SkillBans[op.First.EntryID] > 0 {
 		return PlayerOperationResult{}, nil
 	}
-	if op.First.Certify != nil {
-		if err := op.First.Certify(s); err != nil {
-			return PlayerOperationResult{}, err
-		}
-	}
 	if err := op.First.Validate(s); err != nil {
 		return PlayerOperationResult{}, err
-	}
-	if secondReachable && op.Second.Certify != nil {
-		if err := op.Second.Certify(s); err != nil {
-			return PlayerOperationResult{}, err
-		}
 	}
 	// Tails write operation facts and the defeat cursor; the caller's op and
 	// state stay unchanged on failure, and reuse never inherits earlier facts.

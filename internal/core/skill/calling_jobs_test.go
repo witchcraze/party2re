@@ -21,15 +21,14 @@ func TestCallingRegistrationPreservesCompleteTablesAndOtherOwners(t *testing.T) 
 		}
 		for _, e := range entries {
 			registered := e.Name != "grave" && e.Name != "revive"
-			if d.RosterSkills[e.ID] != registered {
-				t.Fatal(e.ID, "incorrect body certification")
-			}
+			def, ok := d.Invocations.Entries[e.ID]
 			if registered {
 				count++
-				def := d.Invocations.Entries[e.ID]
-				if def.Validate == nil || def.Execute == nil {
+				if !ok || def.Validate == nil || def.Execute == nil {
 					t.Fatal(e.ID, "missing concrete callback")
 				}
+			} else if ok && def.Invocation.Kind != "random" {
+				t.Fatal(e.ID, "unexpectedly registered")
 			}
 		}
 	}

@@ -2,24 +2,12 @@ package skill
 
 import corebattle "github.com/witchcraze/party2re/internal/core/battle"
 
-// BattleDefinitions contains explicitly certified native entries, independently
-// of learning, commerce and composition catalogs. Each production entry needs
-// source evidence and tests of its entire effect; a matching kind is not proof.
-// The zero value admits no entries. Random/delegated effects require complete
-// original tables and descendant certification.
+// BattleDefinitions holds registered native battle callbacks independently of
+// learning, commerce and composition catalogs. Completeness across tables,
+// children and delegates is verified in catalog_completeness_test.go.
 type BattleDefinitions struct {
-	ArithmeticSkills     map[string]bool
-	RosterSkills         map[string]bool
-	RecoveryStatGems     map[string]bool
-	DamageGems           map[string]bool
-	DefenseGems          map[string]bool
-	RevivalSkills        map[string]bool
-	StatusSkills         map[string]bool
-	TransformationSkills map[string]bool
-	PlayerTails          map[string]bool
-	EquipmentTails       map[string]bool
-	Invocations          corebattle.CallbackCatalog
-	lateBreathSong       *corebattle.LateBreathSongContext
+	Invocations    corebattle.CallbackCatalog
+	lateBreathSong *corebattle.LateBreathSongContext
 }
 
 func (d *BattleDefinitions) invocations() *corebattle.CallbackCatalog {

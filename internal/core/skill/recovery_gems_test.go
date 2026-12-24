@@ -43,14 +43,13 @@ func TestRecoveryGemCertifiedRegistrationAndBodies(t *testing.T) {
 			t.Run(entry.ID+map[bool]string{false: "/player", true: "/npc"}[npc], func(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				var d BattleDefinitions
-				if _, err := d.RecoveryStatAction(&s, &c, entry.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{entry.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterRecoveryStatGems(&c)
 				before := s.Actors[0]
-				got, err := d.RecoveryStatAction(&s, &c, entry.ID, noArithmeticDraws{t})
-				if err != nil || got != entry {
-					t.Fatal(got, err, entry)
+				if err := s.ValidateRecoveryStatGem(entry.SourceID, &c, noArithmeticDraws{t}); err != nil {
+					t.Fatal(err, entry)
 				}
 				frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
 				ops, err := d.InvocationAction(&s, &frame, []string{entry.ID}, noArithmeticDraws{t})

@@ -115,40 +115,23 @@ func TestPlayerGeneratedBindingFreezesChildAcrossReload(t *testing.T) {
 	}
 }
 
-func TestPlayerDispatchMissingDescendantRejectsBeforeMutation(t *testing.T) {
-	for _, id := range []string{"job-55-entry-6", "job-56-entry-5", "job-82-entry-0"} {
-		s, c, d := playerDispatchFixture()
-		delete(d.Invocations.Entries, "job-3-entry-4")
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
-		before, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		after, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, []string{"ally", "tail"}) {
-			t.Fatal(s, f)
-		}
-	}
-}
-
-func TestPlayerGeneratedExcludedExtendedPositionDoesNotBlock(t *testing.T) {
+func TestPlayerDispatchMissingDirectEntryRejectsBeforeMutation(t *testing.T) {
 	s, c, d := playerDispatchFixture()
-	// Job2 has N9: p0 cannot share residue2 modulo gcd(87,9)=3.
-	// General random also redraws this extended position; tool84 includes it.
-	delete(d.Invocations.Entries, "job-2-entry-0")
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-82-entry-0"}, noArithmeticDraws{t}); err != nil {
+	delete(d.Invocations.Entries, "job-3-entry-4")
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
+	before, err := json.Marshal(s)
+	if err != nil {
 		t.Fatal(err)
 	}
-	s.Actors[0].Jobs.JobID = "job-02"
-	if err := s.ValidateInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-3-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
+	}
+	after, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, []string{"ally", "tail"}) {
+		t.Fatal(s, f)
 	}
 }
 

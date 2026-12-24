@@ -129,14 +129,12 @@ func TestBeastCloneEmptyRegistrationAndFullPools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("must not narrow general-random pool", err)
-	}
-	s.Actors[0].Jobs.JobID = "job-26"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
+	if _, err := d.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); err != nil {
+		t.Fatal(err)
+	}
 	delete(d.Invocations.Entries, "job-26-entry-8")
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("missing extended child must reject tool pool", err)
+	if _, err := d.InvocationAction(&s, &f, []string{"job-26-entry-8"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal("missing entry must reject direct invocation", err)
 	}
 }
