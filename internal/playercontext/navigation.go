@@ -392,7 +392,7 @@ func (s *Service) navigate(ctx context.Context, playerID, actorID string, transi
 	}
 	// Clear after the save: a failed clear leaves the visit, so the actor
 	// still observes the god scene and may retry.
-	if scene := r.Navigation.Selection.Destination; scene != n.Destination && scene == godVisitScenes[r.Snapshot.Character.GodVisit] {
+	if scene := r.Navigation.Selection.Destination; !r.Navigation.Unavailable && scene != n.Destination && scene == godVisitScenes[r.Snapshot.Character.GodVisit] {
 		if err := s.forfeitGodVisit(ctx, actorID); err != nil {
 			return Selection{}, fmt.Errorf("forfeit god visit: %w", err)
 		}
