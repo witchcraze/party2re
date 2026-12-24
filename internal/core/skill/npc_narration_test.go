@@ -60,7 +60,7 @@ var npcNarrationRows = map[string]string{
 	"damage stat_down":                                "npc-job-405-position-5 npc-job-405-position-5-wounded npc-job-408-position-0 npc-job-505-position-1 npc-job-506-position-0",
 	"snowfall status stat_down snowman":               "npc-job-406-position-0",
 	"damage status damage status damage status":       "npc-job-406-position-2",
-	"ice_vanished joined_spaced joined_spaced healed": "npc-job-407-position-0 npc-job-407-position-1",
+	"ice_vanished helper_joined helper_joined healed": "npc-job-407-position-0 npc-job-407-position-1",
 	"status stat_down stat_down stat_down":            "npc-job-407-position-3 npc-job-408-position-2",
 	"damage status died":                              "npc-job-444-position-0",
 	"damage soul_marked damage soul_marked tension tension status_became status_became": "npc-job-444-position-1",

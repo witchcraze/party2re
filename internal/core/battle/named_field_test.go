@@ -196,6 +196,15 @@ func TestNamedFieldRainbowSevenBranches(t *testing.T) {
 			if s.actor("self").Hit != 95 || s.actor("self").Defense != 250 {
 				t.Fatal(s)
 			}
+			found := false
+			for _, n := range s.narration {
+				if n.Kind == NarrateComposed && n.Actor == "self" {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("branch 4 narration = %+v, want NarrateComposed for self", s.narration)
+			}
 		case 5:
 			if s.actor("self").Status != "" || s.actor("self").Agility != 250 {
 				t.Fatal(s, c)

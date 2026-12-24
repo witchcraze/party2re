@@ -36,7 +36,7 @@ func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng
 	if tmp := counterResetTemporary(id); tmp != "" {
 		a.Temporary = tmp
 		if tmp == TemporaryDeflect {
-			s.Narrate(Narration{Kind: NarrateDeflectStance, Target: a.ID})
+			s.Narrate(Narration{Kind: NarrateParryStance, Target: a.ID})
 		} else {
 			s.Narrate(Narration{Kind: NarrateMimic, Target: a.ID, Status: string(tmp)})
 		}

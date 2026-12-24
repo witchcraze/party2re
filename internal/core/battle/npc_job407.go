@@ -193,7 +193,7 @@ func (s *LifetimeState) applyNPC407Roster(c *RosterContext, rng random.Generator
 		letter++
 		r := s.putHelper(c, HelperPayload{Identity: identity + suffix, EncounterIdentity: a.EncounterIdentity, Name: strings.TrimSpace(name + " " + suffix), Icon: a.Icon, SpeciesID: a.SpeciesID,
 			Stats: [5]float64{hp, float64(a.MP), float64(a.Attack), float64(a.Defense), float64(a.Agility)}, Jobs: a.Jobs}, rng)
-		s.Narrate(Narration{Kind: NarrateJoinedSpaced, Target: r.HelperID})
+		s.Narrate(Narration{Kind: NarrateHelperJoined, Target: r.HelperID})
 	}
 	successor := func(positions []int, maxHP, base, span float64) {
 		a := c.EnemyPool[positions[int(rng.Float64()*float64(len(positions)))]]
