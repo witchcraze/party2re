@@ -41,7 +41,7 @@ func TestBookAdapterEquippedItemAndBaseStats(t *testing.T) {
 		c := &corebattle.BookContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: a.ID, PartyIDs: []string{a.ID}, EnemyIDs: []string{"enemy"}}}}}
 		var d coreskill.BattleDefinitions
 		d.RegisterBooks(c)
-		entry, err := d.BookAction(&s, c, "book-179", &resetTableRNG{t: t})
+		entry, err := s.ValidateBookAction(c, "book-179", &resetTableRNG{t: t})
 		if err != nil || entry.MPCost != 48 {
 			t.Fatal(entry, err)
 		}

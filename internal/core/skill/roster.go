@@ -5,22 +5,9 @@ import (
 	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// RosterAction admits only explicitly registered callbacks. Catalog presence
-// and batch skill DTOs do not certify the explicit roster effect or its tails.
-func (d BattleDefinitions) RosterAction(s *corebattle.LifetimeState, c *corebattle.RosterContext, id, targetID string, rng random.Generator) error {
-	if s == nil || c == nil {
-		return corebattle.ErrInvalidRequest
-	}
-	if !d.RosterSkills[id] {
-		return corebattle.ErrUnsupportedEffect
-	}
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{targetID}}
-	return s.ValidateInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, rng)
-}
-
-// RosterInvocation connects the existing indirect executor to the same native
-// gate. The operation owner supplies requester/gear/reset/defeat prerequisites.
-func (d BattleDefinitions) RosterInvocation(c *corebattle.RosterContext, id string) corebattle.CallbackDefinition {
+// rosterInvocation connects the indirect executor to the roster callbacks.
+// The operation owner supplies requester/gear/reset/defeat prerequisites.
+func rosterInvocation(c *corebattle.RosterContext, id string) corebattle.CallbackDefinition {
 	return corebattle.CallbackDefinition{
 		Delegates: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) []corebattle.CallbackInvocation {
 			if id == "job-80-special" && s.CallingRandomReachable(frame.TargetContext) {
@@ -34,9 +21,6 @@ func (d BattleDefinitions) RosterInvocation(c *corebattle.RosterContext, id stri
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
-			if !d.RosterSkills[id] {
-				return corebattle.ErrUnsupportedEffect
-			}
 			return s.ValidateRoster(&child, id, frameTarget(frame), random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -48,9 +32,6 @@ func (d BattleDefinitions) RosterInvocation(c *corebattle.RosterContext, id stri
 			rollbackStageLoaded(frame, c.StageLoaded)
 			c.TargetContext = frame.TargetContext
 			target := frameTarget(frame)
-			if err := d.RosterAction(s, c, id, target, rng); err != nil {
-				return err
-			}
 			result, err := s.ApplyRoster(c, id, target, rng)
 			if result.TargetConsumed {
 				consumeFrameTarget(frame)

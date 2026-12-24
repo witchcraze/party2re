@@ -49,10 +49,10 @@ func TestAdvancedMagicLoopAdmitsDeathAfterHPBoundaryCrossing(t *testing.T) {
 
 func TestAdvancedMagicFullTableMissingSiblingRejection(t *testing.T) {
 	s, c, d := advancedMagicFixture()
-	s.Actors[0].Jobs.JobID = "job-16"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	assertAdvancedMagicRejected(t, &s, c, d, "tool")
 	s.Actors[0].Jobs.JobID = "job-19"
 	delete(d.Invocations.Entries, "job-19-entry-7")
-	assertAdvancedMagicRejected(t, &s, c, d, "tool")
+	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+	if _, err := d.InvocationAction(&s, &f, []string{"job-19-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
+	}
 }

@@ -113,9 +113,7 @@ func TestWeaponWeatherStanceDefaultEmptyAndWalletOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.Actors[0].Jobs.JobID = "job-28"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-28-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	called := false
@@ -128,6 +126,8 @@ func TestWeaponWeatherStanceDefaultEmptyAndWalletOwner(t *testing.T) {
 	}
 	d.Invocations.Entries["job-28-entry-3"] = wallet
 	d.RegisterWeaponWeatherStance(c)
+	s.Actors[0].Jobs.JobID = "job-28"
+	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
 	executeWeaponWeatherStance(t, &s, c, d, "tool", nil, 3.5/7)
 	if !called || len(d.Invocations.JobTables[28].Variants[0]) != 7 || s.Actors[0].MP != 80 {
 		t.Fatal(called, s)

@@ -8,35 +8,14 @@ import (
 // RegisterDamageGems binds complete native bodies to the existing invocation
 // catalog. Rebuild operation-local closures after loading saved battle facts.
 func (d *BattleDefinitions) RegisterDamageGems(c *corebattle.DamageContext) {
-	if d.DamageGems == nil {
-		d.DamageGems = make(map[string]bool)
-	}
 	inv := d.invocations()
 	for _, entry := range corebattle.DamageGemEntries() {
-		d.DamageGems[entry.ID] = true
-		inv.Entries[entry.ID] = d.DamageGemInvocation(c, entry.ID)
+		inv.Entries[entry.ID] = damageGemInvocation(c, entry)
 	}
 }
 
-// DamageGemAction shares discovery/submission admission. The consumer owns
-// late outer CMP charging; the returned CMP contribution is never an MP cost.
-func (d BattleDefinitions) DamageGemAction(s *corebattle.LifetimeState, c *corebattle.DamageContext, id string, rng random.Generator) (corebattle.DamageGemEntry, error) {
-	if !d.DamageGems[id] {
-		return corebattle.DamageGemEntry{}, corebattle.ErrUnsupportedEffect
-	}
-	for _, entry := range corebattle.DamageGemEntries() {
-		if entry.ID == id {
-			if err := s.ValidateDamageGem(entry.SourceID, c, rng); err != nil {
-				return corebattle.DamageGemEntry{}, err
-			}
-			return entry, nil
-		}
-	}
-	return corebattle.DamageGemEntry{}, corebattle.ErrUnsupportedEffect
-}
-
-// DamageGemInvocation preserves source argument consumption.
-func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id string) corebattle.CallbackDefinition {
+// damageGemInvocation preserves source argument consumption.
+func damageGemInvocation(c *corebattle.DamageContext, entry corebattle.DamageGemEntry) corebattle.CallbackDefinition {
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
@@ -44,8 +23,7 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			}
 			child := *c
 			child.TargetContext = frame.TargetContext
-			_, err := d.DamageGemAction(s, &child, id, random.Default())
-			return err
+			return s.ValidateDamageGem(entry.SourceID, &child, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {
@@ -54,11 +32,7 @@ func (d BattleDefinitions) DamageGemInvocation(c *corebattle.DamageContext, id s
 			rollbackContext(frame, c)
 			c.TargetContext = frame.TargetContext
 			target := frameTarget(frame)
-			entry, err := d.DamageGemAction(s, c, id, rng)
-			if err != nil {
-				return err
-			}
-			_, err = s.ApplyDamageGem(entry.SourceID, c, target, rng)
+			_, err := s.ApplyDamageGem(entry.SourceID, c, target, rng)
 			if entry.TargetScope == corebattle.TargetScopeSingleEnemy {
 				consumeFrameTarget(frame)
 			}

@@ -167,10 +167,9 @@ func TestSongDanceDrainDelegatedCostsAndCompletePools(t *testing.T) {
 	s, c, d := songDanceFixture()
 	s.Actors[0].Jobs.JobID = "job-14"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("missing14.4 must reject entire pool", err)
+	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal("missing14.4 must reject direct invocation", err)
 	}
 	revival := &corebattle.RevivalContext{TargetContext: c.TargetContext, Defeat: nativeDefeatContext(corebattle.TargetContext{})}
 	d.RegisterRevivals(revival)
@@ -179,11 +178,8 @@ func TestSongDanceDrainDelegatedCostsAndCompletePools(t *testing.T) {
 		t.Fatal(s)
 	}
 	delete(d.Invocations.Entries, "job-14-entry-6")
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("missing later body must reject entire pool", err)
-	}
-	if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("subset registration cannot certify all original jobs", err)
+	if _, err := d.InvocationAction(&s, &f, []string{"job-14-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal("missing body must reject direct invocation", err)
 	}
 }
 

@@ -43,16 +43,6 @@ func TestInvocationGeneratedTableResiduesAndInternalMP(t *testing.T) {
 	}
 }
 
-func TestInvocationGeneratedHiddenExtendedChildBlocksRandom(t *testing.T) {
-	s, c, d := invocationFixture()
-	addGeneratedCallback(&d)
-	d.JobTables[2] = invocationTable(CallbackEntry{ID: "noop"}, CallbackEntry{ID: "missing", Extended: true})
-	before := reloadLifetime(t, s)
-	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "random"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(s, err)
-	}
-}
-
 func TestInvocationRecursiveRandomRetainsRemainingArguments(t *testing.T) {
 	s, c, d := invocationFixture()
 	var args []string
@@ -109,7 +99,7 @@ func TestInvocationTableVariantsRebuiltAfterEarlierEffect(t *testing.T) {
 	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); err != nil || !reflect.DeepEqual(selected, []int{0, 1}) {
 		t.Fatal(selected, err)
 	}
-	// An unsupported alternate must reject before the first slot changes stats.
+	// An unsupported alternate rejects once reached and rolls back slot 1's change.
 	s.actor("self").Attack = 1
 	delete(d.Entries, "after")
 	if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("self").Attack != 1 {
@@ -135,7 +125,7 @@ func TestInvocationErrorsAndMalformedDefinitions(t *testing.T) {
 		}
 	}
 	d.JobTables[1] = CallbackTable{Variants: [][]CallbackEntry{{{ID: "noop"}}}, Select: func(*LifetimeState, *CallbackContext) int { return 3 }}
-	if err := s.ValidateInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

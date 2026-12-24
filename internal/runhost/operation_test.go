@@ -327,11 +327,6 @@ func TestParseNormalOperationDuplicateAndSecondCost(t *testing.T) {
 	if got, err := r.parseOperation(cmd, ctx, nil); err != nil || got.Second == nil || got.Second.EntryID != "job-33-entry-2" {
 		t.Fatalf("second parse ran state validator: %+v %v", got, err)
 	}
-	secondDef.Children = []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "unregistered-child"}}
-	ctx.Definitions.Invocations.Entries["job-33-entry-2"] = secondDef
-	if _, err := r.parseOperation(cmd, ctx, nil); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("unregistered reachable second descendant not rejected: %v", err)
-	}
 }
 
 // A typed second submission passes the legacy text's additional-submission

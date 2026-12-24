@@ -132,13 +132,6 @@ func TestBasicMagicDefaultEmptyAndSeparateOwners(t *testing.T) {
 			t.Fatal(s)
 		}
 		s.Actors[2].HP = 0
-		// Full tool/random admission must retain missing representative owners.
-		s.Actors[0].Jobs.JobID = "job-05"
-		for _, kind := range []string{"tool-84", "random"} {
-			if err := s.ValidateInvocations(&f, combined.Invocations, []corebattle.CallbackInvocation{{Kind: kind}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(kind, err)
-			}
-		}
 	}
 }
 

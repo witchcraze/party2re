@@ -52,10 +52,10 @@ func TestStoredToolExchangeBookIdentity(t *testing.T) {
 			book := &corebattle.BookContext{DamageContext: corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: f.TargetContext}}}
 			var books BattleDefinitions
 			books.RegisterBooks(book)
-			if _, err := books.BookAction(&s, book, "book-169", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(book, "book-169", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal("old book discoverable", err)
 			}
-			if _, err := books.BookAction(&s, book, "book-175", noArithmeticDraws{t}); err != nil {
+			if _, err := s.ValidateBookAction(book, "book-175", noArithmeticDraws{t}); err != nil {
 				t.Fatal("new book rejected", err)
 			}
 			executeBook(t, &s, book, books, "book-175", []string{"self"})

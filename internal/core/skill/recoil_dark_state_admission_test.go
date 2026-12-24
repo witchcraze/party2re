@@ -126,7 +126,7 @@ func TestRecoilDarkRegistrationNoEffectAndIndirectCosts(t *testing.T) {
 			delete(d.Invocations.Entries, id)
 		}
 		frame.TargetContext = c.TargetContext
-		if _, err := d.InvocationAction(&s, &frame, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(job, err)
 		}
 	}

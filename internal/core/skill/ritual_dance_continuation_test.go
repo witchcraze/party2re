@@ -108,7 +108,7 @@ func TestRitualDanceCompleteIndirectTablesAndResourceWrappers(t *testing.T) {
 		}
 		delete(d.Invocations.Entries, "job-76-entry-5")
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: args}
-		if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{"job-76-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 	}

@@ -153,7 +153,7 @@ func TestTreatmentChanceDefaultEmptyRevivalAndIndirectAdmission(t *testing.T) {
 		t.Fatal(s.Actors)
 	}
 	delete(d.Invocations.Entries, "job-43-entry-6")
-	if _, err := d.InvocationAction(&s, &f, []string{"delegate"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-43-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

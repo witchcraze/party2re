@@ -41,12 +41,12 @@ func TestTransformationCurrentJobDelegationRebuildsAfterFormWithoutCharging(t *t
 	if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); err != nil || rng.used != 3 || s.Actors[0].Jobs.JobID != "job-300" || s.Actors[0].MP != 0 || s.Actors[0].Attack != 150 || s.Actors[0].Agility != 150 {
 		t.Fatal(err, s, rng)
 	}
-	// The later tool-84 cannot bypass unregistered tables elsewhere in its
-	// domain; preflight rejects before the form switch or any draw.
+	// Drawing a missing entry after the form switch rejects and rolls back the switch.
 	s, c, d = transformationRegistryFixture()
 	d.RegisterTransformations(&c)
+	delete(d.Invocations.Entries, "job-300-tune")
 	frame.TargetContext = c.TargetContext
-	if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Jobs.JobID != "job-82" || s.Actors[0].MP != 200 {
+	if err := s.ApplyInvocations(&frame, d.Invocations, ops, &damageGemDraws{t: t, draws: []float64{0}}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Jobs.JobID != "job-82" || s.Actors[0].MP != 200 {
 		t.Fatal(err, s)
 	}
 }
@@ -62,20 +62,17 @@ func TestTransformationRegistrationAndOrderedTables(t *testing.T) {
 			}
 		}
 	}
-	if len(d.TransformationSkills) != 9 || len(d.Invocations.Entries) != 9 {
+	if len(d.Invocations.Entries) != 9 {
 		t.Fatal(d)
 	}
 	for _, id := range []string{"job-36-copy", "job-79-breath", "job-79-speed", "job-82-form", "job-300-tune", "job-300-strike", "job-300-burst", "job-300-form", "book-211-copy"} {
-		if !d.TransformationSkills[id] || d.Invocations.Entries[id].Execute == nil {
+		if d.Invocations.Entries[id].Execute == nil {
 			t.Fatal(id)
 		}
 	}
-	if _, err := (BattleDefinitions{}).TransformationAction(&s, &c, "job-82-form", "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := s.ValidateInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "tool-84"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal("partial job table was certified", err)
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &frame, []string{"job-82-form"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 	before := s.Actors[0]
 	s.Actors[0].Jobs.JobID = "job-01"

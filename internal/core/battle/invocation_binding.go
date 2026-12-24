@@ -27,22 +27,3 @@ func (s *LifetimeState) CallbackBindings(c *CallbackContext, d CallbackCatalog, 
 	}
 	return bindings, nil
 }
-
-// The table and position share S; job8 also receives the three remapped residues.
-func generatedPositionReachable(job, position, size int) bool {
-	gcd, n := 87, size
-	for n != 0 {
-		gcd, n = n, gcd%n
-	}
-	if (position-job)%gcd == 0 {
-		return true
-	}
-	if job == 8 {
-		for _, residue := range []int{0, 73, 82} {
-			if (position-residue)%gcd == 0 {
-				return true
-			}
-		}
-	}
-	return false
-}

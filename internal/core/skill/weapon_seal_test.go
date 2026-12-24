@@ -79,7 +79,7 @@ func TestWeaponSealSharedDiscoverySubmissionBoundaries(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, err := d.WeaponSealAction(&s, &c, entry.ID, noArithmeticDraws{t})
+				got, err := s.ValidateWeaponSeal(&c, entry.ID, noArithmeticDraws{t})
 				if (err == nil) != tc.want {
 					t.Fatal(got, err)
 				}
@@ -105,27 +105,12 @@ func TestWeaponSealSharedDiscoverySubmissionBoundaries(t *testing.T) {
 	}
 }
 
-func TestWeaponSealRegistrationAndWholeEffectRejection(t *testing.T) {
+func TestWeaponSealRegistrationAndAtomicSequence(t *testing.T) {
 	s, c := weaponSealFixture(7)
 	var d BattleDefinitions
-	if _, err := d.WeaponSealAction(&s, &c, "seal-7-breath", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	d.RegisterWeaponSeals(&c)
-	entry := d.Invocations.Entries["seal-7-breath"]
-	entry.Children = []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "unsupported"}}
-	d.Invocations.Entries["seal-7-breath"] = entry
-	before, _ := json.Marshal(s)
-	if _, err := d.WeaponSealAction(&s, &c, "seal-7-breath", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "seal-7-breath"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &frame, []string{"seal-7-breath"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
-	}
-	after, _ := json.Marshal(s)
-	if string(before) != string(after) || c.AreaDamageCalls != 0 {
-		t.Fatal("rejected descendant changed state")
 	}
 	// After a nontrivial earlier callback the second runs on actual state.
 	d.RegisterWeaponSeals(&c)
@@ -147,7 +132,7 @@ func TestWeaponSealReloadAndOuterDebitAfterEffect(t *testing.T) {
 		}
 		var d BattleDefinitions
 		d.RegisterWeaponSeals(&c)
-		cost, err := d.WeaponSealAction(&reloaded, &c, entry.ID, noArithmeticDraws{t})
+		cost, err := reloaded.ValidateWeaponSeal(&c, entry.ID, noArithmeticDraws{t})
 		if err != nil || cost.MPCost != entry.MPCost*2 {
 			t.Fatal(cost, err)
 		}

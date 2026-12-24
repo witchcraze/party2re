@@ -134,22 +134,14 @@ func (ops *operations) typed(action string) (candidate, bool) {
 }
 
 // addSecond binds an additional battle submission. Two whitelisted names
-// certify the second's reachable closure before any execution.
+// require the second entry to be registered before any execution.
 func (ops *operations) addSecond(result *parsedOperation, second candidate, target string) error {
 	action, err := ops.parseEntry(second, target, "")
 	if err != nil {
 		return err
 	}
-	if action.Whitelisted && result.First.Whitelisted {
-		if !ops.registered(second) {
-			return ErrUnavailable
-		}
-		frame := ops.ctx.Callback
-		frame.Arguments = slices.Clone(action.Arguments)
-		frame.Command = action.EntryID
-		if err := ops.state.CertifyInvocations(&frame, ops.ctx.Definitions.Invocations, []corebattle.CallbackInvocation{action.Invocation}, random.Default()); err != nil {
-			return err
-		}
+	if action.Whitelisted && result.First.Whitelisted && !ops.registered(second) {
+		return ErrUnavailable
 	}
 	action.Cost = second.binding.MPCost
 	result.Second = &action

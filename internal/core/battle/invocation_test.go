@@ -61,26 +61,30 @@ func TestInvocationTableDrawsRedrawAndDuplicateNames(t *testing.T) {
 	}
 }
 
-func TestInvocationClosureRejectsBeforeAnyMutationOrDraw(t *testing.T) {
+func TestInvocationAdmissionDoesNotWalkDescendantsAndExecutionRollsBack(t *testing.T) {
 	for _, edge := range []string{"random", "tool-84", "entry"} {
 		s, c, d := invocationFixture()
 		d.Entries["outer"] = CallbackDefinition{Validate: d.Entries["noop"].Validate, Execute: d.Entries["noop"].Execute,
 			Children: []CallbackInvocation{{Kind: edge, EntryID: "missing"}}}
 		d.JobTables[1] = invocationTable(CallbackEntry{ID: "outer"})
-		// Even a hidden generated job82 child or temporary-job tool child blocks all slots.
 		if edge == "random" {
 			d.JobTables[2] = invocationTable(CallbackEntry{ID: "noop"}, CallbackEntry{ID: "missing"})
 		} else if edge == "tool-84" {
 			d.JobTables[300] = invocationTable(CallbackEntry{ID: "missing"})
 		}
-		d.Entries["mutate"] = CallbackDefinition{Validate: d.Entries["noop"].Validate, Execute: func(s *LifetimeState, _ *CallbackContext, _ random.Generator) error {
-			s.actor("self").CMP--
-			s.actor("self").ConsumedItems = append(s.actor("self").ConsumedItems, ConsumedItem{})
-			return nil
-		}}
+		if err := s.ValidateInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "outer"}}, &targetRNG{t: t}); err != nil {
+			t.Fatal(edge, "ValidateInvocations walked descendants:", err)
+		}
+		// Execution rejects a missing child or drawn entry and rolls back state.
+		d.Entries["outer"] = CallbackDefinition{Validate: d.Entries["noop"].Validate,
+			Children: []CallbackInvocation{{Kind: "entry", EntryID: "missing"}},
+			Execute: func(s *LifetimeState, f *CallbackContext, _ random.Generator) error {
+				s.actor("self").CMP--
+				s.actor("self").ConsumedItems = append(s.actor("self").ConsumedItems, ConsumedItem{})
+				return f.Invoke(CallbackInvocation{Kind: "entry", EntryID: "missing"})
+			}}
 		before := reloadLifetime(t, s)
-		ops := []CallbackInvocation{{Kind: "entry", EntryID: "mutate"}, {Kind: "entry", EntryID: "outer"}}
-		if err := s.ApplyInvocations(&c, d, ops, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "entry", EntryID: "outer"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
 			t.Fatal(edge, s, err)
 		}
 	}
@@ -107,18 +111,10 @@ func TestInvocationRandomMPOnlyRestoresActorDecrease(t *testing.T) {
 	}
 }
 
-func TestInvocationEmptyAndAllExtendedTables(t *testing.T) {
+func TestInvocationEmptyTable(t *testing.T) {
 	s, c, d := invocationFixture()
 	d.JobTables[1] = invocationTable()
 	if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: "random"}}, &targetRNG{t: t, draws: []float64{0}}); err != nil {
-		t.Fatal(err)
-	}
-	// Tool84 has no source empty-table success; neither it nor all-ex random is repaired.
-	if err := s.ValidateInvocations(&c, d, []CallbackInvocation{{Kind: "tool-84"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	d.JobTables[1] = invocationTable(CallbackEntry{ID: "noop", Extended: true})
-	if err := s.ValidateInvocations(&c, d, []CallbackInvocation{{Kind: "random"}}, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

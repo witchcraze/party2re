@@ -3,7 +3,6 @@ package skill
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -136,17 +135,11 @@ func TestProtectiveMagicEmptyAndIncompleteRegistration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, job := range []int{32, 33, 34} {
-		s, c, d := protectiveMagicFixture()
-		s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
-		d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-		if job == 34 {
-			delete(d.Invocations.Entries, "job-34-entry-6")
-		} //32/33 must retain the missing revival in their original pools.
-		f.TargetContext = c.TargetContext
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(job, err)
-		}
+	s, c, d := protectiveMagicFixture()
+	delete(d.Invocations.Entries, "job-34-entry-6")
+	f.TargetContext = c.TargetContext
+	if _, err := d.InvocationAction(&s, &f, []string{"job-34-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 }
 

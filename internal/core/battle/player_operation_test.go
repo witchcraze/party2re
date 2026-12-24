@@ -270,7 +270,7 @@ func TestPlayerOperationSecondValidationPostFirstState(t *testing.T) {
 	})
 }
 
-func TestPlayerOperationCertifiesReachableSecondAndRestoresExecutionRejection(t *testing.T) {
+func TestPlayerOperationSecondAndRestoresExecutionRejection(t *testing.T) {
 	newCatalog := func(includeChild bool) CallbackCatalog {
 		d := CallbackCatalog{Entries: map[string]CallbackDefinition{
 			"wrapper": {
@@ -298,43 +298,13 @@ func TestPlayerOperationCertifiesReachableSecondAndRestoresExecutionRejection(t 
 		return d
 	}
 
-	// Unregistered reachable descendant rejects at admission even at MP=9 or paralysis.
-	for _, tc := range []struct {
-		name   string
-		mp     int
-		status string
-	}{{"strict_mp_boundary", 9, ""}, {"paralyzed", 10, StatusParalyze}} {
-		t.Run(tc.name, func(t *testing.T) {
-			s, op, calls := playerOperationFixture()
-			s.Actors[0].MP, s.Actors[0].Status, s.Actors[0].Extended, s.Actors[0].ExtendedTurns = tc.mp, StatusEffect(tc.status), ExtendedAdditional, 2
-			op.First.Cost, op.First.Whitelisted = 3, true
-			d := newCatalog(false)
-			f := CallbackContext{TargetContext: op.Tail.TargetContext}
-			inv := []CallbackInvocation{{Kind: "entry", EntryID: "wrapper"}}
-			op.Second = &PlayerAction{
-				EntryID: "wrapper", Cost: 6, Whitelisted: true,
-				Certify:  func(s *LifetimeState) error { return s.CertifyInvocations(&f, d, inv, &playerOperationRNG{}) },
-				Validate: func(s *LifetimeState) error { return s.ValidateInvocations(&f, d, inv, &playerOperationRNG{}) },
-				Execute: func(s *LifetimeState, rng random.Generator) (PlayerActionFacts, error) {
-					return PlayerActionFacts{}, s.ApplyInvocations(&f, d, inv, rng)
-				},
-			}
-			before := reloadLifetime(t, s)
-			rng := &playerOperationRNG{values: []float64{.9}}
-			if _, err := s.ApplyPlayerOperation(op, rng); !errors.Is(err, ErrUnsupportedEffect) || *calls != 0 || rng.draws != 0 || !reflect.DeepEqual(before, s) {
-				t.Fatalf("calls=%d draws=%d err=%v state=%+v", *calls, rng.draws, err, s)
-			}
-		})
-	}
-
-	t.Run("certified_second_skips_at_mp9_and_restores_on_post_first_reject", func(t *testing.T) {
+	t.Run("second_skips_at_mp9_and_restores_on_post_first_reject", func(t *testing.T) {
 		d := newCatalog(true)
 		inv := []CallbackInvocation{{Kind: "entry", EntryID: "wrapper"}}
 		bindSecond := func(op *PlayerOperation) {
 			f := CallbackContext{TargetContext: op.Tail.TargetContext}
 			op.Second = &PlayerAction{
 				EntryID: "wrapper", Cost: 6, Whitelisted: true,
-				Certify:  func(s *LifetimeState) error { return s.CertifyInvocations(&f, d, inv, &playerOperationRNG{}) },
 				Validate: func(s *LifetimeState) error { return s.ValidateInvocations(&f, d, inv, &playerOperationRNG{}) },
 				Execute: func(s *LifetimeState, rng random.Generator) (PlayerActionFacts, error) {
 					return PlayerActionFacts{}, s.ApplyInvocations(&f, d, inv, rng)
@@ -342,7 +312,7 @@ func TestPlayerOperationCertifiesReachableSecondAndRestoresExecutionRejection(t 
 			}
 		}
 
-		// MP 9: certification passes without entry state validation; first runs and second is skipped.
+		// MP 9: first runs and second is skipped.
 		s, op, calls := playerOperationFixture()
 		s.Actors[0].MP, s.Actors[0].Extended, s.Actors[0].ExtendedTurns = 9, ExtendedAdditional, 2
 		op.First.Cost, op.First.Whitelisted = 3, true
@@ -351,7 +321,7 @@ func TestPlayerOperationCertifiesReachableSecondAndRestoresExecutionRejection(t 
 			t.Fatal(res, err, *calls, s)
 		}
 
-		// MP 10: certification passes, first reduces HP to 90, second rejects post-first state and restores all effects.
+		// MP 10: first reduces HP to 90, second rejects post-first state and restores all effects.
 		s, op, calls = playerOperationFixture()
 		s.Actors[0].MP, s.Actors[0].Extended, s.Actors[0].ExtendedTurns = 10, ExtendedAdditional, 2
 		op.First.Cost, op.First.Whitelisted = 3, true

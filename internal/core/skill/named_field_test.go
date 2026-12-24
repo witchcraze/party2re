@@ -39,11 +39,6 @@ func TestNamedFieldRegistrationKeepsTablesAndWholeEntryGates(t *testing.T) {
 	if string(old) != string(current) {
 		t.Fatal(s)
 	}
-	// General random still needs every original table and successful branch.
-	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 }
 
 func TestNamedFieldDarknessUsesSubmittedDiscoveredBindingAndSharesFacts(t *testing.T) {

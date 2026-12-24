@@ -154,14 +154,9 @@ func TestRangedDelegatedCostsAndCompletePools(t *testing.T) {
 		}
 	}
 	s, c, d := rangedFixture()
-	s.Actors[0].Jobs.JobID = "job-54"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	delete(d.Invocations.Entries, "job-54-entry-5")
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	for _, id := range []string{"tool", "random"} {
-		if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
+	if _, err := d.InvocationAction(&s, &f, []string{"job-54-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 }

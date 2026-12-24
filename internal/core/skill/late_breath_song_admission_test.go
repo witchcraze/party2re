@@ -136,12 +136,4 @@ func TestLateSongDelegationKeepsCostsAndCompletePools(t *testing.T) {
 	if s.Actors[0].HP != 230 || s.Actors[0].MP != 102 || len(c.Arguments) != 2 {
 		t.Fatal(s, c)
 	}
-	// Job84's missing burn body prevents selecting even a supported child.
-	s, c, d = lateSongFixture()
-	s.Actors[0].Jobs.JobID = "job-84"
-	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 }

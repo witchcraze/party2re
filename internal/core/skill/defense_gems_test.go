@@ -20,7 +20,7 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				c.RequesterLevel = nil // These producers have no requester dependency.
 				var d BattleDefinitions
-				if _, err := d.DefenseGemAction(&s, c.TargetContext, e.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.InvocationAction(&s, &corebattle.CallbackContext{TargetContext: c.TargetContext}, []string{e.ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterDefenseGems()
@@ -34,10 +34,10 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				if e.Category != category {
 					t.Fatal(e, category)
 				}
-				entry, err := d.DefenseGemAction(&s, c.TargetContext, e.ID, noArithmeticDraws{t})
+				err := s.ValidateDefenseGem(e.SourceID, c.TargetContext, noArithmeticDraws{t})
 				after, _ := json.Marshal(s)
-				if err != nil || entry != e || string(before) != string(after) {
-					t.Fatal(entry, err)
+				if err != nil || string(before) != string(after) {
+					t.Fatal(err)
 				}
 				f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
 				ops, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t})

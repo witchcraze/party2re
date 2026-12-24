@@ -34,16 +34,3 @@ func (d *BattleDefinitions) RegisterWeaponSeals(c *corebattle.DamageContext) {
 		}
 	}
 }
-
-// WeaponSealAction requires explicit registration and the same whole-entry
-// gate as execution. Its adjusted MP cost is charged by the consumer afterward.
-func (d BattleDefinitions) WeaponSealAction(s *corebattle.LifetimeState, c *corebattle.DamageContext, id string, rng random.Generator) (corebattle.CallbackEntry, error) {
-	if s == nil || c == nil {
-		return corebattle.CallbackEntry{}, corebattle.ErrInvalidRequest
-	}
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(s, &frame, []string{id}, rng); err != nil {
-		return corebattle.CallbackEntry{}, err
-	}
-	return s.ValidateWeaponSeal(c, id, rng)
-}

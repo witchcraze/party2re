@@ -34,8 +34,8 @@ func summonAppearanceFixture() (corebattle.LifetimeState, corebattle.RosterConte
 func TestSummonAppearanceGemBindingsAndGates(t *testing.T) {
 	s, c, tc, d := summonAppearanceFixture()
 	d.RegisterSummonAppearanceGems(&c, &tc)
-	if len(d.Invocations.Entries) != 2 || !d.RosterSkills["gem_summon_sky"] {
-		t.Fatal(d.Invocations, d.RosterSkills)
+	if len(d.Invocations.Entries) != 2 {
+		t.Fatal(d.Invocations)
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	for _, id := range []string{"gem_summon_sky", "gem-100-appearance"} {

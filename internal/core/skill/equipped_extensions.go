@@ -16,16 +16,3 @@ func (d *BattleDefinitions) RegisterEquippedExtensions(c *corebattle.EquippedExt
 		}, (*corebattle.LifetimeState).ApplyEquippedExtension)
 	}
 }
-
-// EquippedExtensionAction requires explicit registration and the same whole-entry
-// gate as execution. Its adjusted MP cost is charged by the consumer afterward.
-func (d BattleDefinitions) EquippedExtensionAction(s *corebattle.LifetimeState, c *corebattle.EquippedExtensionContext, id string, rng random.Generator) (corebattle.CallbackEntry, error) {
-	if s == nil || c == nil {
-		return corebattle.CallbackEntry{}, corebattle.ErrInvalidRequest
-	}
-	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: c.Arguments}
-	if _, err := d.InvocationAction(s, &frame, []string{id}, rng); err != nil {
-		return corebattle.CallbackEntry{}, err
-	}
-	return s.ValidateEquippedExtension(c, id, rng)
-}

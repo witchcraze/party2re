@@ -159,13 +159,8 @@ func TestBaseGuardIndirectTablesAndCosts(t *testing.T) {
 		entries := d.Invocations.JobTables[job].Variants[0]
 		delete(d.Invocations.Entries, entries[len(entries)-1].ID)
 		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.InvocationAction(&s, &f, []string{entries[len(entries)-1].ID}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(job, err)
-		}
-		// The original random pool stays incomplete, even with this complete subset.
-		d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
-		if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
 		}
 	}
 	for _, mp := range []int{48, 49} {
@@ -201,7 +196,7 @@ func TestBaseGuardPreservesRevivalOwnerEitherOrder(t *testing.T) {
 			d.RegisterRevivals(&r)
 		}
 		entry := d.Invocations.JobTables[3].Variants[0][6]
-		if entry.ID != "job-3-entry-6" || entry.RequiredSP != 60 || entry.MPCost != 1 || entry.Extended || !d.RevivalSkills[entry.ID] || d.Invocations.Entries[entry.ID].Execute == nil {
+		if entry.ID != "job-3-entry-6" || entry.RequiredSP != 60 || entry.MPCost != 1 || entry.Extended || d.Invocations.Entries[entry.ID].Execute == nil {
 			t.Fatal(entry, d)
 		}
 		// Drawn without its independently supplied defeat owner, sacrifice rejects and restores.

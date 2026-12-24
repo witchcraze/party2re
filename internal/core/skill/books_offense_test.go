@@ -57,12 +57,12 @@ func TestBookOffenseCureManifest(t *testing.T) {
 			}
 			s.Actors[0].ItemDefinitionIDs = []string{"item-" + row.id[5:]}
 			s.Actors[0].MP = row.mp
-			entry, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t})
+			entry, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t})
 			if err != nil || entry.MPCost != row.mp || entry.RequiredSP != 0 || entry.Extended {
 				t.Fatal(row.line, entry, err)
 			}
 			s.Actors[0].MP = row.mp - 1
-			if _, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(row.line, "MP below listed cost", err)
 			}
 			s.Actors[0].Status = corebattle.StatusEffect(row.status)
@@ -99,14 +99,14 @@ func TestBookOffenseItem249Costs(t *testing.T) {
 		id   string
 		cost int
 	}{{"book-174", 7}, {"book-218", 16}, {"book-219", 30}, {"book-221", 70}, {"book-222", 3}, {"book-223", 8}, {"book-227", 20}, {"book-228", 9}, {"book-230", 12}} {
-		s, c, d := bookFixture()
+		s, c, _ := bookFixture()
 		s.Actors[0].ItemDefinitionIDs = []string{"item-" + row.id[5:], "item-249"}
 		s.Actors[0].MP = row.cost
-		if entry, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); err != nil || entry.MPCost != row.cost {
+		if entry, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); err != nil || entry.MPCost != row.cost {
 			t.Fatal(row, entry, err)
 		}
 		s.Actors[0].MP = row.cost - 1
-		if _, err := d.BookAction(&s, c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := s.ValidateBookAction(c, row.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(row, err)
 		}
 	}

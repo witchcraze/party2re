@@ -50,11 +50,9 @@ func TestTimeMixedMagicIndirectPoolsCostsAndMissingOwner(t *testing.T) {
 	if s.Actors[0].MP != 0 || s.Actors[1].HP != 869 {
 		t.Fatal(s)
 	}
-	// The complete job29 pool includes the unbound extended field even when
-	// the tool draw would select an implemented ordinary callback.
-	s.Actors[0].Jobs.JobID = "job-29"
+	// The complete job29 pool includes the unbound extended field.
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-29-entry-7"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if len(d.Invocations.JobTables[29].Variants[0]) != 8 || len(d.Invocations.JobTables[31].Variants[0]) != 8 {
@@ -73,7 +71,7 @@ func TestTimeMixedMagicIndirectPoolsCostsAndMissingOwner(t *testing.T) {
 		t.Fatal(s)
 	}
 	delete(d.Invocations.Entries, "job-31-entry-5")
-	if _, err := d.InvocationAction(&s, &f, []string{"random"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"job-31-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

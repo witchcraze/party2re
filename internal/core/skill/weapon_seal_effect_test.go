@@ -116,7 +116,7 @@ func TestWeaponSealReflectionDeathStopsLaterEnemiesAndKeepsOuterDebit(t *testing
 	c.Defeat = nativeDefeatContext(c.TargetContext)
 	var d BattleDefinitions
 	d.RegisterWeaponSeals(&c)
-	entry, err := d.WeaponSealAction(&s, &c, "seal-8-magic", noArithmeticDraws{t})
+	entry, err := s.ValidateWeaponSeal(&c, "seal-8-magic", noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
 	}

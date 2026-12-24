@@ -127,11 +127,11 @@ func TestNonJobInvocationCallingNoEffectAndHiddenLaterChild(t *testing.T) {
 	d.RegisterNonJobInvocations()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
 	delete(d.Invocations.Entries, "npc-job-402-position-5")
-	if _, err := d.InvocationAction(&s, &f, []string{"tool-84"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := d.InvocationAction(&s, &f, []string{"npc-job-402-position-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if s.Actors[1].HP != 1000 || s.Actors[0].MP != 80 || c.DamageCalls != 0 {
-		t.Fatal("hidden later child partially executed")
+		t.Fatal("missing entry executed")
 	}
 }
 

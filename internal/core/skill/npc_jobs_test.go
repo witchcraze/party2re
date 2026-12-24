@@ -164,24 +164,14 @@ func TestNPCJobsRejectWholeEntryBeforeMutation(t *testing.T) {
 	for _, id := range []string{"npc-job-95-position-0", "npc-job-95-position-1", "npc-job-99-position-0"} {
 		s, c, d := npcJobFixture(true)
 		d.RegisterNPCJobs(&c)
-		entry := d.Invocations.Entries[id]
-		entry.Children = []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "unsupported-later"}}
-		d.Invocations.Entries[id] = entry
-		before, _ := json.Marshal(s)
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		before, _ := json.Marshal(s)
+		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}, {Kind: "entry", EntryID: "unsupported-later"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 		after, _ := json.Marshal(s)
 		if string(before) != string(after) || c.DamageCalls != 0 {
 			t.Fatal("rejection mutated state/cost/counters")
-		}
-		d.RegisterNPCJobs(&c)
-		if err := s.ApplyInvocations(&frame, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}, {Kind: "entry", EntryID: "unsupported-later"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
 		}
 		after, _ = json.Marshal(s)
 		if string(before) != string(after) {
