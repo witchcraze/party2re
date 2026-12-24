@@ -212,8 +212,7 @@ func TestRunMap15FortressAppliesToLaterBattles(t *testing.T) {
 	f.send(t, runID, 0, "west", "")
 	f.stage(t, runID, func(r *dungeon.Run) {
 		victim, other := enemyAt(t, r, 0), enemyAt(t, r, 1)
-		// An uploaded icon cannot be recruited (_battle.cgi:232–241).
-		victim.HP, victim.MaxHP, victim.Status, victim.Icon = 1, 1000, corebattle.StatusKinju, "upload/test"
+		victim.HP, victim.MaxHP, victim.Status = 1, 1000, corebattle.StatusKinju
 		other.HP, other.MaxHP = 1, 1000
 	})
 	f.reseed(t, zeroRNG{})

@@ -55,6 +55,10 @@ func (l runLobby) WithRoster(ctx context.Context, actor, partyID string, fn func
 func (runLobby) CleanupLobby(context.Context, runhost.Admission) error { return nil }
 func (runLobby) CheckSoloAdmission(context.Context, string) error      { return nil }
 
+type noopMonsterTamer struct{}
+
+func (noopMonsterTamer) TameMonster(context.Context, string, string, string) error { return nil }
+
 type runFixture struct {
 	db     *sql.DB
 	chars  *database.CharacterRepository
@@ -68,13 +72,13 @@ type runFixture struct {
 	exits  atomic.Int64
 }
 
-// weakTier spawns one undodgeable, uncapturable HP-1 enemy per wave under the
+// weakTier spawns one undodgeable HP-1 enemy per wave under the
 // zero RNG and never reaches its treasure threshold. A negative stage number passes the creator's job-change gate and
 // keeps this test's record apart from the shared database's.
 func weakTier(tier string) map[string]challenge.ChallengeTier {
 	weak := challenge.ChallengeTier{ID: tier, Name: "試練の塔", MaxParticipants: 4, TreasureRound: 1 << 20, Monsters: []challenge.ChallengeMonster{{
 		Name: "Test", HP: 2, ExperienceReward: 20, GoldReward: 5,
-		Combat: corebattle.LifetimeActor{Participant: corebattle.Participant{Status: corebattle.StatusKinju, Icon: "upload/test"}, Jobs: corebattle.BattleJobs{JobID: "starter", OldJobID: "starter"}},
+		Combat: corebattle.LifetimeActor{Participant: corebattle.Participant{Status: corebattle.StatusKinju}, Jobs: corebattle.BattleJobs{JobID: "starter", OldJobID: "starter"}},
 	}}}
 	gated := weak
 	gated.ID = "1"
@@ -129,6 +133,7 @@ func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *ru
 		t.Fatal(err)
 	}
 	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter.SetMonsterTamer(noopMonsterTamer{})
 	jobs, err := job.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)

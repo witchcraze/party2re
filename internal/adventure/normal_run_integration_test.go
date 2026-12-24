@@ -109,6 +109,10 @@ func (r *normalStore) WithSoloStartForUpdate(ctx context.Context, startKey, newR
 	return err
 }
 
+type noopMonsterTamer struct{}
+
+func (noopMonsterTamer) TameMonster(context.Context, string, string, string) error { return nil }
+
 type normalFixture struct {
 	db      *sql.DB
 	customs *database.CustomSkillRepository
@@ -155,6 +159,7 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 		t.Fatal(err)
 	}
 	adapter := battle.NewService(battle.WithCharacterRepository(chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equipment), battle.WithJobHistoryRepository(jobs), battle.WithTransactionProvider(database.NewTransactionProvider(db)), battle.WithTransactionRunner(runner))
+	adapter.SetMonsterTamer(noopMonsterTamer{})
 	stages, err := adventure.InitialStageCatalog()
 	if err != nil {
 		t.Fatal(err)
