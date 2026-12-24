@@ -225,7 +225,8 @@ func (s *LifetimeState) useEnhancedTool(c *JobAssetContext, number int, rng rand
 		if _, err = enemy(); err == nil {
 			var r EffectApplication
 			r, err = s.ApplyStatDown(&c.EffectContext, controlEffect("", .25, CategoryUntyped), StatMP, rng)
-			if err == nil && r.Returned {
+			if err == nil {
+				// An empty theft still runs the heal's ally check.
 				_, err = s.ApplyMPHealing(&c.EffectContext, controlEffect(c.ActorID, float64(r.Amount), CategoryPhysical), rng)
 			}
 		}
