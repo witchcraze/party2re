@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
-	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -56,7 +54,7 @@ func TestNPC50xPoolsKeepSourceOrderSPAndMP(t *testing.T) {
 		s, f, d := npc50xFixture(t)
 		a := &s.Actors[0]
 		a.Jobs.JobID, a.Jobs.SP, a.MP = row.job, row.sp, row.mp
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil {
 			t.Fatal(row, err)
 		}
@@ -212,40 +210,6 @@ func TestNPC507SupportBodies(t *testing.T) {
 	executeNPC408(t, &s, &f, d, "npc-job-507-position-3", 0, 0)
 	if s.Actors[0].HP != 590 {
 		t.Fatalf("repair HP %d", s.Actors[0].HP)
-	}
-}
-
-// Every hit a body can reach is admitted before any draw: each HP is survivable
-// by the body's first hit but not by its last, whose reset is unsupported.
-func TestNPC50xLethalUnsupportedDefeatRejectsWholeBody(t *testing.T) {
-	for id, hp := range map[string]int{
-		"npc-job-100-position-1": 600,
-		"npc-job-501-position-0": 250,
-		"npc-job-501-position-3": 80,
-		"npc-job-501-position-4": 400,
-		"npc-job-502-position-0": 150,
-		"npc-job-502-position-1": 400, // ten hits of up to 72
-		"npc-job-502-position-2": 300, // three areas of up to 144
-		"npc-job-506-position-0": 70,
-		"npc-job-507-position-2": 50,
-	} {
-		t.Run(id, func(t *testing.T) {
-			s, f, d := npc50xFixture(t)
-			s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = hp, "item-110"
-			before, _ := json.Marshal(s)
-			op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
-			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, _ := json.Marshal(s)
-			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AreaDamageCalls != 0 {
-				t.Fatal("rejection changed state or counters")
-			}
-			s.Actors[1].HP = 2000
-			if err := d.Invocations.Entries[id].Validate(&s, &f); err != nil {
-				t.Fatal("survivable body rejected", err)
-			}
-		})
 	}
 }
 

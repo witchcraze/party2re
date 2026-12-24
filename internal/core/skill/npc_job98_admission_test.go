@@ -1,83 +1,12 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
-
-func TestNPC98WholeEntryRejectionIsInert(t *testing.T) {
-	for _, row := range []struct {
-		name string
-		pos  int
-	}{
-		{"symbolic-conversion", 0}, {"symbolic-conversion", 5},
-		{"missing-reset", 1}, {"fallen-reset", 1}, {"item110", 1},
-		{"requester-stat-tail", 3}, {"requester-tension", 4},
-		{"missing-defeat", 6}, {"missing-defeat", 7}, {"missing-defeat", 8}, {"missing-defeat", 9}, {"missing-defeat", 10},
-		{"later-hit", 7}, {"later-hit", 9},
-	} {
-		t.Run(fmt.Sprintf("%s/%d", row.name, row.pos), func(t *testing.T) {
-			s, c, d := npc98Fixture()
-			switch row.name {
-			case "symbolic-conversion":
-				s.Actors[0].Extended, c.Command = corebattle.ExtendedMagicSword, "attack"
-			case "missing-reset":
-				c.Defeat = nil
-			case "fallen-reset":
-				s.Actors[2].Gear = nil
-			case "item110":
-				s.Actors[2].Gear.AccessoryID = "item-110"
-			case "requester-stat-tail":
-				s.Actors[2].HP, s.Actors[2].BaseStats.Defense = 1, 100
-				s.Actors[2].ItemDefinitionIDs = []string{"item-205"}
-			case "requester-tension":
-				s.Actors[0].Tension = 3
-			case "missing-defeat":
-				lethalHP(&s, c.ActorID)
-				c.Defeat = nil
-			case "later-hit":
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-				if row.pos == 7 {
-					// First breath can be blocked, then confusion can revisit that
-					// original target after the unconditional vulnerability write.
-					s.Actors[0].Status = corebattle.StatusConfusion
-					s.Actors[0].Temporary, s.Actors[2].Temporary = corebattle.TemporaryOneHitDefense, corebattle.TemporaryOneHitDefense
-					other := s.Actors[1]
-					other.ID = "other"
-					s.Actors = append(s.Actors, other)
-					c.EnemyIDs = append(c.EnemyIDs, "other")
-				}
-			}
-			args := []string{"enemy", "tail"}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			gear, party := s.Actors[1].Gear, f.PartyIDs
-			id := fmt.Sprintf("npc-job-98-position-%d", row.pos)
-			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) || gear != s.Actors[1].Gear || !reflect.DeepEqual(f.Arguments, args) || !reflect.DeepEqual(party, c.PartyIDs) || c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{}) {
-				t.Fatal(s, c, f)
-			}
-		})
-	}
-}
 
 func TestNPC98RegistrationWholePoolAndUnsupportedDescendants(t *testing.T) {
 	s, c, d := npc98Fixture()

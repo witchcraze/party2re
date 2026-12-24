@@ -20,117 +20,72 @@ func NPCJob404Variant(s *LifetimeState, _ *CallbackContext) int {
 // NPCJob404Definition binds skill_404. The roster carries the requester's held
 // item, which the summoned stats read.
 func NPCJob404Definition(id string, roster *RosterContext) CallbackDefinition {
-	type body = func(s *LifetimeState, c *DamageContext, n *LifetimeActor, target string, rng random.Generator) error
 	// Without the phantom a body of the second table does nothing.
-	withPhantom := func(validate, apply body) CallbackDefinition {
-		guard := func(run body) func(*LifetimeState, *DamageContext, string, random.Generator) error {
-			return func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				n := s.rosterIdentity(npc404Phantom)
-				if n == nil {
-					return nil
-				}
-				return run(s, c, n, target, rng)
+	withPhantom := func(apply func(s *LifetimeState, c *DamageContext, n *LifetimeActor, target string, rng random.Generator) error) CallbackDefinition {
+		return npcBody(func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+			n := s.rosterIdentity(npc404Phantom)
+			if n == nil {
+				return nil
 			}
-		}
-		return npcBody(guard(validate), guard(apply))
+			return apply(s, c, n, target, rng)
+		})
 	}
 	switch id {
 	case "npc-job-404-shadow-call":
-		return npcBody(
-			func(p *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				if roster == nil {
-					return ErrUnsupportedEffect
-				}
-				child := RosterContext{DamageContext: *c}
-				if a := p.actor(target); a != nil {
-					return p.validateHelper(&child, npcPhantomOf(a), rng)
-				}
-				for _, memberID := range p.appendMemberIDs(nil) {
-					if err := p.validateHelper(&child, npcPhantomOf(p.actor(memberID)), rng); err != nil {
-						return err
-					}
-				}
-				return nil
-			},
-			func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
-				return s.callNPCPhantom(c, roster.RequesterItemID, target, rng)
-			})
+		return npcBody(func(s *LifetimeState, c *DamageContext, target string, rng random.Generator) error {
+			if roster == nil {
+				return ErrUnsupportedEffect
+			}
+			return s.callNPCPhantom(c, roster.RequesterItemID, target, rng)
+		})
 	case "npc-job-404-position-0":
-		return withPhantom(
-			func(*LifetimeState, *DamageContext, *LifetimeActor, string, random.Generator) error { return nil },
-			func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, _ random.Generator) error {
-				if n.HP > 0 {
-					// Not a defeat: nobody is credited.
-					n.HP = 0
-					s.actor(c.ActorID).Temporary = TemporaryStrongDefense
-					s.Narrate(Narration{Kind: NarrateVanished, Target: n.ID})
-				}
-				return nil
-			})
+		return withPhantom(func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, _ random.Generator) error {
+			if n.HP > 0 {
+				// Not a defeat: nobody is credited.
+				n.HP = 0
+				s.actor(c.ActorID).Temporary = TemporaryStrongDefense
+				s.Narrate(Narration{Kind: NarrateVanished, Target: n.ID})
+			}
+			return nil
+		})
 	case "npc-job-404-position-1":
-		hit := func(n *LifetimeActor, target string) TargetEffect {
-			return dualAgilityEffect(target, float64(n.Attack)*1.5, CategoryUntyped, false)
-		}
-		return withPhantom(
-			func(p *LifetimeState, c *DamageContext, n *LifetimeActor, target string, rng random.Generator) error {
-				e := hit(n, target)
-				return p.admitDamageHit(c, e, e.Payload.Number, rng)
-			},
-			func(s *LifetimeState, c *DamageContext, n *LifetimeActor, target string, rng random.Generator) error {
-				_, err := s.ApplyDamage(c, hit(n, target), rng)
-				return err
-			})
+		return withPhantom(func(s *LifetimeState, c *DamageContext, n *LifetimeActor, target string, rng random.Generator) error {
+			_, err := s.ApplyDamage(c, dualAgilityEffect(target, float64(n.Attack)*1.5, CategoryUntyped, false), rng)
+			return err
+		})
 	case "npc-job-404-position-2":
-		return withPhantom(
-			func(p *LifetimeState, c *DamageContext, _ *LifetimeActor, _ string, rng random.Generator) error {
-				return p.validatePartyTarget(c.TargetContext, controlEffect(c.ActorID, 1, CategoryUntyped), rng)
-			},
-			func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
-				v := int(float64(n.Attack) * .3)
-				n.Attack -= v
-				s.Narrate(Narration{Kind: NarrateStatLowered, Target: n.ID, Stat: StatAttack, Amount: v})
-				if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(v*2), CategoryUntyped), rng); err != nil {
-					return err
-				}
-				s.actor(c.ActorID).Temporary = TemporaryCover
-				n.Temporary = TemporaryCovering
-				return nil
-			})
-	case "npc-job-404-position-3":
-		boost := func(apply func(*LifetimeState, *EffectContext, TargetEffect, random.Generator) error) body {
-			return func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
-				a := s.actor(c.ActorID)
-				lost := a.Attack / 2
-				a.Attack -= lost
-				s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatAttack, Amount: lost})
-				if n.Attack >= 999 {
-					s.Narrate(Narration{Kind: NarrateStatCapped, Target: n.ID})
-					return nil
-				}
-				err := apply(s, &c.EffectContext, controlEffect(n.ID, .7, CategoryUntyped), rng)
-				n.Attack = min(999, n.Attack)
+		return withPhantom(func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
+			v := int(float64(n.Attack) * .3)
+			n.Attack -= v
+			s.Narrate(Narration{Kind: NarrateStatLowered, Target: n.ID, Stat: StatAttack, Amount: v})
+			if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(v*2), CategoryUntyped), rng); err != nil {
 				return err
 			}
-		}
-		return withPhantom(
-			boost(func(p *LifetimeState, c *EffectContext, e TargetEffect, rng random.Generator) error {
-				return p.ValidateStatUp(c, e, StatAttack, rng)
-			}),
-			boost(func(s *LifetimeState, c *EffectContext, e TargetEffect, rng random.Generator) error {
-				_, err := s.ApplyStatUp(c, e, StatAttack, rng)
-				return err
-			}))
+			s.actor(c.ActorID).Temporary = TemporaryCover
+			n.Temporary = TemporaryCovering
+			return nil
+		})
+	case "npc-job-404-position-3":
+		return withPhantom(func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
+			a := s.actor(c.ActorID)
+			lost := a.Attack / 2
+			a.Attack -= lost
+			s.Narrate(Narration{Kind: NarrateStatLowered, Target: a.ID, Stat: StatAttack, Amount: lost})
+			if n.Attack >= 999 {
+				s.Narrate(Narration{Kind: NarrateStatCapped, Target: n.ID})
+				return nil
+			}
+			_, err := s.ApplyStatUp(&c.EffectContext, controlEffect(n.ID, .7, CategoryUntyped), StatAttack, rng)
+			n.Attack = min(999, n.Attack)
+			return err
+		})
 	case "npc-job-404-position-4":
-		return withPhantom(
-			func(p *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
-				return p.admitAreaDamage(c, dualAgilityEffect("", float64(n.Attack)*1.4, CategoryUntyped, true), rng)
-			},
-			func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
-				if _, err := s.ApplyAreaDamage(c, float64(n.Attack)*1.4, CategoryUntyped, true, rng); err != nil {
-					return err
-				}
-				return s.healNPCVictims(c, rng)
-			})
+		return withPhantom(func(s *LifetimeState, c *DamageContext, n *LifetimeActor, _ string, rng random.Generator) error {
+			if _, err := s.ApplyAreaDamage(c, float64(n.Attack)*1.4, CategoryUntyped, true, rng); err != nil {
+				return err
+			}
+			return s.healNPCVictims(c, rng)
+		})
 	}
 	return CallbackDefinition{}
 }

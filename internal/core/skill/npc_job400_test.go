@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -27,7 +25,7 @@ func TestNPC400PoolKeepsSourceOrderSPAndMP(t *testing.T) {
 		} {
 			s, f, d := npc50xFixture(t)
 			s.Actors[0].Jobs, s.Actors[0].MP = jobs, row.mp
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil {
 				t.Fatal(jobs, err)
 			}
@@ -182,43 +180,6 @@ func TestNPC400ZeroFakeDamagesByLostStats(t *testing.T) {
 			}
 			if s.Fields != (battle.LifetimeFields{AntiTurns: 11, Default: "phantom"}) {
 				t.Fatalf("fields %+v", s.Fields)
-			}
-		})
-	}
-}
-
-// A later hit's unsupported reset rejects the body; the scythe's lifted guard
-// does not hide one.
-func TestNPC400UnsupportedResetRejectsWholeBody(t *testing.T) {
-	for id, hp := range map[string]int{
-		"npc-job-400-position-0": 70,
-		"npc-job-400-position-1": 80,  // two hits of up to 62
-		"npc-job-400-position-2": 100, // two hits of up to 68
-		"npc-job-400-position-4": 400,
-		"npc-job-400-position-5": 2000,
-	} {
-		t.Run(id, func(t *testing.T) {
-			s, f, d := npc50xFixture(t)
-			a := &s.Actors[1]
-			a.HP, a.WeaponSeal = hp, 13
-			if id == "npc-job-400-position-0" {
-				a.Temporary = battle.TemporaryOneHitDefense
-			}
-			before, _ := json.Marshal(s)
-			op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
-			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, _ := json.Marshal(s)
-			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AdditionalEffect {
-				t.Fatal("rejection changed state or context")
-			}
-			if id == "npc-job-400-position-5" {
-				a.WeaponSeal = 0
-			}
-			a.HP = 2000
-			if err := d.Invocations.Entries[id].Validate(&s, &f); err != nil {
-				t.Fatal("supported body rejected", err)
 			}
 		})
 	}

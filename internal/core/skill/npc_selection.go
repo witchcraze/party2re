@@ -7,18 +7,17 @@ import (
 	"strings"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
-// NPCChoice preserves a weighted name position and its last admitted binding.
+// NPCChoice preserves a weighted name position and its last eligible binding.
 // Callbacks and definition ports are rebuilt per request, never cached on actors.
 type NPCChoice = corebattle.NPCChoice
 
-// NPCDefaultSeed belongs to the request's mode, independently of job0's SP gates.
-// A repeated response in the same request receives the previous table as seed.
 // npcCustomID marks the choice built from an NPC loadout's custom command.
 const npcCustomID = "npc-custom"
 
+// NPCDefaultSeed belongs to the request's mode, independently of job0's SP gates.
+// A repeated response in the same request receives the previous table as seed.
 func NPCDefaultSeed() []corebattle.CallbackBinding {
 	return []corebattle.CallbackBinding{{CallbackEntry: corebattle.CallbackEntry{ID: "npc-normal-attack", Name: "normal-attack"}}}
 }
@@ -57,21 +56,9 @@ func (d BattleDefinitions) npcBurnStrike(s *corebattle.LifetimeState, a *corebat
 	return a.LateBreathSongBurn(s.Fields.Current(), "m") || a.LateBreathSongBurn(s.Fields.Current(), "f")
 }
 
-// NPCChoices applies NPC-only SP/MP/extension predicates in source order. Every
-// eligible last binding must be supported: filtering missing bodies would alter
-// the random pool. Primitive batch definitions cannot certify NPC callbacks.
-// _npc_action.cgi:159–224,313–322; vs_monster.cgi:11–14.
-func (d BattleDefinitions) NPCChoices(s *corebattle.LifetimeState, c *corebattle.CallbackContext, seed []corebattle.CallbackBinding, rng random.Generator) ([]NPCChoice, error) {
-	plan, err := d.npcChoicePool(s, c, seed)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.ValidateNPCChoices(c, plan, rng); err != nil {
-		return nil, err
-	}
-	return plan.Choices, nil
-}
-
+// npcChoicePool applies NPC-only SP/MP/extension predicates in source order
+// (_npc_action.cgi:159–224,313–322; vs_monster.cgi:11–14). Eligible entries stay
+// in the pool even when their body cannot run now: dropping one would alter the draw.
 func (d BattleDefinitions) npcChoicePool(s *corebattle.LifetimeState, c *corebattle.CallbackContext, seed []corebattle.CallbackBinding) (corebattle.NPCActionPlan, error) {
 	a, err := npcActor(s, c)
 	if err != nil {

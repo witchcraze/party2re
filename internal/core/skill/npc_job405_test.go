@@ -2,7 +2,6 @@ package skill
 
 import (
 	"encoding/json"
-	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -267,71 +266,6 @@ func TestNPC405ChoicesFilterByResourcesAndHP(t *testing.T) {
 	}
 }
 
-func TestNPC405AdmissionRejectsBeforeAnyMutation(t *testing.T) {
-	for _, row := range []struct {
-		name, id string
-		selfHP   int
-	}{
-		{"later-holy-round", "npc-job-405-position-0", 1000},
-		{"agility-hook", "npc-job-405-position-1", 1000},
-		{"lethal-baptism", "npc-job-405-position-2", 1000},
-		{"sacrifice", "npc-job-405-position-3", 1000},
-		{"cleave", "npc-job-405-position-4", 1000},
-		{"wounded-cleave", "npc-job-405-position-4-wounded", 500},
-		{"lethal-triad", "npc-job-405-position-5", 1000},
-		{"chain", "npc-job-405-position-5-wounded", 500},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, c, d := npc405Fixture()
-			args := []string{"enemy", "enemy"}
-			switch row.name {
-			case "chain":
-				other := s.Actors[1]
-				other.ID = "enemy2"
-				s.Actors = append(s.Actors, other)
-				c.EnemyIDs = append(c.EnemyIDs, "enemy2")
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-			case "agility-hook":
-				s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
-			case "later-holy-round", "cleave", "wounded-cleave":
-				// A one-hit defense is consumed by the first hit; the next reaches
-				// an unknown tool category.
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-			case "sacrifice":
-				s.Actors[2].HP, c.ToolCategory.Source = 100, "unknown"
-			default:
-				s.Actors[1].HP, c.Defeat = 1, nil
-			}
-			s.Actors[0].HP = row.selfHP
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, validate := range []func() error{
-				func() error {
-					_, err := d.InvocationAction(&s, &f, []string{row.id}, noArithmeticDraws{t})
-					return err
-				},
-				func() error {
-					return s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: row.id}}, noArithmeticDraws{t})
-				},
-			} {
-				if err := validate(); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(args, f.Arguments) || c.DamageCalls != 0 {
-				t.Fatal(s, c)
-			}
-		})
-	}
-}
-
 // Reload rebuilds definitions from serialized facts; the same draws then
 // produce the same table and outcome.
 func TestNPC405ReloadedActorChoosesAndActsIdentically(t *testing.T) {
@@ -364,118 +298,20 @@ func TestNPC405ReloadedActorChoosesAndActsIdentically(t *testing.T) {
 	}
 }
 
-// A reachable defeat must be admitted before the body runs, whether the port
-// is absent or its reward rejects; a nonlethal body needs no port.
-func TestNPC405AdmissionCoversReachableDefeat(t *testing.T) {
-	ids := []string{"npc-job-405-position-0", "npc-job-405-position-3", "npc-job-405-position-4",
-		"npc-job-405-position-4-wounded", "npc-job-405-position-5", "npc-job-405-position-5-wounded"}
-	for _, mode := range []string{"no-port", "reward-rejects"} {
-		for _, id := range ids {
-			s, c, d := npc405Fixture()
-			s.Actors[0].HP, s.Actors[1].HP, s.Actors[2].HP = 1000, 1, 100
-			if id == "npc-job-405-position-4-wounded" || id == "npc-job-405-position-5-wounded" {
-				s.Actors[0].HP = 500
-			}
-			if mode == "no-port" {
-				c.Defeat = nil
-			} else {
-				c.Defeat.Rewards.AdjustRowEXP = func(*corebattle.LifetimeActor, *corebattle.LifetimeActor, int) error {
-					return corebattle.ErrUnsupportedEffect
-				}
-			}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}, Damage: c, Defeat: c.Defeat}
-			before, _ := json.Marshal(s)
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(mode, id, err)
-			}
-			if after, _ := json.Marshal(s); string(after) != string(before) {
-				t.Fatal(mode, id, "mutated before rejection")
-			}
-		}
-	}
-	s, c, d := npc405Fixture()
-	s.Actors[0].HP, c.Defeat = 500, nil
-	executeNPC405(t, &s, c, d, "npc-job-405-position-4-wounded", nil, .5, 0)
-	if s.Actors[1].HP != 415 {
-		t.Fatal(s.Actors[1])
-	}
-}
-
-// Item149 skips the tension multiplier but keeps tension, so the carry grows:
-// hit1 1120×1.5 → ≤997, hit2 int(1120×5×.8)×1.5 → ≤4021 (_skill.cgi:8049,8067,
-// 8887,8923,9954). Only the second hit can defeat a 3000-HP enemy; 8000 HP
-// survives both, so a rejecting defeat port must not block it.
+// Item149 skips the tension multiplier but keeps tension, so the second hit
+// grows (_skill.cgi:8049,8067,8887,8923,9954). Near-maximal rolls on one enemy
+// deal 996 + 4020; the CMP stat-down resets tension even with item149 (:9284).
 func TestNPC405ChainCarryWithItem149(t *testing.T) {
-	for _, row := range []struct {
-		hp     int
-		reject bool
-	}{{3000, true}, {8000, false}} {
-		s, c, d := npc405Fixture()
-		other := s.Actors[1]
-		other.ID = "enemy2"
-		s.Actors = append(s.Actors, other)
-		c.EnemyIDs = append(c.EnemyIDs, "enemy2")
-		s.Actors[0].HP, s.Actors[0].Tension, s.Actors[0].ItemDefinitionIDs = 500, 5, []string{"item-149"}
-		s.Actors[1].HP, s.Actors[3].HP = row.hp, row.hp
-		c.Defeat = nil
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
-		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-5-wounded"}, noArithmeticDraws{t})
-		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
-			t.Fatal(row.hp, err)
-		}
-		if !row.reject {
-			// Near-maximal rolls on one enemy: 996 + 4020. The CMP stat-down
-			// resets tension even with item149 (_skill.cgi:9284).
-			executeNPC405(t, &s, c, d, "npc-job-405-position-5-wounded", nil, 0, .999, 0, .999)
-			if s.Actors[1].HP != 8000-996-4020 || s.Actors[0].Tension != 1 {
-				t.Fatal(s.Actors[1].HP, s.Actors[0].Tension)
-			}
-		}
-	}
-}
-
-// Four holy rounds (≤132 each) cannot defeat a 300-HP enemy alone but can
-// together; 600 HP survives all four, so no defeat port is required.
-func TestNPC405AdmissionSeesCumulativeDamage(t *testing.T) {
-	for _, row := range []struct {
-		hp     int
-		reject bool
-	}{{300, true}, {600, false}} {
-		s, c, d := npc405Fixture()
-		s.Actors[1].HP, c.Defeat = row.hp, nil
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
-		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-0"}, noArithmeticDraws{t})
-		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
-			t.Fatal(row.hp, err)
-		}
-	}
-}
-
-// Two sacrificed allies (HP100 → power 150): the first hit carries the drawn
-// tension 1.7 (≤306), the second does not (≤180). Only together can they
-// defeat 450 HP; 500 HP survives both.
-func TestNPC405RenewalAdmitsCumulativeSacrifice(t *testing.T) {
-	for _, row := range []struct {
-		hp     int
-		reject bool
-	}{{450, true}, {500, false}} {
-		s, c, d := npc405Fixture()
-		ally := s.Actors[2]
-		ally.ID = "ally2"
-		s.Actors = append(s.Actors, ally)
-		c.PartyIDs = append(c.PartyIDs, "ally2")
-		s.Actors[2].HP, s.Actors[2].MaxHP, s.Actors[3].HP, s.Actors[3].MaxHP = 100, 100, 100, 100
-		// Purification resets each hit's target, so keep the reset port and
-		// reject only the defeat.
-		s.Actors[1].HP = row.hp
-		c.Defeat.Rewards.AdjustRowEXP = func(*corebattle.LifetimeActor, *corebattle.LifetimeActor, int) error {
-			return corebattle.ErrUnsupportedEffect
-		}
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c, Defeat: c.Defeat}
-		_, err := d.InvocationAction(&s, &f, []string{"npc-job-405-position-3"}, noArithmeticDraws{t})
-		if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
-			t.Fatal(row.hp, err)
-		}
+	s, c, d := npc405Fixture()
+	other := s.Actors[1]
+	other.ID = "enemy2"
+	s.Actors = append(s.Actors, other)
+	c.EnemyIDs = append(c.EnemyIDs, "enemy2")
+	s.Actors[0].HP, s.Actors[0].Tension, s.Actors[0].ItemDefinitionIDs = 500, 5, []string{"item-149"}
+	s.Actors[1].HP, s.Actors[3].HP = 8000, 8000
+	executeNPC405(t, &s, c, d, "npc-job-405-position-5-wounded", nil, 0, .999, 0, .999)
+	if s.Actors[1].HP != 8000-996-4020 || s.Actors[0].Tension != 1 {
+		t.Fatal(s.Actors[1].HP, s.Actors[0].Tension)
 	}
 }
 
@@ -491,37 +327,8 @@ func TestNPC405BaptismSkipsFallenTargets(t *testing.T) {
 }
 
 // Item239 raises single-target hits by helper count (×1.2 on the second,
-// _skill.cgi:10056–10060), so admission must carry the count between hits.
-func TestNPC405AdmissionCarriesItem239HitCount(t *testing.T) {
-	for _, row := range []struct {
-		name, id string
-		hp       [2]int
-		reject   bool
-	}{
-		// Cleave hit2: 799×1.2 → ≤1150; without the boost ≤958.
-		{"cleave-lethal", "npc-job-405-position-4-wounded", [2]int{2000, 1000}, true},
-		{"cleave-survives", "npc-job-405-position-4-wounded", [2]int{2000, 1200}, false},
-		// Chain on one enemy: ≤671 + 896×1.2 → ≤645 (≤537 unboosted).
-		{"chain-lethal", "npc-job-405-position-5-wounded", [2]int{1250, 1250}, true},
-		{"chain-survives", "npc-job-405-position-5-wounded", [2]int{1400, 1400}, false},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, c, d := npc405Fixture()
-			other := s.Actors[1]
-			other.ID = "enemy2"
-			s.Actors = append(s.Actors, other)
-			c.EnemyIDs = append(c.EnemyIDs, "enemy2")
-			s.Actors[0].HP, s.Actors[0].ItemDefinitionIDs = 500, []string{"item-239"}
-			s.Actors[1].HP, s.Actors[3].HP = row.hp[0], row.hp[1]
-			s.Actors[1].Defense, s.Actors[3].Defense = 0, 0
-			c.Defeat = nil
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Damage: c}
-			_, err := d.InvocationAction(&s, &f, []string{row.id}, noArithmeticDraws{t})
-			if row.reject != errors.Is(err, corebattle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
-				t.Fatal(err)
-			}
-		})
-	}
+// _skill.cgi:10056–10060).
+func TestNPC405Item239HitCount(t *testing.T) {
 	// Near-maximal rolls: the boosted second cleave leaves 1200−1150.
 	s, c, d := npc405Fixture()
 	other := s.Actors[1]

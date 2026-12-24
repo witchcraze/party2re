@@ -35,26 +35,6 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 				func(r random.Generator) error { return s.ApplySongDanceDrain(&c, "job-14-entry-5", r) },
 				func() int { return c.DamageCalls }
 		}},
-		{"npc-job-97-position-0", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
-			s.actor(d.ActorID).NPC, d.ActorNPC = true, true
-			def := NPCJob97Definition("npc-job-97-position-0")
-			f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-0": def}}
-			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-0"}}
-			return func(r random.Generator) error { return def.Validate(s, &f) },
-				func(r random.Generator) error { return s.ApplyInvocations(&f, cat, op, r) },
-				func() int { return d.DamageCalls }
-		}},
-		{"npc-job-97-position-1", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
-			s.actor(d.ActorID).NPC, d.ActorNPC = true, true
-			def := NPCJob97Definition("npc-job-97-position-1")
-			f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-1": def}}
-			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-1"}}
-			return func(r random.Generator) error { return def.Validate(s, &f) },
-				func(r random.Generator) error { return s.ApplyInvocations(&f, cat, op, r) },
-				func() int { return d.DamageCalls }
-		}},
 		{"job-4-entry-7", StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
 			c := MartialContext{DamageContext: d}
 			return func(r random.Generator) error { return s.ValidateMartial(&c, "job-4-entry-7", r) },
@@ -132,17 +112,12 @@ func TestMultiHitAdmissionReadsStatsAfterSelfRevival(t *testing.T) {
 			denied := errors.New("defeat reward refused")
 			d.Defeat = rejectingDefeat(d.TargetContext, denied)
 			validate, apply, calls := tc.setup(&s, d)
-			wantErr := denied
-			if s.actor("self").NPC {
-				s.actor("enemy").Gear = &BattleGearStats{AccessoryID: "item-110"}
-				wantErr = ErrUnsupportedEffect
-			}
 			before := reloadLifetime(t, s)
 			rng := &targetRNG{t: t}
-			if err := validate(rng); !errors.Is(err, wantErr) {
-				t.Fatalf("validation = %v, want %v", err, wantErr)
+			if err := validate(rng); !errors.Is(err, denied) {
+				t.Fatalf("validation = %v, want %v", err, denied)
 			}
-			if err := apply(rng); !errors.Is(err, wantErr) || calls() != 0 || !reflect.DeepEqual(s, before) {
+			if err := apply(rng); !errors.Is(err, denied) || calls() != 0 || !reflect.DeepEqual(s, before) {
 				t.Fatalf("rejected execution = %v, calls = %d, state = %+v", err, calls(), s)
 			}
 			rng.done()
@@ -206,7 +181,7 @@ func TestDamageCarryPreservesAgilityAlternatives(t *testing.T) {
 	}
 }
 
-func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) {
+func TestMultiHitAdmissionSurvivingRevivalAndFallenStop(t *testing.T) {
 	type hooks struct {
 		validate func(*LifetimeState, DamageContext, random.Generator) error
 		apply    func(*LifetimeState, DamageContext, random.Generator) (int, error)
@@ -214,10 +189,9 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 	statEntries := []struct {
 		name string
 		stat BattleStat
-		npc  bool
 		make func() hooks
 	}{
-		{"job-10-entry-8", StatAgility, false, func() hooks {
+		{"job-10-entry-8", StatAgility, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := BeastCloneContext{DamageContext: d}
@@ -230,7 +204,7 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 				},
 			}
 		}},
-		{"job-12-entry-7", StatAttack, false, func() hooks {
+		{"job-12-entry-7", StatAttack, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := BeastCloneContext{DamageContext: d}
@@ -243,7 +217,7 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 				},
 			}
 		}},
-		{"job-14-entry-5", StatAttack, false, func() hooks {
+		{"job-14-entry-5", StatAttack, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := SongDanceDrainContext{DamageContext: d}
@@ -256,49 +230,12 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 				},
 			}
 		}},
-		{"npc-job-97-position-0", StatAttack, true, func() hooks {
-			def := NPCJob97Definition("npc-job-97-position-0")
-			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-0": def}}
-			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-0"}}
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					return def.Validate(s, &f)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					err := s.ApplyInvocations(&f, cat, op, r)
-					return d.DamageCalls, err
-				},
-			}
-		}},
-		{"npc-job-97-position-1", StatAttack, true, func() hooks {
-			def := NPCJob97Definition("npc-job-97-position-1")
-			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-97-position-1": def}}
-			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-97-position-1"}}
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					return def.Validate(s, &f)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					err := s.ApplyInvocations(&f, cat, op, r)
-					return d.DamageCalls, err
-				},
-			}
-		}},
 	}
 	denied := errors.New("defeat reward refused")
 	for _, tc := range statEntries {
 		t.Run(tc.name+"/surviving-revival", func(t *testing.T) {
 			s, d := damageFixture()
 			self, enemy := s.actor("self"), s.actor("enemy")
-			self.NPC = tc.npc
 			self.HP = 1
 			self.Attack, self.BaseStats.Attack = 10, 10
 			self.Agility, self.BaseStats.Agility = 10, 10
@@ -309,11 +246,6 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 			}
 			self.Temporary, self.Status = TemporaryRevival, StatusConfusion
 			enemy.HP, enemy.MaxHP, enemy.Defense = 400, 400, 0
-			wantErr := denied
-			if tc.npc {
-				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
-				wantErr = ErrUnsupportedEffect
-			}
 			s.Actors = []LifetimeActor{*self, *enemy}
 			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
 			d.GuaranteedHit = true
@@ -321,71 +253,25 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 			h := tc.make()
 			before := reloadLifetime(t, s)
 			rng := &targetRNG{t: t}
-			if err := h.validate(&s, d, rng); !errors.Is(err, wantErr) {
-				t.Fatalf("validation = %v, want %v", err, wantErr)
+			if err := h.validate(&s, d, rng); !errors.Is(err, denied) {
+				t.Fatalf("validation = %v, want %v", err, denied)
 			}
 			if !reflect.DeepEqual(s, before) {
 				t.Fatal("validation mutated state")
 			}
 			rng.done()
 		})
-		if tc.npc {
-			t.Run(tc.name+"/npc-post-reset-item110", func(t *testing.T) {
-				s, d := damageFixture()
-				self, enemy := s.actor("self"), s.actor("enemy")
-				self.NPC = true
-				self.HP, self.Attack, self.BaseStats.Attack = 1, 10, 500
-				self.Temporary, self.Status = TemporaryRevival, StatusConfusion
-				enemy.HP, enemy.MaxHP, enemy.Defense = 100, 100, 0
-				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
-				s.Actors = []LifetimeActor{*self, *enemy}
-				d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
-				d.GuaranteedHit = true
-				admitDamage(&d)
-				h := tc.make()
-				before := reloadLifetime(t, s)
-				rng := &targetRNG{t: t}
-				if err := h.validate(&s, d, rng); !errors.Is(err, ErrUnsupportedEffect) {
-					t.Fatalf("validation = %v, want %v", err, ErrUnsupportedEffect)
-				}
-				if calls, err := h.apply(&s, d, rng); !errors.Is(err, ErrUnsupportedEffect) || calls != 0 || !reflect.DeepEqual(s, before) {
-					t.Fatalf("execution = %v, calls = %d", err, calls)
-				}
-				rng.done()
-			})
-		}
 	}
 
 	stopEntries := []struct {
 		name    string
 		reflect TemporaryEffect
-		npc     bool
 		make    func() hooks
 	}{
-		{"job-10-entry-8", TemporaryReflectAttack, false, statEntries[0].make},
-		{"job-12-entry-7", TemporaryReflectAttack, false, statEntries[1].make},
-		{"job-14-entry-5", TemporaryReflectDance, false, statEntries[2].make},
-		{"npc-job-97-position-0", TemporaryReflectAttack, true, statEntries[3].make},
-		{"npc-job-97-position-1", TemporaryReflectAttack, true, statEntries[4].make},
-		{"npc-job-98-position-9", TemporaryReflectMagic, true, func() hooks {
-			def := NPCJob98Definition("npc-job-98-position-9")
-			cat := CallbackCatalog{Entries: map[string]CallbackDefinition{"npc-job-98-position-9": def}}
-			op := []CallbackInvocation{{Kind: "entry", EntryID: "npc-job-98-position-9"}}
-			return hooks{
-				func(s *LifetimeState, d DamageContext, r random.Generator) error {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					return def.Validate(s, &f)
-				},
-				func(s *LifetimeState, d DamageContext, r random.Generator) (int, error) {
-					d.ActorNPC = true
-					f := CallbackContext{TargetContext: d.TargetContext, Damage: &d, Defeat: d.Defeat}
-					err := s.ApplyInvocations(&f, cat, op, r)
-					return d.DamageCalls, err
-				},
-			}
-		}},
-		{"job-29-entry-2", TemporaryReflectMagic, false, func() hooks {
+		{"job-10-entry-8", TemporaryReflectAttack, statEntries[0].make},
+		{"job-12-entry-7", TemporaryReflectAttack, statEntries[1].make},
+		{"job-14-entry-5", TemporaryReflectDance, statEntries[2].make},
+		{"job-29-entry-2", TemporaryReflectMagic, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := TimeMixedMagicContext{DamageContext: d}
@@ -398,7 +284,7 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 				},
 			}
 		}},
-		{"job-29-entry-6", TemporaryReflectMagic, false, func() hooks {
+		{"job-29-entry-6", TemporaryReflectMagic, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := TimeMixedMagicContext{DamageContext: d}
@@ -411,7 +297,7 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 				},
 			}
 		}},
-		{"job-30-entry-7", TemporaryReflectMagic, false, func() hooks {
+		{"job-30-entry-7", TemporaryReflectMagic, func() hooks {
 			return hooks{
 				func(s *LifetimeState, d DamageContext, r random.Generator) error {
 					c := TimeMixedMagicContext{DamageContext: d}
@@ -429,14 +315,10 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 		t.Run(tc.name+"/fallen-stop", func(t *testing.T) {
 			s, d := damageFixture()
 			self, enemy := s.actor("self"), s.actor("enemy")
-			self.NPC = tc.npc
 			self.HP, self.Attack, self.Agility = 1, 500, 200
 			self.ItemDefinitionIDs = []string{"item-212"}
 			enemy.HP, enemy.MaxHP, enemy.Defense = 500, 500, 0
 			enemy.Temporary = tc.reflect
-			if tc.npc {
-				enemy.Gear = &BattleGearStats{AccessoryID: "item-110"}
-			}
 			s.Actors = []LifetimeActor{*self, *enemy}
 			d.PartyIDs, d.EnemyIDs = []string{"self"}, []string{"enemy"}
 			d.GuaranteedHit = true
@@ -457,7 +339,6 @@ func TestMultiHitAdmissionSurvivingRevivalNPCItem110AndFallenStop(t *testing.T) 
 
 			// Fallen actor at entry admits and executes zero hits.
 			s, d = damageFixture()
-			s.actor("self").NPC = tc.npc
 			s.actor("self").HP = 0
 			d.GuaranteedHit = true
 			d.Defeat = rejectingDefeat(d.TargetContext, denied)

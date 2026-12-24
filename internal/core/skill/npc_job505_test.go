@@ -41,34 +41,6 @@ func TestNPC505Attacks(t *testing.T) {
 	}
 }
 
-func TestNPC505WholeBodyAdmission(t *testing.T) {
-	for _, row := range []struct {
-		id     string
-		hp     int
-		reject bool
-	}{
-		{"npc-job-505-position-0", 1, false},
-		{"npc-job-505-position-1", 180, true},
-		{"npc-job-505-position-2", 400, true}, // fifth wave
-		{"npc-job-505-position-3", 230, true}, // third hit
-		{"npc-job-505-position-4", 235, true}, // possible death, no roster
-		{"npc-job-505-position-4", 241, false},
-	} {
-		s, f, d := npc50xFixture(t)
-		s.Actors[1].HP = row.hp
-		if row.id != "npc-job-505-position-4" {
-			s.Actors[1].Gear.AccessoryID = "item-110"
-		}
-		f.Defeat = nativeDefeatContext(f.TargetContext)
-		before, _ := json.Marshal(s)
-		err := d.Invocations.Entries[row.id].Validate(&s, &f)
-		after, _ := json.Marshal(s)
-		if row.reject != errors.Is(err, battle.ErrUnsupportedEffect) || (!row.reject && err != nil) || string(before) != string(after) || f.Damage.DamageCalls != 0 {
-			t.Fatalf("%+v: %v", row, err)
-		}
-	}
-}
-
 func TestNPC505CurseBeforeAction(t *testing.T) {
 	s, f, d := npc50xFixture(t)
 	executeNPC408(t, &s, &f, d, "npc-job-505-position-0")
@@ -151,7 +123,7 @@ func TestNPC505SpecterReloadAndAbsorption(t *testing.T) {
 	s.Actors[0].HP = 0
 	noDefeat := op
 	noDefeat.Defeat = nil
-	if _, err := ApplyNPCOperation(&s, noDefeat, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusSabaku || s.Actors[4].HP != 9 {
+	if _, err := ApplyNPCOperation(&s, noDefeat, NPCDefaultSeed(), registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusSabaku || s.Actors[4].HP != 9 {
 		t.Fatal(err, s.Actors)
 	}
 	got, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
@@ -172,13 +144,13 @@ func TestNPC505SpecterReloadAndAbsorption(t *testing.T) {
 	}
 }
 
-func TestNPC505CurseAdmitsFollowingActionBeforeDrawing(t *testing.T) {
+func TestNPC505RejectionAfterCurseRestoresCurse(t *testing.T) {
 	s, op := runNPCFixture(t)
 	s.Actors[0].Curse = 1
 	s.Actors[1].HP, s.Actors[1].Temporary = 10, battle.TemporaryOneHitDefense
 	s.Actors[1].Gear.AccessoryID = "item-110"
 	// The curse consumes the guard, exposing the lethal normal attack.
-	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t})
+	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Curse != 1 || s.Actors[1].Temporary != battle.TemporaryOneHitDefense || len(s.TakeNarration()) != 0 {
 		t.Fatal(err, s.Actors)
 	}
@@ -190,7 +162,7 @@ func TestNPC505SpecterTailAfterSleep(t *testing.T) {
 	s.Actors[2].Abilities = []string{"pharaoh"}
 	s.Actors[2].Status = battle.StatusPoison
 	op.Defeat = nil
-	if _, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[2].Status != battle.StatusPoison {
+	if _, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, highDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[2].Status != battle.StatusPoison {
 		t.Fatal(err, s.Actors)
 	}
 	op.Defeat = nativeDefeatContext(op.Damage.TargetContext)
@@ -240,13 +212,13 @@ func TestNPC505CurseCasterDeathStillActs(t *testing.T) {
 		return s, battle.NPCOperation{Damage: *f.Damage, Defeat: nativeDefeatContext(f.TargetContext)}
 	}
 
-	// Preflight must still validate the post-curse continuation when curse-phase item-212 fells the caster.
+	// The action still runs, and its rejection restores the curse phase, when curse-phase item-212 fells the caster.
 	s, op := setup("job-999")
 	before, _ := json.Marshal(s)
-	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t})
+	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	after, _ := json.Marshal(s)
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(before) != string(after) {
-		t.Fatalf("preflight: err=%v actors=%+v", err, s.Actors)
+		t.Fatalf("rejected action: err=%v actors=%+v", err, s.Actors)
 	}
 
 	// Matching _npc_action.cgi:137, the caster still executes &npc_action while @enemys >= 1.

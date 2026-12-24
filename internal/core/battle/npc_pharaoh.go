@@ -54,27 +54,6 @@ func (a *LifetimeActor) consumeSpecter() {
 
 var specterStats = [...]BattleStat{StatAttack, StatDefense, StatAgility}
 
-func (p *LifetimeState) validateSpecter(c *EquipmentTailContext, rng random.Generator) error {
-	ally := p.absorbingPharaoh(c.TargetContext)
-	if ally == nil {
-		return nil
-	}
-	if c.Defeat == nil {
-		return ErrUnsupportedEffect
-	}
-	ally.Status = ""
-	for _, stat := range specterStats {
-		if err := p.ValidateStatUp(&c.EffectContext, controlEffect(ally.ID, 1, CategoryUntyped), stat, rng); err != nil {
-			return err
-		}
-	}
-	if err := p.validatePartyTarget(c.TargetContext, controlEffect(ally.ID, 899, CategoryUntyped), rng); err != nil {
-		return err
-	}
-	p.actor(c.ActorID).consumeSpecter()
-	return p.ValidateDefeat(c.Defeat, c.ActorID, rng)
-}
-
 func (s *LifetimeState) absorbSpecter(c *EquipmentTailContext, rng random.Generator) error {
 	ally := s.absorbingPharaoh(c.TargetContext)
 	if ally == nil {

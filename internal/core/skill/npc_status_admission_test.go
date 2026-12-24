@@ -1,74 +1,13 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
-
-func TestNPCStatusRejectsBeforeMutation(t *testing.T) {
-	for _, row := range []struct {
-		job, pos int
-		failure  string
-	}{
-		{88, 0, "target-gear"}, {88, 1, "actor-gear"},
-		{90, 0, "later-symbol"}, {90, 1, "tool-provenance"}, {90, 2, "target-gear"},
-		{91, 0, "later-symbol"}, {91, 1, "later-symbol"}, {91, 2, "target-gear"},
-		{92, 0, "target-gear"}, {92, 1, "later-symbol"}, {92, 2, "target-gear"},
-		{93, 0, "defeat"}, {93, 1, "defeat"}, {93, 2, "defeat"}, {93, 3, "symbol-conversion"},
-		{94, 0, "later-reset"}, {94, 1, "invalid-heal"},
-	} {
-		t.Run(fmt.Sprintf("%d/%d/%s", row.job, row.pos, row.failure), func(t *testing.T) {
-			s, c, d := npcStatusFixture()
-			args := []string{"enemy", "tail"}
-			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("rejected callback invoked defeat"); return nil })
-			switch row.failure {
-			case "target-gear":
-				s.Actors[1].Gear = nil
-			case "actor-gear":
-				s.Actors[0].Gear = nil
-			case "later-symbol":
-				s.Actors[0].Abilities = []string{"seal_kotowari"}
-			case "tool-provenance":
-				c.ToolCategory.Source = "unknown"
-			case "defeat":
-				c.Defeat = nil
-			case "symbol-conversion":
-				s.Actors[0].Extended = corebattle.ExtendedMagicSword
-				c.Command = "attack"
-			case "later-reset":
-				s.Actors[0].Gear.AccessoryID = "item-110" // Earlier enemy death is supported.
-			case "invalid-heal":
-				s.Actors[0].MaxHP = -1
-			}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			contextBefore := *c
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-			id := fmt.Sprintf("npc-job-%d-position-%d", row.job, row.pos)
-			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, args) || c.EffectContext.DamageCalls != contextBefore.DamageCalls || c.Cursor != (corebattle.TargetCursor{}) || c.Item195Activated != contextBefore.Item195Activated || c.Command != contextBefore.Command {
-				t.Fatal(s, c, f)
-			}
-		})
-	}
-}
 
 func TestNPCStatusRegistrationAndIndirectAdmission(t *testing.T) {
 	s, c, d := npcStatusFixture()

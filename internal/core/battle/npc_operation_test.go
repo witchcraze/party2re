@@ -141,23 +141,6 @@ func TestOrdinarySpecialBossFieldCapsAndResetExcludesDefault(t *testing.T) {
 	}
 }
 
-func TestNPCPoisonGatesPrecedeMutation(t *testing.T) {
-	s, c := equipmentTailFixture(true, 1)
-	a := s.actor("self")
-	a.Status, a.HP = StatusPoison, 10
-	before := s.callbackCopy()
-	rng := &targetRNG{t: t}
-	if err := s.FinishNPCNormalAction(&c, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(s, err)
-	}
-	a.Status = StatusKinju
-	before = s.callbackCopy()
-	if _, err := s.BeginNPCAction(&c, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(s, err)
-	}
-	rng.done()
-}
-
 func TestNPCActionPlanSelectChoiceBounds(t *testing.T) {
 	if _, err := (NPCActionPlan{}).SelectChoice(nil); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("nil rng err=%v, want %v", err, ErrInvalidRequest)

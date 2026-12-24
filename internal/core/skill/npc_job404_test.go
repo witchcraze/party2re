@@ -2,7 +2,6 @@ package skill
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -49,7 +48,7 @@ func TestNPC404TableFollowsPhantomPresence(t *testing.T) {
 		} {
 			s, f, d := npc404Fixture(t, row.present)
 			s.Actors[0].Jobs, s.Actors[0].MP, s.Actors[2].HP = jobs, row.mp, row.hp
-			choices, err := d.NPCChoices(&s, &f, nil, noArithmeticDraws{t})
+			choices, err := npcChoices(d, &s, &f, nil)
 			if row.want != "" && err != nil {
 				t.Fatal(row, err)
 			}
@@ -208,26 +207,5 @@ func TestNPC404PainHealsSurvivorsAcrossSides(t *testing.T) {
 				t.Fatalf("HP %v, want %v", got, row.want)
 			}
 		})
-	}
-}
-
-func TestNPC404UnsupportedBodyRejectsWholeAction(t *testing.T) {
-	for _, id := range []string{"npc-job-404-position-1", "npc-job-404-position-4", "npc-job-404-shadow-call"} {
-		s, f, d := npc404Fixture(t, true)
-		a := &s.Actors[1]
-		a.HP, a.Gear.AccessoryID = 100, "item-110" // an unsupported defeat reset
-		s.Actors[2].Attack = 200
-		if id == "npc-job-404-shadow-call" {
-			s, f, d = npc404Fixture(t, false)
-			f.Damage.RequesterLevel = nil
-		}
-		before, _ := json.Marshal(s)
-		op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
-		if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		if after, _ := json.Marshal(s); string(after) != string(before) || f.Damage.DamageCalls != 0 {
-			t.Fatal(id, "rejection changed state or context")
-		}
 	}
 }

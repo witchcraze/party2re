@@ -18,8 +18,8 @@ var npc407Classes = [3]struct {
 	{[]int{2, 5, 8, 11}, 1.2, .3},
 }
 
-// ValidateNPCJob407 admits a body on a private projection without RNG or
-// external hooks. The roster transform's branch is fixed by current members.
+// ValidateNPCJob407 checks the response's sides and, for the roster transform,
+// the stage payloads it draws from.
 func (s *LifetimeState) ValidateNPCJob407(c *RosterContext, id string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
@@ -27,35 +27,16 @@ func (s *LifetimeState) ValidateNPCJob407(c *RosterContext, id string, rng rando
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
-	p, child := s.callbackCopy(), *c
-	damage := child.DamageContext
-	damage.Defeat = child.Death
 	switch id {
 	case "npc-job-407-position-0", "npc-job-407-position-1":
-		return p.validateNPC407Roster(&child, rng)
-	case "npc-job-407-position-2":
-		// Up to three hits; the shared projection stops once the actor falls.
-		for range 3 {
-			if err := p.admitAreaDamage(&damage, dualAgilityEffect("", 180, CategoryBreath, true), rng); err != nil {
-				return err
-			}
-		}
-		return nil
-	case "npc-job-407-position-3":
-		for _, target := range child.EnemyIDs {
-			p.actor(target).Status = StatusParalyze
-			for _, stat := range []BattleStat{StatAttack, StatDefense, StatAgility} {
-				if err := p.ValidateStatDown(&child.EffectContext, controlEffect(target, .2, CategoryUntyped), stat, rng); err != nil {
-					return err
-				}
-			}
-		}
+		return s.validateNPC407Roster(c)
+	case "npc-job-407-position-2", "npc-job-407-position-3":
 		return nil
 	}
 	return ErrUnsupportedEffect
 }
 
-// ApplyNPCJob407 admits the whole body before any draw or mutation.
+// ApplyNPCJob407 executes one body of the stage25 EX statue.
 func (s *LifetimeState) ApplyNPCJob407(c *RosterContext, id string, rng random.Generator) error {
 	if err := s.ValidateNPCJob407(c, id, rng); err != nil {
 		return err
@@ -139,7 +120,7 @@ func validNPC407Payload(a LifetimeActor) bool {
 	return a.Name != "" && a.EncounterIdentity != ""
 }
 
-func (p *LifetimeState) validateNPC407Roster(c *RosterContext, rng random.Generator) error {
+func (s *LifetimeState) validateNPC407Roster(c *RosterContext) error {
 	if c.RequesterLevel == nil || *c.RequesterLevel < 0 || len(c.EnemyPool) < 12 || len(c.EXPool) < 2 || len(c.EXXPool) < 1 || c.ReloadDraws < 0 {
 		return ErrUnsupportedEffect
 	}
@@ -148,13 +129,10 @@ func (p *LifetimeState) validateNPC407Roster(c *RosterContext, rng random.Genera
 			return ErrInvalidParticipant
 		}
 	}
-	if p.RosterSequence >= 1e15 {
+	if s.RosterSequence >= 1e15 {
 		return ErrInvalidParticipant
 	}
-	if p.npc407Summoning(c) {
-		return nil
-	}
-	return p.validateRecovery(&c.EffectContext, controlEffect(c.ActorID, 0, CategoryUntyped), rng)
+	return nil
 }
 
 // applyNPC407Roster is _obgene: re-requiring the stage file first consumes its

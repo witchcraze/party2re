@@ -10,40 +10,7 @@ func npc405Opponents(c EffectContext) EffectContext {
 	return c
 }
 
-func (p *LifetimeState) validateNPC405Renewal(c *DamageContext, rng random.Generator) error {
-	if err := p.validatePartyTarget(c.TargetContext, controlEffect(c.ActorID, 1000, CategoryUntyped), rng); err != nil {
-		return err
-	}
-	swapped := npc405Opponents(c.EffectContext)
-	if err := p.ValidatePartyHealing(&swapped, 150, CategoryMagic, rng); err != nil {
-		return err
-	}
-	// The 50% tension draw can raise the sacrifice's power.
-	ceiling, err := p.gemTensionCeiling(&c.EffectContext, p.actor(c.ActorID), 1)
-	if err != nil {
-		return err
-	}
-	p.actor(c.ActorID).Tension = max(p.actor(c.ActorID).Tension, ceiling)
-	p.actor(c.ActorID).Extended = ExtendedPurification
-	// The field draw either keeps the current field or installs an anti-field.
-	anti := p.callbackCopy()
-	anti.Fields.CreateAnti(1)
-	for _, state := range []*LifetimeState{p, &anti} {
-		context := *c
-		for _, id := range c.PartyIDs {
-			if id == c.ActorID {
-				continue
-			}
-			if err := state.admitAreaDamage(&context, dualAgilityEffect("", float64(state.actor(id).HP)*1.5, CategoryUntyped, true), rng); err != nil {
-				return err
-			}
-			state.actor(id).HP = 0
-		}
-	}
-	return nil
-}
-
-func (s *LifetimeState) applyNPC405Renewal(c *DamageContext, rng random.Generator) error {
+func applyNPC405Renewal(s *LifetimeState, c *DamageContext, _ string, rng random.Generator) error {
 	if _, err := s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, 1000, CategoryUntyped), rng); err != nil {
 		return err
 	}

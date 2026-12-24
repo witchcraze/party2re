@@ -2,7 +2,6 @@ package skill
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -38,7 +37,7 @@ func TestNPC406PoolKeepsSourceOrderAndMPFilter(t *testing.T) {
 		{16, 0, nil}, {17, 0, []int{17}}, {22, 0, []int{22, 17}}, {30, 0, []int{22, 17, 30}}, {30, 999, []int{22, 17, 30}},
 	} {
 		s.Actors[0].MP, s.Actors[0].Jobs.SP = row.mp, row.sp
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,27 +174,6 @@ func TestNPC406BarrageStopsWhenActorFalls(t *testing.T) {
 	if s.Actors[0].HP > 0 || s.Actors[1].HP != 900 || s.Actors[3].HP != 900 || s.Actors[0].Status != "" {
 		t.Fatalf("actor %d/%q, enemies %d/%d", s.Actors[0].HP, s.Actors[0].Status, s.Actors[1].HP, s.Actors[3].HP)
 	}
-}
-
-// A reachable unsupported defeat rejects the damaging bodies before draws or
-// mutation; the snowfall cannot defeat, so the same target does not gate it.
-func TestNPC406AdmissionCoversReachableDefeat(t *testing.T) {
-	for _, id := range []string{"npc-job-406-position-1", "npc-job-406-position-2"} {
-		s, f, d := npc406Fixture(t)
-		s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 10, "item-110"
-		before, _ := json.Marshal(s)
-		op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
-		if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
-		if after, _ := json.Marshal(s); string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AreaDamageCalls != 0 {
-			t.Fatal(id, "rejection changed state or counters")
-		}
-	}
-	s, f, d := npc406Fixture(t)
-	s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 10, "item-110"
-	f.Arguments = []string{"enemy"}
-	executeNPC406(t, &s, &f, d, "npc-job-406-position-0", .7)
 }
 
 // Reload rebuilds the stateless definitions; the same draws give the same

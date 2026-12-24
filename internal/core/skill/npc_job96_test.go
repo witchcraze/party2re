@@ -39,7 +39,7 @@ func registerNPC96(d *BattleDefinitions, f *battle.CallbackContext) {
 func TestNPC96TableUsesSourceNames(t *testing.T) {
 	s, f, d := npc96Fixture(t)
 	s.Actors[0].MP = 0
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestNPC96PuppetTurnsPlayerIntoNewNPC(t *testing.T) {
 	var next BattleDefinitions
 	registerNPC96(&next, &frame)
 	s.Actors[1].CMP = 7
-	choices, err := next.NPCChoices(&s, &frame, NPCDefaultSeed(), noArithmeticDraws{t})
+	choices, err := npcChoices(next, &s, &frame, NPCDefaultSeed())
 	if err != nil {
 		t.Fatal(err)
 	}

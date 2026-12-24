@@ -20,9 +20,6 @@ func applyNPCAction(d BattleDefinitions, s *corebattle.LifetimeState, c *corebat
 	if err != nil {
 		return npcActionResult{}, err
 	}
-	if err := s.ValidateNPCChoices(c, plan, rng); err != nil {
-		return npcActionResult{}, err
-	}
 	choice, err := plan.SelectChoice(rng)
 	if err != nil {
 		return npcActionResult{}, err
@@ -31,6 +28,11 @@ func applyNPCAction(d BattleDefinitions, s *corebattle.LifetimeState, c *corebat
 		return npcActionResult{}, err
 	}
 	return npcActionResult{NPCChoice: choice, NextSeed: plan.NextSeed}, nil
+}
+
+func npcChoices(d BattleDefinitions, s *corebattle.LifetimeState, c *corebattle.CallbackContext, seed []corebattle.CallbackBinding) ([]NPCChoice, error) {
+	plan, err := d.npcChoicePool(s, c, seed)
+	return plan.Choices, err
 }
 
 type npcSelectionRNG struct {
@@ -59,7 +61,7 @@ func TestNPCDefaultIndependentSPAndDuplicateBinding(t *testing.T) {
 		s.Actors[0].Jobs.SP = row.sp
 		s.Actors[0].Jobs.OldSP = row.oldSP
 		rng := &npcSelectionRNG{}
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), rng)
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil || len(choices) != row.count || rng.calls != 0 {
 			t.Fatalf("%+v: %v %+v draws%d", row, err, choices, rng.calls)
 		}
@@ -72,11 +74,11 @@ func TestNPCDefaultIndependentSPAndDuplicateBinding(t *testing.T) {
 	// A new request receives a fresh mode seed, regardless of the old actor/job.
 	s, _, f, d := npcSelectionFixture()
 	s.Actors[0].Jobs.SP = 30
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{}); err != nil {
+	if _, err := npcChoices(d, &s, &f, NPCDefaultSeed()); err != nil {
 		t.Fatal(err)
 	}
 	s.Actors[0].Jobs.SP = 0
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 1 || choices[0].ID != "npc-normal-attack" {
 		t.Fatal(choices, err)
 	}
@@ -85,7 +87,7 @@ func TestNPCDefaultIndependentSPAndDuplicateBinding(t *testing.T) {
 	if err != nil || len(result.NextSeed) != 5 {
 		t.Fatal(result, err)
 	}
-	repeat, err := d.NPCChoices(&s, &f, result.NextSeed, &npcSelectionRNG{})
+	repeat, err := npcChoices(d, &s, &f, result.NextSeed)
 	if err != nil || len(repeat) != 3 {
 		t.Fatal("same-request seed was reset", repeat, err)
 	}
@@ -94,19 +96,19 @@ func TestNPCDefaultIndependentSPAndDuplicateBinding(t *testing.T) {
 func TestNPCPreviousSPAndExtensionAdmission(t *testing.T) {
 	s, _, f, d := npcSelectionFixture()
 	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-01", SP: 0, OldJobID: "job-02", OldSP: 5}
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 2 || choices[1].ID != "job-2-entry-1" {
 		t.Fatal(choices, err)
 	}
 	s.Actors[0].ItemDefinitionIDs = []string{"item-158"}
-	choices, err = d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err = npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 4 {
 		t.Fatal(choices, err)
 	}
 	// MP is listed NPC MP, independent of player item249's modifier.
 	s.Actors[0].MP = 2
 	s.Actors[0].ItemDefinitionIDs = []string{"item-249"}
-	choices, err = d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err = npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 1 {
 		t.Fatal(choices, err)
 	}
@@ -172,7 +174,7 @@ func TestNPCProxyAndGeneratedBindingsUseCurrentRole(t *testing.T) {
 		if err := json.Unmarshal(data, &s); err != nil {
 			t.Fatal(err)
 		}
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil || len(choices) != 2 {
 			t.Fatalf("%s %+v %v", job, choices, err)
 		}
@@ -190,37 +192,14 @@ func TestNPCProxyAndGeneratedBindingsUseCurrentRole(t *testing.T) {
 	}
 }
 
-func TestNPCCustomOrderedRepeatedSlotsAndUnsupportedClosure(t *testing.T) {
-	s, c, f, d := npcSelectionFixture()
+func TestNPCCustomOrderedRepeatedSlots(t *testing.T) {
+	s, _, f, d := npcSelectionFixture()
 	d.RegisterDefenseGems()
 	s.Actors[0].CMP = 200
 	s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: "custom", Gems: [3]string{"gem_guard_1", "gem_guard_1", "gem_guard_1"}, GemCosts: [3]int{20, 20, 20}, CustomCost: 72}
 	choice, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), &npcSelectionRNG{value: .999})
 	if err != nil || !choice.Custom || len(choice.Invocations) != 3 || s.Actors[0].CMP != 128 || s.Actors[0].Temporary != corebattle.TemporaryDefense {
 		t.Fatal(choice, s.Actors[0], err)
-	}
-	// An uncertified slot rejects before drawing/charging/executing.
-	s.Actors[0].NPCLoadout.Gems[2] = "gem-101"
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rng := &npcSelectionRNG{}
-	if _, err := applyNPCAction(d, &s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) || rng.calls != 0 {
-		t.Fatal("unsupported descendant drew/charged/executed")
-	}
-	// Empty production registry cannot certify a job table using a primitive.
-	d = BattleDefinitions{}
-	f.Damage = &c.DamageContext
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
 	}
 }
 
@@ -241,7 +220,7 @@ func TestNPCCustomNameOverridesPriorBindingsWithoutLosingWeight(t *testing.T) {
 	s.Actors[0].Jobs.SP = 8
 	s.Actors[0].CMP = 100
 	s.Actors[0].NPCLoadout = &corebattle.NPCLoadout{CustomName: "こうげき", Gems: [3]string{"gem_guard_1"}, GemCosts: [3]int{20}, CustomCost: 20}
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 3 {
 		t.Fatal(choices, err)
 	}
@@ -290,7 +269,7 @@ func TestNPCSummonedHelperResponds(t *testing.T) {
 	helper := s.Actors[len(s.Actors)-1]
 	f.ActorID, f.Damage.TargetContext = helper.ID, f.TargetContext
 	f.Damage.ActorID = helper.ID
-	if choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t}); err != nil || len(choices) == 0 {
+	if choices, err := npcChoices(d, &s, &f, NPCDefaultSeed()); err != nil || len(choices) == 0 {
 		t.Fatal(choices, err)
 	}
 }
@@ -300,7 +279,7 @@ func TestNPCJobWithoutTableRemainsWholeActionGate(t *testing.T) {
 	s.Actors[0].Jobs = corebattle.BattleJobs{JobID: "job-999", SP: 1000, OldJobID: "starter"}
 	before, _ := json.Marshal(s)
 	rng := &npcSelectionRNG{}
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if _, err := npcChoices(d, &s, &f, NPCDefaultSeed()); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if after, _ := json.Marshal(s); string(after) != string(before) || rng.calls != 0 {
@@ -319,7 +298,7 @@ func TestNPCSourceNameLastWriteAcrossDifferentDisplayStrings(t *testing.T) {
 	}
 
 	s, f, d := setup()
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,24 +341,6 @@ func TestNPCSourceNameLastWriteAcrossDifferentDisplayStrings(t *testing.T) {
 	if err != nil || res.ID != "job-70-entry-0" || res.Name != "meditation" || s.Actors[0].MP != 15 || s.Actors[0].HP <= 50 {
 		t.Fatalf("index 3 resolution: res=%+v actor=%+v err=%v", res, s.Actors[0], err)
 	}
-
-	// Unavailable-descendant whole-pool gate: removing the overwritten 34.3 succeeds; removing the final 70.2 rejects atomically.
-	s, f, d = setup()
-	delete(d.Invocations.Entries, "job-34-entry-3")
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{}); err != nil {
-		t.Fatalf("overwritten 34.3 gated valid 70.2: %v", err)
-	}
-
-	s, f, d = setup()
-	delete(d.Invocations.Entries, "job-70-entry-2")
-	before, _ := json.Marshal(s)
-	rng := &npcSelectionRNG{}
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatalf("missing 70.2 must gate whole pool, got %v", err)
-	}
-	if after, _ := json.Marshal(s); string(after) != string(before) || rng.calls != 0 {
-		t.Fatal("gate mutated state or consumed RNG")
-	}
 }
 
 func TestNPCDistinctSourceNamesWithSameDisplayStringStaySeparate(t *testing.T) {
@@ -392,7 +353,7 @@ func TestNPCDistinctSourceNamesWithSameDisplayStringStaySeparate(t *testing.T) {
 	}
 
 	s, f, d := setup()
-	choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 3 {
 		t.Fatalf("choices=%+v err=%v", choices, err)
 	}
@@ -427,7 +388,7 @@ func TestNPCDistinctSourceNamesWithSameDisplayStringStaySeparate(t *testing.T) {
 		GemCosts:   [3]int{20},
 		CustomCost: 20,
 	}
-	choices, err = d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+	choices, err = npcChoices(d, &s, &f, NPCDefaultSeed())
 	if err != nil || len(choices) != 4 {
 		t.Fatalf("ambiguous custom display name choices=%+v err=%v", choices, err)
 	}
@@ -485,7 +446,7 @@ func TestNPCContextDependentSourceNamesAndCustomCollision(t *testing.T) {
 				GemCosts:   [3]int{20},
 				CustomCost: 20,
 			}
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil || len(choices) != 6 {
 				t.Fatalf("temp=%q custom=%q choices=%+v err=%v", temp, customName, choices, err)
 			}
@@ -538,7 +499,7 @@ func TestNPCContextDependentSourceNamesAndCustomCollision(t *testing.T) {
 				GemCosts:   [3]int{20},
 				CustomCost: 20,
 			}
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil || len(choices) != 5 {
 				t.Fatalf("choices=%+v err=%v", choices, err)
 			}
@@ -610,7 +571,7 @@ func TestNPCLateCMPSourceIdentitySettlement(t *testing.T) {
 				GemCosts:   [3]int{20},
 				CustomCost: 20,
 			}
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), &npcSelectionRNG{})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil || len(choices) != 4 || choices[3].Custom {
 				t.Fatalf("choices=%+v err=%v", choices, err)
 			}

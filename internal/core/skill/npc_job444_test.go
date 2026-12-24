@@ -2,7 +2,6 @@ package skill
 
 import (
 	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -28,7 +27,7 @@ func TestNPC444PoolKeepsSourceOrderSPAndMP(t *testing.T) {
 		} {
 			s, f, d := npc50xFixture(t)
 			s.Actors[0].Jobs, s.Actors[0].MP = jobs, row.mp
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil {
 				t.Fatal(jobs, err)
 			}
@@ -207,43 +206,6 @@ func TestNPC444ExtinctionConvertsLostStats(t *testing.T) {
 			}
 			if s.Fields != (battle.LifetimeFields{AntiTurns: 20, Default: "phantom"}) {
 				t.Fatalf("fields %+v", s.Fields)
-			}
-		})
-	}
-}
-
-// An unsupported reset that any hit, death or reset can reach rejects the body.
-func TestNPC444UnsupportedResetRejectsWholeBody(t *testing.T) {
-	for _, row := range []struct {
-		name, id  string
-		hp        int
-		temporary battle.TemporaryEffect
-	}{
-		{"death tail", "npc-job-444-position-0", 900, ""},
-		{"second hit", "npc-job-444-position-1", 80, ""}, // two hits of up to 62
-		{"second hit past a replaced guard", "npc-job-444-position-1", 63, battle.TemporaryStrongDefense},
-		{"caster hits", "npc-job-444-position-2", 120, ""}, // two hits of up to 86
-		{"reset", "npc-job-444-position-4", 2000, ""},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, f, d := npc50xFixture(t)
-			a := &s.Actors[1]
-			a.HP, a.WeaponSeal, a.Temporary = row.hp, 13, row.temporary
-			before, _ := json.Marshal(s)
-			op := battle.CallbackInvocation{Kind: "entry", EntryID: row.id}
-			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, _ := json.Marshal(s)
-			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AdditionalEffect || f.Defeat.Cursor != (battle.TargetCursor{}) {
-				t.Fatal("rejection changed state or context")
-			}
-			if row.id == "npc-job-444-position-4" {
-				a.WeaponSeal = 0
-			}
-			a.HP = 2000
-			if err := d.Invocations.Entries[row.id].Validate(&s, &f); err != nil {
-				t.Fatal("supported body rejected", err)
 			}
 		})
 	}
