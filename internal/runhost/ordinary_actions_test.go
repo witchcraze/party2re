@@ -281,8 +281,8 @@ func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 		}}
 		settled := false
 		room := cursorCombatRoom{combat: RoomCombat{
-			Settle: func(defeated bool) (bool, error) {
-				settled = defeated
+			Settle: func() (bool, error) {
+				settled = true
 				return false, nil
 			},
 		}}
@@ -306,8 +306,8 @@ func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 		if fx.Responder != "SlimeB" {
 			t.Fatalf("Responder = %q, want SlimeB", fx.Responder)
 		}
-		if settled {
-			t.Fatal("settled = true while living enemies remain")
+		if !settled {
+			t.Fatal("Settle was not called")
 		}
 		if !slices.Equal(run.Enemies, []string{"foe-b", "foe-c", "foe-a"}) {
 			t.Fatalf("pre-prune Enemies = %v, want [foe-b foe-c foe-a]", run.Enemies)
@@ -364,8 +364,8 @@ func TestFallenHeadEnemyPreservesNPCHeadRotation(t *testing.T) {
 		}}
 		settled := false
 		room := cursorCombatRoom{combat: RoomCombat{
-			Settle: func(defeated bool) (bool, error) {
-				settled = defeated
+			Settle: func() (bool, error) {
+				settled = true
 				return false, nil
 			},
 		}}

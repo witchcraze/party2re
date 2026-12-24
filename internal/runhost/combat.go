@@ -159,7 +159,6 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			state.HasNarration(corebattle.NarrateWarped, corebattle.NarratePassageFound, corebattle.NarrateTreasureScented, corebattle.NarrateTimeFlowed)
 	}
 	fx.Operation = r.loggedOperation(parsed)
-	hadEnemies := r.LivingEnemies()
 	consumed, names := consumedCounts(*state), roomNames(state)
 	result, err := state.ApplyPlayerOperation(&op, s.cfg.RNG)
 	if err != nil {
@@ -197,14 +196,13 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 			}
 		}
 	}
-	defeated := hadEnemies && len(memberOnly) == 0 && !r.LivingEnemies()
 	for _, id := range memberOnly {
 		if a := r.Actor(id); a != nil && a.HP > 0 && !slices.Contains(r.Enemies, id) {
 			r.Enemies = append(r.Enemies, id)
 		}
 	}
 	if room.Settle != nil {
-		if fx.UnsealDemonKing, err = room.Settle(defeated); err != nil {
+		if fx.UnsealDemonKing, err = room.Settle(); err != nil {
 			return fx, err
 		}
 	}
