@@ -1,11 +1,10 @@
 package dungeon
 
 import (
-	"strconv"
-	"strings"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/skill"
 )
 
@@ -22,8 +21,8 @@ func TestListedMapsCarryOnlyBoundNPCJobs(t *testing.T) {
 				if job == "starter" {
 					continue
 				}
-				n, err := strconv.Atoi(strings.TrimPrefix(job, "job-"))
-				if _, bound := d.Invocations.JobTables[n]; err != nil || !bound {
+				n, ok := corecharacter.ParseJobNumber(job)
+				if _, bound := d.Invocations.JobTables[n]; !ok || !bound {
 					t.Errorf("%s %s: %s has no NPC callback table", where, m.ID, job)
 				}
 			}

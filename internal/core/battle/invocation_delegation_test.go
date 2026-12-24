@@ -110,7 +110,7 @@ func TestInvocationCallingFirstMatchAndPreviousPreference(t *testing.T) {
 			t.Fatal(source, selected, err)
 		}
 		// With no calling previous job, the current job supplies the command.
-		s.actor("self").Jobs.OldJobID = "job-1"
+		s.actor("self").Jobs.OldJobID = "job-01"
 		if err := s.ApplyInvocations(&c, d, []CallbackInvocation{{Kind: kind}}, &targetRNG{t: t}); err != nil || selected != "current" {
 			t.Fatal(source, selected, err)
 		}
