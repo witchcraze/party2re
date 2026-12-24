@@ -100,7 +100,7 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 		if member.IsSpectator {
 			continue
 		}
-		// Join is the last known member action in older snapshots.
+		// JoinRoom leaves LastActionAt unset until the first action.
 		lastAction := member.LastActionAt
 		if lastAction.IsZero() {
 			lastAction = member.JoinedAt

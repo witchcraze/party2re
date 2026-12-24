@@ -489,17 +489,6 @@ func TestSealingRoomLastExitKeepsLivingLeader(t *testing.T) {
 		}
 	}
 	watch()
-	// Before the visitor field was added, both admission snapshots omitted it.
-	if _, err := f.db.ExecContext(ctx, `UPDATE runs SET
-		admission_json=REPLACE(admission_json, ',"allow_spectators":true', ''),
-		state_json=JSON_REMOVE(state_json,'$.admission.allow_spectators')
-		WHERE run_id=?`, runID); err != nil {
-		t.Fatal(err)
-	}
-	if f.room(t).Admission.AllowSpectators {
-		t.Fatal("old snapshot still has the visitor flag")
-	}
-	watch()
 	f.assertQuestRow(t, runID, 1, true)
 	f.join(t, a, runID)
 	watch()

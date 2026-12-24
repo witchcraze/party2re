@@ -19,23 +19,18 @@ type SpeciesEntry struct {
 type SpeciesCatalog struct {
 	names   map[string]string
 	aliases map[string]string
-	sources map[string]string
 }
 
 func (c SpeciesCatalog) clone() SpeciesCatalog {
 	out := SpeciesCatalog{
 		names:   maps.Clone(c.names),
 		aliases: maps.Clone(c.aliases),
-		sources: maps.Clone(c.sources),
 	}
 	if out.names == nil {
 		out.names = make(map[string]string)
 	}
 	if out.aliases == nil {
 		out.aliases = make(map[string]string)
-	}
-	if out.sources == nil {
-		out.sources = make(map[string]string)
 	}
 	return out
 }
@@ -75,15 +70,9 @@ var loadSpeciesCatalog = sync.OnceValues(func() (SpeciesCatalog, error) {
 		return SpeciesCatalog{}, err
 	}
 	c := SpeciesCatalog{
-		names: make(map[string]string), aliases: make(map[string]string), sources: make(map[string]string),
+		names: make(map[string]string), aliases: make(map[string]string),
 	}
 	for _, m := range monsters {
-		if m.SpeciesID == "" {
-			continue
-		}
-		if m.Combat != nil && m.Combat.NPCLoadout != nil {
-			c.sources[m.Combat.NPCLoadout.Source] = m.SpeciesID
-		}
 		c.add(SpeciesEntry{
 			SpeciesID: m.SpeciesID,
 			Name:      m.Name,
@@ -121,11 +110,6 @@ func (c SpeciesCatalog) WithoutAliases(aliases ...string) SpeciesCatalog {
 func (c SpeciesCatalog) Name(id string) (string, bool) {
 	name, ok := c.names[id]
 	return name, ok
-}
-
-// SpeciesAtSource resolves the source stored with an NPC in older run snapshots.
-func (c SpeciesCatalog) SpeciesAtSource(source string) string {
-	return c.sources[source]
 }
 
 // CanonicalID resolves a historical capture ID when the catalog identifies one species.

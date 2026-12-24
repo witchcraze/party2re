@@ -84,11 +84,6 @@ func (s *Service[R, P]) roomRun(ctx context.Context, roomID string) (*R, error) 
 	return nil, nil
 }
 
-func (r *State) allowsSpectators() bool {
-	// System-opened type-6 rooms are public, including older saves without the flag.
-	return r.Retained || r.Admission.AllowSpectators
-}
-
 // AdmitSpectator checks roomID's visitor flag and password.
 // It writes nothing: spectating is the spectator's own location.
 func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password string) error {
@@ -100,7 +95,7 @@ func (s *Service[R, P]) AdmitSpectator(ctx context.Context, roomID, password str
 		return ErrNotFound
 	}
 	r := P(run).Host()
-	return admitSpectator(r.allowsSpectators(), r.Admission.PasswordHash, password)
+	return admitSpectator(r.Admission.AllowSpectators, r.Admission.PasswordHash, password)
 }
 
 // SpectateRoom reads roomID's run for spectator without a lock or change; nil
@@ -112,7 +107,7 @@ func (s *Service[R, P]) SpectateRoom(ctx context.Context, spectator, roomID stri
 	}
 	r := P(run).Host()
 	// A member observes its own run instead.
-	if !r.allowsSpectators() || slices.Contains(r.Roster, spectator) {
+	if !r.Admission.AllowSpectators || slices.Contains(r.Roster, spectator) {
 		return nil, nil
 	}
 	a := r.Admission

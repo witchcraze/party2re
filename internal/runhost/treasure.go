@@ -143,7 +143,7 @@ func (r *State) consumePocket(ctx context.Context, inventories Inventories, a *c
 	}
 	consumed[a.ID] = []corebattle.ConsumedItem{{ID: held.DefinitionID, InstanceID: held.ID, Quantity: 1}}
 	a.ClearConsumedHeldTool(held.DefinitionID)
-	// The concrete SQL pocket establishes an empty hand even in older snapshots.
+	// The SQL inventory establishes that the hand is now empty.
 	a.SetHeldTool("")
 	return nil
 }

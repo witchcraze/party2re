@@ -44,8 +44,6 @@ type Receipt struct {
 	SoloAnnouncement *SoloAnnouncement `json:"-"`
 }
 
-// enrollmentInput always serializes allow_spectators so new receipts
-// distinguish explicit false from pre-#3212 receipts that omitted the field.
 type enrollmentInput struct {
 	Admission
 	AllowSpectators bool `json:"allow_spectators"`
@@ -59,39 +57,6 @@ func (s *Service[R, P]) enrollmentCommand(player, runID string, a Admission) (Co
 		return Command{}, err
 	}
 	return Command{PlayerID: player, ActorID: a.ActorID, RunID: runID, ID: "enroll", Action: "enroll", Input: string(input)}, nil
-}
-
-func sameEnrollmentCommand(saved, cmd Command, allowSpectatorsOmitted bool) bool {
-	if saved == cmd {
-		return true
-	}
-	if cmd.Action != "enroll" {
-		return false
-	}
-	savedMeta, cmdMeta := saved, cmd
-	savedMeta.Input, cmdMeta.Input = "", ""
-	if savedMeta != cmdMeta {
-		return false
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(saved.Input), &fields); err != nil || fields == nil {
-		return false
-	}
-	var stored Admission
-	if err := json.Unmarshal([]byte(saved.Input), &stored); err != nil {
-		return false
-	}
-	// Pre-#3212 (and #3212 false) receipts omit allow_spectators; accept an
-	// omitted Gateway flag for those receipts while keeping explicit flags
-	// and current-format receipts strict.
-	if _, hasFlag := fields["allow_spectators"]; !hasFlag && allowSpectatorsOmitted {
-		stored.AllowSpectators = true
-	}
-	normalized, err := json.Marshal(enrollmentInput{Admission: stored, AllowSpectators: stored.AllowSpectators})
-	if err != nil {
-		return false
-	}
-	return string(normalized) == cmd.Input
 }
 
 func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result Receipt, cause error) (Receipt, error) {
@@ -110,7 +75,7 @@ func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result 
 	if err != nil {
 		return Receipt{}, errors.Join(ErrRecovery, cause, err)
 	}
-	if saved == nil || !sameEnrollmentCommand(saved.Command, cmd, false) {
+	if saved == nil || saved.Command != cmd {
 		return Receipt{}, cause
 	}
 	res := *saved
@@ -134,7 +99,7 @@ func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Comman
 			return errors.Join(ErrRecovery, cause, err)
 		}
 		if saved != nil {
-			if !sameEnrollmentCommand(saved.Command, cmd, false) {
+			if saved.Command != cmd {
 				return cause
 			}
 			return nil

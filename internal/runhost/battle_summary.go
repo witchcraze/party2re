@@ -1,7 +1,6 @@
 package runhost
 
 import (
-	"encoding/json"
 	"slices"
 	"time"
 
@@ -13,26 +12,6 @@ import (
 type DefeatedMonster struct {
 	Name string `json:"name"`
 	Icon string `json:"icon"`
-}
-
-// UnmarshalJSON accepts both the current {name,icon} object and legacy string-only
-// entries persisted in runs.state_json or run_receipts.receipt_json prior to #4178.
-func (m *DefeatedMonster) UnmarshalJSON(data []byte) error {
-	if len(data) > 0 && data[0] == '"' {
-		var name string
-		if err := json.Unmarshal(data, &name); err != nil {
-			return err
-		}
-		*m = DefeatedMonster{Name: name}
-		return nil
-	}
-	type alias DefeatedMonster
-	var decoded alias
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		return err
-	}
-	*m = DefeatedMonster(decoded)
-	return nil
 }
 
 // BattleRecord accumulates one member's combat totals inside a summary-enabled

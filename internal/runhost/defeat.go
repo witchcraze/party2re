@@ -8,7 +8,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
-	"github.com/witchcraze/party2re/internal/stagedata"
 )
 
 // defeatRewards binds the shared defeat routine (_battle.cgi:28–277) to a
@@ -133,13 +132,6 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 				habitat = room.Habitat()
 			}
 			fact := defeatFact(actor, target, c.DefeatedStatus, identity, habitat, strength, strong, blessing, room.Win, rng)
-			if fact.Capture && fact.Monster.SpeciesID == "" && target.NPCLoadout != nil {
-				species, err := stagedata.LoadSpeciesCatalog()
-				if err != nil {
-					return err
-				}
-				fact.Monster.SpeciesID = species.SpeciesAtSource(target.NPCLoadout.Source)
-			}
 			effects.Defeats = append(effects.Defeats, fact)
 			if fact.Capture {
 				s.Narrate(corebattle.Narration{Kind: corebattle.NarrateMonsterRose, Actor: actor.ID, Name: fact.Monster.MonsterName})

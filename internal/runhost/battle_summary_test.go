@@ -426,12 +426,4 @@ func TestBattleSummaryDefeatedMonsterAppearanceAndStateRoundTrip(t *testing.T) {
 		t.Fatalf("reloaded receipt defeated_monsters = %+v, want %+v", decodedReceipt.BattleSummary, want)
 	}
 
-	// Legacy persisted string-only entries still unmarshal safely.
-	var legacyRec runhost.BattleRecord
-	if err := json.Unmarshal([]byte(`{"ko_count":1,"defeated_monsters":["@スライム"]}`), &legacyRec); err != nil {
-		t.Fatalf("unmarshal legacy record: %v", err)
-	}
-	if !slices.Equal(legacyRec.DefeatedMonsters, []runhost.DefeatedMonster{{Name: "@スライム"}}) {
-		t.Fatalf("legacy defeated_monsters = %+v", legacyRec.DefeatedMonsters)
-	}
 }
