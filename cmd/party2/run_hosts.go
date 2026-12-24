@@ -5,26 +5,7 @@ import "github.com/witchcraze/party2re/internal/runhost"
 // runHosts routes the mode-neutral run commands and observations to every
 // run kind connected to the Gateway.
 func (c *cmbtServices) runHosts() runhost.Hosts {
-	var hosts runhost.Hosts
-	if c.normal != nil {
-		hosts = append(hosts, c.normal)
-	}
-	if c.pvpRuns != nil {
-		hosts = append(hosts, c.pvpRuns)
-	}
-	if c.gvgRuns != nil {
-		hosts = append(hosts, c.gvgRuns)
-	}
-	if c.challenge != nil {
-		hosts = append(hosts, c.challenge)
-	}
-	if c.boss != nil {
-		hosts = append(hosts, c.boss)
-	}
-	if c.dungeon != nil {
-		hosts = append(hosts, c.dungeon)
-	}
-	return hosts
+	return runhost.Hosts{c.normal, c.pvpRuns, c.gvgRuns, c.challenge, c.boss, c.dungeon}
 }
 
 // spectatedRooms lists ＠けんがく's rooms. A started room's run supersedes its

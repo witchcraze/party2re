@@ -21,7 +21,6 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
-	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
@@ -55,36 +54,20 @@ func newReferralFixture(t *testing.T) referralFixture {
 	t.Helper()
 	tables := append([]string{"character_profiles", "character_activity", "character_presence_snapshots", "news_articles", "character_delivery_notices", "fleamarket_listings"}, helperWiringRequiredTables...)
 	db := database.CreateTestDatabase(t, tables...)
-	core, err := newCoreServices(db, valkeytest.NewMockClient())
+	client := valkeytest.NewMockClient()
+	core, err := newCoreServices(db, client)
 	if err != nil {
 		t.Fatal(err)
 	}
-	depots, err := database.NewDepotRepository(db)
+	econ, err := newEconServices(db, core)
 	if err != nil {
 		t.Fatal(err)
 	}
-	homeRepo, err := database.NewHomeRepository(db)
+	soc, err := newSocServices(db, core, econ, client, logging.Nop())
 	if err != nil {
 		t.Fatal(err)
 	}
-	homes, err := home.NewService(homeRepo, core.charRepo, home.WithTransactionProvider(core.txProvider))
-	if err != nil {
-		t.Fatal(err)
-	}
-	newsRepo, err := database.NewNotificationRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	news, err := notification.NewService(newsRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	adapter := depot.Delivery{Depots: depots, Notifier: homes, Items: core.itemCatalog}
-	fleaRepo, err := database.NewFleaMarketRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := core.initPlayerAndChar(nil, fleaRepo, news, nil, adapter.DeliverReferral, nil, 0, logging.Nop()); err != nil {
+	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, nil, soc.delivery.DeliverReferral, nil, 0, logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
@@ -92,7 +75,7 @@ func newReferralFixture(t *testing.T) referralFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return referralFixture{db, core, depots, homes, referrer}
+	return referralFixture{db, core, econ.depotRepo, soc.home, referrer}
 }
 
 func (f referralFixture) create(ctx context.Context, name, referrerID string) (corecharacter.Character, error) {

@@ -69,13 +69,6 @@ func newMiscServices(
 		return nil, err
 	}
 
-	var plazaOpts []eventplaza.Option
-	if core.txProvider != nil {
-		plazaOpts = append(plazaOpts, eventplaza.WithTransactionProvider(core.txProvider))
-	}
-	if econ.depotRepo != nil {
-		plazaOpts = append(plazaOpts, eventplaza.WithDepotRepository(econ.depotRepo))
-	}
 	eventplazaService, err := eventplaza.NewService(
 		eventplaza.NewValkeyPresenceTracker(valkeyClient),
 		func(ctx context.Context) (int, error) {
@@ -83,7 +76,8 @@ func newMiscServices(
 		},
 		normalWriter(core),
 		core.invRepo,
-		plazaOpts...,
+		eventplaza.WithTransactionProvider(core.txProvider),
+		eventplaza.WithDepotRepository(econ.depotRepo),
 	)
 	if err != nil {
 		return nil, err
@@ -93,11 +87,7 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	var actionCleaner rescue.ActionCleaner
-	if soc.sched != nil {
-		actionCleaner = soc.sched
-	}
-	rescueService := rescue.NewService(rescueRepo, core.charRepo, actionCleaner, soc.timer, core.txProvider)
+	rescueService := rescue.NewService(rescueRepo, core.charRepo, soc.sched, soc.timer, core.txProvider)
 
 	monsterRepo, err := database.NewMonsterRepository(db)
 	if err != nil {
@@ -123,14 +113,10 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	var helperGuild helperquest.GuildRepository
-	if soc != nil && soc.guild != nil {
-		helperGuild = &helperGuildAdapter{guild: soc.guild}
-	}
 	helperService := helperquest.NewService(
 		helperRepo,
 		normalWriter(core),
-		helperGuild,
+		&helperGuildAdapter{guild: soc.guild},
 		core.txProvider,
 		helperquest.WithDepotRepository(econ.depotRepo),
 		helperquest.WithFarmRepository(&helperFarmAdapter{monsters: monsterService, repo: monsterRepo}),
@@ -186,17 +172,13 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	colOpts := []collection.Option{collection.WithMemoryRecorder(core.memories.AppendMemory)}
-	if core.itemCatalog != nil {
-		colOpts = append(colOpts, collection.WithItemDefinitionProvider(core.itemCatalog))
-	}
-	if core.charRepo != nil {
-		colOpts = append(colOpts, collection.WithCharacterRepository(core.charRepo))
-	}
-	if soc.notification != nil {
-		colOpts = append(colOpts, collection.WithNewsPublisher(soc.notification.PublishLine))
-	}
-	collectionService, err := collection.NewService(collectionRepo, collection.DefaultTotalMonsters, collection.DefaultTotalItems, colOpts...)
+	collectionService, err := collection.NewService(
+		collectionRepo, collection.DefaultTotalMonsters, collection.DefaultTotalItems,
+		collection.WithMemoryRecorder(core.memories.AppendMemory),
+		collection.WithItemDefinitionProvider(core.itemCatalog),
+		collection.WithCharacterRepository(core.charRepo),
+		collection.WithNewsPublisher(soc.notification.PublishLine),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -206,26 +188,15 @@ func newMiscServices(
 		return nil, err
 	}
 	lotteryRepo.SetTicketPurchaseCheck(normalWriter(core).check)
-	var lotOpts []lottery.Option
-	if core.charRepo != nil {
-		lotOpts = append(lotOpts, lottery.WithCharacterRepository(normalWriter(core)))
-	}
-	if econ.depotRepo != nil {
-		lotOpts = append(lotOpts, lottery.WithDepotRepository(econ.depotRepo))
-	}
-	if core.itemCatalog != nil {
-		lotOpts = append(lotOpts, lottery.WithItemDefinitionProvider(core.itemCatalog))
-	}
-	if core.invRepo != nil {
-		lotOpts = append(lotOpts, lottery.WithInventoryRepository(core.invRepo))
-	}
-	if core.txProvider != nil {
-		lotOpts = append(lotOpts, lottery.WithTransactionProvider(core.txProvider))
-	}
-	if soc.home != nil {
-		lotOpts = append(lotOpts, lottery.WithDeliveryNotifier(soc.home))
-	}
-	lotteryService, err := lottery.NewService(lotteryRepo, lotOpts...)
+	lotteryService, err := lottery.NewService(
+		lotteryRepo,
+		lottery.WithCharacterRepository(normalWriter(core)),
+		lottery.WithDepotRepository(econ.depotRepo),
+		lottery.WithItemDefinitionProvider(core.itemCatalog),
+		lottery.WithInventoryRepository(core.invRepo),
+		lottery.WithTransactionProvider(core.txProvider),
+		lottery.WithDeliveryNotifier(soc.home),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +270,8 @@ func newMiscServices(
 		return nil, err
 	}
 
-	godOpts := []god.Option{
+	godService, err := god.NewService(
+		normalWriter(core),
 		god.WithDepotRepository(econ.depotRepo),
 		god.WithInventoryRepository(core.invRepo),
 		god.WithTransactionProvider(core.txProvider),
@@ -310,13 +282,7 @@ func newMiscServices(
 		god.WithHomeRepository(econ.storeRepo),
 		god.WithJobChanger(jobService),
 		god.WithMemoryRecorder(core.memories.AppendMemory),
-	}
-	if econ.store != nil {
-		godOpts = append(godOpts, god.WithCostumeApplier(econ.store))
-	}
-	godService, err := god.NewService(
-		normalWriter(core),
-		godOpts...,
+		god.WithCostumeApplier(econ.store),
 	)
 	if err != nil {
 		return nil, err
@@ -326,20 +292,14 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	contestOpts := []contest.Option{
+	contestService, err := contest.NewService(
+		core.charRepo, contestRepo,
 		contest.WithTransactionProvider(core.txProvider),
 		contest.WithGuildService(contestGuildAdapter{guild: soc.guild}),
 		contest.WithMemoryRecorder(core.memories.AppendMemory),
 		contest.WithPrizeDelivery(soc.delivery),
 		contest.WithNewsPublisher(soc.notification.PublishLine),
-	}
-	if soc.sched != nil {
-		contestOpts = append(contestOpts, contest.WithServiceScheduler(soc.sched))
-	}
-	contestService, err := contest.NewService(
-		core.charRepo,
-		contestRepo,
-		contestOpts...,
+		contest.WithServiceScheduler(soc.sched),
 	)
 	if err != nil {
 		return nil, err
@@ -453,9 +413,6 @@ type helperGuildAdapter struct {
 }
 
 func (a *helperGuildAdapter) FindGuildIDByCharacterID(ctx context.Context, characterID string) (string, error) {
-	if a.guild == nil {
-		return "", nil
-	}
 	g, _, ok, err := a.guild.FindByCharacter(ctx, characterID)
 	if err != nil || !ok {
 		return "", err
@@ -464,8 +421,5 @@ func (a *helperGuildAdapter) FindGuildIDByCharacterID(ctx context.Context, chara
 }
 
 func (a *helperGuildAdapter) AddGuildPoints(ctx context.Context, guildID string, points int) error {
-	if a.guild == nil {
-		return nil
-	}
 	return a.guild.AddPoints(ctx, guildID, int64(points))
 }

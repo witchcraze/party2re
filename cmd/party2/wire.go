@@ -104,106 +104,53 @@ func wireHooks(
 	cmbt.boss.SetBanquet(buildVictoryBanquetHook(misc.eventplaza))
 	misc.rescue.SetActivityReader(newContextActivities(cmbt, misc))
 
-	if misc.collection != nil {
-		econ.depot.SetCollectionRecorder(misc.collection)
-		econ.shop.SetCollectionRecorder(misc.collection)
-		if econ.store != nil {
-			econ.store.SetCollectionRecorder(misc.collection)
-		}
-		if econ.fleamarket != nil {
-			econ.fleamarket.SetCollectionRecorder(misc.collection)
-		}
-		if misc.eventplaza != nil {
-			misc.eventplaza.SetCollectionRecorder(misc.collection)
-		}
-		if misc.secretshop != nil {
-			misc.secretshop.SetCollectionRecorder(misc.collection)
-		}
-	}
-	if cmbt.battle != nil {
-		if misc.monster != nil {
-			cmbt.battle.SetMonsterTamer(monsterTamerAdapter{misc.monster})
-		}
-		if misc.chapel != nil {
-			cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
-		}
-		if misc.collection != nil {
-			cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
-			cmbt.battle.SetCollectionRecorder(misc.collection)
-		}
-	}
-	if misc.helper != nil {
-		econ.shop.SetHelperProvider(misc.helper)
-		if econ.store != nil {
-			econ.store.SetHelperProvider(misc.helper)
-		}
-		if misc.eventplaza != nil {
-			misc.eventplaza.SetHelperProvider(misc.helper)
-		}
-	}
-	if misc.tavern != nil {
-		soc.home.SetFullnessResetter(misc.tavern)
-		if cmbt.party != nil {
-			cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
-		}
-		if cmbt.gvg != nil {
-			cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *gvg.DeliveryOutcome {
-				return &gvg.DeliveryOutcome{ItemName: itemName, Paid: paid}
-			}))
-		}
-		if cmbt.pvp != nil {
-			cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *pvp.DeliveryOutcome {
-				return &pvp.DeliveryOutcome{ItemName: itemName, Paid: paid}
-			}))
-		}
-	}
-	if misc.monster != nil {
-		soc.home.SetHomePetReader(&homePetAdapter{monsters: misc.monster})
-	}
-	if misc.chapel != nil {
-		soc.home.SetBlessingCleaner(misc.chapel)
-	}
-	if econ.alchemy != nil {
-		soc.home.SetAlchemyCompleter(econ.alchemy)
-		soc.home.SetRecipeLearner(alchemyRecipeLearnerAdapter{
-			alchemy: econ.alchemy,
-		})
-	}
-	if econ.store != nil {
-		soc.home.SetCostumeResetter(econ.store)
-		soc.home.SetCostumeApplier(econ.store)
-		if misc.job != nil {
-			misc.job.SetCostumeResetter(econ.store)
-		}
-	}
+	econ.depot.SetCollectionRecorder(misc.collection)
+	econ.shop.SetCollectionRecorder(misc.collection)
+	econ.store.SetCollectionRecorder(misc.collection)
+	econ.fleamarket.SetCollectionRecorder(misc.collection)
+	misc.eventplaza.SetCollectionRecorder(misc.collection)
+	misc.secretshop.SetCollectionRecorder(misc.collection)
+
+	cmbt.battle.SetMonsterTamer(monsterTamerAdapter{misc.monster})
+	cmbt.battle.SetBlessingProvider(chapelBlessingAdapter{misc.chapel})
+	cmbt.battle.SetMonsterDefeatRecorder(battleMonsterDefeatAdapter{svc: misc.collection})
+	cmbt.battle.SetCollectionRecorder(misc.collection)
+
+	econ.shop.SetHelperProvider(misc.helper)
+	econ.store.SetHelperProvider(misc.helper)
+	misc.eventplaza.SetHelperProvider(misc.helper)
+
+	soc.home.SetFullnessResetter(misc.tavern)
+	cmbt.party.SetTavernExitSettler(partyTavernExitAdapter{tavern: misc.tavern})
+	cmbt.gvg.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *gvg.DeliveryOutcome {
+		return &gvg.DeliveryOutcome{ItemName: itemName, Paid: paid}
+	}))
+	cmbt.pvp.SetPostExitHook(buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *pvp.DeliveryOutcome {
+		return &pvp.DeliveryOutcome{ItemName: itemName, Paid: paid}
+	}))
+
+	soc.home.SetHomePetReader(&homePetAdapter{monsters: misc.monster})
+	soc.home.SetBlessingCleaner(misc.chapel)
+	soc.home.SetAlchemyCompleter(econ.alchemy)
+	soc.home.SetRecipeLearner(alchemyRecipeLearnerAdapter{alchemy: econ.alchemy})
+	soc.home.SetCostumeResetter(econ.store)
+	soc.home.SetCostumeApplier(econ.store)
+	misc.job.SetCostumeResetter(econ.store)
 	// Item 058: login message from presence, profile personality and news from the character service.
 	soc.home.SetPersonalityRecorder(struct {
 		*character.PresenceService
 		*character.Service
 	}{core.presence, core.charService})
-	if misc.job != nil {
-		soc.home.SetJobStateRestorer(misc.job)
-		soc.home.SetFutureMemorySaver(misc.job)
-		if soc.ranking != nil {
-			misc.job.SetJobChangeTracker(soc.ranking)
-			misc.job.SetJobPopularityTracker(soc.ranking)
-		}
-	}
-	if soc.ranking != nil {
-		legendInductor := legendInductorAdapter{ranking: soc.ranking}
-		if misc.collection != nil {
-			misc.collection.SetLegendInductor(legendInductor)
-		}
-		if misc.job != nil {
-			misc.job.SetLegendInductor(legendInductor)
-		}
-		if econ.alchemy != nil {
-			econ.alchemy.SetLegendInductor(legendInductor)
-		}
-	}
-	if econ.alchemy != nil && soc.notification != nil {
-		econ.alchemy.SetNewsPublisher(soc.notification.PublishLine)
-	}
+	soc.home.SetJobStateRestorer(misc.job)
+	soc.home.SetFutureMemorySaver(misc.job)
+	misc.job.SetJobChangeTracker(soc.ranking)
+	misc.job.SetJobPopularityTracker(soc.ranking)
+
+	legendInductor := legendInductorAdapter{ranking: soc.ranking}
+	misc.collection.SetLegendInductor(legendInductor)
+	misc.job.SetLegendInductor(legendInductor)
+	econ.alchemy.SetLegendInductor(legendInductor)
+	econ.alchemy.SetNewsPublisher(soc.notification.PublishLine)
 }
 
 func newHTTPHandler(
@@ -340,9 +287,6 @@ type legendInductorAdapter struct {
 }
 
 func (a legendInductorAdapter) RecordLegend(ctx context.Context, category, characterID string) error {
-	if a.ranking == nil {
-		return nil
-	}
 	_, err := a.ranking.RecordLegend(ctx, ranking.LegendEntry{
 		Category:    ranking.LegendCategory(category),
 		CharacterID: characterID,
@@ -355,9 +299,6 @@ type alchemyRecipeLearnerAdapter struct {
 }
 
 func (a alchemyRecipeLearnerAdapter) LearnRecipe(ctx context.Context, characterID string, pool []string) (home.LearnedRecipe, error) {
-	if a.alchemy == nil {
-		return home.LearnedRecipe{}, home.ErrRecipeLearnerUnavailable
-	}
 	r, err := a.alchemy.LearnRecipe(ctx, characterID, pool)
 	if err != nil {
 		if errors.Is(err, alchemy.ErrNoRecipesToLearn) {

@@ -130,7 +130,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			activities := newContextActivities(&cmbtServices{party: partySvc, pvp: pvpSvc, gvg: gvgSvc}, nil)
+			activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{partySvc, pvpSvc, gvgSvc}}
 			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadOther), inTown())
 			h := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{"playerContext": apihttp.WithPlayerContext(pc)})
 			observe := func() (string, string, apihttp.ActivitySceneData) {
@@ -346,7 +346,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	activities := newContextActivities(nil, &miscServices{casino: casinoSvc})
+	activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{casinoSvc}}
 
 	for _, actor := range []string{leader, peer, spec} {
 		charKey := casino.DefaultCharacterKeyPrefix + actor

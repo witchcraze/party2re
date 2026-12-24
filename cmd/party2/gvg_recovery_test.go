@@ -72,7 +72,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			activities := newContextActivities(&cmbtServices{gvg: service}, nil)
+			activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{service}}
 			pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), playercontext.WithActivities(activities.ReadAll), inTown())
 			router := newStubGateway(t, depotGatewayPlayer{owner: "owner"}, gvgGatewayChars{chars: chars}, map[string]apihttp.Option{
 				"gvg": apihttp.WithGvG(service), "playerContext": apihttp.WithPlayerContext(pc),

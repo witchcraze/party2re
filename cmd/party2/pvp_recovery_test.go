@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
@@ -48,7 +49,7 @@ func TestPvPRecoveryClearsContextAndRescueActivity(t *testing.T) {
 	if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 		t.Fatal(err)
 	}
-	activities := newContextActivities(&cmbtServices{pvp: service}, nil)
+	activities := playercontext.ActivityHub{Sources: playercontext.ActivitySources{service}}
 	state := pvpRecoveryRescueState{}
 	rescues := rescue.NewService(state, chars, state, nil, state)
 	rescues.SetActivityReader(activities)

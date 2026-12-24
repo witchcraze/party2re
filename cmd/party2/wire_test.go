@@ -58,37 +58,24 @@ func TestRescueActionCleanerWiring(t *testing.T) {
 	f := newHookWiringFixture(t, client)
 	ctx := context.Background()
 
-	t.Run("with scheduler", func(t *testing.T) {
-		soc := *f.soc
-		soc.sched = scheduling.NewService(soc.schedRepo)
-		misc, err := newMiscServices(f.db, f.core, &soc, f.econ, client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if _, err := soc.sched.CancelByActorID(ctx, f.char.ID); err != nil {
-				t.Error(err)
-			}
-		})
-		if _, err := soc.sched.Schedule(ctx, "test:rescue_wiring", f.char.ID, nil, time.Now().Add(time.Hour)); err != nil {
-			t.Fatal(err)
-		}
-		if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 1 {
-			t.Fatalf("pending before Unstuck = %+v, %v", actions, err)
-		}
-		if err := misc.rescue.Unstuck(ctx, f.char.ID); err != nil {
-			t.Fatalf("Unstuck with scheduler: %v", err)
-		}
-		if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 0 {
-			t.Fatalf("pending after Unstuck = %+v, %v", actions, err)
+	soc, misc := f.soc, f.misc
+	t.Cleanup(func() {
+		if _, err := soc.sched.CancelByActorID(ctx, f.char.ID); err != nil {
+			t.Error(err)
 		}
 	})
-
-	t.Run("without scheduler", func(t *testing.T) {
-		if err := f.misc.rescue.Unstuck(ctx, f.char.ID); err != nil {
-			t.Fatalf("Unstuck without scheduler: %v", err)
-		}
-	})
+	if _, err := soc.sched.Schedule(ctx, "test:rescue_wiring", f.char.ID, nil, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 1 {
+		t.Fatalf("pending before Unstuck = %+v, %v", actions, err)
+	}
+	if err := misc.rescue.Unstuck(ctx, f.char.ID); err != nil {
+		t.Fatalf("Unstuck with scheduler: %v", err)
+	}
+	if actions, err := soc.sched.FindPendingByActorID(ctx, f.char.ID); err != nil || len(actions) != 0 {
+		t.Fatalf("pending after Unstuck = %+v, %v", actions, err)
+	}
 }
 
 type mockSchedRepo struct {
@@ -198,29 +185,8 @@ func TestWirePartyTavernExitAdapter(t *testing.T) {
 }
 
 func TestWirePartyLeaveTavernIntegration(t *testing.T) {
-	db, char := newHomePetCharacter(t)
-	client := testutil.OpenValkey(t)
-	core, err := newCoreServices(db, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	econ, err := newEconServices(db, core)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc, err := newSocServices(db, core, econ, client, logging.Nop())
-	if err != nil {
-		t.Fatal(err)
-	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmbt, err := newCmbtServices(db, core, soc, econ, misc, client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wireHooks(core, cmbt, econ, misc, soc)
+	f := newHookWiringFixture(t, testutil.OpenValkey(t))
+	char, core, misc, cmbt := f.char, f.core, f.misc, f.cmbt
 	ctx := context.Background()
 	char.Money = 200
 	char.Stats.HP = 50
@@ -892,12 +858,6 @@ func TestLegendInductorAdapter(t *testing.T) {
 	if len(repo.legends) != 3 || repo.legends[2].Category != "comp_arm" {
 		t.Errorf("expected comp_arm legend record, got %+v", repo.legends)
 	}
-
-	// Nil ranking check
-	nilAdapter := legendInductorAdapter{ranking: nil}
-	if err := nilAdapter.RecordLegend(ctx, "comp_job", "char-hero"); err != nil {
-		t.Errorf("expected nil error on nil ranking, got %v", err)
-	}
 }
 
 type wireMockCharRepo struct {
@@ -1012,9 +972,6 @@ func (m *wireMockAlchemyRepo) SaveDiscoveredRecipe(context.Context, string, stri
 
 func TestAlchemyRecipeLearnerAdapter(t *testing.T) {
 	ctx := context.Background()
-	if _, err := (alchemyRecipeLearnerAdapter{}).LearnRecipe(ctx, "hero", nil); !errors.Is(err, home.ErrRecipeLearnerUnavailable) {
-		t.Fatalf("missing learner: %v", err)
-	}
 	items, err := coreitem.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)
