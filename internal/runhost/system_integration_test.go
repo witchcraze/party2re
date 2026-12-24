@@ -285,7 +285,7 @@ func (f *sysFixture) tired(t *testing.T, characterID string) int {
 // open opens a room on a test-owned slot whose single enemy has 7 of 10 HP.
 func (f *sysFixture) open(t *testing.T, slot string) string {
 	t.Helper()
-	runID, err := f.svc.Open(context.Background(), slot, runhost.Admission{StageID: "king-test", Speed: 12}, func(r *sysRun) {
+	runID, err := f.svc.Open(context.Background(), slot, runhost.Admission{StageID: "king-test", Speed: 12, AllowSpectators: true}, func(r *sysRun) {
 		r.Round = 1
 		r.Enemies = []string{"boss"}
 		r.Battle.Actors = append(r.Battle.Actors, corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "boss", Name: "@Boss", HP: 7, MaxHP: 10}, NPC: true})
