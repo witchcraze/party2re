@@ -116,7 +116,7 @@ const (
 // shareCSPFormat lets any site frame a script-free page; links open outside the sandbox.
 var shareCSPFormat = func() string {
 	style := sha256.Sum256([]byte(shareStyle))
-	return "default-src 'none'; img-src %s https://i.imgur.com; style-src 'sha256-" + base64.StdEncoding.EncodeToString(style[:]) +
+	return "default-src 'none'; img-src %s; style-src 'sha256-" + base64.StdEncoding.EncodeToString(style[:]) +
 		"'; base-uri 'none'; form-action 'none'; frame-ancestors *; sandbox allow-popups allow-popups-to-escape-sandbox"
 }()
 
@@ -129,12 +129,14 @@ func (h *Handler) handleShareHome(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render func(context.Context, string) ([]byte, error)) {
-	w.Header().Set("Content-Security-Policy", fmt.Sprintf(shareCSPFormat, h.publicBaseURL+sharePreviewPath))
+	imgSrc := "'none'"
 	var page []byte
 	err := corecharacter.ErrNotFound // without a public base URL no card is shared
 	if h.publicBaseURL != "" {
+		imgSrc = h.publicBaseURL + sharePreviewPath + " https://i.imgur.com"
 		page, err = render(r.Context(), r.PathValue("id"))
 	}
+	w.Header().Set("Content-Security-Policy", fmt.Sprintf(shareCSPFormat, imgSrc))
 	switch {
 	case errors.Is(err, corecharacter.ErrNotFound):
 		writeSharePage(w, http.StatusNotFound, []byte(shareNotFoundPage))

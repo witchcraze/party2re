@@ -146,6 +146,11 @@ func TestCharacterShareCardStates(t *testing.T) {
 		if w.Code != tc.status {
 			t.Errorf("%s: %d", name, w.Code)
 		}
+		if tc.base == "" {
+			if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'none';") || strings.Contains(csp, sharePreviewPath) {
+				t.Errorf("%s CSP: %q", name, csp)
+			}
+		}
 		for _, leak := range []string{"hero-1", "ゆうしゃ", "secret", "ログイン", "最終更新日"} {
 			if strings.Contains(w.Body.String(), leak) {
 				t.Errorf("%s leaks %q", name, leak)
@@ -192,5 +197,10 @@ func TestHomeShareCard(t *testing.T) {
 	}
 	if got := getShare(t, fakeCards{err: errors.New("secret dsn")}, shareBase, "/share/homes/hero-1"); got.Code != http.StatusInternalServerError || strings.Contains(got.Body.String(), "secret") {
 		t.Errorf("failed home: %d %s", got.Code, got.Body)
+	}
+	if disabled := getShare(t, fakeCards{home: card}, "", "/share/homes/hero-1"); disabled.Code != http.StatusNotFound ||
+		!strings.Contains(disabled.Header().Get("Content-Security-Policy"), "img-src 'none';") ||
+		strings.Contains(disabled.Header().Get("Content-Security-Policy"), sharePreviewPath) {
+		t.Errorf("disabled home: %d %v", disabled.Code, disabled.Header())
 	}
 }
