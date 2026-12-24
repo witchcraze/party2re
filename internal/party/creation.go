@@ -21,10 +21,9 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 	mode, maxMembers := "", req.MaxMembers
 	switch req.Kind {
 	case "":
+		// quest.cgi:38-47,317-320 never offers mode selection; normal rooms start in normal mode.
+		mode = "normal"
 		var err error
-		if mode, err = ValidatePartyMode(req.Mode); err != nil {
-			return PartyDetail{}, err
-		}
 		if stage, err = s.stages.FindLobbyStage(req.StageID); err != nil {
 			return PartyDetail{}, ErrStageNotFound
 		}

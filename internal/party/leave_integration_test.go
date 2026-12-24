@@ -252,7 +252,7 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		}
 		t.Cleanup(func() { cleanupKeys(t, created.Party.ID, leader.ID) })
 
-		// Calm lobbies cannot be created yet, so republish this one with the calm mode.
+		// Room creation never offers calm; republish this lobby with calm mode to test calm exit fatigue.
 		p := created.Party
 		p.Mode = adventure.CrawlModeCalm
 		members, err := repo.GetMembers(ctx, p.ID)

@@ -87,7 +87,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	f.cfg.Admission = a
 	f.restart(t)
 	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
-	req := party.CreatePartyRequest{Name: "normal-run", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4}
+	req := party.CreatePartyRequest{Name: "normal-run", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4}
 	for _, edit := range edits {
 		edit(&req)
 	}
@@ -95,8 +95,8 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The lobby does not yet advertise Try. Exercise its frozen
-	// admission contract without enabling a production start before #1330.
+	// Room creation never offers Try (quest.cgi:38-47,317-320); overwrite
+	// the stored lobby mode to exercise the admission contract directly.
 	if mode != "normal" {
 		p.Party.Mode = mode
 		members, err := repo.GetMembers(context.Background(), p.Party.ID)
@@ -578,7 +578,7 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 	f.restart(t)
 	svc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
 
-	created, err := svc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "captured-party", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4})
+	created, err := svc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "captured-party", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4})
 	if err != nil {
 		t.Fatalf("CreateParty failed: %v", err)
 	}
@@ -740,7 +740,7 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 	legacySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
 
 	leader, member := f.actors[0], f.actors[1]
-	p, err := legacySvc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "legacy-lobby", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4})
+	p, err := legacySvc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "legacy-lobby", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4})
 	if err != nil {
 		t.Fatal(err)
 	}

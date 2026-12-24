@@ -926,7 +926,7 @@ func TestLeaveParty_LegacyRound0Effects(t *testing.T) {
 		}
 		p := created.Party
 		p.Mode = adventure.CrawlModeCalm
-		repo.parties[p.ID] = p // calm lobbies cannot be created yet
+		repo.parties[p.ID] = p // room creation never offers calm; set it directly to test calm exit fatigue
 
 		l := charRepo.chars["leader"]
 		l.Stats.HP, l.Stats.MP = 90, 25

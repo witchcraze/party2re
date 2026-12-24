@@ -60,8 +60,6 @@ var (
 	ErrNeedJoinNotMet       = errors.New("character does not meet party join condition")
 	ErrStageNotFound        = errors.New("adventure stage not found")
 	ErrForbidden            = errors.New("forbidden: character does not belong to player")
-	ErrUnsupportedMode      = errors.New("adventure mode is unsupported")
-	ErrInvalidMode          = errors.New("invalid adventure mode")
 )
 
 type Party struct {
@@ -126,7 +124,6 @@ type CreatePartyRequest struct {
 	Name       string `json:"name"`
 	Kind       string `json:"kind,omitempty"`
 	StageID    string `json:"stage_id"`
-	Mode       string `json:"mode,omitempty"`
 	Password   string `json:"password,omitempty"`
 	Speed      int    `json:"speed,omitempty"`
 	MaxMembers int    `json:"max_members,omitempty"`
@@ -173,22 +170,6 @@ func ValidatePartyName(name string) error {
 		return ErrInvalidPartyName
 	}
 	return nil
-}
-
-// ValidatePartyMode validates the requested party expedition mode.
-// Only "normal" (and empty string defaulting to "normal") is currently supported.
-// Unimplemented modes ("calm", "try", "hard") return ErrUnsupportedMode, while
-// unrecognized mode strings return ErrInvalidMode.
-func ValidatePartyMode(mode string) (string, error) {
-	trimmed := strings.ToLower(strings.TrimSpace(mode))
-	switch trimmed {
-	case "", "normal":
-		return "normal", nil
-	case "calm", "try", "hard":
-		return "", fmt.Errorf("%w: %s", ErrUnsupportedMode, trimmed)
-	default:
-		return "", fmt.Errorf("%w: %s", ErrInvalidMode, trimmed)
-	}
 }
 
 // ValidateNeedJoin validates participation condition constraints (quest.cgi).
