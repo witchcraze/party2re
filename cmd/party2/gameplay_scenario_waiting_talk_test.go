@@ -86,9 +86,9 @@ func TestGameplayScenario_WaitingRoomTalk(t *testing.T) {
 
 	// Party: the leader creates a lobby open to visitors, a member joins and a
 	// watcher spectates it.
-	a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
+	leaderQuest := a.enter(leaderToken, leader, a.context(leaderToken, leader), "quest")
 	var lobby party.PartyDetail
-	if err := json.Unmarshal(a.offered(leaderToken, leader, a.context(leaderToken, leader), "party_create", map[string]any{"name": "talk", "stage_id": "stage-00", "speed": 3, "max_members": 4, "allow_spectators": true}, http.StatusOK).Result, &lobby); err != nil {
+	if err := json.Unmarshal(a.offered(leaderToken, leader, leaderQuest, "party_create", map[string]any{"name": "talk", "stage_id": offeredQuestStageID(t, leaderQuest, "stage-00"), "speed": 3, "max_members": 4, "allow_spectators": true}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
 	partyID := lobby.Party.ID
@@ -279,10 +279,10 @@ func TestGameplayScenario_WaitingRoomTalkAppendFailurePreservesDeadline(t *testi
 
 	// 1. Party waiting room.
 	partyToken, partyLeader := a.register()
-	a.enter(partyToken, partyLeader, a.context(partyToken, partyLeader), "quest")
+	partyQuest := a.enter(partyToken, partyLeader, a.context(partyToken, partyLeader), "quest")
 	var lobby party.PartyDetail
-	if err := json.Unmarshal(a.offered(partyToken, partyLeader, a.context(partyToken, partyLeader), "party_create",
-		map[string]any{"name": "fail-party", "stage_id": "stage-00", "speed": 3, "max_members": 4}, http.StatusOK).Result, &lobby); err != nil {
+	if err := json.Unmarshal(a.offered(partyToken, partyLeader, partyQuest, "party_create",
+		map[string]any{"name": "fail-party", "stage_id": offeredQuestStageID(t, partyQuest, "stage-00"), "speed": 3, "max_members": 4}, http.StatusOK).Result, &lobby); err != nil {
 		t.Fatal(err)
 	}
 	partyID := lobby.Party.ID
