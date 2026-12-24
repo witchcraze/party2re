@@ -51,7 +51,7 @@ func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id strin
 	switch id {
 	case "job-21-entry-1":
 		a.Temporary = TemporaryDeflect
-		s.Narrate(Narration{Kind: NarrateDeflectStance, Target: a.ID})
+		s.Narrate(Narration{Kind: NarrateParryStance, Target: a.ID})
 	case "job-21-entry-2", "job-22-entry-2", "job-38-entry-4":
 		symbol, category, chance := recoilDarkStatus(id)
 		return withStatus(&c.EffectContext, nil, func(sc *StatusContext) error {

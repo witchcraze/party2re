@@ -60,7 +60,7 @@ func (s *LifetimeState) applyRainbow(c *NamedFieldContext, branch int, rng rando
 			for _, id := range c.PartyIDs {
 				if a := s.actor(id); a.HP > 0 {
 					a.Hit = 95
-					s.Narrate(Narration{Kind: NarrateRainbowCalm, Target: id})
+					s.Narrate(Narration{Kind: NarrateComposed, Actor: id})
 				}
 			}
 		}

@@ -201,7 +201,6 @@ const (
 	NarrateMegaFlare     NarrationKind = "mega_flare"
 	NarrateEnlightened   NarrationKind = "enlightened"
 	NarrateAllyPower     NarrationKind = "ally_power"
-	NarrateDeflectStance NarrationKind = "deflect_stance"
 	NarrateAllDispelled  NarrationKind = "all_dispelled"
 	NarrateMimic         NarrationKind = "mimic" // Status: the reflecting temporary effect.
 	NarrateGearSealed    NarrationKind = "gear_sealed"
@@ -224,7 +223,6 @@ const (
 	NarrateAntlion       NarrationKind = "antlion"
 	NarrateRainbow       NarrationKind = "rainbow" // Amount: the colour 0–6.
 	NarrateRainbowGuard  NarrationKind = "rainbow_guard"
-	NarrateRainbowCalm   NarrationKind = "rainbow_calm"
 	// Base and advanced job skills (_skill.cgi skill_0–28, 38, 42, 54).
 	NarrateParryStance   NarrationKind = "parry_stance"
 	NarrateReckless      NarrationKind = "reckless"
@@ -332,7 +330,6 @@ const (
 	NarrateSnowman           NarrationKind = "snowman"
 	NarrateGoddessDescends   NarrationKind = "goddess_descends"
 	NarrateIceVanished       NarrationKind = "ice_vanished"
-	NarrateJoinedSpaced      NarrationKind = "joined_spaced"
 	NarrateNetScattered      NarrationKind = "net_scattered"
 	NarrateMelted            NarrationKind = "melted" // Target's temporary Status.
 	NarrateCurseStarted      NarrationKind = "curse_started"
