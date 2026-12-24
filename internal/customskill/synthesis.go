@@ -42,9 +42,39 @@ func (s *Service) GetEquippedGems(ctx context.Context, characterID string) ([]Re
 	return resolved, nil
 }
 
-// ChoosableGems lists the definition IDs SetCustomSkill accepts next, one per
-// gem: the gem box and the set skill's gems, which return to it first.
-func ChoosableGems(box gemstore.GemBox, set *CustomSkill) []string {
+// ResolveChoosableGems aggregates and resolves the gems SetCustomSkill accepts
+// next (the gem box and the set skill's gems, which return to it first),
+// failing if any gem ID cannot be resolved from the catalog.
+func (s *Service) ResolveChoosableGems(box gemstore.GemBox, set *CustomSkill) ([]ChoosableGem, error) {
+	ids := choosableGemIDs(box, set)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if s.gems == nil {
+		return nil, ErrGemDependencies
+	}
+	gems := make([]ChoosableGem, 0, len(ids))
+	for _, id := range ids {
+		if i := slices.IndexFunc(gems, func(g ChoosableGem) bool { return g.DefinitionID == id }); i >= 0 {
+			gems[i].Quantity++
+			continue
+		}
+		def, ok := s.gems.FindGemByID(id)
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", ErrGemNotFound, id)
+		}
+		gems = append(gems, ChoosableGem{
+			DefinitionID: id,
+			Name:         def.Name,
+			Quantity:     1,
+			SlotCost:     def.SlotCost,
+			MPCost:       def.MPCost,
+		})
+	}
+	return gems, nil
+}
+
+func choosableGemIDs(box gemstore.GemBox, set *CustomSkill) []string {
 	var ids []string
 	for _, gem := range box.Items {
 		ids = append(ids, gem.DefinitionID)

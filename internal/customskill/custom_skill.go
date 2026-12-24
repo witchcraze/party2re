@@ -32,6 +32,15 @@ type ResolvedGem struct {
 	Name string
 }
 
+// ChoosableGem is one catalog-resolved gem kind available to SetCustomSkill and its count.
+type ChoosableGem struct {
+	DefinitionID string
+	Name         string
+	Quantity     int
+	SlotCost     int
+	MPCost       int
+}
+
 type GemProvider interface {
 	FindGemByID(id string) (GemDefinition, bool)
 }
