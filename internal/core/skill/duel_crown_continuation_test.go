@@ -126,7 +126,7 @@ func TestDuelCrownAdmissionPurityAndEarlierEffects(t *testing.T) {
 	s.Actors[2].HP = 1000
 	s.Actors[2].Gear = nil
 	frame.TargetContext = c.TargetContext
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &frame, d, "job-74-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

@@ -72,14 +72,14 @@ func TestRosterIndirectUnsupportedRejectsBeforeAnyMutation(t *testing.T) {
 	d.Invocations.Entries["random"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "random"}}
 	before, _ := json.Marshal(s)
 	for _, ids := range [][]string{{"unsupported"}, {"random"}} {
-		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}
 		ops := make([]corebattle.CallbackInvocation, len(ids))
 		for i, id := range ids {
 			ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}
 	}

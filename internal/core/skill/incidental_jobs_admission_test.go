@@ -76,7 +76,7 @@ func TestIncidentalJobMissingDescendantsRejectBeforeReset(t *testing.T) {
 			if bad == "tension" {
 				ops = ops[1:]
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)
@@ -94,7 +94,7 @@ func TestIncidentalJobResetProjectsLaterEligibility(t *testing.T) {
 	s, c, d := incidentalFixture()
 	s.Actors[1].Tension = 5
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-8-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-8-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	ops, err := d.InvocationAction(&s, &f, []string{"job-8-entry-8", "job-8-entry-6"}, noArithmeticDraws{t})

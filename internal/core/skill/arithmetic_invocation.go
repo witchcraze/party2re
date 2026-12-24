@@ -45,7 +45,7 @@ func (d BattleDefinitions) ArithmeticInvocation(c *corebattle.ArithmeticContext,
 	}
 	return corebattle.CallbackDefinition{
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
-			child, target, err := context(frame)
+			child, _, err := context(frame)
 			if err != nil {
 				return err
 			}
@@ -59,7 +59,7 @@ func (d BattleDefinitions) ArithmeticInvocation(c *corebattle.ArithmeticContext,
 					return corebattle.ErrUnsupportedEffect
 				}
 			}
-			_, err = d.ArithmeticAction(s, &child, id, target, random.Default())
+			_, err = d.ArithmeticAction(s, &child, id, random.Default())
 			return err
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
@@ -67,7 +67,7 @@ func (d BattleDefinitions) ArithmeticInvocation(c *corebattle.ArithmeticContext,
 			if err != nil {
 				return err
 			}
-			if _, err := d.ArithmeticAction(s, &child, id, target, rng); err != nil {
+			if _, err := d.ArithmeticAction(s, &child, id, rng); err != nil {
 				return err
 			}
 			result, err := s.ApplyArithmetic(&child, id, target, rng)

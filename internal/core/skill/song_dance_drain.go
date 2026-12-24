@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterSongDanceDrain(c *corebattle.SongDanceDrainC
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-14-entry-4" {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateSongDanceDrain, (*corebattle.LifetimeState).ApplySongDanceDrain)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplySongDanceDrain)
 			}
 		}
 	}

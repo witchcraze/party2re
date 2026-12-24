@@ -138,7 +138,7 @@ func TestDuelCrownVerdictGuardsAndProvoke(t *testing.T) {
 	s, c, d = duelFixture()
 	s.Actors[1].Tension = 5
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-0"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := applyAtomically(t, &s, &frame, d, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-74-entry-0"}}, constantDraws(.5)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	level := 69
@@ -188,7 +188,7 @@ func TestDuelCrownWholeActionAdmissionAndRestoration(t *testing.T) {
 		}
 		before, context := s, *c
 		frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-		if _, err := d.InvocationAction(&s, &frame, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, id); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(id, err)
 		}
 		if !reflect.DeepEqual(s, before) || !reflect.DeepEqual([]string(c.Arguments), []string(context.Arguments)) || c.DamageCalls != 0 || c.End.ImmediateRiskCalls != 0 {
@@ -199,7 +199,7 @@ func TestDuelCrownWholeActionAdmissionAndRestoration(t *testing.T) {
 	s, c, d := duelFixture()
 	s.Actors[1].Gear = nil
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-74-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &frame, d, "job-74-entry-2"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	// An external failure during the reply restores actor, sides and saved AT.

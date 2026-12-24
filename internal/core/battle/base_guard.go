@@ -72,7 +72,7 @@ func (s *LifetimeState) baseGuardDamage(a *LifetimeActor, id, target string) (Ta
 
 // ApplyBaseGuard executes bodies only; the invocation/consumer owns outer costs.
 func (s *LifetimeState) ApplyBaseGuard(c *BaseGuardContext, id string, rng random.Generator) error {
-	if err := s.ValidateBaseGuard(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	a := s.actor(c.ActorID)

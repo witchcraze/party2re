@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterAdvancedMagic(c *corebattle.AdvancedMagicCon
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-16-entry-1" && entry.ID != "job-16-entry-6" {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateAdvancedMagic, (*corebattle.LifetimeState).ApplyAdvancedMagic)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyAdvancedMagic)
 			}
 		}
 	}

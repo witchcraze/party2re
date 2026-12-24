@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestControlAdmissionPurityAndRegistration(t *testing.T) {
@@ -23,13 +22,6 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 				s.Actors[0].Jobs.JobID = fmt.Sprintf("job-%d", job)
 				calls := 0
 				c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { calls++; return nil })
-				c.MPDrain = &corebattle.ControlMPDrain{
-					Validate: func(*corebattle.LifetimeState, *corebattle.EffectContext, corebattle.TargetEffect) error { return nil },
-					Apply: func(*corebattle.LifetimeState, *corebattle.EffectContext, corebattle.TargetEffect, random.Generator) (corebattle.EffectApplication, error) {
-						calls++
-						return corebattle.EffectApplication{}, nil
-					},
-				}
 				if reject {
 					delete(d.Invocations.Entries, entry.ID)
 				}
@@ -56,10 +48,8 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 	}
 	s, c, d := controlFixture()
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	for _, definitions := range []BattleDefinitions{{}, d} {
-		if _, err := definitions.InvocationAction(&s, &f, []string{"job-58-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
+	if _, err := (BattleDefinitions{}).InvocationAction(&s, &f, []string{"job-58-entry-3"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 	// Full table contributions retain the other owners' entries and registrations.
 	if len(d.Invocations.JobTables[53].Variants[0]) != 7 || len(d.Invocations.JobTables[58].Variants[0]) != 7 || len(d.Invocations.JobTables[70].Variants[0]) != 5 {
@@ -70,7 +60,7 @@ func TestControlAdmissionPurityAndRegistration(t *testing.T) {
 	}
 	s.Actors[0].Jobs.JobID = "job-53"
 	d.Invocations.Entries["tool"] = corebattle.CallbackDefinition{Invocation: corebattle.CallbackInvocation{Kind: "tool-84"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"tool"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "tool"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	rc := &corebattle.RevivalContext{TargetContext: c.TargetContext}
@@ -90,7 +80,7 @@ func TestControlOrderedAdmission(t *testing.T) {
 	s.Actors[1].Temporary = corebattle.TemporaryReflectMagic
 	s.Actors[1].Gear = nil
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	// Transferred nullification replaces reflection, so the caster's missing
@@ -109,7 +99,7 @@ func TestControlOrderedAdmission(t *testing.T) {
 	s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
 	s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 	f.TargetContext = c.TargetContext
-	if _, err := d.InvocationAction(&s, &f, []string{"job-70-entry-4"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-70-entry-4"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	// After an unknown earlier callback the later body runs against actual facts.
@@ -140,7 +130,7 @@ func TestControlOrderedAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-58-entry-2"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	after, err := json.Marshal(s)
@@ -162,11 +152,8 @@ func TestControlPossessionRestoresActorOnErrorAndAlias(t *testing.T) {
 	s.Actors[1].Gear.WeaponID, s.Actors[1].Gear.WeaponAttack = "weapon-69", &attack
 	c.Defeat = nativeDefeatContext(c.TargetContext)
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-53-entry-5"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-53-entry-5"}}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 	if c.ActorID != "self" || c.ActorNPC || f.ActorID != "self" || len(c.Arguments) != 0 || !reflect.DeepEqual(f.Arguments, []string{"enemy", "tail"}) {

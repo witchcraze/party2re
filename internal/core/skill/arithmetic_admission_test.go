@@ -16,25 +16,22 @@ func TestArithmeticRegistryAdmitsWholeDiscoveredCallback(t *testing.T) {
 	before := s
 	before.Actors = append([]corebattle.LifetimeActor(nil), s.Actors...)
 	for _, d := range []BattleDefinitions{{}, definitions} {
-		if _, err := d.ArithmeticAction(&s, &c, "job-72-divisor-4", "", rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if _, err := d.ArithmeticAction(&s, &c, "job-72-divisor-4", rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
 	}
 	definitions.ArithmeticSkills["job-72-reflect"] = true
-	entry, err := definitions.ArithmeticAction(&s, &c, "job-72-divisor-4", "", rng)
+	entry, err := definitions.ArithmeticAction(&s, &c, "job-72-divisor-4", rng)
 	if err != nil || entry.ID != "job-72-divisor-4" || entry.MPCost != 14 || entry.RequiredSP != 100 || !reflect.DeepEqual(s, before) {
 		t.Fatal(entry, err, s)
 	}
 	if _, err := s.ApplyArithmetic(&c, entry.ID, "", rng); err != nil || s.Actors[0].Temporary != corebattle.TemporaryReflectMagic {
 		t.Fatal(s, err)
 	}
-	// Registration cannot launder an unknown callback, or a missing defeat owner.
-	for _, id := range []string{"unknown", "job-31-death"} {
-		s.Actors[0].HP, s.Actors[0].MP = 999, 5
-		definitions.ArithmeticSkills[id] = true
-		if _, err := definitions.ArithmeticAction(&s, &c, id, "", rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(id, err)
-		}
+	// Registration cannot launder an unknown callback.
+	definitions.ArithmeticSkills["unknown"] = true
+	if _, err := definitions.ArithmeticAction(&s, &c, "unknown", rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		t.Fatal(err)
 	}
 }
 
@@ -48,13 +45,13 @@ func TestArithmeticRegistrationKeepsIndirectClosuresGated(t *testing.T) {
 				continue
 			}
 			definitions.ArithmeticSkills[entry.ID] = true
-			got, err := definitions.ArithmeticAction(&s, &c, entry.ID, "self", noArithmeticDraws{t})
+			got, err := definitions.ArithmeticAction(&s, &c, entry.ID, noArithmeticDraws{t})
 			if err != nil || got != entry {
 				t.Fatal(entry, got, err)
 			}
 		}
 	}
-	if _, err := definitions.ArithmeticAction(nil, &c, "job-31-gravity", "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInvalidRequest) {
+	if _, err := definitions.ArithmeticAction(nil, &c, "job-31-gravity", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrInvalidRequest) {
 		t.Fatal(err)
 	}
 }

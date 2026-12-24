@@ -13,7 +13,7 @@ func (d *BattleDefinitions) RegisterWeaponWeatherStance(c *corebattle.WeaponWeat
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-28-entry-3" {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateWeaponWeatherStance, (*corebattle.LifetimeState).ApplyWeaponWeatherStance)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyWeaponWeatherStance)
 			}
 		}
 	}

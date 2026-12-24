@@ -36,18 +36,14 @@ func revivalTarget(id, targetID string) TargetEffect {
 // equipment ownership and listed costs belong to the enclosing action owner.
 // The enclosing ordinary action admits fallen-self only for66.6; these bodies
 // retain the source's absence of a living-caster guard for indirect invocation.
-func (s *LifetimeState) ValidateRevival(c *RevivalContext, id, targetID string, rng random.Generator) error {
+func (s *LifetimeState) ValidateRevival(c *RevivalContext, id string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
-	if c.Custom && s.actor(targetID) == nil {
-		targetID = c.ActorID
-	}
-	b, ok := revivalSpec(id)
-	if !ok {
+	if _, ok := revivalSpec(id); !ok {
 		return ErrUnsupportedEffect
 	}
 	for _, a := range s.Actors {
@@ -55,40 +51,13 @@ func (s *LifetimeState) ValidateRevival(c *RevivalContext, id, targetID string, 
 			return ErrInvalidParticipant
 		}
 	}
-	if b.mode == "helper" {
-		h := s.actor(s.FindCallingHelper(c.TargetContext, 66))
-		if h == nil || h.HP <= 0 || s.actor(c.ActorID).HP <= 0 {
-			return nil
-		}
-	}
-	if b.mode == "single" || b.mode == "last" || b.mode == "mp" || b.mode == "helper" {
-		e := revivalTarget(id, targetID)
-		if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-			return err
-		}
-		if b.mode != "last" {
-			return nil
-		}
-		reachable := false
-		for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, nil) {
-			reachable = reachable || candidate.TargetID != c.ActorID
-		}
-		if !reachable {
-			return nil
-		}
-	}
-	if b.mode == "sacrifice" || b.mode == "death-sacrifice" || b.mode == "last" {
-		if err := s.validateSacrificeDefeat(c, b.mode, revivalTarget(id, targetID)); err != nil {
-			return err
-		}
-	}
 	return nil
 }
 
 // ValidateRevivalAction adds ordinary submission's ban and fallen-self gates.
 // Random/custom/delegated bodies use ValidateRevival, like the source callback.
-func (s *LifetimeState) ValidateRevivalAction(c *RevivalContext, id, targetID string, rng random.Generator) error {
-	if err := s.ValidateRevival(c, id, targetID, rng); err != nil {
+func (s *LifetimeState) ValidateRevivalAction(c *RevivalContext, id string, rng random.Generator) error {
+	if err := s.ValidateRevival(c, id, rng); err != nil {
 		return err
 	}
 	if s.SkillBans[id] > 0 {
@@ -106,7 +75,7 @@ func (s *LifetimeState) ValidateRevivalAction(c *RevivalContext, id, targetID st
 // revival callbacks; _data.cgi:628–639,2151–2154).
 func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng random.Generator) (RevivalActionResult, error) {
 	r := RevivalActionResult{}
-	if err := s.ValidateRevival(c, id, targetID, rng); err != nil {
+	if err := s.ValidateRevival(c, id, rng); err != nil {
 		return r, err
 	}
 	if c.Custom && s.actor(targetID) == nil {
@@ -148,6 +117,9 @@ func (s *LifetimeState) ApplyRevival(c *RevivalContext, id, targetID string, rng
 		}
 	} else if b.mode == "sacrifice" || b.mode == "death-sacrifice" {
 		if b.mode == "death-sacrifice" {
+			if c.Deaths == nil {
+				return r, ErrUnsupportedEffect
+			}
 			status := *c.Deaths
 			status.TargetContext = c.TargetContext
 			s.Narrate(Narration{Kind: NarrateSelfDestruct, Actor: c.ActorID})
@@ -227,6 +199,9 @@ func (s *LifetimeState) narrateFullRecovery(t *LifetimeActor, stat BattleStat) {
 }
 
 func (s *LifetimeState) finishSacrifice(c *RevivalContext, id string, r RevivalActionResult, rng random.Generator) (RevivalActionResult, error) {
+	if c.Defeat == nil {
+		return r, ErrUnsupportedEffect
+	}
 	// Do not clear HP first: defeat can prevent the sacrifice by reviving actor.
 	c.Defeat.TargetContext = c.TargetContext
 	if _, err := s.ApplyDefeat(c.Defeat, c.ActorID, rng); err != nil {

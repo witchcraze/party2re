@@ -28,7 +28,7 @@ func counterResetTemporary(id string) TemporaryEffect {
 // ApplyCounterReset executes intrinsic callbacks. The enclosing invocation
 // retains ordinary costs and indirect MP restoration, including no-effect.
 func (s *LifetimeState) ApplyCounterReset(c *CounterResetContext, id string, rng random.Generator) error {
-	if err := s.ValidateCounterReset(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

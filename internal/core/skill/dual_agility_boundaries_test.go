@@ -183,7 +183,7 @@ func TestDualAgilityDeathChanceAndDefeatDescendant(t *testing.T) {
 	s.Actors[1].HP = 999
 	c.Status = &corebattle.StatusContext{}
 	frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	if _, err := d.InvocationAction(&s, &frame, []string{"job-83-entry-2"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &frame, d, "job-83-entry-2"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(err)
 	}
 }

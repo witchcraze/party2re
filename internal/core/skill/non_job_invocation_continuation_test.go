@@ -19,7 +19,7 @@ func TestNonJobInvocationGeneralRandomFullTableBindings(t *testing.T) {
 				s, c, d := playerDispatchFixture()
 				s.Actors[0].MP, s.Actors[0].Jobs.SP = 1, 0
 				child := fmt.Sprintf("job-%d-entry-%d", row.job, row.position)
-				d.Invocations.Entries[child] = frameInvocation(c, child, (*corebattle.LifetimeState).ValidateBaseGuard, (*corebattle.LifetimeState).ApplyBaseGuard)
+				d.Invocations.Entries[child] = frameInvocation(c, child, nil, (*corebattle.LifetimeState).ApplyBaseGuard)
 				d.RegisterNonJobInvocations()
 				f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"fallen", "tail"}}
 				// First position is extended: redraw in the same job, not a new job.

@@ -11,6 +11,6 @@ func (d *BattleDefinitions) RegisterDuelCrown(c *corebattle.DuelCrownContext) {
 	entries := corebattle.JobEntries(74)
 	inv.JobTables[74] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 	for _, entry := range entries {
-		inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateDuelCrown, (*corebattle.LifetimeState).ApplyDuelCrown)
+		inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyDuelCrown)
 	}
 }

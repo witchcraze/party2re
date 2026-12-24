@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterCounterReset(c *corebattle.CounterResetConte
 			if entry.ID == "job-35-entry-1" || entry.ID == "job-36-copy" {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateCounterReset, (*corebattle.LifetimeState).ApplyCounterReset)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyCounterReset)
 		}
 	}
 }

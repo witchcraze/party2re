@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestRecoilDarkAdmissionPurity(t *testing.T) {
@@ -92,7 +93,11 @@ func TestRecoilDarkMissingDescendantsRejectBeforeEffects(t *testing.T) {
 			}
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}
-			if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			var rng random.Generator = constantDraws(0)
+			if id == "job-21-entry-5" {
+				rng = &damageGemDraws{t: t, draws: []float64{.25, 0, 0, .99}} // The raw strike picks the enemy side.
+			}
+			if err := s.ApplyInvocations(&frame, d.Invocations, ops, rng); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(bad, err)
 			}
 			after, err := json.Marshal(s)

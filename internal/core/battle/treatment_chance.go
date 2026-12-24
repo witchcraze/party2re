@@ -25,7 +25,7 @@ func treatmentChanceCure(id string) (string, CallbackCategory) {
 // ApplyTreatmentChance executes intrinsic bodies only. Ordinary listed costs
 // and indirect cost restoration stay with the existing invocation boundary.
 func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id string, rng random.Generator) error {
-	if err := s.ValidateTreatmentChance(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -164,7 +164,7 @@ func (s *LifetimeState) ApplyTreatmentChance(c *TreatmentChanceContext, id strin
 			return err
 		}
 	case "job-46-entry-3":
-		// Source31.1 has the same raw roulette body; supply its admitted defeat.
+		// Source31.1 has the same raw roulette body; supply its defeat owner.
 		child := c.DamageContext
 		child.Defeat = c.Status.Defeat
 		return s.deathRoulette(&child, true, rng)

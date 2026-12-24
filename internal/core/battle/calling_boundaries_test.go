@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -96,15 +95,6 @@ func TestCallingSpecialDamageReturnAndOrderedStatus(t *testing.T) {
 	rng.done()
 	if s.actor("enemy").HP != 892 || s.actor("enemy").Status != StatusDeadlyPoison || !c.AdditionalEffect {
 		t.Fatal(s, c)
-	}
-	// An earlier item195 hit makes a later status redirect to an unready helper
-	// possible. Reject the complete intrinsic body before even the branch draw.
-	s, c, helper := callingSpecialFixture(t, 61, 0)
-	s.actor("enemy").ItemDefinitionIDs = []string{"item-195"}
-	s.actor(helper).Gear = nil
-	before := s.callbackCopy()
-	if _, err := s.ApplyRoster(&c, "job-61-special", "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(err, s)
 	}
 }
 

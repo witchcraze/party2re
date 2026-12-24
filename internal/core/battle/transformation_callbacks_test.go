@@ -59,7 +59,7 @@ func TestTransformedTableAndAppearancePredicates(t *testing.T) {
 	}
 }
 
-func TestFormTuneOrderAndAdmission(t *testing.T) {
+func TestFormTuneOrder(t *testing.T) {
 	s, c := transformationFixture()
 	s.actor("self").Tension = 3
 	rng := &targetRNG{t: t, draws: []float64{0, .99}}
@@ -71,12 +71,13 @@ func TestFormTuneOrderAndAdmission(t *testing.T) {
 	for _, id := range []string{"job-300-tune", "job-79-speed"} {
 		s, c = transformationFixture()
 		s.actor("self").ItemDefinitionIDs = []string{"item-201"}
-		before := reloadLifetime(t, s)
-		r, err = s.ApplyTransformation(&c, id, "", &targetRNG{t: t})
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+		r, err = s.ApplyTransformation(&c, id, "", &fixedDrawRNG{})
+		if !errors.Is(err, ErrUnsupportedEffect) {
 			t.Fatal(id, r, err, s)
 		}
-		// At cap, the missing damage tail is unreachable and needs no executor.
+		// At cap, the damage tail never runs and needs no executor.
+		s, c = transformationFixture()
+		s.actor("self").ItemDefinitionIDs = []string{"item-201"}
 		s.actor("self").Attack, s.actor("self").Defense, s.actor("self").Agility = 250, 250, 250
 		rng := &targetRNG{t: t}
 		if id == "job-300-tune" {
@@ -86,18 +87,6 @@ func TestFormTuneOrderAndAdmission(t *testing.T) {
 			t.Fatal(id, err)
 		}
 		rng.done()
-	}
-	// A first205 buff can remove cover and expose an unsupported second201 tail.
-	s, c = transformationFixture()
-	s.actor("self").Temporary = TemporaryCover
-	s.actor("ally").Temporary = TemporaryCovering
-	s.actor("self").ItemDefinitionIDs = []string{"item-201"}
-	s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
-	level := 99
-	c.RequesterLevel = &level
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyTransformation(&c, "job-300-tune", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
-		t.Fatal(err, s, c)
 	}
 }
 

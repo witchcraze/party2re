@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterControlClimax(c *corebattle.ControlClimaxCon
 			if entry.ID == "job-53-entry-6" || entry.ID == "job-70-entry-3" {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateControlClimax, (*corebattle.LifetimeState).ApplyControlClimax)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyControlClimax)
 		}
 	}
 }

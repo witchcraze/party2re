@@ -25,7 +25,7 @@ func callingArcher(h *LifetimeActor) bool {
 }
 
 // CallingRandomReachable is the source's living-helper/appearance guard, before
-// any intrinsic effects. The invocation owner admits the complete random pool.
+// any intrinsic effects.
 func (s *LifetimeState) CallingRandomReachable(c TargetContext) bool {
 	h := s.actor(s.FindCallingHelper(c, 80))
 	return h != nil && h.HP > 0 && !callingArcher(h)

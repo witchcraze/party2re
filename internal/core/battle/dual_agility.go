@@ -37,7 +37,7 @@ func applyDualAgilityInline(s *LifetimeState, c *DualAgilityContext, id string) 
 // ApplyDualAgility executes intrinsic callbacks only. Ordinary listed costs and
 // random/delegated MP restoration remain with the enclosing invocation owner.
 func (s *LifetimeState) ApplyDualAgility(c *DualAgilityContext, id string, rng random.Generator) error {
-	if err := s.ValidateDualAgility(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if n, ok := applyDualAgilityInline(s, c, id); ok {

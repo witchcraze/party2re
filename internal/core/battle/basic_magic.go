@@ -38,7 +38,7 @@ func (s *LifetimeState) basicMagicDamage(c *BasicMagicContext, id string) (base,
 // ApplyBasicMagic composes intrinsic bodies; ordinary costs and indirect MP
 // restoration remain with their invoking consumer.
 func (s *LifetimeState) ApplyBasicMagic(c *BasicMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateBasicMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

@@ -24,7 +24,7 @@ func timeMagicTemporary(id string) TemporaryEffect {
 // ApplyTimeMixedMagic runs intrinsic bodies only; listed costs belong to the
 // invoking consumer and indirect cost/restoration rules to ApplyInvocations.
 func (s *LifetimeState) ApplyTimeMixedMagic(c *TimeMixedMagicContext, id string, rng random.Generator) error {
-	if err := s.ValidateTimeMixedMagic(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

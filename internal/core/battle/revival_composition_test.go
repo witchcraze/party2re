@@ -2,7 +2,6 @@ package battle
 
 import (
 	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -99,11 +98,10 @@ func TestRevivalClosureErrorsStopBeforeFinalMPWrite(t *testing.T) {
 		t.Fatal(s, err)
 	}
 	s.actor("self").Gear.WeaponID = ""
-	// The area deaths' own defeat owner rejects the living enemy's reachable defeat.
+	// The enemy felled by the area death fails to give its reward.
 	c.Deaths = deathStatus(c.TargetContext)
 	c.Deaths.Defeat = rejectingDefeat(c.TargetContext, failure)
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", &targetRNG{t: t}); !errors.Is(err, failure) || !reflect.DeepEqual(before, s) {
+	if _, err := s.ApplyRevival(&c, "job-7-entry-8", "", &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, failure) || s.actor("self").MP != 3 {
 		t.Fatal(s, err)
 	}
 }

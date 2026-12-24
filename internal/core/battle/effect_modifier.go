@@ -39,6 +39,9 @@ func (s *LifetimeState) ownTargetResources(c *EffectContext) func() {
 // (including the family's targetResources hook), then copies updated effect
 // facts back to both c and status while preserving status's own targetResources.
 func withStatusContext(c *EffectContext, status *StatusContext, fn func(*StatusContext) error) error {
+	if status == nil {
+		return ErrUnsupportedEffect
+	}
 	previous := status.targetResources
 	child := *status
 	child.EffectContext = *c

@@ -89,7 +89,7 @@ func TestArithmeticDefeatErrorAndNoEffectAdmission(t *testing.T) {
 		for i := range s.Actors {
 			s.Actors[i].HP, s.Actors[i].BaseStats.Defense = tc.hp, tc.defense
 		}
-		if err := s.ValidateArithmetic(&c, tc.id, "", &targetRNG{t: t}); err != nil {
+		if err := s.ValidateArithmetic(&c, tc.id, &targetRNG{t: t}); err != nil {
 			t.Fatal(tc, err)
 		}
 	}

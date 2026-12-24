@@ -2,6 +2,7 @@ package battle
 
 import (
 	"math"
+	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -41,6 +42,37 @@ func (s *LifetimeState) statusTargetCandidates(c *DamageContext, e TargetEffect)
 		}
 	}
 	return candidates, nil
+}
+
+// controlTargets lists the possible picks, with "" when the check can fail.
+func (s *LifetimeState) controlTargets(c *DamageContext, e TargetEffect) ([]string, error) {
+	a := s.actor(c.ActorID)
+	converted, _, err := a.ConvertEnemyCategory(c.TargetContext, e)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if len(c.EnemyIDs) > 0 {
+		for _, candidate := range s.damageCandidates(c, converted) {
+			if !slices.Contains(ids, candidate.TargetID) {
+				ids = append(ids, candidate.TargetID)
+			}
+		}
+	}
+	unresolved := len(c.EnemyIDs) == 0 || a.categorySealed(converted.Category)
+	if a.Status != StatusConfusion {
+		if t := s.actor(e.TargetID); t != nil && t.TeamID != a.TeamID {
+			unresolved = unresolved || t.HP <= 0
+		} else {
+			for _, target := range c.EnemyIDs {
+				unresolved = unresolved || s.actor(target).HP <= 0
+			}
+		}
+	}
+	if unresolved {
+		ids = append(ids, "")
+	}
+	return ids, nil
 }
 
 // foldFallenStats clears the stats of fallen members but the actor. No later hit

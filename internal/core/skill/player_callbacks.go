@@ -57,7 +57,7 @@ func (d *BattleDefinitions) RegisterPlayerCallbacks(c PlayerCallbackContexts, pa
 	d.RegisterMartial(c.Martial)
 	d.RegisterBasicMagic(c.BasicMagic)
 	for _, entry := range RepresentativeDefinitions() {
-		d.Invocations.Entries[entry.ID] = frameInvocation(c.BasicMagic, entry.ID, (*corebattle.LifetimeState).ValidateBasicMagic, (*corebattle.LifetimeState).ApplyBasicMagic)
+		d.Invocations.Entries[entry.ID] = frameInvocation(c.BasicMagic, entry.ID, nil, (*corebattle.LifetimeState).ApplyBasicMagic)
 	}
 	d.RegisterIncidentalJobs(c.Incidental)
 	d.RegisterBeastClone(c.BeastClone)

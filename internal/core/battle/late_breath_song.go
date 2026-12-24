@@ -70,7 +70,7 @@ func (s *LifetimeState) applyManaRitual(c *EffectContext, rng random.Generator) 
 
 // ApplyLateBreathSong executes intrinsic bodies without ordinary MP costs.
 func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string, rng random.Generator) error {
-	if err := s.ValidateLateBreathSong(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if s.applyExactLateBreathSong(c, id) {
@@ -80,7 +80,10 @@ func (s *LifetimeState) ApplyLateBreathSong(c *LateBreathSongContext, id string,
 	a := s.actor(c.ActorID)
 	switch id {
 	case "job-84-entry-1", "job-84-entry-2", "job-86-entry-4":
-		book, _ := a.heldBook()
+		book, ok := a.heldBook()
+		if id == "job-86-entry-4" && !ok {
+			return ErrUnsupportedEffect
+		}
 		e := s.lateSongDamage(c, id, c.shift())
 		_, err := s.ApplyDamage(&c.DamageContext, e, rng)
 		if err == nil && id == "job-86-entry-4" && book == "forbidden" {

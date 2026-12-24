@@ -27,8 +27,9 @@ type frameContext[T any] interface {
 
 type frameMethod[P any] func(*corebattle.LifetimeState, P, string, random.Generator) error
 
-// frameInvocation binds a context's frame-driven entry: admission runs on a
-// copy; execution snapshots c (and each extra rollback) before binding the
+// frameInvocation binds a context's frame-driven entry: admission runs validate
+// on a copy, or nothing when the entry has no start rule of its own (nil);
+// execution snapshots c (and each extra rollback) before binding the
 // frame's targets/arguments and copies them back after Apply.
 func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply frameMethod[P], extra ...func(*corebattle.CallbackContext)) corebattle.CallbackDefinition {
 	bind := func(c P, f *corebattle.CallbackContext) {
@@ -38,6 +39,9 @@ func frameInvocation[T any, P frameContext[T]](c P, id string, validate, apply f
 		Validate: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) error {
 			if c == nil {
 				return corebattle.ErrUnsupportedEffect
+			}
+			if validate == nil {
+				return nil
 			}
 			child := *c
 			bind(&child, f)

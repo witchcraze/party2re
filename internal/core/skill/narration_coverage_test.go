@@ -75,20 +75,13 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 		TreatmentChance:   &corebattle.TreatmentChanceContext{DamageContext: damage, Status: *status},
 		HighPower:         &corebattle.HighPowerContext{DamageContext: damage, EquipmentReset: reset},
 		TreatmentMischief: &corebattle.TreatmentMischiefContext{DamageContext: damage, Status: *status},
-		ControlClimax: &corebattle.ControlClimaxContext{DamageContext: damage, MPDrain: &corebattle.ControlMPDrain{
-			Validate: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect) error {
-				return s.ValidateStatDown(c, e, corebattle.StatMP, lowDraws{})
-			},
-			Apply: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect, rng random.Generator) (corebattle.EffectApplication, error) {
-				return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
-			},
-		}},
-		DuelCrown:      &corebattle.DuelCrownContext{DamageContext: damage},
-		RitualDance:    &corebattle.RitualDanceContext{DamageContext: damage},
-		DualAgility:    &corebattle.DualAgilityContext{DamageContext: damage, Status: status},
-		LateBreathSong: &corebattle.LateBreathSongContext{DamageContext: damage, Death: status},
-		Fields:         &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
-		Arithmetic:     &corebattle.ArithmeticContext{Defeat: damage.Defeat},
+		ControlClimax:     &corebattle.ControlClimaxContext{DamageContext: damage},
+		DuelCrown:         &corebattle.DuelCrownContext{DamageContext: damage},
+		RitualDance:       &corebattle.RitualDanceContext{DamageContext: damage},
+		DualAgility:       &corebattle.DualAgilityContext{DamageContext: damage, Status: status},
+		LateBreathSong:    &corebattle.LateBreathSongContext{DamageContext: damage, Death: status},
+		Fields:            &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
+		Arithmetic:        &corebattle.ArithmeticContext{Defeat: damage.Defeat},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: damage, EquipmentReset: reset, Death: damage.Defeat, OrdinaryToolInput: corebattle.OrdinaryToolInput{
 			RequesterMaxHP: &maxHP, Inspection: map[string]corebattle.InspectionContent{"self": {Empty: true}, "fallen": {Empty: true}, "ally": {Empty: true}, "enemy": {Empty: true}},
 		}},

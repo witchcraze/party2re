@@ -40,7 +40,7 @@ func applyMartialInline(s *LifetimeState, c *MartialContext, id string) bool {
 
 // ApplyMartial executes intrinsic bodies; the enclosing invocation owns costs.
 func (s *LifetimeState) ApplyMartial(c *MartialContext, id string, rng random.Generator) error {
-	if err := s.ValidateMartial(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if applyMartialInline(s, c, id) {

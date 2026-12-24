@@ -19,7 +19,7 @@ func (d *BattleDefinitions) RegisterRitualDance(c *corebattle.RitualDanceContext
 		inv.JobTables[job] = corebattle.CallbackTable{Variants: [][]corebattle.CallbackEntry{entries}}
 		for _, entry := range entries {
 			if entry.ID != "job-75-entry-5" && entry.ID != "job-76-entry-3" {
-				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateRitualDance, (*corebattle.LifetimeState).ApplyRitualDance)
+				inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyRitualDance)
 			}
 		}
 	}

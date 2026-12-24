@@ -12,7 +12,7 @@ type DuelCrownContext struct {
 // ApplyDuelCrown executes intrinsic bodies. Listed costs belong to the outer
 // command; delegated/random invocations keep their existing cost semantics.
 func (s *LifetimeState) ApplyDuelCrown(c *DuelCrownContext, id string, rng random.Generator) error {
-	if err := s.ValidateDuelCrown(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

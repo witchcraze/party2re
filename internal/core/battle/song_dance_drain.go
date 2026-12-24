@@ -13,7 +13,7 @@ type SongDanceDrainContext struct {
 // ApplySongDanceDrain executes intrinsic bodies only. Ordinary listed charges
 // and random/delegated cost handling remain with the invocation/consumer owner.
 func (s *LifetimeState) ApplySongDanceDrain(c *SongDanceDrainContext, id string, rng random.Generator) error {
-	if err := s.ValidateSongDanceDrain(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if s.applyExactSongDanceDrain(c, id) {

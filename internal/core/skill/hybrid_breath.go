@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterHybridBreath(c *corebattle.HybridBreathConte
 			if entry.ID == "job-39-entry-5" {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateHybridBreath, (*corebattle.LifetimeState).ApplyHybridBreath)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyHybridBreath)
 		}
 	}
 }

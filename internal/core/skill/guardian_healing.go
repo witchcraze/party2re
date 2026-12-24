@@ -15,7 +15,7 @@ func (d *BattleDefinitions) RegisterGuardianHealing(c *corebattle.GuardianHealin
 			if entry.ID == "job-17-entry-4" || entry.ID == "job-17-entry-6" || entry.ID == "job-18-entry-4" || entry.ID == "job-18-entry-6" {
 				continue
 			}
-			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, (*corebattle.LifetimeState).ValidateGuardianHealing, (*corebattle.LifetimeState).ApplyGuardianHealing)
+			inv.Entries[entry.ID] = frameInvocation(c, entry.ID, nil, (*corebattle.LifetimeState).ApplyGuardianHealing)
 		}
 	}
 }

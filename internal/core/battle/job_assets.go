@@ -67,7 +67,7 @@ func (s *LifetimeState) ApplyJobAssets(c *JobAssetContext, id string, rng random
 	}
 	c.ActorNPC = s.actor(c.ActorID).NPC
 	defer s.ownTargetResources(&c.EffectContext)()
-	// Match admission: without a DefeatContext the supplied Defeat stays bound.
+	// Without a DefeatContext the supplied Defeat stays bound.
 	if c.DefeatContext != nil {
 		previousDefeat := c.Defeat
 		c.Defeat = c.DefeatContext

@@ -58,7 +58,7 @@ func (s *LifetimeState) hybridAssault(target string, actorID string) TargetEffec
 // ApplyHybridBreath executes intrinsic bodies; the invoking owner charges costs
 // after normal return. Random/tool MP restoration stays in ApplyInvocations.
 func (s *LifetimeState) ApplyHybridBreath(c *HybridBreathContext, id string, rng random.Generator) error {
-	if err := s.ValidateHybridBreath(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()

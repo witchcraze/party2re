@@ -32,7 +32,7 @@ func (s *LifetimeState) validateDamageSequence(c *DamageContext, effects []Targe
 // consumed defenses and activation facts without changing the submitted state.
 func (projected *LifetimeState) admitDamageSequence(context *DamageContext, effects []TargetEffect, rng random.Generator) error {
 	for _, e := range effects {
-		if err := projected.admitDamageHit(context, e, e.Payload.Number, rng); err != nil {
+		if err := projected.admitDamageHit(context, e, rng); err != nil {
 			return err
 		}
 	}
@@ -40,11 +40,10 @@ func (projected *LifetimeState) admitDamageSequence(context *DamageContext, effe
 }
 
 // admitDamageHit checks the hit's defeat/reset descendants with the shared
-// projection and carries per-actor bounds forward. e carries the lowest raw
-// power and upper its ceiling.
-func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
+// projection and carries per-actor bounds forward.
+func (projected *LifetimeState) admitDamageHit(context *DamageContext, e TargetEffect, rng random.Generator) error {
 	return projected.admitDamageHitWith(context, func(*LifetimeState) (TargetEffect, float64) {
-		return e, upper
+		return e, e.Payload.Number
 	}, rng)
 }
 
@@ -251,10 +250,9 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 			continue
 		}
 		var survival []damageSurvival
-		keepDead := slices.Contains(context.carryFallenIDs, a.ID) && a.ID != context.ActorID
 		for _, state := range states {
 			b := state.State.actor(a.ID)
-			if b == nil || (b.HP <= 0 && !keepDead) {
+			if b == nil || b.HP <= 0 {
 				continue
 			}
 			key := damageSurvivalKeyOf(b, spent)
@@ -264,7 +262,7 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 					cloned.Temporary = ""
 				}
 				survival = append(survival, damageSurvival{key: key, actor: cloned})
-			} else if b.HP > 0 {
+			} else {
 				survival[j].actor.HP = min(survival[j].actor.HP, b.HP)
 				survival[j].actor.MP = min(survival[j].actor.MP, b.MP)
 				survival[j].actor.Tension = max(survival[j].actor.Tension, b.Tension)
@@ -289,23 +287,6 @@ func (p *LifetimeState) carryDamage(context *DamageContext, states []damageConti
 	context.Item185Activated = context.Item185Activated || item185
 }
 
-// validateRepeatedStateDamage re-evaluates each hit from the carried state
-// (including revival alternatives) and stops once the actor falls.
-func (s *LifetimeState) validateRepeatedStateDamage(c *DamageContext, hits int, effectOf func(int, *LifetimeState) TargetEffect, rng random.Generator) error {
-	return s.validateStateDamageSequence(c, hits, func(hit int, state *LifetimeState) (TargetEffect, float64) {
-		e := effectOf(hit, state)
-		return e, e.Payload.Number
-	}, rng)
-}
-
-// validateRepeatedActorDamage re-evaluates each hit from the carried actor
-// state (including revival alternatives) and stops once the actor falls.
-func (s *LifetimeState) validateRepeatedActorDamage(c *DamageContext, hits int, effectOf func(int, *LifetimeActor) TargetEffect, rng random.Generator) error {
-	return s.validateRepeatedStateDamage(c, hits, func(hit int, state *LifetimeState) TargetEffect {
-		return effectOf(hit, state.actor(c.ActorID))
-	}, rng)
-}
-
 func (s *LifetimeState) validateStateDamageSequence(c *DamageContext, hits int, effectOf func(int, *LifetimeState) (TargetEffect, float64), rng random.Generator) error {
 	projected, context, err := s.startDamageAdmission(c, rng)
 	if err != nil {
@@ -325,10 +306,6 @@ func (s *LifetimeState) validateStateDamageSequence(c *DamageContext, hits int, 
 }
 
 func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
-	return s.validateAreaDamageBounds(c, e, e.Payload.Number, rng)
-}
-
-func (s *LifetimeState) validateAreaDamageBounds(c *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
 	projected, context, err := s.startDamageAdmission(c, rng)
 	if err != nil {
 		return err
@@ -336,35 +313,13 @@ func (s *LifetimeState) validateAreaDamageBounds(c *DamageContext, e TargetEffec
 	if err := s.validateRecovery(&c.EffectContext, e, rng); err != nil {
 		return err
 	}
-	hi := e
-	hi.Payload.Number = upper
-	if upper < e.Payload.Number || s.validateRecovery(&c.EffectContext, hi, rng) != nil {
-		return ErrUnsupportedEffect
-	}
-	return projected.admitAreaDamageBounds(&context, e, upper, rng)
-}
-
-// admitAreaDamage records one area helper's enemy hits in source order on the
-// caller's projection, so repeated areas share consumed defenses and activation
-// facts. The helper stops once the actor falls.
-func (projected *LifetimeState) admitAreaDamage(context *DamageContext, e TargetEffect, rng random.Generator) error {
-	return projected.admitAreaDamageBounds(context, e, e.Payload.Number, rng)
-}
-
-func (projected *LifetimeState) admitAreaDamageBounds(context *DamageContext, e TargetEffect, upper float64, rng random.Generator) error {
-	decay := !projected.canPreserveAreaPowerBounds(context, e, upper)
-	if projected.actor(context.ActorID).Extended == ExtendedAdditional && e.Category == CategoryMagic {
-		upper *= 1.5
-	}
-	for _, hit := range projected.areaDamageEffectsWithDecay(context, e, decay) {
+	decay := !projected.canPreserveAreaPower(&context, e)
+	for _, hit := range projected.areaDamageEffectsWithDecay(&context, e, decay) {
 		if projected.actor(context.ActorID).HP <= 0 {
 			return nil
 		}
-		if err := projected.admitDamageHit(context, hit, upper, rng); err != nil {
+		if err := projected.admitDamageHit(&context, hit, rng); err != nil {
 			return err
-		}
-		if decay {
-			upper *= .85
 		}
 	}
 	return nil
@@ -398,10 +353,6 @@ func (projected *LifetimeState) areaDamageEffectsWithDecay(context *DamageContex
 }
 
 func (s *LifetimeState) canPreserveAreaPower(c *DamageContext, e TargetEffect) bool {
-	return s.canPreserveAreaPowerBounds(c, e, e.Payload.Number)
-}
-
-func (s *LifetimeState) canPreserveAreaPowerBounds(c *DamageContext, e TargetEffect, upper float64) bool {
 	if !hasItem(s.actor(c.ActorID).ItemDefinitionIDs, "item-144") {
 		return false
 	}
@@ -413,13 +364,6 @@ func (s *LifetimeState) canPreserveAreaPowerBounds(c *DamageContext, e TargetEff
 	for mask := range 4 {
 		if s.modifyDamage(c, nil, e.Payload.Number, e.Category, direct, false, draw(mask)) <= 300 {
 			return true
-		}
-		if upper > e.Payload.Number && c.AreaDamageCalls > 0 {
-			noArea := *c
-			noArea.AreaDamageCalls = 0
-			if s.modifyDamage(&noArea, nil, e.Payload.Number, e.Category, direct, false, draw(mask)) <= 300 && s.modifyDamage(&noArea, nil, upper, e.Category, direct, false, draw(mask)) >= 300 {
-				return true
-			}
 		}
 	}
 	return false

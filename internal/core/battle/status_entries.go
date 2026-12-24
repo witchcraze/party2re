@@ -89,13 +89,6 @@ func (s *LifetimeState) ValidateStatusEntry(c *StatusContext, reset *EquipmentRe
 		if reset == nil {
 			return ErrUnsupportedEffect
 		}
-		child := *reset
-		child.TargetContext = c.TargetContext
-		for _, memberID := range s.appendMemberIDs(nil) {
-			if err := s.ValidateEquipmentReset(&child, memberID, rng); err != nil {
-				return err
-			}
-		}
 		return nil
 	}
 	child := *c

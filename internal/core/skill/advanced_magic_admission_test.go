@@ -17,14 +17,7 @@ func assertAdvancedMagicRejected(t *testing.T, s *corebattle.LifetimeState, c *c
 	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 	original := f
-	if _, err := d.InvocationAction(s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(ids, err)
-	}
-	ops := make([]corebattle.CallbackInvocation, len(ids))
-	for i, id := range ids {
-		ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
-	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatal(ids, err)
 	}
 	after, err := json.Marshal(s)
@@ -57,22 +50,7 @@ func TestAdvancedMagicLoopAdmitsDeathAfterHPBoundaryCrossing(t *testing.T) {
 	s, c, d := advancedMagicFixture()
 	s.Actors[1].HP = 1100
 	c.Status.Defeat = nil
-	// First damage cannot kill at tension1, but it makes later instant death
-	// reachable. Reject before the first target/power draw or HP change.
-	assertAdvancedMagicRejected(t, &s, c, d, "job-19-entry-8")
-}
-
-func TestAdvancedMagicLoopProjectsRewardsBeforeLaterBranch(t *testing.T) {
-	s, c, d := advancedMagicFixture()
-	c.Status.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
-		t.Fatal("Apply in admission")
-		return nil
-	}
-	c.Status.Defeat.Rewards.Project = func(p *corebattle.LifetimeState, _ corebattle.TargetContext, _ string) ([]corebattle.LifetimeState, error) {
-		p.Actors[1].HP = 2000
-		p.Actors[1].Gear = nil
-		return []corebattle.LifetimeState{*p}, nil
-	}
+	// The first hit lowers HP far enough for the later instant death.
 	assertAdvancedMagicRejected(t, &s, c, d, "job-19-entry-8")
 }
 

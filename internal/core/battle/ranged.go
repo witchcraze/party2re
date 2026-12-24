@@ -54,7 +54,7 @@ func rangedDamage(a *LifetimeActor, id, target string) TargetEffect {
 
 // ApplyRanged executes intrinsic bodies; enclosing invocations own listed costs.
 func (s *LifetimeState) ApplyRanged(c *RangedContext, id string, rng random.Generator) error {
-	if err := s.ValidateRanged(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	a := s.actor(c.ActorID)

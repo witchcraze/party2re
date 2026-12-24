@@ -20,11 +20,11 @@ func (d *BattleDefinitions) RegisterRevivals(c *corebattle.RevivalContext) {
 
 // RevivalAction uses the executor's gate before an owner charges any ordinary
 // MP/CMP/tool cost. A registry does not certify learning or complete job tables.
-func (d BattleDefinitions) RevivalAction(s *corebattle.LifetimeState, c *corebattle.RevivalContext, id, targetID string, rng random.Generator) (corebattle.CallbackEntry, error) {
+func (d BattleDefinitions) RevivalAction(s *corebattle.LifetimeState, c *corebattle.RevivalContext, id string, rng random.Generator) (corebattle.CallbackEntry, error) {
 	if !d.RevivalSkills[id] {
 		return corebattle.CallbackEntry{}, corebattle.ErrUnsupportedEffect
 	}
-	if err := s.ValidateRevivalAction(c, id, targetID, rng); err != nil {
+	if err := s.ValidateRevivalAction(c, id, rng); err != nil {
 		return corebattle.CallbackEntry{}, err
 	}
 	for _, entry := range corebattle.RevivalEntries() {
@@ -57,7 +57,7 @@ func (d BattleDefinitions) RevivalInvocation(c *corebattle.RevivalContext, id st
 				child.Defeat = &defeat
 			}
 			bind(&child, frame)
-			return s.ValidateRevival(&child, id, frameTarget(frame), random.Default())
+			return s.ValidateRevival(&child, id, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil || !d.RevivalSkills[id] {

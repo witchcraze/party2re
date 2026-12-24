@@ -43,7 +43,7 @@ func recoilDarkStatus(id string) (string, CallbackCategory, float64) {
 // ApplyRecoilDarkState runs intrinsic bodies; the invocation/command owner
 // retains listed costs and random/delegated MP restoration.
 func (s *LifetimeState) ApplyRecoilDarkState(c *RecoilDarkStateContext, id string, rng random.Generator) error {
-	if err := s.ValidateRecoilDarkState(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -174,6 +174,9 @@ func (s *LifetimeState) applyRawRecoilStrike(c *RecoilDarkStateContext, rng rand
 		return nil
 	}
 	s.Narrate(Narration{Kind: NarrateFelled, Target: t.ID})
+	if c.RawDefeat == nil {
+		return ErrUnsupportedEffect
+	}
 	child := *c.RawDefeat
 	child.TargetContext = c.TargetContext
 	_, err := s.ApplyDefeat(&child, t.ID, rng)

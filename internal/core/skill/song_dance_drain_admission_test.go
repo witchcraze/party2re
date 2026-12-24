@@ -99,15 +99,11 @@ func TestSongDanceDrainWholeActionRejection(t *testing.T) {
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}}
 			args := f.Arguments
-			// A later slot's state-dependent rejection waits for execution.
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); (bad == "later-hit") != (err == nil) || err != nil && !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(ids, err)
-			}
 			var ops []corebattle.CallbackInvocation
 			for _, id := range ids {
 				ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(ids, err)
 			}
 			after, err := json.Marshal(s)
@@ -132,7 +128,7 @@ func TestSongDanceDrainWholeActionRejection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != corebattle.TemporaryOneHitDefense {
+	if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) || s.Actors[0].Temporary != corebattle.TemporaryOneHitDefense {
 		t.Fatal("exposed later target was not rejected atomically", err, s)
 	}
 }

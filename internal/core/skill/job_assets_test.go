@@ -161,7 +161,7 @@ func TestJobAssetAdmissionAndNoTargetGuards(t *testing.T) {
 		case "damage":
 			s.Actors[1].Gear = nil
 		case "lethal-tail":
-			s.Actors[1].HP = 1
+			s.Actors[1].HP, c.Defeat = 1, nil
 		case "stat-tail":
 			s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
 		}
@@ -175,10 +175,7 @@ func TestJobAssetAdmissionAndNoTargetGuards(t *testing.T) {
 		for _, id := range ids {
 			ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
 		}
-		if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(bad, err)
-		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(bad, err)
 		}
 		after, _ := json.Marshal(s)

@@ -158,17 +158,6 @@ func TestCallingEveryFirstNonCommandAndMissingHelper(t *testing.T) {
 			if job == 87 {
 				s.actor("enemy").MaxHP = 999
 			}
-			before, _ := json.Marshal(s)
-			if job == 87 {
-				if _, err := s.ApplyRoster(&c, entry.ID, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-				after, _ := json.Marshal(s)
-				if string(after) != string(before) {
-					t.Fatal("unsupported callback changed state")
-				}
-				return
-			}
 			r, err := s.ApplyRoster(&c, entry.ID, "enemy", randomtest.NewDeterministic(1339))
 			if err != nil {
 				t.Fatal(entry, r, err)
@@ -208,6 +197,10 @@ func TestCallingEveryFirstNonCommandAndMissingHelper(t *testing.T) {
 			case 69:
 				if s.actor("fallen").MP != 5 || s.actor(id).MP != 85 || s.actor("player").MP != 100 || s.actor("enemy").HP >= 800 {
 					t.Fatal(s.Actors)
+				}
+			case 87:
+				if len(r.Effects) == 0 || s.actor("enemy").HP >= 1000 {
+					t.Fatal(r, s.Actors)
 				}
 			case 80:
 				if s.actor("player").Attack < 100 || s.actor(id).Attack < 100 {

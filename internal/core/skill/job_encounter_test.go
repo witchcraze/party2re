@@ -119,7 +119,7 @@ func TestJobEncounterTreasureRetrySPAndTargetResolution(t *testing.T) {
 		t.Fatalf("already-projected chest failed: calls=%d actor=%+v", calls, s.Actors[0])
 	}
 	c.Room.TreasureIDs = []string{"self"}
-	if _, err := d.InvocationAction(&s, &f, []string{"job-78-entry-6"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+	if err := rejectedAction(t, &s, &f, d, "job-78-entry-6"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 		t.Fatalf("party ID collision in TreasureIDs accepted: %v", err)
 	}
 }

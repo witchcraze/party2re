@@ -20,6 +20,13 @@ type JobRoomContext struct {
 	Cursor TargetCursor
 }
 
+func (r *JobRoomContext) validate(id string) error {
+	if r.Validate == nil || r.Apply == nil {
+		return ErrUnsupportedEffect
+	}
+	return r.Validate(id)
+}
+
 type JobEncounterContext struct {
 	DamageContext
 	Arguments
@@ -68,42 +75,13 @@ func (s *LifetimeState) ValidateJobEncounter(c *JobEncounterContext, id string, 
 		if id == "job-78-entry-2" && (!c.Room.NormalStage || c.Room.Floor >= 9) {
 			return nil
 		}
+		// Only a treasure target reaches the room's retry rule.
 		if id == "job-78-entry-6" {
-			p, frame, err := s.treasureView(c)
-			if err != nil {
-				return err
-			}
-			if err := p.validateTargetContext(frame, rng); err != nil {
-				return err
-			}
-			child := c.DamageContext
-			child.TargetContext = frame
-			target := ""
-			if len(c.Arguments) > 0 {
-				target = c.Arguments[0]
-			}
-			reachable := false
-			for _, e := range p.damageCandidates(&child, controlSymbol(target, "treasure-retry", CategoryUntyped)) {
-				reachable = reachable || slices.Contains(c.Room.TreasureIDs, e.TargetID)
-			}
-			if !reachable {
-				return nil
-			}
+			return nil
 		}
-		if c.Room.Validate == nil || c.Room.Apply == nil {
-			return ErrUnsupportedEffect
-		}
-		return c.Room.Validate(id)
+		return c.Room.validate(id)
 	case "job-78-entry-4":
-		if err := s.validateToolCursor(c.Cursor); err != nil {
-			return err
-		}
-		p, child := s.callbackCopy(), *c
-		if child.DefeatContext != nil {
-			child.DamageContext.Defeat = child.DefeatContext
-		}
-		_, err := p.projectCallbackDamage(&child.DamageContext, child.DefeatContext, dualAgilityEffect(c.Cursor.ActorID, 50, CategoryBreath, true), 50, false, rng)
-		return err
+		return s.validateToolCursor(c.Cursor)
 	case "job-79-entry-2":
 		if s.actor(c.ActorID).NPC && c.Invoke == nil {
 			return ErrUnsupportedEffect
@@ -148,6 +126,9 @@ func (s *LifetimeState) ApplyJobEncounter(c *JobEncounterContext, id string, rng
 		if !r.Resolved || !slices.Contains(c.Room.TreasureIDs, r.TargetID) {
 			s.Narrate(Narration{Kind: NarrateNoTreasure})
 			return nil
+		}
+		if err := c.Room.validate(id); err != nil {
+			return err
 		}
 		ids, found := []string{c.ActorID}, rng.Float64()*5 < 3
 		if found {

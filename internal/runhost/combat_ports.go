@@ -136,20 +136,6 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		EXPool: summons.EXPool, EXXPool: summons.EXXPool, ReloadDraws: summons.ReloadDraws,
 		RebuildPool: summons.RebuildPool, StageLoaded: summons.StageLoaded,
 	}
-	roster.Status = &corebattle.RosterStatusCallbacks{
-		Validate: func(s *corebattle.LifetimeState, target corebattle.TargetContext, e corebattle.TargetEffect, chance float64) error {
-			sc := corebattle.StatusContext{EffectContext: roster.EffectContext, Defeat: p.defeat}
-			sc.TargetContext = target
-			return s.ValidateStatus(&sc, e, chance, false, false, random.Default())
-		},
-		Execute: func(s *corebattle.LifetimeState, target corebattle.TargetContext, e corebattle.TargetEffect, chance float64, rng random.Generator) error {
-			sc := corebattle.StatusContext{EffectContext: roster.EffectContext, Defeat: p.defeat}
-			sc.TargetContext = target
-			_, err := s.ApplyStatus(&sc, e, chance, false, false, rng)
-			roster.EffectContext = sc.EffectContext
-			return err
-		},
-	}
 	resources := d
 	// shortcut: MonsterForms stays zero-valued (monster-default.svg fallback) until the asset manifest (#654, #729) says which of mon_001–mon_108 exist; legacy shows chr_038 for the rest.
 	transform := &corebattle.TransformationContext{EffectContext: d.EffectContext, RequesterIcon: icon, RequesterGender: gender}
@@ -159,14 +145,6 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 			_, err := state.ApplyAreaDamage(area, power, category, direct, rng)
 			return err
 		})
-	}
-	mpDrain := &corebattle.ControlMPDrain{
-		Validate: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect) error {
-			return s.ValidateStatDown(c, e, corebattle.StatMP, random.Default())
-		},
-		Apply: func(s *corebattle.LifetimeState, c *corebattle.EffectContext, e corebattle.TargetEffect, rng random.Generator) (corebattle.EffectApplication, error) {
-			return s.ApplyStatDown(c, e, corebattle.StatMP, rng)
-		},
 	}
 	cb := skill.PlayerCallbackContexts{
 		// Operation discovery fills the submitted text and names (operations).
@@ -189,7 +167,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		TreatmentChance:     &corebattle.TreatmentChanceContext{DamageContext: d, Status: *p.status},
 		HighPower:           &corebattle.HighPowerContext{DamageContext: d, EquipmentReset: reset},
 		TreatmentMischief:   &corebattle.TreatmentMischiefContext{DamageContext: d, Status: *p.status},
-		ControlClimax:       &corebattle.ControlClimaxContext{DamageContext: d, PriorTemporary: prior, MPDrain: mpDrain},
+		ControlClimax:       &corebattle.ControlClimaxContext{DamageContext: d, PriorTemporary: prior},
 		Roster:              roster,
 		DuelCrown:           &corebattle.DuelCrownContext{DamageContext: d},
 		RitualDance:         &corebattle.RitualDanceContext{DamageContext: d},

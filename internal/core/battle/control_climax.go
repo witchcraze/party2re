@@ -2,20 +2,12 @@ package battle
 
 import "github.com/witchcraze/party2re/internal/core/random"
 
-// ControlMPDrain is the resource owner's complete MP stat-down operation.
-// Validate is pure; Apply shares state/counters and runs only after admission.
-type ControlMPDrain struct {
-	Validate func(*LifetimeState, *EffectContext, TargetEffect) error
-	Apply    func(*LifetimeState, *EffectContext, TargetEffect, random.Generator) (EffectApplication, error)
-}
-
 // ControlClimaxContext retains operation facts, including the pre-action
 // temporary snapshot (_battle.cgi:587–594). Rebuild hooks after loading facts.
 type ControlClimaxContext struct {
 	DamageContext
 	Arguments
 	PriorTemporary map[string]TemporaryEffect
-	MPDrain        *ControlMPDrain
 	// Possessor is job 64's helper, which echoes its own attack order in place
 	// of skill_53's puppet line (_skill.cgi skill_64).
 	Possessor string
@@ -46,7 +38,7 @@ func (s *LifetimeState) consumeArrow(c *ControlClimaxContext) (bool, TemporaryEf
 // ApplyControlClimax executes full intrinsic bodies. Ordinary costs and random
 // wrapper MP restoration stay at the enclosing invocation boundary.
 func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, rng random.Generator) error {
-	if err := s.ValidateControlClimax(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	defer s.ownTargetResources(&c.EffectContext)()
@@ -127,7 +119,7 @@ func (s *LifetimeState) ApplyControlClimax(c *ControlClimaxContext, id string, r
 		a.Temporary, a.Status = TemporaryAbsorbMagic, StatusConfusion
 		s.Narrate(Narration{Kind: NarrateTrance, Actor: a.ID})
 	case "job-58-entry-3":
-		_, err := c.MPDrain.Apply(s, &c.EffectContext, controlEffect(c.shift(), .4, CategoryMagic), rng)
+		_, err := s.ApplyStatDown(&c.EffectContext, controlEffect(c.shift(), .4, CategoryMagic), StatMP, rng)
 		return err
 	case "job-58-entry-4":
 		a.Temporary = TemporaryDouble

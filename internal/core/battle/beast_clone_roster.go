@@ -37,6 +37,9 @@ func (s *LifetimeState) applyCoverClone(c *BeastCloneContext, rng random.Generat
 		return nil
 	}
 	child := RosterContext{DamageContext: c.DamageContext, RequesterItemID: c.RequesterItemID}
+	if err := validateSummonRequester(&child); err != nil {
+		return err
+	}
 	r, err := s.AddHelper(&child, coverClonePayload(*c.RequesterLevel), rng)
 	if err != nil {
 		return err

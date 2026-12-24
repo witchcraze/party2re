@@ -199,7 +199,7 @@ the owning contract decides which reachable states belong in a fixture.
 | --- | --- | --- |
 | Formula/boundary | Hand-derived specification vectors for truncation, caps, thresholds and RNG endpoints | Target resolution, ordered side effects or correct registration |
 | Effect helper | Resolved target/returned facts, counters, skipped tails, local state and RNG contract | Complete producer behavior and later operations |
-| Enclosing operation | Admission plus execution of ordered single/area/repeated/custom effects; alternative branches and continuation | Concrete entry discovery/binding and caller hydration |
+| Enclosing operation | Execution of ordered single/area/repeated/custom effects, their continuation, and the state restored after an error | Concrete entry discovery/binding and caller hydration |
 | Concrete entry/registry | Correct identity, arguments, SP/MP/CMP metadata, discovery and execution through affected direct/custom/random/delegated routes | Completeness of other entries sharing the helper |
 | Adapter/consumer | Raw gear, job/history/requester facts and owner hooks survive hydration/save/reload; external error/rollback behavior | HTTP command availability, authorization and durable end-to-end lifecycle |
 

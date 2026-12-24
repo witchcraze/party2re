@@ -59,6 +59,7 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := machineFamiliarFixture()
 			ids := []string{"job-82-entry-5"}
+			draw := map[string]constantDraws{"stat201": .99, "stat205": .5}[bad] // Picks the stat whose tail fails.
 			switch bad {
 			case "damage":
 				lethalHP(&s, c.ActorID)
@@ -92,7 +93,7 @@ func TestMachineFamiliarRejectsCompleteClosureBeforeEffects(t *testing.T) {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, draw); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			after, err := json.Marshal(s)

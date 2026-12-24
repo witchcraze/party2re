@@ -80,14 +80,14 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			}
 			before := basicMagicSnapshot(t, s)
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{target, "tail"}}
-			if _, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			ops := make([]corebattle.CallbackInvocation, len(ids))
 			for i, id := range ids {
 				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
 			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 				t.Fatal(err)
 			}
 			if before != basicMagicSnapshot(t, s) || c.Arguments != nil || c.DamageCalls != 0 || f.Arguments[0] != target {

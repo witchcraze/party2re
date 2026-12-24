@@ -32,14 +32,10 @@ func incidentalAreaStatus(id string) (string, CallbackCategory, float64) {
 	return "", CategoryUntyped, 0
 }
 
-func incidentalRaw(id string) bool {
-	return id == "job-8-entry-2" || id == "job-8-entry-3" || id == "job-8-entry-4" || id == "job-8-entry-7" || id == "job-8-entry-8"
-}
-
 // ApplyIncidentalJob executes intrinsic bodies; the invocation/consumer owns
 // ordinary costs, random MP restoration and committed receipt replay.
 func (s *LifetimeState) ApplyIncidentalJob(c *IncidentalJobContext, id string, rng random.Generator) error {
-	if err := s.ValidateIncidentalJob(c, id, rng); err != nil {
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return err
 	}
 	if taunt := incidentalTaunt(id); taunt != "" {
@@ -195,9 +191,4 @@ func (s *LifetimeState) applyIncidentalDrain(c *IncidentalJobContext, rng random
 	}
 	_, err = s.ApplyHealing(&c.EffectContext, controlEffect(c.ActorID, float64(result.Amount), CategoryPhysical), rng)
 	return err
-}
-
-func incidentalJobOwns(job, pos int) bool {
-	return job == 7 && (pos == 1 || pos == 3 || pos >= 5 && pos <= 7) ||
-		job == 8 && pos > 0 || job == 9 && pos != 4 && pos != 6
 }
