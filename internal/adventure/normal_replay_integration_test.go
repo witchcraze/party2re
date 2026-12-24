@@ -613,7 +613,7 @@ func TestNormalRunReplayWaitingPartyLobbyLifecycle(t *testing.T) {
 
 	// Disposing a waiting lobby without starting cleans up unadopted staging.
 	disposed, err := adm.service.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
-		Name: "disposed-lobby", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+		Name: "disposed-lobby", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4,
 	})
 	if err != nil {
 		t.Fatalf("CreateParty disposed: %v", err)
@@ -716,7 +716,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 
 	// 3. Leaving with zero staged scenes preserves the existing personal Replay archive.
 	emptyLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
-		Name: "empty-leave", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+		Name: "empty-leave", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4,
 	})
 	if err != nil {
 		t.Fatalf("CreateParty(empty): %v", err)
@@ -757,7 +757,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 
 	// 5. Publish failure keeps the leave committed with Pending=true, and a later Adventure leave resumes publication.
 	pubFailLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
-		Name: "pub-fail", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+		Name: "pub-fail", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4,
 	})
 	if err != nil {
 		t.Fatalf("CreateParty(pub-fail): %v", err)
@@ -776,7 +776,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 
 	f.scenes.failPublish.Store(false)
 	resumeLobby, err := partySvc.CreateParty(t.Context(), f.actors[0].ID, party.CreatePartyRequest{
-		Name: "pub-resume", StageID: adventure.StarterAdventure, Mode: "normal", Speed: 3, MaxMembers: 4,
+		Name: "pub-resume", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4,
 	})
 	if err != nil {
 		t.Fatalf("CreateParty(pub-resume): %v", err)

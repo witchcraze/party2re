@@ -37,7 +37,7 @@ func setupPartyAdventureTestService(t *testing.T, opts ...Option) (*Service, *mo
 	return svc, partyRepo, charRepo
 }
 
-func TestCreateParty_ModeValidation(t *testing.T) {
+func TestCreateParty_StartsNormalRoomInNormalMode(t *testing.T) {
 	ctx := context.Background()
 	svc, _, charRepo := setupPartyAdventureTestService(t)
 
@@ -49,63 +49,17 @@ func TestCreateParty_ModeValidation(t *testing.T) {
 	}
 	charRepo.chars[leader.ID] = leader
 
-	t.Run("empty mode defaults to normal", func(t *testing.T) {
-		detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-			Speed:   18,
-			Name:    "PartyEmptyMode",
-			StageID: "stage-01",
-			Mode:    "",
-		})
-		if err != nil {
-			t.Fatalf("expected nil error, got %v", err)
-		}
-		if detail.Party.Mode != adventure.CrawlModeNormal {
-			t.Errorf("expected Mode %q, got %q", adventure.CrawlModeNormal, detail.Party.Mode)
-		}
-		_, _ = svc.LeaveParty(ctx, detail.Party.ID, leader.ID)
+	detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
+		Speed:   18,
+		Name:    "PartyNormalMode",
+		StageID: "stage-01",
 	})
-
-	t.Run("normal mode accepted case-insensitively", func(t *testing.T) {
-		detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-			Speed:   18,
-			Name:    "PartyNormalMode",
-			StageID: "stage-01",
-			Mode:    "NORMAL",
-		})
-		if err != nil {
-			t.Fatalf("expected nil error, got %v", err)
-		}
-		if detail.Party.Mode != adventure.CrawlModeNormal {
-			t.Errorf("expected Mode %q, got %q", adventure.CrawlModeNormal, detail.Party.Mode)
-		}
-		_, _ = svc.LeaveParty(ctx, detail.Party.ID, leader.ID)
-	})
-
-	t.Run("unimplemented modes return ErrUnsupportedMode", func(t *testing.T) {
-		for _, unsupported := range []string{"calm", "try", "hard", "CALM"} {
-			_, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-				Speed:   18,
-				Name:    "PartyUnsupported",
-				StageID: "stage-01",
-				Mode:    unsupported,
-			})
-			if !errors.Is(err, ErrUnsupportedMode) {
-				t.Errorf("mode %q: expected ErrUnsupportedMode, got %v", unsupported, err)
-			}
-		}
-	})
-
-	t.Run("unrecognized mode returns ErrInvalidMode", func(t *testing.T) {
-		_, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-			Speed:   18,
-			Name:    "PartyInvalid",
-			StageID: "stage-01",
-			Mode:    "not_a_valid_mode",
-		})
-		if !errors.Is(err, ErrInvalidMode) {
-			t.Errorf("expected ErrInvalidMode, got %v", err)
-		}
-	})
+	if err != nil {
+		t.Fatalf("expected nil error, got %v", err)
+	}
+	if detail.Party.Mode != adventure.CrawlModeNormal {
+		t.Errorf("expected Mode %q, got %q", adventure.CrawlModeNormal, detail.Party.Mode)
+	}
 }
 
 func TestPartyAdmission_MatchesStageCatalogAndAvailableStages(t *testing.T) {

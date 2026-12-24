@@ -50,7 +50,7 @@ func TestDungeonLobbyGatesOnlyTheCreator(t *testing.T) {
 		t.Fatalf("creator gate: %v %v", err, repo.parties)
 	}
 	stages.gate = nil
-	detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3, MaxMembers: 2, NeedJoin: "hp_100_o", Mode: "hard"})
+	detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3, MaxMembers: 2, NeedJoin: "hp_100_o"})
 	if err != nil {
 		t.Fatal(err)
 	}

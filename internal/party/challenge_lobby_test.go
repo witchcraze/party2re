@@ -56,7 +56,7 @@ func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
 	}
 	stages.gate = nil
 	// The stage, not the client, fixes the cap and join condition.
-	detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3, MaxMembers: 4, NeedJoin: "joblv_1_o", Mode: "hard"})
+	detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3, MaxMembers: 4, NeedJoin: "joblv_1_o"})
 	if err != nil {
 		t.Fatal(err)
 	}
