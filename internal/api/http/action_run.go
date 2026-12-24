@@ -75,14 +75,13 @@ func (p soloStartParams) commandID() string { return p.CommandID }
 // password and 見学可, which gate only spectating.
 func (p soloStartParams) admission(actor, mode string) runhost.Admission {
 	return runhost.Admission{
-		ActorID:                actor,
-		Name:                   p.Name,
-		StageID:                p.StageID,
-		Mode:                   mode,
-		Speed:                  p.Speed,
-		AllowSpectators:        allowsVisitors(p.AllowSpectators),
-		AllowSpectatorsOmitted: p.AllowSpectators == nil,
-		Password:               p.Password,
+		ActorID:         actor,
+		Name:            p.Name,
+		StageID:         p.StageID,
+		Mode:            mode,
+		Speed:           p.Speed,
+		AllowSpectators: allowsVisitors(p.AllowSpectators),
+		Password:        p.Password,
 	}
 }
 

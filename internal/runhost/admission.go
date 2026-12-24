@@ -87,9 +87,7 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	if !validSoloKey(key) {
 		return nil, nil
 	}
-	omitted := a.AllowSpectatorsOmitted
 	a = soloAdmission(a, key)
-	a.AllowSpectatorsOmitted = false
 	runID, err := s.cfg.Store.FindStartKey(ctx, s.ID(a.Generation))
 	if err != nil || runID == "" {
 		return nil, err
@@ -105,7 +103,7 @@ func (s *Service[R, P]) ReplaySolo(ctx context.Context, player, key string, a Ad
 	if err != nil {
 		return nil, err
 	}
-	if !sameEnrollmentCommand(saved.Command, cmd, omitted) {
+	if saved.Command != cmd {
 		return nil, ErrConflict
 	}
 	return saved, nil
@@ -179,7 +177,6 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 }
 
 func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, adoptScenes func(context.Context, string) error) (Receipt, error) {
-	a.AllowSpectatorsOmitted = false
 	if err := s.cfg.Room.Prepare(&a); err != nil {
 		return Receipt{}, err
 	}
@@ -219,7 +216,7 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 			return err
 		}
 		if old != nil {
-			if !sameEnrollmentCommand(old.Command, cmd, false) {
+			if old.Command != cmd {
 				return ErrConflict
 			}
 			result = *old

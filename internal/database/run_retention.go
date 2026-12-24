@@ -172,10 +172,8 @@ func (r *RunRepository[R, P]) scanIdleCandidates(ctx context.Context, timedOut b
 	return out, rows.Err()
 }
 
-// WithSoloStartForUpdate locks the existing run for startKey (including a
-// pre-migration row whose run_id equals startKey with NULL start_key), or
-// creates a new coordination row (newRunID, startKey) so concurrent starts
-// with the same key serialize on uq_runs_start_key and share the winner's run ID.
+// WithSoloStartForUpdate serializes concurrent starts on uq_runs_start_key
+// so they share the winning run ID.
 // Transaction: RunInTx. Lock Order: runs(0) -> callback assets(2+).
 func (r *RunRepository[R, P]) WithSoloStartForUpdate(ctx context.Context, startKey, newRunID string, fn func(context.Context, string) error) error {
 	if TxFromContext(ctx) != nil {
@@ -183,17 +181,10 @@ func (r *RunRepository[R, P]) WithSoloStartForUpdate(ctx context.Context, startK
 	}
 	return RunInTx(ctx, r.db, func(ctx context.Context) error {
 		e := ExecutorFromContext(ctx, r.db)
-		var runID string
-		err := e.QueryRowContext(ctx, `SELECT run_id FROM runs WHERE run_id=? AND start_key IS NULL FOR UPDATE`, startKey).Scan(&runID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err == nil {
-			return fn(context.WithValue(ctx, runLock{}, runID), runID)
-		}
 		if _, err := e.ExecContext(ctx, `INSERT INTO runs (run_id,start_key,disposed_at) VALUES (?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE run_id=run_id`, newRunID, startKey); err != nil {
 			return err
 		}
+		var runID string
 		if err := e.QueryRowContext(ctx, `SELECT run_id FROM runs WHERE start_key=? FOR UPDATE`, startKey).Scan(&runID); err != nil {
 			return err
 		}
@@ -201,19 +192,11 @@ func (r *RunRepository[R, P]) WithSoloStartForUpdate(ctx context.Context, startK
 	})
 }
 
-// FindStartKey returns the retained run ID for startKey, falling back to a
-// pre-migration solo row whose run_id equals startKey with NULL start_key.
+// FindStartKey returns the retained run ID for startKey, or an empty string.
 func (r *RunRepository[R, P]) FindStartKey(ctx context.Context, startKey string) (string, error) {
 	e := ExecutorFromContext(ctx, r.db)
 	var runID string
 	err := e.QueryRowContext(ctx, `SELECT run_id FROM runs WHERE start_key=?`, startKey).Scan(&runID)
-	if err == nil {
-		return runID, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return "", err
-	}
-	err = e.QueryRowContext(ctx, `SELECT run_id FROM runs WHERE run_id=? AND start_key IS NULL`, startKey).Scan(&runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}

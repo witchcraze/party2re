@@ -53,7 +53,7 @@ func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 		if r.TimedOut {
 			return ErrNotFound
 		}
-		if !r.Enrolled(speaker.ID) && !r.allowsSpectators() {
+		if !r.Enrolled(speaker.ID) && !r.Admission.AllowSpectators {
 			return ErrNotParticipant
 		}
 		now := s.cfg.Clock.Now()

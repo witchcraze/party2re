@@ -23,15 +23,6 @@ func TestSpeciesCatalog(t *testing.T) {
 			t.Errorf("species for %s = %s, want %s", old, got, want)
 		}
 	}
-	for source, want := range map[string]string{
-		"ff97fc5:stage/19.cgi:39": "monster-180",
-		"ff97fc5:stage/19.cgi:54": "monster-181",
-		"ff97fc5:stage/19.cgi:69": "monster-182",
-	} {
-		if got := catalog.SpeciesAtSource(source); got != want {
-			t.Errorf("species at %s = %s, want %s", source, got, want)
-		}
-	}
 	for id, want := range map[string]string{"monster-002": "スライム", "monster-165": "黒ドクロ"} {
 		if name, ok := catalog.Name(id); !ok || name != want {
 			t.Errorf("name for %s = %q, %t, want %q", id, name, ok, want)

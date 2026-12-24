@@ -168,18 +168,9 @@ type unsealCall struct {
 }
 
 func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		count     int
-		legacyRow bool
-		exp, gold int
-	}{
-		{name: "solo", count: 1, exp: 21, gold: 9},
-		{name: "party", count: 2, exp: 21, gold: 9},
-		{name: "pre-upgrade row", count: 1, legacyRow: true, exp: 22, gold: 10},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newNormalFixture(t, tc.count)
+	for name, count := range map[string]int{"solo": 1, "party": 2} {
+		t.Run(name, func(t *testing.T) {
+			f := newNormalFixture(t, count)
 			ctx := t.Context()
 			a := f.actors[0]
 			a.Level, a.JobLevel = 19, 2
@@ -193,7 +184,7 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 			}
 			f.restart(t)
 			run, wantName := "", ""
-			if tc.count == 1 {
+			if count == 1 {
 				run, wantName = f.enter(t, "normal").Command.RunID, "solo-quest"
 			} else {
 				_, lobby := f.waitingParty(t, "normal")
@@ -202,11 +193,6 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 					t.Fatal(err)
 				}
 				run, wantName = entry.Command.RunID, "normal-run"
-			}
-			if tc.legacyRow {
-				f.stage(t, run, withActor(a.ID, func(row *corebattle.LifetimeActor) {
-					row.ExperienceReward, row.GoldReward = 0, 0
-				}))
 			}
 			c, err := f.chars.FindByID(ctx, a.ID)
 			if err != nil {
@@ -239,11 +225,11 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 			if _, err := f.svc.Command(context.Background(), cmd); err != nil {
 				t.Fatal(err)
 			}
-			if len(calls) != 1 || calls[0].name != wantName || len(calls[0].unsealers) != tc.count || calls[0].unsealers[0].ID != a.ID {
+			if len(calls) != 1 || calls[0].name != wantName || len(calls[0].unsealers) != count || calls[0].unsealers[0].ID != a.ID {
 				t.Fatalf("expected one post-commit unseal with the run name and the party, leader first: %+v", calls)
 			}
-			if row := calls[0].unsealers[0]; row.ExperienceReward != tc.exp || row.GoldReward != tc.gold {
-				t.Fatalf("unsealer rewards = %d EXP / %d gold; want %d EXP / %d gold", row.ExperienceReward, row.GoldReward, tc.exp, tc.gold)
+			if row := calls[0].unsealers[0]; row.ExperienceReward != 21 || row.GoldReward != 9 {
+				t.Fatalf("unsealer rewards = %d EXP / %d gold; want 21 EXP / 9 gold", row.ExperienceReward, row.GoldReward)
 			}
 			if _, err := f.svc.Command(context.Background(), cmd); err != nil || len(calls) != 1 {
 				t.Fatal("receipt replay reopened rooms", len(calls), err)

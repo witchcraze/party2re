@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -474,17 +472,17 @@ func TestGatewayReplaysRecoverAndResumesPendingPenaltyDuringActionWait(t *testin
 	a.elapseActionWait(actor)
 }
 
-func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
+func TestGatewayReplaysFlaggedSoloStarts(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ action, kind, stage, mode string }{
-		{"adventure_start", "normal-adventure", "stage-00", "normal"},
-		{"challenge_start", "challenge", "0", ""},
-		{"dungeon_start", "dungeon", "native-map-0", ""},
+	for _, tc := range []struct{ action, stage string }{
+		{"adventure_start", "stage-00"},
+		{"challenge_start", "0"},
+		{"dungeon_start", "native-map-0"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			t.Parallel()
 			a := newScenarioApp(t)
-			playerID, _, token, actor := a.registerAccount(true)
+			token, actor := a.register()
 			foreignToken, foreign := a.register()
 			ctx := context.Background()
 			if tc.action == "dungeon_start" {
@@ -493,122 +491,6 @@ func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
 				}
 			}
 
-			// Seed an owned pre-#3212 exited solo receipt without allow_spectators.
-			key := "before-spectating"
-			generation := "solo:" + actor + ":" + key
-			sum := sha256.Sum256([]byte(tc.kind + ":" + generation))
-			runID := hex.EncodeToString(sum[:16])
-			legacyAdmission, err := json.Marshal(struct {
-				Generation   string   `json:"generation"`
-				PartyID      string   `json:"party_id"`
-				ActorID      string   `json:"actor_id"`
-				CharacterIDs []string `json:"character_ids"`
-				StageID      string   `json:"stage_id"`
-				Season       string   `json:"season"`
-				Mode         string   `json:"mode"`
-				Speed        int      `json:"speed"`
-				Name         string   `json:"name,omitempty"`
-				MaxMembers   int      `json:"max_members,omitempty"`
-			}{
-				Generation:   generation,
-				PartyID:      "",
-				ActorID:      actor,
-				CharacterIDs: []string{actor},
-				StageID:      tc.stage,
-				Season:       "",
-				Mode:         tc.mode,
-				Speed:        3,
-				Name:         "receipt-review",
-				MaxMembers:   1,
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			seeded := runhost.Receipt{
-				Command: runhost.Command{
-					PlayerID: playerID,
-					ActorID:  actor,
-					RunID:    runID,
-					ID:       "enroll",
-					Action:   "enroll",
-					Input:    string(legacyAdmission),
-				},
-				Version:     1,
-				Round:       0,
-				Disposition: "",
-				Recipient:   runhost.Recipient{PlayerID: playerID},
-			}
-			receiptJSON, err := json.Marshal(seeded)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() {
-				_, _ = a.db.ExecContext(context.Background(), `DELETE FROM run_receipts WHERE run_id = ?`, runID)
-				_, _ = a.db.ExecContext(context.Background(), `DELETE FROM runs WHERE run_id = ?`, runID)
-			})
-			if _, err := a.db.ExecContext(ctx, `INSERT INTO runs (run_id, version, admission_json, state_json) VALUES (?, 2, ?, NULL)`, runID, legacyAdmission); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := a.db.ExecContext(ctx, `INSERT INTO run_receipts (run_id, command_id, actor_id, player_id, receipt_json) VALUES (?, 'enroll', ?, ?, ?)`, runID, actor, playerID, receiptJSON); err != nil {
-				t.Fatal(err)
-			}
-
-			origParams := map[string]any{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key}
-			replayed := a.command(token, actor, tc.action, origParams, http.StatusOK)
-			var gotReceipt struct {
-				RunID     string `json:"run_id"`
-				CommandID string `json:"command_id"`
-				Version   int    `json:"version"`
-				Round     int    `json:"round"`
-			}
-			if err := json.Unmarshal(replayed.Result, &gotReceipt); err != nil {
-				t.Fatal(err)
-			}
-			if gotReceipt.RunID != runID || gotReceipt.CommandID != "enroll" || gotReceipt.Version != 1 || gotReceipt.Round != 0 {
-				t.Fatalf("unexpected pre-#3212 replay receipt: %+v", gotReceipt)
-			}
-
-			// Replay performed no second enrollment and left stored admission/version unchanged.
-			a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
-			a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ?`, runID, 1)
-			var storedVersion int
-			var storedAdm string
-			if err := a.db.QueryRowContext(ctx, `SELECT version, admission_json FROM runs WHERE run_id = ?`, runID).Scan(&storedVersion, &storedAdm); err != nil {
-				t.Fatal(err)
-			}
-			if storedVersion != 2 || storedAdm != string(legacyAdmission) {
-				t.Fatalf("stored run mutated: version=%d admission=%s", storedVersion, storedAdm)
-			}
-			if obs := a.runContext(token, actor); obs.Scene.Data.Run != nil {
-				t.Fatalf("replay enrolled a run: %+v", obs.Scene.Data.Run)
-			}
-
-			// Explicit false matches the omitted-false pre-#3212 representation; explicit true and changed inputs conflict.
-			falseParams := map[string]any{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key, "allow_spectators": false}
-			if againFalse := a.command(token, actor, tc.action, falseParams, http.StatusOK); string(againFalse.Result) != string(replayed.Result) {
-				t.Fatalf("explicit false against pre-#3212 receipt: %s, want %s", againFalse.Result, replayed.Result)
-			}
-			for _, bad := range []map[string]any{
-				{"name": "other-name", "stage_id": tc.stage, "speed": 3, "command_id": key},
-				{"name": "receipt-review", "stage_id": tc.stage, "speed": 18, "command_id": key},
-				{"name": "receipt-review", "stage_id": tc.stage, "speed": 3, "command_id": key, "allow_spectators": true},
-			} {
-				if conflict := a.command(token, actor, tc.action, bad, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
-					t.Fatalf("expected RUN_CONFLICT for %v, got %+v", bad, conflict)
-				}
-			}
-
-			// Foreign owner cannot replay the actor's receipt or claim it under their own character.
-			body, err := json.Marshal(map[string]any{"action": tc.action, "params": origParams})
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
-			if other := a.command(foreignToken, foreign, tc.action, origParams, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
-				t.Fatalf("foreign character replay: %+v", other)
-			}
-
-			// New receipts preserve explicit false vs true strictly.
 			for _, flag := range []bool{false, true} {
 				cmdID := "flagged-false"
 				if flag {
@@ -647,6 +529,16 @@ func TestGatewayReplaysPreSpectatorAndFlaggedSoloStarts(t *testing.T) {
 					t.Fatalf("flag=%t post-exit replay mismatch: %s vs %s", flag, sameAfterExit.Result, started.Result)
 				}
 				a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
+				// Foreign owner cannot replay the actor's receipt or claim it under their own character.
+				body, err := json.Marshal(map[string]any{"action": tc.action, "params": startParams})
+				if err != nil {
+					t.Fatal(err)
+				}
+				a.call(foreignToken, http.MethodPost, "/api/v1/characters/"+actor+"/actions", string(body), http.StatusForbidden, nil)
+				if other := a.command(foreignToken, foreign, tc.action, startParams, http.StatusConflict); other.Error.Code != "ACTION_UNAVAILABLE" || other.Result != nil {
+					t.Fatalf("foreign character replay: %+v", other)
+				}
+
 				if !flag {
 					if conflict := a.command(token, actor, tc.action, omitted, http.StatusConflict); conflict.Error.Code != "RUN_CONFLICT" {
 						t.Fatalf("flag=false post-exit omitted expected RUN_CONFLICT, got %+v", conflict)
@@ -1433,10 +1325,9 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 		t.Fatalf("room 1 replay prefix_len = %d, want 1", copy1Prefix)
 	}
 
-	// Seed surviving unpaid stock from a retired pre-migration solo run ID and from room 1.
-	legacySum := sha256.Sum256([]byte("normal-adventure:solo:" + actor + ":solo-reuse-key"))
-	legacyRetiredRunID := hex.EncodeToString(legacySum[:16])
-	unpaidLegacy, err := json.Marshal(runhost.Recipient{
+	// Both retired rooms retain unpaid stock.
+	retiredRunID := id.New()
+	unpaidRetired, err := json.Marshal(runhost.Recipient{
 		PlayerID:    playerID,
 		Disposition: "timeout",
 		Pending:     runhost.Earnings{Gold: 13},
@@ -1446,7 +1337,7 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 	}
 	if _, err := a.db.ExecContext(ctx,
 		`INSERT INTO run_recipients (run_id, character_id, roster_order, disposition, recipient_json) VALUES (?, ?, 0, 'timeout', ?)`,
-		legacyRetiredRunID, actor, unpaidLegacy); err != nil {
+		retiredRunID, actor, unpaidRetired); err != nil {
 		t.Fatal(err)
 	}
 	unpaidRoom1, err := json.Marshal(runhost.Recipient{
@@ -1476,7 +1367,7 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM run_receipts WHERE run_id = ?`, runID1, 0)
 	a.assertRowCount(`SELECT COUNT(*) FROM runs WHERE run_id = ?`, runID1, 0)
-	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, legacyRetiredRunID); n != 2 {
+	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, retiredRunID); n != 2 {
 		t.Fatalf("surviving unpaid recipients = %d, want 2", n)
 	}
 
@@ -1513,7 +1404,7 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 		t.Fatalf("room 2 exit = %+v", exit2.Result)
 	}
 	a.assertRowCount(`SELECT COUNT(*) FROM run_enrollments WHERE character_id = ?`, actor, 0)
-	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, legacyRetiredRunID); n != 0 {
+	if n := countRows(`SELECT COUNT(*) FROM run_recipients WHERE character_id = ? AND run_id IN (?, ?)`, actor, runID1, retiredRunID); n != 0 {
 		t.Fatalf("unpaid recipients left after claim = %d, want 0", n)
 	}
 
@@ -1522,7 +1413,7 @@ func TestGatewaySoloStartReuseRejectsRetiredCommandsAndIsolatesReplay(t *testing
 		t.Fatal(err)
 	}
 	if gotGain := afterGold - initialGold; gotGain != 30 {
-		t.Fatalf("surviving unpaid stock gold gain = %d, want 30 (13 legacy + 17 room1)", gotGain)
+		t.Fatalf("surviving unpaid stock gold gain = %d, want 30 (13 retired + 17 room1)", gotGain)
 	}
 
 	// 6. Verify Replay isolation: room 1 copy stays unchanged, room 2 holds only its own scene.

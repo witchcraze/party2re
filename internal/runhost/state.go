@@ -5,7 +5,6 @@ import (
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 func (r *State) Actor(id string) *corebattle.LifetimeActor {
@@ -26,16 +25,13 @@ func (r *State) Enrolled(actor string) bool {
 
 // unsealingParty is the run's party at a treasure creation (legacy @partys):
 // every non-enemy actor, leader first, players with their battle-row rewards.
-func (r *State) unsealingParty(legacyRewardSources map[string]corecharacter.Character) []corebattle.LifetimeActor {
+func (r *State) unsealingParty() []corebattle.LifetimeActor {
 	var party []corebattle.LifetimeActor
 	for _, a := range r.Battle.Actors {
 		if slices.Contains(r.Enemies, a.ID) {
 			continue
 		}
 		a = a.Clone()
-		if c, ok := legacyRewardSources[a.ID]; ok {
-			a.ExperienceReward, a.GoldReward = c.BattleRowRewards()
-		}
 		if a.ID == r.LeaderID {
 			party = slices.Insert(party, 0, a)
 		} else {

@@ -524,19 +524,6 @@ func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
 	// Seed pre-migration solo and party rows with NULL start_key.
 	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-solo',1,'{"generation":"solo:c1:k1"}',NULL,UTC_TIMESTAMP(6))`)
 	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('pre-party',1,'{"generation":"party:p1"}',NULL,UTC_TIMESTAMP(6))`)
-	f.exec(`INSERT INTO runs (run_id,version,admission_json,state_json,disposed_at) VALUES ('unmigrated-solo',1,'{"generation":"solo:c1:k2"}',NULL,UTC_TIMESTAMP(6))`)
-
-	// Verify fallback lookup works even before backfill when start_key IS NULL.
-	if got, err := repo.FindStartKey(ctx, "unmigrated-solo"); err != nil || got != "unmigrated-solo" {
-		t.Fatalf("FindStartKey(unmigrated-solo) = %q, %v; want unmigrated-solo", got, err)
-	}
-	var lockedLegacy string
-	if err := repo.WithSoloStartForUpdate(ctx, "unmigrated-solo", "fresh-ignored", func(_ context.Context, runID string) error {
-		lockedLegacy = runID
-		return nil
-	}); err != nil || lockedLegacy != "unmigrated-solo" {
-		t.Fatalf("WithSoloStartForUpdate(unmigrated-solo) = %q, %v", lockedLegacy, err)
-	}
 
 	// Run migration 171 UPDATE backfill; only solo rows are backfilled.
 	migration, err := os.ReadFile("../../migrations/171_run_solo_start_key.sql")
@@ -556,7 +543,10 @@ func TestSoloStartKeyLookupMigrationAndReuse(t *testing.T) {
 	}
 
 	// Concurrent WithSoloStartForUpdate on the same startKey serializes and shares the winner's run ID.
-	const startKey = "solo-key-concurrent"
+	const startKey = "pre-party" // A party run ID is not a solo start key.
+	if got, err := repo.FindStartKey(ctx, startKey); err != nil || got != "" {
+		t.Fatalf("party run matched solo key: %q, %v", got, err)
+	}
 	gotIDs := make([]string, 2)
 	errs := make([]error, 2)
 	ready := make(chan struct{})
