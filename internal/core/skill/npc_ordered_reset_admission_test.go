@@ -1,69 +1,12 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
 )
-
-func TestNPCOrderedWholeEntryAdmissionIsInert(t *testing.T) {
-	for _, row := range []struct {
-		name string
-		pos  int
-	}{
-		{"missing-damage", 0}, {"requester-tail", 1}, {"later-hit", 2}, {"restored-tension", 2},
-		{"fallen-ally-reset", 3}, {"reset-removes-defense", 3}, {"item110", 3},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, c, d := npcOrderedFixture()
-			switch row.name {
-			case "missing-damage":
-				lethalHP(&s, c.ActorID)
-				c.Defeat = nil
-			case "requester-tail":
-				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
-			case "later-hit", "reset-removes-defense":
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-			case "restored-tension":
-				s.Actors[0].Attack, s.Actors[0].Tension = 2, 5
-				s.Actors[0].ItemDefinitionIDs, c.ToolCategory.Source = []string{"item-166"}, "unknown"
-			case "fallen-ally-reset":
-				s.Actors[2].Gear = nil
-			case "item110":
-				s.Actors[2].Gear.AccessoryID = "item-110"
-			}
-			c.Defeat = rewardedDefeat(c.TargetContext, func(string) error { t.Fatal("defeat ran during admission"); return nil })
-			if row.name == "missing-damage" {
-				c.Defeat = nil
-			}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy", "tail"}, Damage: c, Defeat: c.Defeat}
-			args, party, gear := f.Arguments, f.PartyIDs, s.Actors[1].Gear
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			id := fmt.Sprintf("npc-job-403-position-%d", row.pos)
-			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || c.DamageCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) || (c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{})) || gear != s.Actors[1].Gear || gear.ArmorDefense != 0 || !reflect.DeepEqual(args, []string{"enemy", "tail"}) || !reflect.DeepEqual(party, []string{"self", "fallen"}) {
-				t.Fatal(s, c, f)
-			}
-		})
-	}
-}
 
 func TestNPCOrderedRegistrationAndDescendants(t *testing.T) {
 	s, c, d := npcOrderedFixture()

@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	battle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -49,7 +48,7 @@ func TestNPCOperationCureOnlyReachesTails(t *testing.T) {
 	}
 }
 
-func TestNPCOperationWholePoolRejectionIsPure(t *testing.T) {
+func TestNPCOperationWithoutJobTableRejectsPurely(t *testing.T) {
 	s, op := runNPCFixture(t)
 	s.Actors[0].Status = battle.StatusConfusion
 	s.Actors[0].Jobs = battle.BattleJobs{JobID: "job-999", SP: 1000, OldJobID: "starter"}
@@ -65,7 +64,7 @@ func TestNPCOperationWholePoolRejectionIsPure(t *testing.T) {
 	}
 }
 
-func TestNPCOperationRejectsUnsupportedTailsAndReachableDefeat(t *testing.T) {
+func TestNPCOperationRestoresUnsupportedTailsAndDefeat(t *testing.T) {
 	s, op := runNPCFixture(t)
 	s.Actors[0].ItemDefinitionIDs = []string{"item-164"}
 	s.Actors[0].Tension = 5
@@ -79,9 +78,9 @@ func TestNPCOperationRejectsUnsupportedTailsAndReachableDefeat(t *testing.T) {
 	s, op = runNPCFixture(t)
 	s.Actors[1].Gear.WeaponID = "weapon-1"
 	s.Actors[1].HP = 1
-	_, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t})
+	_, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[1].HP != 1 {
-		t.Fatalf("reachable defeat HP %d error %v", s.Actors[1].HP, err)
+		t.Fatalf("unsupported defeat HP %d error %v", s.Actors[1].HP, err)
 	}
 	s.Actors[1].HP = 1000
 	_, err = ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcSelectionRNG{value: .95})
@@ -90,7 +89,7 @@ func TestNPCOperationRejectsUnsupportedTailsAndReachableDefeat(t *testing.T) {
 	}
 }
 
-func TestNPCOperationNormalAttackPreflightsEquipmentTail(t *testing.T) {
+func TestNPCOperationNormalAttackRestoresAfterEquipmentTail(t *testing.T) {
 	for _, mode := range []string{"one-hit defense", "zero power without defeat port"} {
 		t.Run(mode, func(t *testing.T) {
 			s, op := runNPCFixture(t)
@@ -103,7 +102,7 @@ func TestNPCOperationNormalAttackPreflightsEquipmentTail(t *testing.T) {
 				a.Attack, op.Defeat = 0, nil
 			}
 			targetTemporary := s.Actors[1].Temporary
-			result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t})
+			result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcSelectionRNG{value: .95})
 			if !errors.Is(err, battle.ErrUnsupportedEffect) || !reflect.DeepEqual(result, battle.NPCOperationResult{}) ||
 				s.Actors[0].Temporary != battle.TemporaryCovering || s.Actors[0].Tension != 5 ||
 				s.Actors[1].HP != 1000 || s.Actors[1].Temporary != targetTemporary {
@@ -127,7 +126,7 @@ func TestNPCOperationNormalAttackPreflightsEquipmentTail(t *testing.T) {
 	}
 }
 
-func TestNPCOperationNormalAttackPreflightsEquipmentReachedAfterField(t *testing.T) {
+func TestNPCOperationNormalAttackRestoresAfterField(t *testing.T) {
 	s, op := runNPCFixture(t)
 	s.Fields.Default = "burn"
 	s.Actors[0].Status = battle.StatusMagicSeal
@@ -137,7 +136,7 @@ func TestNPCOperationNormalAttackPreflightsEquipmentReachedAfterField(t *testing
 
 	// The nonlethal normal attack leaves the target in reach of item206
 	// after the burn field cures the actor. Its defeat needs a weapon reset.
-	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t})
+	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].Status != battle.StatusMagicSeal || s.Actors[1].HP != 150 {
 		t.Fatalf("actors %+v, error %v", s.Actors, err)
 	}
@@ -362,7 +361,53 @@ func TestNPCOperationLateRejectionRestoresStateAndPorts(t *testing.T) {
 	}
 }
 
-func TestNPCOperationKinjuPreflightsTailsAndRetainsNonlethalContrast(t *testing.T) {
+// The choice succeeds and the poison death after it rejects, so only the
+// operation itself can restore what the choice wrote through shared pointers.
+func TestNPCOperationRejectionAfterChoiceRestoresPointersAndPorts(t *testing.T) {
+	s, op := runNPCFixture(t)
+	held, stageLoaded := "item-1", false
+	a := &s.Actors[0]
+	a.HP, a.Status, a.HeldToolID, a.ItemDefinitionIDs = 1, battle.StatusPoison, &held, []string{held}
+	a.Gear.AccessoryID = held
+	op.Defeat = nil
+	register := func(d *BattleDefinitions, w *battle.LifetimeState, f *battle.CallbackContext) {
+		registerNPCFixture(d, w, f)
+		d.Invocations.Entries["swap"] = responseCallback(func(s *battle.LifetimeState, c *battle.CallbackContext, _ random.Generator) error {
+			rollbackStageLoaded(c, &stageLoaded)
+			stageLoaded = true
+			s.Actors[0].SetHeldTool("item-2")
+			return nil
+		})
+	}
+	seed := []battle.CallbackBinding{responseBinding("swap")}
+	_, err := ApplyNPCOperation(&s, op, seed, register, lowDraws{})
+	if a := s.Actors[0]; !errors.Is(err, battle.ErrUnsupportedEffect) || a.HP != 1 || held != "item-1" || a.Gear.AccessoryID != "item-1" ||
+		!slices.Equal(a.ItemDefinitionIDs, []string{"item-1"}) || stageLoaded {
+		t.Fatalf("held %q gear %q items %v stage loaded %t error %v", held, a.Gear.AccessoryID, a.ItemDefinitionIDs, stageLoaded, err)
+	}
+	op.Defeat = &battle.DefeatContext{}
+	s.Actors[0].Status = ""
+	if _, err := ApplyNPCOperation(&s, op, seed, register, lowDraws{}); err != nil || *s.Actors[0].HeldToolID != "item-2" || !stageLoaded {
+		t.Fatalf("accepted swap: held %q stage loaded %t error %v", *s.Actors[0].HeldToolID, stageLoaded, err)
+	}
+}
+
+func TestNPCOperationRejectsOnlyTheDrawnChoice(t *testing.T) {
+	seed := []battle.CallbackBinding{responseBinding("job-0-entry-4"), responseBinding("missing")}
+	s, op := runNPCFixture(t)
+	before, _ := json.Marshal(s)
+	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, &npcSelectionRNG{value: .95})
+	after, _ := json.Marshal(s)
+	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
+		t.Fatalf("drawn unsupported choice: result %+v actor %+v error %v", got, s.Actors[0], err)
+	}
+	got, err = ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
+	if err != nil || got.Choice.ID != "job-0-entry-4" || s.Actors[0].Temporary != battle.TemporaryDefense {
+		t.Fatalf("undrawn unsupported choice: result %+v actor %+v error %v", got, s.Actors[0], err)
+	}
+}
+
+func TestNPCOperationKinjuTails(t *testing.T) {
 	seed := []battle.CallbackBinding{responseBinding("job-0-entry-4")}
 
 	s, op := runNPCFixture(t)
@@ -375,18 +420,16 @@ func TestNPCOperationKinjuPreflightsTailsAndRetainsNonlethalContrast(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	rng := &npcJobRNG{t: t, draws: []float64{.1}}
-	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng)
+	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
 	after, marshalErr := json.Marshal(s)
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || marshalErr != nil || string(after) != string(before) ||
-		!reflect.DeepEqual(got, battle.NPCOperationResult{}) || len(rng.draws) != 1 ||
-		s.Actors[0].HP != 100 || s.Actors[0].Status != battle.StatusKinju || s.Actors[1].HP != 1 {
-		t.Fatalf("result %+v state changed %t draws %v actors %+v error %v marshal %v", got, string(after) != string(before), rng.draws, s.Actors, err, marshalErr)
+		!reflect.DeepEqual(got, battle.NPCOperationResult{}) {
+		t.Fatalf("result %+v state changed %t actors %+v error %v marshal %v", got, string(after) != string(before), s.Actors, err, marshalErr)
 	}
 
 	// Removing item-206 leaves the curse-only idle continuation supported.
 	s.Actors[0].ItemDefinitionIDs = nil
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
+	rng := &npcJobRNG{t: t, draws: []float64{.1}}
 	got, err = ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng)
 	if err != nil || got.NormalAction || got.Choice.ID != "" || len(got.Defeats) != 0 ||
 		s.Actors[0].HP != 90 || s.Actors[0].Status != "" || len(rng.draws) != 0 {
@@ -434,36 +477,41 @@ func TestNPCOperationKinjuPreflightsTailsAndRetainsNonlethalContrast(t *testing.
 	}
 }
 
-func TestNPCOperationKinjuPreflightsFatalAndDeathPreventionContinuations(t *testing.T) {
+func TestNPCOperationKinjuFatalAndDeathPrevention(t *testing.T) {
 	seed := []battle.CallbackBinding{responseBinding("job-0-entry-4")}
 
-	// Fatal curse still reaches item-206 and rejects missing opponent reset before RNG.
+	kinju := func(edit func(a, target *battle.LifetimeActor)) (battle.LifetimeState, battle.NPCOperation) {
+		s, op := runNPCFixture(t)
+		a := &s.Actors[0]
+		a.HP, a.MaxHP, a.Status, a.ItemDefinitionIDs = 10, 100, battle.StatusKinju, []string{"item-206"}
+		s.Actors[1].HP, s.Actors[1].Gear.WeaponID = 1, "weapon-1"
+		edit(a, &s.Actors[1])
+		return s, op
+	}
+	// Each rejection follows the curse's own damage and restores it.
+	for name, edit := range map[string]func(a, target *battle.LifetimeActor){
+		"fatal reaches item-206": func(_, _ *battle.LifetimeActor) {},
+		"temporary revival reaches item-206": func(a, _ *battle.LifetimeActor) {
+			a.Temporary = battle.TemporaryRevival
+		},
+		// The item's +300 Attack lets item-206 fell a 250 HP enemy.
+		"item-260 revival": func(a, target *battle.LifetimeActor) {
+			a.Attack, a.ItemDefinitionIDs, target.HP = 10, []string{"item-206", "item-260"}, 250
+		},
+	} {
+		s, op := kinju(edit)
+		before, _ := json.Marshal(s)
+		got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{})
+		after, _ := json.Marshal(s)
+		if !errors.Is(err, battle.ErrUnsupportedEffect) || string(after) != string(before) || !reflect.DeepEqual(got, battle.NPCOperationResult{}) {
+			t.Fatalf("%s: result %+v actors %+v error %v", name, got, s.Actors, err)
+		}
+	}
 	s, op := runNPCFixture(t)
-	s.Actors[0].HP, s.Actors[0].MaxHP = 10, 100
-	s.Actors[0].Status = battle.StatusKinju
-	s.Actors[0].ItemDefinitionIDs = []string{"item-206"}
-	s.Actors[1].HP = 1
-	s.Actors[1].Gear.WeaponID = "weapon-1"
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rng := &npcJobRNG{t: t, draws: []float64{.1}}
-	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng)
-	after, marshalErr := json.Marshal(s)
-	if !errors.Is(err, battle.ErrUnsupportedEffect) || marshalErr != nil || string(after) != string(before) ||
-		!reflect.DeepEqual(got, battle.NPCOperationResult{}) || len(rng.draws) != 1 {
-		t.Fatalf("fatal item-206 result %+v state changed %t draws %v error %v", got, string(after) != string(before), rng.draws, err)
-	}
-
-	// Fatal curse without a defeat context rejects before RNG even without item-206.
-	s, op = runNPCFixture(t)
 	op.Defeat = nil
-	s.Actors[0].HP, s.Actors[0].MaxHP = 10, 100
-	s.Actors[0].Status = battle.StatusKinju
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng); !errors.Is(err, battle.ErrUnsupportedEffect) || len(rng.draws) != 1 {
-		t.Fatalf("fatal missing defeat context draws %v error %v", rng.draws, err)
+	s.Actors[0].HP, s.Actors[0].MaxHP, s.Actors[0].Status = 10, 100, battle.StatusKinju
+	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].HP != 10 {
+		t.Fatalf("missing defeat context: actor %+v error %v", s.Actors[0], err)
 	}
 
 	// Supported fatal curse completes defeat and post-defeat tails.
@@ -472,38 +520,12 @@ func TestNPCOperationKinjuPreflightsFatalAndDeathPreventionContinuations(t *test
 	s.Actors[0].Status = battle.StatusKinju
 	s.Actors[0].ItemDefinitionIDs = []string{"item-206"}
 	s.Actors[1].HP = 1000
-	rng = &npcJobRNG{t: t, draws: []float64{.1, .9}}
-	got, err = ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng)
+	rng := &npcJobRNG{t: t, draws: []float64{.1, .9}}
+	got, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng)
 	wantDefeats := []battle.NPCDefeat{{TargetID: "self", KillerID: "self"}}
 	if err != nil || got.NormalAction || !reflect.DeepEqual(got.Defeats, wantDefeats) ||
 		s.Actors[0].HP != 0 || s.Actors[0].Status != "" || len(rng.draws) != 0 {
 		t.Fatalf("supported fatal result %+v actor %+v draws %v error %v", got, s.Actors[0], rng.draws, err)
-	}
-
-	// Death prevention via TemporaryRevival keeps Status cleared and rejects item-206 before RNG.
-	s, op = runNPCFixture(t)
-	s.Actors[0].HP, s.Actors[0].MaxHP = 10, 100
-	s.Actors[0].Status = battle.StatusKinju
-	s.Actors[0].Temporary = battle.TemporaryRevival
-	s.Actors[0].ItemDefinitionIDs = []string{"item-206"}
-	s.Actors[1].HP = 1
-	s.Actors[1].Gear.WeaponID = "weapon-1"
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng); !errors.Is(err, battle.ErrUnsupportedEffect) || len(rng.draws) != 1 {
-		t.Fatalf("temporary revival item-206 draws %v error %v", rng.draws, err)
-	}
-
-	// Death prevention via item-260 raises Attack by +300 so item-206 can fell a 250 HP enemy.
-	s, op = runNPCFixture(t)
-	s.Actors[0].HP, s.Actors[0].MaxHP = 10, 100
-	s.Actors[0].Attack = 10
-	s.Actors[0].Status = battle.StatusKinju
-	s.Actors[0].ItemDefinitionIDs = []string{"item-206", "item-260"}
-	s.Actors[1].HP = 250
-	s.Actors[1].Gear.WeaponID = "weapon-1"
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng); !errors.Is(err, battle.ErrUnsupportedEffect) || len(rng.draws) != 1 {
-		t.Fatalf("item-260 revival item-206 draws %v error %v", rng.draws, err)
 	}
 
 	// Death prevention via item-193 sets StatusDofuu so item-206 is skipped unless burn cures it.
@@ -530,22 +552,10 @@ func TestNPCOperationKinjuPreflightsFatalAndDeathPreventionContinuations(t *test
 	s.Actors[0].Gear.AccessoryID = "item-193"
 	s.Actors[1].HP = 1
 	s.Actors[1].Gear.WeaponID = "weapon-1"
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng); !errors.Is(err, battle.ErrUnsupportedEffect) || len(rng.draws) != 1 {
-		t.Fatalf("item-193 under burn field draws %v error %v", rng.draws, err)
+	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, lowDraws{}); !errors.Is(err, battle.ErrUnsupportedEffect) || s.Actors[0].HP != 10 || s.Actors[1].HP != 1 {
+		t.Fatalf("item-193 under burn field actors %+v error %v", s.Actors, err)
 	}
 
-	// High-MaxHP curse straddling [950, 1049] preflights both survivable and fatal continuations.
-	s, op = runNPCFixture(t)
-	s.Actors[0].HP, s.Actors[0].MaxHP = 1000, 20000
-	s.Actors[0].Status = battle.StatusKinju
-	s.Actors[0].ItemDefinitionIDs = []string{"item-206"}
-	s.Actors[1].HP = 1
-	s.Actors[1].Gear.WeaponID = "weapon-1"
-	rng = &npcJobRNG{t: t, draws: []float64{.1}}
-	if _, err := ApplyNPCOperation(&s, op, seed, registerNPCFixture, rng); !errors.Is(err, battle.ErrUnsupportedEffect) || len(rng.draws) != 1 {
-		t.Fatalf("high-MaxHP item-206 draws %v error %v", rng.draws, err)
-	}
 }
 
 func TestNPCOperationGuaranteedHitAndOneHitDefense(t *testing.T) {
@@ -586,38 +596,5 @@ func responseCallback(execute func(*battle.LifetimeState, *battle.CallbackContex
 	return battle.CallbackDefinition{
 		Validate: func(*battle.LifetimeState, *battle.CallbackContext) error { return nil },
 		Execute:  execute,
-	}
-}
-
-// Item159 rerolls three stats whenever its wearer falls; those variants must not
-// multiply across an area death's targets or repeated random hits.
-func TestNPCAdmissionOfRerollingWearersTerminates(t *testing.T) {
-	for _, id := range []string{"npc-job-93-position-1", "npc-job-94-position-0", "npc-job-402-position-0", "npc-job-444-position-0"} {
-		t.Run(id, func(t *testing.T) {
-			t.Parallel()
-			s, f, d := npc50xFixture(t)
-			for _, extra := range []string{"third", "fourth"} {
-				a := s.Actors[3].Clone()
-				a.ID = extra
-				s.Actors, f.EnemyIDs = append(s.Actors, a), append(f.EnemyIDs, extra)
-			}
-			for i := range s.Actors {
-				if a := &s.Actors[i]; slices.Contains(f.EnemyIDs, a.ID) {
-					gear := *a.Gear
-					gear.AccessoryID = "item-159"
-					a.HP, a.Gear, a.ItemDefinitionIDs = 100, &gear, []string{"item-159"}
-				}
-			}
-			done := make(chan error, 1)
-			go func() { done <- d.Invocations.Entries[id].Validate(&s, &f) }()
-			select {
-			case err := <-done:
-				if err != nil {
-					t.Fatal(err)
-				}
-			case <-time.After(5 * time.Second):
-				t.Fatal("admission did not finish")
-			}
-		})
 	}
 }

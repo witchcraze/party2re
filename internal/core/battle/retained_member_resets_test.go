@@ -797,7 +797,7 @@ func TestNPCJob506ClearAllSkipsRetainedEnemies(t *testing.T) {
 	}
 }
 
-func TestNPCJob404ShadowCallAdmissionSkipsRetainedEnemies(t *testing.T) {
+func TestNPCJob404ShadowCallSkipsRetainedEnemies(t *testing.T) {
 	s, base := statusFixture()
 	old := s.actor("enemy").Clone()
 	old.ID, old.HP = "old", 0
@@ -813,17 +813,17 @@ func TestNPCJob404ShadowCallAdmissionSkipsRetainedEnemies(t *testing.T) {
 	def := NPCJob404Definition("npc-job-404-shadow-call", &roster)
 	cc := CallbackContext{TargetContext: base.TargetContext, Damage: &dmg}
 
-	if err := def.Validate(&s, &cc); !errors.Is(err, ErrInvalidParticipant) {
+	rng := fixedFloatRNG{.99}
+	if err := def.Execute(&s, &cc, rng); !errors.Is(err, ErrInvalidParticipant) {
 		t.Fatalf("member with invalid Jobs.SP: got %v, want ErrInvalidParticipant", err)
 	}
 	s.RetainedEnemyIDs = []string{"old"}
-	before := s.callbackCopy()
-	if err := def.Validate(&s, &cc); err != nil || !reflect.DeepEqual(before, s) {
-		t.Fatalf("retained enemy must be skipped on random fallback without mutation: err=%v", err)
+	if err := def.Execute(&s, &cc, rng); err != nil {
+		t.Fatalf("retained enemy must be skipped on random fallback: err=%v", err)
 	}
-	// Explicit retained target still resolves via actor(target) in execution, so admission must reject it.
+	// An explicit retained target still resolves.
 	ccExplicit := CallbackContext{TargetContext: base.TargetContext, Damage: &dmg, Arguments: []string{"old"}}
-	if err := def.Validate(&s, &ccExplicit); !errors.Is(err, ErrInvalidParticipant) {
+	if err := def.Execute(&s, &ccExplicit, rng); !errors.Is(err, ErrInvalidParticipant) {
 		t.Fatalf("explicit retained target with invalid Jobs.SP: got %v, want ErrInvalidParticipant", err)
 	}
 }

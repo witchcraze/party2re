@@ -9,31 +9,9 @@ var (
 	npcTailsAfterField  = [...]string{"item-206-operation-tail", "item-202-npc-tail", "item-208-combat-tail", "guardian-mp-tail", "item-246-combat-tail"}
 )
 
-func npcPoisonBounds(a *LifetimeActor) (int, int) {
-	damage := a.MaxHP / 10
-	if damage > 999 {
-		return 950, 1049
-	}
-	return damage, damage
-}
-
-func (s *LifetimeState) validateNPCPoison(c *EquipmentTailContext, rng random.Generator) error {
-	a := s.actor(c.ActorID)
-	_, damage := npcPoisonBounds(a)
-	if a.HP <= 0 || a.HP > damage {
-		return nil
-	}
-	if c.Defeat == nil {
-		return ErrUnsupportedEffect
-	}
-	projection := s.callbackCopy()
-	projection.actor(a.ID).HP = 0
-	return projection.ValidateDefeat(c.Defeat, a.ID, rng)
-}
-
 // BeginNPCAction keeps NPC cures separate from the player extension/tail path.
-// Capture equipment/field facts before calling. The enclosing consumer admits
-// the action and its continuations before this first state mutation.
+// Capture equipment/field facts before calling. A rejection can leave s changed;
+// ApplyNPCOperation runs it on isolated state.
 func (s *LifetimeState) BeginNPCAction(c *EquipmentTailContext, rng random.Generator) (StatusDecision, error) {
 	decision, err := s.beginNPCAction(c, rng)
 	if err == nil && decision.NormalAction {
@@ -54,11 +32,6 @@ func (s *LifetimeState) beginNPCAction(c *EquipmentTailContext, rng random.Gener
 		return StatusDecision{}, err
 	}
 	bypass := hasItem(a.ItemDefinitionIDs, "item-204")
-	if a.Status == StatusKinju && !bypass && a.Extended != ExtendedPurification {
-		if err := s.validateNPCPoison(c, rng); err != nil {
-			return StatusDecision{}, err
-		}
-	}
 	if a.Status != "" && ((hasItem(a.ItemDefinitionIDs, "item-246") && rng.Float64() < .5) || a.Extended == ExtendedPurification) {
 		s.Narrate(Narration{Kind: NarrateStatusCured, Target: a.ID, Status: string(a.Status)})
 		a.Status = ""
@@ -94,9 +67,6 @@ func (s *LifetimeState) FinishNPCNormalAction(c *EquipmentTailContext, rng rando
 		return err
 	}
 	poison := func() error {
-		if err := s.validateNPCPoison(c, rng); err != nil {
-			return err
-		}
 		return s.poison(c.ActorID, func(id string) error {
 			if c.Defeat == nil {
 				return ErrUnsupportedEffect

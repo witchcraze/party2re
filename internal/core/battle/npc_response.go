@@ -66,7 +66,7 @@ func mergeNPCEffects(dst, src *EffectContext) {
 // ApplyNPCOperation executes one response on isolated state and publishes the
 // result only after all tails succeed. prepare binds fresh, operation-local
 // callbacks to the working frame. It must not execute effects.
-func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBinding, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
+func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBinding, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (_ NPCOperationResult, err error) {
 	if s == nil || prepare == nil || !op.Damage.ActorNPC {
 		return NPCOperationResult{}, ErrInvalidRequest
 	}
@@ -80,7 +80,15 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	if err := a.ValidateOrdinaryNPC(); err != nil {
 		return NPCOperationResult{}, err
 	}
-	work := s.callbackCopy()
+	// The choice may write through actor pointers, so a later rejection needs a full copy.
+	work := s.executionCopy()
+	var rollbacks []func()
+	work.rollbacks = &rollbacks
+	defer func() {
+		if err != nil {
+			runRollbacks(rollbacks)
+		}
+	}()
 	op.Damage.Item185Activated, op.Damage.Item195Activated = false, false
 	op.Damage.DamageCalls, op.Damage.AreaDamageCalls = 0, 0
 	op.Damage.HealCalls, op.Damage.PartyHealCalls, op.Damage.TensionCalls = 0, 0, 0
@@ -98,23 +106,10 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 		frame.Damage.Defeat = frame.Defeat
 	}
 	if op.Field.Death != nil {
-		death := *op.Field.Death
-		op.Field.Death = &death
+		op.Field.Death = cloneCallbackContext(CallbackContext{Defeat: op.Field.Death}).Defeat
 	}
 	work.npcResponse = &npcResponseFacts{}
 	if a.Curse > 0 {
-		p, projected := work.callbackCopy(), cloneCallbackContext(frame)
-		for range a.Curse {
-			if err := p.admitAreaDamage(projected.Damage, dualAgilityEffect("", 400, CategoryUntyped, true), rng); err != nil {
-				return NPCOperationResult{}, err
-			}
-		}
-		p.finishCurse(&projected)
-		if len(projected.EnemyIDs) > 0 {
-			if _, _, _, err := p.prepareNPCResponse(&op.Field, &projected, prepare, rng); err != nil {
-				return NPCOperationResult{}, err
-			}
-		}
 		if err := work.releaseCurse(&frame, rng); err != nil {
 			return NPCOperationResult{}, err
 		}
@@ -124,7 +119,6 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	}
 	var result NPCOperationResult
 	if len(frame.EnemyIDs) > 0 {
-		var err error
 		result, err = work.applyNPCResponse(&op.Field, &frame, prepare, rng)
 		if err != nil {
 			return NPCOperationResult{}, err
@@ -145,7 +139,10 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 			result.Consumed[a.ID] = slices.Clone(a.ConsumedItems[count:])
 		}
 	}
-	work.npcResponse = nil
+	work.npcResponse, work.rollbacks = nil, s.rollbacks
+	if s.rollbacks != nil {
+		*s.rollbacks = append(*s.rollbacks, rollbacks...)
+	}
 	*s = work
 	if op.Assets != nil {
 		*op.Assets = *frame.Assets
@@ -153,30 +150,22 @@ func (s *LifetimeState) ApplyNPCOperation(op NPCOperation, seed []CallbackBindin
 	return result, nil
 }
 
-func (s *LifetimeState) prepareNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (EquipmentTailContext, NamedFieldTail, NPCActionPlan, error) {
+func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
+	result := NPCOperationResult{}
 	c := EquipmentTailContext{DamageContext: *frame.Damage, Defeat: frame.Defeat}
 	c.Completion = LifetimeCompletion{Accepted: true, NPC: true, ActorID: c.ActorID}
 	snapshot, err := s.CaptureEquipmentTail(c.TargetContext)
 	if err != nil {
-		return c, NamedFieldTail{}, NPCActionPlan{}, err
+		return result, err
 	}
 	c.Snapshot = snapshot
 	tail := NamedFieldTail{Before: s.Fields.Current(), Grave: s.SnapshotGrave(), NPC: true}
 	plan, err := prepare(s, frame)
 	if err != nil {
-		return c, NamedFieldTail{}, NPCActionPlan{}, err
+		return result, err
 	}
 	if frame.Damage != nil && c.Damage == nil {
 		c.Damage = frame.Damage.Damage
-	}
-	return c, tail, plan, s.validateNPCResponse(&c, field, tail, frame, plan, rng)
-}
-
-func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *CallbackContext, prepare func(*LifetimeState, *CallbackContext) (NPCActionPlan, error), rng random.Generator) (NPCOperationResult, error) {
-	result := NPCOperationResult{}
-	c, tail, plan, err := s.prepareNPCResponse(field, frame, prepare, rng)
-	if err != nil {
-		return result, err
 	}
 	decision, err := s.beginNPCAction(&c, rng)
 	if err != nil {
@@ -221,152 +210,4 @@ func (s *LifetimeState) applyNPCResponse(field *NamedFieldContext, frame *Callba
 	}
 	result.Target, result.Defeats = c.TargetContext, s.npcResponse.defeats
 	return result, nil
-}
-
-func (s *LifetimeState) validateNPCResponse(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, frame *CallbackContext, plan NPCActionPlan, rng random.Generator) error {
-	a := s.actor(c.ActorID)
-	validateChoice := func(status StatusEffect) error {
-		return s.validateNPCChoiceState(frame, plan, status, rng, func(state *LifetimeState, projected *CallbackContext) error {
-			child := *c
-			if projected.Damage != nil {
-				child.DamageContext = *projected.Damage
-			}
-			child.Defeat = projected.Defeat
-			child.TargetContext = projected.TargetContext
-			if child.Defeat != nil {
-				child.Defeat.TargetContext = child.TargetContext
-			}
-			return state.validateNPCNormalContinuation(&child, field, tail, rng)
-		})
-	}
-	status := a.Status
-	if a.Extended == ExtendedPurification {
-		status = ""
-	}
-	if status != "" && (status == StatusConfusion || hasItem(a.ItemDefinitionIDs, "item-246") || hasAbility(a.Abilities, "state1") ||
-		(a.statusCureAbility() != "" && hasAbility(a.Abilities, a.statusCureAbility()))) {
-		if err := validateChoice(""); err != nil {
-			return err
-		}
-	}
-	if !hasItem(a.ItemDefinitionIDs, "item-204") {
-		switch status {
-		case StatusDofuu, StatusParalyze, StatusSleep:
-			if status != StatusDofuu {
-				if err := s.validateNPCIdleTails(c, field, tail, status, rng); err != nil {
-					return err
-				}
-			}
-			return s.validateNPCIdleTails(c, field, tail, "", rng)
-		case StatusKinju:
-			if err := s.validateNPCKinju(c, field, tail, rng); err != nil {
-				return err
-			}
-		case StatusSabaku:
-			for _, outcome := range []StatusEffect{status, ""} {
-				if err := s.validateNPCIdleTails(c, field, tail, outcome, rng); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return validateChoice(status)
-}
-
-func (s *LifetimeState) validateNPCChoiceState(frame *CallbackContext, plan NPCActionPlan, status StatusEffect, rng random.Generator, after func(*LifetimeState, *CallbackContext) error) error {
-	p := s.callbackCopy()
-	a := p.actor(frame.ActorID)
-	a.Status = status
-	// The expiry draw can preserve a temporary effect that isn't defense/counter.
-	if err := a.BeginNormalAction(true, false, false, resetBoundary(.9)); err != nil {
-		return err
-	}
-	if a.Temporary != "" {
-		if err := p.validateNPCChoices(frame, plan, rng, after); err != nil {
-			return err
-		}
-		a.Temporary = ""
-	}
-	return p.validateNPCChoices(frame, plan, rng, after)
-}
-
-func (s *LifetimeState) validateNPCNormalContinuation(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, rng random.Generator) error {
-	a := s.actor(c.ActorID)
-	if a.HP > 0 {
-		// A random poison, recovery or rage transition leaves the subsequent
-		// tails to validate against their actual execution state.
-		switch {
-		case a.Status == StatusDeadlyPoison || a.Status == StatusVirulentPoison:
-			return s.validateNPCPoison(c, rng)
-		case a.Temporary == TemporaryRegeneration:
-			return nil
-		case a.Status == StatusPoison:
-			return s.validateNPCPoison(c, rng)
-		case a.Temporary == TemporaryRage:
-			_, err := s.gemTensionCeiling(&c.EffectContext, a, 1)
-			return err
-		}
-	}
-	return s.validateNPCIdleTails(c, field, tail, a.Status, rng)
-}
-
-func (s *LifetimeState) validateNPCKinju(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, rng random.Generator) error {
-	a := s.actor(c.ActorID)
-	minDamage, maxDamage := npcPoisonBounds(a)
-	for _, hp := range damageSurvivorHPs(a.HP, minDamage, maxDamage) {
-		p := s.callbackCopy()
-		p.actor(c.ActorID).HP = hp
-		p.actor(c.ActorID).Status = ""
-		if err := p.validateNPCIdleTails(c, field, tail, "", rng); err != nil {
-			return err
-		}
-	}
-	if a.HP <= maxDamage {
-		if c.Defeat == nil {
-			return ErrUnsupportedEffect
-		}
-		p := s.callbackCopy()
-		p.actor(c.ActorID).HP = 0
-		p.actor(c.ActorID).Status = ""
-		defeat := *c.Defeat
-		defeat.TargetContext = c.TargetContext
-		continuations, err := p.projectDefeatContinuation(&defeat, c.ActorID, rng, false, true)
-		if err != nil {
-			return err
-		}
-		for _, next := range continuations {
-			if err := next.validateNPCIdleTails(c, field, tail, next.actor(c.ActorID).Status, rng); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// Check tails on a known continuation. Each runtime owner rechecks the
-// actual state reached after recovery, random callbacks and roster changes.
-func (s *LifetimeState) validateNPCIdleTails(c *EquipmentTailContext, field *NamedFieldContext, tail NamedFieldTail, status StatusEffect, rng random.Generator) error {
-	p := s.callbackCopy()
-	a := p.actor(c.ActorID)
-	a.Status = status
-	for _, id := range npcTailsBeforeField {
-		if err := p.ValidateEquipmentTail(c, id, rng); err != nil {
-			return err
-		}
-		if id == "item-164-operation-tail" && p.equipmentTailReached(c, id) {
-			a.Temporary = ""
-		}
-	}
-	child := *field
-	child.TargetContext = c.TargetContext
-	if err := p.ValidateNamedFieldTail(&child, tail, rng); err != nil {
-		return err
-	}
-	p.applyBurnField(c.ActorID, tail)
-	for _, id := range npcTailsAfterField {
-		if err := p.ValidateEquipmentTail(c, id, rng); err != nil {
-			return err
-		}
-	}
-	return p.validateSpecter(c, rng)
 }

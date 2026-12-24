@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -27,7 +25,7 @@ func TestNPC504PoolKeepsSourceOrderSPAndMP(t *testing.T) {
 		} {
 			s, f, d := npc50xFixture(t)
 			s.Actors[0].Jobs, s.Actors[0].MP = jobs, row.mp
-			choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+			choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 			if err != nil {
 				t.Fatal(jobs, err)
 			}
@@ -176,41 +174,6 @@ func TestNPC504DemonWhip(t *testing.T) {
 			a, b := s.Actors[1], s.Actors[3]
 			if [2]int{2000 - a.HP, 2000 - b.HP} != row.damage || [2]int{a.Defense, b.Defense} != row.defense || s.Actors[0].Attack != row.attack {
 				t.Fatalf("damage %d/%d defense %d/%d attack %d", 2000-a.HP, 2000-b.HP, a.Defense, b.Defense, s.Actors[0].Attack)
-			}
-		})
-	}
-}
-
-// An unsupported reset that a hit or death can reach rejects the body; one
-// only an unreachable branch could reach does not.
-func TestNPC504UnsupportedResetRejectsWholeBody(t *testing.T) {
-	for _, row := range []struct {
-		name, id string
-		hp       int
-		status   string
-		reject   bool
-	}{
-		{"shower", "npc-job-504-position-0", 400, "", true}, // five hits of up to 86
-		{"net never hits", "npc-job-504-position-1", 1, "", false},
-		{"fog death", "npc-job-504-position-2", 999, battle.StatusPoison, true},
-		{"fog passes the unpoisoned", "npc-job-504-position-2", 1, "", false},
-		{"curse death", "npc-job-504-position-3", 2000, "", true},
-		{"inferno", "npc-job-504-position-4", 300, "", true}, // three hits of up to 129
-		{"whip", "npc-job-504-position-5", 80, "", true},     // up to 86
-		{"whip short of lethal", "npc-job-504-position-5", 87, "", false},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			s, f, d := npc50xFixture(t)
-			a := &s.Actors[1]
-			a.HP, a.Status, a.Gear.AccessoryID = row.hp, battle.StatusEffect(row.status), "item-110"
-			before, _ := json.Marshal(s)
-			err := d.Invocations.Entries[row.id].Validate(&s, &f)
-			if row.reject != errors.Is(err, battle.ErrUnsupportedEffect) || (!row.reject && err != nil) {
-				t.Fatal(err)
-			}
-			after, _ := json.Marshal(s)
-			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AdditionalEffect || f.Defeat.Cursor != (battle.TargetCursor{}) {
-				t.Fatal("admission changed state or context")
 			}
 		})
 	}

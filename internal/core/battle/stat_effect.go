@@ -224,6 +224,10 @@ func (s *LifetimeState) statTension(c *EffectContext, t *LifetimeActor, recursiv
 		level = *c.RequesterLevel
 	}
 	before := t.Tension
+	// Only the rise above 3 reads the requester's level.
+	if before > 3 && before < 8 && (c.RequesterLevel == nil || level < 0) {
+		return ErrUnsupportedEffect
+	}
 	if err := t.advanceTension(level, rng); err != nil {
 		return err
 	}

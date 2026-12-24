@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -30,7 +28,7 @@ func TestNPC503PoolSwitchesAtThreeQuartersHP(t *testing.T) {
 		d := npc503Definitions(&f)
 		a := &s.Actors[0]
 		a.Jobs.JobID, a.Jobs.SP, a.HP, a.MP = "job-503", row.sp, row.hp, row.mp
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil {
 			t.Fatal(row, err)
 		}
@@ -194,41 +192,5 @@ func TestNPC503SortieOrder(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// Every hit a body can reach is admitted before any draw.
-func TestNPC503UnsupportedDefeatOrResetRejectsWholeBody(t *testing.T) {
-	for id, hp := range map[string]int{
-		"npc-job-503-position-0":         300, // two hits of up to 240 × 1.2
-		"npc-job-503-position-0-wounded": 300, // two areas of up to 220 × 1.2
-		"npc-job-503-position-1":         400, // up to 450 × 1.2
-		"npc-job-503-position-2":         300, // five hits of up to 66 × 1.2
-		"npc-job-503-position-4":         200, // up to 175 × 1.2
-		// Every reachable hit resets its target, so its invalid seal rejects at any HP.
-		"npc-job-503-position-2-wounded": 2000,
-	} {
-		t.Run(id, func(t *testing.T) {
-			s, f, d := npc50xFixture(t)
-			s.Actors[1].HP, s.Actors[1].WeaponSeal = hp, 13
-			before, _ := json.Marshal(s)
-			op := battle.CallbackInvocation{Kind: "entry", EntryID: id}
-			if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, _ := json.Marshal(s)
-			if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Damage.AreaDamageCalls != 0 {
-				t.Fatal("rejection changed state or counters")
-			}
-			s.Actors[1].HP, s.Actors[1].WeaponSeal = 2000, 0
-			if err := d.Invocations.Entries[id].Validate(&s, &f); err != nil {
-				t.Fatal("survivable body rejected", err)
-			}
-		})
-	}
-	// Without a stage pool the summon cannot be admitted.
-	s, f, d := npc50xFixture(t)
-	if err := d.Invocations.Entries["npc-job-503-position-5"].Validate(&s, &f); !errors.Is(err, battle.ErrUnsupportedEffect) {
-		t.Fatal(err)
 	}
 }

@@ -1,8 +1,6 @@
 package skill
 
 import (
-	"encoding/json"
-	"errors"
 	"slices"
 	"testing"
 
@@ -30,7 +28,7 @@ func npc408Fixture(t *testing.T) (battle.LifetimeState, battle.CallbackContext, 
 }
 
 // ff97fc5:party2/lib/_skill.cgi:8318–8373. HP changes the bodies but keeps the pool and weights.
-func TestNPC408PoolAndAdmission(t *testing.T) {
+func TestNPC408Pool(t *testing.T) {
 	s, f, d := npc408Fixture(t)
 	for _, row := range []struct {
 		hp, sp, mp int
@@ -43,7 +41,7 @@ func TestNPC408PoolAndAdmission(t *testing.T) {
 		{500, 999, 89, []int{75, 89, 87}},
 	} {
 		s.Actors[0].HP, s.Actors[0].Jobs.SP, s.Actors[0].MP = row.hp, row.sp, row.mp
-		choices, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t})
+		choices, err := npcChoices(d, &s, &f, NPCDefaultSeed())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,23 +55,6 @@ func TestNPC408PoolAndAdmission(t *testing.T) {
 		if !slices.Equal(costs, row.costs) {
 			t.Fatalf("HP/SP/MP %d/%d/%d: costs %v, want %v", row.hp, row.sp, row.mp, costs, row.costs)
 		}
-	}
-
-	// At MP87, the wave is reachable even if the selected action would be a
-	// basic attack. The reset itself is gated even on the no-paralysis outcome.
-	s.Actors[0].MP = 87
-	s.Actors[1].WeaponSeal = 13
-	before, _ := json.Marshal(s)
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, _ := json.Marshal(s)
-	if string(after) != string(before) || f.Damage.DamageCalls != 0 || f.Defeat.Cursor != (battle.TargetCursor{}) {
-		t.Fatal("admission changed actor or context facts")
-	}
-	s.Actors[0].MP = 86
-	if _, err := d.NPCChoices(&s, &f, NPCDefaultSeed(), noArithmeticDraws{t}); err != nil {
-		t.Fatal("unreachable reset gated the response", err)
 	}
 }
 
@@ -148,20 +129,6 @@ func TestNPC408BreathCountReflectAndHPBoundary(t *testing.T) {
 	executeNPC408(t, &s, &f, d, "npc-job-408-position-1", .99, 0)
 	if s.Actors[0].HP != 0 || s.Actors[3].HP != 2000 || f.Damage.AreaDamageCalls != 1 {
 		t.Fatal("breath continued after reflection killed the actor")
-	}
-}
-
-func TestNPC408BreathRejectsLaterDefeatBeforeDraws(t *testing.T) {
-	s, f, d := npc408Fixture(t)
-	s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 700, "item-110"
-	before, _ := json.Marshal(s)
-	op := battle.CallbackInvocation{Kind: "entry", EntryID: "npc-job-408-position-1"}
-	if err := s.ApplyInvocations(&f, d.Invocations, []battle.CallbackInvocation{op}, noArithmeticDraws{t}); !errors.Is(err, battle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	after, _ := json.Marshal(s)
-	if string(after) != string(before) || f.Damage.AreaDamageCalls != 0 {
-		t.Fatal("unsupported defeat changed the response's state or counters")
 	}
 }
 

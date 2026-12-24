@@ -1,108 +1,16 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-func TestNPC402AdmissionRejectsBeforeAnyMutation(t *testing.T) {
-	for _, row := range []struct {
-		name string
-		pos  int
-	}{
-		{"later-target", 0}, {"later-hit", 0}, {"requester", 1}, {"agility-hook", 1},
-		{"physical-descendant", 2}, {"lethal-reset", 2}, {"later-hit", 3},
-		{"cleared-defense", 4}, {"shared-mana", 5}, {"item110-reset", 0}, {"later-lethal", 0},
-	} {
-		t.Run(fmt.Sprintf("%s/%d", row.name, row.pos), func(t *testing.T) {
-			s, c, d := npc402Fixture()
-			args := []string{"enemy", "enemy", "enemy"}
-			switch row.name {
-			case "later-target":
-				other := s.Actors[1]
-				other.ID, other.Gear = "other", nil
-				s.Actors = append(s.Actors, other)
-				c.EnemyIDs = append(c.EnemyIDs, "other")
-				args[1] = "other"
-			case "later-hit":
-				c.ToolCategory.Source, s.Actors[1].Temporary = "unknown", corebattle.TemporaryOneHitDefense
-			case "requester":
-				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
-			case "agility-hook":
-				s.Actors[0].ItemDefinitionIDs = []string{"item-201"}
-			case "physical-descendant":
-				s.Actors[1].Temporary, c.Defeat = corebattle.TemporaryNullMagic, nil
-				s.Actors[1].HP = 1
-			case "lethal-reset":
-				s.Actors[1].HP = 1
-				c.Defeat = nil
-			case "cleared-defense":
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-			case "shared-mana":
-				s.Actors[2].MP, s.Actors[1].HP = 5, 1
-				c.Defeat = nil
-			case "item110-reset":
-				s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 1, "item-110"
-			case "later-lethal":
-				s.Actors[1].HP, s.Actors[1].Gear.AccessoryID = 150, "item-110"
-			}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			gear, party := *s.Actors[0].Gear, c.PartyIDs
-			id := fmt.Sprintf("npc-job-402-position-%d", row.pos)
-			for _, validate := range []func() error{
-				func() error { _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); return err },
-				func() error {
-					return s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t})
-				},
-			} {
-				if err := validate(); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(gear, *s.Actors[0].Gear) || !reflect.DeepEqual(args, f.Arguments) || !reflect.DeepEqual(party, c.PartyIDs) || c.DamageCalls != 0 || c.Cursor != (corebattle.TargetCursor{}) {
-				t.Fatal(s, c)
-			}
-		})
-	}
-}
-
-func TestNPC402AdmissionSuccessIsPureAndNoEffectIsAccepted(t *testing.T) {
+func TestNPC402NoEffectNeedsNoDefeatPort(t *testing.T) {
 	for pos := range 6 {
 		s, c, d := npc402Fixture()
 		s.Actors[2].MP = 5
-		args := []string{"enemy", "enemy", "enemy"}
-		c.Defeat.Rewards.Apply = func(*corebattle.LifetimeState, corebattle.TargetContext, string) error {
-			t.Fatal("admission executed reward")
-			return nil
-		}
-		before, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-		if _, err := d.InvocationAction(&s, &f, []string{fmt.Sprintf("npc-job-402-position-%d", pos)}, noArithmeticDraws{t}); err != nil {
-			t.Fatal(pos, err)
-		}
-		after, err := json.Marshal(s)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(before) != string(after) || !reflect.DeepEqual(args, f.Arguments) || c.DamageCalls != 0 {
-			t.Fatal(s, c)
-		}
 		// Complete empty-enemy contexts do not need a defeat/reset port.
 		s.Actors[1].TeamID = "party"
 		c.PartyIDs, c.EnemyIDs, c.Defeat = append(c.PartyIDs, "enemy"), nil, nil

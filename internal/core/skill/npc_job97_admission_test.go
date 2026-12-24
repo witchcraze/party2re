@@ -1,73 +1,11 @@
 package skill
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
-	"reflect"
 	"testing"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
-
-func TestNPC97WholeEntryRejectionIsInert(t *testing.T) {
-	for _, row := range []struct {
-		name string
-		pos  int
-	}{
-		{"missing-defeat", 0}, {"missing-defeat", 1}, {"missing-defeat", 4}, {"missing-defeat", 5}, {"missing-defeat", 7}, {"missing-defeat", 8}, {"missing-defeat", 10},
-		{"missing-reset", 2}, {"fallen-reset", 2}, {"item110", 2}, {"missing-requester", 6},
-		{"later-hit", 0}, {"later-hit", 1}, {"later-status", 8}, {"later-status", 10}, {"symbolic-conversion", 9},
-	} {
-		t.Run(fmt.Sprintf("%s/%d", row.name, row.pos), func(t *testing.T) {
-			s, c, d := npc97Fixture()
-			switch row.name {
-			case "missing-defeat":
-				lethalHP(&s, c.ActorID)
-				c.Defeat = nil
-			case "missing-reset":
-				c.Defeat = nil
-			case "fallen-reset":
-				s.Actors[2].Gear = nil
-			case "item110":
-				s.Actors[2].Gear.AccessoryID = "item-110"
-			case "missing-requester":
-				s.Actors[0].Tension = 3
-			case "later-hit":
-				s.Actors[1].Temporary, c.ToolCategory.Source = corebattle.TemporaryOneHitDefense, "unknown"
-			case "later-status":
-				// Numeric magic is nullified by item166. The status tail still
-				// requires the living target's gear, despite no damage descendant.
-				s.Actors[0].ItemDefinitionIDs = []string{"item-166"}
-				s.Actors[1].HP, s.Actors[1].Gear = 800, nil
-			case "symbolic-conversion":
-				s.Actors[0].Extended, c.Command = corebattle.ExtendedMagicSword, "attack"
-			}
-			args := []string{"enemy", "tail"}
-			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: append([]string(nil), args...), Damage: c, Defeat: c.Defeat}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			contextBefore := *c
-			gear := s.Actors[0].Gear
-			id := fmt.Sprintf("npc-job-97-position-%d", row.pos)
-			if _, err := d.InvocationAction(&s, &f, []string{id}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: id}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || !reflect.DeepEqual(f.Arguments, args) || c.DamageCalls != 0 || c.TensionCalls != 0 || c.AdditionalEffect || c.Cursor != contextBefore.Cursor || gear != s.Actors[0].Gear || c.Defeat != nil && c.Defeat.Cursor != (corebattle.TargetCursor{}) {
-				t.Fatal(s, c, f)
-			}
-		})
-	}
-}
 
 func TestNPC97WholePoolRegistrationAndNoEffect(t *testing.T) {
 	s, c, d := npc97Fixture()
