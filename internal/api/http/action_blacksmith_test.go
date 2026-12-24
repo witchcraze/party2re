@@ -70,13 +70,14 @@ func (f *blacksmithGatewayFixture) WithdrawWeapon(ctx context.Context, actor str
 
 func (f *blacksmithGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithBlacksmith(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	AdmitInTown(h, blacksmithFacility.commands...)
 	return h.Router()
 }
 
@@ -115,7 +116,7 @@ func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	f := newGatewayFixture(t)
 	log := &fakePlaceLog{}
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService())),
+		WithBlacksmith(service), WithPlaceLog(log), WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("blacksmith"))),
 		func(h *Handler) { h.homes = f })
 	if err != nil {
 		t.Fatal(err)

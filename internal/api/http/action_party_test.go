@@ -126,7 +126,7 @@ func TestPartyLobbyGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{err: tc.err}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: tc.facts}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))
@@ -375,7 +375,7 @@ func TestPartyLeaveDeliveryNotice(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &partyLobbyStub{leaveRes: party.LeaveResult{Delivery: tc.delivery}}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "party", ID: "p1", Phase: party.StatusRecruiting, Role: "leader", Actions: []string{"party_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithParty(stub), WithPlayerContext(pc))

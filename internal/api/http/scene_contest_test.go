@@ -305,7 +305,7 @@ func TestPlaceScreenshotCapturesServerPlaceAndRejectsInvalidScenes(t *testing.T)
 // to capture: the screenshot is unavailable, not a server error.
 func TestPlaceScreenshotInVanishedPartyLobby(t *testing.T) {
 	f := newContestFixture(t)
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("contest"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: "party", ID: "lobby-1", Phase: "recruiting", Role: "member", Actions: []string{"place_say", "place_whisper", "place_screenshot"}}}, nil
 		}))

@@ -48,12 +48,13 @@ func (f *blackMarketGatewayFixture) TradePrize(ctx context.Context, actor, prize
 
 func (f *blackMarketGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))
 	opts := []Option{WithBlackMarket(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	AdmitInTown(h, blackMarketFacility.commands...)
 	return h.Router()
 }
 

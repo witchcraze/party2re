@@ -72,7 +72,7 @@ func TestGvGKickGateway(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_leave", "gvg_kick"}}}, nil
 			}))
 			log := &fakePlaceLog{}
@@ -115,7 +115,7 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 			return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally", AlreadyReported: already}, nil
 		},
 	}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		if !hasLobby {
 			return nil, nil
 		}
@@ -147,7 +147,7 @@ func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
 		reported = true
 		return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", LeaderColor: "#00ff00", TargetName: "Ally", AlreadyReported: already, PublicLogged: true}, nil
 	}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService())
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"))
 	log := &fakePlaceLog{}
 	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
@@ -200,7 +200,7 @@ func TestGvGLeaveGateway(t *testing.T) {
 				}
 				return tc.res, tc.err
 			}}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "member", Actions: []string{"gvg_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
@@ -226,7 +226,7 @@ func TestPvPLeaveResult(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave"}}}, nil
 			}))
 			router := f.router("rescue_request", timertest.NewMemoryService(), WithPvP(pvpLeaveStub{res: tc.res}), WithPlayerContext(pc))
@@ -346,7 +346,7 @@ func TestWaitingRoomLeaveRows(t *testing.T) {
 				if tc.conflict {
 					f.actions = []scheduling.ScheduledAction{{ID: "overdue", State: scheduling.StateProcessing, ExecuteAt: time.Now().Add(-time.Hour)}}
 				}
-				pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 					return []playercontext.Activity{{Kind: kind, ID: "r1", Phase: "recruiting", Role: "member", Actions: []string{kind + "_leave"}}}, nil
 				}))
 				service, param := setup()

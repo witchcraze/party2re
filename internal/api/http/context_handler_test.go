@@ -89,10 +89,12 @@ func contextRouter(t *testing.T, readers *contextReaders, timers timer.Service, 
 		}
 		return coreplayer.Player{ID: "player-1"}, nil
 	}}
-	return newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers)), apihttp.WithStatusHeader(readers),
+	h := newTestHandler(t, players, chars, &stubAdventureService{}, &stubShopService{},
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timers, apihttp.StandingIn("town"))), apihttp.WithStatusHeader(readers),
 		apihttp.WithHome(&mockHomeService{}), apihttp.WithRescue(&mockRescueService{}),
-		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }})).Router()
+		apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition { return []corejob.Definition{{ID: "job-01", Name: "戦士"}} }}))
+	apihttp.AdmitInTown(h, "adventure_start", "bank_deposit")
+	return h.Router()
 }
 
 func fetchContext(t *testing.T, router http.Handler) apihttp.PlayerContextResponse {
@@ -155,8 +157,8 @@ func TestPlayerContextHTTP_States(t *testing.T) {
 					}
 				}
 			}
-			want := playercontext.Evaluate(playercontext.Snapshot{Character: readers.char, LocationID: "town"})
-			want = slices.DeleteFunc(want, func(id string) bool { return id == "scene_page" }) // the town list fits one page
+			want := playercontext.Evaluate(playercontext.Snapshot{Character: readers.char, LocationID: "town", SceneActions: []string{
+				"scene_enter", "adventure_start", "npc_talk", "npc_inspect", "place_say", "place_whisper", "place_screenshot", "bank_deposit", "park_divinate"}})
 			if !reflect.DeepEqual(ids, want) {
 				t.Fatalf("actions=%v want=%v", ids, want)
 			}

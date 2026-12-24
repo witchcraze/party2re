@@ -162,7 +162,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 	}
 	timers := timertest.NewMemoryService()
 	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_leave", "party_invite", "pvp_invite", "gvg_invite"}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Phase: "recruiting", Round: 0, Role: role, Actions: actions}}, nil
 		}))
@@ -425,7 +425,7 @@ func TestPartyLeaveLogsAndRecordsReplayScene(t *testing.T) {
 			var opts []Option
 			if tc.conflict {
 				f := newBankGatewayFixture(t).gatewayFixture
-				opts = append(opts, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+				opts = append(opts, WithPlayerContext(playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 					return []playercontext.Activity{{Kind: "party", ID: "ROOM", Phase: "recruiting", Role: "leader", Actions: []string{"party_leave"}}, {Kind: "pvp", ID: "other", Phase: "recruiting", Role: "member"}}, nil
 				}))))
 			}

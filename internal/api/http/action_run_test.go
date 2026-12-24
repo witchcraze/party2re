@@ -201,7 +201,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 }
 
 func (f *runGatewayFixture) router(opts ...Option) http.Handler {
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("quest"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		f.activityCalls++
 		return f.facts, f.activityErr
 	}))
@@ -281,7 +281,7 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 	f.runs.obs.Round = 0
 	f.runs.obs.Choices = append(f.runs.obs.Choices, runhost.OperationChoice{Action: "invite", Name: "さそう", Kind: runhost.OperationRoom, Submittable: true})
 	f.facts[0].Round, f.facts[0].Actions = 0, append(f.facts[0].Actions, "run_invite")
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		return f.facts, nil
 	}))
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
@@ -987,7 +987,7 @@ func TestRunGatewayStartCommands(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunGatewayFixture(t)
 			f.facts = []playercontext.Activity{{Kind: tc.kind, ID: tc.want[len("owner/hero/"):], Role: "leader", Phase: "recruiting", Actions: []string{tc.action}}}
-			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(),
+			pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"),
 				playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }))
 			h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 				WithPlayerContext(pc), WithChallenge(challengeRunStub{ChallengeService: questTierStub{}, runs: f.runs}), WithPvPRuns(f.runs), WithGvGRuns(f.runs))
@@ -1058,7 +1058,7 @@ func TestRunGatewayInRunReceiptReplayDuringActionWait(t *testing.T) {
 	pc := playercontext.NewService(
 		f.gatewayFixture,
 		f.gatewayFixture,
-		timers,
+		timers, StandingIn("town"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.facts, nil }),
 		playercontext.WithActionWait(timers, playercontext.DefaultActionWait),
 	)
@@ -1230,7 +1230,7 @@ func TestRunGatewaySharesSingleObservationPerContextResponse(t *testing.T) {
 	newSharedRouter := func(t *testing.T) (*runGatewayFixture, http.Handler) {
 		t.Helper()
 		f := newRunGatewayFixture(t)
-		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), playercontext.WithRunObserver(f.runs.ObserveRun))
+		pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithRunObserver(f.runs.ObserveRun))
 		h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithNormalRuns(f.runs), WithRunHosts(f.runs), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })
 		if err != nil {
 			t.Fatal(err)

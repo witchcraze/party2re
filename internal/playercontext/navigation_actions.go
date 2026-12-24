@@ -8,7 +8,7 @@ func (s *Service) Enter(ctx context.Context, playerID, actorID, destination stri
 			return Selection{}, err
 		}
 		n := Selection{Destination: destination}
-		if d := s.scenes[destination]; d.InheritsSubject && r.Navigation != nil && r.Navigation.Selection.Destination == d.Parent {
+		if d := s.scenes[destination]; d.InheritsSubject && r.Navigation.Selection.Destination == d.Parent {
 			n.Subject = r.Navigation.Selection.Subject
 		}
 		return n, nil

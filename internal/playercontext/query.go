@@ -30,7 +30,7 @@ type TimerReader interface {
 
 // Result shares the already-read state with presentation callers alongside ActionIDs.
 // Run carries the owned run observation read during the query so HTTP scene
-// composition does not repeat ObserveRun.
+// composition does not repeat ObserveRun. Navigation is nil during an activity.
 type Result struct {
 	Snapshot         Snapshot
 	AvailableActions []string
@@ -53,11 +53,20 @@ type Service struct {
 	forfeitGodVisit  func(ctx context.Context, characterID string) error
 }
 
-// NewService requires character, scheduled-action and sleep-timer readers.
+// NewService requires character, scheduled-action and sleep-timer readers and
+// WithNavigation; it panics without the latter.
 func NewService(characters CharacterReader, actions ActionReader, timers TimerReader, options ...func(*Service)) *Service {
 	s := &Service{characters: characters, actions: actions, timers: timers}
 	for _, option := range options {
 		option(s)
+	}
+	if s.navigation == nil {
+		panic("playercontext: navigation repository is required")
+	}
+	for _, scene := range godVisitScenes {
+		if _, ok := s.scenes[scene]; ok && s.forfeitGodVisit == nil {
+			panic("playercontext: scene " + scene + " requires WithGodVisitForfeit")
+		}
 	}
 	return s
 }
@@ -143,9 +152,7 @@ func (s *Service) query(ctx context.Context, charID, ownerID string) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	if navigation != nil {
-		snapshot.LocationID = navigation.Selection.Destination
-		snapshot.SceneActions = s.sceneActions(navigation)
-	}
+	snapshot.LocationID = navigation.Selection.Destination
+	snapshot.SceneActions = s.sceneActions(navigation)
 	return Result{Snapshot: snapshot, AvailableActions: Evaluate(snapshot), Navigation: navigation}, nil
 }

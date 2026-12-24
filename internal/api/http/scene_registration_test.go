@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"slices"
 	"testing"
 
@@ -18,7 +19,8 @@ func TestEveryLocationBoundGatewayCommandBelongsToAFacility(t *testing.T) {
 		}
 		definitions = append(definitions, d)
 	}
-	service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, definitions...))
+	service := playercontext.NewService(nil, nil, nil, playercontext.WithNavigation(&gatewayNavigationStore{}, definitions...),
+		playercontext.WithGodVisitForfeit(func(context.Context, string) error { return nil }))
 	(&Handler{}).registerScenes(service)
 	admitted := []string{}
 	for _, d := range service.SceneDefinitions() {

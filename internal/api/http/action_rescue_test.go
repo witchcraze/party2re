@@ -125,7 +125,7 @@ func (f *rescueGatewayFixture) router(timers timer.Service) http.Handler {
 	f.service = rescue.NewService(f, f, f, timers, f)
 	f.service.SetActivityReader(f)
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithRescue(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)),
+		WithRescue(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))),
 		WithHome(f.gatewayFixture))
 	if err != nil {
 		f.t.Fatal(err)

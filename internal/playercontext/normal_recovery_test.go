@@ -10,7 +10,7 @@ import (
 func TestQueryPendingOwnerWorkBlocksWake(t *testing.T) {
 	ctx := context.Background()
 	r := &queryReaders{ctx: ctx, character: character.Character{ID: "actor", PlayerID: "player", PendingWake: true}}
-	svc := NewService(r, r, r, WithActivities(func(context.Context, string, string) ([]Activity, error) {
+	svc := NewService(r, r, r, inTown(), WithActivities(func(context.Context, string, string) ([]Activity, error) {
 		return []Activity{{Kind: "adventure", ID: "run", Phase: "recovery_pending", Role: "participant", BlocksWake: true}}, nil
 	}))
 	result, err := svc.Query(ctx, "actor", "player")

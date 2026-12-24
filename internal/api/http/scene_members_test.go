@@ -149,7 +149,7 @@ func TestMovingLeavesThePlace(t *testing.T) {
 func TestActivitySceneOffersPresenceRefreshAndEmptyMembers(t *testing.T) {
 	f := newGatewayFixture(t)
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "run", Role: "member", Phase: "in_progress", Actions: []string{}}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	router := f.router("rescue_request", timertest.NewMemoryService(), WithPlayerContext(pc), WithPlaceMembers(&fakePlaceMembers{}))
 	status, obs := navigationGET(t, router)
 	if status != 200 || obs.Scene.Kind != "activity" || obs.Scene.Members == nil || len(obs.Scene.Members) != 0 {

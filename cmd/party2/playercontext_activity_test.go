@@ -422,7 +422,7 @@ func TestContextActivityReadersShareRunObservation(t *testing.T) {
 	}
 	activities := playercontext.ActivityHub{Runs: runs.ObserveRun}
 
-	pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(),
+	pc := playercontext.NewService(chars, depotGatewayObservation{}, timertest.NewMemoryService(), inTown(),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 	)
