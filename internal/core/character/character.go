@@ -81,6 +81,9 @@ type Character struct {
 	GodVisit         string // Realm entered with reins and not yet left by a granted wish: "", GodVisitHeaven or GodVisitUnderworld.
 }
 
+// MaxLimitBreakTier is the maximum Underworld limit-break tier for each Over* field (u_god.cgi @prizes).
+const MaxLimitBreakTier = 5
+
 // GodVisit realms (legacy $m{lib} god/u_god).
 const (
 	GodVisitHeaven     = "heaven"

@@ -32,10 +32,6 @@ const (
 	RealmUnderworld Realm = corecharacter.GodVisitUnderworld
 )
 
-const (
-	MaxLimitBreakTier = 5
-)
-
 // Legacy Heaven Wish IDs (party2/lib/god.cgi)
 const (
 	WishStats             = "wish_stats"

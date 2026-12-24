@@ -131,8 +131,8 @@ func BoxCapacityForCharacter(char corecharacter.Character) int {
 	if tier < 0 {
 		tier = 0
 	}
-	if tier > 5 {
-		tier = 5
+	if tier > corecharacter.MaxLimitBreakTier {
+		tier = corecharacter.MaxLimitBreakTier
 	}
 	return base + (tier * OverBoxCapacityPerTier)
 }

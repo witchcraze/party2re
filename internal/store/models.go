@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -110,8 +111,8 @@ func MaxListings(overStore int) int {
 	if overStore < 0 {
 		overStore = 0
 	}
-	if overStore > 5 {
-		overStore = 5
+	if overStore > corecharacter.MaxLimitBreakTier {
+		overStore = corecharacter.MaxLimitBreakTier
 	}
 	return BaseMaxListings + overStore*2
 }

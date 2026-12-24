@@ -185,8 +185,8 @@ func buildUnderworldWishes(char corecharacter.Character) []Wish {
 	var offered []Wish
 	for _, wish := range wishes.lists[RealmUnderworld] {
 		tier := *underworldTier(&char, wish.ID)
-		wish.Available = tier < MaxLimitBreakTier
-		wish.CurrentTier, wish.MaxTier = tier, MaxLimitBreakTier
+		wish.Available = tier < corecharacter.MaxLimitBreakTier
+		wish.CurrentTier, wish.MaxTier = tier, corecharacter.MaxLimitBreakTier
 		offered = append(offered, wish)
 	}
 	return offered
