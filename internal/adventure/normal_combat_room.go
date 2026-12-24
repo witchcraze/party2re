@@ -111,7 +111,7 @@ func (room stageRoom) Combat(ctx context.Context, r *NormalRun, actor string, re
 		Credited: func(identity string, rng random.Generator) {
 			unlocked = rollRoyalBeeEX(r.Stage, identity, rng) || unlocked
 		},
-		Settle: func(bool) (bool, error) {
+		Settle: func() (bool, error) {
 			r.EXUnlocked = r.EXUnlocked || unlocked
 			return encounter.UnsealDemonKing, nil
 		},

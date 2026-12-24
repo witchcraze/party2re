@@ -117,7 +117,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		return result, err
 	}
 	ctx = context.WithValue(ctx, roomResetKey{}, &su.reset)
-	conditional, hadEnemies := s.cfg.Room.Conditional(run), r.LivingEnemies()
+	conditional := s.cfg.Room.Conditional(run)
 	status, frame := actor.Status, su.ports.damage.TargetContext
 	consumed, names := consumedCounts(su.state), roomNames(&su.state)
 	var newEnemies []string
@@ -231,7 +231,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	r.Enemies = append(r.Enemies, newEnemies...)
 	if su.room.Settle != nil {
-		unseal, err := su.room.Settle(hadEnemies && result.box == nil && !r.LivingEnemies())
+		unseal, err := su.room.Settle()
 		result.UnsealDemonKing = result.UnsealDemonKing || unseal
 		return result, err
 	}
