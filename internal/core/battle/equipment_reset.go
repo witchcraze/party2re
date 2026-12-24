@@ -88,12 +88,6 @@ func (s *LifetimeState) ValidateEquipmentReset(c *EquipmentResetContext, targetI
 // weapon revision, source seal table, then agility floor. HP/MP callbacks run
 // here even when they exceed MaxHP/MaxMP; they retain their own living guards.
 func (s *LifetimeState) ApplyEquipmentReset(c *EquipmentResetContext, targetID string, rng random.Generator) error {
-	return s.applyEquipmentReset(c, targetID, rng, true)
-}
-
-// The transitional admission callers project scalar reset outcomes only. Never
-// cast a spell, settle inventory or credit a kill on a hypothetical branch.
-func (s *LifetimeState) applyEquipmentReset(c *EquipmentResetContext, targetID string, rng random.Generator, reached bool) error {
 	if err := s.ValidateEquipmentReset(c, targetID, rng); err != nil {
 		return err
 	}
@@ -109,7 +103,7 @@ func (s *LifetimeState) applyEquipmentReset(c *EquipmentResetContext, targetID s
 	if err := s.applyResetAccessory(c, a, rng); err != nil {
 		return err
 	}
-	if reached && a.HasFallenBracelet() {
+	if a.HasFallenBracelet() {
 		if err := s.breakBracelet(c, targetID, rng); err != nil {
 			return err
 		}

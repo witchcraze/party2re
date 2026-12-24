@@ -57,114 +57,47 @@ func TestAreaShieldAdmissionDoesNotDrawInitialModifier(t *testing.T) {
 	rng.done()
 }
 
-func TestAreaThresholdCanPreservePowerAfterEarlierAreaCall(t *testing.T) {
-	s, c := damageFixture()
-	s.actor("self").ItemDefinitionIDs = []string{"item-144", "weapon-34"}
-	c.AreaDamageCalls = 1
-	e := TargetEffect{Category: CategoryMagic, Payload: CallbackPayload{Number: 250}, Arguments: []string{"1"}}
-	before := reloadLifetime(t, s)
-	if !s.canPreserveAreaPower(&c, e) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 1 {
-		t.Fatal(s, c)
-	}
-	for _, tc := range []struct{ draw, want float64 }{{.5, 325}, {0, 300}} {
-		rng := &targetRNG{t: t, draws: []float64{tc.draw}}
-		if v := s.modifyDamage(&c, nil, 250, CategoryMagic, true, false, rng.Float64); v != tc.want {
-			t.Fatal(v, tc.want)
-		}
-		rng.done()
-	}
-}
-
 func TestAreaRevisitedDefenseRequiresTailAdmission(t *testing.T) {
 	for _, confused := range []bool{false, true} {
-		for _, supported := range []bool{false, true} {
-			s, c := damageFixture()
-			s.actor("dead_enemy").HP = 100
-			s.actor("self").Temporary = TemporaryOneHitDefense
-			for _, id := range c.EnemyIDs {
-				s.actor(id).Temporary = TemporaryReflectMagic
-			}
-			if confused {
-				s.actor("self").Status = StatusConfusion
-				for i := range s.Actors {
-					s.Actors[i].Temporary = TemporaryOneHitDefense
-				}
-			}
-			if supported {
-				admitDamage(&c)
-			}
-			before := reloadLifetime(t, s)
-			rng := &targetRNG{t: t}
-			if supported {
-				rng.draws = []float64{0}
-				if confused {
-					rng.draws = []float64{0, 0, 0}
-				}
-			}
-			r, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, rng)
-			if !supported {
-				if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
-					t.Fatal(confused, r, err, s, c)
-				}
-			} else if err != nil || len(r) != 2 || !r[0].Returned || r[0].Applied || !r[1].Applied || r[1].TargetID != "self" || c.DamageCalls != 2 || s.actor("self").HP != 24 {
-				t.Fatal(confused, r, err, s, c)
-			}
-			rng.done()
+		s, c := damageFixture()
+		s.actor("dead_enemy").HP = 100
+		s.actor("self").Temporary = TemporaryOneHitDefense
+		for _, id := range c.EnemyIDs {
+			s.actor(id).Temporary = TemporaryReflectMagic
 		}
-	}
-}
-
-// lethalHP makes every landed hit lethal, so a missing defeat owner rejects.
-func lethalHP(s *LifetimeState) {
-	for i := range s.Actors {
-		if s.Actors[i].HP > 0 {
-			s.Actors[i].HP = 1
+		if confused {
+			s.actor("self").Status = StatusConfusion
+			for i := range s.Actors {
+				s.Actors[i].Temporary = TemporaryOneHitDefense
+			}
 		}
+		admitDamage(&c)
+		rng := &targetRNG{t: t, draws: []float64{0}}
+		if confused {
+			rng.draws = []float64{0, 0, 0}
+		}
+		r, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, rng)
+		if err != nil || len(r) != 2 || !r[0].Returned || r[0].Applied || !r[1].Applied || r[1].TargetID != "self" || c.DamageCalls != 2 || s.actor("self").HP != 24 {
+			t.Fatal(confused, r, err, s, c)
+		}
+		rng.done()
 	}
 }
 
 func TestAreaDefenseConsumptionUsesPerHitPower(t *testing.T) {
-	for _, diamond := range []bool{false, true} {
-		s, c := damageFixture()
-		s.actor("self").Abilities = []string{"seal_kotowari"}
-		s.actor("self").Temporary = TemporaryOneHitDefense
-		s.actor("dead_enemy").HP = 100
-		if diamond {
-			s.actor("self").ItemDefinitionIDs = []string{"item-144"}
-			lethalHP(&s)
-		}
-		for _, id := range c.EnemyIDs {
-			s.actor(id).Temporary = TemporaryReflectMagic
-		}
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		r, err := s.ApplyAreaDamage(&c, 1.4, CategoryPhysical, true, rng)
-		if diamond {
-			if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 {
-				t.Fatal(r, err, s, c)
-			}
-		} else if err != nil || len(r) != 2 || !r[0].Returned || r[1].Returned || r[1].Payload.Number != 0 || c.DamageCalls != 1 || c.AreaDamageCalls != 1 || s.actor("self").HP != 100 {
-			t.Fatal(r, err, s, c)
-		}
-		rng.done()
-	}
-}
-
-func TestAreaEnhancementCannotHideRevisitedDefense(t *testing.T) {
 	s, c := damageFixture()
-	s.actor("self").Extended = ExtendedAdditional
-	s.actor("self").ItemDefinitionIDs = []string{"item-143"}
+	s.actor("self").Abilities = []string{"seal_kotowari"}
 	s.actor("self").Temporary = TemporaryOneHitDefense
 	s.actor("dead_enemy").HP = 100
-	lethalHP(&s)
 	for _, id := range c.EnemyIDs {
 		s.actor(id).Temporary = TemporaryReflectMagic
 	}
-	before := reloadLifetime(t, s)
-	_, err := s.ApplyAreaDamage(&c, .4, CategoryMagic, true, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 || c.DamageCalls != 0 {
-		t.Fatal(err, s, c)
+	rng := &targetRNG{t: t}
+	r, err := s.ApplyAreaDamage(&c, 1.4, CategoryPhysical, true, rng)
+	if err != nil || len(r) != 2 || !r[0].Returned || r[1].Returned || r[1].Payload.Number != 0 || c.DamageCalls != 1 || c.AreaDamageCalls != 1 || s.actor("self").HP != 100 {
+		t.Fatal(r, err, s, c)
 	}
+	rng.done()
 }
 
 func TestRandomMultiHitConsumesOneHitDefense(t *testing.T) {
@@ -212,30 +145,6 @@ func TestConfusedSelfRetainsItsTarget(t *testing.T) {
 	rng.done()
 }
 
-func TestPossibleConfusionOrBossReselectionStillRejectsBeforeEffects(t *testing.T) {
-	for _, mode := range []string{"activated", "boss"} {
-		s, c := damageFixture()
-		s.actor("self").Temporary = TemporaryOneHitDefense
-		s.actor("enemy").Temporary = TemporaryOneHitDefense
-		c.Item195Activated = mode != "boss"
-		if mode == "activated" {
-			s.actor("enemy").Temporary = ""
-		}
-		if mode == "boss" {
-			s.actor("self").Status = StatusConfusion
-			s.SpecialBossField = true
-		}
-		lethalHP(&s)
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		_, err := s.ApplyDamage(&c, TargetEffect{TargetID: "self", Category: CategoryMagic, Payload: CallbackPayload{Number: 100}}, rng)
-		if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
-			t.Fatal(mode, err, s, c)
-		}
-		rng.done()
-	}
-}
-
 func TestActivatedConfusionSelfChoiceCanStillBeFullyBlocked(t *testing.T) {
 	for _, activate := range []bool{false, true} {
 		s, c := damageFixture()
@@ -261,49 +170,22 @@ func TestActivatedConfusionSelfChoiceCanStillBeFullyBlocked(t *testing.T) {
 }
 
 func TestNormalAttackDefenseRespectsRoleAndRepeatGates(t *testing.T) {
-	for _, kind := range []string{"single", "npc147", "player147", "seal10"} {
+	for _, kind := range []string{"single", "npc147"} {
 		s, c := damageFixture()
 		s.actor("enemy").Temporary = TemporaryOneHitDefense
-		if kind == "npc147" || kind == "player147" {
+		if kind == "npc147" {
 			s.actor("self").ItemDefinitionIDs = []string{"item-147"}
 		}
 		c.ActorNPC = kind == "npc147"
-		if kind == "seal10" {
-			s.actor("self").Abilities = []string{"seal_shinsoku"}
-		}
-		accepted := kind == "single" || kind == "npc147"
-		if !accepted {
-			lethalHP(&s)
-		}
-		before := reloadLifetime(t, s)
-		rng := &targetRNG{t: t}
-		if accepted {
-			rng.draws = []float64{.5}
-			if kind == "npc147" {
-				rng.draws = append(rng.draws, 0)
-			}
+		rng := &targetRNG{t: t, draws: []float64{.5}}
+		if kind == "npc147" {
+			rng.draws = append(rng.draws, 0)
 		}
 		r, err := s.ApplyNormalAttack(&c, "enemy", rng)
-		if accepted {
-			if err != nil || len(r) != 1 || r[0].Applied || c.DamageCalls != 1 {
-				t.Fatal(kind, r, err, c)
-			}
-		} else if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
-			t.Fatal(kind, r, err, s, c)
+		if err != nil || len(r) != 1 || r[0].Applied || c.DamageCalls != 1 {
+			t.Fatal(kind, r, err, c)
 		}
 		rng.done()
-	}
-}
-
-func TestConfusedNormalAttackStillSelectsEnemyBeforeHelper(t *testing.T) {
-	s, c := damageFixture()
-	s.actor("self").Status = StatusConfusion
-	s.actor("self").Temporary = TemporaryOneHitDefense
-	lethalHP(&s)
-	before := reloadLifetime(t, s)
-	_, err := s.ApplyNormalAttack(&c, "self", &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
-		t.Fatal(err, s, c)
 	}
 }
 
@@ -333,57 +215,15 @@ func TestNormal147FallenTargetCannotAddAnotherHit(t *testing.T) {
 	}
 }
 
-// Only item190's one-in-six direct roll lets this dance kill: direct 150 power
-// deals 135–180 to the 100 HP enemy, the ordinary roll 150×0.5−45 deals 27–36.
-func TestDanceItem190DirectRollReachesDefeat(t *testing.T) {
-	failure := errors.New("rewards rejected")
-	for _, item190 := range []bool{false, true} {
-		s, c := damageFixture()
-		c.Defeat = rejectingDefeat(c.TargetContext, failure)
-		e := TargetEffect{TargetID: "enemy", Category: CategoryDance, Payload: CallbackPayload{Number: 150}}
-		if item190 {
-			s.actor("self").ItemDefinitionIDs = []string{"item-190"}
-			e.Payload.Number = 100 // item190 raises dance power by half.
-		}
-		err := s.ValidateDamage(&c, e, &targetRNG{t: t})
-		if item190 != errors.Is(err, failure) || !item190 && err != nil {
-			t.Fatal(item190, err)
-		}
-	}
-}
-
 // Wound-based power can be negative (`_skill.cgi:3445`); the roll still deals
 // its 1–2 floor (`_skill.cgi:8891`), so an HP-1 target can fall.
 func TestNegativePowerHitStillReachesDefeat(t *testing.T) {
-	failure := errors.New("rewards rejected")
 	e := TargetEffect{TargetID: "enemy", Category: CategoryPhysical, Payload: CallbackPayload{Number: -50}, Arguments: []string{"1"}}
 	s, c := damageFixture()
 	c.GuaranteedHit = true
 	s.actor("enemy").HP = 1
-	c.Defeat = rejectingDefeat(c.TargetContext, failure)
-	if err := s.ValidateDamage(&c, e, &targetRNG{t: t}); !errors.Is(err, failure) {
-		t.Fatal(err)
-	}
 	c.Defeat = nil
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyDamage(&c, e, &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.DamageCalls != 0 {
-		t.Fatal(err, s, c)
-	}
-}
-
-// The first enemy's interception spends the actor's one-hit defense, so the
-// second enemy's reflected hit can kill the HP-1 actor.
-func TestInterceptionSpentDefenseCarriesToLaterHits(t *testing.T) {
-	s, c := damageFixture()
-	self := s.actor("self")
-	self.HP, self.Temporary = 1, TemporaryOneHitDefense
-	first := s.actor(c.EnemyIDs[0])
-	first.HP, first.Extended, first.ExtendedTurns = 1000, ExtendedInterception, 2
-	second := s.actor(c.EnemyIDs[1])
-	second.HP, second.Temporary = 1000, TemporaryReflectMagic
-	before := reloadLifetime(t, s)
-	_, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 {
-		t.Fatal(err, s, c)
+	if _, err := s.ApplyDamage(&c, e, &targetRNG{t: t, draws: []float64{0, 0}}); !errors.Is(err, ErrUnsupportedEffect) {
+		t.Fatal(err, s)
 	}
 }

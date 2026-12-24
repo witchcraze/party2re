@@ -50,7 +50,7 @@ func basicMagicSnapshot(t *testing.T, s corebattle.LifetimeState) string {
 }
 
 func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, row := range []string{"damage", "status-gear", "stat-tension", "activation", "unknown-later", "missing-representative", "forbidden-item"} {
+	for _, row := range []string{"damage", "status-gear", "stat-tension", "unknown-later", "missing-representative", "forbidden-item"} {
 		t.Run(row, func(t *testing.T) {
 			s, c, d := basicMagicFixture()
 			ids, target := []string{"job-6-entry-5"}, "enemy"
@@ -63,14 +63,6 @@ func TestBasicMagicRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			case "stat-tension":
 				ids[0], target = "job-5-entry-1", "self"
 				s.Actors[0].ItemDefinitionIDs = []string{"item-205"}
-			case "activation":
-				ids[0] = "job-5-entry-9"
-				other := s.Actors[1]
-				other.ID = "other"
-				s.Actors = append(s.Actors, other)
-				c.EnemyIDs = append(c.EnemyIDs, other.ID)
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 			case "unknown-later":
 				ids = append(ids, "unknown")
 			case "missing-representative":

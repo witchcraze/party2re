@@ -73,44 +73,8 @@ func (t *LifetimeActor) statUpAmount(a *LifetimeActor, category CallbackCategory
 	return int(float64(t.baseStat(stat)) * v * a.Tension)
 }
 
-func (s *LifetimeState) statUpTailPossible(c *EffectContext, e TargetEffect, stat BattleStat, powerMayChange bool) bool {
-	a, t := s.actor(c.ActorID), s.actor(e.TargetID)
-	if e.Payload.Number <= 0 || t.HP <= 0 || t.Status == StatusSabaku || float64(*t.currentStat(stat)) >= t.statUpCap(a, stat) {
-		return false
-	}
-	v := s.finalEffectPower(c, s.initialEffectPower(c, e, ModifierStatUp))
-	return v != 0 && (powerMayChange || t.statUpAmount(a, e.Category, stat, v) != 0)
-}
-
-type statUpAdmission struct {
-	powerMayChange bool
-	mayReplace     map[string]float64
-}
-
-func (s *LifetimeState) recordStatUp205(c *EffectContext, e TargetEffect, stat BattleStat, admission *statUpAdmission) {
-	if stat == StatAttack || c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-		return
-	}
-	var changed []string
-	for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, admission.mayReplace) {
-		if hasItem(s.actor(candidate.TargetID).ItemDefinitionIDs, "item-205") && s.statUpTailPossible(c, candidate, stat, admission.powerMayChange) {
-			changed = append(changed, candidate.TargetID)
-		}
-	}
-	for _, id := range changed {
-		admission.mayReplace[id] = 2
-		admission.powerMayChange = true
-	}
-}
-
-// ValidateStatUp admits possible equipment tails after the source's no-effect
-// guards, before any cure/draw or mutation. The damage owner supplies a certified
-// item201 executor; item205 uses requester level, never target level.
+// ValidateStatUp checks the settled facts before a stat raise starts.
 func (s *LifetimeState) ValidateStatUp(c *EffectContext, e TargetEffect, stat BattleStat, rng random.Generator) error {
-	return s.validateStatUp(c, e, stat, rng, statUpAdmission{})
-}
-
-func (s *LifetimeState) validateStatUp(c *EffectContext, e TargetEffect, stat BattleStat, rng random.Generator, admission statUpAdmission) error {
 	if err := s.validateRecovery(c, e, rng); err != nil {
 		return err
 	}
@@ -123,21 +87,6 @@ func (s *LifetimeState) validateStatUp(c *EffectContext, e TargetEffect, stat Ba
 	for _, a := range s.Actors {
 		if a.baseStat(stat) < 0 {
 			return ErrInvalidParticipant
-		}
-	}
-	if e.Payload.Number == 0 {
-		return nil
-	}
-	for _, candidate := range s.partyTargetCandidates(c.TargetContext, e, admission.mayReplace) {
-		a := s.actor(candidate.TargetID)
-		if !s.statUpTailPossible(c, candidate, stat, admission.powerMayChange) {
-			continue
-		}
-		if stat == StatAgility && hasItem(a.ItemDefinitionIDs, "item-201") && c.Damage == nil {
-			return ErrUnsupportedEffect
-		}
-		if stat != StatAttack && hasItem(a.ItemDefinitionIDs, "item-205") && (c.RequesterLevel == nil || *c.RequesterLevel < 0) {
-			return ErrUnsupportedEffect
 		}
 	}
 	return nil
@@ -191,6 +140,9 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 	s.Narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: stat, Amount: r.Amount})
 	r.Returned, r.Delta, r.Applied = true, *value-before, *value != before
 	if stat == StatAgility && hasItem(t.ItemDefinitionIDs, "item-201") {
+		if c.Damage == nil {
+			return r, ErrUnsupportedEffect
+		}
 		// Execute here: defeat/reset during this hit precedes the item205 test.
 		hit := TargetEffect{Payload: CallbackPayload{Number: float64(t.Agility) * .5}, Arguments: []string{"1"}}
 		if err := c.Damage(c.TargetContext, hit, rng); err != nil {
@@ -199,6 +151,9 @@ func (s *LifetimeState) ApplyStatUp(c *EffectContext, e TargetEffect, stat Battl
 		t = s.actor(target.TargetID)
 	}
 	if stat != StatAttack && hasItem(t.ItemDefinitionIDs, "item-205") {
+		if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
+			return r, ErrUnsupportedEffect
+		}
 		t.Attack = min(999, t.Attack+r.Amount)
 		s.Narrate(Narration{Kind: NarrateStatUp, Target: t.ID, Stat: StatAttack, Amount: r.Amount})
 		if err := s.statTension(c, t, false, rng); err != nil {
@@ -334,19 +289,7 @@ func (s *LifetimeState) ValidatePartyStat(c *EffectContext, coefficient float64,
 		}
 		return nil
 	}
-	admission := statUpAdmission{mayReplace: make(map[string]float64)}
-	return s.validatePartyStatUp(c, e, stat, rng, &admission)
-}
-
-func (s *LifetimeState) validatePartyStatUp(c *EffectContext, e TargetEffect, stat BattleStat, rng random.Generator, admission *statUpAdmission) error {
-	for _, id := range c.PartyIDs {
-		e.TargetID = id
-		if err := s.validateStatUp(c, e, stat, rng, *admission); err != nil {
-			return err
-		}
-		s.recordStatUp205(c, e, stat, admission)
-	}
-	return nil
+	return s.ValidateStatUp(c, e, stat, rng)
 }
 
 func (s *LifetimeState) ApplyPartyStat(c *EffectContext, coefficient float64, category CallbackCategory, stat BattleStat, down bool, rng random.Generator) ([]EffectApplication, error) {

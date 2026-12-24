@@ -71,7 +71,7 @@ func TestNPC505CurseWipeAndRejection(t *testing.T) {
 	s.Actors[1].Gear.AccessoryID = "item-110"
 	op.Defeat = nativeDefeatContext(op.Damage.TargetContext)
 	before, _ := json.Marshal(s)
-	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, noArithmeticDraws{t})
+	_, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, lowDraws{})
 	after, _ := json.Marshal(s)
 	if !errors.Is(err, battle.ErrUnsupportedEffect) || string(before) != string(after) {
 		t.Fatal(err, s.Actors)

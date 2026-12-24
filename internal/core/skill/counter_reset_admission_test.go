@@ -61,7 +61,7 @@ func TestCounterResetAdmissionIsInert(t *testing.T) {
 }
 
 func TestCounterResetRejectsMissingDescendantsBeforeMutation(t *testing.T) {
-	for _, bad := range []string{"damage", "death", "death-reset", "later-status", "later-confused-status", "unknown-later"} {
+	for _, bad := range []string{"damage", "death", "death-reset", "later-status", "unknown-later"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := counterResetFixture()
 			ids := []string{"job-35-entry-6"}
@@ -75,9 +75,6 @@ func TestCounterResetRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 				ids[0], s.Actors[1].Gear.AccessoryID = "job-35-entry-2", "item-110"
 			case "later-status":
 				s.Actors[1].Temporary, s.Actors[1].Gear = corebattle.TemporaryOneHitDefense, nil
-			case "later-confused-status":
-				s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-				s.Actors[2].HP, s.Actors[2].Gear = 100, nil
 			case "unknown-later":
 				ids = []string{"job-36-entry-0", "unknown"}
 			}

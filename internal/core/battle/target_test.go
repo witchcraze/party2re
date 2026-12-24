@@ -325,26 +325,3 @@ func TestDeflectionEmptySide(t *testing.T) {
 		})
 	}
 }
-
-func TestReplacementConfusionAdmission(t *testing.T) {
-	s, c := equipmentTailFixture(false, 1)
-	old := s.actor("enemy").Clone()
-	old.ID = "old"
-	s.Actors = append(s.Actors, old)
-	s.RetainedEnemyIDs = []string{"old"}
-	c.EnemyIDs, c.MemberOnlyIDs = []string{"old"}, []string{"enemy"}
-	c.Item195Activated = true
-	heal := TargetEffect{TargetID: "self"}
-	members := []string{"self", "enemy"}
-	if got := s.partyInitialTargetIDs(c.TargetContext, heal); !reflect.DeepEqual(got, members) {
-		t.Fatal("healing candidates", got)
-	}
-	// Before activation, damage must also admit the ordinary enemy draw.
-	if got := s.damageInitialTargetIDs(&c.DamageContext, TargetEffect{}); !reflect.DeepEqual(got, []string{"old", "self", "enemy"}) {
-		t.Fatal("possible confusion", got)
-	}
-	s.actor("self").Status = StatusConfusion
-	if got := s.damageInitialTargetIDs(&c.DamageContext, TargetEffect{}); !reflect.DeepEqual(got, members) {
-		t.Fatal("active confusion", got)
-	}
-}

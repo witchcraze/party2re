@@ -440,7 +440,7 @@ func TestProjectileRejectsMissingDefeatOwner(t *testing.T) {
 	s.actor("enemy").HP = 1
 	c.Death = nil
 	c.Arguments = []string{"enemy"}
-	if err := s.ApplyEquippedExtension(&c, "extension-248", &targetRNG{t: t, draws: []float64{0}}); !errors.Is(err, ErrUnsupportedEffect) || s.actor("enemy").HP != 1 {
+	if err := s.ApplyEquippedExtension(&c, "extension-248", &targetRNG{t: t, draws: []float64{0, 0}}); !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err, s)
 	}
 	// A nonlethal hit reaches no owner, so its absence must not reject the entry.

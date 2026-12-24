@@ -18,8 +18,6 @@ type DamageContext struct {
 	// shareCursor carries Cursor through Defeat both ways, so a nested item159
 	// reset reaches later cursor reads.
 	shareCursor bool
-	// revivalPaths is set only on the private context owned by damage admission.
-	revivalPaths map[string][]damageSurvival
 }
 
 // ToolCategoryContext records the only checked package-category producers.
@@ -49,17 +47,9 @@ func damageFlags(e TargetEffect) (direct, normal bool) {
 	return
 }
 
-// ValidateDamage admits one hit, including the defeat continuation of each
-// recipient it can kill. Catalog/outer composition owners must additionally
-// admit every slot and indirect callback before costs or any preceding effect.
+// ValidateDamage checks the settled facts before a hit starts.
 func (s *LifetimeState) ValidateDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
-	return s.validateDamageSequence(c, []TargetEffect{e}, rng)
-}
-
-// validateDamageInput checks the hit's arguments and recipients only; lethal
-// continuations belong to the caller's projection.
-func (s *LifetimeState) validateDamageInput(c *DamageContext, e TargetEffect, rng random.Generator) error {
-	if c == nil {
+	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
 	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
@@ -78,55 +68,50 @@ func (s *LifetimeState) validateDamageInput(c *DamageContext, e TargetEffect, rn
 			return ErrUnsupportedEffect
 		}
 	}
-	converted, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
-	if err != nil {
-		return err
-	}
-	if len(c.EnemyIDs) == 0 || converted.Payload.Number == 0 {
-		return nil
-	}
-	return s.validateDamageRecipients(c, s.damageCandidates(c, converted))
+	return c.End.Validate()
 }
 
-// Compound owners can supply the target owner's projected alternatives after
-// earlier effects; execution still resolves its target through ApplyDamage.
-func (s *LifetimeState) validateDamageRecipients(c *DamageContext, candidates []TargetEffect) error {
-	if err := c.End.Validate(); err != nil {
+func (s *LifetimeState) validateAreaDamage(c *DamageContext, e TargetEffect, rng random.Generator) error {
+	if err := s.validateRecovery(&c.EffectContext, e, rng); err != nil {
 		return err
 	}
-	a := s.actor(c.ActorID)
-	cosmicTail := false
-	for _, candidate := range candidates {
-		if candidate.Payload.Number == 0 {
-			continue
-		}
-		t := s.actor(candidate.TargetID)
-		if t.HP <= 0 {
-			t = a
-		}
-		if t.Temporary == TemporaryOneHitDefense {
-			continue
-		}
-		if !damageHasPower(a, t, candidate) {
-			continue
-		}
-		cosmicTail = cosmicTail || candidate.Category == CategoryMagic
-		if err := c.ToolCategory.validate(); err != nil {
-			return err
-		}
-		if t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
-			return ErrUnsupportedEffect
-		}
+	return s.ValidateDamage(c, e, rng)
+}
+
+func (s *LifetimeState) applyDamageDefeat(c *DamageContext, id string, rng random.Generator) error {
+	if c.Defeat == nil {
+		return ErrUnsupportedEffect
 	}
-	if cosmicTail && s.Fields.Current() == "cosmic" && c.DamageCalls > 0 && c.AreaDamageCalls == 0 {
-		// The second magic helper independently resolves an unspecified enemy.
-		for _, candidate := range s.damageCandidates(c, controlEffect("", 1, CategoryMagic)) {
-			if s.actor(candidate.TargetID).Gear == nil {
-				return ErrUnsupportedEffect
-			}
-		}
+	defer c.bindDefeat()()
+	var err error
+	if c.strikeHolder != "" {
+		_, err = s.applyDefeat(c.Defeat, id, c.strikeHolder, rng)
+	} else {
+		_, err = s.ApplyDefeat(c.Defeat, id, rng)
 	}
-	return nil
+	return err
+}
+
+func (s *LifetimeState) applyDamageReset(c *DamageContext, id string, rng random.Generator) error {
+	if c.Defeat == nil {
+		return ErrUnsupportedEffect
+	}
+	defer c.bindDefeat()()
+	return s.ApplyEquipmentReset(&c.Defeat.EquipmentResetContext, id, rng)
+}
+
+// bindDefeat points Defeat at this damage's targets before a descendant runs.
+func (c *DamageContext) bindDefeat() func() {
+	c.Defeat.TargetContext = c.TargetContext
+	restore := c.Defeat.bindDeathEffects(&c.EffectContext)
+	if !c.shareCursor {
+		return restore
+	}
+	c.Defeat.Cursor = c.Cursor
+	return func() {
+		c.Cursor = c.Defeat.Cursor
+		restore()
+	}
 }
 
 // ApplyDamage consumes source base power, never actor AT plus a scalar DTO.
@@ -137,12 +122,7 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		mergeNPCEffects(&c.EffectContext, &f.effects)
 		defer mergeNPCEffects(&f.effects, &c.EffectContext)
 	}
-	validate := s.validateDamageInput
-	if c != nil && c.Defeat == nil {
-		// Without a defeat owner, a lethal hit rejects before any mutation.
-		validate = s.ValidateDamage
-	}
-	if err := validate(c, e, rng); err != nil {
+	if err := s.ValidateDamage(c, e, rng); err != nil {
 		return r, err
 	}
 	target, err := s.ResolveEnemyTarget(c.TargetContext, e, rng)
@@ -167,6 +147,9 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 		return r, nil
 	}
 	if target.Category == CategoryPhysical && !c.GuaranteedHit {
+		if a.Agility < 0 || t.Agility < 0 {
+			return r, ErrUnsupportedEffect
+		}
 		miss := float64(a.Hit) < rng.Float64()*100 || s.exceedAg(c, t, a, rng)
 		if miss && t.Status != StatusKinju && t.Status != StatusSabaku && !hasItem(a.ItemDefinitionIDs, "weapon-63") {
 			s.Narrate(Narration{Kind: NarrateMiss, Target: t.ID})
@@ -180,6 +163,12 @@ func (s *LifetimeState) ApplyDamage(c *DamageContext, e TargetEffect, rng random
 	v := s.modifyDamage(c, t, target.Payload.Number, target.Category, direct, normal, rng.Float64)
 	if v == 0 {
 		return r, nil
+	}
+	if err := c.ToolCategory.validate(); err != nil {
+		return r, err
+	}
+	if t.Gear == nil || a.Gear == nil || a.Agility < 0 || t.Agility < 0 {
+		return r, ErrUnsupportedEffect
 	}
 	fieldPower := v
 	if a.Extended == ExtendedPurification {

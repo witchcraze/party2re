@@ -54,7 +54,7 @@ func TestRecoilDarkAdmissionPurity(t *testing.T) {
 }
 
 func TestRecoilDarkMissingDescendantsRejectBeforeEffects(t *testing.T) {
-	for _, bad := range []string{"raw-defeat", "raw-rewards", "raw-reset", "raw-floor-two", "damage-port", "second-resolution", "second-tension", "unsupported-conversion"} {
+	for _, bad := range []string{"raw-defeat", "raw-rewards", "raw-reset", "raw-floor-two", "damage-port", "second-tension", "unsupported-conversion"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := recoilDarkFixture()
 			id := "job-21-entry-5"
@@ -72,15 +72,6 @@ func TestRecoilDarkMissingDescendantsRejectBeforeEffects(t *testing.T) {
 				s.Actors[0].Attack, s.Actors[1].Defense, s.Actors[1].HP = 1, 5, 2
 			case "damage-port":
 				id, c.Defeat = "job-22-entry-0", nil
-			case "second-resolution":
-				id = "job-38-entry-5"
-				// First magic check reflects to self; the second may then choose
-				// another enemy whose damage gear is missing.
-				s.Actors[1].HP, s.Actors[1].Temporary = 900, corebattle.TemporaryReflectMagic
-				other := s.Actors[1]
-				other.ID, other.Gear, other.Temporary = "other", nil, ""
-				s.Actors = append(s.Actors, other)
-				c.EnemyIDs = append(c.EnemyIDs, "other")
 			case "second-tension":
 				id, s.Actors[0].Tension = "job-21-entry-6", 3
 			case "unsupported-conversion":

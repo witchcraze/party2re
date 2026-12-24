@@ -146,22 +146,9 @@ func TestDamageGemConcreteFormulasAndTails(t *testing.T) {
 	rng.done()
 }
 
-func TestDamageWholeProducerAdmissionAndNoEffect(t *testing.T) {
-	// Repeated confusion can consume a block and later reach that target again;
-	// admission precedes the first block and area pre-evaluation randomness.
-	s, c := damageFixture()
-	s.actor("self").Status = StatusConfusion
-	for i := range s.Actors {
-		s.Actors[i].Temporary = TemporaryOneHitDefense
-	}
-	lethalHP(&s)
-	before := reloadLifetime(t, s)
-	_, err := s.ApplyAreaDamage(&c, 100, CategoryMagic, true, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) || c.AreaDamageCalls != 0 {
-		t.Fatal(err, s)
-	}
+func TestDamageNoEffectDoesNotRequireSkippedContext(t *testing.T) {
 	// No-effect target gates do not need skipped reset/death context.
-	s, c = damageFixture()
+	s, c := damageFixture()
 	s.actor("self").Abilities = []string{"seal_kuu"}
 	s.actor("enemy").Temporary = TemporaryNullMagic
 	r, err := s.ApplyDamageGem(13, &c, "enemy", &targetRNG{t: t})

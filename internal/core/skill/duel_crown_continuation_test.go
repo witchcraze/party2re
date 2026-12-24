@@ -116,19 +116,6 @@ func TestDuelCrownAdmissionPurityAndEarlierEffects(t *testing.T) {
 	}
 	unknown := frame
 	assertAtomicAfterUnknown(t, &s, &unknown, d, "job-74-entry-4", "job-74-entry-5")
-	s, c, d = duelFixture()
-	frame = corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-	// Earlier hits consume a one-hit defense and activate confusion, exposing
-	// the other member's missing gear only on a later hit.
-	s, c, d = duelFixture()
-	s.Actors[1].Temporary = corebattle.TemporaryOneHitDefense
-	s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-	s.Actors[2].HP = 1000
-	s.Actors[2].Gear = nil
-	frame.TargetContext = c.TargetContext
-	if err := rejectedAction(t, &s, &frame, d, "job-74-entry-5"); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 }
 
 func TestDuelCrownSeededReplayVectors(t *testing.T) {

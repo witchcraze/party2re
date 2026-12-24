@@ -147,10 +147,11 @@ func TestDefeatRewardAndFortressReachabilityAndFailures(t *testing.T) {
 	}
 }
 
-func TestDefeatRejectsMissingContextBeforeEffects(t *testing.T) {
+func TestDefeatRejectsMissingContext(t *testing.T) {
 	for _, kind := range []string{"raw weapon", "fallen110", "fortress context", "tool category"} {
 		s, c := statusFixture()
 		dc := nativeDefeatContext(c.TargetContext)
+		rng := &targetRNG{t: t}
 		switch kind {
 		case "raw weapon":
 			s.actor("enemy").Gear.WeaponID = "weapon-1"
@@ -162,11 +163,12 @@ func TestDefeatRejectsMissingContextBeforeEffects(t *testing.T) {
 			dc.ToolCategory.Source = "physical"
 			s.actor("enemy").ItemDefinitionIDs = []string{"item-212"}
 			s.actor("enemy").Gear.AccessoryID = "item-212"
+			rng.draws = []float64{0}
 		}
-		before := reloadLifetime(t, s)
-		if _, err := s.ApplyDefeat(dc, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
+		if _, err := s.ApplyDefeat(dc, "enemy", rng); !errors.Is(err, ErrUnsupportedEffect) {
 			t.Fatal(kind, s, err)
 		}
+		rng.done()
 	}
 }
 

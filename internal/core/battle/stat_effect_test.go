@@ -94,11 +94,12 @@ func TestStatDownImmunitiesFloorsAndCounts(t *testing.T) {
 func TestStatIncidentalTailsAndAdmission(t *testing.T) {
 	s, c := recoveryFixture()
 	s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
-	before := reloadLifetime(t, s)
 	_, err := s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: .25}}, StatDefense, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err, s)
 	}
+	s, c = recoveryFixture()
+	s.actor("ally").ItemDefinitionIDs = []string{"item-205"}
 	level := 99
 	c.RequesterLevel = &level
 	r, err := s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: .25}}, StatDefense, &targetRNG{t: t})
@@ -110,11 +111,14 @@ func TestStatIncidentalTailsAndAdmission(t *testing.T) {
 	a := s.actor("ally")
 	a.Agility = 240
 	a.ItemDefinitionIDs = []string{"item-201", "item-205"}
-	before = reloadLifetime(t, s)
 	_, err = s.ApplyStatUp(&c, TargetEffect{TargetID: "ally", Payload: CallbackPayload{Number: 1}}, StatAgility, &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(s, before) {
+	if !errors.Is(err, ErrUnsupportedEffect) {
 		t.Fatal(err, s)
 	}
+	s, c = recoveryFixture()
+	a = s.actor("ally")
+	a.Agility = 240
+	a.ItemDefinitionIDs = []string{"item-201", "item-205"}
 	c.RequesterLevel = &level
 	called := false
 	c.Damage = func(ctx TargetContext, hit TargetEffect, rng random.Generator) error {

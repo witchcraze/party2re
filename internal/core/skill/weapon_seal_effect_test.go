@@ -92,7 +92,7 @@ func TestWeaponSealNoEffectAndUnsupportedTails(t *testing.T) {
 			d.RegisterWeaponSeals(&c)
 			frame := corebattle.CallbackContext{TargetContext: c.TargetContext}
 			ops := []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "seal-7-breath"}}
-			err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t})
+			err := s.ApplyInvocations(&frame, d.Invocations, ops, constantDraws(0))
 			if tc.reject {
 				if !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.DamageCalls != 0 || c.AreaDamageCalls != 0 {
 					t.Fatal(err, c)

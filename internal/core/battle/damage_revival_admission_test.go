@@ -27,49 +27,6 @@ func TestFourStrikesDefeatAfterTemporaryRevival(t *testing.T) {
 	}
 }
 
-func TestDamageAdmissionRetainsUnspentRevivalOnMiss(t *testing.T) {
-	s, c := damageFixture()
-	enemy := s.actor("enemy")
-	enemy.HP, enemy.MaxHP, enemy.Temporary = 1, 100, TemporaryRevival
-	c.Defeat = rejectingDefeat(c.TargetContext, errors.New("unexpected defeat reward"))
-	strong := dualAgilityEffect("enemy", 500, CategoryPhysical, false)
-	weak := dualAgilityEffect("enemy", 5, CategoryMagic, true)
-	if err := s.ValidateDamage(&c, strong, &targetRNG{t: t}); err != nil {
-		t.Fatal(err)
-	}
-	projected, admission := s.callbackCopy(), c
-	if err := projected.admitDamageSequence(&admission, []TargetEffect{strong}, &targetRNG{t: t}); err != nil {
-		t.Fatal(err)
-	}
-	got := admission.carriedRevivalPaths(projected.actor("enemy"))
-	if len(got) != 2 || got[0].actor.HP != 10 || got[0].actor.Temporary != "" || got[1].actor.HP != 1 || got[1].actor.Temporary != TemporaryRevival {
-		t.Fatalf("after first hit: paths = %+v", got)
-	}
-	if err := projected.admitDamageSequence(&admission, []TargetEffect{weak}, &targetRNG{t: t}); err != nil {
-		t.Fatal(err)
-	}
-	// The strong hit can revive the target to 10 HP. If it misses, the weak
-	// hit revives the target instead. Neither sequence reaches rewards.
-	for _, draws := range [][]float64{{0, .5, 0, 0}, {.99}} {
-		p, child := s.callbackCopy(), c
-		rng := &targetRNG{t: t, draws: draws}
-		if _, err := p.ApplyDamage(&child, strong, rng); err != nil {
-			t.Fatal(err)
-		}
-		rng.done()
-		if _, err := p.ApplyDamage(&child, weak, fixedFloatRNG{}); err != nil {
-			t.Fatal(err)
-		}
-		wantHP := 6
-		if draws[0] == .99 {
-			wantHP = 10
-		}
-		if target := p.actor("enemy"); target.HP != wantHP || target.Temporary != "" || child.DamageCalls != 2 {
-			t.Fatalf("draws=%v: HP = %d, temporary = %q, calls = %d", draws, target.HP, target.Temporary, child.DamageCalls)
-		}
-	}
-}
-
 func TestFourStrikesUsesPostResetDefenseAfterTemporaryRevival(t *testing.T) {
 	const skill = "job-47-entry-4"
 	for _, guaranteed := range []bool{true, false} {
@@ -221,9 +178,6 @@ func TestDamageAdmissionAutomaticRevivalSurvivingAndOrderedPaths(t *testing.T) {
 	c.GuaranteedHit = true
 	c.Defeat = rejectingDefeat(c.TargetContext, denied)
 	hit := dualAgilityEffect("enemy", 500, CategoryPhysical, false)
-	if err := s.validateDamageSequence(&c, []TargetEffect{hit, hit}, &targetRNG{t: t}); err != nil {
-		t.Fatalf("pharaoh 2-hit validation = %v", err)
-	}
 	for range 2 {
 		if _, err := s.ApplyDamage(&c, hit, fixedFloatRNG{}); err != nil {
 			t.Fatal(err)
@@ -255,10 +209,6 @@ func TestDamageAdmissionAutomaticRevivalSurvivingAndOrderedPaths(t *testing.T) {
 	enemy.ItemDefinitionIDs = []string{"item-193"}
 	enemy.Gear = &BattleGearStats{AccessoryID: "item-193"}
 	c.GuaranteedHit = true
-	c.Defeat = rejectingDefeat(c.TargetContext, denied)
-	if err := s.validateDamageSequence(&c, []TargetEffect{hit, hit}, &targetRNG{t: t}); err != nil {
-		t.Fatalf("temporary + item193 2-hit validation = %v", err)
-	}
 	c.Defeat = nativeDefeatContext(c.TargetContext)
 	hpCtx = HighPowerContext{DamageContext: c, Arguments: []string{"enemy"}}
 	if err := s.ApplyHighPower(&hpCtx, "job-47-entry-4", fixedFloatRNG{}); err != nil || enemy.HP != 0 || enemy.Temporary != "" || hasItem(enemy.ItemDefinitionIDs, "item-193") {

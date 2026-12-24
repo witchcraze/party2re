@@ -163,12 +163,15 @@ type NormalHit struct {
 	Critical bool
 }
 
-// ValidateNormalAttack checks every reachable strike without drawing or changing state.
+// ValidateNormalAttack checks the settled facts before the attack starts.
 func (s *LifetimeState) ValidateNormalAttack(c *DamageContext, targetID string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
-	return s.validateNormalStrikes(c, rng, s.normalAttackTargets(c, targetID)...)
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
+		return err
+	}
+	return c.End.Validate()
 }
 
 func (s *LifetimeState) normalAttackTargets(c *DamageContext, targetID string) []string {
@@ -177,59 +180,6 @@ func (s *LifetimeState) normalAttackTargets(c *DamageContext, targetID string) [
 		return []string{targetID, ""}
 	}
 	return []string{targetID}
-}
-
-func (s *LifetimeState) validateNormalStrikes(c *DamageContext, rng random.Generator, targets ...string) error {
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	if len(c.EnemyIDs) == 0 {
-		return nil
-	}
-	states := []damageContinuation{{State: *s, Context: *c}}
-	for strike, targetID := range targets {
-		moreStrikes := strike+1 < len(targets)
-		var next []damageContinuation
-		for _, current := range states {
-			p, context := &current.State, &current.Context
-			a := p.actor(context.ActorID)
-			ids := context.EnemyIDs
-			if t := p.actor(targetID); t != nil && t.TeamID != a.TeamID {
-				ids = []string{targetID}
-			}
-			for _, id := range ids {
-				for _, critical := range []bool{false, true} {
-					hit := normalStrikeEffect(id, a.Attack, critical)
-					continued, err := p.projectCallbackDamage(context, context.Defeat, hit, hit.Payload.Number, true, rng)
-					if err != nil {
-						return err
-					}
-					for _, first := range continued {
-						if moreStrikes {
-							next = appendDamageContinuation(next, first.State, first.Context, "")
-						}
-						// The follow-up uses the originally selected target, even after redirection.
-						actor, target := first.State.actor(context.ActorID), first.State.actor(id)
-						if context.ActorNPC || !hasItem(actor.ItemDefinitionIDs, "item-147") || target.HP <= 0 || target.TeamID == actor.TeamID {
-							continue
-						}
-						follow := controlEffect(id, float64(actor.Attack), CategoryPhysical)
-						after, err := first.State.projectCallbackDamage(&first.Context, context.Defeat, follow, follow.Payload.Number, moreStrikes, rng)
-						if err != nil {
-							return err
-						}
-						if moreStrikes {
-							for _, branch := range after {
-								next = appendDamageContinuation(next, branch.State, branch.Context, "")
-							}
-						}
-					}
-				}
-			}
-		}
-		states = next
-	}
-	return nil
 }
 
 func normalStrikeEffect(target string, attack int, critical bool) TargetEffect {
@@ -271,6 +221,9 @@ func (s *LifetimeState) applyNormalStrike(c *DamageContext, targetID string, rng
 			t = s.actor(randomRoster(c.EnemyIDs, rng))
 		}
 		initialTarget := t.ID
+		if a.Agility < 0 || t.Agility < 0 {
+			return results, ErrUnsupportedEffect
+		}
 		critical := s.exceedAg(c, a, t, rng)
 		if critical {
 			s.Narrate(Narration{Kind: NarrateCritical})

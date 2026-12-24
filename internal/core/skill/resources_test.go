@@ -171,33 +171,34 @@ func TestResourceRejectsUnsupportedClosureBeforeEffects(t *testing.T) {
 }
 
 func TestResourceBurstRejectsMissingDamageContextBeforeEffects(t *testing.T) {
-	s, base := recoveryGemFixture(false)
-	c := corebattle.DamageContext{EffectContext: base}
-	var d BattleDefinitions
-	d.RegisterResources(&c)
-	f := corebattle.CallbackContext{TargetContext: c.TargetContext}
-	before, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, id := range []string{"gem_mp_burst", "gem_cmp_burst"} {
+		s, base := recoveryGemFixture(false)
+		c := corebattle.DamageContext{EffectContext: base}
+		var d BattleDefinitions
+		d.RegisterResources(&c)
+		f := corebattle.CallbackContext{TargetContext: c.TargetContext}
+		before, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
 		// The later burst follows an effect, so execution rejects and rolls back.
 		ops, err := d.InvocationAction(&s, &f, []string{"gem_status_cmp_3", id}, noArithmeticDraws{t})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := s.ApplyInvocations(&f, d.Invocations, ops, constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(err)
 		}
-		if _, err := s.ApplyResource(&c, id, "", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		after, err := json.Marshal(s)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	after, err := json.Marshal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) || c.DamageCalls != 0 {
-		t.Fatal("partial resource execution", s, c)
+		if string(before) != string(after) || c.DamageCalls != 0 {
+			t.Fatal("partial resource execution", s, c)
+		}
+		// Direct execution outside ApplyInvocations still rejects when reached.
+		if _, err := s.ApplyResource(&c, id, "", constantDraws(0)); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal(err)
+		}
 	}
 }

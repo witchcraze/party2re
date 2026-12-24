@@ -1,7 +1,6 @@
 package battle
 
 import (
-	"math"
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
@@ -149,8 +148,7 @@ func (s *LifetimeState) ApplyIncenseHealing(c *EffectContext, rng random.Generat
 	return err
 }
 
-// FortressDefeat supplies the existing defeat owner with a pure conservative
-// projection. Tool healing may LOWER a living participant already above MaxHP.
+// FortressDefeat supplies the defeat hook for the fortress field.
 func FortressDefeat(rng random.Generator) *DefeatRewards {
 	validate := func(s *LifetimeState, c TargetContext, id string) error {
 		if err := s.validateTargetContext(c, rng); err != nil {
@@ -183,37 +181,6 @@ func FortressDefeat(rng random.Generator) *DefeatRewards {
 				}
 			}
 			return nil
-		},
-		Project: func(s *LifetimeState, c TargetContext, id string) ([]LifetimeState, error) {
-			if err := validate(s, c, id); err != nil {
-				return nil, err
-			}
-			power := float64(s.actor(id).MaxHP) * .2
-			minimum := int(power * .9)
-			maximum := int(power * (.9 + .3*math.Nextafter(1, 0)))
-			states := []LifetimeState{s.callbackCopy()}
-			for _, target := range side(c, id) {
-				if s.actor(target).HP <= 0 {
-					continue
-				}
-				var next []LifetimeState
-				for _, state := range states {
-					a := state.actor(target)
-					low, high := min(a.MaxHP, a.HP+minimum), min(a.MaxHP, a.HP+maximum)
-					// Independent tool rolls can straddle both survival and the
-					// HP999 immunity boundary; a cap can also lower over-MaxHP.
-					for _, hp := range []int{low, high, 999, 1000} {
-						if hp < low || hp > high {
-							continue
-						}
-						p := state.callbackCopy()
-						p.actor(target).HP = hp
-						next = appendDefeatState(next, p)
-					}
-				}
-				states = next
-			}
-			return states, nil
 		},
 	}
 }

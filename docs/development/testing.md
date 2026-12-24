@@ -166,34 +166,11 @@ DB-enabled dedicated tests rather than falling back to the shared database.
 ### 5.3 Battle Test Selection
 
 [Battle Test Selection](../../.agents/rules/01-development-workflow.md#battle-test-selection)
-owns the mandatory criteria; this section explains how to apply them.
-[Battle design](../design/battle.md) owns gameplay and admission contracts;
-verify expected behavior against the original/approved specification under the
-[migration rules](../../.agents/rules/00-migration-constraints.md).
+owns the mandatory criteria; [Battle design](../design/battle.md) owns gameplay
+and admission contracts. Verify expected behavior against the original or
+approved specification under the [migration rules](../../.agents/rules/00-migration-constraints.md).
 
-#### Select by changed behavior
-
-Start from the changed entry and its callers. In the PR, identify the relevant
-classes and interactions, the layer checking each, and important exclusions with
-their reason. Use the following axes as prompts, not a product to enumerate:
-
-| Axes | Split when behavior differs |
-| --- | --- |
-| Effect and entry | Damage vs HP/MP recovery/drain, stats, status, revival; concrete job/skill/tool/gem identity, binding and direct/custom/random/delegated invocation |
-| State and equipment | Normal, temporary and extended states; raw gear/base/current stats, reapplication, one-use defenses and consumed item instances |
-| Roles and targets | Actor/requester/target identity; player/NPC, self/ally/enemy; single/area, roster size/order, living/fallen, fallback and mutually exclusive candidates |
-| Environment and resources | Field at load vs current field, suppression and external hooks; HP/MP/cost/cap/rounding/probability boundaries, internal resource writes vs enclosing charge and role-specific clamps |
-| Time and ownership | Earlier effects and counters, reset/revival/consumption order, external state transitions, frozen command input and save/reload continuation |
-
-Two inputs are equivalent only if they take the same relevant guards, formula,
-target resolution and tails with the same context needs. Pick a representative
-inside each class and the values immediately below/at/above its boundaries.
-Separate zero power, no-effect at a cap, nonlethal and potentially lethal cases:
-equal final HP can hide different counters, target tuples or consumed defenses.
-Do not assume healing is always monotonic or that HP above MaxHP is malformed;
-the owning contract decides which reachable states belong in a fixture.
-
-#### Responsibilities and connections
+#### Layer responsibilities
 
 | Layer | Evidence it provides | Evidence it cannot replace |
 | --- | --- | --- |
@@ -203,110 +180,14 @@ the owning contract decides which reachable states belong in a fixture.
 | Concrete entry/registry | Correct identity, arguments, SP/MP/CMP metadata, discovery and execution through affected direct/custom/random/delegated routes | Completeness of other entries sharing the helper |
 | Adapter/consumer | Raw gear, job/history/requester facts and owner hooks survive hydration/save/reload; external error/rollback behavior | HTTP command availability, authorization and durable end-to-end lifecycle |
 
-Prove arithmetic once at its owner, then assert caller-specific wiring and
-observable results at connections. Repeating every formula vector through every
-adapter adds cost without checking a new contract. Conversely, a helper test and
-a separately passing registry enumeration do not prove that the registered entry
-invokes it correctly. Synthetic catalogs certify only their exercised subset.
-[Gameplay scenarios](#55-gameplay-scenarios) cover the HTTP/context journey; battle
-boundary diagnosis does not wait for them or use them as the numerical oracle.
+#### Combat-specific pitfalls
 
-#### Choose a method
-
-| Change / question | Smallest useful method and required connection |
-| --- | --- |
-| Formula, cap, probability or resource guard | Deterministic table of class representatives and adjacent boundary values; run through the changed producer for its parameters/tails |
-| Many axes with no known shared-state dependency | A small explicit pairwise table, or t-wise table for an identified interaction of t axes; document axes, valid constraints and tuples covered |
-| An earlier effect changes later eligibility or target | Deterministic multi-step scenario at the enclosing boundary, with a nearby accepted/no-effect and rejected case where applicable |
-| Action and tail have different eligibility predicates | Table the enclosing player/NPC guards separately; exercise skipped action with eligible tail, and excluded tail, through the actual operation |
-| Large valid numeric range | Bounded property/state-transition test plus independent specification vectors |
-| Input encoding or a reproducible generated sequence exposes gaps | Go standard fuzz with valid seed corpus, bounded decoding/sequence length and a specific invariant; keep intentional invalid-context cases separate |
-| Two executions have a specification-backed relationship | Metamorphic test, e.g. uninterrupted vs save/reload continuation with rebuilt context and the same remaining draw tape |
-
-Pairwise/t-wise tables are a sampling aid, not an independence proof. Gear,
-field and category can be sampled this way only after identifying interacting
-guards; cover the known threshold combinations explicitly. Ordered death/revival,
-reflection/cover, one-hit defense consumption, reset/reapplication and external
-HP changes need their actual multi-step sequence, including three or more effects
-when an intermediate transition enables the last one. Small finite domains can
-be enumerated; no requirement follows to enumerate the full combat catalog.
-
-For property tests, use assertions such as: an execution-time rejection leaves
-caller state unchanged; validation repeated twice leaves all caller inputs
-untouched. These check relationships, not independent correctness of a damage
-formula. Keep hand-derived source vectors alongside them. Test an external
-transaction's documented error and rollback at its owner.
-
-For metamorphic tests, verify the relationship's preconditions. Roster permutation
-is not generally invariant when turn order, fallback or area iteration matters;
-adding a target can change selection probabilities. Save/reload equivalence needs
-the same command facts and remaining randomness, not a newly seeded replacement
-stream or serialized function pointers.
-
-#### Fixtures, oracles and diagnosis
-
-Build positive fixtures from explicit valid facts: unique IDs and consistent
-roster/team membership, raw equipment and definitions, base/current resources,
-requester facts and the real owner context required by reachable paths. Include
-supported missing-context/no-effect classes deliberately. Label a negative case
-with the precise missing fact or unsupported branch; otherwise an earlier fixture
-error can make a purported admission regression pass for the wrong reason.
-Limit a generated test's inputs, not the production candidate/RNG pools or
-resolver. Constrain only what the contract actually excludes.
-
-Use independent snapshots of the mutable graph, not `before := context` when its
-pointers/slices/maps alias live data. Observe affected shared referents as well as
-the root, counters, arguments and external hook call counts. A failing-on-draw RNG
-is useful for admission; an explicit draw tape with exhaustion checks protects
-contractual draw order/count during execution. JSON snapshots omit runtime hooks
-and unexported facts, so supplement them with explicit assertions.
-
-Keep exact draw order assertions at source-defined RNG/command boundaries.
-Broader properties can use deterministic seeds or tapes without freezing every
-incidental draw; report seed, entry/route, initial state/context facts, operation
-sequence and observed error/state. Minimize a failure by deleting operations,
-actors and gear and shrinking numbers while preserving validity and the failure.
-For a fuzz failure, retain the minimized `testdata/fuzz/<FuzzName>/...` input and
-its replay command; promote a readable regression when useful. A seed alone is
-insufficient if catalog order or generator logic changes.
-
-#### Execution and cost
-
-Run the smallest named regression during iteration, then affected packages. The
-normal behavior-change gate is CI's full suite on the PR head (section 2);
-avoid parallel or repeated full checks. Wider seed/sequence sweeps
-are opt-in investigation when a specific invariant or risk warrants them, with a
-recorded seed set, maximum generated actors/operations and run budget. Deterministic
-cases and fuzz seed corpora execute under ordinary `go test`/CI; active fuzzing is
-a separate bounded run, not implied by `make check`.
-
-```sh
-go test -count=1 ./internal/core/battle -run '^TestAreaDeathFinalStrikeAccumulatesDamage$'
-go test -count=1 ./internal/core/battle ./internal/core/skill
-```
-
-When a fuzz target exists, use these templates for a bounded run and a stored
-failure replay. For seeded table/property cases use the failing subtest and its
-recorded input.
-
-```sh
-go test ./<package> -run '^$' -fuzz '^<FuzzName>$' -fuzztime=30s
-go test ./<package> -run '^<FuzzName>/<corpus-hash>$'
-```
-
-Measure performance with `testing.B` and the existing
-[benchmark procedure](#7-continuous-performance-verification--benchmarking) on
-realistic roster and catalog sizes, never with sub-second functional assertions.
-
-Explicit tables, controlled RNG, bounded loops and JSON continuation tests already
-provide the necessary seams. No universal fixture DSL, second battle engine, new
-dependency, wholesale test migration or CI tier is needed to apply this policy.
-Add a local property/fuzz/benchmark only when its changed behavior demonstrates a
-gap; separate shared infrastructure work into a bounded Issue with the measured
-cost/duplication, missing property, target boundary and verification criterion.
-Sampling leaves untested combinations: report protected contracts and residual
-gaps, not test counts/coverage percentages as proof of complete battle support.
-
+- Prove arithmetic once at its owner, then check caller-specific wiring and observable results at connections rather than repeating every formula vector through every adapter.
+- Separate zero power, no-effect at a cap, and nonlethal vs lethal cases: equal final HP can hide different counters, target tuples, or consumed defenses. Do not assume healing is monotonic or that HP > MaxHP is malformed.
+- Take independent snapshots of mutable graphs; shallow copies (`before := context`) alias live pointers, slices, and maps. Supplement JSON snapshots with explicit assertions for unexported fields and runtime hooks.
+- Use exact draw-order tapes with exhaustion checks at source-defined RNG boundaries. Save/reload equivalence requires rebuilt context and the same remaining draw tape; roster permutation is not invariant when turn order, fallback, or area iteration matters.
+- Test execution-time rejections at the operation boundary with battle state and callback context restored and nothing committed.
+- Note protected contracts and residual gaps rather than treating test counts or coverage percentages as proof of complete battle support.
 
 ### 5.4 Execution Budgets and Stop Detection
 

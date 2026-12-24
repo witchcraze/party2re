@@ -39,13 +39,6 @@ func TestAdvancedMagicDefaultEmptyAndWholeActionRejection(t *testing.T) {
 	assertAtomicAfterUnknown(t, &s, &f, d, "job-15-entry-1", "job-16-entry-8")
 }
 
-func TestAdvancedMagicPoisonAdmitsNewlyActivatedConfusionTargets(t *testing.T) {
-	s, c, d := advancedMagicFixture()
-	s.Actors[1].ItemDefinitionIDs = []string{"item-195"}
-	s.Actors[2].HP, s.Actors[2].Gear = 50, nil
-	assertAdvancedMagicRejected(t, &s, c, d, "job-15-entry-0")
-}
-
 func TestAdvancedMagicLoopAdmitsDeathAfterHPBoundaryCrossing(t *testing.T) {
 	s, c, d := advancedMagicFixture()
 	s.Actors[1].HP = 1100

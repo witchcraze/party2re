@@ -296,13 +296,8 @@ func TestReplacementTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
 	}
 	rng.done()
 
-	got := s.temporaryTargetCandidates(c, eff, []string{"enemy"}, nil)
-	if len(got) != 1 || got[0].TargetID != "enemy" {
-		t.Fatalf("expected temporaryTargetCandidates to skip retained enemy, got %+v", got)
-	}
-
 	// When a retained covering enemy precedes an active covering enemy, resolution
-	// and candidate discovery must skip the retained enemy and select the active one.
+	// must skip the retained enemy and select the active one.
 	active := LifetimeActor{Participant: Participant{ID: "enemy2", TeamID: "enemy", HP: 100}, Temporary: TemporaryCovering}
 	s.Actors = append(s.Actors, active)
 	c.MemberOnlyIDs = []string{"enemy2"}
@@ -313,9 +308,4 @@ func TestReplacementTemporaryCoverExcludesRetainedEnemy(t *testing.T) {
 		t.Fatalf("expected TemporaryCover to skip retained enemy and select active protector, got err=%v r=%+v", err, r)
 	}
 	rng.done()
-
-	got = s.temporaryTargetCandidates(c, eff, []string{"enemy"}, nil)
-	if len(got) != 1 || got[0].TargetID != "enemy2" {
-		t.Fatalf("expected temporaryTargetCandidates to select active protector, got %+v", got)
-	}
 }
