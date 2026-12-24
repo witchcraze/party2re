@@ -20,7 +20,7 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				s, c := recoveryGemFixture(npc)
 				c.RequesterLevel = nil // These producers have no requester dependency.
 				var d BattleDefinitions
-				if _, err := d.DefenseGemAction(&s, c.TargetContext, []string{e.ID}, "ally", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.DefenseGemAction(&s, c.TargetContext, e.ID, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterDefenseGems()
@@ -34,10 +34,10 @@ func TestDefenseGemRegistrationAndBodies(t *testing.T) {
 				if e.Category != category {
 					t.Fatal(e, category)
 				}
-				entries, err := d.DefenseGemAction(&s, c.TargetContext, []string{e.ID}, "ally", noArithmeticDraws{t})
+				entry, err := d.DefenseGemAction(&s, c.TargetContext, e.ID, noArithmeticDraws{t})
 				after, _ := json.Marshal(s)
-				if err != nil || len(entries) != 1 || entries[0] != e || string(before) != string(after) {
-					t.Fatal(entries, err)
+				if err != nil || entry != e || string(before) != string(after) {
+					t.Fatal(entry, err)
 				}
 				f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
 				ops, err := d.InvocationAction(&s, &f, []string{e.ID}, noArithmeticDraws{t})
@@ -100,13 +100,11 @@ func TestDefenseGemRegisteredGuards(t *testing.T) {
 	}
 }
 
-func TestDefenseGemCompositeFrozenInputAndReload(t *testing.T) {
+func TestDefenseGemSequenceReload(t *testing.T) {
 	s, c := recoveryGemFixture(false)
 	var d BattleDefinitions
 	d.RegisterDefenseGems()
 	ids := []string{"gem_cover", "gem_awakening_sky", "gem_guard_2"}
-	d.Invocations.Entries["custom"] = d.DefenseGemInvocation(ids)
-	ids[0] = "mutated input"
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally", "tail"}}
 	frozen, err := json.Marshal(struct {
 		State     corebattle.LifetimeState
@@ -116,7 +114,7 @@ func TestDefenseGemCompositeFrozenInputAndReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops, err := d.InvocationAction(&s, &f, []string{"custom"}, noArithmeticDraws{t})
+	ops, err := d.InvocationAction(&s, &f, ids, noArithmeticDraws{t})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +134,6 @@ func TestDefenseGemCompositeFrozenInputAndReload(t *testing.T) {
 	}
 	var restored BattleDefinitions
 	restored.RegisterDefenseGems()
-	restored.Invocations.Entries["custom"] = restored.DefenseGemInvocation([]string{"gem_cover", "gem_awakening_sky", "gem_guard_2"})
 	loadedFrame := corebattle.CallbackContext{TargetContext: loaded.Target, Arguments: loaded.Arguments}
 	if err := loaded.State.ApplyInvocations(&loadedFrame, restored.Invocations, ops, noArithmeticDraws{t}); err != nil || !reflect.DeepEqual(s, loaded.State) || !reflect.DeepEqual(f, loadedFrame) {
 		t.Fatal(err, s, loaded)
@@ -150,25 +147,7 @@ func TestDefenseGemCompositeFrozenInputAndReload(t *testing.T) {
 	}
 }
 
-func TestDefenseGemUnknownLaterSlotAndArguments(t *testing.T) {
-	for _, ids := range [][]string{{"gem_guard_1", "gem-101"}, {"gem_awakening_1", "gem-102"}, {"gem_cover", "item-110"}, {"gem_guard_1", "", "gem_guard_1", "gem_guard_1"}} {
-		s, c := recoveryGemFixture(false)
-		var d BattleDefinitions
-		d.RegisterDefenseGems()
-		d.Invocations.Entries["custom"] = d.DefenseGemInvocation(ids)
-		f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"ally"}}
-		before, _ := json.Marshal(s)
-		if _, err := d.DefenseGemAction(&s, c.TargetContext, ids, "ally", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		if err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "custom"}}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		after, _ := json.Marshal(s)
-		if string(before) != string(after) {
-			t.Fatal("partial execution", ids)
-		}
-	}
+func TestDefenseGemArgumentRoles(t *testing.T) {
 	for _, custom := range []bool{false, true} {
 		for _, id := range []string{"gem_guard_1", "gem_guard_2", "gem_awakening_1", "gem_awakening_sky"} {
 			s, c := recoveryGemFixture(false)

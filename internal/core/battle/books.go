@@ -201,72 +201,20 @@ func (s *LifetimeState) ValidateBookAction(c *BookContext, id string, rng random
 		if a.MP < entry.MPCost {
 			return CallbackEntry{}, ErrUnsupportedEffect
 		}
-		return entry, s.ValidateBook(c, id, rng)
+		return entry, nil
 	}
 	return CallbackEntry{}, ErrUnsupportedEffect
 }
 
-// ValidateBook admits the intrinsic body on isolated state, without argument
-// consumption, resource writes, external Apply hooks or RNG draws.
+// ValidateBook checks the entry and its target context only.
 func (s *LifetimeState) ValidateBook(c *BookContext, id string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	b, ok := bookSpec(id)
-	if !ok {
+	if _, ok := bookSpec(id); !ok {
 		return ErrUnsupportedEffect
 	}
-	p, child := s.callbackCopy(), *c
-	child.Arguments = append([]string(nil), c.Arguments...)
-	power := p.bookPower(id, b)
-	switch b.kind {
-	case bookDamage:
-		if b.party {
-			return p.validateAreaDamage(&child.DamageContext, dualAgilityEffect("", power, CategoryMagic, true), rng)
-		}
-		return p.ValidateDamage(&child.DamageContext, dualAgilityEffect(child.shift(), power, CategoryMagic, true), rng)
-	case bookStatus:
-		return withStatus(&child.EffectContext, nil, func(sc *StatusContext) error {
-			e := controlSymbol("", b.symbol, CategoryMagic)
-			if b.party {
-				return p.ValidateAreaStatus(sc, e, power, false, false, rng)
-			}
-			e.TargetID = child.shift()
-			return p.ValidateStatus(sc, e, power, false, false, rng)
-		})
-	case bookReflect:
-		return p.validatePartyTarget(child.TargetContext, controlSymbol(child.shift(), "reflection", CategoryMagic), rng)
-	case bookCure:
-		if !b.party {
-			target := child.shift()
-			if b.symbol == "" {
-				// Book221 resolves with an untyped intent, then cures as magic.
-				if err := p.validatePartyTarget(child.TargetContext, controlSymbol(target, "current_status_cure", CategoryUntyped), rng); err != nil {
-					return err
-				}
-			}
-			return p.validatePartyTarget(child.TargetContext, controlSymbol(target, b.symbol, CategoryMagic), rng)
-		}
-		for _, target := range child.PartyIDs {
-			if err := p.validatePartyTarget(child.TargetContext, controlSymbol(target, b.symbol, CategoryMagic), rng); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	switch {
-	case b.stat != "" && b.party:
-		return p.ValidatePartyStat(&child.EffectContext, power, CategoryMagic, b.stat, false, rng)
-	case b.stat != "":
-		return p.ValidateStatUp(&child.EffectContext, controlEffect(child.shift(), power, CategoryMagic), b.stat, rng)
-	case b.party:
-		return p.ValidatePartyHealing(&child.EffectContext, power, CategoryMagic, rng)
-	default:
-		return p.validatePartyTarget(child.TargetContext, controlEffect(child.shift(), power, CategoryMagic), rng)
-	}
+	return s.validateTargetContext(c.TargetContext, rng)
 }
 
 // ApplyBook executes the intrinsic body; ordinary costs and book assets remain

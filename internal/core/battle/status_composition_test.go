@@ -1,8 +1,6 @@
 package battle
 
 import (
-	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -154,47 +152,6 @@ func TestStatusAreaReflectionChangesLaterTargetResolution(t *testing.T) {
 		t.Fatal(s, c, r, err)
 	}
 	rng.done()
-}
-
-func TestAreaDeathAdmitsRewardAfterEarlierAccessoryRevival(t *testing.T) {
-	s, c := statusFixture()
-	c.Defeat = nativeDefeatContext(c.TargetContext)
-	c.Defeat.Rewards = nil
-	s.actor("self").Status = StatusConfusion
-	s.actor("ally").HP = 0
-	for _, id := range c.EnemyIDs {
-		a := s.actor(id)
-		a.HP = 100
-		a.Gear.AccessoryID = "item-193"
-		a.ItemDefinitionIDs = []string{"item-193"}
-	}
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(s, c, err)
-	}
-}
-
-func TestAreaDeathProjectsFinalStrikeRevivalRemovingLaterCover(t *testing.T) {
-	s, c := statusFixture()
-	c.Defeat = nativeDefeatContext(c.TargetContext)
-	s.actor("enemy").ItemDefinitionIDs = []string{"item-212"}
-	s.actor("enemy").Gear.AccessoryID = "item-212"
-	s.actor("dead_enemy").HP = 100
-	s.actor("dead_enemy").Temporary = TemporaryCover
-	s.actor("ally").HP = 1
-	s.actor("ally").Temporary = TemporaryCovering
-	s.actor("ally").ItemDefinitionIDs = []string{"item-193"}
-	s.actor("ally").Gear.AccessoryID = "item-193"
-	c.Defeat.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, id string) error {
-		if id == "dead_enemy" {
-			return ErrUnsupportedEffect
-		}
-		return nil
-	}
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(s, c, err)
-	}
 }
 
 func TestAbilityCureRunsBeforeIncapacitation(t *testing.T) {

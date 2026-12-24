@@ -99,7 +99,7 @@ func TestTensionGemSharesOperationCountersAcrossRegistrations(t *testing.T) {
 	second := first
 	var d BattleDefinitions
 	d.RegisterRecoveryStatGems(&second)
-	d.Invocations.Entries["first"] = d.RecoveryStatInvocation(&first, []string{"gem_inspire_sky"})
+	d.Invocations.Entries["first"] = d.recoveryStatInvocation(&first, "gem_inspire_sky")
 	f := corebattle.CallbackContext{TargetContext: first.TargetContext, Arguments: []string{"ally"}}
 	ops, err := d.InvocationAction(&s, &f, []string{"first", "gem_inspire_sky"}, noArithmeticDraws{t})
 	if err != nil {

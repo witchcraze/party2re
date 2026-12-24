@@ -108,23 +108,10 @@ func TestFrenzyTailExcludesRetainedEnemy(t *testing.T) {
 	s.Actors = append(s.Actors, old)
 	c.EnemyIDs = append(c.EnemyIDs, "old")
 
-	// Control: without RetainedEnemyIDs, nil Gear on "old" must reject admission.
-	if err := s.ValidatePlayerTail(&c, "frenzy-tail", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) {
-		t.Fatalf("expected active member with nil Gear to fail validation, got %v", err)
-	}
-
-	// Once "old" is retained (left @members), validateFrenzyTail must skip it to
-	// match execution's s.randomMember(rng).
 	s.RetainedEnemyIDs = []string{"old"}
 	before := s.callbackCopy()
-	rng := &targetRNG{t: t}
-	if err := s.ValidatePlayerTail(&c, "frenzy-tail", rng); err != nil || !reflect.DeepEqual(before, s) {
-		t.Fatalf("expected retained enemy to be skipped by validateFrenzyTail, got err=%v", err)
-	}
-	rng.done()
-
 	// Execution draws only from active members (never "old") even at the upper end of [0,1).
-	rng = &targetRNG{t: t, draws: []float64{math.Nextafter(1, 0), 0}}
+	rng := &targetRNG{t: t, draws: []float64{math.Nextafter(1, 0), 0}}
 	if err := s.ApplyPlayerTail(&c, "frenzy-tail", rng); err != nil {
 		t.Fatalf("expected ApplyPlayerTail frenzy-tail to succeed, got %v", err)
 	}

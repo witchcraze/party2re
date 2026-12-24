@@ -196,60 +196,13 @@ func (s *LifetimeState) narrateDeathImmune(t *LifetimeActor, additional bool) {
 	}
 }
 
-func (s *LifetimeState) ValidateAreaStatus(c *StatusContext, e TargetEffect, chance float64, bypass, death bool, rng random.Generator) error {
-	if s == nil || c == nil {
-		return ErrInvalidRequest
-	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	// Later death targets must be admitted after earlier helper/revival facts.
-	if death && len(c.EnemyIDs) > 0 {
-		e.TargetID = c.EnemyIDs[0]
-	}
-	if err := s.ValidateStatus(c, e, chance, bypass, death, rng); err != nil {
-		return err
-	}
-	if death {
-		if c.symbolicConversion && e.Category == CategoryMagic && e.Payload.Symbol == "death" && chance == 20 && !bypass {
-			return s.validateDeathGem(c)
-		}
-		_, err := s.projectAreaDeath(c, e, chance, bypass, false, rng)
-		return err
-	}
-	projected := *s
-	projected.Actors = slices.Clone(s.Actors)
-	child := *c
-	if projected.actor(c.ActorID).categorySealed(e.Category) {
-		projected.actor(c.ActorID).Status = ""
-	}
-	// Earlier status applications may confuse the actor via reflection/cover.
-	// Admit that ordered continuation as well as the original target paths.
-	confusionStates := []bool{false}
-	if !death && e.Payload.Symbol == StatusConfusion {
-		confusionStates = append(confusionStates, true)
-	}
-	for _, confused := range confusionStates {
-		if confused {
-			projected.actor(c.ActorID).Status = StatusConfusion
-		}
-		for _, id := range c.EnemyIDs {
-			e.TargetID = id
-			if err := s.ValidateStatus(&child, e, chance, bypass, death, rng); err != nil {
-				return err
-			}
-			if err := projected.ValidateStatus(&child, e, chance, bypass, death, rng); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
 // ApplyAreaStatus does not stop on actor death; the original plural status and
 // instant-death loops visit every ordered enemy, unlike area damage.
 func (s *LifetimeState) ApplyAreaStatus(c *StatusContext, e TargetEffect, chance float64, bypass, death bool, rng random.Generator) ([]StatusApplication, error) {
-	if err := s.ValidateAreaStatus(c, e, chance, bypass, death, rng); err != nil {
+	if c == nil {
+		return nil, ErrInvalidRequest
+	}
+	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
 		return nil, err
 	}
 	allowed, err := s.checkCategorySeal(s.actor(c.ActorID), e.Category, rng)

@@ -102,7 +102,7 @@ func TestNPCOperationNormalAttackRestoresAfterEquipmentTail(t *testing.T) {
 				a.Attack, op.Defeat = 0, nil
 			}
 			targetTemporary := s.Actors[1].Temporary
-			result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcSelectionRNG{value: .95})
+			result, err := ApplyNPCOperation(&s, op, NPCDefaultSeed(), registerNPCFixture, &npcJobRNG{t: t, draws: []float64{.95, .95, .95, .95, 0}})
 			if !errors.Is(err, battle.ErrUnsupportedEffect) || !reflect.DeepEqual(result, battle.NPCOperationResult{}) ||
 				s.Actors[0].Temporary != battle.TemporaryCovering || s.Actors[0].Tension != 5 ||
 				s.Actors[1].HP != 1000 || s.Actors[1].Temporary != targetTemporary {

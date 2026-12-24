@@ -5,7 +5,6 @@ import (
 	"math"
 	"reflect"
 	"slices"
-	"strconv"
 	"testing"
 )
 
@@ -143,44 +142,19 @@ func TestFinalStrikeDamageBoundsAndResetContexts(t *testing.T) {
 }
 
 func TestAreaDeathFinalStrikeAccumulatesDamage(t *testing.T) {
-	for _, hp := range []int{120, 181} {
-		t.Run(strconv.Itoa(hp), func(t *testing.T) {
-			s, c := finalStrikeFixture()
-			a := *s.actor("enemy")
-			a.ID = "enemy2"
-			s.Actors = append(s.Actors, a)
-			c.EnemyIDs = []string{"enemy", "enemy2"}
-			s.actor("self").HP = hp
-			s.actor("self").Gear.AccessoryID = "item-110"
-			s.actor("self").ItemDefinitionIDs = []string{"item-110"}
-			levelBefore, sealsBefore := *c.RequesterLevel, *c.Seals
-			partyBefore, enemyBefore := slices.Clone(c.PartyIDs), slices.Clone(c.EnemyIDs)
-			applies := 0
-			c.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
-			sc := StatusContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, Defeat: c}
-			before := reloadLifetime(t, s)
-			err := s.ValidateAreaStatus(&sc, TargetEffect{Payload: CallbackPayload{Symbol: "death"}}, 100, true, true, &targetRNG{t: t})
-			if !reflect.DeepEqual(before, s) ||
-				*c.RequesterLevel != levelBefore || *c.Seals != sealsBefore ||
-				!slices.Equal(c.PartyIDs, partyBefore) || !slices.Equal(c.EnemyIDs, enemyBefore) ||
-				sc.Defeat != c || applies != 0 {
-				t.Fatal("impure area validation")
-			}
-			if hp == 120 {
-				if !errors.Is(err, ErrUnsupportedEffect) {
-					t.Fatal(err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			rng := &targetRNG{t: t, draws: []float64{0, 0, 0, 0, 0, 0}}
-			_, err = s.ApplyAreaStatus(&sc, TargetEffect{Payload: CallbackPayload{Symbol: "death"}}, 100, true, true, rng)
-			if err != nil || s.actor("self").HP != 47 {
-				t.Fatal(s, sc, err)
-			}
-			rng.done()
-		})
+	s, c := finalStrikeFixture()
+	a := *s.actor("enemy")
+	a.ID = "enemy2"
+	s.Actors = append(s.Actors, a)
+	c.EnemyIDs = []string{"enemy", "enemy2"}
+	s.actor("self").HP = 181
+	s.actor("self").Gear.AccessoryID = "item-110"
+	s.actor("self").ItemDefinitionIDs = []string{"item-110"}
+	sc := StatusContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, Defeat: c}
+	rng := &targetRNG{t: t, draws: []float64{0, 0, 0, 0, 0, 0}}
+	_, err := s.ApplyAreaStatus(&sc, TargetEffect{Payload: CallbackPayload{Symbol: "death"}}, 100, true, true, rng)
+	if err != nil || s.actor("self").HP != 47 {
+		t.Fatal(s, sc, err)
 	}
+	rng.done()
 }

@@ -197,15 +197,8 @@ func (s *LifetimeState) ApplyPartyPoison(actorID string, partyIDs []string, defe
 	return nil
 }
 
-// AdvanceTension applies the base staged rule. Accessory recursion/defense hooks
-// are separate effects; requesterLevel is the requesting player's original level.
-func (a *LifetimeActor) AdvanceTension(requesterLevel int, rng random.Generator) error {
-	if a.Status == StatusSabaku {
-		return nil
-	}
-	return a.advanceTension(requesterLevel, rng)
-}
-
+// advanceTension applies the base staged rule; statTension owns the binding check
+// and accessory hooks. requesterLevel is the requesting player's original level.
 func (a *LifetimeActor) advanceTension(requesterLevel int, rng random.Generator) error {
 	switch {
 	case a.Tension <= 1:

@@ -80,11 +80,11 @@ func TestDamageGemRegistrationExecutesEveryConcreteProducer(t *testing.T) {
 			for _, npc := range []bool{false, true} {
 				s, c, d := damageGemRegistryFixture()
 				s.Actors[0].NPC, c.ActorNPC = npc, npc
-				if _, err := d.DamageGemAction(&s, &c, tc.id, "enemy", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+				if _, err := d.DamageGemAction(&s, &c, tc.id, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 					t.Fatal(err)
 				}
 				d.RegisterDamageGems(&c)
-				entry, err := d.DamageGemAction(&s, &c, tc.id, "enemy", noArithmeticDraws{t})
+				entry, err := d.DamageGemAction(&s, &c, tc.id, noArithmeticDraws{t})
 				if err != nil || entry.SourceID != tc.source || entry.Name == "" {
 					t.Fatal(entry, err)
 				}
@@ -140,21 +140,7 @@ func TestDamageGemUnsupportedLaterSlotAndDelegationAreInert(t *testing.T) {
 		if len(ids) == 1 {
 			c.Defeat = nil
 		}
-		// A delegated draw's missing context is found at execution, then rolled back.
-		if ids[0] == "delegated" {
-			if err := assertAtomicAfterUnknown(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(ids, err)
-			}
-			continue
-		}
-		if _, err := d.InvocationAction(&s, &frame, ids, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-			t.Fatal(ids, err)
-		}
-		var ops []corebattle.CallbackInvocation
-		for _, id := range ids {
-			ops = append(ops, corebattle.CallbackInvocation{Kind: "entry", EntryID: id})
-		}
-		if err := s.ApplyInvocations(&frame, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+		if err := rejectedAction(t, &s, &frame, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
 			t.Fatal(ids, err)
 		}
 	}

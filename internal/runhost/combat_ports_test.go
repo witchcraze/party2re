@@ -499,6 +499,24 @@ func TestRunPortsStatAgilityItem201Damage(t *testing.T) {
 	}
 }
 
+func TestRunPortsCustomSkillContinuesAfterItem201Strike(t *testing.T) {
+	state, frame, defs, _, damage := effectDamageRunPortsFixture(t, "job-1", []string{"item-201"})
+	player := findActor(state.Actors, "player")
+	player.CMP = 200
+	player.Custom = &corebattle.CustomLoadout{Name: "custom", Gems: [3]string{"gem_buff_spd_1", "gem_guard_1", "gem_buff_spd_1"}, Cost: 30}
+	frame.Arguments = []string{"player"}
+	// Each raise adds one item-201 enemy pick and damage variance.
+	rng := &queuedFloatRNG{t: t, floats: []float64{0, 0, 0, 0}}
+	if err := defs.ApplyPlayerCustomAction(state, &frame, nil, rng); err != nil {
+		t.Fatal(err)
+	}
+	rng.done()
+	player = findActor(state.Actors, "player")
+	if player.Temporary != corebattle.TemporaryDefense || player.CMP != 170 || frame.Damage.DamageCalls != 2 || findActor(state.Actors, "enemy").HP >= 1000 {
+		t.Fatalf("player %+v, damage calls %d/%d", player, frame.Damage.DamageCalls, damage.DamageCalls)
+	}
+}
+
 func TestRunPortsItem201PreservesLatestCursor(t *testing.T) {
 	state, frame, defs, cb, damage := effectDamageRunPortsFixture(t, "job-29", []string{"item-201"})
 	frame.Arguments = []string{"player"}

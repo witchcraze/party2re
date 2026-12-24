@@ -45,7 +45,7 @@ func TestHybridBreathAdmissionIsInert(t *testing.T) {
 	}
 }
 
-func TestHybridBreathRejectsMissingDescendantsBeforeMutation(t *testing.T) {
+func TestHybridBreathMissingDescendantsAreRestored(t *testing.T) {
 	for _, bad := range []string{"damage", "buff", "later-status", "later-area", "unknown-later"} {
 		t.Run(bad, func(t *testing.T) {
 			s, c, d := hybridBreathFixture()
@@ -73,24 +73,9 @@ func TestHybridBreathRejectsMissingDescendantsBeforeMutation(t *testing.T) {
 			case "unknown-later":
 				ids = append(ids, "unknown")
 			}
-			before, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
 			f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"enemy"}}
-			ops := make([]corebattle.CallbackInvocation, len(ids))
-			for i, id := range ids {
-				ops[i] = corebattle.CallbackInvocation{Kind: "entry", EntryID: id}
-			}
-			if err := s.ApplyInvocations(&f, d.Invocations, ops, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			after, err := json.Marshal(s)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(before) != string(after) || c.DamageCalls != 0 {
-				t.Fatal(s, c)
+			if err := rejectedAction(t, &s, &f, d, ids...); !errors.Is(err, corebattle.ErrUnsupportedEffect) || c.DamageCalls != 0 {
+				t.Fatal(err, c)
 			}
 		})
 	}

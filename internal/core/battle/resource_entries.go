@@ -35,55 +35,19 @@ func resourceEntry(id string) (ResourceEntry, bool) {
 	return ResourceEntry{}, false
 }
 
-// ValidateResource shares the execution gate without draws, hooks or writes.
-func (s *LifetimeState) ValidateResource(c *DamageContext, id, targetID string, rng random.Generator) error {
+// ValidateResource checks the entry and its target context only.
+func (s *LifetimeState) ValidateResource(c *DamageContext, id string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
-	}
-	entry, ok := resourceEntry(id)
-	if !ok {
+	if _, ok := resourceEntry(id); !ok {
 		return ErrUnsupportedEffect
 	}
-	if c.Custom && s.actor(targetID) == nil {
-		targetID = c.ActorID
-	}
-	e := controlEffect(targetID, 50, CategoryMagic)
-	switch entry.SourceID {
-	case 0, 24, 25:
-		if entry.SourceID == 25 {
-			e.TargetID = c.ActorID
-			e.Payload.Number = 100
-		}
-		return s.validatePartyTarget(c.TargetContext, e, rng)
-	case 27:
-		e.Payload.Number = .2
-		_, _, err := s.actor(c.ActorID).ConvertEnemyCategory(c.TargetContext, e)
-		if err != nil {
-			return err
-		}
-		p := s.callbackCopy()
-		if p.actor(c.ActorID).categorySealed(CategoryMagic) {
-			p.actor(c.ActorID).Status = ""
-		}
-		return p.validatePartyTarget(c.TargetContext, controlEffect(c.ActorID, 1, CategoryMagic), rng)
-	case 97:
-		return s.ValidatePartyStat(&c.EffectContext, .2, CategoryMagic, StatMP, true, rng)
-	case 98, 99:
-		e.Payload.Number = float64(s.actor(c.ActorID).MP) * 1.5
-		if entry.SourceID == 99 {
-			e.Payload.Number = float64(s.actor(c.ActorID).CMP) * 3.5
-		}
-		e.Arguments = []string{"1"}
-		return s.validateAreaDamage(c, e, rng)
-	}
-	return nil
+	return s.validateTargetContext(c.TargetContext, rng)
 }
 
 func (s *LifetimeState) ApplyResource(c *DamageContext, id, targetID string, rng random.Generator) ([]EffectApplication, error) {
-	if err := s.ValidateResource(c, id, targetID, rng); err != nil {
+	if err := s.ValidateResource(c, id, rng); err != nil {
 		return nil, err
 	}
 	if s.applyExactResource(c, id) {

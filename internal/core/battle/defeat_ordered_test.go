@@ -1,9 +1,6 @@
 package battle
 
 import (
-	"errors"
-	"reflect"
-	"slices"
 	"testing"
 )
 
@@ -16,23 +13,12 @@ func twoStrikeFixture() (LifetimeState, StatusContext) {
 	return s, StatusContext{EffectContext: EffectContext{TargetContext: c.TargetContext}, Defeat: c}
 }
 
-func TestFinalStrikeRegisteredSingleAndAreaAdmission(t *testing.T) {
+func TestFinalStrikeSingleAndAreaDeathGems(t *testing.T) {
 	for _, entry := range []string{"gem_instant_death_1", "gem_instant_death_sky"} {
 		s, dc := finalStrikeFixture()
 		s.actor("self").Gear.AccessoryID = "item-212"
 		s.actor("self").ItemDefinitionIDs = []string{"item-212"}
-		levelBefore, sealsBefore := *dc.RequesterLevel, *dc.Seals
-		partyBefore, enemyBefore := slices.Clone(dc.PartyIDs), slices.Clone(dc.EnemyIDs)
-		applies := 0
-		dc.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
 		c := StatusContext{EffectContext: EffectContext{TargetContext: dc.TargetContext}, Defeat: dc}
-		before := reloadLifetime(t, s)
-		if err := s.ValidateStatusEntry(&c, nil, entry, "enemy", &targetRNG{t: t}); err != nil || !reflect.DeepEqual(before, s) ||
-			*dc.RequesterLevel != levelBefore || *dc.Seals != sealsBefore ||
-			!slices.Equal(dc.PartyIDs, partyBefore) || !slices.Equal(dc.EnemyIDs, enemyBefore) ||
-			c.Defeat != dc || applies != 0 {
-			t.Fatal(entry, s, err)
-		}
 		rng := &targetRNG{t: t, draws: []float64{0, 0, 0}}
 		r, err := s.ApplyStatusEntry(&c, nil, entry, "enemy", rng)
 		if err != nil || len(r) != 1 || !r[0].Applied || s.actor("self").HP != 33 {
@@ -48,16 +34,6 @@ func TestFinalStrikeOneHitDefenseIsConsumedInContinuation(t *testing.T) {
 	s.actor("self").Temporary = TemporaryOneHitDefense
 	s.actor("self").Gear.AccessoryID = "item-110"
 	s.actor("self").ItemDefinitionIDs = []string{"item-110"}
-	levelBefore, sealsBefore := *c.Defeat.RequesterLevel, *c.Defeat.Seals
-	partyBefore, enemyBefore := slices.Clone(c.PartyIDs), slices.Clone(c.EnemyIDs)
-	applies := 0
-	c.Defeat.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
-	before := reloadLifetime(t, s)
-	if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) ||
-		*c.Defeat.RequesterLevel != levelBefore || *c.Defeat.Seals != sealsBefore ||
-		!slices.Equal(c.PartyIDs, partyBefore) || !slices.Equal(c.EnemyIDs, enemyBefore) || applies != 0 {
-		t.Fatal(s, c, err)
-	}
 	// A single final strike reaches neither damage nor target defeat validation.
 	s.Actors = s.Actors[:2]
 	c.EnemyIDs = c.EnemyIDs[:1]
@@ -89,50 +65,21 @@ func TestAreaFinalStrikeCandidatesDoNotDamageEachOther(t *testing.T) {
 }
 
 func TestAreaFinalStrikeUsesDefenseAfterRevival(t *testing.T) {
-	for _, defense := range []int{100, 1000} {
-		s, c := twoStrikeFixture()
-		ally := *s.actor("self")
-		ally.ID, ally.HP, ally.Defense, ally.Tension = "ally", 1, 9000, 8
-		ally.BaseStats.Defense = defense
-		ally.Gear = &BattleGearStats{AccessoryID: "item-161"}
-		ally.ItemDefinitionIDs = []string{"item-161"}
-		s.Actors = append(s.Actors, ally)
-		s.actor("self").HP = 5000
-		c.PartyIDs = append(c.PartyIDs, ally.ID)
-		c.Defeat.TargetContext = c.TargetContext
-		c.Defeat.Rewards.Validate = func(_ *LifetimeState, _ TargetContext, id string) error {
-			if id == "ally" {
-				return ErrUnsupportedEffect
-			}
-			return nil
-		}
-		levelBefore, sealsBefore := *c.Defeat.RequesterLevel, *c.Defeat.Seals
-		partyBefore, enemyBefore := slices.Clone(c.PartyIDs), slices.Clone(c.EnemyIDs)
-		applies := 0
-		c.Defeat.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
-		before := reloadLifetime(t, s)
-		err := s.ValidateStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t})
-		if !reflect.DeepEqual(before, s) ||
-			*c.Defeat.RequesterLevel != levelBefore || *c.Defeat.Seals != sealsBefore ||
-			!slices.Equal(c.PartyIDs, partyBefore) || !slices.Equal(c.EnemyIDs, enemyBefore) ||
-			applies != 0 {
-			t.Fatal("impure revival admission")
-		}
-		if defense == 100 {
-			if !errors.Is(err, ErrUnsupportedEffect) {
-				t.Fatal(err)
-			}
-			continue
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		rng := &targetRNG{t: t, draws: []float64{0, .9, 0, 0, 0, .9, 0, 0}}
-		if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", rng); err != nil || s.actor("ally").HP != 49 || s.actor("ally").Defense != defense {
-			t.Fatal(s, err)
-		}
-		rng.done()
+	s, c := twoStrikeFixture()
+	ally := *s.actor("self")
+	ally.ID, ally.HP, ally.Defense, ally.Tension = "ally", 1, 9000, 8
+	ally.BaseStats.Defense = 1000
+	ally.Gear = &BattleGearStats{AccessoryID: "item-161"}
+	ally.ItemDefinitionIDs = []string{"item-161"}
+	s.Actors = append(s.Actors, ally)
+	s.actor("self").HP = 5000
+	c.PartyIDs = append(c.PartyIDs, ally.ID)
+	c.Defeat.TargetContext = c.TargetContext
+	rng := &targetRNG{t: t, draws: []float64{0, .9, 0, 0, 0, .9, 0, 0}}
+	if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", rng); err != nil || s.actor("ally").HP != 49 || s.actor("ally").Defense != 1000 {
+		t.Fatal(s, err)
 	}
+	rng.done()
 }
 
 func TestFinalStrikeZeroPowerNeedsNoToolCategoryOrTargetDefeat(t *testing.T) {
@@ -148,23 +95,12 @@ func TestFinalStrikeZeroPowerNeedsNoToolCategoryOrTargetDefeat(t *testing.T) {
 	rng.done()
 }
 
-func TestAreaDeathAdmissionRetainsTargetHelperManaBeforeRevival(t *testing.T) {
+func TestAreaDeathRetainsTargetHelperManaBeforeRevival(t *testing.T) {
 	s, dc := finalStrikeFixture()
 	a := s.actor("enemy")
 	a.Abilities, a.MP, a.Temporary = []string{"pharaoh"}, 0, TemporaryAbsorbMagic
 	s.actor("self").Gear.AccessoryID = "item-110"
-	levelBefore, sealsBefore := *dc.RequesterLevel, *dc.Seals
-	partyBefore, enemyBefore := slices.Clone(dc.PartyIDs), slices.Clone(dc.EnemyIDs)
-	applies := 0
-	dc.Rewards.Apply = func(*LifetimeState, TargetContext, string) error { applies++; return nil }
 	c := StatusContext{EffectContext: EffectContext{TargetContext: dc.TargetContext}, Defeat: dc}
-	before := reloadLifetime(t, s)
-	if err := s.ValidateStatusEntry(&c, nil, "gem_instant_death_sky", "", &targetRNG{t: t}); err != nil || !reflect.DeepEqual(before, s) ||
-		*dc.RequesterLevel != levelBefore || *dc.Seals != sealsBefore ||
-		!slices.Equal(dc.PartyIDs, partyBefore) || !slices.Equal(dc.EnemyIDs, enemyBefore) ||
-		c.Defeat != dc || applies != 0 {
-		t.Fatal(s, err)
-	}
 	rng := &targetRNG{t: t, draws: []float64{.5, 0}}
 	if _, err := s.ApplyStatusEntry(&c, nil, "gem_instant_death_sky", "", rng); err != nil || a.HP != 101 || a.MP != 20 || s.actor("self").HP != 100 {
 		t.Fatal(s, err)

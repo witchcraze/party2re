@@ -238,20 +238,16 @@ func TestBookStatItem186IncidentalHeal(t *testing.T) {
 }
 
 // An unsupported item201 tail rejects the whole entry before any write or draw.
-func TestBookUnsupportedDescendantRejectsBeforeMutation(t *testing.T) {
+func TestBookWithoutItem201OwnerIsRestored(t *testing.T) {
 	s, c, d := bookFixture()
 	s.Actors[0].ItemDefinitionIDs = []string{"item-177", "item-201"}
 	c.Damage = nil
-	before, _ := json.Marshal(s)
-	if _, err := d.BookAction(&s, c, "book-177", noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
 	f := corebattle.CallbackContext{TargetContext: c.TargetContext, Arguments: []string{"self"}}
-	if _, err := d.InvocationAction(&s, &f, []string{"book-178"}, noArithmeticDraws{t}); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
-		t.Fatal(err)
-	}
-	if after, _ := json.Marshal(s); string(before) != string(after) {
-		t.Fatal(string(after))
+	// The second book is not carried.
+	for _, id := range []string{"book-177", "book-178"} {
+		if err := rejectedAction(t, &s, &f, d, id); !errors.Is(err, corebattle.ErrUnsupportedEffect) {
+			t.Fatal(id, err)
+		}
 	}
 }
 

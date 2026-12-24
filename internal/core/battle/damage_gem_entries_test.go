@@ -1,8 +1,6 @@
 package battle
 
 import (
-	"errors"
-	"reflect"
 	"testing"
 )
 
@@ -32,23 +30,6 @@ func TestDamageGemCommitsTargetResourcesAtEveryHelper(t *testing.T) {
 	s.actor("enemy").HP = 1000
 	if _, err := s.ApplyDamageGem(1, &c, "enemy", &targetRNG{t: t, draws: []float64{0}}); err != nil || s.actor("self").MP != 0 {
 		t.Fatal(s, err)
-	}
-}
-
-func TestDrainCureThenActivationAdmissionIncludesNewTargets(t *testing.T) {
-	s, c := damageFixture()
-	admitDamage(&c)
-	s.actor("self").Status = StatusMagicSeal
-	s.actor("enemy").HP = 1
-	c.Item195Activated = true
-	s.actor("ally").Gear = nil
-	before := reloadLifetime(t, s)
-	err := s.ValidateDamageGem(26, &c, "enemy", &targetRNG{t: t})
-	if !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(err, s)
-	}
-	if _, err = s.ApplyDamageGem(26, &c, "enemy", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || c.DamageCalls != 0 {
-		t.Fatal(err, s, c)
 	}
 }
 

@@ -2,7 +2,6 @@ package battle
 
 import (
 	"encoding/json"
-	"errors"
 	"reflect"
 	"testing"
 )
@@ -40,35 +39,18 @@ func TestPlayerTailResetDifferenceAndCapturedRestoration(t *testing.T) {
 	}
 }
 
-func TestPlayerTailResetDescendantAdmissionAndNoEffect(t *testing.T) {
-	for _, blocked := range []bool{false, true} {
-		s, c := playerTailFixture()
-		s.Actors = []LifetimeActor{*s.actor("self"), *s.actor("enemy")}
-		c.PartyIDs, c.EnemyIDs = []string{"self"}, []string{"enemy"}
-		a, enemy := s.actor("self"), s.actor("enemy")
-		a.ItemDefinitionIDs, a.Attack, a.Gear.AccessoryID = []string{"item-194"}, 0, "item-194"
-		enemy.HP, enemy.Gear.AccessoryID = 1, "item-110"
-		if blocked {
-			enemy.Temporary = TemporaryOneHitDefense
-		}
-		before, cursor := s.callbackCopy(), c.DefeatContext.Cursor
-		rng := &targetRNG{t: t}
-		err := s.ValidatePlayerTail(&c, "item-194-combat-tail", rng)
-		if (err == nil) != blocked || !reflect.DeepEqual(before, s) || c.DefeatContext.Cursor != cursor {
-			t.Fatal(err, s)
-		}
-		if !blocked && !errors.Is(err, ErrUnsupportedEffect) {
-			t.Fatal(err)
-		}
-		rng.done()
-		if blocked {
-			rng = &targetRNG{t: t, draws: []float64{0}}
-			if err := s.ApplyPlayerTail(&c, "item-194-combat-tail", rng); err != nil || enemy.HP != 1 || enemy.Temporary != "" || c.DamageCalls != 1 {
-				t.Fatal(err, s, c)
-			}
-			rng.done()
-		}
+func TestPlayerTail194OneHitDefenseReachesNoDefeat(t *testing.T) {
+	s, c := playerTailFixture()
+	s.Actors = []LifetimeActor{*s.actor("self"), *s.actor("enemy")}
+	c.PartyIDs, c.EnemyIDs = []string{"self"}, []string{"enemy"}
+	a, enemy := s.actor("self"), s.actor("enemy")
+	a.ItemDefinitionIDs, a.Attack, a.Gear.AccessoryID = []string{"item-194"}, 0, "item-194"
+	enemy.HP, enemy.Gear.AccessoryID, enemy.Temporary = 1, "item-110", TemporaryOneHitDefense
+	rng := &targetRNG{t: t, draws: []float64{0}}
+	if err := s.ApplyPlayerTail(&c, "item-194-combat-tail", rng); err != nil || enemy.HP != 1 || enemy.Temporary != "" || c.DamageCalls != 1 {
+		t.Fatal(err, s, c)
 	}
+	rng.done()
 }
 
 func TestPlayerTailDamageDefeatRetainsNewResetCursor(t *testing.T) {
@@ -134,7 +116,7 @@ func TestPlayerTailFrenzyBodyFallenExpiryAndAllMemberPool(t *testing.T) {
 	}
 }
 
-func TestPlayerTailFrenzyLethalSelfRevivalAndLateUnsupported(t *testing.T) {
+func TestPlayerTailFrenzyLethalSelfRevival(t *testing.T) {
 	for _, revival := range []bool{false, true} {
 		s, c := playerTailFixture()
 		for i := range s.Actors {
@@ -157,15 +139,6 @@ func TestPlayerTailFrenzyLethalSelfRevivalAndLateUnsupported(t *testing.T) {
 			t.Fatal(a)
 		}
 		rng.done()
-	}
-	s, c := playerTailFixture()
-	a := s.actor("self")
-	a.Extended = ExtendedFrenzy
-	// A later member is unsupported even if the actual first draw would be self.
-	s.actor("dead_enemy").HP, s.actor("dead_enemy").Gear.AccessoryID = 0, "item-110"
-	before := s.callbackCopy()
-	if err := s.ApplyPlayerTail(&c, "frenzy-tail", &targetRNG{t: t}); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) {
-		t.Fatal(err, s)
 	}
 }
 

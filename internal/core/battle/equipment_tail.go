@@ -92,16 +92,12 @@ func (s *LifetimeState) ValidateEquipmentTail(c *EquipmentTailContext, id string
 	if c.Completion.ActorID != c.ActorID || c.Completion.NPC != s.actor(c.ActorID).NPC || c.ActorNPC != c.Completion.NPC {
 		return ErrInvalidRequest
 	}
-	if !s.equipmentTailReached(c, id) {
-		return nil
-	}
-	return s.validateReachedEquipmentTail(c, id, rng)
+	return nil
 }
 
-// ApplyEquipmentTail runs exactly one source position after whole-body admission.
-// It never runs poison/regeneration, ticks a field or completes an operation.
-// The consumer admits enclosing continuations before cost and saves a receipt;
-// reload/retry returns saved facts instead of executing this callback again.
+// ApplyEquipmentTail runs exactly one source position. It never runs
+// poison/regeneration, ticks a field or completes an operation; the enclosing
+// operation restores state on error.
 func (s *LifetimeState) ApplyEquipmentTail(c *EquipmentTailContext, id string, rng random.Generator) error {
 	if err := s.ValidateEquipmentTail(c, id, rng); err != nil {
 		return err

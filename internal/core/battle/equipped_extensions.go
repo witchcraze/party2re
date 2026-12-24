@@ -2,7 +2,6 @@ package battle
 
 import (
 	"math"
-	"slices"
 
 	"github.com/witchcraze/party2re/internal/core/random"
 )
@@ -70,64 +69,9 @@ func (s *LifetimeState) ValidateEquippedExtension(c *EquippedExtensionContext, i
 		if a.MP < entry.MPCost {
 			return CallbackEntry{}, ErrUnsupportedEffect
 		}
-		return entry.CallbackEntry, s.validateExtensionBody(c, id, rng)
+		return entry.CallbackEntry, nil
 	}
 	return CallbackEntry{}, ErrUnsupportedEffect
-}
-
-func (s *LifetimeState) validateExtensionBody(c *EquippedExtensionContext, id string, rng random.Generator) error {
-	p, child := s.callbackCopy(), *c
-	child.Arguments = slices.Clone(c.Arguments)
-	a := p.actor(c.ActorID)
-	switch id {
-	case "extension-165":
-		h := p.extensionPartner(a)
-		if h == nil {
-			return nil
-		}
-		target := child.shift()
-		for _, stat := range []int{h.Attack, h.Defense, h.Agility} {
-			power := float64(a.Attack+stat) * .85
-			e := dualAgilityEffect(target, power, CategoryPhysical, false)
-			if _, err := p.projectCallbackDamage(&child.DamageContext, c.Death, e, power, false, rng); err != nil {
-				return err
-			}
-		}
-		return nil
-	case "extension-201":
-		target := child.shift()
-		damage := child.DamageContext
-		damage.Defeat = c.Death
-		if err := p.ValidateExtension201(&damage, target, rng); err != nil || a.Agility <= a.BaseStats.Agility {
-			return err
-		}
-		power := float64(a.Agility) * 1.6
-		_, err := p.projectCallbackDamage(&child.DamageContext, c.Death, dualAgilityEffect(target, power, CategoryUntyped, true), power, false, rng)
-		return err
-	case "extension-163":
-		if !a.Temporary.reflection() {
-			return nil
-		}
-		// The copy can change a later healing target, so admit it on the result.
-		p.actor(p.mirrorRecipient(a, child.shift())).Temporary = a.Temporary
-		return p.ValidatePartyHealing(&child.EffectContext, 50, CategoryUntyped, rng)
-	case "extension-248":
-		return p.validateProjectile(&child.DamageContext, c.Death, child.shift(), extensionProjectile, rng)
-	case "extension-146":
-		if a.categorySealed(CategoryMagic) {
-			a.Status = "" // The sealed outcome has no descendants; admit the cured path.
-		}
-		e := controlSymbol(child.shift(), string(TemporaryRegeneration), CategoryUntyped)
-		if err := p.validatePartyTarget(child.TargetContext, e, rng); err != nil {
-			return err
-		}
-		for _, candidate := range p.partyTargetCandidates(child.TargetContext, e, nil) {
-			if err := p.validatePartyTarget(child.TargetContext, controlEffect(candidate.TargetID, 50, CategoryMagic), rng); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 // ApplyEquippedExtension executes the intrinsic body; the consumer debits its MP.
@@ -236,6 +180,9 @@ func bindDamageDefeat(c *DamageContext, defeat *DefeatContext) func() {
 // first check's target binds both later helpers, which repeat their own checks.
 // The caller owns target resources and an admitted, bound damage context.
 func (s *LifetimeState) applyProjectile(c *DamageContext, defeat *DefeatContext, target string, v projectileVariant, rng random.Generator) error {
+	if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
+		return ErrUnsupportedEffect
+	}
 	previousConversion := c.symbolicConversion
 	c.symbolicConversion = true // Seal12 zeroes both symbolic checks; the tail then ends.
 	defer func() { c.symbolicConversion = previousConversion }()
@@ -262,48 +209,4 @@ func (s *LifetimeState) applyProjectile(c *DamageContext, defeat *DefeatContext,
 		_, err := s.ApplyStatus(sc, controlSymbol(target, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng)
 		return err
 	})
-}
-
-// validateProjectile runs on the caller's private projection, which it may change.
-func (s *LifetimeState) validateProjectile(c *DamageContext, defeat *DefeatContext, target string, v projectileVariant, rng random.Generator) error {
-	if c.RequesterLevel == nil || *c.RequesterLevel < 0 {
-		return ErrUnsupportedEffect
-	}
-	if len(c.EnemyIDs) == 0 {
-		return ErrNoBattleTarget
-	}
-	child := *c
-	child.symbolicConversion = true
-	a := s.actor(c.ActorID)
-	targets, err := s.controlTargets(&child, controlSymbol(target, projectileSymbol, CategoryPhysical))
-	if err != nil {
-		return err
-	}
-	if a.categorySealed(CategoryPhysical) {
-		a.Status = "" // A still-sealed actor reaches only no-effect helpers.
-	}
-	low, high := float64(*c.RequesterLevel)*v.base, float64(*c.RequesterLevel)*(v.base+v.spread)
-	job26 := a.Jobs.JobID == "job-26"
-	if job26 {
-		low, high = low+float64(a.Agility)*v.agility, high+float64(a.Agility)*v.agility
-		child.AdditionalEffect = true
-	}
-	low, high = math.Trunc(low), math.Trunc(high)
-	for _, id := range targets {
-		states, err := s.projectCallbackDamage(&child, defeat, dualAgilityEffect(id, low, CategoryPhysical, true), high, job26, rng)
-		if err != nil {
-			return err
-		}
-		if !job26 {
-			continue
-		}
-		for _, next := range states {
-			if err := withStatus(&next.Context.EffectContext, defeat, func(sc *StatusContext) error {
-				return next.State.ValidateStatus(sc, controlSymbol(id, StatusDeadlyPoison, CategoryPhysical), v.chance, false, false, rng)
-			}); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }

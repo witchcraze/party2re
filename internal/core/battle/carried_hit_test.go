@@ -73,7 +73,7 @@ func TestMultiHitReadsStatsAfterSelfRevival(t *testing.T) {
 	}
 	for _, id := range []int{6, 7, 8, 9} {
 		entries = append(entries, entry{fmt.Sprintf("gem-%d", id), StatAttack, func(s *LifetimeState, d DamageContext) (check, check, func() int) {
-			return func(r random.Generator) error { return s.ValidateDamageGem(id, &d, "", r) },
+			return nil,
 				func(r random.Generator) error { _, err := s.ApplyDamageGem(id, &d, "", r); return err },
 				func() int { return d.DamageCalls }
 		}})

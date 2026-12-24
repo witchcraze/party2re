@@ -22,7 +22,7 @@ func resourceInvocation(c *corebattle.DamageContext, e corebattle.ResourceEntry)
 			}
 			child := *c
 			child.TargetContext = f.TargetContext
-			return s.ValidateResource(&child, e.ID, frameTarget(f), random.Default())
+			return s.ValidateResource(&child, e.ID, random.Default())
 		},
 		Execute: func(s *corebattle.LifetimeState, f *corebattle.CallbackContext, rng random.Generator) error {
 			if c == nil {

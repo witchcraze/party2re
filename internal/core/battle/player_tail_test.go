@@ -255,15 +255,9 @@ func TestPlayerTailCMPRequesterBoundaryAndLifetimeCompletion(t *testing.T) {
 	}
 }
 
-func TestPlayerTailUnknownAndUnsupportedAreInert(t *testing.T) {
-	for _, id := range []string{"gem-101", "gem-102", "item-110", "item-194-combat-tail", "frenzy-tail"} {
+func TestPlayerTailUnknownIsInert(t *testing.T) {
+	for _, id := range []string{"gem-101", "gem-102", "item-110"} {
 		s, c := playerTailFixture()
-		a := s.actor("self")
-		if id == "item-194-combat-tail" {
-			a.ItemDefinitionIDs, a.WeaponSeal = []string{"item-194"}, 13
-		} else if id == "frenzy-tail" {
-			a.Extended, a.Attack, a.BaseStats.Attack, c.DefeatContext = ExtendedFrenzy, 5000, 1000, nil
-		}
 		before, context := s.callbackCopy(), c
 		rng := &targetRNG{t: t}
 		if err := s.ApplyPlayerTail(&c, id, rng); !errors.Is(err, ErrUnsupportedEffect) || !reflect.DeepEqual(before, s) || !reflect.DeepEqual(context, c) {

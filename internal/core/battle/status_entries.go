@@ -1,6 +1,10 @@
 package battle
 
-import "github.com/witchcraze/party2re/internal/core/random"
+import (
+	"slices"
+
+	"github.com/witchcraze/party2re/internal/core/random"
+)
 
 type StatusEntry struct {
 	CallbackEntry
@@ -78,54 +82,21 @@ func statusEntryEffect(source int, targetID string) (TargetEffect, float64) {
 	return e, chance
 }
 
-func (s *LifetimeState) ValidateStatusEntry(c *StatusContext, reset *EquipmentResetContext, id, targetID string, rng random.Generator) error {
+// ValidateStatusEntry checks the entry, its target context and job35.1's reset owner.
+func (s *LifetimeState) ValidateStatusEntry(c *StatusContext, reset *EquipmentResetContext, id string, rng random.Generator) error {
 	if s == nil || c == nil {
 		return ErrInvalidRequest
 	}
-	if err := s.validateTargetContext(c.TargetContext, rng); err != nil {
-		return err
+	if !slices.ContainsFunc(StatusEntries(), func(e StatusEntry) bool { return e.ID == id }) || id == "job-35-entry-1" && reset == nil {
+		return ErrUnsupportedEffect
 	}
-	if id == "job-35-entry-1" {
-		if reset == nil {
-			return ErrUnsupportedEffect
-		}
-		return nil
-	}
-	child := *c
-	child.symbolicConversion = true
-	c = &child
-	for _, entry := range StatusEntries() {
-		if entry.ID != id {
-			continue
-		}
-		if c.Custom && s.actor(targetID) == nil {
-			targetID = c.ActorID
-		}
-		e, chance := statusEntryEffect(entry.SourceID, targetID)
-		if entry.SourceID >= 70 {
-			if entry.SourceID == 70 {
-				return s.ValidateStatus(c, e, chance, false, true, rng)
-			}
-			return s.ValidateAreaStatus(c, e, chance, false, entry.SourceID == 71, rng)
-		}
-		if entry.SourceID == 62 {
-			return s.validatePartyTarget(c.TargetContext, e, rng)
-		}
-		for _, target := range c.PartyIDs {
-			e.TargetID = target
-			if err := s.validatePartyTarget(c.TargetContext, e, rng); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	return ErrUnsupportedEffect
+	return s.validateTargetContext(c.TargetContext, rng)
 }
 
 // ApplyStatusEntry runs intrinsic bodies only; learning, table assembly and late
 // outer MP/CMP debits remain the ordinary/custom invocation owner's contract.
 func (s *LifetimeState) ApplyStatusEntry(c *StatusContext, reset *EquipmentResetContext, id, targetID string, rng random.Generator) ([]StatusApplication, error) {
-	if err := s.ValidateStatusEntry(c, reset, id, targetID, rng); err != nil {
+	if err := s.ValidateStatusEntry(c, reset, id, rng); err != nil {
 		return nil, err
 	}
 	if id == "job-35-entry-1" {
