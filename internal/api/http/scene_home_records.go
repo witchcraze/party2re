@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/witchcraze/party2re/internal/collection"
 	"github.com/witchcraze/party2re/internal/core/item"
@@ -166,16 +165,18 @@ func (h *Handler) homeCustomSkillSceneData(ctx context.Context, r playercontext.
 	if err != nil {
 		return nil, err
 	}
-	catalog, err := gemCatalog()
+	resolved, err := h.customSkills.ResolveChoosableGems(box, skill)
 	if err != nil {
 		return nil, err
 	}
-	gems := []CustomSkillGem{}
-	for _, id := range customskill.ChoosableGems(box, skill) {
-		if i := slices.IndexFunc(gems, func(g CustomSkillGem) bool { return g.DefinitionID == id }); i >= 0 {
-			gems[i].Quantity++
-		} else if gem, ok := catalog.FindGemByID(id); ok {
-			gems = append(gems, CustomSkillGem{DefinitionID: id, Name: gem.Name, Quantity: 1, SlotCost: gem.SlotCost, MPCost: gem.MPCost})
+	gems := make([]CustomSkillGem, len(resolved))
+	for i, gem := range resolved {
+		gems[i] = CustomSkillGem{
+			DefinitionID: gem.DefinitionID,
+			Name:         gem.Name,
+			Quantity:     gem.Quantity,
+			SlotCost:     gem.SlotCost,
+			MPCost:       gem.MPCost,
 		}
 	}
 	return HomeCustomSkillSceneData{Parent: "home", CustomSkill: skill, Gems: gems}, nil
@@ -183,6 +184,7 @@ func (h *Handler) homeCustomSkillSceneData(ctx context.Context, r playercontext.
 
 type CustomSkillService interface {
 	GetCustomSkill(ctx context.Context, characterID string) (*customskill.CustomSkill, error)
+	ResolveChoosableGems(box gemstore.GemBox, set *customskill.CustomSkill) ([]customskill.ChoosableGem, error)
 	SetCustomSkill(ctx context.Context, characterID, name, comment string, gems [3]string) (*customskill.CustomSkill, error)
 }
 

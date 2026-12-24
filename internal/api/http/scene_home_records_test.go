@@ -17,13 +17,24 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
+type testGemCatalogAdapter struct{ catalog *gemstore.Catalog }
+
+func (a testGemCatalogAdapter) FindGemByID(id string) (customskill.GemDefinition, bool) {
+	gem, ok := a.catalog.FindGemByID(id)
+	if !ok {
+		return customskill.GemDefinition{}, false
+	}
+	return customskill.GemDefinition{ID: gem.ID, Name: gem.Name, SlotCost: gem.SlotCost, MPCost: gem.MPCost}, true
+}
+
 // homeRecordStub serves every record source and logs whose records were read.
 type homeRecordStub struct {
 	JobService
-	reads []string
-	sets  []string
-	err   error
-	skill *customskill.CustomSkill
+	reads    []string
+	sets     []string
+	err      error
+	skill    *customskill.CustomSkill
+	skillSvc *customskill.Service
 }
 
 func (s *homeRecordStub) ListDefinitions() []corejob.Definition { return nil }
@@ -49,6 +60,9 @@ func (s *homeRecordStub) GetJobMastery(_ context.Context, id string) (jobapp.Cha
 func (s *homeRecordStub) GetCustomSkill(_ context.Context, id string) (*customskill.CustomSkill, error) {
 	return s.skill, s.read("custom", id)
 }
+func (s *homeRecordStub) ResolveChoosableGems(box gemstore.GemBox, set *customskill.CustomSkill) ([]customskill.ChoosableGem, error) {
+	return s.skillSvc.ResolveChoosableGems(box, set)
+}
 func (s *homeRecordStub) SetCustomSkill(_ context.Context, id, name, comment string, gems [3]string) (*customskill.CustomSkill, error) {
 	if name == "" {
 		return nil, customskill.ErrInvalidSkillName
@@ -58,7 +72,17 @@ func (s *homeRecordStub) SetCustomSkill(_ context.Context, id, name, comment str
 }
 
 func homeRecordRouter(t *testing.T) (*homeRecordStub, *gatewayNavigationStore, func(string, string) (int, map[string]json.RawMessage), func() (int, PlayerContextResponse)) {
-	stub := &homeRecordStub{}
+	t.Helper()
+	gems, err := gemstore.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	skillSvc, err := customskill.NewService(struct{ customskill.Repository }{}, struct{ customskill.CharacterProvider }{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	skillSvc.ConfigureGemSynthesis(testGemCatalogAdapter{catalog: gems}, nil, nil)
+	stub := &homeRecordStub{skillSvc: skillSvc}
 	catalog, err := item.DefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -240,6 +264,12 @@ func TestCustomSkillSetInTheOwnedCustomSkillScene(t *testing.T) {
 		{"gem_atk_1", "攻撃の宝珠Ⅰ", 2, 1, 4}, {"gem_atk_2", "攻撃の宝珠Ⅱ", 2, 1, 10}, {"gem_sky_atk_1", "攻撃の天珠Ⅰ", 1, 2, 29}}) {
 		t.Fatalf("gem choices: %+v", gems)
 	}
+	// An unresolved stored gem fails explicitly instead of being silently dropped.
+	stub.skill = &customskill.CustomSkill{CharacterID: "hero", Name: "ひっさつ", Gems: [3]string{"missing_gem"}}
+	if status, _ := get(); status != 500 {
+		t.Fatalf("unresolved gem in home_custom_skill: status = %d, want 500", status)
+	}
+	stub.skill = nil
 	for _, params := range []string{`{"name":"x","gems":["g"]}`, `{"comment":"c"}`} {
 		if status, raw := act("custom_skill_set", params); status != 400 || len(stub.sets) != 0 {
 			t.Fatalf("schema accepted %s: %d %s", params, status, raw)

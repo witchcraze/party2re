@@ -149,3 +149,62 @@ func TestGetEquippedGems(t *testing.T) {
 		t.Fatalf("repo err = %v, want %v", err, storage)
 	}
 }
+
+func TestResolveChoosableGems(t *testing.T) {
+	newService := func(gems customskill.GemProvider) *customskill.Service {
+		t.Helper()
+		svc, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gems != nil {
+			svc.ConfigureGemSynthesis(gems, nil, nil)
+		}
+		return svc
+	}
+	catalog := synthesisGems{
+		"gem_atk_1":     {ID: "gem_atk_1", Name: "攻撃の宝珠Ⅰ", SlotCost: 1, MPCost: 4},
+		"gem_atk_2":     {ID: "gem_atk_2", Name: "攻撃の宝珠Ⅱ", SlotCost: 1, MPCost: 10},
+		"gem_sky_atk_1": {ID: "gem_sky_atk_1", Name: "攻撃の天珠Ⅰ", SlotCost: 2, MPCost: 29},
+	}
+
+	got, err := newService(catalog).ResolveChoosableGems(gemstore.GemBox{}, nil)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("empty box and nil skill: got %+v, %v", got, err)
+	}
+
+	got, err = newService(nil).ResolveChoosableGems(gemstore.GemBox{}, &customskill.CustomSkill{})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("nil gems with no choosable gems: got %+v, %v", got, err)
+	}
+
+	box := gemstore.GemBox{Items: []coreitem.Instance{
+		{ID: "g1", DefinitionID: "gem_atk_1"},
+		{ID: "g2", DefinitionID: "gem_atk_1"},
+		{ID: "g3", DefinitionID: "gem_atk_2"},
+	}}
+	set := &customskill.CustomSkill{Gems: [3]string{"gem_atk_2", "", "gem_sky_atk_1"}}
+	want := []customskill.ChoosableGem{
+		{DefinitionID: "gem_atk_1", Name: "攻撃の宝珠Ⅰ", Quantity: 2, SlotCost: 1, MPCost: 4},
+		{DefinitionID: "gem_atk_2", Name: "攻撃の宝珠Ⅱ", Quantity: 2, SlotCost: 1, MPCost: 10},
+		{DefinitionID: "gem_sky_atk_1", Name: "攻撃の天珠Ⅰ", Quantity: 1, SlotCost: 2, MPCost: 29},
+	}
+	got, err = newService(catalog).ResolveChoosableGems(box, set)
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("aggregated choosable gems: got %+v, %v; want %+v", got, err, want)
+	}
+
+	if _, err := newService(nil).ResolveChoosableGems(box, nil); !errors.Is(err, customskill.ErrGemDependencies) {
+		t.Fatalf("nil gems with choosable gems: err = %v, want ErrGemDependencies", err)
+	}
+
+	missingBox := gemstore.GemBox{Items: []coreitem.Instance{{ID: "g1", DefinitionID: "gem_atk_1"}, {ID: "g2", DefinitionID: "missing_box_gem"}}}
+	if _, err := newService(catalog).ResolveChoosableGems(missingBox, nil); !errors.Is(err, customskill.ErrGemNotFound) {
+		t.Fatalf("unresolved box gem: err = %v, want ErrGemNotFound", err)
+	}
+
+	missingSet := &customskill.CustomSkill{Gems: [3]string{"missing_set_gem"}}
+	if _, err := newService(catalog).ResolveChoosableGems(box, missingSet); !errors.Is(err, customskill.ErrGemNotFound) {
+		t.Fatalf("unresolved set gem: err = %v, want ErrGemNotFound", err)
+	}
+}
