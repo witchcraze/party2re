@@ -159,6 +159,20 @@ func TestTempleStatusOfferFlags(t *testing.T) {
 			canRestore:      false,
 			canRecallFuture: true,
 		},
+		{
+			name: "over-level with persistent job memory hides restore",
+			char: corecharacter.Character{
+				ID: "c1", JobID: "job-05", OldJobID: "job-01", Level: 25, Gender: corecharacter.GenderMale,
+				OverLevel: true,
+				JobMemory: &corecharacter.JobMemory{Kind: corecharacter.JobMemoryKindPersistent, JobID: "job-02"},
+			},
+			items:           []string{"item-168"},
+			recordedJobs:    2,
+			futureMemories:  1,
+			canRecall:       false,
+			canRestore:      false,
+			canRecallFuture: false,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state, _ := corejob.NewCharacterJob(tc.char.ID, tc.char.JobID)
