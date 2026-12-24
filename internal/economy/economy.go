@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/event"
@@ -23,7 +22,6 @@ var (
 	ErrInventoryFull            = errors.New("inventory is full")
 	ErrItemNotFound             = errors.New("item instance not found in inventory")
 	ErrInsufficientItemQuantity = errors.New("insufficient item quantity in inventory")
-	ErrSelfTransferNotAllowed   = errors.New("cannot transfer gold to self")
 	ErrCharacterNotFound        = errors.New("character not found")
 )
 
@@ -138,154 +136,4 @@ func (s *Service) findInventory(ctx context.Context, characterID string) (corein
 		return s.inventories.FindByCharacterIDForUpdate(ctx, characterID)
 	}
 	return s.inventories.FindByCharacterID(ctx, characterID)
-}
-
-// DeductGold subtracts gold from a character's wallet under an exclusive row lock.
-func (s *Service) DeductGold(ctx context.Context, characterID string, amount int) (corecharacter.Character, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return corecharacter.Character{}, ErrInvalidCharacterID
-	}
-	if amount < 0 {
-		return corecharacter.Character{}, ErrInvalidAmount
-	}
-
-	var result corecharacter.Character
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return characterLookupError(err)
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		if amount == 0 {
-			result = char
-			return nil
-		}
-		if char.Money < amount {
-			return ErrInsufficientGold
-		}
-		if err := char.DeductMoney(amount); err != nil {
-			return ErrInsufficientGold
-		}
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return err
-		}
-		result = char
-		return nil
-	})
-	if err != nil {
-		return corecharacter.Character{}, err
-	}
-	return result, nil
-}
-
-// AddGold credits gold to a character's wallet under an exclusive row lock.
-func (s *Service) AddGold(ctx context.Context, characterID string, amount int) (corecharacter.Character, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return corecharacter.Character{}, ErrInvalidCharacterID
-	}
-	if amount < 0 {
-		return corecharacter.Character{}, ErrInvalidAmount
-	}
-
-	var result corecharacter.Character
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return characterLookupError(err)
-		}
-		if amount == 0 {
-			result = char
-			return nil
-		}
-		if err := char.AddMoney(amount); err != nil {
-			return err
-		}
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return err
-		}
-		result = char
-		return nil
-	})
-	if err != nil {
-		return corecharacter.Character{}, err
-	}
-	return result, nil
-}
-
-// DeductSmallMedals subtracts small medals from a character's wallet under an exclusive row lock.
-func (s *Service) DeductSmallMedals(ctx context.Context, characterID string, amount int) (corecharacter.Character, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return corecharacter.Character{}, ErrInvalidCharacterID
-	}
-	if amount < 0 {
-		return corecharacter.Character{}, ErrInvalidAmount
-	}
-
-	var result corecharacter.Character
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return characterLookupError(err)
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		if amount == 0 {
-			result = char
-			return nil
-		}
-		if char.SmallMedals < amount {
-			return ErrInsufficientMedals
-		}
-		if err := char.DeductSmallMedals(amount); err != nil {
-			return ErrInsufficientMedals
-		}
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return err
-		}
-		result = char
-		return nil
-	})
-	if err != nil {
-		return corecharacter.Character{}, err
-	}
-	return result, nil
-}
-
-// AddSmallMedals credits small medals to a character's wallet under an exclusive row lock.
-func (s *Service) AddSmallMedals(ctx context.Context, characterID string, amount int) (corecharacter.Character, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return corecharacter.Character{}, ErrInvalidCharacterID
-	}
-	if amount < 0 {
-		return corecharacter.Character{}, ErrInvalidAmount
-	}
-
-	var result corecharacter.Character
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return characterLookupError(err)
-		}
-		if amount == 0 {
-			result = char
-			return nil
-		}
-		if err := char.AddSmallMedals(amount); err != nil {
-			return err
-		}
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return err
-		}
-		result = char
-		return nil
-	})
-	if err != nil {
-		return corecharacter.Character{}, err
-	}
-	return result, nil
 }

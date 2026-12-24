@@ -165,7 +165,6 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				{"bank-withdraw", func() error { _, err := econ.bank.Withdraw(ctx, actor.ID, 1); return err }},
 				{"depot", func() error { _, err := econ.depot.DepositItem(ctx, actor.ID, inv.Items[0].ID); return err }},
 				{"depot-send", func() error { _, err := econ.depot.SendMoney(ctx, actor.ID, peer.ID, 1); return err }},
-				{"economy-send", func() error { _, _, err := core.economy.TransferGold(ctx, actor.ID, peer.ID, 1); return err }},
 				{"fleamarket-buy", func() error {
 					_, err := econ.fleamarket.PurchaseListing(ctx, actor.ID, listing.ID, time.Now())
 					return err
@@ -227,7 +226,16 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 				t.Fatal("rejected operations changed inventory", afterInv, err)
 			}
 			// Public reward delivery and incoming transfers retain ordinary repositories.
-			if _, err := core.economy.AddGold(ctx, actor.ID, 3); err != nil {
+			if err := core.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+				c, err := core.charRepo.FindByIDForUpdate(txCtx, actor.ID)
+				if err != nil {
+					return err
+				}
+				if err := c.AddMoney(3); err != nil {
+					return err
+				}
+				return core.charRepo.Update(txCtx, c)
+			}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := econ.depot.SendMoney(ctx, peer.ID, actor.ID, 5); err != nil {
