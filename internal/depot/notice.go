@@ -41,7 +41,7 @@ func (d Delivery) NotifyItem(ctx context.Context, recipientID, senderName, itemI
 }
 
 func (d Delivery) notifyItems(ctx context.Context, recipientID, senderName, itemID string, count int) error {
-	if count == 0 {
+	if count <= 0 {
 		return nil
 	}
 	if d.Items == nil || d.Notifier == nil {
