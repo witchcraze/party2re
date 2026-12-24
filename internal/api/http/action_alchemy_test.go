@@ -44,12 +44,13 @@ func (f *alchemyGatewayFixture) ViewRecipes(ctx context.Context, actor string) (
 
 func (f *alchemyGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers)
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))
 	opts := []Option{WithAlchemy(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	AdmitInTown(h, alchemyFacility.commands...)
 	return h.Router()
 }
 

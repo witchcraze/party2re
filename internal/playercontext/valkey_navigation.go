@@ -15,14 +15,15 @@ const navigationKeyPrefix = "party2:playercontext:navigation:"
 // ValkeyNavigationRepository uses GET and atomic SET EX 604800 only.
 type ValkeyNavigationRepository struct{ client valkey.Client }
 
+// NewValkeyNavigationRepository panics if client is nil.
 func NewValkeyNavigationRepository(client valkey.Client) *ValkeyNavigationRepository {
+	if client == nil {
+		panic("playercontext: Valkey client is required")
+	}
 	return &ValkeyNavigationRepository{client: client}
 }
 
 func (r *ValkeyNavigationRepository) Load(ctx context.Context, actorID string) (Selection, error) {
-	if r.client == nil {
-		return Selection{}, ErrNavigationNotConfigured
-	}
 	if !navigationID.MatchString(actorID) {
 		return Selection{}, ErrInvalidSelection
 	}
@@ -52,9 +53,6 @@ func (r *ValkeyNavigationRepository) Load(ctx context.Context, actorID string) (
 }
 
 func (r *ValkeyNavigationRepository) Save(ctx context.Context, actorID string, selection Selection) error {
-	if r.client == nil {
-		return ErrNavigationNotConfigured
-	}
 	if !navigationID.MatchString(actorID) || !validSelection(selection) {
 		return ErrInvalidSelection
 	}

@@ -92,7 +92,7 @@ func TestActivityLocationsAreNamedInOpenAPI(t *testing.T) {
 		}
 	}
 	f := newGatewayFixture(t)
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		return []playercontext.Activity{{Kind: "unnamed", ID: "a", Role: "member", Phase: "active", Actions: []string{}}}, nil
 	}))
 	if status, _ := navigationGET(t, f.router("rescue_request", timertest.NewMemoryService(), WithPlayerContext(pc))); status != 500 {
@@ -111,7 +111,7 @@ func TestWaitingRoomScene(t *testing.T) {
 			}}
 			facts := []playercontext.Activity{{Kind: kind, ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
 			timers := timertest.NewMemoryService()
-			pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+			pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			router := f.router("rescue_request", timers, WithPlayerContext(pc))
 
 			status, observed := navigationGET(t, router)
@@ -158,7 +158,7 @@ func TestWaitingRoomScene(t *testing.T) {
 				}}
 				facts := []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
 				timers := timertest.NewMemoryService()
-				pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+				pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 				router := f.router("rescue_request", timers, WithPlayerContext(pc))
 
 				status, observed := navigationGET(t, router)
@@ -182,7 +182,7 @@ func TestVerifiedContinuationAndConflictRecovery(t *testing.T) {
 	facts := []playercontext.Activity{{Kind: "gvg", ID: "room", Role: "leader", Phase: "recruiting", Actions: []string{"gvg_start", "gvg_leave"}}}
 	var readErr error
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, readErr }))
+	pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, readErr }))
 	type roomParams struct {
 		RoomID string `json:"room_id"`
 	}
@@ -276,7 +276,7 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(f, f, timers, playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	type roomParams struct {
 		RoomID string `json:"room_id"`
 	}

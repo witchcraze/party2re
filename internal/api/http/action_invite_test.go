@@ -43,7 +43,7 @@ func roomInviteRouter(t *testing.T, kind, action string, round int, opts ...Opti
 	if round == 0 {
 		actions = append(actions, action)
 	}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"),
 		playercontext.WithActionWait(timers, playercontext.DefaultActionWait),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Round: round, Role: "member", Actions: actions}}, nil

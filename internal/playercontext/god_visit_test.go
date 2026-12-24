@@ -99,3 +99,13 @@ func TestReenteringTheGodSceneKeepsTheSavedSelection(t *testing.T) {
 		t.Fatalf("after the wish: %+v %v", got.Navigation, err)
 	}
 }
+
+// A selection saved before its god scene was unregistered is unavailable, not a visited place.
+func TestLeavingAnUnregisteredGodSceneForfeitsNothing(t *testing.T) {
+	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner", GodVisit: character.GodVisitHeaven, Stats: character.Stats{HP: 10}}, ctx: context.Background()}
+	store := &navigationStore{selection: Selection{Destination: "god"}}
+	s := NewService(r, r, r, WithNavigation(store, SceneDefinition{ID: "town"}))
+	if _, err := s.Enter(r.ctx, "owner", "hero", "town"); err != nil || store.selection.Destination != "town" {
+		t.Fatalf("selection=%+v err=%v", store.selection, err)
+	}
+}

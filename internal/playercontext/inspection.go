@@ -53,13 +53,10 @@ func WithPublicActivities(read PublicActivityReader) func(*Service) {
 	return func(s *Service) { s.publicActivities = read }
 }
 
-// InspectLocation never queries owned context, validates selected products, or writes.
+// InspectLocation requires WithPublicActivities. It never queries owned context, validates selected products, or writes.
 func (s *Service) InspectLocation(ctx context.Context, characterID string) (PublicLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return PublicLocation{}, err
-	}
-	if s.publicActivities == nil || s.navigation == nil {
-		return PublicLocation{}, ErrNavigationNotConfigured
 	}
 	active, err := s.publicActivities(ctx, characterID)
 	if err != nil {

@@ -9,6 +9,31 @@ import (
 	"github.com/witchcraze/party2re/internal/core/character"
 )
 
+// inTown is a navigation option for a character standing in town.
+func inTown() func(*Service) {
+	return WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown})
+}
+
+func TestConstructorsRequireNavigation(t *testing.T) {
+	for name, build := range map[string]func(){
+		"service":           func() { NewService(nil, nil, nil) },
+		"service nil store": func() { NewService(nil, nil, nil, WithNavigation(nil, SceneDefinition{ID: LocationTown})) },
+		"god scene without forfeit": func() {
+			NewService(nil, nil, nil, WithNavigation(&navigationStore{}, SceneDefinition{ID: LocationTown}, SceneDefinition{ID: "god", Parent: LocationTown}))
+		},
+		"valkey repository": func() { NewValkeyNavigationRepository(nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("built without its navigation dependency")
+				}
+			}()
+			build()
+		})
+	}
+}
+
 type navigationStore struct {
 	selection        Selection
 	reads, writes    int

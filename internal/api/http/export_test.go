@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"io/fs"
+	"slices"
 	"testing/fstest"
 	"time"
 
@@ -44,7 +45,7 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 		h.runs = runs
 	}
 	if h.playerContext == nil {
-		h.playerContext = &playercontext.Service{}
+		h.playerContext = playercontext.NewService(nil, nil, nil, StandingIn("town"))
 	}
 	setDefault[ActivityRecorder](&h.activity, idleActivity{})
 	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})
@@ -73,9 +74,6 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[ReplayArchive](&h.replay, idleReplay{})
 	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
 	h.connect()
-	if !h.playerContext.NavigationConfigured() {
-		h.sceneAdapters["town"] = sceneAdapter{definition: playercontext.SceneDefinition{ID: "town"}, facility: townFacility, read: h.townSceneData}
-	}
 	if unlogged {
 		for id, adapter := range h.sceneAdapters {
 			adapter.placeLog = false
@@ -83,6 +81,28 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 		}
 	}
 	return h, nil
+}
+
+// StandingIn is a navigation option for an actor standing in scene.
+func StandingIn(scene string) func(*playercontext.Service) {
+	definitions := []playercontext.SceneDefinition{{ID: "town"}}
+	if scene != "town" {
+		definitions = append(definitions, playercontext.SceneDefinition{ID: scene, Parent: "town"})
+	}
+	return playercontext.WithNavigation(&gatewayNavigationStore{selection: playercontext.Selection{Destination: scene}}, definitions...)
+}
+
+// AdmitInTown makes the town scene also offer commands of facilities, so a
+// command test need not serve their scenes. Commands without a place are skipped.
+func AdmitInTown(h *Handler, actions ...string) {
+	i := slices.IndexFunc(h.playerContext.SceneDefinitions(), func(d playercontext.SceneDefinition) bool { return d.ID == "town" })
+	admitted := slices.Clone(h.playerContext.SceneDefinitions()[i].Actions)
+	for _, id := range actions {
+		if def, _ := playercontext.GetAction(id); def.RequiredGates.Has(playercontext.GateLocationCheck) {
+			admitted = append(admitted, id)
+		}
+	}
+	h.playerContext.AdmitSceneActions("town", admitted, nil, nil)
 }
 
 func setDefault[T comparable](service *T, idle T) {

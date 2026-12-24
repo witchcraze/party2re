@@ -80,13 +80,15 @@ func TestQuery_ReadStateAndAvailability(t *testing.T) {
 			char.ID = "character"
 			char.PlayerID = "owner"
 			readers := &queryReaders{character: char, actions: tc.actions, remaining: tc.remaining, asleep: tc.asleep, ctx: ctx}
-			got, err := NewService(readers, readers, readers).Query(ctx, char.ID, "owner")
+			got, err := NewService(readers, readers, readers, inTown()).Query(ctx, char.ID, "owner")
 			if err != nil {
 				t.Fatal(err)
 			}
 			want := Snapshot{Character: char, OngoingActions: tc.actions, SleepRemaining: tc.remaining, Sleeping: tc.wantSleeping, CanWake: tc.wantWake, LocationID: LocationTown}
 			if location := activityLocation(want.ActiveActivities()); location != "" {
 				want.LocationID = location
+			} else {
+				want.SceneActions = []string{"scene_enter"}
 			}
 			if !reflect.DeepEqual(got.Snapshot, want) {
 				t.Fatalf("snapshot=%+v, want %+v", got.Snapshot, want)
@@ -111,7 +113,7 @@ func TestQuery_PropagatesReadErrors(t *testing.T) {
 			ctx := context.Background()
 			wantErr := errors.New(stage + " unavailable")
 			readers := &queryReaders{character: character.Character{ID: "character", PlayerID: "owner"}, ctx: ctx, errAt: stage, err: wantErr}
-			got, err := NewService(readers, readers, readers).Query(ctx, "character", "owner")
+			got, err := NewService(readers, readers, readers, inTown()).Query(ctx, "character", "owner")
 			if !errors.Is(err, wantErr) || !reflect.DeepEqual(got, Result{}) {
 				t.Fatalf("got %+v, %v; want zero result and %v", got, err, wantErr)
 			}
@@ -123,7 +125,7 @@ func TestQuery_PropagatesReadErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	readers := &queryReaders{character: character.Character{ID: "character"}, ctx: ctx}
-	if _, err := NewService(readers, readers, readers).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
+	if _, err := NewService(readers, readers, readers, inTown()).Query(ctx, "character", "owner"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
 }
@@ -135,7 +137,7 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	char.PlayerID = "owner"
 	readers := &queryReaders{character: char, ctx: ctx}
 	timers := timertest.NewMemoryService()
-	service := NewService(readers, readers, timers)
+	service := NewService(readers, readers, timers, inTown())
 	for _, category := range []string{timer.CategorySleep, timer.CategoryAsleep} {
 		if err := timers.SetLock(ctx, category, char.ID, time.Minute); err != nil {
 			t.Fatal(err)
@@ -156,7 +158,9 @@ func TestQuery_ExistingTimerLifecycle(t *testing.T) {
 	if err := timers.ReleaseLock(ctx, timer.CategoryAsleep, char.ID); err != nil {
 		t.Fatal(err)
 	}
-	assertActions(Evaluate(healthySnapshot()))
+	awake := healthySnapshot()
+	awake.SceneActions = []string{"scene_enter"}
+	assertActions(Evaluate(awake))
 }
 
 func TestQuery_RejectsViewerBeforeReadingSelection(t *testing.T) {

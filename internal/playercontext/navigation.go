@@ -12,14 +12,13 @@ import (
 )
 
 var (
-	ErrInvalidSelection        = errors.New("invalid navigation selection")
-	ErrSelectionNotFound       = errors.New("navigation subject not found")
-	ErrSceneAccessDenied       = errors.New("character does not qualify for the selected scene")
-	ErrNavigationForbidden     = errors.New("navigation actor is not owned")
-	ErrNavigationUnavailable   = errors.New("navigation is unavailable during recovery or unfinished work")
-	ErrNavigationNotConfigured = errors.New("navigation is not configured")
-	navigationID               = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
-	navigationCursor           = regexp.MustCompile(`^[a-zA-Z0-9_=-]{0,512}$`)
+	ErrInvalidSelection      = errors.New("invalid navigation selection")
+	ErrSelectionNotFound     = errors.New("navigation subject not found")
+	ErrSceneAccessDenied     = errors.New("character does not qualify for the selected scene")
+	ErrNavigationForbidden   = errors.New("navigation actor is not owned")
+	ErrNavigationUnavailable = errors.New("navigation is unavailable during recovery or unfinished work")
+	navigationID             = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+	navigationCursor         = regexp.MustCompile(`^[a-zA-Z0-9_=-]{0,512}$`)
 )
 
 // Subject identifiers are validated by the selected facility's public read port.
@@ -94,14 +93,13 @@ type PageParams struct {
 	Cursor      *string `json:"cursor,omitempty"`
 }
 
-func (s *Service) NavigationConfigured() bool { return s.navigation != nil }
-
 // godVisitScenes are the places a recorded god visit stands in (legacy
 // $m{lib} god/u_god). The visit, not the saved selection, decides the scene.
 var godVisitScenes = map[string]string{character.GodVisitHeaven: "god", character.GodVisitUnderworld: "u_god"}
 
 // WithGodVisitForfeit clears a recorded god visit when navigation leaves its
-// scene, as legacy ＠いどう/＠まち/＠ほーむ replace $m{lib}.
+// scene, as legacy ＠いどう/＠まち/＠ほーむ replace $m{lib}. A service with a god
+// scene requires it.
 func WithGodVisitForfeit(forfeit func(ctx context.Context, characterID string) error) func(*Service) {
 	return func(s *Service) { s.forfeitGodVisit = forfeit }
 }
@@ -313,9 +311,6 @@ func (s *Service) selection(ctx context.Context, actorID string) (Selection, err
 }
 
 func (s *Service) observeNavigation(ctx context.Context, actor character.Character) (*NavigationObservation, error) {
-	if s.navigation == nil {
-		return nil, nil
-	}
 	if scene, ok := godVisitScenes[actor.GodVisit]; ok {
 		if _, registered := s.scenes[scene]; registered {
 			return &NavigationObservation{Selection: Selection{Destination: scene}}, nil
@@ -371,9 +366,6 @@ func (s *Service) navigate(ctx context.Context, playerID, actorID string, transi
 	if err := ctx.Err(); err != nil {
 		return Selection{}, err
 	}
-	if s.navigation == nil {
-		return Selection{}, ErrNavigationNotConfigured
-	}
 	if playerID == "" {
 		return Selection{}, ErrNavigationForbidden
 	}
@@ -400,10 +392,7 @@ func (s *Service) navigate(ctx context.Context, playerID, actorID string, transi
 	}
 	// Clear after the save: a failed clear leaves the visit, so the actor
 	// still observes the god scene and may retry.
-	if scene := r.Navigation.Selection.Destination; scene != n.Destination && scene == godVisitScenes[r.Snapshot.Character.GodVisit] {
-		if s.forfeitGodVisit == nil {
-			return Selection{}, ErrNavigationNotConfigured
-		}
+	if scene := r.Navigation.Selection.Destination; !r.Navigation.Unavailable && scene != n.Destination && scene == godVisitScenes[r.Snapshot.Character.GodVisit] {
 		if err := s.forfeitGodVisit(ctx, actorID); err != nil {
 			return Selection{}, fmt.Errorf("forfeit god visit: %w", err)
 		}

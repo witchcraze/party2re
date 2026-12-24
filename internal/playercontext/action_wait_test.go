@@ -171,7 +171,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 	ctx := context.Background()
 	timers := &waitTimers{remaining: map[string]time.Duration{timer.CategoryActionWait: 3 * time.Second}}
 
-	disabled := NewService(waitChars{}, waitActions{}, timers)
+	disabled := NewService(waitChars{}, waitActions{}, timers, inTown())
 	if r, err := disabled.Query(ctx, "c", "p"); err != nil || r.Snapshot.ActionWait != 0 {
 		t.Fatalf("disabled wait must not be read: %v %v", r.Snapshot.ActionWait, err)
 	}
@@ -179,7 +179,8 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 		t.Fatalf("disabled wait must not be written: %v %v %v", ok, err, timers.claims)
 	}
 
-	enabled := NewService(waitChars{}, waitActions{}, timers, WithActionWait(timers, DefaultActionWait))
+	enabled := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, DefaultActionWait))
+	enabled.AdmitSceneActions(LocationTown, []string{"home_notice_ack", "place_say"}, nil, nil)
 	r, err := enabled.Query(ctx, "c", "p")
 	if err != nil || r.Snapshot.ActionWait != 3*time.Second || !slices.Equal(r.AvailableActions, []string{"home_notice_ack", "place_say", "rescue_request", "presence_enter", "presence_refresh"}) {
 		t.Fatalf("enabled read: %v %v %v", r.Snapshot.ActionWait, r.AvailableActions, err)
@@ -222,7 +223,7 @@ func TestQueryReadsAndClaimsActionWait(t *testing.T) {
 func TestActionWaitExpiresWithTimer(t *testing.T) {
 	ctx := context.Background()
 	timers := timertest.NewMemoryService()
-	s := NewService(waitChars{}, waitActions{}, timers, WithActionWait(timers, 300*time.Millisecond))
+	s := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, 300*time.Millisecond))
 	if _, ok, err := s.ClaimActionWait(ctx, "c", 0); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
@@ -245,7 +246,7 @@ func TestConcurrentActionWaitClaimsAdmitOne(t *testing.T) {
 				t.Errorf("cleanup ReleaseLock action_wait %s: %v", charID, err)
 			}
 		})
-		s := NewService(waitChars{}, waitActions{}, timers, WithActionWait(timers, time.Minute))
+		s := NewService(waitChars{}, waitActions{}, timers, inTown(), WithActionWait(timers, time.Minute))
 		var wins atomic.Int32
 		fns := make([]func() error, 20)
 		for i := range fns {

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -58,10 +59,11 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	h, err := NewTestHandler(f.gatewayFixture, characters, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(f.bank), WithHome(homes), WithNormalRuns(f.adventure),
-		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers)))
+		WithPlayerContext(playercontext.NewService(homes, f.gatewayFixture, f.timers, StandingIn("town"))))
 	if err != nil {
 		t.Fatal(err)
 	}
+	AdmitInTown(h, slices.Concat(bankFacility.commands, homeOwnerCommands, questFacility.commands)...)
 	f.router = h.Router()
 	return f
 }

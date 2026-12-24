@@ -70,7 +70,7 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		&stubShopService{},
 		apihttp.WithHome(mockHome),
 		apihttp.WithBank(&stubBankService{}),
-		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService())),
+		apihttp.WithPlayerContext(playercontext.NewService(readers, readers, timertest.NewMemoryService(), apihttp.StandingIn("town"))),
 		apihttp.WithJob(&stubJobService{}),
 		apihttp.WithDepot(&stubDepotService{}),
 		apihttp.WithContest(&stubContestService{}),
@@ -85,57 +85,61 @@ func setupFacilitySleepGuardTestWithError(t *testing.T, sleepStatus home.SleepSt
 		t.Fatalf("failed to create handler: %v", err)
 	}
 
+	for _, tc := range facilitySleepGuardCases {
+		apihttp.AdmitInTown(h, tc.name)
+	}
 	return h.Router()
 }
 
-func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
-	testCases := []struct {
-		name   string
-		method string
-		path   string
-		body   string
-	}{
-		// Bank
-		{"bank_deposit", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"bank_deposit","params":{"amount":100}}`},
-		{"bank_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"bank_withdraw","params":{"amount":100}}`},
-		// Job
-		{"job_change", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"job_change","params":{"job_id":"job-01"}}`},
-		// Depot
-		{"depot_deposit", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_deposit","params":{"item_id":"item-1"}}`},
-		{"depot_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_withdraw","params":{"item_id":"item-1"}}`},
-		{"depot_sell", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sell","params":{"item_id":"item-1"}}`},
-		{"depot_sell_batch", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sell_batch","params":{"item_ids":["item-1"]}}`},
-		{"depot_sort", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sort"}`},
-		{"depot_expand", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_expand"}`},
-		{"depot_send_money", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_money","params":{"recipient_name":"Bob","amount":100}}`},
-		{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_name":"Bob","item_id":"item-1"}}`},
-		// Contest / Screenshot
-		{"place_screenshot", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"place_screenshot"}`},
-		// Guild
-		{"guild_create", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"guild_create","params":{"name":"Guild"}}`},
-		// Home
-		{"house_build", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"house_build","params":{"town_id":"town1","house_style":"001"}}`},
-		// Store
-		{"store_build", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_build","params":{"town_id":"town1","house_style":"001"}}`},
-		{"store_list_gold", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_gold","params":{"item_id":"inst-1","price":1000}}`},
-		{"store_list_barter", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_barter","params":{"item_id":"inst-1","wish_item_name":"やくそう"}}`},
-		{"store_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_withdraw","params":{"sale_id":"sale-1"}}`},
-		{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
-		{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
-		{"store_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_rename","params":{"store_name":"新看板"}}`},
-		{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"farm"}}`},
-		{"store_interior_add", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_add","params":{"furniture_id":"001"}}`},
-		{"store_interior_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_rename","params":{"interior_id":"int-1","name":"お気に入りの机"}}`},
-		{"store_interior_clean", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_clean"}`},
-	}
+// Each case is named after its action.
+var facilitySleepGuardCases = []struct {
+	name   string
+	method string
+	path   string
+	body   string
+}{
+	// Bank
+	{"bank_deposit", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"bank_deposit","params":{"amount":100}}`},
+	{"bank_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"bank_withdraw","params":{"amount":100}}`},
+	// Job
+	{"job_change", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"job_change","params":{"job_id":"job-01"}}`},
+	// Depot
+	{"depot_deposit", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_deposit","params":{"item_id":"item-1"}}`},
+	{"depot_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_withdraw","params":{"item_id":"item-1"}}`},
+	{"depot_sell", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sell","params":{"item_id":"item-1"}}`},
+	{"depot_sell_batch", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sell_batch","params":{"item_ids":["item-1"]}}`},
+	{"depot_sort", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_sort"}`},
+	{"depot_expand", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_expand"}`},
+	{"depot_send_money", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_money","params":{"recipient_name":"Bob","amount":100}}`},
+	{"depot_send_item", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"depot_send_item","params":{"recipient_name":"Bob","item_id":"item-1"}}`},
+	// Contest / Screenshot
+	{"place_screenshot", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"place_screenshot"}`},
+	// Guild
+	{"guild_create", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"guild_create","params":{"name":"Guild"}}`},
+	// Home
+	{"house_build", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"house_build","params":{"town_id":"town1","house_style":"001"}}`},
+	// Store
+	{"store_build", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_build","params":{"town_id":"town1","house_style":"001"}}`},
+	{"store_list_gold", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_gold","params":{"item_id":"inst-1","price":1000}}`},
+	{"store_list_barter", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_list_barter","params":{"item_id":"inst-1","wish_item_name":"やくそう"}}`},
+	{"store_withdraw", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_withdraw","params":{"sale_id":"sale-1"}}`},
+	{"store_buy", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_buy","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
+	{"store_trade", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_trade","params":{"store_id":"store-1","sale_id":"sale-1"}}`},
+	{"store_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_rename","params":{"store_name":"新看板"}}`},
+	{"store_wallpaper", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_wallpaper","params":{"wallpaper":"farm"}}`},
+	{"store_interior_add", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_add","params":{"furniture_id":"001"}}`},
+	{"store_interior_rename", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_rename","params":{"interior_id":"int-1","name":"お気に入りの机"}}`},
+	{"store_interior_clean", http.MethodPost, "/api/v1/characters/char-1/actions", `{"action":"store_interior_clean"}`},
+}
 
+func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 	t.Run("sleeping character is rejected with 409 Conflict across all facility endpoints", func(t *testing.T) {
 		router := setupFacilitySleepGuardTest(t, home.SleepStatus{
 			Sleeping:         true,
 			RemainingSeconds: 300,
 		})
 
-		for _, tc := range testCases {
+		for _, tc := range facilitySleepGuardCases {
 			t.Run(tc.name, func(t *testing.T) {
 				var req *http.Request
 				if tc.body != "" {
@@ -164,7 +168,7 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 			RemainingSeconds: 0,
 		})
 
-		for _, tc := range testCases {
+		for _, tc := range facilitySleepGuardCases {
 			t.Run(tc.name, func(t *testing.T) {
 				var req *http.Request
 				if tc.body != "" {
@@ -192,7 +196,7 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 			CanWake:  false,
 		})
 
-		for _, tc := range testCases {
+		for _, tc := range facilitySleepGuardCases {
 			t.Run(tc.name, func(t *testing.T) {
 				var req *http.Request
 				if tc.body != "" {
@@ -217,7 +221,7 @@ func TestTownFacilitiesGuardSleepingCharacter(t *testing.T) {
 	t.Run("sleep status lookup failure returns 500 across all facility endpoints", func(t *testing.T) {
 		router := setupFacilitySleepGuardTestWithError(t, home.SleepStatus{}, errors.New("timer service error"))
 
-		for _, tc := range testCases {
+		for _, tc := range facilitySleepGuardCases {
 			t.Run(tc.name, func(t *testing.T) {
 				var req *http.Request
 				if tc.body != "" {

@@ -99,7 +99,7 @@ func TestPvPRecoveryGateway(t *testing.T) {
 			if err := rooms.DeleteRoom(ctx, room.Room.ID); err != nil {
 				t.Fatal(err)
 			}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 				claim, err := f.service.GetCharacterClaim(ctx, actor)
 				if err != nil || claim == "" {
 					return nil, err
@@ -268,7 +268,7 @@ func TestPvPKickGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(store, store, store,
+	pc := playercontext.NewService(store, store, store, StandingIn("town"),
 		playercontext.WithActionWait(store, 4*time.Second),
 		playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 			detail, err := svc.GetCharacterRoom(ctx, actor)
@@ -373,7 +373,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	if _, err := svc.JoinRoom(ctx, "peer", room.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 		detail, err := svc.GetCharacterRoom(ctx, actor)
 		if err != nil {
 			return nil, nil
@@ -632,7 +632,7 @@ func TestPvPTeamGateway(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newGatewayFixture(t)
 			stub := &pvpTeamStub{err: tc.err}
-			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+			pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 				return []playercontext.Activity{{Kind: "pvp", ID: "r1", Phase: pvp.StatusRecruiting, Role: "member", Actions: []string{"pvp_leave", "pvp_team"}}}, nil
 			}))
 			log := &fakePlaceLog{}

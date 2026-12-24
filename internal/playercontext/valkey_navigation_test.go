@@ -68,12 +68,6 @@ func TestValkeyNavigationCommandsAndBounds(t *testing.T) {
 	if err := r.Save(ctx, "hero", n); !errors.Is(err, wantErr) {
 		t.Fatal(err)
 	}
-	if _, err := NewValkeyNavigationRepository(nil).Load(ctx, "hero"); !errors.Is(err, ErrNavigationNotConfigured) {
-		t.Fatal(err)
-	}
-	if err := NewValkeyNavigationRepository(nil).Save(ctx, "hero", n); !errors.Is(err, ErrNavigationNotConfigured) {
-		t.Fatal(err)
-	}
 }
 
 func TestValkeyNavigationLifetimeAndSharedClients(t *testing.T) {

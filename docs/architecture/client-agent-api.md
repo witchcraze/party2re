@@ -100,7 +100,6 @@ Navigation costs no currency, fatigue or cooldown. Its only feature effects are 
 - **Subject safety**. The authenticated character remains actor and viewer. Public responses expose only allowlisted fields.
 - **Paging**: each pageable scene exposes one primary collection with an ID tie-breaker without promising cross-page snapshots, reserving quoted entries, repeating large inline image blobs, or loading every facility into one observation.
 - **Error boundaries**: invalid selection inputs return 400; unknown targets return 404; qualification/access failures return `403 SCENE_ACCESS_DENIED` (or feature-mapped 403/404) without writing navigation; required storage/subject/enrichment failures return 500 without partial observation (never disguised as an expired/default selection).
-- **Discovery**. Entry discovery remains usable without a configured navigation store.
 
 #### Entry and continuation
 

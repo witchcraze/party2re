@@ -205,11 +205,7 @@ func (h *Handler) townSceneData(ctx context.Context, result playercontext.Result
 	}
 	// IDs are the stable tie-breaker; no cross-page snapshot is promised.
 	slices.SortFunc(rows, func(a, b SceneDestination) int { return strings.Compare(a.ID, b.ID) })
-	n := playercontext.Selection{Destination: "town"}
-	if result.Navigation != nil {
-		n = result.Navigation.Selection
-	}
-	destinations, page := sliceScenePage(rows, n)
+	destinations, page := sliceScenePage(rows, result.Navigation.Selection)
 	return TownSceneData{Destinations: destinations, Page: page}, nil
 }
 
@@ -238,11 +234,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	if active, err := h.composeActivityScene(ctx, result, response); active || err != nil {
 		return err
 	}
-	n := playercontext.Selection{Destination: "town"}
-	unavailable := false
-	if result.Navigation != nil {
-		n, unavailable = result.Navigation.Selection, result.Navigation.Unavailable
-	}
+	n, unavailable := result.Navigation.Selection, result.Navigation.Unavailable
 	adapter, registered := h.sceneAdapters[n.Destination]
 	if !unavailable && !registered {
 		return errSceneUnregistered
@@ -259,10 +251,6 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	// The scene's admitted commands come from the shared availability policy;
 	// observed facts below only hide offers the owning service would reject.
 	choices := slices.Clone(result.Snapshot.SceneActions)
-	if result.Navigation == nil {
-		// Without a selector, preserve entry discovery.
-		choices = slices.Clone(result.AvailableActions)
-	}
 	hide := func(ids ...string) {
 		choices = slices.DeleteFunc(choices, func(id string) bool { return slices.Contains(ids, id) })
 	}
