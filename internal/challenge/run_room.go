@@ -128,11 +128,29 @@ func (stageRoom) Responds(r *Run) bool { return !hasBoxes(r) }
 
 func hasBoxes(r *Run) bool { return slices.ContainsFunc(r.Boxes, runhost.TreasureBox.IsUnopened) }
 
-// Combat binds summons only while the room's saved $win is zero.
-func (room stageRoom) Combat(_ context.Context, r *Run, _ string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
-	if r.Record > 0 {
-		return runhost.RoomCombat{Win: true}, nil
+// treasureRetry is job 78's トレハンのいじ. Only set_monster loads the stage's
+// @treasures (vs_challenge.cgi:58–60), so a retried chest holds the weekday orb.
+func (room stageRoom) treasureRetry(ctx context.Context, r *Run, actorID string) runhost.JobRoom {
+	validate := func(id string) error {
+		if id != "job-78-entry-6" || r.Actor(actorID) == nil {
+			return corebattle.ErrUnsupportedEffect
+		}
+		return nil
 	}
-	pool := room.s.summons[r.Admission.StageID]
-	return runhost.RoomCombat{Summons: func() runhost.Summons { return pool }}, nil
+	return runhost.JobRoom{Validate: validate, Apply: func(id string) error {
+		if err := validate(id); err != nil {
+			return err
+		}
+		return room.s.addTreasure(ctx, r, actorID, r.Actor(actorID).TeamID, nil)
+	}}
+}
+
+// Combat binds summons only while the room's saved $win is zero.
+func (room stageRoom) Combat(ctx context.Context, r *Run, actor string, _ *corebattle.EquipmentResetContext, _ bool) (runhost.RoomCombat, error) {
+	combat := runhost.RoomCombat{JobRoom: room.treasureRetry(ctx, r, actor), Win: r.Record > 0}
+	if !combat.Win {
+		pool := room.s.summons[r.Admission.StageID]
+		combat.Summons = func() runhost.Summons { return pool }
+	}
+	return combat, nil
 }

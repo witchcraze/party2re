@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/challenge"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -117,6 +118,34 @@ func TestRunTreasureWaveIntegration(t *testing.T) {
 	f.send(t, runID, 1, "advance", "")
 	if r := f.run(t, runID); r.Round != 2 || len(r.Boxes) != 0 || len(r.Enemies) != 1 {
 		t.Fatalf("flagged advance: round %d boxes %+v enemies %v", r.Round, r.Boxes, r.Enemies)
+	}
+}
+
+// トレハンのいじ (_skill.cgi:6201–6219) replaces a treasure wave's chests; the
+// stage table is not loaded then, so each new chest holds an orb.
+func TestRunTreasureRetryIntegration(t *testing.T) {
+	f := newRunFixture(t, 2)
+	tier := f.cfg.Tiers[f.tier]
+	tier.TreasureRound, tier.TreasureItemPool = 1, []string{"item-004"}
+	f.cfg.Tiers[f.tier] = tier
+	f.restart(t)
+	runID := f.enterParty(t)
+	f.send(t, runID, 0, "advance", "")
+	f.stage(t, runID, func(r *challenge.Run) {
+		r.Boxes = r.Boxes[:1]
+		for _, c := range f.actors {
+			r.Actor(c.ID).Jobs = corebattle.BattleJobs{JobID: "job-78", SP: 250}
+		}
+	})
+	f.send(t, runID, 0, "job-78-entry-6", "box-1")
+	r := f.run(t, runID)
+	if len(r.Boxes) != 2 || r.Round != 1 || len(r.Enemies) != 0 {
+		t.Fatalf("retried chests: round %d enemies %v boxes %+v", r.Round, r.Enemies, r.Boxes)
+	}
+	for i, box := range r.Boxes {
+		if !box.IsUnopened() || box.ItemID < "item-060" || box.ItemID > "item-065" || r.Actor(f.actors[i].ID).Jobs.SP != 100 {
+			t.Fatalf("retried chest %+v, jobs %+v", box, r.Actor(f.actors[i].ID).Jobs)
+		}
 	}
 }
 
