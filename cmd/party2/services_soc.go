@@ -78,11 +78,9 @@ func newSocServices(
 		return nil, err
 	}
 
-	var rankingOpts []database.RankingRepositoryOption
-	if valkeyClient != nil {
-		rankingOpts = append(rankingOpts, database.WithRankingCostumeReader(costume.NewValkeyCostumeRepository(valkeyClient)))
-	}
-	rankingRepo, err := database.NewRankingRepository(db, rankingOpts...)
+	rankingRepo, err := database.NewRankingRepository(db,
+		database.WithRankingCostumeReader(costume.NewValkeyCostumeRepository(valkeyClient)),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -114,16 +112,9 @@ func newSocServices(
 
 	timerService := timer.NewService(valkeyClient)
 
-	invService, _ := inventory.NewService(core.invRepo)
-	var depotMgr home.DepotManager
-	var delivery depot.Delivery
-	if econ != nil && econ.depotRepo != nil {
-		depotMgr = depot.Manager{Repository: econ.depotRepo}
-		delivery.Depots = econ.depotRepo
-		delivery.Remittances = econ.depotRepo
-	}
-	if core.itemCatalog != nil {
-		delivery.Items = core.itemCatalog
+	invService, err := inventory.NewService(core.invRepo)
+	if err != nil {
+		return nil, err
 	}
 	homeService, err := home.NewService(
 		homeRepo,
@@ -131,7 +122,7 @@ func newSocServices(
 		home.WithTimer(timerService),
 		home.WithCharacterUpdater(core.charRepo),
 		home.WithInventoryManager(invService),
-		home.WithDepotManager(depotMgr),
+		home.WithDepotManager(depot.Manager{Repository: econ.depotRepo}),
 		home.WithItemCatalog(core.itemCatalog),
 		home.WithEconomy(core.economy),
 		home.WithTransactionProvider(core.txProvider),
@@ -141,16 +132,10 @@ func newSocServices(
 	if err != nil {
 		return nil, err
 	}
-	delivery.Notifier = homeService
-	if econ != nil && econ.depot != nil {
-		econ.depot.SetDeliveryNotifier(homeService)
-	}
-	if econ != nil && econ.gemStore != nil {
-		econ.gemStore.SetDeliveryNotifier(homeService)
-	}
-	if econ != nil && econ.fleamarket != nil {
-		econ.fleamarket.SetPaymentHolder(fleaMarketDelivery{delivery})
-	}
+	delivery := depot.Delivery{Depots: econ.depotRepo, Remittances: econ.depotRepo, Items: core.itemCatalog, Notifier: homeService}
+	econ.depot.SetDeliveryNotifier(homeService)
+	econ.gemStore.SetDeliveryNotifier(homeService)
+	econ.fleamarket.SetPaymentHolder(fleaMarketDelivery{delivery})
 
 	guildService, err := guild.NewService(
 		guildRepo,

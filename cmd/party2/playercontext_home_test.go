@@ -23,7 +23,7 @@ func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scenes := newPlayerContext(&coreServices{charRepo: chars}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{}).SceneDefinitions()
+	scenes := sceneTestContext(&coreServices{charRepo: chars}, &miscServices{}).SceneDefinitions()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	for _, sceneID := range []string{"home", "home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"} {

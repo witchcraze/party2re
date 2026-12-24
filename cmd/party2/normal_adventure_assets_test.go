@@ -45,7 +45,7 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	misc, err := newTestMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}

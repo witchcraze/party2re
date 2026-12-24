@@ -25,7 +25,7 @@ func TestPlayerContextRegistersQualifiedSecretShop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{secretshop: service})
+	pc := sceneTestContext(&coreServices{}, &miscServices{secretshop: service})
 	scenes := pc.SceneDefinitions()
 	i := slices.IndexFunc(scenes, func(d playercontext.SceneDefinition) bool { return d.ID == "secretshop" })
 	if i < 0 {

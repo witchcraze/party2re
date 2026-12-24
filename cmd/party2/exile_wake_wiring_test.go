@@ -48,7 +48,7 @@ func newExileWakeFixture(t *testing.T) exileWakeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, fault)
+	misc, err := newTestMiscServices(db, core, soc, econ, fault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,6 @@ func newExileWakeFixture(t *testing.T) exileWakeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.initStore(core, soc.guildRepo, soc.timer, fault, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 
 	if _, err := db.ExecContext(t.Context(), `INSERT IGNORE INTO exile_board (id, updated_at) VALUES ('global', ?)`, time.Now().UTC().Add(-24*time.Hour)); err != nil {

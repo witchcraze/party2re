@@ -4,7 +4,15 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+
+	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/playercontext"
 )
+
+func sceneTestContext(core *coreServices, misc *miscServices) *playercontext.Service {
+	combat := &cmbtServices{normal: &adventure.NormalRunService{}}
+	return newPlayerContext(core, &socServices{}, &econServices{}, combat, misc)
+}
 
 // TestCompositionEveryOfferedSceneObservesThroughProductionServices enters every
 // destination the town and each entered scene offer, so a production scene reader
@@ -66,7 +74,7 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 
 	// Ungated scenes must have been offered; gated ones (CanEnter) appear only
 	// to qualified characters, so the scenario does not force them.
-	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
+	pc := sceneTestContext(&coreServices{}, &miscServices{})
 	for _, d := range pc.SceneDefinitions() {
 		// A confined scene is entered by its feature command, not offered.
 		if d.ID != "town" && d.CanEnter == nil && !d.Confined && !entered[d.ID] {

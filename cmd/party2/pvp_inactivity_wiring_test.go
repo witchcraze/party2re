@@ -39,7 +39,7 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	misc, err := newTestMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,6 @@ func TestPvPInactivityProductionWiring(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	f := hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
 	ctx := context.Background()

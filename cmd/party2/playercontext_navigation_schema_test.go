@@ -25,7 +25,7 @@ func readOpenAPISpec(t *testing.T) []byte {
 }
 
 func TestProductionSceneRegistryMatchesNavigationSchemas(t *testing.T) {
-	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
+	pc := sceneTestContext(&coreServices{}, &miscServices{})
 	destinations, enterable := []string{}, []string{}
 	for _, d := range pc.SceneDefinitions() {
 		destinations = append(destinations, d.ID)
@@ -114,7 +114,7 @@ func TestProductionSubjectScenesPublishTheirChoices(t *testing.T) {
 	}
 	lists := target["x-source"].([]any)
 	used := make([]bool, len(lists))
-	pc := newPlayerContext(&coreServices{}, &socServices{}, &econServices{}, &cmbtServices{}, &miscServices{})
+	pc := sceneTestContext(&coreServices{}, &miscServices{})
 	for _, d := range pc.SceneDefinitions() {
 		// home is visited by owner name via scene_home, not scene_select.
 		if d.SubjectKind == "" || d.InheritsSubject || d.Confined || d.ID == "home" {

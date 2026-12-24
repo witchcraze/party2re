@@ -6,12 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/boss"
-	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
-	"github.com/witchcraze/party2re/internal/rescue"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil"
 )
 
 type wiringLotteryRepo struct {
@@ -39,13 +37,11 @@ func TestWireHooksDoesNotScheduleRecurringWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	queue := &mockSchedRepo{}
-	soc := &socServices{
-		home:   &home.Service{},
-		sched:  scheduling.NewService(queue),
-		worker: scheduling.NewWorker(queue, time.Second, logging.Nop()),
-	}
-	wireHooks(&coreServices{}, &cmbtServices{boss: &boss.RunService{}}, &econServices{},
-		&miscServices{rescue: &rescue.Service{}, lottery: lotterySvc}, soc)
+	f := newHookWiringFixture(t, testutil.OpenValkey(t))
+	f.misc.lottery = lotterySvc
+	f.soc.sched = scheduling.NewService(queue)
+	f.soc.worker = scheduling.NewWorker(queue, time.Second, logging.Nop())
+	wireHooks(f.core, f.cmbt, f.econ, f.misc, f.soc)
 	if len(queue.actions) != 0 {
 		t.Fatalf("hook wiring scheduled recurring actions: %+v", queue.actions)
 	}

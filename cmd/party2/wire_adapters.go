@@ -67,9 +67,6 @@ type contestGuildAdapter struct {
 }
 
 func (a contestGuildAdapter) GuildOf(ctx context.Context, characterID string) (contest.GuildRef, bool, error) {
-	if a.guild == nil {
-		return contest.GuildRef{}, false, nil
-	}
 	g, _, ok, err := a.guild.FindByCharacter(ctx, characterID)
 	if err != nil || !ok {
 		return contest.GuildRef{}, false, err
@@ -81,9 +78,6 @@ func (a contestGuildAdapter) GuildOf(ctx context.Context, characterID string) (c
 }
 
 func (a contestGuildAdapter) AddPoints(ctx context.Context, guildID string, points int64) error {
-	if a.guild == nil {
-		return nil
-	}
 	return a.guild.AddPoints(ctx, guildID, points)
 }
 
@@ -92,9 +86,6 @@ type battleMonsterDefeatAdapter struct {
 }
 
 func (a battleMonsterDefeatAdapter) RecordMonsterDefeat(ctx context.Context, characterID string, record battle.DefeatedMonsterRecord) error {
-	if a.svc == nil {
-		return nil
-	}
 	return a.svc.RecordMonsterDefeat(ctx, characterID, collection.DefeatedMonsterRecord{
 		MonsterID:        record.MonsterID,
 		SpeciesID:        record.SpeciesID,

@@ -134,8 +134,8 @@ func (c *coreServices) initPlayerAndChar(
 	maxPlayers int,
 	logger logging.Logger,
 ) error {
-	var charOpts []character.Option
-	charOpts = append(charOpts,
+	charService, err := character.NewService(
+		normalWriter(c),
 		character.WithTransactionProvider(c.txProvider),
 		character.WithReferralDelivery(referralDelivery),
 		character.WithMemoryRepository(c.memories),
@@ -150,43 +150,24 @@ func (c *coreServices) initPlayerAndChar(
 		character.WithJobDefinitionProvider(c.jobCatalog),
 		character.WithExileChecker(exileChecker),
 		character.WithImageUnlocks(images),
-	)
-
-	if guildService != nil {
-		charOpts = append(charOpts,
-			character.WithGuildChecker(character.GuildMembershipCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
-				_, _, ok, err := guildService.FindByCharacter(ctx, characterID)
-				return ok, err
-			})),
-			character.WithCleanupHook(character.CleanupHookFunc(guildService.RemoveFromGuilds)),
-		)
-	}
-
-	charService, err := character.NewService(
-		normalWriter(c),
-		charOpts...,
+		character.WithGuildChecker(character.GuildMembershipCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
+			_, _, ok, err := guildService.FindByCharacter(ctx, characterID)
+			return ok, err
+		})),
+		character.WithCleanupHook(character.CleanupHookFunc(guildService.RemoveFromGuilds)),
 	)
 	if err != nil {
 		return err
 	}
 
-	var playerOpts []player.Option
-	playerOpts = append(playerOpts,
+	playerService, err := player.NewService(
+		c.playerRepo, c.sessionRepo,
 		player.WithCharacterService(charService),
 		player.WithAPITokenRepository(c.playerAPITokenRepo),
 		player.WithTransactionProvider(c.txProvider),
 		player.WithLogger(logger),
 		player.WithMaxPlayers(maxPlayers),
-	)
-
-	if guildService != nil {
-		playerOpts = append(playerOpts, player.WithGuildCleaner(guildService))
-	}
-
-	playerService, err := player.NewService(
-		c.playerRepo,
-		c.sessionRepo,
-		playerOpts...,
+		player.WithGuildCleaner(guildService),
 	)
 	if err != nil {
 		return err

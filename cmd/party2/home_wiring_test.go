@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -61,6 +62,13 @@ type hookWiringFixture struct {
 	cmbt *cmbtServices
 }
 
+func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ *econServices, client valkeygo.Client) (*miscServices, error) {
+	soc.placeLog = placelog.New(client, placelog.Config{})
+	soc.placeMembers = placelog.NewMembers(client, time.Minute)
+	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
+	return newMiscServices(db, core, soc, econ, client)
+}
+
 func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixture {
 	t.Helper()
 	db, char := newHomePetCharacter(t)
@@ -76,7 +84,7 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixtur
 	if err != nil {
 		t.Fatal(err)
 	}
-	misc, err := newMiscServices(db, core, soc, econ, client)
+	misc, err := newTestMiscServices(db, core, soc, econ, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +92,6 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixtur
 	if err != nil {
 		t.Fatal(err)
 	}
-	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	wireHooks(core, cmbt, econ, misc, soc)
 	return hookWiringFixture{db, char, core, econ, soc, misc, cmbt}
 }

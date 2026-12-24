@@ -63,9 +63,6 @@ type costumeAppearanceAdapter struct {
 }
 
 func (a costumeAppearanceAdapter) GetActiveAppearance(ctx context.Context, characterID string) (string, error) {
-	if a.repo == nil {
-		return "", nil
-	}
 	active, err := a.repo.GetActiveCostume(ctx, characterID)
 	if err != nil || active == nil {
 		return "", err
@@ -103,10 +100,11 @@ func newCmbtServices(
 		return nil, err
 	}
 
-	var appearances battle.AppearanceProvider
-	if valkeyClient != nil {
-		appearances = costumeAppearanceAdapter{repo: costume.NewValkeyCostumeRepository(valkeyClient)}
+	pvpRoomRepo, err := pvp.NewValkeyRoomRepository(valkeyClient)
+	if err != nil {
+		return nil, err
 	}
+	appearances := costumeAppearanceAdapter{repo: costume.NewValkeyCostumeRepository(valkeyClient)}
 	battleAdapter := battle.NewService(
 		battle.WithAppearanceProvider(appearances),
 		battle.WithCharacterRepository(normalWriter(core)),
@@ -123,10 +121,6 @@ func newCmbtServices(
 		battle.WithUnsealClockWriter(bossRepo),
 	)
 
-	pvpRoomRepo, err := pvp.NewValkeyRoomRepository(valkeyClient)
-	if err != nil {
-		return nil, err
-	}
 	pvpTransitions, err := database.NewPvPTransitionRepository(db)
 	if err != nil {
 		return nil, err
@@ -308,24 +302,16 @@ func newCmbtServices(
 		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
-	if soc.placeLog != nil {
-		// A waiting room's log opens its run's log (_battle.cgi:20).
-		shared.WaitingLog = func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
-			return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
-		}
-		shared.LogLimit = soc.placeLog.Limit()
+	// A waiting room's log opens its run's log (_battle.cgi:20).
+	shared.WaitingLog = func(ctx context.Context, roomID string) ([]placelog.Entry, error) {
+		return soc.placeLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
 	}
-	if misc != nil && misc.helper != nil {
-		shared.JobAssetHelpers = misc.helper.ActiveItemNumbers
-	}
-	if misc != nil && misc.tavern != nil {
-		shared.ExitEffects = buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *runhost.DeliveryOutcome {
-			return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
-		})
-	}
-	if misc != nil && misc.chapel != nil {
-		shared.Blessings = chapelBlessingAdapter{svc: misc.chapel}
-	}
+	shared.LogLimit = soc.placeLog.Limit()
+	shared.JobAssetHelpers = misc.helper.ActiveItemNumbers
+	shared.ExitEffects = buildRoomExitHook(misc.tavern.SettleExit, func(itemName string, paid bool) *runhost.DeliveryOutcome {
+		return &runhost.DeliveryOutcome{ItemName: itemName, Paid: paid}
+	})
+	shared.Blessings = chapelBlessingAdapter{svc: misc.chapel}
 	withEntry := func(check func(context.Context, string) error) runhost.Common {
 		c := shared
 		c.CheckEntry = check
