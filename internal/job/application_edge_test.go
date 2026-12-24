@@ -499,7 +499,7 @@ func TestChangeJob_GuildPointsAndNews(t *testing.T) {
 	// All jobs mastered announcement
 	catalog := svc.catalog
 	for _, def := range catalog.Definitions() {
-		state.RecordMastery(def.ID, def.MasteryThreshold(), def.MasteryThreshold())
+		state.RecordMastery(def.ID, def.MasterySP, def.MasterySP)
 	}
 	repo.value = state
 	charRepo.char.Level = 50

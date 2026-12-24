@@ -260,7 +260,7 @@ func TestIsArmorConsumed(t *testing.T) {
 
 func TestRequiresItemPossession(t *testing.T) {
 	// Standard item job: Hero (job-34) requires item-028
-	hero := job.Definition{ID: "job-34"}
+	hero := job.Definition{ID: "job-34", RequiredItemID: "item-028"}
 	if !job.RequiresItemPossession(hero, "job-01", "starter") {
 		t.Errorf("expected hero to require item possession from warrior")
 	}
@@ -272,7 +272,7 @@ func TestRequiresItemPossession(t *testing.T) {
 	}
 
 	// Sage (job-33): exempt if coming from Asobinin (job-08)
-	sage := job.Definition{ID: "job-33"}
+	sage := job.Definition{ID: "job-33", RequiredItemID: "item-027"}
 	if job.RequiresItemPossession(sage, "job-08", "starter") {
 		t.Errorf("expected sage NOT to require item from asobinin")
 	}
@@ -284,7 +284,7 @@ func TestRequiresItemPossession(t *testing.T) {
 	}
 
 	// Gambler (job-46): STILL requires item-039 even if coming from Asobinin (job-08)
-	gambler := job.Definition{ID: "job-46"}
+	gambler := job.Definition{ID: "job-46", RequiredItemID: "item-039"}
 	if !job.RequiresItemPossession(gambler, "job-08", "starter") {
 		t.Errorf("expected gambler to require item possession even from asobinin")
 	}
@@ -316,7 +316,7 @@ func TestRequiresItemPossession(t *testing.T) {
 	}
 
 	// FireFighter (job-84): uses armor, not standard item
-	fireFighter := job.Definition{ID: "job-84"}
+	fireFighter := job.Definition{ID: "job-84", RequiredItemID: "armor-29"}
 	if job.RequiresItemPossession(fireFighter, "job-01", "starter") {
 		t.Errorf("expected firefighter NOT to require standard item")
 	}

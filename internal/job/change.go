@@ -51,7 +51,7 @@ func (s *Service) ChangeJob(ctx context.Context, characterID string, targetJobID
 		return corecharacter.Character{}, ChangeResult{}, corejob.ErrJobUnavailable
 	}
 
-	requiredItem := targetDef.RequiredItem()
+	requiredItem := targetDef.RequiredItemID
 	req := economy.TransactionRequest{
 		CharacterID:   characterID,
 		LockInventory: requiredItem != "",

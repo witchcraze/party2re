@@ -632,7 +632,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		t.Fatalf("failed to create job service: %v", err)
 	}
 
-	// 1. Priest (job-05) requires SP 100 (_requirements.go legacyMasteryThresholds).
+	// 1. Priest (job-05) requires SP 100 (jobs.json mastery_sp).
 	// Representative skill heal-30 has RequiredSP: 6; mastery must NOT regress to SP 6.
 	charRepo.data["priest-test"] = corecharacter.Character{
 		ID:     "priest-test",
@@ -673,7 +673,7 @@ func TestJobMasteryThresholds_PriestAndMagePreserveLegacyRequirements(t *testing
 		t.Fatal("ChangeJob applied priest mastery at SP 6, want false (threshold is 100)")
 	}
 
-	// 2. Mage (job-06) requires SP 90 (_requirements.go legacyMasteryThresholds).
+	// 2. Mage (job-06) requires SP 90 (jobs.json mastery_sp).
 	// Representative skill magic-wave-25 has RequiredSP: 8; mastery must NOT regress to SP 8.
 	charRepo.data["mage-test"] = corecharacter.Character{
 		ID:     "mage-test",
