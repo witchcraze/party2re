@@ -8,13 +8,17 @@ import (
 // rosterInvocation connects the indirect executor to the roster callbacks.
 // The operation owner supplies requester/gear/reset/defeat prerequisites.
 func rosterInvocation(c *corebattle.RosterContext, id string) corebattle.CallbackDefinition {
-	return corebattle.CallbackDefinition{
-		Delegates: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) []corebattle.CallbackInvocation {
-			if id == "job-80-special" && s.CallingRandomReachable(frame.TargetContext) {
+	var delegates func(*corebattle.LifetimeState, *corebattle.CallbackContext) []corebattle.CallbackInvocation
+	if id == "job-80-special" {
+		delegates = func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) []corebattle.CallbackInvocation {
+			if s.CallingRandomReachable(frame.TargetContext) {
 				return []corebattle.CallbackInvocation{{Kind: "random"}}
 			}
 			return nil
-		},
+		}
+	}
+	return corebattle.CallbackDefinition{
+		Delegates: delegates,
 		Validate: func(s *corebattle.LifetimeState, frame *corebattle.CallbackContext) error {
 			if c == nil {
 				return corebattle.ErrUnsupportedEffect

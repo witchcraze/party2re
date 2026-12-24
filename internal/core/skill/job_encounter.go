@@ -25,15 +25,16 @@ func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterCont
 			child.TargetContext, child.Arguments, child.Invoke = f.TargetContext, append([]string(nil), f.Arguments...), f.Invoke
 			return child, nil
 		}
-		delegates := func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) []corebattle.CallbackInvocation {
-			if id == "job-79-entry-2" {
+		var delegates func(*corebattle.LifetimeState, *corebattle.CallbackContext) []corebattle.CallbackInvocation
+		if id == "job-79-entry-2" {
+			delegates = func(s *corebattle.LifetimeState, f *corebattle.CallbackContext) []corebattle.CallbackInvocation {
 				for _, a := range s.Actors {
 					if a.ID == f.ActorID && a.NPC {
 						return []corebattle.CallbackInvocation{{Kind: "job-79-random"}}
 					}
 				}
+				return nil
 			}
-			return nil
 		}
 		inv.Entries[id] = corebattle.CallbackDefinition{
 			Delegates: delegates,
@@ -53,7 +54,7 @@ func (d *BattleDefinitions) RegisterJobEncounters(c *corebattle.JobEncounterCont
 				}
 				snapshotOwner(f, c)
 				rollbackContext(f, c.DefeatContext)
-				delegated := len(delegates(s, f)) > 0
+				delegated := delegates != nil && len(delegates(s, f)) > 0
 				if err := s.ApplyJobEncounter(&child, id, rng); err != nil {
 					return err
 				}

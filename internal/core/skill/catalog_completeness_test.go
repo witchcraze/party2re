@@ -350,10 +350,18 @@ func TestProductionCatalogCompleteness(t *testing.T) {
 			if len(errs) > 0 {
 				t.Fatalf("%s catalog incomplete (%d errors):\n%s", tc.name, len(errs), strings.Join(errs, "\n"))
 			}
-			for _, id := range []string{"job-80-special", "job-79-entry-2"} {
-				if !delegated[id] {
-					t.Fatalf("%s probe did not exercise %s delegates", tc.name, id)
+			var missed []string
+			for id, def := range catalog.Entries {
+				if def.Delegates != nil && !delegated[id] {
+					missed = append(missed, id)
 				}
+			}
+			slices.Sort(missed)
+			if len(missed) > 0 {
+				t.Fatalf("%s probe did not exercise delegates for: %s", tc.name, strings.Join(missed, ", "))
+			}
+			if len(delegated) == 0 {
+				t.Fatalf("%s probe exercised no delegates", tc.name)
 			}
 		})
 	}
