@@ -162,7 +162,7 @@ func TestPossessionEndlessStrikeRestoresState(t *testing.T) {
 		before = append(before, a.Clone())
 	}
 	err := s.ApplyInvocations(&f, d.Invocations, []corebattle.CallbackInvocation{{Kind: "entry", EntryID: "job-53-entry-5"}}, repeatedDraw(.5))
-	if !errors.Is(err, corebattle.ErrChoiceUnavailable) || !reflect.DeepEqual(before, s.Actors) {
+	if !errors.Is(err, corebattle.ErrInternal) || !reflect.DeepEqual(before, s.Actors) {
 		t.Fatal(err, s.Actors)
 	}
 }

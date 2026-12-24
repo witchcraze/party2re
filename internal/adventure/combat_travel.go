@@ -31,9 +31,11 @@ func (s *NormalRunService) travelInputs(r *NormalRun, actor, tool string, reset 
 		}
 	case "item-184":
 		for _, id := range selectableStages {
-			if stage, err := s.cfg.Stages.FindByID(id); err == nil {
-				inputs = append(inputs, runhost.InputChoice{Value: id, Name: stage.Name})
+			stage, err := s.cfg.Stages.FindByID(id)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
 			}
+			inputs = append(inputs, runhost.InputChoice{Value: id, Name: stage.Name})
 		}
 	}
 	kept := make([]runhost.InputChoice, 0, len(inputs))
@@ -128,8 +130,9 @@ func (s *NormalRunService) validateCombatTravel(r *NormalRun, actor, tool string
 		return corebattle.ErrChoiceUnavailable
 	}
 	if stage != "" {
-		_, err := s.cfg.Stages.FindByID(stage)
-		return err
+		if _, err := s.cfg.Stages.FindByID(stage); err != nil {
+			return fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
+		}
 	}
 	return nil
 }
@@ -238,7 +241,7 @@ func (s *NormalRunService) validateTravelEncounter(stage Stage) error {
 		}
 		for _, id := range branch {
 			if _, err := s.cfg.Monsters.FindByID(id); err != nil {
-				return err
+				return fmt.Errorf("%w: %w", corebattle.ErrInternal, err)
 			}
 		}
 	}

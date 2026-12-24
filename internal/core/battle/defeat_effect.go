@@ -151,7 +151,7 @@ func (s *LifetimeState) applyDefeat(c *DefeatContext, id, killerID string, rng r
 				strikeHolder: id,
 			}
 			if c.strikes == maxNestedStrikes {
-				return r, ErrChoiceUnavailable
+				return r, ErrInternal
 			}
 			c.strikes++
 			strike, err := s.ApplyToolDamage(&damage, target.TargetID, power, false, false, rng)
