@@ -366,6 +366,9 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 				return err
 			}
 
+			if detail.Room.GuildColors == nil {
+				return fmt.Errorf("gvg room %s has no guild color record", roomID)
+			}
 			detail.Room.recordGuild(g)
 			if rejection := joinRosterRejection(detail, char, g.Color); rejection != nil {
 				if err := s.publishRejectedJoin(lockedCtx, detail); err != nil {
@@ -481,11 +484,11 @@ func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) 
 	return roomID, nil
 }
 
-func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (*corebattle.LifetimeActor, int, *int, error) {
+func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (corebattle.LifetimeActor, int, *int, error) {
 	actor, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
 	if err != nil {
-		return nil, 0, nil, err
+		return corebattle.LifetimeActor{}, 0, nil, err
 	}
 	mp := actor.MaxMP
-	return &actor, actor.MaxHP, &mp, nil
+	return actor, actor.MaxHP, &mp, nil
 }

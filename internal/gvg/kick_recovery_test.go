@@ -385,7 +385,7 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 	base := gvg.NewMemoryRoomRepository()
 	rooms := &kickFaultRooms{RoomRepository: base, clear: func() bool { return true }}
 	room := gvg.GvGRoom{ID: "g1", Name: "clanwar", Status: gvg.StatusRecruiting, LeaderCharacterID: "hero", LeaderName: "Hero"}
-	members := []gvg.GvGMember{{CharacterID: "hero", CharacterName: "Hero"}, {CharacterID: "ally", CharacterName: "Ally"}}
+	members := []gvg.GvGMember{{CharacterID: "hero", JoinID: "hero-join", CharacterName: "Hero"}, {CharacterID: "ally", JoinID: "ally-join", CharacterName: "Ally"}}
 	if err := base.SaveRoom(ctx, room, members); err != nil {
 		t.Fatal(err)
 	}

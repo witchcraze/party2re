@@ -43,6 +43,7 @@ func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { 
 type runLobby struct {
 	ids     []string
 	stageID string
+	rows    runhost.ActorBuilder
 }
 
 func (l runLobby) WithRoster(ctx context.Context, actor, partyID string, fn func(context.Context, runhost.Admission) error) error {
@@ -50,7 +51,14 @@ func (l runLobby) WithRoster(ctx context.Context, actor, partyID string, fn func
 	if stageID == "" {
 		stageID = testDungeonID
 	}
-	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: stageID, Speed: 3, Name: "delve"})
+	actors := make([]corebattle.LifetimeActor, len(l.ids))
+	for i, id := range l.ids {
+		var err error
+		if actors[i], err = l.rows.BuildLifetimeActor(ctx, id, ""); err != nil {
+			return err
+		}
+	}
+	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: stageID, Speed: 3, Name: "delve", Actors: actors})
 }
 func (runLobby) CleanupLobby(context.Context, runhost.Admission) error { return nil }
 func (runLobby) CheckSoloAdmission(context.Context, string) error      { return nil }
@@ -226,7 +234,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 			JobAssetEquipment: equips,
 			JobAssetHelpers:   func(context.Context) ([]int, error) { return []int{}, nil },
 		}),
-		Store: f.store, Admission: runLobby{ids: ids}, Dungeons: []dungeon.Dungeon{testDungeon()},
+		Store: f.store, Admission: runLobby{rows: adapter, ids: ids}, Dungeons: []dungeon.Dungeon{testDungeon()},
 		Quota: timer.NewOnceQuota(timertest.NewMemoryService()), LoginMessage: noLoginMessage,
 	}
 	f.restart(t)

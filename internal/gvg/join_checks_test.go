@@ -3,6 +3,7 @@ package gvg_test
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/guild"
@@ -101,5 +102,25 @@ func TestJoinRoomLegacyChecks(t *testing.T) {
 				t.Fatalf("rejected join published a mapping %q, %v", mapped, err)
 			}
 		})
+	}
+}
+
+func TestJoinRejectsARoomWithoutGuildColors(t *testing.T) {
+	ctx := t.Context()
+	rooms, chars, guilds := gvg.NewMemoryRoomRepository(), newMockCharRepo(), newMockGuildRepo()
+	if err := rooms.SaveRoom(ctx, gvg.GvGRoom{ID: "room", Status: gvg.StatusRecruiting, MaxMembers: 4}, []gvg.GvGMember{{CharacterID: "leader"}}); err != nil {
+		t.Fatal(err)
+	}
+	chars.characters["applicant"] = createTestCharacter("applicant", "Applicant", 100, 0)
+	guilds.guilds["g"], guilds.charGuilds["applicant"] = guild.Guild{ID: "g", Color: "#33CCFF"}, "g"
+	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.JoinRoom(ctx, "applicant", "room", ""); err == nil || !strings.Contains(err.Error(), "guild color") {
+		t.Fatalf("JoinRoom = %v, want a missing guild color error", err)
+	}
+	if after, err := rooms.GetRoom(ctx, "room"); err != nil || len(after.Members) != 1 {
+		t.Fatalf("rejected join changed the room: %+v, %v", after, err)
 	}
 }

@@ -44,10 +44,8 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	thirdID := "gvg-pw-third-" + id.New()
 	openLeaderID := "gvg-open-leader-" + id.New()
 	openJoinerID := "gvg-open-joiner-" + id.New()
-	legacyLeaderID := "gvg-legacy-leader-" + id.New()
-	legacyJoinerID := "gvg-legacy-joiner-" + id.New()
 
-	allCharIDs := []string{leaderID, joinerID, thirdID, openLeaderID, openJoinerID, legacyLeaderID, legacyJoinerID}
+	allCharIDs := []string{leaderID, joinerID, thirdID, openLeaderID, openJoinerID}
 	for _, cid := range allCharIDs {
 		charRepo.characters[cid] = createTestCharacter(cid, cid, 100, 0)
 	}
@@ -57,11 +55,9 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	guildRepo.guilds[g2ID] = guild.Guild{ID: g2ID, Name: "Azure", Color: "#33CCFF"}
 	guildRepo.charGuilds[leaderID] = g1ID
 	guildRepo.charGuilds[openLeaderID] = g1ID
-	guildRepo.charGuilds[legacyLeaderID] = g1ID
 	guildRepo.charGuilds[joinerID] = g2ID
 	guildRepo.charGuilds[thirdID] = g2ID
 	guildRepo.charGuilds[openJoinerID] = g2ID
-	guildRepo.charGuilds[legacyJoinerID] = g2ID
 
 	var ownedRoomIDs []string
 	t.Cleanup(func() {
@@ -217,51 +213,6 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 	}
 	if afterOpenLeave, err := repo2.GetRoom(ctx, openRoom.Room.ID); err != nil || afterOpenLeave.Room.PasswordHash != "" {
 		t.Fatalf("expected empty PasswordHash on open room after update, got %q (err=%v)", afterOpenLeave.Room.PasswordHash, err)
-	}
-
-	// 5. Pre-update recruiting room stored without password_hash remains readable and joinable.
-	legacyRoomID := "legacy-" + id.New()
-	ownedRoomIDs = append(ownedRoomIDs, legacyRoomID)
-	now := time.Now().UTC()
-	legacyDetail := gvg.RoomDetail{
-		Room: gvg.GvGRoom{
-			ID:                legacyRoomID,
-			Name:              "Legacy-" + id.New()[:8],
-			LeaderCharacterID: legacyLeaderID,
-			LeaderName:        "LegacyLeader",
-			Speed:             gvg.DefaultSpeed,
-			MaxMembers:        4,
-			TargetWins:        1,
-			PrizePool:         gvg.InitialPrizeGP,
-			Status:            gvg.StatusRecruiting,
-			CreatedAt:         now,
-			UpdatedAt:         now,
-		},
-		Members: []gvg.GvGMember{
-			{RoomID: legacyRoomID, CharacterID: legacyLeaderID, CharacterName: "LegacyLeader", GuildID: g1ID, GuildColor: "#FF3333", IsLeader: true, JoinedAt: now},
-		},
-	}
-	legacyBytes, err := json.Marshal(legacyDetail)
-	if err != nil {
-		t.Fatalf("marshal legacy detail: %v", err)
-	}
-	if err := client.Do(ctx, client.B().Zadd().Key(gvg.DefaultRoomsActiveIndexKey).ScoreMember().ScoreMember(float64(now.Unix()), legacyRoomID).Build()).Error(); err != nil {
-		t.Fatalf("seed legacy index: %v", err)
-	}
-	if err := client.Do(ctx, client.B().Set().Key(gvg.DefaultRoomKeyPrefix+legacyRoomID).Value(string(legacyBytes)).Ex(gvg.DefaultLobbyTTL).Build()).Error(); err != nil {
-		t.Fatalf("seed legacy room: %v", err)
-	}
-	mapCharacter(t, client, legacyLeaderID, legacyRoomID)
-	if gotLegacy, err := repo2.GetRoom(ctx, legacyRoomID); err != nil || gotLegacy.Room.PasswordHash != "" {
-		t.Fatalf("GetRoom(legacy) got %+v, err=%v", gotLegacy, err)
-	}
-	if listedLegacy, err := svc2.ListRooms(ctx); err != nil {
-		t.Fatalf("ListRooms(legacy): %v", err)
-	} else if summary, ok := findSummary(listedLegacy, legacyRoomID); !ok || summary.HasPassword {
-		t.Fatalf("expected legacy room HasPassword=false, got found=%v summary=%+v", ok, summary)
-	}
-	if _, err := svc2.JoinRoom(ctx, legacyJoinerID, legacyRoomID, ""); err != nil {
-		t.Fatalf("JoinRoom(legacy): %v", err)
 	}
 }
 

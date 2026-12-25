@@ -77,13 +77,8 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 		if m.CharacterID == char.ID {
 			team = "allies"
 		}
-		var a corebattle.LifetimeActor
-		if m.BattleActor != nil {
-			a = m.BattleActor.Clone()
-			a.TeamID = "allies"
-		} else {
-			a = corebattle.LifetimeActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: "allies", HP: m.HP, MaxHP: m.MaxHP, Tension: 1}
-		}
+		a := m.BattleActor
+		a.TeamID = "allies"
 		actors = append(actors, a)
 	}
 	_, err = h.replay.StageLobbyScene(ctx, partyID, runhost.SceneFacts{

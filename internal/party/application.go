@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -153,14 +152,6 @@ func (s *Service) GetPartySummary(ctx context.Context, partyID string) (PartySum
 	return summary, nil
 }
 
-func (s *Service) buildBattleActor(ctx context.Context, characterID string) (*battle.LifetimeActor, error) {
-	actor, err := s.lifetimeActorBuilder.BuildLifetimeActor(ctx, characterID, "")
-	if err != nil {
-		return nil, err
-	}
-	return &actor, nil
-}
-
 // JoinParty joins a character into an existing recruiting party.
 func (s *Service) JoinParty(ctx context.Context, partyID, characterID, password string) (PartyDetail, error) {
 	var detail PartyDetail
@@ -236,7 +227,7 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 		}
 	}
 
-	battleActor, err := s.buildBattleActor(txCtx, char.ID)
+	battleActor, err := s.lifetimeActorBuilder.BuildLifetimeActor(txCtx, char.ID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -347,11 +338,8 @@ func (s *Service) LeaveParty(ctx context.Context, partyID, characterID string) (
 			if err != nil {
 				return err
 			}
-			hp, mp := leaving.HP, -1
-			if leaving.BattleActor != nil {
-				hp, mp = leaving.BattleActor.HP, leaving.BattleActor.MP
-			}
-			char.ApplyCombatSurvival(hp, mp, hp <= 0)
+			hp := leaving.BattleActor.HP
+			char.ApplyCombatSurvival(hp, leaving.BattleActor.MP, hp <= 0)
 			char.AddTired(s.exitFatigue(0, p.Mode))
 			if err := s.charRepo.Update(txCtx, char); err != nil {
 				return err

@@ -106,7 +106,7 @@ func (s *Service) kickMember(ctx context.Context, roomID, leaderID, targetID str
 			leader, _ := findMember(detail.Members, leaderID)
 			now := time.Now().UTC()
 			detail.Room.kick = &kickPublication{
-				LeaderID: leaderID, TargetID: targetID, JoinID: memberJoinKey(target),
+				LeaderID: leaderID, TargetID: targetID, JoinID: target.JoinID,
 				Until:  now.Add(KickActionWait),
 				Result: KickResult{RoomName: detail.Room.Name, LeaderName: detail.Room.LeaderName, LeaderColor: leader.characterColor, TargetName: target.CharacterName},
 			}

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"maps"
 	"strconv"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -89,41 +88,23 @@ func checkFirstKaishi(d RoomDetail, actor string) error {
 
 // recordGuild keeps the last guild recorded for a color, including joins rejected after the guild check (quest.cgi:964–968,1082–1096).
 func (r *GvGRoom) recordGuild(g guild.Guild) {
-	if r.GuildColors == nil {
-		r.GuildColors = map[string]MatchGuild{}
-	}
 	r.GuildColors[g.Color] = MatchGuild{ID: g.ID, Name: g.Name}
 }
 
 // handoffAdmission freezes the room: the actor first, then members in room
-// order, with the room's guild.cgi. A color the room never recorded, as in
-// lobbies saved before guild.cgi was kept, takes its last listed member's guild.
+// order, with the room's guild.cgi.
 func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
-	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: maps.Clone(d.Room.GuildColors)}
-	if facts.Guilds == nil {
-		facts.Guilds = map[string]MatchGuild{}
-	}
+	facts := lobbyFacts{TargetWins: d.Room.TargetWins, Pool: d.Room.PrizePool, Colors: map[string]string{}, Guilds: d.Room.GuildColors}
 	ids := []string{actor}
 	actors := make([]corebattle.LifetimeActor, 1, len(d.Members))
-	fallback := map[string]MatchGuild{}
 	for _, m := range d.Members {
-		var row corebattle.LifetimeActor
-		if m.battleActor != nil {
-			row = *m.battleActor
-		}
 		if m.CharacterID == actor {
-			actors[0] = row
+			actors[0] = m.battleActor
 		} else {
 			ids = append(ids, m.CharacterID)
-			actors = append(actors, row)
+			actors = append(actors, m.battleActor)
 		}
 		facts.Colors[m.CharacterID] = m.GuildColor
-		fallback[m.GuildColor] = MatchGuild{ID: m.GuildID, Name: m.GuildName}
-	}
-	for color, g := range fallback {
-		if _, ok := facts.Guilds[color]; !ok {
-			facts.Guilds[color] = g
-		}
 	}
 	raw, err := json.Marshal(facts)
 	if err != nil {

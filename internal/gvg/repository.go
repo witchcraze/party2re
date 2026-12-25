@@ -56,14 +56,14 @@ func unwrapRepo[T any](repo RoomRepository) (T, bool) {
 
 type storedRoomDetail struct {
 	RoomDetail
-	PasswordHash string                               `json:"password_hash,omitempty"`
-	GuildColors  map[string]MatchGuild                `json:"guild_colors,omitempty"`
-	Kick         *kickPublication                     `json:"kick,omitempty"`
-	PendingKicks []kickPublication                    `json:"pending_kicks,omitempty"`
-	SleepUntil   time.Time                            `json:"sleep_until,omitzero"`
-	SleepUntils  map[string]time.Time                 `json:"sleep_untils,omitempty"`
-	MemberColors map[string]string                    `json:"member_colors,omitempty"`
-	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
+	PasswordHash string                              `json:"password_hash,omitempty"`
+	GuildColors  map[string]MatchGuild               `json:"guild_colors,omitempty"`
+	Kick         *kickPublication                    `json:"kick,omitempty"`
+	PendingKicks []kickPublication                   `json:"pending_kicks,omitempty"`
+	SleepUntil   time.Time                           `json:"sleep_until,omitzero"`
+	SleepUntils  map[string]time.Time                `json:"sleep_untils,omitempty"`
+	MemberColors map[string]string                   `json:"member_colors,omitempty"`
+	BattleActors map[string]corebattle.LifetimeActor `json:"battle_actors"`
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
@@ -127,6 +127,7 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 		PendingKicks: detail.Room.pendingKicks,
 		SleepUntil:   detail.Room.sleepUntil,
 		SleepUntils:  detail.Room.sleepUntils,
+		BattleActors: make(map[string]corebattle.LifetimeActor, len(detail.Members)),
 	}
 	for _, m := range detail.Members {
 		if m.characterColor != "" {
@@ -134,12 +135,6 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 				stored.MemberColors = make(map[string]string)
 			}
 			stored.MemberColors[m.CharacterID] = m.characterColor
-		}
-		if m.battleActor == nil {
-			continue
-		}
-		if stored.BattleActors == nil {
-			stored.BattleActors = make(map[string]*corebattle.LifetimeActor)
 		}
 		stored.BattleActors[m.CharacterID] = m.battleActor
 	}

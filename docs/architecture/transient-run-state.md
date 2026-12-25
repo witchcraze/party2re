@@ -124,8 +124,7 @@ actor-owned receipts without resurrecting SQL waiting lobbies.
 Waiting lobbies keep private battle rows as members create or join. PvP's
 durable publication carries them alongside the roster. The first PvP or GvG
 `かいし` uses these rows with the current lobby colors and the usual round
-reset. Older lobbies build a row at handoff for each member whose snapshot is
-missing. Party hands off before round 0 with its visitor and password settings
+reset. Party hands off before round 0 with its visitor and password settings
 and any Challenge record.
 
 The lobby lock and durable run identity serialize roster changes with the SQL

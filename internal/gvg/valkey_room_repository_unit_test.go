@@ -431,21 +431,7 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 		{RoomID: unprotectedRoom.ID, CharacterID: "c2", CharacterName: "Leader2", GuildID: "g2", GuildColor: "#33CCFF", IsLeader: true, JoinedAt: now},
 	}
 
-	legacyRoom := protectedRoom
-	legacyRoom.ID = "gvg-legacy-1"
-	legacyRoom.Name = "Legacy Pre-Update GvG"
-	legacyRoom.PasswordHash = ""
-	legacyPayloadBytes, err := json.Marshal(gvg.RoomDetail{
-		Room:    legacyRoom,
-		Members: []gvg.GvGMember{{RoomID: legacyRoom.ID, CharacterID: "c3", CharacterName: "LegacyLeader", GuildID: "g3", GuildColor: "#33FF33", IsLeader: true, JoinedAt: now}},
-	})
-	if err != nil {
-		t.Fatalf("marshal legacy payload: %v", err)
-	}
-
-	stored := map[string]string{
-		gvg.DefaultRoomKeyPrefix + legacyRoom.ID: string(legacyPayloadBytes),
-	}
+	stored := map[string]string{}
 
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		c := cmd.Commands()
@@ -459,7 +445,7 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 			}
 			return valkeytest.MakeNilResult()
 		case "ZREVRANGE":
-			return valkeytest.MakeStringSliceResult([]string{protectedRoom.ID, unprotectedRoom.ID, legacyRoom.ID})
+			return valkeytest.MakeStringSliceResult([]string{protectedRoom.ID, unprotectedRoom.ID})
 		default:
 			return valkeytest.MakeOKResult()
 		}
@@ -501,20 +487,12 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 		t.Fatalf("GetRoom(unprotected) PasswordHash = %q, want empty", gotUnprotected.Room.PasswordHash)
 	}
 
-	gotLegacy, err := repo.GetRoom(ctx, legacyRoom.ID)
-	if err != nil {
-		t.Fatalf("GetRoom(legacy): %v", err)
-	}
-	if gotLegacy.Room.PasswordHash != "" {
-		t.Fatalf("GetRoom(legacy) PasswordHash = %q, want empty", gotLegacy.Room.PasswordHash)
-	}
-
 	summaries, err := repo.ListRooms(ctx)
 	if err != nil {
 		t.Fatalf("ListRooms: %v", err)
 	}
-	if len(summaries) != 3 {
-		t.Fatalf("expected 3 rooms, got %d", len(summaries))
+	if len(summaries) != 2 {
+		t.Fatalf("expected 2 rooms, got %d", len(summaries))
 	}
 	byID := make(map[string]gvg.RoomSummary, len(summaries))
 	for _, s := range summaries {
@@ -525,9 +503,6 @@ func TestValkeyRoomRepository_PasswordHashRoundTripAndPublicJSON(t *testing.T) {
 	}
 	if byID[unprotectedRoom.ID].HasPassword {
 		t.Fatalf("expected unprotected room HasPassword=false, got %+v", byID[unprotectedRoom.ID])
-	}
-	if byID[legacyRoom.ID].HasPassword {
-		t.Fatalf("expected legacy room HasPassword=false, got %+v", byID[legacyRoom.ID])
 	}
 
 	publicDetailJSON, err := json.Marshal(gotProtected)

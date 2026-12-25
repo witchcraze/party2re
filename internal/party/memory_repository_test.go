@@ -6,18 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pagination"
 )
-
-func cloneBattleActor(actor *battle.LifetimeActor) *battle.LifetimeActor {
-	if actor == nil {
-		return nil
-	}
-	cloned := actor.Clone()
-	return &cloned
-}
 
 // MemoryRepository stores party lobbies for tests that explicitly inject it.
 type MemoryRepository struct {
@@ -62,7 +53,7 @@ func (r *MemoryRepository) SaveParty(_ context.Context, p Party, members ...Memb
 	}
 	r.memMembers[p.ID] = make(map[string]Member, len(members))
 	for _, member := range members {
-		member.BattleActor = cloneBattleActor(member.BattleActor)
+		member.BattleActor = member.BattleActor.Clone()
 		r.memMembers[p.ID][member.CharacterID] = member
 		r.memCharParty[member.CharacterID] = p.ID
 	}
@@ -198,7 +189,7 @@ func (r *MemoryRepository) AddMember(_ context.Context, m Member) error {
 		return ErrPartyFull
 	}
 
-	m.BattleActor = cloneBattleActor(m.BattleActor)
+	m.BattleActor = m.BattleActor.Clone()
 	r.memMembers[m.PartyID][m.CharacterID] = m
 	r.memCharParty[m.CharacterID] = m.PartyID
 	r.touchLocked(p, false)
@@ -214,7 +205,7 @@ func (r *MemoryRepository) GetMembers(_ context.Context, partyID string) ([]Memb
 	}
 	var list []Member
 	for _, m := range membersMap {
-		m.BattleActor = cloneBattleActor(m.BattleActor)
+		m.BattleActor = m.BattleActor.Clone()
 		list = append(list, m)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -245,7 +236,7 @@ func (r *MemoryRepository) GetActivePartyByCharacter(_ context.Context, characte
 	if !ok {
 		return Party{}, Member{}, ErrNotFound
 	}
-	m.BattleActor = cloneBattleActor(m.BattleActor)
+	m.BattleActor = m.BattleActor.Clone()
 	return p, m, nil
 }
 

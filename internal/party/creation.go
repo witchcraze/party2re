@@ -142,7 +142,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			challengeRecord = &record
 		}
 
-		battleActor, err := s.buildBattleActor(txCtx, leaderChar.ID)
+		battleActor, err := s.lifetimeActorBuilder.BuildLifetimeActor(txCtx, leaderChar.ID, "")
 		if err != nil {
 			return err
 		}

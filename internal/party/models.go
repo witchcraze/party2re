@@ -83,16 +83,16 @@ type Party struct {
 }
 
 type Member struct {
-	PartyID       string                `json:"party_id"`
-	CharacterID   string                `json:"character_id"`
-	CharacterName string                `json:"character_name"`
-	JobID         string                `json:"job_id"`
-	Level         int                   `json:"level"`
-	HP            int                   `json:"hp"`
-	MaxHP         int                   `json:"max_hp"`
-	IsLeader      bool                  `json:"is_leader"`
-	JoinedAt      time.Time             `json:"joined_at"`
-	BattleActor   *battle.LifetimeActor `json:"-"`
+	PartyID       string               `json:"party_id"`
+	CharacterID   string               `json:"character_id"`
+	CharacterName string               `json:"character_name"`
+	JobID         string               `json:"job_id"`
+	Level         int                  `json:"level"`
+	HP            int                  `json:"hp"`
+	MaxHP         int                  `json:"max_hp"`
+	IsLeader      bool                 `json:"is_leader"`
+	JoinedAt      time.Time            `json:"joined_at"`
+	BattleActor   battle.LifetimeActor `json:"-"`
 }
 
 type PartyDetail struct {

@@ -133,7 +133,7 @@ type RoomMember struct {
 	IsLeader      bool      `json:"is_leader"`
 	ReadyState    bool      `json:"ready_state"`
 	JoinedAt      time.Time `json:"joined_at"`
-	battleActor   *corebattle.LifetimeActor
+	battleActor   corebattle.LifetimeActor
 }
 
 // RoomDetail contains composite room data and members.

@@ -108,7 +108,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 	want := apihttp.MatchRoomView{RoomName: "secretwar", TargetWins: 2, Actors: []apihttp.RunActorView{
 		{ID: "hero", Name: "Hero", TeamID: "#FF3333", HP: new(30), MaxHP: new(40), HPPercent: 75},
 		{ID: "peer", Name: "Peer", TeamID: "#33CCFF", HP: new(10), MaxHP: new(10), HPPercent: 100, Leader: true},
-	}, SelfVitality: &apihttp.RunVitalityView{HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP}, KickTargets: []casino.KickTarget{{CharacterID: "peer", Name: "Peer"}}}
+	}, SelfVitality: &apihttp.RunVitalityView{HP: 30, MaxHP: 40, MP: &mp, MaxMP: &maxMP, RunHeaderView: &apihttp.RunHeaderView{Gems: []string{}}}, KickTargets: []casino.KickTarget{{CharacterID: "peer", Name: "Peer"}}}
 	for _, kind := range []string{"party-normal", "party-challenge", "party-dungeon", "pvp", "gvg"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
@@ -174,7 +174,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				}
 				partyRepo.lobby = party.Party{ID: "room", Name: "secretwar", Kind: partyKind, StageID: "s1", Status: party.StatusRecruiting, LeaderCharacterID: "peer", PasswordHash: "verifier"}
 				partyRepo.members = []party.Member{
-					{PartyID: "room", CharacterID: "hero", CharacterName: "Hero", HP: 30, MaxHP: 40, BattleActor: &corebattle.LifetimeActor{MP: mp, MaxMP: maxMP}},
+					{PartyID: "room", CharacterID: "hero", CharacterName: "Hero", HP: 30, MaxHP: 40, BattleActor: corebattle.LifetimeActor{MP: mp, MaxMP: maxMP}},
 					{PartyID: "room", CharacterID: "peer", CharacterName: "Peer", HP: 10, MaxHP: 10, IsLeader: true},
 				}
 				wantView = apihttp.MatchRoomView{

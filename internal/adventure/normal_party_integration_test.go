@@ -15,6 +15,7 @@ import (
 	valkey "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/battle"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -716,93 +717,26 @@ func TestNormalRunPartyCapturedBattleRowStartRetry(t *testing.T) {
 	assertCapturedPartyActors(t, r, leader.ID, member.ID)
 }
 
-func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
+func TestNormalRunPartyRejectsMemberWithoutBattleRow(t *testing.T) {
 	f := newNormalFixture(t, 2)
 	ctx := context.Background()
-	addr := os.Getenv("PARTY2_VALKEY_ADDR")
-	if addr == "" {
-		t.Skip("PARTY2_VALKEY_ADDR is required")
-	}
-	client, err := valkey.NewClient(valkey.ClientOption{InitAddress: []string{addr}})
+	adm, lobbyID := f.waitingParty(t, "normal")
+	detail, err := adm.service.GetParty(ctx, lobbyID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(client.Close)
-
-	repo := party.NewValkeyRepository(client)
-	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, partytest.WithStubs(f.chars), party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
-	if err != nil {
+	detail.Members[1].BattleActor = corebattle.LifetimeActor{}
+	if err := adm.repo.DeleteParty(ctx, lobbyID); err != nil {
 		t.Fatal(err)
 	}
-	adm := &normalPartyAdmission{service: legacySvc, repo: repo}
-	f.cfg.Admission = adm
-	f.restart(t)
-	legacySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": f.svc})
-
+	if err := adm.repo.SaveParty(ctx, detail.Party, detail.Members...); err != nil {
+		t.Fatal(err)
+	}
 	leader, member := f.actors[0], f.actors[1]
-	p, err := legacySvc.CreateParty(ctx, leader.ID, party.CreatePartyRequest{Name: "legacy-lobby", StageID: adventure.StarterAdventure, Speed: 3, MaxMembers: 4})
-	if err != nil {
-		t.Fatal(err)
+	if _, err := f.svc.EnterParty(ctx, leader.PlayerID, leader.ID, lobbyID); err == nil || !strings.Contains(err.Error(), member.ID) {
+		t.Fatalf("EnterParty = %v, want an error naming %s", err, member.ID)
 	}
-	t.Cleanup(func() {
-		state := party.LobbyState{Party: p.Party, Members: []party.Member{{CharacterID: leader.ID}, {CharacterID: member.ID}}}
-		if err := repo.CleanupParty(context.Background(), state); err != nil {
-			t.Error(err)
-		}
-	})
-	if _, err := legacySvc.JoinParty(ctx, p.Party.ID, member.ID, ""); err != nil {
-		t.Fatal(err)
-	}
-
-	// Store the lobby as builds before battle rows did, and equip an item before EnterParty.
-	members, err := repo.GetMembers(ctx, p.Party.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range members {
-		members[i].BattleActor = nil
-	}
-	if err := repo.DeleteParty(ctx, p.Party.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.SaveParty(ctx, p.Party, members...); err != nil {
-		t.Fatal(err)
-	}
-	if members, err = repo.GetMembers(ctx, p.Party.ID); err != nil || len(members) != 2 || members[0].BattleActor != nil || members[1].BattleActor != nil {
-		t.Fatalf("expected legacy lobby without BattleActor, got %+v err=%v", members, err)
-	}
-	inv, err := coreinventory.New(leader.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w1, err := coreitem.NewInstance("weapon-01", 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := inv.Add(w1); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.invs.Save(ctx, inv); err != nil {
-		t.Fatal(err)
-	}
-	eq, err := coreequipment.New(leader.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eq.Slots[coreitem.SlotMainHand] = w1.ID
-	if err := f.equips.Save(ctx, eq); err != nil {
-		t.Fatal(err)
-	}
-
-	entry, err := f.svc.EnterParty(ctx, leader.PlayerID, leader.ID, p.Party.ID)
-	if err != nil {
-		t.Fatalf("EnterParty legacy fallback failed: %v", err)
-	}
-	r, err := f.store.FindRun(ctx, entry.Command.RunID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(r.Battle.Actors) != 2 || r.Battle.Actors[0].Gear == nil || r.Battle.Actors[0].Gear.WeaponID != "weapon-01" {
-		t.Fatalf("expected legacy fallback to build actors at start, got %+v", r.Battle.Actors)
+	if run, err := f.store.FindActorRun(ctx, leader.ID); err != nil || run != nil {
+		t.Fatalf("rejected handoff enrolled the leader: %+v, %v", run, err)
 	}
 }

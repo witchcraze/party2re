@@ -3,6 +3,7 @@ package runhost
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -189,9 +190,6 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 	if len(a.CharacterIDs) < 1 || len(a.CharacterIDs) > s.maxMembers() || a.CharacterIDs[0] != a.ActorID {
 		return Receipt{}, ErrNoParticipants
 	}
-	if len(a.Actors) != 0 && len(a.Actors) != len(a.CharacterIDs) {
-		return Receipt{}, ErrConflict
-	}
 	// Admission must reject duplicate/empty participants rather than deduplicate them.
 	ids := slices.Clone(a.CharacterIDs)
 	slices.Sort(ids)
@@ -297,17 +295,17 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 		}
 		for i, id := range a.CharacterIDs {
 			var actor corebattle.LifetimeActor
-			if i < len(a.Actors) && a.Actors[i].ID != "" {
-				if a.Actors[i].ID != id {
-					return ErrConflict
-				}
-				actor = a.Actors[i].Clone()
-			} else {
+			if a.PartyID == "" {
 				var err error
-				actor, err = s.cfg.Builder.BuildLifetimeActor(ctx, id, "")
-				if err != nil {
+				if actor, err = s.cfg.Builder.BuildLifetimeActor(ctx, id, ""); err != nil {
 					return err
 				}
+			} else {
+				// The lobby fixed the row when the member entered; rebuilding it now would change it.
+				if i >= len(a.Actors) || a.Actors[i].ID != id {
+					return fmt.Errorf("lobby member %s has no battle row", id)
+				}
+				actor = a.Actors[i].Clone()
 			}
 			actor.TeamID = "allies"
 			r.Battle.Actors = append(r.Battle.Actors, actor)

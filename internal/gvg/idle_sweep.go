@@ -171,7 +171,7 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, detail RoomDetail) e
 			return err
 		}
 		member, _ := findMember(detail.Members, id)
-		claim, err := s.exitClaims.ClaimRoomExitForUpdate(ctx, detail.Room.ID, id, memberJoinKey(member))
+		claim, err := s.exitClaims.ClaimRoomExitForUpdate(ctx, detail.Room.ID, id, member.JoinID)
 		if err != nil {
 			return err
 		}

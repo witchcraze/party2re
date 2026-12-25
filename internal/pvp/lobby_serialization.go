@@ -8,18 +8,12 @@ import (
 
 type storedRoomDetail struct {
 	RoomDetail
-	BattleActors map[string]*corebattle.LifetimeActor `json:"battle_actors,omitempty"`
+	BattleActors map[string]corebattle.LifetimeActor `json:"battle_actors"`
 }
 
 func storeRoomDetail(d RoomDetail) storedRoomDetail {
-	stored := storedRoomDetail{RoomDetail: d}
+	stored := storedRoomDetail{RoomDetail: d, BattleActors: make(map[string]corebattle.LifetimeActor, len(d.Members))}
 	for _, m := range d.Members {
-		if m.battleActor == nil {
-			continue
-		}
-		if stored.BattleActors == nil {
-			stored.BattleActors = make(map[string]*corebattle.LifetimeActor)
-		}
 		stored.BattleActors[m.CharacterID] = m.battleActor
 	}
 	return stored

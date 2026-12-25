@@ -132,28 +132,10 @@ func (s *Service) WithLobbyRoster(ctx context.Context, kind, actor, partyID stri
 // AdmissionFromRoster builds a run admission from a locked lobby roster.
 func AdmissionFromRoster(actor string, p Party, members []Member) runhost.Admission {
 	ids := make([]string, len(members))
-	var joinedAt map[string]time.Time
-	hasCaptured := false
+	joinedAt := make(map[string]time.Time, len(members))
+	actors := make([]battle.LifetimeActor, len(members))
 	for i, m := range members {
-		ids[i] = m.CharacterID
-		if !m.JoinedAt.IsZero() {
-			if joinedAt == nil {
-				joinedAt = make(map[string]time.Time, len(members))
-			}
-			joinedAt[m.CharacterID] = m.JoinedAt.UTC()
-		}
-		if m.BattleActor != nil {
-			hasCaptured = true
-		}
-	}
-	var actors []battle.LifetimeActor
-	if hasCaptured {
-		actors = make([]battle.LifetimeActor, len(members))
-		for i, m := range members {
-			if m.BattleActor != nil {
-				actors[i] = m.BattleActor.Clone()
-			}
-		}
+		ids[i], joinedAt[m.CharacterID], actors[i] = m.CharacterID, m.JoinedAt.UTC(), m.BattleActor
 	}
 	return runhost.Admission{
 		Generation:      "party:" + p.ID,
