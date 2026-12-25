@@ -409,3 +409,57 @@ func TestBuildLifetimeActor_ResolvesWornAndJobAppearance(t *testing.T) {
 		t.Fatalf("failing appearance provider err = %v, want %v", err, appearances.err)
 	}
 }
+
+// scriptedCMPRandom returns one fixed draw and records each requested bound.
+type scriptedCMPRandom struct {
+	value int
+	calls []int
+}
+
+func (r *scriptedCMPRandom) Intn(max int) (int, error) {
+	r.calls = append(r.calls, max)
+	return r.value, nil
+}
+
+func TestBuildLifetimeActorDrawsInitialCMPThreshold(t *testing.T) {
+	tests := []struct {
+		name string
+		draw int
+		want int
+	}{
+		{name: "lowest draw gives threshold 3", draw: 0, want: 3},
+		{name: "highest draw gives threshold 9", draw: 6, want: 9},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			chars := newMockCharRepo()
+			char := corecharacter.Character{ID: "cmp-draw", JobID: "job-01", Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
+			chars.characters[char.ID] = char
+			rng := &scriptedCMPRandom{value: tt.draw}
+			svc := battle.NewService(
+				battle.WithCharacterRepository(chars),
+				battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
+				battle.WithRandomSource(rng),
+			)
+			a, err := svc.BuildLifetimeActor(t.Context(), char.ID, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if a.CMPCharge != 0 || a.CMPNeedCharge != tt.want {
+				t.Fatalf("CMPCharge, CMPNeedCharge = %d, %d; want 0, %d", a.CMPCharge, a.CMPNeedCharge, tt.want)
+			}
+			if !slices.Contains(rng.calls, 7) {
+				t.Fatalf("RNG bounds = %v, want a draw over 7 outcomes", rng.calls)
+			}
+			// Each tail below the threshold only charges; the tail after it recovers.
+			for i := range tt.want {
+				if a.AdvanceCMP(5, 9) {
+					t.Fatalf("CMP recovered on tail %d, before threshold %d was reached", i+1, tt.want)
+				}
+			}
+			if !a.AdvanceCMP(5, 9) {
+				t.Fatalf("CMP did not recover on the tail after threshold %d", tt.want)
+			}
+		})
+	}
+}

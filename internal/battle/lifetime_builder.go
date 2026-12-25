@@ -132,6 +132,9 @@ func (s *Service) BuildLifetimeActorFromCharacter(ctx context.Context, char core
 	// quest.cgi:1191–1192 starts with the derived CMP pool full.
 	a.MaxCMP = char.CMP(tiers[0], tiers[1])
 	a.CMP = a.MaxCMP
+	// quest.cgi:1199–1200 draws the first recharge wait (3–9) on room entry,
+	// so the first recovery waits for a drawn threshold instead of firing at once.
+	a.CMPNeedCharge = 3 + s.rollIntn(7)
 	if s.customSkills != nil {
 		custom, err := s.customSkills.FindCustomSkill(ctx, char.ID)
 		if err != nil {
