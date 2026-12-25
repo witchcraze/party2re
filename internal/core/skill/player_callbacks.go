@@ -36,6 +36,7 @@ type PlayerCallbackContexts struct {
 	MachineFamiliar     *corebattle.MachineFamiliarContext
 	LateBreathSong      *corebattle.LateBreathSongContext
 	Resources           *corebattle.DamageContext
+	EquippedExtensions  *corebattle.EquippedExtensionContext
 	Revival             *corebattle.RevivalContext
 	Status              *corebattle.StatusContext
 	Reset               *corebattle.EquipmentResetContext
@@ -84,6 +85,8 @@ func (d *BattleDefinitions) RegisterPlayerCallbacks(c PlayerCallbackContexts, pa
 	d.RegisterTransformations(c.Transformations)
 	d.RegisterLateBreathSong(c.LateBreathSong)
 	d.RegisterResources(c.Resources)
+	d.RegisterWeaponSeals(c.Resources)
+	d.RegisterEquippedExtensions(c.EquippedExtensions)
 	d.RegisterRevivals(c.Revival)
 	d.RegisterStatuses(c.Status, c.Reset)
 	d.RegisterNamedFields(c.Fields)
@@ -91,9 +94,9 @@ func (d *BattleDefinitions) RegisterPlayerCallbacks(c PlayerCallbackContexts, pa
 	d.RegisterJobEncounters(c.JobEncounters)
 	d.RegisterOrdinaryTools(c.Tools)
 	d.RegisterBooks(c.Books)
-	// Roster and transformation tools reuse their owners' bodies under the
-	// held/stored tool identity.
-	for _, id := range []string{"tool-72", "tool-73", "tool-74", "tool-78", "tool-216"} {
+	// Roster and transformation tools/extensions reuse their owners' bodies under
+	// the held/stored tool or equipped extension identity.
+	for _, id := range []string{"tool-72", "tool-73", "tool-74", "tool-78", "tool-216", "extension-244"} {
 		d.Invocations.Entries[id] = rosterInvocation(c.Roster, id)
 	}
 	for id, body := range map[string]string{"tool-168": "tool-168-memory", "tool-214": "tool-214-copy"} {

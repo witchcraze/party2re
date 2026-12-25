@@ -55,6 +55,7 @@ func productionCatalog(npc bool) (corebattle.CallbackCatalog, []catalogProbe) {
 		JobAssets:           &corebattle.JobAssetContext{DamageContext: damage, DefeatContext: damage.Defeat},
 		JobEncounters:       &corebattle.JobEncounterContext{DamageContext: damage, DefeatContext: damage.Defeat},
 		Resources:           &damage,
+		EquippedExtensions:  &corebattle.EquippedExtensionContext{DamageContext: damage, Death: damage.Defeat},
 		Status:              status,
 		Reset:               reset,
 		Revival:             &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
@@ -362,6 +363,20 @@ func TestProductionCatalogCompleteness(t *testing.T) {
 			}
 			if len(delegated) == 0 {
 				t.Fatalf("%s probe exercised no delegates", tc.name)
+			}
+			if !tc.npc {
+				required := []string{"extension-244"}
+				for _, entry := range corebattle.WeaponSealEntries() {
+					required = append(required, entry.ID)
+				}
+				for _, entry := range corebattle.EquippedExtensionEntries() {
+					required = append(required, entry.ID)
+				}
+				for _, id := range required {
+					if _, ok := catalog.Entries[id]; !ok {
+						t.Fatalf("player catalog missing %s", id)
+					}
+				}
 			}
 		})
 	}

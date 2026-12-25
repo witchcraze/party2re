@@ -30,14 +30,16 @@ func operationFixture() (*State, OperationContext) {
 	damage := corebattle.DamageContext{EffectContext: corebattle.EffectContext{TargetContext: corebattle.TargetContext{ActorID: "a", PartyIDs: []string{"a", "b"}, EnemyIDs: []string{"c"}}, RequesterLevel: &level}}
 	ctx := OperationContext{Callback: corebattle.CallbackContext{TargetContext: damage.TargetContext, Damage: &damage}}
 	ctx.Definitions.RegisterPlayerCallbacks(skill.PlayerCallbackContexts{
-		BaseGuard:       &corebattle.BaseGuardContext{DamageContext: damage},
-		BasicMagic:      &corebattle.BasicMagicContext{DamageContext: damage},
-		ProtectiveMagic: &corebattle.ProtectiveMagicContext{DamageContext: damage},
-		Transformations: &corebattle.TransformationContext{EffectContext: damage.EffectContext, RequesterGender: "m"},
-		Revival:         &corebattle.RevivalContext{},
-		Books:           &corebattle.BookContext{DamageContext: damage},
-		Roster:          &corebattle.RosterContext{DamageContext: damage},
-		Tools:           &corebattle.OrdinaryToolContext{DamageContext: damage},
+		BaseGuard:          &corebattle.BaseGuardContext{DamageContext: damage},
+		BasicMagic:         &corebattle.BasicMagicContext{DamageContext: damage},
+		ProtectiveMagic:    &corebattle.ProtectiveMagicContext{DamageContext: damage},
+		Transformations:    &corebattle.TransformationContext{EffectContext: damage.EffectContext, RequesterGender: "m"},
+		Revival:            &corebattle.RevivalContext{},
+		Books:              &corebattle.BookContext{DamageContext: damage},
+		Roster:             &corebattle.RosterContext{DamageContext: damage},
+		Resources:          &damage,
+		EquippedExtensions: &corebattle.EquippedExtensionContext{DamageContext: damage},
+		Tools:              &corebattle.OrdinaryToolContext{DamageContext: damage},
 	}, 2)
 	return r, ctx
 }
@@ -833,4 +835,125 @@ func TestParseEntryPerEntryTargetRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDiscoverAndExecuteWeaponSealAndEquippedExtensions(t *testing.T) {
+	setup := func(t *testing.T, configure func(*State)) (*State, OperationContext, *corebattle.LifetimeState, *Effects) {
+		t.Helper()
+		r := &State{Round: 1, LeaderID: "a", Roster: []string{"a", "b"}, Enemies: []string{"c"}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
+			{Participant: corebattle.Participant{ID: "a", Name: "Alice", TeamID: "party", HP: 100, MaxHP: 100, MP: 120, MaxMP: 120, Attack: 40, Defense: 20, Agility: 30, Gear: &corebattle.BattleGearStats{WeaponID: "weapon-36"}}, Hit: 100, Tension: 1},
+			{Participant: corebattle.Participant{ID: "b", Name: "Bob", TeamID: "party", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}},
+			{Participant: corebattle.Participant{ID: "c", Name: "Enemy", TeamID: "enemy", HP: 100, MaxHP: 100, Gear: &corebattle.BattleGearStats{}}, NPC: true},
+		}}}
+		configure(r)
+		state, frame, inspection, err := r.ProjectCombat("a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		level := 20
+		seals := corebattle.WeaponSealTable{}
+		var fx Effects
+		requester := &corecharacter.Character{ID: "a", Level: level, Gender: corecharacter.GenderMale}
+		rewards := defeatRewards(r, RoomCombat{}, *requester, 0, false, &fixedRNG{value: .5}, &fx)
+		ports := newRunPorts(frame, &level, &seals, state.Fields.Current(), rewards, false, &fixedRNG{value: .5})
+		ports.damage.Defeat = ports.defeat
+		cb := ports.callbacks(RoomCombat{}, &state, requester, inspection, &ports.damage)
+		var defs skill.BattleDefinitions
+		defs.RegisterPlayerCallbacks(cb, len(frame.PartyIDs))
+		ctx := OperationContext{
+			Definitions: defs,
+			Callback:    corebattle.CallbackContext{TargetContext: frame, Damage: &ports.damage, Status: ports.status, Defeat: ports.defeat, Inspection: inspection},
+			Requester:   requester,
+			Arithmetic:  cb.Arithmetic,
+			Fields:      cb.Fields,
+		}
+		return r, ctx, &state, &fx
+	}
+
+	t.Run("weapon seal discovery and execution", func(t *testing.T) {
+		r, ctx, state, _ := setup(t, func(r *State) {
+			a := r.Actor("a")
+			a.WeaponSeal = 7
+			a.Jobs.OldSP = 90
+		})
+		choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idx := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "seal-7-breath" })
+		if idx < 0 || choices[idx].Gated {
+			t.Fatalf("expected ungated seal-7-breath choice, got %+v", choices)
+		}
+		parsed, err := r.parseOperation(Command{ActorID: "a", Action: "seal-7-breath"}, ctx, nil)
+		if err != nil {
+			t.Fatalf("parseOperation seal-7-breath: %v", err)
+		}
+		bindRunAction(&parsed.First, ctx.Callback, ctx.Definitions)
+		if err := parsed.First.Validate(state); err != nil {
+			t.Fatalf("validate seal-7-breath: %v", err)
+		}
+		if _, err := parsed.First.Execute(state, &fixedRNG{value: .5}); err != nil {
+			t.Fatalf("execute seal-7-breath: %v", err)
+		}
+		if state.Actors[2].HP >= 100 {
+			t.Fatalf("expected seal-7-breath to damage enemy, got HP=%d", state.Actors[2].HP)
+		}
+	})
+
+	t.Run("equipped extension discovery and execution with defeat", func(t *testing.T) {
+		r, ctx, state, fx := setup(t, func(r *State) {
+			r.Actor("a").ItemDefinitionIDs = []string{"item-248"}
+			r.Actor("c").HP = 10
+		})
+		choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idx := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "extension-248" })
+		if idx < 0 || choices[idx].Gated {
+			t.Fatalf("expected ungated extension-248 choice, got %+v", choices)
+		}
+		parsed, err := r.parseOperation(Command{ActorID: "a", Action: "extension-248", TargetID: "c"}, ctx, nil)
+		if err != nil {
+			t.Fatalf("parseOperation extension-248: %v", err)
+		}
+		bindRunAction(&parsed.First, ctx.Callback, ctx.Definitions)
+		if err := parsed.First.Validate(state); err != nil {
+			t.Fatalf("validate extension-248: %v", err)
+		}
+		if _, err := parsed.First.Execute(state, &fixedRNG{value: .5}); err != nil {
+			t.Fatalf("execute extension-248: %v", err)
+		}
+		if state.Actors[2].HP != 0 || len(fx.Defeats) != 1 {
+			t.Fatalf("expected extension-248 to defeat enemy through Death port, got HP=%d defeats=%d", state.Actors[2].HP, len(fx.Defeats))
+		}
+	})
+
+	t.Run("extension-244 discovery and execution", func(t *testing.T) {
+		r, ctx, state, _ := setup(t, func(r *State) {
+			r.Actor("a").ItemDefinitionIDs = []string{"item-244"}
+		})
+		choices, err := r.DiscoverOperations(Command{ActorID: "a"}, ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		idx := slices.IndexFunc(choices, func(c OperationChoice) bool { return c.Action == "extension-244" })
+		if idx < 0 || choices[idx].Gated {
+			t.Fatalf("expected ungated extension-244 choice, got %+v", choices)
+		}
+		parsed, err := r.parseOperation(Command{ActorID: "a", Action: "extension-244"}, ctx, nil)
+		if err != nil {
+			t.Fatalf("parseOperation extension-244: %v", err)
+		}
+		bindRunAction(&parsed.First, ctx.Callback, ctx.Definitions)
+		if err := parsed.First.Validate(state); err != nil {
+			t.Fatalf("validate extension-244: %v", err)
+		}
+		if _, err := parsed.First.Execute(state, &fixedRNG{value: .1}); err != nil {
+			t.Fatalf("execute extension-244: %v", err)
+		}
+		if !slices.ContainsFunc(state.Actors, func(a corebattle.LifetimeActor) bool { return a.RosterIdentity == "snow" }) {
+			t.Fatalf("expected extension-244 to summon snow helper, got actors=%+v", state.Actors)
+		}
+	})
 }
