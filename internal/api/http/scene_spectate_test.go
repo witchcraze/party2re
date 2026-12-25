@@ -77,7 +77,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 	f, store := newGatewayFixture(t), &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
 	run := runhost.Spectation{RunID: "run-1", Kind: "normal", Name: "Quest", StageID: "stage-00", Round: 2, Speed: 3,
 		Actors: []runhost.ObservedActor{
-			{ID: "a", Name: "Ann", HP: 999, MaxHP: 1000, MP: new(5), MaxMP: new(10), Leader: true},
+			{ID: "a", Name: "Ann", HP: 999, MaxHP: 1000, MP: 5, MaxMP: 10, Leader: true},
 			{ID: "@m", Name: "スライム", HP: 1000, MaxHP: 1600, NPC: true, Enemy: true},
 			{ID: "fallen", Name: "Fallen", MaxHP: 1000},
 		},

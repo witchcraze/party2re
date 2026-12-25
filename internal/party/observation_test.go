@@ -97,8 +97,8 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			}
 			if got.MatchRoom != nil {
 				for _, a := range got.MatchRoom.Actors {
-					if a.ID == "hero" && (*a.MP != 5 || *a.MaxMP != 6) {
-						t.Fatalf("hero MP = %d/%d, want 5/6", *a.MP, *a.MaxMP)
+					if a.ID == "hero" && (a.MP != 5 || a.MaxMP != 6) {
+						t.Fatalf("hero MP = %d/%d, want 5/6", a.MP, a.MaxMP)
 					}
 				}
 			}

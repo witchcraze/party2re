@@ -136,7 +136,7 @@ func marshalRoom(detail RoomDetail) ([]byte, error) {
 			}
 			stored.MemberColors[m.CharacterID] = m.characterColor
 		}
-		stored.BattleActors[m.CharacterID] = m.battleActor
+		stored.BattleActors[m.CharacterID] = m.BattleActor
 	}
 	return json.Marshal(stored)
 }
@@ -172,7 +172,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, id string) (RoomDeta
 	detail.Room.kick, detail.Room.pendingKicks, detail.Room.sleepUntil, detail.Room.sleepUntils = detail.Kick, detail.PendingKicks, detail.SleepUntil, detail.SleepUntils
 	for i := range detail.Members {
 		detail.Members[i].characterColor = detail.MemberColors[detail.Members[i].CharacterID]
-		detail.Members[i].battleActor = detail.BattleActors[detail.Members[i].CharacterID]
+		detail.Members[i].BattleActor = detail.BattleActors[detail.Members[i].CharacterID]
 	}
 	return detail.RoomDetail, nil
 }

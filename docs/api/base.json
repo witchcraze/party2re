@@ -24174,7 +24174,15 @@
         },
         "required": [
           "hp",
-          "max_hp"
+          "max_hp",
+          "mp",
+          "max_mp",
+          "cmp",
+          "max_cmp",
+          "attack",
+          "defense",
+          "agility",
+          "gems"
         ]
       },
       "RunBoxView": {

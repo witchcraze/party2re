@@ -56,8 +56,8 @@ function header({ mode, field }: Facts, language: Language, own?: { character: C
     rows.push(
       [sp(c.job_id, c.job_name), String(c.sp)],
       [c.old_job_id ? sp(c.old_job_id, c.old_job_name ?? c.old_job_id) : "", c.old_job_id && String(c.old_sp ?? 0)],
-      [t(language, "stat.cmp"), v?.max_cmp === undefined ? undefined : `${v.cmp ?? 0} / ${v.max_cmp}`],
-      [t(language, "play.gems"), v?.gems?.join(" / ")],
+      [t(language, "stat.cmp"), v && `${v.cmp} / ${v.max_cmp}`],
+      [t(language, "play.gems"), v?.gems.join(" / ")],
       [t(language, "play.cmpTurns"), v?.cmp_turns === undefined ? undefined : t(language, "play.turns", { turns: v.cmp_turns })],
       [t(language, "stat.tired"), t(language, "play.percent", { percent: c.tired })],
     );

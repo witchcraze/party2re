@@ -11,11 +11,11 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
-// RowBuilder builds a battle row that holds only the character's stored maxima.
+// RowBuilder builds a battle row that holds only the character's stored HP and MP.
 type RowBuilder struct{}
 
 func (RowBuilder) BuildLifetimeActorFromCharacter(_ context.Context, c corecharacter.Character, _ string) (corebattle.LifetimeActor, error) {
-	return corebattle.LifetimeActor{Participant: corebattle.Participant{ID: c.ID, MaxHP: c.Stats.MaxHP, MaxMP: c.Stats.MaxMP}}, nil
+	return corebattle.LifetimeActor{Participant: corebattle.Participant{ID: c.ID, HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP}}, nil
 }
 
 // CharacterRows builds a battle row that holds only a stored character's HP and MP.

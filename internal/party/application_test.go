@@ -1169,10 +1169,10 @@ func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
 		if room.Room != (WaitingRoomHeader{Kind: "normal", StageName: "はじまりの森"}) {
 			t.Fatalf("header = %+v", room.Room)
 		}
-		if len(room.Actors) != 2 || room.Actors[0].MP == nil || *room.Actors[0].MP != 15 || room.Actors[0].MaxMP == nil || *room.Actors[0].MaxMP != 30 {
+		if len(room.Actors) != 2 || room.Actors[0].MP != 15 || room.Actors[0].MaxMP != 30 {
 			t.Fatalf("lead actor MP = %+v", room.Actors)
 		}
-		if room.Actors[1].MP == nil || *room.Actors[1].MP != 0 || room.Actors[1].MaxMP == nil || *room.Actors[1].MaxMP != 0 {
+		if room.Actors[1].MP != 0 || room.Actors[1].MaxMP != 0 {
 			t.Fatalf("peer zero BattleActor MP = %+v", room.Actors[1])
 		}
 		raw, err := json.Marshal(room.Spectation)
