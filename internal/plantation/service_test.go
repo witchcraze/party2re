@@ -16,13 +16,19 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+func TestNewServiceRequiresTransactionDependencies(t *testing.T) {
 	itemDefs, err := coreitem.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := plantation.NewService(newMockCharRepo(), newMockInvRepo(), newMockDepotRepo(), newMockPlotRepo(), itemDefs); err == nil {
+	charRepo := newMockCharRepo()
+	invRepo := newMockInvRepo()
+	runner := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
+	if _, err := plantation.NewService(charRepo, invRepo, newMockDepotRepo(), newMockPlotRepo(), itemDefs, plantation.WithTransactionRunner(runner)); err == nil {
 		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+	if _, err := plantation.NewService(charRepo, invRepo, newMockDepotRepo(), newMockPlotRepo(), itemDefs, plantation.WithTransactionProvider(txtest.Passthrough{})); err == nil {
+		t.Fatal("expected NewService without TransactionRunner to fail")
 	}
 }
 
@@ -54,7 +60,7 @@ func newMockCharRepo() *mockCharRepo {
 func (m *mockCharRepo) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
 	c, ok := m.chars[id]
 	if !ok {
-		return corecharacter.Character{}, errors.New("character not found")
+		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	return c, nil
 }
@@ -162,6 +168,7 @@ func setupTestHarness(t *testing.T) (*plantation.Service, *mockCharRepo, *mockIn
 	}
 
 	fixedNow := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
+	txRunner := txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})
 	svc, err := plantation.NewService(
 		charRepo,
 		invRepo,
@@ -169,6 +176,7 @@ func setupTestHarness(t *testing.T) (*plantation.Service, *mockCharRepo, *mockIn
 		plotRepo,
 		itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txRunner),
 		plantation.WithNow(func() time.Time { return fixedNow }),
 	)
 	if err != nil {
@@ -612,6 +620,7 @@ func TestHarvest_Wither(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -668,6 +677,7 @@ func TestHarvest_SuccessAndDepotDeposit(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -733,6 +743,7 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -787,6 +798,7 @@ func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
 			svc, err := plantation.NewService(
 				charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 				plantation.WithTransactionProvider(txtest.Passthrough{}),
+				plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 				plantation.WithNow(func() time.Time { return now }),
 				plantation.WithRNG(rng),
 			)
@@ -802,4 +814,157 @@ func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
 			}
 		})
 	}
+}
+
+type lockOrderCharRepo struct {
+	*mockCharRepo
+	locks *[]string
+}
+
+func (r *lockOrderCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	*r.locks = append(*r.locks, "characters")
+	return r.mockCharRepo.FindByIDForUpdate(ctx, id)
+}
+
+type lockOrderInvRepo struct {
+	*mockInvRepo
+	locks *[]string
+}
+
+func (r *lockOrderInvRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error) {
+	*r.locks = append(*r.locks, "inventory_items")
+	return r.mockInvRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+type lockOrderDepotRepo struct {
+	*mockDepotRepo
+	locks *[]string
+}
+
+func (r *lockOrderDepotRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error) {
+	*r.locks = append(*r.locks, "character_depots")
+	return r.mockDepotRepo.FindByCharacterIDForUpdate(ctx, characterID)
+}
+
+type lockOrderPlotRepo struct {
+	*mockPlotRepo
+	locks   *[]string
+	saveErr error
+}
+
+func (r *lockOrderPlotRepo) GetPlotForUpdate(ctx context.Context, characterID string) (plantation.Plot, error) {
+	*r.locks = append(*r.locks, "plantation_plots")
+	return r.mockPlotRepo.GetPlotForUpdate(ctx, characterID)
+}
+
+func (r *lockOrderPlotRepo) SavePlot(ctx context.Context, p plantation.Plot) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	return r.mockPlotRepo.SavePlot(ctx, p)
+}
+
+func TestSowAndFertilize_ExactBalanceOverdraftNotFoundAndLockOrder(t *testing.T) {
+	ctx := context.Background()
+	itemDefs, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
+
+	t.Run("character not found maps to corecharacter.ErrNotFound", func(t *testing.T) {
+		svc, _, _, _, _ := setupTestHarness(t)
+		if _, err := svc.Sow(ctx, "missing", "red"); !errors.Is(err, corecharacter.ErrNotFound) {
+			t.Fatalf("Sow missing char err = %v, want corecharacter.ErrNotFound", err)
+		}
+		if _, err := svc.Fertilize(ctx, "missing", "rice_bran"); !errors.Is(err, corecharacter.ErrNotFound) {
+			t.Fatalf("Fertilize missing char err = %v, want corecharacter.ErrNotFound", err)
+		}
+	})
+
+	t.Run("Sow exact balance and overdraft", func(t *testing.T) {
+		svc, charRepo, _, _, plotRepo := setupTestHarness(t)
+		charRepo.chars["overdraft"] = corecharacter.Character{ID: "overdraft", Money: 49}
+		if _, err := svc.Sow(ctx, "overdraft", "red"); !errors.Is(err, plantation.ErrInsufficientGold) {
+			t.Fatalf("Sow overdraft err = %v, want ErrInsufficientGold", err)
+		}
+		if charRepo.chars["overdraft"].Money != 49 {
+			t.Fatalf("overdraft changed money to %d", charRepo.chars["overdraft"].Money)
+		}
+		if _, ok := plotRepo.plots["overdraft"]; ok {
+			t.Fatal("overdraft saved a plot")
+		}
+
+		charRepo.chars["exact"] = corecharacter.Character{ID: "exact", Money: 50}
+		if _, err := svc.Sow(ctx, "exact", "red"); err != nil {
+			t.Fatalf("Sow exact balance failed: %v", err)
+		}
+		if charRepo.chars["exact"].Money != 0 {
+			t.Fatalf("exact balance money = %d, want 0", charRepo.chars["exact"].Money)
+		}
+	})
+
+	t.Run("Fertilize gold exact balance and overdraft", func(t *testing.T) {
+		svc, charRepo, _, _, plotRepo := setupTestHarness(t)
+		charRepo.chars["overdraft"] = corecharacter.Character{ID: "overdraft", Money: 149}
+		plotRepo.plots["overdraft"] = plantation.Plot{CharacterID: "overdraft", SeedID: "red", SownAt: now, MaturesAt: timer.NextMidnightJST(now)}
+		if _, err := svc.Fertilize(ctx, "overdraft", "rice_bran"); !errors.Is(err, plantation.ErrInsufficientGold) {
+			t.Fatalf("Fertilize overdraft err = %v, want ErrInsufficientGold", err)
+		}
+		if charRepo.chars["overdraft"].Money != 149 || plotRepo.plots["overdraft"].FertilizerID != nil {
+			t.Fatalf("overdraft mutated state: money=%d fert=%v", charRepo.chars["overdraft"].Money, plotRepo.plots["overdraft"].FertilizerID)
+		}
+
+		charRepo.chars["exact"] = corecharacter.Character{ID: "exact", Money: 150}
+		plotRepo.plots["exact"] = plantation.Plot{CharacterID: "exact", SeedID: "red", SownAt: now, MaturesAt: timer.NextMidnightJST(now)}
+		if _, err := svc.Fertilize(ctx, "exact", "rice_bran"); err != nil {
+			t.Fatalf("Fertilize exact balance failed: %v", err)
+		}
+		if charRepo.chars["exact"].Money != 0 {
+			t.Fatalf("exact balance money = %d, want 0", charRepo.chars["exact"].Money)
+		}
+	})
+
+	t.Run("Fertilize item locks Rank 2 -> Rank 3 -> Rank 5 -> Rank 8 and leaves wallet/inventory untouched on SavePlot error", func(t *testing.T) {
+		var locks []string
+		baseChars := newMockCharRepo()
+		baseInvs := newMockInvRepo()
+		baseDepots := newMockDepotRepo()
+		basePlots := newMockPlotRepo()
+
+		baseChars.chars["c1"] = corecharacter.Character{ID: "c1", Money: 500}
+		inv, _ := coreinventory.New("c1")
+		dung, _ := coreitem.NewInstance("item-130", 1)
+		_ = inv.Add(dung)
+		_ = baseInvs.Save(ctx, inv)
+		basePlots.plots["c1"] = plantation.Plot{CharacterID: "c1", SeedID: "red", SownAt: now, MaturesAt: timer.NextMidnightJST(now)}
+
+		chars := &lockOrderCharRepo{mockCharRepo: baseChars, locks: &locks}
+		invs := &lockOrderInvRepo{mockInvRepo: baseInvs, locks: &locks}
+		depots := &lockOrderDepotRepo{mockDepotRepo: baseDepots, locks: &locks}
+		plots := &lockOrderPlotRepo{mockPlotRepo: basePlots, locks: &locks, saveErr: errors.New("plot save failed")}
+
+		svc, err := plantation.NewService(
+			chars, invs, depots, plots, itemDefs,
+			plantation.WithTransactionProvider(txtest.Passthrough{}),
+			plantation.WithTransactionRunner(txtest.NewEconomy(t, chars, invs, txtest.Passthrough{})),
+			plantation.WithNow(func() time.Time { return now }),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.Fertilize(ctx, "c1", "horse_dung"); err == nil {
+			t.Fatal("expected plot save failure")
+		}
+		wantLocks := "[characters inventory_items character_depots plantation_plots]"
+		if fmt.Sprint(locks) != wantLocks {
+			t.Fatalf("lock order = %v, want %s", locks, wantLocks)
+		}
+		// ExecuteTransaction must not persist tc.Inventory when callback fails.
+		gotInv, _ := baseInvs.FindByCharacterID(ctx, "c1")
+		if gotInv.Quantity("item-130") != 1 {
+			t.Fatalf("inventory mutated despite SavePlot failure: qty=%d", gotInv.Quantity("item-130"))
+		}
+	})
 }

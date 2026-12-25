@@ -73,6 +73,7 @@ func TestHarvest_RefreshesDepotCapacityWithJobLevelAndOverDepot(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -129,6 +130,7 @@ func TestHarvest_InitializesNewDepotWhenNotFound(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -190,6 +192,7 @@ func TestHarvest_FullDepotWithRefreshedCapacityStillDelivers(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -233,6 +236,7 @@ func TestFertilize_WithUninitializedDepot(t *testing.T) {
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
 		plantation.WithTransactionProvider(txtest.Passthrough{}),
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
 		plantation.WithNow(func() time.Time { return now }),
 	)
 	if err != nil {

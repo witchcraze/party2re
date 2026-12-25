@@ -9,8 +9,7 @@
       "relation_type": "public_service_call",
       "methods": [
         "FindByID",
-        "FindByIDForUpdate",
-        "Update"
+        "FindByIDForUpdate"
       ],
       "source_ref": "internal/gemstore/types.go#CharacterRepository"
     },
@@ -32,6 +31,14 @@
       "source_ref": "internal/gemstore/types.go#DepotRepository"
     },
     {
+      "module": "economy",
+      "relation_type": "transaction_runner",
+      "methods": [
+        "ExecuteTransaction"
+      ],
+      "source_ref": "internal/economy/runner.go#TransactionRunner"
+    },
+    {
       "module": "database",
       "relation_type": "transaction_provider",
       "methods": [
@@ -43,24 +50,24 @@
   "transaction_flows": [
     {
       "flow": "BuyGem (宝石購入)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/gemstore/trade.go#Service.BuyGem",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)", "mode": "SELECT ... FOR UPDATE"},
         {"step": 2, "target": "character_gem_boxes", "lock_order": 8, "method": "GemBoxRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 3, "target": "characters", "method": "CharacterRepository.Update", "mode": "UPDATE"},
-        {"step": 4, "target": "character_gem_boxes", "method": "GemBoxRepository.Save", "mode": "UPDATE"}
+        {"step": 3, "target": "character_gem_boxes", "method": "GemBoxRepository.Save", "mode": "UPDATE"},
+        {"step": 4, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)", "mode": "UPDATE"}
       ]
     },
     {
       "flow": "SellGem (宝石売却)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/gemstore/trade.go#Service.SellGem",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)", "mode": "SELECT ... FOR UPDATE"},
         {"step": 2, "target": "character_gem_boxes", "lock_order": 8, "method": "GemBoxRepository.FindByCharacterIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 3, "target": "characters", "method": "CharacterRepository.Update", "mode": "UPDATE"},
-        {"step": 4, "target": "character_gem_boxes", "method": "GemBoxRepository.Save", "mode": "UPDATE"}
+        {"step": 3, "target": "character_gem_boxes", "method": "GemBoxRepository.Save", "mode": "UPDATE"},
+        {"step": 4, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update via AddGrant)", "mode": "UPDATE"}
       ]
     },
     {

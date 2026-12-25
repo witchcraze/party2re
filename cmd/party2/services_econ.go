@@ -126,6 +126,7 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		plantationRepo,
 		core.itemCatalog,
 		plantation.WithTransactionProvider(core.txProvider),
+		plantation.WithTransactionRunner(core.economy),
 	)
 	if err != nil {
 		return nil, err
@@ -165,6 +166,7 @@ func newEconServices(db *sql.DB, core *coreServices) (*econServices, error) {
 		core.charRepo,
 		gemstore.WithItemDefinitionProvider(core.itemCatalog),
 		gemstore.WithTransactionProvider(core.txProvider),
+		gemstore.WithTransactionRunner(core.economy),
 		gemstore.WithGemBoxRepository(gemBoxRepo),
 		gemstore.WithDepotRepository(depotRepo),
 	)

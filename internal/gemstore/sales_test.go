@@ -113,7 +113,7 @@ func TestGemStore_BuyGem_EnforcesSalesTier(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			charRepo := newMockCharacterRepo()
 			charRepo.characters["c"] = corecharacter.Character{ID: "c", JobLevel: tt.jobLevel, Money: 100000}
-			svc, err := gemstore.NewService(c, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
+			svc, err := gemstore.NewService(c, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, charRepo, txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 			if err != nil {
 				t.Fatal(err)
 			}

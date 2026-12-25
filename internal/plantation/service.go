@@ -13,6 +13,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 // RNG represents a random number generator for plantation outcomes.
@@ -31,16 +32,12 @@ func (defaultRNG) Intn(n int) int {
 
 // CharacterRepository defines required character operations.
 type CharacterRepository interface {
-	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
-	Update(ctx context.Context, character corecharacter.Character) error
 }
 
 // InventoryRepository defines required inventory operations.
 type InventoryRepository interface {
 	FindByCharacterID(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (coreinventory.Inventory, error)
-	Save(ctx context.Context, inv coreinventory.Inventory) error
 }
 
 // DepotRepository defines required depot operations.
@@ -71,6 +68,7 @@ type Service struct {
 	plots       Repository
 	items       coreitem.DefinitionProvider
 	txProvider  TransactionProvider
+	txRunner    economy.TransactionRunner
 	now         func() time.Time
 	rng         RNG
 }
@@ -82,6 +80,13 @@ type Option func(*Service)
 func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
+	}
+}
+
+// WithTransactionRunner sets the economy transaction runner for single-character wallet/inventory mutations.
+func WithTransactionRunner(txRunner economy.TransactionRunner) Option {
+	return func(s *Service) {
+		s.txRunner = txRunner
 	}
 }
 
@@ -125,6 +130,9 @@ func NewService(
 	}
 	if s.txProvider == nil {
 		return nil, errors.New("transaction provider is nil")
+	}
+	if s.txRunner == nil {
+		return nil, errors.New("transaction runner is nil")
 	}
 
 	return s, nil
@@ -189,7 +197,22 @@ func (s *Service) usableFertilizers(ctx context.Context, characterID string) ([]
 	return out, nil
 }
 
+func mapEconomyError(err error) error {
+	if errors.Is(err, economy.ErrInsufficientGold) {
+		return ErrInsufficientGold
+	}
+	if errors.Is(err, economy.ErrCharacterNotFound) {
+		return corecharacter.ErrNotFound
+	}
+	if errors.Is(err, economy.ErrInvalidCharacterID) {
+		return ErrInvalidCharacterID
+	}
+	return err
+}
+
 // Sow seeds a plot for the character after deducting seed purchase cost.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> plantation_plots(8)
 func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (SowResult, error) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
@@ -202,15 +225,11 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 	}
 
 	var res SowResult
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		// Rank 2: Lock Character
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		// Rank 8: Lock Plantation Plot
-		_, err = s.plots.GetPlotForUpdate(txCtx, characterID)
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		// Rank 8: Lock Plantation Plot (Rank 2 character already locked by ExecuteTransaction)
+		_, err := s.plots.GetPlotForUpdate(tc, characterID)
 		if err == nil {
 			return ErrPlotAlreadySown
 		}
@@ -218,15 +237,8 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 			return err
 		}
 
-		if !char.HasMoney(seed.Price) {
+		if err := tc.Character.DeductMoney(seed.Price); err != nil {
 			return ErrInsufficientGold
-		}
-
-		if err := char.DeductMoney(seed.Price); err != nil {
-			return ErrInsufficientGold
-		}
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return fmt.Errorf("update character wallet: %w", err)
 		}
 
 		now := s.now()
@@ -240,7 +252,7 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 			UpdatedAt:   now,
 		}
 
-		if err := s.plots.SavePlot(txCtx, plot); err != nil {
+		if err := s.plots.SavePlot(tc, plot); err != nil {
 			return fmt.Errorf("save plantation plot: %w", err)
 		}
 
@@ -251,13 +263,15 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 		return nil
 	})
 	if err != nil {
-		return SowResult{}, err
+		return SowResult{}, mapEconomyError(err)
 	}
 
 	return res, nil
 }
 
 // Fertilize applies fertilizer to an existing plot.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> [inventory_items(3) -> character_depots(5)] -> plantation_plots(8)
 func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerID string) (FertilizeResult, error) {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
@@ -270,27 +284,22 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 	}
 
 	var res FertilizeResult
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		// Rank 2: Lock Character
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		// Rank 3: Lock Inventory
-		inv, err := s.inventories.FindByCharacterIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		// Rank 5: Lock Depot
-		dep, err := depot.FindOrCreate(txCtx, s.depots, char)
-		if err != nil {
-			return err
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID:   characterID,
+		LockInventory: fert.IsItem,
+	}, func(tc *economy.TxContext) error {
+		var dep depot.Depot
+		if fert.IsItem {
+			// Rank 5: Lock Depot (Rank 2 character and Rank 3 inventory already locked by ExecuteTransaction)
+			var err error
+			dep, err = depot.FindOrCreate(tc, s.depots, tc.Character)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Rank 8: Lock Plantation Plot
-		plot, err := s.plots.GetPlotForUpdate(txCtx, characterID)
+		plot, err := s.plots.GetPlotForUpdate(tc, characterID)
 		if err != nil {
 			if errors.Is(err, ErrPlotNotFound) {
 				return ErrNoActivePlot
@@ -307,33 +316,29 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 		}
 
 		if !fert.IsItem {
-			// Purchased with gold
-			if !char.HasMoney(fert.Price) {
+			if err := tc.Character.DeductMoney(fert.Price); err != nil {
 				return ErrInsufficientGold
-			}
-			if err := char.DeductMoney(fert.Price); err != nil {
-				return ErrInsufficientGold
-			}
-			if err := s.characters.Update(txCtx, char); err != nil {
-				return fmt.Errorf("update character wallet: %w", err)
 			}
 		} else {
-			// Item consumed from Depot first, then Inventory (legacy parity)
-			res, err := depot.ConsumeItem(&inv, &dep, depot.QueryByDefinitionID(fert.ItemID), depot.PriorityDepotFirst, 1)
+			// Item consumed from Depot first, then Inventory (legacy parity).
+			// Inventory consumption mutates tc.Inventory and is saved by ExecuteTransaction.
+			consumed, err := depot.ConsumeItem(&tc.Inventory, &dep, depot.QueryByDefinitionID(fert.ItemID), depot.PriorityDepotFirst, 1)
 			if err != nil {
 				if errors.Is(err, depot.ErrItemNotFound) {
 					return ErrMissingFertilizerItem
 				}
 				return fmt.Errorf("consume fertilizer: %w", err)
 			}
-			if err := depot.SaveConsumptionResult(txCtx, s.inventories, s.depots, res, inv, dep); err != nil {
-				return fmt.Errorf("save fertilizer consumption: %w", err)
+			if consumed.Location == depot.LocationDepot {
+				if err := s.depots.Save(tc, dep); err != nil {
+					return fmt.Errorf("save fertilizer consumption: %w", err)
+				}
 			}
 		}
 
 		plot.FertilizerID = &fert.ID
 		plot.UpdatedAt = s.now()
-		if err := s.plots.SavePlot(txCtx, plot); err != nil {
+		if err := s.plots.SavePlot(tc, plot); err != nil {
 			return fmt.Errorf("save plantation plot: %w", err)
 		}
 
@@ -344,7 +349,7 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 		return nil
 	})
 	if err != nil {
-		return FertilizeResult{}, err
+		return FertilizeResult{}, mapEconomyError(err)
 	}
 
 	return res, nil

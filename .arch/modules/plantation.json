@@ -8,9 +8,7 @@
       "module": "core/character",
       "relation_type": "public_service_call",
       "methods": [
-        "FindByID",
-        "FindByIDForUpdate",
-        "Update"
+        "FindByIDForUpdate"
       ],
       "source_ref": "internal/plantation/service.go#CharacterRepository"
     },
@@ -18,9 +16,7 @@
       "module": "core/inventory",
       "relation_type": "public_service_call",
       "methods": [
-        "FindByCharacterID",
-        "FindByCharacterIDForUpdate",
-        "Save"
+        "FindByCharacterID"
       ],
       "source_ref": "internal/plantation/service.go#InventoryRepository"
     },
@@ -35,6 +31,14 @@
       "source_ref": "internal/plantation/service.go#DepotRepository"
     },
     {
+      "module": "economy",
+      "relation_type": "transaction_runner",
+      "methods": [
+        "ExecuteTransaction"
+      ],
+      "source_ref": "internal/economy/runner.go#TransactionRunner"
+    },
+    {
       "module": "database",
       "relation_type": "transaction_provider",
       "methods": [
@@ -46,25 +50,28 @@
   "transaction_flows": [
     {
       "flow": "Sow (種まき・ゴールド支払い)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/plantation/service.go#Service.Sow",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)"},
         {"step": 2, "target": "plantation_plots", "lock_order": 8, "method": "Repository.GetPlotForUpdate"},
-        {"step": 3, "target": "characters", "method": "CharacterRepository.Update"},
-        {"step": 4, "target": "plantation_plots", "method": "Repository.SavePlot"}
+        {"step": 3, "target": "plantation_plots", "method": "Repository.SavePlot"},
+        {"step": 4, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)"}
       ]
     },
     {
       "flow": "Fertilize (肥料散布・ゴールドまたは素材消費)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/plantation/service.go#Service.Fertilize",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
-        {"step": 2, "target": "inventory_items", "lock_order": 3, "method": "InventoryRepository.FindByCharacterIDForUpdate"},
-        {"step": 3, "target": "character_depots", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate"},
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)"},
+        {"step": 2, "target": "inventory_items", "lock_order": 3, "method": "economy.TransactionRunner.ExecuteTransaction (LockInventory when item fertilizer)"},
+        {"step": 3, "target": "character_depots", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate (when item fertilizer)"},
         {"step": 4, "target": "plantation_plots", "lock_order": 8, "method": "Repository.GetPlotForUpdate"},
-        {"step": 5, "target": "plantation_plots", "method": "Repository.SavePlot"}
+        {"step": 5, "target": "character_depots", "method": "DepotRepository.Save (when consumed from depot)"},
+        {"step": 6, "target": "plantation_plots", "method": "Repository.SavePlot"},
+        {"step": 7, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)"},
+        {"step": 8, "target": "inventory_items", "method": "economy.TransactionRunner.ExecuteTransaction (Save when item fertilizer)"}
       ]
     },
     {

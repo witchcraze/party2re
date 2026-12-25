@@ -5,10 +5,12 @@ import (
 	_ "embed"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"strings"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 //go:embed medal_rewards.json
@@ -25,50 +27,42 @@ type Reward struct {
 	ItemID string `json:"item_id"`
 }
 
-type CharacterRepository interface {
-	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
-	Update(ctx context.Context, value corecharacter.Character) error
-}
-
 type DepotRepository interface {
 	FindByCharacterIDForUpdate(ctx context.Context, characterID string) (depot.Depot, error)
 	Save(ctx context.Context, dep depot.Depot) error
 }
 
-type TransactionProvider interface {
-	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
-}
-
 type Service struct {
-	mutationCheck func(context.Context, string) error
-	characters    CharacterRepository
-	depots        DepotRepository
-	txProvider    TransactionProvider
-	rewards       []Reward
+	depots   DepotRepository
+	txRunner economy.TransactionRunner
+	rewards  []Reward
 }
 
 // NewService serves the embedded medal.cgi prize tiers.
-func NewService(characters CharacterRepository, depots DepotRepository, txProvider TransactionProvider) (*Service, error) {
+func NewService(depots DepotRepository, txRunner economy.TransactionRunner) (*Service, error) {
 	var rewards []Reward
 	if err := jsonv2.Unmarshal(defaultMedalRewardsData, &rewards, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}
-	return NewServiceWithRewards(characters, depots, txProvider, rewards)
+	return NewServiceWithRewards(depots, txRunner, rewards)
 }
 
-func NewServiceWithRewards(characters CharacterRepository, depots DepotRepository, txProvider TransactionProvider, rewards []Reward) (*Service, error) {
-	if characters == nil || depots == nil || txProvider == nil {
+func NewServiceWithRewards(depots DepotRepository, txRunner economy.TransactionRunner, rewards []Reward) (*Service, error) {
+	if depots == nil || txRunner == nil {
 		return nil, ErrNilDependency
 	}
-	return &Service{characters: characters, depots: depots, txProvider: txProvider, rewards: rewards}, nil
+	return &Service{depots: depots, txRunner: txRunner, rewards: rewards}, nil
 }
 
 func (s *Service) GetRewards() []Reward {
 	return s.rewards
 }
 
+// Claim exchanges small medals for a reward tier and delivers the prize to the character's depot.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> character_depots(5)
 func (s *Service) Claim(ctx context.Context, characterID string, itemID string) (corecharacter.Character, error) {
-	if characterID == "" {
+	if strings.TrimSpace(characterID) == "" {
 		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	if itemID == "" {
@@ -86,21 +80,11 @@ func (s *Service) Claim(ctx context.Context, characterID string, itemID string) 
 		return corecharacter.Character{}, ErrRewardNotFound
 	}
 
-	var updatedChar corecharacter.Character
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		if char.SmallMedals < targetReward.Cost {
-			return ErrInsufficientMedals
-		}
-
-		dep, err := depot.FindOrCreate(txCtx, s.depots, char)
+	res, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+		Cost:        economy.ResourceCost{SmallMedals: targetReward.Cost},
+	}, func(tc *economy.TxContext) error {
+		dep, err := depot.FindOrCreate(tc, s.depots, tc.Character)
 		if err != nil {
 			return err
 		}
@@ -111,23 +95,17 @@ func (s *Service) Claim(ctx context.Context, characterID string, itemID string) 
 		}
 		dep.Deliver(inst)
 
-		if err := char.DeductSmallMedals(targetReward.Cost); err != nil {
-			return err
-		}
-
-		if err := s.characters.Update(txCtx, char); err != nil {
-			return err
-		}
-		if err := s.depots.Save(txCtx, dep); err != nil {
-			return err
-		}
-
-		updatedChar = char
-		return nil
+		return s.depots.Save(tc, dep)
 	})
 	if err != nil {
+		if errors.Is(err, economy.ErrInsufficientMedals) {
+			return corecharacter.Character{}, ErrInsufficientMedals
+		}
+		if errors.Is(err, economy.ErrCharacterNotFound) || errors.Is(err, economy.ErrInvalidCharacterID) {
+			return corecharacter.Character{}, corecharacter.ErrNotFound
+		}
 		return corecharacter.Character{}, err
 	}
 
-	return updatedChar, nil
+	return res.Character, nil
 }

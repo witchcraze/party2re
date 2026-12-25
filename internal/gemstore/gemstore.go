@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 type Option func(*Service)
@@ -23,6 +24,13 @@ func WithItemDefinitionProvider(provider ItemDefinitionProvider) Option {
 func WithTransactionProvider(provider TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = provider
+	}
+}
+
+// WithTransactionRunner configures the economy transaction runner for single-character wallet mutations.
+func WithTransactionRunner(runner economy.TransactionRunner) Option {
+	return func(s *Service) {
+		s.txRunner = runner
 	}
 }
 
@@ -49,6 +57,7 @@ type Service struct {
 	gemBoxes      GemBoxRepository
 	items         ItemDefinitionProvider
 	txProvider    TransactionProvider
+	txRunner      economy.TransactionRunner
 	randomSource  RandomSource
 	notifier      DeliveryNotifier
 }
@@ -72,7 +81,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil || s.gemBoxes == nil {
+	if s.txProvider == nil || s.txRunner == nil || s.gemBoxes == nil {
 		return nil, ErrNilDependency
 	}
 
