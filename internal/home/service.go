@@ -105,6 +105,22 @@ func NewService(repo Repository, charReader CharacterReader, opts ...ServiceOpti
 	return s, nil
 }
 
+// HasHome reports whether ownerID has a Home. Every character has a Home
+// (defaulting without a character_homes row), so only the owner's existence
+// decides availability.
+func (s *Service) HasHome(ctx context.Context, _, ownerID string) (bool, error) {
+	_, err := s.charReader.FindByID(ctx, ownerID)
+	if errors.Is(err, corecharacter.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// OwnsHome reports whether actorID owns ownerID's Home.
+func OwnsHome(_ context.Context, actorID, ownerID string) (bool, error) {
+	return actorID != "" && actorID == ownerID, nil
+}
+
 // GetHomeView verifies the viewer's account before fetching owner-only facts.
 // An empty viewer requests the public projection, without private reads.
 func (s *Service) GetHomeView(ctx context.Context, homeCharacterID, visitorCharacterID, playerID string) (HomeView, error) {

@@ -3,9 +3,11 @@ package character
 import (
 	"context"
 	"errors"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"strings"
 	"testing"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type fixedImageUnlocks ImageUnlocks
@@ -69,5 +71,40 @@ func TestService_UpdateImage(t *testing.T) {
 				t.Fatalf("an avatar from elsewhere gave ID %q, %v", view.AvatarID, err)
 			}
 		})
+	}
+}
+
+type errImageUnlocks struct {
+	unlocks ImageUnlocks
+	err     error
+}
+
+func (u errImageUnlocks) ImageUnlocks(context.Context, string) (ImageUnlocks, error) {
+	return u.unlocks, u.err
+}
+
+func TestService_CanEditImage(t *testing.T) {
+	ctx := context.Background()
+	actor := corecharacter.Character{ID: "hero"}
+
+	allowed, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{unlocks: ImageUnlocks{Image: true}}), WithTransactionProvider(txtest.Passthrough{}))
+	if ok, err := allowed.CanEditImage(ctx, actor); err != nil || !ok {
+		t.Fatalf("unlocked = (%t, %v), want (true, nil)", ok, err)
+	}
+
+	denied, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{}), WithTransactionProvider(txtest.Passthrough{}))
+	if ok, err := denied.CanEditImage(ctx, actor); err != nil || ok {
+		t.Fatalf("locked = (%t, %v), want (false, nil)", ok, err)
+	}
+
+	readErr := errors.New("unlock read failed")
+	failing, _ := NewService(newMockRepository(), WithImageUnlocks(errImageUnlocks{err: readErr}), WithTransactionProvider(txtest.Passthrough{}))
+	if ok, err := failing.CanEditImage(ctx, actor); ok || !errors.Is(err, readErr) {
+		t.Fatalf("failing = (%t, %v), want (false, %v)", ok, err, readErr)
+	}
+
+	unconfigured, _ := NewService(newMockRepository(), WithTransactionProvider(txtest.Passthrough{}))
+	if ok, err := unconfigured.CanEditImage(ctx, actor); ok || err == nil {
+		t.Fatalf("unconfigured = (%t, %v), want error", ok, err)
 	}
 }

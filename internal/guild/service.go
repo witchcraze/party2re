@@ -156,6 +156,25 @@ func (s *Service) FindByCharacter(ctx context.Context, characterID string) (Guil
 	return g, m, true, nil
 }
 
+// HasGuild reports whether guildID exists.
+func (s *Service) HasGuild(ctx context.Context, _, guildID string) (bool, error) {
+	guildID = strings.TrimSpace(guildID)
+	if guildID == "" {
+		return false, nil
+	}
+	_, _, err := s.repo.GetGuild(ctx, guildID)
+	if errors.Is(err, ErrGuildNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// IsMember reports whether c belongs to an active guild.
+func (s *Service) IsMember(ctx context.Context, c corecharacter.Character) (bool, error) {
+	_, _, ok, err := s.FindByCharacter(ctx, c.ID)
+	return ok, err
+}
+
 // Status observes a character's guild affiliation, optional selected guild detail,
 // and the guild commands offered to that character without mutating anything.
 func (s *Service) Status(ctx context.Context, characterID, selectedGuildID string) (Status, error) {

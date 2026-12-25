@@ -51,3 +51,49 @@ func TestGetCatalogFailsWithoutPartialDefinitionOrPriceProjection(t *testing.T) 
 		})
 	}
 }
+
+func TestAllShopTypesAndHasItem(t *testing.T) {
+	kinds := shop.AllShopTypes()
+	if len(kinds) != 4 {
+		t.Fatalf("AllShopTypes() = %v, want 4 types", kinds)
+	}
+	for _, kind := range kinds {
+		if !shop.ValidateShopType(kind) {
+			t.Fatalf("invalid shop type in AllShopTypes: %q", kind)
+		}
+	}
+
+	catalog, err := item.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	chars := newCharacterRepoStub()
+	char := createTestCharacter(t, chars, "Hero", 0)
+	svc, err := shop.NewService(chars, newInventoryRepoStub(), catalog, shop.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := svc.HasItem(ctx, shop.ShopTypeWeapon, char.ID, "weapon-01"); err != nil || !ok {
+		t.Fatalf("offered weapon = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, shop.ShopTypeArmor, char.ID, "weapon-01"); err != nil || ok {
+		t.Fatalf("wrong shop = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, shop.ShopTypeWeapon, char.ID, "unknown"); err != nil || ok {
+		t.Fatalf("unknown item = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, shop.ShopType("bogus"), char.ID, "weapon-01"); ok || !errors.Is(err, shop.ErrInvalidShopType) {
+		t.Fatalf("invalid shop type = (%t, %v), want ErrInvalidShopType", ok, err)
+	}
+
+	readErr := errors.New("catalog read failed")
+	failingSvc, err := shop.NewService(chars, newInventoryRepoStub(), failingCatalog{DefinitionProvider: catalog, err: readErr}, shop.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := failingSvc.HasItem(ctx, shop.ShopTypeItem, char.ID, "item-007"); ok || !errors.Is(err, readErr) {
+		t.Fatalf("catalog error = (%t, %v), want (false, %v)", ok, err, readErr)
+	}
+}

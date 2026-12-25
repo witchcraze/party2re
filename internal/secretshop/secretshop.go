@@ -135,7 +135,10 @@ func (s *Service) GetShopStatus(ctx context.Context, characterID string) (*ShopS
 	}
 	char, err := s.characterRepo.FindByID(ctx, characterID)
 	if err != nil {
-		return nil, ErrCharacterNotFound
+		if errors.Is(err, corecharacter.ErrNotFound) {
+			return nil, ErrCharacterNotFound
+		}
+		return nil, err
 	}
 
 	if !CheckEligibility(char) {
@@ -154,6 +157,19 @@ func (s *Service) GetShopStatus(ctx context.Context, characterID string) (*ShopS
 		IsEligible:   true,
 		Items:        items,
 	}, nil
+}
+
+// HasItem reports whether itemID is currently offered to characterID.
+// Ineligibility returns (false, nil); unexpected read errors propagate.
+func (s *Service) HasItem(ctx context.Context, characterID, itemID string) (bool, error) {
+	status, err := s.GetShopStatus(ctx, characterID)
+	if errors.Is(err, ErrAccessDenied) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(status.Items, func(p Item) bool { return p.ID == itemID }), nil
 }
 
 func (s *Service) getAvailableItems(ctx context.Context) ([]Item, error) {

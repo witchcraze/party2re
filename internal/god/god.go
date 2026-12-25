@@ -211,6 +211,16 @@ func catalogWish(wishes []Wish, id string) Wish {
 	return Wish{ID: id}
 }
 
+// CanEnterHeaven reports whether the character has an active visit to Heaven.
+func CanEnterHeaven(c corecharacter.Character) bool {
+	return Realm(c.GodVisit) == RealmHeaven
+}
+
+// CanEnterUnderworld reports whether the character has an active visit to the Underworld.
+func CanEnterUnderworld(c corecharacter.Character) bool {
+	return Realm(c.GodVisit) == RealmUnderworld
+}
+
 // ForfeitVisit ends a recorded visit without a wish, as leaving the realm
 // does in legacy (＠いどう/＠まち/＠ほーむ replace $m{lib}).
 func (s *Service) ForfeitVisit(ctx context.Context, characterID string) error {

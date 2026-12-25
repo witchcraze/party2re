@@ -15,7 +15,8 @@ import (
 )
 
 type mockCharacterRepo struct {
-	chars map[string]corecharacter.Character
+	chars   map[string]corecharacter.Character
+	findErr error
 }
 
 func newMockCharacterRepo() *mockCharacterRepo {
@@ -25,9 +26,12 @@ func newMockCharacterRepo() *mockCharacterRepo {
 }
 
 func (m *mockCharacterRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
+	if m.findErr != nil {
+		return corecharacter.Character{}, m.findErr
+	}
 	c, ok := m.chars[id]
 	if !ok {
-		return corecharacter.Character{}, errors.New("character not found")
+		return corecharacter.Character{}, corecharacter.ErrNotFound
 	}
 	return c, nil
 }
@@ -93,9 +97,13 @@ func (m *mockDepotRepo) Save(ctx context.Context, value depot.Depot) error {
 
 type mockHelperFilter struct {
 	activeHelperItemIDs []string
+	err                 error
 }
 
 func (m *mockHelperFilter) GetActiveHelperItemIDs(ctx context.Context) ([]string, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
 	return m.activeHelperItemIDs, nil
 }
 
@@ -697,5 +705,69 @@ func TestPurchaseItem_SingleReadAndLockOrder(t *testing.T) {
 	}
 	if want := []string{"characters", "inventory_items", "depots"}; !slices.Equal(locks, want) {
 		t.Fatalf("depot purchase locks = %v, want %v", locks, want)
+	}
+}
+
+func TestGetShopStatus_CharacterReadError(t *testing.T) {
+	ctx := context.Background()
+	catalog, err := secretshop.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chars := newMockCharacterRepo()
+	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog, secretshop.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := svc.GetShopStatus(ctx, "missing"); !errors.Is(err, secretshop.ErrCharacterNotFound) {
+		t.Fatalf("missing character err = %v, want ErrCharacterNotFound", err)
+	}
+
+	dbErr := errors.New("db down")
+	chars.findErr = dbErr
+	if _, err := svc.GetShopStatus(ctx, "hero"); !errors.Is(err, dbErr) || errors.Is(err, secretshop.ErrCharacterNotFound) {
+		t.Fatalf("transient read err = %v, want %v", err, dbErr)
+	}
+}
+
+func TestService_HasItem(t *testing.T) {
+	ctx := context.Background()
+	catalog, err := secretshop.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chars := newMockCharacterRepo()
+	chars.chars["eligible"] = corecharacter.Character{ID: "eligible", JobLevel: secretshop.MinAccessJobLevel}
+	chars.chars["novice"] = corecharacter.Character{ID: "novice", JobLevel: secretshop.MinAccessJobLevel - 1}
+	helper := &mockHelperFilter{activeHelperItemIDs: []string{"item-015"}}
+	svc, err := secretshop.NewService(chars, newMockInventoryRepo(), catalog,
+		secretshop.WithHelperFilter(helper), secretshop.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := svc.HasItem(ctx, "eligible", "secret_item_herbal_root"); err != nil || !ok {
+		t.Fatalf("offered item = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, "eligible", "unknown"); err != nil || ok {
+		t.Fatalf("unknown item = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, "eligible", "secret_item_magic_mirror"); err != nil || ok {
+		t.Fatalf("helper-excluded item = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasItem(ctx, "novice", "secret_item_herbal_root"); err != nil || ok {
+		t.Fatalf("ineligible actor = (%t, %v), want (false, nil)", ok, err)
+	}
+
+	helper.err = errors.New("helper read failed")
+	if ok, err := svc.HasItem(ctx, "eligible", "secret_item_herbal_root"); ok || !errors.Is(err, helper.err) {
+		t.Fatalf("helper failure = (%t, %v), want (false, %v)", ok, err, helper.err)
+	}
+	helper.err = nil
+
+	chars.findErr = errors.New("db unavailable")
+	if ok, err := svc.HasItem(ctx, "eligible", "secret_item_herbal_root"); ok || !errors.Is(err, chars.findErr) {
+		t.Fatalf("character failure = (%t, %v), want (false, %v)", ok, err, chars.findErr)
 	}
 }

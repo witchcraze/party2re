@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -181,5 +182,63 @@ func TestService_FindByCharacter(t *testing.T) {
 				t.Fatalf("got (%+v, %+v), want (%+v, %+v)", g, m, knights, member)
 			}
 		})
+	}
+}
+
+func TestService_HasGuildAndIsMember(t *testing.T) {
+	ctx := context.Background()
+	down := errors.New("guild db down")
+	knights := guild.Guild{ID: "g1", Name: "Knights", LeaderCharacterID: "leader"}
+	member := guild.Member{GuildID: "g1", CharacterID: "member", Role: guild.RoleMember}
+
+	var guildErr error
+	var memberErr error
+	svc, err := guild.NewService(&mockGuildRepo{
+		getGuildFn: func(_ context.Context, id string) (guild.Guild, []guild.Member, error) {
+			if guildErr != nil {
+				return guild.Guild{}, nil, guildErr
+			}
+			if id == "g1" {
+				return knights, []guild.Member{member}, nil
+			}
+			return guild.Guild{}, nil, guild.ErrGuildNotFound
+		},
+		getGuildByCharFn: func(_ context.Context, id string) (guild.Guild, guild.Member, error) {
+			if memberErr != nil {
+				return guild.Guild{}, guild.Member{}, memberErr
+			}
+			if id == "member" {
+				return knights, member, nil
+			}
+			return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
+		},
+	}, guild.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := svc.HasGuild(ctx, "actor", "g1"); err != nil || !ok {
+		t.Fatalf("existing guild = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasGuild(ctx, "actor", "missing"); err != nil || ok {
+		t.Fatalf("missing guild = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasGuild(ctx, "actor", "   "); err != nil || ok {
+		t.Fatalf("blank guild = (%t, %v), want (false, nil)", ok, err)
+	}
+	guildErr = down
+	if ok, err := svc.HasGuild(ctx, "actor", "g1"); ok || !errors.Is(err, down) {
+		t.Fatalf("guild read error = (%t, %v), want (false, %v)", ok, err, down)
+	}
+
+	if ok, err := svc.IsMember(ctx, corecharacter.Character{ID: "member"}); err != nil || !ok {
+		t.Fatalf("member = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.IsMember(ctx, corecharacter.Character{ID: "wanderer"}); err != nil || ok {
+		t.Fatalf("non-member = (%t, %v), want (false, nil)", ok, err)
+	}
+	memberErr = down
+	if ok, err := svc.IsMember(ctx, corecharacter.Character{ID: "member"}); ok || !errors.Is(err, down) {
+		t.Fatalf("membership read error = (%t, %v), want (false, %v)", ok, err, down)
 	}
 }

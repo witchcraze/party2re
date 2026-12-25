@@ -6,12 +6,18 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-// No Home service is wired, so any Home row or resident read would panic.
+// A nil-embedded Repository panics on any Home row or resident read, proving
+// Home availability reads only the owner character.
+type untouchedHomeRepo struct{ home.Repository }
+
 func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 	db, owner := newHomePetCharacter(t)
 	ctx := context.Background()
@@ -23,7 +29,11 @@ func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scenes := sceneTestContext(&coreServices{charRepo: chars}, &miscServices{}).SceneDefinitions()
+	homeSvc, err := home.NewService(untouchedHomeRepo{}, chars, home.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scenes := newPlayerContext(&coreServices{charRepo: chars}, &socServices{home: homeSvc}, &econServices{}, &cmbtServices{normal: &adventure.NormalRunService{}}, &miscServices{}).SceneDefinitions()
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
 	for _, sceneID := range []string{"home", "home_collection", "home_monster_book", "home_job_master", "home_profile", "home_adventure_record"} {

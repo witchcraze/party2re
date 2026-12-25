@@ -74,7 +74,7 @@ var facilities = func() map[string]facility {
 	for _, t := range town.AllTowns() {
 		m[t.ID] = townDistrictFacility(t.Name)
 	}
-	for _, kind := range []shop.ShopType{shop.ShopTypeWeapon, shop.ShopTypeArmor, shop.ShopTypeItem, shop.ShopTypeAccessory} {
+	for _, kind := range shop.AllShopTypes() {
 		m["shop_"+string(kind)] = shopFacility(kind)
 	}
 	return m
