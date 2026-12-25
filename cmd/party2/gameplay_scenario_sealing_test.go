@@ -219,7 +219,9 @@ func TestGameplayScenario_SealingRoom(t *testing.T) {
 	watch(2)
 	// The sealed room lists ＠けんがく only.
 	a.elapseActionWait(watcher)
-	questAfterBack := a.offered(watcherToken, watcher, a.context(watcherToken, watcher), "scene_back", nil, http.StatusOK).Context
+	a.offered(watcherToken, watcher, a.context(watcherToken, watcher), "scene_back", nil, http.StatusOK)
+	a.elapseActionWait(watcher)
+	questAfterBack := a.context(watcherToken, watcher)
 	list, _ := a.sealingContext(watcherToken, watcher)
 	i = slices.IndexFunc(list.Scene.Data.SealingRooms, func(r sealingRow) bool { return r.RoomID == runID })
 	if i < 0 {

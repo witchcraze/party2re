@@ -62,11 +62,11 @@ type ActionDefinition struct {
 type WaitExemption string
 
 const (
-	// WaitNavigation: list/prompt views and store entry set $mes or $act_time = 0 (lib/system.cgi:288-289,315-316; lib/_town.cgi:158-174; lib/alchemy.cgi:46-97).
+	// WaitNavigation: list/prompt views and store entry set $mes or $act_time = 0 (lib/system.cgi:288-289,315-316; lib/_town.cgi:158-174; lib/alchemy.cgi:46-94).
 	WaitNavigation WaitExemption = "navigation"
-	// WaitRecovery: rescue.cgi and sleep.cgi run outside party.cgi's action path (party.cgi:14-18; rescue.cgi:53-65; lib/sleep.cgi:1-40).
+	// WaitRecovery: rescue.cgi and sleep.cgi run outside party.cgi's action path (party.cgi:14-18; rescue.cgi:53-65; lib/sleep.cgi:1-42).
 	WaitRecovery WaitExemption = "recovery"
-	// WaitActivityPacing: battle turns keep their own pacing (#948); Casino rooms wait their Pace (lib/_casino.cgi:155-157).
+	// WaitActivityPacing: battle turns keep their own pacing (#948); Casino rooms wait their Pace (lib/_casino.cgi:56-57,114-115).
 	WaitActivityPacing WaitExemption = "activity_pacing"
 	// WaitPrivate: private $mes writes no log and starts no wait (lib/system.cgi:322-328,413,651).
 	WaitPrivate WaitExemption = "private"
@@ -387,7 +387,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		LegacyVerb:     "ひきだす",
 	},
 	{ID: "alchemy_synthesize", Label: "錬金調合", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{"recipe_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "れんきん"},
-	// ＠れしぴ sets $mes and $act_time = 0 (lib/alchemy.cgi:46-97).
+	// ＠れしぴ sets $mes and $act_time = 0 (lib/alchemy.cgi:46-94).
 	{ID: "alchemy_recipes", Label: "錬金レシピを見る", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
 	{
 		ID:             "custom_skill_set",

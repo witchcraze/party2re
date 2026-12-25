@@ -681,7 +681,9 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 		t.Fatalf("restart lost session, scene or assets: %+v", recovered)
 	}
 	// The town hub pages its destinations only while it is the current scene.
-	town = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context
+	a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK)
+	a.elapseActionWait(hero)
+	town = a.context(token, hero)
 	type shopData struct {
 		Items []struct {
 			ID          string `json:"id"`
@@ -823,7 +825,9 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 		t.Fatalf("expected bank deposit 10, got %s", deposited.Scene.Data)
 	}
 	a.elapseActionWait(charA)
-	townA = a.command(tokenA, charA, "scene_back", map[string]any{}, http.StatusOK).Context
+	a.command(tokenA, charA, "scene_back", map[string]any{}, http.StatusOK)
+	a.elapseActionWait(charA)
+	townA = a.context(tokenA, charA)
 	shopA := a.enter(tokenA, charA, townA, "shop_weapon")
 	if !shopA.offers("shop_purchase") || len(sceneData[shopData](t, shopA).Items) == 0 {
 		t.Fatalf("unexpected weapon shop: %+v", shopA)
