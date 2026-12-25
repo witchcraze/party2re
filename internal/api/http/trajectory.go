@@ -42,14 +42,14 @@ type trajectoryResponse struct {
 func (h *Handler) handleGetCharacterTrajectory(w http.ResponseWriter, r *http.Request) {
 	ctx, charID := r.Context(), r.PathValue("id")
 	char, err := h.characters.Get(ctx, charID)
+	var res trajectoryResponse
+	if err == nil {
+		res.Name = char.Name
+		err = h.fillTrajectory(r, charID, &res)
+	}
 	if errors.Is(err, corecharacter.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "character not found")
 		return
-	}
-	var res trajectoryResponse
-	res.Name = char.Name
-	if err == nil {
-		err = h.fillTrajectory(r, charID, &res)
 	}
 	if err != nil {
 		writeServerError(w, http.StatusInternalServerError, err)

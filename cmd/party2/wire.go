@@ -166,7 +166,7 @@ func newHTTPHandler(
 	soc *socServices,
 	misc *miscServices,
 ) (*http.Handler, error) {
-	inspector := character.Inspector{Characters: core.charRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: productionRandomSource{}}
+	inspector := character.Inspector{Characters: core.charRepo, Players: core.playerRepo, Equipment: econ.equipRepo, Inventory: core.invRepo, Items: core.itemCatalog, RNG: productionRandomSource{}}
 	opts := []http.Option{
 		http.WithLogger(logger),
 		http.WithRateLimiter(soc.limiter),
@@ -193,7 +193,7 @@ func newHTTPHandler(
 		http.WithPlaceLog(soc.placeLog),
 		http.WithPlaceMembers(soc.placeMembers),
 		http.WithSpeech(speech),
-		http.WithCharacterNames(core.charRepo),
+		http.WithCharacterNames(activeCharacterNames{characters: core.charRepo, players: core.playerRepo}),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),
 		http.WithRegistration(core.playerService, int64(cfg.InactivityRetention/(24*time.Hour))),

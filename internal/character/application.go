@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -129,6 +130,29 @@ func WithJobDefinitionProvider(provider corejob.DefinitionProvider) Option {
 	}
 }
 
+// PlayerReader reads the owning player to check account status (for example soft-ban).
+type PlayerReader interface {
+	FindByID(ctx context.Context, id string) (coreplayer.Player, error)
+}
+
+// WithPlayerReader configures the owning-player lookup used to hide soft-banned accounts.
+func WithPlayerReader(players PlayerReader) Option {
+	return func(s *Service) {
+		s.players = players
+	}
+}
+
+func requireActivePlayer(ctx context.Context, players PlayerReader, playerID string) error {
+	if players == nil {
+		return nil
+	}
+	player, err := players.FindByID(ctx, playerID)
+	if errors.Is(err, coreplayer.ErrPlayerNotFound) || (err == nil && player.IsBanned()) {
+		return corecharacter.ErrNotFound
+	}
+	return err
+}
+
 type Service struct {
 	repository        Repository
 	txProvider        TransactionProvider
@@ -145,6 +169,7 @@ type Service struct {
 	referralDelivery  ReferralDelivery
 	memories          MemoryRepository
 	imageUnlocks      ImageUnlockReader
+	players           PlayerReader
 }
 
 type CreationOptions = corecharacter.CreationOptions
@@ -256,10 +281,22 @@ func (s *Service) GetForPlayer(ctx context.Context, playerID string) (corecharac
 // lockReferrer locks a passive referral recipient. The repository decides whether
 // its actor-mutation guard applies; the referrer is never the initiating actor.
 func (s *Service) lockReferrer(ctx context.Context, id string) (corecharacter.Character, error) {
+	var (
+		char corecharacter.Character
+		err  error
+	)
 	if locker, ok := s.repository.(passiveRecipientLocker); ok {
-		return locker.LockCharacterRecipientByIDForUpdate(ctx, id)
+		char, err = locker.LockCharacterRecipientByIDForUpdate(ctx, id)
+	} else {
+		char, err = s.findForUpdate(ctx, id)
 	}
-	return s.findForUpdate(ctx, id)
+	if err != nil {
+		return corecharacter.Character{}, err
+	}
+	if err := requireActivePlayer(ctx, s.players, char.PlayerID); err != nil {
+		return corecharacter.Character{}, err
+	}
+	return char, nil
 }
 
 func (s *Service) findForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {

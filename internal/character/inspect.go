@@ -48,6 +48,7 @@ type Inspector struct {
 		FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 		FindByName(ctx context.Context, name string) (corecharacter.Character, error)
 	}
+	Players   PlayerReader
 	Equipment interface {
 		FindByCharacterID(ctx context.Context, characterID string) (coreequipment.Equipment, error)
 	}
@@ -73,6 +74,9 @@ func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetNam
 		char, err = s.Characters.FindByID(ctx, targetID)
 	case targetName != "":
 		char, err = s.Characters.FindByName(ctx, targetName)
+	}
+	if err == nil {
+		err = requireActivePlayer(ctx, s.Players, char.PlayerID)
 	}
 	if errors.Is(err, corecharacter.ErrNotFound) {
 		char, err = s.Characters.FindByID(ctx, inspectorID)

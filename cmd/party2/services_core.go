@@ -140,6 +140,7 @@ func (c *coreServices) initPlayerAndChar(
 		character.WithTransactionRunner(c.economy),
 		character.WithReferralDelivery(referralDelivery),
 		character.WithMemoryRepository(c.memories),
+		character.WithPlayerReader(c.playerRepo),
 		character.WithNewsPublisher(notificationService.PublishLine),
 		character.WithFleaMarketChecker(character.FleaMarketCheckerFunc(func(ctx context.Context, characterID string) (bool, error) {
 			count, err := fleamarketRepo.CountActiveListingsBySeller(ctx, characterID)
