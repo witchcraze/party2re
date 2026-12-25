@@ -8,17 +8,34 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/tavern"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
-type mockTxProvider struct{}
+type noopInvRepo struct{}
+
+func (noopInvRepo) FindByCharacterIDForUpdate(_ context.Context, characterID string) (coreinventory.Inventory, error) {
+	return coreinventory.Inventory{CharacterID: characterID}, nil
+}
+
+func (noopInvRepo) Save(_ context.Context, _ coreinventory.Inventory) error {
+	return nil
+}
+
+type mockTxProvider struct {
+	runCalls int
+}
 
 func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	m.runCalls++
 	return fn(ctx)
 }
 
 type mockCharRepo struct {
-	chars map[string]corecharacter.Character
+	chars           map[string]corecharacter.Character
+	forUpdateCalls  int
+	findForUpdateFn func(ctx context.Context, id string) error
 }
 
 func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -30,6 +47,12 @@ func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.C
 }
 
 func (m *mockCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	m.forUpdateCalls++
+	if m.findForUpdateFn != nil {
+		if err := m.findForUpdateFn(ctx, id); err != nil {
+			return corecharacter.Character{}, err
+		}
+	}
 	return m.FindByID(ctx, id)
 }
 
@@ -168,6 +191,7 @@ func setupTestService(t *testing.T) (*tavern.Service, *mockCharRepo, *mockTavern
 		tavernRepo,
 		charRepo,
 		txProvider,
+		tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		tavern.WithLotteryRepository(lotteryRepo),
 	)
 	if err != nil {
@@ -561,6 +585,7 @@ func TestTavern_OrderMeal_AwardsGuildPoints(t *testing.T) {
 		tavernRepo,
 		charRepo,
 		txProvider,
+		tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
 		tavern.WithGuildPointAwarder(guildAwarder),
 	)
 	if err != nil {
@@ -1057,7 +1082,8 @@ func TestTavern_SettleDelivery(t *testing.T) {
 	})
 
 	t.Run("storage error propagates", func(t *testing.T) {
-		svc, _, tavernRepo, _ := setupTestService(t)
+		svc, charRepo, tavernRepo, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{ID: "hero", Money: 500}
 		tavernRepo.getDeliveryErr = claimErr
 		if _, err := svc.SettleDelivery(ctx, "hero"); !errors.Is(err, claimErr) {
 			t.Fatalf("SettleDelivery error = %v, want %v", err, claimErr)
@@ -1098,6 +1124,154 @@ func TestTavern_SettleExit(t *testing.T) {
 		}
 		if charRepo.chars["hero"].Money != 500 {
 			t.Fatalf("delivery claimed despite ResetFullness failure: money=%d", charRepo.chars["hero"].Money)
+		}
+	})
+}
+
+func TestTavern_NewService_RequiresTransactionRunner(t *testing.T) {
+	catalog, err := tavern.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tavern.NewService(catalog, newMockTavernRepo(), &mockCharRepo{chars: map[string]corecharacter.Character{}}, &mockTxProvider{})
+	if !errors.Is(err, tavern.ErrNilTxRunner) {
+		t.Fatalf("NewService without runner = %v, want %v", err, tavern.ErrNilTxRunner)
+	}
+}
+
+func TestTavern_ExactBalanceAndOverdraft(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("OrderMeal exact balance succeeds and overdraft fails", func(t *testing.T) {
+		svc, charRepo, _, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{
+			ID:    "hero",
+			Money: 19,
+			Stats: corecharacter.Stats{HP: 10, MaxHP: 100},
+		}
+		if _, err := svc.OrderMeal(ctx, "hero", "tavern_water"); !errors.Is(err, tavern.ErrInsufficientFunds) {
+			t.Fatalf("overdraft OrderMeal = %v, want ErrInsufficientFunds", err)
+		}
+		if charRepo.chars["hero"].Money != 19 {
+			t.Fatalf("money changed on overdraft: %d", charRepo.chars["hero"].Money)
+		}
+
+		c := charRepo.chars["hero"]
+		c.Money = 20
+		charRepo.chars["hero"] = c
+		res, err := svc.OrderMeal(ctx, "hero", "tavern_water")
+		if err != nil {
+			t.Fatalf("exact-balance OrderMeal failed: %v", err)
+		}
+		if res.RemainingGold != 0 || charRepo.chars["hero"].Money != 0 {
+			t.Fatalf("remaining gold = %d / persisted %d, want 0", res.RemainingGold, charRepo.chars["hero"].Money)
+		}
+	})
+
+	t.Run("ClaimDelivery exact balance succeeds and overdraft fails", func(t *testing.T) {
+		svc, charRepo, _, _ := setupTestService(t)
+		charRepo.chars["hero"] = corecharacter.Character{
+			ID:    "hero",
+			Money: 19,
+			Stats: corecharacter.Stats{HP: 10, MaxHP: 100},
+		}
+		if _, err := svc.ReserveDelivery(ctx, "hero", "tavern_water"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.ClaimDelivery(ctx, "hero"); !errors.Is(err, tavern.ErrInsufficientFunds) {
+			t.Fatalf("overdraft ClaimDelivery = %v, want ErrInsufficientFunds", err)
+		}
+		if charRepo.chars["hero"].Money != 19 {
+			t.Fatalf("money changed on overdraft: %d", charRepo.chars["hero"].Money)
+		}
+
+		c := charRepo.chars["hero"]
+		c.Money = 20
+		charRepo.chars["hero"] = c
+		res, err := svc.ClaimDelivery(ctx, "hero")
+		if err != nil {
+			t.Fatalf("exact-balance ClaimDelivery failed: %v", err)
+		}
+		if res.RemainingGold != 0 || charRepo.chars["hero"].Money != 0 {
+			t.Fatalf("remaining gold = %d / persisted %d, want 0", res.RemainingGold, charRepo.chars["hero"].Money)
+		}
+	})
+}
+
+func TestTavern_DeliveryMutations_LockAndGuard(t *testing.T) {
+	catalog, err := tavern.LoadDefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	t.Run("ReserveDelivery and CancelDelivery run in tx with Rank-2 character lock", func(t *testing.T) {
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{
+			"hero": {ID: "hero", Name: "Hero", Money: 100},
+		}}
+		tavernRepo := newMockTavernRepo()
+		txProvider := &mockTxProvider{}
+		svc, err := tavern.NewService(
+			catalog, tavernRepo, charRepo, txProvider,
+			tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.ReserveDelivery(ctx, "hero", "tavern_water"); err != nil {
+			t.Fatalf("ReserveDelivery failed: %v", err)
+		}
+		if txProvider.runCalls != 1 || charRepo.forUpdateCalls != 1 {
+			t.Fatalf("ReserveDelivery txCalls=%d forUpdateCalls=%d, want 1/1", txProvider.runCalls, charRepo.forUpdateCalls)
+		}
+
+		if err := svc.CancelDelivery(ctx, "hero"); err != nil {
+			t.Fatalf("CancelDelivery failed: %v", err)
+		}
+		if txProvider.runCalls != 2 || charRepo.forUpdateCalls != 2 {
+			t.Fatalf("CancelDelivery txCalls=%d forUpdateCalls=%d, want 2/2", txProvider.runCalls, charRepo.forUpdateCalls)
+		}
+	})
+
+	t.Run("mutation guard rejects ReserveDelivery and CancelDelivery before writing", func(t *testing.T) {
+		guardErr := errors.New("character is busy in normal run")
+		charRepo := &mockCharRepo{
+			chars: map[string]corecharacter.Character{
+				"hero": {ID: "hero", Name: "Hero", Money: 100},
+			},
+			findForUpdateFn: func(context.Context, string) error { return guardErr },
+		}
+		tavernRepo := newMockTavernRepo()
+		tavernRepo.deliveries["hero"] = tavern.DeliveryReservation{CharacterID: "hero", ItemID: "tavern_water"}
+		txProvider := &mockTxProvider{}
+		svc, err := tavern.NewService(
+			catalog, tavernRepo, charRepo, txProvider,
+			tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, noopInvRepo{}, txProvider)),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.ReserveDelivery(ctx, "hero", "tavern_curry"); !errors.Is(err, guardErr) {
+			t.Fatalf("ReserveDelivery guard err = %v, want %v", err, guardErr)
+		}
+		if tavernRepo.deliveries["hero"].ItemID != "tavern_water" {
+			t.Fatalf("delivery overwritten despite guard rejection: %+v", tavernRepo.deliveries["hero"])
+		}
+
+		if err := svc.CancelDelivery(ctx, "hero"); !errors.Is(err, guardErr) {
+			t.Fatalf("CancelDelivery guard err = %v, want %v", err, guardErr)
+		}
+		if tavernRepo.deleteDeliveryCalls != 0 {
+			t.Fatalf("DeleteDelivery called despite guard rejection")
+		}
+	})
+
+	t.Run("CancelDelivery returns ErrCharacterNotFound for missing character", func(t *testing.T) {
+		svc, _, _, _ := setupTestService(t)
+		if err := svc.CancelDelivery(ctx, "missing"); !errors.Is(err, tavern.ErrCharacterNotFound) {
+			t.Fatalf("CancelDelivery missing char = %v, want ErrCharacterNotFound", err)
 		}
 	})
 }

@@ -178,6 +178,13 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 					return errOnly(econ.store.TradeItem(ctx, actor.ID, barter.StoreID, barter.ID))
 				}},
 				{"store-list", func() error { _, err := econ.store.ListGoldItem(ctx, actor.ID, "missing", 10); return err }},
+				{"store-buy-costume", func() error { _, err := econ.store.BuyCostumeItem(ctx, actor.ID, 44); return err }},
+				{"store-buy-home-wallpaper", func() error { _, err := econ.store.BuyHomeWallpaper(ctx, actor.ID, "goods"); return err }},
+				{"store-change-wallpaper", func() error { return econ.store.ChangeWallpaper(ctx, actor.ID, "goods") }},
+				{"tavern-order", func() error { _, err := misc.tavern.OrderMeal(ctx, actor.ID, "tavern_water"); return err }},
+				{"tavern-reserve-delivery", func() error { _, err := misc.tavern.ReserveDelivery(ctx, actor.ID, "tavern_water"); return err }},
+				{"tavern-cancel-delivery", func() error { return misc.tavern.CancelDelivery(ctx, actor.ID) }},
+				{"tavern-claim-delivery", func() error { _, err := misc.tavern.ClaimDelivery(ctx, actor.ID); return err }},
 				{"gem-buy", func() error { _, err := econ.gemStore.BuyGem(ctx, actor.ID, "gem_atk_1"); return err }},
 				{"gem-send", func() error { _, err := econ.gemStore.SendGem(ctx, actor.ID, peer.ID, "gem_atk_1"); return err }},
 				{"monster-release", func() error { _, err := misc.monster.ReleaseMonster(ctx, actor.ID, "missing"); return err }},
@@ -321,8 +328,12 @@ func TestNormalRunAssetMutationProduction(t *testing.T) {
 		if instErr != nil {
 			return instErr
 		}
-		granted, err = depot.DeliverRewardItemInstance(txCtx, core.invRepo, econ.depotRepo, locked, inst, depot.PolicyTreatOverflowAsLost)
-		return err
+		results, err := depot.DeliverRewardItems(txCtx, core.invRepo, econ.depotRepo, locked, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
+		if err != nil {
+			return err
+		}
+		granted = results[0]
+		return nil
 	}); err != nil || granted.DeliveredTo != depot.DeliveredToInventory {
 		t.Fatal("passive item reward did not reach the hand", granted, err)
 	}

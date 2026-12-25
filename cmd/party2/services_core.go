@@ -137,6 +137,7 @@ func (c *coreServices) initPlayerAndChar(
 	charService, err := character.NewService(
 		normalWriter(c),
 		character.WithTransactionProvider(c.txProvider),
+		character.WithTransactionRunner(c.economy),
 		character.WithReferralDelivery(referralDelivery),
 		character.WithMemoryRepository(c.memories),
 		character.WithNewsPublisher(notificationService.PublishLine),

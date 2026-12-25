@@ -216,10 +216,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, char, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToLost {
 			return fmt.Errorf("expected DeliveredToLost for weapon-01, got %s", res.DeliveredTo)
 		}
@@ -251,10 +252,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, char, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, char, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToLost {
 			return fmt.Errorf("expected DeliveredToLost for armor-01, got %s", res.DeliveredTo)
 		}
@@ -302,10 +304,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charSpace, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, charSpace, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToDepot {
 			return fmt.Errorf("expected DeliveredToDepot for weapon-01, got %s", res.DeliveredTo)
 		}
@@ -321,10 +324,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charSpace, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, charSpace, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToDepot {
 			return fmt.Errorf("expected DeliveredToDepot for armor-01, got %s", res.DeliveredTo)
 		}
@@ -382,10 +386,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, charEmpty, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToInventory {
 			return fmt.Errorf("expected DeliveredToInventory for item-001 with empty tool hand, got %s", res.DeliveredTo)
 		}
@@ -426,10 +431,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, charEmpty, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToLost {
 			return fmt.Errorf("expected DeliveredToLost for occupied tool hand with full depot, got %s", res.DeliveredTo)
 		}
@@ -447,10 +453,11 @@ func TestDeliverRewardItem_TreasureReproductionVectors_Integration(t *testing.T)
 		if err != nil {
 			t.Fatalf("NewInstance: %v", err)
 		}
-		res, err := depot.DeliverRewardItemInstance(txCtx, invRepo, depotRepo, charEmpty, inst, depot.PolicyTreatOverflowAsLost)
+		results, err := depot.DeliverRewardItems(txCtx, invRepo, depotRepo, charEmpty, []coreitem.Instance{inst}, depot.PolicyTreatOverflowAsLost)
 		if err != nil {
 			return err
 		}
+		res := results[0]
 		if res.DeliveredTo != depot.DeliveredToLost {
 			return fmt.Errorf("expected DeliveredToLost for matching stack on full depot, got %s", res.DeliveredTo)
 		}

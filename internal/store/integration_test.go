@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type testStoreGuildPoints struct {
@@ -63,6 +64,7 @@ func (d *testStoreDelivery) NotifyItem(_ context.Context, recipientID, senderNam
 }
 
 type storeDBFixture struct {
+	t           *testing.T
 	db          *sql.DB
 	repo        *database.StoreRepository
 	chars       *database.CharacterRepository
@@ -79,6 +81,7 @@ func isolatedStoreDB(t *testing.T) *sql.DB {
 	return database.CreateTestDatabase(t, []string{
 		"players",
 		"characters",
+		"character_homes",
 		"inventory_items",
 		"character_depots",
 		"depot_items",
@@ -116,6 +119,7 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 		t.Fatal(err)
 	}
 	return &storeDBFixture{
+		t:           t,
 		db:          db,
 		repo:        repo,
 		chars:       chars,
@@ -129,13 +133,16 @@ func newStoreDBFixture(t *testing.T) *storeDBFixture {
 }
 
 func (f *storeDBFixture) service() *store.Service {
+	tx := database.NewTransactionProvider(f.db)
 	return store.NewService(
 		f.repo,
 		f.chars,
 		f.depots,
 		f.catalog,
-		database.NewTransactionProvider(f.db),
+		tx,
 		store.WithInventoryRepository(f.invs),
+		store.WithTransactionRunner(txtest.NewEconomy(f.t, f.chars, f.invs, tx)),
+		store.WithHomeWallpaperRepository(f.repo),
 		store.WithCollectionRecorder(f.collection),
 		store.WithGuildPoints(f.guildPoints),
 		store.WithDeliveryService(f.delivery),
@@ -590,5 +597,244 @@ func TestStoreConcurrentPurchasesConserveAssets_Integration(t *testing.T) {
 	}
 	if totalBuyerItems != 1 {
 		t.Fatalf("expected exactly 1 delivered item, got %d", totalBuyerItems)
+	}
+}
+
+type failingStoreSaveRepo struct {
+	store.StoreRepository
+	saveErr error
+}
+
+func (r failingStoreSaveRepo) SaveStore(ctx context.Context, s store.Store) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	return r.StoreRepository.SaveStore(ctx, s)
+}
+
+type failingDepotSaveRepo struct {
+	store.DepotRepository
+	saveErr error
+}
+
+func (r failingDepotSaveRepo) Save(ctx context.Context, dep depot.Depot) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	return r.DepotRepository.Save(ctx, dep)
+}
+
+type failingHomeWallpaperRepo struct {
+	err error
+}
+
+func (r failingHomeWallpaperRepo) UpdateHomeWallpaper(context.Context, string, string) error {
+	return r.err
+}
+
+func TestStoreSingleCharWalletRollback_Integration(t *testing.T) {
+	f := newStoreDBFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	tx := database.NewTransactionProvider(f.db)
+	runner := txtest.NewEconomy(t, f.chars, f.invs, tx)
+	sentinel := errors.New("injected persistence failure")
+
+	t.Run("BuyCostumeItem collection failure rolls back gold and inventory", func(t *testing.T) {
+		char, err := database.CreateTestCharacterWithFunds(ctx, f.db, "CosColRb", 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failingCol := &mockCollectionRecorder{catalog: f.catalog, err: sentinel}
+		svc := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+			store.WithInventoryRepository(f.invs),
+			store.WithTransactionRunner(runner),
+			store.WithCollectionRecorder(failingCol),
+		)
+		if _, err := svc.BuyCostumeItem(ctx, char.ID, 44); !errors.Is(err, sentinel) {
+			t.Fatalf("BuyCostumeItem err = %v, want %v", err, sentinel)
+		}
+		got, err := f.chars.FindByID(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Money != 5000 {
+			t.Fatalf("gold after rollback = %d, want 5000", got.Money)
+		}
+		inv, err := f.invs.FindByCharacterID(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(inv.Items) != 0 {
+			t.Fatalf("inventory after rollback = %+v, want empty", inv.Items)
+		}
+	})
+
+	t.Run("BuyCostumeItem depot save failure rolls back gold", func(t *testing.T) {
+		char, err := database.CreateTestCharacterWithFunds(ctx, f.db, "CosDepRb", 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Occupy tool hand so BuyCostumeItem routes to depot.
+		tool, err := item.NewInstance("item-001", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inv, err := inventory.New(char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := inv.Add(tool); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.invs.Save(ctx, inv); err != nil {
+			t.Fatal(err)
+		}
+		svc := store.NewService(f.repo, f.chars, failingDepotSaveRepo{f.depots, sentinel}, f.catalog, tx,
+			store.WithInventoryRepository(f.invs),
+			store.WithTransactionRunner(runner),
+		)
+		if _, err := svc.BuyCostumeItem(ctx, char.ID, 44); !errors.Is(err, sentinel) {
+			t.Fatalf("BuyCostumeItem depot failure err = %v, want %v", err, sentinel)
+		}
+		got, err := f.chars.FindByID(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Money != 5000 {
+			t.Fatalf("gold after depot rollback = %d, want 5000", got.Money)
+		}
+	})
+
+	t.Run("BuyHomeWallpaper failure rolls back gold", func(t *testing.T) {
+		char, err := database.CreateTestCharacterWithFunds(ctx, f.db, "HomeWpRb", 5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc := store.NewService(f.repo, f.chars, f.depots, f.catalog, tx,
+			store.WithTransactionRunner(runner),
+			store.WithHomeWallpaperRepository(failingHomeWallpaperRepo{err: sentinel}),
+		)
+		if _, err := svc.BuyHomeWallpaper(ctx, char.ID, "goods"); !errors.Is(err, sentinel) {
+			t.Fatalf("BuyHomeWallpaper err = %v, want %v", err, sentinel)
+		}
+		got, err := f.chars.FindByID(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Money != 5000 {
+			t.Fatalf("gold after home wallpaper rollback = %d, want 5000", got.Money)
+		}
+	})
+
+	t.Run("ChangeWallpaper store save failure rolls back gold", func(t *testing.T) {
+		char, err := database.CreateTestCharacterWithFunds(ctx, f.db, "StWpRb", store.StorePrice+5000)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.service().BuildStore(ctx, char.ID, "town1", "001"); err != nil {
+			t.Fatal(err)
+		}
+		svc := store.NewService(failingStoreSaveRepo{f.repo, sentinel}, f.chars, f.depots, f.catalog, tx,
+			store.WithTransactionRunner(runner),
+		)
+		if err := svc.ChangeWallpaper(ctx, char.ID, "casino"); !errors.Is(err, sentinel) {
+			t.Fatalf("ChangeWallpaper err = %v, want %v", err, sentinel)
+		}
+		got, err := f.chars.FindByID(ctx, char.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Money != 5000 {
+			t.Fatalf("gold after store wallpaper rollback = %d, want 5000", got.Money)
+		}
+	})
+}
+
+func TestStoreInteriorConcurrency_Integration(t *testing.T) {
+	f := newStoreDBFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	owner, err := database.CreateTestCharacterWithFunds(ctx, f.db, "IntRace", store.StorePrice+10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := f.service()
+	if _, err := svc.BuildStore(ctx, owner.ID, "town1", "001"); err != nil {
+		t.Fatal(err)
+	}
+	st, err := f.repo.GetStoreByCharacterID(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := testutil.GetStressConfig()
+	rounds := min(cfg.OpsPerWorker, 10)
+	if rounds < 4 {
+		rounds = 4
+	}
+
+	for round := range rounds {
+		if err := svc.CleanInteriors(ctx, owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		first, err := svc.AddInterior(ctx, owner.ID, "001")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Pair 1: AddInterior vs CleanInteriors under Rank-2 character lock.
+		addErr, cleanErr := testutil.RunRace2(
+			func() error { return errOnly(svc.AddInterior(ctx, owner.ID, "002")) },
+			func() error { return svc.CleanInteriors(ctx, owner.ID) },
+		)
+		if testutil.IsDeadlockError(addErr) || testutil.IsDeadlockError(cleanErr) {
+			t.Fatalf("round %d AddInterior vs CleanInteriors deadlock: add=%v clean=%v", round, addErr, cleanErr)
+		}
+		if addErr != nil || cleanErr != nil {
+			t.Fatalf("round %d AddInterior vs CleanInteriors errors: add=%v clean=%v", round, addErr, cleanErr)
+		}
+		interiors, err := f.repo.GetInteriorsByStoreID(ctx, st.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Either Clean ran after Add (0 items) or Add ran after Clean (1 item at SlotIndex 0).
+		if len(interiors) != 0 && !(len(interiors) == 1 && interiors[0].SlotIndex == 0 && interiors[0].FurnitureID == "002") {
+			t.Fatalf("round %d inconsistent interiors after Add vs Clean: %+v", round, interiors)
+		}
+
+		// Pair 2: AddInterior vs RenameInterior under Rank-2 character lock.
+		if err := svc.CleanInteriors(ctx, owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		first, err = svc.AddInterior(ctx, owner.ID, "001")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addErr, renameErr := testutil.RunRace2(
+			func() error { return errOnly(svc.AddInterior(ctx, owner.ID, "001")) },
+			func() error { return errOnly(svc.RenameInterior(ctx, owner.ID, first.ID, "机")) },
+		)
+		if testutil.IsDeadlockError(addErr) || testutil.IsDeadlockError(renameErr) {
+			t.Fatalf("round %d AddInterior vs RenameInterior deadlock: add=%v rename=%v", round, addErr, renameErr)
+		}
+		if addErr != nil || renameErr != nil {
+			t.Fatalf("round %d AddInterior vs RenameInterior errors: add=%v rename=%v", round, addErr, renameErr)
+		}
+		interiors, err = f.repo.GetInteriorsByStoreID(ctx, st.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(interiors) != 2 {
+			t.Fatalf("round %d expected 2 interiors after Add vs Rename, got %+v", round, interiors)
+		}
+		slots := map[int]bool{}
+		for _, in := range interiors {
+			slots[in.SlotIndex] = true
+		}
+		if !slots[0] || !slots[1] {
+			t.Fatalf("round %d duplicate or missing SlotIndex after Add vs Rename: %+v", round, interiors)
+		}
 	}
 }

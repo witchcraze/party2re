@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type failingTavernSQLRepo struct {
@@ -46,14 +47,19 @@ func TestTavern_RealDatabase_ErrorPropagation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	invRepo, err := database.NewInventoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	txProvider := database.NewTransactionProvider(db)
+	txRunner := txtest.NewEconomy(t, charRepo, invRepo, txProvider)
 	catalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	wrappedRepo := &failingTavernSQLRepo{TavernRepository: realTavernRepo}
-	svc, err := tavern.NewService(catalog, wrappedRepo, charRepo, txProvider)
+	svc, err := tavern.NewService(catalog, wrappedRepo, charRepo, txProvider, tavern.WithTransactionRunner(txRunner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,12 +241,17 @@ func TestTavern_RealDatabase_ResetFullness_Concurrency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	invRepo, err := database.NewInventoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
 	txProvider := database.NewTransactionProvider(db)
+	txRunner := txtest.NewEconomy(t, charRepo, invRepo, txProvider)
 	catalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := tavern.NewService(catalog, realTavernRepo, charRepo, txProvider)
+	svc, err := tavern.NewService(catalog, realTavernRepo, charRepo, txProvider, tavern.WithTransactionRunner(txRunner))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +286,7 @@ func TestTavern_RealDatabase_ResetFullness_Concurrency(t *testing.T) {
 				<-allowReset
 			},
 		}
-		resetSvc, err := tavern.NewService(catalog, pausingRepo, charRepo, txProvider)
+		resetSvc, err := tavern.NewService(catalog, pausingRepo, charRepo, txProvider, tavern.WithTransactionRunner(txRunner))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -382,7 +393,7 @@ func TestTavern_RealDatabase_ResetFullness_Concurrency(t *testing.T) {
 				<-allowReset
 			},
 		}
-		resetSvc, err := tavern.NewService(catalog, pausingRepo, charRepo, txProvider)
+		resetSvc, err := tavern.NewService(catalog, pausingRepo, charRepo, txProvider, tavern.WithTransactionRunner(txRunner))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -650,9 +661,15 @@ func TestTavern_RealDatabase_OrderMealRewards(t *testing.T) {
 		if err := charRepo.Update(ctx, char); err != nil {
 			t.Fatal(err)
 		}
+		invRepo, err := database.NewInventoryRepository(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tx := database.NewTransactionProvider(db)
 		lottery := &failingLotteryRepo{LotteryRepository: realLottery}
 		guild := &countingGuildPoints{}
-		svc, err := tavern.NewService(catalog, tavernRepo, charRepo, database.NewTransactionProvider(db),
+		svc, err := tavern.NewService(catalog, tavernRepo, charRepo, tx,
+			tavern.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 			tavern.WithLotteryRepository(lottery), tavern.WithGuildPointAwarder(guild))
 		if err != nil {
 			t.Fatal(err)

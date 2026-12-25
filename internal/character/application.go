@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/notification"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -57,6 +58,23 @@ func WithTransactionProvider(txProvider TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = txProvider
 	}
+}
+
+// WithTransactionRunner configures the economy transaction runner for single-character wallet writes.
+func WithTransactionRunner(txRunner economy.TransactionRunner) Option {
+	return func(s *Service) {
+		s.txRunner = txRunner
+	}
+}
+
+// CostumeResetter clears an active rented Oracle costume on gender change (name_change.cgi:61,79).
+type CostumeResetter interface {
+	ResetCostume(ctx context.Context, characterID string) error
+}
+
+// SetCostumeResetter configures the Oracle costume resetter after service construction.
+func (s *Service) SetCostumeResetter(resetter CostumeResetter) {
+	s.costume = resetter
 }
 
 // WithNewsPublisher sets the news announcement publisher.
@@ -114,6 +132,8 @@ func WithJobDefinitionProvider(provider corejob.DefinitionProvider) Option {
 type Service struct {
 	repository        Repository
 	txProvider        TransactionProvider
+	txRunner          economy.TransactionRunner
+	costume           CostumeResetter
 	news              notification.Publisher
 	guildChecker      GuildMembershipChecker
 	fleaChecker       FleaMarketChecker
@@ -249,36 +269,44 @@ func (s *Service) findForUpdate(ctx context.Context, id string) (corecharacter.C
 	return s.repository.FindByID(ctx, id)
 }
 
+func mapEconomyError(err error) error {
+	if errors.Is(err, economy.ErrCharacterNotFound) {
+		return ErrNotFound
+	}
+	if errors.Is(err, economy.ErrInsufficientGold) {
+		return ErrInsufficientGold
+	}
+	return err
+}
+
 // ChangeName renames a character at the Naming Hall for 500,000 G.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> character_memories(8) -> news(8)
 func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (corecharacter.Character, error) {
+	if s.txRunner == nil {
+		return corecharacter.Character{}, economy.ErrNilDependency
+	}
 	validName, err := validation.ValidateCharacterRename(newName)
 	if err != nil {
 		return corecharacter.Character{}, ErrInvalidName
 	}
 	newName = validName
 
-	var result corecharacter.Character
-	var oldName string
-
-	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		// 1. Lock character
-		char, err := s.findForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		if char.Name == newName {
+	txRes, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		if tc.Character.Name == newName {
 			return ErrSameName
 		}
 
-		// 2. Check funds (500,000 G)
-		if char.Money < NameChangeCost {
+		// 1. Check funds (500,000 G)
+		if tc.Character.Money < NameChangeCost {
 			return ErrInsufficientGold
 		}
 
-		// 3. Check guild membership
+		// 2. Check guild membership
 		if s.guildChecker != nil {
-			inGuild, err := s.guildChecker.IsInGuild(txCtx, characterID)
+			inGuild, err := s.guildChecker.IsInGuild(tc, characterID)
 			if err != nil {
 				return fmt.Errorf("check guild membership: %w", err)
 			}
@@ -289,7 +317,7 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 
 		// Legacy lib/name_change.cgi checks exile involvement between guild and flea market.
 		if s.exileChecker != nil {
-			involved, err := s.exileChecker.IsInvolved(txCtx, characterID)
+			involved, err := s.exileChecker.IsInvolved(tc, characterID)
 			if err != nil {
 				return fmt.Errorf("check exile involvement: %w", err)
 			}
@@ -298,9 +326,9 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 			}
 		}
 
-		// 4. Check active flea market listings
+		// 3. Check active flea market listings
 		if s.fleaChecker != nil {
-			hasListings, err := s.fleaChecker.HasActiveListings(txCtx, characterID)
+			hasListings, err := s.fleaChecker.HasActiveListings(tc, characterID)
 			if err != nil {
 				return fmt.Errorf("check flea market listings: %w", err)
 			}
@@ -309,9 +337,9 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 			}
 		}
 
-		// 5. Check if new name is taken
+		// 4. Check if new name is taken
 		if ext, ok := s.repository.(ExtendedRepository); ok {
-			existing, err := ext.FindByName(txCtx, newName)
+			existing, err := ext.FindByName(tc, newName)
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
 			}
@@ -320,58 +348,51 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 			}
 		}
 
-		// 6. Deduct fee and update name
-		oldName = char.Name
-		if err := char.DeductMoney(NameChangeCost); err != nil {
+		// 5. Deduct fee and update name
+		oldName := tc.Character.Name
+		if err := tc.Character.DeductMoney(NameChangeCost); err != nil {
 			return ErrInsufficientGold
 		}
-		char.Name = newName
+		tc.Character.Name = newName
 
-		if err := s.repository.Update(txCtx, char); err != nil {
+		if err := s.recordMemory(tc, characterID, corecharacter.MemoryNameChange, newName+"と名乗ることにした。"); err != nil {
 			return err
 		}
-		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryNameChange, newName+"と名乗ることにした。"); err != nil {
+		if err := s.news.PublishNews(tc, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
 			return err
 		}
-		if err := s.news.PublishNews(txCtx, "character", fmt.Sprintf("冒険者 %s が新しい名『%s』を授かりました", oldName, newName)); err != nil {
-			return err
-		}
-
-		result = char
 		return nil
 	})
-
 	if err != nil {
-		return corecharacter.Character{}, err
+		return corecharacter.Character{}, mapEconomyError(err)
 	}
-
-	return result, nil
+	return txRes.Character, nil
 }
 
 // ChangeGender changes a character's gender/appearance at the Naming Hall for 10,000 G.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> character_memories(8)
 func (s *Service) ChangeGender(ctx context.Context, characterID string, newGender corecharacter.Gender) (corecharacter.Character, error) {
 	if !newGender.Valid() {
 		return corecharacter.Character{}, ErrInvalidGender
 	}
+	if s.txRunner == nil {
+		return corecharacter.Character{}, economy.ErrNilDependency
+	}
 
-	var result corecharacter.Character
-
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.findForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-
-		if char.Gender == newGender {
+	txRes, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		if tc.Character.Gender == newGender {
 			return ErrSameGender
 		}
 
-		if char.Money < GenderChangeCost {
+		if tc.Character.Money < GenderChangeCost {
 			return ErrInsufficientGold
 		}
 
-		if s.jobProvider != nil && char.JobID != "" {
-			jobDef, err := s.jobProvider.FindByID(char.JobID)
+		if s.jobProvider != nil && tc.Character.JobID != "" {
+			jobDef, err := s.jobProvider.FindByID(tc.Character.JobID)
 			if err != nil && !errors.Is(err, corejob.ErrDefinitionNotFound) {
 				return err
 			}
@@ -380,29 +401,25 @@ func (s *Service) ChangeGender(ctx context.Context, characterID string, newGende
 			}
 		}
 
-		if err := char.DeductMoney(GenderChangeCost); err != nil {
+		if err := tc.Character.DeductMoney(GenderChangeCost); err != nil {
 			return ErrInsufficientGold
 		}
-		char.Gender = newGender
+		tc.Character.Gender = newGender
 
-		if err := s.repository.Update(txCtx, char); err != nil {
-			return err
+		if s.costume != nil {
+			if err := s.costume.ResetCostume(tc, characterID); err != nil {
+				return err
+			}
 		}
+
 		content := "性別を男から女に変えた。"
 		if newGender == corecharacter.GenderMale {
 			content = "性別を女から男に変えた。"
 		}
-		if err := s.recordMemory(txCtx, characterID, corecharacter.MemoryGenderChange, content); err != nil {
-			return err
-		}
-
-		result = char
-		return nil
+		return s.recordMemory(tc, characterID, corecharacter.MemoryGenderChange, content)
 	})
-
 	if err != nil {
-		return corecharacter.Character{}, err
+		return corecharacter.Character{}, mapEconomyError(err)
 	}
-
-	return result, nil
+	return txRes.Character, nil
 }

@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/town"
 )
@@ -30,6 +31,7 @@ type Service struct {
 	collection        CollectionRecorder
 	helper            HelperProvider
 	txProvider        TransactionProvider
+	txRunner          economy.TransactionRunner
 	nowFunc           func() time.Time
 }
 
@@ -86,6 +88,23 @@ func WithInventoryRepository(inv InventoryRepository) Option {
 	return func(s *Service) {
 		s.invRepo = inv
 	}
+}
+
+// WithTransactionRunner configures the economy transaction runner for single-character wallet writes.
+func WithTransactionRunner(runner economy.TransactionRunner) Option {
+	return func(s *Service) {
+		s.txRunner = runner
+	}
+}
+
+func mapEconomyError(err error) error {
+	if errors.Is(err, economy.ErrInsufficientGold) {
+		return ErrInsufficientFunds
+	}
+	if errors.Is(err, economy.ErrCharacterNotFound) {
+		return corecharacter.ErrNotFound
+	}
+	return err
 }
 
 func (s *Service) SetCollectionRecorder(cr CollectionRecorder) {

@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type testTavernExitAdapter struct {
@@ -293,7 +294,8 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tavernSvc, err := tavern.NewService(catalog, tavernRepo, chars, tx)
+		tavernSvc, err := tavern.NewService(catalog, tavernRepo, chars, tx,
+			tavern.WithTransactionRunner(txtest.NewEconomy(t, chars, invs, tx)))
 		if err != nil {
 			t.Fatal(err)
 		}

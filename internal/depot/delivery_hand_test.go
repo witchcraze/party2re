@@ -54,10 +54,11 @@ func TestDeliverRewardItem_HandEligibilityByPolicy(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewInstance: %v", err)
 			}
-			res, err := depot.DeliverRewardItemInstance(context.Background(), invRepo, depotRepo, char, inst, tc.policy)
+			results, err := depot.DeliverRewardItems(context.Background(), invRepo, depotRepo, char, []item.Instance{inst}, tc.policy)
 			if err != nil {
 				t.Fatal(err)
 			}
+			res := results[0]
 			if res.DeliveredTo != tc.want {
 				t.Fatalf("DeliveredTo = %s, want %s", res.DeliveredTo, tc.want)
 			}

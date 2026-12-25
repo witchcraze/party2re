@@ -13,6 +13,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/store"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // In-memory test mocks
@@ -158,7 +159,8 @@ func (m *mockStoreRepo) UpdateInteriorName(ctx context.Context, interiorID strin
 }
 
 type mockCharRepo struct {
-	chars map[string]corecharacter.Character
+	chars      map[string]corecharacter.Character
+	onLockHook func(ctx context.Context, id string) error
 }
 
 func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
@@ -170,6 +172,11 @@ func (m *mockCharRepo) FindByID(ctx context.Context, id string) (corecharacter.C
 }
 
 func (m *mockCharRepo) FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error) {
+	if m.onLockHook != nil {
+		if err := m.onLockHook(ctx, id); err != nil {
+			return corecharacter.Character{}, err
+		}
+	}
 	return m.FindByID(ctx, id)
 }
 
@@ -257,12 +264,14 @@ func setupTestService(t *testing.T) (*store.Service, *mockStoreRepo, *mockCharRe
 	_ = c2.AddMoney(100000)
 	charRepo.chars["c2"] = c2
 
+	tx := &mockTxProvider{}
 	svc := store.NewService(
 		storeRepo,
 		charRepo,
 		depotRepo,
 		catalog,
-		&mockTxProvider{},
+		tx,
+		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 		store.WithDeliveryService(stubStoreDelivery{}),
 		store.WithNowFunc(func() time.Time { return time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC) }),
 	)
@@ -1368,3 +1377,70 @@ func TestStore_ExactExpiryBoundary(t *testing.T) {
 
 // errOnly keeps the error of a store command whose result the test ignores.
 func errOnly[T any](_ T, err error) error { return err }
+
+func TestStore_ChangeWallpaper_ExactBalanceAndOverdraft(t *testing.T) {
+	svc, repo, charRepo, _, _ := setupTestService(t)
+	ctx := context.Background()
+	if _, err := svc.BuildStore(ctx, "c1", "town1", "001"); err != nil {
+		t.Fatal(err)
+	}
+
+	// "casino" costs 2,500 G.
+	c1, _ := charRepo.FindByID(ctx, "c1")
+	c1.Money = 2499
+	_ = charRepo.Save(ctx, c1)
+	if err := svc.ChangeWallpaper(ctx, "c1", "casino"); !errors.Is(err, store.ErrInsufficientFunds) {
+		t.Fatalf("overdraft ChangeWallpaper = %v, want ErrInsufficientFunds", err)
+	}
+
+	c1.Money = 2500
+	_ = charRepo.Save(ctx, c1)
+	if err := svc.ChangeWallpaper(ctx, "c1", "casino"); err != nil {
+		t.Fatalf("exact-balance ChangeWallpaper failed: %v", err)
+	}
+	c1, _ = charRepo.FindByID(ctx, "c1")
+	if c1.Money != 0 {
+		t.Fatalf("remaining gold = %d, want 0", c1.Money)
+	}
+	st, _ := repo.GetStoreByCharacterID(ctx, "c1")
+	if st.Wallpaper != "casino" {
+		t.Fatalf("wallpaper = %q, want casino", st.Wallpaper)
+	}
+}
+
+func TestStore_RenameAndCleanInteriors_LockBeforeCheckMutation(t *testing.T) {
+	svc, _, charRepo, _, _ := setupTestService(t)
+	ctx := context.Background()
+	if _, err := svc.BuildStore(ctx, "c1", "town1", "001"); err != nil {
+		t.Fatal(err)
+	}
+	in, err := svc.AddInterior(ctx, "c1", "001")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var events []string
+	charRepo.onLockHook = func(_ context.Context, id string) error {
+		events = append(events, "lock:"+id)
+		return nil
+	}
+	svc.SetMutationCheck(func(_ context.Context, id string) error {
+		events = append(events, "check:"+id)
+		return nil
+	})
+
+	if _, err := svc.RenameInterior(ctx, "c1", in.ID, "テーブル"); err != nil {
+		t.Fatalf("RenameInterior failed: %v", err)
+	}
+	if !slices.Equal(events, []string{"lock:c1", "check:c1"}) {
+		t.Fatalf("RenameInterior event order = %v, want [lock:c1 check:c1]", events)
+	}
+
+	events = nil
+	if err := svc.CleanInteriors(ctx, "c1"); err != nil {
+		t.Fatalf("CleanInteriors failed: %v", err)
+	}
+	if !slices.Equal(events, []string{"lock:c1", "check:c1"}) {
+		t.Fatalf("CleanInteriors event order = %v, want [lock:c1 check:c1]", events)
+	}
+}

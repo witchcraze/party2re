@@ -7,6 +7,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 // TransactionProvider executes a callback within a database transaction.
@@ -26,13 +27,13 @@ var (
 	ErrNilCatalog             = errors.New("tavern catalog is required")
 	ErrNilCharacterRepository = errors.New("character repository is required")
 	ErrNilTxProvider          = errors.New("transaction provider is required")
+	ErrNilTxRunner            = errors.New("transaction runner is required")
 )
 
 // CharacterRepository defines required character persistence operations.
 type CharacterRepository interface {
 	FindByID(ctx context.Context, id string) (corecharacter.Character, error)
 	FindByIDForUpdate(ctx context.Context, id string) (corecharacter.Character, error)
-	Update(ctx context.Context, character corecharacter.Character) error
 }
 
 // LotteryRepository defines optional lottery ticket award operations.
@@ -97,10 +98,18 @@ type Service struct {
 	lotteryRepo LotteryRepository
 	guildPoints GuildPointAwarder
 	txProvider  TransactionProvider
+	txRunner    economy.TransactionRunner
 }
 
 // Option configures the tavern Service.
 type Option func(*Service)
+
+// WithTransactionRunner configures the economy transaction runner for single-character wallet writes.
+func WithTransactionRunner(runner economy.TransactionRunner) Option {
+	return func(s *Service) {
+		s.txRunner = runner
+	}
+}
 
 // WithLotteryRepository sets the optional lottery repository for ticket rewards.
 func WithLotteryRepository(lr LotteryRepository) Option {
@@ -146,7 +155,23 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txRunner == nil {
+		return nil, ErrNilTxRunner
+	}
 	return s, nil
+}
+
+func mapEconomyError(err error) error {
+	if errors.Is(err, economy.ErrCharacterNotFound) {
+		return ErrCharacterNotFound
+	}
+	if errors.Is(err, economy.ErrInvalidCharacterID) {
+		return ErrInvalidCharacterID
+	}
+	if errors.Is(err, economy.ErrInsufficientGold) {
+		return ErrInsufficientFunds
+	}
+	return err
 }
 
 // GetMenu returns all available menu items in the catalog.

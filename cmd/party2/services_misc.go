@@ -216,6 +216,7 @@ func newMiscServices(
 		tavernRepo,
 		normalWriter(core),
 		core.txProvider,
+		tavern.WithTransactionRunner(core.economy),
 		tavern.WithLotteryRepository(lotteryRepo),
 		tavern.WithGuildPointAwarder(soc.guild),
 	)

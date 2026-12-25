@@ -16,8 +16,10 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/costume"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -408,13 +410,15 @@ func TestOracleService_BuyCostumeItem(t *testing.T) {
 	collector := &mockCollectionRecorder{catalog: catalog}
 	helper := &mockHelperProvider{activeItemIDs: []string{"item-045"}}
 
+	tx := &mockTxProvider{}
 	svc := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		depotRepo,
 		catalog,
-		&mockTxProvider{},
+		tx,
 		store.WithInventoryRepository(invRepo),
+		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithCollectionRecorder(collector),
 		store.WithHelperProvider(helper),
 	)
@@ -586,13 +590,15 @@ func TestOracleService_BuyCostumeItem_CollectionAddSemantics(t *testing.T) {
 
 	depotRepo := &mockDepotRepo{depots: make(map[string]depot.Depot)}
 	collector := &mockCollectionRecorder{catalog: catalog}
+	tx := &mockTxProvider{}
 	svc := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		depotRepo,
 		catalog,
-		&mockTxProvider{},
+		tx,
 		store.WithInventoryRepository(invRepo),
+		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
 		store.WithCollectionRecorder(collector),
 	)
 
@@ -647,12 +653,14 @@ func TestOracleService_BuyHomeWallpaper(t *testing.T) {
 	_ = charRepo.Save(ctx, char)
 
 	wallpaperRepo := &mockHomeWallpaperRepo{}
+	tx := &mockTxProvider{}
 	svc := store.NewService(
 		newMockStoreRepo(),
 		charRepo,
 		&mockDepotRepo{depots: make(map[string]depot.Depot)},
 		oracleCatalog(t),
-		&mockTxProvider{},
+		tx,
+		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 		store.WithHomeWallpaperRepository(wallpaperRepo),
 	)
 
@@ -946,12 +954,14 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 			_ = charRepo.Save(ctx, char)
 
 			wallpaperRepo := &mockHomeWallpaperRepo{}
+			tx := &mockTxProvider{}
 			svc := store.NewService(
 				newMockStoreRepo(),
 				charRepo,
 				&mockDepotRepo{depots: make(map[string]depot.Depot)},
 				oracleCatalog(t),
-				&mockTxProvider{},
+				tx,
+				store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 				store.WithHomeWallpaperRepository(wallpaperRepo),
 			)
 
@@ -1000,12 +1010,14 @@ func TestOracleService_BuyHomeWallpaper_RestoredChoices(t *testing.T) {
 		_ = charRepo.Save(ctx, char)
 
 		wallpaperRepo := &mockHomeWallpaperRepo{}
+		tx := &mockTxProvider{}
 		svc := store.NewService(
 			newMockStoreRepo(),
 			charRepo,
 			&mockDepotRepo{depots: make(map[string]depot.Depot)},
 			oracleCatalog(t),
-			&mockTxProvider{},
+			tx,
+			store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, &mockInvRepo{}, tx)),
 			store.WithHomeWallpaperRepository(wallpaperRepo),
 		)
 
@@ -1040,5 +1052,65 @@ func TestOracleCostumesAreWearableItems(t *testing.T) {
 	delete(catalog.items, "item-044")
 	if _, err := store.AvailableCostumes(catalog, 0); !errors.Is(err, coreitem.ErrDefinitionNotFound) {
 		t.Errorf("missing costume item: got %v", err)
+	}
+}
+
+func TestOracleService_RequiresTransactionRunnerAndExactBalance(t *testing.T) {
+	ctx := context.Background()
+	catalog := oracleCatalog(t)
+
+	// Nil runner fails cleanly instead of panicking.
+	svcNoRunner := store.NewService(newMockStoreRepo(), &mockCharRepo{}, &mockDepotRepo{}, catalog, &mockTxProvider{})
+	if _, err := svcNoRunner.BuyCostumeItem(ctx, "char-1", 44); !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("BuyCostumeItem without runner = %v, want ErrNilDependency", err)
+	}
+	if _, err := svcNoRunner.BuyHomeWallpaper(ctx, "char-1", "goods"); !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("BuyHomeWallpaper without runner = %v, want ErrNilDependency", err)
+	}
+	if err := svcNoRunner.ChangeWallpaper(ctx, "char-1", "goods"); !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("ChangeWallpaper without runner = %v, want ErrNilDependency", err)
+	}
+
+	// Exact balance vs overdraft for BuyCostumeItem (item-044 = 300 G) and BuyHomeWallpaper (goods = 2500 G).
+	charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{
+		"hero": {ID: "hero", Name: "Hero", JobLevel: 5, Money: 299},
+	}}
+	invRepo := &mockInvRepo{}
+	depotRepo := &mockDepotRepo{depots: map[string]depot.Depot{}}
+	wpRepo := &mockHomeWallpaperRepo{}
+	tx := &mockTxProvider{}
+	svc := store.NewService(
+		newMockStoreRepo(), charRepo, depotRepo, catalog, tx,
+		store.WithInventoryRepository(invRepo),
+		store.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, tx)),
+		store.WithHomeWallpaperRepository(wpRepo),
+	)
+
+	if _, err := svc.BuyCostumeItem(ctx, "hero", 44); !errors.Is(err, store.ErrInsufficientFunds) {
+		t.Fatalf("overdraft BuyCostumeItem = %v, want ErrInsufficientFunds", err)
+	}
+	c := charRepo.chars["hero"]
+	c.Money = 300
+	charRepo.chars["hero"] = c
+	if _, err := svc.BuyCostumeItem(ctx, "hero", 44); err != nil {
+		t.Fatalf("exact-balance BuyCostumeItem failed: %v", err)
+	}
+	if charRepo.chars["hero"].Money != 0 {
+		t.Fatalf("remaining gold after exact-balance costume = %d, want 0", charRepo.chars["hero"].Money)
+	}
+
+	c = charRepo.chars["hero"]
+	c.Money = 2499
+	charRepo.chars["hero"] = c
+	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "goods"); !errors.Is(err, store.ErrInsufficientFunds) {
+		t.Fatalf("overdraft BuyHomeWallpaper = %v, want ErrInsufficientFunds", err)
+	}
+	c.Money = 2500
+	charRepo.chars["hero"] = c
+	if _, err := svc.BuyHomeWallpaper(ctx, "hero", "goods"); err != nil {
+		t.Fatalf("exact-balance BuyHomeWallpaper failed: %v", err)
+	}
+	if charRepo.chars["hero"].Money != 0 {
+		t.Fatalf("remaining gold after exact-balance home wallpaper = %d, want 0", charRepo.chars["hero"].Money)
 	}
 }

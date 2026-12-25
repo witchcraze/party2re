@@ -9,10 +9,27 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
+
+type noopInvRepo struct{}
+
+func (noopInvRepo) FindByCharacterIDForUpdate(_ context.Context, characterID string) (coreinventory.Inventory, error) {
+	return coreinventory.Inventory{CharacterID: characterID}, nil
+}
+
+func (noopInvRepo) Save(_ context.Context, _ coreinventory.Inventory) error {
+	return nil
+}
+
+func newTestEconomy(t *testing.T, repo *mockRepository, tx economy.TransactionProvider) *economy.Service {
+	t.Helper()
+	return txtest.NewEconomy(t, repo, noopInvRepo{}, tx)
+}
 
 type mockRepository struct {
 	characters       map[string]corecharacter.Character
@@ -321,6 +338,7 @@ func TestService_ChangeName(t *testing.T) {
 		WithFleaMarketChecker(fleaChecker),
 		WithExileChecker(exileCheckerFunc(func(context.Context, string) (bool, error) { return inExile, nil })),
 		WithTransactionProvider(txtest.Passthrough{}),
+		WithTransactionRunner(newTestEconomy(t, repo, txtest.Passthrough{})),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -448,7 +466,7 @@ func TestService_ChangeName(t *testing.T) {
 
 func TestService_ChangeGender(t *testing.T) {
 	repo := newMockRepository()
-	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
+	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(newTestEconomy(t, repo, txtest.Passthrough{})))
 
 	char, _ := service.CreateWithOptions(context.Background(), "player-1", "Hero", CreationOptions{
 		JobID:  "job-01",
@@ -589,7 +607,7 @@ func TestService_ChangeGender(t *testing.T) {
 	customCatalog, _ := corejob.NewCatalog([]corejob.Definition{
 		{ID: "custom-job", Name: "CustomJob", RequiredGender: "f"},
 	})
-	customService, _ := NewService(repo, WithJobDefinitionProvider(customCatalog), WithTransactionProvider(txtest.Passthrough{}))
+	customService, _ := NewService(repo, WithJobDefinitionProvider(customCatalog), WithTransactionProvider(txtest.Passthrough{}), WithTransactionRunner(newTestEconomy(t, repo, txtest.Passthrough{})))
 	customChar, _ := customService.Create(context.Background(), "player-1", "CustChar")
 	customChar.JobID = "custom-job"
 	customChar.Gender = "f"
@@ -611,6 +629,131 @@ func TestService_ChangeGender(t *testing.T) {
 	afterTxFail, _ := repo.FindByID(context.Background(), char.ID)
 	if afterTxFail.Money != 20000 || afterTxFail.Gender != "f" {
 		t.Fatalf("expected money 20000 and gender f preserved after tx failure, got money=%d gender=%s", afterTxFail.Money, afterTxFail.Gender)
+	}
+}
+
+type mockCostumeResetter struct {
+	active   map[string]string
+	calls    []string
+	restored []string
+	err      error
+}
+
+func (m *mockCostumeResetter) ResetCostume(ctx context.Context, characterID string) error {
+	m.calls = append(m.calls, characterID)
+	if m.err != nil {
+		return m.err
+	}
+	prev, had := m.active[characterID]
+	delete(m.active, characterID)
+	if had {
+		economy.OnRollback(ctx, func(context.Context) error {
+			m.active[characterID] = prev
+			m.restored = append(m.restored, characterID)
+			return nil
+		})
+	}
+	return nil
+}
+
+func TestService_ChangeGender_ResetsCostumeAndRollsBack(t *testing.T) {
+	ctx := context.Background()
+	repo := newMockRepository()
+	memories := &fakeMemories{t: t}
+	tx := &mockTransactionProvider{fn: func(ctx context.Context, fn func(context.Context) error) error {
+		return fn(context.WithValue(ctx, memoryTxKey{}, true))
+	}}
+	costumes := &mockCostumeResetter{active: map[string]string{}}
+	service, err := NewService(repo,
+		WithTransactionProvider(tx),
+		WithTransactionRunner(newTestEconomy(t, repo, tx)),
+		WithMemoryRepository(memories),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.SetCostumeResetter(costumes)
+
+	char, err := service.CreateWithOptions(ctx, "player-1", "Hero", CreationOptions{JobID: "job-01", Gender: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Validation failures skip ResetCostume and leave active costume intact.
+	costumes.active[char.ID] = "costume-44"
+	char.Money = GenderChangeCost - 1
+	repo.characters[char.ID] = char
+	if _, err := service.ChangeGender(ctx, char.ID, "f"); !errors.Is(err, ErrInsufficientGold) {
+		t.Fatalf("overdraft ChangeGender = %v, want ErrInsufficientGold", err)
+	}
+	if _, err := service.ChangeGender(ctx, char.ID, "m"); !errors.Is(err, ErrSameGender) {
+		t.Fatalf("same-gender ChangeGender = %v, want ErrSameGender", err)
+	}
+	if len(costumes.calls) != 0 || costumes.active[char.ID] != "costume-44" {
+		t.Fatalf("validation failures touched costume: calls=%v active=%q", costumes.calls, costumes.active[char.ID])
+	}
+
+	// 2. Persistence failure after ResetCostume invokes economy.OnRollback and restores costume.
+	char.Money = GenderChangeCost
+	repo.characters[char.ID] = char
+	memories.err = errors.New("memory write failed")
+	if _, err := service.ChangeGender(ctx, char.ID, "f"); !errors.Is(err, memories.err) {
+		t.Fatalf("memory failure ChangeGender = %v, want %v", err, memories.err)
+	}
+	if costumes.active[char.ID] != "costume-44" || len(costumes.restored) != 1 {
+		t.Fatalf("costume not restored on rollback: active=%q restored=%v", costumes.active[char.ID], costumes.restored)
+	}
+	if got := repo.characters[char.ID]; got.Gender != "m" || got.Money != GenderChangeCost {
+		t.Fatalf("character mutated on rollback: %+v", got)
+	}
+	memories.err = nil
+
+	// 3. Exact balance succeeds, deducts to 0 G, and clears active costume.
+	updated, err := service.ChangeGender(ctx, char.ID, "f")
+	if err != nil {
+		t.Fatalf("exact-balance ChangeGender failed: %v", err)
+	}
+	if updated.Gender != "f" || updated.Money != 0 {
+		t.Fatalf("updated = gender:%s money:%d, want f/0", updated.Gender, updated.Money)
+	}
+	if _, stillActive := costumes.active[char.ID]; stillActive {
+		t.Fatalf("costume still active after successful ChangeGender: %q", costumes.active[char.ID])
+	}
+}
+
+func TestService_ChangeName_ExactBalanceAndNilRunner(t *testing.T) {
+	ctx := context.Background()
+	repo := newMockRepository()
+	noRunnerSvc, err := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := noRunnerSvc.ChangeName(ctx, "char-1", "NewName"); !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("ChangeName without runner = %v, want ErrNilDependency", err)
+	}
+	if _, err := noRunnerSvc.ChangeGender(ctx, "char-1", "f"); !errors.Is(err, economy.ErrNilDependency) {
+		t.Fatalf("ChangeGender without runner = %v, want ErrNilDependency", err)
+	}
+
+	svc, err := NewService(repo,
+		WithTransactionProvider(txtest.Passthrough{}),
+		WithTransactionRunner(newTestEconomy(t, repo, txtest.Passthrough{})),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	char, err := svc.CreateWithOptions(ctx, "player-1", "Exact", CreationOptions{JobID: "job-01", Gender: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	char.Money = NameChangeCost
+	repo.characters[char.ID] = char
+	renamed, err := svc.ChangeName(ctx, char.ID, "Exact2")
+	if err != nil {
+		t.Fatalf("exact-balance ChangeName failed: %v", err)
+	}
+	if renamed.Name != "Exact2" || renamed.Money != 0 {
+		t.Fatalf("renamed = %s/%d, want Exact2/0", renamed.Name, renamed.Money)
 	}
 }
 

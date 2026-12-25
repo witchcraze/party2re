@@ -49,25 +49,6 @@ type DepotDeliveryRepository interface {
 	Save(ctx context.Context, value Depot) error
 }
 
-// DeliverRewardItemInstance delivers a pre-constructed item instance for a character using the specified delivery policy.
-func DeliverRewardItemInstance(
-	ctx context.Context,
-	invRepo InventoryDeliveryRepository,
-	depotRepo DepotDeliveryRepository,
-	char corecharacter.Character,
-	inst item.Instance,
-	policy DeliveryPolicy,
-) (DeliveryResult, error) {
-	results, err := DeliverRewardItems(ctx, invRepo, depotRepo, char, []item.Instance{inst}, policy)
-	if err != nil {
-		return DeliveryResult{}, err
-	}
-	if len(results) == 0 {
-		return DeliveryResult{}, errors.New("no delivery result returned")
-	}
-	return results[0], nil
-}
-
 // DeliverRewardItems delivers a list of reward item instances for a character using the configured delivery policy.
 // It strictly enforces the lock hierarchy: Rank 3 (Inventory) -> Rank 5 (Depot).
 //
