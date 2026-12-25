@@ -92,7 +92,7 @@ Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435
 
 #### Selection commands and typed discovery
 
-Navigation costs no currency, fatigue or cooldown. Its only feature effects are the
+Navigation costs no currency or fatigue; moves that legacy makes with `auto_reload` or `reload` start the [action wait](../design/action-preconditions.md#legacy-findings). Its only feature effects are the
 [entry effects](#entry-and-continuation) and clearing a recorded visit on leaving [God](../design/god.md#visit).
 
 - **Hierarchy and visibility**. Destinations restricted to an [NPC offer](place-log.md#npc-interaction) are hidden from direct entry. A child that inherits its parent's subject keeps it on entry and return without a separate selection.

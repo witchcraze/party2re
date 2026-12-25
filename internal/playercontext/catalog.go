@@ -62,19 +62,17 @@ type ActionDefinition struct {
 type WaitExemption string
 
 const (
-	// WaitNavigation: いどう/まち/ほーむ and list views set $mes or act_time = 0.
+	// WaitNavigation: list/prompt views and store entry set $mes or $act_time = 0 (lib/system.cgi:288-289,315-316; lib/_town.cgi:158-174; lib/alchemy.cgi:46-94).
 	WaitNavigation WaitExemption = "navigation"
-	// WaitRecovery: rescue.cgi and sleep.cgi run outside the party.cgi action path.
+	// WaitRecovery: rescue.cgi and sleep.cgi run outside party.cgi's action path (party.cgi:14-18; rescue.cgi:53-65; lib/sleep.cgi:1-42).
 	WaitRecovery WaitExemption = "recovery"
-	// WaitActivityPacing: battle turns keep their own pacing (#948); an activity
-	// with a Pace, such as a Casino room's speed, makes them wait that long.
+	// WaitActivityPacing: battle turns keep their own pacing (#948); Casino rooms wait their Pace (lib/_casino.cgi:56-57,114-115).
 	WaitActivityPacing WaitExemption = "activity_pacing"
-	// WaitPrivate: the result is a private $mes (e.g. NPC しらべる), which
-	// writes no log and starts no wait (lib/system.cgi:322-328,413,651).
+	// WaitPrivate: private $mes writes no log and starts no wait (lib/system.cgi:322-328,413,651).
 	WaitPrivate WaitExemption = "private"
-	// WaitWhisper: ＠ささやき sets act_time = 0 (lib/system.cgi:261).
+	// WaitWhisper: ＠ささやき and ＠さそう set $act_time = 0 (lib/system.cgi:261; lib/_skill.cgi:772; lib/_casino.cgi:127).
 	WaitWhisper WaitExemption = "whisper"
-	// WaitSpeech: plain input is not a ＠ action (party.cgi:20-26).
+	// WaitSpeech: plain input is not a ＠ action (party.cgi:20-26; lib/system.cgi:644).
 	WaitSpeech WaitExemption = "speech"
 	WaitReload WaitExemption = "reload" // a page reload carries no ＠ action (party.cgi:19-21)
 )
@@ -82,11 +80,13 @@ const (
 // DefaultCatalog defines the canonical list of top-level game actions and their legacy preconditions.
 // Granular item or skill selections are handled within individual endpoints/sub-commands.
 var DefaultCatalog = append(append(append([]ActionDefinition{
-	{ID: "scene_enter", Label: "施設を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
-	{ID: "scene_home", Label: "ほーむ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"owner_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
-	{ID: "scene_select", Label: "対象を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"target_kind", "target_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
-	{ID: "scene_page", Label: "ページを選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
-	{ID: "scene_back", Label: "戻る", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
+	// Moves call auto_reload (lib/system.cgi:233,279,307,430,456-457; lib/home.cgi:149,158,167,176,594,600; lib/goods.cgi:55; lib/item.cgi:66); non-waiting entries release the claim.
+	{ID: "scene_enter", Label: "施設を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
+	{ID: "scene_home", Label: "ほーむ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"owner_name"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},                                               // ＠ほーむ calls auto_reload (lib/system.cgi:418-432,456-457)
+	{ID: "scene_select", Label: "対象を選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"target_kind", "target_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation}, // list selection or ＠はいる (lib/_town.cgi:158-174)
+	{ID: "scene_page", Label: "ページを選ぶ", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{"destination"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},               // paging/prompts (lib/system.cgi:288-289,315-316)
+	// Leaving a place/spectate calls auto_reload/reload (lib/system.cgi:279,307,430,438-440,456-457; lib/_battle.cgi:1202-1205); Home child returns, Replay and UI deselects release the claim.
+	{ID: "scene_back", Label: "戻る", Category: "navigation", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck},
 	// =========================================================================
 	// Category: adventure (Combat & Expeditions)
 	// =========================================================================
@@ -387,6 +387,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 		LegacyVerb:     "ひきだす",
 	},
 	{ID: "alchemy_synthesize", Label: "錬金調合", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{"recipe_id"}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, LegacyVerb: "れんきん"},
+	// ＠れしぴ sets $mes and $act_time = 0 (lib/alchemy.cgi:46-94).
 	{ID: "alchemy_recipes", Label: "錬金レシピを見る", Category: "crafting", OperationID: "executeCharacterAction", RequiredParams: []string{}, RequiredGates: GateSleepCheck | GateCooldownCheck | GateLocationCheck, WaitExempt: WaitNavigation},
 	{
 		ID:             "custom_skill_set",

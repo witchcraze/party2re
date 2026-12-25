@@ -550,6 +550,10 @@ func (a *scenarioApp) homeNotices(token, characterID string, town scenarioContex
 // enter follows a destination the current observation offers, paging hubs when needed.
 func (a *scenarioApp) enter(token, characterID string, observed scenarioContext, destination string) scenarioContext {
 	a.t.Helper()
+	if observed.Character.ActionWaitMS > 0 {
+		a.elapseActionWait(characterID)
+		observed = a.context(token, characterID)
+	}
 	for {
 		if !observed.offers("scene_enter") {
 			a.t.Fatalf("scene_enter is not offered: %+v", observed.AvailableActions)
@@ -557,7 +561,12 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 		nav := observed.nav(a.t)
 		for _, d := range nav.Destinations {
 			if d.ID == destination {
-				return a.command(token, characterID, "scene_enter", d.EnterParams, http.StatusOK).Context
+				out := a.command(token, characterID, "scene_enter", d.EnterParams, http.StatusOK).Context
+				if out.Character.ActionWaitMS > 0 {
+					a.elapseActionWait(characterID)
+					return a.context(token, characterID)
+				}
+				return out
 			}
 		}
 		if !nav.hasNext() {
@@ -672,7 +681,9 @@ func TestGameplayScenario_NoviceDepositPurchaseEquip(t *testing.T) {
 		t.Fatalf("restart lost session, scene or assets: %+v", recovered)
 	}
 	// The town hub pages its destinations only while it is the current scene.
-	town = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context
+	a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK)
+	a.elapseActionWait(hero)
+	town = a.context(token, hero)
 	type shopData struct {
 		Items []struct {
 			ID          string `json:"id"`
@@ -814,7 +825,9 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 		t.Fatalf("expected bank deposit 10, got %s", deposited.Scene.Data)
 	}
 	a.elapseActionWait(charA)
-	townA = a.command(tokenA, charA, "scene_back", map[string]any{}, http.StatusOK).Context
+	a.command(tokenA, charA, "scene_back", map[string]any{}, http.StatusOK)
+	a.elapseActionWait(charA)
+	townA = a.context(tokenA, charA)
 	shopA := a.enter(tokenA, charA, townA, "shop_weapon")
 	if !shopA.offers("shop_purchase") || len(sceneData[shopData](t, shopA).Items) == 0 {
 		t.Fatalf("unexpected weapon shop: %+v", shopA)

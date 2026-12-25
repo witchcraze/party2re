@@ -41,13 +41,14 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 		// Reverse order starts on the last page just listed; each return
 		// reopens the first page, from which entry pages forward.
 		for _, id := range slices.Backward(ids) {
-			// The walk spans HTTP rate-limit windows; navigation sets no action wait.
+			// The walk spans HTTP rate-limit windows; each move's action wait is elapsed below.
 			a.resetRateLimits(token)
 			var scene scenarioContext
 			for current := parent; ; current = a.command(token, hero, "scene_page", current.nav(t).Page.Next, http.StatusOK).Context {
 				nav := current.nav(t)
 				if i := slices.IndexFunc(nav.Destinations, func(d scenarioDestination) bool { return d.ID == id }); i >= 0 {
 					scene = a.command(token, hero, "scene_enter", nav.Destinations[i].EnterParams, http.StatusOK).Context
+					a.elapseActionWait(hero)
 					break
 				}
 				if !nav.hasNext() {
@@ -68,6 +69,7 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 			if parent = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context; parent.Scene.LocationID != parentID {
 				t.Fatalf("scene_back from %s observed %s; want %s", id, parent.Scene.LocationID, parentID)
 			}
+			a.elapseActionWait(hero)
 		}
 	}
 	visit("town", a.context(token, hero))

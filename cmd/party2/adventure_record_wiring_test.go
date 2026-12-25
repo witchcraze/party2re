@@ -13,6 +13,7 @@ func TestAdventureRecordProductionEntry(t *testing.T) {
 	a := newScenarioApp(t)
 	token, actor := a.register()
 	a.command(token, actor, "scene_enter", map[string]any{"destination": "home"}, http.StatusOK)
+	a.elapseActionWait(actor)
 	out := a.command(token, actor, "scene_enter", map[string]any{"destination": "home_adventure_record"}, http.StatusOK)
 	var result struct {
 		Record *adventure.RecordEntryResult `json:"adventure_record"`
