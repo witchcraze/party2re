@@ -300,11 +300,6 @@ func TestSendMoney_ValidationAndExecutionErrors(t *testing.T) {
 		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
 	}
 
-	// Self-transfer
-	if _, err := svc.SendMoney(ctx, "char-1", "char-1", 100); !errors.Is(err, ErrSelfTransferNotAllowed) {
-		t.Fatalf("expected ErrSelfTransferNotAllowed, got %v", err)
-	}
-
 	// Invalid amount
 	if _, err := svc.SendMoney(ctx, "char-1", "char-2", 0); !errors.Is(err, ErrInvalidAmount) {
 		t.Fatalf("expected ErrInvalidAmount, got %v", err)
@@ -326,11 +321,6 @@ func TestSendItem_ValidationAndExecutionErrors(t *testing.T) {
 	}
 	if _, err := svc.SendItem(ctx, "char-1", "", "item-1"); !errors.Is(err, ErrInvalidCharacterID) {
 		t.Fatalf("expected ErrInvalidCharacterID, got %v", err)
-	}
-
-	// Self-transfer
-	if _, err := svc.SendItem(ctx, "char-1", "char-1", "item-1"); !errors.Is(err, ErrSelfTransferNotAllowed) {
-		t.Fatalf("expected ErrSelfTransferNotAllowed, got %v", err)
 	}
 
 	// Invalid item instance ID

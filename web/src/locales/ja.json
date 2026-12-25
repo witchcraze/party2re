@@ -761,7 +761,6 @@
   "error.DEPOT_MAX_EXPANDED": "預かり所の広さは上限に達しています。",
   "error.DEPOT_NOT_FOUND": "預かり所が見つかりません。",
   "error.DEPOT_RECIPIENT_FULL": "送れませんでした。相手の預かり所に空きがありません。",
-  "error.DEPOT_SELF_TRANSFER": "自分自身には送れません。",
   "error.DUNGEON_INVALID_NAME": "部屋名は空白や使えない文字を除き、1〜50文字で入力してください。",
   "error.EVENTPLAZA_ITEM_UNAVAILABLE": "旅の商人は今その品物を売っていません。",
   "error.EVENTPLAZA_MERCHANT_ABSENT": "旅の商人は今ここにいません。",

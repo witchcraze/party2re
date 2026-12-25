@@ -120,18 +120,10 @@ func (s *Service) itemName(definitionID string) string {
 	return def.Name
 }
 
-// GetDepot returns the current depot state for the given character, computing dynamic capacity.
-func (s *Service) GetDepot(ctx context.Context, characterID string) (Depot, error) {
-	if strings.TrimSpace(characterID) == "" {
-		return Depot{}, ErrInvalidCharacterID
-	}
-	char, err := s.charRepo.FindByID(ctx, characterID)
-	if err != nil {
-		return Depot{}, err
-	}
-	depot, err := s.depotRepo.FindByCharacterID(ctx, characterID)
-	if err != nil && errors.Is(err, ErrNotFound) {
-		newDep, err := NewDepotWithCapacity(characterID, effectiveJobLevel(char), 0, char.OverDepot)
+func (s *Service) depotSnapshot(ctx context.Context, char corecharacter.Character) (Depot, error) {
+	dep, err := s.depotRepo.FindByCharacterID(ctx, char.ID)
+	if errors.Is(err, ErrNotFound) {
+		newDep, err := NewDepotWithCapacity(char.ID, effectiveJobLevel(char), 0, char.OverDepot)
 		if err != nil {
 			return Depot{}, err
 		}
@@ -141,9 +133,21 @@ func (s *Service) GetDepot(ctx context.Context, characterID string) (Depot, erro
 	if err != nil {
 		return Depot{}, err
 	}
-	depot.RefreshCapacity(char.JobLevel, char.OverDepot)
-	depot.ItemDefs = s.itemDefs
-	return depot, nil
+	dep.RefreshCapacity(char.JobLevel, char.OverDepot)
+	dep.ItemDefs = s.itemDefs
+	return dep, nil
+}
+
+// GetDepot returns the current depot state for the given character, computing dynamic capacity.
+func (s *Service) GetDepot(ctx context.Context, characterID string) (Depot, error) {
+	if strings.TrimSpace(characterID) == "" {
+		return Depot{}, ErrInvalidCharacterID
+	}
+	char, err := s.charRepo.FindByID(ctx, characterID)
+	if err != nil {
+		return Depot{}, err
+	}
+	return s.depotSnapshot(ctx, char)
 }
 
 // DepositItem deposits an item from character inventory into the depot.

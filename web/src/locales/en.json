@@ -959,7 +959,6 @@
   "error.DEPOT_MAX_EXPANDED": "Depot is already at maximum expansion.",
   "error.DEPOT_NOT_FOUND": "Depot not found.",
   "error.DEPOT_RECIPIENT_FULL": "Recipient depot is full.",
-  "error.DEPOT_SELF_TRANSFER": "Cannot send an item to yourself.",
   "error.DUNGEON_INVALID_NAME": "Room name must be 1 to 50 characters without whitespace or prohibited characters.",
   "error.DUNGEON_ONCE_USED": "You have already explored today's daily dungeon. Sleep at Home to try again.",
   "error.DUNGEON_ROUND_LIMIT": "You reached the action limit. Use Flee to disband.",

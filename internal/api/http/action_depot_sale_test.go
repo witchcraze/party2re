@@ -208,7 +208,7 @@ func TestDepotItemGatewayErrors(t *testing.T) {
 			code   string
 		}{
 			{depot.ErrDepotFull, 400, "DEPOT_FULL"}, {depot.ErrInventoryFull, 400, "DEPOT_HAND_CONFLICT"},
-			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"}, {depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
+			{depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"}, {depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
 			{depot.ErrInvalidCharacterID, 400, "DEPOT_INVALID_CHARACTER_ID"}, {depot.ErrInvalidItemInstanceID, 400, "DEPOT_INVALID_ITEM_INSTANCE_ID"},
 			{depot.ErrEmptyItemList, 400, "DEPOT_EMPTY_ITEM_LIST"}, {depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"}, {depot.ErrInvalidQuantity, 400, "DEPOT_INVALID_QUANTITY"},
 			{depot.ErrItemNotFound, 404, "DEPOT_ITEM_NOT_FOUND"}, {depot.ErrNotFound, 404, "DEPOT_NOT_FOUND"}, {corecharacter.ErrNotFound, 404, "CHARACTER_NOT_FOUND"},
