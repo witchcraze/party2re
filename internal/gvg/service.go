@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -105,6 +106,7 @@ type Service struct {
 	postExitHook       PostExitHook
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
+	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
 	activity           ActivityReader
@@ -141,7 +143,7 @@ func NewService(
 		opt(s)
 	}
 	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil ||
-		s.sleep == nil || s.activity == nil || s.actionWait == nil {
+		s.sleep == nil || s.activity == nil || s.actionWait == nil || s.publishKick == nil {
 		return nil, ErrInvalidDependencies
 	}
 	return s, nil

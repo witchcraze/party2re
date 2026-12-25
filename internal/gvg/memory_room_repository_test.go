@@ -63,7 +63,6 @@ func (m *MemoryRoomRepository) saveRoom(room GvGRoom, members []GvGMember) {
 
 	roomCopy := room
 	roomCopy.GuildColors = maps.Clone(room.GuildColors)
-	roomCopy.pendingKicks = slices.Clone(room.pendingKicks)
 
 	m.rooms[room.ID] = RoomDetail{
 		Room:    roomCopy,
@@ -88,7 +87,6 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, id string) (RoomDetail
 
 	roomCopy := detail.Room
 	roomCopy.GuildColors = maps.Clone(detail.Room.GuildColors)
-	roomCopy.pendingKicks = slices.Clone(detail.Room.pendingKicks)
 
 	return RoomDetail{Room: roomCopy, Members: membersCopy}, nil
 }
@@ -260,7 +258,7 @@ func (m *MemoryRoomRepository) getKickReceipt(_ context.Context, roomID, targetI
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	receipt := m.kicks[[2]string{roomID, targetID}]
-	if !time.Now().Before(receipt.Until.Add(lobbyIdleTimeout - KickActionWait)) {
+	if !time.Now().Before(receipt.expiry()) {
 		return kickReceipt{}, nil
 	}
 	return receipt, nil

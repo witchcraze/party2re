@@ -164,19 +164,18 @@ func (s *Service) SpectateRoom(ctx context.Context, roomID string, characterID s
 }
 
 // KickMember commits a kick departure and the target's 60 s wait deadline before publishing room state (party2/lib/_casino.cgi:148-187).
-func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (KickResult, error) {
+func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string, targetID string) error {
 	if leaderID == "" || targetID == "" {
-		return KickResult{}, ErrInvalidCharacterID
+		return ErrInvalidCharacterID
 	}
 	if leaderID == targetID {
-		return KickResult{}, ErrCannotKickSelf
+		return ErrCannotKickSelf
 	}
 	if s.roomRepo == nil || s.departures == nil {
-		return KickResult{}, errors.New("room and departure repositories are required")
+		return errors.New("room and departure repositories are required")
 	}
 
-	var result KickResult
-	err := s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
+	return s.withRoomMutationLock(ctx, roomID, leaderID, func(lockedCtx context.Context) error {
 		previous, err := s.departures.FindDeparture(lockedCtx, roomID)
 		if err != nil {
 			return err
@@ -220,7 +219,7 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 		if err != nil {
 			return err
 		}
-		targetName, err := s.resolveMemberName(lockedCtx, members, targetID)
+		member.CharacterName, err = s.resolveMemberName(lockedCtx, members, targetID)
 		if err != nil {
 			return err
 		}
@@ -244,21 +243,14 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			Pending:      true,
 			Kicked:       true,
 			LeaderID:     leaderID,
+			LeaderName:   leaderName,
 			WaitUntil:    now.Add(KickActionWait),
 		}
 		if err := s.commitDeparture(lockedCtx, &d, false, false, RoomMember{}); err != nil {
 			return err
 		}
-		if err := s.publishDeparture(lockedCtx, d); err != nil {
-			return err
-		}
-		result = KickResult{RoomName: room.Name, LeaderName: leaderName, TargetName: targetName}
-		return nil
+		return s.publishDeparture(lockedCtx, d)
 	})
-	if err != nil {
-		return KickResult{}, err
-	}
-	return result, nil
 }
 
 func (s *Service) resolveMemberName(ctx context.Context, members []RoomMember, characterID string) (string, error) {

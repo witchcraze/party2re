@@ -11,6 +11,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 const (
@@ -67,6 +68,7 @@ type Service struct {
 	roomRepo         RoomRepository
 	departures       DepartureRepository
 	actionWait       ActionWaitWriter
+	publishKick      placelog.KickPublisher
 	idleRoomSleep    SleepTimer
 	activity         ActivityReader
 	depotRepo        DepotRepository

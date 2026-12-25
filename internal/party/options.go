@@ -6,6 +6,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // Option configures Service dependencies.
@@ -20,6 +21,13 @@ type ActionWaitWriter interface {
 func WithActionWait(writer ActionWaitWriter) Option {
 	return func(s *Service) {
 		s.actionWait = writer
+	}
+}
+
+// WithKickLog configures the publisher of a kick's lobby and room rows.
+func WithKickLog(publish placelog.KickPublisher) Option {
+	return func(s *Service) {
+		s.publishKick = publish
 	}
 }
 

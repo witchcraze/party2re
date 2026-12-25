@@ -12,6 +12,7 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // StockLevelAction applies saved-EXP stock levels as an operation (system.cgi:49–67).
@@ -48,7 +49,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 				return ErrConflict
 			}
 			result = *old
-			result.KickApplied = false
 			return nil
 		}
 		run, err := s.cfg.Store.FindRun(ctx, cmd.RunID)
@@ -325,8 +325,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 	}
 	result, err = s.resolveReceipt(ctx, cmd, result, err)
 	if err == nil {
-		if kickAttempt != "" && result.Kick != nil && result.KickAttempt == kickAttempt {
-			result.KickApplied = true
+		// Only the call that committed the kick notifies, also after a lost acknowledgement.
+		if k := result.Kick; k != nil && result.KickAttempt == kickAttempt {
+			s.cfg.PublishKick(ctx, placelog.Kick{Lobby: placelog.QuestLobbyPlace, RoomName: k.Room, LeaderID: cmd.ActorID, LeaderName: k.Leader, TargetID: k.TargetID})
 		}
 		s.publishReplay(ctx, &result)
 	}

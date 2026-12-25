@@ -39,10 +39,12 @@ type cmbtServices struct {
 	customSkill *customskill.Service
 	party       *party.Service
 	stages      *adventure.StageCatalog
-	adv         *adventure.Service
-	record      *adventure.RecordService
-	normal      *adventure.NormalRunService
-	battle      *battle.Service
+	// recordPartyScene follows a row written to a waiting Party lobby.
+	recordPartyScene placelog.LobbySceneRecorder
+	adv              *adventure.Service
+	record           *adventure.RecordService
+	normal           *adventure.NormalRunService
+	battle           *battle.Service
 }
 
 type customSkillGemCatalog struct{ catalog *gemstore.Catalog }
@@ -137,6 +139,7 @@ func newCmbtServices(
 		pvp.WithTimerService(soc.timer),
 		pvp.WithActivityReader(core.activity),
 		pvp.WithActionWait(soc.actionWait),
+		pvp.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
 		return nil, err
@@ -162,6 +165,7 @@ func newCmbtServices(
 		gvg.WithSleepTimer(soc.timer),
 		gvg.WithActivityReader(core.activity),
 		gvg.WithActionWait(soc.actionWait),
+		gvg.WithKickLog(soc.kickLog.Publish),
 	)
 	if err != nil {
 		return nil, err
@@ -215,7 +219,13 @@ func newCmbtServices(
 	partyRepo := party.NewValkeyRepository(valkeyClient)
 	onceQuota := timer.NewOnceQuota(soc.timer)
 	dungeonStages := &dungeonLobbyStages{}
-	partyService, err := party.NewService(
+	var partyService *party.Service
+	recordPartyScene := partySceneRecorder(func(ctx context.Context, partyID string) (party.PartyDetail, error) {
+		return partyService.GetParty(ctx, partyID)
+	}, adventureStages, replayArchive, core.charRepo)
+	partyKicks := soc.kickLog
+	partyKicks.Record = recordPartyScene
+	partyService, err = party.NewService(
 		partyRepo,
 		core.charRepo,
 		adventureLobbyStages{adventureStages},
@@ -228,6 +238,7 @@ func newCmbtServices(
 		party.WithChallengeStages(challengeLobbyStages{tiers: challengeTiers, hof: challengeHOF}),
 		party.WithDungeonStages(dungeonStages),
 		party.WithActionWait(soc.actionWait),
+		party.WithKickLog(partyKicks.Publish),
 	)
 	if err != nil {
 		return nil, err
@@ -260,7 +271,7 @@ func newCmbtServices(
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
-		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, PublishKick: soc.kickLog.Publish, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	// A waiting room's log opens its run's log (_battle.cgi:20).
@@ -352,20 +363,21 @@ func newCmbtServices(
 	})
 
 	return &cmbtServices{
-		pvp:         pvpService,
-		pvpRuns:     pvpRuns,
-		gvgRuns:     gvgRuns,
-		gvg:         gvgService,
-		boss:        bossService,
-		dungeon:     dungeonRuns,
-		replay:      replayArchive,
-		challenge:   challengeRuns,
-		customSkill: customSkillService,
-		party:       partyService,
-		stages:      adventureStages,
-		adv:         advService,
-		record:      recordService,
-		normal:      normalService,
-		battle:      battleAdapter,
+		pvp:              pvpService,
+		pvpRuns:          pvpRuns,
+		gvgRuns:          gvgRuns,
+		gvg:              gvgService,
+		boss:             bossService,
+		dungeon:          dungeonRuns,
+		replay:           replayArchive,
+		challenge:        challengeRuns,
+		customSkill:      customSkillService,
+		party:            partyService,
+		recordPartyScene: recordPartyScene,
+		stages:           adventureStages,
+		adv:              advService,
+		record:           recordService,
+		normal:           normalService,
+		battle:           battleAdapter,
 	}, nil
 }

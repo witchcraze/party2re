@@ -6,10 +6,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -227,21 +229,21 @@ func TestCasinoRoomLobby(t *testing.T) {
 
 	// 6. Kick
 	t.Run("Non-leader cannot kick", func(t *testing.T) {
-		_, err := svc.KickMember(ctx, createdRoomID, charP2, charSpectator)
+		err := svc.KickMember(ctx, createdRoomID, charP2, charSpectator)
 		if !errors.Is(err, casino.ErrNotLeader) {
 			t.Errorf("expected ErrNotLeader, got %v", err)
 		}
 	})
 
 	t.Run("Leader cannot kick self", func(t *testing.T) {
-		_, err := svc.KickMember(ctx, createdRoomID, charLeader, charLeader)
+		err := svc.KickMember(ctx, createdRoomID, charLeader, charLeader)
 		if !errors.Is(err, casino.ErrCannotKickSelf) {
 			t.Errorf("expected ErrCannotKickSelf, got %v", err)
 		}
 	})
 
 	t.Run("Leader kicks member", func(t *testing.T) {
-		_, err := svc.KickMember(ctx, createdRoomID, charLeader, charSpectator)
+		err := svc.KickMember(ctx, createdRoomID, charLeader, charSpectator)
 		if err != nil {
 			t.Fatalf("KickMember error: %v", err)
 		}
@@ -562,7 +564,7 @@ func TestRoom_ShowdownIncrementsCasinoWins(t *testing.T) {
 	})
 }
 
-func TestCasinoKickResultAndReplay(t *testing.T) {
+func TestCasinoKickPublishesRowsOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	casinoRepo := newMockPrizeCasinoRepo()
@@ -574,8 +576,10 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 	casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
 	casinoRepo.accounts["peer"] = casino.Account{CharacterID: "peer", Coins: 500}
 
+	var kicks []placelog.Kick
 	svc, err := casino.NewService(
 		casinoRepo,
+		casino.WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }),
 		casino.WithTransactionProvider(txtest.Passthrough{}),
 		casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
 		casino.WithRoomRepository(roomRepo),
@@ -594,20 +598,19 @@ func TestCasinoKickResultAndReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := svc.KickMember(ctx, room.Room.ID, "leader", "peer")
-	if err != nil {
-		t.Fatalf("KickMember: %v", err)
+	// The replay succeeds and publishes nothing more.
+	for range 2 {
+		if err := svc.KickMember(ctx, room.Room.ID, "leader", "peer"); err != nil {
+			t.Fatalf("KickMember: %v", err)
+		}
 	}
-	if res.RoomName != "CasinoHall" || res.LeaderName != "Alice" {
-		t.Fatalf("KickResult = %+v, want RoomName=CasinoHall LeaderName=Alice", res)
+	if len(kicks) != 1 || kicks[0].OccurredAt.IsZero() {
+		t.Fatalf("kicks = %+v, want one dated kick", kicks)
 	}
-	// Replay returns empty names so callers do not duplicate notices.
-	replay, err := svc.KickMember(ctx, room.Room.ID, "leader", "peer")
-	if err != nil {
-		t.Fatalf("KickMember replay: %v", err)
-	}
-	if replay != (casino.KickResult{}) {
-		t.Fatalf("expected empty KickResult on replay, got %+v", replay)
+	kicks[0].OccurredAt = time.Time{}
+	if want := (placelog.Kick{Lobby: placelog.CasinoLobbyPlace, Room: placelog.Place{Kind: placelog.KindCasinoRoom, ID: room.Room.ID}, RoomName: "CasinoHall",
+		LeaderID: "leader", LeaderName: "Alice", TargetID: "peer", TargetName: "Bob"}); kicks[0] != want {
+		t.Fatalf("kick = %+v, want %+v", kicks[0], want)
 	}
 }
 

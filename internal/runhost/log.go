@@ -20,27 +20,6 @@ const (
 	stockLabel = "すとっく"
 )
 
-// KickLogRow builds the presentation-neutral public row for a recovered
-// waiting-room ＠きっく handed into a run before its first かいし (_skill.cgi:816).
-func KickLogRow(occurredAt time.Time, leaderID, leaderName, leaderColor, targetName string) LogRow {
-	return LogRow{
-		Entry: placelog.Entry{
-			OccurredAt:         occurredAt.UTC(),
-			SpeakerKind:        placelog.SpeakerCharacter,
-			SpeakerCharacterID: leaderID,
-			Name:               leaderName,
-			Color:              leaderColor,
-		},
-		Operation: &LoggedOperation{
-			First: LoggedStep{
-				Name:   kickLabel,
-				Target: &LoggedName{Name: targetName},
-			},
-		},
-		Kicked: targetName,
-	}
-}
-
 // LogRow is one quest-room log row (write_comment, system.cgi:660–677). The
 // embedded Entry holds the speaker snapshot, time and private recipient; its
 // Text is what a character said, empty on rows whose facts HTTP renders. An NPC

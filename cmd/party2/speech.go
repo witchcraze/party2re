@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/casino"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -17,10 +18,11 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, misc *miscServices) (*placelog.SpeechService, error) {
-	runHosts := cmbt.runHosts()
-	recordPartyScene := func(ctx context.Context, actor corecharacter.Character, partyID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
-		detail, err := cmbt.party.GetParty(ctx, partyID)
+// partySceneRecorder stages a Replay scene for a waiting Adventure lobby; every
+// other room has none.
+func partySceneRecorder(getParty func(context.Context, string) (party.PartyDetail, error), stages *adventure.StageCatalog, archive *replay.ArchiveService, characters placelog.SpeakerLookup) placelog.LobbySceneRecorder {
+	return func(ctx context.Context, actor corecharacter.Character, partyID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
+		detail, err := getParty(ctx, partyID)
 		if errors.Is(err, party.ErrNotFound) {
 			return nil
 		}
@@ -35,7 +37,7 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 			return err
 		}
 		stageName := ""
-		if st, err := cmbt.stages.FindByID(detail.Party.StageID); err == nil {
+		if st, err := stages.FindByID(detail.Party.StageID); err == nil {
 			stageName = st.Name
 		}
 		members := make([]corebattle.LifetimeActor, 0, len(detail.Members))
@@ -53,13 +55,17 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 			Members:    members,
 			Log:        logRows,
 			LeaderColor: func(ctx context.Context, leaderID string) (string, error) {
-				leader, err := core.charRepo.FindByID(ctx, leaderID)
+				leader, err := characters.FindByID(ctx, leaderID)
 				return leader.Color, err
 			},
 		})
-		_, err = cmbt.replay.StageLobbyScene(ctx, partyID, facts)
+		_, err = archive.StageLobbyScene(ctx, partyID, facts)
 		return err
 	}
+}
+
+func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, misc *miscServices) (*placelog.SpeechService, error) {
+	runHosts := cmbt.runHosts()
 	admitActivity := func(source playercontext.ActivitySource, action string, denied error) placelog.InviteAdmission {
 		return func(ctx context.Context, playerID, characterID, roomID string) error {
 			act, err := source.ReadActivity(ctx, playerID, characterID)
@@ -88,12 +94,12 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 				PlayerID: speech.PlayerID, ActorID: speech.ActorID, RoomID: speech.RoomID, Text: speech.Text, RecipientID: speech.RecipientID,
 			})
 		},
-		RecordWaitingRoomScene: recordPartyScene,
+		RecordWaitingRoomScene: cmbt.recordPartyScene,
 		Invites: map[placelog.InviteKind]placelog.InviteRoute{
 			placelog.InviteParty: {
 				Lobby:  placelog.QuestLobbyPlace,
 				Admit:  admitActivity(cmbt.party, "party_invite", party.ErrCharacterNotInParty),
-				Record: recordPartyScene,
+				Record: cmbt.recordPartyScene,
 			},
 			placelog.InvitePvP: {
 				Lobby: placelog.QuestLobbyPlace,

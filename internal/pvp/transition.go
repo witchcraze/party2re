@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 var ErrTransitionConflict = errors.New("colosseum transition changed; retry the operation")
@@ -43,7 +44,7 @@ type Transition struct {
 	PenaltyUntil   time.Time
 	PenaltyUntils  map[string]time.Time `json:"PenaltyUntils,omitempty"`
 	Leave          *RecoveredLeave      `json:"Leave,omitempty"`
-	Kick           *RecoveredKick       `json:"Kick,omitempty"`
+	Kick           *KickFacts           `json:"Kick,omitempty"`
 	Pending        bool
 }
 
@@ -215,6 +216,20 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 	if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
 		return Transition{}, err
 	}
+	// Acknowledged once, so every caller that completes a kick publishes its rows once.
+	if k := t.Kick; k != nil {
+		s.publishKick(ctx, placelog.Kick{
+			Lobby:       placelog.QuestLobbyPlace,
+			Room:        placelog.Place{Kind: placelog.KindQuestRoom, ID: k.RoomID},
+			RoomName:    k.RoomName,
+			LeaderID:    k.LeaderID,
+			LeaderName:  k.LeaderName,
+			LeaderColor: k.LeaderColor,
+			TargetID:    k.TargetID,
+			TargetName:  k.TargetName,
+			OccurredAt:  k.OccurredAt,
+		})
+	}
 	return t, nil
 }
 
@@ -240,8 +255,6 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		}
 		if published.Kind == TransitionLeave {
 			s.notifyRecoveredLeave(lockedCtx, published)
-		} else if published.Kind == TransitionKick {
-			s.notifyRecoveredKick(lockedCtx, published)
 		}
 		return nil
 	})
@@ -289,8 +302,6 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 			recovered = t
 			if t.Kind == TransitionLeave {
 				s.notifyRecoveredLeave(lockedCtx, t)
-			} else if t.Kind == TransitionKick {
-				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}
 		if t.Version > 0 && t.Detail.Room.Status != StatusDisbanded && (characterID == "" || hasRoomMember(t.Detail.Members, characterID)) && s.isInactive(t.LastActivityAt, s.now()) {

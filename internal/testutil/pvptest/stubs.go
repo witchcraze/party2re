@@ -16,5 +16,6 @@ func WithStubs() pvp.Option {
 		pvp.WithTimerService(timertest.NewMemoryService())(s)
 		pvp.WithActivityReader(runhosttest.Idle{})(s)
 		pvp.WithActionWait(runhosttest.Idle{})(s)
+		pvp.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
 	}
 }

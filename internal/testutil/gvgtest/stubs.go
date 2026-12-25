@@ -21,6 +21,7 @@ func WithStubs() gvg.Option {
 		gvg.WithSleepTimer(timertest.NewMemoryService())(s)
 		gvg.WithActivityReader(runhosttest.Idle{})(s)
 		gvg.WithActionWait(runhosttest.Idle{})(s)
+		gvg.WithKickLog(runhosttest.Idle{}.PublishKick)(s)
 	}
 }
 

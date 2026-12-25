@@ -43,9 +43,8 @@ func (r *recordingLobbyArchive) StageLobbyScene(_ context.Context, partyID strin
 }
 
 type lobbyReplayPartyStub struct {
-	detail  party.PartyDetail
-	kicked  bool
-	kickErr error
+	PartyService
+	detail party.PartyDetail
 }
 
 func (s *lobbyReplayPartyStub) CreateParty(context.Context, string, party.CreatePartyRequest) (party.PartyDetail, error) {
@@ -69,35 +68,6 @@ func (s *lobbyReplayPartyStub) LeaveParty(_ context.Context, _, characterID stri
 	next := &s.detail.Members[0]
 	next.IsLeader, s.detail.Party.LeaderCharacterID = true, next.CharacterID
 	return party.LeaveResult{PartyName: s.detail.Party.Name, NewLeader: next.CharacterName}, nil
-}
-func (s *lobbyReplayPartyStub) KickMember(_ context.Context, partyID, leaderCharID, targetCharID string) (party.KickResult, error) {
-	if s.kickErr != nil {
-		return party.KickResult{}, s.kickErr
-	}
-	if partyID != s.detail.Party.ID {
-		return party.KickResult{}, party.ErrNotFound
-	}
-	if leaderCharID != s.detail.Party.LeaderCharacterID {
-		return party.KickResult{}, party.ErrNotPartyLeader
-	}
-	if leaderCharID == targetCharID {
-		return party.KickResult{}, party.ErrCannotKickSelf
-	}
-	var kept []party.Member
-	var targetName string
-	for _, m := range s.detail.Members {
-		if m.CharacterID == targetCharID {
-			targetName = m.CharacterName
-			continue
-		}
-		kept = append(kept, m)
-	}
-	if targetName == "" {
-		return party.KickResult{}, party.ErrCharacterNotInParty
-	}
-	s.detail.Members = kept
-	s.kicked = true
-	return party.KickResult{PartyName: s.detail.Party.Name, LeaderName: "Hero", TargetName: targetName}, nil
 }
 func (s *lobbyReplayPartyStub) RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error {
 	if partyID != s.detail.Party.ID {
@@ -161,7 +131,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 		chars = &multiActorGateway{gatewayFixture: f.gatewayFixture, peer: corecharacter.Character{ID: "bob", Name: "Bob", Color: "#cc5500"}}
 	}
 	timers := timertest.NewMemoryService()
-	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_kick", "party_leave", "party_invite", "pvp_invite", "gvg_invite"}
+	actions := []string{"place_say", "place_whisper", "place_screenshot", "party_leave", "party_invite", "pvp_invite", "gvg_invite"}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Phase: "recruiting", Round: 0, Role: role, Actions: actions}}, nil
@@ -268,32 +238,13 @@ func TestWaitingAdventurePartyLobbyRecordsReplayScenes(t *testing.T) {
 		t.Fatalf("invite scene comments = %+v, want quest lobby public row", invLog)
 	}
 
-	// 5. Rejected party_kick (self) records no scene.
-	status, _ = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_kick","params":{"party_id":"ROOM","target_character_id":"hero"}}`, nil)
-	if status != http.StatusUnprocessableEntity || len(archive.scenes) != 3 {
-		t.Fatalf("rejected kick: %d scenes=%d", status, len(archive.scenes))
-	}
-
-	// 6. Accepted party_kick records a scene after the kick echo, with remaining members and kick log row.
-	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_kick","params":{"party_id":"ROOM","target_character_id":"bob"}}`, nil)
-	if status != http.StatusOK || len(archive.scenes) != 4 {
-		t.Fatalf("accepted kick: %d %s scenes=%d", status, raw["error"], len(archive.scenes))
-	}
-	kickScene := archive.scenes[3].facts
-	if len(kickScene.Actors) != 1 || kickScene.Actors[0].Name != "Hero" {
-		t.Fatalf("kick scene actors = %+v, want [Hero]", kickScene.Actors)
-	}
-	if len(kickScene.Log) == 0 || kickScene.Log[0].Text != "＠きっく>Bob Bobを部屋から外しました。" {
-		t.Fatalf("kick scene log = %+v, want kick echo newest", kickScene.Log)
-	}
-
-	// 6b. place_screenshot records no Replay scene.
+	// 5. place_screenshot records no Replay scene.
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_screenshot"}`, nil)
-	if status != http.StatusOK || len(archive.scenes) != 4 {
+	if status != http.StatusOK || len(archive.scenes) != 3 {
 		t.Fatalf("place_screenshot: %d %s scenes=%d", status, raw["error"], len(archive.scenes))
 	}
 
-	// 7. Spectator talk records a scene with empty Team.
+	// 6. Spectator talk records a scene with empty Team.
 	specArchive, _, _, specRouter := newLobbyReplayRouter(t, "party", "spectator", "")
 	status, raw = gatewayRequest(t, specRouter, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"がんばれ"}}`, nil)
 	if status != http.StatusOK || len(specArchive.scenes) != 1 {
@@ -331,12 +282,6 @@ func TestNonAdventureWaitingRoomsRecordNoReplayScenes(t *testing.T) {
 				status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil)
 				if status != http.StatusOK {
 					t.Fatalf("%s: %d %s", body, status, raw["error"])
-				}
-			}
-			if tc.kind == "party" {
-				status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"party_kick","params":{"party_id":"ROOM","target_character_id":"bob"}}`, nil)
-				if status != http.StatusOK {
-					t.Fatalf("party_kick: %d %s", status, raw["error"])
 				}
 			}
 			if len(archive.scenes) != 0 {

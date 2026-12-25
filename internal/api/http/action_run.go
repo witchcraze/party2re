@@ -13,7 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/party"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -241,9 +240,6 @@ func registerInRunCommand[P any](h *Handler, id string, build func(string, strin
 		receipt, err := h.runs.Command(ctx, cmd)
 		if err != nil {
 			return nil, err
-		}
-		if k := receipt.Kick; k != nil && receipt.KickApplied {
-			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, k.Room, k.Leader, k.TargetID)
 		}
 		return toRunReceipt(receipt), nil
 	}, runReceiptReplay(h, build))

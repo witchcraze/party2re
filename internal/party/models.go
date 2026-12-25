@@ -23,10 +23,8 @@ const (
 	StatusRecruiting = "recruiting"
 )
 
-// KickResult carries the lobby and leader names needed for the quest notice.
+// KickResult names the removed member.
 type KickResult struct {
-	PartyName  string
-	LeaderName string
 	TargetName string
 }
 

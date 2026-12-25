@@ -19,7 +19,7 @@ type ActionWait interface {
 }
 
 // KickNotice is the private quest-place notice a round-0 ＠きっく owes its
-// target (_skill.cgi:827–828); HTTP writes it after the command commits.
+// target (_skill.cgi:827–828); the committing call publishes it.
 type KickNotice struct {
 	Room     string `json:"room"`
 	Leader   string `json:"leader"`

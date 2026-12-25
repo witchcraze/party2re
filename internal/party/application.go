@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pagination"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -26,6 +27,7 @@ type Service struct {
 	sleep                SleepTimer
 	activity             ActivityReader
 	actionWait           ActionWaitWriter
+	publishKick          placelog.KickPublisher
 	tavernExit           TavernExitSettler
 	challengeStages      ChallengeStages
 	dungeonStages        DungeonStages
@@ -104,6 +106,8 @@ func NewService(
 		return nil, errors.New("dungeon stages are nil")
 	case s.actionWait == nil:
 		return nil, errors.New("action wait writer is nil")
+	case s.publishKick == nil:
+		return nil, errors.New("kick log publisher is nil")
 	}
 
 	return s, nil
@@ -427,7 +431,7 @@ func (s *Service) KickMember(ctx context.Context, partyID, leaderCharID, targetC
 		return KickResult{}, ErrCannotKickSelf
 	}
 
-	var result KickResult
+	var kick placelog.Kick
 	err := s.withLobbyMutation(ctx, partyID, func(txCtx context.Context) error {
 		p, err := s.repo.GetPartyForUpdate(txCtx, partyID)
 		if err != nil {
@@ -453,17 +457,28 @@ func (s *Service) KickMember(ctx context.Context, partyID, leaderCharID, targetC
 		// Impose the 60s wait before removing the member (lib/_skill.cgi:815-817),
 		// so a wait write failure never removes the target without a wait or
 		// requires a compensatory AddMember that could overwrite another lobby.
-		if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, s.now().Add(KickActionWait)); err != nil {
+		now := s.now()
+		if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, now.Add(KickActionWait)); err != nil {
 			return err
 		}
 		if err := s.repo.RemoveMember(txCtx, partyID, targetCharID); err != nil {
 			return err
 		}
-		result = KickResult{PartyName: p.Name, LeaderName: leader.CharacterName, TargetName: target.CharacterName}
+		kick = placelog.Kick{
+			Lobby:      placelog.QuestLobbyPlace,
+			Room:       placelog.Place{Kind: placelog.KindQuestRoom, ID: partyID},
+			RoomName:   p.Name,
+			LeaderID:   leaderCharID,
+			LeaderName: leader.CharacterName,
+			TargetID:   targetCharID,
+			TargetName: target.CharacterName,
+			OccurredAt: now,
+		}
 		return nil
 	})
 	if err != nil {
 		return KickResult{}, err
 	}
-	return result, nil
+	s.publishKick(ctx, kick)
+	return KickResult{TargetName: kick.TargetName}, nil
 }

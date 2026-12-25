@@ -55,6 +55,7 @@ func wireApp(
 	soc.home.SetLetterLimits(cfg.Home.LetterLogLimit, cfg.Home.LetterMaxLength)
 	home.WithBaseSleepDuration(cfg.Home.SleepBase)(soc.home)
 	soc.placeLog = placelog.New(valkeyClient, cfg.PlaceLog)
+	soc.kickLog = placelog.KickLog{Log: soc.placeLog, Speakers: core.charRepo, Rows: http.KickRows}
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
 	adventureRecords, err := database.NewAdventureRepository(db)

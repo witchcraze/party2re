@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 const KickActionWait = 60 * time.Second
@@ -30,6 +31,7 @@ type Departure struct {
 	Pending      bool
 	Kicked       bool
 	LeaderID     string
+	LeaderName   string
 	WaitUntil    time.Time
 }
 
@@ -55,6 +57,13 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickLog configures the publisher of a kick's lobby and room rows.
+func WithKickLog(publish placelog.KickPublisher) Option {
+	return func(s *Service) {
+		s.publishKick = publish
+	}
+}
+
 func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 	if err := s.roomRepo.PublishDeparture(ctx, d); err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
@@ -66,6 +75,19 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 	}
 	if err := s.departures.AcknowledgeDeparture(ctx, d.Detail.Room.ID, d.Version); err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
+	}
+	// Acknowledged once, so every caller that completes a kick publishes its rows once.
+	if d.Kicked && s.publishKick != nil {
+		s.publishKick(ctx, placelog.Kick{
+			Lobby:      placelog.CasinoLobbyPlace,
+			Room:       placelog.Place{Kind: placelog.KindCasinoRoom, ID: d.Detail.Room.ID},
+			RoomName:   d.Detail.Room.Name,
+			LeaderID:   d.LeaderID,
+			LeaderName: d.LeaderName,
+			TargetID:   d.Member.CharacterID,
+			TargetName: d.Member.CharacterName,
+			OccurredAt: d.WaitUntil.Add(-KickActionWait),
+		})
 	}
 	return nil
 }

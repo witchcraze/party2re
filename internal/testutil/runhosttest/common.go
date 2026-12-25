@@ -19,6 +19,8 @@ func (Idle) LastSave(context.Context, string) (time.Time, error) { return time.T
 
 func (Idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { return nil }
 
+func (Idle) PublishKick(context.Context, placelog.Kick) {}
+
 func (Idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
 	return battle.BlessingNone, nil
 }
@@ -35,6 +37,9 @@ func WithStubs(c runhost.Common) runhost.Common {
 	}
 	if c.ActionWait == nil {
 		c.ActionWait = Idle{}
+	}
+	if c.PublishKick == nil {
+		c.PublishKick = Idle{}.PublishKick
 	}
 	if c.WaitingLog == nil {
 		c.WaitingLog = func(context.Context, string) ([]placelog.Entry, error) { return nil, nil }

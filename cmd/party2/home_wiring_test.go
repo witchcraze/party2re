@@ -9,6 +9,7 @@ import (
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/alchemy"
+	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -66,6 +67,7 @@ type hookWiringFixture struct {
 
 func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ *econServices, client valkeygo.Client) (*miscServices, error) {
 	soc.placeLog = placelog.New(client, placelog.Config{})
+	soc.kickLog = placelog.KickLog{Log: soc.placeLog, Speakers: core.charRepo, Rows: apihttp.KickRows}
 	soc.placeMembers = placelog.NewMembers(client, time.Minute)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, playercontext.DefaultActionWait)
 	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})

@@ -1,9 +1,6 @@
 package pvp
 
-import (
-	"context"
-	"slices"
-)
+import "context"
 
 // roomLockContextKey tracks acquired room locks in context for reentrancy.
 type roomLockContextKey struct{}
@@ -41,10 +38,11 @@ type recoveredPendingContextKey struct{}
 
 // withRoomLock executes fn inside an exclusive room lock if a room repository is configured.
 func (s *Service) withRoomLock(ctx context.Context, roomID string, fn func(ctx context.Context) error) error {
-	return s.withRoomLockFor(ctx, roomID, "", "", "", fn)
+	return s.withRoomLockFor(ctx, roomID, "", fn)
 }
 
-func (s *Service) withRoomLockFor(ctx context.Context, roomID string, skipKind TransitionKind, skipActorID, skipTargetID string, fn func(ctx context.Context) error) error {
+// withRoomLockFor recovers without notifying a leave of leavingID, whose own call reports it.
+func (s *Service) withRoomLockFor(ctx context.Context, roomID, leavingID string, fn func(ctx context.Context) error) error {
 	return s.repo.WithRoomLock(ctx, roomID, func(lockedCtx context.Context) error {
 		t, err := s.transitions.FindTransition(lockedCtx, roomID)
 		if err != nil {
@@ -59,11 +57,8 @@ func (s *Service) withRoomLockFor(ctx context.Context, roomID string, skipKind T
 			t = published
 			t.Pending = false
 			recoveredPending = true
-			if t.Kind == TransitionLeave && !(skipKind == TransitionLeave && t.ActorID == skipActorID) {
+			if t.Kind == TransitionLeave && t.ActorID != leavingID {
 				s.notifyRecoveredLeave(lockedCtx, t)
-			}
-			if t.Kind == TransitionKick && !(skipKind == TransitionKick && t.ActorID == skipActorID && slices.Contains(t.RemovedIDs, skipTargetID)) {
-				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}
 		lockedCtx = context.WithValue(lockedCtx, transitionVersionKey{}, t.Version)

@@ -502,6 +502,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"timer service":         pvp.WithTimerService(nil),
 		"activity reader":       pvp.WithActivityReader(nil),
 		"action wait writer":    pvp.WithActionWait(nil),
+		"kick log publisher":    pvp.WithKickLog(nil),
 	}
 	for missing, remove := range without {
 		svc, err := pvp.NewService(newMemoryRoomRepository(), newMockCharRepo(),

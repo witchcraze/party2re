@@ -2,7 +2,6 @@ package http
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -72,15 +71,6 @@ func placeLogEntries(rows []placelog.Entry) []PlaceLogEntry {
 			Name: r.Name, Color: r.Color, Text: r.Text, Private: r.RecipientCharacterID != ""})
 	}
 	return out
-}
-
-// appendKickPlaceLog posts the private kick notice to the destination
-// lobby place log; a lost row is display-only.
-func (h *Handler) appendKickPlaceLog(ctx context.Context, place placelog.Place, roomName, leaderName, targetCharID string) {
-	if roomName == "" || leaderName == "" {
-		return
-	}
-	h.appendNPCRow(ctx, place, "＠", fmt.Sprintf("%sのリーダー%sにより部屋から外されました。", roomName, leaderName), targetCharID)
 }
 
 // appendNPCRow posts one NPC row to a place; a lost row is display-only.

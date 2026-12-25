@@ -35,6 +35,5 @@ func (v *ValkeyRoomRepository) saveKickReceipt(ctx context.Context, roomID strin
 		return err
 	}
 	key := kickReceiptKeyPrefix + roomID + ":" + receipt.TargetID
-	expiry := receipt.Until.Add(lobbyIdleTimeout - KickActionWait)
-	return v.client.Do(ctx, v.client.B().Set().Key(key).Value(string(raw)).Pxat(expiry).Build()).Error()
+	return v.client.Do(ctx, v.client.B().Set().Key(key).Value(string(raw)).Pxat(receipt.expiry()).Build()).Error()
 }

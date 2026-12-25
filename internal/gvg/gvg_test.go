@@ -612,6 +612,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"sleep timer":          gvg.WithSleepTimer(nil),
 		"activity reader":      gvg.WithActivityReader(nil),
 		"action wait writer":   gvg.WithActionWait(nil),
+		"kick log publisher":   gvg.WithKickLog(nil),
 	}
 	for missing, remove := range without {
 		svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockGuildRepo(), newMockCharRepo(),

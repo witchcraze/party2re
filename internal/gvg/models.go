@@ -73,9 +73,8 @@ type GvGRoom struct {
 	Round       int                   `json:"round"`
 	CreatedAt   time.Time             `json:"created_at"`
 	// UpdatedAt is the room log's last write; joining writes the quest list's log instead (quest.cgi:86–91,1047–1077).
-	UpdatedAt    time.Time `json:"updated_at"`
-	kick         *kickPublication
-	pendingKicks []kickPublication
+	UpdatedAt time.Time `json:"updated_at"`
+	kick      *kickPublication
 	// sleepUntil freezes a timed-out room for the sweep that is removing it.
 	sleepUntil  time.Time
 	sleepUntils map[string]time.Time
@@ -139,14 +138,12 @@ type RecoveredLeave struct {
 	OccurredAt time.Time
 }
 
-// KickResult carries the room, leader and kicked-member display names for the kick notices.
+// KickResult carries the display names a kick's rows show.
 type KickResult struct {
-	RoomName        string
-	LeaderName      string
-	LeaderColor     string `json:",omitempty"`
-	TargetName      string
-	AlreadyReported bool `json:"-"`
-	PublicLogged    bool `json:"-"`
+	RoomName    string
+	LeaderName  string
+	LeaderColor string `json:",omitempty"`
+	TargetName  string
 }
 
 // RoomSummary provides concise listing information.

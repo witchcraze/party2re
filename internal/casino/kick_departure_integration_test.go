@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -28,12 +29,12 @@ func (a *kickWaitAdapter) ImposeActionWaitUntil(ctx context.Context, characterID
 	return a.timers.ImposeLockUntil(ctx, timer.CategoryActionWait, characterID, until)
 }
 
-func kickService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casino.DepartureRepository, wait casino.ActionWaitWriter) *casino.Service {
+func kickService(t *testing.T, db *sql.DB, client valkeygo.Client, evidence casino.DepartureRepository, wait casino.ActionWaitWriter, opts ...casino.Option) *casino.Service {
 	t.Helper()
 	if wait != nil {
-		return departureService(t, db, client, evidence, casino.WithActionWait(wait))
+		opts = append(opts, casino.WithActionWait(wait))
 	}
-	return departureService(t, db, client, evidence)
+	return departureService(t, db, client, evidence, opts...)
 }
 
 func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
@@ -86,9 +87,14 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 			}
 			client.enabled.Store(true)
 
-			svc := kickService(t, db, client, evidence, waits)
-			if _, err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
+			var kicks []placelog.Kick
+			record := casino.WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) })
+			svc := kickService(t, db, client, evidence, waits, record)
+			if err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, errDepartureFault) || !errors.Is(err, casino.ErrDepartureRecovery) {
 				t.Fatalf("interruption hidden: %v", err)
+			}
+			if len(kicks) != 0 {
+				t.Fatalf("interrupted kick published %+v", kicks)
 			}
 
 			client.enabled.Store(false)
@@ -151,11 +157,19 @@ func TestKickDepartureRecovery_InterruptionWindows(t *testing.T) {
 
 			freshClient := openIsolatedTestValkey(t, 0)
 			t.Cleanup(freshClient.Close)
-			restarted := kickService(t, database.OpenTestDB(t), freshClient, nil, &kickWaitAdapter{timers: realTimers})
+			restarted := kickService(t, database.OpenTestDB(t), freshClient, nil, &kickWaitAdapter{timers: realTimers}, record)
+			// The target's own next command completes the kick and publishes it.
+			if err := restarted.RecoverCharacterDeparture(ctx, target); err != nil {
+				t.Fatal(err)
+			}
 			for range 3 {
-				if _, err := restarted.KickMember(ctx, f.roomID, leader, target); err != nil {
+				if err := restarted.KickMember(ctx, f.roomID, leader, target); err != nil {
 					t.Fatal(err)
 				}
+			}
+
+			if len(kicks) != 1 || kicks[0].TargetID != target || kicks[0].LeaderID != leader || !kicks[0].OccurredAt.Equal(d.WaitUntil.Add(-casino.KickActionWait)) {
+				t.Fatalf("recovered kick published %+v, want one of %s", kicks, target)
 			}
 
 			finalDep, err := f.accounts.FindDeparture(ctx, f.roomID)
@@ -223,7 +237,7 @@ func TestKickDepartureRecovery_PreservesLongerWaitAndSkipsExpired(t *testing.T) 
 		waits := &kickWaitAdapter{timers: realTimers}
 		waits.failNext.Store(true)
 		svc := kickService(t, db, raw, nil, waits)
-		if _, err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, casino.ErrDepartureRecovery) {
+		if err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, casino.ErrDepartureRecovery) {
 			t.Fatalf("expected ErrDepartureRecovery, got %v", err)
 		}
 		waits.failNext.Store(false)
@@ -254,7 +268,7 @@ func TestKickDepartureRecovery_PreservesLongerWaitAndSkipsExpired(t *testing.T) 
 		waits := &kickWaitAdapter{timers: realTimers}
 		waits.failNext.Store(true)
 		svc := kickService(t, db, raw, nil, waits)
-		if _, err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, casino.ErrDepartureRecovery) {
+		if err := svc.KickMember(ctx, f.roomID, leader, target); !errors.Is(err, casino.ErrDepartureRecovery) {
 			t.Fatalf("expected ErrDepartureRecovery, got %v", err)
 		}
 
@@ -309,7 +323,7 @@ func TestKickDepartureRecovery_RejectsStaleKickAfterNewAdmission(t *testing.T) {
 
 	kickErr, joinErr := testutil.RunRace2(
 		func() error {
-			_, err := kicker.KickMember(ctx, source.roomID, leader, mover)
+			err := kicker.KickMember(ctx, source.roomID, leader, mover)
 			return err
 		},
 		func() error {
@@ -385,11 +399,11 @@ func TestKickDepartureRecovery_ConcurrentKickAndRejoin(t *testing.T) {
 	var joinErr error
 	errs := testutil.RunRace(
 		func() error {
-			_, err := svc1.KickMember(ctx, f.roomID, leader, peer)
+			err := svc1.KickMember(ctx, f.roomID, leader, peer)
 			return err
 		},
 		func() error {
-			_, err := svc2.KickMember(ctx, f.roomID, leader, peer)
+			err := svc2.KickMember(ctx, f.roomID, leader, peer)
 			return err
 		},
 		func() error {

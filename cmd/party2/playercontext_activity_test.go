@@ -367,7 +367,7 @@ func TestCasinoActivityReaderPreservesDiscoveryAcrossRoomRenewal(t *testing.T) {
 	}
 
 	// Kick spectator and disband by leaving remaining members -> activity returns empty.
-	if _, err := casinoSvc.KickMember(ctx, roomID, leader, spec); err != nil {
+	if err := casinoSvc.KickMember(ctx, roomID, leader, spec); err != nil {
 		t.Fatal(err)
 	}
 	if facts, err := activities.ReadAll(ctx, "owner-"+spec, spec); err != nil || len(facts) != 0 {

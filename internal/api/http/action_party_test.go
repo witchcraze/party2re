@@ -87,7 +87,7 @@ func (s *partyLobbyStub) LeaveParty(_ context.Context, partyID, actor string) (p
 
 func (s *partyLobbyStub) KickMember(_ context.Context, partyID, leader, target string) (party.KickResult, error) {
 	s.calls = append(s.calls, "kick/"+partyID+"/"+leader+"/"+target)
-	return party.KickResult{PartyName: "PartyOne", LeaderName: "Hero", TargetName: "Ally"}, s.err
+	return party.KickResult{TargetName: "Ally"}, s.err
 }
 
 func (s *partyLobbyStub) RenewLobby(ctx context.Context, partyID, actor string, publish func(context.Context) error) error {
@@ -234,9 +234,10 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	}
 	waits := timertest.NewMemoryService()
 	repo := newMemoryPartyRepo()
+	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
 		partytest.WithStubs(f),
-		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)), party.WithTransactionProvider(txtest.Passthrough{}))
+		party.WithKickLog(kicksTo(placeLog, f)), party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +277,6 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 			return []playercontext.Activity{{Kind: "party", ID: p.ID, Phase: p.Status, Role: "leader", Actions: actions}}, nil
 		}),
 	)
-	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithParty(partySvc), WithQuestStages(partyTestStageCatalog{}), WithPlayerContext(pc), WithPlaceLog(placeLog))
 	if err != nil {
