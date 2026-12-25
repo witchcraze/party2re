@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -66,6 +67,7 @@ type hookWiringFixture struct {
 func newTestMiscServices(db *sql.DB, core *coreServices, soc *socServices, econ *econServices, client valkeygo.Client) (*miscServices, error) {
 	soc.placeLog = placelog.New(client, placelog.Config{})
 	soc.placeMembers = placelog.NewMembers(client, time.Minute)
+	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, playercontext.DefaultActionWait)
 	econ.initStore(core, soc.guildRepo, soc.timer, client, storeDelivery{soc.delivery})
 	return newMiscServices(db, core, soc, econ, client)
 }

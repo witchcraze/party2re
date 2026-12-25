@@ -155,13 +155,15 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 	}
 	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
 		playercontext.WithNavigation(store, scenes...),
+		playercontext.WithEntryEffects(playercontext.EntryEffects{OpenOwnRecord: func(context.Context, string, string) (any, error) {
+			return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
+		}}),
 		playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		WithBank(&bankSceneService{BankService: f, service: f.service}),
 		WithPlayerContext(pc),
 		func(h *Handler) {
 			h.homes = f.gatewayFixture
-			h.recordEntry = stubRecordEntry{}
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -390,12 +392,6 @@ func TestActionWaitWithRealValkey(t *testing.T) {
 	if status, raw = gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil); status != 200 || f.depositCalls != 3 {
 		t.Fatalf("after expiry: %d %s (calls %d)", status, raw["error"], f.depositCalls)
 	}
-}
-
-type stubRecordEntry struct{}
-
-func (stubRecordEntry) OpenOwnRecord(context.Context, string, string) (adventure.RecordEntryResult, error) {
-	return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
 }
 
 type failingWaitTimer struct {

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -161,11 +160,6 @@ func writeActionFailure(w http.ResponseWriter, status int, code, message string)
 	writeJSON(w, status, actionFailureResponse{Error: ErrorDetail{Code: code, Message: message}})
 }
 
-type pvpDepartureRecoverer interface {
-	RecoverCharacterDeparture(ctx context.Context, characterID string) error
-	HasPendingKickWait(ctx context.Context, characterID string) (bool, error)
-}
-
 func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) {
 	h.withAuthenticatedCharacter(w, r, r.PathValue("id"), func(player coreplayer.Player, char corecharacter.Character) {
 		var req *actionRequest
@@ -211,36 +205,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 		}
-		if err := h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
-			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
-			return
-		}
-		if rec, ok := h.pvp.(pvpDepartureRecoverer); ok {
-			if err := rec.RecoverCharacterDeparture(r.Context(), char.ID); err != nil {
-				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
-				return
-			}
-		}
-		current, err := h.playerContext.Query(r.Context(), char.ID, player.ID)
-		if errors.Is(err, casino.ErrDepartureRecovery) && h.casino != nil {
-			// A concurrent kick can claim this character's departure after the
-			// recovery above; commands recover it, observations never do.
-			if err = h.casino.RecoverCharacterDeparture(r.Context(), char.ID); err == nil {
-				current, err = h.playerContext.Query(r.Context(), char.ID, player.ID)
-			}
-		}
-		if err == nil {
-			if rec, ok := h.pvp.(pvpDepartureRecoverer); ok {
-				if pendingKick, penErr := rec.HasPendingKickWait(r.Context(), char.ID); penErr != nil {
-					writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, penErr)
-					return
-				} else if pendingKick {
-					if err = rec.RecoverCharacterDeparture(r.Context(), char.ID); err == nil {
-						current, err = h.playerContext.Query(r.Context(), char.ID, player.ID)
-					}
-				}
-			}
-		}
+		current, err := h.playerContext.QueryForCommand(r.Context(), char.ID, player.ID)
 		if err != nil {
 			if errors.Is(err, playercontext.ErrNavigationForbidden) {
 				writeError(w, http.StatusForbidden, "navigation actor is not owned")

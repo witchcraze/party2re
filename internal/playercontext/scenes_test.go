@@ -59,6 +59,11 @@ func TestDefaultScenesBuildsGraphFromCatalogs(t *testing.T) {
 	svc := NewService(r, r, r,
 		WithNavigation(&navigationStore{}, DefaultScenes(p)...),
 		WithGodVisitForfeit(func(context.Context, string) error { return nil }),
+		WithEntryEffects(EntryEffects{
+			ClaimAlchemy:  func(context.Context, string) (any, error) { return nil, nil },
+			OpenOwnRecord: func(context.Context, string, string) (any, error) { return nil, nil },
+			Log:           &entryLog{},
+		}),
 	)
 	defs := svc.SceneDefinitions()
 	byID := make(map[string]SceneDefinition, len(defs))

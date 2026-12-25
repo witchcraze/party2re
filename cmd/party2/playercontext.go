@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 
+	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/blackmarket"
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -49,6 +52,43 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 	base := []func(*playercontext.Service){
 		playercontext.WithNavigation(core.navigation, scenes...),
 		playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit),
+		playercontext.WithEntryEffects(playercontext.EntryEffects{
+			ClaimAlchemy: func(ctx context.Context, characterID string) (any, error) {
+				claim, err := econ.alchemy.Claim(ctx, characterID)
+				if errors.Is(err, alchemy.ErrNoActiveSynthesis) || errors.Is(err, alchemy.ErrSynthesisNotReady) {
+					return nil, nil
+				}
+				if err != nil {
+					return nil, err
+				}
+				return claim, nil
+			},
+			OpenOwnRecord: func(ctx context.Context, playerID, characterID string) (any, error) {
+				record, err := cmbt.record.OpenOwnRecord(ctx, playerID, characterID)
+				if err != nil {
+					return nil, err
+				}
+				return record, nil
+			},
+			Log: soc.placeLog,
+		}),
+		playercontext.WithDepartureRecovery(
+			playercontext.DepartureRecovery{
+				Recover: misc.casino.RecoverCharacterDeparture,
+				Unfinished: func(_ context.Context, _ string, queryErr error) (bool, error) {
+					return errors.Is(queryErr, casino.ErrDepartureRecovery), nil
+				},
+			},
+			playercontext.DepartureRecovery{
+				Recover: cmbt.pvp.RecoverCharacterDeparture,
+				Unfinished: func(ctx context.Context, characterID string, queryErr error) (bool, error) {
+					if queryErr != nil {
+						return false, nil
+					}
+					return cmbt.pvp.HasPendingKickWait(ctx, characterID)
+				},
+			},
+		),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 		playercontext.WithPublicActivities(activities.HasPublicActivity),

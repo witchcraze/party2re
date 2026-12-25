@@ -33,7 +33,6 @@ type Handler struct {
 	webClient       fs.FS
 	publicBaseURL   string
 	adventures      AdventureService
-	recordEntry     AdventureRecordService
 	homeImages      HomeImageService
 	shops           ShopService
 	medals          MedalService

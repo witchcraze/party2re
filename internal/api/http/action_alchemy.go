@@ -16,7 +16,6 @@ type AlchemyService interface {
 	GetCompendium(ctx context.Context, characterID string) (alchemy.Compendium, error)
 	ViewRecipes(ctx context.Context, characterID string) (alchemy.RecipeListResult, error)
 	Synthesize(ctx context.Context, characterID string, recipeID string) (alchemy.SynthesisResult, error)
-	Claim(ctx context.Context, characterID string) (alchemy.ClaimResult, error)
 }
 
 type alchemySynthesizeRequest struct {
@@ -58,7 +57,7 @@ func alchemyClaimReply(res alchemy.ClaimResult) AlchemyClaimResult {
 		"ができたぞい！預かり所に届けたから、見てみるがよい。"}
 }
 
-// WithAlchemy configures the scene observation, synthesis and recipe-list commands and entry delivery.
+// WithAlchemy configures the scene observation, synthesis and recipe-list commands.
 func WithAlchemy(service AlchemyService) Option {
 	return func(h *Handler) {
 		h.alchemy = service

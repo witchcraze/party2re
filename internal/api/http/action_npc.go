@@ -182,14 +182,19 @@ func (h *Handler) appendNPCLog(ctx context.Context, current playercontext.Result
 	h.appendPlaceLog(ctx, place, current.Snapshot.Character, command, npcName, word, recipient)
 }
 
-// appendPlaceLog writes appendNPCLog's rows to an explicit place.
-func (h *Handler) appendPlaceLog(ctx context.Context, place placelog.Place, char corecharacter.Character, command, npcName, word, recipient string) {
+// placeLogRows renders the actor's row and, when the NPC answered, its reply.
+func placeLogRows(char corecharacter.Character, command, npcName, word, recipient string) []placelog.Entry {
 	now := time.Now().UTC()
 	rows := []placelog.Entry{{OccurredAt: now, SpeakerKind: placelog.SpeakerCharacter, SpeakerCharacterID: char.ID, Name: char.Name, Color: char.Color, Text: command, RecipientCharacterID: recipient}}
 	if word != "" {
 		rows = append(rows, placelog.Entry{OccurredAt: now, SpeakerKind: placelog.SpeakerNPC, Name: npcName, Color: npcColor, Text: word, RecipientCharacterID: recipient})
 	}
-	if err := h.placeLog.Append(ctx, place, rows...); err != nil {
+	return rows
+}
+
+// appendPlaceLog writes appendNPCLog's rows to an explicit place.
+func (h *Handler) appendPlaceLog(ctx context.Context, place placelog.Place, char corecharacter.Character, command, npcName, word, recipient string) {
+	if err := h.placeLog.Append(ctx, place, placeLogRows(char, command, npcName, word, recipient)...); err != nil {
 		// The reply is already decided; a lost log row is display-only.
 		slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
 	}

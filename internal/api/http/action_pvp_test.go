@@ -61,12 +61,16 @@ func (f *pvpLeaveFixture) KickMember(ctx context.Context, roomID, leaderID, targ
 	return f.service.KickMember(ctx, roomID, leaderID, targetID)
 }
 
-func (f *pvpLeaveFixture) RecoverCharacterDeparture(ctx context.Context, characterID string) error {
-	return f.service.RecoverCharacterDeparture(ctx, characterID)
-}
-
-func (f *pvpLeaveFixture) HasPendingKickWait(ctx context.Context, characterID string) (bool, error) {
-	return f.service.HasPendingKickWait(ctx, characterID)
+func pvpDepartureRecovery(service *pvp.Service) func(*playercontext.Service) {
+	return playercontext.WithDepartureRecovery(playercontext.DepartureRecovery{
+		Recover: service.RecoverCharacterDeparture,
+		Unfinished: func(ctx context.Context, characterID string, queryErr error) (bool, error) {
+			if queryErr != nil {
+				return false, nil
+			}
+			return service.HasPendingKickWait(ctx, characterID)
+		},
+	})
 }
 
 func TestPvPRecoveryGateway(t *testing.T) {
@@ -270,7 +274,7 @@ func TestPvPKickGateway(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(store, store, store, StandingIn("town"),
+	pc := playercontext.NewService(store, store, store, StandingIn("town"), pvpDepartureRecovery(svc),
 		playercontext.WithActionWait(store, 4*time.Second),
 		playercontext.WithActivities(func(ctx context.Context, owner, actor string) ([]playercontext.Activity, error) {
 			detail, err := svc.GetCharacterRoom(ctx, actor)
@@ -434,7 +438,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-	pc := playercontext.NewService(store, store, store,
+	pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 		playercontext.WithActionWait(store, playercontext.DefaultActionWait),
 		playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 		playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
@@ -729,7 +733,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				t.Fatal(err)
 			}
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-			pc := playercontext.NewService(store, store, store,
+			pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 				playercontext.WithActionWait(store, playercontext.DefaultActionWait),
 				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {
@@ -849,7 +853,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				t.Fatal(err)
 			}
 			nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
-			pc := playercontext.NewService(store, store, store,
+			pc := playercontext.NewService(store, store, store, pvpDepartureRecovery(svc),
 				playercontext.WithActionWait(store, playercontext.DefaultActionWait),
 				playercontext.WithNavigation(nav, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "quest", Parent: "town"}),
 				playercontext.WithActivities(func(ctx context.Context, _, actor string) ([]playercontext.Activity, error) {

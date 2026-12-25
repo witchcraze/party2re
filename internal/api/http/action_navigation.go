@@ -73,12 +73,17 @@ func navigationCommand[P, R any](h *Handler, id string, execute func(context.Con
 
 func (h *Handler) registerNavigation(service *playercontext.Service) {
 	navigationCommand(h, "scene_enter", func(ctx context.Context, owner, actor string, p sceneEnterParams, current playercontext.Result) (sceneEnterResult, error) {
-		selection, err := service.Enter(ctx, owner, actor, p.Destination)
+		entry, err := service.EnterScene(ctx, owner, actor, p.Destination, func(claimed any) []placelog.Entry {
+			return alchemyClaimRows(current.Snapshot.Character, claimed)
+		})
+		// The actor has moved even when the entry's effect failed.
+		if entry.Selection.Destination != "" {
+			h.leavePlace(ctx, actor)
+		}
 		if err != nil {
 			return sceneEnterResult{}, err
 		}
-		h.leavePlace(ctx, actor)
-		return h.deliverOnEntry(ctx, owner, actor, selection, current.Snapshot.Character)
+		return newSceneEnterResult(entry), nil
 	})
 	navigationCommand(h, "scene_home", func(ctx context.Context, owner, actor string, p sceneHomeParams, current playercontext.Result) (playercontext.Selection, error) {
 		if p.OwnerName == "" {

@@ -156,7 +156,6 @@ func (idlePlaceMembers) Read(context.Context, placelog.Place, time.Time) ([]plac
 
 type idleCasino struct{ CasinoService }
 
-func (idleCasino) RecoverCharacterDeparture(context.Context, string) error { return nil }
 func (idleCasino) GetAccount(context.Context, string) (casino.Account, error) {
 	return casino.Account{}, nil
 }
