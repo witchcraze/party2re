@@ -116,13 +116,6 @@ func (h *Handler) wireRecoveredLeaveHooks() {
 			h.appendRecoveredLeave(ctx, left.RoomID, left.RoomName, left.ActorID, left.ActorName, left.ActorColor, left.NewLeader, left.OccurredAt)
 		})
 	}
-	if hook, ok := h.pvp.(interface {
-		SetRecoveredKickHook(func(context.Context, pvp.RecoveredKick))
-	}); ok {
-		hook.SetRecoveredKickHook(func(ctx context.Context, kicked pvp.RecoveredKick) {
-			h.appendRecoveredKick(ctx, kicked.RoomID, kicked.RoomName, kicked.LeaderID, kicked.LeaderName, kicked.LeaderColor, kicked.TargetID, kicked.TargetName, kicked.OccurredAt)
-		})
-	}
 	if hook, ok := h.gvg.(interface {
 		SetRecoveredLeaveHook(func(context.Context, gvg.RecoveredLeave))
 	}); ok {
@@ -160,33 +153,6 @@ func (h *Handler) appendRecoveredLeave(ctx context.Context, roomID, roomName, ac
 	place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
 	if err := h.placeLog.Append(ctx, place, rows...); err != nil {
 		slog.WarnContext(ctx, "recovered leave place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
-	}
-}
-
-func (h *Handler) appendRecoveredKick(ctx context.Context, roomID, roomName, leaderID, leaderName, leaderColor, targetID, targetName string, occurredAt time.Time) {
-	if h.placeLog == nil || roomID == "" {
-		return
-	}
-	now := occurredAt.UTC()
-	if now.IsZero() {
-		now = time.Now().UTC()
-	}
-	if targetName != "" {
-		place := placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}
-		row := placelog.Entry{
-			OccurredAt:         now,
-			SpeakerKind:        placelog.SpeakerCharacter,
-			SpeakerCharacterID: leaderID,
-			Name:               leaderName,
-			Color:              leaderColor,
-			Text:               legacyVerb("pvp_kick") + ">" + targetName + " " + kickEcho(targetName).Message,
-		}
-		if err := h.placeLog.Append(ctx, place, row); err != nil {
-			slog.WarnContext(ctx, "recovered kick place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", err.Error()))
-		}
-	}
-	if targetID != "" {
-		h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, roomName, leaderName, targetID)
 	}
 }
 
@@ -281,18 +247,10 @@ func deliveryNoticeText(itemName string, paid bool) string {
 }
 
 func partyKickCommand(service PartyService) Option {
-	return func(h *Handler) {
-		withActionCommand("party_kick", func(ctx context.Context, actor string, p partyKickParams) (any, error) {
-			res, err := service.KickMember(ctx, p.PartyID, actor, p.TargetCharacterID)
-			if err != nil {
-				return nil, err
-			}
-			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
-			out := kickEcho(res.TargetName)
-			out.partyID = p.PartyID
-			return out, nil
-		}, partyKickRejection)(h)
-	}
+	return withActionCommand("party_kick", func(ctx context.Context, actor string, p partyKickParams) (any, error) {
+		res, err := service.KickMember(ctx, p.PartyID, actor, p.TargetCharacterID)
+		return newKickResult(res.TargetName), err
+	}, partyKickRejection)
 }
 
 // Room kick messages shared by party, PvP and GvG handlers.
@@ -302,19 +260,26 @@ const (
 	kickStartedMessage   = "進行中のため、メンバーを外せません。"
 )
 
+// kickResult embeds no commandEcho: the kicked member's room service writes the rows.
 type kickResult struct {
 	Message string `json:"message"`
-	commandEcho
 }
+
+func newKickResult(targetName string) kickResult { return kickResult{kickOutcome(targetName)} }
 
 func kickOutcome(targetName string) string {
 	return targetName + "を部屋から外しました。"
 }
 
-// kickEcho logs the leader's kick echo in the room.
-func kickEcho(targetName string) kickResult {
-	message := kickOutcome(targetName)
-	return kickResult{Message: message, commandEcho: commandEcho{target: targetName, outcome: message}}
+// KickRows words a kick's private notice and the leader's row, whose echo a
+// casino room shortens.
+func KickRows(k placelog.Kick) (notice, row placelog.Entry) {
+	outcome := kickOutcome(k.TargetName)
+	if k.Room.Kind == placelog.KindCasinoRoom {
+		outcome = "部屋から外しました。"
+	}
+	return placelog.Entry{Name: "＠", Color: npcColor, Text: k.RoomName + "のリーダー" + k.LeaderName + "により部屋から外されました。"},
+		placelog.Entry{Text: legacyVerb("party_kick") + ">" + k.TargetName + " " + outcome}
 }
 
 func partyKickRejection(err error) (int, ErrorDetail) {

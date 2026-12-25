@@ -236,20 +236,13 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 			if err != nil {
 				return err
 			}
-			waiting := make([]LogRow, 0, len(rows)+len(a.WaitingRows))
+			waiting := make([]LogRow, 0, len(rows))
 			for i := len(rows) - 1; i >= 0; i-- {
 				waiting = append(waiting, LogRow{Entry: rows[i]})
-			}
-			if len(a.WaitingRows) > 0 {
-				waiting = append(waiting, a.WaitingRows...)
-				slices.SortStableFunc(waiting, func(x, y LogRow) int {
-					return x.OccurredAt.Compare(y.OccurredAt)
-				})
 			}
 			if len(waiting) > 0 {
 				r.writeLog(s.logLimit(), waiting...)
 			}
-			r.Admission.WaitingRows = nil
 		}
 		if err := economy.LockInOrder(ctx, ids, func(ctx context.Context, id string) error {
 			c, err := s.cfg.Characters.FindByIDForUpdate(ctx, id)

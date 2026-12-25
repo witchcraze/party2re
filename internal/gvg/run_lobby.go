@@ -34,7 +34,6 @@ type matchLobby struct{ s *RunService }
 func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start func(context.Context, runhost.Admission) error) error {
 	lobby := l.s.cfg.Lobby
 	return lobby.withRoomLock(ctx, roomID, func(ctx context.Context) error {
-		var handedKicks []kickPublication
 		err := lobby.withWaitingLobby(ctx, roomID, func(ctx context.Context) error {
 			detail, err := lobby.repo.GetRoom(ctx, roomID)
 			if err != nil {
@@ -49,7 +48,6 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 			if err := checkFirstKaishi(detail, actor); err != nil {
 				return err
 			}
-			handedKicks = detail.Room.pendingKicks
 			a, err := handoffAdmission(detail, actor)
 			if err != nil {
 				return err
@@ -59,11 +57,7 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 		if errors.Is(err, errHandedOff) {
 			return ErrMatchAlreadyStarted
 		}
-		if err != nil {
-			return err
-		}
-		lobby.markKicksPublicLogged(ctx, roomID, handedKicks)
-		return nil
+		return err
 	})
 }
 
@@ -110,16 +104,11 @@ func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
 	if err != nil {
 		return runhost.Admission{}, err
 	}
-	var waitingRows []runhost.LogRow
-	for _, k := range d.Room.pendingKicks {
-		waitingRows = append(waitingRows, runhost.KickLogRow(k.Until.Add(-KickActionWait), k.LeaderID, k.Result.LeaderName, k.Result.LeaderColor, k.Result.TargetName))
-	}
 	return runhost.Admission{
 		Generation: "party:" + d.Room.ID, PartyID: d.Room.ID, ActorID: actor, CharacterIDs: ids, Actors: actors,
 		StageID: strconv.Itoa(d.Room.Stage), Speed: d.Room.Speed, Name: d.Room.Name, Lobby: raw,
 		MaxMembers: d.Room.MaxMembers, NeedJoin: d.Room.NeedJoin,
 		AllowSpectators: d.Room.AllowSpectators, PasswordHash: d.Room.PasswordHash,
-		WaitingRows: waitingRows,
 	}, nil
 }
 

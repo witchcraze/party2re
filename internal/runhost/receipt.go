@@ -31,8 +31,6 @@ type Receipt struct {
 	BattleSummary *BattleSummary `json:"battle_summary,omitempty"`
 	Kick          *KickNotice    `json:"kick,omitempty"`
 	KickAttempt   string         `json:"kick_attempt,omitempty"`
-	// KickApplied is true only when this Command call newly committed Kick.
-	KickApplied bool `json:"-"`
 	// ReplayCopy is the personal Replay copy an exit froze; ReplayPending
 	// reports that its publication has not completed.
 	ReplayCopy    string `json:"replay_copy,omitempty"`
@@ -78,9 +76,7 @@ func (s *Service[R, P]) resolveReceipt(ctx context.Context, cmd Command, result 
 	if saved == nil || saved.Command != cmd {
 		return Receipt{}, cause
 	}
-	res := *saved
-	res.KickApplied = false
-	return res, nil
+	return *saved, nil
 }
 
 func (s *Service[R, P]) resolveRolledBackRelease(ctx context.Context, cmd Command, cause error, release func(context.Context) error) (Receipt, error) {

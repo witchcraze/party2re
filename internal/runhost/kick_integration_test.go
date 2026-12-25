@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -32,6 +33,8 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	ctx := context.Background()
 	wait := &waitRecorder{waits: map[string]time.Time{}}
 	f.cfg.Common.ActionWait = wait
+	var kicks []placelog.Kick
+	f.cfg.Common.PublishKick = func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }
 	f.restart(t)
 	slot := "test:" + id.New()
 	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
@@ -69,8 +72,8 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 		})
 	}
 	f.stage(t, runID, "$.round", 0)
-	if r := f.room(t, slot); len(r.Roster) != 2 || len(r.Log) != 0 || len(wait.waits) != 0 {
-		t.Fatalf("rejections changed the room: roster=%v log=%+v waits=%v", r.Roster, r.Log, wait.waits)
+	if r := f.room(t, slot); len(r.Roster) != 2 || len(r.Log) != 0 || len(wait.waits) != 0 || len(kicks) != 0 {
+		t.Fatalf("rejections changed the room: roster=%v log=%+v waits=%v kicks=%+v", r.Roster, r.Log, wait.waits, kicks)
 	}
 
 	t.Run("wait failure keeps the member", func(t *testing.T) {
@@ -89,8 +92,10 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Kick == nil || !got.KickApplied || *got.Kick != (runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}) {
-		t.Fatalf("kick notice = %+v applied=%v", got.Kick, got.KickApplied)
+	// The run's own log holds the leader's row, so only the notice is published.
+	published := []placelog.Kick{{Lobby: placelog.QuestLobbyPlace, RoomName: "冒険", LeaderID: a.ID, LeaderName: a.Name, TargetID: b.ID}}
+	if !slices.Equal(kicks, published) {
+		t.Fatalf("published kicks = %+v, want %+v", kicks, published)
 	}
 	if until := wait.waits[b.ID]; !until.Equal(f.clock.Now().Add(60 * time.Second)) {
 		t.Fatalf("wait = %v", until)
@@ -113,7 +118,7 @@ func TestRunRoundZeroKickIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *replayed.Kick != *got.Kick || replayed.KickApplied || len(wait.waits) != 0 || len(f.log(t, slot)) != 1 {
+	if *replayed.Kick != *got.Kick || len(kicks) != 1 || len(wait.waits) != 0 || len(f.log(t, slot)) != 1 {
 		t.Fatalf("replay = %+v waits=%v", replayed, wait.waits)
 	}
 }
@@ -123,6 +128,8 @@ func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
 	ctx := context.Background()
 	wait := &waitRecorder{waits: map[string]time.Time{}}
 	f.cfg.Common.ActionWait = wait
+	var kicks []placelog.Kick
+	f.cfg.Common.PublishKick = func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }
 	f.restart(t)
 	slot := "test:" + id.New()
 	runID, err := f.svc.Open(ctx, slot, runhost.Admission{StageID: "king-test", Speed: 12, Name: "冒険"}, nil)
@@ -148,15 +155,15 @@ func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
 		TargetID: b.ID,
 	}
 
-	// Lost commit acknowledgement on the committing call preserves KickApplied once.
+	// A lost commit acknowledgement on the committing call still publishes once.
 	f.lose.Store(true)
 	got, err := f.svc.Command(ctx, cmd)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantKick := runhost.KickNotice{Room: "冒険", Leader: a.Name, TargetID: b.ID}
-	if got.Kick == nil || !got.KickApplied || *got.Kick != wantKick {
-		t.Fatalf("lost-ack kick = %+v applied=%v, want %+v applied=true", got.Kick, got.KickApplied, wantKick)
+	if got.Kick == nil || *got.Kick != wantKick || len(kicks) != 1 || kicks[0].TargetID != b.ID {
+		t.Fatalf("lost-ack kick = %+v published=%+v, want %+v once", got.Kick, kicks, wantKick)
 	}
 
 	// Ordinary idempotent retry suppresses duplicate private notice delivery.
@@ -164,8 +171,8 @@ func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if replayed.Kick == nil || *replayed.Kick != wantKick || replayed.KickApplied {
-		t.Fatalf("retry kick = %+v applied=%v, want applied=false", replayed.Kick, replayed.KickApplied)
+	if replayed.Kick == nil || *replayed.Kick != wantKick || len(kicks) != 1 {
+		t.Fatalf("retry kick = %+v published=%+v, want no second publication", replayed.Kick, kicks)
 	}
 
 	// A lost acknowledgement on a retry also suppresses duplicate delivery.
@@ -174,7 +181,7 @@ func TestRunRoundZeroKickLostAckRecoveryIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if replayedLostAck.Kick == nil || *replayedLostAck.Kick != wantKick || replayedLostAck.KickApplied {
-		t.Fatalf("lost-ack retry kick = %+v applied=%v, want applied=false", replayedLostAck.Kick, replayedLostAck.KickApplied)
+	if replayedLostAck.Kick == nil || *replayedLostAck.Kick != wantKick || len(kicks) != 1 {
+		t.Fatalf("lost-ack retry kick = %+v published=%+v, want no second publication", replayedLostAck.Kick, kicks)
 	}
 }

@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -165,11 +167,14 @@ func (r kickOrderRepo) AddMember(ctx context.Context, m Member) error {
 
 func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	ctx := context.Background()
+	noRows := WithKickLog(func(_ context.Context, k placelog.Kick) { t.Errorf("failed kick published %+v", k) })
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 
-	t.Run("success imposes 60s wait before removing member and returns notice names", func(t *testing.T) {
+	t.Run("success imposes 60s wait before removing member and publishes the rows once", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		var kicks []placelog.Kick
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits),
+			WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }))
 		repo.parties["p"] = Party{ID: "p", Name: "冒険の旅", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -192,8 +197,10 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 		if err != nil {
 			t.Fatalf("KickMember: %v", err)
 		}
-		if res.PartyName != "冒険の旅" || res.LeaderName != "Leader" {
-			t.Fatalf("KickResult = %+v", res)
+		want := placelog.Kick{Lobby: placelog.QuestLobbyPlace, Room: placelog.Place{Kind: placelog.KindQuestRoom, ID: "p"}, RoomName: "冒険の旅",
+			LeaderID: "leader", LeaderName: "Leader", TargetID: "member", TargetName: "Member", OccurredAt: now}
+		if res.TargetName != "Member" || !slices.Equal(kicks, []placelog.Kick{want}) {
+			t.Fatalf("KickResult = %+v, kicks = %+v", res, kicks)
 		}
 		if _, err := repo.GetMember(ctx, "p", "member"); !errors.Is(err, ErrCharacterNotInParty) {
 			t.Fatalf("kicked member still in party: %v", err)
@@ -202,7 +209,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 
 	t.Run("non-recruiting rejection skips wait", func(t *testing.T) {
 		waits := &recordingKickWait{}
-		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits), noRows)
 		repo.parties["p"] = Party{ID: "p", Name: "Active", LeaderCharacterID: "leader", Status: "in_progress"}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},
@@ -219,7 +226,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("wait write failure leaves lobby intact without remove or compensatory add", func(t *testing.T) {
 		waitErr := errors.New("timer down")
 		waits := &recordingKickWait{err: waitErr}
-		svc, repo, charRepo := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, charRepo := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits), noRows)
 		charRepo.chars["member"] = corecharacter.Character{ID: "member", Name: "Member", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting, MaxMembers: 4}
 		repo.parties["p2"] = Party{ID: "p2", Name: "Other", LeaderCharacterID: "other", Status: StatusRecruiting, MaxMembers: 4}
@@ -256,7 +263,7 @@ func TestKickMemberActionWaitAndConsistency(t *testing.T) {
 	t.Run("remove failure keeps target in lobby without double membership", func(t *testing.T) {
 		removeErr := errors.New("lobby write down")
 		waits := &recordingKickWait{}
-		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits))
+		svc, repo, _ := setupTestService(t, WithClock(func() time.Time { return now }), WithActionWait(waits), noRows)
 		repo.parties["p"] = Party{ID: "p", Name: "Quest", LeaderCharacterID: "leader", Status: StatusRecruiting}
 		repo.members["p"] = map[string]Member{
 			"leader": {PartyID: "p", CharacterID: "leader", CharacterName: "Leader", IsLeader: true},

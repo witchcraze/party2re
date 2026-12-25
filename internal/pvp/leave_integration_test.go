@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
@@ -132,5 +133,85 @@ func TestPvPKickIntegration(t *testing.T) {
 	detail, err := rooms.GetRoom(ctx, room.Room.ID)
 	if err != nil || detail.Room.PrizePool != 200 || len(detail.Members) != 1 {
 		t.Fatalf("unexpected room after kick: %+v err=%v", detail, err)
+	}
+}
+
+// lapsedLockTransitions completes the transition through another call just
+// before the first acknowledgement, as when the room lock's lease runs out.
+type lapsedLockTransitions struct {
+	pvp.TransitionRepository
+	rival func(roomID string)
+}
+
+func (r *lapsedLockTransitions) AcknowledgeTransition(ctx context.Context, roomID string, version int) (bool, error) {
+	if rival := r.rival; rival != nil {
+		r.rival = nil
+		rival(roomID)
+	}
+	return r.TransitionRepository.AcknowledgeTransition(ctx, roomID, version)
+}
+
+func TestPvPKickPublishedOnceAfterRoomLockLapses(t *testing.T) {
+	if os.Getenv("PARTY2_DB_DSN") == "" || os.Getenv("PARTY2_VALKEY_ADDR") == "" {
+		t.Skip("PARTY2_DB_DSN and PARTY2_VALKEY_ADDR are required")
+	}
+	ctx := t.Context()
+	db := database.OpenTestDB(t)
+	client := testutil.OpenIsolatedValkey(t, "party2:test:pvp:")
+	chars, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := database.NewPvPTransitionRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms, err := pvp.NewValkeyRoomRepository(client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transitions := &lapsedLockTransitions{TransitionRepository: store}
+	var kicks []placelog.Kick
+	svc, err := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(transitions),
+		pvp.WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }),
+		pvp.WithTransactionProvider(database.NewTransactionProvider(db)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members []corecharacter.Character
+	for range 2 {
+		c, err := database.CreateTestCharacterWithFunds(ctx, db, "L"+id.New()[:7], 500)
+		if err != nil {
+			t.Fatal(err)
+		}
+		members = append(members, c)
+	}
+	registerPvPCharacterCleanup(t, db, store, rooms, members...)
+	room, err := svc.CreateRoom(ctx, members[0].ID, pvp.CreateRoomRequest{Name: "Lapse", Bet: 100})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.ExecContext(context.Background(), "DELETE FROM pvp_room_transitions WHERE room_id = ?", room.Room.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	if _, err := svc.JoinRoom(ctx, members[1].ID, room.Room.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	transitions.rival = func(roomID string) {
+		if err := client.Do(ctx, client.B().Del().Key(pvp.DefaultRoomLockKeyPrefix+roomID).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.RecoverCharacterDeparture(ctx, members[1].ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The kick still succeeds for the leader whose publication was overtaken.
+	if res, err := svc.KickMember(ctx, room.Room.ID, members[0].ID, members[1].ID); err != nil || res.TargetName != members[1].Name {
+		t.Fatalf("overtaken kick = %+v, %v", res, err)
+	}
+	if len(kicks) != 1 || kicks[0].TargetID != members[1].ID {
+		t.Fatalf("published %+v, want the kick once", kicks)
 	}
 }

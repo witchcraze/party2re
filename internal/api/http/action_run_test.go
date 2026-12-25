@@ -76,7 +76,6 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 		if r.Command != cmd {
 			return runhost.Receipt{}, runhost.ErrConflict
 		}
-		r.KickApplied = false
 		return r, nil
 	}
 	if s.err != nil {
@@ -92,7 +91,6 @@ func (s *runStub) Command(_ context.Context, cmd runhost.Command) (runhost.Recei
 	}
 	if cmd.Action == "kick" {
 		r.Kick = s.kick
-		r.KickApplied = s.kick != nil
 	}
 	s.receipts[cmd.RunID+"/"+cmd.ID] = r
 	if s.after != nil {
@@ -1479,8 +1477,8 @@ func TestRunReceiptKeepsRemovalDispositionCompatible(t *testing.T) {
 	}
 }
 
-// The leader's round-0 ＠きっく goes through run_operation; only an applied
-// kick notifies the target in the quest log (_skill.cgi:796–837).
+// The leader's round-0 ＠きっく goes through run_operation (_skill.cgi:796–837);
+// the run host notifies the target.
 func TestRunGatewayRoundZeroKick(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Round = 0
@@ -1499,22 +1497,19 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0] != want {
 		t.Fatalf("kick: %d %s %+v", status, got, f.runs.commands)
 	}
-	if len(log.rows) != 1 || log.places[0] != placelog.QuestLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroにより部屋から外されました。" {
-		t.Fatalf("kick notice %+v at %+v", log.rows, log.places)
-	}
-	if status, _ := f.post(router, "run_operation", kick); status != 200 || len(log.rows) != 1 {
-		t.Fatalf("retry: status=%d notices=%d", status, len(log.rows))
+	if status, _ := f.post(router, "run_operation", kick); status != 200 {
+		t.Fatalf("retry: status=%d", status)
 	}
 	f.runs.skipReplay = true
 	status, overlap := f.post(router, "run_operation", kick)
 	f.runs.skipReplay = false
-	if status != 200 || string(overlap["result"]) != string(got["result"]) || len(f.runs.commands) != 2 || len(log.rows) != 1 {
-		t.Fatalf("overlapping command replay: status=%d commands=%d notices=%d result=%s", status, len(f.runs.commands), len(log.rows), overlap["result"])
+	if status != 200 || string(overlap["result"]) != string(got["result"]) || len(f.runs.commands) != 2 || len(log.rows) != 0 {
+		t.Fatalf("overlapping command replay: status=%d commands=%d rows=%+v result=%s", status, len(f.runs.commands), log.rows, overlap["result"])
 	}
 
 	f.runs.err = runhost.ErrKickSelf
 	status, got = f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"k2","operation":"kick","target_id":"hero"}`)
-	if status != 422 || !strings.Contains(string(got["error"]), "自分自身を部屋から外すことはできません。") || len(log.rows) != 1 {
+	if status != 422 || !strings.Contains(string(got["error"]), "自分自身を部屋から外すことはできません。") {
 		t.Fatalf("self: %d %s", status, got["error"])
 	}
 	assertGatewayError(t, got, "RUN_CANNOT_KICK_SELF")

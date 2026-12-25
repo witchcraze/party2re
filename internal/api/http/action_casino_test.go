@@ -1019,8 +1019,9 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		other := corecharacter.Character{ID: "other", PlayerID: "peer-owner", Name: "Other", Money: 100, Stats: corecharacter.Stats{HP: 50}}
 		chars := &multiActorCasinoChars{casinoSceneCharacters: f.characters, peer: peer, peer2: peer2}
 		waits := &faultyKickWaitService{Service: timertest.NewMemoryService(), target: "peer"}
+		placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 		var err error
-		f.service, err = casino.NewService(f.accounts, casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
+		f.service, err = casino.NewService(f.accounts, casino.WithKickLog(kicksTo(placeLog, chars)), casino.WithTransactionProvider(txtest.Passthrough{}), casino.WithDepartureRepository(departures), casino.WithRoomRepository(f.rooms), casino.WithCharacterRepository(chars), casino.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1030,7 +1031,6 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 			return slices.ContainsFunc(rows, func(r casino.RoomSummary) bool { return r.ID == id }), err
 		}}
 		pc := playercontext.NewService(gw, gw, waits, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), casinoDepartureRecovery(f.service.RecoverCharacterDeparture), playercontext.WithActionWait(waits, playercontext.DefaultActionWait))
-		placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 		h, err := NewTestHandler(gw, gw, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithPlayerContext(pc), WithCasino(f.service), WithPlaceLog(placeLog))
 		if err != nil {
 			t.Fatal(err)
@@ -1109,7 +1109,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		}
 	})
 
-	t.Run("gateway retry after wait-write failure recovers wait without duplicating or failing best-effort log", func(t *testing.T) {
+	t.Run("gateway retry after wait-write failure recovers the wait and logs both rows once", func(t *testing.T) {
 		_, waits, placeLog, router, roomID := setup(t)
 		waits.failExtend.Store(true)
 		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"peer"}}`, nil); status != http.StatusInternalServerError {
@@ -1118,17 +1118,23 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 		if len(placeLog.byPlace) != 0 {
 			t.Fatalf("failed kick wrote log: %+v", placeLog.byPlace)
 		}
-		// Gateway preflight RecoverCharacterDeparture clears the pending departure before KickMember runs,
-		// so the retry succeeds idempotently with peer's wait enforced and best-effort notice omitted.
+		// Gateway preflight recovery finishes the departure before KickMember runs.
 		waits.failExtend.Store(false)
-		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"peer"}}`, nil); status != http.StatusOK {
-			t.Fatalf("gateway recovery retry failed: %d %s", status, raw)
+		for range 2 {
+			if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"peer"}}`, nil); status != http.StatusOK {
+				t.Fatalf("gateway recovery retry failed: %d %s", status, raw)
+			}
+			if err := waits.ReleaseLock(ctx, timer.CategoryActionWait, "hero"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if rem, err := waits.GetRemainingLock(ctx, timer.CategoryActionWait, "peer"); err != nil || rem <= 58*time.Second {
 			t.Fatalf("peer kick wait not enforced after gateway recovery: rem=%v err=%v", rem, err)
 		}
-		if len(placeLog.byPlace) != 0 {
-			t.Fatalf("expected best-effort notice omitted when preflight acknowledged departure, got %+v", placeLog.byPlace)
+		roomPlace := placelog.Place{Kind: placelog.KindCasinoRoom, ID: roomID}
+		if notices, rows := placeLog.byPlace[casinoPlace], placeLog.byPlace[roomPlace]; len(notices) != 1 || notices[0].RecipientCharacterID != "peer" ||
+			len(rows) != 1 || rows[0].Text != "＠きっく>Peer 部屋から外しました。" {
+			t.Fatalf("recovered kick logged %+v", placeLog.byPlace)
 		}
 	})
 }

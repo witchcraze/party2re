@@ -51,6 +51,7 @@ type socServices struct {
 	worker       *scheduling.Worker
 	timer        timer.Service
 	placeLog     *placelog.Log
+	kickLog      placelog.KickLog
 	placeMembers *placelog.Members
 	actionWait   playercontext.ActionWaitImposer
 	exile        *exile.Service

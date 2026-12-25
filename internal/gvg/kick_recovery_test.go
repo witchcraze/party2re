@@ -6,21 +6,19 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
-	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
-	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
 var errKickStore = errors.New("kick store interrupted")
@@ -93,31 +91,35 @@ func TestGvGLeaveAfterKick(t *testing.T) {
 	}
 }
 
-type kickNoticeFaultClient struct {
-	valkey.Client
-	failed bool
+// kickRecorder collects published kicks.
+type kickRecorder struct {
+	mu    sync.Mutex
+	kicks []placelog.Kick
 }
 
-func (c *kickNoticeFaultClient) Do(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
-	args := cmd.Commands()
-	if !c.failed && args[0] == "SET" && strings.HasPrefix(args[1], "party2:gvg:kick:") && strings.Contains(args[2], `"Reported":true`) {
-		c.failed = true
-		return valkeytest.MakeErrorResult(errKickStore)
-	}
-	return c.Client.Do(ctx, cmd)
+func (r *kickRecorder) publish(_ context.Context, k placelog.Kick) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.kicks = append(r.kicks, k)
 }
 
-func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
+func (r *kickRecorder) all() []placelog.Kick {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.kicks)
+}
+
+func TestGvGKickRejoinedMember(t *testing.T) {
 	ctx := t.Context()
-	base := testutil.OpenValkey(t)
-	client := &kickNoticeFaultClient{Client: base}
+	client := testutil.OpenValkey(t)
+	kicks := &kickRecorder{}
 	rooms, err := gvg.NewValkeyRoomRepository(client)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := newMatchFixture(t, 1, 0, 0, 1)
 	leader, ally, target := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
-	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithKickLog(kicks.publish), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,12 +132,24 @@ func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := base.Do(ctx, base.B().Del().Key("party2:gvg:kick:"+roomID+":"+target).Build()).Error(); err != nil {
+		if err := client.Do(ctx, client.B().Del().Key("party2:gvg:kick:"+roomID+":"+target).Build()).Error(); err != nil {
 			t.Error(err)
 		}
 	})
-	if result, err := svc.KickMember(ctx, roomID, leader, target); err != nil || !client.failed || !result.AlreadyReported {
-		t.Fatalf("kick with failed notice claim: %+v %v, fault injected %t", result, err, client.failed)
+	if _, err := svc.KickMember(ctx, roomID, leader, target); err != nil {
+		t.Fatal(err)
+	}
+	// The receipt is the claim on the kick's rows, so it must outlive the room
+	// that still names the kick: the idle sweep reads both after 30 minutes.
+	expiry := func(key string) int64 {
+		at, err := client.Do(ctx, client.B().Pexpiretime().Key(key).Build()).AsInt64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	if receipt, room := expiry("party2:gvg:kick:"+roomID+":"+target), expiry(gvg.DefaultRoomKeyPrefix+roomID); receipt < room {
+		t.Fatalf("receipt expires at %d, before its room at %d", receipt, room)
 	}
 	rejoined, err := svc.JoinRoom(ctx, target, roomID, "")
 	if err != nil {
@@ -150,6 +164,9 @@ func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
 	}
 	if _, err := rooms.GetCharacterRoom(ctx, target); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("new membership is still mapped: %v", err)
+	}
+	if got := kicks.all(); len(got) != 2 {
+		t.Fatalf("published %+v, want both kicks", got)
 	}
 }
 
@@ -170,7 +187,8 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			waitBefore := time.Now().Add(15 * time.Second)
 			waits := recordedWaits{"c3": waitBefore}
 			settler := &battletest.Settler{}
-			svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithActionWait(waits), gvg.WithPostBattleSettler(settler))
+			kicks := &kickRecorder{}
+			svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithActionWait(waits), gvg.WithPostBattleSettler(settler), gvg.WithKickLog(kicks.publish))
 			before, err := base.GetRoom(ctx, roomID)
 			if err != nil {
 				t.Fatal(err)
@@ -186,6 +204,9 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 				t.Fatalf("first kick: %v", err)
 			}
 			last := time.Now()
+			if got := kicks.all(); len(got) != 0 {
+				t.Fatalf("interrupted kick published %+v", got)
+			}
 			mid, err := base.GetRoom(ctx, roomID)
 			if err != nil {
 				t.Fatal(err)
@@ -227,10 +248,26 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 					t.Fatalf("rejoin recovery changed the independent wait: %v", waits)
 				}
 			}
+			// Whoever completes the kick publishes it, without waiting for the leader.
+			if got := kicks.all(); (tc.leave || tc.rejoin) && len(got) != 1 {
+				t.Fatalf("recovery published %+v, want the kick", got)
+			}
 			wantWait := waits["c3"]
 			res, err := svc.KickMember(ctx, roomID, "c1", "c3")
-			if err != nil || res.TargetName != "Enemy" || res.AlreadyReported {
+			if err != nil || res.TargetName != "Enemy" {
 				t.Fatalf("retry: %+v %v", res, err)
+			}
+			published := kicks.all()
+			if len(published) != 1 {
+				t.Fatalf("published %+v, want the kick once", published)
+			}
+			if at := published[0].OccurredAt; at.Before(start) || !(tc.save && !tc.lostAck) && at.After(last) {
+				t.Fatalf("published at %v, want the time of the kick", at)
+			}
+			published[0].OccurredAt = time.Time{}
+			if want := (placelog.Kick{Lobby: placelog.QuestLobbyPlace, Room: placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, RoomName: "TestWar",
+				LeaderID: "c1", LeaderName: "Leader", TargetID: "c3", TargetName: "Enemy"}); published[0] != want {
+				t.Fatalf("published %+v, want %+v", published[0], want)
 			}
 			gotWait := waits["c3"]
 			switch {
@@ -258,8 +295,8 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 					t.Fatalf("retry disturbed rejoin: %+v %q %v", after, mapping, mapErr)
 				}
 				res, err := svc.KickMember(ctx, roomID, "c1", "c3")
-				if err != nil || res.AlreadyReported {
-					t.Fatalf("fresh kick of the new membership: %+v %v", res, err)
+				if err != nil || len(kicks.all()) != 2 {
+					t.Fatalf("fresh kick of the new membership: %+v %v, published %+v", res, err, kicks.all())
 				}
 				if _, err := base.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) {
 					t.Fatalf("fresh kick left the new mapping: %v", err)
@@ -275,7 +312,7 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			}
 			if !tc.rejoin {
 				replay, err := svc.ReplayKick(ctx, roomID, "c1", "c3")
-				if err != nil || replay == nil || !replay.AlreadyReported {
+				if err != nil || replay == nil || len(kicks.all()) != 1 {
 					t.Fatalf("repeated recovery: %+v %v", replay, err)
 				}
 			}
@@ -297,7 +334,8 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	timers := timer.NewService(client)
-	f := newMatchFixtureWithOptions(t, 1, []gvg.Option{gvg.WithActionWait(valkeyKickWait{timers})}, 0, 1, 1)
+	kicks := &kickRecorder{}
+	f := newMatchFixtureWithOptions(t, 1, []gvg.Option{gvg.WithActionWait(valkeyKickWait{timers}), gvg.WithKickLog(kicks.publish)}, 0, 1, 1)
 	target, leader := f.actors[2].ID, f.actors[0].ID
 	t.Cleanup(func() {
 		receipt := "party2:gvg:kick:" + f.roomID + ":" + target
@@ -344,11 +382,8 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if len(run.Roster) != 2 || run.Actor(target) != nil || run.Pool != detail.Room.PrizePool {
 		t.Fatalf("handoff roster=%+v pool=%d", run.Roster, run.Pool)
 	}
-	if len(run.Log) < 2 || run.Log[0].SpeakerCharacterID != leader || run.Log[0].Name != f.actors[0].Name ||
-		run.Log[0].Kicked != f.actors[2].Name || run.Log[0].Operation == nil ||
-		run.Log[0].Operation.First.Name != "きっく" || run.Log[0].Operation.First.Target == nil ||
-		run.Log[0].Operation.First.Target.Name != f.actors[2].Name {
-		t.Fatalf("handoff run log missing recovered kick before first kaishi: %+v", run.Log)
+	if got := kicks.all(); len(got) != 1 || got[0].TargetName != f.actors[2].Name || got[0].Room.ID != f.roomID {
+		t.Fatalf("handoff published %+v, want the recovered kick", got)
 	}
 	if _, err := repo.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
 		t.Fatalf("handoff left lobby body: %v", err)
@@ -359,19 +394,15 @@ func TestGvGKickPublicationSurvivesRunHandoff(t *testing.T) {
 	if res, err := f.lobby.ReplayKick(ctx, f.roomID, target, target); err != nil || res != nil {
 		t.Fatalf("unowned result: %+v %v", res, err)
 	}
-	var reports atomic.Int32
 	stress := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(_, _ int) error {
 		res, err := f.lobby.ReplayKick(ctx, f.roomID, leader, target)
-		if err != nil || res == nil || res.TargetName != f.actors[2].Name || !res.PublicLogged {
+		if err != nil || res == nil || res.TargetName != f.actors[2].Name {
 			return fmt.Errorf("kick replay after handoff: %+v %v", res, err)
-		}
-		if !res.AlreadyReported {
-			reports.Add(1)
 		}
 		return nil
 	})
-	if stress.Failures != 0 || stress.Deadlocks != 0 || reports.Load() != 1 {
-		t.Fatalf("concurrent retries: %+v, new reports=%d", stress, reports.Load())
+	if stress.Failures != 0 || stress.Deadlocks != 0 || len(kicks.all()) != 1 {
+		t.Fatalf("concurrent retries: %+v, published %+v", stress, kicks.all())
 	}
 	timerKey := "party2:timer:action_wait:" + target
 	deadline, err := client.Do(ctx, client.B().Pexpiretime().Key(timerKey).Build()).AsInt64()
@@ -389,7 +420,8 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 	if err := base.SaveRoom(ctx, room, members); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	kicks := &kickRecorder{}
+	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvgtest.WithStubs(), gvg.WithKickLog(kicks.publish), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,12 +435,12 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 	if err := base.DeleteRoom(ctx, room.ID); err != nil {
 		t.Fatalf("DeleteRoom: %v", err)
 	}
-	first, err := svc.ReplayKick(ctx, room.ID, "hero", "ally")
-	if err != nil || first == nil || first.AlreadyReported || first.PublicLogged || first.TargetName != "Ally" {
-		t.Fatalf("first ReplayKick = %+v, %v", first, err)
+	for range 2 {
+		if res, err := svc.ReplayKick(ctx, room.ID, "hero", "ally"); err != nil || res == nil || res.TargetName != "Ally" {
+			t.Fatalf("ReplayKick = %+v, %v", res, err)
+		}
 	}
-	second, err := svc.ReplayKick(ctx, room.ID, "hero", "ally")
-	if err != nil || second == nil || !second.AlreadyReported || !second.PublicLogged {
-		t.Fatalf("second ReplayKick = %+v, %v", second, err)
+	if got := kicks.all(); len(got) != 1 {
+		t.Fatalf("published %+v, want the kick once", got)
 	}
 }

@@ -26,7 +26,6 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
-  - `placelog.SpeechService` owns say, whisper and room invitation publication (speaker ownership, recipient resolution, room admission/renewal callbacks and best-effort replay scene recording), leaving rendered row text and prompt messages to presentation adapters.
   - Empty speech is rejected, while a whisper without text still logs bare (`＠ささやき>name`). Wait rules live in [action preconditions](../design/action-preconditions.md).
   - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) verify read-only room admission and write privately to the room's lobby without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
   - Because the log row is the command's only effect, an append failure fails the command (`500 EXECUTION_FAILED` over HTTP), unlike best-effort command echoes and replay scene recording.
@@ -70,7 +69,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 A round-0 room is already its battle room with its own log (`_battle.cgi:20`). A waiting Party, PvP or GvG room is its own place, keyed by room ID, until its start.
 
 - **Talk**: members, and spectators the room admits, get `place_say`, `place_whisper` and `place_screenshot` (`_skill.cgi:157–159`). Speech keeps the [casino room order](#casino-rooms) of admission, append and renewal, under the [room activity contract](../design/adventure.md#room-activity-contract).
-- **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file, merging any recovered pre-start GvG kicks that finished without a waiting-room echo in waiting-room order before the first `かいし`. A row written to the waiting room while the start commits may be lost (display-only).
+- **Decision (#3485, 2026-12-10): one log.** The start copies every row, private ones included, into the run's log before its first row, as legacy keeps one file. A row written to the waiting room while the start commits may be lost (display-only).
 
 ### Quest rooms
 

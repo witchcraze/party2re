@@ -45,9 +45,9 @@ func (r departureEvidenceFault) CommitDeparture(ctx context.Context, d *casino.D
 	return nil
 }
 
-func (r departureEvidenceFault) AcknowledgeDeparture(ctx context.Context, roomID string, version int) error {
+func (r departureEvidenceFault) AcknowledgeDeparture(ctx context.Context, roomID string, version int) (bool, error) {
 	if r.failAck {
-		return errDepartureFault
+		return false, errDepartureFault
 	}
 	return r.DepartureRepository.AcknowledgeDeparture(ctx, roomID, version)
 }

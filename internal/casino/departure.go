@@ -9,6 +9,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 const KickActionWait = 60 * time.Second
@@ -30,6 +31,7 @@ type Departure struct {
 	Pending      bool
 	Kicked       bool
 	LeaderID     string
+	LeaderName   string
 	WaitUntil    time.Time
 }
 
@@ -37,7 +39,9 @@ type DepartureRepository interface {
 	FindDeparture(context.Context, string) (Departure, error)
 	FindPendingDeparture(context.Context, string) (string, error)
 	CommitDeparture(context.Context, *Departure, func(context.Context) error) error
-	AcknowledgeDeparture(context.Context, string, int) error
+	// AcknowledgeDeparture reports whether this call settled the pending
+	// departure; false without an error means another call already had.
+	AcknowledgeDeparture(context.Context, string, int) (bool, error)
 }
 
 type DeparturePublisher interface {
@@ -55,6 +59,13 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickLog configures the publisher of a kick's lobby and room rows.
+func WithKickLog(publish placelog.KickPublisher) Option {
+	return func(s *Service) {
+		s.publishKick = publish
+	}
+}
+
 func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 	if err := s.roomRepo.PublishDeparture(ctx, d); err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
@@ -64,8 +75,22 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 			return errors.Join(ErrDepartureRecovery, err)
 		}
 	}
-	if err := s.departures.AcknowledgeDeparture(ctx, d.Detail.Room.ID, d.Version); err != nil {
+	settled, err := s.departures.AcknowledgeDeparture(ctx, d.Detail.Room.ID, d.Version)
+	if err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
+	}
+	// Only the settling call writes the rows, even when the room lock lapsed.
+	if settled && d.Kicked && s.publishKick != nil {
+		s.publishKick(ctx, placelog.Kick{
+			Lobby:      placelog.CasinoLobbyPlace,
+			Room:       placelog.Place{Kind: placelog.KindCasinoRoom, ID: d.Detail.Room.ID},
+			RoomName:   d.Detail.Room.Name,
+			LeaderID:   d.LeaderID,
+			LeaderName: d.LeaderName,
+			TargetID:   d.Member.CharacterID,
+			TargetName: d.Member.CharacterName,
+			OccurredAt: d.WaitUntil.Add(-KickActionWait),
+		})
 	}
 	return nil
 }

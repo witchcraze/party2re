@@ -31,7 +31,7 @@ type casinoRoomService interface {
 	JoinRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	SpectateRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	LeaveRoom(ctx context.Context, roomID string, characterID string) (*casino.RoundOutcome, error)
-	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (casino.KickResult, error)
+	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) error
 	StartGame(ctx context.Context, roomID string, leaderID string) (*casino.RoomDetail, error)
 	PlayRoomAction(ctx context.Context, roomID string, characterID string, action string) (*casino.RoomDetail, error)
 }
@@ -82,7 +82,7 @@ type casinoRoomResult struct {
 	commandEcho
 }
 
-// casinoUnloggedResult is a room command that writes no row but keeps its wait:
+// casinoUnloggedResult is a room command HTTP writes no row for but whose wait stays:
 // an empty commandEcho would release it, while nigeru's reload sets it even
 // when $mes is private (_casino.cgi:209–228, lib/system.cgi:438–440).
 type casinoUnloggedResult struct {
@@ -184,15 +184,7 @@ func WithCasino(service CasinoService) Option {
 			return casinoRoomResult{RoomID: p.RoomID, commandEcho: casinoPlayEcho(room.Room, p.Action, room.Outcome)}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_kick", func(ctx context.Context, actor string, p casinoRoomKickParams) (any, error) {
-			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
-			if err != nil {
-				return nil, err
-			}
-			h.appendKickPlaceLog(ctx, placelog.Place{Kind: placelog.KindFacility, ID: "casino"}, res.RoomName, res.LeaderName, p.TargetCharacterID)
-			if res == (casino.KickResult{}) {
-				return casinoUnloggedResult{RoomID: p.RoomID}, nil
-			}
-			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{speaker: casinoRoomSpeaker, target: res.TargetName, outcome: "部屋から外しました。"}}, nil
+			return casinoUnloggedResult{RoomID: p.RoomID}, service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_leave", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			outcome, err := service.LeaveRoom(ctx, p.RoomID, actor)

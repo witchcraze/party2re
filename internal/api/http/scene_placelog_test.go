@@ -55,6 +55,11 @@ func (f *fakePlaceLog) Read(_ context.Context, p placelog.Place, viewer string) 
 	return out, nil
 }
 
+// kicksTo is the production kick publisher over log.
+func kicksTo(log *fakePlaceLog, speakers placelog.SpeakerLookup) placelog.KickPublisher {
+	return placelog.KickLog{Log: log, Speakers: speakers, Rows: KickRows}.Publish
+}
+
 func TestFacilitySceneObservesPlaceLog(t *testing.T) {
 	at := time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC)
 	log := &fakePlaceLog{rows: []placelog.Entry{

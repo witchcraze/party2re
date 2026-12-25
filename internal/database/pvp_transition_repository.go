@@ -164,17 +164,22 @@ func (r *PvPTransitionRepository) CommitTransition(ctx context.Context, t pvp.Tr
 }
 
 // AcknowledgeTransition releases departed claims only after every cache write succeeded.
+// It reports whether this call settled the transition.
 // Transaction: RunInTx
 // Lock Order: pvp_room_transitions(0) -> pvp_character_claims(8)
-func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roomID string, version int) error {
-	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
+func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roomID string, version int) (bool, error) {
+	var pending bool
+	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
 		var current int
-		if err := executor.QueryRowContext(txCtx, "SELECT version FROM pvp_room_transitions WHERE room_id = ? FOR UPDATE", roomID).Scan(&current); err != nil {
+		if err := executor.QueryRowContext(txCtx, "SELECT version, pending FROM pvp_room_transitions WHERE room_id = ? FOR UPDATE", roomID).Scan(&current, &pending); err != nil {
 			return err
 		}
 		if current != version {
 			return pvp.ErrTransitionConflict
+		}
+		if !pending {
+			return nil
 		}
 		t, err := r.FindTransition(txCtx, roomID)
 		if err != nil {
@@ -188,4 +193,5 @@ func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roo
 		_, err = executor.ExecContext(txCtx, "UPDATE pvp_room_transitions SET pending = FALSE WHERE room_id = ?", roomID)
 		return err
 	})
+	return pending && err == nil, err
 }

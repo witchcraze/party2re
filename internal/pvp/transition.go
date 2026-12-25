@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 var ErrTransitionConflict = errors.New("colosseum transition changed; retry the operation")
@@ -43,7 +44,7 @@ type Transition struct {
 	PenaltyUntil   time.Time
 	PenaltyUntils  map[string]time.Time `json:"PenaltyUntils,omitempty"`
 	Leave          *RecoveredLeave      `json:"Leave,omitempty"`
-	Kick           *RecoveredKick       `json:"Kick,omitempty"`
+	Kick           *KickFacts           `json:"Kick,omitempty"`
 	Pending        bool
 }
 
@@ -66,7 +67,9 @@ type TransitionRepository interface {
 	FindTransition(context.Context, string) (Transition, error)
 	FindCharacterClaim(context.Context, string) (string, error)
 	CommitTransition(context.Context, Transition, func(context.Context) error) error
-	AcknowledgeTransition(context.Context, string, int) error
+	// AcknowledgeTransition reports whether this call settled the pending
+	// transition; false without an error means another call already had.
+	AcknowledgeTransition(context.Context, string, int) (bool, error)
 	// ListOverdueRooms returns up to limit claimed rooms after cursor that are pending or whose activity predates cutoff, ordered by (last_activity_at, room_id).
 	ListOverdueRooms(ctx context.Context, cutoff time.Time, after OverdueCursor, limit int) ([]OverdueCursor, error)
 }
@@ -160,7 +163,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				}
 			}
 		}
-		if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
 			return Transition{}, err
 		}
 		return t, nil
@@ -176,7 +179,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				return Transition{}, err
 			}
 		}
-		if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
 			return Transition{}, err
 		}
 		timeoutCtx := context.WithValue(ctx, transitionVersionKey{}, t.Version)
@@ -212,8 +215,23 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			}
 		}
 	}
-	if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+	settled, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version)
+	if err != nil {
 		return Transition{}, err
+	}
+	// Only the settling call writes the rows, even when the room lock lapsed.
+	if k := t.Kick; settled && k != nil {
+		s.publishKick(ctx, placelog.Kick{
+			Lobby:       placelog.QuestLobbyPlace,
+			Room:        placelog.Place{Kind: placelog.KindQuestRoom, ID: k.RoomID},
+			RoomName:    k.RoomName,
+			LeaderID:    k.LeaderID,
+			LeaderName:  k.LeaderName,
+			LeaderColor: k.LeaderColor,
+			TargetID:    k.TargetID,
+			TargetName:  k.TargetName,
+			OccurredAt:  k.OccurredAt,
+		})
 	}
 	return t, nil
 }
@@ -240,8 +258,6 @@ func (s *Service) RecoverCharacterDeparture(ctx context.Context, characterID str
 		}
 		if published.Kind == TransitionLeave {
 			s.notifyRecoveredLeave(lockedCtx, published)
-		} else if published.Kind == TransitionKick {
-			s.notifyRecoveredKick(lockedCtx, published)
 		}
 		return nil
 	})
@@ -289,8 +305,6 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 			recovered = t
 			if t.Kind == TransitionLeave {
 				s.notifyRecoveredLeave(lockedCtx, t)
-			} else if t.Kind == TransitionKick {
-				s.notifyRecoveredKick(lockedCtx, t)
 			}
 		}
 		if t.Version > 0 && t.Detail.Room.Status != StatusDisbanded && (characterID == "" || hasRoomMember(t.Detail.Members, characterID)) && s.isInactive(t.LastActivityAt, s.now()) {

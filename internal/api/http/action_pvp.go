@@ -9,7 +9,6 @@ import (
 	"time"
 
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -89,16 +88,10 @@ func pvpLeaveCommand(service PvPService) Option {
 }
 
 func pvpKickCommand(service PvPService) Option {
-	return func(h *Handler) {
-		withActionCommand("pvp_kick", func(ctx context.Context, actor string, p pvpKickParams) (any, error) {
-			res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
-			if err != nil {
-				return nil, err
-			}
-			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
-			return kickEcho(res.TargetName), nil
-		}, pvpKickRejection)(h)
-	}
+	return withActionCommand("pvp_kick", func(ctx context.Context, actor string, p pvpKickParams) (any, error) {
+		res, err := service.KickMember(ctx, p.RoomID, actor, p.TargetCharacterID)
+		return newKickResult(res.TargetName), err
+	}, pvpKickRejection)
 }
 
 func pvpLeaveRejection(err error) (int, ErrorDetail) {

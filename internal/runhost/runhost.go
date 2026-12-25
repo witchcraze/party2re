@@ -127,8 +127,7 @@ type Admission struct {
 	// ChallengeRecord distinguishes a saved zero from a solo start.
 	ChallengeRecord *int `json:"challenge_record,omitempty"`
 	// Lobby carries a room library's own lobby facts, which its Open adopts.
-	Lobby       json.RawMessage `json:"lobby,omitempty"`
-	WaitingRows []LogRow        `json:"-"`
+	Lobby json.RawMessage `json:"lobby,omitempty"`
 }
 
 type Earnings struct {
@@ -377,6 +376,7 @@ type Common struct {
 	Penalty     Penalty
 	Activity    ActivityReader
 	ActionWait  ActionWait
+	PublishKick placelog.KickPublisher
 	Clock       Clock
 	RNG         random.Generator
 	CheckEntry  func(context.Context, string) error
@@ -429,7 +429,7 @@ type Service[R any, P Snapshot[R]] struct {
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil ||
 		cfg.JobAssetRunner == nil || cfg.JobAssetHelpers == nil || cfg.JobAssetDepots == nil || cfg.JobAssetEquipment == nil ||
-		cfg.Activity == nil || cfg.ActionWait == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
+		cfg.Activity == nil || cfg.ActionWait == nil || cfg.PublishKick == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
 		return nil, ErrMissingDependency
 	}
 	if cfg.RNG == nil {

@@ -165,14 +165,6 @@ type RoomDetail struct {
 	Outcome RoundOutcome `json:"-"`
 }
 
-// KickResult carries the display names for the lobby and room notices. It is
-// zero when the kick had already been committed.
-type KickResult struct {
-	RoomName   string
-	LeaderName string
-	TargetName string
-}
-
 type CreateRoomRequest struct {
 	Name            string    `json:"name"`
 	GameType        GameType  `json:"game_type"`

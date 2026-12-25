@@ -47,7 +47,7 @@ func (s gvgKickStub) KickMember(_ context.Context, roomID, leaderID, targetID st
 	if roomID != "g1" || leaderID != "hero" || targetID != "ally" {
 		return gvg.KickResult{}, errors.New("unexpected kick arguments")
 	}
-	return gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally"}, s.err
+	return gvg.KickResult{TargetName: "Ally"}, s.err
 }
 
 func (s gvgKickStub) ReplayKick(context.Context, string, string, string) (*gvg.KickResult, error) {
@@ -82,19 +82,9 @@ func TestGvGKickGateway(t *testing.T) {
 			if status != tc.status || !strings.Contains(body, tc.message) {
 				t.Fatalf("status %d: %s", status, body)
 			}
-			// Only an applied kick notifies the target in the quest log and
-			// logs the leader's row in the room (_skill.cgi:816–828).
-			if tc.err != nil {
-				if len(log.rows) != 0 {
-					t.Fatalf("refused kick logged %+v", log.rows)
-				}
-				return
-			}
-			room := placelog.Place{Kind: placelog.KindQuestRoom, ID: "g1"}
-			if len(log.rows) != 2 || log.places[0] != (placelog.Place{Kind: placelog.KindFacility, ID: "quest"}) || log.places[1] != room ||
-				log.rows[1].RecipientCharacterID != "ally" || log.rows[1].Text != "clanwarのリーダーHeroにより部屋から外されました。" ||
-				log.rows[0].SpeakerCharacterID != "hero" || log.rows[0].RecipientCharacterID != "" || log.rows[0].Text != "＠きっく>Ally Allyを部屋から外しました。" {
-				t.Fatalf("kick log %+v at %+v", log.rows, log.places)
+			// The service writes the kick's rows, so HTTP writes none.
+			if len(log.rows) != 0 {
+				t.Fatalf("HTTP logged %+v", log.rows)
 			}
 		})
 	}
@@ -103,16 +93,13 @@ func TestGvGKickGateway(t *testing.T) {
 func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 	f := newGatewayFixture(t)
 	hasLobby := true
-	reported := false
 	stub := gvgKickStub{
 		err: errors.New("mapping unavailable"),
 		replay: func() (*gvg.KickResult, error) {
 			if hasLobby {
 				return nil, nil
 			}
-			already := reported
-			reported = true
-			return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", TargetName: "Ally", AlreadyReported: already}, nil
+			return &gvg.KickResult{TargetName: "Ally"}, nil
 		},
 	}
 	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
@@ -121,11 +108,10 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 		}
 		return []playercontext.Activity{{Kind: "gvg", ID: "g1", Phase: gvg.StatusRecruiting, Role: "leader", Actions: []string{"gvg_kick"}}}, nil
 	}))
-	log := &fakePlaceLog{}
-	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
+	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc))
 	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil); status != 500 || len(log.rows) != 0 {
-		t.Fatalf("interrupted kick: status=%d response=%s rows=%+v", status, raw, log.rows)
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil); status != 500 {
+		t.Fatalf("interrupted kick: status=%d response=%s", status, raw)
 	}
 	hasLobby = false
 	for range 2 {
@@ -133,32 +119,6 @@ func TestGvGKickGatewayRecoversOwnedResultWithoutLobbyActivity(t *testing.T) {
 		if status != 200 || !strings.Contains(string(raw["result"]), "Allyを部屋から外しました。") {
 			t.Fatalf("recovery: status=%d response=%s", status, raw)
 		}
-	}
-	if len(log.rows) != 2 || log.rows[0].SpeakerCharacterID != "hero" || log.rows[1].RecipientCharacterID != "ally" {
-		t.Fatalf("kick was not logged once: %+v", log.rows)
-	}
-}
-
-func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
-	f := newGatewayFixture(t)
-	reported := false
-	stub := gvgKickStub{replay: func() (*gvg.KickResult, error) {
-		already := reported
-		reported = true
-		return &gvg.KickResult{RoomName: "clanwar", LeaderName: "Hero", LeaderColor: "#00ff00", TargetName: "Ally", AlreadyReported: already, PublicLogged: true}, nil
-	}}
-	pc := playercontext.NewService(f, f, timertest.NewMemoryService(), StandingIn("town"))
-	log := &fakePlaceLog{}
-	router := f.router("rescue_request", timertest.NewMemoryService(), WithGvG(stub), WithPlayerContext(pc), WithPlaceLog(log))
-	const kick = `{"action":"gvg_kick","params":{"room_id":"g1","target_character_id":"ally"}}`
-	for range 2 {
-		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", kick, nil)
-		if status != 200 || !strings.Contains(string(raw["result"]), "Allyを部屋から外しました。") {
-			t.Fatalf("replay: status=%d response=%s", status, raw)
-		}
-	}
-	if len(log.rows) != 1 || log.places[0] != placelog.QuestLobbyPlace || log.rows[0].RecipientCharacterID != "ally" {
-		t.Fatalf("expected only once-only private notice, got rows=%+v places=%+v", log.rows, log.places)
 	}
 }
 

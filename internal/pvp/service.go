@@ -13,6 +13,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -67,6 +68,13 @@ func WithActionWait(writer ActionWaitWriter) Option {
 	}
 }
 
+// WithKickLog configures the publisher of a kick's lobby and room rows.
+func WithKickLog(publish placelog.KickPublisher) Option {
+	return func(s *Service) {
+		s.publishKick = publish
+	}
+}
+
 type Service struct {
 	repo               RoomRepository
 	characters         CharacterRepository
@@ -78,8 +86,8 @@ type Service struct {
 	timers             TimerService
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
+	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
-	onRecoveredKick    func(context.Context, RecoveredKick)
 	entryCheck         func(context.Context, string) error
 	clock              func() time.Time
 	sweepAfter         atomic.Pointer[OverdueCursor]
@@ -103,12 +111,6 @@ func (s *Service) SetRecoveredLeaveHook(hook func(context.Context, RecoveredLeav
 	s.onRecoveredLeave = hook
 }
 
-// SetRecoveredKickHook registers a callback invoked once when recovery publishes
-// a waiting-room kick outside the leader's own KickMember retry.
-func (s *Service) SetRecoveredKickHook(hook func(context.Context, RecoveredKick)) {
-	s.onRecoveredKick = hook
-}
-
 func NewService(
 	repo RoomRepository,
 	characters CharacterRepository,
@@ -127,7 +129,7 @@ func NewService(
 		opt(svc)
 	}
 	if svc.txProvider == nil || svc.transitions == nil || svc.settler == nil || svc.participantBuilder == nil ||
-		svc.timers == nil || svc.activity == nil || svc.actionWait == nil {
+		svc.timers == nil || svc.activity == nil || svc.actionWait == nil || svc.publishKick == nil {
 		return nil, ErrInvalidDependencies
 	}
 

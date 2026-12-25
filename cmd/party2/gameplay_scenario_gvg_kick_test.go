@@ -236,25 +236,21 @@ func TestGameplayScenario_GvGRecoveredKickPreservedAcrossFirstKaishi(t *testing.
 			if kaishiIdx < 0 || beforeIdx < 0 || !(kaishiIdx < kickIdx && kickIdx < beforeIdx) {
 				t.Fatalf("unexpected run log order: kaishi=%d kick=%d before=%d (log=%+v)", kaishiIdx, kickIdx, beforeIdx, runLog)
 			}
-			if tc.sayAfterKick && !tc.replayBeforeKaishi {
-				// Recovered kick occurred before after-kick; newest-first puts after-kick at a smaller index.
+			if tc.sayAfterKick {
+				// The speech recovered the kick first, so newest-first puts after-kick at a smaller index.
 				if afterIdx < 0 || !(kaishiIdx < afterIdx && afterIdx < kickIdx && kickIdx < beforeIdx) {
 					t.Fatalf("waiting-room ordering broken: kaishi=%d after=%d kick=%d before=%d (log=%+v)", kaishiIdx, afterIdx, kickIdx, beforeIdx, runLog)
 				}
 			}
 
-			// Verify old Valkey waiting-room bucket received no stray kick row after handoff.
-			if tc.injectFault && !tc.replayBeforeKaishi {
-				oldLog := placelog.New(baseClient, placelog.Config{})
-				oldRows, err := oldLog.ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
-				if err != nil {
-					t.Fatalf("read old waiting log: %v", err)
-				}
-				for _, r := range oldRows {
-					if r.Text == wantKickRow {
-						t.Fatalf("post-handoff replay wrote stray kick row to retired waiting log: %+v", oldRows)
-					}
-				}
+			// The waiting log keeps the one row the run copied; replays after the handoff add none.
+			waitingRows, err := placelog.New(baseClient, placelog.Config{}).ReadAll(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID})
+			if err != nil {
+				t.Fatalf("read waiting log: %v", err)
+			}
+			waitingKicks := slices.DeleteFunc(slices.Clone(waitingRows), func(r placelog.Entry) bool { return r.Text != wantKickRow })
+			if len(waitingKicks) != 1 {
+				t.Fatalf("waiting log kick rows = %d, want 1 (log=%+v)", len(waitingKicks), waitingRows)
 			}
 
 			// Verify persisted SQL roster excludes the kicked ally.

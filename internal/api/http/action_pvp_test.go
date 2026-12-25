@@ -433,7 +433,8 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		},
 	}
 	rooms := pvptest.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+	svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +456,6 @@ func TestPvPKickPlaceLog(t *testing.T) {
 			return []playercontext.Activity{{Kind: "pvp", ID: detail.Room.ID, Phase: detail.Room.Status, Round: detail.Room.Round, Role: role, Actions: actions}}, nil
 		}),
 	)
-	placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 	f := &pvpLeaveFixture{gatewayFixture: gw, service: svc}
 	h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(f), WithPlayerContext(pc), WithPlaceLog(placeLog))
 	if err != nil {
@@ -848,7 +848,8 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				},
 			}
 			rooms := pvptest.NewMemoryRoomRepository()
-			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
+			svc, err := pvp.NewService(rooms, store, pvptest.WithStubs(), pvp.WithKickLog(kicksTo(placeLog, store)), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -871,7 +872,6 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				}),
 			)
 
-			placeLog := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
 			h, err := NewTestHandler(store, store, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithParty(&partyLobbyStub{}), WithQuestStages(partyTestStageCatalog{}), WithPvP(svc), WithPlayerContext(pc), WithPlaceLog(placeLog))
 			if err != nil {
 				t.Fatal(err)

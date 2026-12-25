@@ -303,6 +303,7 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"challenge stages":         WithChallengeStages(nil),
 		"dungeon stages":           WithDungeonStages(nil),
 		"action wait writer":       WithActionWait(nil),
+		"kick log publisher":       WithKickLog(nil),
 	}
 	for missing, remove := range without {
 		svc, err := NewService(newMockPartyRepository(), newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue,
@@ -530,7 +531,7 @@ func TestPartyService_KickAndLeave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("KickMember failed: %v", err)
 	}
-	if res.PartyName != "PartyX" || res.LeaderName != m1.Name || res.TargetName != m2.Name {
+	if res.TargetName != m2.Name {
 		t.Fatalf("unexpected kick result: %+v", res)
 	}
 
