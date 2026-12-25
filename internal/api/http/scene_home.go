@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -116,9 +115,6 @@ var (
 	// home registers the living actions (home.cgi:26-42,73-105).
 	homeFacility = facility{title: "自宅", commands: homeOwnerCommands, subjectCommands: []string{"home_sleep"}, ownedSubjectCommands: homeOwnerCommands,
 		read: (*Handler).homeSceneData, npc: &npcProfile{talk: homeTalk}, placeLog: true,
-		place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {
-			return placelog.Place{Kind: "home", ID: homeOwner(r.Navigation, r.Snapshot.Character.ID)}, nil
-		},
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			view := data.(HomeSceneData).View
 			title := view.Owner.Name + "の家"

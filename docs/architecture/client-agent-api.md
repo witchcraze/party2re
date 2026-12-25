@@ -85,7 +85,7 @@ graph in `cmd/party2` would require wiring edits for navigation changes alone.
 - **Continuation eligibility**: comes from actual membership, role, and phase rather than entry gates.
 - **Unavailable selections**: a disappeared or disallowed saved selection triggers no facility/subject read or guessed fallback, exposing only safe back/reselect choices.
 
-Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435` establish this interaction model. Valkey selection is deliberately ephemeral, and legacy movement/presence side effects (`system.cgi:964–985`) require their own facility reconciliation rather than coupling to selector writes.
+Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435` establish this interaction model.
 
 #### Selection commands and typed discovery
 

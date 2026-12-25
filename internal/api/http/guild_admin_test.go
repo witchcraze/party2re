@@ -9,7 +9,6 @@ import (
 	"slices"
 	"time"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -194,8 +193,8 @@ func (s *stubGuildService) DecayGuildPoints(ctx context.Context, factor float64)
 	return factor, nil
 }
 
-func (s *stubGuildService) Create(context.Context, string, string) (guild.Guild, guild.Member, corecharacter.Character, error) {
-	return guild.Guild{}, guild.Member{}, corecharacter.Character{}, nil
+func (s *stubGuildService) Found(context.Context, string, string) (guild.Founding, error) {
+	return guild.Founding{}, nil
 }
 
 func TestGetGuildListingIsAnonymousAndSanitized(t *testing.T) {

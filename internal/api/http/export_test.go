@@ -50,6 +50,11 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[ActivityRecorder](&h.activity, idleActivity{})
 	setDefault[PlaceLog](&h.placeLog, idlePlaceLog{})
 	setDefault[PlaceMembers](&h.placeMembers, idlePlaceMembers{})
+	if members, ok := h.placeMembers.(interface {
+		Leave(ctx context.Context, characterID string) error
+	}); ok {
+		playercontext.WithPlaceDeparture(members.Leave)(h.playerContext)
+	}
 	setDefault[CasinoService](&h.casino, idleCasino{})
 	setDefault[JobService](&h.jobs, idleJobs{})
 	setDefault[HomeService](&h.homes, idleHomes{})
@@ -149,7 +154,6 @@ type idlePlaceMembers struct{}
 func (idlePlaceMembers) Refresh(context.Context, placelog.Place, placelog.Member, time.Time) error {
 	return nil
 }
-func (idlePlaceMembers) Leave(context.Context, string) error { return nil }
 func (idlePlaceMembers) Read(context.Context, placelog.Place, time.Time) ([]placelog.Member, error) {
 	return nil, nil
 }

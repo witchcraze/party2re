@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/home"
-	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/store"
 	"github.com/witchcraze/party2re/internal/town"
@@ -104,14 +103,6 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 
 func townDistrictFacility(name string) facility {
 	return facility{title: name, commands: []string{"house_build", "store_build"}, subjectCommands: storeVisitorCommands, ownedSubjectCommands: storeOwnerCommands,
-		// A store keeps its own log and members, keyed by its owner's lasting
-		// store (store.cgi:1,18,26); the district keeps the town's (town1.cgi:11).
-		place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {
-			if n := r.Navigation; n != nil && n.Selection.Subject != (playercontext.Subject{}) {
-				return placelog.Place{Kind: "store", ID: n.Selection.Subject.ID}, nil
-			}
-			return placelog.Place{Kind: placelog.KindFacility, ID: r.Snapshot.LocationID}, nil
-		},
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d, ok := data.(StoreSceneData)
 			if !ok {

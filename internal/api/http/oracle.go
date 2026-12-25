@@ -125,7 +125,6 @@ func (h *Handler) registerHiddenEntries(service *playercontext.Service) {
 			if err != nil {
 				return HiddenEntryResult{}, err
 			}
-			h.leavePlace(ctx, actor)
 			return HiddenEntryResult{Selection: selection, Message: e.message}, nil
 		})
 	}

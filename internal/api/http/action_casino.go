@@ -145,35 +145,30 @@ func WithCasino(service CasinoService) Option {
 			speech := fmt.Sprintf("%sを%d個、%sさんの預かり所へ届けました。お代のコイン%d枚、確かにいただきましたよ☆", res.Prize.ItemName, res.Count, char.Name, res.TotalCostCoins)
 			return casinoPrizeExchangeResult{res, speech, commandEcho{target: target, reply: speech}}, nil
 		}, casinoActionRejection)(h)
-		// Entering a room leaves the lobby's member list (casino.cgi:376,469,513).
-		enter := func(ctx context.Context, actor string, room *casino.RoomDetail, err error) (casino.Room, error) {
-			if err != nil {
-				return casino.Room{}, err
-			}
-			h.leavePlace(ctx, actor)
-			return room.Room, nil
-		}
 		withEchoCommand("casino_room_create", func(ctx context.Context, actor string, p casinoRoomCreateParams) (casinoRoomResult, error) {
 			room, err := service.CreateRoom(ctx, actor, casino.CreateRoomRequest{
 				Name: p.Name, GameType: p.GameType, Speed: p.Speed, MaxPlayers: p.MaxPlayers, Rate: p.Rate, Password: p.Password, AllowSpectators: p.AllowSpectators,
 			})
-			r, err := enter(ctx, actor, room, err)
-			return casinoRoomResult{RoomID: r.ID, commandEcho: casinoCreationEcho(r)}, err
+			if err != nil {
+				return casinoRoomResult{}, err
+			}
+			return casinoRoomResult{RoomID: room.Room.ID, commandEcho: casinoCreationEcho(room.Room)}, nil
 		}, casinoActionRejection)(h)
 		// ＠さんか drops the typed ＠あいことば before the row is written (casino.cgi:397).
 		withEchoCommand("casino_room_join", func(ctx context.Context, actor string, p casinoRoomEntryParams) (casinoRoomResult, error) {
 			room, err := service.JoinRoom(ctx, p.RoomID, actor, p.Password)
-			r, err := enter(ctx, actor, room, err)
-			return casinoRoomResult{RoomID: r.ID, commandEcho: commandEcho{target: r.Name}}, err
+			if err != nil {
+				return casinoRoomResult{}, err
+			}
+			return casinoRoomResult{RoomID: room.Room.ID, commandEcho: commandEcho{target: room.Room.Name}}, nil
 		}, casinoActionRejection)(h)
 		// ＠けんがく answers with a private $mes, so it writes no row (casino.cgi:511).
 		withActionCommand("casino_room_spectate", func(ctx context.Context, actor string, p casinoRoomEntryParams) (any, error) {
 			room, err := service.SpectateRoom(ctx, p.RoomID, actor, p.Password)
-			r, err := enter(ctx, actor, room, err)
 			if err != nil {
 				return nil, err
 			}
-			return casinoRoomResult{RoomID: r.ID, Message: r.Name + "の見学を始めます。"}, nil
+			return casinoRoomResult{RoomID: room.Room.ID, Message: room.Room.Name + "の見学を始めます。"}, nil
 		}, casinoActionRejection)(h)
 		withActionCommand("casino_room_start", func(ctx context.Context, actor string, p CasinoRoomParams) (any, error) {
 			if _, err := service.StartGame(ctx, p.RoomID, actor); err != nil {

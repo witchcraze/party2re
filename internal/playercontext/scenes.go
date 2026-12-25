@@ -95,7 +95,7 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 		{ID: "home_image", Parent: "home", OwnedParentOnly: true, CanEnter: p.HomeImageCanEnter},
 		{ID: "quest", Parent: LocationTown, SubjectKind: "party", Pageable: true, SubjectAvailable: p.PartyAvailable},
 		// ＠けんがく: run_spectate confines the actor to a room it may watch.
-		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: ObserveSpectatedRoom(p.SpectateRooms)},
+		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: ObserveSpectatedRoom(p.SpectateRooms), AdmitSubject: p.SpectateRooms.AdmitSpectator},
 		// The exit result's [> Replay window (_battle.cgi:1269-1277).
 		{ID: "replay", Parent: "quest", Pageable: true},
 		{ID: "casino", Parent: LocationTown, SubjectKind: "room", Pageable: true, SubjectAvailable: p.CasinoAvailable},

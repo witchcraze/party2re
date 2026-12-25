@@ -158,7 +158,6 @@ type idlePlaceMembers struct{}
 func (idlePlaceMembers) Refresh(context.Context, placelog.Place, placelog.Member, time.Time) error {
 	return nil
 }
-func (idlePlaceMembers) Leave(context.Context, string) error { return nil }
 func (idlePlaceMembers) Read(context.Context, placelog.Place, time.Time) ([]placelog.Member, error) {
 	return nil, nil
 }

@@ -54,6 +54,7 @@ type Service struct {
 	forfeitGodVisit  func(ctx context.Context, characterID string) error
 	entryEffects     EntryEffects
 	departures       []DepartureRecovery
+	placeLeave       func(ctx context.Context, characterID string) error
 }
 
 // NewService requires character, scheduled-action and sleep-timer readers and

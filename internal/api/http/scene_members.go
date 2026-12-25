@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -13,7 +12,6 @@ import (
 // PlaceMembers is the per-place member list (docs/architecture/place-log.md#members).
 type PlaceMembers interface {
 	Refresh(ctx context.Context, place placelog.Place, member placelog.Member, now time.Time) error
-	Leave(ctx context.Context, characterID string) error
 	Read(ctx context.Context, place placelog.Place, now time.Time) ([]placelog.Member, error)
 }
 
@@ -88,14 +86,6 @@ func (h *Handler) refreshPlaceMember(ctx context.Context, current playercontext.
 		return ctx, refreshed(h, ctx, place)
 	}
 	return ctx, nil
-}
-
-// leavePlace removes the actor after it moved. The move has committed, so a
-// failure is logged and the stale entry expires on its own.
-func (h *Handler) leavePlace(ctx context.Context, characterID string) {
-	if err := h.placeMembers.Leave(ctx, characterID); err != nil {
-		slog.WarnContext(ctx, "place member not removed", slog.String("character_id", characterID), slog.String("error", err.Error()))
-	}
 }
 
 // registerPresenceRefresh connects presence_refresh, the legacy page reload.

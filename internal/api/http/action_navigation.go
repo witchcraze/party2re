@@ -76,10 +76,6 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 		entry, err := service.EnterScene(ctx, owner, actor, p.Destination, func(claimed any) []placelog.Entry {
 			return alchemyClaimRows(current.Snapshot.Character, claimed)
 		})
-		// The actor has moved even when the entry's effect failed.
-		if entry.Selection.Destination != "" {
-			h.leavePlace(ctx, actor)
-		}
 		if err != nil {
 			return sceneEnterResult{}, err
 		}
@@ -101,40 +97,17 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 		if err == nil {
 			targetID = target.ID
 		}
-		selection, err := service.EnterHome(ctx, owner, actor, targetID)
-		if err == nil {
-			h.leaveIfPlaceChanged(ctx, actor, current, selection)
-		}
-		return selection, err
+		return service.EnterHome(ctx, owner, actor, targetID)
 	})
-	navigationCommand(h, "scene_select", func(ctx context.Context, owner, actor string, p playercontext.Subject, current playercontext.Result) (playercontext.Selection, error) {
-		selection, err := service.Select(ctx, owner, actor, p)
-		if err == nil {
-			h.leaveIfPlaceChanged(ctx, actor, current, selection)
-		}
-		return selection, err
+	navigationCommand(h, "scene_select", func(ctx context.Context, owner, actor string, p playercontext.Subject, _ playercontext.Result) (playercontext.Selection, error) {
+		return service.Select(ctx, owner, actor, p)
 	})
 	navigationCommand(h, "scene_page", func(ctx context.Context, owner, actor string, p playercontext.PageParams, _ playercontext.Result) (playercontext.Selection, error) {
 		return service.Page(ctx, owner, actor, p)
 	})
 	navigationCommand(h, "scene_back", func(ctx context.Context, owner, actor string, _ struct{}, _ playercontext.Result) (playercontext.Selection, error) {
-		selection, err := service.Back(ctx, owner, actor)
-		if err == nil {
-			h.leavePlace(ctx, actor)
-		}
-		return selection, err
+		return service.Back(ctx, owner, actor)
 	})
-}
-
-func (h *Handler) leaveIfPlaceChanged(ctx context.Context, actor string, current playercontext.Result, selection playercontext.Selection) {
-	next := current
-	next.Navigation = &playercontext.NavigationObservation{Selection: selection}
-	// An unresolved place counts as a move; the entry would expire anyway.
-	from, fromErr := h.scenePlace(ctx, current)
-	to, toErr := h.scenePlace(ctx, next)
-	if fromErr != nil || toErr != nil || from != to {
-		h.leavePlace(ctx, actor)
-	}
 }
 
 func navigationRejection(err error) (int, ErrorDetail) {
