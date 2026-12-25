@@ -244,9 +244,6 @@ func calculateWeaponStats(defID string, char corecharacter.Character, rng corech
 // CalculateArmorStats returns (defenseBonus, weight) according to @arms in _data.cgi:506-613.
 func CalculateArmorStats(defID string, char corecharacter.Character, rng corecharacter.RandomSource) (int, int) {
 	no := parseItemIndex(defID, "armor-")
-	if no <= 0 {
-		no = parseItemIndex(defID, "item-")
-	}
 	r := func(n int) int { return randInt(rng, n) }
 
 	switch no {

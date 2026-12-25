@@ -37,7 +37,7 @@ func (s *Service) homeUsableItem(inst item.Instance, source string) HomeUsableIt
 	if err != nil {
 		return out
 	}
-	out.Name, out.Slot, out.Price, out.Kind = def.Name, def.Slot, def.Price, def.Kind()
+	out.Name, out.Slot, out.Price, out.Kind = def.Name, def.Slot, def.Price, def.LegacyHandKind()
 	switch out.Kind {
 	case 1:
 		out.Attack, out.Weight = def.Power, def.Weight
