@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -171,9 +172,35 @@ func WithHome(service HomeService) Option {
 		withActionCommand("home_letter_read", func(ctx context.Context, actor string, p homeLetterRequest) (any, error) {
 			return HomeLetterResult{LetterID: p.LetterID}, service.ReadLetter(ctx, p.LetterID, actor)
 		}, homeActionRejection)(h)
-		withActionCommand("home_letter_delete", func(ctx context.Context, actor string, p homeLetterRequest) (any, error) {
-			return HomeLetterResult{LetterID: p.LetterID}, service.DeleteLetter(ctx, p.LetterID, actor)
-		}, homeActionRejection)(h)
+		deleteDef, known := actionDefinition("home_letter_delete")
+		if !known {
+			panic("action command is not in the catalog: home_letter_delete")
+		}
+		if _, exists := h.actionCommands["home_letter_delete"]; exists {
+			panic("action command already registered: home_letter_delete")
+		}
+		h.actionCommands["home_letter_delete"] = actionCommand{reject: homeActionRejection, prepare: func(raw json.RawMessage) (func(context.Context, string, string, playercontext.Result) (any, error), error) {
+			var p homeLetterRequest
+			if err := decodeActionParams(raw, deleteDef.RequiredParams, &p); err != nil {
+				return nil, err
+			}
+			return func(ctx context.Context, _ string, actor string, current playercontext.Result) (any, error) {
+				var dest string
+				if current.Navigation != nil {
+					dest = current.Navigation.Selection.Destination
+				}
+				var box home.LetterBox
+				switch dest {
+				case "home_inbox":
+					box = home.LetterBoxInbox
+				case "home_outbox":
+					box = home.LetterBoxOutbox
+				default:
+					return nil, fmt.Errorf("unexpected scene for home_letter_delete: %q", dest)
+				}
+				return HomeLetterResult{LetterID: p.LetterID}, service.DeleteLetter(ctx, p.LetterID, actor, box)
+			}, nil
+		}}
 	}
 }
 

@@ -110,7 +110,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 	t.Run("sender deleting their copy does not bypass the check", func(t *testing.T) {
 		a, b := newChar(t), newChar(t)
 		first := send(t, a, b, t0, limit)
-		if err := repo.DeleteLetter(ctx, first.ID, a.ID); err != nil {
+		if err := repo.DeleteLetter(ctx, first.ID, a.ID, home.LetterBoxOutbox); err != nil {
 			t.Fatal(err)
 		}
 		err := repo.CreateLetter(ctx, letterAt(a, b, t0.Add(time.Second)), limit)
@@ -122,7 +122,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 	t.Run("recipient deleting the latest letter removes it from the check", func(t *testing.T) {
 		a, b := newChar(t), newChar(t)
 		first := send(t, a, b, t0, limit)
-		if err := repo.DeleteLetter(ctx, first.ID, b.ID); err != nil {
+		if err := repo.DeleteLetter(ctx, first.ID, b.ID, home.LetterBoxInbox); err != nil {
 			t.Fatal(err)
 		}
 		send(t, a, b, t0.Add(time.Second), limit)
@@ -199,7 +199,16 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 			t.Fatalf("expected evicted letter to be purged, got %v", err)
 		}
 
-		if err := repo.DeleteLetter(ctx, third.ID, a.ID); err != nil {
+		if err := repo.DeleteLetter(ctx, third.ID, a.ID, home.LetterBoxInbox); err != nil {
+			t.Fatal(err)
+		}
+		assertIDs(t, inboxIDs(t, a), second.ID)
+		assertIDs(t, outboxIDs(t, a), third.ID, second.ID)
+		if _, err := repo.GetLetterByID(ctx, third.ID); err != nil {
+			t.Fatalf("expected outbox copy to remain after inbox delete, got %v", err)
+		}
+
+		if err := repo.DeleteLetter(ctx, third.ID, a.ID, home.LetterBoxOutbox); err != nil {
 			t.Fatal(err)
 		}
 		assertIDs(t, inboxIDs(t, a), second.ID)
@@ -210,15 +219,18 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 	})
 
 	t.Run("a self letter evicted from one box can be deleted from the other", func(t *testing.T) {
-		assertPurgedAfterDelete := func(t *testing.T, owner corecharacter.Character, letterID string) {
+		assertPurgedAfterDelete := func(t *testing.T, owner corecharacter.Character, letterID string, evictedBox, remainingBox home.LetterBox) {
 			t.Helper()
-			if err := repo.DeleteLetter(ctx, letterID, owner.ID); err != nil {
+			if err := repo.DeleteLetter(ctx, letterID, owner.ID, evictedBox); !errors.Is(err, home.ErrLetterNotFound) {
+				t.Fatalf("expected ErrLetterNotFound deleting from evicted box %s, got %v", evictedBox, err)
+			}
+			if err := repo.DeleteLetter(ctx, letterID, owner.ID, remainingBox); err != nil {
 				t.Fatalf("DeleteLetter failed: %v", err)
 			}
 			if _, err := repo.GetLetterByID(ctx, letterID); !errors.Is(err, home.ErrLetterNotFound) {
 				t.Fatalf("expected purged letter, got %v", err)
 			}
-			if err := repo.DeleteLetter(ctx, letterID, owner.ID); !errors.Is(err, home.ErrLetterNotFound) {
+			if err := repo.DeleteLetter(ctx, letterID, owner.ID, remainingBox); !errors.Is(err, home.ErrLetterNotFound) {
 				t.Fatalf("expected ErrLetterNotFound on the second delete, got %v", err)
 			}
 		}
@@ -230,7 +242,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 			assertIDs(t, inboxIDs(t, a), other.ID)
 			assertIDs(t, outboxIDs(t, a), self.ID)
 
-			assertPurgedAfterDelete(t, a, self.ID)
+			assertPurgedAfterDelete(t, a, self.ID, home.LetterBoxInbox, home.LetterBoxOutbox)
 			assertIDs(t, inboxIDs(t, a), other.ID)
 			assertIDs(t, outboxIDs(t, a))
 		})
@@ -242,7 +254,7 @@ func TestLetterThrottleAndRetention(t *testing.T) {
 			assertIDs(t, inboxIDs(t, a), self.ID)
 			assertIDs(t, outboxIDs(t, a), other.ID)
 
-			assertPurgedAfterDelete(t, a, self.ID)
+			assertPurgedAfterDelete(t, a, self.ID, home.LetterBoxOutbox, home.LetterBoxInbox)
 			assertIDs(t, inboxIDs(t, a))
 			assertIDs(t, outboxIDs(t, a), other.ID)
 			assertIDs(t, inboxIDs(t, b), other.ID)

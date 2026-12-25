@@ -155,7 +155,7 @@ func TestHomeRepository_Database(t *testing.T) {
 		}
 
 		// Delete letter by recipient -> outbox for sender still has it
-		err = repo.DeleteLetter(ctx, l.ID, char2.ID)
+		err = repo.DeleteLetter(ctx, l.ID, char2.ID, home.LetterBoxInbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter by recipient failed: %v", err)
 		}
@@ -171,7 +171,7 @@ func TestHomeRepository_Database(t *testing.T) {
 		}
 
 		// Delete letter by sender -> outbox for sender now empty (both deleted -> purged)
-		err = repo.DeleteLetter(ctx, l.ID, char1.ID)
+		err = repo.DeleteLetter(ctx, l.ID, char1.ID, home.LetterBoxOutbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter by sender failed: %v", err)
 		}
@@ -208,7 +208,7 @@ func TestHomeRepository_Database(t *testing.T) {
 		}
 
 		// Sender deletes
-		if err := repo.DeleteLetter(ctx, l2.ID, char1.ID); err != nil {
+		if err := repo.DeleteLetter(ctx, l2.ID, char1.ID, home.LetterBoxOutbox); err != nil {
 			t.Fatalf("DeleteLetter by sender failed: %v", err)
 		}
 
@@ -230,7 +230,7 @@ func TestHomeRepository_Database(t *testing.T) {
 		}
 
 		// Recipient deletes
-		if err := repo.DeleteLetter(ctx, l2.ID, char2.ID); err != nil {
+		if err := repo.DeleteLetter(ctx, l2.ID, char2.ID, home.LetterBoxInbox); err != nil {
 			t.Fatalf("DeleteLetter by recipient failed: %v", err)
 		}
 
