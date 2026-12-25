@@ -1587,3 +1587,279 @@ func TestSleepUpdaterRequiresTransaction(t *testing.T) {
 		t.Fatalf("transaction failure: err=%v pending=%v", err, chars.chars["c"].PendingWake)
 	}
 }
+
+type mockClaimCostumeResetter struct {
+	calledFor     string
+	claimCategory string
+	claimToken    string
+	claimCalls    int
+	plainCalls    int
+	resetResult   bool
+	err           error
+}
+
+func (m *mockClaimCostumeResetter) ResetCostume(_ context.Context, characterID string) error {
+	m.plainCalls++
+	m.calledFor = characterID
+	return m.err
+}
+
+func (m *mockClaimCostumeResetter) ResetCostumeWithClaim(_ context.Context, characterID, claimCategory, claimToken string) (bool, error) {
+	m.claimCalls++
+	m.calledFor = characterID
+	m.claimCategory = claimCategory
+	m.claimToken = claimToken
+	if m.err != nil {
+		return false, m.err
+	}
+	return m.resetResult, nil
+}
+
+func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
+	t.Parallel()
+
+	newTempJobChar := func() corecharacter.Character {
+		return corecharacter.Character{
+			ID:       "c1",
+			Name:     "Hero",
+			JobID:    "warrior",
+			SP:       10,
+			OldJobID: "novice",
+			OldSP:    5,
+			JobMemory: &corecharacter.JobMemory{
+				Kind:     corecharacter.JobMemoryKindTemporary,
+				JobID:    "mage",
+				SP:       20,
+				OldJobID: "apprentice",
+				OldSP:    15,
+			},
+		}
+	}
+
+	t.Run("claim resetter clears costume immediately during sleep", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": newTempJobChar()}}
+		timerSvc := timertest.NewMemoryService()
+		costume := &mockClaimCostumeResetter{resetResult: true}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
+			t.Fatalf("Sleep failed: %v", err)
+		}
+		if costume.claimCalls != 1 || costume.plainCalls != 0 {
+			t.Fatalf("expected 1 claim reset call and 0 plain calls, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		}
+		if costume.calledFor != "c1" || costume.claimCategory != timer.CategoryWaking || costume.claimToken == "" {
+			t.Fatalf("unexpected claim reset args: char=%q category=%q token=%q", costume.calledFor, costume.claimCategory, costume.claimToken)
+		}
+		if charRepo.chars["c1"].JobMemory != nil {
+			t.Fatalf("expected temporary JobMemory reverted, got %+v", charRepo.chars["c1"].JobMemory)
+		}
+	})
+
+	t.Run("legacy costume resetter clears costume immediately during sleep", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": newTempJobChar()}}
+		timerSvc := timertest.NewMemoryService()
+		costume := &mockCostumeResetter{}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
+			t.Fatalf("Sleep failed: %v", err)
+		}
+		if costume.calledFor != "c1" {
+			t.Fatalf("expected legacy ResetCostume called for c1, got %q", costume.calledFor)
+		}
+	})
+
+	t.Run("persistent job memory does not reset costume during sleep", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		c := newTempJobChar()
+		c.JobMemory.Kind = corecharacter.JobMemoryKindPersistent
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": c}}
+		timerSvc := timertest.NewMemoryService()
+		costume := &mockClaimCostumeResetter{resetResult: true}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
+			t.Fatalf("Sleep failed: %v", err)
+		}
+		if costume.claimCalls != 0 || costume.plainCalls != 0 {
+			t.Fatalf("expected no costume reset during sleep for persistent job memory, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		}
+	})
+
+	t.Run("sleep without job memory defers costume reset to wake", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": {ID: "c1", Name: "Hero"}}}
+		timerSvc := timertest.NewMemoryService()
+		costume := &mockClaimCostumeResetter{resetResult: true}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		if _, err := svc.Sleep(ctx, "c1", "c1"); err != nil {
+			t.Fatalf("Sleep failed: %v", err)
+		}
+		if costume.claimCalls != 0 || costume.plainCalls != 0 {
+			t.Fatalf("expected no costume reset during sleep without temp job memory, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		}
+	})
+
+	t.Run("costume resetter error rolls back sleep", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": newTempJobChar()}}
+		timerSvc := timertest.NewMemoryService()
+		resetErr := errors.New("valkey costume reset failed")
+		costume := &mockClaimCostumeResetter{err: resetErr}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		_, err = svc.Sleep(ctx, "c1", "c1")
+		if !errors.Is(err, resetErr) {
+			t.Fatalf("expected costume reset error %v, got %v", resetErr, err)
+		}
+		if locked, _ := timerSvc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+			t.Error("expected CategorySleep lock rolled back on costume reset error")
+		}
+		if locked, _ := timerSvc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
+			t.Error("expected CategoryAsleep lock rolled back on costume reset error")
+		}
+		if charRepo.chars["c1"].PendingWake {
+			t.Error("expected PendingWake rolled back to false on costume reset error")
+		}
+		if charRepo.chars["c1"].JobMemory != nil {
+			t.Errorf("expected temporary JobMemory revert to remain committed before costume reset error, got %+v", charRepo.chars["c1"].JobMemory)
+		}
+	})
+
+	t.Run("claim loss during costume reset returns ErrWakeInProgress and rolls back sleep", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": newTempJobChar()}}
+		timerSvc := timertest.NewMemoryService()
+		costume := &mockClaimCostumeResetter{resetResult: false}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		_, err = svc.Sleep(ctx, "c1", "c1")
+		if !errors.Is(err, ErrWakeInProgress) {
+			t.Fatalf("expected ErrWakeInProgress on lost claim, got %v", err)
+		}
+		if locked, _ := timerSvc.IsLocked(ctx, timer.CategorySleep, "c1"); locked {
+			t.Error("expected CategorySleep lock rolled back on lost claim")
+		}
+		if locked, _ := timerSvc.IsLocked(ctx, timer.CategoryAsleep, "c1"); locked {
+			t.Error("expected CategoryAsleep lock rolled back on lost claim")
+		}
+		if charRepo.chars["c1"].PendingWake {
+			t.Error("expected PendingWake rolled back to false on lost claim")
+		}
+		if charRepo.chars["c1"].JobMemory != nil {
+			t.Errorf("expected temporary JobMemory revert to remain committed before claim loss, got %+v", charRepo.chars["c1"].JobMemory)
+		}
+	})
+
+	t.Run("job memory revert failure skips costume reset", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		charRepo := &mockCharRepo{chars: map[string]corecharacter.Character{"c1": newTempJobChar()}}
+		timerSvc := timertest.NewMemoryService()
+		jobRestorer := &mockJobStateRestorer{restoreErr: errors.New("restore failed")}
+		costume := &mockClaimCostumeResetter{resetResult: true}
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(),
+			charRepo,
+			WithOnlineCounter(&mockOnlineCounter{}),
+			WithTimer(timerSvc),
+			WithCharacterUpdater(charRepo),
+			WithJobStateRestorer(jobRestorer),
+			WithCostumeResetter(costume),
+			WithBaseSleepDuration(10*time.Millisecond),
+		)
+		if err != nil {
+			t.Fatalf("failed to create service: %v", err)
+		}
+
+		if _, err := svc.Sleep(ctx, "c1", "c1"); err == nil {
+			t.Fatal("expected job restorer error, got nil")
+		}
+		if costume.claimCalls != 0 || costume.plainCalls != 0 {
+			t.Fatalf("expected costume reset skipped when job memory revert fails, got claim=%d plain=%d", costume.claimCalls, costume.plainCalls)
+		}
+	})
+}
