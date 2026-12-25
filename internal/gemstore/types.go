@@ -2,10 +2,8 @@ package gemstore
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
@@ -41,29 +39,6 @@ func (g Gem) ShopPrice() int { return g.Price * 5 }
 
 // SalePrice is what selling the gem pays (gem_store.cgi:184).
 func (g Gem) SalePrice() int { return g.Price / 2 }
-
-// RandomSource provides random integer generation for orb appraisals and RNG mechanics.
-type RandomSource interface {
-	Intn(n int) (int, error)
-}
-
-type cryptoRandomSource struct{}
-
-func (cryptoRandomSource) Intn(n int) (int, error) {
-	if n <= 0 {
-		return 0, nil
-	}
-	val, err := rand.Int(rand.Reader, big.NewInt(int64(n)))
-	if err != nil {
-		return 0, err
-	}
-	return int(val.Int64()), nil
-}
-
-// DefaultRandomSource returns the default crypto-secure random source.
-func DefaultRandomSource() RandomSource {
-	return cryptoRandomSource{}
-}
 
 // CharacterRepository defines character persistence methods required by gemstore.
 type CharacterRepository interface {

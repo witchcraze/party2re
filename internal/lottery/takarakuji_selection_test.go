@@ -1,20 +1,17 @@
 package lottery_test
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
 	"fmt"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDrawTakarakuji_AllPoolSlots(t *testing.T) {
-	originalReader := rand.Reader
-	t.Cleanup(func() { rand.Reader = originalReader })
 	now := time.Date(2026, 10, 11, 0, 0, 0, 0, time.UTC)
 
 	for _, sold := range []int{19, 20} {
@@ -37,13 +34,12 @@ func TestDrawTakarakuji_AllPoolSlots(t *testing.T) {
 						return tickets, nil
 					},
 				}
-				svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+				// Cover every initial slot, then the upper boundary of each shrinking pool.
+				rng := &randomtest.Sequence{Draws: []int{first, 18, 17, 16, 15, 14, 13}}
+				svc, err := lottery.NewService(repo, lottery.WithRandomSource(rng), lottery.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}
-				// Cover every initial slot, then the upper boundary of each shrinking pool.
-				// The final five bytes generate the next round's prizes and quotas.
-				rand.Reader = bytes.NewReader([]byte{byte(first), 18, 17, 16, 15, 14, 13, 0, 0, 0, 0, 0})
 				result, err := svc.DrawTakarakuji(context.Background(), now)
 				if err != nil {
 					t.Fatal(err)

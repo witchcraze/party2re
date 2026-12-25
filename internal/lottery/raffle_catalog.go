@@ -108,8 +108,8 @@ func (t raffleTable) validate(items *coreitem.Catalog) error {
 }
 
 // rollRange returns the exclusive upper limit of the draw.
-func (t raffleTable) rollRange() int64 {
-	return int64(t.Slots[len(t.Slots)-1].UpperBound)
+func (t raffleTable) rollRange() int {
+	return t.Slots[len(t.Slots)-1].UpperBound
 }
 
 func (t raffleTable) slotFor(roll int) raffleSlot {

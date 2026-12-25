@@ -9,6 +9,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // Legacy item IDs with passive or active combat mechanics.
@@ -95,7 +96,7 @@ func BuildParticipantFromDataWithRNG(
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	rng corecharacter.RandomSource,
+	rng random.Source,
 ) (corebattle.Participant, error) {
 	builder := corebattle.NewParticipantBuilder(char.ID).
 		WithName(char.Name).

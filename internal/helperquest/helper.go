@@ -4,17 +4,16 @@
 package helperquest
 
 import (
-	"crypto/rand"
 	_ "embed"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	"math/big"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -49,27 +48,6 @@ type Quest struct {
 	CompletedAt   *time.Time `json:"completed_at,omitempty"`
 	CompletedBy   string     `json:"completed_by,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
-}
-
-type RandomSource interface {
-	Intn(max int) (int, error)
-}
-
-type cryptoRandomSource struct{}
-
-func (cryptoRandomSource) Intn(max int) (int, error) {
-	if max <= 0 {
-		return 0, nil
-	}
-	val, err := rand.Int(rand.Reader, big.NewInt(int64(max)))
-	if err != nil {
-		return 0, err
-	}
-	return int(val.Int64()), nil
-}
-
-func DefaultRandomSource() RandomSource {
-	return cryptoRandomSource{}
 }
 
 type TargetSpec struct {
@@ -181,27 +159,23 @@ var defaultTitleCatalog = sync.OnceValues(func() (titleCatalog, error) {
 	return loadTitleCatalog(defaultTitlesData)
 })
 
-func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string) (string, bool)) (Quest, error) {
-	if random == nil {
-		random = DefaultRandomSource()
-	}
-
+func GenerateQuest(rng random.Source, now time.Time, lookupMonster func(string) (string, bool)) (Quest, error) {
 	// Kind: 1..4
-	kVal, err := random.Intn(4)
+	kVal, err := rng.Intn(4)
 	if err != nil {
 		return Quest{}, err
 	}
 	kind := QuestKind(kVal + 1)
 
 	// IsRare: 1/14
-	rVal, err := random.Intn(14)
+	rVal, err := rng.Intn(14)
 	if err != nil {
 		return Quest{}, err
 	}
 	isRare := (rVal == 0)
 
 	// IsGuild: 1/15
-	gVal, err := random.Intn(15)
+	gVal, err := rng.Intn(15)
 	if err != nil {
 		return Quest{}, err
 	}
@@ -224,7 +198,7 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 		titles = titlesCatalog.Monster
 		countSlots, countBase = 2, 1
 	}
-	c, err := random.Intn(countSlots)
+	c, err := rng.Intn(countSlots)
 	if err != nil {
 		return Quest{}, err
 	}
@@ -238,7 +212,7 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 		needCount *= 2
 	}
 
-	tIdx, err := random.Intn(len(targetList))
+	tIdx, err := rng.Intn(len(targetList))
 	if err != nil {
 		return Quest{}, err
 	}
@@ -254,7 +228,7 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 			if isRare {
 				first, slots = 160, 6
 			}
-			fallback, err := random.Intn(slots)
+			fallback, err := rng.Intn(slots)
 			if err != nil {
 				return Quest{}, err
 			}
@@ -266,11 +240,11 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 		}
 	}
 
-	titleIdx, err := random.Intn(len(titles))
+	titleIdx, err := rng.Intn(len(titles))
 	if err != nil {
 		return Quest{}, err
 	}
-	suffixNum, err := random.Intn(999)
+	suffixNum, err := rng.Intn(999)
 	if err != nil {
 		return Quest{}, err
 	}
@@ -280,13 +254,13 @@ func GenerateQuest(random RandomSource, now time.Time, lookupMonster func(string
 	if isGuild {
 		rewardID = guildReward
 	} else if isRare {
-		rwIdx, err := random.Intn(len(rareRewards))
+		rwIdx, err := rng.Intn(len(rareRewards))
 		if err != nil {
 			return Quest{}, err
 		}
 		rewardID = rareRewards[rwIdx]
 	} else {
-		rwIdx, err := random.Intn(len(normalRewards))
+		rwIdx, err := rng.Intn(len(normalRewards))
 		if err != nil {
 			return Quest{}, err
 		}

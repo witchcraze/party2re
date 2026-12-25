@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 //go:embed data/gems.json
@@ -225,17 +226,13 @@ func (c *Catalog) AllRecipes() []Recipe {
 }
 
 // AppraiseUnidentifiedItem draws the gem revealed by an orb item from its weighted pool; ok is false for any other item.
-func (c *Catalog) AppraiseUnidentifiedItem(orbID string, random RandomSource) (Gem, bool, error) {
+func (c *Catalog) AppraiseUnidentifiedItem(orbID string, rng random.Source) (Gem, bool, error) {
 	gemIDs, ok := c.orbPools[orbID]
 	if !ok || len(gemIDs) == 0 {
 		return Gem{}, false, nil
 	}
 
-	if random == nil {
-		random = DefaultRandomSource()
-	}
-
-	idx, err := random.Intn(len(gemIDs))
+	idx, err := rng.Intn(len(gemIDs))
 	if err != nil {
 		return Gem{}, true, fmt.Errorf("generate random index for orb %s: %w", orbID, err)
 	}

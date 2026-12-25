@@ -8,6 +8,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // InspectResult is the public status other players see; wallet money is not
@@ -57,7 +58,7 @@ type Inspector struct {
 		FindByID(id string) (coreitem.Definition, error)
 	}
 	// RNG rolls variable @weas/@arms entries for StatusHeader.
-	RNG corecharacter.RandomSource
+	RNG random.Source
 }
 
 // Inspect falls back to the inspector's own status when the target is omitted

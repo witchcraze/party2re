@@ -70,7 +70,7 @@ func TestRaffleRollsMatchLegacyTables(t *testing.T) {
 	for _, tc := range []struct {
 		tickets, cost int
 		raffleType    RaffleType
-		maxRoll       int64
+		maxRoll       int
 	}{{299, 3, RaffleStandard, 1000}, {300, 300, RaffleSpecial, 100}} {
 		if raffleType, cost, maxRoll := raffleMode(tc.tickets); raffleType != tc.raffleType || cost != tc.cost || maxRoll != tc.maxRoll {
 			t.Errorf("%d tickets: got %s cost %d range %d, want %+v", tc.tickets, raffleType, cost, maxRoll, tc)

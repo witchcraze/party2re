@@ -32,7 +32,7 @@ Create an Issue before changing core responsibilities, component boundaries, dep
 ## 7. Shared Components
 - `util`/`common`/generic `helper` packages are banned; use single-responsibility packages (`internal/id`, `internal/pagination`, `internal/validation`). `internal/helperquest` is the Helper Quest gameplay feature, not a utility.
 - Extract general utilities at three duplicating modules. Centralize security immediately (`withAuthenticatedCharacter`).
-- Game draws MUST use `internal/core/random`. Keep crypto-backed draws injectable and propagate failures. Only ID and credential generation may use `crypto/rand` directly outside that package. Remove migration exceptions in [the import check](../../internal/architecture/rand_lint_test.go) as callers move.
+- Game draws MUST use `internal/core/random`. Keep crypto-backed draws injectable and propagate failures. Only ID and credential generation may use `crypto/rand` directly outside that package (`rand_lint_test.go`).
 - Shared core entity writes use `internal/database` persistence helpers; core evaluations (e.g. `item.Slot.Kind()`) live on core types; overflow-prone currency/quantity math uses `economy.SafeMultiply`/`SafeAdd`.
 
 ## 8. Configuration

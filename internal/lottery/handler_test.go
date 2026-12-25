@@ -1,9 +1,7 @@
 package lottery_test
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
 	"errors"
 	"strings"
 	"testing"
@@ -13,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -95,10 +94,6 @@ func (f failingScheduler) RequeuePending(context.Context, core_scheduling.Schedu
 }
 
 func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	now := time.Date(2026, 11, 15, 12, 0, 0, 0, jst).UTC()
 	expectedNext := lottery.NextDrawDateJST(now) // 2026-11-21 00:00 JST
@@ -121,7 +116,7 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo, lottery.WithClock(fixedClock{now: now}), lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithClock(fixedClock{now: now}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,10 +159,6 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 }
 
 func TestDrawHandler_FutureExecuteAt(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	futureDraw := time.Date(2099, 9, 11, 0, 0, 0, 0, jst).UTC()
 	expectedNext := lottery.NextDrawDateJST(futureDraw)
@@ -189,7 +180,7 @@ func TestDrawHandler_FutureExecuteAt(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,10 +212,6 @@ func TestDrawHandler_FutureExecuteAt(t *testing.T) {
 }
 
 func TestDrawHandler_PropagatesScheduleError(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	schedErr := errors.New("valkey unavailable")
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2099, 9, 11, 0, 0, 0, 0, jst).UTC()
@@ -238,7 +225,7 @@ func TestDrawHandler_PropagatesScheduleError(t *testing.T) {
 			}, nil
 		},
 	}
-	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := lottery.NewService(repo, lottery.WithRandomSource(&randomtest.Sequence{}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

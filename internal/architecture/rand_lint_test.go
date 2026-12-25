@@ -25,20 +25,6 @@ func allowedRandomImport(path, pkg string) bool {
 }
 
 func TestProhibitDirectMathRand(t *testing.T) {
-	// Remove each exception with its migration (#4390).
-	remaining := map[string]string{
-		"internal/plantation/service.go":       "math/rand/v2",
-		"internal/core/character/character.go": "crypto/rand",
-		"internal/helperquest/helper.go":       "crypto/rand",
-		"internal/gemstore/types.go":           "crypto/rand",
-		"internal/casino/casino.go":            "crypto/rand",
-		"internal/casino/doppel.go":            "crypto/rand",
-		"internal/casino/room_round.go":        "crypto/rand",
-		"internal/casino/slot.go":              "crypto/rand",
-		"internal/lottery/lottery.go":          "crypto/rand",
-		"internal/lottery/takarakuji.go":       "crypto/rand",
-		"internal/lottery/takarakuji_draw.go":  "crypto/rand",
-	}
 	fset := token.NewFileSet()
 	for _, root := range []string{"internal", "cmd"} {
 		err := fs.WalkDir(os.DirFS("../.."), root, func(path string, entry fs.DirEntry, err error) error {
@@ -63,10 +49,6 @@ func TestProhibitDirectMathRand(t *testing.T) {
 				if allowedRandomImport(path, pkg) {
 					continue
 				}
-				if remaining[path] == pkg {
-					delete(remaining, path)
-					continue
-				}
 				t.Errorf("%s: use internal/core/random instead of %s", fset.Position(imp.Pos()), pkg)
 			}
 			return nil
@@ -74,9 +56,6 @@ func TestProhibitDirectMathRand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	for path := range remaining {
-		t.Errorf("remove stale RNG exception for %s", path)
 	}
 }
 

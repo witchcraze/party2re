@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -91,7 +92,7 @@ type Service struct {
 	farmRepo      FarmRepository
 	guilds        GuildRepository
 	txProvider    TransactionProvider
-	randomSource  RandomSource
+	randomSource  random.Source
 	lookupMonster func(string) (string, bool)
 }
 
@@ -107,7 +108,7 @@ func NewService(
 		characters:   characters,
 		guilds:       guilds,
 		txProvider:   txProvider,
-		randomSource: DefaultRandomSource(),
+		randomSource: random.Crypto(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -115,7 +116,7 @@ func NewService(
 	return s
 }
 
-func (s *Service) SetRandomSource(r RandomSource) {
+func (s *Service) SetRandomSource(r random.Source) {
 	s.randomSource = r
 }
 

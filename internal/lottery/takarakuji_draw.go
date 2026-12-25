@@ -3,9 +3,7 @@ package lottery
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"fmt"
-	"math/big"
 	"slices"
 	"strings"
 	"time"
@@ -68,11 +66,10 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 
 		for _, p := range prizes {
 			for i := 0; i < p.amount && len(pool) > 0; i++ {
-				idxBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(pool))))
+				idx, err := s.rng.Intn(len(pool))
 				if err != nil {
 					return err
 				}
-				idx := int(idxBig.Int64())
 				winnerID := pool[idx]
 
 				pool = append(pool[:idx], pool[idx+1:]...)
@@ -126,7 +123,7 @@ func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (Takarakuji
 			return err
 		}
 
-		p1, a1, p2, a2, p3, a3, err := RollNewRoundPrizes()
+		p1, a1, p2, a2, p3, a3, err := RollNewRoundPrizes(s.rng)
 		if err != nil {
 			return err
 		}

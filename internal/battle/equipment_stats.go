@@ -9,6 +9,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 // EquipmentStats aggregates stat modifications calculated from equipped gear.
@@ -25,7 +26,7 @@ func CalculateEquipmentStats(
 	char corecharacter.Character,
 	inv coreinventory.Inventory,
 	equip coreequipment.Equipment,
-	rng corecharacter.RandomSource,
+	rng random.Source,
 ) EquipmentStats {
 	var stats EquipmentStats
 
@@ -101,7 +102,7 @@ func CalculateEquipmentStats(
 	return stats
 }
 
-func randInt(rng corecharacter.RandomSource, n int) int {
+func randInt(rng random.Source, n int) int {
 	if n <= 0 {
 		return 0
 	}
@@ -124,7 +125,7 @@ func parseItemIndex(defID, prefix string) int {
 }
 
 // calculateArmorStats delegates to coreitem.CalculateArmorStats.
-func calculateArmorStats(defID string, char corecharacter.Character, rng corecharacter.RandomSource) (int, int) {
+func calculateArmorStats(defID string, char corecharacter.Character, rng random.Source) (int, int) {
 	return coreitem.CalculateArmorStats(defID, char, rng)
 }
 

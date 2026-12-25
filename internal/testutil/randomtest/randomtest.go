@@ -1,6 +1,7 @@
 package randomtest
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"sync"
 
@@ -30,4 +31,25 @@ func (g *deterministicGenerator) Float64() float64 {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.rng.Float64()
+}
+
+// Sequence is a random.Source that returns Draws in order, then Err, or 0 when Err is nil.
+// It records the bound of every request in Bounds. It is not safe for concurrent use.
+type Sequence struct {
+	Draws  []int
+	Err    error
+	Bounds []int
+}
+
+// Intn rejects a scripted draw outside [0,n), so a misaligned script fails the caller.
+func (s *Sequence) Intn(n int) (int, error) {
+	s.Bounds = append(s.Bounds, n)
+	i := len(s.Bounds) - 1
+	if i >= len(s.Draws) {
+		return 0, s.Err
+	}
+	if draw := s.Draws[i]; draw >= 0 && draw < n {
+		return draw, nil
+	}
+	return 0, fmt.Errorf("scripted draw %d = %d is outside [0,%d)", i, s.Draws[i], n)
 }

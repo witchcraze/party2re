@@ -3,6 +3,8 @@ package casino
 import (
 	"context"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 var PurgeIdleRoomsAtForTest = (*Service).purgeIdleRooms
@@ -14,18 +16,9 @@ func WithTransactionRunner(runner TransactionRunner) Option {
 	}
 }
 
-// WithReelRoller injects a deterministic slot reel roller for tests.
-func WithReelRoller(roller func(bet int64) (SpinResult, error)) Option {
-	return func(s *Service) {
-		s.reelRoller = roller
-	}
-}
-
-// WithWish5Roller injects a deterministic wish-5 roller for tests.
-func WithWish5Roller(roller func() bool) Option {
-	return func(s *Service) {
-		s.wish5Roller = roller
-	}
+// WithRandomSource injects deterministic draws.
+func WithRandomSource(rng random.Source) Option {
+	return func(s *Service) { s.rng = rng }
 }
 
 // RoomSnapshotForTest exposes the trusted command snapshot to existing game fixtures.

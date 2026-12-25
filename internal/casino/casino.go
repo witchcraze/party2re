@@ -2,14 +2,14 @@ package casino
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
+	"fmt"
 	"math"
-	"math/big"
 	"slices"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/placelog"
 )
@@ -76,8 +76,7 @@ type Service struct {
 	txProvider       TransactionProvider
 	runner           TransactionRunner
 	blessingProvider BlessingProvider
-	reelRoller       func(bet int64) (SpinResult, error)
-	wish5Roller      func() bool
+	rng              random.Source
 }
 
 type Option func(*Service)
@@ -124,7 +123,7 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("casino repository is required")
 	}
-	s := &Service{repo: repo}
+	s := &Service{repo: repo, rng: random.Crypto()}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -219,11 +218,7 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 			return ErrJobNotEligibleForSlot200
 		}
 
-		if s.reelRoller != nil {
-			res, err = s.reelRoller(bet)
-		} else {
-			res, err = SpinSlotMachine(bet)
-		}
+		res, err = SpinSlotMachine(bet, s.rng)
 		if err != nil {
 			return err
 		}
@@ -236,16 +231,11 @@ func (s *Service) SpinSlot(ctx context.Context, characterID string, bet int64) (
 					return err
 				}
 				if hasWish5 {
-					isWish5Win := false
-					if s.wish5Roller != nil {
-						isWish5Win = s.wish5Roller()
-					} else {
-						r, rErr := rand.Int(rand.Reader, big.NewInt(4))
-						if rErr == nil && r.Int64() == 0 {
-							isWish5Win = true
-						}
+					roll, err := s.rng.Intn(4)
+					if err != nil {
+						return fmt.Errorf("draw casino blessing bonus: %w", err)
 					}
-					if isWish5Win {
+					if roll == 0 {
 						bonus := res.PayoutCoins / 2
 						res.PayoutCoins += bonus
 						res.NetCoins += bonus

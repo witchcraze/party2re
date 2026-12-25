@@ -11,9 +11,11 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -111,29 +113,6 @@ func (f fixedRandomSource) Intn(n int) (int, error) {
 		return 0, nil
 	}
 	return f.value % n, nil
-}
-
-type sequenceRandomSource struct {
-	values []int
-	index  int
-}
-
-func (s *sequenceRandomSource) Intn(n int) (int, error) {
-	if len(s.values) == 0 {
-		return 0, nil
-	}
-	v := s.values[s.index%len(s.values)]
-	s.index++
-	if n <= 0 {
-		return 0, nil
-	}
-	return v % n, nil
-}
-
-type errRandomSource struct{}
-
-func (errRandomSource) Intn(int) (int, error) {
-	return 0, errors.New("random source failure")
 }
 
 type mockDepotRepo struct {
@@ -781,6 +760,7 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 }
 
 func TestGemStore_AppraiseItem_RandomSourceError(t *testing.T) {
+	failure := errors.New("random source failure")
 	catalog, err := gemstore.DefaultCatalog()
 	if err != nil {
 		t.Fatalf("failed to load catalog: %v", err)
@@ -808,15 +788,15 @@ func TestGemStore_AppraiseItem_RandomSourceError(t *testing.T) {
 		gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 		gemstore.WithDepotRepository(depots),
 		gemstore.WithItemDefinitionProvider(itemProvider),
-		gemstore.WithRandomSource(errRandomSource{}),
+		gemstore.WithRandomSource(&randomtest.Sequence{Err: failure}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
 
 	_, err = svc.AppraiseItem(context.Background(), "char_1", orbInst.ID)
-	if err == nil {
-		t.Fatal("expected error from errRandomSource, got nil")
+	if !errors.Is(err, failure) {
+		t.Fatalf("err = %v, want %v", err, failure)
 	}
 }
 
@@ -859,7 +839,7 @@ func TestGemStore_AppraiseItem_Concurrency(t *testing.T) {
 				gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 				gemstore.WithDepotRepository(depots),
 				gemstore.WithItemDefinitionProvider(itemProvider),
-				gemstore.WithRandomSource(gemstore.DefaultRandomSource()),
+				gemstore.WithRandomSource(random.Crypto()),
 			)
 			if err != nil {
 				errChan <- err

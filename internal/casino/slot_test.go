@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 func TestEvaluateSpin(t *testing.T) {
@@ -103,13 +104,13 @@ func TestEvaluateSpin(t *testing.T) {
 
 func TestSpinSlotMachine_Validation(t *testing.T) {
 	t.Parallel()
-	_, err := casino.SpinSlotMachine(99) // Invalid bet rate
+	_, err := casino.SpinSlotMachine(99, random.Crypto()) // Invalid bet rate
 	if err != casino.ErrInvalidBetRate {
 		t.Errorf("expected ErrInvalidBetRate, got %v", err)
 	}
 
 	for bet := range casino.ValidBetRates {
-		res, err := casino.SpinSlotMachine(bet)
+		res, err := casino.SpinSlotMachine(bet, random.Crypto())
 		if err != nil {
 			t.Fatalf("valid bet %d returned error: %v", bet, err)
 		}

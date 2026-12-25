@@ -1,16 +1,15 @@
 package character
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/id"
 )
 
@@ -125,20 +124,6 @@ func (s *Stats) Clamp(overLevel bool, level int) {
 	s.ClampVitality()
 }
 
-type RandomSource interface {
-	Intn(max int) (int, error)
-}
-
-type cryptoRandomSource struct{}
-
-func (cryptoRandomSource) Intn(max int) (int, error) {
-	value, err := rand.Int(rand.Reader, big.NewInt(int64(max)))
-	if err != nil {
-		return 0, err
-	}
-	return int(value.Int64()), nil
-}
-
 type CreationOptions struct {
 	JobID               string
 	Gender              Gender
@@ -154,7 +139,7 @@ func (o CreationOptions) Validate() error {
 	return err
 }
 
-func NewWithOptions(name, jobID string, gender Gender, random RandomSource) (Character, error) {
+func NewWithOptions(name, jobID string, gender Gender, rng random.Source) (Character, error) {
 	if !utf8.ValidString(name) {
 		return Character{}, ErrInvalidName
 	}
@@ -175,11 +160,11 @@ func NewWithOptions(name, jobID string, gender Gender, random RandomSource) (Cha
 	if !gender.Valid() {
 		return Character{}, ErrInvalidGender
 	}
-	if random == nil {
-		random = cryptoRandomSource{}
+	if rng == nil {
+		rng = random.Crypto()
 	}
 
-	stats, err := initialStats(random)
+	stats, err := initialStats(rng)
 	if err != nil {
 		return Character{}, fmt.Errorf("generate initial stats: %w", err)
 	}
@@ -218,10 +203,10 @@ func validateStarterJob(jobID string) (string, error) {
 	return "", ErrInvalidStarterJob
 }
 
-func initialStats(random RandomSource) (Stats, error) {
+func initialStats(rng random.Source) (Stats, error) {
 	const randomRange = 3
 	next := func(base int) (int, error) {
-		value, err := random.Intn(randomRange)
+		value, err := rng.Intn(randomRange)
 		if err != nil {
 			return 0, err
 		}
