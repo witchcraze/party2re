@@ -65,8 +65,8 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
-	if cfg.Characters == nil || cfg.Clock == nil || cfg.UnsealClock == nil {
-		return nil, runhost.ErrUnavailable
+	if cfg.UnsealClock == nil {
+		return nil, runhost.ErrMissingDependency
 	}
 	if cfg.Stages == nil {
 		var err error

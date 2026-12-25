@@ -99,12 +99,6 @@ func TestResolveConsumed(t *testing.T) {
 			wantErr:  ErrConflict,
 		},
 		{
-			name:     "missing inventory config unavailable",
-			invs:     nil,
-			consumed: map[string][]corebattle.ConsumedItem{"member": {{ID: "item-193", Quantity: 1}}},
-			wantErr:  ErrUnavailable,
-		},
-		{
 			name:     "empty inventory rejects",
 			invs:     stubConsumedInventories{byChar: map[string]coreinventory.Inventory{"member": {CharacterID: "member"}}},
 			consumed: map[string][]corebattle.ConsumedItem{"member": {{ID: "item-193", Quantity: 1}}},

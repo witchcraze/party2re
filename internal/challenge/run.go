@@ -61,8 +61,8 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
-	if cfg.Characters == nil || cfg.HallOfFame == nil {
-		return nil, runhost.ErrUnavailable
+	if cfg.HallOfFame == nil {
+		return nil, runhost.ErrMissingDependency
 	}
 	if cfg.Tiers == nil {
 		var err error

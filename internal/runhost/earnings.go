@@ -114,9 +114,6 @@ func (s *Service[R, P]) growTail(b *corebattle.LifetimeState, requester *corecha
 	}
 	def := su.def
 	if def.ID == "" {
-		if s.cfg.Jobs == nil {
-			return false, ErrUnavailable
-		}
 		def, err = s.cfg.Jobs.FindByID(requester.JobID)
 		if err != nil {
 			return false, err

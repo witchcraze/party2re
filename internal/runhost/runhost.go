@@ -41,6 +41,8 @@ var (
 	ErrNoUnopenedTreasure   = errors.New("no unopened treasure boxes remaining")
 	ErrTreasureLimitReached = errors.New("character has reached treasure inspection limit")
 	ErrRoomFull             = errors.New("run has no free member slot")
+	// ErrMissingDependency is a wiring defect, never a player-facing rejection.
+	ErrMissingDependency = errors.New("run service dependency is required")
 )
 
 // State is the host-owned part of a durable run. A room library's snapshot
@@ -425,8 +427,8 @@ type Service[R any, P Snapshot[R]] struct {
 }
 
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
-	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil {
-		return nil, ErrUnavailable
+	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil {
+		return nil, ErrMissingDependency
 	}
 	if cfg.RNG == nil {
 		cfg.RNG = random.Default()

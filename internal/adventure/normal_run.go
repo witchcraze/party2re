@@ -59,8 +59,8 @@ type NormalRunService struct {
 }
 
 func NewNormalRunService(cfg NormalRunConfig) (*NormalRunService, error) {
-	if cfg.Inventories == nil || cfg.History == nil || cfg.Stages == nil || cfg.Monsters == nil {
-		return nil, runhost.ErrUnavailable
+	if cfg.History == nil || cfg.Stages == nil || cfg.Monsters == nil {
+		return nil, runhost.ErrMissingDependency
 	}
 	if cfg.RNG == nil {
 		cfg.RNG = random.Default()

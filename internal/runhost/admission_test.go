@@ -133,6 +133,13 @@ func (soloRoom) Prepare(a *Admission) error {
 	return nil
 }
 
+func TestEnterPartyRequiresLobby(t *testing.T) {
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{Characters: stubChars{player: "owner"}}}}
+	if _, err := svc.EnterParty(t.Context(), "owner", "target", "party"); !errors.Is(err, ErrMissingDependency) {
+		t.Fatalf("EnterParty err = %v, want ErrMissingDependency", err)
+	}
+}
+
 func TestReplaySoloSpectatorFlag(t *testing.T) {
 	ctx := context.Background()
 	svc := func(receipt *Receipt) *Service[testRun, *testRun] {

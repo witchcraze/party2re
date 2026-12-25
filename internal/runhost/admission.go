@@ -115,7 +115,10 @@ func (s *Service[R, P]) EnterParty(ctx context.Context, player, actor, partyID s
 	if err := s.authorize(ctx, player, actor); err != nil {
 		return Receipt{}, err
 	}
-	if partyID == "" || s.cfg.Lobby == nil {
+	if s.cfg.Lobby == nil {
+		return Receipt{}, ErrMissingDependency
+	}
+	if partyID == "" {
 		return Receipt{}, ErrUnavailable
 	}
 	generation := "party:" + partyID

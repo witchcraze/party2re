@@ -31,7 +31,7 @@ func (s *Service[R, P]) OwnsRun(ctx context.Context, runID string) (bool, error)
 
 func (h Hosts) owner(ctx context.Context, runID string) (Host, error) {
 	if len(h) == 0 {
-		return nil, ErrUnavailable
+		return nil, ErrMissingDependency
 	}
 	for _, host := range h {
 		owns, err := host.OwnsRun(ctx, runID)

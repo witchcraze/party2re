@@ -166,12 +166,14 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 	svc, err := runhost.NewService[summaryRun](runhost.Config[summaryRun]{
 		Common: runhost.Common{
 			Characters:  chars,
+			Inventories: &noopSweepDeps{},
 			Builder:     battleSvc,
 			Settler:     chars,
 			Jobs:        jobs,
 			Penalty:     appearancePenalty{},
 			Clock:       clock,
 			Appearances: appearances,
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		},
 		Kind:       "appearance-test",
 		Store:      store,

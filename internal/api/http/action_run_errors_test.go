@@ -11,6 +11,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/logging"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 func TestRunBattleErrorClassesAtHTTPBoundary(t *testing.T) {
@@ -40,25 +41,27 @@ func TestRunBattleErrorClassesAtHTTPBoundary(t *testing.T) {
 		}
 	})
 
-	t.Run("internal error on run_operation answers 500 EXECUTION_FAILED and logs cause", func(t *testing.T) {
-		var logBuf bytes.Buffer
-		f := newRunGatewayFixture(t)
-		router := f.router(WithLogger(logging.NewJSON(&logBuf, slog.LevelInfo)))
-		f.runs.err = corebattle.ErrInternal
+	for _, cause := range []error{corebattle.ErrInternal, runhost.ErrMissingDependency} {
+		t.Run(cause.Error()+" on run_operation answers 500 EXECUTION_FAILED and logs cause", func(t *testing.T) {
+			var logBuf bytes.Buffer
+			f := newRunGatewayFixture(t)
+			router := f.router(WithLogger(logging.NewJSON(&logBuf, slog.LevelInfo)))
+			f.runs.err = cause
 
-		status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c2","operation":"attack"}`)
-		if status != http.StatusInternalServerError {
-			t.Fatalf("status = %d, want 500; body = %v", status, got)
-		}
-		assertGatewayError(t, got, "EXECUTION_FAILED")
-		var record map[string]any
-		if err := json.Unmarshal(logBuf.Bytes(), &record); err != nil {
-			t.Fatalf("expected single JSON log record, got %q: %v", logBuf.String(), err)
-		}
-		if record["status"] != float64(http.StatusInternalServerError) || record["action"] != "run_operation" || record["cause"] != corebattle.ErrInternal.Error() {
-			t.Fatalf("unexpected failure log: %v", record)
-		}
-	})
+			status, got := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c2","operation":"attack"}`)
+			if status != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500; body = %v", status, got)
+			}
+			assertGatewayError(t, got, "EXECUTION_FAILED")
+			var record map[string]any
+			if err := json.Unmarshal(logBuf.Bytes(), &record); err != nil {
+				t.Fatalf("expected single JSON log record, got %q: %v", logBuf.String(), err)
+			}
+			if record["status"] != float64(http.StatusInternalServerError) || record["action"] != "run_operation" || record["cause"] != cause.Error() {
+				t.Fatalf("unexpected failure log: %v", record)
+			}
+		})
+	}
 
 	t.Run("internal error on ObserveRun answers 500 and logs cause", func(t *testing.T) {
 		var logBuf bytes.Buffer

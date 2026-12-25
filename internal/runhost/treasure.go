@@ -130,9 +130,6 @@ func (r *State) ClaimChest(ctx context.Context, inventories Inventories, actorID
 
 // consumePocket spends the actor's held Treasure Pocket for one more opening.
 func (r *State) consumePocket(ctx context.Context, inventories Inventories, a *corebattle.LifetimeActor, consumed map[string][]corebattle.ConsumedItem) error {
-	if inventories == nil {
-		return ErrUnavailable
-	}
 	inv, err := inventories.FindByCharacterID(ctx, a.ID)
 	if err != nil {
 		return err

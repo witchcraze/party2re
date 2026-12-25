@@ -319,8 +319,8 @@ func TestClaimChestMapAllowanceFollowsLastOpenedKey(t *testing.T) {
 		t.Fatal("first opening", box, consumed, err)
 	}
 	before, _ := json.Marshal(r)
-	if _, _, err := r.ClaimChest(ctx, nil, "a", "box-2"); !errors.Is(err, ErrUnavailable) {
-		t.Fatal("repeat without inventories", err)
+	if _, _, err := r.ClaimChest(ctx, stubConsumedInventories{}, "a", "box-2"); !errors.Is(err, ErrTreasureLimitReached) {
+		t.Fatal("repeat without item 215", err)
 	}
 	if after, _ := json.Marshal(r); string(after) != string(before) {
 		t.Fatal("rejected claim changed the run")

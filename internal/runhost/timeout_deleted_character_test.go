@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -85,6 +86,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 			Inventories: invs,
 			Builder:     adapter,
 			Settler:     adapter,
+			Jobs:        struct{ job.DefinitionProvider }{},
 			Penalty:     penalty,
 			Clock:       clock,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },

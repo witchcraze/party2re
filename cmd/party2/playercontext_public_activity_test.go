@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -84,6 +85,8 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 					Settler:     &struct{ runhost.Settler }{},
 					Penalty:     &struct{ runhost.Penalty }{},
 					Clock:       adventure.RealClock{},
+					Jobs:        struct{ job.DefinitionProvider }{},
+					ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 				},
 				Store:    normalStore,
 				History:  &struct{ adventure.Repository }{},

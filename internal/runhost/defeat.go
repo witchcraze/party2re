@@ -32,7 +32,7 @@ func defeatRewards(r *State, room RoomCombat, requester corecharacter.Character,
 		if actor.NPC || id == c.ActorID {
 			return nil
 		}
-		if requester.ID != c.ActorID || r == nil || rng == nil || effects == nil {
+		if requester.ID != c.ActorID {
 			return ErrUnavailable
 		}
 		if target.ExperienceReward < 0 || target.GoldReward < 0 || target.CrystalReward < 0 {

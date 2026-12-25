@@ -141,9 +141,6 @@ func (s *NormalRunService) createTreasureEncounter(ctx context.Context, r *Norma
 // for every real member currently in r.Roster using the current stage and
 // stage-26 season only.
 func (s *NormalRunService) creditStageClear(ctx context.Context, r *NormalRun) error {
-	if s.cfg.History == nil {
-		return runhost.ErrUnavailable
-	}
 	season, subID := "", 0
 	if r.Stage.ID == "stage-26" {
 		season = r.RecordSeason
