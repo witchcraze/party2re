@@ -2,15 +2,16 @@ package tavern
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
-	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 // OrderMeal executes an immediate meal purchase and consumption.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> [guilds(7)] -> tavern_character_status(8)
 func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID string) (OrderResult, error) {
 	charID := strings.TrimSpace(characterID)
 	if charID == "" {
@@ -24,16 +25,10 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 
 	var result OrderResult
 
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, charID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
-		}
-
-		status, err := s.repo.GetCharacterStatus(txCtx, charID)
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: charID,
+	}, func(tc *economy.TxContext) error {
+		status, err := s.repo.GetCharacterStatus(tc, charID)
 		if err != nil {
 			return err
 		}
@@ -42,48 +37,44 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 			return ErrAlreadyFull
 		}
 
-		if char.Money < item.Price {
+		if tc.Character.Money < item.Price {
 			return ErrInsufficientFunds
 		}
 
 		// Calculate HP/MP healing
 		hpHealed := 0
 		if item.HPHeal > 0 {
-			missingHP := char.Stats.MaxHP - char.Stats.HP
+			missingHP := tc.Character.Stats.MaxHP - tc.Character.Stats.HP
 			if missingHP > 0 {
 				if item.HPHeal > missingHP {
 					hpHealed = missingHP
 				} else {
 					hpHealed = item.HPHeal
 				}
-				char.Stats.HP += hpHealed
+				tc.Character.Stats.HP += hpHealed
 			}
 		}
 
 		mpHealed := 0
 		if item.MPHeal > 0 {
-			missingMP := char.Stats.MaxMP - char.Stats.MP
+			missingMP := tc.Character.Stats.MaxMP - tc.Character.Stats.MP
 			if missingMP > 0 {
 				if item.MPHeal > missingMP {
 					mpHealed = missingMP
 				} else {
 					mpHealed = item.MPHeal
 				}
-				char.Stats.MP += mpHealed
+				tc.Character.Stats.MP += mpHealed
 			}
 		}
 
-		if err := char.DeductMoney(item.Price); err != nil {
+		if err := tc.Character.DeductMoney(item.Price); err != nil {
 			return ErrInsufficientFunds
-		}
-
-		if err := s.charRepo.Update(txCtx, char); err != nil {
-			return fmt.Errorf("failed to update character after meal: %w", err)
 		}
 
 		ticketsAwarded, totalTickets := 0, 0
 		if s.lotteryRepo != nil && item.Tickets > 0 {
-			totalTickets, err = s.lotteryRepo.AddRaffleTickets(txCtx, charID, item.Tickets)
+			totalTickets, err = s.lotteryRepo.AddRaffleTickets(tc, charID, item.Tickets)
 			if err != nil {
 				return fmt.Errorf("failed to award raffle tickets: %w", err)
 			}
@@ -92,7 +83,7 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 
 		// +2 GP for the affiliated guild (bar.cgi:118).
 		if s.guildPoints != nil {
-			if err := s.guildPoints.AddGuildPoints(txCtx, charID, 2); err != nil {
+			if err := s.guildPoints.AddGuildPoints(tc, charID, 2); err != nil {
 				return fmt.Errorf("failed to award guild points: %w", err)
 			}
 		}
@@ -105,18 +96,18 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 		status.TotalGoldSpent += int64(item.Price)
 		status.UpdatedAt = now
 
-		if err := s.repo.UpsertCharacterStatus(txCtx, status); err != nil {
+		if err := s.repo.UpsertCharacterStatus(tc, status); err != nil {
 			return fmt.Errorf("failed to update tavern character status: %w", err)
 		}
 
 		result = OrderResult{
-			CharacterID:    char.ID,
+			CharacterID:    tc.Character.ID,
 			Item:           item,
 			HPHealed:       hpHealed,
 			MPHealed:       mpHealed,
-			CurrentHP:      char.Stats.HP,
-			CurrentMP:      char.Stats.MP,
-			RemainingGold:  char.Money,
+			CurrentHP:      tc.Character.Stats.HP,
+			CurrentMP:      tc.Character.Stats.MP,
+			RemainingGold:  tc.Character.Money,
 			TicketsAwarded: ticketsAwarded,
 			TotalTickets:   totalTickets,
 		}
@@ -124,7 +115,7 @@ func (s *Service) OrderMeal(ctx context.Context, characterID string, itemID stri
 	})
 
 	if err != nil {
-		return OrderResult{}, err
+		return OrderResult{}, mapEconomyError(err)
 	}
 	return result, nil
 }

@@ -136,6 +136,9 @@ func wireHooks(
 	soc.home.SetCostumeResetter(econ.store)
 	soc.home.SetCostumeApplier(econ.store)
 	misc.job.SetCostumeResetter(econ.store)
+	if core.charService != nil {
+		core.charService.SetCostumeResetter(econ.store)
+	}
 	// Item 058: login message from presence, profile personality and news from the character service.
 	soc.home.SetPersonalityRecorder(struct {
 		*character.PresenceService

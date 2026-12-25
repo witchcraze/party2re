@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/validation"
 	"github.com/witchcraze/party2re/internal/wallpaper"
@@ -60,7 +61,12 @@ func (s *Service) ChangeStoreName(ctx context.Context, characterID, cleanName st
 }
 
 // ChangeWallpaper changes the store's interior wallpaper style.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> character_stores(8)
 func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string) error {
+	if s.txRunner == nil {
+		return economy.ErrNilDependency
+	}
 	cost, ok := wallpaper.Prices[name]
 	if !ok {
 		return ErrInvalidWallpaper
@@ -68,20 +74,14 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string)
 
 	now := s.nowFunc().UTC()
 
-	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		if char.Money < cost {
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		if tc.Character.Money < cost {
 			return ErrInsufficientFunds
 		}
 
-		st, err := s.repo.GetStoreByCharacterID(txCtx, characterID)
+		st, err := s.repo.GetStoreByCharacterID(tc, characterID)
 		if err != nil {
 			return err
 		}
@@ -90,18 +90,16 @@ func (s *Service) ChangeWallpaper(ctx context.Context, characterID, name string)
 		}
 
 		if cost > 0 {
-			if err := char.DeductMoney(cost); err != nil {
+			if err := tc.Character.DeductMoney(cost); err != nil {
 				return ErrInsufficientFunds
-			}
-			if err := s.charRepo.Update(txCtx, char); err != nil {
-				return err
 			}
 		}
 
 		st.Wallpaper = name
 		st.UpdatedAt = now
-		return s.repo.SaveStore(txCtx, st)
+		return s.repo.SaveStore(tc, st)
 	})
+	return mapEconomyError(err)
 }
 
 // AddInterior adds a piece of furniture to the store (requires 1,000 G balance, 0 G deducted, up to 5 items).
@@ -167,6 +165,8 @@ func (s *Service) AddInterior(ctx context.Context, characterID, furnitureID stri
 // RenameInterior renames the selected interior and every other interior that
 // shares its current name: legacy nazukeru never sets its stop flag $f_end
 // (store.cgi:696), so it renames all matches. It returns the former name.
+// Transaction: RunInTx
+// Lock Order: characters(2) -> store_interiors(8)
 func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, cleanName string) (string, error) {
 	cleanName = validation.StripLegacyText(cleanName)
 	if err := ValidateInteriorName(cleanName); err != nil {
@@ -177,6 +177,9 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 	var oldName string
 
 	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		if _, err := s.charRepo.FindByIDForUpdate(txCtx, characterID); err != nil {
+			return err
+		}
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
 		}
@@ -214,10 +217,15 @@ func (s *Service) RenameInterior(ctx context.Context, characterID, interiorID, c
 }
 
 // CleanInteriors clears all furniture from the store.
+// Transaction: RunInTx
+// Lock Order: characters(2) -> store_interiors(8)
 func (s *Service) CleanInteriors(ctx context.Context, characterID string) error {
 	now := s.nowFunc().UTC()
 
 	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		if _, err := s.charRepo.FindByIDForUpdate(txCtx, characterID); err != nil {
+			return err
+		}
 		if err := s.checkMutation(txCtx, characterID); err != nil {
 			return err
 		}

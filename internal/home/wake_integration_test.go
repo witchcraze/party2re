@@ -332,7 +332,7 @@ func TestWake_RealTavernFullnessReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(catalog, failingRepo, charRepo, txProvider)
+	tavernSvc, err := tavern.NewService(catalog, failingRepo, charRepo, txProvider, tavern.WithTransactionRunner(eco))
 	if err != nil {
 		t.Fatal(err)
 	}

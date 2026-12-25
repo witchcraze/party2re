@@ -100,7 +100,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv)
+	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, tavern.WithTransactionRunner(econSvc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -632,7 +632,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv)
+	tavernSvc, err := tavern.NewService(tavernCatalog, tavernRepo, charRepo, txProv, tavern.WithTransactionRunner(econSvc))
 	if err != nil {
 		t.Fatal(err)
 	}

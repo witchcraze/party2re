@@ -10,6 +10,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/alchemy"
 	"github.com/witchcraze/party2re/internal/chapel"
+	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/timer"
@@ -82,6 +83,13 @@ func newHookWiringFixture(t *testing.T, client valkeygo.Client) hookWiringFixtur
 	}
 	soc, err := newSocServices(db, core, econ, client, logging.Nop())
 	if err != nil {
+		t.Fatal(err)
+	}
+	adventureRecords, err := database.NewAdventureRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := core.initPlayerAndChar(soc.guild, econ.fleamarketRepo, soc.notification, soc.exileRepo, soc.delivery.DeliverReferral, imageUnlocks{adventureRecords}, 100, logging.Nop()); err != nil {
 		t.Fatal(err)
 	}
 	misc, err := newTestMiscServices(db, core, soc, econ, client)
@@ -283,5 +291,38 @@ func TestHomeRecipeLearnerProductionWiring(t *testing.T) {
 	compendium, err := f.econ.alchemy.GetCompendium(ctx, f.char.ID)
 	if err != nil || compendium.LearnedCount != 1 {
 		t.Fatalf("recipe connection = %+v, %v", compendium, err)
+	}
+}
+
+func TestChangeGenderClearsActiveCostumeProductionWiring(t *testing.T) {
+	f := newHookWiringFixture(t, testutil.OpenValkey(t))
+	ctx := context.Background()
+
+	f.char.Money = character.GenderChangeCost + 500
+	if err := f.core.charRepo.Update(ctx, f.char); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.econ.store.ApplyCostume(ctx, f.char.ID, "costume-44.gif"); err != nil {
+		t.Fatal(err)
+	}
+	statusBefore, err := f.econ.store.GetOracleStatus(ctx, f.char.ID)
+	if err != nil || statusBefore.ActiveCostume == nil || statusBefore.ActiveCostume.Icon != "costume-44.gif" {
+		t.Fatalf("active costume before gender change = %+v, %v", statusBefore, err)
+	}
+
+	targetGender := corecharacter.GenderFemale
+	if f.char.Gender == corecharacter.GenderFemale {
+		targetGender = corecharacter.GenderMale
+	}
+	updated, err := f.core.charService.ChangeGender(ctx, f.char.ID, targetGender)
+	if err != nil {
+		t.Fatalf("ChangeGender failed: %v", err)
+	}
+	if updated.Gender != targetGender || updated.Money != 500 {
+		t.Fatalf("updated character = gender:%s money:%d, want %s/500", updated.Gender, updated.Money, targetGender)
+	}
+	statusAfter, err := f.econ.store.GetOracleStatus(ctx, f.char.ID)
+	if err != nil || statusAfter.ActiveCostume != nil {
+		t.Fatalf("active costume after gender change = %+v, %v (want nil)", statusAfter.ActiveCostume, err)
 	}
 }

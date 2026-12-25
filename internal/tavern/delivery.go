@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/economy"
 )
 
 // DeliveryReservation represents a reserved meal to be eaten upon adventure completion.
@@ -23,6 +24,8 @@ type DeliveryReservation struct {
 }
 
 // ReserveDelivery sets a pending delivery order.
+// Transaction: RunInTx
+// Lock Order: characters(2) -> tavern_deliveries(8)
 func (s *Service) ReserveDelivery(ctx context.Context, characterID string, itemID string) (DeliveryReservation, error) {
 	charID := strings.TrimSpace(characterID)
 	if charID == "" {
@@ -34,25 +37,29 @@ func (s *Service) ReserveDelivery(ctx context.Context, characterID string, itemI
 		return DeliveryReservation{}, ErrMenuItemNotFound
 	}
 
-	if _, err := s.charRepo.FindByID(ctx, charID); err != nil {
-		if errors.Is(err, corecharacter.ErrNotFound) {
-			return DeliveryReservation{}, ErrCharacterNotFound
+	var delivery DeliveryReservation
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		if _, err := s.charRepo.FindByIDForUpdate(txCtx, charID); err != nil {
+			if errors.Is(err, corecharacter.ErrNotFound) {
+				return ErrCharacterNotFound
+			}
+			return err
 		}
-		return DeliveryReservation{}, err
-	}
 
-	delivery := DeliveryReservation{
-		CharacterID: charID,
-		ItemID:      item.ID,
-		ItemName:    item.Name,
-		Price:       item.Price,
-		HPHeal:      item.HPHeal,
-		MPHeal:      item.MPHeal,
-		Tickets:     item.Tickets,
-		CreatedAt:   time.Now().UTC(),
-	}
+		delivery = DeliveryReservation{
+			CharacterID: charID,
+			ItemID:      item.ID,
+			ItemName:    item.Name,
+			Price:       item.Price,
+			HPHeal:      item.HPHeal,
+			MPHeal:      item.MPHeal,
+			Tickets:     item.Tickets,
+			CreatedAt:   time.Now().UTC(),
+		}
 
-	if err := s.repo.SaveDelivery(ctx, delivery); err != nil {
+		return s.repo.SaveDelivery(txCtx, delivery)
+	})
+	if err != nil {
 		return DeliveryReservation{}, err
 	}
 	return delivery, nil
@@ -76,24 +83,37 @@ func (s *Service) GetDelivery(ctx context.Context, characterID string) (Delivery
 }
 
 // CancelDelivery cancels the active delivery reservation.
+// Transaction: RunInTx
+// Lock Order: characters(2) -> tavern_deliveries(8)
 func (s *Service) CancelDelivery(ctx context.Context, characterID string) error {
 	charID := strings.TrimSpace(characterID)
 	if charID == "" {
 		return ErrInvalidCharacterID
 	}
 
-	_, err := s.repo.GetDelivery(ctx, charID)
-	if err != nil {
-		if errors.Is(err, ErrNoActiveDelivery) {
-			return ErrNoActiveDelivery
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
+		if _, err := s.charRepo.FindByIDForUpdate(txCtx, charID); err != nil {
+			if errors.Is(err, corecharacter.ErrNotFound) {
+				return ErrCharacterNotFound
+			}
+			return err
 		}
-		return err
-	}
 
-	return s.repo.DeleteDelivery(ctx, charID)
+		_, err := s.repo.GetDelivery(txCtx, charID)
+		if err != nil {
+			if errors.Is(err, ErrNoActiveDelivery) {
+				return ErrNoActiveDelivery
+			}
+			return err
+		}
+
+		return s.repo.DeleteDelivery(txCtx, charID)
+	})
 }
 
 // ClaimDelivery consumes the active delivery meal (e.g. after adventure).
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> tavern_character_status(8)
 func (s *Service) ClaimDelivery(ctx context.Context, characterID string) (OrderResult, error) {
 	charID := strings.TrimSpace(characterID)
 	if charID == "" {
@@ -102,8 +122,10 @@ func (s *Service) ClaimDelivery(ctx context.Context, characterID string) (OrderR
 
 	var result OrderResult
 
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		delivery, err := s.repo.GetDelivery(txCtx, charID)
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: charID,
+	}, func(tc *economy.TxContext) error {
+		delivery, err := s.repo.GetDelivery(tc, charID)
 		if err != nil {
 			if errors.Is(err, ErrNoActiveDelivery) {
 				return ErrNoActiveDelivery
@@ -127,56 +149,44 @@ func (s *Service) ClaimDelivery(ctx context.Context, characterID string) (OrderR
 			}
 		}
 
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, charID)
-		if err != nil {
-			if errors.Is(err, corecharacter.ErrNotFound) {
-				return ErrCharacterNotFound
-			}
-			return err
-		}
-
-		status, err := s.repo.GetCharacterStatus(txCtx, charID)
+		status, err := s.repo.GetCharacterStatus(tc, charID)
 		if err != nil {
 			return err
 		}
 
-		if char.Money < delivery.Price {
+		if tc.Character.Money < delivery.Price {
 			return UnaffordableDeliveryError{ItemName: delivery.ItemName}
 		}
 
 		// Calculate HP/MP healing
 		hpHealed := 0
 		if delivery.HPHeal > 0 {
-			missingHP := char.Stats.MaxHP - char.Stats.HP
+			missingHP := tc.Character.Stats.MaxHP - tc.Character.Stats.HP
 			if missingHP > 0 {
 				if delivery.HPHeal > missingHP {
 					hpHealed = missingHP
 				} else {
 					hpHealed = delivery.HPHeal
 				}
-				char.Stats.HP += hpHealed
+				tc.Character.Stats.HP += hpHealed
 			}
 		}
 
 		mpHealed := 0
 		if delivery.MPHeal > 0 {
-			missingMP := char.Stats.MaxMP - char.Stats.MP
+			missingMP := tc.Character.Stats.MaxMP - tc.Character.Stats.MP
 			if missingMP > 0 {
 				if delivery.MPHeal > missingMP {
 					mpHealed = missingMP
 				} else {
 					mpHealed = delivery.MPHeal
 				}
-				char.Stats.MP += mpHealed
+				tc.Character.Stats.MP += mpHealed
 			}
 		}
 
-		if err := char.DeductMoney(delivery.Price); err != nil {
+		if err := tc.Character.DeductMoney(delivery.Price); err != nil {
 			return ErrInsufficientFunds
-		}
-
-		if err := s.charRepo.Update(txCtx, char); err != nil {
-			return fmt.Errorf("failed to update character after delivery meal: %w", err)
 		}
 
 		// Update tavern status
@@ -186,18 +196,18 @@ func (s *Service) ClaimDelivery(ctx context.Context, characterID string) (OrderR
 		status.TotalGoldSpent += int64(delivery.Price)
 		status.UpdatedAt = now
 
-		if err := s.repo.UpsertCharacterStatus(txCtx, status); err != nil {
+		if err := s.repo.UpsertCharacterStatus(tc, status); err != nil {
 			return fmt.Errorf("failed to update tavern character status: %w", err)
 		}
 
 		result = OrderResult{
-			CharacterID:    char.ID,
+			CharacterID:    tc.Character.ID,
 			Item:           item,
 			HPHealed:       hpHealed,
 			MPHealed:       mpHealed,
-			CurrentHP:      char.Stats.HP,
-			CurrentMP:      char.Stats.MP,
-			RemainingGold:  char.Money,
+			CurrentHP:      tc.Character.Stats.HP,
+			CurrentMP:      tc.Character.Stats.MP,
+			RemainingGold:  tc.Character.Money,
 			TicketsAwarded: 0,
 			TotalTickets:   0,
 		}
@@ -205,7 +215,7 @@ func (s *Service) ClaimDelivery(ctx context.Context, characterID string) (OrderR
 	})
 
 	if err != nil {
-		return OrderResult{}, err
+		return OrderResult{}, mapEconomyError(err)
 	}
 	return result, nil
 }

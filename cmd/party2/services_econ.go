@@ -209,6 +209,7 @@ func (e *econServices) initStore(core *coreServices, gp store.GuildPointsRegistr
 		e.depotRepo,
 		core.itemCatalog,
 		core.txProvider,
+		store.WithTransactionRunner(core.economy),
 		store.WithDeliveryService(delivery),
 		store.WithGuildPoints(gp),
 		store.WithTimer(t),

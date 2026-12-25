@@ -40,7 +40,7 @@ func newMemoryService(t *testing.T) (*Service, *mockRepository, *fakeMemories) {
 	tx := &mockTransactionProvider{fn: func(ctx context.Context, fn func(context.Context) error) error {
 		return fn(context.WithValue(ctx, memoryTxKey{}, true))
 	}}
-	service, err := NewService(repo, WithTransactionProvider(tx), WithMemoryRepository(memories))
+	service, err := NewService(repo, WithTransactionProvider(tx), WithTransactionRunner(newTestEconomy(t, repo, tx)), WithMemoryRepository(memories))
 	if err != nil {
 		t.Fatal(err)
 	}

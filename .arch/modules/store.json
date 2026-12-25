@@ -34,6 +34,14 @@
       "source_ref": "internal/store/repository.go#ItemCatalog"
     },
     {
+      "module": "economy",
+      "relation_type": "transaction_runner",
+      "methods": [
+        "ExecuteTransaction"
+      ],
+      "source_ref": "internal/economy/runner.go#TransactionRunner"
+    },
+    {
       "module": "database",
       "relation_type": "transaction_provider",
       "methods": [
@@ -123,22 +131,58 @@
     },
     {
       "flow": "BuyCostumeItem (衣装アイテム購入)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/store/oracle.go#Service.BuyCostumeItem",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 2, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate (overflow only)", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 3, "target": "characters", "method": "CharacterRepository.Update", "mode": "UPDATE"},
-        {"step": 4, "target": "character_depots / depot_items", "method": "DepotRepository.Save (overflow only)", "mode": "UPDATE"}
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 2, "target": "inventory_items", "lock_order": 3, "method": "economy.TransactionRunner.ExecuteTransaction (LockInventory)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 3, "target": "character_depots / depot_items", "lock_order": 5, "method": "DepotRepository.FindByCharacterIDForUpdate (overflow only)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 4, "target": "character_depots / depot_items", "method": "DepotRepository.Save (overflow only)", "mode": "UPDATE"},
+        {"step": 5, "target": "character_item_collection", "method": "CollectionRecorder.RecordHeldItems (hand delivery only)", "mode": "UPSERT"},
+        {"step": 6, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)", "mode": "UPDATE"},
+        {"step": 7, "target": "inventory_items", "method": "economy.TransactionRunner.ExecuteTransaction (Save)", "mode": "UPDATE"}
       ]
     },
     {
       "flow": "BuyHomeWallpaper (壁紙購入)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/store/oracle.go#Service.BuyHomeWallpaper",
       "lock_sequence": [
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 2, "target": "character_homes", "method": "HomeWallpaperRepository.UpdateHomeWallpaper", "mode": "UPSERT"},
+        {"step": 3, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)", "mode": "UPDATE"}
+      ]
+    },
+    {
+      "flow": "ChangeWallpaper (店舗壁紙変更)",
+      "tx_mode": "ExecuteTransaction",
+      "source_ref": "internal/store/customization.go#Service.ChangeWallpaper",
+      "lock_sequence": [
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 2, "target": "character_stores", "method": "StoreRepository.GetStoreByCharacterID", "mode": "SELECT"},
+        {"step": 3, "target": "character_stores", "method": "StoreRepository.SaveStore", "mode": "UPSERT"},
+        {"step": 4, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)", "mode": "UPDATE"}
+      ]
+    },
+    {
+      "flow": "RenameInterior (家具名変更)",
+      "tx_mode": "RunInTx",
+      "source_ref": "internal/store/customization.go#Service.RenameInterior",
+      "lock_sequence": [
         {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
-        {"step": 2, "target": "characters", "method": "CharacterRepository.Update", "mode": "UPDATE"}
+        {"step": 2, "target": "character_stores", "method": "StoreRepository.GetStoreByCharacterID", "mode": "SELECT"},
+        {"step": 3, "target": "store_interiors", "method": "StoreRepository.GetInteriorsByStoreID", "mode": "SELECT"},
+        {"step": 4, "target": "store_interiors", "method": "StoreRepository.UpdateInteriorName", "mode": "UPDATE"}
+      ]
+    },
+    {
+      "flow": "CleanInteriors (家具片付け)",
+      "tx_mode": "RunInTx",
+      "source_ref": "internal/store/customization.go#Service.CleanInteriors",
+      "lock_sequence": [
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate", "mode": "SELECT ... FOR UPDATE"},
+        {"step": 2, "target": "character_stores", "method": "StoreRepository.GetStoreByCharacterID", "mode": "SELECT"},
+        {"step": 3, "target": "store_interiors", "method": "StoreRepository.DeleteInteriorsByStoreID", "mode": "DELETE"}
       ]
     }
   ]

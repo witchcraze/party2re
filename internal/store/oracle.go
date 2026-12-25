@@ -161,20 +161,20 @@ func (s *Service) GetOracleStatus(ctx context.Context, characterID string) (*Ora
 }
 
 // BuyCostumeItem purchases a costume item from the Oracle shop and delivers it to inventory/depot.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> inventory_items(3) -> [character_depots/depot_items(5)] -> [character_item_collection(8)]
 func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo int) (*CostumeBuyResult, error) {
+	if s.txRunner == nil {
+		return nil, economy.ErrNilDependency
+	}
 	now := s.nowFunc().UTC()
 
 	var result *CostumeBuyResult
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		available, err := AvailableCostumes(s.itemCatalog, char.JobLevel)
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID:   characterID,
+		LockInventory: true,
+	}, func(tc *economy.TxContext) error {
+		available, err := AvailableCostumes(s.itemCatalog, tc.Character.JobLevel)
 		if err != nil {
 			return err
 		}
@@ -190,7 +190,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 		}
 
 		if s.helper != nil {
-			activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(txCtx, now)
+			activeHelperIDs, err := s.helper.GetActiveHelperItemIDs(tc, now)
 			if err != nil {
 				return err
 			}
@@ -202,7 +202,7 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			}
 		}
 
-		if char.Money < selected.Price {
+		if tc.Character.Money < selected.Price {
 			return ErrInsufficientFunds
 		}
 
@@ -212,25 +212,31 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			return err
 		}
 
-		deliveryRes, err := depot.DeliverRewardItemInstance(txCtx, s.invRepo, s.depotRepo, char, inst, depot.PolicyDeliverOverCapacity)
-		if err != nil {
-			return err
-		}
-
-		if err := char.DeductMoney(selected.Price); err != nil {
-			return ErrInsufficientFunds
-		}
-		if err := s.charRepo.Update(txCtx, char); err != nil {
-			return err
-		}
-
-		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
-		if s.collection != nil && deliveryRes.DeliveredTo == depot.DeliveredToInventory && s.invRepo != nil {
-			inv, err := s.invRepo.FindByCharacterIDForUpdate(txCtx, characterID)
+		var deliveredTo depot.DeliveredTo
+		if !tc.Inventory.IsFull(defID) && tc.Inventory.Add(inst) == nil {
+			deliveredTo = depot.DeliveredToInventory
+		} else {
+			if s.depotRepo == nil {
+				return errors.New("depot delivery requires a depot repository")
+			}
+			dep, err := depot.FindOrCreate(tc, s.depotRepo, tc.Character)
 			if err != nil {
 				return err
 			}
-			if err := s.collection.RecordHeldItems(txCtx, characterID, inv, map[string]string{defID: selected.Name}); err != nil {
+			dep.Deliver(inst)
+			if err := s.depotRepo.Save(tc, dep); err != nil {
+				return err
+			}
+			deliveredTo = depot.DeliveredToDepot
+		}
+
+		if err := tc.Character.DeductMoney(selected.Price); err != nil {
+			return ErrInsufficientFunds
+		}
+
+		// Legacy goods.cgi:70-80 only calls add_collection when the item enters an empty tool hand.
+		if s.collection != nil && deliveredTo == depot.DeliveredToInventory {
+			if err := s.collection.RecordHeldItems(tc, characterID, tc.Inventory, map[string]string{defID: selected.Name}); err != nil {
 				return err
 			}
 		}
@@ -239,12 +245,12 @@ func (s *Service) BuyCostumeItem(ctx context.Context, characterID string, itemNo
 			ItemNo:      selected.ItemNo,
 			ItemName:    selected.Name,
 			Price:       selected.Price,
-			DeliveredTo: string(deliveryRes.DeliveredTo),
+			DeliveredTo: string(deliveredTo),
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, mapEconomyError(err)
 	}
 	return result, nil
 }
@@ -315,38 +321,34 @@ func (s *Service) ResetCostumeWithClaim(ctx context.Context, characterID, claimC
 }
 
 // BuyHomeWallpaper purchases a wallpaper for the character's private home.
+// Transaction: ExecuteTransaction
+// Lock Order: characters(2) -> character_homes(8)
 func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name string) (*HomeWallpaperResult, error) {
+	if s.txRunner == nil {
+		return nil, economy.ErrNilDependency
+	}
 	price, ok := wallpaper.Prices[name]
 	if !ok {
 		return nil, ErrInvalidWallpaper
 	}
 
 	var result *HomeWallpaperResult
-	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		char, err := s.charRepo.FindByIDForUpdate(txCtx, characterID)
-		if err != nil {
-			return err
-		}
-		if err := s.checkMutation(txCtx, characterID); err != nil {
-			return err
-		}
-
-		if char.Money < price {
+	_, err := s.txRunner.ExecuteTransaction(ctx, economy.TransactionRequest{
+		CharacterID: characterID,
+	}, func(tc *economy.TxContext) error {
+		if tc.Character.Money < price {
 			return ErrInsufficientFunds
 		}
 
 		if price > 0 {
-			if err := char.DeductMoney(price); err != nil {
+			if err := tc.Character.DeductMoney(price); err != nil {
 				return ErrInsufficientFunds
-			}
-			if err := s.charRepo.Update(txCtx, char); err != nil {
-				return err
 			}
 		}
 
 		savedWallpaper := name + ".gif"
 		if s.homeWallpaperRepo != nil {
-			if err := s.homeWallpaperRepo.UpdateHomeWallpaper(txCtx, characterID, savedWallpaper); err != nil {
+			if err := s.homeWallpaperRepo.UpdateHomeWallpaper(tc, characterID, savedWallpaper); err != nil {
 				return err
 			}
 		}
@@ -357,7 +359,7 @@ func (s *Service) BuyHomeWallpaper(ctx context.Context, characterID string, name
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, mapEconomyError(err)
 	}
 	return result, nil
 }

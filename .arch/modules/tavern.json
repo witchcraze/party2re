@@ -9,8 +9,7 @@
       "relation_type": "public_service_call",
       "methods": [
         "FindByID",
-        "FindByIDForUpdate",
-        "Update"
+        "FindByIDForUpdate"
       ],
       "source_ref": "internal/tavern/tavern.go#CharacterRepository"
     },
@@ -25,6 +24,23 @@
       "source_ref": "internal/tavern/tavern.go#LotteryRepository"
     },
     {
+      "module": "guild",
+      "relation_type": "public_service_call",
+      "optional": true,
+      "methods": [
+        "AddGuildPoints"
+      ],
+      "source_ref": "internal/tavern/tavern.go#GuildPointAwarder"
+    },
+    {
+      "module": "economy",
+      "relation_type": "transaction_runner",
+      "methods": [
+        "ExecuteTransaction"
+      ],
+      "source_ref": "internal/economy/runner.go#TransactionRunner"
+    },
+    {
       "module": "database",
       "relation_type": "transaction_provider",
       "methods": [
@@ -36,24 +52,44 @@
   "transaction_flows": [
     {
       "flow": "OrderMeal (食事注文・消費)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/tavern/order.go#Service.OrderMeal",
       "lock_sequence": [
-        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
-        {"step": 2, "target": "characters", "method": "CharacterRepository.Update"},
-        {"step": 3, "target": "character_lottery", "method": "LotteryRepository.AddRaffleTickets", "optional": true},
-        {"step": 4, "target": "tavern_character_status", "lock_order": 8, "method": "Repository.UpsertCharacterStatus"}
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)"},
+        {"step": 2, "target": "character_lottery", "method": "LotteryRepository.AddRaffleTickets", "optional": true},
+        {"step": 3, "target": "guilds", "lock_order": 7, "method": "GuildPointAwarder.AddGuildPoints", "optional": true},
+        {"step": 4, "target": "tavern_character_status", "lock_order": 8, "method": "Repository.UpsertCharacterStatus"},
+        {"step": 5, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)"}
       ]
     },
     {
       "flow": "ClaimDelivery (冒険完了フックでの常設出前精算)",
-      "tx_mode": "RunInTx",
+      "tx_mode": "ExecuteTransaction",
       "source_ref": "internal/tavern/delivery.go#Service.ClaimDelivery",
       "lock_sequence": [
-        {"step": 1, "target": "tavern_deliveries", "method": "Repository.GetDelivery"},
-        {"step": 2, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
-        {"step": 3, "target": "characters", "method": "CharacterRepository.Update"},
-        {"step": 4, "target": "tavern_character_status", "lock_order": 8, "method": "Repository.UpsertCharacterStatus"}
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "economy.TransactionRunner.ExecuteTransaction (FindByIDForUpdate)"},
+        {"step": 2, "target": "tavern_deliveries", "method": "Repository.GetDelivery"},
+        {"step": 3, "target": "tavern_character_status", "lock_order": 8, "method": "Repository.UpsertCharacterStatus"},
+        {"step": 4, "target": "characters", "method": "economy.TransactionRunner.ExecuteTransaction (Update)"}
+      ]
+    },
+    {
+      "flow": "ReserveDelivery (常設出前予約)",
+      "tx_mode": "RunInTx",
+      "source_ref": "internal/tavern/delivery.go#Service.ReserveDelivery",
+      "lock_sequence": [
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
+        {"step": 2, "target": "tavern_deliveries", "lock_order": 8, "method": "Repository.SaveDelivery"}
+      ]
+    },
+    {
+      "flow": "CancelDelivery (常設出前キャンセル)",
+      "tx_mode": "RunInTx",
+      "source_ref": "internal/tavern/delivery.go#Service.CancelDelivery",
+      "lock_sequence": [
+        {"step": 1, "target": "characters", "lock_order": 2, "method": "CharacterRepository.FindByIDForUpdate"},
+        {"step": 2, "target": "tavern_deliveries", "method": "Repository.GetDelivery"},
+        {"step": 3, "target": "tavern_deliveries", "lock_order": 8, "method": "Repository.DeleteDelivery"}
       ]
     }
   ]
