@@ -934,11 +934,14 @@ func TestMonsterTamerAdapter(t *testing.T) {
 	}
 	charRepo := &wireMockCharRepo{char: char}
 	monRepo := &wireMockMonsterRepo{monsters: make(map[string]monster.MonsterInstance)}
-	svc := monster.NewService(charRepo, monRepo)
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapter := monsterTamerAdapter{svc: svc}
 
 	// 1. Successful recruitment via battle adapter
-	err := adapter.TameMonster(ctx, "char-tamer-1", "slime", "スラりん")
+	err = adapter.TameMonster(ctx, "char-tamer-1", "slime", "スラりん")
 	if err != nil {
 		t.Fatalf("expected successful tame, got %v", err)
 	}
@@ -993,7 +996,7 @@ func TestAlchemyRecipeLearnerAdapter(t *testing.T) {
 				t.Fatal(err)
 			}
 			repo := &wireMockAlchemyRepo{}
-			svc, err := alchemy.NewService(&wireMockCharRepo{}, &struct{ alchemy.DepotRepository }{}, repo, recipes, items)
+			svc, err := alchemy.NewService(&wireMockCharRepo{}, &struct{ alchemy.DepotRepository }{}, repo, recipes, items, alchemy.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

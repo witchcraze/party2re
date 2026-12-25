@@ -123,15 +123,11 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
+	}
 
 	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 // GetStatus returns the current plantation status for a character.
@@ -206,7 +202,7 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 	}
 
 	var res SowResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Lock Character
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
@@ -274,7 +270,7 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 	}
 
 	var res FertilizeResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Lock Character
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {

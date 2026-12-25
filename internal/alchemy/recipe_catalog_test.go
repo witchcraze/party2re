@@ -9,7 +9,22 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	recipes, err := InitialRecipeCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := item.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), recipes, items); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+}
 
 func TestLearnRecipe_NativeWeaponPoolExhaustion(t *testing.T) {
 	recipes, err := InitialRecipeCatalog()
@@ -21,7 +36,7 @@ func TestLearnRecipe_NativeWeaponPoolExhaustion(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newMemoryAlchemyRepo()
-	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), repo, recipes, items)
+	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), repo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +185,7 @@ func TestRestoredRecipes_SynthesisAndLearn(t *testing.T) {
 		alchemyRepo,
 		recipes,
 		items,
+		WithTransactionProvider(txtest.Passthrough{}),
 		WithNowFunc(func() time.Time { return now }),
 	)
 	if err != nil {

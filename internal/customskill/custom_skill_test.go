@@ -10,7 +10,14 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/customskill"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	if _, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{}, nil); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+}
 
 func TestSetCustomSkillAllowsCMPExceedingMaxMPWhenSlotsValid(t *testing.T) {
 	repo := &synthesisRepo{}
@@ -33,13 +40,13 @@ func TestSetCustomSkillAllowsCMPExceedingMaxMPWhenSlotsValid(t *testing.T) {
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-low-mp": {ID: "char-low-mp", Stats: corecharacter.Stats{MaxMP: 5}},
 	}}
-	service, err := customskill.NewService(repo, chars)
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	service.ConfigureGemSynthesis(synthesisGems{
 		"heavy_gem": {ID: "heavy_gem", SlotCost: 1, MPCost: 6},
-	}, boxRepo, nil)
+	}, boxRepo)
 
 	// In legacy specs, CMP is an independent growth stat; setting a skill whose CMP exceeds battle MaxMP is valid.
 	skill, err := service.SetCustomSkill(context.Background(), "char-low-mp", "大魔法", "くらえ", [3]string{"heavy_gem", "heavy_gem", ""})
@@ -77,14 +84,14 @@ func TestSetCustomSkillAllowsReturningGemsWhenBoxFullOrOverCapacity(t *testing.T
 	chars := &synthesisCharacters{characters: map[string]corecharacter.Character{
 		"char-cap": {ID: "char-cap", JobLevel: 0}, // MinGemBoxCapacity = 5
 	}}
-	service, err := customskill.NewService(repo, chars)
+	service, err := customskill.NewService(repo, chars, txtest.Passthrough{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	service.ConfigureGemSynthesis(synthesisGems{
 		"g1": {ID: "g1", SlotCost: 1, MPCost: 2},
 		"g2": {ID: "g2", SlotCost: 1, MPCost: 2},
-	}, boxRepo, nil)
+	}, boxRepo)
 
 	// Unequipping both gems (new skill has 0 gems) returns 2 gems into a box that is already 5/5.
 	// Since owned gems are equipment being unslotted rather than deposited, this must succeed.
@@ -103,12 +110,12 @@ func TestSetCustomSkillAllowsReturningGemsWhenBoxFullOrOverCapacity(t *testing.T
 func TestGetEquippedGems(t *testing.T) {
 	newService := func(repo *synthesisRepo, gems customskill.GemProvider) *customskill.Service {
 		t.Helper()
-		svc, err := customskill.NewService(repo, &synthesisCharacters{})
+		svc, err := customskill.NewService(repo, &synthesisCharacters{}, txtest.Passthrough{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if gems != nil {
-			svc.ConfigureGemSynthesis(gems, nil, nil)
+			svc.ConfigureGemSynthesis(gems, nil)
 		}
 		return svc
 	}
@@ -153,12 +160,12 @@ func TestGetEquippedGems(t *testing.T) {
 func TestResolveChoosableGems(t *testing.T) {
 	newService := func(gems customskill.GemProvider) *customskill.Service {
 		t.Helper()
-		svc, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{})
+		svc, err := customskill.NewService(&synthesisRepo{}, &synthesisCharacters{}, txtest.Passthrough{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if gems != nil {
-			svc.ConfigureGemSynthesis(gems, nil, nil)
+			svc.ConfigureGemSynthesis(gems, nil)
 		}
 		return svc
 	}

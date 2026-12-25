@@ -137,6 +137,9 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
+	}
 	return s, nil
 }
 
@@ -160,13 +163,6 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
-}
-
 func (s *Service) Synthesize(ctx context.Context, characterID string, recipeID string) (SynthesisResult, error) {
 	characterID = strings.TrimSpace(characterID)
 	recipeID = strings.TrimSpace(recipeID)
@@ -183,7 +179,7 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeID s
 	}
 
 	var res SynthesisResult
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Lock Character
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
@@ -316,7 +312,7 @@ func (s *Service) CompleteOngoingSynthesis(ctx context.Context, characterID stri
 	if characterID == "" {
 		return ErrInvalidCharacterID
 	}
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		return s.repo.CompleteOngoingSynthesis(txCtx, characterID)
 	})
 }
@@ -328,7 +324,7 @@ func (s *Service) Claim(ctx context.Context, characterID string) (ClaimResult, e
 	}
 
 	var res ClaimResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Lock Character
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {

@@ -175,7 +175,7 @@ func newCmbtServices(
 	}
 	replayArchive.SetLobbyScenes(replay.NewValkeyLobbySceneStore(valkeyClient, party.DefaultLobbyTTL))
 
-	customSkillService, err := customskill.NewService(customSkillRepo, normalWriter(core))
+	customSkillService, err := customskill.NewService(customSkillRepo, normalWriter(core), core.txProvider)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	customSkillService.ConfigureGemSynthesis(customSkillGemCatalog{catalog: gemCatalog}, econ.gemBoxRepo, core.txProvider)
+	customSkillService.ConfigureGemSynthesis(customSkillGemCatalog{catalog: gemCatalog}, econ.gemBoxRepo)
 
 	adventureRepo, err := database.NewAdventureRepository(db)
 	if err != nil {

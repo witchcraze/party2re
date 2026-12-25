@@ -132,14 +132,8 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return SendResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return SendResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return SendResult{}, err
 	}
 
 	return res, nil

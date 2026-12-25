@@ -194,11 +194,7 @@ func (s *Service) SetCustomSkill(ctx context.Context, characterID, name, comment
 		}
 		return s.repo.SaveCustomSkill(txCtx, *result)
 	}
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return nil, err
-		}
-	} else if err := run(ctx); err != nil {
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
 		return nil, err
 	}
 	return result, nil

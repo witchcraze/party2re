@@ -13,7 +13,14 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/stagedata"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	if _, err := monster.NewService(newMockCharacterRepo(), newMockMonsterRepo()); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+}
 
 type mockCharacterRepo struct {
 	mu         sync.Mutex
@@ -266,7 +273,10 @@ func TestMonsterService_Rename_Validation(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	inst, err := svc.TameMonster(ctx, "c1", "slime", "スラりん")
 	if err != nil {
@@ -346,7 +356,10 @@ func TestMonsterService_TameMonster_Whitespace(t *testing.T) {
 	charRepo := newMockCharacterRepo()
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if inst, err := svc.TameMonster(ctx, "c1", "king_slime", " King Slime "); err != nil || inst.CustomName != "King Slime" {
 		t.Fatalf("ordinary space in encounter name should be allowed and trimmed: inst=%+v, err=%v", inst, err)
@@ -409,7 +422,10 @@ func TestMonsterService_TameAndSummary(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Initial summary
 	summary, err := svc.GetSummary(ctx, "c1")
@@ -453,7 +469,10 @@ func TestMonsterService_BringToHomeAndDeposit(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	inst1, _ := svc.TameMonster(ctx, "c1", "slime", "スラりん")
 	inst2, _ := svc.TameMonster(ctx, "c1", "slime", "スラりん2")
@@ -519,7 +538,10 @@ func TestMonsterService_MaxCapacityLimits(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Hero", OverMonster: 0}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Home capacity equals the box capacity (50 at tier 0)
 	for i := 1; i <= 50; i++ {
@@ -536,7 +558,7 @@ func TestMonsterService_MaxCapacityLimits(t *testing.T) {
 
 	// 51st pet cannot be brought home
 	inst9, _ := svc.TameMonster(ctx, "c1", "slime", "pet51")
-	_, err := svc.BringToHome(ctx, "c1", inst9.ID)
+	_, err = svc.BringToHome(ctx, "c1", inst9.ID)
 	if err != monster.ErrHomeFull {
 		t.Errorf("expected ErrHomeFull, got %v", err)
 	}
@@ -568,7 +590,10 @@ func TestMonsterService_SendAndRelease(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice"}
 	charRepo.characters["c2"] = corecharacter.Character{ID: "c2", Name: "Bob"}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	inst, err := svc.TameMonster(ctx, "c1", "dragon", "ドラごん")
 	if err != nil {
@@ -653,7 +678,10 @@ func TestMonsterService_SendCapacityUsesSenderLimit(t *testing.T) {
 						monRepo.monsters[id] = monster.MonsterInstance{ID: id, CharacterID: "r", MonsterID: "slime", CustomName: id, Location: monster.LocationBox}
 					}
 					monRepo.monsters["gift"] = monster.MonsterInstance{ID: "gift", CharacterID: "s", MonsterID: "slime", CustomName: "gift", Location: monster.LocationBox}
-					svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+					svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+					if err != nil {
+						t.Fatal(err)
+					}
 
 					if _, err := svc.SendMonster(ctx, "s", "r", "gift"); !errors.Is(err, tc.wantErr) {
 						t.Fatalf("SendMonster: got %v, want %v", err, tc.wantErr)
@@ -678,7 +706,10 @@ func TestMonsterService_LocationAndOwnershipMatrix(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice", OverMonster: 0}
 	charRepo.characters["c2"] = corecharacter.Character{ID: "c2", Name: "Bob", OverMonster: 0}
 
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// Create a home pet for c1 and fill c1's box to capacity (50) to verify full-box bypass is blocked
 	homePet, err := svc.TameMonster(ctx, "c1", "slime", "家スラ")
@@ -766,12 +797,15 @@ func TestMonsterService_GodHomeCompanions(t *testing.T) {
 	charRepo.characters["c1"] = corecharacter.Character{ID: "c1", Name: "Alice", OverMonster: 0}
 	charRepo.characters["c2"] = corecharacter.Character{ID: "c2", Name: "Bob", OverMonster: 0}
 
-	svc := monster.NewService(
+	svc, err := monster.NewService(
 		charRepo,
 		monRepo,
 		monster.WithTransactionProvider(&mockTxProvider{}),
 		monster.WithHomeCompanionStore(compStore),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	createdAt := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	compStore.companions["comp-ortega"] = monster.HomeCompanion{
@@ -889,7 +923,10 @@ func TestMonsterService_BoxEntryOrder(t *testing.T) {
 	monRepo := newMockMonsterRepo()
 	charRepo.characters["alice"] = corecharacter.Character{ID: "alice", Name: "Alice"}
 	charRepo.characters["bob"] = corecharacter.Character{ID: "bob", Name: "Bob"}
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(&mockTxProvider{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	boxIDs := func(charID string) []string {
 		t.Helper()
@@ -995,7 +1032,10 @@ func TestListBoxMonsters_CanonicalizesIDs(t *testing.T) {
 	}
 	species := base.WithoutAliases("ordinary-00-monster-38")
 
-	svc := monster.NewService(charRepo, monsterRepo, monster.WithSpeciesCatalog(species))
+	svc, err := monster.NewService(charRepo, monsterRepo, monster.WithTransactionProvider(txtest.Passthrough{}), monster.WithSpeciesCatalog(species))
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := svc.ListBoxMonsters(ctx, "hero")
 	if err != nil {
 		t.Fatalf("ListBoxMonsters failed: %v", err)
@@ -1011,7 +1051,10 @@ func TestListBoxMonsters_CanonicalizesIDs(t *testing.T) {
 	}
 
 	// Zero species catalog preserves stored IDs as-is.
-	zeroSvc := monster.NewService(charRepo, monsterRepo)
+	zeroSvc, err := monster.NewService(charRepo, monsterRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	zeroGot, err := zeroSvc.ListBoxMonsters(ctx, "hero")
 	if err != nil {
 		t.Fatalf("ListBoxMonsters (zero catalog) failed: %v", err)
@@ -1032,7 +1075,10 @@ func TestListHomeMonsters(t *testing.T) {
 	_ = monsterRepo.Save(ctx, monster.MonsterInstance{ID: "home-1", CharacterID: "hero", MonsterID: "dragon", CustomName: "Draco", Location: monster.LocationHome, CreatedAt: now, UpdatedAt: now})
 	companions.companions["comp-1"] = monster.HomeCompanion{ID: "comp-1", CharacterID: "hero", MonsterID: "npc-icon", CustomName: "Ortega", CreatedAt: now}
 
-	svc := monster.NewService(charRepo, monsterRepo, monster.WithHomeCompanionStore(companions))
+	svc, err := monster.NewService(charRepo, monsterRepo, monster.WithTransactionProvider(txtest.Passthrough{}), monster.WithHomeCompanionStore(companions))
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := svc.ListHomeMonsters(ctx, "hero")
 	if err != nil {
 		t.Fatalf("ListHomeMonsters failed: %v", err)
@@ -1042,7 +1088,10 @@ func TestListHomeMonsters(t *testing.T) {
 	}
 
 	// Nil companion store still returns home monsters.
-	noCompSvc := monster.NewService(charRepo, monsterRepo)
+	noCompSvc, err := monster.NewService(charRepo, monsterRepo, monster.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	gotNoComp, err := noCompSvc.ListHomeMonsters(ctx, "hero")
 	if err != nil || len(gotNoComp) != 1 || gotNoComp[0].ID != "home-1" {
 		t.Fatalf("ListHomeMonsters (no companions) = %+v, %v", gotNoComp, err)

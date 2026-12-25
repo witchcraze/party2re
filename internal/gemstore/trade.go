@@ -81,14 +81,8 @@ func (s *Service) BuyGem(ctx context.Context, characterID, gemID string) (BuyRes
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return BuyResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return BuyResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return BuyResult{}, err
 	}
 
 	return res, nil
@@ -160,14 +154,8 @@ func (s *Service) SellGem(ctx context.Context, characterID, itemInstanceOrDefID 
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return SellResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return SellResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return SellResult{}, err
 	}
 
 	return res, nil

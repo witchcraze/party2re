@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/wishingwell"
 )
 
@@ -40,10 +41,10 @@ func (m *mockCharacterRepo) Update(_ context.Context, value corecharacter.Charac
 	return nil
 }
 
-type mockTxProvider struct{}
-
-func (m *mockTxProvider) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return fn(ctx)
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	if _, err := wishingwell.NewService(newMockCharacterRepo()); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
 }
 
 func TestWishingWell_StatusOf(t *testing.T) {
@@ -77,7 +78,7 @@ func TestWishingWell_Exchange_Success(t *testing.T) {
 	char.SP = 25
 	repo.chars[char.ID] = char
 
-	svc, err := wishingwell.NewService(repo, wishingwell.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := wishingwell.NewService(repo, wishingwell.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -137,7 +138,7 @@ func TestWishingWell_Exchange_Errors(t *testing.T) {
 	char.SP = 10
 	repo.chars[char.ID] = char
 
-	svc, err := wishingwell.NewService(repo, wishingwell.WithTransactionProvider(&mockTxProvider{}))
+	svc, err := wishingwell.NewService(repo, wishingwell.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}

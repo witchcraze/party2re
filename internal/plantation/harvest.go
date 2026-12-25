@@ -20,7 +20,7 @@ func (s *Service) Harvest(ctx context.Context, characterID string) (HarvestResul
 	}
 
 	var res HarvestResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2: Lock Character
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {

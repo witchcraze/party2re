@@ -14,7 +14,15 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	_, err := fleamarket.NewService(newMockFleaMarketRepo(), newMockCharRepo(), newMockDepotRepo())
+	if !errors.Is(err, fleamarket.ErrNilDependency) {
+		t.Fatalf("expected ErrNilDependency without TransactionProvider, got %v", err)
+	}
+}
 
 type mockFleaMarketRepo struct {
 	listings map[string]fleamarket.Listing
@@ -310,7 +318,7 @@ func TestFleaMarketService_CreateListing(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -388,14 +396,18 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	itemDefs := &mockItemDefs{}
 	recorder := &mockCollectionRecorder{catalog: itemDefs}
 
-	svc, _ := fleamarket.NewService(
+	svc, err := fleamarket.NewService(
 		repo,
 		charRepo,
 		depotRepo,
+		fleamarket.WithTransactionProvider(txtest.Passthrough{}),
 		fleamarket.WithInventoryRepository(invRepo),
 		fleamarket.WithItemDefinitionProvider(itemDefs),
 		fleamarket.WithCollectionRecorder(recorder),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	sellerID := "char-seller-col"
 	charRepo.characters[sellerID] = corecharacter.Character{
@@ -479,7 +491,10 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	}
 
 	// 3. Verify nil collection recorder functions cleanly
-	svcNilRecorder, _ := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithInventoryRepository(invRepo), fleamarket.WithItemDefinitionProvider(itemDefs))
+	svcNilRecorder, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithInventoryRepository(invRepo), fleamarket.WithItemDefinitionProvider(itemDefs))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	inst2, _ := coreitem.NewInstance("item-herb", 1)
 	_ = sellerDepot.AddItem(inst2)
@@ -498,7 +513,7 @@ func TestFleaMarketService_CreateListing_CollectionDiscovery(t *testing.T) {
 	_ = sellerDepot.AddItem(inst3)
 	_ = depotRepo.Save(ctx, sellerDepot)
 
-	_, err := svc.CreateListing(ctx, sellerID, "wea-sword", 300, now)
+	_, err = svc.CreateListing(ctx, sellerID, "wea-sword", 300, now)
 	if !errors.Is(err, colErr) {
 		t.Fatalf("expected collection error %v, got %v", colErr, err)
 	}
@@ -511,7 +526,7 @@ func TestFleaMarketService_OverFleaCapacity(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -576,7 +591,7 @@ func TestFleaMarketService_ServerCeiling(t *testing.T) {
 	depotRepo := newMockDepotRepo()
 	itemDefs := &mockItemDefs{}
 
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithItemDefinitionProvider(itemDefs))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(itemDefs))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -621,7 +636,7 @@ func TestFleaMarketService_ListingNumbersReuseTheLowestFree(t *testing.T) {
 	repo := newMockFleaMarketRepo()
 	charRepo := newMockCharRepo()
 	depotRepo := newMockDepotRepo()
-	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
+	svc, err := fleamarket.NewService(repo, charRepo, depotRepo, fleamarket.WithTransactionProvider(txtest.Passthrough{}), fleamarket.WithItemDefinitionProvider(&mockItemDefs{}))
 	if err != nil {
 		t.Fatal(err)
 	}
