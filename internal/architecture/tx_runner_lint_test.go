@@ -302,19 +302,11 @@ func isExecuteTransactionCall(call *ast.CallExpr) bool {
 
 // checkFileWalletMutationRules flags calls to DeductMoney, AddMoney,
 // DeductSmallMedals, and AddSmallMedals outside an ExecuteTransaction callback
-// unless filename is explicitly allowlisted.
-func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename string) (violations []txRunnerViolation, foundCount int) {
-	if _, allowed := allowedWalletMutationFiles[filename]; allowed {
-		ast.Inspect(node, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && walletMedalMutationMethods[sel.Sel.Name] {
-					foundCount++
-				}
-			}
-			return true
-		})
-		return nil, foundCount
-	}
+// unless filename is explicitly allowlisted. For allowlisted files it returns
+// the count of outside-ExecuteTransaction calls so stale allowlist entries are
+// detected even when all calls have been migrated inside ExecuteTransaction.
+func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename string) (violations []txRunnerViolation, allowlistedOutside int) {
+	var rawViolations []txRunnerViolation
 
 	var walk func(n ast.Node, inExecTx bool)
 	walk = func(n ast.Node, inExecTx bool) {
@@ -322,16 +314,13 @@ func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename 
 			return
 		}
 		if call, ok := n.(*ast.CallExpr); ok {
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && walletMedalMutationMethods[sel.Sel.Name] {
-				foundCount++
-				if !inExecTx {
-					pos := fset.Position(call.Pos())
-					violations = append(violations, txRunnerViolation{
-						file:    filename,
-						line:    pos.Line,
-						message: fmt.Sprintf("wallet/medal mutation %s outside economy.TransactionRunner.ExecuteTransaction callback; route single-character wallet/medal writes through ExecuteTransaction (.agents/rules/03-architecture.md §10)", sel.Sel.Name),
-					})
-				}
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && walletMedalMutationMethods[sel.Sel.Name] && !inExecTx {
+				pos := fset.Position(call.Pos())
+				rawViolations = append(rawViolations, txRunnerViolation{
+					file:    filename,
+					line:    pos.Line,
+					message: fmt.Sprintf("wallet/medal mutation %s outside economy.TransactionRunner.ExecuteTransaction callback; route single-character wallet/medal writes through ExecuteTransaction (.agents/rules/03-architecture.md §10)", sel.Sel.Name),
+				})
 			}
 			if isExecuteTransactionCall(call) {
 				walk(call.Fun, inExecTx)
@@ -356,7 +345,10 @@ func checkFileWalletMutationRules(fset *token.FileSet, node *ast.File, filename 
 	}
 
 	walk(node, false)
-	return violations, foundCount
+	if _, allowed := allowedWalletMutationFiles[filename]; allowed {
+		return nil, len(rawViolations)
+	}
+	return rawViolations, 0
 }
 
 // TestTxRunnerLint_WalletMutationsUseTransactionRunner enforces .agents/rules/03-architecture.md §10:
@@ -429,17 +421,18 @@ func TestTxRunnerLint_WalletMutationsUseTransactionRunner(t *testing.T) {
 
 	for file := range allowedWalletMutationFiles {
 		if seenAllowlisted[file] == 0 {
-			t.Errorf("allowlisted file %q has no wallet/medal mutation calls; remove stale allowlist entry", file)
+			t.Errorf("allowlisted file %q has no wallet/medal mutation calls outside ExecuteTransaction; remove stale allowlist entry", file)
 		}
 	}
 }
 
 func TestTxRunnerLint_DetectsWalletMutationOutsideExecuteTransaction(t *testing.T) {
 	tests := []struct {
-		name        string
-		filename    string
-		code        string
-		expectCount int
+		name                     string
+		filename                 string
+		code                     string
+		expectCount              int
+		expectAllowlistedOutside int
 	}{
 		{
 			name:     "DeductMoney inside RunInTx violates rule",
@@ -495,13 +488,28 @@ func (s *Service) Buy(ctx context.Context) error {
 			expectCount: 1,
 		},
 		{
-			name:     "explicitly allowlisted P2P file passes",
+			name:     "explicitly allowlisted P2P file passes and counts outside call",
 			filename: "internal/fleamarket/transactions.go",
 			code: `package fleamarket
 func (s *Service) Purchase() error {
 	return buyer.DeductMoney(100)
 }`,
-			expectCount: 0,
+			expectCount:              0,
+			expectAllowlistedOutside: 1,
+		},
+		{
+			name:     "allowlisted file migrated inside ExecuteTransaction reports zero outside calls (stale)",
+			filename: "internal/fleamarket/transactions.go",
+			code: `package fleamarket
+import "context"
+func (s *Service) Purchase(ctx context.Context) error {
+	_, err := s.txRunner.ExecuteTransaction(ctx, req, func(tc *TxContext) error {
+		return tc.Character.DeductMoney(100)
+	})
+	return err
+}`,
+			expectCount:              0,
+			expectAllowlistedOutside: 0,
 		},
 	}
 
@@ -512,9 +520,12 @@ func (s *Service) Purchase() error {
 			if err != nil {
 				t.Fatalf("failed to parse synthetic code: %v", err)
 			}
-			violations, _ := checkFileWalletMutationRules(fset, node, tt.filename)
+			violations, allowlistedOutside := checkFileWalletMutationRules(fset, node, tt.filename)
 			if len(violations) != tt.expectCount {
 				t.Errorf("expected %d violation(s), got %d: %+v", tt.expectCount, len(violations), violations)
+			}
+			if allowlistedOutside != tt.expectAllowlistedOutside {
+				t.Errorf("expected allowlistedOutside=%d, got %d", tt.expectAllowlistedOutside, allowlistedOutside)
 			}
 		})
 	}
