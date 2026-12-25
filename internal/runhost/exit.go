@@ -211,7 +211,7 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 		return nil, nil
 	}
 	if s.cfg.SystemRoom == nil {
-		return nil, ErrConflict
+		return nil, ErrMissingDependency
 	}
 	for _, id := range gone {
 		c, err := s.cfg.Characters.FindByID(ctx, id)

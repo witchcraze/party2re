@@ -140,6 +140,16 @@ func TestEnterPartyRequiresLobby(t *testing.T) {
 	}
 }
 
+func TestBanishRequiresSystemRoom(t *testing.T) {
+	svc := &Service[testRun, *testRun]{}
+	run := &testRun{State: State{Roster: []string{"a"}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
+		{Participant: corebattle.Participant{ID: "a"}, Banished: true},
+	}}}}
+	if _, err := svc.banish(t.Context(), run); !errors.Is(err, ErrMissingDependency) {
+		t.Fatalf("banish err = %v, want ErrMissingDependency", err)
+	}
+}
+
 func TestReplaySoloSpectatorFlag(t *testing.T) {
 	ctx := context.Background()
 	svc := func(receipt *Receipt) *Service[testRun, *testRun] {
