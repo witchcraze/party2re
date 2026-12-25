@@ -5,12 +5,16 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -51,5 +55,45 @@ func TestPlayerContextHomeAvailabilityReadsOnlyTheOwner(t *testing.T) {
 		if ok, err := available(cancelled, "visitor", owner.ID); ok || !errors.Is(err, context.Canceled) {
 			t.Errorf("%s: required read failure = %t %v", sceneID, ok, err)
 		}
+	}
+}
+
+type sleepWiringCharReader struct{ char corecharacter.Character }
+
+func (r sleepWiringCharReader) FindByID(context.Context, string) (corecharacter.Character, error) {
+	return r.char, nil
+}
+
+func TestNewPlayerContextWiresLiveSleepStatusForAdmission(t *testing.T) {
+	ctx := context.Background()
+	timers := timertest.NewMemoryService()
+	char := corecharacter.Character{ID: "hero", PlayerID: "owner"}
+	homeSvc, err := home.NewService(untouchedHomeRepo{}, sleepWiringCharReader{char: char},
+		home.WithTransactionProvider(txtest.Passthrough{}),
+		home.WithTimer(timers),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := timers.SetLock(ctx, timer.CategorySleep, char.ID, 5*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	pc := newPlayerContext(
+		&coreServices{navigation: &playercontext.ValkeyNavigationRepository{}},
+		&socServices{home: homeSvc, timer: timers},
+		&econServices{},
+		&cmbtServices{normal: &adventure.NormalRunService{}},
+		&miscServices{},
+	)
+	_, err = pc.AdmitCommand(ctx, playercontext.CommandAdmissionRequest{
+		Action: "bank_deposit",
+		Current: playercontext.Result{
+			Snapshot:         playercontext.Snapshot{Character: char, LocationID: "bank"},
+			AvailableActions: []string{"bank_deposit"},
+		},
+	})
+	var rej *playercontext.AdmissionError
+	if !errors.As(err, &rej) || rej.Reason != playercontext.AdmissionSleeping || !rej.Sleep.Sleeping || rej.Sleep.RemainingSeconds <= 0 {
+		t.Fatalf("got err=%v, want AdmissionSleeping with remaining seconds", err)
 	}
 }

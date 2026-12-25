@@ -46,11 +46,25 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		},
 	})
 	activities := newContextActivities(cmbt, misc)
-	return playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append([]func(*playercontext.Service){
+	base := []func(*playercontext.Service){
 		playercontext.WithNavigation(core.navigation, scenes...),
 		playercontext.WithGodVisitForfeit(misc.god.ForfeitVisit),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
 		playercontext.WithPublicActivities(activities.HasPublicActivity),
-	}, options...)...)
+	}
+	if soc.home != nil {
+		base = append(base, playercontext.WithSleepStatus(func(ctx context.Context, characterID string) (playercontext.SleepStatus, error) {
+			status, err := soc.home.GetSleepStatus(ctx, characterID)
+			if err != nil {
+				return playercontext.SleepStatus{}, err
+			}
+			return playercontext.SleepStatus{
+				Sleeping:         status.Sleeping,
+				CanWake:          status.CanWake,
+				RemainingSeconds: status.RemainingSeconds,
+			}, nil
+		}))
+	}
+	return playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append(base, options...)...)
 }

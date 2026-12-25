@@ -72,7 +72,7 @@ func depotSaleRouter(t *testing.T) (*depotSaleFixture, *gatewayNavigationStore, 
 	f := &depotSaleFixture{depotExpansionFixture: &depotExpansionFixture{gatewayFixture: newGatewayFixture(t), dep: depot.Depot{CharacterID: "hero", Capacity: 10, ExDepot: 1, Items: []item.Instance{{ID: "survivor", DefinitionID: "weapon-01", Quantity: 2, EnhancementLevel: 6}}}}}
 	store := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "depot"}}
 	timers := timertest.NewMemoryService()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(store,
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, WithTestSleepStatus(f.gatewayFixture), playercontext.WithNavigation(store,
 		playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithDepot(f), WithCharacterNames(fakeCharacterNames{"Bob": "recipient", "Hero": "hero"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture })

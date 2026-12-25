@@ -65,7 +65,7 @@ func (f *fleaMarketGatewayFixture) CancelListing(ctx context.Context, actor, lis
 
 func (f *fleaMarketGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) nethttp.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"))
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture))
 	opts := []Option{WithFleaMarket(f), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)
 	if err != nil {

@@ -25,10 +25,7 @@ func commandOffers(spec map[string]any) map[string][]offer {
 	for _, id := range FacilityIDs() {
 		f := facilities[id]
 		add := func(commands []string, kind string, subject playercontext.Subject) {
-			bound := map[string]map[string]any{}
-			if f.bind != nil {
-				bound = f.bind(playercontext.Selection{Destination: id, Subject: subject}, "actor")
-			}
+			bound := playercontext.SelectionBoundParams(playercontext.Selection{Destination: id, Subject: subject}, "actor")
 			for _, command := range commands {
 				offers[command] = append(offers[command], offer{kind, id, bound[command]})
 			}

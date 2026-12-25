@@ -14,7 +14,6 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
-	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/ratelimit"
@@ -185,10 +184,6 @@ type idleCasino struct{ apihttp.CasinoService }
 func (idleCasino) RecoverCharacterDeparture(context.Context, string) error { return nil }
 
 type idleHomes struct{ apihttp.HomeService }
-
-func (idleHomes) GetSleepStatus(context.Context, string) (home.SleepStatus, error) {
-	return home.SleepStatus{}, nil
-}
 
 type idleMaintenance struct{ apihttp.MaintenanceService }
 

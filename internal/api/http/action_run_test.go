@@ -201,7 +201,7 @@ func newRunGatewayFixture(t *testing.T) *runGatewayFixture {
 }
 
 func (f *runGatewayFixture) router(opts ...Option) http.Handler {
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("quest"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("quest"), WithTestSleepStatus(f.gatewayFixture), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) {
 		f.activityCalls++
 		return f.facts, f.activityErr
 	}))

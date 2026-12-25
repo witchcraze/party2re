@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -255,54 +254,35 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to refresh the place member list.", req.Action, err)
 			return
 		}
-		def, _ := actionDefinition(req.Action)
-		// Legacy rejects every registered action while $m{wt} runs (lib/system.cgi:641-644).
-		if current.Snapshot.ActionWait > 0 && !(playercontext.ActionWaitGate{}).Allows(def, &current.Snapshot) {
-			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"})
-			return
-		}
-		// A premature Wake reaches the service for its recognized rejection.
-		// GET still offers Wake only when recovery is ready; an awake actor
-		// remains subject to entry eligibility.
-		earlyWake := def.RequiresWake && current.Snapshot.SleepRemaining > 0
-		if !earlyWake && !slices.Contains(current.AvailableActions, req.Action) {
-			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."})
-			return
-		}
-		if !matchesBoundParams(params, h.boundParams(current)[req.Action]) {
-			h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."})
-			return
-		}
-		if !current.Snapshot.AllowsSleepRecovery(def, current.Snapshot.LocationID) {
-			message, err := h.sleepingCharacterMessage(r.Context(), char.ID)
-			if err != nil {
-				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current sleep state.", req.Action, err)
-				return
-			}
-			if message != "" {
-				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_SLEEPING", Message: message})
-				return
+		var paramFields map[string]any
+		if len(params) > 0 {
+			if err := json.Unmarshal(params, &paramFields); err != nil {
+				paramFields = nil
 			}
 		}
-		// Claim the wait atomically before running, so concurrent commands cannot
-		// all pass the read-only check above.
-		var claim playercontext.ActionWaitClaim
 		// The park answers ＠しらべる>@町娘 through ＠はなす, a logged reply that waits.
 		npc := h.sceneAdapters[current.Snapshot.LocationID].npc
-		loggedInspect := req.Action == "npc_inspect" && npc != nil && len(npc.inspectWords) > 0
-		pace := playercontext.ActionPace(def, current.Snapshot)
-		if playercontext.StartsActionWait(def) || loggedInspect || pace > 0 {
-			var claimed bool
-			claim, claimed, err = h.playerContext.ClaimActionWait(r.Context(), char.ID, pace)
-			if err != nil {
-				writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify the action wait.", req.Action, err)
+		admission, err := h.playerContext.AdmitCommand(r.Context(), playercontext.CommandAdmissionRequest{
+			Action:        req.Action,
+			Current:       current,
+			Params:        paramFields,
+			LoggedInspect: npc != nil && len(npc.inspectWords) > 0,
+		})
+		if err != nil {
+			var rej *playercontext.AdmissionError
+			if errors.As(err, &rej) {
+				if rej.Reason == playercontext.AdmissionActionNotFound {
+					writeActionFailure(w, http.StatusNotFound, "ACTION_NOT_FOUND", "Unknown action.")
+					return
+				}
+				status, detail := mapAdmissionRejection(rej)
+				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, status, detail)
 				return
 			}
-			if !claimed {
-				h.writeActionRejection(w, r, player.ID, char.ID, req.Action, http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"})
-				return
-			}
+			writeActionError(w, http.StatusInternalServerError, "ACTION_PREFLIGHT_FAILED", "Unable to verify current action eligibility.", req.Action, err)
+			return
 		}
+		def := admission.Action
 		// Preflight writes are not the command's, so they must not commit its save.
 		visit = h.activity.Begin(visit, char.ID)
 		r = r.WithContext(visit)
@@ -313,7 +293,7 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 		result, err := execute(execCtx, player.ID, char.ID, current)
 		if err != nil {
 			// Rejected and unknown outcomes never keep the wait.
-			if releaseErr := claim.Release(r.Context()); releaseErr != nil {
+			if releaseErr := admission.Complete(r.Context(), playercontext.CommandOutcome{}); releaseErr != nil {
 				slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
 			}
 			if command.reject != nil {
@@ -330,12 +310,11 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 			writeActionError(w, http.StatusInternalServerError, "EXECUTION_FAILED", "Action outcome could not be confirmed. Do not automatically retry.", req.Action, err)
 			return
 		}
+		outcome := playercontext.CommandOutcome{Succeeded: true}
 		if echo, ok := result.(echoResult); ok && def.LegacyVerb != "" {
 			if e := echo.placeEcho(); e == (commandEcho{}) {
 				// A private $mes writes no log and starts no wait (lib/system.cgi:651).
-				if releaseErr := claim.Release(r.Context()); releaseErr != nil {
-					slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
-				}
+				outcome.PrivateReply = true
 			} else {
 				row := e.row
 				if row == "" {
@@ -373,34 +352,44 @@ func (h *Handler) handleCharacterAction(w http.ResponseWriter, r *http.Request) 
 				}
 			}
 		}
-		if npc, ok := result.(NPCResult); ok && npc.Private {
+		if npcRes, ok := result.(NPCResult); ok && npcRes.Private {
 			// A private $mes reply writes no log and starts no wait (lib/system.cgi:651).
-			if releaseErr := claim.Release(r.Context()); releaseErr != nil {
-				slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
-			}
+			outcome.PrivateReply = true
 		}
-		if navigationSkipsActionWait(req.Action, current, result) {
-			if releaseErr := claim.Release(r.Context()); releaseErr != nil {
-				slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
-			}
+		switch nav := result.(type) {
+		case sceneEnterResult:
+			sel := nav.Selection
+			outcome.NavigationTarget = &sel
+		case playercontext.Selection:
+			outcome.NavigationTarget = &nav
+		}
+		if releaseErr := admission.Complete(r.Context(), outcome); releaseErr != nil {
+			slog.WarnContext(r.Context(), "action wait not released", slog.String("action", req.Action), slog.String("error", releaseErr.Error()))
 		}
 		h.writeActionSuccess(w, r, player.ID, char.ID, req.Action, result)
 	})
 }
 
-// matchesBoundParams reports whether every submitted input the scene fixes
-// carries the fixed value, as the offered schema constants require.
-func matchesBoundParams(raw json.RawMessage, bound map[string]any) bool {
-	var fields map[string]any
-	if len(bound) == 0 || len(raw) == 0 || json.Unmarshal(raw, &fields) != nil {
-		return true // prepare already rejected malformed params
+func mapAdmissionRejection(rej *playercontext.AdmissionError) (int, ErrorDetail) {
+	switch rej.Reason {
+	case playercontext.AdmissionActionNotFound:
+		return http.StatusNotFound, ErrorDetail{Code: "ACTION_NOT_FOUND", Message: "Unknown action."}
+	case playercontext.AdmissionActionWait:
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_WAIT", Message: "次の行動まで少しお待ちください。"}
+	case playercontext.AdmissionSelectionMismatch:
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is unavailable for the current selection."}
+	case playercontext.AdmissionSleeping:
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_SLEEPING", Message: sleepingStatusMessage(rej.Sleep)}
+	default:
+		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Action is currently unavailable."}
 	}
-	for name, want := range bound {
-		if got, submitted := fields[name]; submitted && got != want {
-			return false
-		}
+}
+
+func sleepingStatusMessage(status playercontext.SleepStatus) string {
+	if status.Sleeping {
+		return sleepingMessage(status.RemainingSeconds)
 	}
-	return true
+	return "休息が終わりました。起きてください。"
 }
 
 func (h *Handler) writeActionRejection(w http.ResponseWriter, r *http.Request, playerID, charID, action string, status int, detail ErrorDetail) {
