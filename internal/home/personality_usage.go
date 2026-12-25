@@ -35,9 +35,7 @@ func (s *Service) applyPersonalityBook(ctx context.Context, char *corecharacter.
 	if err := s.personality.SetPersonality(ctx, char.ID, personalityBookTrait); err != nil {
 		return HomeItemOutcome{}, err
 	}
-	// shortcut: placeholder job-08 art until production job images exist (IMG-006).
-	icon := "assets/images/placeholders/job/appearance.svg#job-08-" + string(char.Gender)
-	if err := s.wearAppearance(ctx, char.ID, icon); err != nil {
+	if err := s.wearAppearance(ctx, char.ID, corecharacter.JobAppearance("job-08", char.Gender)); err != nil {
 		return HomeItemOutcome{}, err
 	}
 	return HomeItemOutcome{Effect: HomeItemEffectPersonality, Personality: personalityBookTrait}, nil

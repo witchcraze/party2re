@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -384,7 +383,7 @@ func TestPersonalityBook_BothSourcesAndProfiles(t *testing.T) {
 		if f.newsCount(t, c) != 1 {
 			t.Fatalf("%s: want exactly one news article, got %d", tc.source, f.newsCount(t, c))
 		}
-		if got := f.costume.active(t, c.ID); got == nil || got.Icon != "assets/images/placeholders/job/appearance.svg#job-08-"+tc.gender {
+		if got := f.costume.active(t, c.ID); got == nil || got.Icon != "job_8_"+tc.gender {
 			t.Fatalf("%s: appearance %+v", tc.source, got)
 		}
 	}
@@ -966,7 +965,7 @@ func TestItemAppearance_CommitErrorSkipsRollbackAndPropagatesError(t *testing.T)
 		t.Fatalf("expected 0 rollback hook invocations on commit error, got %d", undoCalls.Load())
 	}
 	got := f.costume.active(t, c.ID)
-	if got == nil || !strings.Contains(got.Icon, "#job-08-") {
+	if got == nil || got.Icon != "job_8_m" {
 		t.Fatalf("expected Valkey appearance retained on committed SQL + commit error, got %+v", got)
 	}
 	st, err := f.presence.State(ctx, c.ID)
