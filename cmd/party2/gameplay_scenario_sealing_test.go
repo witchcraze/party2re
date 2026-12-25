@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/boss"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -79,7 +80,9 @@ func (a *scenarioApp) openSealingRooms() {
 	svc, err := boss.NewRunService(boss.RunConfig{
 		Common: runhost.Common{
 			Characters: chars, Clock: adventure.RealClock{},
+			Inventories: struct{ runhost.Inventories }{}, Jobs: struct{ job.DefinitionProvider }{},
 			Builder: struct{ runhost.ActorBuilder }{}, Settler: struct{ runhost.Settler }{}, Penalty: struct{ runhost.Penalty }{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		},
 		Store: store, UnsealClock: clock,
 	})

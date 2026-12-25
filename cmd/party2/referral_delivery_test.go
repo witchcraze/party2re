@@ -245,7 +245,8 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 		Common: runhost.Common{
 			Characters: f.core.charRepo, Inventories: f.core.invRepo,
 			Builder: referralRunBuilder{}, Settler: referralRunSettler{},
-			Clock: adventure.RealClock{}, Penalty: referralRunPenalty{},
+			Jobs: f.core.jobCatalog, Clock: adventure.RealClock{}, Penalty: referralRunPenalty{},
+			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		},
 		Store: runRepo, History: history, Stages: stages, Monsters: monsters,
 	})

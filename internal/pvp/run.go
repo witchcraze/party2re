@@ -67,8 +67,8 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
-	if cfg.Characters == nil || cfg.Lobby == nil || cfg.Prizes == nil {
-		return nil, runhost.ErrUnavailable
+	if cfg.Lobby == nil || cfg.Prizes == nil {
+		return nil, runhost.ErrMissingDependency
 	}
 	if cfg.RNG == nil {
 		cfg.RNG = random.Default()

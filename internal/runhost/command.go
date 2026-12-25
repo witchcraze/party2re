@@ -374,9 +374,6 @@ func (s *Service[R, P]) resolveConsumed(ctx context.Context, r *State, actorID s
 			if entry.ID == "" || entry.Quantity != 1 || resolvedHeld {
 				return ErrConflict
 			}
-			if s.cfg.Inventories == nil {
-				return ErrUnavailable
-			}
 			if inv == nil {
 				loaded, err := s.cfg.Inventories.FindByCharacterID(ctx, id)
 				if err != nil {

@@ -51,9 +51,6 @@ func (s *Service[R, P]) exitSurvives(run *R) bool {
 // finishExit runs the exit effects after settlement, then removes the actor
 // and hands leadership to the next roster member.
 func (s *Service[R, P]) finishExit(ctx context.Context, run *R, actor string) (*DeliveryOutcome, error) {
-	if s.cfg.ExitEffects == nil {
-		return nil, ErrUnavailable
-	}
 	delivery, err := s.cfg.ExitEffects(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -214,7 +211,7 @@ func (s *Service[R, P]) banish(ctx context.Context, run *R) ([]string, error) {
 		return nil, nil
 	}
 	if s.cfg.SystemRoom == nil {
-		return nil, ErrConflict
+		return nil, ErrMissingDependency
 	}
 	for _, id := range gone {
 		c, err := s.cfg.Characters.FindByID(ctx, id)

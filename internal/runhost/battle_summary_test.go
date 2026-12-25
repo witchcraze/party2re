@@ -173,6 +173,7 @@ func newSummaryFixture(t *testing.T, enabled, conditional bool, exitBonus runhos
 	svc, err := runhost.NewService[summaryRun, *summaryRun](runhost.Config[summaryRun]{
 		Common: runhost.Common{
 			Characters:  chars,
+			Inventories: &noopSweepDeps{},
 			Builder:     chars,
 			Settler:     chars,
 			Jobs:        jobs,

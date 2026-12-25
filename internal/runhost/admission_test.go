@@ -133,6 +133,23 @@ func (soloRoom) Prepare(a *Admission) error {
 	return nil
 }
 
+func TestEnterPartyRequiresLobby(t *testing.T) {
+	svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{Characters: stubChars{player: "owner"}}}}
+	if _, err := svc.EnterParty(t.Context(), "owner", "target", "party"); !errors.Is(err, ErrMissingDependency) {
+		t.Fatalf("EnterParty err = %v, want ErrMissingDependency", err)
+	}
+}
+
+func TestBanishRequiresSystemRoom(t *testing.T) {
+	svc := &Service[testRun, *testRun]{}
+	run := &testRun{State: State{Roster: []string{"a"}, Battle: corebattle.LifetimeState{Actors: []corebattle.LifetimeActor{
+		{Participant: corebattle.Participant{ID: "a"}, Banished: true},
+	}}}}
+	if _, err := svc.banish(t.Context(), run); !errors.Is(err, ErrMissingDependency) {
+		t.Fatalf("banish err = %v, want ErrMissingDependency", err)
+	}
+}
+
 func TestReplaySoloSpectatorFlag(t *testing.T) {
 	ctx := context.Background()
 	svc := func(receipt *Receipt) *Service[testRun, *testRun] {

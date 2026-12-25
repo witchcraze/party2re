@@ -21,7 +21,10 @@ const idleTimeout = 1800 * time.Second
 // enemies. While a live run holds slot, Open returns that run instead.
 // Transaction: WithRunForUpdate. Lock Order: runs(0); no character locks.
 func (s *Service[R, P]) Open(ctx context.Context, slot string, a Admission, init func(*R)) (string, error) {
-	if s.cfg.SystemRoom == nil || strings.TrimSpace(slot) == "" || len(slot) > 128 {
+	if s.cfg.SystemRoom == nil {
+		return "", ErrMissingDependency
+	}
+	if strings.TrimSpace(slot) == "" || len(slot) > 128 {
 		return "", ErrUnavailable
 	}
 	if live, err := s.cfg.Store.FindSlot(ctx, slot); err != nil || live != "" {
@@ -70,7 +73,7 @@ func (s *Service[R, P]) FindSlot(ctx context.Context, slot string) (*R, error) {
 // Transaction: WithRunForUpdate. Lock Order: runs(0) -> characters(2) -> enrollment/recipients(8).
 func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key string) (Receipt, error) {
 	if s.cfg.SystemRoom == nil {
-		return Receipt{}, ErrUnavailable
+		return Receipt{}, ErrMissingDependency
 	}
 	if err := s.authorize(ctx, player, actor); err != nil {
 		return Receipt{}, err

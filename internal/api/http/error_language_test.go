@@ -56,6 +56,7 @@ func TestRejectionSitesUseConsistentMessageLanguage(t *testing.T) {
 		{"runRejection choice unavailable", runRejection, corebattle.ErrChoiceUnavailable, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection no battle target", runRejection, corebattle.ErrNoBattleTarget, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 		{"runRejection internal unmapped", runRejection, corebattle.ErrInternal, 0, "", ""},
+		{"runRejection missing dependency unmapped", runRejection, runhost.ErrMissingDependency, 0, "", ""},
 		{"dungeonRunRejection unavailable", dungeonRunRejection, dungeon.ErrNotStarted, 422, "RUN_OPERATION_UNAVAILABLE", "That operation is not available now."},
 	}
 	for _, tc := range cases {

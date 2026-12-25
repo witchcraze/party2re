@@ -60,9 +60,6 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
-	if cfg.Characters == nil {
-		return nil, runhost.ErrUnavailable
-	}
 	if cfg.Dungeons == nil {
 		cfg.Dungeons = DefaultDungeonCatalog()
 	}

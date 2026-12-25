@@ -43,9 +43,6 @@ func (su *combatSetup) operation(requester *corecharacter.Character, jobs job.De
 // setupCombat builds the ports for actor on run. Room callbacks mutate only
 // run; fx receives defeat earnings when the operation executes.
 func (s *Service[R, P]) setupCombat(ctx context.Context, run *R, actor string, requester *corecharacter.Character, assets *corebattle.JobAssets, fx *Effects) (*combatSetup, error) {
-	if s.cfg.Jobs == nil {
-		return nil, ErrUnavailable
-	}
 	def, err := s.cfg.Jobs.FindByID(requester.JobID)
 	if err != nil {
 		return nil, err

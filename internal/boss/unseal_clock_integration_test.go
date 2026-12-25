@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/boss"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -130,8 +131,13 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	jobCatalog, err := job.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	noExitEffects := func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil }
 	bossSvc, err := boss.NewRunService(boss.RunConfig{
-		Common:      runhost.Common{Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, Penalty: stubNormalPenalty{}, Clock: clock},
+		Common:      runhost.Common{Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobCatalog, Penalty: stubNormalPenalty{}, Clock: clock, ExitEffects: noExitEffects},
 		Store:       bossStore,
 		UnsealClock: bossRepo,
 		// Unseal news fails after commit; the committed settlement must stand.
@@ -174,8 +180,8 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 	normalSvc, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
 		Common: runhost.Common{
 			Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter,
-			Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
-			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
+			Jobs: jobCatalog, Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
+			ExitEffects: noExitEffects,
 		},
 		Store: normalStore, History: advRepo, Stages: stages, Monsters: monsters, Unsealed: unseal,
 	})
