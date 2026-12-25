@@ -16,7 +16,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 	err := s.withRoomLockFor(ctx, roomID, TransitionLeave, characterID, "", func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
 		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionLeave && last.ActorID == characterID {
-			result = leaveResultFromTransition(last)
+			result = LeaveResult{RoomName: last.Leave.RoomName, NewLeader: last.Leave.NewLeader}
 			return nil
 		}
 		if (last.Kind == TransitionDisband || last.Kind == TransitionForfeit) && last.ActorID == characterID {
@@ -252,22 +252,15 @@ func removeMemberAndTransferLeader(detail *RoomDetail, characterID string, isLea
 	return true
 }
 
-func leaveResultFromTransition(t Transition) LeaveResult {
-	if t.Leave != nil {
-		return LeaveResult{RoomName: t.Leave.RoomName, NewLeader: t.Leave.NewLeader}
-	}
-	return LeaveResult{RoomName: t.Detail.Room.Name}
-}
-
 func (s *Service) notifyRecoveredLeave(ctx context.Context, t Transition) {
-	if s.onRecoveredLeave == nil || t.Leave == nil {
+	if s.onRecoveredLeave == nil {
 		return
 	}
 	s.onRecoveredLeave(ctx, *t.Leave)
 }
 
 func (s *Service) notifyRecoveredKick(ctx context.Context, t Transition) {
-	if s.onRecoveredKick == nil || t.Kick == nil {
+	if s.onRecoveredKick == nil {
 		return
 	}
 	s.onRecoveredKick(ctx, *t.Kick)
