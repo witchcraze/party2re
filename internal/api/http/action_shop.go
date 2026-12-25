@@ -219,6 +219,8 @@ func shopActionRejection(err error) (int, ErrorDetail) {
 		return http.StatusNotFound, ErrorDetail{Code: "SHOP_ITEM_NOT_OWNED", Message: "Item is not owned."}
 	case errors.Is(err, shop.ErrNotInShopHand):
 		return http.StatusConflict, ErrorDetail{Code: "SHOP_ITEM_NOT_IN_HAND", Message: "This shop only buys the item in its hand."}
+	case errors.Is(err, shop.ErrAmbiguousToolHand):
+		return http.StatusConflict, ErrorDetail{Code: "SHOP_AMBIGUOUS_TOOL_HAND", Message: "Tool hand holds multiple items and cannot be resolved."}
 	case errors.Is(err, shop.ErrRecipeNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "SHOP_RECIPE_NOT_FOUND", Message: "Recipe not found."}
 	case errors.Is(err, shop.ErrItemUnavailable):

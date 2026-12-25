@@ -467,3 +467,23 @@ func TestShopWordsUseOriginalLinesWithLiveFacts(t *testing.T) {
 		}
 	}
 }
+
+func TestShopSceneHidesSellWhenToolHandAmbiguous(t *testing.T) {
+	f, store, router := shopSceneRouter(t)
+	herb, _ := item.NewInstance("item-001", 1)
+	hiyaku, _ := item.NewInstance("item-180", 1)
+	f.inv.Items = []item.Instance{herb, hiyaku}
+	for _, dest := range []string{"shop_item", "shop_accessory"} {
+		store.selection = playercontext.Selection{Destination: dest}
+		status, observation := navigationGET(t, router)
+		if status != 200 {
+			t.Fatalf("%s status = %d, want 200", dest, status)
+		}
+		if offered(observation, "shop_sell") {
+			t.Fatalf("%s offered shop_sell with ambiguous tool hand", dest)
+		}
+		if data := decodeSceneData[ShopCatalogSceneData](t, observation); data.SaleOffer != nil {
+			t.Fatalf("%s sale_offer = %+v, want nil", dest, data.SaleOffer)
+		}
+	}
+}

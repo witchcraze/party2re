@@ -50,7 +50,10 @@ func (s *Service) Synthesize(ctx context.Context, characterID string, recipeTarg
 		LockInventory: true,
 	}, func(tc *economy.TxContext) error {
 		// Only the held item counts (accessory.cgi:175).
-		held, _ := tc.Inventory.HeldTool()
+		held, ok := tc.Inventory.HeldTool()
+		if !ok {
+			return ErrAmbiguousToolHand
+		}
 		hasHiyaku, hiyakuInstanceID := held.DefinitionID == HiyakuItemDefinitionID, held.ID
 
 		// Lock Depot (Rank 5) using depot.FindOrCreate
