@@ -15,6 +15,9 @@ const (
 
 	// DefaultMemoryCacheTTL is the duration for in-memory caching to eliminate socket round-trips.
 	DefaultMemoryCacheTTL = 1 * time.Second
+
+	// DefaultValkeyCacheTTL bounds how long a cached Valkey entry lives before re-reading the fallback store.
+	DefaultValkeyCacheTTL = 30 * time.Second
 )
 
 // ValkeyOption defines configuration options for ValkeyRepository.
@@ -27,13 +30,14 @@ func WithFallback(fallback Repository) ValkeyOption {
 	}
 }
 
-// ValkeyRepository implements Repository by mastering or caching the maintenance status in Valkey,
-// with optional in-memory caching to avoid database queries on every incoming HTTP request.
+// ValkeyRepository implements Repository by caching the maintenance status in Valkey with a bounded TTL,
+// backed by an authoritative fallback repository (e.g. MariaDB) and optional short in-memory caching.
 type ValkeyRepository struct {
-	client   valkey.Client
-	fallback Repository
-	key      string
-	ttl      time.Duration
+	client    valkey.Client
+	fallback  Repository
+	key       string
+	ttl       time.Duration
+	valkeyTTL time.Duration
 
 	mu        sync.RWMutex
 	cached    Status
@@ -44,9 +48,10 @@ type ValkeyRepository struct {
 // NewValkeyRepository constructs a new ValkeyRepository.
 func NewValkeyRepository(client valkey.Client, opts ...ValkeyOption) *ValkeyRepository {
 	r := &ValkeyRepository{
-		client: client,
-		key:    DefaultMaintenanceKey,
-		ttl:    DefaultMemoryCacheTTL,
+		client:    client,
+		key:       DefaultMaintenanceKey,
+		ttl:       DefaultMemoryCacheTTL,
+		valkeyTTL: DefaultValkeyCacheTTL,
 	}
 	for _, opt := range opts {
 		opt(r)
@@ -84,11 +89,11 @@ func (r *ValkeyRepository) GetStatus(ctx context.Context) (Status, error) {
 	if r.fallback != nil {
 		st, err := r.fallback.GetStatus(ctx)
 		if err == nil {
-			// Backfill Valkey so subsequent requests hit Valkey
+			// Backfill Valkey only when absent so a slow reader cannot overwrite a concurrent SetStatus.
 			if r.client != nil {
 				if data, jsonErr := json.Marshal(st); jsonErr == nil {
-					setCmd := r.client.B().Set().Key(r.key).Value(string(data)).Build()
-					_ = r.client.Do(ctx, setCmd).Error()
+					setCmd := r.client.B().Set().Key(r.key).Value(string(data)).Nx().Px(r.valkeyTTL).Build()
+					_ = r.client.Do(ctx, setCmd).Error() //lint:ignore error-swallow best-effort cache backfill from authoritative fallback
 				}
 			}
 			r.setMemoryCache(st)
@@ -123,14 +128,19 @@ func (r *ValkeyRepository) SetStatus(ctx context.Context, status Status) error {
 		}
 	}
 
-	// 2. Persist to Valkey
+	// 2. Persist to Valkey with a bounded cache TTL
 	if r.client != nil {
 		data, err := json.Marshal(status)
 		if err != nil {
 			return err
 		}
-		cmd := r.client.B().Set().Key(r.key).Value(string(data)).Build()
-		if err := r.client.Do(ctx, cmd).Error(); err != nil && r.fallback == nil {
+		cmd := r.client.B().Set().Key(r.key).Value(string(data)).Px(r.valkeyTTL).Build()
+		if err := r.client.Do(ctx, cmd).Error(); err != nil {
+			if r.fallback != nil {
+				delCmd := r.client.B().Del().Key(r.key).Build()
+				_ = r.client.Do(ctx, delCmd).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
+			}
+			r.InvalidateMemoryCache()
 			return err
 		}
 	}
