@@ -10,6 +10,7 @@ import (
 	apihttp "github.com/witchcraze/party2re/internal/api/http"
 	"github.com/witchcraze/party2re/internal/challenge"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	corejob "github.com/witchcraze/party2re/internal/core/job"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -233,6 +234,30 @@ func TestCombatEndpoints(t *testing.T) {
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("expected 200 OK, got %d", rec.Code)
+		}
+	})
+
+	t.Run("hall of fame reads name the members' jobs", func(t *testing.T) {
+		entry := func() challenge.HallOfFameEntry {
+			return challenge.HallOfFameEntry{TierID: "0", Members: []challenge.HallOfFameMember{{JobID: "job-33", OldJobID: "job-01"}, {JobID: "job-01"}}}
+		}
+		h := newTestHandler(t, pService, cService, &stubAdventureService{}, &stubShopService{},
+			apihttp.WithJob(&stubJobService{listDefinitionsFn: func() []corejob.Definition {
+				return []corejob.Definition{{ID: "job-01", Name: "戦士"}, {ID: "job-33", Name: "賢者"}}
+			}}),
+			apihttp.WithChallenge(&stubChallengeService{
+				hallOfFameFn: func(context.Context, string) (*challenge.HallOfFameEntry, error) { return new(entry()), nil },
+				listHallOfFameFn: func(context.Context) ([]challenge.HallOfFameEntry, error) {
+					return []challenge.HallOfFameEntry{entry()}, nil
+				},
+			}))
+		for _, path := range []string{"/challenges/hall-of-fame", "/challenges/hall-of-fame/0"} {
+			rec := httptest.NewRecorder()
+			h.Router().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			body := rec.Body.String()
+			if rec.Code != http.StatusOK || !strings.Contains(body, `"job_name":"賢者","old_job_id":"job-01","old_job_name":"戦士"`) || !strings.Contains(body, `"job_id":"job-01","job_name":"戦士","hp"`) {
+				t.Errorf("%s: %d %s", path, rec.Code, body)
+			}
 		}
 	})
 

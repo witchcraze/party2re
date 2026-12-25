@@ -5,6 +5,7 @@ WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY docs/api/openapi.json /build/docs/api/openapi.json
+COPY internal/core/job/data/jobs.json /build/internal/core/job/data/jobs.json
 COPY web/ ./
 RUN npm run build
 

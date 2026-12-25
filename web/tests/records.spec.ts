@@ -210,7 +210,7 @@ test.describe("Home records", () => {
     test("a job master record shows the SP of mastered jobs only", async ({ page }) => {
       await play(page, record("home_job_master", jobs, visited));
       await expect(page.locator("#scene-details caption")).toHaveText("Mastery (17%)");
-      expect(await rows(page)).toEqual([["Job", "Status"], ["Warrior", "★SP120"], ["Mage", "Learning"], ["あたらしい職", "Not learned"]]);
+      expect(await rows(page)).toEqual([["Job", "Status"], ["戦士", "★SP120"], ["魔法使い", "Learning"], ["あたらしい職", "Not learned"]]);
       await inert(page);
     });
 

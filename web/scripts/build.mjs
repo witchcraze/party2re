@@ -23,4 +23,8 @@ for (const input of Object.keys(metafile.inputs)) {
     throw new Error(`${input}: bundle dependency missing from runtime license review`);
   }
 }
-fs.copyFileSync("index.html", "dist/index.html");
+
+// The registration form's empty job options take their names from the job catalog.
+const jobs = JSON.parse(fs.readFileSync("../internal/core/job/data/jobs.json", "utf8"));
+const page = fs.readFileSync("index.html", "utf8").replace(/(<option value="(job-\d+)">)(?=<\/option>)/g, (_, option, id) => option + jobs.find((job) => job.id === id).name);
+fs.writeFileSync("dist/index.html", page);

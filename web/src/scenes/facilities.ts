@@ -138,7 +138,7 @@ export const jobTemple: SceneView<Facility<"job">> = {
     const was = data.previous_job;
     return facts(
       t(language, "fact.sp", { sp: data.sp }),
-      was && `${translate(language, `job.${was.job_id}`, was.name)} ${t(language, "fact.sp", { sp: was.sp })}`,
+      was && `${was.name} ${t(language, "fact.sp", { sp: was.sp })}`,
       storedStats(data, language),
     );
   },

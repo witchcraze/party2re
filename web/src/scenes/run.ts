@@ -52,10 +52,10 @@ function header({ mode, field }: Facts, language: Language, own?: { character: C
   const rows: [string, string | undefined][] = [[t(language, "play.mode"), mode && t(language, `mode.${mode}`)]];
   if (own) {
     const { character: c, vitality: v } = own;
-    const sp = (id: string, name: string) => t(language, "play.sp", { job: translate(language, `job.${id}`, name) });
+    const sp = (job: string) => t(language, "play.sp", { job });
     rows.push(
-      [sp(c.job_id, c.job_name), String(c.sp)],
-      [c.old_job_id ? sp(c.old_job_id, c.old_job_name ?? c.old_job_id) : "", c.old_job_id && String(c.old_sp ?? 0)],
+      [sp(c.job_name), String(c.sp)],
+      [sp(c.old_job_name ?? ""), c.old_job_name && String(c.old_sp ?? 0)],
       [t(language, "stat.cmp"), v && `${v.cmp} / ${v.max_cmp}`],
       [t(language, "play.gems"), v?.gems.join(" / ")],
       [t(language, "play.cmpTurns"), v?.cmp_turns === undefined ? undefined : t(language, "play.turns", { turns: v.cmp_turns })],
@@ -235,13 +235,12 @@ function playerInspection(r: Schemas["PlayerInspection"], language: Language): L
       }
     }
   }
-  const job = (id: string, sp: number) => `${translate(language, `job.${id}`, id)}(SP ${sp})`;
   const head = element("span");
   if (r.guild_name) head.append(playerText(r.guild_name), " ");
   head.append(
     playerText(r.name),
-    ` ${translate(language, `gender.${r.gender}`, r.gender)} Lv${r.level} ${job(r.job_id, r.sp)}`,
-    r.old_job_id ? ` / ${job(r.old_job_id, r.old_sp)}` : "",
+    ` ${translate(language, `gender.${r.gender}`, r.gender)} Lv${r.level} ${r.job_name}(SP ${r.sp})`,
+    r.old_job_name ? ` / ${r.old_job_name}(SP ${r.old_sp})` : "",
   );
   lines.push(head);
   lines.push(t(language, "play.inspect.stats", { tired: r.tired, hp: r.max_hp, mp: r.max_mp, at: r.attack, df: r.defense, ag: r.agility }));

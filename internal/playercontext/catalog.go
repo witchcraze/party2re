@@ -155,7 +155,7 @@ var DefaultCatalog = append(append(append([]ActionDefinition{
 	{
 		ID:             "home_sleep",
 		LegacyVerb:     "ねる",
-		Label:          "自宅・宿屋で休む",
+		Label:          "自宅で休む",
 		Category:       "home",
 		OperationID:    "executeCharacterAction",
 		RequiredParams: []string{"target_home_id"},

@@ -320,12 +320,13 @@ test("registration signs in, shows the new character and enters on Play", async 
   await expect(page.locator("#register-username")).toBeFocused();
   await page.locator("#register-username").fill("ゆうしゃ");
   await page.locator("#register-form").getByLabel("Password").fill("correct horse battery");
-  await page.getByLabel("Job").selectOption({ label: "Mage" });
+  await expect(page.getByLabel("Job").locator("option")).toHaveText(["戦士", "剣士", "騎士", "武闘家", "僧侶", "魔法使い", "商人", "遊び人", "盗賊", "羊飼い", "弓使い", "魔物使い"]);
+  await page.getByLabel("Job").selectOption({ label: "魔法使い" });
   await page.getByLabel("Female").check();
   await page.getByRole("button", { name: "@Register" }).click();
 
   await expect(page.getByRole("heading", { name: "Registered as follows" })).toBeVisible();
-  await expect(page.locator("#registered dd")).toHaveText(["ゆうしゃ", "Female", "Mage", "11", "12", "13", "14", "15"]);
+  await expect(page.locator("#registered dd")).toHaveText(["ゆうしゃ", "Female", "魔法使い", "11", "12", "13", "14", "15"]);
   expect(calls.find((r) => r.url().endsWith("/players"))!.postDataJSON()).toEqual({
     username: "ゆうしゃ",
     password: "correct horse battery",
@@ -334,6 +335,7 @@ test("registration signs in, shows the new character and enters on Play", async 
   });
   expect(enterBodies(calls)).toEqual([]); // the summary is not yet entry
   await page.getByRole("button", { name: "日本語" }).click();
+  await expect(page.locator("#registered-job")).toHaveText("魔法使い");
   await expect(page.locator("#registered")).toContainText("登録が完了しました");
   await expect(page.locator("#registered")).toContainText("登録時のパスワード");
   await expect(page.locator("#registered")).not.toContainText("correct horse battery");

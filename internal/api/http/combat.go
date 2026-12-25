@@ -50,6 +50,7 @@ func (h *Handler) handleGetChallengeHallOfFame(w http.ResponseWriter, r *http.Re
 		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
+	h.nameHallOfFameJobs(hof.Members)
 	writeJSON(w, http.StatusOK, hof)
 }
 
@@ -59,7 +60,17 @@ func (h *Handler) handleListChallengeHallOfFame(w http.ResponseWriter, r *http.R
 		writeServerError(w, http.StatusInternalServerError, err)
 		return
 	}
+	for _, entry := range list {
+		h.nameHallOfFameJobs(entry.Members)
+	}
 	writeJSON(w, http.StatusOK, list)
+}
+
+// nameHallOfFameJobs adds the job names challenge.cgi prints to the recorded members.
+func (h *Handler) nameHallOfFameJobs(members []challenge.HallOfFameMember) {
+	for i := range members {
+		members[i].JobName, members[i].OldJobName = h.jobName(members[i].JobID), h.jobName(members[i].OldJobID)
+	}
 }
 
 // challengeRunRejection maps the Challenge room's entry and command errors,

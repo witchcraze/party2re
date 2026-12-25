@@ -25,7 +25,7 @@
       "name": "Auth"
     },
     {
-      "description": "Character creation, profiles, jobs, and inn resting",
+      "description": "Character creation, profiles, jobs, and home resting",
       "name": "Character"
     },
     {
@@ -21395,11 +21395,18 @@
           "job_id": {
             "type": "string"
           },
+          "job_name": {
+            "type": "string"
+          },
           "sp": {
             "type": "integer"
           },
           "old_job_id": {
             "type": "string"
+          },
+          "old_job_name": {
+            "type": "string",
+            "description": "Empty without a previous job."
           },
           "old_sp": {
             "type": "integer"
@@ -21508,8 +21515,10 @@
           "gender",
           "level",
           "job_id",
+          "job_name",
           "sp",
           "old_job_id",
+          "old_job_name",
           "old_sp",
           "tired",
           "max_hp",

@@ -135,7 +135,7 @@ const challenge = reads(
       if (!record) return [title(stage), element("p", t(language, "record.empty"))];
       const rows = (record.members ?? []).map((m) => [
         who(m.character_name, "", record.party_color),
-        [translate(language, `job.${m.job_id}`, m.job_name ?? ""), m.old_job_id && translate(language, `job.${m.old_job_id}`, m.old_job_name ?? "")].filter(Boolean).join(" / "),
+        [m.job_name, m.old_job_name].filter(Boolean).join(" / "),
         m.hp,
         m.mp,
         m.attack,
@@ -212,7 +212,7 @@ const players = reads(
     const view = playerView(tab);
     const sorted = view.sort || "job_changes";
     const descending = view.sort ? view.order === "desc" : true;
-    const job = (id: string, name: string, sp: number) => id && `${translate(language, `job.${id}`, name)}(${sp})`;
+    const job = (name: string, sp: number) => name && `${name}(${sp})`;
     const list = table(
       t(language, "menu.players"),
       playerColumns.map(([, label]) => label),
@@ -222,7 +222,7 @@ const players = reads(
         link.append(coloredName(e.character_name, e.color));
         return [
           link, translate(language, `gender.${e.gender}`, e.gender), e.guild_name, e.level, e.job_changes,
-          job(e.job_id, e.job_name, e.sp), job(e.old_job_id, e.old_job_name, e.old_sp),
+          job(e.job_name, e.sp), job(e.old_job_name, e.old_sp),
           e.max_hp, e.max_mp, e.attack, e.defense, e.agility, e.gold, e.coins, e.small_medals,
           e.weapon_name, e.armor_name, e.item_name, e.monster_kills, e.player_kills,
           e.seal_count, e.release_count, e.casino_wins, e.last_saved_at && moment(e.last_saved_at, language),
@@ -259,7 +259,7 @@ const jobs = reads(
         ["record.position", "field.job", "record.points", "record.ratio"],
         (entries ?? []).map((e) => [
           e.rank,
-          translate(language, `job.${e.job_id}`, e.job_name),
+          e.job_name,
           e.total_count,
           t(language, "page.ratio", { male: percent(e.male_count, e.total_count), female: percent(e.female_count, e.total_count) }),
         ]),
@@ -299,7 +299,7 @@ const trajectory = reads(
     list(
       memories.map((m) => [
         who(m.name, m.guild_name, m.color),
-        `${t(language, "mark.colon")}Lv${m.level} ${translate(language, `job.${m.job_id}`, m.job_name)}(${m.sp}) `,
+        `${t(language, "mark.colon")}Lv${m.level} ${m.job_name}(${m.sp}) `,
         playerText(m.content),
         " ",
         moment(m.created_at, language),

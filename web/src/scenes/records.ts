@@ -181,7 +181,7 @@ export const monsterBook: SceneView<Home<"home_monster_book">> = {
 /** Only a mastered job shows its SP, as in the original. */
 export const jobMaster: SceneView<Home<"home_job_master">> = {
   details({ data: { owner_name, mastery } }, language) {
-    const rows = mastery.jobs.map((j) => [translate(language, `job.${j.job_id}`, j.job_name), t(language, `job_status.${j.status}`, { sp: j.current_sp })]);
+    const rows = mastery.jobs.map((j) => [j.job_name, t(language, `job_status.${j.status}`, { sp: j.current_sp })]);
     return [
       heading(owner_name, "destination.home_job_master", language),
       table(t(language, "record.mastery", { percent: mastery.mastery_percentage }), ["field.job", "record.status"], rows, language),

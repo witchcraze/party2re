@@ -13,6 +13,8 @@ import (
 // owning features; gem IDs and names follow the custom skill's non-empty slots.
 type PlayerInspection struct {
 	character.InspectResult
+	JobName       string                    `json:"job_name"`
+	OldJobName    string                    `json:"old_job_name"`
 	GuildID       string                    `json:"guild_id"`
 	GuildName     string                    `json:"guild_name"`
 	Gems          []string                  `json:"gems"`
@@ -47,6 +49,7 @@ func WithPlayerInspect(inspector PlayerInspector) Option {
 			if err != nil {
 				return nil, err
 			}
+			result.JobName, result.OldJobName = h.jobName(result.JobID), h.jobName(result.OldJobID)
 			if location := result.Location; location != nil {
 				switch location.Kind {
 				case "quest":

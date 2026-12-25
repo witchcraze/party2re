@@ -104,7 +104,7 @@ test.describe("Town facilities", () => {
     ["gem store", facility("gemstore", gems, pick("gemstore_buy", "gem_id"), pick("gemstore_sell", "item_id"), pick("gemstore_synthesize", "recipe_id")), { facts: "Gem box: 1/10", buttons: ["サファイア 80G", "ルビー 40G", "オパール = ルビー × やくそう"] }],
     ["event plaza", facility("eventplaza", merchant, pick("eventplaza_buy", "item_id")), { buttons: ["ちず 60G"] }],
     ["chapel", facility("chapel", prayers, pick("chapel_pray", "blessing")), { facts: "Prayer: お金がほしい", buttons: ["お金がほしい"] }],
-    ["job temple", facility("job", temple, pick("job_change", "job_id"), pick("job_future_recall", "memory_id")), { facts: "SP 7 / Warrior SP 3 / Attack 11 Defense 12 Agility 13 (without gear)", buttons: ["僧侶", "僧侶 戦士 Lv40 HP 300 MP 200 Attack 31 Defense 32 Agility 33"] }],
+    ["job temple", facility("job", temple, pick("job_change", "job_id"), pick("job_future_recall", "memory_id")), { facts: "SP 7 / 戦士 SP 3 / Attack 11 Defense 12 Agility 13 (without gear)", buttons: ["僧侶", "僧侶 戦士 Lv40 HP 300 MP 200 Attack 31 Defense 32 Agility 33"] }],
   ];
   for (const [name, context, { facts, buttons = [], tables = [] }] of places) {
     test(`${name} shows what the original lists before the choice`, async ({ page }) => {

@@ -256,7 +256,7 @@ function meter(value: number, max: number): HTMLElement {
 function renderStatus(character: Context["character"], scene: Context["scene"]): void {
   const c = { ...character, ...viewOf(scene).vitality?.(scene) };
   const rows: [string, HTMLElement][] = [
-    [t(language, "field.job"), element("dd", `${translate(language, `job.${c.job_id}`, c.job_name)} Lv${c.level}`)],
+    [t(language, "field.job"), element("dd", `${c.job_name} Lv${c.level}`)],
     [t(language, "stat.hp"), meter(c.hp, c.max_hp)],
     [t(language, "stat.mp"), meter(c.mp, c.max_mp)],
     [t(language, "stat.gold"), element("dd", `${c.gold}G`)],

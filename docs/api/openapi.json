@@ -19916,6 +19916,9 @@
           "job_id": {
             "type": "string"
           },
+          "job_name": {
+            "type": "string"
+          },
           "last_updated_at": {
             "format": "date-time",
             "type": [
@@ -19952,6 +19955,10 @@
           "old_job_id": {
             "type": "string"
           },
+          "old_job_name": {
+            "description": "Empty without a previous job.",
+            "type": "string"
+          },
           "old_sp": {
             "type": "integer"
           },
@@ -19986,8 +19993,10 @@
           "gender",
           "level",
           "job_id",
+          "job_name",
           "sp",
           "old_job_id",
+          "old_job_name",
           "old_sp",
           "tired",
           "max_hp",
@@ -30439,7 +30448,7 @@
       "name": "Auth"
     },
     {
-      "description": "Character creation, profiles, jobs, and inn resting",
+      "description": "Character creation, profiles, jobs, and home resting",
       "name": "Character"
     },
     {
