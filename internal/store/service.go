@@ -269,6 +269,38 @@ func (s *Service) BuildStore(ctx context.Context, characterID, townID, houseStyl
 	return res, nil
 }
 
+func (s *Service) activeStore(ctx context.Context, storeID string) (Store, bool, error) {
+	st, err := s.repo.GetStoreByID(ctx, storeID)
+	if errors.Is(err, ErrStoreNotFound) {
+		return Store{}, false, nil
+	}
+	if err != nil {
+		return Store{}, false, err
+	}
+	if !st.IsActive(s.nowFunc().UTC()) {
+		return Store{}, false, nil
+	}
+	return st, true, nil
+}
+
+// HasStoreInTown reports whether storeID is an active store in townID.
+func (s *Service) HasStoreInTown(ctx context.Context, townID, storeID string) (bool, error) {
+	st, ok, err := s.activeStore(ctx, storeID)
+	if err != nil || !ok {
+		return false, err
+	}
+	return townID != "" && st.TownID == townID, nil
+}
+
+// OwnsStore reports whether characterID owns active storeID.
+func (s *Service) OwnsStore(ctx context.Context, characterID, storeID string) (bool, error) {
+	st, ok, err := s.activeStore(ctx, storeID)
+	if err != nil || !ok {
+		return false, err
+	}
+	return characterID != "" && st.CharacterID == characterID, nil
+}
+
 // GetStore retrieves full details of a store including its listings and interiors.
 func (s *Service) GetStore(ctx context.Context, storeID string) (*StoreDetails, error) {
 	now := s.nowFunc().UTC()

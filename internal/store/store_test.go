@@ -21,6 +21,7 @@ type mockStoreRepo struct {
 	stores    map[string]store.Store
 	sales     map[string]store.Sale
 	interiors map[string][]store.Interior
+	getErr    error
 }
 
 func newMockStoreRepo() *mockStoreRepo {
@@ -41,6 +42,9 @@ func (m *mockStoreRepo) GetStoreByCharacterID(ctx context.Context, characterID s
 }
 
 func (m *mockStoreRepo) GetStoreByID(ctx context.Context, storeID string) (store.Store, error) {
+	if m.getErr != nil {
+		return store.Store{}, m.getErr
+	}
 	s, ok := m.stores[storeID]
 	if !ok {
 		return store.Store{}, store.ErrStoreNotFound
@@ -1442,5 +1446,54 @@ func TestStore_RenameAndCleanInteriors_LockBeforeCheckMutation(t *testing.T) {
 	}
 	if !slices.Equal(events, []string{"lock:c1", "check:c1"}) {
 		t.Fatalf("CleanInteriors event order = %v, want [lock:c1 check:c1]", events)
+	}
+}
+
+func TestService_HasStoreInTownAndOwnsStore(t *testing.T) {
+	svc, repo, _, _, _ := setupTestService(t)
+	ctx := context.Background()
+	now := time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC)
+	repo.stores["active"] = store.Store{ID: "active", CharacterID: "owner", TownID: "town1", ExpiresAt: now.Add(time.Hour)}
+	repo.stores["expired"] = store.Store{ID: "expired", CharacterID: "owner", TownID: "town1", ExpiresAt: now.Add(-time.Hour)}
+	repo.stores["blank"] = store.Store{ID: "blank", ExpiresAt: now.Add(time.Hour)}
+
+	if ok, err := svc.HasStoreInTown(ctx, "town1", "active"); err != nil || !ok {
+		t.Fatalf("matching town = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasStoreInTown(ctx, "town2", "active"); err != nil || ok {
+		t.Fatalf("wrong town = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasStoreInTown(ctx, "", "blank"); err != nil || ok {
+		t.Fatalf("empty town = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasStoreInTown(ctx, "town1", "expired"); err != nil || ok {
+		t.Fatalf("expired store = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasStoreInTown(ctx, "town1", "missing"); err != nil || ok {
+		t.Fatalf("missing store = (%t, %v), want (false, nil)", ok, err)
+	}
+
+	if ok, err := svc.OwnsStore(ctx, "owner", "active"); err != nil || !ok {
+		t.Fatalf("owner = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.OwnsStore(ctx, "visitor", "active"); err != nil || ok {
+		t.Fatalf("visitor = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.OwnsStore(ctx, "", "blank"); err != nil || ok {
+		t.Fatalf("empty owner = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.OwnsStore(ctx, "owner", "expired"); err != nil || ok {
+		t.Fatalf("expired ownership = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.OwnsStore(ctx, "owner", "missing"); err != nil || ok {
+		t.Fatalf("missing ownership = (%t, %v), want (false, nil)", ok, err)
+	}
+
+	repo.getErr = errors.New("store db down")
+	if ok, err := svc.HasStoreInTown(ctx, "town1", "active"); ok || !errors.Is(err, repo.getErr) {
+		t.Fatalf("HasStoreInTown failure = (%t, %v), want (false, %v)", ok, err, repo.getErr)
+	}
+	if ok, err := svc.OwnsStore(ctx, "owner", "active"); ok || !errors.Is(err, repo.getErr) {
+		t.Fatalf("OwnsStore failure = (%t, %v), want (false, %v)", ok, err, repo.getErr)
 	}
 }

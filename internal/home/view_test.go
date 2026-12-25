@@ -124,3 +124,52 @@ func TestHomeViewPrivacyAndRequiredReads(t *testing.T) {
 		t.Fatal("observation created home")
 	}
 }
+
+type homeAvailCharReader struct {
+	chars map[string]corecharacter.Character
+	err   error
+}
+
+func (r homeAvailCharReader) FindByID(_ context.Context, id string) (corecharacter.Character, error) {
+	if r.err != nil {
+		return corecharacter.Character{}, r.err
+	}
+	c, ok := r.chars[id]
+	if !ok {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	return c, nil
+}
+
+type panickingHomeRepo struct{ Repository }
+
+func TestService_HasHomeAndOwnsHome(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	chars := &homeAvailCharReader{chars: map[string]corecharacter.Character{"owner": {ID: "owner"}}}
+	svc, err := newHomeTestService(panickingHomeRepo{}, chars)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ok, err := svc.HasHome(ctx, "visitor", "owner"); err != nil || !ok {
+		t.Fatalf("existing owner = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasHome(ctx, "visitor", "missing"); err != nil || ok {
+		t.Fatalf("missing owner = (%t, %v), want (false, nil)", ok, err)
+	}
+	chars.err = errors.New("char read failed")
+	if ok, err := svc.HasHome(ctx, "visitor", "owner"); ok || !errors.Is(err, chars.err) {
+		t.Fatalf("failing read = (%t, %v), want (false, %v)", ok, err, chars.err)
+	}
+
+	if ok, err := OwnsHome(ctx, "owner", "owner"); err != nil || !ok {
+		t.Fatalf("owner = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := OwnsHome(ctx, "visitor", "owner"); err != nil || ok {
+		t.Fatalf("visitor = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := OwnsHome(ctx, "", ""); err != nil || ok {
+		t.Fatalf("empty = (%t, %v), want (false, nil)", ok, err)
+	}
+}

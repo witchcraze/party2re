@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
@@ -215,6 +216,15 @@ func (s *Service) GetCatalog(ctx context.Context, shopType ShopType, characterID
 		Title:    title,
 		Items:    items,
 	}, nil
+}
+
+// HasItem reports whether itemID is currently offered to characterID in shopType.
+func (s *Service) HasItem(ctx context.Context, shopType ShopType, characterID, itemID string) (bool, error) {
+	catalog, err := s.GetCatalog(ctx, shopType, characterID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(catalog.Items, func(item CatalogItem) bool { return item.ID == itemID }), nil
 }
 
 // SaleOffer is the held item a shop buys back and its unit payout.

@@ -16,6 +16,11 @@ const (
 	ShopTypeAccessory ShopType = "accessory"
 )
 
+// AllShopTypes returns all regular shop types in canonical order.
+func AllShopTypes() []ShopType {
+	return []ShopType{ShopTypeWeapon, ShopTypeArmor, ShopTypeItem, ShopTypeAccessory}
+}
+
 var (
 	ErrInvalidShopType    = errors.New("invalid shop type")
 	ErrItemUnavailable    = errors.New("item is currently unavailable (active helper quest)")

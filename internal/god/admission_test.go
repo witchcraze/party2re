@@ -188,3 +188,24 @@ func TestGod_GuildReadFailureIsNotNoGuild(t *testing.T) {
 		}
 	}
 }
+
+func TestGod_CanEnterRealm(t *testing.T) {
+	for _, tc := range []struct {
+		visit          string
+		wantHeaven     bool
+		wantUnderworld bool
+	}{
+		{corecharacter.GodVisitHeaven, true, false},
+		{corecharacter.GodVisitUnderworld, false, true},
+		{"", false, false},
+		{"other", false, false},
+	} {
+		c := corecharacter.Character{GodVisit: tc.visit}
+		if got := god.CanEnterHeaven(c); got != tc.wantHeaven {
+			t.Errorf("CanEnterHeaven(%q) = %t, want %t", tc.visit, got, tc.wantHeaven)
+		}
+		if got := god.CanEnterUnderworld(c); got != tc.wantUnderworld {
+			t.Errorf("CanEnterUnderworld(%q) = %t, want %t", tc.visit, got, tc.wantUnderworld)
+		}
+	}
+}

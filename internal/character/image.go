@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
 
 var (
@@ -39,6 +41,12 @@ func (s *Service) ImageUnlocks(ctx context.Context, characterID string) (ImageUn
 		return ImageUnlocks{}, errors.New("image unlock reader is not configured")
 	}
 	return s.imageUnlocks.ImageUnlocks(ctx, characterID)
+}
+
+// CanEditImage reports whether c has unlocked own-Home image settings.
+func (s *Service) CanEditImage(ctx context.Context, c corecharacter.Character) (bool, error) {
+	unlocks, err := s.ImageUnlocks(ctx, c.ID)
+	return unlocks.Image, err
 }
 
 func (s *Service) GetImage(ctx context.Context, characterID string) (ImageView, error) {

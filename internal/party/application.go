@@ -109,6 +109,15 @@ func NewService(
 	return s, nil
 }
 
+// HasParty reports whether partyID exists.
+func (s *Service) HasParty(ctx context.Context, _, partyID string) (bool, error) {
+	_, err := s.repo.GetParty(ctx, partyID)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // GetParty retrieves detailed party information including all members.
 func (s *Service) GetParty(ctx context.Context, partyID string) (PartyDetail, error) {
 	p, err := s.repo.GetParty(ctx, partyID)

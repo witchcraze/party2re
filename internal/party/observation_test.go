@@ -158,3 +158,24 @@ func TestReadActivityAndPublicActivityAbsentErrorsAndMismatch(t *testing.T) {
 		t.Fatalf("waiting room error: %+v %v", got, err)
 	}
 }
+
+func TestService_HasParty(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := &stubPartyObservationRepo{MemoryRepository: NewMemoryRepository()}
+	if err := repo.SaveParty(ctx, Party{ID: "p1", Status: StatusRecruiting, MaxMembers: 4}, Member{PartyID: "p1", CharacterID: "hero"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := newObservationService(t, repo)
+
+	if ok, err := svc.HasParty(ctx, "actor", "p1"); err != nil || !ok {
+		t.Fatalf("existing party = (%t, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := svc.HasParty(ctx, "actor", "missing"); err != nil || ok {
+		t.Fatalf("missing party = (%t, %v), want (false, nil)", ok, err)
+	}
+	repo.getErr = errors.New("valkey down")
+	if ok, err := svc.HasParty(ctx, "actor", "p1"); ok || !errors.Is(err, repo.getErr) {
+		t.Fatalf("read error = (%t, %v), want (false, %v)", ok, err, repo.getErr)
+	}
+}

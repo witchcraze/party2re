@@ -73,12 +73,9 @@ The authenticated discovery endpoint verifies character ownership via the standa
 
 **Decision (2026-12-20, [#4090](https://github.com/witchcraze/party2re/issues/4090))**
 Assign the scene graph to `playercontext`. Features provide read-only checks for entry,
-subject availability and ownership. `cmd/party2` should only wire these checks and catalogs.
+subject availability and ownership. `cmd/party2` only wires these checks and catalogs.
 Per-feature registration would scatter cross-facility transitions, while keeping the
 graph in `cmd/party2` would require wiring edits for navigation changes alone.
-
-The graph and some checks still live in `cmd/party2`
-([#4375](https://github.com/witchcraze/party2re/issues/4375)).
 
 - **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
