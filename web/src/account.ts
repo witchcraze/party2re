@@ -180,7 +180,7 @@ export function renderAccount(language: Language, presence: PresenceState): void
     const { name, gender, job_id, stats } = view.character;
     byId("registered-name").replaceChildren(playerText(name));
     byId("registered-gender").textContent = translate(language, `gender.${gender}`, gender);
-    byId("registered-job").textContent = translate(language, `job.${job_id}`, job_id);
+    byId("registered-job").textContent = document.querySelector(`#register-form option[value="${job_id}"]`)!.textContent;
     for (const stat of ["hp", "mp", "attack", "defense", "agility"] as const) {
       byId(`registered-${stat}`).textContent = String(stats[stat]);
     }

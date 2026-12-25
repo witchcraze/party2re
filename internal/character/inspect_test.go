@@ -76,7 +76,7 @@ func (m inspectItems) FindByID(id string) (coreitem.Definition, error) {
 
 func newInspector(f *inspectFakes) character.Inspector {
 	return character.Inspector{Characters: f, Equipment: inspectEquipment{f}, Inventory: inspectInventory{f},
-		Items: inspectItems{"sword-1": "鋼の剣", "armor-1": "鉄の鎧"}}
+		Items: inspectItems{"weapon-1": "鋼の剣", "armor-1": "鉄の鎧", "item-001": "やくそう"}}
 }
 
 func equipBob(t *testing.T, f *inspectFakes, items []coreitem.Instance, slots map[coreitem.Slot]string) {
@@ -104,7 +104,7 @@ func TestInspect(t *testing.T) {
 	}, equips: map[string]coreequipment.Equipment{}, invs: map[string]coreinventory.Inventory{}}
 	items := []coreitem.Instance{
 		{ID: "armor-bob", DefinitionID: "armor-1", Quantity: 1, EnhancementLevel: 2},
-		{ID: "sword-bob", DefinitionID: "sword-1", Quantity: 1, EnhancementLevel: 5},
+		{ID: "sword-bob", DefinitionID: "weapon-1", Quantity: 1, EnhancementLevel: 5},
 	}
 	equipBob(t, f, items, map[coreitem.Slot]string{coreitem.SlotBody: "armor-bob"})
 	svc := newInspector(f)
@@ -135,6 +135,41 @@ func TestInspect(t *testing.T) {
 		if err != nil || res.CharacterID != "char-1" || !res.Self {
 			t.Fatalf("%v: %+v %v", target, res, err)
 		}
+	}
+}
+
+func TestInspect_ShowsTheHeldToolIndependentlyOfSlots(t *testing.T) {
+	tool := func(id string, quantity int) coreitem.Instance {
+		return coreitem.Instance{ID: "held-" + id, DefinitionID: id, Quantity: quantity}
+	}
+	for name, tc := range map[string]struct {
+		items []coreitem.Instance
+		want  string
+	}{
+		"empty hand":  {items: []coreitem.Instance{{ID: "sword-bob", DefinitionID: "weapon-1", Quantity: 1}}},
+		"consumable":  {items: []coreitem.Instance{tool("item-001", 1)}, want: "item-001"},
+		"shield":      {items: []coreitem.Instance{tool("item-140", 1)}, want: "item-140"},
+		"accessory":   {items: []coreitem.Instance{tool("item-150", 1)}, want: "item-150"},
+		"two tools":   {items: []coreitem.Instance{tool("item-001", 1), tool("item-150", 1)}},
+		"stacked row": {items: []coreitem.Instance{tool("item-001", 2)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &inspectFakes{chars: map[string]corecharacter.Character{"char-2": {ID: "char-2", Name: "Bob"}},
+				equips: map[string]coreequipment.Equipment{}, invs: map[string]coreinventory.Inventory{}}
+			// Set directly: writers refuse the ambiguous rows that older data may hold.
+			f.invs["char-2"] = coreinventory.Inventory{CharacterID: "char-2", Items: tc.items}
+			res, err := newInspector(f).Inspect(context.Background(), "char-1", "char-2", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := ""
+			if res.Accessory != nil {
+				got = res.Accessory.DefinitionID
+			}
+			if got != tc.want {
+				t.Fatalf("got %+v, want %q", res.Accessory, tc.want)
+			}
+		})
 	}
 }
 

@@ -88,9 +88,9 @@ test.describe("Battle screen", () => {
 
   test("the header states the fighter's own stats, jobs' SP and gems", async ({ page }) => {
     const scene = fight({ field: { anti_turns: 2 } });
-    Object.assign(scene.character, { sp: 12, job_id: "job-01", old_job_id: "job-06", old_job_name: "魔法使い", old_sp: 7, tired: 30 });
+    Object.assign(scene.character, { sp: 12, job_id: "job-01", job_name: "戦士", old_job_id: "job-06", old_job_name: "魔法使い", old_sp: 7, tired: 30 });
     await play(page, scene);
-    for (const [term, value] of [["Warrior SP", "12"], ["Mage SP", "7"], ["Gems", "炎の石 / 氷の石"], ["CMP recovers in", "3 turns"], ["Fatigue", "30%"], ["Field effects off", "2 turns"]] as const) await expect(row(page, term)).toHaveText(value);
+    for (const [term, value] of [["戦士 SP", "12"], ["魔法使い SP", "7"], ["Gems", "炎の石 / 氷の石"], ["CMP recovers in", "3 turns"], ["Fatigue", "30%"], ["Field effects off", "2 turns"]] as const) await expect(row(page, term)).toHaveText(value);
     for (const value of ["41", "42", "43"]) await expect(page.locator("#status-list")).toContainText(value);
   });
 

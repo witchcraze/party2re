@@ -73,7 +73,7 @@ func TestShareCardService(t *testing.T) {
 	sources := func() cardSources {
 		return cardSources{
 			view: ProfileView{Character: corecharacter.Character{ID: "hero", Name: "Hero"}},
-			worn: InspectResult{Weapon: &EquippedItemInfo{Name: "銅の剣", CustomName: "private"}},
+			worn: InspectResult{Weapon: &EquippedItemInfo{Name: "銅の剣", CustomName: "private"}, Accessory: &EquippedItemInfo{Name: "やくそう"}},
 		}
 	}
 	for _, tc := range []struct {
@@ -87,7 +87,7 @@ func TestShareCardService(t *testing.T) {
 		s := sources()
 		s.sampled = tc.sampled
 		card, err := service(s).CharacterCard(t.Context(), "hero")
-		if err != nil || card.Online != tc.online || card.Weapon != "銅の剣" || card.Armor != "" || card.Item != "" || !card.LastSavedAt.IsZero() {
+		if err != nil || card.Online != tc.online || card.Weapon != "銅の剣" || card.Armor != "" || card.Item != "やくそう" || !card.LastSavedAt.IsZero() {
 			t.Errorf("sampled %v: %+v, %v", tc.sampled, card, err)
 		}
 	}

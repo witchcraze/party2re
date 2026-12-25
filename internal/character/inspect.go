@@ -88,6 +88,10 @@ func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetNam
 	if err != nil {
 		return InspectResult{}, err
 	}
+	var tool *EquippedItemInfo
+	if held, ok := inv.HeldTool(); ok && held.ID != "" {
+		tool = new(s.itemInfo(held, ""))
+	}
 	// Legacy shows armor only when a weapon is equipped ("if $p{wea}"), a copy
 	// defect; armor is shown whenever equipped.
 	return InspectResult{
@@ -97,7 +101,7 @@ func (s Inspector) Inspect(ctx context.Context, inspectorID, targetID, targetNam
 		Attack: char.Stats.Attack, Defense: char.Stats.Defense, Agility: char.Stats.Agility,
 		Weapon:    s.equipped(equip, inv, coreitem.SlotMainHand, char.WeaponCustomName),
 		Armor:     s.equipped(equip, inv, coreitem.SlotBody, char.ArmorCustomName),
-		Accessory: s.equipped(equip, inv, coreitem.SlotAccessory, ""),
+		Accessory: tool,
 		Self:      char.ID == inspectorID,
 	}, nil
 }

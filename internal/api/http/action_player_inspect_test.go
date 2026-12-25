@@ -24,7 +24,7 @@ func (f *playerInspectFixture) InspectPlayer(ctx context.Context, actorID, targe
 	f.actor, f.name = actorID, targetName
 	result := character.InspectResult{CharacterID: actorID, Name: "自分", Self: true}
 	if targetName == "相手" {
-		result = character.InspectResult{CharacterID: "peer", Name: "相手"}
+		result = character.InspectResult{CharacterID: "peer", Name: "相手", JobID: "job-33", OldJobID: "job-01"}
 	}
 	return PlayerInspection{InspectResult: result, Gems: []string{}, GemNames: []string{}, Location: f.location}, f.err
 }
@@ -59,7 +59,7 @@ func playerInspectRouter(t *testing.T) (*playerInspectFixture, http.Handler) {
 	t.Helper()
 	f := &playerInspectFixture{gatewayFixture: newGatewayFixture(t)}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
-		WithPlayerInspect(f), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
+		WithPlayerInspect(f), WithJob(&jobTempleFixture{}), WithPlayerContext(playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timertest.NewMemoryService(), StandingIn("town"))), func(h *Handler) { h.homes = f.gatewayFixture })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,11 @@ func TestPlayerInspectGateway(t *testing.T) {
 	for _, tc := range []struct {
 		params, name, wantID, wantName string
 		wantSelf                       bool
+		wantJob, wantOldJob            string
 	}{
-		{`{}`, "", "hero", "自分", true},
-		{`{"target_character_name":"相手"}`, "相手", "peer", "相手", false},
-		{`{"target_character_name":"いない人"}`, "いない人", "hero", "自分", true},
+		{`{}`, "", "hero", "自分", true, "", ""},
+		{`{"target_character_name":"相手"}`, "相手", "peer", "相手", false, "賢者", "戦士"},
+		{`{"target_character_name":"いない人"}`, "いない人", "hero", "自分", true, "", ""},
 	} {
 		t.Run(tc.params, func(t *testing.T) {
 			f, router := playerInspectRouter(t)
@@ -83,7 +84,8 @@ func TestPlayerInspectGateway(t *testing.T) {
 				t.Fatal(err)
 			}
 			if status != 200 || f.executions != 1 || f.actor != "hero" || f.name != tc.name ||
-				result.CharacterID != tc.wantID || result.Name != tc.wantName || result.Self != tc.wantSelf {
+				result.CharacterID != tc.wantID || result.Name != tc.wantName || result.Self != tc.wantSelf ||
+				result.JobName != tc.wantJob || result.OldJobName != tc.wantOldJob {
 				t.Fatalf("status=%d calls=%d actor=%q name=%q result=%+v: %s", status, f.executions, f.actor, f.name, result, got)
 			}
 		})

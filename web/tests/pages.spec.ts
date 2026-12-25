@@ -14,7 +14,7 @@ const board = (entries: object[], total = entries.length, offset = 0) => ({ rank
 const ranked = (rank: number, name: string, extra = {}) => ({ rank, character_id: `c${rank}`, character_name: name, guild_name: "", color: "#ff0000", icon: "job_1_m", score: 10, ...extra });
 const listed = (name: string, extra = {}) => ({
   character_id: "char-9", character_name: name, color: "#ff0000", icon: "job_1_m", gender: "m", guild_name: "", level: 5, job_changes: 2,
-  job_id: "job-01", job_name: "", sp: 3, old_job_id: "", old_job_name: "", old_sp: 0, max_hp: 31, max_mp: 32, attack: 33, defense: 34, agility: 35,
+  job_id: "job-01", job_name: "戦士", sp: 3, old_job_id: "", old_job_name: "", old_sp: 0, max_hp: 31, max_mp: 32, attack: 33, defense: 34, agility: 35,
   gold: 36, coins: 37, small_medals: 38, weapon_id: "", weapon_name: "", armor_id: "", armor_name: "", item_id: "", item_name: "",
   monster_kills: 41, player_kills: 42, seal_count: 43, release_count: 44, casino_wins: 45, ...extra,
 });
@@ -50,7 +50,7 @@ const record = {
   party_name: markup,
   party_color: "#00ff00",
   cleared_at: at,
-  members: [{ character_id: "c", character_name: markup, icon: "", job_id: "job-01", old_job_id: "job-99", old_job_name: "旧職", hp: 1, mp: 2, attack: 3, defense: 4, agility: 5 }],
+  members: [{ character_id: "c", character_name: markup, icon: "", job_id: "job-01", job_name: "戦士", old_job_id: "job-99", old_job_name: "旧職", hp: 1, mp: 2, attack: 3, defense: 4, agility: 5 }],
 };
 
 // Each page with player text, what must be visible, and its empty answer.
@@ -93,7 +93,7 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
   {
     menu: "Player list",
     answers: { "/rankings/player-list": board([listed(markup, { guild_name: markup })]) },
-    shows: [markup, "Warrior(3)"],
+    shows: [markup, "戦士(3)"],
     empty: { "/rankings/player-list": { ...board([]), is_snapshot: false } },
     none: "Nothing recorded yet.",
   },
@@ -107,7 +107,7 @@ const pages: { menu: string; tab?: string; answers: Record<string, Answer>; show
   {
     menu: "World records",
     answers: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": [record] },
-    shows: ["【First】", `【Second】${markup} Lv.12`, "Warrior / 旧職"],
+    shows: ["【First】", `【Second】${markup} Lv.12`, "戦士 / 旧職"],
     empty: { "/challenges/tiers": challengeTiers, "/challenges/hall-of-fame": null },
     none: "Nothing recorded yet.",
   },
@@ -216,7 +216,7 @@ test("the player list shows every column, pages by 50 and links each name to its
   const cells = page.locator("#page-content tr").nth(1).locator("td");
   const saved = await page.evaluate((time) => new Date(time).toLocaleString("en"), at);
   const numbers = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `${from + i}`);
-  await expect(cells).toHaveText(["Aki", "Male", "Knights", "5", "2", "Warrior(3)", "旧職(6)", ...numbers(31, 38), "銅の剣", "布の服", "薬草", ...numbers(41, 45), saved]);
+  await expect(cells).toHaveText(["Aki", "Male", "Knights", "5", "2", "戦士(3)", "旧職(6)", ...numbers(31, 38), "銅の剣", "布の服", "薬草", ...numbers(41, 45), saved]);
   await expect(page.locator("#page-content th")).toHaveCount(await cells.count());
   await expect(page.locator("#page-content")).toContainText(`Updated ${saved}`);
   await page.getByRole("button", { name: "Next page" }).click();

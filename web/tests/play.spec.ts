@@ -9,7 +9,7 @@ test.describe("English", () => {
 
   test("shows the owned header, an inert log and the offered destinations", async ({ page }) => {
     await play(page, plaza);
-    await expect(page.locator("#status-list dd")).toHaveText(["Mage Lv3", "7 / 11 ", "12 / 12 ", "120G", "18", "16", "9", "こんぼう", "My<b>Coat</b>", "None"]);
+    await expect(page.locator("#status-list dd")).toHaveText(["魔法使い Lv3", "7 / 11 ", "12 / 12 ", "120G", "18", "16", "9", "こんぼう", "My<b>Coat</b>", "None"]);
     await expect(page.locator("#scene-title")).toHaveText("Plaza");
     await expect(page.locator("#members li")).toHaveText(["@ガイド", markup]);
     await expect(page.locator("#members li").first()).toHaveAttribute("style", "color: rgb(255, 255, 0);");
@@ -382,8 +382,10 @@ test.describe("Private results and offered actions", () => {
       gender: "f",
       level: 12,
       job_id: "job-06",
+      job_name: "魔法使い",
       sp: 45,
       old_job_id: "job-01",
+      old_job_name: "戦士",
       old_sp: 100,
       tired: 10,
       max_hp: 180,
@@ -410,7 +412,7 @@ test.describe("Private results and offered actions", () => {
     const lines = page.locator("#play-result li");
     await expect(lines).toHaveText([
       `${markup} is at ${markup}の家.`,
-      `${markup} ${markup} Female Lv12 Mage(SP 45) / Warrior(SP 100)`,
+      `${markup} ${markup} Female Lv12 魔法使い(SP 45) / 戦士(SP 100)`,
       "Fatigue 10%  Max HP 180  Max MP 95  Attack 70  Defense 55  Agility 40",
       `Weapon: ${markup}  Item: やくそう`,
       "Gems: 炎の宝石",
@@ -430,8 +432,10 @@ test.describe("Private results and offered actions", () => {
       gender: "f",
       level: 5,
       job_id: "job-01",
+      job_name: "戦士",
       sp: 10,
       old_job_id: "",
+      old_job_name: "",
       old_sp: 0,
       tired: 0,
       max_hp: 100,
@@ -457,7 +461,7 @@ test.describe("Private results and offered actions", () => {
     await page.getByRole("button", { name: "Inspect player" }).click();
     const lines = page.locator("#play-result li");
     await expect(lines).toHaveText([
-      "Alice Female Lv5 Warrior(SP 10)",
+      "Alice Female Lv5 戦士(SP 10)",
       "Fatigue 0%  Max HP 100  Max MP 50  Attack 20  Defense 15  Agility 10",
     ]);
   });
