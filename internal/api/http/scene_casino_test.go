@@ -45,9 +45,6 @@ func (r *casinoActivityProjection) GetRoomView(context.Context, string, string, 
 func (r *casinoActivityProjection) GetAccount(context.Context, string) (casino.Account, error) {
 	return casino.Account{}, nil
 }
-func (r *casinoActivityProjection) RecoverCharacterDeparture(context.Context, string) error {
-	return nil
-}
 func (r *casinoSceneAccounts) GetAccount(_ context.Context, id string) (casino.Account, error) {
 	r.accountReads++
 	if r.coins == nil {
@@ -146,6 +143,7 @@ type casinoSceneReads struct {
 	// missedRecoveries makes that many preflight recoveries see no claim, as when a
 	// concurrent kick commits its departure just after the preflight.
 	missedRecoveries int
+	departures       *casino.Service
 }
 
 func (r *casinoSceneReads) RecoverCharacterDeparture(ctx context.Context, characterID string) error {
@@ -153,7 +151,7 @@ func (r *casinoSceneReads) RecoverCharacterDeparture(ctx context.Context, charac
 		r.missedRecoveries--
 		return nil
 	}
-	return r.CasinoService.RecoverCharacterDeparture(ctx, characterID)
+	return r.departures.RecoverCharacterDeparture(ctx, characterID)
 }
 
 func (r *casinoSceneReads) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
@@ -242,8 +240,14 @@ func newCasinoSceneFixture(t *testing.T, extraOpts ...casino.Option) *casinoScen
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
+	f.reads = &casinoSceneReads{CasinoService: f.service, departures: f.service, f: f.gatewayFixture}
 	return f
+}
+
+func casinoDepartureRecovery(recover func(context.Context, string) error) func(*playercontext.Service) {
+	return playercontext.WithDepartureRecovery(playercontext.DepartureRecovery{Recover: recover, Unfinished: func(_ context.Context, _ string, queryErr error) (bool, error) {
+		return errors.Is(queryErr, casino.ErrDepartureRecovery), nil
+	}})
 }
 
 func (f *casinoSceneFixture) router(options ...Option) http.Handler {
@@ -256,7 +260,8 @@ func (f *casinoSceneFixture) router(options ...Option) http.Handler {
 	if f.waits != nil {
 		timers, wait = *f.waits, playercontext.WithActionWait(*f.waits, playercontext.DefaultActionWait)
 	}
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait)
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, playercontext.WithNavigation(f.store, playercontext.SceneDefinition{ID: "town"}, scene), playercontext.WithActivities(f.readActivities), wait,
+		casinoDepartureRecovery(f.reads.RecoverCharacterDeparture))
 	opts := []Option{WithPlayerContext(pc), WithCasino(f.reads)}
 	opts = append(opts, options...)
 	return f.gatewayFixture.router("rescue_request", timertest.NewMemoryService(), opts...)
@@ -527,7 +532,7 @@ func TestCasinoGatewayPreservesAdmissionAndEntryGatesAcrossRenewal(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
+	f.reads = &casinoSceneReads{CasinoService: f.service, departures: f.service, f: f.gatewayFixture}
 	router := f.router()
 
 	prefix := "http1091-" + id.New()[:8]
@@ -663,7 +668,7 @@ func TestCasinoContextSharesSingleRoomObservation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.reads = &casinoSceneReads{CasinoService: f.service, f: f.gatewayFixture}
+	f.reads = &casinoSceneReads{CasinoService: f.service, departures: f.service, f: f.gatewayFixture}
 	f.room("shared", casino.GameTypeIndian, true)
 	router := f.router()
 

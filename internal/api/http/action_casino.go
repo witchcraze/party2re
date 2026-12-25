@@ -32,7 +32,6 @@ type casinoRoomService interface {
 	SpectateRoom(ctx context.Context, roomID string, characterID string, password string) (*casino.RoomDetail, error)
 	LeaveRoom(ctx context.Context, roomID string, characterID string) (*casino.RoundOutcome, error)
 	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (casino.KickResult, error)
-	RecoverCharacterDeparture(ctx context.Context, characterID string) error
 	StartGame(ctx context.Context, roomID string, leaderID string) (*casino.RoomDetail, error)
 	PlayRoomAction(ctx context.Context, roomID string, characterID string, action string) (*casino.RoomDetail, error)
 }

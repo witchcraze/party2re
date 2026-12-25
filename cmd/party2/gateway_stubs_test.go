@@ -62,7 +62,6 @@ func gatewayStubs() map[string]apihttp.Option {
 		"secretshop":     apihttp.WithSecretShop(struct{ apihttp.SecretShopService }{}),
 		"tavern":         apihttp.WithTavern(struct{ apihttp.TavernService }{}),
 		"alchemy":        apihttp.WithAlchemy(struct{ apihttp.AlchemyService }{}),
-		"recordEntry":    apihttp.WithAdventureRecord(struct{ apihttp.AdventureRecordService }{}),
 		"plantation":     apihttp.WithPlantation(struct{ apihttp.PlantationService }{}),
 		"blackmarket":    apihttp.WithBlackMarket(struct{ apihttp.BlackMarketService }{}),
 		"fleamarket":     apihttp.WithFleaMarket(struct{ apihttp.FleaMarketService }{}),
@@ -180,8 +179,6 @@ type idleJobs struct{ apihttp.JobService }
 func (idleJobs) ListDefinitions() []corejob.Definition { return nil }
 
 type idleCasino struct{ apihttp.CasinoService }
-
-func (idleCasino) RecoverCharacterDeparture(context.Context, string) error { return nil }
 
 type idleHomes struct{ apihttp.HomeService }
 

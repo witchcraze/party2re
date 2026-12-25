@@ -52,6 +52,8 @@ type Service struct {
 	waitDuration     time.Duration
 	sleepStatus      SleepStatusReader
 	forfeitGodVisit  func(ctx context.Context, characterID string) error
+	entryEffects     EntryEffects
+	departures       []DepartureRecovery
 }
 
 // NewService requires character, scheduled-action and sleep-timer readers and
@@ -68,6 +70,12 @@ func NewService(characters CharacterReader, actions ActionReader, timers TimerRe
 		if _, ok := s.scenes[scene]; ok && s.forfeitGodVisit == nil {
 			panic("playercontext: scene " + scene + " requires WithGodVisitForfeit")
 		}
+	}
+	if _, ok := s.scenes[sceneAlchemy]; ok && (s.entryEffects.ClaimAlchemy == nil || s.entryEffects.Log == nil) {
+		panic("playercontext: scene " + sceneAlchemy + " requires WithEntryEffects")
+	}
+	if _, ok := s.scenes[sceneAdventureRecord]; ok && s.entryEffects.OpenOwnRecord == nil {
+		panic("playercontext: scene " + sceneAdventureRecord + " requires WithEntryEffects")
 	}
 	return s
 }
