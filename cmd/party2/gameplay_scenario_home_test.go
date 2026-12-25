@@ -37,6 +37,10 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 		c := a.context(token, actor)
 		for c.Scene.LocationID != "town" {
 			c = a.offered(token, actor, c, "scene_back", nil, http.StatusOK).Context
+			if c.Character.ActionWaitMS > 0 {
+				a.elapseActionWait(actor)
+				c = a.context(token, actor)
+			}
 		}
 		return a.enter(token, actor, c, destination)
 	}
@@ -54,7 +58,12 @@ func TestGameplayScenario_HomeHousingAndMailbox(t *testing.T) {
 	back := func(token, actor string) scenarioContext {
 		t.Helper()
 		a.elapseActionWait(actor)
-		return a.offered(token, actor, a.context(token, actor), "scene_back", nil, http.StatusOK).Context
+		c := a.offered(token, actor, a.context(token, actor), "scene_back", nil, http.StatusOK).Context
+		if c.Character.ActionWaitMS > 0 {
+			a.elapseActionWait(actor)
+			return a.context(token, actor)
+		}
+		return c
 	}
 
 	type shopData struct {

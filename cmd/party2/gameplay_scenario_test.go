@@ -550,6 +550,10 @@ func (a *scenarioApp) homeNotices(token, characterID string, town scenarioContex
 // enter follows a destination the current observation offers, paging hubs when needed.
 func (a *scenarioApp) enter(token, characterID string, observed scenarioContext, destination string) scenarioContext {
 	a.t.Helper()
+	if observed.Character.ActionWaitMS > 0 {
+		a.elapseActionWait(characterID)
+		observed = a.context(token, characterID)
+	}
 	for {
 		if !observed.offers("scene_enter") {
 			a.t.Fatalf("scene_enter is not offered: %+v", observed.AvailableActions)
@@ -557,7 +561,12 @@ func (a *scenarioApp) enter(token, characterID string, observed scenarioContext,
 		nav := observed.nav(a.t)
 		for _, d := range nav.Destinations {
 			if d.ID == destination {
-				return a.command(token, characterID, "scene_enter", d.EnterParams, http.StatusOK).Context
+				out := a.command(token, characterID, "scene_enter", d.EnterParams, http.StatusOK).Context
+				if out.Character.ActionWaitMS > 0 {
+					a.elapseActionWait(characterID)
+					return a.context(token, characterID)
+				}
+				return out
 			}
 		}
 		if !nav.hasNext() {

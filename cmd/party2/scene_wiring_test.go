@@ -48,6 +48,7 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 				nav := current.nav(t)
 				if i := slices.IndexFunc(nav.Destinations, func(d scenarioDestination) bool { return d.ID == id }); i >= 0 {
 					scene = a.command(token, hero, "scene_enter", nav.Destinations[i].EnterParams, http.StatusOK).Context
+					a.elapseActionWait(hero)
 					break
 				}
 				if !nav.hasNext() {
@@ -68,6 +69,7 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 			if parent = a.command(token, hero, "scene_back", map[string]any{}, http.StatusOK).Context; parent.Scene.LocationID != parentID {
 				t.Fatalf("scene_back from %s observed %s; want %s", id, parent.Scene.LocationID, parentID)
 			}
+			a.elapseActionWait(hero)
 		}
 	}
 	visit("town", a.context(token, hero))
