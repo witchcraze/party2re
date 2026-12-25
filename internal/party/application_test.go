@@ -138,7 +138,7 @@ func (r *mockPartyRepository) AddMember(_ context.Context, m Member) error {
 	if _, ok := r.members[m.PartyID]; !ok {
 		r.members[m.PartyID] = make(map[string]Member)
 	}
-	m.BattleActor = cloneBattleActor(m.BattleActor)
+	m.BattleActor = m.BattleActor.Clone()
 	r.members[m.PartyID][m.CharacterID] = m
 	r.memberParty[m.CharacterID] = m.PartyID
 	return nil
@@ -151,7 +151,7 @@ func (r *mockPartyRepository) GetMembers(_ context.Context, partyID string) ([]M
 	}
 	var list []Member
 	for _, m := range mMap {
-		m.BattleActor = cloneBattleActor(m.BattleActor)
+		m.BattleActor = m.BattleActor.Clone()
 		list = append(list, m)
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -808,7 +808,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateParty failed: %v", err)
 	}
-	if len(created.Members) != 1 || created.Members[0].MaxHP != 220 || created.Members[0].BattleActor == nil {
+	if len(created.Members) != 1 || created.Members[0].MaxHP != 220 || created.Members[0].BattleActor.MaxHP != 220 {
 		t.Fatalf("leader battle row not captured on CreateParty: %+v", created.Members)
 	}
 
@@ -816,7 +816,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("JoinParty failed: %v", err)
 	}
-	if len(joined.Members) != 2 || joined.Members[1].BattleActor == nil || joined.Members[1].BattleActor.MaxMP != 140 {
+	if len(joined.Members) != 2 || joined.Members[1].BattleActor.MaxMP != 140 {
 		t.Fatalf("joiner battle row not captured on JoinParty: %+v", joined.Members)
 	}
 

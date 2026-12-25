@@ -1,16 +1,14 @@
 package party
 
 import (
-	"bytes"
 	"encoding/json"
-
-	"github.com/witchcraze/party2re/internal/core/battle"
+	"fmt"
 )
 
-// LobbyState represents the ephemeral composite state stored in Valkey Master for a party.
+// LobbyState names a lobby and the members whose mappings CleanupParty removes.
 type LobbyState struct {
-	Party   Party    `json:"party"`
-	Members []Member `json:"members"`
+	Party   Party
+	Members []Member
 }
 
 type storedParty struct {
@@ -32,7 +30,7 @@ func (sp storedParty) toParty() Party {
 
 type storedMember struct {
 	Member
-	BattleActorJSON string `json:"battle_actor_json,omitempty"`
+	BattleActorJSON string `json:"battle_actor_json"`
 }
 
 type storedLobbyState struct {
@@ -48,63 +46,23 @@ func (s storedLobbyState) toParty() Party {
 	return p
 }
 
-func unmarshalJSONSlice[T any](raw json.RawMessage, dst *[]T) error {
-	if len(raw) == 0 || string(raw) == "null" {
-		*dst = []T{}
-		return nil
-	}
-	trimmed := bytes.TrimSpace(raw)
-	if bytes.Equal(trimmed, []byte("{}")) {
-		*dst = []T{}
-		return nil
-	}
-	return json.Unmarshal(raw, dst)
-}
-
 func newStoredMember(m Member) (storedMember, error) {
-	sm := storedMember{Member: m}
-	if m.BattleActor != nil {
-		actorJSON, err := json.Marshal(m.BattleActor)
-		if err != nil {
-			return storedMember{}, err
-		}
-		sm.BattleActorJSON = string(actorJSON)
-	}
-	return sm, nil
+	actorJSON, err := json.Marshal(m.BattleActor)
+	return storedMember{Member: m, BattleActorJSON: string(actorJSON)}, err
 }
 
 func decodeStoredMembers(stored []storedMember) ([]Member, error) {
 	members := make([]Member, len(stored))
 	for i, sm := range stored {
-		m := sm.Member
-		if sm.BattleActorJSON != "" {
-			var actor battle.LifetimeActor
-			if err := json.Unmarshal([]byte(sm.BattleActorJSON), &actor); err != nil {
-				return nil, err
-			}
-			m.BattleActor = &actor
+		members[i] = sm.Member
+		if err := json.Unmarshal([]byte(sm.BattleActorJSON), &members[i].BattleActor); err != nil {
+			return nil, fmt.Errorf("battle row of lobby member %s: %w", sm.CharacterID, err)
 		}
-		members[i] = m
 	}
 	return members, nil
 }
 
-// UnmarshalJSON implements json.Unmarshaler to handle cases where empty Lua cjson tables
-// are serialized as "{}" instead of "[]" for Members.
-func (s *LobbyState) UnmarshalJSON(data []byte) error {
-	type Alias LobbyState
-	aux := struct {
-		Members json.RawMessage `json:"members"`
-		*Alias
-	}{
-		Alias: (*Alias)(s),
-	}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-	return unmarshalJSONSlice(aux.Members, &s.Members)
-}
-
+// UnmarshalJSON accepts the "{}" that Lua cjson writes for an empty member list.
 func (s *storedLobbyState) UnmarshalJSON(data []byte) error {
 	type Alias storedLobbyState
 	aux := struct {
@@ -116,5 +74,9 @@ func (s *storedLobbyState) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
 	}
-	return unmarshalJSONSlice(aux.Members, &s.Members)
+	if string(aux.Members) == "{}" {
+		s.Members = nil
+		return nil
+	}
+	return json.Unmarshal(aux.Members, &s.Members)
 }

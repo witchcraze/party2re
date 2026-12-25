@@ -24130,7 +24130,7 @@
       "RunVitalityView": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The viewer's own battle header. Waiting-room rows saved without a battle actor have only vitality.",
+        "description": "The viewer's own battle header.",
         "properties": {
           "hp": {
             "type": "integer"

@@ -33,15 +33,11 @@ func (l matchLobby) WithRoster(ctx context.Context, actor, roomID string, start 
 		ids := []string{actor}
 		actors := make([]corebattle.LifetimeActor, 1, len(detail.Members))
 		for _, m := range detail.Members {
-			var row corebattle.LifetimeActor
-			if m.battleActor != nil {
-				row = *m.battleActor
-			}
 			if m.CharacterID == actor {
-				actors[0] = row
+				actors[0] = m.battleActor
 			} else {
 				ids = append(ids, m.CharacterID)
-				actors = append(actors, row)
+				actors = append(actors, m.battleActor)
 			}
 		}
 		a := runhost.Admission{Generation: "party:" + roomID, PartyID: roomID, ActorID: actor, CharacterIDs: ids, Actors: actors, StageID: strconv.Itoa(detail.Room.Stage), Speed: detail.Room.Speed, Name: detail.Room.Name,

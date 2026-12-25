@@ -2,7 +2,6 @@ package gvg_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -35,87 +34,6 @@ func mapCharacter(t *testing.T, client valkey.Client, characterID, roomID string
 	t.Helper()
 	if err := client.Do(t.Context(), client.B().Set().Key(gvg.DefaultCharacterKeyPrefix+characterID).Value(roomID).Ex(gvg.DefaultLobbyTTL).Build()).Error(); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// A recruiting room saved without guild colors or battle rows still starts
-// from the listed members and releases the room and every mapping.
-func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
-	client := testutil.OpenValkey(t)
-	f := newMatchFixture(t, 1, 0, 1, 1)
-	ctx := context.Background()
-	rooms, err := gvg.NewValkeyRoomRepository(client)
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := f.rooms.GetRoom(ctx, f.roomID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// RoomDetail's JSON is the stored format before guild_colors was added.
-	raw, err := json.Marshal(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Do(ctx, client.B().Set().Key(gvg.DefaultRoomKeyPrefix+f.roomID).Value(string(raw)).ExSeconds(60).Build()).Error(); err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range d.Members {
-		mapCharacter(t, client, m.CharacterID, f.roomID)
-	}
-	t.Cleanup(func() {
-		ctx := context.Background()
-		if err := rooms.DeleteRoom(ctx, f.roomID); err != nil {
-			t.Error(err)
-		}
-		for _, m := range d.Members {
-			if err := rooms.DeleteCharacterRoom(ctx, m.CharacterID, f.roomID); err != nil {
-				t.Error(err)
-			}
-		}
-	})
-	if stored, err := rooms.GetRoom(ctx, f.roomID); err != nil || stored.Room.GuildColors != nil {
-		t.Fatal("seeded room is not in the old format", stored.Room.GuildColors, err)
-	}
-	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := f.cfg
-	cfg.Lobby = lobby
-	svc, err := gvg.NewRunService(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := f.actors[0]
-	changed := a
-	changed.Level, changed.JobLevel = 23, 3
-	if err := f.chars.Update(ctx, changed); err != nil {
-		t.Fatal(err)
-	}
-	entry, err := svc.EnterParty(ctx, a.PlayerID, a.ID, f.roomID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := f.run(t, entry.Command.RunID)
-	if got := r.Actor(a.ID).ExperienceReward; got != 26 {
-		t.Fatalf("legacy lobby row EXP = %d, want 26", got)
-	}
-	for team, color := range f.colors {
-		if got := r.Guilds[color].ID; got != f.guildIDs[team] {
-			t.Fatalf("color %s pays guild %s, want %s", color, got, f.guildIDs[team])
-		}
-	}
-	if len(r.Roster) != 3 {
-		t.Fatal("handoff roster", r.Roster)
-	}
-	if _, err := rooms.GetRoom(ctx, f.roomID); !errors.Is(err, gvg.ErrRoomNotFound) {
-		t.Fatal("handed-off room survived", err)
-	}
-	for _, m := range d.Members {
-		if _, err := rooms.GetCharacterRoom(ctx, m.CharacterID); !errors.Is(err, gvg.ErrRoomNotFound) {
-			t.Fatal("handed-off mapping survived", m.CharacterID, err)
-		}
 	}
 }
 

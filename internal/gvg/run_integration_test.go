@@ -3,6 +3,7 @@ package gvg_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -960,5 +961,36 @@ func TestRunFourWinMatch(t *testing.T) {
 		if r.Wins[f.colors[0]] != wins || r.Paid != (wins == 4) {
 			t.Fatalf("after %d wins: tally %v, paid %v", wins, r.Wins, r.Paid)
 		}
+	}
+}
+
+// RoomDetail's public JSON omits the battle rows, as a damaged stored room would.
+func TestRunRejectsALobbyMemberWithoutBattleRow(t *testing.T) {
+	f := newMatchFixture(t, 1, 0, 1)
+	ctx := context.Background()
+	d, err := f.rooms.GetRoom(ctx, f.roomID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(d.Members)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members []gvg.GvGMember
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.rooms.SaveRoom(ctx, d.Room, members); err != nil {
+		t.Fatal(err)
+	}
+	leader := f.actors[0]
+	if _, err := f.start(0); err == nil || !strings.Contains(err.Error(), leader.ID) {
+		t.Fatalf("start = %v, want an error naming %s", err, leader.ID)
+	}
+	if run, err := f.store.FindActorRun(ctx, leader.ID); err != nil || run != nil {
+		t.Fatalf("rejected handoff enrolled the leader: %+v, %v", run, err)
+	}
+	if _, err := f.rooms.GetRoom(ctx, f.roomID); err != nil {
+		t.Fatal("rejected handoff removed the room", err)
 	}
 }

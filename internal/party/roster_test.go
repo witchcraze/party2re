@@ -2,7 +2,9 @@ package party
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,11 +75,11 @@ func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
 	repo.members["p"] = map[string]Member{
 		"member": {
 			PartyID: "p", CharacterID: "member",
-			BattleActor: &corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "member", MaxHP: 150, MaxMP: 120}},
+			BattleActor: corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "member", MaxHP: 150, MaxMP: 120}},
 		},
 		"leader": {
 			PartyID: "p", CharacterID: "leader", IsLeader: true,
-			BattleActor: &corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "leader", MaxHP: 220, MaxMP: 30}},
+			BattleActor: corebattle.LifetimeActor{Participant: corebattle.Participant{ID: "leader", MaxHP: 220, MaxMP: 30}},
 		},
 	}
 
@@ -97,12 +99,6 @@ func TestWithLobbyRosterAndAdmissionFromRoster(t *testing.T) {
 		return nil
 	}); err != nil || !called {
 		t.Fatalf("WithLobbyRoster failed: called=%v err=%v", called, err)
-	}
-
-	// Legacy lobby without BattleActor keeps Actors nil.
-	legacy := AdmissionFromRoster("leader", repo.parties["p"], []Member{{CharacterID: "leader"}, {CharacterID: "member"}})
-	if legacy.Actors != nil {
-		t.Fatalf("expected nil Actors for legacy lobby, got %+v", legacy.Actors)
 	}
 }
 
@@ -474,5 +470,22 @@ func TestLobbyStateFromAdmission(t *testing.T) {
 	}
 	if _, err := repo.GetParty(context.Background(), "p-123"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("party still present after CleanupParty: %v", err)
+	}
+}
+
+func TestStoredMemberWithoutBattleRowIsNamed(t *testing.T) {
+	_, err := decodeStoredMembers([]storedMember{{Member: Member{CharacterID: "ally"}}})
+	if err == nil || !strings.Contains(err.Error(), "ally") {
+		t.Fatalf("decodeStoredMembers = %v, want an error naming the member", err)
+	}
+}
+
+func TestStoredLobbyReadsLuaEmptyMembers(t *testing.T) {
+	var s storedLobbyState
+	if err := json.Unmarshal([]byte(`{"party":{"id":"p"},"members":{}}`), &s); err != nil || s.Party.ID != "p" || len(s.Members) != 0 {
+		t.Fatalf("empty Lua table = %+v, %v", s, err)
+	}
+	if err := json.Unmarshal([]byte(`{"party":{"id":"p"},"members":""}`), &s); err == nil {
+		t.Fatal("malformed members accepted")
 	}
 }

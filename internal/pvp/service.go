@@ -464,11 +464,11 @@ func (s *Service) GetCharacterRoom(ctx context.Context, characterID string) (Roo
 	return detail, nil
 }
 
-func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (*corebattle.LifetimeActor, int, *int, error) {
+func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (corebattle.LifetimeActor, int, *int, error) {
 	actor, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
 	if err != nil {
-		return nil, 0, nil, err
+		return corebattle.LifetimeActor{}, 0, nil, err
 	}
 	mp := actor.MaxMP
-	return &actor, actor.MaxHP, &mp, nil
+	return actor, actor.MaxHP, &mp, nil
 }

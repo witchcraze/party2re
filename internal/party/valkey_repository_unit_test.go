@@ -57,6 +57,21 @@ func sampleTestMembers(partyID, leaderID string) []party.Member {
 	}
 }
 
+// storedLobby returns the body SaveParty writes.
+func storedLobby(t *testing.T, p party.Party, members []party.Member) string {
+	t.Helper()
+	var body string
+	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(_ context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		args := cmd.Commands()
+		body = args[len(args)-1]
+		return valkeytest.MakeOKResult()
+	}))
+	if err := party.NewValkeyRepository(client).SaveParty(t.Context(), p, members...); err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
 func TestValkeyRepository_RequiresClient(t *testing.T) {
 	defer func() {
 		if recover() == nil {
@@ -105,16 +120,12 @@ func TestValkeyRepository_SaveParty(t *testing.T) {
 func TestValkeyRepository_GetPartyAndGetPartyForUpdate(t *testing.T) {
 	ctx := context.Background()
 	p := sampleTestParty("party-get-1", "char-lead-1", "探索隊")
-	state := party.LobbyState{
-		Party:   p,
-		Members: sampleTestMembers("party-get-1", "char-lead-1"),
-	}
-	validData, _ := json.Marshal(state)
+	validData := storedLobby(t, p, sampleTestMembers("party-get-1", "char-lead-1"))
 
 	// 1. Success case
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		if cmd.Commands()[0] == "GET" && cmd.Commands()[1] == party.DefaultLobbyKeyPrefix+"party-get-1" {
-			return valkeytest.MakeStringResult(string(validData))
+			return valkeytest.MakeStringResult(validData)
 		}
 		return valkeytest.MakeNilResult()
 	}))
@@ -172,8 +183,8 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 	p2 := sampleTestParty("p2", "c2", "Party 2")
 	p2.Status = "in_progress" // Different status
 
-	data1, _ := json.Marshal(party.LobbyState{Party: p1, Members: sampleTestMembers("p1", "c1")})
-	data2, _ := json.Marshal(party.LobbyState{Party: p2, Members: sampleTestMembers("p2", "c2")})
+	data1 := storedLobby(t, p1, sampleTestMembers("p1", "c1"))
+	data2 := storedLobby(t, p2, sampleTestMembers("p2", "c2"))
 
 	// 1. Success case: ZREVRANGE returns IDs, GET returns states
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -184,9 +195,9 @@ func TestValkeyRepository_ListParties(t *testing.T) {
 		if c[0] == "GET" {
 			switch c[1] {
 			case party.DefaultLobbyKeyPrefix + "p1":
-				return valkeytest.MakeStringResult(string(data1))
+				return valkeytest.MakeStringResult(data1)
 			case party.DefaultLobbyKeyPrefix + "p2":
-				return valkeytest.MakeStringResult(string(data2))
+				return valkeytest.MakeStringResult(data2)
 			default:
 				return valkeytest.MakeNilResult()
 			}
@@ -287,14 +298,13 @@ func TestValkeyRepository_GetMembersAndGetMember(t *testing.T) {
 	ctx := context.Background()
 	p := sampleTestParty("party-m-1", "char-lead-1", "メンバー確認隊")
 	members := sampleTestMembers("party-m-1", "char-lead-1")
-	state := party.LobbyState{Party: p, Members: members}
-	validData, _ := json.Marshal(state)
+	validData := storedLobby(t, p, members)
 
 	// 1. Success case
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
 		c := cmd.Commands()
 		if c[0] == "GET" && c[1] == party.DefaultLobbyKeyPrefix+"party-m-1" {
-			return valkeytest.MakeStringResult(string(validData))
+			return valkeytest.MakeStringResult(validData)
 		}
 		return valkeytest.MakeNilResult()
 	}))
@@ -347,7 +357,7 @@ func TestValkeyRepository_GetActivePartyByCharacter(t *testing.T) {
 	ctx := context.Background()
 	p := sampleTestParty("party-active-1", "char-lead-1", "アクティブ隊")
 	members := sampleTestMembers("party-active-1", "char-lead-1")
-	validData, _ := json.Marshal(party.LobbyState{Party: p, Members: members})
+	validData := storedLobby(t, p, members)
 
 	// 1. Success case
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -356,7 +366,7 @@ func TestValkeyRepository_GetActivePartyByCharacter(t *testing.T) {
 			return valkeytest.MakeStringResult("party-active-1")
 		}
 		if c[0] == "GET" && c[1] == party.DefaultLobbyKeyPrefix+"party-active-1" {
-			return valkeytest.MakeStringResult(string(validData))
+			return valkeytest.MakeStringResult(validData)
 		}
 		if c[0] == "EXISTS" {
 			return valkeytest.MakeIntResult(1)
@@ -423,7 +433,7 @@ func TestValkeyRepository_GetActivePartyByCharacter(t *testing.T) {
 			if reads == 1 {
 				return valkeytest.MakeStringResult("party-active-1")
 			}
-			return valkeytest.MakeStringResult(string(validData))
+			return valkeytest.MakeStringResult(validData)
 		}))
 		if _, _, err := party.NewValkeyRepository(client).GetActivePartyByCharacter(ctx, "char-lead-1"); !errors.Is(err, errKey) {
 			t.Fatalf("read %d error suppressed: %v", failRead, err)
@@ -461,42 +471,6 @@ func TestValkeyRepository_RemoveMember(t *testing.T) {
 	repoGeneric := party.NewValkeyRepository(clientGeneric)
 	if err := repoGeneric.RemoveMember(ctx, "party-1", "char-1"); !errors.Is(err, genericErr) {
 		t.Fatalf("expected genericErr, got %v", err)
-	}
-}
-
-func TestLobbyState_UnmarshalJSON(t *testing.T) {
-	// Case 1: normal array
-	jsonNormal := `{"party":{"id":"p1"},"members":[{"character_id":"c1"}]}`
-	var sNormal party.LobbyState
-	if err := json.Unmarshal([]byte(jsonNormal), &sNormal); err != nil || len(sNormal.Members) != 1 {
-		t.Errorf("failed normal unmarshal: %+v, err=%v", sNormal, err)
-	}
-
-	// Case 2: empty Lua table "{}"
-	jsonLuaEmpty := `{"party":{"id":"p2"},"members":{}}`
-	var sLuaEmpty party.LobbyState
-	if err := json.Unmarshal([]byte(jsonLuaEmpty), &sLuaEmpty); err != nil || len(sLuaEmpty.Members) != 0 {
-		t.Errorf("failed empty lua table unmarshal: %+v, err=%v", sLuaEmpty, err)
-	}
-
-	// Case 3: null members
-	jsonNull := `{"party":{"id":"p3"},"members":null}`
-	var sNull party.LobbyState
-	if err := json.Unmarshal([]byte(jsonNull), &sNull); err != nil || len(sNull.Members) != 0 {
-		t.Errorf("failed null unmarshal: %+v, err=%v", sNull, err)
-	}
-
-	// Case 4: empty string
-	jsonEmpty := `{"party":{"id":"p4"},"members":""}`
-	var sEmpty party.LobbyState
-	if err := json.Unmarshal([]byte(jsonEmpty), &sEmpty); err == nil {
-		t.Errorf("expected error on empty string members")
-	}
-
-	// Case 5: corrupted top-level JSON
-	var sCorrupt party.LobbyState
-	if err := json.Unmarshal([]byte("bad json"), &sCorrupt); err == nil {
-		t.Errorf("expected error on bad JSON")
 	}
 }
 
@@ -538,18 +512,18 @@ func TestMemoryRepository_BattleActorRoundTripAndPublicJSON(t *testing.T) {
 		MaxHP:         200,
 		IsLeader:      true,
 		JoinedAt:      now,
-		BattleActor:   actor,
+		BattleActor:   *actor,
 	}
 	if err := repo.AddMember(ctx, m); err != nil {
 		t.Fatalf("AddMember failed: %v", err)
 	}
 
-	// Mutating caller pointer must not mutate stored snapshot.
+	// Mutating the caller's row must not mutate stored snapshot.
 	actor.MaxHP = 999
 	actor.Gear.WeaponID = "changed"
 
 	members, err := repo.GetMembers(ctx, p.ID)
-	if err != nil || len(members) != 1 || members[0].BattleActor == nil {
+	if err != nil || len(members) != 1 {
 		t.Fatalf("GetMembers failed: members=%+v err=%v", members, err)
 	}
 	got := members[0].BattleActor

@@ -23,7 +23,7 @@ func TestObserveActorReadsTheBattleHeader(t *testing.T) {
 	if got.Header.CMPTurns == nil || *got.Header.CMPTurns != 5 || got.ObservedState != (ObservedState{Temporary: corebattle.TemporaryDefense}) {
 		t.Fatalf("with item238 and an effect: %+v", got)
 	}
-	if ObserveHeader(nil) != nil || acceptsSecond(nil) || acceptsSecond(&a) || !acceptsSecond(&corebattle.LifetimeActor{Extended: corebattle.ExtendedAdditional}) {
+	if acceptsSecond(nil) || acceptsSecond(&a) || !acceptsSecond(&corebattle.LifetimeActor{Extended: corebattle.ExtendedAdditional}) {
 		t.Fatal("missing or ordinary actor misread")
 	}
 }

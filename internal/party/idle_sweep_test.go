@@ -2,7 +2,6 @@ package party_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -341,7 +340,7 @@ func TestSweepIdleWithLiveValkey(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	p := sampleTestParty("idle", id.New(), "Lobby")
 	ally := id.New()
-	client, repo, prefix := liveLobbyRepository(t, []string{p.ID}, []string{p.LeaderCharacterID, ally})
+	client, repo, _ := liveLobbyRepository(t, []string{p.ID}, []string{p.LeaderCharacterID, ally})
 	timers := timer.NewService(client)
 	svc := newIdleService(t, repo, repo, timers, func() time.Time { return now })
 	t.Cleanup(func() {
@@ -357,21 +356,13 @@ func TestSweepIdleWithLiveValkey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Simulate rolling forward from the old creation-scored index and 30-minute keys.
-	lobbyKey := prefix + "lobby:" + p.ID
-	// The seeded lobby is converted to the old on-disk shape by removing the new field.
-	raw, err := client.Do(ctx, client.B().Get().Key(lobbyKey).Build()).ToString()
-	if err != nil {
-		t.Fatal(err)
-	}
-	seedLegacyLobby(t, client, lobbyKey, prefix+"lobbies", p.ID, raw, now.Add(time.Minute))
 	if err := svc.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.GetParty(ctx, p.ID); err != nil {
-		t.Fatalf("sweep expired an active legacy lobby: %v", err)
+		t.Fatalf("sweep expired an active lobby: %v", err)
 	}
-	now = now.Add(2 * time.Minute)
+	now = now.Add(31 * time.Minute)
 	if err := svc.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -387,16 +378,17 @@ func TestSweepIdleWithLiveValkey(t *testing.T) {
 	}
 }
 
-func TestSweepIdleLegacyRosterExcludesMembersOfAnotherLobby(t *testing.T) {
+func TestSweepIdleExcludesMembersOfAnotherLobby(t *testing.T) {
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	old := sampleTestParty(id.New(), id.New(), "Old lobby")
 	current := sampleTestParty(id.New(), id.New(), "Current lobby")
 	moved, missing := old.LeaderCharacterID, id.New()
-	client, repo, prefix := liveLobbyRepository(t, []string{old.ID, current.ID}, []string{moved, missing, current.LeaderCharacterID})
+	client, repo, prefix := liveLobbyRepositoryWithClock(t, []string{old.ID, current.ID}, []string{moved, missing, current.LeaderCharacterID}, func() time.Time { return now })
 	sleep := &sleepRecorder{failActor: missing, deadlines: make(map[string][]time.Time)}
 	service := newIdleService(t, repo, repo, sleep, func() time.Time { return now })
 	seedIdleLobby(t, repo, old, missing)
+	now = now.Add(29 * time.Minute)
 	seedIdleLobby(t, repo, current)
 
 	// The old lobby body outlived the leader's original character mapping.
@@ -406,12 +398,6 @@ func TestSweepIdleLegacyRosterExcludesMembersOfAnotherLobby(t *testing.T) {
 	if err := repo.AddMember(ctx, party.Member{PartyID: current.ID, CharacterID: moved, JoinedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	lobbyKey := prefix + "lobby:" + old.ID
-	raw, err := client.Do(ctx, client.B().Get().Key(lobbyKey).Build()).ToString()
-	if err != nil {
-		t.Fatal(err)
-	}
-	seedLegacyLobby(t, client, lobbyKey, prefix+"lobbies", old.ID, raw, now.Add(time.Minute))
 	if err := service.SweepIdle(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -484,19 +470,17 @@ func TestJoinPreservesIdleDeadlineWithLiveValkey(t *testing.T) {
 
 	leaderA, allyA := id.New(), id.New()
 	leaderB, allyB := id.New(), id.New()
-	legacyLeader, legacyJoiner := id.New(), id.New()
-	legacyParty := sampleTestParty(id.New(), legacyLeader, "Legacy")
 	// Pre-create client to clean up dynamic party IDs created via CreateParty.
 	client := testutil.OpenValkey(t)
 	prefix := "party2:test:party-lobby:" + id.New() + ":"
 	var createdPartyIDs []string
 	t.Cleanup(func() {
 		bg := context.Background()
-		keys := []string{prefix + "lobbies", prefix + "lobby:" + legacyParty.ID}
+		keys := []string{prefix + "lobbies"}
 		for _, pid := range createdPartyIDs {
 			keys = append(keys, prefix+"lobby:"+pid)
 		}
-		for _, actor := range []string{leaderA, allyA, leaderB, allyB, legacyLeader, legacyJoiner} {
+		for _, actor := range []string{leaderA, allyA, leaderB, allyB} {
 			keys = append(keys, prefix+"character:"+actor)
 		}
 		for _, key := range keys {
@@ -576,25 +560,6 @@ func TestJoinPreservesIdleDeadlineWithLiveValkey(t *testing.T) {
 		if err != nil || got.ID != lobbyA.Party.ID {
 			t.Fatalf("reverse lookup for %s = %q, %v", actor, got.ID, err)
 		}
-	}
-
-	// Legacy lobby without idle_at_ms preserves its existing expiry on AddMember.
-	seedIdleLobby(t, repo, legacyParty)
-	legacyKey := prefix + "lobby:" + legacyParty.ID
-	raw, err := client.Do(ctx, client.B().Get().Key(legacyKey).Build()).ToString()
-	if err != nil {
-		t.Fatal(err)
-	}
-	legacyDeadline := start.Add(30 * time.Minute)
-	seedLegacyLobby(t, client, legacyKey, prefix+"lobbies", legacyParty.ID, raw, legacyDeadline)
-	if err := repo.AddMember(ctx, party.Member{PartyID: legacyParty.ID, CharacterID: legacyJoiner, JoinedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if got := zscore(legacyParty.ID); got != legacyDeadline.UnixMilli() {
-		t.Fatalf("legacy lobby due after AddMember = %d, want %d", got, legacyDeadline.UnixMilli())
-	}
-	if err := repo.DeleteParty(ctx, legacyParty.ID); err != nil {
-		t.Fatal(err)
 	}
 
 	// Reads, rejected requests, and in-room kick at T0 + 29m30s.
@@ -719,26 +684,6 @@ func TestSweepIdleRacesWithJoinLiveValkey(t *testing.T) {
 		if locked != wantSleep {
 			t.Fatalf("sleep lock for %s = %v, want %v (joinErr=%v)", actor, locked, wantSleep, joinErr)
 		}
-	}
-}
-
-func seedLegacyLobby(t *testing.T, client valkey.Client, key, index, roomID, raw string, expiry time.Time) {
-	t.Helper()
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
-		t.Fatal(err)
-	}
-	delete(fields, "idle_at_ms")
-	data, err := json.Marshal(fields)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := t.Context()
-	if err := client.Do(ctx, client.B().Set().Key(key).Value(string(data)).Pxat(expiry).Build()).Error(); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.Do(ctx, client.B().Zadd().Key(index).ScoreMember().ScoreMember(float64(expiry.Add(-30*time.Minute).Unix()), roomID).Build()).Error(); err != nil {
-		t.Fatal(err)
 	}
 }
 

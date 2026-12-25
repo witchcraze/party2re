@@ -118,7 +118,7 @@ func TestRunMap17SpecterRespondsAfterReload(t *testing.T) {
 	f := newRunFixture(t, 2)
 	hero, victim := f.actors[0].ID, f.actors[1].ID
 	f.cfg.Dungeons = nil
-	f.cfg.Admission = runLobby{ids: []string{hero, victim}, stageID: dungeon.NativeMap17ID}
+	f.cfg.Admission = runLobby{rows: f.cfg.Builder, ids: []string{hero, victim}, stageID: dungeon.NativeMap17ID}
 	f.restart(t)
 	c := f.character(t, 0)
 	c.JobLevel = 40

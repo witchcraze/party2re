@@ -14,7 +14,6 @@ type ObservedActor struct {
 	MP, MaxMP              *int
 	NPC, Enemy, Leader     bool
 	ObservedState
-	// Header is nil for a waiting member saved without a battle actor.
 	Header *ObservedHeader
 }
 
@@ -56,11 +55,8 @@ func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	return member
 }
 
-// ObserveHeader reads a member's own header; nil when a has no battle actor.
+// ObserveHeader reads a member's own header.
 func ObserveHeader(a *corebattle.LifetimeActor) *ObservedHeader {
-	if a == nil {
-		return nil
-	}
 	h := &ObservedHeader{CMP: a.CMP, MaxCMP: a.MaxCMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility}
 	if slices.Contains(a.ItemDefinitionIDs, "item-238") {
 		h.CMPTurns = new(a.CMPNeedCharge - a.CMPCharge + 1)

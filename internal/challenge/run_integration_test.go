@@ -48,10 +48,18 @@ func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { 
 type runLobby struct {
 	ids  []string
 	tier string
+	rows runhost.ActorBuilder
 }
 
 func (l runLobby) WithRoster(ctx context.Context, actor, partyID string, fn func(context.Context, runhost.Admission) error) error {
-	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: l.tier, Speed: 3, Name: "trial"})
+	actors := make([]corebattle.LifetimeActor, len(l.ids))
+	for i, id := range l.ids {
+		var err error
+		if actors[i], err = l.rows.BuildLifetimeActor(ctx, id, ""); err != nil {
+			return err
+		}
+	}
+	return fn(ctx, runhost.Admission{Generation: "party:" + partyID, PartyID: partyID, ActorID: actor, CharacterIDs: l.ids, StageID: l.tier, Speed: 3, Name: "trial", Actors: actors})
 }
 func (runLobby) CleanupLobby(context.Context, runhost.Admission) error { return nil }
 func (runLobby) CheckSoloAdmission(context.Context, string) error      { return nil }
@@ -164,7 +172,7 @@ func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *ru
 			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
 		}),
-		Store: f.store, HallOfFame: f.repo, Admission: runLobby{ids: ids, tier: f.tier}, Tiers: weakTier(f.tier),
+		Store: f.store, HallOfFame: f.repo, Admission: runLobby{rows: adapter, ids: ids, tier: f.tier}, Tiers: weakTier(f.tier),
 	}
 	f.restart(t)
 	t.Cleanup(func() {

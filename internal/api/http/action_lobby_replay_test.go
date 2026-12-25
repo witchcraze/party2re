@@ -168,15 +168,15 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 		}))
 	members := []party.Member{
 		{PartyID: "ROOM", CharacterID: "hero", CharacterName: "Hero", HP: 100, MaxHP: 100, IsLeader: true,
-			BattleActor: &corebattle.LifetimeActor{ID: "hero", Name: "Hero", HP: 100, MaxHP: 100, Tension: 1}},
+			BattleActor: corebattle.LifetimeActor{ID: "hero", Name: "Hero", HP: 100, MaxHP: 100, Tension: 1}},
 		{PartyID: "ROOM", CharacterID: "bob", CharacterName: "Bob", HP: 80, MaxHP: 80,
-			BattleActor: &corebattle.LifetimeActor{ID: "bob", Name: "Bob", HP: 80, MaxHP: 80, Tension: 1}},
+			BattleActor: corebattle.LifetimeActor{ID: "bob", Name: "Bob", HP: 80, MaxHP: 80, Tension: 1}},
 	}
 	if role == "spectator" {
 		// Actor ("hero") is spectating a lobby led by another character.
 		members = []party.Member{
 			{PartyID: "ROOM", CharacterID: "bob", CharacterName: "Bob", HP: 80, MaxHP: 80, IsLeader: true,
-				BattleActor: &corebattle.LifetimeActor{ID: "bob", Name: "Bob", HP: 80, MaxHP: 80, Tension: 1}},
+				BattleActor: corebattle.LifetimeActor{ID: "bob", Name: "Bob", HP: 80, MaxHP: 80, Tension: 1}},
 		}
 	}
 	leaderID := members[0].CharacterID

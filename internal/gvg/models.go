@@ -106,7 +106,7 @@ type GvGMember struct {
 	IsLeader       bool      `json:"is_leader"`
 	JoinedAt       time.Time `json:"joined_at"`
 	characterColor string
-	battleActor    *corebattle.LifetimeActor
+	battleActor    corebattle.LifetimeActor
 }
 
 // RoomDetail contains composite room data and members.

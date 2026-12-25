@@ -19,7 +19,6 @@ if data and op == 'save' then
     return 'OK'
 elseif data then
     state = cjson.decode(data)
-    state.members = state.members or {}
 elseif op == 'save' then
     state = cjson.decode(value)
 elseif op == 'delete' or op == 'timeout' then
@@ -86,16 +85,6 @@ local function publish(removedKey, newMemberKey)
 end
 
 if op == 'timeout' then
-    if not state.idle_at_ms then
-        -- Old lobbies used a sliding 30-minute TTL as the activity clock.
-        local oldExpiry = redis.call('PEXPIRETIME', KEYS[1])
-        if oldExpiry == -2 then
-            redis.call('ZREM', KEYS[2], id)
-            return false
-        end
-        state.idle_at_ms = oldExpiry > 0 and oldExpiry or idleAt
-        publish()
-    end
     if state.party.status ~= 'recruiting' then
         return redis.error_reply('ERR_PARTY_NOT_RECRUITING')
     end
@@ -194,9 +183,6 @@ end
 
 if op ~= 'add' then
     state.idle_at_ms = idleAt
-elseif not state.idle_at_ms then
-    local oldExpiry = redis.call('PEXPIRETIME', KEYS[1])
-    state.idle_at_ms = oldExpiry > 0 and oldExpiry or idleAt
 end
 publish(removedKey, newMemberKey)
 return 'OK'

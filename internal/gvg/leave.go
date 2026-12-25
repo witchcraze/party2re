@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
@@ -102,7 +101,7 @@ func (s *Service) LeaveRoom(ctx context.Context, charID string, roomID string) (
 			if !found {
 				return s.cleanupPendingCharacterRoom(ctx, charID, roomID, nil)
 			}
-			if memberJoinKey(member) != memberJoinKey(departing) {
+			if member.JoinID != departing.JoinID {
 				// Another write published this exit and the character joined again.
 				return nil
 			}
@@ -158,7 +157,7 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		if member.CharacterID == leavingID {
 			continue
 		}
-		claim, err := s.exitClaims.FindRoomExitClaim(ctx, roomID, member.CharacterID, memberJoinKey(member))
+		claim, err := s.exitClaims.FindRoomExitClaim(ctx, roomID, member.CharacterID, member.JoinID)
 		if err != nil {
 			return "", err
 		}
@@ -250,7 +249,7 @@ func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomI
 // _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID string, departing GvGMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
-	joinID := memberJoinKey(departing)
+	joinID := departing.JoinID
 	var delivery *DeliveryOutcome
 	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		claim, err := s.exitClaims.ClaimRoomExitForUpdate(txCtx, roomID, charID, joinID)
@@ -294,16 +293,6 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 		return nil, err
 	}
 	return delivery, nil
-}
-
-func memberJoinKey(m GvGMember) string {
-	if m.JoinID != "" {
-		return m.JoinID
-	}
-	if !m.JoinedAt.IsZero() {
-		return m.JoinedAt.UTC().Format(time.RFC3339Nano)
-	}
-	return "legacy"
 }
 
 func findMember(members []GvGMember, charID string) (GvGMember, bool) {
