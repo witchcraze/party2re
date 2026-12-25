@@ -74,6 +74,9 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 			if err != nil || live == nil || live.Room.ID != "gvg-1" {
 				t.Fatalf("LiveCharacterRoom = %+v %v", live, err)
 			}
+			if busy, err := s.HasLiveRoom(ctx, "hero"); err != nil || !busy {
+				t.Fatalf("HasLiveRoom = (%v, %v), want (true, nil)", busy, err)
+			}
 			act, err := s.ReadActivity(ctx, "owner", "hero")
 			if err != nil || act == nil {
 				t.Fatalf("ReadActivity = %+v %v", act, err)
@@ -102,6 +105,9 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	if live, err := svc.LiveCharacterRoom(ctx, "hero"); err != nil || live != nil {
 		t.Fatalf("disbanded room counted as live: %+v %v", live, err)
 	}
+	if busy, err := svc.HasLiveRoom(ctx, "hero"); err != nil || busy {
+		t.Fatalf("disbanded HasLiveRoom = (%v, %v), want (false, nil)", busy, err)
+	}
 	if active, err := svc.HasPublicActivity(ctx, "hero"); err != nil || active {
 		t.Fatalf("disbanded public activity: %v %v", active, err)
 	}
@@ -125,12 +131,18 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	if active, err := svc.HasPublicActivity(ctx, "hero"); err != nil || active {
 		t.Fatalf("pending departure public activity = %v %v", active, err)
 	}
+	if busy, err := svc.HasLiveRoom(ctx, "hero"); err != nil || busy {
+		t.Fatalf("pending departure HasLiveRoom = (%v, %v), want (false, nil)", busy, err)
+	}
 
 	// Room read errors propagate everywhere.
 	roomErr := errors.New("room store down")
 	rooms.charRoomErr = roomErr
 	if live, err := svc.LiveCharacterRoom(ctx, "hero"); live != nil || !errors.Is(err, roomErr) {
 		t.Fatalf("live room error hidden: %+v %v", live, err)
+	}
+	if busy, err := svc.HasLiveRoom(ctx, "hero"); busy || !errors.Is(err, roomErr) {
+		t.Fatalf("HasLiveRoom error hidden: %v %v", busy, err)
 	}
 	if act, err := svc.ReadActivity(ctx, "owner", "hero"); act != nil || !errors.Is(err, roomErr) {
 		t.Fatalf("room error hidden: %+v %v", act, err)

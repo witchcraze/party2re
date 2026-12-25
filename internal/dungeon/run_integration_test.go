@@ -37,7 +37,7 @@ func (c *runClock) add(d time.Duration) { c.nanos.Add(int64(d)) }
 
 type runPenalty struct{}
 
-func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (runPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error { return nil }
 
 // runLobby hands a fixed consented roster to party admission.
 type runLobby struct {

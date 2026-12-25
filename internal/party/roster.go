@@ -17,6 +17,20 @@ func (s *Service) SetMemberActivityCheck(check func(context.Context, string) err
 	s.activityCheck = check
 }
 
+// checkMemberActivity translates runhost.ErrBusy to ErrMemberBusy without
+// wrapping runhost.ErrBusy so HTTP keeps busy-actor rejections distinct from
+// handed-off or timed-out lobby rejections.
+func (s *Service) checkMemberActivity(ctx context.Context, characterID string) error {
+	if s.activityCheck == nil {
+		return nil
+	}
+	err := s.activityCheck(ctx, characterID)
+	if errors.Is(err, runhost.ErrBusy) {
+		return ErrMemberBusy
+	}
+	return err
+}
+
 // withRosterDetail validates the live lobby roster under the handoff lock;
 // the callback receives the stored roster with the leader first.
 func (s *Service) withRosterDetail(ctx context.Context, actor, partyID string, start func(context.Context, PartyDetail, []string) error) error {

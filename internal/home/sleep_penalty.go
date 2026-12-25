@@ -7,28 +7,47 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// SetSleepPenaltyReader adds an authoritative deadline independently of the
-// optional timer projection. pending forbids Wake until mandatory work completes.
-func (s *Service) SetSleepPenaltyReader(read func(context.Context, string) (time.Time, bool, error)) {
-	s.sleepPenalty = read
+// SleepPenaltyReader reads a durable sleep-penalty deadline and whether
+// mandatory projection work still blocks Wake for the character.
+type SleepPenaltyReader func(ctx context.Context, characterID string) (time.Time, bool, error)
+
+// SetSleepPenaltyReaders registers authoritative durable penalty sources
+// independently of the optional timer projection. pending forbids Wake until
+// mandatory work completes.
+func (s *Service) SetSleepPenaltyReaders(readers ...SleepPenaltyReader) {
+	s.sleepPenalties = make([]SleepPenaltyReader, 0, len(readers))
+	for _, read := range readers {
+		if read != nil {
+			s.sleepPenalties = append(s.sleepPenalties, read)
+		}
+	}
 }
 
 func (s *Service) SetSleepAdmissionCheck(check func(context.Context, string) error) {
 	s.sleepAdmission = check
 }
 
-// GetRemainingSleep observes timer and durable penalty without rounding deadlines.
+// GetRemainingSleep observes the sleep timer and merges all registered durable
+// penalty sources (latest deadline, OR'd pending) without rounding deadlines.
 func (s *Service) GetRemainingSleep(ctx context.Context, characterID string) (time.Duration, bool, error) {
 	remaining, err := s.timer.GetRemainingLock(ctx, timer.CategorySleep, characterID)
 	if err != nil {
 		return 0, false, err
 	}
-	if s.sleepPenalty == nil {
-		return remaining, false, nil
+	var latestUntil time.Time
+	var pending bool
+	for _, read := range s.sleepPenalties {
+		until, p, err := read(ctx, characterID)
+		if err != nil {
+			return 0, false, err
+		}
+		if until.After(latestUntil) {
+			latestUntil = until
+		}
+		pending = pending || p
 	}
-	until, pending, err := s.sleepPenalty(ctx, characterID)
-	if err != nil {
-		return 0, false, err
+	if !latestUntil.IsZero() {
+		remaining = max(remaining, latestUntil.Sub(s.nowFunc()))
 	}
-	return max(remaining, until.Sub(s.nowFunc())), pending, nil
+	return remaining, pending, nil
 }

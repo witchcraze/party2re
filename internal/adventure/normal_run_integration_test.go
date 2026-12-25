@@ -45,8 +45,11 @@ type normalPenalty struct {
 	deadline atomic.Int64
 }
 
-func (p *normalPenalty) ProjectRunPenalty(_ context.Context, _ string, until time.Time) error {
+func (p *normalPenalty) ExtendLockUntil(_ context.Context, category, _ string, until time.Time) error {
 	p.calls.Add(1)
+	if category != timer.CategorySleep {
+		return errors.New("unexpected penalty category: " + category)
+	}
 	if p.fail.Load() {
 		return errors.New("timer projection unavailable")
 	}

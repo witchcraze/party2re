@@ -38,7 +38,9 @@ func (fixedZeroRNG) Float64() float64 { return 0 }
 
 type stubNormalPenalty struct{}
 
-func (stubNormalPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (stubNormalPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error {
+	return nil
+}
 
 type failingNormalStore struct {
 	runhost.Store[adventure.NormalRun]

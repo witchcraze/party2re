@@ -806,3 +806,101 @@ func (r *memoryPartyRepo) RemoveMember(_ context.Context, partyID, characterID s
 func (r *memoryPartyRepo) WithPartyAdventureLock(ctx context.Context, _ string, fn func(ctx context.Context) error) error {
 	return fn(ctx)
 }
+
+type handedOffLobbyBoundary struct {
+	handedOff string
+}
+
+func (b handedOffLobbyBoundary) WithWaitingLobby(ctx context.Context, partyID string, fn func(context.Context) error) error {
+	if partyID == b.handedOff {
+		return runhost.ErrBusy
+	}
+	return fn(ctx)
+}
+
+func (b handedOffLobbyBoundary) CheckWaitingLobby(_ context.Context, partyID string) error {
+	if partyID == b.handedOff {
+		return runhost.ErrBusy
+	}
+	return nil
+}
+
+func TestPartyCreateAndJoinBusyActorVsHandedOffLobby(t *testing.T) {
+	ctx := context.Background()
+	f := &multiPartyGatewayFixture{
+		chars: map[string]corecharacter.Character{
+			"leader":  {ID: "leader", PlayerID: "p-leader", Name: "Leader", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
+			"leader2": {ID: "leader2", PlayerID: "p-leader2", Name: "Leader2", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
+			"busy":    {ID: "busy", PlayerID: "p-busy", Name: "Busy", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
+			"free":    {ID: "free", PlayerID: "p-free", Name: "Free", Money: 100, Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
+		},
+	}
+	waits := timertest.NewMemoryService()
+	repo := newMemoryPartyRepo()
+	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
+		partytest.WithStubs(f),
+		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)),
+		party.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	openLobby, err := partySvc.CreateParty(ctx, "leader", party.CreatePartyRequest{Name: "募集中", StageID: "stage-00", Speed: 3, MaxMembers: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handedLobby := party.Party{ID: "handed-off", LeaderCharacterID: "leader2", Name: "出発済", StageID: "stage-00", Speed: 3, MaxMembers: 4, Status: party.StatusRecruiting}
+	if err := repo.SaveParty(ctx, handedLobby, party.Member{PartyID: handedLobby.ID, CharacterID: "leader2", IsLeader: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	gate := runhost.NewAdmissionGate(runhost.BusySource{
+		Kind: "run",
+		Busy: func(_ context.Context, actor string) (bool, error) { return actor == "busy", nil },
+	})
+	partySvc.SetMemberActivityCheck(gate.Check)
+	partySvc.SetLobbyBoundaries(map[string]party.LobbyBoundary{"": handedOffLobbyBoundary{handedOff: handedLobby.ID}})
+
+	nav := &gatewayNavigationStore{selection: playercontext.Selection{Destination: "quest"}}
+	pc := playercontext.NewService(f, f, waits,
+		playercontext.WithNavigation(nav,
+			playercontext.SceneDefinition{ID: "town", Pageable: true},
+			playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
+				SubjectAvailable: func(ctx context.Context, _, target string) (bool, error) {
+					_, err := partySvc.GetPartySummary(ctx, target)
+					if errors.Is(err, party.ErrNotFound) {
+						return false, nil
+					}
+					return err == nil, err
+				}},
+		),
+	)
+	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
+		WithParty(partySvc), WithQuestStages(partyTestStageCatalog{}), WithPlayerContext(pc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := h.Router()
+
+	status, got := gatewayRequest(t, router, "busy", "p-busy", "application/json",
+		`{"action":"party_create","params":{"name":"新規","stage_id":"stage-00","speed":3,"max_members":4}}`, nil)
+	if status != http.StatusConflict {
+		t.Fatalf("party_create(busy) status=%d body=%s", status, got)
+	}
+	assertGatewayError(t, got, "PARTY_ACTOR_BUSY")
+
+	nav.selection.Subject = playercontext.Subject{Kind: "party", ID: openLobby.Party.ID}
+	status, got = gatewayRequest(t, router, "busy", "p-busy", "application/json",
+		`{"action":"party_join","params":{"party_id":"`+openLobby.Party.ID+`"}}`, nil)
+	if status != http.StatusConflict {
+		t.Fatalf("party_join(busy) status=%d body=%s", status, got)
+	}
+	assertGatewayError(t, got, "PARTY_ACTOR_BUSY")
+
+	nav.selection.Subject = playercontext.Subject{Kind: "party", ID: handedLobby.ID}
+	status, got = gatewayRequest(t, router, "free", "p-free", "application/json",
+		`{"action":"party_join","params":{"party_id":"`+handedLobby.ID+`"}}`, nil)
+	if status != http.StatusConflict {
+		t.Fatalf("party_join(handed-off) status=%d body=%s", status, got)
+	}
+	assertGatewayError(t, got, "PARTY_NOT_RECRUITING")
+}

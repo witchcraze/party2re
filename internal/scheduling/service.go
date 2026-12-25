@@ -54,6 +54,15 @@ func (s *Service) FindPendingByActorID(ctx context.Context, actorID string) ([]c
 	return s.repo.FindPendingByActorID(ctx, actorID)
 }
 
+// HasPendingByActorID reports whether the actor has any unfinished scheduled action.
+func (s *Service) HasPendingByActorID(ctx context.Context, actorID string) (bool, error) {
+	pending, err := s.FindPendingByActorID(ctx, actorID)
+	if err != nil {
+		return false, err
+	}
+	return len(pending) > 0, nil
+}
+
 func (s *Service) RequeuePending(ctx context.Context, action core_scheduling.ScheduledAction) error {
 	return s.repo.RequeuePending(ctx, action)
 }

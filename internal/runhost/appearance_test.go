@@ -35,7 +35,9 @@ func (appearanceJobHistory) FindByCharacterID(_ context.Context, characterID str
 
 type appearancePenalty struct{}
 
-func (appearancePenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (appearancePenalty) ExtendLockUntil(context.Context, string, string, time.Time) error {
+	return nil
+}
 
 type appearanceStore struct {
 	summaryStore

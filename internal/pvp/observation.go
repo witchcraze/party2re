@@ -57,6 +57,15 @@ func (s *Service) LiveCharacterRoom(ctx context.Context, characterID string) (*R
 	return &detail, nil
 }
 
+// HasLiveRoom reports whether the character is currently in a non-disbanded PvP room.
+func (s *Service) HasLiveRoom(ctx context.Context, characterID string) (bool, error) {
+	pv, err := s.LiveCharacterRoom(ctx, characterID)
+	if err != nil {
+		return false, err
+	}
+	return pv != nil, nil
+}
+
 // ReadActivity observes the character's live PvP room or unrecovered participation claim.
 func (s *Service) ReadActivity(ctx context.Context, _, characterID string) (*playercontext.Activity, error) {
 	pv, err := s.LiveCharacterRoom(ctx, characterID)

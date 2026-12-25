@@ -42,7 +42,7 @@ func (summonRNG) Float64() float64 { return .4 }
 
 type runPenalty struct{}
 
-func (runPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (runPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error { return nil }
 
 // runLobby hands a fixed roster to party admission.
 type runLobby struct {

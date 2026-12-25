@@ -489,3 +489,45 @@ func TestStoredLobbyReadsLuaEmptyMembers(t *testing.T) {
 		t.Fatal("malformed members accepted")
 	}
 }
+
+func TestActivityCheckTranslatesRunhostErrBusyWithoutWrapping(t *testing.T) {
+	ctx := context.Background()
+	svc, _, charRepo := setupTestService(t)
+	charRepo.chars["leader"] = corecharacter.Character{ID: "leader", Name: "Leader", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
+	charRepo.chars["busy"] = corecharacter.Character{ID: "busy", Name: "Busy", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}}
+
+	created, err := svc.CreateParty(ctx, "leader", CreatePartyRequest{
+		Name: "Open", StageID: "forest", Speed: 3, MaxMembers: 4,
+	})
+	if err != nil {
+		t.Fatalf("CreateParty(leader) = %v", err)
+	}
+
+	gate := runhost.NewAdmissionGate(runhost.BusySource{
+		Kind: "run",
+		Busy: func(_ context.Context, actor string) (bool, error) { return actor == "busy", nil },
+	})
+	svc.SetMemberActivityCheck(gate.Check)
+
+	if _, err := svc.CreateParty(ctx, "busy", CreatePartyRequest{
+		Name: "Blocked", StageID: "forest", Speed: 3, MaxMembers: 4,
+	}); !errors.Is(err, ErrMemberBusy) || errors.Is(err, runhost.ErrBusy) {
+		t.Fatalf("CreateParty(busy) = %v, want ErrMemberBusy without runhost.ErrBusy", err)
+	}
+
+	if _, err := svc.JoinParty(ctx, created.Party.ID, "busy", ""); !errors.Is(err, ErrMemberBusy) || errors.Is(err, runhost.ErrBusy) {
+		t.Fatalf("JoinParty(busy) = %v, want ErrMemberBusy without runhost.ErrBusy", err)
+	}
+
+	// Non-busy backend errors propagate unchanged.
+	checkErr := errors.New("admission read failed")
+	svc.SetMemberActivityCheck(func(context.Context, string) error { return checkErr })
+	if _, err := svc.CreateParty(ctx, "busy", CreatePartyRequest{
+		Name: "Err", StageID: "forest", Speed: 3, MaxMembers: 4,
+	}); !errors.Is(err, checkErr) {
+		t.Fatalf("CreateParty(error) = %v, want %v", err, checkErr)
+	}
+	if _, err := svc.JoinParty(ctx, created.Party.ID, "busy", ""); !errors.Is(err, checkErr) {
+		t.Fatalf("JoinParty(error) = %v, want %v", err, checkErr)
+	}
+}

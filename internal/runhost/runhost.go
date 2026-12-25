@@ -289,10 +289,11 @@ type Lobby interface {
 	CheckSoloAdmission(context.Context, string) error
 }
 
-// Penalty projects a committed absolute deadline. SQL ownership remains held
-// until this succeeds; Home must independently enforce the durable deadline.
+// Penalty projects a committed absolute sleep deadline without shortening a
+// longer sleep. SQL ownership remains held until this succeeds; Home must
+// independently enforce the durable deadline.
 type Penalty interface {
-	ProjectRunPenalty(context.Context, string, time.Time) error
+	ExtendLockUntil(ctx context.Context, category, targetID string, until time.Time) error
 }
 
 // Room is a room library: the mode rules the host consults (legacy vs_*.cgi

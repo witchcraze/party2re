@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -164,7 +165,7 @@ func (s *Service[R, P]) recoverTimeout(ctx context.Context, runID string, owner 
 				continue
 			}
 			if p.PenaltyUntil.After(now) {
-				if err := s.cfg.Penalty.ProjectRunPenalty(ctx, id, p.PenaltyUntil); err != nil {
+				if err := s.cfg.Penalty.ExtendLockUntil(ctx, timer.CategorySleep, id, p.PenaltyUntil); err != nil {
 					return err
 				}
 			}
@@ -193,6 +194,17 @@ func (s *Service[R, P]) GetActorPenalty(ctx context.Context, player, actor strin
 		return nil, ErrForbidden
 	}
 	return facts, nil
+}
+
+// PendingSleepPenalty exposes an actor's durable timeout penalty deadline and
+// pending-projection flag for Home sleep enforcement; full run observations
+// still require ownership.
+func (s *Service[R, P]) PendingSleepPenalty(ctx context.Context, actor string) (time.Time, bool, error) {
+	facts, err := s.cfg.Store.FindPenalty(ctx, actor)
+	if err != nil || facts == nil {
+		return time.Time{}, false, err
+	}
+	return facts.Recipient.PenaltyUntil, facts.Recipient.TimerPending, nil
 }
 
 // banish removes the members a room NPC banished in this command (vs_king.cgi

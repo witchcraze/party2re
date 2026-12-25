@@ -97,10 +97,8 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		if err := s.ensureCharacterNotInParty(txCtx, leaderCharID); err != nil {
 			return err
 		}
-		if s.activityCheck != nil {
-			if err := s.activityCheck(txCtx, leaderCharID); err != nil {
-				return err
-			}
+		if err := s.checkMemberActivity(txCtx, leaderCharID); err != nil {
+			return err
 		}
 		if leaderChar.Stats.HP <= 0 {
 			return ErrCharacterUnconscious

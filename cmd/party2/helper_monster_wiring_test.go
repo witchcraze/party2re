@@ -184,7 +184,7 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: core.charRepo, Inventories: core.invRepo,
 			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
-			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			Clock: clock, Penalty: soc.timer, RNG: helperCaptureRolls{},
 			JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		}),
@@ -316,7 +316,7 @@ func TestHelperCompletesWithCapturedDungeonBombKing(t *testing.T) {
 		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: core.charRepo, Inventories: core.invRepo,
 			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
-			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			Clock: clock, Penalty: soc.timer, RNG: helperCaptureRolls{},
 			JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
 		}),

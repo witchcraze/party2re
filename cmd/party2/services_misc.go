@@ -14,7 +14,6 @@ import (
 	"github.com/witchcraze/party2re/internal/chapel"
 	"github.com/witchcraze/party2re/internal/collection"
 	"github.com/witchcraze/party2re/internal/contest"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/eventplaza"
@@ -264,9 +263,7 @@ func newMiscServices(
 		casino.WithCharacterRepository(core.charRepo),
 		casino.WithRoomRepository(casinoRoomRepo),
 		casino.WithActivityReader(core.activity),
-		casino.WithIdleRoomSleep(func(ctx context.Context, characterID string, until time.Time) error {
-			return soc.timer.ExtendLockUntil(ctx, timer.CategorySleep, characterID, until)
-		}),
+		casino.WithIdleRoomSleep(soc.timer),
 		casino.WithBlessingProvider(chapelService),
 	)
 	if err != nil {
