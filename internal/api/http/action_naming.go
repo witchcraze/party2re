@@ -78,7 +78,6 @@ func namingCommands(characters CharacterService) Option {
 			if err != nil {
 				return NamingResult{}, err
 			}
-			h.leavePlace(ctx, actor) // the member row carries the old name (leave_member)
 			return namingResult(char, commandEcho{
 				target:  char.Name,
 				outcome: fmt.Sprintf("%sは改名料として%d Gを支払いました。", before.Name, character.NameChangeCost),

@@ -90,7 +90,7 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		playercontext.SceneDefinition{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true,
 			SubjectAvailable: func(context.Context, string, string) (bool, error) { return false, nil }},
 		playercontext.SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
-			ObserveSubject: playercontext.ObserveSpectatedRoom(rooms)},
+			ObserveSubject: playercontext.ObserveSpectatedRoom(rooms), AdmitSubject: rooms.AdmitSpectator},
 	))
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, navigationShopService{},
 		WithNormalRuns(&runStub{t: t}), WithParty(parties), WithQuestStages(questStageStub{{ID: "stage-00", Name: "はじまりの森"}}),

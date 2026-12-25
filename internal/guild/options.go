@@ -23,6 +23,17 @@ type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
+// FounderMover moves a founder into the room of the guild it now belongs to.
+type FounderMover func(ctx context.Context, playerID, characterID string) error
+
+// Founding is a committed guild creation. Moved reports whether the founder
+// also reached the guild room.
+type Founding struct {
+	Guild   Guild
+	Founder corecharacter.Character
+	Moved   bool
+}
+
 type ServiceOption func(*Service)
 
 func WithCharacterReader(cr CharacterReader) ServiceOption {

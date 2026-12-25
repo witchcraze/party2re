@@ -72,6 +72,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 			},
 			Log: soc.placeLog,
 		}),
+		playercontext.WithPlaceDeparture(soc.placeMembers.Leave),
 		playercontext.WithDepartureRecovery(
 			playercontext.DepartureRecovery{
 				Recover: misc.casino.RecoverCharacterDeparture,
@@ -106,5 +107,12 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 			}, nil
 		}))
 	}
-	return playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append(base, options...)...)
+	pc := playercontext.NewService(core.charRepo, soc.schedRepo, contextSleepReader{TimerReader: soc.timer, home: soc.home}, append(base, options...)...)
+	if soc.guild != nil {
+		soc.guild.SetFounderMover(func(ctx context.Context, playerID, characterID string) error {
+			_, err := pc.Enter(ctx, playerID, characterID, "guild")
+			return err
+		})
+	}
+	return pc
 }

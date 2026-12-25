@@ -71,6 +71,9 @@ type SceneDefinition struct {
 	// (legacy ＠けんがく) and back alone leaves for Parent: while its subject is
 	// available, no other navigation is offered or admitted.
 	Confined bool
+	// AdmitSubject checks a confined subject's entry conditions and password
+	// without changing the subject. A confined scene requires it.
+	AdmitSubject func(ctx context.Context, targetID, password string) error
 	// CanEnter is a read-only qualification check with propagated errors; nil permits entry.
 	CanEnter         func(context.Context, character.Character) (bool, error)
 	SubjectAvailable func(ctx context.Context, actorID, targetID string) (bool, error)
@@ -131,7 +134,7 @@ func WithNavigation(store NavigationRepository, definitions ...SceneDefinition) 
 			s.scenes[d.ID] = d
 		}
 		for id, d := range s.scenes {
-			if d.Confined && (d.SubjectKind == "" || d.InheritsSubject || d.Pageable || d.CursorPageable || d.ParentOnly || d.OwnedParentOnly) {
+			if d.Confined && (d.SubjectKind == "" || d.InheritsSubject || d.Pageable || d.CursorPageable || d.ParentOnly || d.OwnedParentOnly || d.AdmitSubject == nil) {
 				panic("invalid confined scene: " + id)
 			}
 			if !d.InheritsSubject {
@@ -237,20 +240,25 @@ func (s *Service) confined(r Result) bool {
 	return r.Navigation != nil && !r.Navigation.Unavailable && s.scenes[r.Navigation.Selection.Destination].Confined
 }
 
-// Confine moves the actor from a confined scene's parent into it on subject.
-// The calling feature command has verified admission; the scene's subject
-// adapter rechecks availability.
-func (s *Service) Confine(ctx context.Context, playerID, actorID, destination string, subject Subject) (NavigationObservation, error) {
+// Confine moves the actor from a confined scene's parent into it on subject,
+// after the subject admits the actor and is still available.
+func (s *Service) Confine(ctx context.Context, playerID, actorID, destination string, subject Subject, password string) (NavigationObservation, error) {
 	var view any
 	n, err := s.navigate(ctx, playerID, actorID, func(r Result) (Selection, error) {
 		d, ok := s.scenes[destination]
-		if !ok || !d.Confined || subject.Kind != d.SubjectKind || !navigationID.MatchString(subject.ID) {
+		if !ok || !d.Confined || subject.Kind != d.SubjectKind {
 			return Selection{}, ErrInvalidSelection
 		}
 		if r.Navigation.Unavailable || r.Navigation.Selection.Destination != d.Parent {
 			return Selection{}, ErrSceneAccessDenied
 		}
 		if err := qualify(ctx, d, r.Snapshot.Character); err != nil {
+			return Selection{}, err
+		}
+		if !navigationID.MatchString(subject.ID) {
+			return Selection{}, ErrSelectionNotFound
+		}
+		if err := d.AdmitSubject(ctx, subject.ID, password); err != nil {
 			return Selection{}, err
 		}
 		observed, available, err := d.observeSubject(ctx, actorID, subject.ID)
@@ -396,6 +404,10 @@ func (s *Service) navigate(ctx context.Context, playerID, actorID string, transi
 		if err := s.forfeitGodVisit(ctx, actorID); err != nil {
 			return Selection{}, fmt.Errorf("forfeit god visit: %w", err)
 		}
+	}
+	// ＠いどう and ＠まち to the current place are no departure (lib/system.cgi:273-275,301-303).
+	if SelectionPlace(actorID, r.Navigation.Selection) != SelectionPlace(actorID, n) {
+		s.departPlace(ctx, actorID)
 	}
 	return n, nil
 }

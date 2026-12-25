@@ -59,6 +59,7 @@ type CommandAdmissionRequest struct {
 type CommandAdmission struct {
 	Action  ActionDefinition
 	Current Result
+	s       *Service
 	claim   ActionWaitClaim
 }
 
@@ -103,7 +104,7 @@ func (s *Service) AdmitCommand(ctx context.Context, req CommandAdmissionRequest)
 			return CommandAdmission{}, &AdmissionError{Reason: AdmissionSleeping, Sleep: status}
 		}
 	}
-	admission := CommandAdmission{Action: def, Current: req.Current}
+	admission := CommandAdmission{Action: def, Current: req.Current, s: s}
 	loggedInspect := def.ID == "npc_inspect" && req.LoggedInspect
 	pace := ActionPace(def, snap)
 	if StartsActionWait(def) || loggedInspect || pace > 0 {
@@ -119,10 +120,14 @@ func (s *Service) AdmitCommand(ctx context.Context, req CommandAdmissionRequest)
 	return admission, nil
 }
 
-// Complete applies outcome-based release for the admitted command's wait claim.
-// Rejected, unknown, private-reply and non-reloading navigation outcomes release
-// only this admission's token.
+// Complete applies the admitted command's outcome to the member list and the
+// wait claim. A successful command that leaves the place removes the actor's
+// entry. Rejected, unknown, private-reply and non-reloading navigation outcomes
+// release only this admission's token.
 func (a CommandAdmission) Complete(ctx context.Context, outcome CommandOutcome) error {
+	if outcome.Succeeded && a.Action.LeavesPlace {
+		a.s.departPlace(ctx, a.Current.Snapshot.Character.ID)
+	}
 	if !a.shouldRelease(outcome) {
 		return nil
 	}

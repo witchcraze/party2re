@@ -24,6 +24,7 @@ type guildFixture struct {
 	g              guild.Guild
 	role           guild.Role
 	member         bool
+	unmoved        bool // Found commits but the founder stays
 	others         []guild.Guild
 	readErr        error
 	statusOverride *guild.Status
@@ -115,12 +116,12 @@ func (f *guildFixture) record(ctx context.Context, call string) error {
 	return err
 }
 
-func (f *guildFixture) Create(ctx context.Context, actor, name string) (guild.Guild, guild.Member, corecharacter.Character, error) {
+func (f *guildFixture) Found(ctx context.Context, actor, name string) (guild.Founding, error) {
 	if err := f.record(ctx, "create "+name); err != nil {
-		return guild.Guild{}, guild.Member{}, corecharacter.Character{}, err
+		return guild.Founding{}, err
 	}
 	f.g, f.member, f.role = guild.Guild{ID: "g2", Name: name, LeaderCharacterID: actor}, true, guild.RoleLeader
-	return f.g, guild.Member{}, f.char, nil
+	return guild.Founding{Guild: f.g, Founder: f.char, Moved: !f.unmoved}, nil
 }
 
 func (f *guildFixture) ApplyToJoin(ctx context.Context, id, actor string) error {
@@ -458,11 +459,11 @@ func TestGuildCommands(t *testing.T) {
 	}
 }
 
-func TestGuildCreateMovesFounderIntoRoom(t *testing.T) {
-	f, store, _, router := newGuildFixture(t, "join_guild", false, "")
+func TestGuildCreateReportsTheFoundersMove(t *testing.T) {
+	f, _, _, router := newGuildFixture(t, "join_guild", false, "")
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", saleGatewayBody("guild_create", `{"name":"新月"}`), nil)
 	got := tavernResult[GuildResult](t, raw)
-	if status != 200 || got.Message != "「新月」の設立を承認いたしました。おめでとうございます！" || got.Selection == nil || got.Selection.Destination != "guild" || store.selection.Destination != "guild" || got.Character == nil {
+	if status != 200 || got.Message != "「新月」の設立を承認いたしました。おめでとうございます！" || got.Selection == nil || *got.Selection != (playercontext.Selection{Destination: "guild"}) || got.Character == nil {
 		t.Fatalf("%d %+v %v", status, got, f.calls)
 	}
 	// The echo stays in the association; the new room opens with the grant.
@@ -472,6 +473,12 @@ func TestGuildCreateMovesFounderIntoRoom(t *testing.T) {
 	if room := f.log.byPlace[placelog.Place{Kind: "guild", ID: "g2"}]; len(room) != 1 || room[0].SpeakerKind != placelog.SpeakerNPC || room[0].Name != "@支配人" ||
 		room[0].Text != "設立のお手続きが済みました。皆さん、ようこそ。＠ギルド>新月" || room[0].RecipientCharacterID != "" {
 		t.Fatalf("room seed %+v", room)
+	}
+	stay, _, _, stayRouter := newGuildFixture(t, "join_guild", false, "")
+	stay.unmoved = true
+	status, raw = gatewayRequest(t, stayRouter, "hero", "session", "application/json", saleGatewayBody("guild_create", `{"name":"新月"}`), nil)
+	if unmoved := tavernResult[GuildResult](t, raw); status != 200 || unmoved.Selection != nil || unmoved.Message != got.Message || unmoved.Guild == nil || len(stay.calls) != 1 {
+		t.Fatalf("unmoved founder: %d %+v %v", status, unmoved, stay.calls)
 	}
 	f2, _, _, router2 := newGuildFixture(t, "join_guild", false, "")
 	f2.log.err = errors.New("valkey down") // display-only rows never fail the command

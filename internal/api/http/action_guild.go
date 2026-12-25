@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -27,7 +26,7 @@ type GuildReader interface {
 
 // GuildManager covers membership and the guild room.
 type GuildManager interface {
-	Create(ctx context.Context, creatorCharID string, name string) (guild.Guild, guild.Member, corecharacter.Character, error)
+	Found(ctx context.Context, founderID, name string) (guild.Founding, error)
 	ApplyToJoin(ctx context.Context, guildID string, applicantID string) error
 	Assign(ctx context.Context, guildID string, requesterCharID string, targetCharID string, title string) (guild.AssignOutcome, error)
 	BroadcastCallout(ctx context.Context, guildID string, senderID string, message string) error
@@ -123,28 +122,23 @@ func WithGuild(g GuildService) Option {
 			echo.place, echo.speaker = placelog.Place{Kind: "guild", ID: gd.ID}, "@"+gd.Name
 			return GuildResult{commandEcho: echo, NPCName: "@" + gd.Name, Message: message}
 		}
-		guildCommand(h, "guild_create", func(ctx context.Context, owner, actor string, p guildCreateRequest) (GuildResult, error) {
-			created, _, char, err := g.Create(ctx, actor, p.Name)
+		guildCommand(h, "guild_create", func(ctx context.Context, actor string, p guildCreateRequest) (GuildResult, error) {
+			founding, err := g.Found(ctx, actor, p.Name)
 			if err != nil {
 				return GuildResult{}, err
 			}
+			created := founding.Guild
 			message := "「" + created.Name + "」の設立を承認いたしました。おめでとうございます！"
 			result := GuildResult{commandEcho: commandEcho{target: created.Name, reply: message}, NPCName: guildAssociationNPC, Message: message, Guild: &created}
-			result.Character = new(toCharacterResponse(char))
+			result.Character = new(toCharacterResponse(founding.Founder))
 			// The new room's log opens with the association's grant (join_guild.cgi tsukuru).
 			h.appendNPCRow(ctx, placelog.Place{Kind: "guild", ID: created.ID}, guildAssociationNPC, "設立のお手続きが済みました。皆さん、ようこそ。＠ギルド>"+created.Name, "")
-			// The founder moves into the new room (join_guild.cgi tsukuru sets $m{lib}).
-			// The guild already exists, so a failed move is logged and left to ＠いどう.
-			selection, err := h.playerContext.Enter(ctx, owner, actor, "guild")
-			if err != nil {
-				slog.WarnContext(ctx, "guild founder not moved to room", slog.String("character_id", actor), slog.String("error", err.Error()))
-			} else {
-				h.leavePlace(ctx, actor)
-				result.Selection = &selection
+			if founding.Moved {
+				result.Selection = &playercontext.Selection{Destination: "guild"}
 			}
 			return result, nil
 		})
-		guildCommand(h, "guild_apply", func(ctx context.Context, _, actor string, p guildApplyRequest) (GuildResult, error) {
+		guildCommand(h, "guild_apply", func(ctx context.Context, actor string, p guildApplyRequest) (GuildResult, error) {
 			// Read the master before applying so a failed read rejects before the commit.
 			detail, err := g.Get(ctx, p.GuildID)
 			if err != nil {
@@ -160,7 +154,7 @@ func WithGuild(g GuildService) Option {
 			message := detail.Guild.Name + "のギルドマスター、" + master.Name + "さんに申請のお手紙を送りました。お返事をお待ちください。"
 			return GuildResult{commandEcho: commandEcho{target: detail.Guild.Name, reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 		})
-		guildCommand(h, "guild_mark", func(ctx context.Context, _, actor string, p guildMarkRequest) (GuildResult, error) {
+		guildCommand(h, "guild_mark", func(ctx context.Context, actor string, p guildMarkRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				char, err := g.ChangeMark(ctx, gd.ID, actor, p.Mark)
 				if err != nil {
@@ -170,7 +164,7 @@ func WithGuild(g GuildService) Option {
 				return GuildResult{commandEcho: commandEcho{target: p.Mark, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
-		guildCommand(h, "guild_wallpaper", func(ctx context.Context, _, actor string, p guildWallpaperRequest) (GuildResult, error) {
+		guildCommand(h, "guild_wallpaper", func(ctx context.Context, actor string, p guildWallpaperRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				char, err := g.ChangeWallpaper(ctx, gd.ID, actor, p.Wallpaper)
 				if err != nil {
@@ -180,7 +174,7 @@ func WithGuild(g GuildService) Option {
 				return GuildResult{commandEcho: commandEcho{target: p.Wallpaper, reply: message}, NPCName: guildAssociationNPC, Message: message, Character: new(toCharacterResponse(char))}, nil
 			})
 		})
-		guildCommand(h, "guild_leave", func(ctx context.Context, _, actor string, _ struct{}) (GuildResult, error) {
+		guildCommand(h, "guild_leave", func(ctx context.Context, actor string, _ struct{}) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				if err := g.Leave(ctx, gd.ID, actor); err != nil {
 					return GuildResult{}, err
@@ -189,7 +183,7 @@ func WithGuild(g GuildService) Option {
 				return GuildResult{commandEcho: commandEcho{reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 			})
 		})
-		guildCommand(h, "guild_disband", func(ctx context.Context, _, actor string, _ struct{}) (GuildResult, error) {
+		guildCommand(h, "guild_disband", func(ctx context.Context, actor string, _ struct{}) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				if err := g.Disband(ctx, gd.ID, actor); err != nil {
 					return GuildResult{}, err
@@ -198,7 +192,7 @@ func WithGuild(g GuildService) Option {
 				return GuildResult{commandEcho: commandEcho{reply: message}, NPCName: guildAssociationNPC, Message: message}, nil
 			})
 		})
-		guildCommand(h, "guild_callout", func(ctx context.Context, _, actor string, p guildMessageRequest) (GuildResult, error) {
+		guildCommand(h, "guild_callout", func(ctx context.Context, actor string, p guildMessageRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				if err := g.BroadcastCallout(ctx, gd.ID, actor, p.Message); err != nil {
 					return GuildResult{}, err
@@ -207,7 +201,7 @@ func WithGuild(g GuildService) Option {
 				return room(gd, message, commandEcho{target: strings.TrimSpace(p.Message), reply: message}), nil
 			})
 		})
-		guildCommand(h, "guild_color", func(ctx context.Context, _, actor string, p guildColorRequest) (GuildResult, error) {
+		guildCommand(h, "guild_color", func(ctx context.Context, actor string, p guildColorRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				if err := g.UpdateColor(ctx, gd.ID, actor, p.Color); err != nil {
 					return GuildResult{}, err
@@ -220,7 +214,7 @@ func WithGuild(g GuildService) Option {
 				return result, nil
 			})
 		})
-		guildCommand(h, "guild_message", func(ctx context.Context, _, actor string, p guildMessageRequest) (GuildResult, error) {
+		guildCommand(h, "guild_message", func(ctx context.Context, actor string, p guildMessageRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				if err := g.UpdateNotice(ctx, gd.ID, actor, p.Message); err != nil {
 					return GuildResult{}, err
@@ -232,7 +226,7 @@ func WithGuild(g GuildService) Option {
 				return result, nil
 			})
 		})
-		guildCommand(h, "guild_assign", func(ctx context.Context, _, actor string, p guildAssignRequest) (GuildResult, error) {
+		guildCommand(h, "guild_assign", func(ctx context.Context, actor string, p guildAssignRequest) (GuildResult, error) {
 			return own(ctx, actor, func(gd guild.Guild) (GuildResult, error) {
 				target, err := h.characters.Get(ctx, p.MemberID)
 				if errors.Is(err, corecharacter.ErrNotFound) {
@@ -260,8 +254,8 @@ func WithGuild(g GuildService) Option {
 	}
 }
 
-// guildCommand registers one guild command with the owning player available.
-func guildCommand[P any](h *Handler, id string, run func(ctx context.Context, owner, actor string, p P) (GuildResult, error)) {
+// guildCommand registers one guild command.
+func guildCommand[P any](h *Handler, id string, run func(ctx context.Context, actor string, p P) (GuildResult, error)) {
 	def, known := actionDefinition(id)
 	if !known {
 		panic("guild command is not in the catalog: " + id)
@@ -272,8 +266,8 @@ func guildCommand[P any](h *Handler, id string, run func(ctx context.Context, ow
 		if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
 			return nil, err
 		}
-		return func(ctx context.Context, owner, actor string, _ playercontext.Result) (any, error) {
-			return run(ctx, owner, actor, p)
+		return func(ctx context.Context, _, actor string, _ playercontext.Result) (any, error) {
+			return run(ctx, actor, p)
 		}, nil
 	}}
 }

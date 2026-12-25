@@ -20,11 +20,12 @@ func TestConfinedSceneEntryAndExit(t *testing.T) {
 		SceneDefinition{ID: "bank", Parent: "town"},
 		SceneDefinition{ID: "quest", Parent: "town"},
 		SceneDefinition{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true,
-			SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) { return live && id == "room-1", ctx.Err() }},
+			SubjectAvailable: func(ctx context.Context, _, id string) (bool, error) { return live && id == "room-1", ctx.Err() },
+			AdmitSubject:     func(ctx context.Context, _, _ string) error { return ctx.Err() }},
 	))
 	ctx := r.ctx
 	room := Subject{Kind: "room", ID: "room-1"}
-	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room); !errors.Is(err, ErrSceneAccessDenied) {
+	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room, "pw"); !errors.Is(err, ErrSceneAccessDenied) {
 		t.Fatalf("confined outside its parent: %v", err)
 	}
 	if _, err := s.Enter(ctx, "owner", "hero", "quest"); err != nil {
@@ -33,10 +34,10 @@ func TestConfinedSceneEntryAndExit(t *testing.T) {
 	if _, err := s.Enter(ctx, "owner", "hero", "spectate"); !errors.Is(err, ErrSceneAccessDenied) {
 		t.Fatalf("scene_enter reached a confined scene: %v", err)
 	}
-	if _, err := s.Confine(ctx, "owner", "hero", "spectate", Subject{Kind: "room", ID: "room-2"}); !errors.Is(err, ErrSelectionNotFound) {
+	if _, err := s.Confine(ctx, "owner", "hero", "spectate", Subject{Kind: "room", ID: "room-2"}, "pw"); !errors.Is(err, ErrSelectionNotFound) {
 		t.Fatalf("confined on an unavailable subject: %v", err)
 	}
-	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room); err != nil {
+	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room, "pw"); err != nil {
 		t.Fatal(err)
 	}
 	if store.selection != (Selection{Destination: "spectate", Subject: room}) {
@@ -59,7 +60,7 @@ func TestConfinedSceneEntryAndExit(t *testing.T) {
 		t.Fatalf("back from confined: %+v %v", store.selection, err)
 	}
 	// A dissolved subject frees navigation, as a deleted legacy room resets $m{lib}.
-	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room); err != nil {
+	if _, err := s.Confine(ctx, "owner", "hero", "spectate", room, "pw"); err != nil {
 		t.Fatal(err)
 	}
 	live = false

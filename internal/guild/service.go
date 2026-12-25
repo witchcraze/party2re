@@ -3,6 +3,7 @@ package guild
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ type Service struct {
 	newsPub       notification.Publisher
 	memories      corecharacter.MemoryRecorder
 	txProvider    TransactionProvider
+	moveFounder   FounderMover
 	nowFunc       func() time.Time
 	decayMu       sync.Mutex
 	lastDecayDate string
@@ -46,6 +48,7 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	return s, nil
 }
 
+// Create commits the founding alone; Found also moves the founder.
 func (s *Service) Create(ctx context.Context, creatorCharID string, name string) (Guild, Member, corecharacter.Character, error) {
 	creatorCharID = strings.TrimSpace(creatorCharID)
 	if creatorCharID == "" {
@@ -117,6 +120,28 @@ func (s *Service) Create(ctx context.Context, creatorCharID string, name string)
 		return Guild{}, Member{}, corecharacter.Character{}, err
 	}
 	return createdGuild, createdMember, updatedChar, nil
+}
+
+// SetFounderMover configures the move Found makes after a founding commits.
+func (s *Service) SetFounderMover(move FounderMover) { s.moveFounder = move }
+
+// Found creates the guild, then moves the founder into its room (join_guild.cgi
+// tsukuru). The founding and its fee stay committed when the move fails: the
+// founder can still enter the room by navigation, so the move is never retried.
+func (s *Service) Found(ctx context.Context, founderID, name string) (Founding, error) {
+	if s.moveFounder == nil {
+		return Founding{}, errors.New("guild: founder mover is required")
+	}
+	g, _, founder, err := s.Create(ctx, founderID, name)
+	if err != nil {
+		return Founding{}, err
+	}
+	founding := Founding{Guild: g, Founder: founder, Moved: true}
+	if err := s.moveFounder(ctx, founder.PlayerID, founder.ID); err != nil {
+		slog.WarnContext(ctx, "guild founder not moved to room", slog.String("character_id", founder.ID), slog.String("error", err.Error()))
+		founding.Moved = false
+	}
+	return founding, nil
 }
 
 func (s *Service) Get(ctx context.Context, guildID string) (Detail, error) {

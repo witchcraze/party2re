@@ -71,17 +71,13 @@ func WithSpectating(rooms runhost.Spectating) Option {
 	}
 }
 
-// spectate checks the room's visitor flag and password, then moves the actor
-// into it; the room itself never changes (quest.cgi:1109–1156).
+// spectate moves the actor into a room that admits it; the room itself never
+// changes (quest.cgi:1109–1156).
 func (h *Handler) spectate(ctx context.Context, owner, actor string, p spectateParams) (spectateResult, error) {
-	if err := h.spectatedRooms.AdmitSpectator(ctx, p.RoomID, p.Password); err != nil {
-		return spectateResult{}, err
-	}
-	observed, err := h.playerContext.Confine(ctx, owner, actor, "spectate", playercontext.Subject{Kind: "room", ID: p.RoomID})
+	observed, err := h.playerContext.Confine(ctx, owner, actor, "spectate", playercontext.Subject{Kind: "room", ID: p.RoomID}, p.Password)
 	if err != nil {
 		return spectateResult{}, err
 	}
-	h.leavePlace(ctx, actor)
 	result := spectateResult{Selection: observed.Selection}
 	if room, ok := observed.SubjectView.(*runhost.Spectation); ok {
 		result.Message = room.Name + "の見学を始めます。"

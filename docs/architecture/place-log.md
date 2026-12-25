@@ -63,7 +63,7 @@ A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from t
 - **Speech**: offers `place_say` to participants and spectators; rooms register no `ささやき` (`_casino.cgi:10-33`), so typed `＠ささやき>name text` is public speech and `place_whisper` is not offered.
 - **Lifetime**: speech checks admission, appends the log row, and then renews the room's idle lifetime (`casino.cgi:124-129`); a failed append leaves the idle deadline unchanged, a committed append whose renewal fails finishes with a bounded outcome after one retry without duplicate publication, and only admitted members observe the log.
 - **Game rows**: room commands follow the [command echo rules](#writers); the NPC row announces what the action led to. No row names a declaration or mark the room view still hides. A leader whose exit settles the round is followed only by the handover notice, because legacy overwrites the result (`_casino.cgi:230–235`).
-- **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); `scene.members` is `[]`, room commands do not refresh members, and room entry leaves the lobby's list.
+- **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); `scene.members` is `[]` and room commands do not refresh members.
 
 ### Waiting quest rooms
 

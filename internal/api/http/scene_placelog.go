@@ -47,6 +47,9 @@ func (h *Handler) scenePlace(ctx context.Context, current playercontext.Result) 
 	if resolve := h.sceneAdapters[destination].place; resolve != nil {
 		return resolve(h, ctx, current)
 	}
+	if n := current.Navigation; n != nil {
+		return playercontext.SelectionPlace(current.Snapshot.Character.ID, n.Selection), nil
+	}
 	return placelog.Place{Kind: placelog.KindFacility, ID: destination}, nil
 }
 
