@@ -29491,8 +29491,7 @@
               }
             }
           },
-          "description": "Required when deleting one's own account; optional for administrators.",
-          "required": false
+          "required": true
         },
         "responses": {
           "200": {

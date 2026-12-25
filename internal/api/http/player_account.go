@@ -17,7 +17,6 @@ import (
 type AdminPlayerService interface {
 	ListPlayers(ctx context.Context, sort string) ([]coreplayer.Player, error)
 	BanPlayer(ctx context.Context, playerID string) error
-	DeletePlayer(ctx context.Context, playerID string) error
 }
 
 // PlayerService defines the player account operations exposed over HTTP.
@@ -174,13 +173,8 @@ func (h *Handler) handleDeletePlayerByID(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	admin := h.isAdminRequest(r)
-	if player.ID != targetID && !admin {
+	if player.ID != targetID {
 		writeError(w, http.StatusForbidden, "forbidden: cannot delete another player")
-		return
-	}
-	if admin {
-		h.deletePlayerByAdmin(w, r, targetID)
 		return
 	}
 
@@ -197,14 +191,6 @@ func (h *Handler) deleteOwnAccount(w http.ResponseWriter, r *http.Request, targe
 		return
 	}
 	h.writeDeleteAccountResult(w, targetID, h.players.DeleteAccount(r.Context(), targetID, req.Password))
-}
-
-func (h *Handler) deletePlayerByAdmin(w http.ResponseWriter, r *http.Request, targetID string) {
-	var req deletePlayerRequest
-	if !decodeOptionalJSON(w, r, &req) {
-		return
-	}
-	h.writeDeleteAccountResult(w, targetID, h.players.DeletePlayer(r.Context(), targetID))
 }
 
 func (h *Handler) writeDeleteAccountResult(w http.ResponseWriter, targetID string, err error) {

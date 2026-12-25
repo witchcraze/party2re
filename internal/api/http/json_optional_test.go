@@ -193,58 +193,6 @@ func TestPlayerDeletion_RejectsInvalidJSON_ZeroDomainMutations(t *testing.T) {
 		})
 	}
 
-	for _, tc := range []struct {
-		name           string
-		body           string
-		contentType    string
-		hasBody        bool
-		wantStatus     int
-		wantDomainCall bool
-	}{
-		{name: "absent body succeeds", hasBody: false, wantStatus: http.StatusOK, wantDomainCall: true},
-		{name: "empty body with json content-type succeeds", body: "", contentType: "application/json", hasBody: true, wantStatus: http.StatusOK, wantDomainCall: true},
-		{name: "malformed json returns 400 and halts", body: `{"password":`, contentType: "application/json", hasBody: true, wantStatus: http.StatusBadRequest, wantDomainCall: false},
-	} {
-		t.Run("admin DELETE /players/{id} - "+tc.name, func(t *testing.T) {
-			var deleteCalls int32
-			playerSvc := &stubPlayerService{
-				authenticateFn: func(_ context.Context, sessionID string) (coreplayer.Player, error) {
-					if sessionID == "valid-session" {
-						return coreplayer.Player{ID: "player-123"}, nil
-					}
-					return coreplayer.Player{}, coreplayer.ErrAuthentication
-				},
-				deletePlayerFn: func(_ context.Context, _ string) error {
-					atomic.AddInt32(&deleteCalls, 1)
-					return nil
-				},
-			}
-			h := newTestHandler(t, playerSvc, &stubCharacterService{}, &stubAdventureService{}, &stubShopService{}, apihttp.WithAdminAPIKey("test-admin"))
-			var req *http.Request
-			if tc.hasBody {
-				req = httptest.NewRequest(http.MethodDelete, "/players/player-other", strings.NewReader(tc.body))
-				if tc.contentType != "" {
-					req.Header.Set("Content-Type", tc.contentType)
-				}
-			} else {
-				req = httptest.NewRequest(http.MethodDelete, "/players/player-other", nil)
-			}
-			req.Header.Set("Authorization", "Bearer valid-session")
-			req.Header.Set("X-Admin-Key", "test-admin")
-			rec := httptest.NewRecorder()
-			h.Router().ServeHTTP(rec, req)
-			if rec.Code != tc.wantStatus {
-				t.Errorf("status = %d, want %d; body: %s", rec.Code, tc.wantStatus, rec.Body.String())
-			}
-			calls := atomic.LoadInt32(&deleteCalls)
-			if tc.wantDomainCall && calls != 1 {
-				t.Errorf("expected 1 deletePlayer call, got %d", calls)
-			}
-			if !tc.wantDomainCall && calls != 0 {
-				t.Errorf("expected 0 deletePlayer calls on invalid input, got %d", calls)
-			}
-		})
-	}
 }
 
 func setupAuthenticatedHandler(t *testing.T, opts ...apihttp.Option) http.Handler {
