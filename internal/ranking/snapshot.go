@@ -78,7 +78,7 @@ func (s *Service) refreshBatch(ctx context.Context, build func(ctx context.Conte
 
 	now := s.nowFunc().UTC()
 	var prepared []preparedSnapshot
-	if err := s.runInTx(ctx, func(txCtx context.Context) error {
+	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		var err error
 		prepared, err = build(txCtx, now)
 		if err != nil {

@@ -63,7 +63,7 @@ func TestGuildServiceDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := guild.NewService(guildRepo)
+	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestGuildService_PendingSuccessionIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := guild.NewService(guildRepo)
+	service, err := guild.NewService(guildRepo, guild.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

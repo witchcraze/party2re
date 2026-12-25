@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type contestSceneCharacters struct {
@@ -122,7 +123,7 @@ func TestContestNormalizedRepliesRealService(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/padded=%t/refreshFails=%t", action, padded, refreshFails), func(t *testing.T) {
 					f := newContestFixture(t)
 					r := newContestSceneRepository(f)
-					service, err := contest.NewService(contestSceneCharacters{f: f.gatewayFixture}, r)
+					service, err := contest.NewService(contestSceneCharacters{f: f.gatewayFixture}, r, contest.WithTransactionProvider(txtest.Passthrough{}))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -196,7 +197,7 @@ func TestContestNormalizedRepliesRejectFailures(t *testing.T) {
 			if tc.name == "photo write" || tc.name == "vote write" {
 				r.writeErr = errors.New("private write failure")
 			}
-			service, err := contest.NewService(contestSceneCharacters{f: f.gatewayFixture}, r)
+			service, err := contest.NewService(contestSceneCharacters{f: f.gatewayFixture}, r, contest.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

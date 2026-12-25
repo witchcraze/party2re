@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type injectableCharRepo struct {
@@ -165,6 +166,7 @@ func TestSettleContest_DeletedCharacterIsSkippedGracefully(t *testing.T) {
 			memories = append(memories, id+"|"+string(kind)+"|"+content)
 			return nil
 		}),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -204,6 +206,7 @@ func TestCL07AuditFreshContestStartsFromPreparingEntries(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -275,6 +278,7 @@ func TestCL07AuditEmptyActiveIgnoresPreparingEntries_Fixed(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -353,6 +357,7 @@ func TestPreparingEntriesRetainedWhenUnderQuorum(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -429,6 +434,7 @@ func TestEmptyActiveRound_UnderQuorumPostpones(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	ctx := context.Background()
@@ -482,6 +488,7 @@ func TestActiveRoundSettlement_RetainsUnderQuorumPreparingEntries(t *testing.T) 
 		contestRepo,
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	ctx := context.Background()
@@ -557,6 +564,7 @@ func TestSchedulerRegisteredOnEnterContest(t *testing.T) {
 		contestRepo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	ctx := context.Background()
@@ -590,6 +598,7 @@ func TestSettlement_ActiveUnderQuorumWithPreparingQuorum_AdvancesWithPrizesAndPr
 		contestRepo,
 		contest.WithPrizeDelivery(prizes),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -700,6 +709,7 @@ func TestSettlement_ActiveUnderQuorumWithPreparingUnderQuorum_PostponesAndRetain
 		charRepo,
 		contestRepo,
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -994,6 +1004,7 @@ func TestSettlement_HappyPathAndDuplicateExecution(t *testing.T) {
 		contestRepo,
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -1045,6 +1056,7 @@ func TestSettlement_MultipleConsecutiveCyclesAdvanceWithoutStallingOrDuplicateRe
 		contestRepo,
 		contest.WithPrizeDelivery(prizes),
 		contest.WithNowFunc(func() time.Time { return currentTime }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create contest service: %v", err)
@@ -1230,6 +1242,7 @@ func TestSettlement_Postpone_FromCheckTime(t *testing.T) {
 				charRepo,
 				contestRepo,
 				contest.WithNowFunc(func() time.Time { return now }),
+				contest.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatalf("NewService failed: %v", err)
@@ -1305,6 +1318,7 @@ func TestSettlement_Postpone_FromCheckTime(t *testing.T) {
 				charRepo,
 				contestRepo,
 				contest.WithNowFunc(func() time.Time { return now }),
+				contest.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatalf("NewService failed: %v", err)
@@ -1393,6 +1407,7 @@ func TestSettlement_Postpone_FromCheckTime(t *testing.T) {
 				charRepo,
 				contestRepo,
 				contest.WithNowFunc(func() time.Time { return now }),
+				contest.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatalf("NewService failed: %v", err)
@@ -1460,6 +1475,7 @@ func TestEnterContest_SchedulingFailure_CommittedEntryReturnedWithErrScheduleFai
 		contestRepo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -1521,7 +1537,7 @@ func TestReconcileSettlementSchedule_StorageErrorsPropagated(t *testing.T) {
 	contestRepo1 := newMockContestRepo()
 	contestRepo1.getActiveErr = dbErr
 
-	svc1, _ := contest.NewService(charRepo, contestRepo1, contest.WithServiceScheduler(sched))
+	svc1, _ := contest.NewService(charRepo, contestRepo1, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	err1 := svc1.ReconcileSettlementSchedule(ctx)
 	if err1 == nil {
 		t.Fatal("expected storage error from ReconcileSettlementSchedule, got nil")
@@ -1533,7 +1549,7 @@ func TestReconcileSettlementSchedule_StorageErrorsPropagated(t *testing.T) {
 	// Case 2: Active round is ErrContestNotFound, but EnsurePreparingRound hits storage error
 	contestRepo2 := newMockContestRepo()
 	contestRepo2.getPreparingErr = dbErr
-	svc2, _ := contest.NewService(charRepo, contestRepo2, contest.WithServiceScheduler(sched))
+	svc2, _ := contest.NewService(charRepo, contestRepo2, contest.WithServiceScheduler(sched), contest.WithTransactionProvider(txtest.Passthrough{}))
 	err2 := svc2.ReconcileSettlementSchedule(ctx)
 	if err2 == nil {
 		t.Fatal("expected storage error when preparing round read fails, got nil")
@@ -1563,6 +1579,7 @@ func TestReconcileSettlementSchedule_Success_ActiveRound(t *testing.T) {
 		contestRepo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	if err := svc.ReconcileSettlementSchedule(ctx); err != nil {
@@ -1600,6 +1617,7 @@ func TestReconcileSettlementSchedule_Success_PreparingRound(t *testing.T) {
 		contestRepo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	if err := svc.ReconcileSettlementSchedule(ctx); err != nil {
@@ -1655,6 +1673,7 @@ func TestEnterContest_ContextCanceledAfterCommit_ReturnsEntryWithErrScheduleFail
 		contestRepo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	entry, err := svc.EnterContest(ctx, "char-cancel", photo.ID, "CanceledEntry")
@@ -1694,7 +1713,7 @@ func TestReconcileSettlementSchedule_SettledRoundActionSharingEndTime(t *testing
 		State:      core_scheduling.StateProcessing,
 	}
 	sched := &mockScheduler{pendingActions: []core_scheduling.ScheduledAction{stale}}
-	svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return end }))
+	svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithServiceScheduler(sched), contest.WithNowFunc(func() time.Time { return end }), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1720,7 +1739,7 @@ func TestGetOverviewReadsWithoutWritingAndPropagatesReadErrors(t *testing.T) {
 	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	newSvc := func(t *testing.T, repo *mockContestRepo, sched *mockScheduler) *contest.Service {
 		svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithServiceScheduler(sched),
-			contest.WithNowFunc(func() time.Time { return now }))
+			contest.WithNowFunc(func() time.Time { return now }), contest.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1751,7 +1770,7 @@ func TestGetOverviewReadsWithoutWritingAndPropagatesReadErrors(t *testing.T) {
 
 func TestPastResultsCarryCommentsOrFail(t *testing.T) {
 	ctx, repo := context.Background(), newMockContestRepo()
-	svc, err := contest.NewService(newMockCharRepo(), repo)
+	svc, err := contest.NewService(newMockCharRepo(), repo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1830,6 +1849,7 @@ func TestSettleContest_UsesExpectedStatusForExistingRoundTransitions(t *testing.
 			rec,
 			contest.WithPrizeDelivery(&mockPrizes{}),
 			contest.WithNowFunc(func() time.Time { return now }),
+			contest.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -1869,6 +1889,7 @@ func TestSettleContest_UsesExpectedStatusForExistingRoundTransitions(t *testing.
 			charRepo,
 			rec,
 			contest.WithNowFunc(func() time.Time { return now }),
+			contest.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -1917,6 +1938,7 @@ func TestReconcileSettlementSchedule_CachedMissingReservationReloadsSQL(t *testi
 		repo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -2012,6 +2034,7 @@ func TestReconcileSettlementSchedule_CachedFastPathRequeuesOverdueAndDefersCache
 		repo,
 		contest.WithServiceScheduler(sched),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -2080,6 +2103,7 @@ func TestSettleContest_NotReadyReconcilesSchedule(t *testing.T) {
 			contestRepo,
 			contest.WithServiceScheduler(sched),
 			contest.WithNowFunc(func() time.Time { return now }),
+			contest.WithTransactionProvider(txtest.Passthrough{}),
 		)
 
 		result, err := svc.SettleContest(ctx, false)
@@ -2109,6 +2133,7 @@ func TestSettleContest_NotReadyReconcilesSchedule(t *testing.T) {
 			contestRepo,
 			contest.WithServiceScheduler(sched),
 			contest.WithNowFunc(func() time.Time { return now }),
+			contest.WithTransactionProvider(txtest.Passthrough{}),
 		)
 
 		result, err := svc.SettleContest(ctx, false)

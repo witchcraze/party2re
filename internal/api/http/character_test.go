@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type ownedCharacterRepository struct {
@@ -59,7 +60,7 @@ func TestGetMyCharacter(t *testing.T) {
 		{"failure", "session", nil, errors.New("private-storage"), 500},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			chars, err := character.NewService(ownedCharacterRepository{char: tc.char, err: tc.err})
+			chars, err := character.NewService(ownedCharacterRepository{char: tc.char, err: tc.err}, character.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

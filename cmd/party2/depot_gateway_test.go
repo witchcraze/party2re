@@ -52,7 +52,7 @@ func (f depotEquipmentFixture) gateway(t *testing.T) http.Handler {
 	observation := depotGatewayObservation{}
 	pc := playercontext.NewService(f.core.charRepo, observation, timertest.NewMemoryService(),
 		playercontext.WithNavigation(observation, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "depot", Parent: "town", Pageable: true}))
-	chars, err := character.NewService(f.core.charRepo)
+	chars, err := character.NewService(f.core.charRepo, character.WithTransactionProvider(f.core.txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

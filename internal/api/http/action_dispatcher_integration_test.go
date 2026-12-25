@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // All adapters and the real CharacterService observe the same persisted actor.
@@ -53,7 +54,7 @@ func newCommandLoopFixture(t *testing.T) *commandLoopFixture {
 	}
 	f.bank.gatewayFixture = homes.gatewayFixture
 	characters, err := character.NewService(commandLoopCharacterRepository{homes: homes},
-		character.WithProfileRepository(f.profiles))
+		character.WithProfileRepository(f.profiles), character.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

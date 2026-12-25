@@ -45,7 +45,7 @@ func (s *Service) Assign(ctx context.Context, guildID, leaderID, targetID, title
 	}
 
 	var outcome AssignOutcome
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Saving the letter locks both characters, so take them before the guild.
 		if err := economy.LockInOrder(txCtx, []string{leaderID, targetID}, func(txCtx context.Context, id string) error {
 			err := s.repo.LockCharacterForUpdate(txCtx, id)

@@ -7,17 +7,18 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestPlayerList_ReadsOnlyThePublishedSnapshot(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
 	repo.playerList = []ranking.PlayerListEntry{{CharacterID: "a"}, {CharacterID: "b"}, {CharacterID: "c"}}
-	publisher, err := ranking.NewService(repo)
+	publisher, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, err := ranking.NewService(repo) // has no memory of the publication, so it decodes the stored row
+	stored, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{})) // has no memory of the publication, so it decodes the stored row
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,7 @@ func TestPlayerList_SortsTheWholeListByAColumn(t *testing.T) {
 		{CharacterID: "c", CharacterName: "Ann", Gold: 5, JobID: "job-01", SP: 9, LastSavedAt: &early},
 		{CharacterID: "d", CharacterName: "dan", Gold: 5, JobID: "job-01", SP: 9, LastSavedAt: &early},
 	}
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

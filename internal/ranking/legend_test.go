@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestLegendCategories(t *testing.T) {
@@ -44,7 +45,7 @@ func TestLegendCategories(t *testing.T) {
 func TestService_HallOfFame(t *testing.T) {
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}

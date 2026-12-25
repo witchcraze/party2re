@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/ranking"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockRankingRepository struct {
@@ -304,7 +305,7 @@ func TestService_GetAuthenticCombatRankings(t *testing.T) {
 		{Rank: 1, CharacterID: "c4", CharacterName: "LegendaryHero", Score: 12},
 	}
 
-	svc, _ := ranking.NewService(repo)
+	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	ctx := context.Background()
 
 	// Before snapshots are published, public queries return empty (never live data).
@@ -351,7 +352,7 @@ func TestService_GetJobPopularity(t *testing.T) {
 		{Rank: 2, JobID: "mage", TotalCount: 30, MaleCount: 10, FemaleCount: 20, Percentage: 30.0},
 	}
 
-	svc, _ := ranking.NewService(repo)
+	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	ctx := context.Background()
 
 	// Unpublished job popularity returns empty (never live reads).
@@ -379,7 +380,7 @@ func TestService_GetRankingByType(t *testing.T) {
 		{Rank: 1, CharacterID: "c1", CharacterName: "Hero", Score: 99},
 	}
 
-	svc, _ := ranking.NewService(repo)
+	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	ctx := context.Background()
 	if err := svc.RefreshSnapshot(ctx, ranking.RankingTypeMonsterKills); err != nil {
 		t.Fatalf("RefreshSnapshot failed: %v", err)
@@ -402,7 +403,7 @@ func TestService_GetRankingByType(t *testing.T) {
 
 func TestService_RefreshAllSnapshots(t *testing.T) {
 	repo := newMockRepo()
-	svc, _ := ranking.NewService(repo)
+	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	ctx := context.Background()
 
 	if err := svc.RefreshAllSnapshots(ctx); err != nil {
@@ -425,7 +426,7 @@ func TestService_GetSnapshot_And_GetAllSnapshots(t *testing.T) {
 		UpdatedAt:    fixedTime,
 	}
 
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -462,7 +463,7 @@ func TestStoredAccountFieldsAreNotPublished(t *testing.T) {
 	repo := newMockRepo()
 	repo.snapshots[ranking.RankingTypeHelper] = ranking.RankingSnapshot{RankingType: ranking.RankingTypeHelper, TotalCount: 1,
 		SnapshotData: `[{"rank":1,"character_id":"c1","character_name":"Hero","player_id":"private","player_username":"private","score":9}]`}
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +507,7 @@ func TestService_SnapshotDatabaseFallback_OnCacheMiss(t *testing.T) {
 	repo.monsterKillsRankings = nil
 	repo.jobPopularityRankings = nil
 
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -547,7 +548,7 @@ func TestService_SnapshotDatabaseFallback_OnCacheMiss(t *testing.T) {
 
 func TestService_RecordJobPopularity(t *testing.T) {
 	repo := newMockRepo()
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -633,7 +634,7 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 		repo.weeklyJobChangeRankings = repo.pvpRankings
 		repo.jobPopularityRankings = []ranking.JobPopularityEntry{{Rank: 1, JobID: "warrior", TotalCount: 5}}
 
-		svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatalf("NewService: %v", err)
 		}
@@ -674,6 +675,7 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 			repo,
 			ranking.WithSnapshotCache(cache),
 			ranking.WithNowFunc(func() time.Time { return fixedTime }),
+			ranking.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatalf("NewService: %v", err)
@@ -741,6 +743,7 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 				repo,
 				ranking.WithSnapshotCache(cache),
 				ranking.WithNowFunc(func() time.Time { return fixedTime }),
+				ranking.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatalf("NewService: %v", err)
@@ -780,4 +783,10 @@ func TestService_SnapshotReadDistinguishesAbsenceFromFailures(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	if _, err := ranking.NewService(newMockRepo()); err == nil {
+		t.Fatal("expected error when transaction provider is omitted")
+	}
 }

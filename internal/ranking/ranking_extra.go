@@ -51,7 +51,7 @@ func (s *Service) RotateWeeklyJobChangeRanking(ctx context.Context) (time.Time, 
 		rotated  bool
 	)
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.LockWeeklyJobChangesForUpdate(txCtx); err != nil {
 			return fmt.Errorf("lock weekly job changes for rotation: %w", err)
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 const testPlayerPassword = "testpassword123"
@@ -201,7 +202,7 @@ func (r *sessionRepositoryStub) Revoke(context.Context, string) error {
 
 func TestLogoutRejectsPATBeforeRevoke(t *testing.T) {
 	sessions := &sessionRepositoryStub{}
-	svc, err := NewService(&playerRepositoryStub{}, sessions)
+	svc, err := NewService(&playerRepositoryStub{}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +259,7 @@ func TestLoginFailureDoesNotLogAuthenticationValues(t *testing.T) {
 	value := newPrehashedTestPlayer(t, "alice", time.Now())
 	var output bytes.Buffer
 	logger := logging.NewJSON(&output, slog.LevelInfo)
-	service, err := NewService(&playerRepositoryStub{value: value}, &sessionRepositoryStub{}, WithLogger(logger))
+	service, err := NewService(&playerRepositoryStub{value: value}, &sessionRepositoryStub{}, WithLogger(logger), WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +294,7 @@ func TestLoginLookupErrors(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sessions := &sessionRepositoryStub{}
-			svc, err := NewService(&playerRepositoryStub{usernameErr: tc.err}, sessions)
+			svc, err := NewService(&playerRepositoryStub{usernameErr: tc.err}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -308,7 +309,7 @@ func TestLogoutDoesNotLogSessionValue(t *testing.T) {
 	t.Parallel()
 	var output bytes.Buffer
 	logger := logging.NewJSON(&output, slog.LevelInfo)
-	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger))
+	service, err := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithLogger(logger), WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +326,7 @@ func TestLoginSuccessCreatesActiveSession(t *testing.T) {
 	t.Parallel()
 	player := newPrehashedTestPlayer(t, "bob", time.Now())
 	sessions := &sessionRepositoryStub{}
-	service, err := NewService(&playerRepositoryStub{value: player}, sessions)
+	service, err := NewService(&playerRepositoryStub{value: player}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +344,7 @@ func TestAuthenticateReturnsPlayerForActiveSession(t *testing.T) {
 	t.Parallel()
 	player := newPrehashedTestPlayer(t, "carol", time.Now())
 	sessions := &sessionRepositoryStub{}
-	service, err := NewService(&playerRepositoryStub{value: player}, sessions)
+	service, err := NewService(&playerRepositoryStub{value: player}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +368,7 @@ func TestAuthenticateRejectsExpiredSession(t *testing.T) {
 	t.Parallel()
 	player := newPrehashedTestPlayer(t, "dave", time.Now())
 	sessions := &sessionRepositoryStub{}
-	service, err := NewService(&playerRepositoryStub{value: player}, sessions)
+	service, err := NewService(&playerRepositoryStub{value: player}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +451,7 @@ func TestDeleteAccount(t *testing.T) {
 		value: coreplayer.Session{ID: "sess-eve", PlayerID: player.ID},
 	}
 
-	service, err := NewService(players, sessions)
+	service, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +498,7 @@ func TestDeletePlayer(t *testing.T) {
 		value: coreplayer.Session{ID: "sess-frank", PlayerID: player.ID},
 	}
 
-	service, err := NewService(players, sessions)
+	service, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +582,7 @@ func TestAPITokenServiceLifecycleAndDualAuthentication(t *testing.T) {
 	tokenRepo := newAPITokenRepositoryStub()
 
 	var logs bytes.Buffer
-	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
+	service, err := NewService(players, sessions, WithAPITokenRepository(tokenRepo), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)), WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -695,6 +696,13 @@ func TestNewServiceValidation(t *testing.T) {
 		svc, err := NewService(players, nil)
 		if err == nil || svc != nil {
 			t.Fatalf("expected error for nil sessions, got svc=%v, err=%v", svc, err)
+		}
+	})
+
+	t.Run("nil transaction provider returns error", func(t *testing.T) {
+		svc, err := NewService(players, sessions)
+		if err == nil || svc != nil {
+			t.Fatalf("expected error for nil transaction provider, got svc=%v, err=%v", svc, err)
 		}
 	})
 
@@ -929,7 +937,7 @@ func TestLoginErrorBranches(t *testing.T) {
 		expectedErr := errors.New("valkey save error")
 		players := &playerRepositoryStub{value: player}
 		sessions := &sessionRepositoryStub{saveErr: expectedErr}
-		svc, _ := NewService(players, sessions)
+		svc, _ := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
 
 		_, err := svc.Login(ctx, "alice", testPlayerPassword)
 		if !errors.Is(err, expectedErr) {
@@ -942,7 +950,7 @@ func TestLoginErrorBranches(t *testing.T) {
 		emptyIDPlayer := player
 		emptyIDPlayer.ID = ""
 		players := &playerRepositoryStub{value: emptyIDPlayer}
-		svc, _ := NewService(players, &sessionRepositoryStub{})
+		svc, _ := NewService(players, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 
 		_, err := svc.Login(ctx, "alice", testPlayerPassword)
 		if !errors.Is(err, coreplayer.ErrInvalidSession) {
@@ -956,7 +964,7 @@ func TestLogoutErrorBranches(t *testing.T) {
 	ctx := context.Background()
 	expectedErr := errors.New("valkey revoke error")
 	sessions := &sessionRepositoryStub{revokeErr: expectedErr}
-	svc, _ := NewService(&playerRepositoryStub{}, sessions)
+	svc, _ := NewService(&playerRepositoryStub{}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 
 	err := svc.Logout(ctx, "session-id")
 	if !errors.Is(err, expectedErr) {
@@ -970,7 +978,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 	now := time.Now()
 
 	t.Run("empty or whitespace token returns ErrAuthentication", func(t *testing.T) {
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 		for _, tok := range []string{"", "   ", "\t\n"} {
 			_, err := svc.Authenticate(ctx, tok)
 			if !errors.Is(err, coreplayer.ErrAuthentication) {
@@ -980,7 +988,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 	})
 
 	t.Run("api token prefix with nil apiTokens repo returns ErrAuthentication", func(t *testing.T) {
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.Authenticate(ctx, coreplayer.APITokenPrefix+"somekey")
 		if !errors.Is(err, coreplayer.ErrAuthentication) {
 			t.Fatalf("expected ErrAuthentication, got %v", err)
@@ -988,7 +996,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 	})
 	t.Run("missing and revoked sessions are invalid", func(t *testing.T) {
 		sessions := &sessionRepositoryStub{}
-		svc, err := NewService(&playerRepositoryStub{}, sessions)
+		svc, err := NewService(&playerRepositoryStub{}, sessions, WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1033,7 +1041,7 @@ func TestAuthenticateErrorBranches(t *testing.T) {
 				value:   coreplayer.Session{ID: "sess-1", PlayerID: "player-1", ExpiresAt: now.Add(time.Hour)},
 				findErr: tc.credentialErr,
 			}
-			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens))
+			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens), WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1055,7 +1063,7 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("methods return error when repository is nil", func(t *testing.T) {
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 
 		_, _, err := svc.IssueAPIToken(ctx, "p1", nil)
 		if err == nil || !strings.Contains(err.Error(), "not configured") {
@@ -1078,7 +1086,7 @@ func TestAPITokenServiceErrorBranches(t *testing.T) {
 		tokens := newAPITokenRepositoryStub()
 		tokens.deleteErr = expectedErr
 		var logs bytes.Buffer
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithAPITokenRepository(tokens), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)), WithTransactionProvider(txtest.Passthrough{}))
 
 		err := svc.RevokeAPIToken(ctx, "p1")
 		if !errors.Is(err, expectedErr) {
@@ -1097,7 +1105,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 
 	t.Run("empty playerID returns error", func(t *testing.T) {
 		t.Parallel()
-		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{})
+		svc, _ := NewService(&playerRepositoryStub{}, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.DeleteAccount(ctx, "   ", testPlayerPassword)
 		if err == nil || !strings.Contains(err.Error(), "player ID is required") {
 			t.Fatalf("expected player ID required error, got %v", err)
@@ -1108,7 +1116,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 		t.Parallel()
 		expectedErr := errors.New("player not found in db")
 		players := &playerRepositoryStub{findByIDErr: expectedErr}
-		svc, _ := NewService(players, &sessionRepositoryStub{})
+		svc, _ := NewService(players, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 
 		err := svc.DeleteAccount(ctx, "player-1", testPlayerPassword)
 		if !errors.Is(err, expectedErr) {
@@ -1125,7 +1133,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 			deleteErr: expectedErr,
 		}
 		sessions := &sessionRepositoryStub{value: coreplayer.Session{ID: "s1", PlayerID: player.ID}}
-		svc, _ := NewService(players, sessions, WithCharacterService(chars))
+		svc, _ := NewService(players, sessions, WithCharacterService(chars), WithTransactionProvider(txtest.Passthrough{}))
 
 		err := svc.DeleteAccount(ctx, player.ID, testPlayerPassword)
 		if !errors.Is(err, expectedErr) {
@@ -1145,7 +1153,7 @@ func TestDeleteAccountErrorBranches(t *testing.T) {
 		}
 
 		var logs bytes.Buffer
-		svc, _ := NewService(players, sessions, WithCharacterService(chars), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)))
+		svc, _ := NewService(players, sessions, WithCharacterService(chars), WithLogger(logging.NewJSON(&logs, slog.LevelInfo)), WithTransactionProvider(txtest.Passthrough{}))
 
 		err := svc.DeleteAccount(ctx, player.ID, testPlayerPassword)
 		if err != nil {
@@ -1202,6 +1210,7 @@ func TestService_BanPlayer_And_BannedLogin(t *testing.T) {
 		WithCharacterService(chars),
 		WithGuildCleaner(guildCleaner),
 		WithNow(func() time.Time { return now }),
+		WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1333,7 +1342,7 @@ func TestService_ListPlayers(t *testing.T) {
 	p2 := newPrehashedTestPlayer(t, "bob", now)
 
 	players := &playerRepositoryStub{players: []coreplayer.Player{p1, p2}}
-	svc, err := NewService(players, &sessionRepositoryStub{})
+	svc, err := NewService(players, &sessionRepositoryStub{}, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1371,7 +1380,7 @@ func TestChangePassword(t *testing.T) {
 		} {
 			players := &playerRepositoryStub{value: original}
 			sessions := &sessionRepositoryStub{}
-			service, err := NewService(players, sessions)
+			service, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1388,7 +1397,7 @@ func TestChangePassword(t *testing.T) {
 		t.Parallel()
 		players := &playerRepositoryStub{value: original}
 		sessions := &sessionRepositoryStub{}
-		service, err := NewService(players, sessions)
+		service, err := NewService(players, sessions, WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1418,7 +1427,7 @@ func TestChangePassword(t *testing.T) {
 			{"hash update", &playerRepositoryStub{value: original, passwordErr: storeErr}, &sessionRepositoryStub{}},
 			{"session revocation", &playerRepositoryStub{value: original}, &sessionRepositoryStub{revokeErr: storeErr}},
 		} {
-			service, err := NewService(tc.players, tc.sessions)
+			service, err := NewService(tc.players, tc.sessions, WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1544,7 +1553,7 @@ func TestService_RejectsSystemPrincipalAuthAndCredentials(t *testing.T) {
 			}
 			tokens.tokens[targetID] = apiToken
 
-			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens))
+			svc, err := NewService(players, sessions, WithAPITokenRepository(tokens), WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -138,6 +138,9 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
+	}
 	return s, nil
 }
 
@@ -146,13 +149,6 @@ func (s *Service) now() time.Time {
 		return s.clock.Now()
 	}
 	return time.Now().UTC()
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 func (s *Service) GetRaffleStatus(ctx context.Context, characterID string) (RaffleStatus, error) {
@@ -188,7 +184,7 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 		transferredToDepot bool
 	)
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock Character (Rank 2)
 		if s.charRepo != nil {
 			var charErr error

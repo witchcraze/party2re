@@ -30,7 +30,7 @@ func (s *Service) Disband(ctx context.Context, guildID string, leaderCharID stri
 		return ErrCharacterNotFound
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 2 before Rank 7: the trajectory entry below locks the leader's character row.
 		if err := s.repo.LockCharacterForUpdate(txCtx, leaderCharID); errors.Is(err, ErrCharacterNotFound) {
 			return ErrUnauthorized
@@ -65,7 +65,7 @@ func (s *Service) DisbandInactiveGuilds(ctx context.Context, now time.Time, limi
 	var disbanded []string
 	for _, candidate := range inactive {
 		disbandedThis := false
-		err := s.runInTx(ctx, func(txCtx context.Context) error {
+		err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 			g, _, err := s.repo.GetGuildForUpdate(txCtx, candidate.ID)
 			if err != nil {
 				if errors.Is(err, ErrGuildNotFound) {

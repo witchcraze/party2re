@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestValidateMarkAcceptsLegacyMarksOnly(t *testing.T) {
@@ -33,7 +34,7 @@ func TestUpdateNoticeRejectsLegacyMarkup(t *testing.T) {
 		},
 		updateNoticeFn: func(_ context.Context, _ string, notice string) error { stored = notice; return nil },
 	}
-	svc, _ := guild.NewService(repo)
+	svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	ctx := context.Background()
 	for _, bad := range []string{"", "a<b", "x,y", `"q"`, "a&b"} {
 		if err := svc.UpdateNotice(ctx, "g1", "leader", bad); !errors.Is(err, guild.ErrInvalidNotice) {
@@ -48,7 +49,7 @@ func TestUpdateNoticeRejectsLegacyMarkup(t *testing.T) {
 func TestRecordRoomPresenceTouchesGuild(t *testing.T) {
 	var touched []string
 	repo := &mockGuildRepo{touchActiveFn: func(_ context.Context, id string) error { touched = append(touched, id); return nil }}
-	svc, _ := guild.NewService(repo)
+	svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err := svc.RecordRoomPresence(context.Background(), "g1"); err != nil || len(touched) != 1 || touched[0] != "g1" {
 		t.Fatalf("touched %v, %v", touched, err)
 	}

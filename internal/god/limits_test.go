@@ -9,6 +9,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
 	"github.com/witchcraze/party2re/internal/god"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestGod_StatsWishClampsWithoutHealing(t *testing.T) {
@@ -29,7 +30,7 @@ func TestGod_StatsWishClampsWithoutHealing(t *testing.T) {
 			c := corecharacter.Character{ID: "c", Level: 99, GodVisit: corecharacter.GodVisitHeaven,
 				Stats: corecharacter.Stats{MaxHP: tc.hpmp, MaxMP: tc.hpmp, HP: 100, MP: 50, Attack: tc.stat, Defense: tc.stat, Agility: tc.stat}}
 			repo.characters[c.ID] = c
-			svc, err := god.NewService(repo)
+			svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,7 +57,7 @@ func TestGod_RestoreLevelLimitNormalizesBeforeSaving(t *testing.T) {
 				GodVisit: corecharacter.GodVisitHeaven,
 				Stats:    corecharacter.Stats{MaxHP: 1998, MaxMP: 1500, HP: 1998, MP: 30, Attack: 510, Defense: 400, Agility: 200}}
 			repo.characters[c.ID] = c
-			svc, err := god.NewService(repo)
+			svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +90,7 @@ func TestGod_HeavenWishOverLevelCeilings(t *testing.T) {
 			c := corecharacter.Character{ID: "c", Level: level, OverLevel: true, GodVisit: corecharacter.GodVisitHeaven,
 				Stats: corecharacter.Stats{MaxHP: 2038, MaxMP: 2038, HP: 2038, MP: 10, Attack: 550, Defense: 550, Agility: 550}}
 			repo.characters[c.ID] = c
-			svc, err := god.NewService(repo)
+			svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +124,7 @@ func TestGod_LimitBreakGrowsBeyondNormalStatCapAtLevel100(t *testing.T) {
 	c := corecharacter.Character{ID: "c", Level: 99, Experience: 98000, GodVisit: corecharacter.GodVisitHeaven,
 		Stats: corecharacter.Stats{MaxHP: 999, HP: 100, MaxMP: 999, MP: 50, Attack: 255, Defense: 255, Agility: 255}}
 	repo.characters[c.ID] = c
-	svc, err := god.NewService(repo)
+	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestService_WeeklyJobChange(t *testing.T) {
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC) // Sunday
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -120,7 +121,7 @@ func TestService_WeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot(t *
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -153,7 +154,7 @@ func TestService_WeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot(t *
 	repo.weeklyJobChangeTotal = 0
 
 	// Advance time by 10 seconds (immediate retry/re-execution)
-	svc, _ = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime.Add(10 * time.Second) }))
+	svc, _ = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime.Add(10 * time.Second) }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if _, err := svc.RotateWeeklyJobChangeRanking(ctx); err != nil {
 		t.Fatalf("re-running RotateWeeklyJobChangeRanking failed: %v", err)
 	}
@@ -175,7 +176,7 @@ func TestService_WeeklyJobChange_RollbackOnResetFailure(t *testing.T) {
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -220,7 +221,7 @@ func TestService_WeeklyJobChange_RollbackOnSaveSnapshotFailure(t *testing.T) {
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -253,7 +254,7 @@ func TestService_WeeklyJobChange_PrerequisiteReadFailurePreservesSnapshot(t *tes
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -316,7 +317,7 @@ func TestService_WeeklyJobChange_EmptyCounters_ErrSnapshotNotFound(t *testing.T)
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}
@@ -345,7 +346,7 @@ func TestService_WeeklyJobChange_EmptyCounters_ExistingEmptySnapshot(t *testing.
 	repo := newMockRepo()
 	fixedTime := time.Date(2026, 9, 20, 10, 0, 0, 0, time.UTC)
 	repo.weeklyRotationDue = fixedTime.Add(-7 * 24 * time.Hour)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(repo))
 	if err != nil {
 		t.Fatalf("failed to create ranking service: %v", err)
 	}

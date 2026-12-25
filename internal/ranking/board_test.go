@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func rankedEntries(ids ...string) []ranking.CharacterRankingEntry {
@@ -67,7 +68,7 @@ func TestBoards_ExcludeLeadersOfPairedBoard(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := newMockRepo()
 			tc.setup(repo)
-			svc, err := ranking.NewService(repo)
+			svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +107,7 @@ func TestBoards_SmallServerLeavesExcludedBoardEmpty(t *testing.T) {
 	repo := newMockRepo()
 	ids := seqIDs("C", 4)
 	repo.pvpRankings, repo.monsterKillsRankings = rankedEntries(ids...), rankedEntries(ids...)
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func TestBoards_SmallServerLeavesExcludedBoardEmpty(t *testing.T) {
 func TestBoards_CapAtTen(t *testing.T) {
 	repo := newMockRepo()
 	repo.casinoWinsRankings = rankedEntries(seqIDs("C", 15)...)
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +147,7 @@ func TestRefreshSnapshot_KeepsFinalizedWeeklySnapshot(t *testing.T) {
 	finalized := ranking.RankingSnapshot{RankingType: ranking.RankingTypeWeeklyJobChange, SnapshotData: `[{"rank":1,"character_id":"w1","score":3}]`, TotalCount: 1}
 	repo.snapshots[ranking.RankingTypeWeeklyJobChange] = finalized
 	repo.weeklyJobChangeRankings = nil // the active week was reset by rotation
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestPairedBoards_DeriveExclusionFromPublishedLeadersOnInterleaving(t *testi
 						tc.setLeaders(base, rankedEntries(mutatedLeaders...))
 					},
 				}
-				svc, err := ranking.NewService(repo)
+				svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -372,6 +373,7 @@ func TestPairedBoards_DependentSaveFailurePreservesConsistentSQLAndCache(t *test
 					repo,
 					ranking.WithSnapshotCache(cache),
 					ranking.WithNowFunc(func() time.Time { return now }),
+					ranking.WithTransactionProvider(repo),
 				)
 				if err != nil {
 					t.Fatal(err)
@@ -467,6 +469,7 @@ func TestPairedBoards_ConcurrentScheduledAndManualRefreshConsistency(t *testing.
 		repo,
 		ranking.WithSnapshotCache(cache),
 		ranking.WithNowFunc(func() time.Time { return now }),
+		ranking.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -617,7 +620,7 @@ func TestPairedBoards_DelayedBackfillDoesNotSplitOrRevertUpdatedPair(t *testing.
 				nowFn := func() time.Time { return now }
 
 				cache := &hookSnapshotCache{mockSnapshotCache: newMockSnapshotCache()}
-				writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn))
+				writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -641,7 +644,7 @@ func TestPairedBoards_DelayedBackfillDoesNotSplitOrRevertUpdatedPair(t *testing.
 				}
 				cache.mu.Unlock()
 
-				readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn))
+				readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -671,7 +674,7 @@ func TestPairedBoards_DelayedBackfillDoesNotSplitOrRevertUpdatedPair(t *testing.
 
 				// Both the reader service and a fresh service instance must observe consistent Gen 2 ("b" on leader, "a" on dependent).
 				for svcIdx, svc := range []*ranking.Service{readerSvc, func() *ranking.Service {
-					s, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn))
+					s, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -716,7 +719,7 @@ func TestPairedBoards_CacheWriteFailureAndExpiryRecoverConsistently(t *testing.T
 			cache.nowFunc = nowFn
 			ttl := 5 * time.Minute
 
-			writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithCacheTTL(ttl))
+			writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithCacheTTL(ttl), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -739,7 +742,7 @@ func TestPairedBoards_CacheWriteFailureAndExpiryRecoverConsistently(t *testing.T
 			cache.mu.Unlock()
 
 			// While Gen 1 remains in Valkey, a fresh service reads a consistent Gen 1 pair (never mixed Gen 2/Gen 1).
-			readerBeforeExpiry, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithCacheTTL(ttl))
+			readerBeforeExpiry, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithCacheTTL(ttl), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -805,7 +808,7 @@ func TestPairedBoards_SameServiceInFlightFallbackDoesNotOverwriteRefresh(t *test
 			nowFn := func() time.Time { return now }
 
 			// First publish Gen 1 via a separate writer so svc starts with an empty in-memory cache (no Valkey).
-			seedSvc, err := ranking.NewService(base, ranking.WithNowFunc(nowFn))
+			seedSvc, err := ranking.NewService(base, ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -825,7 +828,7 @@ func TestPairedBoards_SameServiceInFlightFallbackDoesNotOverwriteRefresh(t *test
 					}
 				},
 			}
-			svc, err := ranking.NewService(repo, ranking.WithNowFunc(nowFn))
+			svc, err := ranking.NewService(repo, ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

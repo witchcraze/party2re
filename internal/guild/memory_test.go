@@ -7,6 +7,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // Each explicit guild milestone writes one trajectory entry. Leaving and
@@ -48,7 +49,7 @@ func TestService_RecordsMemories(t *testing.T) {
 		}), guild.WithNewsPublisher(func(_ context.Context, category, line string) error {
 		events = append(events, category+"|"+line)
 		return nil
-	}))
+	}), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

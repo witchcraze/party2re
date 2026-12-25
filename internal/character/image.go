@@ -73,7 +73,7 @@ func (s *Service) UpdateImage(ctx context.Context, characterID string, aura int,
 		}
 	}
 	var result Profile
-	err := s.runInTx(ctx, func(ctx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(ctx context.Context) error {
 		if _, err := s.findForUpdate(ctx, characterID); err != nil {
 			return err
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type bankGatewayFixture struct {
@@ -518,7 +519,7 @@ func TestBankGatewayRealCharacterServiceProfileReadFailure(t *testing.T) {
 		},
 	}
 
-	realCharService, err := character.NewService(charRepo, character.WithProfileRepository(profileRepo))
+	realCharService, err := character.NewService(charRepo, character.WithProfileRepository(profileRepo), character.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ func TestAlchemyIntegrationOvernightDepotSynthesis(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestAlchemyIntegrationGearConsumptionAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	txProvider := database.NewTransactionProvider(db)
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,7 @@ func TestAlchemyIntegrationConcurrentSynthesize(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +423,7 @@ func TestAlchemyIntegrationViewRecipes_LegendRollbackAndRetry(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,7 +667,7 @@ func TestAlchemyIntegrationConcurrentClaimsDeliverOnce(t *testing.T) {
 	}
 	txProvider := database.NewTransactionProvider(db)
 
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(txProvider))
 	if err != nil {
 		t.Fatal(err)
 	}

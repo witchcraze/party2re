@@ -102,7 +102,7 @@ func (s *Service) UpdateProfile(ctx context.Context, characterID string, bio map
 	}
 
 	var result Profile
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if _, err := s.findForUpdate(txCtx, characterID); err != nil {
 			return err
 		}
@@ -136,7 +136,7 @@ func (s *Service) UpdateProfile(ctx context.Context, characterID string, bio map
 // Transaction: RunInTx (joins an ambient transaction)
 // Lock Order: characters(2) -> character_profiles
 func (s *Service) SetPersonality(ctx context.Context, characterID, personality string) error {
-	return s.runInTx(ctx, func(ctx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(ctx context.Context) error {
 		char, err := s.findForUpdate(ctx, characterID)
 		if err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type wiringLotteryRepo struct {
@@ -32,7 +33,7 @@ func (r wiringLotteryRepo) GetActiveTakarakujiRound(context.Context) (lottery.Ta
 func TestWireHooksDoesNotScheduleRecurringWork(t *testing.T) {
 	lotterySvc, err := lottery.NewService(wiringLotteryRepo{
 		round: lottery.TakarakujiRound{RoundID: 1, DrawDate: time.Now().Add(time.Hour)},
-	})
+	}, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestWireTakarakujiDrawing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			date := time.Now().Add(-time.Hour).UTC()
-			svc, err := lottery.NewService(wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 1, DrawDate: date}, err: tc.readErr})
+			svc, err := lottery.NewService(wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 1, DrawDate: date}, err: tc.readErr}, lottery.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -83,7 +84,7 @@ func TestWireTakarakujiDrawing(t *testing.T) {
 
 func TestLotteryPeriodicReconciliationWired(t *testing.T) {
 	read := make(chan struct{}, 1)
-	svc, err := lottery.NewService(wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 3, DrawDate: time.Now().Add(time.Hour)}, read: read})
+	svc, err := lottery.NewService(wiringLotteryRepo{round: lottery.TakarakujiRound{RoundID: 3, DrawDate: time.Now().Add(time.Hour)}, read: read}, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

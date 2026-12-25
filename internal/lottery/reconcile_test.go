@@ -9,6 +9,7 @@ import (
 	core "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
@@ -19,7 +20,7 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 			repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
 				return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 			}}
-			svc, err := lottery.NewService(repo)
+			svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +52,7 @@ func TestDrawReconcile_ReservationsAndReadErrors(t *testing.T) {
 		t.Fatal("created round after read failure")
 		return lottery.TakarakujiRound{}, nil
 	}}
-	svc, err := lottery.NewService(repo)
+	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func TestDrawReconcile_ProcessingPrecedesPending(t *testing.T) {
 	repo := &mockLotteryRepo{getActiveTakarakujiRoundFn: func(context.Context) (lottery.TakarakujiRound, error) {
 		return lottery.TakarakujiRound{RoundID: 2, DrawDate: date}, nil
 	}}
-	svc, err := lottery.NewService(repo)
+	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDrawTakarakuji_AllPoolSlots(t *testing.T) {
@@ -36,7 +37,7 @@ func TestDrawTakarakuji_AllPoolSlots(t *testing.T) {
 						return tickets, nil
 					},
 				}
-				svc, err := lottery.NewService(repo)
+				svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 				if err != nil {
 					t.Fatal(err)
 				}

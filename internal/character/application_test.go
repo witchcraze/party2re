@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -183,7 +184,7 @@ func (m *mockNewsPublisher) PublishNews(_ context.Context, _, line string) error
 
 func TestService_CreateAndGet(t *testing.T) {
 	repo := newMockRepository()
-	service, err := NewService(repo)
+	service, err := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +291,7 @@ func TestService_CreateAndGet(t *testing.T) {
 	if _, err := service.GetForPlayer(context.Background(), "missing-player"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("GetForPlayer(missing) = %v, want ErrNotFound", err)
 	}
-	foreignSvc, err := NewService(foreignOwnerRepository{Repository: repo, char: char})
+	foreignSvc, err := NewService(foreignOwnerRepository{Repository: repo, char: char}, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,6 +320,7 @@ func TestService_ChangeName(t *testing.T) {
 		WithGuildChecker(guildChecker),
 		WithFleaMarketChecker(fleaChecker),
 		WithExileChecker(exileCheckerFunc(func(context.Context, string) (bool, error) { return inExile, nil })),
+		WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -446,7 +448,7 @@ func TestService_ChangeName(t *testing.T) {
 
 func TestService_ChangeGender(t *testing.T) {
 	repo := newMockRepository()
-	service, _ := NewService(repo)
+	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 
 	char, _ := service.CreateWithOptions(context.Background(), "player-1", "Hero", CreationOptions{
 		JobID:  "job-01",
@@ -587,7 +589,7 @@ func TestService_ChangeGender(t *testing.T) {
 	customCatalog, _ := corejob.NewCatalog([]corejob.Definition{
 		{ID: "custom-job", Name: "CustomJob", RequiredGender: "f"},
 	})
-	customService, _ := NewService(repo, WithJobDefinitionProvider(customCatalog))
+	customService, _ := NewService(repo, WithJobDefinitionProvider(customCatalog), WithTransactionProvider(txtest.Passthrough{}))
 	customChar, _ := customService.Create(context.Background(), "player-1", "CustChar")
 	customChar.JobID = "custom-job"
 	customChar.Gender = "f"
@@ -617,7 +619,7 @@ func TestService_ChangeGender(t *testing.T) {
 func TestService_ProfileOperations(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepository()
-	service, _ := NewService(repo)
+	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	char, _ := service.CreateWithOptions(ctx, "player-1", "Hero", CreationOptions{JobID: "job-01", Gender: "m"})
 	repo.profiles[char.ID] = Profile{CharacterID: char.ID, AvatarURL: "https://i.imgur.com/abc12.gif", AuraEffect: 3, BioData: map[string]string{"hobby": "Fishing", "goal": "old"}}
 
@@ -640,7 +642,7 @@ func TestService_ProfileOperations(t *testing.T) {
 func TestService_UpdateProfile_RejectionsMakeZeroSaveCalls(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepository()
-	service, _ := NewService(repo)
+	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	char, _ := service.Create(ctx, "player-1", "Hero")
 	if _, err := service.UpdateProfile(ctx, char.ID, map[string]string{"hobby": "saved"}); err != nil {
 		t.Fatal(err)
@@ -690,7 +692,7 @@ func TestService_Delete(t *testing.T) {
 			return nil
 		})
 
-		service, _ := NewService(repo, WithCleanupHook(hook))
+		service, _ := NewService(repo, WithCleanupHook(hook), WithTransactionProvider(txtest.Passthrough{}))
 		char, err := service.CreateWithOptions(ctx, "player-123", "Hero", CreationOptions{JobID: "job-01", Gender: "m"})
 		if err != nil {
 			t.Fatalf("CreateWithOptions() error = %v", err)
@@ -712,7 +714,7 @@ func TestService_Delete(t *testing.T) {
 	t.Run("hook failure aborts deletion", func(t *testing.T) {
 		repo := newMockRepository()
 		hookErr := errors.New("guild cleanup failed")
-		service, _ := NewService(repo, WithCleanupHook(CleanupHookFunc(func(context.Context, ...string) error { return hookErr })))
+		service, _ := NewService(repo, WithCleanupHook(CleanupHookFunc(func(context.Context, ...string) error { return hookErr })), WithTransactionProvider(txtest.Passthrough{}))
 		char, _ := service.CreateWithOptions(ctx, "player-123", "Hero", CreationOptions{JobID: "job-01", Gender: "m"})
 
 		if _, err := service.DeleteByPlayerID(ctx, "player-123", nil); !errors.Is(err, hookErr) {
@@ -730,7 +732,7 @@ func TestService_Delete(t *testing.T) {
 			hooked = ids
 			repo.deletionLog = append(repo.deletionLog, "hook")
 			return nil
-		})))
+		})), WithTransactionProvider(txtest.Passthrough{}))
 		a, _ := service.CreateWithOptions(ctx, "player-123", "HeroA", CreationOptions{JobID: "job-01", Gender: "m"})
 
 		if _, err := service.DeleteByPlayerID(ctx, "player-123", nil); err != nil {
@@ -744,7 +746,7 @@ func TestService_Delete(t *testing.T) {
 
 	t.Run("player deletion succeeds when account has no character and propagates storage errors", func(t *testing.T) {
 		repo := newMockRepository()
-		service, _ := NewService(repo)
+		service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 		if _, err := service.DeleteByPlayerID(ctx, "non-playable", nil); err != nil {
 			t.Fatalf("DeleteByPlayerID(missing) = %v, want nil", err)
 		}
@@ -758,7 +760,7 @@ func TestService_Delete(t *testing.T) {
 	})
 
 	t.Run("expiry requires the current character", func(t *testing.T) {
-		service, _ := NewService(newMockRepository())
+		service, _ := NewService(newMockRepository(), WithTransactionProvider(txtest.Passthrough{}))
 		_, err := service.DeleteByPlayerID(ctx, "missing", func(context.Context, string) error {
 			t.Fatal("confirmed expiry without a character")
 			return nil
@@ -771,7 +773,7 @@ func TestService_Delete(t *testing.T) {
 
 func TestService_GetProfile_ReadErrors(t *testing.T) {
 	repo := newMockRepository()
-	service, _ := NewService(repo)
+	service, _ := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	char, _ := service.Create(context.Background(), "player-1", "Hero")
 
 	// A genuinely absent profile is the default profile.
@@ -874,7 +876,7 @@ func TestService_CreateWithOptions_PropagatesSaveError(t *testing.T) {
 
 func TestService_UpdateProfile_NonexistentCharacterReturnsNotFound(t *testing.T) {
 	repo := newMockRepository()
-	service, err := NewService(repo)
+	service, err := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -890,7 +892,7 @@ func TestService_UpdateProfile_NonexistentCharacterReturnsNotFound(t *testing.T)
 
 func TestService_ReadExistingLongerNames(t *testing.T) {
 	repo := newMockRepository()
-	service, err := NewService(repo)
+	service, err := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -949,7 +951,7 @@ func TestService_SetPersonality(t *testing.T) {
 	service, _ := NewService(repo, WithNewsPublisher(func(context.Context, string, string) error {
 		news++
 		return nil
-	}))
+	}), WithTransactionProvider(txtest.Passthrough{}))
 	char, _ := service.Create(ctx, "player-1", "Hero")
 	news = 0
 
@@ -1006,7 +1008,7 @@ func TestService_GetPresentations(t *testing.T) {
 	ctx := context.Background()
 	base := newMockRepository()
 	repo := &batchPresentationMockRepo{mockRepository: base}
-	service, err := NewService(repo)
+	service, err := NewService(repo, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1059,7 +1061,7 @@ func TestService_GetPresentations(t *testing.T) {
 		*batchPresentationMockRepo
 		hook func()
 	}
-	wrapSvc, err := NewService(uncomparableWrapper{batchPresentationMockRepo: repo})
+	wrapSvc, err := NewService(uncomparableWrapper{batchPresentationMockRepo: repo}, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1069,7 +1071,7 @@ func TestService_GetPresentations(t *testing.T) {
 
 	// Custom ProfileRepository injection falls back to GetProfile.
 	prevCalls := repo.batchCalls
-	customSvc, err := NewService(repo, WithProfileRepository(base))
+	customSvc, err := NewService(repo, WithProfileRepository(base), WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1078,12 +1080,18 @@ func TestService_GetPresentations(t *testing.T) {
 	}
 
 	// Fallback path when repository does not implement FindPresentationsByIDs.
-	fallbackSvc, err := NewService(base)
+	fallbackSvc, err := NewService(base, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	fbGot, err := fallbackSvc.GetPresentations(ctx, []string{c1.ID, c2.ID})
 	if err != nil || fbGot[c1.ID] != want1 || fbGot[c2.ID] != want2 {
 		t.Fatalf("fallback = (%+v, %v)", fbGot, err)
+	}
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	if _, err := NewService(newMockRepository()); err == nil {
+		t.Fatal("expected error when transaction provider is omitted")
 	}
 }

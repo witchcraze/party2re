@@ -2,6 +2,7 @@ package ranking_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"sync/atomic"
@@ -22,7 +23,7 @@ func TestRankingServiceIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	svc, err := ranking.NewService(rankingRepo)
+	svc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +138,8 @@ func TestRankingServiceIntegration(t *testing.T) {
 	}
 
 	// 3c. Weekly job changes and rotation
-	_, weeklyRepo := weeklyRotationDB(t)
-	weeklySvc, err := ranking.NewService(weeklyRepo)
+	weeklyDB, weeklyRepo := weeklyRotationDB(t)
+	weeklySvc, err := ranking.NewService(weeklyRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(weeklyDB)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,7 @@ func TestRankingServiceIntegration(t *testing.T) {
 	}
 
 	// 4. Cold-start Service instance (clean in-memory cache) falls back to database snapshot
-	freshSvc, err := ranking.NewService(rankingRepo)
+	freshSvc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,9 +190,9 @@ type interceptingRankingRepo struct {
 	onAfterGetActiveWeekly func()
 }
 
-func setWeeklyRotationDue(t *testing.T, repo *database.RankingRepository, due time.Time) {
+func setWeeklyRotationDue(t *testing.T, db *sql.DB, repo *database.RankingRepository, due time.Time) {
 	t.Helper()
-	if err := repo.RunInTx(context.Background(), func(ctx context.Context) error {
+	if err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
 		if err := repo.LockWeeklyJobChangesForUpdate(ctx); err != nil {
 			return err
 		}
@@ -199,13 +200,6 @@ func setWeeklyRotationDue(t *testing.T, repo *database.RankingRepository, due ti
 	}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func (r *interceptingRankingRepo) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if tp, ok := r.Repository.(ranking.TransactionProvider); ok {
-		return tp.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 func (r *interceptingRankingRepo) GetActiveWeeklyJobChangeRanking(ctx context.Context, limit, offset int) ([]ranking.CharacterRankingEntry, int, error) {
@@ -231,10 +225,10 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	setWeeklyRotationDue(t, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
+	setWeeklyRotationDue(t, db, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
 
 	// Record 2 initial job changes for charA before rotation starts
-	baseSvc, err := ranking.NewService(rankingRepo, ranking.WithNowFunc(weeklyIntegrationClock))
+	baseSvc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(weeklyIntegrationClock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +253,7 @@ func TestWeeklyJobChange_DeterministicInterleaving_RealDB(t *testing.T) {
 		},
 	}
 
-	rotSvc, err := ranking.NewService(interceptedRepo, ranking.WithNowFunc(weeklyIntegrationClock))
+	rotSvc, err := ranking.NewService(interceptedRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(weeklyIntegrationClock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,13 +358,13 @@ func TestWeeklyJobChange_ConcurrentRace_RealDB(t *testing.T) {
 	db, rankingRepo := weeklyRotationDB(t)
 	ctx := context.Background()
 
-	svc, err := ranking.NewService(rankingRepo, ranking.WithNowFunc(weeklyIntegrationClock))
+	svc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(weeklyIntegrationClock))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for iter := 0; iter < 5; iter++ {
-		setWeeklyRotationDue(t, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
+		setWeeklyRotationDue(t, db, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
 		char, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaceWJC_%d_%d", iter, time.Now().UnixNano()%10000))
 		if err != nil {
 			t.Fatal(err)
@@ -408,7 +402,7 @@ func TestWeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot_RealDB(t *t
 		t.Fatal(err)
 	}
 
-	svc, err := ranking.NewService(rankingRepo, ranking.WithNowFunc(weeklyIntegrationClock))
+	svc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(weeklyIntegrationClock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,7 +411,7 @@ func TestWeeklyJobChange_ReRotationDoesNotOverwriteFinalizedSnapshot_RealDB(t *t
 		t.Fatal(err)
 	}
 
-	setWeeklyRotationDue(t, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
+	setWeeklyRotationDue(t, db, rankingRepo, weeklyIntegrationClock().Add(-time.Hour))
 
 	// 1. Initial rotation freezes 1 entry
 	if _, err := svc.RotateWeeklyJobChangeRanking(ctx); err != nil {

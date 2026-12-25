@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/god"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var errCasinoSave = errors.New("casino save failed")
@@ -46,10 +47,13 @@ func TestGod_GrantWish_Admission(t *testing.T) {
 			repo := newMockCharacterRepo()
 			repo.characters["c"] = corecharacter.Character{ID: "c", Name: "Hero", GodVisit: tc.visit}
 			var memories []string
-			opts := []god.Option{god.WithMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
-				memories = append(memories, id+"|"+string(kind)+"|"+content)
-				return nil
-			})}
+			opts := []god.Option{
+				god.WithTransactionProvider(txtest.Passthrough{}),
+				god.WithMemoryRecorder(func(_ context.Context, id string, kind corecharacter.MemoryKind, content string) error {
+					memories = append(memories, id+"|"+string(kind)+"|"+content)
+					return nil
+				}),
+			}
 			if tc.casino != nil {
 				opts = append(opts, god.WithCasinoRepository(tc.casino))
 			}
@@ -125,10 +129,16 @@ func TestGod_GrantWish_Integration_ConcurrentDoubleSubmit(t *testing.T) {
 	}
 }
 
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	if _, err := god.NewService(newMockCharacterRepo()); !errors.Is(err, god.ErrNilDependency) {
+		t.Fatalf("err = %v, want ErrNilDependency", err)
+	}
+}
+
 func TestGod_ForfeitVisit(t *testing.T) {
 	repo := newMockCharacterRepo()
 	repo.characters["c"] = corecharacter.Character{ID: "c", GodVisit: corecharacter.GodVisitUnderworld, Money: 7}
-	svc, err := god.NewService(repo)
+	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +172,7 @@ func TestGod_GuildReadFailureIsNotNoGuild(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockCharacterRepo()
 	repo.characters["c"] = corecharacter.Character{ID: "c", Level: 99, GodVisit: corecharacter.GodVisitHeaven}
-	svc, err := god.NewService(repo, god.WithGuildRepository(&failingGuilds{}))
+	svc, err := god.NewService(repo, god.WithTransactionProvider(txtest.Passthrough{}), god.WithGuildRepository(&failingGuilds{}))
 	if err != nil {
 		t.Fatal(err)
 	}

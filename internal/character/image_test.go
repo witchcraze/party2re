@@ -3,6 +3,7 @@ package character
 import (
 	"context"
 	"errors"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,7 @@ func TestService_UpdateImage(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := newMockRepository()
 			unlocks := fixedImageUnlocks(tc.unlocks)
-			service, _ := NewService(repo, WithImageUnlocks(&unlocks))
+			service, _ := NewService(repo, WithImageUnlocks(&unlocks), WithTransactionProvider(txtest.Passthrough{}))
 			char, _ := service.Create(ctx, "player-1", "Hero")
 			repo.profiles[char.ID] = Profile{CharacterID: char.ID, AvatarURL: oldAvatar, AuraEffect: 3, BioData: map[string]string{"hobby": "h"}}
 

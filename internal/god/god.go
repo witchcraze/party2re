@@ -106,14 +106,10 @@ func NewService(characters CharacterRepository, opts ...Option) (*Service, error
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, ErrNilDependency
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 func (s *Service) randFloat() float64 {
@@ -168,7 +164,7 @@ func (s *Service) GrantWish(ctx context.Context, characterID, wishID string) (Wi
 
 	var res WishResult
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrCharacterNotFound, err)
@@ -218,7 +214,7 @@ func catalogWish(wishes []Wish, id string) Wish {
 // ForfeitVisit ends a recorded visit without a wish, as leaving the realm
 // does in legacy (＠いどう/＠まち/＠ほーむ replace $m{lib}).
 func (s *Service) ForfeitVisit(ctx context.Context, characterID string) error {
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return fmt.Errorf("%w: %v", ErrCharacterNotFound, err)

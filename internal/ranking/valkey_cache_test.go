@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/valkey"
 )
 
@@ -276,6 +277,7 @@ func TestService_ValkeyCache_HitAndInvalidation(t *testing.T) {
 		repo,
 		ranking.WithSnapshotCache(mockCache),
 		ranking.WithNowFunc(func() time.Time { return fixedTime }),
+		ranking.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -346,6 +348,7 @@ func TestService_Singleflight_PreventsCacheStampede(t *testing.T) {
 		countingRepo,
 		ranking.WithSnapshotCache(mockCache),
 		ranking.WithNowFunc(func() time.Time { return fixedTime }),
+		ranking.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
@@ -589,7 +592,7 @@ func TestService_ValkeyPairConsistency_RealOrNop(t *testing.T) {
 	now := time.Date(2026, 11, 28, 4, 0, 0, 0, time.UTC)
 	nowFn := func() time.Time { return now }
 
-	writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn))
+	writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -628,7 +631,7 @@ func TestService_ValkeyPairConsistency_RealOrNop(t *testing.T) {
 	}
 
 	// Fresh service must still read Gen 2 consistently from real Valkey.
-	readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn))
+	readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(nowFn), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -747,6 +750,7 @@ func TestService_SnapshotFallbackOnMissingOrUnusableValkey(t *testing.T) {
 				repo,
 				ranking.WithSnapshotCache(cache),
 				ranking.WithNowFunc(func() time.Time { return fixedTime }),
+				ranking.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatalf("NewService: %v", err)
@@ -934,7 +938,7 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 			t.Fatalf("seed outer-corrupt pair: %v", err)
 		}
 
-		svc1, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		svc1, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -991,7 +995,7 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 
 		// Fresh service must hit repaired Valkey entries without calling SQL.
 		callsBefore := atomic.LoadInt64(&repo.getSnapshotCalls)
-		svc2, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		svc2, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1023,7 +1027,7 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 		}
 		repo.helperRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "h1", Score: 10}}
 
-		writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		writerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(cache), ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1078,7 +1082,7 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 			},
 		}
 
-		readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(hookCache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		readerSvc, err := ranking.NewService(repo, ranking.WithSnapshotCache(hookCache), ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1207,7 +1211,7 @@ func TestService_ValkeyRepair_RealOrNop(t *testing.T) {
 			backfillErr:         errors.New("valkey write failed"),
 			backfillPairErr:     errors.New("valkey pair write failed"),
 		}
-		svc, err := ranking.NewService(repo, ranking.WithSnapshotCache(failingCache), ranking.WithNowFunc(func() time.Time { return fixedTime }))
+		svc, err := ranking.NewService(repo, ranking.WithSnapshotCache(failingCache), ranking.WithNowFunc(func() time.Time { return fixedTime }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -27,7 +27,7 @@ func TestShopIntegrationPurchaseAndSell(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	charService, err := character.NewService(charRepo)
+	charService, err := character.NewService(charRepo, character.WithTransactionProvider(database.NewTransactionProvider(db)))
 	if err != nil {
 		t.Fatal(err)
 	}

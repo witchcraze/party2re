@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type wireGuildRepoStub struct {
@@ -150,7 +151,7 @@ func (m *threadSafeGuildSchedRepo) CancelByActorID(_ context.Context, actorID st
 
 func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
-	svc, err := guild.NewService(&wireGuildRepoStub{}, guild.WithClock(func() time.Time { return now }))
+	svc, err := guild.NewService(&wireGuildRepoStub{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestWireGuildSchedules_PropagatesStartupErrors(t *testing.T) {
 			ranking.RankingTypeJobPopularity: {RankingType: ranking.RankingTypeJobPopularity, SnapshotData: "[]", CalculatedAt: rankingNow},
 		},
 	}
-	rankingSvc, err := ranking.NewService(rankingRepo)
+	rankingSvc, err := ranking.NewService(rankingRepo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +204,7 @@ func TestGuildPeriodicReconciliationWired(t *testing.T) {
 	now := time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC)
 	wantNext := timer.NextMidnightJST(now)
 	repo := &wireGuildRepoStub{}
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

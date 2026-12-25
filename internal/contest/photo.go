@@ -71,7 +71,7 @@ func (s *Service) CaptureScreenshot(
 	willPublish := !IsNGScreenshot(normalized)
 
 	var saved Photo
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 0 shared feed lock precedes Rank 2 character lock per lock hierarchy rules.
 		if willPublish {
 			if err := s.contests.LockScreenshotFeedForUpdate(txCtx); err != nil {
@@ -164,7 +164,7 @@ func (s *Service) DeletePhoto(ctx context.Context, characterID, photoID string) 
 		return ErrPhotoNotFound
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		photo, err := s.contests.FindPhotoByID(txCtx, photoID)
 		if err != nil {
 			return err

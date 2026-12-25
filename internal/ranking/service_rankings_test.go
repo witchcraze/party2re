@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestService_WithCacheTTL(t *testing.T) {
 	repo := newMockRepo()
 
 	// Default / zero / negative TTL
-	svcDef, err := ranking.NewService(repo, ranking.WithCacheTTL(0))
+	svcDef, err := ranking.NewService(repo, ranking.WithCacheTTL(0), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -21,7 +22,7 @@ func TestService_WithCacheTTL(t *testing.T) {
 		t.Fatalf("expected non-nil service")
 	}
 
-	svcNeg, err := ranking.NewService(repo, ranking.WithCacheTTL(-5*time.Minute))
+	svcNeg, err := ranking.NewService(repo, ranking.WithCacheTTL(-5*time.Minute), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -30,7 +31,7 @@ func TestService_WithCacheTTL(t *testing.T) {
 	}
 
 	// Positive TTL
-	svcCustom, err := ranking.NewService(repo, ranking.WithCacheTTL(15*time.Minute))
+	svcCustom, err := ranking.NewService(repo, ranking.WithCacheTTL(15*time.Minute), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -45,7 +46,7 @@ func TestService_GetPvPVictoryRanking(t *testing.T) {
 		{Rank: 1, CharacterID: "c1", CharacterName: "Duelist", Score: 50},
 	}
 
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -76,7 +77,7 @@ func TestService_GetHelperRanking(t *testing.T) {
 		{Rank: 1, CharacterID: "c1", CharacterName: "GoodSamaritan", Score: 45},
 	}
 
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -107,7 +108,7 @@ func TestService_AdditionalCoverageBranches(t *testing.T) {
 		{Rank: 1, CharacterID: "c1", Score: 10},
 	}
 
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
