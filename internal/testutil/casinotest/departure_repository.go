@@ -77,20 +77,23 @@ func (r *MemoryDepartureRepository) CommitDeparture(ctx context.Context, d *casi
 	return nil
 }
 
-func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) error {
+func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, roomID string, version int) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d, err := r.find(roomID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if d.Version != version {
-		return casino.ErrDepartureRecovery
+		return false, casino.ErrDepartureRecovery
+	}
+	if !d.Pending {
+		return false, nil
 	}
 	d.Pending = false
 	data, err := json.Marshal(d)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, characterID := range d.ClaimedIDs {
 		if r.claims[characterID] == roomID {
@@ -98,5 +101,5 @@ func (r *MemoryDepartureRepository) AcknowledgeDeparture(_ context.Context, room
 		}
 	}
 	r.states[roomID] = data
-	return nil
+	return true, nil
 }

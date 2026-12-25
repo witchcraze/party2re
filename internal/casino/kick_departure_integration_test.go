@@ -441,3 +441,51 @@ func TestKickDepartureRecovery_ConcurrentKickAndRejoin(t *testing.T) {
 		t.Fatalf("pending claim left behind: %q %v", claim, err)
 	}
 }
+
+// lapsedLockDepartures completes the departure through another call just before
+// the first acknowledgement, as when the room lock's lease runs out.
+type lapsedLockDepartures struct {
+	casino.DepartureRepository
+	rival func()
+}
+
+func (r *lapsedLockDepartures) AcknowledgeDeparture(ctx context.Context, roomID string, version int) (bool, error) {
+	if rival := r.rival; rival != nil {
+		r.rival = nil
+		rival()
+	}
+	return r.DepartureRepository.AcknowledgeDeparture(ctx, roomID, version)
+}
+
+func TestKickPublishedOnceAfterRoomLockLapses(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.OpenTestDB(t)
+	client := openIsolatedTestValkey(t, 0)
+	t.Cleanup(client.Close)
+	f := departureFixture(t, ctx, db, client)
+	state := f.state(t, ctx)
+	state.room.Status, state.room.Round = casino.RoomStatusWaiting, 0
+	if err := f.rooms.UpdateRoomDetail(ctx, casino.RoomDetail{Room: state.room, Members: state.members}); err != nil {
+		t.Fatal(err)
+	}
+	evidence := &lapsedLockDepartures{DepartureRepository: f.accounts}
+	var kicks []placelog.Kick
+	svc := departureService(t, db, client, evidence, casino.WithKickLog(func(_ context.Context, k placelog.Kick) { kicks = append(kicks, k) }))
+	leader, target := f.actors[0], f.actors[1]
+	evidence.rival = func() {
+		if err := client.Do(ctx, client.B().Del().Key(casino.DefaultRoomLockKeyPrefix+f.roomID).Build()).Error(); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.RecoverCharacterDeparture(ctx, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The kick still succeeds for the leader whose publication was overtaken.
+	if err := svc.KickMember(ctx, f.roomID, leader, target); err != nil {
+		t.Fatalf("overtaken kick: %v", err)
+	}
+	if len(kicks) != 1 || kicks[0].TargetID != target {
+		t.Fatalf("published %+v, want the kick once", kicks)
+	}
+}

@@ -39,7 +39,9 @@ type DepartureRepository interface {
 	FindDeparture(context.Context, string) (Departure, error)
 	FindPendingDeparture(context.Context, string) (string, error)
 	CommitDeparture(context.Context, *Departure, func(context.Context) error) error
-	AcknowledgeDeparture(context.Context, string, int) error
+	// AcknowledgeDeparture reports whether this call settled the pending
+	// departure; false without an error means another call already had.
+	AcknowledgeDeparture(context.Context, string, int) (bool, error)
 }
 
 type DeparturePublisher interface {
@@ -73,11 +75,12 @@ func (s *Service) publishDeparture(ctx context.Context, d Departure) error {
 			return errors.Join(ErrDepartureRecovery, err)
 		}
 	}
-	if err := s.departures.AcknowledgeDeparture(ctx, d.Detail.Room.ID, d.Version); err != nil {
+	settled, err := s.departures.AcknowledgeDeparture(ctx, d.Detail.Room.ID, d.Version)
+	if err != nil {
 		return errors.Join(ErrDepartureRecovery, err)
 	}
-	// Acknowledged once, so every caller that completes a kick publishes its rows once.
-	if d.Kicked && s.publishKick != nil {
+	// Only the settling call writes the rows, even when the room lock lapsed.
+	if settled && d.Kicked && s.publishKick != nil {
 		s.publishKick(ctx, placelog.Kick{
 			Lobby:      placelog.CasinoLobbyPlace,
 			Room:       placelog.Place{Kind: placelog.KindCasinoRoom, ID: d.Detail.Room.ID},

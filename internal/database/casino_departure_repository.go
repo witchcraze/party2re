@@ -84,20 +84,25 @@ func (r *CasinoRepository) CommitDeparture(ctx context.Context, d *casino.Depart
 }
 
 // AcknowledgeDeparture drops only pending claims; the latest receipt remains until replaced.
+// It reports whether this call settled the departure.
 // Transaction: RunInTx
 // Lock Order: casino_departures(0) -> casino_departure_claims(8)
-func (r *CasinoRepository) AcknowledgeDeparture(ctx context.Context, roomID string, version int) error {
+func (r *CasinoRepository) AcknowledgeDeparture(ctx context.Context, roomID string, version int) (bool, error) {
 	if TxFromContext(ctx) != nil {
-		return casino.ErrDepartureRecovery
+		return false, casino.ErrDepartureRecovery
 	}
-	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
+	var pending bool
+	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
 		var current int
-		if err := exec.QueryRowContext(txCtx, "SELECT version FROM casino_departures WHERE room_id = ? FOR UPDATE", roomID).Scan(&current); err != nil {
+		if err := exec.QueryRowContext(txCtx, "SELECT version, pending FROM casino_departures WHERE room_id = ? FOR UPDATE", roomID).Scan(&current, &pending); err != nil {
 			return err
 		}
 		if current != version {
 			return casino.ErrDepartureRecovery
+		}
+		if !pending {
+			return nil
 		}
 		if _, err := exec.ExecContext(txCtx, "DELETE FROM casino_departure_claims WHERE room_id = ?", roomID); err != nil {
 			return err
@@ -105,4 +110,5 @@ func (r *CasinoRepository) AcknowledgeDeparture(ctx context.Context, roomID stri
 		_, err := exec.ExecContext(txCtx, "UPDATE casino_departures SET pending = FALSE WHERE room_id = ?", roomID)
 		return err
 	})
+	return pending && err == nil, err
 }

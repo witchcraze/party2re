@@ -121,15 +121,18 @@ func (r *MemoryTransitionRepository) ListOverdueRooms(_ context.Context, cutoff 
 	return due[:min(len(due), limit)], nil
 }
 
-func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) error {
+func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, roomID string, version int) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var t pvp.Transition
 	if err := json.Unmarshal(r.states[roomID], &t); err != nil {
-		return err
+		return false, err
 	}
 	if t.Version != version {
-		return pvp.ErrTransitionConflict
+		return false, pvp.ErrTransitionConflict
+	}
+	if !t.Pending {
+		return false, nil
 	}
 	for _, characterID := range t.RemovedIDs {
 		if r.claims[characterID] == roomID {
@@ -139,8 +142,8 @@ func (r *MemoryTransitionRepository) AcknowledgeTransition(_ context.Context, ro
 	t.Pending = false
 	data, err := json.Marshal(t)
 	if err != nil {
-		return err
+		return false, err
 	}
 	r.states[roomID] = data
-	return nil
+	return true, nil
 }

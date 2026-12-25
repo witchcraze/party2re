@@ -67,7 +67,9 @@ type TransitionRepository interface {
 	FindTransition(context.Context, string) (Transition, error)
 	FindCharacterClaim(context.Context, string) (string, error)
 	CommitTransition(context.Context, Transition, func(context.Context) error) error
-	AcknowledgeTransition(context.Context, string, int) error
+	// AcknowledgeTransition reports whether this call settled the pending
+	// transition; false without an error means another call already had.
+	AcknowledgeTransition(context.Context, string, int) (bool, error)
 	// ListOverdueRooms returns up to limit claimed rooms after cursor that are pending or whose activity predates cutoff, ordered by (last_activity_at, room_id).
 	ListOverdueRooms(ctx context.Context, cutoff time.Time, after OverdueCursor, limit int) ([]OverdueCursor, error)
 }
@@ -161,7 +163,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				}
 			}
 		}
-		if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
 			return Transition{}, err
 		}
 		return t, nil
@@ -177,7 +179,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				return Transition{}, err
 			}
 		}
-		if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
 			return Transition{}, err
 		}
 		timeoutCtx := context.WithValue(ctx, transitionVersionKey{}, t.Version)
@@ -213,11 +215,12 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			}
 		}
 	}
-	if err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+	settled, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version)
+	if err != nil {
 		return Transition{}, err
 	}
-	// Acknowledged once, so every caller that completes a kick publishes its rows once.
-	if k := t.Kick; k != nil {
+	// Only the settling call writes the rows, even when the room lock lapsed.
+	if k := t.Kick; settled && k != nil {
 		s.publishKick(ctx, placelog.Kick{
 			Lobby:       placelog.QuestLobbyPlace,
 			Room:        placelog.Place{Kind: placelog.KindQuestRoom, ID: k.RoomID},
