@@ -360,15 +360,6 @@ func (s *Service) DeleteAccount(ctx context.Context, playerID, password string) 
 	return s.deleteAccount(ctx, playerID, nil)
 }
 
-// DeletePlayer deletes a player and their character on behalf of an administrator without verifying the player's password.
-func (s *Service) DeletePlayer(ctx context.Context, playerID string) error {
-	playerID = strings.TrimSpace(playerID)
-	if playerID == "" {
-		return errors.New("player ID is required")
-	}
-	return s.deleteAccount(ctx, playerID, nil)
-}
-
 // ExpireAccount requires the worker to confirm eligibility for the locked character.
 func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
 	if s.characters == nil || confirm == nil {
