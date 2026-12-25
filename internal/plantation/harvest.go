@@ -1,10 +1,10 @@
 package plantation
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -47,14 +47,14 @@ func (s *Service) Harvest(ctx context.Context, characterID string) (HarvestResul
 			return ErrCropNotMatured
 		}
 
-		seed, ok := FindSeed(plot.SeedID)
+		seed, ok := FindSeedByID(plot.SeedID)
 		if !ok {
 			return ErrInvalidSeedID
 		}
 
 		fert := GetDefaultFertilizer()
 		if plot.FertilizerID != nil {
-			if f, found := FindFertilizer(*plot.FertilizerID); found {
+			if f, found := FindFertilizerByID(*plot.FertilizerID); found {
 				fert = f
 			}
 		}
@@ -78,54 +78,33 @@ func (s *Service) Harvest(ctx context.Context, characterID string) (HarvestResul
 			yieldCount += s.rng.Intn(fert.YieldBonus + 1)
 		}
 
-		// Generate items according to legacy formula
-		itemQuantities := make(map[string]int)
-		for i := 0; i < yieldCount; i++ {
-			highRoll := s.rng.Intn(100)
-			highChance := seed.HighRate + fert.ProbBonus
-			var itemNo int
-			if highRoll < highChance {
-				// High quality
-				itemNo = seed.HighBase
-				if seed.HighRand > 0 {
-					itemNo += s.rng.Intn(seed.HighRand)
-				}
-			} else {
-				// Low quality
-				itemNo = seed.LowBase
-				if seed.LowRand > 0 {
-					itemNo += s.rng.Intn(seed.LowRand)
-				}
+		high, low := make(map[string]int), make(map[string]int)
+		for range yieldCount {
+			group, itemNo, spread := low, seed.LowBase, seed.LowRand
+			if s.rng.Intn(100) < seed.HighRate+fert.ProbBonus {
+				group, itemNo, spread = high, seed.HighBase, seed.HighRand
 			}
-			itemID := fmt.Sprintf("item-%03d", itemNo)
-			itemQuantities[itemID]++
+			if spread > 0 {
+				itemNo += s.rng.Intn(spread)
+			}
+			group[fmt.Sprintf("item-%03d", itemNo)]++
 		}
 
-		// Deposit items into Depot
-		type itemBatch struct {
-			id       string
-			name     string
-			quantity int
-		}
-		batches := make([]itemBatch, 0, len(itemQuantities))
-		for itemID, qty := range itemQuantities {
-			def, defErr := s.items.FindByID(itemID)
-			itemName := itemID
-			if defErr == nil {
-				itemName = def.Name
+		// getSeed sends every high item before the low ones, each by item number.
+		var yields []HarvestYield
+		for _, group := range []map[string]int{high, low} {
+			for _, itemID := range slices.Sorted(maps.Keys(group)) {
+				inst, err := coreitem.NewInstance(itemID, group[itemID])
+				if err != nil {
+					return fmt.Errorf("create harvested item instance: %w", err)
+				}
+				dep.Deliver(inst)
+				name := itemID
+				if def, err := s.items.FindByID(itemID); err == nil {
+					name = def.Name
+				}
+				yields = append(yields, HarvestYield{ItemID: itemID, ItemName: name, Quantity: group[itemID]})
 			}
-			batches = append(batches, itemBatch{id: itemID, name: itemName, quantity: qty})
-		}
-		slices.SortFunc(batches, func(a, b itemBatch) int {
-			return cmp.Compare(a.id, b.id)
-		})
-
-		for _, b := range batches {
-			inst, err := coreitem.NewInstance(b.id, b.quantity)
-			if err != nil {
-				return fmt.Errorf("create harvested item instance: %w", err)
-			}
-			dep.Deliver(inst)
 		}
 
 		if err := s.depots.Save(txCtx, dep); err != nil {
@@ -134,15 +113,6 @@ func (s *Service) Harvest(ctx context.Context, characterID string) (HarvestResul
 
 		if err := s.plots.DeletePlot(txCtx, characterID); err != nil {
 			return fmt.Errorf("delete plantation plot: %w", err)
-		}
-
-		yields := make([]HarvestYield, 0, len(batches))
-		for _, b := range batches {
-			yields = append(yields, HarvestYield{
-				ItemID:   b.id,
-				ItemName: b.name,
-				Quantity: b.quantity,
-			})
 		}
 
 		res = HarvestResult{

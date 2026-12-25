@@ -156,7 +156,7 @@ func (m *mockPlotRepo) DeletePlot(_ context.Context, characterID string) error {
 	return nil
 }
 
-func setupTestHarness(t *testing.T) (*plantation.Service, *mockCharRepo, *mockInvRepo, *mockDepotRepo, *mockPlotRepo) {
+func setupTestHarness(t *testing.T, opts ...plantation.Option) (*plantation.Service, *mockCharRepo, *mockInvRepo, *mockDepotRepo, *mockPlotRepo) {
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 	depotRepo := newMockDepotRepo()
@@ -175,87 +175,17 @@ func setupTestHarness(t *testing.T) (*plantation.Service, *mockCharRepo, *mockIn
 		depotRepo,
 		plotRepo,
 		itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txRunner),
-		plantation.WithNow(func() time.Time { return fixedNow }),
+		append([]plantation.Option{
+			plantation.WithTransactionProvider(txtest.Passthrough{}),
+			plantation.WithTransactionRunner(txRunner),
+			plantation.WithNow(func() time.Time { return fixedNow }),
+		}, opts...)...,
 	)
 	if err != nil {
 		t.Fatalf("failed to construct service: %v", err)
 	}
 
 	return svc, charRepo, invRepo, depotRepo, plotRepo
-}
-
-func TestCatalogs(t *testing.T) {
-	seeds := plantation.AllSeeds()
-	if len(seeds) != 6 {
-		t.Fatalf("expected 6 seeds, got %d", len(seeds))
-	}
-
-	ferts := plantation.AllFertilizers()
-	if len(ferts) != 14 {
-		t.Fatalf("expected 14 selectable fertilizers, got %d", len(ferts))
-	}
-
-	s, ok := plantation.FindSeed("red")
-	if !ok || s.Name != "赤の種" || s.Price != 50 {
-		t.Fatalf("seed 'red' lookup failed: %+v", s)
-	}
-
-	f, ok := plantation.FindFertilizer("magic_powder")
-	if !ok || f.Name != "魔法の粉" || !f.IsItem || f.ItemID != "item-081" {
-		t.Fatalf("fertilizer 'magic_powder' lookup failed: %+v", f)
-	}
-
-	defaultF := plantation.GetDefaultFertilizer()
-	if defaultF.ID != "none" || defaultF.WitherRate != 10 {
-		t.Fatalf("default fertilizer mismatch: %+v", defaultF)
-	}
-
-	if _, ok := plantation.FindFertilizer("none"); ok {
-		t.Errorf("FindFertilizer(\"none\") should return false for internal default")
-	}
-	if _, ok := plantation.FindFertilizer("なし"); ok {
-		t.Errorf("FindFertilizer(\"なし\") should return false for internal default")
-	}
-}
-
-func TestCleanRoomFertilizerNames(t *testing.T) {
-	testCases := []struct {
-		id         string
-		cleanName  string
-		legacyName string
-		itemID     string
-	}{
-		{id: "yggdrasil_dew", cleanName: "霊樹のしずく", legacyName: "世界樹のしずく", itemID: "item-005"},
-		{id: "gysahl_greens", cleanName: "走鳥の野菜", legacyName: "ギザールの野菜", itemID: "item-037"},
-		{id: "kupo_nut", cleanName: "幻獣の実", legacyName: "クポの実", itemID: "item-038"},
-		{id: "padekia_root", cleanName: "薬草の根っこ", legacyName: "パデキアの根っこ", itemID: "item-010"},
-	}
-
-	for _, tc := range testCases {
-		fert, ok := plantation.FindFertilizer(tc.id)
-		if !ok {
-			t.Fatalf("fertilizer %s not found", tc.id)
-		}
-		if fert.Name != tc.cleanName {
-			t.Errorf("fertilizer %s Name: expected %q, got %q", tc.id, tc.cleanName, fert.Name)
-		}
-		if fert.ItemID != tc.itemID {
-			t.Errorf("fertilizer %s ItemID: expected %q, got %q", tc.id, tc.itemID, fert.ItemID)
-		}
-
-		// Lookup by clean-room name should succeed
-		byClean, okClean := plantation.FindFertilizer(tc.cleanName)
-		if !okClean || byClean.ID != tc.id {
-			t.Errorf("lookup by clean name %q failed: %+v", tc.cleanName, byClean)
-		}
-
-		// Lookup by legacy copyrighted name should fail
-		if _, okLegacy := plantation.FindFertilizer(tc.legacyName); okLegacy {
-			t.Errorf("lookup by legacy copyrighted name %q should fail, but succeeded", tc.legacyName)
-		}
-	}
 }
 
 func TestGetStatus(t *testing.T) {
@@ -595,11 +525,9 @@ func TestHarvest_NotMatured(t *testing.T) {
 }
 
 func TestHarvest_Wither(t *testing.T) {
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	depotRepo := newMockDepotRepo()
-	plotRepo := newMockPlotRepo()
-	itemDefs, _ := coreitem.InitialCatalog()
+	// RNG roll 5 < 35 -> triggers wither
+	rng := &mockRNG{values: []int{5}}
+	svc, charRepo, _, _, plotRepo := setupTestHarness(t, plantation.WithRNG(rng))
 
 	charID := "c1"
 	charRepo.chars[charID] = corecharacter.Character{ID: charID, Name: "Hero"}
@@ -613,19 +541,6 @@ func TestHarvest_Wither(t *testing.T) {
 		FertilizerID: &fertID,
 		SownAt:       now.Add(-24 * time.Hour),
 		MaturesAt:    now.Add(-1 * time.Hour),
-	}
-
-	// RNG roll 5 < 35 -> triggers wither
-	rng := &mockRNG{values: []int{5}}
-	svc, err := plantation.NewService(
-		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-		plantation.WithNow(func() time.Time { return now }),
-		plantation.WithRNG(rng),
-	)
-	if err != nil {
-		t.Fatal(err)
 	}
 
 	res, err := svc.Harvest(context.Background(), charID)
@@ -645,11 +560,17 @@ func TestHarvest_Wither(t *testing.T) {
 }
 
 func TestHarvest_SuccessAndDepotDeposit(t *testing.T) {
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	depotRepo := newMockDepotRepo()
-	plotRepo := newMockPlotRepo()
-	itemDefs, _ := coreitem.InitialCatalog()
+	// RNG sequence:
+	// 1. wither roll: 50 (>= 0 -> success)
+	// 2. yield bonus roll: 1 (extra 1 item -> total 2 items)
+	// Item 1:
+	// 3. high roll: 10 (< 18 + 28 = 46 -> High!)
+	// 4. seed.HighRand offset: 1 -> item 21 + 1 = 22 (幸せの種 / item-022)
+	// Item 2:
+	// 5. high roll: 80 (>= 46 -> Low!)
+	// (Gold LowRand is 0, so item 1 / 薬草 / item-001)
+	rng := &mockRNG{values: []int{50, 1, 10, 1, 80}}
+	svc, charRepo, _, depotRepo, plotRepo := setupTestHarness(t, plantation.WithRNG(rng))
 
 	charID := "c1"
 	charRepo.chars[charID] = corecharacter.Character{ID: charID, Name: "Hero"}
@@ -662,27 +583,6 @@ func TestHarvest_SuccessAndDepotDeposit(t *testing.T) {
 		FertilizerID: &fertID,
 		SownAt:       now.Add(-24 * time.Hour),
 		MaturesAt:    now.Add(-1 * time.Hour),
-	}
-
-	// RNG sequence:
-	// 1. wither roll: 50 (>= 0 -> success)
-	// 2. yield bonus roll: 1 (extra 1 item -> total 2 items)
-	// Item 1:
-	// 3. high roll: 10 (< 18 + 28 = 46 -> High!)
-	// 4. seed.HighRand offset: 1 -> item 21 + 1 = 22 (幸せの種 / item-022)
-	// Item 2:
-	// 5. high roll: 80 (>= 46 -> Low!)
-	// (Gold LowRand is 0, so item 1 / 薬草 / item-001)
-	rng := &mockRNG{values: []int{50, 1, 10, 1, 80}}
-	svc, err := plantation.NewService(
-		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-		plantation.WithNow(func() time.Time { return now }),
-		plantation.WithRNG(rng),
-	)
-	if err != nil {
-		t.Fatal(err)
 	}
 
 	res, err := svc.Harvest(context.Background(), charID)
@@ -712,11 +612,8 @@ func TestHarvest_SuccessAndDepotDeposit(t *testing.T) {
 }
 
 func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	depotRepo := newMockDepotRepo()
-	plotRepo := newMockPlotRepo()
-	itemDefs, _ := coreitem.InitialCatalog()
+	rng := &mockRNG{values: []int{50, 0, 50, 0}}
+	svc, charRepo, _, depotRepo, plotRepo := setupTestHarness(t, plantation.WithRNG(rng))
 
 	charID := "c1"
 	charRepo.chars[charID] = corecharacter.Character{ID: charID, Name: "Hero"}
@@ -739,18 +636,6 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 	}
 	_ = depotRepo.Save(context.Background(), dep)
 
-	rng := &mockRNG{values: []int{50, 0, 50, 0}}
-	svc, err := plantation.NewService(
-		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-		plantation.WithNow(func() time.Time { return now }),
-		plantation.WithRNG(rng),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// The whole harvest is delivered and the plot cleared, so no retry reroll exists.
 	if _, err := svc.Harvest(context.Background(), charID); err != nil {
 		t.Fatalf("harvest into full depot: %v", err)
@@ -766,10 +651,6 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 
 func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
 	now := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
-	itemDefs, err := coreitem.DefaultCatalog()
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name     string
 		highRoll int
@@ -782,28 +663,15 @@ func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
 		{name: "low rate boundary upper bound", highRoll: 25, randPick: 1, wantID: "item-003"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			charRepo := newMockCharRepo()
-			invRepo := newMockInvRepo()
-			depotRepo := newMockDepotRepo()
-			plotRepo := newMockPlotRepo()
+			// witherRoll 10 >= 10 (default none WitherRate) avoids withering; YieldBonus is 0.
+			rng := &mockRNG{values: []int{10, tc.highRoll, tc.randPick}}
+			svc, charRepo, _, _, plotRepo := setupTestHarness(t, plantation.WithRNG(rng))
 			charRepo.chars["c1"] = corecharacter.Character{ID: "c1", Name: "Hero"}
 			plotRepo.plots["c1"] = plantation.Plot{
 				CharacterID: "c1",
 				SeedID:      "red",
 				SownAt:      now.Add(-24 * time.Hour),
 				MaturesAt:   now.Add(-1 * time.Hour),
-			}
-			// witherRoll 10 >= 10 (default none WitherRate) avoids withering; YieldBonus is 0.
-			rng := &mockRNG{values: []int{10, tc.highRoll, tc.randPick}}
-			svc, err := plantation.NewService(
-				charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-				plantation.WithTransactionProvider(txtest.Passthrough{}),
-				plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-				plantation.WithNow(func() time.Time { return now }),
-				plantation.WithRNG(rng),
-			)
-			if err != nil {
-				t.Fatal(err)
 			}
 			res, err := svc.Harvest(context.Background(), "c1")
 			if err != nil {

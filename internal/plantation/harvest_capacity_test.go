@@ -2,7 +2,6 @@ package plantation_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
@@ -39,11 +38,8 @@ func (m *notFoundDepotRepo) Save(_ context.Context, d depot.Depot) error {
 }
 
 func TestHarvest_RefreshesDepotCapacityWithJobLevelAndOverDepot(t *testing.T) {
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	depotRepo := newMockDepotRepo()
-	plotRepo := newMockPlotRepo()
-	itemDefs, _ := coreitem.InitialCatalog()
+	rng := &mockRNG{values: []int{50, 0, 50, 0}} // no wither, base yield
+	svc, charRepo, _, depotRepo, plotRepo := setupTestHarness(t, plantation.WithRNG(rng))
 
 	charID := "c_farmer_lv10"
 	charRepo.chars[charID] = corecharacter.Character{
@@ -67,18 +63,6 @@ func TestHarvest_RefreshesDepotCapacityWithJobLevelAndOverDepot(t *testing.T) {
 		FertilizerID: &fertID,
 		SownAt:       now.Add(-24 * time.Hour),
 		MaturesAt:    now.Add(-1 * time.Hour),
-	}
-
-	rng := &mockRNG{values: []int{50, 0, 50, 0}} // no wither, base yield
-	svc, err := plantation.NewService(
-		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-		plantation.WithNow(func() time.Time { return now }),
-		plantation.WithRNG(rng),
-	)
-	if err != nil {
-		t.Fatalf("failed to create service: %v", err)
 	}
 
 	res, err := svc.Harvest(context.Background(), charID)
@@ -150,63 +134,6 @@ func TestHarvest_InitializesNewDepotWhenNotFound(t *testing.T) {
 	expectedCap := depot.CalculateCapacity(8, 0, 1)
 	if depotRepo.savedDepot.Capacity != expectedCap {
 		t.Errorf("expected newly initialized depot capacity %d, got %d", expectedCap, depotRepo.savedDepot.Capacity)
-	}
-}
-
-func TestHarvest_FullDepotWithRefreshedCapacityStillDelivers(t *testing.T) {
-	charRepo := newMockCharRepo()
-	invRepo := newMockInvRepo()
-	depotRepo := newMockDepotRepo()
-	plotRepo := newMockPlotRepo()
-	itemDefs, _ := coreitem.InitialCatalog()
-
-	charID := "c_farmer_full"
-	charRepo.chars[charID] = corecharacter.Character{
-		ID:        charID,
-		Name:      "FullFarmer",
-		JobLevel:  1, // base 10
-		OverDepot: 0,
-	}
-
-	// Fill depot with 10 items (capacity for JobLevel 1 is 10)
-	dep, _ := depot.NewDepotWithCapacity(charID, 1, 0, 0)
-	for i := 1; i <= 10; i++ {
-		inst, _ := coreitem.NewInstance(fmt.Sprintf("weapon-%02d", i), 1)
-		if err := dep.AddItem(inst); err != nil {
-			t.Fatalf("failed to add item %d: %v", i, err)
-		}
-	}
-	_ = depotRepo.Save(context.Background(), dep)
-
-	now := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
-	fertID := "magic_powder"
-	plotRepo.plots[charID] = plantation.Plot{
-		CharacterID:  charID,
-		SeedID:       "red",
-		FertilizerID: &fertID,
-		SownAt:       now.Add(-24 * time.Hour),
-		MaturesAt:    now.Add(-1 * time.Hour),
-	}
-
-	rng := &mockRNG{values: []int{50, 0, 50, 0}}
-	svc, err := plantation.NewService(
-		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
-		plantation.WithTransactionProvider(txtest.Passthrough{}),
-		plantation.WithTransactionRunner(txtest.NewEconomy(t, charRepo, invRepo, txtest.Passthrough{})),
-		plantation.WithNow(func() time.Time { return now }),
-		plantation.WithRNG(rng),
-	)
-	if err != nil {
-		t.Fatalf("failed to create service: %v", err)
-	}
-
-	// plantation.cgi:249-262 sends the harvest with send_item, ignoring capacity.
-	if _, err = svc.Harvest(context.Background(), charID); err != nil {
-		t.Fatalf("harvest into full depot: %v", err)
-	}
-	got, _ := depotRepo.FindByCharacterID(context.Background(), charID)
-	if len(got.Items) <= 10 {
-		t.Fatalf("harvest must be stored above capacity 10, got %d slots", len(got.Items))
 	}
 }
 

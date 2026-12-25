@@ -183,24 +183,49 @@ func AllFertilizers() []Fertilizer {
 	return slices.Clone(selectableFertilizers)
 }
 
-// FindSeed finds a seed by ID or Name.
-func FindSeed(idOrName string) (Seed, bool) {
-	target := strings.TrimSpace(idOrName)
+// FindSeedByID finds a seed by its exact ID.
+func FindSeedByID(id string) (Seed, bool) {
 	for _, s := range defaultSeeds {
-		if s.ID == target || s.Name == target {
+		if s.ID == id {
 			return s, true
 		}
 	}
 	return Seed{}, false
 }
 
-// FindFertilizer finds a fertilizer by ID or Name.
-// Note: "none" is the internal unfertilized default and cannot be selected or applied.
-// Use GetDefaultFertilizer to retrieve default parameters.
-func FindFertilizer(idOrName string) (Fertilizer, bool) {
-	target := strings.TrimSpace(idOrName)
+// resolveSeed resolves a command's seed choice, given as an ID or a name.
+func resolveSeed(input string) (Seed, bool) {
+	input = strings.TrimSpace(input)
+	if s, ok := FindSeedByID(input); ok {
+		return s, true
+	}
+	for _, s := range defaultSeeds {
+		if s.Name == input {
+			return s, true
+		}
+	}
+	return Seed{}, false
+}
+
+// FindFertilizerByID finds a selectable fertilizer by its exact ID. The
+// unfertilized default "none" is not selectable; see GetDefaultFertilizer.
+func FindFertilizerByID(id string) (Fertilizer, bool) {
 	for _, f := range selectableFertilizers {
-		if f.ID == target || f.Name == target {
+		if f.ID == id {
+			return f, true
+		}
+	}
+	return Fertilizer{}, false
+}
+
+// resolveFertilizer resolves a command's fertilizer choice, given as an ID or a name.
+func resolveFertilizer(input string) (Fertilizer, bool) {
+	input = strings.TrimSpace(input)
+	if f, ok := FindFertilizerByID(input); ok {
+		return f, true
+	}
+	for _, f := range selectableFertilizers {
+		if f.Name == input {
 			return f, true
 		}
 	}

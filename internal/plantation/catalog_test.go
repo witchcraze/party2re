@@ -22,19 +22,21 @@ func TestSeedCatalog(t *testing.T) {
 		t.Fatalf("seeds = %+v, want %+v", got, want)
 	}
 	got[0].Price = 1
-	if s, ok := FindSeed("red"); !ok || s != want[0] {
-		t.Errorf("FindSeed(red) = %+v (%v), want %+v", s, ok, want[0])
-	}
 	for _, s := range want {
-		if byID, ok := FindSeed(" " + s.ID + " "); !ok || byID != s {
-			t.Errorf("FindSeed(%q) = %+v (%v), want %+v", s.ID, byID, ok, s)
+		if byID, ok := FindSeedByID(s.ID); !ok || byID != s {
+			t.Errorf("FindSeedByID(%q) = %+v (%v), want %+v", s.ID, byID, ok, s)
 		}
-		if byName, ok := FindSeed(s.Name); !ok || byName != s {
-			t.Errorf("FindSeed(%q) = %+v (%v), want %+v", s.Name, byName, ok, s)
+		if _, ok := FindSeedByID(s.Name); ok {
+			t.Errorf("FindSeedByID(%q) accepted a name", s.Name)
+		}
+		for _, input := range []string{" " + s.ID + " ", "　" + s.Name + " "} {
+			if got, ok := resolveSeed(input); !ok || got != s {
+				t.Errorf("resolveSeed(%q) = %+v (%v), want %+v", input, got, ok, s)
+			}
 		}
 	}
-	if _, ok := FindSeed("unknown"); ok {
-		t.Errorf("FindSeed(unknown) = true, want false")
+	if _, ok := resolveSeed("unknown"); ok {
+		t.Errorf("resolveSeed(unknown) = true, want false")
 	}
 }
 
@@ -65,20 +67,22 @@ func TestFertilizerCatalog(t *testing.T) {
 		t.Fatalf("fertilizers = %+v, want %+v", got, want)
 	}
 	got[0].Price = 1
-	if f, ok := FindFertilizer("rice_bran"); !ok || f != want[0] {
-		t.Errorf("FindFertilizer(rice_bran) = %+v (%v), want %+v", f, ok, want[0])
-	}
 	for _, f := range want {
-		if byID, ok := FindFertilizer(" " + f.ID + " "); !ok || byID != f {
-			t.Errorf("FindFertilizer(%q) = %+v (%v), want %+v", f.ID, byID, ok, f)
+		if byID, ok := FindFertilizerByID(f.ID); !ok || byID != f {
+			t.Errorf("FindFertilizerByID(%q) = %+v (%v), want %+v", f.ID, byID, ok, f)
 		}
-		if byName, ok := FindFertilizer(f.Name); !ok || byName != f {
-			t.Errorf("FindFertilizer(%q) = %+v (%v), want %+v", f.Name, byName, ok, f)
+		if _, ok := FindFertilizerByID(f.Name); ok {
+			t.Errorf("FindFertilizerByID(%q) accepted a name", f.Name)
+		}
+		for _, input := range []string{" " + f.ID + " ", "　" + f.Name + " "} {
+			if got, ok := resolveFertilizer(input); !ok || got != f {
+				t.Errorf("resolveFertilizer(%q) = %+v (%v), want %+v", input, got, ok, f)
+			}
 		}
 	}
 	for _, rejected := range []string{"none", "なし", "unknown"} {
-		if _, ok := FindFertilizer(rejected); ok {
-			t.Errorf("FindFertilizer(%q) = true, want false", rejected)
+		if _, ok := resolveFertilizer(rejected); ok {
+			t.Errorf("resolveFertilizer(%q) = true, want false", rejected)
 		}
 	}
 }

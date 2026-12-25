@@ -527,7 +527,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				return navigationGETMap(t, router)
 			},
 			accept: func(v any) error {
-				if _, ok := plantation.FindSeed(v.(string)); !ok {
+				if _, ok := plantation.FindSeedByID(v.(string)); !ok {
 					return fmt.Errorf("unknown seed %q", v)
 				}
 				return nil
@@ -542,7 +542,7 @@ func buildOfferedValueRows(t *testing.T) []offeredValueRow {
 				return navigationGETMap(t, router)
 			},
 			accept: func(v any) error {
-				if _, ok := plantation.FindFertilizer(v.(string)); !ok {
+				if _, ok := plantation.FindFertilizerByID(v.(string)); !ok {
 					return fmt.Errorf("unknown fertilizer %q", v)
 				}
 				return nil

@@ -13,7 +13,7 @@ Legacy delivery appends without a capacity check (`system.cgi:818–837,1463–1
 - **Separate instances** from [registration referrals](player-and-character.md#210-registration-referral-delivery) and [Home bags, treasures and keys](home.md#legacy-dispatch-and-consumption-contract) never merge. A book exchange replaces the selected row in place or removes it if the hand was empty (`_skill.cgi:10489–10536`).
 - See [Gem Box exceptions](gemstore.md#旧仕様との差分と注意点) for the sender-based limit (`system.cgi:1482–1493`).
 
-Depot records held gold or items and any Home notices in the same transaction as the payment or reward. Plantation draws once and clears the plot, so a retry cannot reroll the harvest.
+Depot records held gold or items and any Home notices in the same transaction as the payment or reward.
 
 ## Operations & Invariants
 

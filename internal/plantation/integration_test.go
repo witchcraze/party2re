@@ -2,10 +2,12 @@ package plantation_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/plantation"
@@ -24,11 +26,16 @@ func (r *failingPlotRepo) SavePlot(ctx context.Context, plot plantation.Plot) er
 	return r.PlantationRepository.SavePlot(ctx, plot)
 }
 
-func TestPlantationRollbackOnPlotSaveFailure_Integration(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
+type plantationRepos struct {
+	db     *sql.DB
+	chars  *database.CharacterRepository
+	invs   *database.InventoryRepository
+	depots *database.DepotRepository
+	plots  *database.PlantationRepository
+}
 
-	db := database.OpenTestDB(t)
+func newPlantationRepos(t *testing.T, db *sql.DB) plantationRepos {
+	t.Helper()
 	chars, err := database.NewCharacterRepository(db)
 	if err != nil {
 		t.Fatal(err)
@@ -41,39 +48,56 @@ func TestPlantationRollbackOnPlotSaveFailure_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	basePlots, err := database.NewPlantationRepository(db)
+	plots, err := database.NewPlantationRepository(db)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return plantationRepos{db: db, chars: chars, invs: invs, depots: depots, plots: plots}
+}
+
+func (r plantationRepos) service(t *testing.T, plots plantation.Repository, opts ...plantation.Option) *plantation.Service {
+	t.Helper()
 	itemDefs, err := coreitem.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	txProvider := database.NewTransactionProvider(db)
-	txRunner := txtest.NewEconomy(t, chars, invs, txProvider)
-	plots := &failingPlotRepo{PlantationRepository: basePlots}
-
-	svc, err := plantation.NewService(
-		chars, invs, depots, plots, itemDefs,
+	txProvider := database.NewTransactionProvider(r.db)
+	svc, err := plantation.NewService(r.chars, r.invs, r.depots, plots, itemDefs, append([]plantation.Option{
 		plantation.WithTransactionProvider(txProvider),
-		plantation.WithTransactionRunner(txRunner),
-	)
+		plantation.WithTransactionRunner(txtest.NewEconomy(t, r.chars, r.invs, txProvider)),
+	}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return svc
+}
 
-	actor, err := database.CreateTestCharacterWithFunds(ctx, db, "PlantRB", 200)
+func (r plantationRepos) actor(ctx context.Context, t *testing.T, money int) corecharacter.Character {
+	t.Helper()
+	actor, err := database.CreateTestCharacterWithFunds(ctx, r.db, "Planter", money)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cleanupCancel()
-		if err := chars.Delete(cleanupCtx, actor.ID); err != nil {
+		if err := r.chars.Delete(cleanupCtx, actor.ID); err != nil {
 			t.Error(err)
 		}
 	})
+	return actor
+}
+
+func TestPlantationRollbackOnPlotSaveFailure_Integration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := database.OpenTestDB(t)
+	repos := newPlantationRepos(t, db)
+	chars, invs, depots, basePlots := repos.chars, repos.invs, repos.depots, repos.plots
+	plots := &failingPlotRepo{PlantationRepository: basePlots}
+	svc := repos.service(t, plots)
+	actor := repos.actor(ctx, t, 200)
 
 	// 1. Sow rolls back wallet when SavePlot fails.
 	plots.failSave = true
@@ -159,5 +183,41 @@ func TestPlantationRollbackOnPlotSaveFailure_Integration(t *testing.T) {
 	}
 	if gotChar.Money != 0 {
 		t.Fatalf("exact-balance Fertilize money = %d, want 0", gotChar.Money)
+	}
+}
+
+func TestPlantationNamedChoicesHarvestAfterReload_Integration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := database.OpenTestDB(t)
+	repos := newPlantationRepos(t, db)
+	now := time.Now()
+	svc := repos.service(t, repos.plots,
+		plantation.WithNow(func() time.Time { return now }),
+		plantation.WithRNG(&mockRNG{values: []int{99, 1, 0, 0, 99, 0}}))
+	actor := repos.actor(ctx, t, 250)
+
+	if _, err := svc.Sow(ctx, actor.ID, " 赤の種 "); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Fertilize(ctx, actor.ID, " 骨粉 "); err != nil {
+		t.Fatal(err)
+	}
+	plot, err := repos.plots.GetPlot(ctx, actor.ID)
+	if err != nil || plot.SeedID != "red" || plot.FertilizerID == nil || *plot.FertilizerID != "bone_meal" {
+		t.Fatalf("stored plot = %+v, %v; want red with bone_meal", plot, err)
+	}
+
+	now = now.Add(48 * time.Hour)
+	if _, err := svc.Harvest(ctx, actor.ID); err != nil {
+		t.Fatal(err)
+	}
+	dep, err := repos.depots.FindByCharacterID(ctx, actor.ID)
+	if err != nil || len(dep.Items) != 2 || dep.Items[0].DefinitionID != "item-016" || dep.Items[1].DefinitionID != "item-002" {
+		t.Fatalf("reloaded depot = %+v, %v; want item-016 then item-002", dep.Items, err)
+	}
+	if _, err := repos.plots.GetPlot(ctx, actor.ID); !errors.Is(err, plantation.ErrPlotNotFound) {
+		t.Fatalf("harvested plot remains: %v", err)
 	}
 }

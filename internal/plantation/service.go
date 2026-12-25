@@ -219,7 +219,7 @@ func (s *Service) Sow(ctx context.Context, characterID string, seedID string) (S
 		return SowResult{}, ErrInvalidCharacterID
 	}
 
-	seed, ok := FindSeed(seedID)
+	seed, ok := resolveSeed(seedID)
 	if !ok {
 		return SowResult{}, ErrInvalidSeedID
 	}
@@ -278,8 +278,8 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 		return FertilizeResult{}, ErrInvalidCharacterID
 	}
 
-	fert, ok := FindFertilizer(fertilizerID)
-	if !ok || fert.ID == "none" {
+	fert, ok := resolveFertilizer(fertilizerID)
+	if !ok {
 		return FertilizeResult{}, ErrInvalidFertilizerID
 	}
 
@@ -309,7 +309,7 @@ func (s *Service) Fertilize(ctx context.Context, characterID string, fertilizerI
 
 		if plot.FertilizerID != nil {
 			appliedName := *plot.FertilizerID
-			if applied, ok := FindFertilizer(*plot.FertilizerID); ok {
+			if applied, ok := FindFertilizerByID(*plot.FertilizerID); ok {
 				appliedName = applied.Name
 			}
 			return FertilizerAppliedError{Name: appliedName}
