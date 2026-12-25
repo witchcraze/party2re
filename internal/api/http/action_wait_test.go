@@ -203,6 +203,7 @@ func TestNavigationActionWaitMatrix(t *testing.T) {
 
 		// Home child views that call auto_reload -> waits.
 		{"enter home_collection", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_collection"}}`, true},
+		{"re-enter home_collection from visited home", playercontext.Selection{Destination: "home_collection", Subject: playercontext.Subject{Kind: "home", ID: "other"}}, `{"action":"scene_enter","params":{"destination":"home_collection"}}`, true},
 		{"enter home_job_master", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_job_master"}}`, true},
 		{"enter home_profile", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_profile"}}`, true},
 		{"enter home_adventure_record", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_adventure_record"}}`, true},

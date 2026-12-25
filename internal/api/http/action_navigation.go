@@ -171,8 +171,10 @@ func navigationSkipsActionWait(action string, current playercontext.Result, resu
 			return false
 		}
 		// ＠いどう/＠まち to the place already occupied sets $mes only (lib/system.cgi:273-275,301-303);
-		// a store has its own legacy $m{lib} ('store'), distinct from the town.
-		return !current.Navigation.Unavailable && from.Destination == r.Destination && from.Subject.Kind != "store"
+		// a store has its own legacy $m{lib} ('store'), distinct from the town, and
+		// re-entering a visited Home child switches to the owner's view.
+		return !current.Navigation.Unavailable && from.Destination == r.Destination &&
+			from.Subject.Kind != "store" && from.Subject.Kind != "home"
 	case "scene_back":
 		to, ok := result.(playercontext.Selection)
 		if !ok {

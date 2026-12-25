@@ -41,7 +41,7 @@ func TestCompositionEveryOfferedSceneObservesThroughProductionServices(t *testin
 		// Reverse order starts on the last page just listed; each return
 		// reopens the first page, from which entry pages forward.
 		for _, id := range slices.Backward(ids) {
-			// The walk spans HTTP rate-limit windows; navigation sets no action wait.
+			// The walk spans HTTP rate-limit windows; each move's action wait is elapsed below.
 			a.resetRateLimits(token)
 			var scene scenarioContext
 			for current := parent; ; current = a.command(token, hero, "scene_page", current.nav(t).Page.Next, http.StatusOK).Context {
