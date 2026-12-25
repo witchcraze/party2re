@@ -272,27 +272,8 @@ func (s *Service) Wake(ctx context.Context, characterID string) (WakeResult, err
 			return WakeResult{}, err
 		}
 	}
-	if s.costume != nil {
-		if claimResetter, ok := s.costume.(CostumeClaimResetter); ok {
-			if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-				reset, err := claimResetter.ResetCostumeWithClaim(claimCtx, characterID, timer.CategoryWaking, claimToken)
-				if err != nil {
-					return err
-				}
-				if !reset {
-					return ErrWakeInProgress
-				}
-				return nil
-			}); err != nil {
-				return WakeResult{}, err
-			}
-		} else {
-			if err := s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
-				return s.costume.ResetCostume(claimCtx, characterID)
-			}); err != nil {
-				return WakeResult{}, err
-			}
-		}
+	if err := s.resetCostume(ctx, claimCtx, characterID, claimToken, keeper); err != nil {
+		return WakeResult{}, err
 	}
 
 	if err := keeper.checkOwnership(ctx); err != nil {
@@ -402,4 +383,25 @@ func (s *Service) executeRecoveryHook(wakeCtx, hookCtx context.Context, keeper *
 		return err
 	}
 	return keeper.checkOwnership(wakeCtx)
+}
+
+func (s *Service) resetCostume(ctx, claimCtx context.Context, characterID, claimToken string, keeper *wakeClaimKeeper) error {
+	if s.costume == nil {
+		return nil
+	}
+	if claimResetter, ok := s.costume.(CostumeClaimResetter); ok {
+		return s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+			reset, err := claimResetter.ResetCostumeWithClaim(claimCtx, characterID, timer.CategoryWaking, claimToken)
+			if err != nil {
+				return err
+			}
+			if !reset {
+				return ErrWakeInProgress
+			}
+			return nil
+		})
+	}
+	return s.executeRecoveryHook(ctx, claimCtx, keeper, func() error {
+		return s.costume.ResetCostume(claimCtx, characterID)
+	})
 }

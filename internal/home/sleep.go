@@ -220,7 +220,12 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 			err = s.normalizeSleepClaimError(ctx, keeper, err)
 			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
 		}
-		if err := keeper.checkOwnership(ctx); err != nil {
+		if s.costume != nil {
+			if err := s.resetCostume(ctx, claimCtx, characterID, sleepClaimToken, keeper); err != nil {
+				err = s.normalizeSleepClaimError(ctx, keeper, err)
+				return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
+			}
+		} else if err := keeper.checkOwnership(ctx); err != nil {
 			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
 		}
 	}
