@@ -26,10 +26,10 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
 - **Speech, whisper and invitation** (`party.cgi:20-26`, `lib/system.cgi:251-263`)
-  - `place_say` appends a public character row in any place with a log. `place_whisper` appends `＠ささやき>name text` as a private row and rejects an unknown recipient. Wait rules live in [action preconditions](../design/action-preconditions.md).
-  - Comment validation removes line breaks and enforces 500 characters after HTML escaping (`$max_comment`, recipient excluded); empty speech is rejected, while a whisper without text logs bare `＠ささやき>name`.
-  - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) from Casino, Party, PvP, GvG and pre-round-1 runs write `＠さそう>name text` privately to the lobby's log (casino lobby or quest place) without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
-  - Because the log row is the command's only effect, an append failure returns `500 EXECUTION_FAILED`, unlike best-effort command echoes.
+  - `placelog.SpeechService` owns say, whisper and room invitation publication (speaker ownership, recipient resolution, room admission/renewal callbacks and best-effort replay scene recording), leaving rendered row text and prompt messages to presentation adapters.
+  - Empty speech is rejected, while a whisper without text still logs bare (`＠ささやき>name`). Wait rules live in [action preconditions](../design/action-preconditions.md).
+  - Room invitations (`＠さそう`, `_skill.cgi:769-791`, `_casino.cgi:122-145`) verify read-only room admission and write privately to the room's lobby without changing or renewing the room. Without a recipient they write nothing and list present lobby characters; legacy does not require lobby presence, so any existing character may be invited.
+  - Because the log row is the command's only effect, an append failure fails the command (`500 EXECUTION_FAILED` over HTTP), unlike best-effort command echoes and replay scene recording.
 
 ### Action wait
 
@@ -62,7 +62,7 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 A casino room (`_casino.cgi:5`) is its own place, keyed by room, separate from the lobby.
 
 - **Speech**: offers `place_say` to participants and spectators; rooms register no `ささやき` (`_casino.cgi:10-33`), so typed `＠ささやき>name text` is public speech and `place_whisper` is not offered.
-- **Lifetime**: speech checks admission first (`404` and no row if ended or unadmitted), appends the log row, and then renews the room's idle lifetime (`casino.cgi:124-129`); a failed append leaves the idle deadline unchanged, a committed append whose renewal fails finishes with a bounded outcome after one retry so callers need not blindly resubmit, and only admitted members observe the log.
+- **Lifetime**: speech checks admission, appends the log row, and then renews the room's idle lifetime (`casino.cgi:124-129`); a failed append leaves the idle deadline unchanged, a committed append whose renewal fails finishes with a bounded outcome after one retry without duplicate publication, and only admitted members observe the log.
 - **Game rows**: room commands follow the [command echo rules](#writers); the NPC row announces what the action led to. No row names a declaration or mark the room view still hides. A leader whose exit settles the round is followed only by the handover notice, because legacy overwrites the result (`_casino.cgi:230–235`).
 - **Members**: rooms keep no member list (`_casino.cgi` replaces `read_member`); `scene.members` is `[]`, room commands do not refresh members, and room entry leaves the lobby's list.
 

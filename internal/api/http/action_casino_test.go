@@ -1051,7 +1051,7 @@ func TestCasinoKickPlaceLog(t *testing.T) {
 
 	t.Run("posts private notice to casino lobby only and ignores append failures", func(t *testing.T) {
 		f, waits, placeLog, router, roomID := setup(t)
-		roomPlace := placelog.Place{Kind: placeKindCasinoRoom, ID: roomID}
+		roomPlace := placelog.Place{Kind: placelog.KindCasinoRoom, ID: roomID}
 
 		// Rejected self-kick writes no log row.
 		if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"casino_room_kick","params":{"room_id":"`+roomID+`","target_character_id":"hero"}}`, nil); status != http.StatusForbidden {

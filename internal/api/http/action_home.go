@@ -164,7 +164,7 @@ func WithHome(service HomeService) Option {
 			}
 			// SendLetter reports a recipient deleted after the lookup as ErrCharacterNotFound.
 			if errors.Is(err, home.ErrCharacterNotFound) {
-				return nil, recipientNotFoundError{name: recipient.Name}
+				return nil, placelog.RecipientNotFoundError{Name: recipient.Name}
 			}
 			return letter, err
 		}, homeActionRejection)(h)

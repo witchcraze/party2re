@@ -3,11 +3,15 @@ package replay
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/id"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 var (
@@ -216,6 +220,69 @@ func (s *ArchiveService) GetLatest(ctx context.Context, playerID, characterID st
 		out.Scenes = append(out.Scenes, scene)
 	}
 	return out, nil
+}
+
+// LobbySceneInput carries waiting Adventure party lobby facts used to build
+// one pre-run Replay scene (party.cgi:21-26, system.cgi:1499-1521).
+type LobbySceneInput struct {
+	PartyID     string
+	ActorID     string
+	ActorColor  string
+	LeaderID    string
+	StageID     string
+	StageName   string
+	Season      string
+	Members     []corebattle.LifetimeActor
+	Log         []placelog.Entry
+	LeaderColor func(ctx context.Context, leaderID string) (string, error)
+}
+
+// BuildLobbySceneFacts projects waiting Adventure party lobby facts into a
+// runhost.SceneFacts suitable for ArchiveService.StageLobbyScene.
+func BuildLobbySceneFacts(ctx context.Context, in LobbySceneInput) runhost.SceneFacts {
+	logRows := make([]runhost.LogRow, len(in.Log))
+	for i, e := range in.Log {
+		if e.SpeakerKind == placelog.SpeakerNPC && e.Name == validation.FullwidthAt {
+			e.Name = ""
+		}
+		logRows[i] = runhost.LogRow{Entry: e}
+	}
+	title := in.StageID
+	if in.StageName != "" {
+		title = in.StageName
+	}
+	bg := in.StageID
+	if in.Season != "" {
+		bg += "-" + in.Season
+	}
+	color := ""
+	if in.ActorID == in.LeaderID {
+		color = in.ActorColor
+	} else if in.LeaderID != "" && in.LeaderColor != nil {
+		leaderColor, err := in.LeaderColor(ctx, in.LeaderID)
+		if err != nil {
+			slog.WarnContext(ctx, "lobby replay leader lookup failed", slog.String("party_id", in.PartyID), slog.String("error", err.Error()))
+		} else {
+			color = leaderColor
+		}
+	}
+	team := ""
+	actors := make([]corebattle.LifetimeActor, 0, len(in.Members))
+	for _, a := range in.Members {
+		if a.ID == in.ActorID {
+			team = "allies"
+		}
+		a.TeamID = "allies"
+		actors = append(actors, a)
+	}
+	return runhost.SceneFacts{
+		CommandID: id.New(),
+		ActorID:   in.ActorID,
+		SceneView: runhost.SceneView{Title: title, Floor: 0, Background: bg, Color: color},
+		Team:      team,
+		Actors:    actors,
+		Log:       logRows,
+	}
 }
 
 func blank(values ...string) bool {

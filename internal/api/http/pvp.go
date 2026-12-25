@@ -14,7 +14,6 @@ type PvPService interface {
 	LeaveRoom(ctx context.Context, characterID string, roomID string) (pvp.LeaveResult, error)
 	KickMember(ctx context.Context, roomID string, leaderID string, targetID string) (pvp.KickResult, error)
 	SelectTeam(ctx context.Context, characterID string, roomID string, teamColor string) (pvp.RoomDetail, error)
-	RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error
 }
 
 // WithPvP configures the pvp service for the Handler.

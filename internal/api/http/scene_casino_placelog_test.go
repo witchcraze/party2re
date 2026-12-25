@@ -14,7 +14,7 @@ import (
 )
 
 func casinoRoomPlace(id string) placelog.Place {
-	return placelog.Place{Kind: placeKindCasinoRoom, ID: id}
+	return placelog.Place{Kind: placelog.KindCasinoRoom, ID: id}
 }
 
 var casinoLobbyPlace = placelog.Place{Kind: placelog.KindFacility, ID: "casino"}

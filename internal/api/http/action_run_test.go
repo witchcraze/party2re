@@ -310,7 +310,7 @@ func TestRunGatewayRoundZeroInviteHasItsOwnCommand(t *testing.T) {
 	if status, _ := f.post(router, "run_operation", `{"run_id":"run","version":3,"command_id":"c1","operation":"invite","target_id":"Bob"}`); status != http.StatusBadRequest || len(f.runs.commands) != 0 {
 		t.Fatalf("run_operation invite: %d %+v", status, f.runs.commands)
 	}
-	if status, got := f.post(router, "run_invite", `{"run_id":"run","recipient_name":"Bob"}`); status != 200 || len(log.byPlace[questLobbyPlace]) != 1 {
+	if status, got := f.post(router, "run_invite", `{"run_id":"run","recipient_name":"Bob"}`); status != 200 || len(log.byPlace[placelog.QuestLobbyPlace]) != 1 {
 		t.Fatalf("run_invite: %d %s", status, got["error"])
 	}
 }
@@ -1499,7 +1499,7 @@ func TestRunGatewayRoundZeroKick(t *testing.T) {
 	if status != 200 || len(f.runs.commands) != 1 || f.runs.commands[0] != want {
 		t.Fatalf("kick: %d %s %+v", status, got, f.runs.commands)
 	}
-	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroにより部屋から外されました。" {
+	if len(log.rows) != 1 || log.places[0] != placelog.QuestLobbyPlace || log.rows[0].RecipientCharacterID != "mage" || log.rows[0].Text != "冒険のリーダーHeroにより部屋から外されました。" {
 		t.Fatalf("kick notice %+v at %+v", log.rows, log.places)
 	}
 	if status, _ := f.post(router, "run_operation", kick); status != 200 || len(log.rows) != 1 {

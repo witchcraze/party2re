@@ -49,7 +49,7 @@ func roomInviteRouter(t *testing.T, kind, action string, round int, opts ...Opti
 			return []playercontext.Activity{{Kind: kind, ID: "ROOM", Round: round, Role: "member", Actions: actions}}, nil
 		}))
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{}}
-	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{questLobbyPlace: {{CharacterID: "bob", Name: "Bob", Color: "#123456"}}}}
+	members := &fakePlaceMembers{byPlace: map[placelog.Place][]placelog.Member{placelog.QuestLobbyPlace: {{CharacterID: "bob", Name: "Bob", Color: "#123456"}}}}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
 		append(opts, WithPlayerContext(pc), WithPlaceLog(log), WithPlaceMembers(members), WithCharacterNames(fakeCharacterNames{"Bob": "bob", "Carol": "carol"}))...)
 	if err != nil {
@@ -71,7 +71,7 @@ func TestPvPInviteListsTheQuestLobbyAndWhispersIntoItsLog(t *testing.T) {
 	if status != 200 || waitMS(t, raw) != 0 || speechResult(t, raw) != (SpeechResult{Text: "＠さそう>Carol come", Private: true}) {
 		t.Fatalf("invite: %d %s %s", status, raw["result"], raw["error"])
 	}
-	rows := log.byPlace[questLobbyPlace]
+	rows := log.byPlace[placelog.QuestLobbyPlace]
 	if len(log.byPlace) != 1 || len(rows) != 1 || rows[0].RecipientCharacterID != "carol" || rows[0].SpeakerCharacterID != "hero" {
 		t.Fatalf("quest lobby rows: %+v", log.byPlace)
 	}
@@ -81,7 +81,7 @@ func TestPvPInviteListsTheQuestLobbyAndWhispersIntoItsLog(t *testing.T) {
 		t.Fatalf("stale room: %d %s", status, raw["error"])
 	}
 	status, raw = invite(t, router, "pvp_invite", `{"room_id":"ROOM","recipient_name":"Nobody"}`)
-	if status != http.StatusNotFound || actionErrorCode(t, raw) != "RECIPIENT_NOT_FOUND" || len(log.byPlace[questLobbyPlace]) != 1 {
+	if status != http.StatusNotFound || actionErrorCode(t, raw) != "RECIPIENT_NOT_FOUND" || len(log.byPlace[placelog.QuestLobbyPlace]) != 1 {
 		t.Fatalf("unknown recipient: %d %s", status, raw["error"])
 	}
 }
@@ -115,7 +115,7 @@ func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 			if status != 200 || waitMS(t, raw) != 0 || speechResult(t, raw) != (SpeechResult{Text: "＠さそう>Carol come", Private: true}) {
 				t.Fatalf("invite: %d %s %s", status, raw["result"], raw["error"])
 			}
-			if rows := log.byPlace[questLobbyPlace]; len(log.byPlace) != 1 || len(rows) != 1 || rows[0].RecipientCharacterID != "carol" {
+			if rows := log.byPlace[placelog.QuestLobbyPlace]; len(log.byPlace) != 1 || len(rows) != 1 || rows[0].RecipientCharacterID != "carol" {
 				t.Fatalf("quest lobby rows: %+v", log.byPlace)
 			}
 			status, raw = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Nobody"}`)
@@ -128,7 +128,7 @@ func TestQuestRoomInvitesWhisperIntoTheQuestLobbyBeforeRoundOne(t *testing.T) {
 			}
 			// Another room kind's ID parameter is not accepted.
 			status, _ = invite(t, router, tc.action, `{"`+tc.param+`":"ROOM","recipient_name":"Bob","`+tc.other+`":"ROOM"}`)
-			if status != http.StatusBadRequest || len(log.byPlace[questLobbyPlace]) != 1 {
+			if status != http.StatusBadRequest || len(log.byPlace[placelog.QuestLobbyPlace]) != 1 {
 				t.Fatalf("mixed room parameters: %d", status)
 			}
 			want := 0

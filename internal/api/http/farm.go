@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/monster"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -94,7 +95,7 @@ func WithMonster(service MonsterService) Option {
 			name := recipient.Name
 			inst, err := service.SendMonster(ctx, actor, recipient.ID, p.InstanceID)
 			if errors.Is(err, monster.ErrRecipientNotFound) {
-				return FarmResult{}, recipientNotFoundError{name: name}
+				return FarmResult{}, placelog.RecipientNotFoundError{Name: name}
 			}
 			if errors.Is(err, monster.ErrRecipientBoxFull) {
 				return FarmResult{}, farmRecipientFullError{name: name}
@@ -123,11 +124,11 @@ func (h *Handler) farmSceneData(ctx context.Context, r playercontext.Result) (an
 }
 
 func farmRejection(err error) (int, ErrorDetail) {
-	var missing recipientNotFoundError
+	var missing placelog.RecipientNotFoundError
 	var full farmRecipientFullError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "という名前のプレイヤーが見つかりません。"}
 	case errors.As(err, &full):
 		return http.StatusConflict, ErrorDetail{Code: "FARM_RECIPIENT_FULL", Message: full.name + "のモンスター預かり所に空きがないため、送れません。"}
 	case errors.Is(err, monster.ErrHomeFull):

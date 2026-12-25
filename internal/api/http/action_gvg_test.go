@@ -157,7 +157,7 @@ func TestGvGKickReplaySkipsWaitingRoomEchoWhenPublicLogged(t *testing.T) {
 			t.Fatalf("replay: status=%d response=%s", status, raw)
 		}
 	}
-	if len(log.rows) != 1 || log.places[0] != questLobbyPlace || log.rows[0].RecipientCharacterID != "ally" {
+	if len(log.rows) != 1 || log.places[0] != placelog.QuestLobbyPlace || log.rows[0].RecipientCharacterID != "ally" {
 		t.Fatalf("expected only once-only private notice, got rows=%+v places=%+v", log.rows, log.places)
 	}
 }

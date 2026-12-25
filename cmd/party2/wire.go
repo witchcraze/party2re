@@ -182,11 +182,16 @@ func newHTTPHandler(
 	}
 	players := placeMemberLogout{PlayerService: core.playerService, characters: core.charService, members: soc.placeMembers}
 	pc := newPlayerContext(core, soc, econ, cmbt, misc, playercontext.WithActionWait(soc.timer, cfg.ActionWait))
+	speech, err := newSpeechService(core, soc, cmbt, misc)
+	if err != nil {
+		return nil, err
+	}
 	opts = append(opts,
 		http.WithPlayerContext(pc),
 		http.WithStatusHeader(inspector),
 		http.WithPlaceLog(soc.placeLog),
 		http.WithPlaceMembers(soc.placeMembers),
+		http.WithSpeech(speech),
 		http.WithCharacterNames(core.charRepo),
 		http.WithActivity(core.activity),
 		http.WithPresence(core.presence),

@@ -20,6 +20,7 @@ type Handler struct {
 	sceneAdapters   map[string]sceneAdapter
 	placeLog        PlaceLog
 	placeMembers    PlaceMembers
+	speech          SpeechService
 	characterNames  CharacterNameLookup
 	actionCommands  map[string]actionCommand
 	players         PlayerService

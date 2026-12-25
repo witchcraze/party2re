@@ -5,8 +5,11 @@ import (
 	"errors"
 	"testing"
 
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/replay"
+	"github.com/witchcraze/party2re/internal/validation"
 )
 
 type fakeArchiveRepo struct {
@@ -91,5 +94,49 @@ func TestArchiveStagingRejectsMissingIdentities(t *testing.T) {
 	}
 	if err := svc.Publish(ctx, ""); !errors.Is(err, replay.ErrInvalidReplay) {
 		t.Fatalf("publish err = %v", err)
+	}
+}
+
+func TestBuildLobbySceneFacts(t *testing.T) {
+	ctx := t.Context()
+	members := []corebattle.LifetimeActor{
+		{ID: "leader", Name: "Leader", HP: 100, MaxHP: 100},
+		{ID: "ally", Name: "Ally", HP: 80, MaxHP: 80},
+	}
+	rows := []placelog.Entry{
+		{SpeakerKind: placelog.SpeakerNPC, Name: validation.FullwidthAt, Text: "system"},
+		{SpeakerKind: placelog.SpeakerCharacter, Name: "Leader", Text: "hello"},
+	}
+
+	// Leader uses ActorColor directly without calling LeaderColor.
+	leaderLookups := 0
+	leaderFacts := replay.BuildLobbySceneFacts(ctx, replay.LobbySceneInput{
+		PartyID: "p1", ActorID: "leader", ActorColor: "#112233", LeaderID: "leader",
+		StageID: "stage-00", StageName: "Forest", Season: "spring", Members: members, Log: rows,
+		LeaderColor: func(context.Context, string) (string, error) { leaderLookups++; return "#999999", nil },
+	})
+	if leaderLookups != 0 || leaderFacts.Title != "Forest" || leaderFacts.Background != "stage-00-spring" ||
+		leaderFacts.Color != "#112233" || leaderFacts.Team != "allies" || len(leaderFacts.Actors) != 2 ||
+		leaderFacts.Actors[0].TeamID != "allies" || leaderFacts.Log[0].Name != "" || leaderFacts.Log[1].Name != "Leader" {
+		t.Fatalf("leader facts = %+v (lookups=%d)", leaderFacts, leaderLookups)
+	}
+
+	// Spectator gets empty team, falls back to StageID when StageName is empty, and looks up leader color.
+	specFacts := replay.BuildLobbySceneFacts(ctx, replay.LobbySceneInput{
+		PartyID: "p1", ActorID: "watcher", ActorColor: "#000000", LeaderID: "leader",
+		StageID: "stage-00", Members: members, Log: rows,
+		LeaderColor: func(context.Context, string) (string, error) { return "#cc5500", nil },
+	})
+	if specFacts.Title != "stage-00" || specFacts.Background != "stage-00" || specFacts.Team != "" || specFacts.Color != "#cc5500" {
+		t.Fatalf("spectator facts = %+v", specFacts)
+	}
+
+	// LeaderColor lookup failure leaves Color empty without failing.
+	failFacts := replay.BuildLobbySceneFacts(ctx, replay.LobbySceneInput{
+		PartyID: "p1", ActorID: "watcher", LeaderID: "leader", StageID: "stage-00", Members: members,
+		LeaderColor: func(context.Context, string) (string, error) { return "", errors.New("db down") },
+	})
+	if failFacts.Color != "" || failFacts.Team != "" {
+		t.Fatalf("leader lookup failure facts = %+v", failFacts)
 	}
 }

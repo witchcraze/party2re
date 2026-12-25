@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
 
@@ -88,7 +89,7 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 		}
 		targetID := ""
 		target, err := h.recipientByName(ctx, p.OwnerName)
-		var missing recipientNotFoundError
+		var missing placelog.RecipientNotFoundError
 		if err != nil && !errors.As(err, &missing) {
 			return playercontext.Selection{}, err
 		}
