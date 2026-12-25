@@ -143,21 +143,7 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 	err := s.withRoomLockFor(ctx, roomID, TransitionKick, leaderID, targetID, func(lockedCtx context.Context) error {
 		last := lastTransitionFromContext(lockedCtx)
 		if recoveredPendingFromContext(lockedCtx) && last.Kind == TransitionKick && last.ActorID == leaderID && slices.Contains(last.RemovedIDs, targetID) {
-			if last.Kick != nil {
-				result = KickResult{
-					RoomName:   last.Kick.RoomName,
-					LeaderName: last.Kick.LeaderName,
-					TargetName: last.Kick.TargetName,
-				}
-				return nil
-			}
-			// Fallback for persisted transitions written before Kick metadata existed.
-			target, err := s.characters.FindByID(lockedCtx, targetID)
-			if err != nil {
-				return err
-			}
-			result = kickResultFromDetail(last.Detail, leaderID)
-			result.TargetName = target.Name
+			result = KickResult{RoomName: last.Kick.RoomName, LeaderName: last.Kick.LeaderName, TargetName: last.Kick.TargetName}
 			return nil
 		}
 		detail, err := s.checkInactiveLocked(lockedCtx, roomID)
@@ -179,8 +165,7 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 			return err
 		}
 
-		res := kickResultFromDetail(detail, leaderID)
-		res.TargetName = target.CharacterName
+		res := KickResult{RoomName: detail.Room.Name, LeaderName: detail.Room.LeaderName, TargetName: target.CharacterName}
 		removeMemberAndTransferLeader(&detail, targetID, false)
 		now := s.now()
 		detail.Room.UpdatedAt = now
@@ -214,24 +199,10 @@ func (s *Service) KickMember(ctx context.Context, roomID, leaderID, targetID str
 	return result, nil
 }
 
-func kickResultFromDetail(detail RoomDetail, leaderID string) KickResult {
-	leaderName := detail.Room.LeaderName
-	if leaderName == "" {
-		if m, ok := findMember(detail.Members, leaderID); ok {
-			leaderName = m.CharacterName
-		}
-	}
-	return KickResult{RoomName: detail.Room.Name, LeaderName: leaderName}
-}
-
 // applyExitSideEffects is にげる's round-0 exit: fatigue 1 (round×3+1 at round 0,
 // _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, charID string, departing RoomMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
-	var remMP map[string]int
-	if departing.MP != nil {
-		remMP = map[string]int{charID: *departing.MP}
-	}
 	req := battle.ApplyPostBattleRequest{
 		CharacterIDs:          []string{charID},
 		PreserveEarnedRewards: true,
@@ -239,7 +210,7 @@ func (s *Service) applyExitSideEffects(ctx context.Context, charID string, depar
 		ExitFatigue:           exitFatigue,
 		BattleResult: corebattle.PartyBattleResult{
 			RemainingHP: map[string]int{charID: departing.HP},
-			RemainingMP: remMP,
+			RemainingMP: map[string]int{charID: departing.BattleActor.MP},
 		},
 	}
 	if _, err := s.settler.ApplyPostBattleResult(ctx, req); err != nil {

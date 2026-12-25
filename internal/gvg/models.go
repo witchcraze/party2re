@@ -98,15 +98,14 @@ type GvGMember struct {
 	Level          int       `json:"level"`
 	HP             int       `json:"hp"`
 	MaxHP          int       `json:"max_hp"`
-	MP             *int      `json:"mp,omitempty"`
-	MaxMP          *int      `json:"max_mp,omitempty"`
 	GuildID        string    `json:"guild_id"`
 	GuildName      string    `json:"guild_name"`
 	GuildColor     string    `json:"guild_color"`
 	IsLeader       bool      `json:"is_leader"`
 	JoinedAt       time.Time `json:"joined_at"`
 	characterColor string
-	battleActor    corebattle.LifetimeActor
+	// BattleActor is the battle row made when the member entered the room.
+	BattleActor corebattle.LifetimeActor `json:"-"`
 }
 
 // RoomDetail contains composite room data and members.

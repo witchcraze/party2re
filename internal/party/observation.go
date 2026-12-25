@@ -122,7 +122,7 @@ func (s *Service) WaitingRoom(ctx context.Context, lobbyID string) (*runhost.Wai
 	actors := make([]runhost.ObservedActor, 0, len(d.Members))
 	for _, m := range d.Members {
 		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: "allies", HP: m.HP, MaxHP: m.MaxHP,
-			MP: &m.BattleActor.MP, MaxMP: &m.BattleActor.MaxMP, Leader: m.CharacterID == p.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
+			MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == p.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
 	}
 	return &runhost.WaitingRoom{
 		Spectation:      runhost.Spectation{Kind: cmp.Or(p.Kind, "normal"), Name: p.Name, StageID: p.StageID, Mode: p.Mode, Speed: p.Speed, Actors: actors, Room: s.waitingRoomHeader(p.Kind, p.StageID)},

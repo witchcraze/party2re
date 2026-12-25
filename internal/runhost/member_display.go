@@ -10,11 +10,10 @@ import (
 // ObservedActor holds combat facts in member order for the viewer's projection.
 type ObservedActor struct {
 	ID, Name, TeamID, Face string
-	HP, MaxHP              int
-	MP, MaxMP              *int
+	HP, MaxHP, MP, MaxMP   int
 	NPC, Enemy, Leader     bool
 	ObservedState
-	Header *ObservedHeader
+	Header ObservedHeader
 }
 
 // ObservedState is what stands above a member's HP (_battle.cgi:428–435):
@@ -46,7 +45,7 @@ type ObservedField struct {
 // ObserveActor identifies non-player members even when a summon inherits a player's combat flag.
 func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 	member := ObservedActor{ID: a.ID, Name: a.Name, TeamID: a.TeamID, Face: a.Face, HP: a.HP, MaxHP: a.MaxHP,
-		MP: new(a.MP), MaxMP: new(a.MaxMP), NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Header: ObserveHeader(&a)}
+		MP: a.MP, MaxMP: a.MaxMP, NPC: a.NPC || a.RosterIdentity != "" || strings.HasPrefix(a.Name, "@"), Header: ObserveHeader(&a)}
 	if a.Status != "" || a.Temporary != "" || a.Extended != "" {
 		member.ObservedState = ObservedState{Status: string(a.Status), Temporary: a.Temporary, Extended: a.Extended, ExtendedTurns: a.ExtendedTurns}
 	} else if a.Tension != 1 {
@@ -56,8 +55,8 @@ func ObserveActor(a corebattle.LifetimeActor) ObservedActor {
 }
 
 // ObserveHeader reads a member's own header.
-func ObserveHeader(a *corebattle.LifetimeActor) *ObservedHeader {
-	h := &ObservedHeader{CMP: a.CMP, MaxCMP: a.MaxCMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility}
+func ObserveHeader(a *corebattle.LifetimeActor) ObservedHeader {
+	h := ObservedHeader{CMP: a.CMP, MaxCMP: a.MaxCMP, Attack: a.Attack, Defense: a.Defense, Agility: a.Agility}
 	if slices.Contains(a.ItemDefinitionIDs, "item-238") {
 		h.CMPTurns = new(a.CMPNeedCharge - a.CMPCharge + 1)
 	}

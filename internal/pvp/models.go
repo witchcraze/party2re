@@ -127,13 +127,12 @@ type RoomMember struct {
 	Level         int       `json:"level"`
 	HP            int       `json:"hp"`
 	MaxHP         int       `json:"max_hp"`
-	MP            *int      `json:"mp,omitempty"`
-	MaxMP         *int      `json:"max_mp,omitempty"`
 	TeamColor     string    `json:"team_color"`
 	IsLeader      bool      `json:"is_leader"`
 	ReadyState    bool      `json:"ready_state"`
 	JoinedAt      time.Time `json:"joined_at"`
-	battleActor   corebattle.LifetimeActor
+	// BattleActor is the battle row made when the member entered the room.
+	BattleActor corebattle.LifetimeActor `json:"-"`
 }
 
 // RoomDetail contains composite room data and members.

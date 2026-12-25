@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/character"
+	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
@@ -579,7 +580,7 @@ type repeatedPvPJoinStub struct{ PvPService }
 
 func (repeatedPvPJoinStub) JoinRoom(_ context.Context, actor, room, _ string) (pvp.RoomDetail, error) {
 	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room}, Members: []pvp.RoomMember{
-		{RoomID: room, CharacterID: actor, CharacterName: "Hero", HP: 1234, MaxHP: 2000, MP: new(37), MaxMP: new(42)},
+		{RoomID: room, CharacterID: actor, CharacterName: "Hero", HP: 1234, MaxHP: 2000, BattleActor: corebattle.LifetimeActor{MP: 37, MaxMP: 42}},
 	}}, nil
 }
 

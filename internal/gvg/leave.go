@@ -257,10 +257,6 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 			return err
 		}
 		if !claim.AlreadyClaimed {
-			var remMP map[string]int
-			if departing.MP != nil {
-				remMP = map[string]int{charID: *departing.MP}
-			}
 			req := battle.ApplyPostBattleRequest{
 				CharacterIDs:          []string{charID},
 				PreserveEarnedRewards: true,
@@ -268,7 +264,7 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 				ExitFatigue:           exitFatigue,
 				BattleResult: corebattle.PartyBattleResult{
 					RemainingHP: map[string]int{charID: departing.HP},
-					RemainingMP: remMP,
+					RemainingMP: map[string]int{charID: departing.BattleActor.MP},
 				},
 			}
 			if _, err := s.settler.ApplyPostBattleResult(txCtx, req); err != nil {

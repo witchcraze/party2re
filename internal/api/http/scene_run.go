@@ -122,14 +122,10 @@ type RunActorView struct {
 
 // RunVitalityView is the viewer's own battle header.
 type RunVitalityView struct {
-	HP    int  `json:"hp"`
-	MaxHP int  `json:"max_hp"`
-	MP    *int `json:"mp,omitempty"`
-	MaxMP *int `json:"max_mp,omitempty"`
-	*RunHeaderView
-}
-
-type RunHeaderView struct {
+	HP       int      `json:"hp"`
+	MaxHP    int      `json:"max_hp"`
+	MP       int      `json:"mp"`
+	MaxMP    int      `json:"max_mp"`
 	CMP      int      `json:"cmp"`
 	MaxCMP   int      `json:"max_cmp"`
 	CMPTurns *int     `json:"cmp_turns,omitempty"`
@@ -139,12 +135,11 @@ type RunHeaderView struct {
 	Gems     []string `json:"gems"`
 }
 
-func runHeaderView(o *runhost.ObservedHeader) *RunHeaderView {
-	if o == nil {
-		return nil
-	}
-	view := &RunHeaderView{CMP: o.CMP, MaxCMP: o.MaxCMP, CMPTurns: o.CMPTurns, Attack: o.Attack, Defense: o.Defense, Agility: o.Agility, Gems: []string{}}
-	for _, id := range o.GemIDs {
+func runVitalityView(a runhost.ObservedActor) *RunVitalityView {
+	h := a.Header
+	view := &RunVitalityView{HP: a.HP, MaxHP: a.MaxHP, MP: a.MP, MaxMP: a.MaxMP, CMP: h.CMP, MaxCMP: h.MaxCMP, CMPTurns: h.CMPTurns,
+		Attack: h.Attack, Defense: h.Defense, Agility: h.Agility, Gems: []string{}}
+	for _, id := range h.GemIDs {
 		view.Gems = append(view.Gems, gemName(id))
 	}
 	return view
@@ -284,7 +279,7 @@ func runActorViews(actors []runhost.ObservedActor, viewerID string) ([]RunActorV
 	if i := slices.IndexFunc(actors, func(a runhost.ObservedActor) bool { return viewerID != "" && a.ID == viewerID }); i >= 0 {
 		viewer := actors[i]
 		team = viewer.TeamID
-		self = &RunVitalityView{HP: viewer.HP, MaxHP: viewer.MaxHP, MP: viewer.MP, MaxMP: viewer.MaxMP, RunHeaderView: runHeaderView(viewer.Header)}
+		self = runVitalityView(viewer)
 	}
 	views := make([]RunActorView, 0, len(actors))
 	for _, a := range actors {

@@ -99,10 +99,10 @@ func handoffAdmission(d RoomDetail, actor string) (runhost.Admission, error) {
 	actors := make([]corebattle.LifetimeActor, 1, len(d.Members))
 	for _, m := range d.Members {
 		if m.CharacterID == actor {
-			actors[0] = m.battleActor
+			actors[0] = m.BattleActor
 		} else {
 			ids = append(ids, m.CharacterID)
-			actors = append(actors, m.battleActor)
+			actors = append(actors, m.BattleActor)
 		}
 		facts.Colors[m.CharacterID] = m.GuildColor
 	}

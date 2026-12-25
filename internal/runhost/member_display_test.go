@@ -12,7 +12,7 @@ func TestObserveActorReadsTheBattleHeader(t *testing.T) {
 	a := corebattle.LifetimeActor{ID: "a", CMP: 3, MaxCMP: 8, CMPNeedCharge: 6, CMPCharge: 2, Tension: 1.7,
 		Custom: &corebattle.CustomLoadout{Gems: [3]string{"gem-1", "", "gem-2"}}}
 	got := ObserveActor(a)
-	if want := (&ObservedHeader{CMP: 3, MaxCMP: 8, GemIDs: []string{"gem-1", "gem-2"}}); !reflect.DeepEqual(got.Header, want) {
+	if want := (ObservedHeader{CMP: 3, MaxCMP: 8, GemIDs: []string{"gem-1", "gem-2"}}); !reflect.DeepEqual(got.Header, want) {
 		t.Fatalf("header: %+v", got.Header)
 	}
 	if got.ObservedState != (ObservedState{Tension: 1.7}) {

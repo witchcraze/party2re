@@ -14,14 +14,14 @@ type storedRoomDetail struct {
 func storeRoomDetail(d RoomDetail) storedRoomDetail {
 	stored := storedRoomDetail{RoomDetail: d, BattleActors: make(map[string]corebattle.LifetimeActor, len(d.Members))}
 	for _, m := range d.Members {
-		stored.BattleActors[m.CharacterID] = m.battleActor
+		stored.BattleActors[m.CharacterID] = m.BattleActor
 	}
 	return stored
 }
 
 func (d storedRoomDetail) restore() RoomDetail {
 	for i := range d.Members {
-		d.Members[i].battleActor = d.BattleActors[d.Members[i].CharacterID]
+		d.Members[i].BattleActor = d.BattleActors[d.Members[i].CharacterID]
 	}
 	return d.RoomDetail
 }

@@ -470,15 +470,15 @@ func TestRunGatewayBattleHeader(t *testing.T) {
 	f.char.SP, f.char.OldJobID, f.char.OldSP = 12, "job-03", 7
 	f.runs.obs.Mode = "hard"
 	f.runs.obs.Field = runhost.ObservedField{ID: "burn", Turns: 3, AntiTurns: 2}
-	f.runs.obs.Actors[0].Header = &runhost.ObservedHeader{CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), GemIDs: []string{"unknown-gem"}}
+	f.runs.obs.Actors[0].Header = runhost.ObservedHeader{CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), GemIDs: []string{"unknown-gem"}}
 	f.runs.obs.Actors[1].ObservedState = runhost.ObservedState{Status: corebattle.StatusSleep, Temporary: corebattle.TemporaryDefense, Extended: corebattle.ExtendedFrenzy, ExtendedTurns: 4}
 	_, observed := navigationGET(t, f.router())
 	run := decodeSceneData[ActivitySceneData](t, observed).Run
 	if run.Mode != "hard" || run.Field == nil || *run.Field != (RunFieldView{ID: "burn", Turns: 3, AntiTurns: 2}) {
 		t.Fatalf("room facts: %+v", run.RunRoomFacts)
 	}
-	want := &RunHeaderView{CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), Gems: []string{"unknown-gem"}}
-	if run.SelfVitality == nil || !reflect.DeepEqual(run.SelfVitality.RunHeaderView, want) {
+	want := &RunVitalityView{HP: 40, MaxHP: 50, CMP: 4, MaxCMP: 9, Attack: 1, Defense: 2, Agility: 3, CMPTurns: new(5), Gems: []string{"unknown-gem"}}
+	if !reflect.DeepEqual(run.SelfVitality, want) {
 		t.Fatalf("own header: %+v", run.SelfVitality)
 	}
 	if foe := run.Actors[1]; foe.Status != "sleep" || foe.Temporary != "defense" || foe.Extended != corebattle.ExtendedFrenzy || foe.ExtendedTurns != 4 || foe.Tension != 0 {
@@ -682,10 +682,10 @@ func TestRunGatewayJobRecallRejection(t *testing.T) {
 func TestRunSceneMasksHPAndKeepsTheOwnersHeader(t *testing.T) {
 	f := newRunGatewayFixture(t)
 	f.runs.obs.Actors = []runhost.ObservedActor{
-		{ID: "hero", Name: "Hero", TeamID: "allies", HP: 1000, MaxHP: 1530, MP: new(0), MaxMP: new(35)},
+		{ID: "hero", Name: "Hero", TeamID: "allies", HP: 1000, MaxHP: 1530, MP: 0, MaxMP: 35},
 		{ID: "ally", Name: "Ally", TeamID: "allies", MaxHP: 999},
 		{ID: "helper", Name: "Helper", TeamID: "allies", MaxHP: 999, NPC: true},
-		{ID: "foe", Name: "Foe", TeamID: "enemies", HP: 999, MaxHP: 1000, MP: new(17), MaxMP: new(55)},
+		{ID: "foe", Name: "Foe", TeamID: "enemies", HP: 999, MaxHP: 1000, MP: 17, MaxMP: 55},
 		{ID: "boosted", Name: "Boosted", TeamID: "enemies", HP: 1000, MaxHP: 999},
 	}
 	router := f.router()

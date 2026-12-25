@@ -56,7 +56,7 @@ test.describe("Adventure", () => {
         boxes,
         operations: operations.map(([operation, name]) => ({ operation, name, kind: "battle", mp_cost: 0, submittable: true })),
         recipient: { pending: { experience: 0, gold: 0, crystals: 0 }, conditional: { experience: 0, gold: 0, crystals: 0 }, applied: { experience: 0, gold: 0, crystals: 0 }, inspected: 0 },
-        self_vitality: { hp: 4, max_hp: 11, mp: 9, max_mp: 12 },
+        self_vitality: { hp: 4, max_hp: 11, mp: 9, max_mp: 12, cmp: 0, max_cmp: 0, attack: 13, defense: 14, agility: 15, gems: [] },
         ready_at: "2026-12-16T00:00:00Z",
         idle_at: "2026-12-16T00:10:00Z",
         server_time: "2026-12-16T00:00:00Z",

@@ -233,11 +233,10 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		LastActivityAt:    now,
 	}
 
-	leaderRow, leaderMaxHP, leaderMaxMP, err := s.battleRow(ctx, char)
+	leaderRow, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
 	if err != nil {
 		return RoomDetail{}, err
 	}
-	leaderMP := max(0, char.Stats.MP)
 	leaderMember := RoomMember{
 		RoomID:        roomID,
 		CharacterID:   char.ID,
@@ -245,14 +244,12 @@ func (s *Service) CreateRoom(ctx context.Context, characterID string, req Create
 		JobID:         char.JobID,
 		Level:         char.Level,
 		HP:            char.Stats.HP,
-		MaxHP:         leaderMaxHP,
-		MP:            &leaderMP,
-		MaxMP:         leaderMaxMP,
+		MaxHP:         leaderRow.MaxHP,
 		TeamColor:     "",
 		IsLeader:      true,
 		ReadyState:    false,
 		JoinedAt:      now,
-		battleActor:   leaderRow,
+		BattleActor:   leaderRow,
 	}
 
 	members := []RoomMember{leaderMember}
@@ -344,11 +341,10 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 		// Legacy quest.cgi:add_member writes to quest.cgi, not the room's log.cgi.
 		detail.Room.LastActivityAt = lastActivity
 
-		row, maxHP, maxMP, err := s.battleRow(lockedCtx, char)
+		row, err := s.participantBuilder.BuildLifetimeActorFromCharacter(lockedCtx, char, "")
 		if err != nil {
 			return err
 		}
-		memberMP := max(0, char.Stats.MP)
 		newMember := RoomMember{
 			RoomID:        roomID,
 			CharacterID:   char.ID,
@@ -356,14 +352,12 @@ func (s *Service) JoinRoom(ctx context.Context, characterID string, roomID strin
 			JobID:         char.JobID,
 			Level:         char.Level,
 			HP:            char.Stats.HP,
-			MaxHP:         maxHP,
-			MP:            &memberMP,
-			MaxMP:         maxMP,
+			MaxHP:         row.MaxHP,
 			TeamColor:     "",
 			IsLeader:      false,
 			ReadyState:    false,
 			JoinedAt:      now,
-			battleActor:   row,
+			BattleActor:   row,
 		}
 
 		detail.Members = append(detail.Members, newMember)
@@ -462,13 +456,4 @@ func (s *Service) GetCharacterRoom(ctx context.Context, characterID string) (Roo
 		return RoomDetail{}, ErrRoomNotFound
 	}
 	return detail, nil
-}
-
-func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (corebattle.LifetimeActor, int, *int, error) {
-	actor, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
-	if err != nil {
-		return corebattle.LifetimeActor{}, 0, nil, err
-	}
-	mp := actor.MaxMP
-	return actor, actor.MaxHP, &mp, nil
 }
