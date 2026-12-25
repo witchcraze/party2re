@@ -3,11 +3,10 @@ package http
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
-	"github.com/witchcraze/party2re/internal/id"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
@@ -30,6 +29,14 @@ func WithReplay(archive ReplayArchive) Option {
 // recordLobbyScene stages one Replay scene for a waiting Adventure party lobby
 // (party.cgi:21–26, system.cgi:1499–1521). Non-Adventure lobbies record nothing.
 func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Result, partyID string, logPlace placelog.Place) error {
+	rows, err := h.placeLog.Read(ctx, logPlace, "")
+	if err != nil {
+		return err
+	}
+	return h.recordLobbySceneRows(ctx, current.Snapshot.Character, partyID, rows)
+}
+
+func (h *Handler) recordLobbySceneRows(ctx context.Context, char corecharacter.Character, partyID string, rows []placelog.Entry) error {
 	detail, err := h.parties.GetParty(ctx, partyID)
 	if errors.Is(err, party.ErrNotFound) {
 		return nil
@@ -40,55 +47,30 @@ func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Re
 	if detail.Party.Kind != "" {
 		return nil
 	}
-	rows, err := h.placeLog.Read(ctx, logPlace, "")
-	if err != nil {
-		return err
+	stageName := ""
+	if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil {
+		stageName = st.Name
 	}
-	logRows := make([]runhost.LogRow, len(rows))
-	for i, e := range rows {
-		if e.SpeakerKind == placelog.SpeakerNPC && e.Name == "＠" {
-			e.Name = ""
-		}
-		logRows[i] = runhost.LogRow{Entry: e}
-	}
-	title := detail.Party.StageID
-	if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil && st.Name != "" {
-		title = st.Name
-	}
-	bg := detail.Party.StageID
-	if detail.Party.Season != "" {
-		bg += "-" + detail.Party.Season
-	}
-	char := current.Snapshot.Character
-	color := ""
-	if char.ID == detail.Party.LeaderCharacterID {
-		color = char.Color
-	} else if detail.Party.LeaderCharacterID != "" {
-		leader, err := h.characters.Get(ctx, detail.Party.LeaderCharacterID)
-		if err != nil {
-			slog.WarnContext(ctx, "lobby replay leader lookup failed", slog.String("party_id", partyID), slog.String("error", err.Error()))
-		} else {
-			color = leader.Color
-		}
-	}
-	team := ""
-	actors := make([]corebattle.LifetimeActor, 0, len(detail.Members))
+	members := make([]corebattle.LifetimeActor, 0, len(detail.Members))
 	for _, m := range detail.Members {
-		if m.CharacterID == char.ID {
-			team = "allies"
-		}
-		a := m.BattleActor
-		a.TeamID = "allies"
-		actors = append(actors, a)
+		members = append(members, m.BattleActor)
 	}
-	_, err = h.replay.StageLobbyScene(ctx, partyID, runhost.SceneFacts{
-		CommandID: id.New(),
-		ActorID:   char.ID,
-		SceneView: runhost.SceneView{Title: title, Floor: 0, Background: bg, Color: color},
-		Team:      team,
-		Actors:    actors,
-		Log:       logRows,
+	facts := replay.BuildLobbySceneFacts(ctx, replay.LobbySceneInput{
+		PartyID:    partyID,
+		ActorID:    char.ID,
+		ActorColor: char.Color,
+		LeaderID:   detail.Party.LeaderCharacterID,
+		StageID:    detail.Party.StageID,
+		StageName:  stageName,
+		Season:     detail.Party.Season,
+		Members:    members,
+		Log:        rows,
+		LeaderColor: func(ctx context.Context, leaderID string) (string, error) {
+			leader, err := h.characters.Get(ctx, leaderID)
+			return leader.Color, err
+		},
 	})
+	_, err = h.replay.StageLobbyScene(ctx, partyID, facts)
 	return err
 }
 

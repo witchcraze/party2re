@@ -83,7 +83,7 @@ func gvgKickCommand(service GvGService) Option {
 			if res.AlreadyReported {
 				return kickResult{Message: kickEcho(res.TargetName).Message}, nil
 			}
-			h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
+			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
 			return kickEcho(res.TargetName), nil
 		}, gvgKickRejection)(h)
 
@@ -99,7 +99,7 @@ func gvgKickCommand(service GvGService) Option {
 			}
 			reply := kickEcho(res.TargetName)
 			if !res.AlreadyReported {
-				h.appendKickPlaceLog(ctx, questLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
+				h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, res.RoomName, res.LeaderName, p.TargetCharacterID)
 				if !res.PublicLogged {
 					h.appendPlaceLog(ctx, placelog.Place{Kind: placelog.KindQuestRoom, ID: p.RoomID},
 						corecharacter.Character{ID: actor, Name: res.LeaderName, Color: res.LeaderColor}, "＠きっく>"+res.TargetName+" "+reply.Message, "", "", "")

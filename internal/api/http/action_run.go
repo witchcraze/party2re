@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -23,8 +24,6 @@ type RunService interface {
 	GetRunReceipt(context.Context, runhost.Command) (*runhost.Receipt, error)
 	ObserveRun(ctx context.Context, player, actor string) (*runhost.Observation, error)
 	RecoverTimeout(ctx context.Context, player, actor, runID string) error
-	Speak(context.Context, runhost.Speech) error
-	RecordInvite(context.Context, runhost.Invite) error
 }
 
 // NormalRunService enrolls normal adventures and lists their rooms.
@@ -244,7 +243,7 @@ func registerInRunCommand[P any](h *Handler, id string, build func(string, strin
 			return nil, err
 		}
 		if k := receipt.Kick; k != nil && receipt.KickApplied {
-			h.appendKickPlaceLog(ctx, questLobbyPlace, k.Room, k.Leader, k.TargetID)
+			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, k.Room, k.Leader, k.TargetID)
 		}
 		return toRunReceipt(receipt), nil
 	}, runReceiptReplay(h, build))

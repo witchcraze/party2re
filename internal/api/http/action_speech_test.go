@@ -124,20 +124,20 @@ func TestSpeechRejectsInvalidInputWithoutWriting(t *testing.T) {
 		`{"action":"place_say","params":{"text":"hi","to":"x"}}`,
 		`{"action":"place_say","params":{"text":"a‮b"}}`,
 		`{"action":"place_say","params":{"text":"a​b"}}`,
-		`{"action":"place_say","params":{"text":"` + strings.Repeat("a", maxSpeechLength+1) + `"}}`,
-		`{"action":"place_say","params":{"text":"` + strings.Repeat("&", maxSpeechLength/5+1) + `"}}`,
+		`{"action":"place_say","params":{"text":"` + strings.Repeat("a", placelog.MaxSpeechLength+1) + `"}}`,
+		`{"action":"place_say","params":{"text":"` + strings.Repeat("&", placelog.MaxSpeechLength/5+1) + `"}}`,
 		`{"action":"place_whisper","params":{"text":"hi"}}`,
 		`{"action":"place_whisper","params":{"recipient_name":"Bob"}}`,
 		`{"action":"place_whisper","params":{"recipient_name":"Bob","text":"\u200b"}}`,
 		`{"action":"place_whisper","params":{"recipient_name":"Bob","text":"\t"}}`,
-		`{"action":"place_whisper","params":{"recipient_name":"Bob","text":"` + strings.Repeat(" ", maxSpeechLength+1) + `"}}`,
+		`{"action":"place_whisper","params":{"recipient_name":"Bob","text":"` + strings.Repeat(" ", placelog.MaxSpeechLength+1) + `"}}`,
 		`{"action":"place_whisper","params":{"recipient_name":"B o b","text":"hi"}}`,
 	} {
 		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", body, nil); status != http.StatusBadRequest {
 			t.Errorf("%.80s: %d %s", body, status, raw["error"])
 		}
 	}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"`+strings.Repeat("あ", maxSpeechLength)+`"}}`, nil); status != 200 {
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"`+strings.Repeat("あ", placelog.MaxSpeechLength)+`"}}`, nil); status != 200 {
 		t.Fatalf("text at the limit: %d %s", status, raw["error"])
 	}
 	if len(log.rows) != 1 {
@@ -216,5 +216,63 @@ func TestSpeechWithRealValkey(t *testing.T) {
 		if got != want {
 			t.Fatalf("%s sees %d of this test's rows, want %d: %+v", viewer, got, want, rows)
 		}
+	}
+}
+
+type recordingSpeechStub struct {
+	sayReq     *placelog.SayRequest
+	whisperReq *placelog.WhisperRequest
+	inviteReq  *placelog.InviteRequest
+	sayRes     placelog.SpeechResult
+	whisperRes placelog.SpeechResult
+	inviteRes  placelog.InviteResult
+	err        error
+}
+
+func (s *recordingSpeechStub) Say(_ context.Context, req placelog.SayRequest) (placelog.SpeechResult, error) {
+	s.sayReq = &req
+	return s.sayRes, s.err
+}
+
+func (s *recordingSpeechStub) Whisper(_ context.Context, req placelog.WhisperRequest) (placelog.SpeechResult, error) {
+	s.whisperReq = &req
+	if req.Format != nil && s.whisperRes.Text == "" {
+		return placelog.SpeechResult{Text: req.Format(req.RecipientName, req.Text), Private: true}, s.err
+	}
+	return s.whisperRes, s.err
+}
+
+func (s *recordingSpeechStub) Invite(_ context.Context, req placelog.InviteRequest) (placelog.InviteResult, error) {
+	s.inviteReq = &req
+	return s.inviteRes, s.err
+}
+
+func TestSpeechActionsDelegateToInjectedSpeechService(t *testing.T) {
+	stub := &recordingSpeechStub{
+		sayRes: placelog.SpeechResult{Text: "hello"},
+	}
+	_, _, router := actionWaitRouterWith(t, "bank", timertest.NewMemoryService(), playercontext.DefaultActionWait,
+		WithPlaceLog(&fakePlaceLog{}), WithSpeech(stub))
+
+	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"hello"}}`, nil)
+	if status != http.StatusOK || speechResult(t, raw) != (SpeechResult{Text: "hello"}) {
+		t.Fatalf("place_say: %d %s %s", status, raw["result"], raw["error"])
+	}
+	if stub.sayReq == nil || stub.sayReq.PlayerID != "owner" || stub.sayReq.ActorID != "hero" || stub.sayReq.Place != (placelog.Place{Kind: placelog.KindFacility, ID: "bank"}) {
+		t.Fatalf("sayReq = %+v", stub.sayReq)
+	}
+
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_whisper","params":{"recipient_name":"Bob","text":"psst"}}`, nil)
+	if status != http.StatusOK || speechResult(t, raw) != (SpeechResult{Text: "＠ささやき>Bob psst", Private: true}) {
+		t.Fatalf("place_whisper: %d %s %s", status, raw["result"], raw["error"])
+	}
+	if stub.whisperReq == nil || stub.whisperReq.RecipientName != "Bob" || stub.whisperReq.Text != "psst" {
+		t.Fatalf("whisperReq = %+v", stub.whisperReq)
+	}
+
+	stub.err = placelog.ErrSpeakerForbidden
+	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"place_say","params":{"text":"hello"}}`, nil)
+	if status != http.StatusForbidden || actionErrorCode(t, raw) != "FORBIDDEN" {
+		t.Fatalf("forbidden speaker mapping: %d %s", status, raw["error"])
 	}
 }

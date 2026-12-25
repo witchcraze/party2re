@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/character"
 	"github.com/witchcraze/party2re/internal/contest"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
@@ -147,7 +148,7 @@ func (h *Handler) registerScreenshot() {
 			if err := decodeActionParams(raw, def.RequiredParams, &p); err != nil {
 				return nil, err
 			}
-			title, err := validation.ValidateLegacyComment(p.Title, maxSpeechLength)
+			title, err := validation.ValidateLegacyComment(p.Title, placelog.MaxSpeechLength)
 			if err != nil && !errors.Is(err, validation.ErrEmpty) {
 				return nil, err
 			}

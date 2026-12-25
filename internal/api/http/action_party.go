@@ -27,7 +27,6 @@ type PartyService interface {
 	JoinParty(ctx context.Context, partyID, characterID, password string) (party.PartyDetail, error)
 	LeaveParty(ctx context.Context, partyID, characterID string) (party.LeaveResult, error)
 	KickMember(ctx context.Context, partyID, leaderCharID, targetCharID string) (party.KickResult, error)
-	RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error
 	GetParty(ctx context.Context, partyID string) (party.PartyDetail, error)
 }
 
@@ -187,7 +186,7 @@ func (h *Handler) appendRecoveredKick(ctx context.Context, roomID, roomName, lea
 		}
 	}
 	if targetID != "" {
-		h.appendKickPlaceLog(ctx, questLobbyPlace, roomName, leaderName, targetID)
+		h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, roomName, leaderName, targetID)
 	}
 }
 
@@ -288,7 +287,7 @@ func partyKickCommand(service PartyService) Option {
 			if err != nil {
 				return nil, err
 			}
-			h.appendKickPlaceLog(ctx, questLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
+			h.appendKickPlaceLog(ctx, placelog.QuestLobbyPlace, res.PartyName, res.LeaderName, p.TargetCharacterID)
 			out := kickEcho(res.TargetName)
 			out.partyID = p.PartyID
 			return out, nil

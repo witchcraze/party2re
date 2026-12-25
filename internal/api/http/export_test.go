@@ -73,6 +73,9 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	setDefault[QuestStageLister](&h.questStages, idleStages{})
 	setDefault[ReplayArchive](&h.replay, idleReplay{})
 	setDefault[fs.FS](&h.webClient, fstest.MapFS{})
+	if h.speech == nil {
+		h.speech = newTestSpeechService(h)
+	}
 	h.connect()
 	if unlogged {
 		for id, adapter := range h.sceneAdapters {
@@ -248,6 +251,110 @@ func (idlePvP) RenewRoom(context.Context, string, string, func(context.Context) 
 type idleGvG struct{ GvGService }
 
 func (idleGvG) ListRooms(context.Context) ([]gvg.RoomSummary, error) { return nil, nil }
+func (idleGvG) RenewRoom(context.Context, string, string, func(context.Context) error) error {
+	return gvg.ErrRoomNotFound
+}
+
+type testSpeakerLookup struct{ chars CharacterService }
+
+func (l testSpeakerLookup) FindByID(ctx context.Context, id string) (corecharacter.Character, error) {
+	return l.chars.Get(ctx, id)
+}
+
+func newTestSpeechService(h *Handler) *placelog.SpeechService {
+	var casinoRenew placelog.RoomRenewer
+	if r, ok := h.casino.(interface {
+		RenewRoom(context.Context, string, string, func(context.Context) error) error
+	}); ok {
+		casinoRenew = r.RenewRoom
+	}
+	var waiting []placelog.WaitingRoom
+	if r, ok := h.parties.(interface {
+		RenewLobby(context.Context, string, string, func(context.Context) error) error
+	}); ok {
+		waiting = append(waiting, placelog.WaitingRoom{Renew: r.RenewLobby, NotFound: party.ErrNotFound})
+	}
+	if r, ok := h.pvp.(interface {
+		RenewRoom(context.Context, string, string, func(context.Context) error) error
+	}); ok {
+		waiting = append(waiting, placelog.WaitingRoom{Renew: r.RenewRoom, NotFound: pvp.ErrRoomNotFound})
+	}
+	if r, ok := h.gvg.(interface {
+		RenewRoom(context.Context, string, string, func(context.Context) error) error
+	}); ok {
+		waiting = append(waiting, placelog.WaitingRoom{Renew: r.RenewRoom, NotFound: gvg.ErrRoomNotFound})
+	}
+	var runSpeak placelog.RunSpeaker
+	if r, ok := h.runs.(interface {
+		Speak(context.Context, runhost.Speech) error
+	}); ok {
+		runSpeak = func(ctx context.Context, speech placelog.RunSpeech) error {
+			return r.Speak(ctx, runhost.Speech{
+				PlayerID: speech.PlayerID, ActorID: speech.ActorID, RoomID: speech.RoomID, Text: speech.Text, RecipientID: speech.RecipientID,
+			})
+		}
+	}
+	var recordRunInvite placelog.LobbySceneRecorder
+	if r, ok := h.runs.(interface {
+		RecordInvite(context.Context, runhost.Invite) error
+	}); ok {
+		recordRunInvite = func(ctx context.Context, actor corecharacter.Character, roomID string, lobby []placelog.Entry) error {
+			return r.RecordInvite(ctx, runhost.Invite{
+				PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: roomID, Lobby: lobby,
+			})
+		}
+	}
+	admit := func(kind string, denied error) placelog.InviteAdmission {
+		return func(ctx context.Context, playerID, characterID, roomID string) error {
+			current, err := h.playerContext.Query(ctx, characterID, playerID)
+			if err != nil {
+				return err
+			}
+			if room, ok := activityFact(current, kind); !ok || room.ID != roomID {
+				return denied
+			}
+			return nil
+		}
+	}
+	svc, err := placelog.NewSpeechService(placelog.SpeechConfig{
+		Log:                    h.placeLog,
+		Members:                h.placeMembers,
+		Speakers:               testSpeakerLookup{chars: h.characters},
+		Names:                  h.characterNames,
+		CasinoRenew:            casinoRenew,
+		WaitingRooms:           waiting,
+		RunSpeak:               runSpeak,
+		RecordWaitingRoomScene: h.recordLobbySceneRows,
+		Invites: map[placelog.InviteKind]placelog.InviteRoute{
+			placelog.InviteParty: {
+				Lobby:  placelog.QuestLobbyPlace,
+				Admit:  admit("party", party.ErrCharacterNotInParty),
+				Record: h.recordLobbySceneRows,
+			},
+			placelog.InvitePvP: {
+				Lobby: placelog.QuestLobbyPlace,
+				Admit: admit("pvp", pvp.ErrCharacterNotInRoom),
+			},
+			placelog.InviteGvG: {
+				Lobby: placelog.QuestLobbyPlace,
+				Admit: admit("gvg", gvg.ErrCharacterNotInRoom),
+			},
+			placelog.InviteRun: {
+				Lobby:  placelog.QuestLobbyPlace,
+				Admit:  admit("adventure", runhost.ErrNotParticipant),
+				Record: recordRunInvite,
+			},
+			placelog.InviteCasino: {
+				Lobby: placelog.CasinoLobbyPlace,
+				Admit: admit("casino", casino.ErrMemberNotFound),
+			},
+		},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return svc
+}
 
 type idleStages struct{ QuestStageLister }
 

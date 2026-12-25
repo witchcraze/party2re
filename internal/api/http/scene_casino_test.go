@@ -156,6 +156,15 @@ func (r *casinoSceneReads) RecoverCharacterDeparture(ctx context.Context, charac
 	return r.CasinoService.RecoverCharacterDeparture(ctx, characterID)
 }
 
+func (r *casinoSceneReads) RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error {
+	if renewer, ok := r.CasinoService.(interface {
+		RenewRoom(context.Context, string, string, func(context.Context) error) error
+	}); ok {
+		return renewer.RenewRoom(ctx, roomID, characterID, publish)
+	}
+	return nil
+}
+
 // Room mutations count executions and may fail the observations that follow.
 func (r *casinoSceneReads) afterMutation(err error) error {
 	r.mutation++

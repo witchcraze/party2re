@@ -269,7 +269,7 @@ func TestQuestPartyEntryPlaceLog(t *testing.T) {
 
 func assertQuestLogRow(t *testing.T, log *fakePlaceLog, f *gatewayFixture, want string) {
 	t.Helper()
-	rows := log.byPlace[questLobbyPlace]
+	rows := log.byPlace[placelog.QuestLobbyPlace]
 	if len(rows) != 1 || rows[0].Text != want || rows[0].SpeakerKind != placelog.SpeakerCharacter ||
 		rows[0].SpeakerCharacterID != f.char.ID || rows[0].Name != f.char.Name || rows[0].Color != f.char.Color || rows[0].RecipientCharacterID != "" || log.writes != 1 {
 		t.Fatalf("quest log = %+v, want public actor row %q", log.byPlace, want)
@@ -598,7 +598,7 @@ func TestSealingJoinPlaceLogAnnouncement(t *testing.T) {
 		assertQuestLogRow(t, log, f, "＠さんか>@A@")
 
 		runs.receipts = map[string]runhost.Receipt{"open/j": {Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "open", ID: "j", Action: "join"}, Version: 2, Round: 1}}
-		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 1 || len(log.byPlace[questLobbyPlace]) != 1 {
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 1 || len(log.byPlace[placelog.QuestLobbyPlace]) != 1 {
 			t.Fatalf("replay join: %d %s, writes=%d log=%+v", status, raw, log.writes, log.byPlace)
 		}
 	})
@@ -611,7 +611,7 @@ func TestSealingJoinPlaceLogAnnouncement(t *testing.T) {
 		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithRunHosts(runs), WithSealingRooms(rooms), WithPlaceLog(log))
 		store.selection = quest
 
-		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+		if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", join, nil); status != 200 || log.writes != 0 || len(log.byPlace[placelog.QuestLobbyPlace]) != 0 {
 			t.Fatalf("competing recovery: %d %s, writes=%d log=%+v", status, raw, log.writes, log.byPlace)
 		}
 	})
@@ -628,7 +628,7 @@ func TestSealingJoinPlaceLogAnnouncement(t *testing.T) {
 		if status != 200 || !strings.Contains(string(raw["result"]), `"run_id":"open"`) || !strings.Contains(string(raw["result"]), `"command_id":"j"`) {
 			t.Fatalf("log failure join: %d %s", status, raw)
 		}
-		if log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+		if log.writes != 0 || len(log.byPlace[placelog.QuestLobbyPlace]) != 0 {
 			t.Fatalf("failed log wrote rows: writes=%d log=%+v", log.writes, log.byPlace)
 		}
 	})
@@ -799,13 +799,13 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 			if status != http.StatusOK || strings.Contains(string(raw["result"]), "secret") {
 				t.Fatalf("fresh solo start: status=%d raw=%s", status, raw)
 			}
-			// Announcement lands in questLobbyPlace even though the actor entered the solo run during Enroll.
+			// Announcement lands in placelog.QuestLobbyPlace even though the actor entered the solo run during Enroll.
 			if len(log.byPlace) != 1 {
 				t.Fatalf("unexpected log places: %+v", log.byPlace)
 			}
 			assertQuestLogRow(t, log, f, tc.want)
 			// Another character in the quest lobby sees the public announcement.
-			otherView, err := log.Read(context.Background(), questLobbyPlace, "other-char")
+			otherView, err := log.Read(context.Background(), placelog.QuestLobbyPlace, "other-char")
 			if err != nil || len(otherView) != 1 || otherView[0].Text != tc.want {
 				t.Fatalf("other character quest log = %+v, err=%v", otherView, err)
 			}
@@ -815,7 +815,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 				Command: runhost.Command{PlayerID: "owner", ActorID: "hero", RunID: "run", ID: "enroll", Action: "enroll"},
 				Version: 1,
 			}
-			if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil); status != http.StatusOK || log.writes != 1 || len(log.byPlace[questLobbyPlace]) != 1 {
+			if status, raw := gatewayRequest(t, h.Router(), "hero", "session", "application/json", body, nil); status != http.StatusOK || log.writes != 1 || len(log.byPlace[placelog.QuestLobbyPlace]) != 1 {
 				t.Fatalf("replay solo start: status=%d raw=%s writes=%d log=%+v", status, raw, log.writes, log.byPlace)
 			}
 		})
@@ -829,7 +829,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}), WithPlaceLog(log))
 		store.selection = quest
 
-		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"adventure_start","params":{"name":"Bad","stage_id":"stage-00","speed":3,"command_id":"rej"}}`, nil); status != http.StatusUnprocessableEntity || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"adventure_start","params":{"name":"Bad","stage_id":"stage-00","speed":3,"command_id":"rej"}}`, nil); status != http.StatusUnprocessableEntity || log.writes != 0 || len(log.byPlace[placelog.QuestLobbyPlace]) != 0 {
 			t.Fatalf("rejected solo start: status=%d writes=%d log=%+v", status, log.writes, log.byPlace)
 		}
 	})
@@ -842,7 +842,7 @@ func TestSoloQuestStartPlaceLogAnnouncement(t *testing.T) {
 		h, quest := questRouter(t, f, store, &partyLobbyStub{}, WithNormalRuns(runs), WithDungeon(dungeonQuotaStub{runs}), WithPlaceLog(log))
 		store.selection = quest
 
-		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"dungeon_start","params":{"name":"Dup","stage_id":"native-map-16","speed":3,"command_id":"dup"}}`, nil); status != http.StatusOK || log.writes != 0 || len(log.byPlace[questLobbyPlace]) != 0 {
+		if status, _ := gatewayRequest(t, h.Router(), "hero", "session", "application/json", `{"action":"dungeon_start","params":{"name":"Dup","stage_id":"native-map-16","speed":3,"command_id":"dup"}}`, nil); status != http.StatusOK || log.writes != 0 || len(log.byPlace[placelog.QuestLobbyPlace]) != 0 {
 			t.Fatalf("duplicate enroll: status=%d writes=%d log=%+v", status, log.writes, log.byPlace)
 		}
 	})

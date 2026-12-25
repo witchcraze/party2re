@@ -134,7 +134,7 @@ var spectateFacility = facility{
 		if room == nil || room.RunID == "" {
 			return placelog.Place{Kind: placelog.KindQuestRoom, ID: roomID}, nil
 		}
-		return placelog.Place{Kind: placeKindRunRoom, ID: roomID}, nil
+		return placelog.Place{Kind: placelog.KindRunRoom, ID: roomID}, nil
 	},
 	read: func(h *Handler, ctx context.Context, r playercontext.Result) (any, error) {
 		room, ok := r.Navigation.SubjectView.(*runhost.Spectation)

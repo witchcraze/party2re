@@ -35,7 +35,6 @@ type casinoRoomService interface {
 	RecoverCharacterDeparture(ctx context.Context, characterID string) error
 	StartGame(ctx context.Context, roomID string, leaderID string) (*casino.RoomDetail, error)
 	PlayRoomAction(ctx context.Context, roomID string, characterID string, action string) (*casino.RoomDetail, error)
-	RenewRoom(ctx context.Context, roomID, characterID string, publish func(context.Context) error) error
 }
 
 type casinoSlotParams struct {
@@ -210,7 +209,7 @@ func WithCasino(service CasinoService) Option {
 				return casinoUnloggedResult{RoomID: p.RoomID}, nil
 			}
 			// Recovery offers the exit from an activity conflict, whose scene is not the room.
-			place := placelog.Place{Kind: placeKindCasinoRoom, ID: p.RoomID}
+			place := placelog.Place{Kind: placelog.KindCasinoRoom, ID: p.RoomID}
 			return casinoRoomResult{RoomID: p.RoomID, commandEcho: commandEcho{place: place, speaker: casinoRoomSpeaker, reply: casinoOutcomeText(*outcome)}}, nil
 		}, casinoActionRejection)(h)
 	}

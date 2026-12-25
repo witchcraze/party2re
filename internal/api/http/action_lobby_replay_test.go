@@ -190,7 +190,7 @@ func newLobbyReplayRouter(t *testing.T, kind, role string, partyKind string, opt
 		},
 	}
 	log := &fakePlaceLog{byPlace: map[placelog.Place][]placelog.Entry{
-		questLobbyPlace: {{SpeakerKind: placelog.SpeakerCharacter, Name: "Carol", Text: "クエストロビー発言"}},
+		placelog.QuestLobbyPlace: {{SpeakerKind: placelog.SpeakerCharacter, Name: "Carol", Text: "クエストロビー発言"}},
 	}}
 	archive := &recordingLobbyArchive{}
 	baseOpts := []Option{
@@ -395,7 +395,7 @@ func TestWaitingLobbyReplayStagingFailurePreservesCommittedSpeechAndInvite(t *te
 	if !result.Private {
 		t.Fatalf("party_invite result = %+v", result)
 	}
-	if got := log.byPlace[questLobbyPlace]; len(got) != 2 || got[0].RecipientCharacterID != "carol" {
+	if got := log.byPlace[placelog.QuestLobbyPlace]; len(got) != 2 || got[0].RecipientCharacterID != "carol" {
 		t.Fatalf("quest lobby log after invite = %+v", got)
 	}
 	if len(archive.scenes) != 0 {

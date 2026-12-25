@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 // GemStoreAppraiseResult adds the appraiser's reply.
@@ -126,7 +127,7 @@ func WithGemStore(service GemStoreService) Option {
 			res, err := service.SendGem(ctx, actor, recipient.ID, p.ItemID)
 			// SendGem reports a recipient deleted after the lookup as the character lock's ErrNotFound.
 			if errors.Is(err, corecharacter.ErrNotFound) {
-				err = recipientNotFoundError{name: recipient.Name}
+				err = placelog.RecipientNotFoundError{Name: recipient.Name}
 			}
 			if err != nil {
 				return gemStoreSendResponse{}, err
@@ -173,10 +174,10 @@ func WithGemStore(service GemStoreService) Option {
 }
 
 func gemStoreActionRejection(err error) (int, ErrorDetail) {
-	var missing recipientNotFoundError
+	var missing placelog.RecipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "さんのお名前は見つかりませんでした。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "さんのお名前は見つかりませんでした。"}
 	case errors.Is(err, corecharacter.ErrNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "CHARACTER_NOT_FOUND", Message: "Character not found."}
 	case errors.Is(err, gemstore.ErrGemNotFound):

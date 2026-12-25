@@ -10,6 +10,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 type depotSaleBatchRequest struct {
@@ -69,7 +70,7 @@ func WithDepot(service DepotService) Option {
 			itemID := strings.TrimSpace(params.ItemID)
 			value, err := service.SendItem(ctx, actorID, recipient.ID, itemID)
 			if errors.Is(err, depot.ErrRecipientNotFound) {
-				err = recipientNotFoundError{name: recipient.Name}
+				err = placelog.RecipientNotFoundError{Name: recipient.Name}
 			}
 			if err != nil {
 				return sendItemResponse{}, err
@@ -84,7 +85,7 @@ func WithDepot(service DepotService) Option {
 			}
 			value, err := service.SendMoney(ctx, actorID, recipient.ID, params.Amount)
 			if errors.Is(err, depot.ErrRecipientNotFound) {
-				err = recipientNotFoundError{name: recipient.Name}
+				err = placelog.RecipientNotFoundError{Name: recipient.Name}
 			}
 			if err != nil {
 				return sendMoneyResponse{}, err
@@ -148,10 +149,10 @@ func batchSaleEcho(sales []depot.Sale, earned int) commandEcho {
 }
 
 func depotActionRejection(err error) (int, ErrorDetail) {
-	var missing recipientNotFoundError
+	var missing placelog.RecipientNotFoundError
 	switch {
 	case errors.As(err, &missing):
-		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
+		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.Name + "という名前のプレイヤーが見つかりません。"}
 	case errors.Is(err, depot.ErrRecipientDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_RECIPIENT_FULL", Message: "Recipient depot is full."}
 	case errors.Is(err, depot.ErrDepotFull):
