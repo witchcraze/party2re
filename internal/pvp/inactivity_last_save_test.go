@@ -57,6 +57,7 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransitionRepository(transRepo),
 		pvp.WithTimerService(timers),
 		pvp.WithActivityReader(activity),

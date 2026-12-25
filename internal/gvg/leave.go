@@ -153,9 +153,6 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		}
 		detail.Room.pendingKicks = remaining
 	}
-	if s.exitClaims == nil {
-		return completedKickTarget, s.dropMovedMembers(ctx, detail)
-	}
 	roomID := detail.Room.ID
 	for _, member := range detail.Members {
 		if member.CharacterID == leavingID {
@@ -253,36 +250,12 @@ func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomI
 // _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID string, departing GvGMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
-	if s.settler == nil {
-		char, err := s.characters.FindByID(ctx, charID)
-		if err != nil {
-			return nil, err
-		}
-		remMP := -1
-		if departing.MP != nil {
-			remMP = *departing.MP
-		}
-		char.ApplyCombatSurvival(departing.HP, remMP, departing.HP <= 0)
-		char.AddTired(exitFatigue)
-		if err := s.characters.Update(ctx, char); err != nil {
-			return nil, err
-		}
-		if s.postExitHook == nil {
-			return nil, nil
-		}
-		return s.postExitHook(ctx, charID)
-	}
-
 	joinID := memberJoinKey(departing)
 	var delivery *DeliveryOutcome
 	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		var claim ExitClaimState
-		if s.exitClaims != nil {
-			var err error
-			claim, err = s.exitClaims.ClaimRoomExitForUpdate(txCtx, roomID, charID, joinID)
-			if err != nil {
-				return err
-			}
+		claim, err := s.exitClaims.ClaimRoomExitForUpdate(txCtx, roomID, charID, joinID)
+		if err != nil {
+			return err
 		}
 		if !claim.AlreadyClaimed {
 			var remMP map[string]int
@@ -311,15 +284,10 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 					return err
 				}
 			}
-			var err error
 			if delivery, err = s.postExitHook(txCtx, charID); err != nil {
 				return err
 			}
-			if s.exitClaims != nil {
-				if err := s.exitClaims.MarkExitDeliveryDone(txCtx, roomID, charID, joinID); err != nil {
-					return err
-				}
-			}
+			return s.exitClaims.MarkExitDeliveryDone(txCtx, roomID, charID, joinID)
 		}
 		return nil
 	}); err != nil {

@@ -40,6 +40,7 @@ func TestPvPIntegration_DisbandRefundTransactional(t *testing.T) {
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(txProvider),
 		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)

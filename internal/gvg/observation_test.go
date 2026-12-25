@@ -28,7 +28,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	rooms := &gvgObservationRepoStub{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository()}
-	svc, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{}, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{}, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := gvgtest.NewMemoryRoomRepository()
-			s, err := gvg.NewService(r, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{}, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			s, err := gvg.NewService(r, &struct{ gvg.GuildRepository }{}, &struct{ gvg.CharacterRepository }{}, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

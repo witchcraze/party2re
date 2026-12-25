@@ -140,7 +140,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
+	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil {
 		return nil, ErrInvalidDependencies
 	}
 	return s, nil
@@ -481,14 +481,10 @@ func (s *Service) PendingDepartureRoom(ctx context.Context, characterID string) 
 }
 
 func (s *Service) battleRow(ctx context.Context, char corecharacter.Character) (*corebattle.LifetimeActor, int, *int, error) {
-	hp, mp := char.Stats.MaxHP, char.Stats.MaxMP
-	if s.participantBuilder == nil {
-		return nil, hp, &mp, nil
-	}
 	actor, err := s.participantBuilder.BuildLifetimeActorFromCharacter(ctx, char, "")
 	if err != nil {
 		return nil, 0, nil, err
 	}
-	mp = actor.MaxMP
+	mp := actor.MaxMP
 	return &actor, actor.MaxHP, &mp, nil
 }

@@ -12,10 +12,13 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -63,7 +66,8 @@ func TestGvGLeaveAfterKick(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
 			rooms := &kickFaultRooms{RoomRepository: gvg.NewMemoryRoomRepository()}
-			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms)
+			settler := &battletest.Settler{}
+			svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithPostBattleSettler(settler))
 			if interrupted {
 				rooms.clear = func() bool { return true }
 			}
@@ -82,8 +86,8 @@ func TestGvGLeaveAfterKick(t *testing.T) {
 			if _, err := svc.LeaveRoom(ctx, "c3", roomID); !errors.Is(err, gvg.ErrCharacterNotInRoom) {
 				t.Errorf("repeated leave: %v, want %v", err, gvg.ErrCharacterNotInRoom)
 			}
-			if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) || chars.characters["c3"].Tired != 0 {
-				t.Fatalf("leave did not just complete kick cleanup: mapping error %v, fatigue %d", err, chars.characters["c3"].Tired)
+			if _, err := rooms.GetCharacterRoom(ctx, "c3"); !errors.Is(err, gvg.ErrRoomNotFound) || len(settler.Requests()) != 0 {
+				t.Fatalf("leave did not just complete kick cleanup: mapping error %v, settlements %+v", err, settler.Requests())
 			}
 		})
 	}
@@ -113,7 +117,7 @@ func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
 	}
 	f := newMatchFixture(t, 1, 0, 0, 1)
 	leader, ally, target := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
-	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +169,8 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			rooms := &kickFaultRooms{RoomRepository: base, lostAck: tc.lostAck}
 			waitBefore := time.Now().Add(15 * time.Second)
 			waits := recordedWaits{"c3": waitBefore}
-			svc, _, chars, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithActionWait(waits))
+			settler := &battletest.Settler{}
+			svc, _, _, roomID := setupTwoGuildRoomWithRepo(t, rooms, gvg.WithActionWait(waits), gvg.WithPostBattleSettler(settler))
 			before, err := base.GetRoom(ctx, roomID)
 			if err != nil {
 				t.Fatal(err)
@@ -265,7 +270,7 @@ func TestGvGKickPublicationRecovers(t *testing.T) {
 			if tc.leave && len(after.Members) != 1 {
 				t.Fatalf("retry restored the unrelated departure: %+v", after.Members)
 			}
-			if chars.characters["c3"].Tired != 0 {
+			if slices.ContainsFunc(settler.Requests(), func(r battle.ApplyPostBattleRequest) bool { return slices.Contains(r.CharacterIDs, "c3") }) {
 				t.Fatal("kick settled a voluntary exit")
 			}
 			if !tc.rejoin {
@@ -384,7 +389,7 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 	if err := base.SaveRoom(ctx, room, members); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

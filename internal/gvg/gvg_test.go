@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -135,7 +136,7 @@ func TestRoomAdmissionLookupErrors(t *testing.T) {
 			chars.lookupErr = tc.characterErr
 			guilds := newMockGuildRepo()
 			guilds.lookupErr = tc.guildErr
-			svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -177,7 +178,7 @@ func TestCreateRoom(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +328,7 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, _ := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, _ := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 
 	charRepo.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
 	charRepo.characters["c2"] = createTestCharacter("c2", "Joiner", 100, 0)
@@ -418,7 +419,7 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -537,7 +538,7 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	guildRepo.charGuilds["c2"] = "g2"
 	guildRepo.charGuilds["c3"] = "g2"
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -601,9 +602,23 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	}
 }
 
-func TestNewService_RequiresTransactionProvider(t *testing.T) {
-	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockGuildRepo(), newMockCharRepo())
-	if !errors.Is(err, gvg.ErrInvalidDependencies) || svc != nil {
-		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
+func TestNewService_RequiresDependencies(t *testing.T) {
+	without := map[string]gvg.Option{
+		"":                     gvgtest.WithStubs(),
+		"transaction provider": gvg.WithTransactionProvider(nil),
+		"post-battle settler":  gvg.WithPostBattleSettler(nil),
+		"exit claims":          gvg.WithExitClaimRepository(nil),
+		"participant builder":  gvg.WithParticipantBuilder(nil),
+	}
+	for missing, remove := range without {
+		svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockGuildRepo(), newMockCharRepo(),
+			gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}), remove)
+		if missing == "" {
+			if err != nil || svc == nil {
+				t.Fatalf("NewService with every dependency = %v, %v", svc, err)
+			}
+		} else if !errors.Is(err, gvg.ErrInvalidDependencies) || svc != nil {
+			t.Errorf("NewService without %s = %v, %v", missing, svc, err)
+		}
 	}
 }

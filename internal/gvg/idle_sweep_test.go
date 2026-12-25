@@ -12,6 +12,8 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -56,7 +58,8 @@ func TestSweepIdleBoundary(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			sleeps := recordedSleeps{}
-			svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithSleepTimer(sleeps))
+			settler := &battletest.Settler{}
+			svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithSleepTimer(sleeps), gvg.WithPostBattleSettler(settler))
 			c4 := createTestCharacter("c4", "Late", 100, 0)
 			chars.characters["c4"] = c4
 			ageRoom(t, rooms, roomID, tc.age)
@@ -67,7 +70,7 @@ func TestSweepIdleBoundary(t *testing.T) {
 					guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 					guilds.charGuilds["c4"] = "g2"
 					var err error
-					if svc, err = gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleeps), gvg.WithTransactionProvider(txtest.Passthrough{})); err != nil {
+					if svc, err = gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithSleepTimer(sleeps), gvg.WithPostBattleSettler(settler), gvg.WithTransactionProvider(txtest.Passthrough{})); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -93,11 +96,14 @@ func TestSweepIdleBoundary(t *testing.T) {
 			if !errors.Is(err, gvg.ErrRoomNotFound) || len(sleeps) != len(before.Members) {
 				t.Fatalf("idle room: %v, sleeps %v", err, sleeps)
 			}
+			if reqs := settler.Requests(); len(reqs) != 0 {
+				t.Fatalf("timeout settled an exit: %+v", reqs)
+			}
 			for _, m := range before.Members {
 				if until := sleeps[m.CharacterID]; until.Before(start.Add(time.Hour)) || until.After(time.Now().Add(time.Hour)) {
 					t.Fatalf("%s sleeps until %v", m.CharacterID, until)
 				}
-				if c := chars.characters[m.CharacterID]; !c.PendingWake || c.Tired != 0 {
+				if c := chars.characters[m.CharacterID]; !c.PendingWake {
 					t.Fatalf("%s after timeout: %+v", m.CharacterID, c)
 				}
 				if _, err := rooms.GetCharacterRoom(ctx, m.CharacterID); !errors.Is(err, gvg.ErrRoomNotFound) {
@@ -127,7 +133,7 @@ func TestSweepIdleSkipsAHandedOffRoom(t *testing.T) {
 	if err := f.lobby.SweepIdle(ctx); !errors.Is(err, gvg.ErrInvalidDependencies) {
 		t.Fatalf("sweep without a sleep timer = %v", err)
 	}
-	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithSleepTimer(recordedSleeps{}), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithSleepTimer(recordedSleeps{}), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +164,7 @@ func TestSweepIdleRecoversACommittedDeparture(t *testing.T) {
 	f := newMatchFixture(t, 1, 0, 1)
 	ctx := t.Context()
 	sleeps := recordedSleeps{}
-	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)),
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		gvg.WithExitClaimRepository(f.gvgDB), gvg.WithSleepTimer(sleeps))
 	if err != nil {
 		t.Fatal(err)
@@ -244,7 +250,8 @@ func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, chars, leader, moved, other := twoGuildLobby(t, rooms)
+	settler := &battletest.Settler{}
+	svc, chars, leader, moved, other := twoGuildLobby(t, rooms, gvg.WithPostBattleSettler(settler))
 	old := createAdmissionRoom(t, svc, rooms, leader, leader, moved)
 	newer := createAdmissionRoom(t, svc, rooms, other, other, moved)
 	ctx := t.Context()
@@ -270,8 +277,8 @@ func TestGvGRenewalKeepsANewerMembership(t *testing.T) {
 	if d, err := rooms.GetRoom(ctx, newer); err != nil || len(d.Members) != len(joined.Members) || d.Room.PrizePool != joined.Room.PrizePool {
 		t.Fatalf("newer room = %+v %v", d, err)
 	}
-	if chars.characters[moved].Tired != 0 || chars.characters[moved].PendingWake {
-		t.Fatalf("reconciliation settled an exit: %+v", chars.characters[moved])
+	if reqs := settler.Requests(); len(reqs) != 0 || chars.characters[moved].PendingWake {
+		t.Fatalf("reconciliation settled an exit: %+v, %+v", reqs, chars.characters[moved])
 	}
 }
 
@@ -282,7 +289,8 @@ func TestGvGLeaveDropsANewerMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, chars, leader, moved, other := twoGuildLobby(t, rooms)
+	settler := &battletest.Settler{}
+	svc, _, leader, moved, other := twoGuildLobby(t, rooms, gvg.WithPostBattleSettler(settler))
 	old := createAdmissionRoom(t, svc, rooms, leader, leader, moved)
 	newer := createAdmissionRoom(t, svc, rooms, other, other, moved)
 	ctx := t.Context()
@@ -314,13 +322,13 @@ func TestGvGLeaveDropsANewerMembership(t *testing.T) {
 	if after, err := rooms.GetRoom(ctx, newer); err != nil || !reflect.DeepEqual(after, before) {
 		t.Fatalf("newer room = %+v %v, want %+v", after, err, before)
 	}
-	if chars.characters[leader].Tired != 1 || chars.characters[moved].Tired != 0 {
-		t.Fatalf("fatigue: leaver %d, moved %d", chars.characters[leader].Tired, chars.characters[moved].Tired)
+	if reqs := settler.Requests(); len(reqs) != 1 || reqs[0].ExitFatigue != 1 || !reflect.DeepEqual(reqs[0].CharacterIDs, []string{leader}) {
+		t.Fatalf("settlements = %+v, want only the leaver's", reqs)
 	}
 }
 
 // twoGuildLobby returns a lobby service with two leaders of one guild around a member of another.
-func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository) (svc *gvg.Service, chars *mockCharRepo, leader, member, otherLeader string) {
+func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository, opts ...gvg.Option) (svc *gvg.Service, chars *mockCharRepo, leader, member, otherLeader string) {
 	t.Helper()
 	chars, guilds := newMockCharRepo(), newMockGuildRepo()
 	guilds.guilds["red"] = guild.Guild{ID: "red", Name: "Red", Color: "#CC0000"}
@@ -330,7 +338,7 @@ func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository) (svc *gvg.Service, ch
 		chars.characters[charID] = createTestCharacter(charID, charID, 100, 0)
 		guilds.charGuilds[charID] = guildID
 	}
-	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, guilds, chars, append([]gvg.Option{gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +366,8 @@ func TestGvGSweepIdleDefersDeadlineExhaustedRoom(t *testing.T) {
 	stallFirst := true
 	var attempted []string
 	swept := map[string]bool{}
-	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
+	claims := gvgtest.NewMemoryExitClaims()
+	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithExitClaimRepository(claims), gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
 		attempted = append(attempted, actor)
 		if stallFirst && actor == "leader-1" {
 			<-callCtx.Done()
@@ -366,7 +375,7 @@ func TestGvGSweepIdleDefersDeadlineExhaustedRoom(t *testing.T) {
 		}
 		swept[actor] = true
 		return nil
-	})), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	})), gvg.WithTransactionProvider(claims))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -435,14 +444,15 @@ func TestGvGSweepIdleSkipsDeferralOnParentCancel(t *testing.T) {
 
 	var attempted []string
 	cancelOnFirst := true
-	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
+	claims := gvgtest.NewMemoryExitClaims()
+	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithExitClaimRepository(claims), gvg.WithSleepTimer(sleepTimerFunc(func(callCtx context.Context, _, actor string, _ time.Time) error {
 		attempted = append(attempted, actor)
 		if cancelOnFirst && actor == "leader-1" {
 			cancelParent()
 			return callCtx.Err()
 		}
 		return nil
-	})), gvg.WithTransactionProvider(txtest.Passthrough{}))
+	})), gvg.WithTransactionProvider(claims))
 	if err != nil {
 		t.Fatal(err)
 	}

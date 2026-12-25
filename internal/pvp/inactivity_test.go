@@ -55,6 +55,7 @@ func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransitionRepository(transRepo),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
@@ -172,11 +173,11 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		timers := timertest.NewMemoryService()
 		storageErr := errors.New("valkey unavailable")
 
-		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ConnErr", Bet: 100})
 
 		now = t0.Add(pvp.InactivityTimeout + time.Minute)
-		downSvc, _ := pvp.NewService(failingReadRooms{RoomRepository: rooms, err: storageErr}, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		downSvc, _ := pvp.NewService(failingReadRooms{RoomRepository: rooms, err: storageErr}, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		if _, err := downSvc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, storageErr) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
@@ -203,7 +204,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
 
-		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "Retry", Bet: 100})
 		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
 
@@ -326,7 +327,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		trans := pvptest.NewMemoryTransitionRepository()
 		timers := timertest.NewMemoryService()
 
-		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "PendingLeave", Bet: 100})
 		_, _ = svc.JoinRoom(ctx, bob.ID, room.Room.ID, "")
 
@@ -334,7 +335,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		now = t0.Add(5 * time.Minute)
 		failErr := errors.New("save failed")
 		faultRooms := &failingDeleteRooms{RoomRepository: rooms, failSave: failErr}
-		faultSvc, _ := pvp.NewService(faultRooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		faultSvc, _ := pvp.NewService(faultRooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		if _, err := faultSvc.LeaveRoom(ctx, bob.ID, room.Room.ID); !errors.Is(err, failErr) {
 			t.Fatalf("expected failErr, got %v", err)
 		}
@@ -372,7 +373,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failErr: timerErr}
 
-		svc, _ := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
+		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(ft), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		room, _ := svc.CreateRoom(ctx, alice.ID, pvp.CreateRoomRequest{Name: "ExpiredPenalty", Bet: 100})
 		now = t0.Add(pvp.InactivityTimeout + time.Second) // still in past (> 90m ago), so PenaltyUntil < time.Now()
 		if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, timerErr) {
@@ -558,6 +559,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			t.Fatal(err)
 		}
 		svc, err := pvp.NewService(valkeyRooms, chars,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
@@ -701,6 +703,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	chars.add(alice)
 	svc, err := pvp.NewService(
 		rooms, chars,
+		pvptest.WithStubs(),
 		pvp.WithTransitionRepository(trans),
 		pvp.WithTimerService(timertest.NewMemoryService()),
 		pvp.WithClock(func() time.Time { return now }),

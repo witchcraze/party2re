@@ -115,7 +115,7 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		t.Fatal(err)
 	}
 	prizes := newSQLPrizeRemitter(t, f.db)
-	if f.lobby, err = pvp.NewService(f.rooms, f.chars, pvp.WithTransactionProvider(tx), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
+	if f.lobby, err = pvp.NewService(f.rooms, f.chars, pvp.WithParticipantBuilder(adapter), pvp.WithPostBattleSettler(adapter), pvp.WithTransactionProvider(tx), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
 		t.Fatal(err)
 	}
 	for range colors {
@@ -242,6 +242,7 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	f := newMatchFixture(t, 1, pvp.ColorRed, pvp.ColorBlue)
 	ctx := context.Background()
 	loser := f.character(t, 1)
+	wantEXP, _ := loser.BattleRowRewards()
 	loser.Level, loser.JobLevel = 8, 0
 	if err := f.chars.Update(ctx, loser); err != nil {
 		t.Fatal(err)
@@ -253,9 +254,9 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	runID := entry.Command.RunID
 	r := f.run(t, runID)
 	a, b := f.actors[0].ID, f.actors[1].ID
-	// This fixture has the pre-snapshot lobby format. Its row is built at handoff.
-	if got := r.Actor(b).ExperienceReward; got != 8 {
-		t.Fatalf("legacy lobby row EXP = %d, want 8", got)
+	// The row was frozen at admission, before the level changed.
+	if got := r.Actor(b).ExperienceReward; got != wantEXP {
+		t.Fatalf("frozen row EXP = %d, want %d", got, wantEXP)
 	}
 	if r.Round != 1 || r.Pool != 2*runBet || r.TargetWins != 1 || r.Actor(a).TeamID != pvp.ColorRed || r.Actor(b).TeamID != pvp.ColorBlue {
 		t.Fatal("handoff", r.Round, r.Pool, r.TargetWins)
@@ -332,6 +333,7 @@ func TestRunMatchHandsTheLobbyOffAndPaysTheWinnersOnce(t *testing.T) {
 	// An HP-1 target that cannot dodge under the zero RNG.
 	f.stage(t, runID, func(r *pvp.Run) {
 		r.Actor(b).HP, r.Actor(b).Status = 1, corebattle.StatusKinju
+		r.Actor(b).ExperienceReward, r.Actor(b).GoldReward = 8, 4
 		r.Actor(a).Gear.AccessoryID = "item-167"
 	})
 	winner := f.character(t, 0)
@@ -618,6 +620,17 @@ func TestRunMatchDoublesFieldDurationAndExercisesTails(t *testing.T) {
 		t.Fatal(err)
 	}
 	runID := entry.Command.RunID
+	// The lobby froze the starter rows at admission.
+	f.stage(t, runID, func(r *pvp.Run) {
+		for _, c := range f.actors {
+			row, err := f.cfg.Builder.BuildLifetimeActor(ctx, c.ID, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			row.TeamID = r.Actor(c.ID).TeamID
+			*r.Actor(c.ID) = row
+		}
+	})
 	r := f.run(t, runID)
 	if !r.Battle.Fields.DoubleTurns || !r.Battle.Fields.ExerciseWithoutResponse {
 		t.Fatalf("pvp field flags = %+v", r.Battle.Fields)

@@ -110,6 +110,7 @@ func TestSettlement_LeaveRoom_LeaderDisband_RollbackOnFailure(t *testing.T) {
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(charRepo),
 		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)
@@ -196,6 +197,7 @@ func TestSettlement_LeaveRoom_NonLeader_RollbackOnFailure(t *testing.T) {
 	svc, err := pvp.NewService(
 		roomRepo,
 		charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(charRepo),
 		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 	)

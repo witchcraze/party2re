@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type faultTimer struct {
@@ -57,6 +58,7 @@ func TestPvPActivityTTLsAndEvictionProtectionIntegration(t *testing.T) {
 	cleanupSleepTimers(t, timers, f.leader.ID, f.member.ID)
 
 	svc, err := pvp.NewService(f.rooms, f.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(f.store),
 		pvp.WithTimerService(timers),
@@ -135,6 +137,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 	clock.Store(now.UnixNano())
 	newSvc := func() *pvp.Service {
 		svc, err := pvp.NewService(f.rooms, f.chars,
+			pvptest.WithStubs(),
 			pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 			pvp.WithTransitionRepository(f.store),
 			pvp.WithTimerService(timers),
@@ -225,6 +228,7 @@ func TestPvPInactivityInterruptedCleanupIntegration(t *testing.T) {
 	timerErr := errors.New("injected sleep timer error")
 	ft := &faultTimer{Service: baseTimer, failOnID: f.member.ID, err: timerErr}
 	svc, err := pvp.NewService(f.rooms, f.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(f.store),
 		pvp.WithTimerService(ft),
@@ -264,6 +268,7 @@ func TestPvPInactivityInterruptedCleanupIntegration(t *testing.T) {
 	// Retry 10 minutes later on a fresh service instance: preserves original PenaltyUntil and leader's longer sleep.
 	now = timeoutAt.Add(10 * time.Minute)
 	restarted, err := pvp.NewService(f.rooms, f.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(f.store),
 		pvp.WithTimerService(baseTimer),
@@ -311,6 +316,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 		var clock atomic.Int64
 		clock.Store(start.UnixNano())
 		svc, err := pvp.NewService(f.rooms, f.chars,
+			pvptest.WithStubs(),
 			pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 			pvp.WithTransitionRepository(f.store),
 			pvp.WithTimerService(timers),
@@ -450,6 +456,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 		cleanupSleepTimers(t, timers, f.leader.ID, f.member.ID)
 		now := t0
 		svc, err := pvp.NewService(f.rooms, f.chars,
+			pvptest.WithStubs(),
 			pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 			pvp.WithTransitionRepository(f.store),
 			pvp.WithTimerService(timers),
@@ -499,6 +506,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			},
 		}
 		svc, err := pvp.NewService(f.rooms, f.chars,
+			pvptest.WithStubs(),
 			pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 			pvp.WithTransitionRepository(wrappedStore),
 			pvp.WithTimerService(timers),
@@ -560,6 +568,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			clock.Store(t0.UnixNano())
 			newSvc := func(tm pvp.TimerService) *pvp.Service {
 				s, err := pvp.NewService(f.rooms, f.chars,
+					pvptest.WithStubs(),
 					pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 					pvp.WithTransitionRepository(f.store),
 					pvp.WithTimerService(tm),

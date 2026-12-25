@@ -228,38 +228,22 @@ func kickResultFromDetail(detail RoomDetail, leaderID string) KickResult {
 // _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, charID string, departing RoomMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
-	if s.settler == nil {
-		char, err := s.characters.FindByIDForUpdate(ctx, charID)
-		if err != nil {
-			return nil, err
-		}
-		remMP := -1
-		if departing.MP != nil {
-			remMP = *departing.MP
-		}
-		char.ApplyCombatSurvival(departing.HP, remMP, departing.HP <= 0)
-		char.AddTired(exitFatigue)
-		if err := s.characters.Update(ctx, char); err != nil {
-			return nil, err
-		}
-	} else {
-		var remMP map[string]int
-		if departing.MP != nil {
-			remMP = map[string]int{charID: *departing.MP}
-		}
-		req := battle.ApplyPostBattleRequest{
-			CharacterIDs:          []string{charID},
-			PreserveEarnedRewards: true,
-			RecipientRewards:      map[string]corebattle.Reward{charID: {}},
-			ExitFatigue:           exitFatigue,
-			BattleResult: corebattle.PartyBattleResult{
-				RemainingHP: map[string]int{charID: departing.HP},
-				RemainingMP: remMP,
-			},
-		}
-		if _, err := s.settler.ApplyPostBattleResult(ctx, req); err != nil {
-			return nil, err
-		}
+	var remMP map[string]int
+	if departing.MP != nil {
+		remMP = map[string]int{charID: *departing.MP}
+	}
+	req := battle.ApplyPostBattleRequest{
+		CharacterIDs:          []string{charID},
+		PreserveEarnedRewards: true,
+		RecipientRewards:      map[string]corebattle.Reward{charID: {}},
+		ExitFatigue:           exitFatigue,
+		BattleResult: corebattle.PartyBattleResult{
+			RemainingHP: map[string]int{charID: departing.HP},
+			RemainingMP: remMP,
+		},
+	}
+	if _, err := s.settler.ApplyPostBattleResult(ctx, req); err != nil {
+		return nil, err
 	}
 	if s.postExitHook == nil {
 		return nil, nil

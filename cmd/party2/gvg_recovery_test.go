@@ -15,6 +15,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -61,7 +62,8 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 			}}
 			rooms := &gvgMappingFailure{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository(), fail: true}
-			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			settler := &battletest.Settler{}
+			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithPostBattleSettler(settler), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -109,8 +111,8 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			if w := leave(); w.Code != http.StatusInternalServerError {
 				t.Fatalf("interrupted departure: %d %s", w.Code, w.Body.String())
 			}
-			if got, _ := chars.FindByID(ctx, "hero"); got.Tired != 1 {
-				t.Fatalf("departure fatigue = %d, want 1", got.Tired)
+			if reqs := settler.Requests(); len(reqs) != 1 || reqs[0].ExitFatigue != 1 {
+				t.Fatalf("departure settlements = %+v, want one with fatigue 1", reqs)
 			}
 			if !slices.Contains(offered(), "gvg_leave") {
 				t.Fatal("interrupted departure hid gvg_leave")
@@ -121,8 +123,8 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 			if _, err := rooms.GetCharacterRoom(ctx, "hero"); !errors.Is(err, gvg.ErrRoomNotFound) {
 				t.Fatalf("mapping left after recovery: %v", err)
 			}
-			if got, _ := chars.FindByID(ctx, "hero"); got.Tired != 1 {
-				t.Fatalf("recovery repeated departure effects: tired %d", got.Tired)
+			if n := len(settler.Requests()); n != 1 {
+				t.Fatalf("recovery repeated departure effects: %d settlements", n)
 			}
 			detail, err := rooms.GetRoom(ctx, "g1")
 			if tc.remaining && (err != nil || len(detail.Members) != 1 || detail.Room.LeaderCharacterID != "ally") {
