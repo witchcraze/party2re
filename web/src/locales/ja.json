@@ -801,7 +801,6 @@
   "error.GEMSTORE_ITEM_NOT_OWNED": "そのアイテムは持っていません。",
   "error.GEMSTORE_RECIPE_NOT_FOUND": "そのレシピは見つかりません。",
   "error.GEMSTORE_RECIPIENT_BOX_FULL": "相手の宝石箱がいっぱいで送れません。",
-  "error.GEMSTORE_SELF_TRANSFER": "自分自身には宝石を送れません。",
   "error.GEM_BOX_FULL": "宝石箱に空きがないため、外した宝石を戻せません。",
   "error.GOD_NOT_ADMITTED": "今は神に会える状態ではありません。",
   "error.GOD_WISH_NOT_FOUND": "表示されている願いから選んでください。",

@@ -42,10 +42,10 @@ func setupTestCatalogAndProviders(t *testing.T) (*gemstore.Catalog, *mockItemPro
 	}
 	itemProvider := &mockItemProvider{
 		items: map[string]coreitem.Definition{
-			"unidentified_glowing_orb": {ID: "unidentified_glowing_orb", Name: "光る宝珠"},
-			"iron_sword":               {ID: "iron_sword", Name: "鉄の剣"},
-			"gem_atk_1":                {ID: "gem_atk_1", Name: "攻撃の宝珠Ⅰ"},
-			"gem_atk_2":                {ID: "gem_atk_2", Name: "攻撃の宝珠Ⅱ"},
+			"item-251":   {ID: "item-251", Name: "光る宝珠"},
+			"iron_sword": {ID: "iron_sword", Name: "鉄の剣"},
+			"gem_atk_1":  {ID: "gem_atk_1", Name: "攻撃の宝珠Ⅰ"},
+			"gem_atk_2":  {ID: "gem_atk_2", Name: "攻撃の宝珠Ⅱ"},
 		},
 	}
 	return catalog, itemProvider
@@ -413,7 +413,7 @@ func TestAppraiseItem_DepotReadFailure_PropagationAndNoMutation(t *testing.T) {
 
 		baseDepotRepo := newMockDepotRepo()
 		dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
-		_ = dep.AddItem(coreitem.Instance{ID: "depot-orb-1", DefinitionID: "unidentified_glowing_orb", Quantity: 1})
+		_ = dep.AddItem(coreitem.Instance{ID: "depot-orb-1", DefinitionID: "item-251", Quantity: 1})
 		baseDepotRepo.depots[char.ID] = dep
 
 		depotErr := errors.New("sql: network packet dropped")

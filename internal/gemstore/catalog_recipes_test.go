@@ -55,3 +55,22 @@ func TestLoadRecipesUsesCurrentNames(t *testing.T) {
 		t.Fatalf("names did not follow definitions: %+v", got)
 	}
 }
+
+func TestLoadOrbPoolsRejectsUnresolvedIDs(t *testing.T) {
+	c, err := DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pool := range []OrbAppraisalPool{
+		{OrbID: "光る宝珠", Candidates: []OrbAppraisalCandidate{{GemID: "gem_atk_1"}}},
+		{OrbID: "item-251", Candidates: []OrbAppraisalCandidate{{GemID: "攻撃の宝珠Ⅰ"}}},
+	} {
+		if err := c.loadOrbPools([]OrbAppraisalPool{pool}, items); err == nil {
+			t.Errorf("pool %+v accepted", pool)
+		}
+	}
+}

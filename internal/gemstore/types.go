@@ -19,7 +19,6 @@ var (
 	ErrGemNotForSale         = errors.New("gem is not on sale at the character's job level")
 	ErrInsufficientFunds     = errors.New("insufficient funds to purchase gem")
 	ErrItemNotOwned          = errors.New("item not found in gem box")
-	ErrCannotSendToSelf      = errors.New("cannot send gem to self")
 	ErrInsufficientMaterials = errors.New("insufficient materials for gem synthesis")
 	ErrInvalidCharacterID    = errors.New("invalid character ID")
 	ErrInvalidGemID          = errors.New("invalid gem ID")

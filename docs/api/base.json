@@ -8606,7 +8606,7 @@
                   "properties": {
                     "recipient_name": {
                       "type": "string",
-                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer. The recipient's gem-box capacity stays service-owned.",
+                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND. The recipient's gem-box capacity stays service-owned.",
                       "x-source": "player"
                     },
                     "item_id": {

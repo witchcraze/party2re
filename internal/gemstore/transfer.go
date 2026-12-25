@@ -2,11 +2,12 @@ package gemstore
 
 import (
 	"context"
+	"slices"
 	"strings"
 
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
-	"github.com/witchcraze/party2re/internal/id"
 )
 
 // DeliveryNotifier records the recipient's Home notice inside the send transaction.
@@ -19,7 +20,7 @@ func (s *Service) SetDeliveryNotifier(notifier DeliveryNotifier) {
 	s.notifier = notifier
 }
 
-// SendGem transfers a gem from sender's Gem Box to recipient's Gem Box with deterministic deadlock-free locking.
+// SendGem moves a gem from the sender's Gem Box to the recipient's, who may be the sender.
 func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstanceOrDefID string) (SendResult, error) {
 	senderID = strings.TrimSpace(senderID)
 	recipientID = strings.TrimSpace(recipientID)
@@ -28,54 +29,42 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 	if senderID == "" || recipientID == "" {
 		return SendResult{}, ErrInvalidCharacterID
 	}
-	if senderID == recipientID {
-		return SendResult{}, ErrCannotSendToSelf
-	}
 	if itemInstanceOrDefID == "" {
 		return SendResult{}, ErrInvalidGemID
 	}
 
-	firstID, secondID := id.Sort2(senderID, recipientID)
+	// Ascending lock order; a send to oneself locks and saves its one row once.
+	ids := []string{senderID, recipientID}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
 
 	var res SendResult
 	run := func(txCtx context.Context) error {
-		// 1. Lock characters in deterministic order (Rank 2)
-		char1, err := s.characters.FindByIDForUpdate(txCtx, firstID)
-		if err != nil {
-			return err
+		// 1. Lock characters (Rank 2)
+		chars := make(map[string]corecharacter.Character, len(ids))
+		for _, id := range ids {
+			char, err := s.characters.FindByIDForUpdate(txCtx, id)
+			if err != nil {
+				return err
+			}
+			chars[id] = char
 		}
-		char2, err := s.characters.FindByIDForUpdate(txCtx, secondID)
-		if err != nil {
-			return err
-		}
+		senderChar, recipientChar := chars[senderID], chars[recipientID]
 
 		if err := s.checkMutation(txCtx, senderID); err != nil {
 			return err
 		}
 
-		senderChar := char1
-		recipientChar := char2
-		if senderID == secondID {
-			senderChar = char2
-			recipientChar = char1
+		// 2. Lock gem boxes (Rank 8)
+		boxes := make(map[string]*GemBox, len(ids))
+		for _, id := range ids {
+			box, err := s.getOrCreateGemBoxForUpdate(txCtx, chars[id])
+			if err != nil {
+				return err
+			}
+			boxes[id] = &box
 		}
-
-		// 2. Lock gem boxes in deterministic order (Rank 8)
-		box1, err := s.getOrCreateGemBoxForUpdate(txCtx, char1)
-		if err != nil {
-			return err
-		}
-		box2, err := s.getOrCreateGemBoxForUpdate(txCtx, char2)
-		if err != nil {
-			return err
-		}
-
-		senderBox := box1
-		recipientBox := box2
-		if senderID == secondID {
-			senderBox = box2
-			recipientBox = box1
-		}
+		senderBox, recipientBox := boxes[senderID], boxes[recipientID]
 
 		// get_you_gem_box_c counts the recipient's box against the sender's
 		// job-level maximum (system.cgi:1482-1493, gem_store.cgi:231-235).
@@ -90,11 +79,7 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 
 		gem, ok := s.catalog.FindGemByID(targetInst.DefinitionID)
 		if !ok {
-			itemName := resolveItemName(targetInst.DefinitionID, s.catalog, s.items)
-			gem, ok = s.catalog.FindGemByName(itemName)
-			if !ok {
-				return ErrGemNotFound
-			}
+			return ErrGemNotFound
 		}
 
 		if _, err := senderBox.RemoveItem(targetInst.ID); err != nil {
@@ -108,11 +93,10 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 
 		recipientBox.Deliver(transferInstance)
 
-		if err := s.gemBoxes.Save(txCtx, senderBox); err != nil {
-			return err
-		}
-		if err := s.gemBoxes.Save(txCtx, recipientBox); err != nil {
-			return err
+		for _, id := range ids {
+			if err := s.gemBoxes.Save(txCtx, *boxes[id]); err != nil {
+				return err
+			}
 		}
 		if s.notifier != nil {
 			// send_gem reuses send_item's Depot wording for the Gem Box (system.cgi:1463–1479).
@@ -125,8 +109,8 @@ func (s *Service) SendGem(ctx context.Context, senderID, recipientID, itemInstan
 		res = SendResult{
 			SenderCharacter:    senderChar,
 			RecipientCharacter: recipientChar,
-			SenderGemBox:       senderBox,
-			RecipientGemBox:    recipientBox,
+			SenderGemBox:       *senderBox,
+			RecipientGemBox:    *recipientBox,
 			Gem:                gem,
 		}
 		return nil

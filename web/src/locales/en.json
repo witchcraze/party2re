@@ -1008,7 +1008,6 @@
   "error.GEMSTORE_ITEM_NOT_OWNED": "Item is not owned.",
   "error.GEMSTORE_RECIPE_NOT_FOUND": "Recipe not found.",
   "error.GEMSTORE_RECIPIENT_BOX_FULL": "Recipient gem box is full.",
-  "error.GEMSTORE_SELF_TRANSFER": "Cannot send a gem to yourself.",
   "error.GEM_BOX_FULL": "The gem box cannot take the replaced gems back.",
   "error.GOD_NOT_ADMITTED": "No god visit is recorded.",
   "error.GOD_WISH_NOT_FOUND": "Choose one of the observed wishes.",

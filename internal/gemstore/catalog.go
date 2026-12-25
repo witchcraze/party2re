@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	jsonv2 "encoding/json/v2"
 	"fmt"
-	"strings"
 
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
@@ -56,7 +55,7 @@ type OrbAppraisalCandidate struct {
 
 // OrbAppraisalPool represents the weighted loot pool for an unidentified orb type.
 type OrbAppraisalPool struct {
-	OrbName    string                  `json:"orb_name"`
+	OrbID      string                  `json:"orb_id"`
 	Candidates []OrbAppraisalCandidate `json:"candidates"`
 }
 
@@ -68,9 +67,8 @@ type Catalog struct {
 	gemRanks    map[string]int
 	recipesByID map[string]Recipe
 	allRecipes  []Recipe
-	orbPools    map[string][]string
-	orbPoolDefs []OrbAppraisalPool
-	salesTiers  []salesTier // descending MinJobLevel; the last tier starts at 0
+	orbPools    map[string][]string // by orb item ID, one entry per weight
+	salesTiers  []salesTier         // descending MinJobLevel; the last tier starts at 0
 	salesByTier []map[string]bool
 }
 
@@ -97,19 +95,16 @@ func DefaultCatalog() (*Catalog, error) {
 	}
 
 	c := &Catalog{
-		gemsByID:    make(map[string]Gem, len(gems)),
-		gemsByName:  make(map[string]Gem, len(gems)),
-		allGems:     gems,
-		gemRanks:    make(map[string]int, len(gems)),
-		orbPools:    make(map[string][]string, len(orbPools)),
-		orbPoolDefs: orbPools,
+		gemsByID:   make(map[string]Gem, len(gems)),
+		gemsByName: make(map[string]Gem, len(gems)),
+		allGems:    gems,
+		gemRanks:   make(map[string]int, len(gems)),
 	}
 
 	for i, g := range gems {
 		c.gemsByID[g.ID] = g
 		c.gemsByName[g.Name] = g
 		c.gemRanks[g.ID] = i
-		c.gemRanks[g.Name] = i
 	}
 
 	for i, t := range tiers {
@@ -135,11 +130,23 @@ func DefaultCatalog() (*Catalog, error) {
 		return nil, err
 	}
 
-	for _, p := range orbPools {
+	if err := c.loadOrbPools(orbPools, items); err != nil {
+		return nil, err
+	}
+
+	return c, nil
+}
+
+func (c *Catalog) loadOrbPools(pools []OrbAppraisalPool, items ItemDefinitionProvider) error {
+	c.orbPools = make(map[string][]string, len(pools))
+	for _, p := range pools {
+		if _, err := items.FindByID(p.OrbID); err != nil {
+			return fmt.Errorf("invalid orb_id %q in appraisal pools: %w", p.OrbID, err)
+		}
 		var expanded []string
 		for _, cand := range p.Candidates {
 			if _, ok := c.gemsByID[cand.GemID]; !ok {
-				return nil, fmt.Errorf("invalid gem_id %q in orb %q pool", cand.GemID, p.OrbName)
+				return fmt.Errorf("invalid gem_id %q in orb %q pool", cand.GemID, p.OrbID)
 			}
 			weight := cand.Weight
 			if weight < 1 {
@@ -149,10 +156,9 @@ func DefaultCatalog() (*Catalog, error) {
 				expanded = append(expanded, cand.GemID)
 			}
 		}
-		c.orbPools[strings.TrimSpace(p.OrbName)] = expanded
+		c.orbPools[p.OrbID] = expanded
 	}
-
-	return c, nil
+	return nil
 }
 
 // FindGemByID finds a gem by its ID.
@@ -176,8 +182,8 @@ func (c *Catalog) AllGems() []Gem {
 
 // GemRank returns the catalog index of the gem for sorting (lower is earlier).
 // gems.json lists gems in legacy @gems number order, so this is that order.
-func (c *Catalog) GemRank(idOrName string) int {
-	if rank, ok := c.gemRanks[strings.TrimSpace(idOrName)]; ok {
+func (c *Catalog) GemRank(id string) int {
+	if rank, ok := c.gemRanks[id]; ok {
 		return rank
 	}
 	return 9999
@@ -218,34 +224,9 @@ func (c *Catalog) AllRecipes() []Recipe {
 	return result
 }
 
-// IsUnidentifiedOrb checks if an item name matches any known unidentified orb.
-func (c *Catalog) IsUnidentifiedOrb(name string) bool {
-	_, ok := c.orbPools[strings.TrimSpace(name)]
-	return ok
-}
-
-// GetOrbAppraisalPools returns all registered orb appraisal pool definitions.
-func (c *Catalog) GetOrbAppraisalPools() []OrbAppraisalPool {
-	result := make([]OrbAppraisalPool, len(c.orbPoolDefs))
-	copy(result, c.orbPoolDefs)
-	return result
-}
-
-// GetOrbCandidateGemIDs returns the expanded slice of candidate gem IDs for an orb name.
-func (c *Catalog) GetOrbCandidateGemIDs(orbName string) ([]string, bool) {
-	pool, ok := c.orbPools[strings.TrimSpace(orbName)]
-	if !ok {
-		return nil, false
-	}
-	result := make([]string, len(pool))
-	copy(result, pool)
-	return result, true
-}
-
-// AppraiseUnidentifiedItem maps an unidentified orb name to a revealed Gem drawn from its weighted candidate pool.
-func (c *Catalog) AppraiseUnidentifiedItem(name string, random RandomSource) (Gem, bool, error) {
-	orbName := strings.TrimSpace(name)
-	gemIDs, ok := c.orbPools[orbName]
+// AppraiseUnidentifiedItem draws the gem revealed by an orb item from its weighted pool; ok is false for any other item.
+func (c *Catalog) AppraiseUnidentifiedItem(orbID string, random RandomSource) (Gem, bool, error) {
+	gemIDs, ok := c.orbPools[orbID]
 	if !ok || len(gemIDs) == 0 {
 		return Gem{}, false, nil
 	}
@@ -256,7 +237,7 @@ func (c *Catalog) AppraiseUnidentifiedItem(name string, random RandomSource) (Ge
 
 	idx, err := random.Intn(len(gemIDs))
 	if err != nil {
-		return Gem{}, true, fmt.Errorf("generate random index for orb %s: %w", orbName, err)
+		return Gem{}, true, fmt.Errorf("generate random index for orb %s: %w", orbID, err)
 	}
 	if idx < 0 || idx >= len(gemIDs) {
 		idx = 0
@@ -265,7 +246,7 @@ func (c *Catalog) AppraiseUnidentifiedItem(name string, random RandomSource) (Ge
 	gemID := gemIDs[idx]
 	gem, ok := c.FindGemByID(gemID)
 	if !ok {
-		return Gem{}, true, fmt.Errorf("gem %q in orb %q pool not found in catalog", gemID, orbName)
+		return Gem{}, true, fmt.Errorf("gem %q in orb %q pool not found in catalog", gemID, orbID)
 	}
 
 	return gem, true, nil

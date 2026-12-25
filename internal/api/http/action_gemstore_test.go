@@ -276,7 +276,6 @@ func TestGemStoreGatewayErrors(t *testing.T) {
 		{gemstore.ErrItemNotOwned, "GEMSTORE_ITEM_NOT_OWNED", 400},
 		{gemstore.ErrGemNotForSale, "GEMSTORE_GEM_NOT_FOR_SALE", 400},
 		{gemstore.ErrInsufficientFunds, "GEMSTORE_INSUFFICIENT_FUNDS", 400},
-		{gemstore.ErrCannotSendToSelf, "GEMSTORE_SELF_TRANSFER", 400},
 		{gemstore.ErrGemBoxFull, "GEMSTORE_BOX_FULL", 400},
 		{gemstore.ErrRecipientGemBoxFull, "GEMSTORE_RECIPIENT_BOX_FULL", 400},
 		{gemstore.ErrGemNotFound, "GEMSTORE_GEM_NOT_FOUND", 404},

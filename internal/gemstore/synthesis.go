@@ -152,7 +152,7 @@ func (s *Service) AppraiseItem(ctx context.Context, characterID, itemInstanceOrD
 		itemName := resolveItemName(targetItem.DefinitionID, s.catalog, s.items)
 
 		// Check if it's an unidentified orb that can be appraised into a gem
-		if gem, isUnidentified, err := s.catalog.AppraiseUnidentifiedItem(itemName, s.randomSource); err != nil {
+		if gem, isUnidentified, err := s.catalog.AppraiseUnidentifiedItem(targetItem.DefinitionID, s.randomSource); err != nil {
 			return err
 		} else if isUnidentified {
 			if _, err := dep.Consume(targetItem.ID, 1); err != nil {

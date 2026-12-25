@@ -362,13 +362,6 @@ func TestGemStore_SendGem(t *testing.T) {
 		t.Fatalf("expected BuyGem success: %v", err)
 	}
 
-	// 1. Cannot send to self
-	_, err = svc.SendGem(ctx, "char_1", "char_1", buyRes.ItemInstance.ID)
-	if err != gemstore.ErrCannotSendToSelf {
-		t.Errorf("expected ErrCannotSendToSelf, got: %v", err)
-	}
-
-	// 2. Success send
 	res, err := svc.SendGem(ctx, "char_1", "char_2", buyRes.ItemInstance.ID)
 	if err != nil {
 		t.Fatalf("expected SendGem success, got: %v", err)
@@ -547,8 +540,8 @@ func TestGemStore_AppraiseItem_RequiresDepotItem(t *testing.T) {
 
 	itemProvider := &mockItemProvider{
 		items: map[string]coreitem.Definition{
-			"unidentified_glowing_orb": {ID: "unidentified_glowing_orb", Name: "光る宝珠"},
-			"iron_sword":               {ID: "iron_sword", Name: "鉄の剣"},
+			"item-251":   {ID: "item-251", Name: "光る宝珠"},
+			"iron_sword": {ID: "iron_sword", Name: "鉄の剣"},
 		},
 	}
 
@@ -589,15 +582,15 @@ func TestGemStore_AppraiseItem_FromDepot(t *testing.T) {
 
 	itemProvider := &mockItemProvider{
 		items: map[string]coreitem.Definition{
-			"unidentified_glowing_orb": {ID: "unidentified_glowing_orb", Name: "光る宝珠"},
-			"iron_sword":               {ID: "iron_sword", Name: "鉄の剣"},
+			"item-251":   {ID: "item-251", Name: "光る宝珠"},
+			"iron_sword": {ID: "iron_sword", Name: "鉄の剣"},
 		},
 	}
 
 	// Depot with stacked unidentified orb (qty 3) and normal sword
 	dep, _ := depot.NewDepotWithCapacity(char.ID, 0, 0, 0)
 	dep.Items = append(dep.Items,
-		coreitem.Instance{ID: "depot_orb_stack", DefinitionID: "unidentified_glowing_orb", Quantity: 3},
+		coreitem.Instance{ID: "depot_orb_stack", DefinitionID: "item-251", Quantity: 3},
 		coreitem.Instance{ID: "depot_sword", DefinitionID: "iron_sword", Quantity: 1},
 	)
 	_ = depotRepo.Save(context.Background(), dep)
@@ -738,18 +731,16 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 		t.Fatalf("failed to load catalog: %v", err)
 	}
 
-	orbs := []string{
-		"光る宝珠",
-		"ひび割れた宝珠",
-		"多彩色の宝珠",
-		"黒ずんだ宝珠",
-		"妖しい宝珠",
+	itemCatalog, err := coreitem.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	for _, orbName := range orbs {
-		gemIDs, ok := catalog.GetOrbCandidateGemIDs(orbName)
-		if !ok || len(gemIDs) == 0 {
-			t.Fatalf("expected non-empty candidate pool for %s", orbName)
+	// Pool sizes count each candidate once per weight (_data.cgi:2016-2020).
+	for orbID, size := range map[string]int{"item-251": 34, "item-252": 45, "item-253": 17, "item-254": 15, "item-255": 16} {
+		gemIDs := catalog.OrbPool(orbID)
+		if len(gemIDs) != size {
+			t.Fatalf("orb %s pool = %d entries, want %d", orbID, len(gemIDs), size)
 		}
 
 		for idx, expectedGemID := range gemIDs {
@@ -758,13 +749,7 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 			char := corecharacter.Character{ID: "char_test", PlayerID: "p_test", Name: "Tester"}
 			charRepo.characters[char.ID] = char
 
-			itemProvider := &mockItemProvider{
-				items: map[string]coreitem.Definition{
-					"orb_item": {ID: "orb_item", Name: orbName},
-				},
-			}
-
-			orbInst, _ := coreitem.NewInstance("orb_item", 1)
+			orbInst, _ := coreitem.NewInstance(orbID, 1)
 			depots := depotHolding("char_test", orbInst)
 
 			svc, err := gemstore.NewService(
@@ -774,7 +759,7 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 				testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 				gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 				gemstore.WithDepotRepository(depots),
-				gemstore.WithItemDefinitionProvider(itemProvider),
+				gemstore.WithItemDefinitionProvider(itemCatalog),
 				gemstore.WithRandomSource(fixedRandomSource{value: idx}),
 			)
 			if err != nil {
@@ -783,13 +768,13 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 
 			res, err := svc.AppraiseItem(context.Background(), "char_test", orbInst.ID)
 			if err != nil {
-				t.Fatalf("orb %s index %d: unexpected error: %v", orbName, idx, err)
+				t.Fatalf("orb %s index %d: unexpected error: %v", orbID, idx, err)
 			}
 			if !res.IsGem {
-				t.Fatalf("orb %s index %d: expected IsGem to be true", orbName, idx)
+				t.Fatalf("orb %s index %d: expected IsGem to be true", orbID, idx)
 			}
 			if res.IdentifiedGem == nil || res.IdentifiedGem.ID != expectedGemID {
-				t.Errorf("orb %s index %d: expected gem %s, got %+v", orbName, idx, expectedGemID, res.IdentifiedGem)
+				t.Errorf("orb %s index %d: expected gem %s, got %+v", orbID, idx, expectedGemID, res.IdentifiedGem)
 			}
 		}
 	}
@@ -808,11 +793,11 @@ func TestGemStore_AppraiseItem_RandomSourceError(t *testing.T) {
 
 	itemProvider := &mockItemProvider{
 		items: map[string]coreitem.Definition{
-			"orb_item": {ID: "orb_item", Name: "光る宝珠"},
+			"item-251": {ID: "item-251", Name: "光る宝珠"},
 		},
 	}
 
-	orbInst, _ := coreitem.NewInstance("orb_item", 1)
+	orbInst, _ := coreitem.NewInstance("item-251", 1)
 	depots := depotHolding("char_1", orbInst)
 
 	svc, err := gemstore.NewService(
@@ -854,11 +839,11 @@ func TestGemStore_AppraiseItem_Concurrency(t *testing.T) {
 
 			itemProvider := &mockItemProvider{
 				items: map[string]coreitem.Definition{
-					"orb": {ID: "orb", Name: "多彩色の宝珠"},
+					"item-253": {ID: "item-253", Name: "多彩色の宝珠"},
 				},
 			}
 
-			orbInst, _ := coreitem.NewInstance("orb", 1)
+			orbInst, _ := coreitem.NewInstance("item-253", 1)
 			depots := depotHolding(charID, orbInst)
 
 			eco, err := economy.NewService(charRepo, noopInventoryRepo{}, economy.WithTransactionProvider(txtest.Passthrough{}))
@@ -898,44 +883,6 @@ func TestGemStore_AppraiseItem_Concurrency(t *testing.T) {
 		if err := <-errChan; err != nil {
 			t.Errorf("worker failed: %v", err)
 		}
-	}
-}
-
-func TestCatalog_OrbAppraisalPools(t *testing.T) {
-	catalog, err := gemstore.DefaultCatalog()
-	if err != nil {
-		t.Fatalf("failed to load catalog: %v", err)
-	}
-
-	pools := catalog.GetOrbAppraisalPools()
-	if len(pools) != 5 {
-		t.Fatalf("expected 5 orb pools, got %d", len(pools))
-	}
-
-	expectedPoolCounts := map[string]int{
-		"光る宝珠":    34,
-		"ひび割れた宝珠": 45,
-		"多彩色の宝珠":  17,
-		"黒ずんだ宝珠":  15,
-		"妖しい宝珠":   16,
-	}
-
-	for orbName, expectedCount := range expectedPoolCounts {
-		if !catalog.IsUnidentifiedOrb(orbName) {
-			t.Errorf("expected %s to be recognized as unidentified orb", orbName)
-		}
-
-		gemIDs, ok := catalog.GetOrbCandidateGemIDs(orbName)
-		if !ok {
-			t.Errorf("expected candidate gem IDs for %s", orbName)
-		}
-		if len(gemIDs) != expectedCount {
-			t.Errorf("orb %s: expected %d total expanded entries, got %d", orbName, expectedCount, len(gemIDs))
-		}
-	}
-
-	if catalog.IsUnidentifiedOrb("普通の剣") {
-		t.Error("expected 普通の剣 not to be recognized as unidentified orb")
 	}
 }
 

@@ -17,14 +17,13 @@ The [run host](../architecture/transient-run-state.md#run-host-durable-command-b
 
 ## Callback context and failure admission
 
-**Decision:** an effect whose helper returns no target keeps running as in the original, and what it writes to that missing target changes no member. Two broken contexts stay rejected: endless item212 strikes and gems 101/102, whose original request never completes.
+**Decision:** an effect whose helper returns no target keeps running as in the original, and what it writes to that missing target changes no member. One broken context stays rejected: endless item212 strikes, whose original request never completes.
 
 Keep the requesting player's data, current effect actor, submitted target, resolved target, callback category and operation-entry field snapshot distinct. Do not infer arbitrary global state to make broken source entries pass: the only two verified package-cursor (`$y`) setters are item150 and item159 (`_data.cgi:1619,1682`), which are not durable participant targets carried between CGI requests. Its readers (`_skill.cgi:349–353,6154,6442–6452`) address nobody while it is unset, never the submitted target.
 
 | Gate and evidence | Preserved rule |
 | --- | --- |
 | Endless item212 strikes, `_battle.cgi:102–112`; `_skill.cgi:3745–3754,9637` | A possessed enemy is the actor while the sides stay in place. With every party member fallen, its last strike falls back to the actor itself, fells it again and never ends. Reject the command |
-| Deferred gems 101/102, `_data.cgi:2194–2195`; `TurnEndProcessor.pm:28–47`; `_battle.cgi:1855–1873` | Registration pushes a bare `CODE` ref that crashes every queue lookup and execution (`$process->{tag}` / `$proces->{action}`); actor death does not make the dereference safe. Whole invoking closures stay rejected; repairing the representation requires an explicit gameplay decision |
 
 ### Fallen bracelet: preserve the battle effect, not a corrupted party
 
@@ -71,7 +70,6 @@ Paths are under `party2/lib/` unless prefixed `party2/`. This list keeps only be
 - **Job78 enhanced tool (`_skill.cgi:5988–6013,10196–10282`):** Table has 22 IDs where item84 is MP theft; dispatch leaves the numeric ID in `@_`, so the callee's `shift` reads it instead of the submitted target (item84 falls back to helper selection).
 - **Job78 scavenging vs purchase (`_skill.cgi:6176–6196,10284–10305`):** Scavenging excludes helper-quest IDs by post-draw substring regex (becoming item0 without redraw); purchase excludes exact IDs before the draw.
 - **ID-248 projectile (`_skill.cgi:414–434`, `_data.cgi:2013`):** Equipped extension and held tool share source ID 248 with distinct formulas, and the extension's poison tail targets the pre-damage `$y` rather than the damage-returned target.
-- **Gems 103/104 (`_data.cgi:2196–2197`):** Despite poison-themed names/messages, they only subtract CMP when actor status is nonempty and never assign poison.
 - **Coin, roulette & dice (`_skill.cgi:3317–3413`):** Coin uses current HP and base DF (`mdf`), roulette uses current HP and current DF; both dice skills draw three dice but use the first die for both hundreds and units.
 - **Job22 recoil (`_skill.cgi:2149–2156,2180–2187`):** Recoil switches to post-hit caster HP unless post-hit caster HP > 999.
 - **Job38 drain & job18 extension (`_skill.cgi:1970–1986,3058–3068`):** Job38 heals by pre-hit requested damage (not actual damage); job18 sums returned (capped/overflow) healing rather than actual HP gain.
