@@ -366,6 +366,9 @@ func (s *Service) JoinRoom(ctx context.Context, charID string, roomID string, pa
 				return err
 			}
 
+			if detail.Room.GuildColors == nil {
+				return fmt.Errorf("gvg room %s has no guild color record", roomID)
+			}
 			detail.Room.recordGuild(g)
 			if rejection := joinRosterRejection(detail, char, g.Color); rejection != nil {
 				if err := s.publishRejectedJoin(lockedCtx, detail); err != nil {
