@@ -51,7 +51,11 @@ func (s *Service) Trajectory(ctx context.Context, characterID string) ([]Memory,
 	if s.memories == nil {
 		return nil, errors.New("memory repository is not configured")
 	}
-	if _, err := s.repository.FindByID(ctx, characterID); err != nil {
+	char, err := s.repository.FindByID(ctx, characterID)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireActivePlayer(ctx, s.players, char.PlayerID); err != nil {
 		return nil, err
 	}
 	return s.memories.ListMemories(ctx, characterID, MaxMemories)

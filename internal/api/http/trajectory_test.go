@@ -127,6 +127,9 @@ func TestCharacterTrajectory(t *testing.T) {
 		}
 	}
 	assertError(get("missing"), http.StatusNotFound, "character not found")
+	// Soft-banned characters fail Trajectory with ErrNotFound even after Get succeeds.
+	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, corecharacter.ErrNotFound }
+	assertError(get("c1"), http.StatusNotFound, "character not found")
 	characters.trajectoryFn = func(context.Context, string) ([]character.Memory, error) { return nil, errors.New("store down") }
 	assertError(get("c1"), http.StatusInternalServerError, "internal server error")
 }

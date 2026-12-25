@@ -16,6 +16,9 @@ func (s *Service) GetProfile(ctx context.Context, characterID string) (ProfileVi
 	if err != nil {
 		return ProfileView{}, err
 	}
+	if err := requireActivePlayer(ctx, s.players, char.PlayerID); err != nil {
+		return ProfileView{}, err
+	}
 
 	profile := Profile{
 		CharacterID: characterID,

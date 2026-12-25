@@ -7,8 +7,10 @@ import (
 
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/character"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/placelog"
@@ -64,6 +66,30 @@ func partySceneRecorder(getParty func(context.Context, string) (party.PartyDetai
 	}
 }
 
+// activeCharacterNames hides soft-banned characters from recipient name lookups
+// while leaving CharacterRepository.FindByName unfiltered for rename uniqueness.
+type activeCharacterNames struct {
+	characters interface {
+		FindByName(ctx context.Context, name string) (corecharacter.Character, error)
+	}
+	players character.PlayerReader
+}
+
+func (a activeCharacterNames) FindByName(ctx context.Context, name string) (corecharacter.Character, error) {
+	char, err := a.characters.FindByName(ctx, name)
+	if err != nil {
+		return corecharacter.Character{}, err
+	}
+	player, err := a.players.FindByID(ctx, char.PlayerID)
+	if errors.Is(err, coreplayer.ErrPlayerNotFound) || (err == nil && player.IsBanned()) {
+		return corecharacter.Character{}, corecharacter.ErrNotFound
+	}
+	if err != nil {
+		return corecharacter.Character{}, err
+	}
+	return char, nil
+}
+
 func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, misc *miscServices) (*placelog.SpeechService, error) {
 	runHosts := cmbt.runHosts()
 	admitActivity := func(source playercontext.ActivitySource, action string, denied error) placelog.InviteAdmission {
@@ -82,7 +108,7 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 		Log:         soc.placeLog,
 		Members:     soc.placeMembers,
 		Speakers:    core.charRepo,
-		Names:       core.charRepo,
+		Names:       activeCharacterNames{characters: core.charRepo, players: core.playerRepo},
 		CasinoRenew: misc.casino.RenewRoom,
 		WaitingRooms: []placelog.WaitingRoom{
 			{Renew: cmbt.party.RenewLobby, NotFound: party.ErrNotFound},

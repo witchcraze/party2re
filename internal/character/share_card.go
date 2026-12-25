@@ -6,7 +6,6 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/validation"
 )
@@ -54,9 +53,7 @@ type ShareCardService struct {
 	Profiles interface {
 		GetProfile(ctx context.Context, characterID string) (ProfileView, error)
 	}
-	Players interface {
-		FindByID(ctx context.Context, id string) (coreplayer.Player, error)
-	}
+	Players   PlayerReader
 	Equipment interface {
 		Inspect(ctx context.Context, inspectorID, targetID, targetName string) (InspectResult, error)
 	}
@@ -90,11 +87,7 @@ func (s ShareCardService) owner(ctx context.Context, characterID string) (Profil
 	if err != nil {
 		return fail(err)
 	}
-	player, err := s.Players.FindByID(ctx, view.Character.PlayerID)
-	if errors.Is(err, coreplayer.ErrPlayerNotFound) || err == nil && player.IsBanned() {
-		return fail(corecharacter.ErrNotFound)
-	}
-	if err != nil {
+	if err := requireActivePlayer(ctx, s.Players, view.Character.PlayerID); err != nil {
 		return fail(err)
 	}
 	if !safeCardName(view.Character.Name) {
