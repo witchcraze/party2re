@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type stubGvGActivity map[string]time.Time
@@ -96,6 +97,7 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 			gvg.WithSleepTimer(timers),
 			gvg.WithActivityReader(activity),
 			gvg.WithClock(func() time.Time { return now }),
+			gvg.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)

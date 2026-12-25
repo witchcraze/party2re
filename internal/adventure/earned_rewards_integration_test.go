@@ -32,7 +32,10 @@ func earnedRewardStorage(t *testing.T) (*sql.DB, *database.CharacterRepository, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	settler := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	settler, err := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	if err != nil {
+		t.Fatal(err)
+	}
 	return db, chars, invs, advs, settler
 }
 

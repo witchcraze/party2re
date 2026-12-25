@@ -18,6 +18,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -75,7 +76,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	}
 	t.Cleanup(client.Close)
 	repo := party.NewValkeyRepository(client)
-	var opts []party.Option
+	opts := []party.Option{party.WithTransactionProvider(database.NewTransactionProvider(f.db))}
 	if builder, ok := f.cfg.Builder.(*battle.Service); ok {
 		opts = append(opts, party.WithLifetimeActorBuilder(builder))
 	}
@@ -569,7 +570,7 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 
 	repo := party.NewValkeyRepository(client)
 	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
-		party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)))
+		party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)), party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -730,7 +731,7 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 
 	repo := party.NewValkeyRepository(client)
 	// Legacy party service without ParticipantBuilder simulates pre-cutover lobbies in Valkey without BattleActor.
-	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue)
+	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

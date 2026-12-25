@@ -8,6 +8,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // boostedBuilder reports a battle maximum above the stored one, as a held 113 does.
@@ -24,7 +25,7 @@ func (boostedBuilder) BuildLifetimeActorFromCharacter(_ context.Context, char co
 func TestJoinSnapshotsBattleLineMaxHP(t *testing.T) {
 	ctx := context.Background()
 	guildRepo, charRepo := newMockGuildRepo(), newMockCharRepo()
-	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), guildRepo, charRepo, gvg.WithParticipantBuilder(boostedBuilder{}))
+	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), guildRepo, charRepo, gvg.WithParticipantBuilder(boostedBuilder{}), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

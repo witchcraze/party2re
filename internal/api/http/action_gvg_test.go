@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type gvgLeaveStub struct {
@@ -462,6 +463,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 				rooms, guilds, store,
 				gvg.WithPostBattleSettler(stubGvGSettler{}),
 				gvg.WithExitClaimRepository(&stubGvGExitClaimRepo{claims: map[string]gvg.ExitClaimState{}}),
+				gvg.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatal(err)

@@ -75,7 +75,7 @@ func TestHeldVitalitySurvivesResetAndStaysInBattle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory),
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory),
 		battle.WithDepotRepository(depots), battle.WithTransactionRunner(runner),
 		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	actor, err := svc.BuildLifetimeActor(ctx, char.ID, "")
@@ -149,7 +149,7 @@ func TestHeldSealedKeyIsNoOpAtQuestEntry(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		svc := battle.NewService(
+		svc := newService(t,
 			battle.WithCharacterRepository(chars),
 			battle.WithInventoryRepository(inventory),
 			battle.WithDepotRepository(depots),

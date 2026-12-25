@@ -26,7 +26,7 @@ func TestBuildParticipantWithBufferedConsumption(t *testing.T) {
 	}
 	invs.inventories["hero"] = coreinventory.Inventory{CharacterID: "hero", Items: []coreitem.Instance{inst}}
 	equips.equipments["hero"] = coreequipment.Equipment{CharacterID: "hero", Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: inst.ID}}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithEquipmentRepository(equips))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithEquipmentRepository(equips))
 	mp := 0
 	p, err := svc.BuildParticipantWithState(ctx, "hero", 1, &mp, nil)
 	if err != nil {

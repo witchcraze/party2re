@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type stubActivityReader map[string]time.Time
@@ -60,6 +61,7 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 		pvp.WithTimerService(timers),
 		pvp.WithActivityReader(activity),
 		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

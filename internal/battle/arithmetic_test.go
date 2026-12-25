@@ -18,7 +18,7 @@ func TestArithmeticUsesAdapterSnapshotWithoutPersistentWrites(t *testing.T) {
 	chars := newMockCharRepo()
 	chars.characters["self"] = corecharacter.Character{ID: "self", JobID: "job-31", SP: 155, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 24, MaxMP: 100, Defense: 999}}
 	chars.characters["other"] = corecharacter.Character{ID: "other", JobID: "job-72", SP: 180, Stats: corecharacter.Stats{HP: 100, MaxHP: 1000, MP: 24, MaxMP: 100, Defense: 1000}}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	s := corebattle.LifetimeState{}
 	for _, id := range []string{"self", "other"} {
 		a, err := svc.BuildLifetimeActor(context.Background(), id, "")

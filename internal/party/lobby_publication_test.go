@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func liveLobbyRepository(t *testing.T, partyIDs, actors []string) (valkey.Client, *party.ValkeyRepository, string) {
@@ -89,7 +90,7 @@ func TestLiveLobbyRenewalKeepsAllLookups(t *testing.T) {
 	chars := &liveTestCharRepo{chars: map[string]corecharacter.Character{
 		"leader": {ID: "leader", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
-	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue)
+	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -158,7 +158,10 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := battle.NewService(battle.WithCharacterRepository(chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equipment), battle.WithJobHistoryRepository(jobs), battle.WithTransactionProvider(database.NewTransactionProvider(db)), battle.WithTransactionRunner(runner))
+	adapter, err := battle.NewService(battle.WithCharacterRepository(chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equipment), battle.WithJobHistoryRepository(jobs), battle.WithTransactionProvider(database.NewTransactionProvider(db)), battle.WithTransactionRunner(runner))
+	if err != nil {
+		t.Fatal(err)
+	}
 	adapter.SetMonsterTamer(noopMonsterTamer{})
 	stages, err := adventure.InitialStageCatalog()
 	if err != nil {

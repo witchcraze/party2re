@@ -18,7 +18,7 @@ func TestRosterUsesAdapterSnapshotWithoutChangingPermanentJobs(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", Level: 70, JobID: "job-59", SP: 200, OldJobID: "job-60", OldSP: 150, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Attack: 100, Defense: 80, Agility: 60}}
 	chars.characters[char.ID] = char
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil {
 		t.Fatal(err)

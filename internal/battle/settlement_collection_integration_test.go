@@ -122,7 +122,7 @@ func setupBattleCollectionIntegration(
 		colSvc.SetLegendInductor(inductor)
 	}
 
-	battleSvc := battle.NewService(
+	battleSvc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),

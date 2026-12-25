@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type failingCharRepo struct {
@@ -48,6 +49,7 @@ func TestPvPInactivity_SkipsDeletedCharacter(t *testing.T) {
 		pvp.WithTransitionRepository(transRepo),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
@@ -107,6 +109,7 @@ func TestPvPInactivity_FailsOnUnexpectedCharRepoError(t *testing.T) {
 		pvp.WithTransitionRepository(transRepo),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

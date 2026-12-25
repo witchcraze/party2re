@@ -18,7 +18,8 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
-func setupRewardTestService(blessing battle.Blessing, rngVal int) (*battle.Service, *mockCharRepo, *mockInvRepo) {
+func setupRewardTestService(t testing.TB, blessing battle.Blessing, rngVal int) (*battle.Service, *mockCharRepo, *mockInvRepo) {
+	t.Helper()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
 	equipRepo := newMockEquipRepo()
@@ -26,7 +27,7 @@ func setupRewardTestService(blessing battle.Blessing, rngVal int) (*battle.Servi
 	txProv := &mockTxProvider{}
 	blessingProv := &mockBlessingProvider{blessing: blessing}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -41,7 +42,7 @@ func setupRewardTestService(blessing battle.Blessing, rngVal int) (*battle.Servi
 func TestApplyPostBattleResult_GoldBlessing_LuckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 0}: 0 % 4 == 0 -> lucky roll (< 1 in 4)
-	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingGold, 0)
+	svc, charRepo, invRepo := setupRewardTestService(t, battle.BlessingGold, 0)
 
 	char := corecharacter.Character{
 		ID:       "char-gold-blessed",
@@ -89,7 +90,7 @@ func TestApplyPostBattleResult_GoldBlessing_LuckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_GoldBlessing_UnluckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 1}: 1 % 4 == 1 != 0 -> unlucky roll
-	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingGold, 1)
+	svc, charRepo, invRepo := setupRewardTestService(t, battle.BlessingGold, 1)
 
 	char := corecharacter.Character{
 		ID:       "char-gold-unlucky",
@@ -137,7 +138,7 @@ func TestApplyPostBattleResult_GoldBlessing_UnluckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_ExpBlessing_LuckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 0}: 0 % 4 == 0 -> lucky roll
-	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingExp, 0)
+	svc, charRepo, invRepo := setupRewardTestService(t, battle.BlessingExp, 0)
 
 	char := corecharacter.Character{
 		ID:         "char-exp-blessed",
@@ -179,7 +180,7 @@ func TestApplyPostBattleResult_ExpBlessing_LuckyRoll(t *testing.T) {
 func TestApplyPostBattleResult_ExpBlessing_UnluckyRoll(t *testing.T) {
 	ctx := context.Background()
 	// fixedRNG{val: 2}: 2 % 4 == 2 != 0 -> unlucky roll
-	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingExp, 2)
+	svc, charRepo, invRepo := setupRewardTestService(t, battle.BlessingExp, 2)
 
 	char := corecharacter.Character{
 		ID:         "char-exp-unlucky",
@@ -220,7 +221,7 @@ func TestApplyPostBattleResult_ExpBlessing_UnluckyRoll(t *testing.T) {
 
 func TestApplyPostBattleResult_DropBlessing_DoesNotDuplicateDrops(t *testing.T) {
 	ctx := context.Background()
-	svc, charRepo, invRepo := setupRewardTestService(battle.BlessingTreasure, 0)
+	svc, charRepo, invRepo := setupRewardTestService(t, battle.BlessingTreasure, 0)
 
 	char := corecharacter.Character{
 		ID:       "char-drop",
@@ -335,7 +336,7 @@ func TestApplyPostBattleResult_TreasureRoutingByDropKind(t *testing.T) {
 			depotRepo := newMockDepotRepo()
 			txProv := &mockTxProvider{}
 
-			svc := battle.NewService(
+			svc := newService(t,
 				battle.WithCharacterRepository(charRepo),
 				battle.WithInventoryRepository(invRepo),
 				battle.WithEquipmentRepository(equipRepo),
@@ -462,7 +463,7 @@ func TestApplyPostBattleResult_BlessingReadError(t *testing.T) {
 					opts = append(opts, battle.WithTransactionProvider(txProv))
 				}
 
-				svc := battle.NewService(opts...)
+				svc := newService(t, opts...)
 				svc.SetBlessingProvider(blessingProv)
 				req := battle.ApplyPostBattleRequest{
 					CharacterIDs: ids,
@@ -561,7 +562,7 @@ func setupOrbSettlementService(
 	} else {
 		opts = append(opts, battle.WithTransactionProvider(txProv))
 	}
-	return battle.NewService(opts...), charRepo, invRepo, equipRepo
+	return newService(t, opts...), charRepo, invRepo, equipRepo
 }
 
 func TestApplyPostBattleResult_ActiveItemOrbModifiers(t *testing.T) {

@@ -82,7 +82,7 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := battle.NewService(
+	adapter, err := battle.NewService(
 		battle.WithCharacterRepository(chars),
 		battle.WithCustomSkillRepository(customs),
 		battle.WithInventoryRepository(invs),
@@ -92,6 +92,9 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 		battle.WithTransactionProvider(tx),
 		battle.WithTransactionRunner(runner),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	var retain atomic.Bool
 	retain.Store(true)

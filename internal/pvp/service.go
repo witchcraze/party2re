@@ -126,7 +126,7 @@ func NewService(
 	for _, opt := range opts {
 		opt(svc)
 	}
-	if svc.transitions == nil {
+	if svc.txProvider == nil || svc.transitions == nil {
 		return nil, ErrInvalidDependencies
 	}
 

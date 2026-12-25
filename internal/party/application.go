@@ -86,16 +86,11 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
+	}
 
 	return s, nil
-}
-
-// runInTx wraps execution within a MariaDB transaction if a TransactionProvider is configured.
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 // GetParty retrieves detailed party information including all members.

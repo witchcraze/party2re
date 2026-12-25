@@ -36,7 +36,7 @@ func TestEquipmentTailAdapterEquipmentAndReload(t *testing.T) {
 			if err := equipment.Save(ctx, coreequipment.Equipment{CharacterID: char.ID, Slots: map[coreitem.Slot]string{coreitem.SlotAccessory: "held"}}); err != nil {
 				t.Fatal(err)
 			}
-			svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory), battle.WithEquipmentRepository(equipment), battle.WithRandomSource(mockRNG{}), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+			svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory), battle.WithEquipmentRepository(equipment), battle.WithRandomSource(mockRNG{}), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 			a, err := svc.BuildLifetimeActor(ctx, char.ID, "")
 			if err != nil {
 				t.Fatal(err)

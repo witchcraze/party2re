@@ -241,7 +241,10 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 		t.Fatal(err)
 	}
 	f.runner = runner
-	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter, err := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	if err != nil {
+		t.Fatal(err)
+	}
 	room := sysRoom{capacity: capacity, retain: &f.retain}
 	f.cfg = runhost.Config[sysRun]{
 		Common: runhost.Common{

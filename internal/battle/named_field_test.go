@@ -16,7 +16,7 @@ func TestNamedFieldDarknessUsesAdapterBaseAttack(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "player", Level: 70, JobID: "job-22", Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Attack: 100, Defense: 80, Agility: 60}}
 	chars.characters[char.ID] = char
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(newMockInvRepo()), battle.WithEquipmentRepository(newMockEquipRepo()), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(newMockInvRepo()), battle.WithEquipmentRepository(newMockEquipRepo()), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(ctx, char.ID, "")
 	if err != nil {
 		t.Fatal(err)

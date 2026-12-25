@@ -65,7 +65,7 @@ func TestLifetimeActorReadsInventoryAndCustomSkillOnce(t *testing.T) {
 		inventoryHolding(t, char.ID, "item-001"),
 	}}
 	customs := &countingCustomRepo{skills: mockCustomSkillRepo{char.ID: {Name: "custom", CMP: 1}}}
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithCustomSkillRepository(customs),
@@ -95,7 +95,7 @@ func TestParticipantReadsInventoryOnceWithoutCustomSkill(t *testing.T) {
 	chars.characters[char.ID] = char
 	invs := &sequenceInvRepo{mockInvRepo: newMockInvRepo(), reads: []coreinventory.Inventory{inventoryHolding(t, char.ID, "item-188")}}
 	customs := &countingCustomRepo{}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithCustomSkillRepository(customs))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(invs), battle.WithCustomSkillRepository(customs))
 	if _, err := svc.BuildParticipant(context.Background(), char.ID); err != nil || invs.count != 1 || customs.count != 0 {
 		t.Fatalf("error = %v, inventory reads = %d, custom-skill reads = %d", err, invs.count, customs.count)
 	}

@@ -90,7 +90,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		_ = releaseQuota(cleanupCtx)
 	}()
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		leaderChar, err := s.charRepo.FindByIDForUpdate(txCtx, leaderCharID)
 		if err != nil {
 			return err

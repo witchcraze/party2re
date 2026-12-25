@@ -18,7 +18,7 @@ func TestDuelCrownUsesReloadedAdapterFacts(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", JobID: "job-74", SP: 150, Stats: corecharacter.Stats{HP: 1000, MaxHP: 1000, MP: 80, MaxMP: 100, Attack: 100, Agility: 40}}
 	chars.characters[char.ID] = char
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil {
 		t.Fatal(err)

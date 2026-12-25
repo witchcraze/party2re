@@ -241,7 +241,7 @@ func TestPostBattleExplicitCaptureSuccess(t *testing.T) {
 	equip, _ := coreequipment.New("c1")
 	_ = equipRepo.Save(ctx, equip)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -298,7 +298,7 @@ func TestPostBattleExplicitCaptureBoxFull(t *testing.T) {
 	equip, _ := coreequipment.New("c1")
 	_ = equipRepo.Save(ctx, equip)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -347,7 +347,7 @@ func TestPostBattleExplicitCapture_MultiCharacterPartyRecipientOnly(t *testing.T
 		_ = equipRepo.Save(ctx, equip)
 	}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -455,7 +455,7 @@ func TestPostBattleExplicitCaptureStorageError(t *testing.T) {
 					opts = append(opts, battle.WithTransactionProvider(txProv))
 				}
 
-				svc := battle.NewService(opts...)
+				svc := newService(t, opts...)
 				svc.SetMonsterTamer(tamer)
 				defeats := []battle.ExplicitDefeat{{
 					Monster: battle.DefeatedMonsterRecord{MonsterID: "monster-002", MonsterName: "スライム"},
@@ -534,7 +534,7 @@ func TestPostBattleExplicitCaptureBoxFullFollowedBySuccess(t *testing.T) {
 		},
 	}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -610,7 +610,7 @@ func TestExplicitCaptureWithoutMonsterTamer(t *testing.T) {
 			}
 			opts = append(opts, battle.WithTransactionRunner(runner))
 		}
-		return battle.NewService(opts...), txProv, ids
+		return newService(t, opts...), txProv, ids
 	}
 
 	captureReq := func(ids []string, capture bool) battle.ApplyPostBattleRequest {
@@ -715,7 +715,7 @@ func TestExplicitCaptureResolvesCanonicalSpeciesID(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tamer := &mockMonsterTamer{}
-			svc := battle.NewService(
+			svc := newService(t,
 				battle.WithCharacterRepository(charRepo),
 				battle.WithInventoryRepository(invRepo),
 				battle.WithEquipmentRepository(equipRepo),

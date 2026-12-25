@@ -14,7 +14,7 @@ type PrizeRemitter interface {
 	HoldPrize(ctx context.Context, characterID, arenaName string, amount int) error
 }
 
-// TransactionProvider can be injected into Service to orchestrate database transactions.
+// TransactionProvider executes a callback within a database transaction.
 type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
@@ -24,13 +24,6 @@ func WithTransactionProvider(tp TransactionProvider) Option {
 	return func(s *Service) {
 		s.txProvider = tp
 	}
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 func (s *Service) deductBet(ctx context.Context, characterID string, amount int) error {

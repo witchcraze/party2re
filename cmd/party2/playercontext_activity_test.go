@@ -116,17 +116,18 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "はじまりの森"}, adventure.CalculateExitFatigue,
 				party.WithChallengeStages(challengeStageStub{name: "怒羊牧場"}),
 				party.WithDungeonStages(dungeonStageStub{name: "地下迷路", roundLimit: 20}),
+				party.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {
 				t.Fatal(err)
 			}
 			pvpRooms := pvptest.NewMemoryRoomRepository()
-			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars)
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -83,7 +83,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	battleSvc := battle.NewService(
+	battleSvc, err := battle.NewService(
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -92,6 +92,9 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 		battle.WithTransactionProvider(txProv),
 		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tavernCatalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -302,7 +305,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	battleSvc := battle.NewService(
+	battleSvc, err := battle.NewService(
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -311,6 +314,9 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 		battle.WithTransactionProvider(txProv),
 		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	g1, c1, err := database.CreateTestGuildWithLeader(ctx, db, fmt.Sprintf("GvGRec1_%s", id.New()[:8]), 500)
 	if err != nil {
@@ -607,7 +613,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	battleSvc := battle.NewService(
+	battleSvc, err := battle.NewService(
 		battle.WithJobHistoryRepository(history),
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
@@ -616,6 +622,9 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		battle.WithTransactionProvider(txProv),
 		battle.WithRandomSource(testDetRNG{gen: randomtest.NewDeterministic(1)}),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tavernCatalog, err := tavern.LoadDefaultCatalog()
 	if err != nil {
 		t.Fatal(err)

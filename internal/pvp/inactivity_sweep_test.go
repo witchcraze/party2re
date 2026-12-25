@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type sweepSpyRooms struct {
@@ -70,6 +71,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 		pvp.WithTransitionRepository(trans),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
+		pvp.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -148,6 +150,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -213,6 +216,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -293,6 +297,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)

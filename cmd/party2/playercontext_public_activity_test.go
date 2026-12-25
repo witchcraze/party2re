@@ -97,18 +97,18 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 				t.Fatal(err)
 			}
 			partyRepo := &partyWiringRepoStub{}
-			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "s"}, adventure.CalculateExitFatigue)
+			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "s"}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			pvpRooms := pvptest.NewMemoryRoomRepository()
 			pvpTrans := pvptest.NewMemoryTransitionRepository()
-			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvpTrans))
+			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvpTrans), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars)
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

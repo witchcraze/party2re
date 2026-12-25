@@ -66,7 +66,6 @@ func (s *Service) ApplyPostBattleResult(ctx context.Context, req ApplyPostBattle
 		return s.applySingleCharacterWithRunner(ctx, sortedIDs[0], req)
 	}
 
-	// Multi-character party or fallback to TransactionProvider
 	return s.applyMultiCharacterWithProvider(ctx, sortedIDs, req)
 }
 
@@ -169,7 +168,7 @@ func (s *Service) applySingleCharacterWithRunner(ctx context.Context, charID str
 func (s *Service) applyMultiCharacterWithProvider(ctx context.Context, sortedIDs []string, req ApplyPostBattleRequest) (ApplyPostBattleResponse, error) {
 	resp := newApplyPostBattleResponse()
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Phase 1: Lock characters in ascending lexicographical order (Rank 2)
 		chars := make(map[string]corecharacter.Character, len(sortedIDs))
 		for _, id := range sortedIDs {

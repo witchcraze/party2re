@@ -106,7 +106,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	adapter := battle.NewService(
+	adapter, err := battle.NewService(
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),
@@ -117,6 +117,9 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		battle.WithUnsealClockWriter(bossRepo),
 		battle.WithNowFunc(clock.Now),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	stages, err := adventure.InitialStageCatalog()
 	if err != nil {

@@ -30,7 +30,7 @@ func setupPartyAdventureTestService(t *testing.T, opts ...Option) (*Service, *mo
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, opts...)
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, append([]Option{WithTransactionProvider(&mockTransactionProvider{})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestPartyAdmission_MatchesStageCatalogAndAvailableStages(t *testing.T) {
 	}
 	partyRepo := newMockPartyRepository()
 	charRepo := newMockCharacterRepository()
-	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue)
+	svc, err := NewService(partyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatal(err)
 	}

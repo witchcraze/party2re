@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // gvgMappingFailure fails the first reverse-mapping cleanup after the departure committed.
@@ -60,7 +61,7 @@ func TestGvGInterruptedDepartureRecoversThroughGateway(t *testing.T) {
 				"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 			}}
 			rooms := &gvgMappingFailure{MemoryRoomRepository: gvgtest.NewMemoryRoomRepository(), fail: true}
-			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars)
+			service, err := gvg.NewService(rooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

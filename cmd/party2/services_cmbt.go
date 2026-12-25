@@ -105,7 +105,7 @@ func newCmbtServices(
 		return nil, err
 	}
 	appearances := costumeAppearanceAdapter{repo: costume.NewValkeyCostumeRepository(valkeyClient)}
-	battleAdapter := battle.NewService(
+	battleAdapter, err := battle.NewService(
 		battle.WithAppearanceProvider(appearances),
 		battle.WithCharacterRepository(normalWriter(core)),
 		battle.WithInventoryRepository(core.invRepo),
@@ -120,6 +120,9 @@ func newCmbtServices(
 		battle.WithSkillProvider(core.skillCatalog),
 		battle.WithUnsealClockWriter(bossRepo),
 	)
+	if err != nil {
+		return nil, err
+	}
 
 	pvpTransitions, err := database.NewPvPTransitionRepository(db)
 	if err != nil {

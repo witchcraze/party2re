@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockGuildRepo struct {
@@ -134,7 +135,7 @@ func TestRoomAdmissionLookupErrors(t *testing.T) {
 			chars.lookupErr = tc.characterErr
 			guilds := newMockGuildRepo()
 			guilds.lookupErr = tc.guildErr
-			svc, err := gvg.NewService(rooms, guilds, chars)
+			svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -176,7 +177,7 @@ func TestCreateRoom(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +327,7 @@ func TestJoinAndLeaveRoom(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, _ := gvg.NewService(roomRepo, guildRepo, charRepo)
+	svc, _ := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
 
 	charRepo.characters["c1"] = createTestCharacter("c1", "Leader", 100, 0)
 	charRepo.characters["c2"] = createTestCharacter("c2", "Joiner", 100, 0)
@@ -417,7 +418,7 @@ func TestJoinRoom_GuildMemberLimit(t *testing.T) {
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +537,7 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	guildRepo.charGuilds["c2"] = "g2"
 	guildRepo.charGuilds["c3"] = "g2"
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo)
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -597,5 +598,12 @@ func TestGvG_PasswordVerifierContract(t *testing.T) {
 	list, err := svc.ListRooms(ctx)
 	if err != nil || len(list) != 1 || !list[0].HasPassword {
 		t.Fatalf("ListRooms(legacy verifier) = %+v, err=%v", list, err)
+	}
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockGuildRepo(), newMockCharRepo())
+	if !errors.Is(err, gvg.ErrInvalidDependencies) || svc != nil {
+		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
 	}
 }

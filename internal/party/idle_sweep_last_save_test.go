@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type stubPartyActivity map[string]time.Time
@@ -91,6 +92,7 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 			party.WithIdleSweep(idleStore, sleep),
 			party.WithActivityReader(activity),
 			party.WithClock(func() time.Time { return now }),
+			party.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -177,6 +179,7 @@ func TestSweepIdle_LastSavePreservesLongerSleep(t *testing.T) {
 		party.WithIdleSweep(repo, timers),
 		party.WithActivityReader(activity),
 		party.WithClock(func() time.Time { return now }),
+		party.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
