@@ -534,6 +534,66 @@ func TestBuildHouse_Transactional(t *testing.T) {
 		}
 	})
 
+	t.Run("rejection order prioritizes funds, then town capacity, then already-owned house", func(t *testing.T) {
+		chars := map[string]corecharacter.Character{
+			"tx-rich-owner": {ID: "tx-rich-owner", PlayerID: "p-rich", Name: "RichOwner", Money: 10000},
+			"tx-poor-owner": {ID: "tx-poor-owner", PlayerID: "p-poor", Name: "PoorOwner", Money: 100},
+		}
+		repo := newMockHomeRepo(chars)
+		gp := &mockGuildPoints{}
+		exp := fixedTime.Add(24 * time.Hour)
+		// Fill town1 to its 10-house limit, including both owners.
+		repo.homes["tx-rich-owner"] = CharacterHome{
+			CharacterID: "tx-rich-owner",
+			TownID:      "town1",
+			HouseStyle:  "001",
+			ExpiresAt:   &exp,
+		}
+		repo.homes["tx-poor-owner"] = CharacterHome{
+			CharacterID: "tx-poor-owner",
+			TownID:      "town1",
+			HouseStyle:  "001",
+			ExpiresAt:   &exp,
+		}
+		for i := 0; i < 8; i++ {
+			cid := string(rune('a' + i))
+			repo.homes[cid] = CharacterHome{
+				CharacterID: cid,
+				TownID:      "town1",
+				HouseStyle:  "002",
+				ExpiresAt:   &exp,
+			}
+		}
+
+		runner := &mockTransactionRunner{chars: chars}
+		svc, err := newHomeTestService(
+			repo,
+			&mockCharReader{chars: chars},
+			WithNowFunc(func() time.Time { return fixedTime }),
+			WithGuildPoints(gp),
+			WithTransactionRunner(runner),
+		)
+		if err != nil {
+			t.Fatalf("NewService failed: %v", err)
+		}
+
+		// Insufficient funds beats both town capacity and already-owned house.
+		if _, err := svc.BuildHouse(ctx, "tx-poor-owner", "town1", "001"); !errors.Is(err, ErrInsufficientFunds) {
+			t.Errorf("expected ErrInsufficientFunds, got %v", err)
+		}
+
+		// Town capacity beats already-owned house when funds are sufficient.
+		if _, err := svc.BuildHouse(ctx, "tx-rich-owner", "town1", "001"); !errors.Is(err, ErrTownMaxHousesReached) {
+			t.Errorf("expected ErrTownMaxHousesReached, got %v", err)
+		}
+		if chars["tx-rich-owner"].Money != 10000 {
+			t.Errorf("expected money to remain 10000, got %d", chars["tx-rich-owner"].Money)
+		}
+		if gp.points["tx-rich-owner"] != 0 {
+			t.Errorf("expected 0 guild points, got %d", gp.points["tx-rich-owner"])
+		}
+	})
+
 	t.Run("guild points error aborts transaction and rolls back money and house", func(t *testing.T) {
 		chars := map[string]corecharacter.Character{
 			"tx-gp-fail": {ID: "tx-gp-fail", PlayerID: "p-gp", Name: "FailHero", Money: 10000},
