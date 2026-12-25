@@ -384,6 +384,7 @@
   "error.SHOP_INSUFFICIENT_FUNDS": "You do not have enough gold.",
   "error.SHOP_ITEM_NOT_FOUND": "That item is not sold here.",
   "error.SHOP_ITEM_NOT_IN_HAND": "This shop buys only the item in its hand.",
+  "error.SHOP_AMBIGUOUS_TOOL_HAND": "Tool hand holds multiple items and cannot be resolved.",
   "error.SHOP_ITEM_UNAVAILABLE": "That item cannot be bought during a helper request.",
   "error.DEPOT_FULL": "The Depot is full.",
   "error.DEPOT_ITEM_NOT_FOUND": "That item is not stored.",

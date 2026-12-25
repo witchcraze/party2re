@@ -198,6 +198,9 @@ func TestShopRejectionKeepsStorageFailuresUnexpected(t *testing.T) {
 	if status, _ := shopActionRejection(corecharacter.ErrNotFound); status != 404 {
 		t.Fatalf("missing character: %d", status)
 	}
+	if status, detail := shopActionRejection(shop.ErrAmbiguousToolHand); status != 409 || detail.Code != "SHOP_AMBIGUOUS_TOOL_HAND" {
+		t.Fatalf("ambiguous tool hand: %d %+v", status, detail)
+	}
 	// Unmapped errors take the Gateway's 500 EXECUTION_FAILED path (#2018).
 	for _, err := range []error{errors.New("storage down"), context.Canceled} {
 		if status, _ := shopActionRejection(err); status != 0 {

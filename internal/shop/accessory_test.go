@@ -379,3 +379,115 @@ func TestAccessorySynthesis_LockOrder(t *testing.T) {
 		t.Fatalf("synthesize lockOrder = %v, want %v", lockOrder, want)
 	}
 }
+
+func TestAccessorySynthesis_ToolHandFixtures(t *testing.T) {
+	ctx := context.Background()
+	makeItem := func(defID string, qty int) item.Instance {
+		inst, err := item.NewInstance(defID, qty)
+		if err != nil {
+			t.Fatalf("NewInstance(%s, %d): %v", defID, qty, err)
+		}
+		return inst
+	}
+
+	tests := []struct {
+		name           string
+		heldItems      []item.Instance
+		wantErr        error
+		wantUsedHiyaku bool
+		wantInvCount   int
+		wantDepotMats  int
+	}{
+		{
+			name:           "empty hand rolls without hiyaku",
+			heldItems:      nil,
+			wantUsedHiyaku: false,
+			wantInvCount:   0,
+			wantDepotMats:  0,
+		},
+		{
+			name:           "single item-180 guarantees success and consumes hiyaku",
+			heldItems:      []item.Instance{makeItem("item-180", 1)},
+			wantUsedHiyaku: true,
+			wantInvCount:   0,
+			wantDepotMats:  0,
+		},
+		{
+			name:           "single non-item-180 rolls without hiyaku and preserves held tool",
+			heldItems:      []item.Instance{makeItem("item-001", 1)},
+			wantUsedHiyaku: false,
+			wantInvCount:   1,
+			wantDepotMats:  0,
+		},
+		{
+			name:          "ambiguous multiple kind-3 rows rejects without consuming depot",
+			heldItems:     []item.Instance{makeItem("item-001", 1), makeItem("item-180", 1)},
+			wantErr:       shop.ErrAmbiguousToolHand,
+			wantInvCount:  2,
+			wantDepotMats: 2,
+		},
+		{
+			name:          "ambiguous stacked kind-3 row rejects without consuming depot",
+			heldItems:     []item.Instance{makeItem("item-180", 2)},
+			wantErr:       shop.ErrAmbiguousToolHand,
+			wantInvCount:  1,
+			wantDepotMats: 2,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, charRepo, invRepo, depotRepo, _ := setupAccessoryTestService(t)
+			char := corecharacter.Character{ID: "char-hand-" + tc.name, Name: "テスト", JobLevel: 50}
+			_ = charRepo.Update(ctx, char)
+			_ = invRepo.Save(ctx, coreinventory.Inventory{CharacterID: char.ID, Items: slices.Clone(tc.heldItems)})
+
+			dep, _ := depot.NewDepotWithCapacity(char.ID, 50, 0, 0)
+			_ = dep.AddItem(makeItem("item-016", 1))
+			_ = dep.AddItem(makeItem("item-064", 1))
+			_ = depotRepo.Save(ctx, dep)
+
+			res, err := svc.Synthesize(ctx, char.ID, "命の宝珠")
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("Synthesize() error = %v, want %v", err, tc.wantErr)
+				}
+			} else {
+				if err != nil {
+					t.Fatalf("Synthesize() unexpected error = %v", err)
+				}
+				if res.UsedHiyaku != tc.wantUsedHiyaku {
+					t.Fatalf("UsedHiyaku = %v, want %v", res.UsedHiyaku, tc.wantUsedHiyaku)
+				}
+				if tc.wantUsedHiyaku && !res.Success {
+					t.Fatalf("expected guaranteed success with item-180")
+				}
+			}
+
+			gotInv, err := invRepo.FindByCharacterID(ctx, char.ID)
+			if err != nil {
+				t.Fatalf("FindByCharacterID(inv): %v", err)
+			}
+			if len(gotInv.Items) != tc.wantInvCount {
+				t.Fatalf("inventory items = %d, want %d", len(gotInv.Items), tc.wantInvCount)
+			}
+			if tc.wantErr != nil && !slices.Equal(gotInv.Items, tc.heldItems) {
+				t.Fatalf("inventory mutated on rejection: got %+v, want %+v", gotInv.Items, tc.heldItems)
+			}
+
+			gotDep, err := depotRepo.FindByCharacterID(ctx, char.ID)
+			if err != nil {
+				t.Fatalf("FindByCharacterID(depot): %v", err)
+			}
+			matCount := 0
+			for _, inst := range gotDep.Items {
+				if inst.DefinitionID == "item-016" || inst.DefinitionID == "item-064" {
+					matCount += inst.Quantity
+				}
+			}
+			if matCount != tc.wantDepotMats {
+				t.Fatalf("remaining depot materials = %d, want %d", matCount, tc.wantDepotMats)
+			}
+		})
+	}
+}

@@ -26,6 +26,7 @@ var (
 	ErrUnownedItem       = errors.New("item is not owned in inventory")
 	ErrInvalidQuantity   = errors.New("invalid transaction quantity")
 	ErrNotInShopHand     = errors.New("item is not in the hand this shop buys from")
+	ErrAmbiguousToolHand = errors.New("tool hand is ambiguous")
 	ErrPriceOverflow     = economy.ErrGoldOverflow
 )
 
@@ -256,17 +257,29 @@ func (s *Service) GetSaleOffer(ctx context.Context, shopType ShopType, character
 	if err != nil {
 		return nil, err
 	}
-	for _, inst := range inv.Items {
-		if item.LegacyHandKindByID(inst.DefinitionID) != handKind(shopType) {
-			continue
+	var held item.Instance
+	if kind := handKind(shopType); kind == 3 {
+		var ok bool
+		held, ok = inv.HeldTool()
+		if !ok {
+			return nil, ErrAmbiguousToolHand
 		}
-		def, err := s.catalog.FindByID(inst.DefinitionID)
-		if err != nil {
-			return nil, fmt.Errorf("read held item %s: %w", inst.DefinitionID, err)
+	} else {
+		for _, inst := range inv.Items {
+			if item.LegacyHandKindByID(inst.DefinitionID) == kind {
+				held = inst
+				break
+			}
 		}
-		return &SaleOffer{ItemInstanceID: inst.ID, ItemDefinitionID: def.ID, Name: def.Name, Payout: s.CalculateSellPrice(def.Price)}, nil
 	}
-	return nil, nil
+	if held.ID == "" {
+		return nil, nil
+	}
+	def, err := s.catalog.FindByID(held.DefinitionID)
+	if err != nil {
+		return nil, fmt.Errorf("read held item %s: %w", held.DefinitionID, err)
+	}
+	return &SaleOffer{ItemInstanceID: held.ID, ItemDefinitionID: def.ID, Name: def.Name, Payout: s.CalculateSellPrice(def.Price)}, nil
 }
 
 // Sell buys back an item from the shop's hand only (legacy uru).

@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -62,7 +63,7 @@ func (h *Handler) shopSceneData(ctx context.Context, r playercontext.Result) (an
 		return nil, err
 	}
 	offer, err := h.shops.GetSaleOffer(ctx, kind, r.Snapshot.Character.ID)
-	if err != nil {
+	if err != nil && !errors.Is(err, shop.ErrAmbiguousToolHand) {
 		return nil, err
 	}
 	info := ShopSceneInfo{Parent: "town", Title: catalog.Title, ShopType: catalog.ShopType,

@@ -244,6 +244,7 @@
   "error.SHOP_INSUFFICIENT_FUNDS": "手持ちのゴールドでは支払えません。",
   "error.SHOP_ITEM_NOT_FOUND": "その品物は売っていません",
   "error.SHOP_ITEM_NOT_IN_HAND": "この店は手に持っている品物しか買い取りません",
+  "error.SHOP_AMBIGUOUS_TOOL_HAND": "道具の手に複数のアイテムがあり判別できません",
   "error.SHOP_ITEM_UNAVAILABLE": "お手伝いの依頼中はその品物を買えません",
   "error.DEPOT_FULL": "預けられませんでした。預かり所に空きを作ってください。",
   "error.DEPOT_ITEM_NOT_FOUND": "その品物は預けられていません",
