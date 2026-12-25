@@ -200,19 +200,9 @@ func shopFacility(kind shop.ShopType) facility {
 	if kind == shop.ShopTypeItem {
 		npc.offer = &npcOffer{action: "shop_secretshop"}
 	}
-	bind := func(n playercontext.Selection, _ string) map[string]map[string]any {
-		bound := make(map[string]map[string]any)
-		for _, id := range []string{"shop_purchase", "shop_batch_purchase", "shop_sell"} {
-			bound[id] = map[string]any{"shop_type": string(kind)}
-		}
-		if n.Subject != (playercontext.Subject{}) {
-			bound["shop_purchase"]["item_definition_id"] = n.Subject.ID
-		}
-		return bound
-	}
 	// A batch is chosen from the list, which a selected product replaces.
 	selected := slices.DeleteFunc(slices.Clone(commands), func(id string) bool { return id == "shop_batch_purchase" })
-	return facility{title: title, commands: commands, subjectCommands: selected, bind: bind, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
+	return facility{title: title, commands: commands, subjectCommands: selected, read: (*Handler).shopSceneData, placeLog: true, npc: npc,
 		present: func(h *Handler, ctx context.Context, result playercontext.Result, data any) scenePresentation {
 			var presentation scenePresentation
 			switch data := data.(type) {

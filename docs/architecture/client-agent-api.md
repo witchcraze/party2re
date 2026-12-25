@@ -79,11 +79,11 @@ graph in `cmd/party2` would require wiring edits for navigation changes alone.
 
 - **Two client operations**. GET observes the current interaction without a view selector. POST navigates or executes a command.
 - **Read-only GET guarantee**: GET and post-command refresh share the HTTP selected-scene composer and never advance pages, navigate, renew selection, invoke NPC talk/inspect, acknowledge notices, claim deliveries, or mutate gameplay. They never expire rooms or clean lobby indexes either; the owners' sweeps do, so a failed cleanup never affects an observation. Narrow owner-defined lifecycle effects (projection population, lottery current-round provisioning) must be documented and tested individually with errors propagated; they are not gameplay settlement.
-- **Valkey selection storage**: `playercontext` owns ordinary facility/subject/page selection behind a small repository contract using the existing Valkey deployment ([keyspace](valkey-keyspace.md#current-key-inventory)). It stores one bounded character-scoped record with a 7-day TTL renewed only on successful navigation/selection writes (no background refresher, no SQL navigation table, history stack, or global revision). Missing/expired selection defaults to `town`; selection loss does not terminate an activity, and concurrent navigation is last-write-wins across clients of one character.
-- **Activity authority**: sleep, unfinished scheduling, and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read (never historical records or direct private store reads). `scene.location_id` identifies the observed interaction, not an invented character location.
-- **Activities and conflicts**: `scene.kind:activity` carries `data.activities`; `activity_conflict` retains contradictory exclusive facts and only verified leave/recovery choices without picking an arbitrary winner. Sleep blocks ordinary play and leave until wake. A single `idle_due` run keeps `scene.location_id: sleep`, permits `run_recover` and allows wake once sleep expires. A `recovery_pending` run conflicts with sleep and blocks wake. An explicitly linked live Party roster and one run-host run are one activity, with the run selecting the scene; multiple runs still conflict. An enrolled follower observes `role:member`, which never authorizes executing the controlling actor's commands.
-- **Continuation eligibility**: comes from actual membership, role, and phase rather than entry gates. `support.actions.mode` marks continuation/recovery controls with `entry_eligible:false`; only eligible controls are listed.
-- **Unavailable selections**: a disappeared or disallowed saved selection produces `selection_unavailable` without a facility/subject read or guessed fallback, exposing only safe back/reselect choices.
+- **Valkey selection storage**: `playercontext` owns ephemeral facility/subject/page selection in Valkey ([keyspace](valkey-keyspace.md#current-key-inventory)); selection loss does not terminate an activity.
+- **Activity authority**: sleep, unfinished scheduling, and Party/PvP/GvG/Casino/run-host activity remain authoritative in their owning services/stores and override ordinary selection before any facility read. `scene.location_id` identifies the observed interaction, not an invented character location.
+- **Activities and conflicts**: conflicting exclusive activities stay explicit with only verified leave/recovery choices rather than picking an arbitrary winner. Sleep blocks ordinary play and leave until wake; an explicitly linked live Party roster and its run act as one activity. An enrolled follower never gains authorization to execute the controlling actor's commands.
+- **Continuation eligibility**: comes from actual membership, role, and phase rather than entry gates.
+- **Unavailable selections**: a disappeared or disallowed saved selection triggers no facility/subject read or guessed fallback, exposing only safe back/reselect choices.
 
 Legacy `party2/party.cgi:14–30` and `lib/system.cgi:9–24,267–318,418–435` establish this interaction model. Valkey selection is deliberately ephemeral, and legacy movement/presence side effects (`system.cgi:964–985`) require their own facility reconciliation rather than coupling to selector writes.
 
@@ -102,15 +102,9 @@ Navigation costs no currency or fatigue; moves that legacy makes with `auto_relo
 
 Availability (`playercontext.Query`) serves both discovery and execution: a location-bound command is eligible only in the scene/selection state registering it. Selected stores admit owner commands to the owner and visitor commands to everyone else. Selection-fixed inputs are offered as schema constants, and a mismatch is rejected. Discovery may hide an eligible command whose observed facts would cause service rejection (e.g., no next page), without granting authorization; the owning service remains authoritative.
 
-Entry (`scene_enter`) carries a feature-owned effect only where legacy requires it: [Alchemy delivery](../design/alchemy.md#delivery-on-entry) and own [Adventure record unlocks](../design/adventure.md#records). A confined scene is entered only by its verified feature command (`run_spectate` checking permission/password without renewing room lifetime; sealing rooms stay watchable with 0 players) and left only via `scene_back` while its subject remains available.
+Entry (`scene_enter`) triggers only legacy-required feature hooks ([Alchemy](../design/alchemy.md#delivery-on-entry), [Adventure](../design/adventure.md#records)). Confined scenes are entered only by their owning feature command without renewing room lifetime and left only via `scene_back` while available.
 
-Legacy dispatches by room library (`quest.cgi:189–199,1047–1075`, `vs_dungeon.cgi:33–48`, `vs_challenge.cgi:24–30`, `_casino.cgi:10–32`). The Gateway dispatches by the actor's standing in the room:
-
-- **Waiting-lobby member**: the lobby's own commands. Legacy has no readiness check or disband (`_battle.cgi:1184–1222,1330–1346`), and only the leader starts the first round.
-- **Enrolled run member**: [run commands](#normal-run-commands-and-recovery) in every mode. Any member, fallen included, may start a later PvP or GvG round (`vs_player.cgi:32–41`, `vs_guild.cgi:31–38`).
-- **Spectator**: talk, screenshots and leaving only.
-
-`きっく` requires a target, since observation already shows the member list that legacy returns without one.
+Instead of legacy room-library dispatch, the Gateway dispatches by the actor's standing in the room (waiting-lobby member, enrolled run member, or spectator; see [OpenAPI](../api/openapi.json) and [run commands](#normal-run-commands-and-recovery)). `きっく` requires a target, since observation already shows the member list that legacy returns without one.
 
 #### Route retirement and deliberate exceptions
 
@@ -130,7 +124,7 @@ Never retry a failed ID lookup as a display name. Through Version 1.0, core batt
 still interprets embedded command text because matching it affects skill execution.
 
 - **Actor & decoding**: the authenticated path character is actor (ownership verified via `withAuthenticatedCharacter`, request context propagated to every call). Actor override fields (`character_id`, `player_id`) inside `params` are rejected (`target_*` IDs remain valid). JSON decoding uses strict RFC 7493 semantics (`encoding/json/v2`); malformed outer bodies return 400. [OpenAPI](../api/openapi.json) owns command inputs, results and status codes.
-- **Admission** belongs to PlayerContext, including [action preconditions](../design/action-preconditions.md), [scene eligibility](#entry-and-continuation) and claiming and releasing the action wait. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
+- **Admission** belongs to `playercontext`, including [action preconditions](../design/action-preconditions.md), [scene eligibility](#entry-and-continuation), selection-bound inputs, live sleep checks, and atomic action-wait claiming and outcome-based release. Rescue bypasses entry and sleep checks without guaranteeing recovery. Early wake reaches the service for rejection. Wake is ineligible while awake.
 - **Execution**. HTTP passes declared inputs to the service and renders the result. The service enforces game rules, groups atomic changes in one transaction and decides which later effects, including [log entries](place-log.md), require idempotent recovery and which are best effort.
 
 ### Normal-run commands and recovery

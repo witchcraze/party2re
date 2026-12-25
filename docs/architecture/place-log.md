@@ -13,15 +13,15 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
   - Logs are display context with no gameplay, asset or progression authority; losing them on a Valkey failure or restart is accepted, with no MariaDB copy.
 - **Row content & observation**
   - Rows snapshot speaker name, colour and rendered text at write time and are never re-rendered; private rows are visible only to their sender and recipient (`lib/system.cgi:618-633,660-676`).
-  - Facility scenes with a legacy log, the town hub, the four towns, casino room activities, waiting quest rooms, run activities and spectated rooms expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
+  - Places with a legacy log expose `scene.place_log` newest first, viewer-filtered, without character IDs (`[]` elsewhere). A store failure fails observation; GET never writes.
 
 ### Writers
 
 - **When rows are written**
   - Legacy writes the log after the action unless it set private `$mes` (`party.cgi:13-28`).
-  - Observation (GET), list/prompt views (legacy `$mes`/`act_time=0`), rejections and ordinary navigation never write. **Exception:** entering Alchemy (`scene_enter`) when a completed synthesis is delivered appends the fixed claim row and NPC reply (`lib/alchemy.cgi:17,183–202`, [Alchemy](../design/alchemy.md#gateway-and-observation)).
-  - Private `$mes` confirmations write no row. Private facility replies release their wait claim. Quest spectating keeps the transition wait set by `reload` (`lib/quest.cgi:1151–1152`, `lib/system.cgi:438–451`).
-  - A refusal answered with a logged `$npc_com` and no state change (such as missing synthesis materials) logs and keeps the wait.
+  - Observation (GET), list/prompt views, rejections, private `$mes` confirmations and ordinary navigation never write (only Alchemy's [entry delivery](../design/alchemy.md#delivery-on-entry) appends on `scene_enter`).
+  - Private facility replies release their wait claim; quest spectating keeps the transition wait set by `reload` (`lib/quest.cgi:1151–1152`, `lib/system.cgi:438–451`).
+  - A refusal answered with a logged `$npc_com` and no state change logs and keeps the wait.
 - **Command echoes**
   - After commit, the server appends the actor row and any NPC reply together to the place that issued the command. Quest room entry echoes go to the quest lobby. Public echoes use resolved display names and amounts and omit room passwords.
   - **Accepted departure:** an append failure is logged without changing the committed command outcome (legacy wrote in the same request).
@@ -41,21 +41,20 @@ This contract governs per-place shared logs, the action wait, NPC `はなす`/`�
 ### NPC interaction
 
 - Facilities with an NPC offer shared `npc_talk` and `npc_inspect`, resolved from the actor's current scene with qualification rechecked.
-- **Talk** (`lib/system.cgi:240-246`): logs `＠はなす` and a random line from the facility's `@words` (including live-fact lines) as the NPC row and starts the wait. Private `$mes` talk paths (no words, empty home, guild room) write nothing and release the wait. In Home, an observed home's resident without taught phrases leaves only the actor row.
-- **Inspect** (`lib/system.cgi:322-328,413`): returns the facility's reply or a default reply privately (`private: true`) without logging or starting a wait. Where legacy `text_set` hints at a hidden command (Heaven god, item shop, Oracle), the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)). **Exception:** the park (town hub) swaps `@words` and calls `&hanasu` (`lib/park.cgi`), logging `＠しらべる>@町娘` + reply and starting the wait.
+- **Talk** (`lib/system.cgi:240-246`): logs the actor row and NPC reply and starts the wait; private `$mes` talk paths write nothing and release the wait.
+- **Inspect** (`lib/system.cgi:322-328,413`): returns privately (`private: true`) without logging or starting a wait, except facilities whose legacy inspection answers through logged talk (logging publicly and starting the wait). Where legacy `text_set` hints at a hidden command, the reply carries `offered_action` (`ContextAction` with fixed `params_template`), offered to every inspecting character with admission checked on execution (decided 2026-12-04 in [#3257](https://github.com/witchcraze/party2re/issues/3257)).
 - Facility-specific NPC acts stay facility commands in the `npc` category.
 
 ### Members
 
 - **Storage**
-  - Lists use the log's place identity, separate from global presence ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)).
-  - A character is listed in one place at a time and stays listed at exact `$limit_member_time` expiry because legacy drops a row only when `now - limit > last` (`lib/system.cgi:470-520,960-975`).
+  - Lists use the log's place identity, separate from global presence ([keyspace](valkey-keyspace.md), [settings](../development/environment-variables.md)), listing a character in at most one place at a time.
 - **Refresh** (decided 2026-11-13 in [#1943](https://github.com/witchcraze/party2re/issues/1943))
   - Every owned Gateway command refreshes the actor in its current place before running, even if rejected (matching legacy `read_member`); refresh failure fails preflight.
   - `presence_refresh` stands in for the legacy page reload; GET never refreshes.
 - **Leave & observation**
-  - Successful `scene_enter`, `scene_back`, place-changing `scene_select` and logout remove the actor. Account deletion, inactivity expiry and bans remove visitors after commit. Failed removals are logged and entries expire.
-  - Scenes with a place log expose `scene.members` (facility NPCs, observed home residents or placed Store interiors first, then characters in arrival order, without character IDs); store failure fails observation.
+  - Place-leaving transitions and session or account termination remove the actor best-effort; failed removals are logged and entries expire.
+  - Scenes with a place log expose `scene.members` without character IDs; store failure fails observation.
 
 ### Casino rooms
 

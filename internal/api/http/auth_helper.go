@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -129,21 +128,6 @@ func (h *Handler) withAuthenticatedCharacter(
 		return
 	}
 	fn(player, char)
-}
-
-// sleepingCharacterMessage returns the refusal of a character that sleeps or has not woken yet.
-func (h *Handler) sleepingCharacterMessage(ctx context.Context, charID string) (string, error) {
-	status, err := h.homes.GetSleepStatus(ctx, charID)
-	if err != nil {
-		return "", err
-	}
-	if status.Sleeping {
-		return sleepingMessage(status.RemainingSeconds), nil
-	}
-	if status.CanWake {
-		return "休息が終わりました。起きてください。", nil
-	}
-	return "", nil
 }
 
 // WithAdminAPIKey configures the secret API key required for administrative endpoints (e.g. POST /news, POST /rankings/refresh).

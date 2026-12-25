@@ -217,12 +217,6 @@ var (
 	guildAssociationFacility = facility{
 		title: "ギルド", commands: guildAssociationCommands, subjectCommands: append(slices.Clone(guildAssociationCommands), "guild_apply"),
 		read: (*Handler).guildAssociationSceneData, placeLog: true,
-		bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
-			if n.Subject == (playercontext.Subject{}) {
-				return nil
-			}
-			return map[string]map[string]any{"guild_apply": {"guild_id": n.Subject.ID}}
-		},
 		present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 			d := data.(GuildAssociationSceneData)
 			p := scenePresentation{next: d.Page.Next}

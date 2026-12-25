@@ -86,6 +86,23 @@ func NewTestHandler(players PlayerService, characters CharacterService, adventur
 	return h, nil
 }
 
+// WithTestSleepStatus adapts a Home GetSleepStatus double for PlayerContext admission tests.
+func WithTestSleepStatus(homes interface {
+	GetSleepStatus(context.Context, string) (home.SleepStatus, error)
+}) func(*playercontext.Service) {
+	return playercontext.WithSleepStatus(func(ctx context.Context, characterID string) (playercontext.SleepStatus, error) {
+		status, err := homes.GetSleepStatus(ctx, characterID)
+		if err != nil {
+			return playercontext.SleepStatus{}, err
+		}
+		return playercontext.SleepStatus{
+			Sleeping:         status.Sleeping,
+			CanWake:          status.CanWake,
+			RemainingSeconds: status.RemainingSeconds,
+		}, nil
+	})
+}
+
 // StandingIn is a navigation option for an actor standing in scene.
 func StandingIn(scene string) func(*playercontext.Service) {
 	definitions := []playercontext.SceneDefinition{{ID: "town"}}
@@ -152,10 +169,6 @@ type idleJobs struct{ JobService }
 func (idleJobs) ListDefinitions() []corejob.Definition { return nil }
 
 type idleHomes struct{ HomeService }
-
-func (idleHomes) GetSleepStatus(context.Context, string) (home.SleepStatus, error) {
-	return home.SleepStatus{}, nil
-}
 
 func (idleHomes) ListInbox(context.Context, string, int, int) (home.LetterListResult, error) {
 	return home.LetterListResult{}, nil

@@ -219,7 +219,7 @@ func (f *gatewayFixture) router(action string, timers playercontext.TimerReader,
 	default:
 		command = withActionCommand(action, func(ctx context.Context, id string, p struct{}) (any, error) { return f.execute(ctx, id, 0) }, gatewayRejection)
 	}
-	opts := []Option{WithPlayerContext(playercontext.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town"))), command, func(h *Handler) { h.homes = f }}
+	opts := []Option{WithPlayerContext(playercontext.NewService(f, f, gatewayTimers{TimerReader: timers, check: f.checkContext}, StandingIn("town"), WithTestSleepStatus(f))), command, func(h *Handler) { h.homes = f }}
 	opts = append(opts, options...)
 	h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, opts...)
 	if err != nil {

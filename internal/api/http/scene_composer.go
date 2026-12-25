@@ -24,10 +24,7 @@ type facility struct {
 	// subjectCommands replace commands while a subject is selected, and
 	// ownedSubjectCommands replace those for a subject the actor owns.
 	subjectCommands, ownedSubjectCommands []string
-	// bind fixes command inputs to the observed selection. Discovery offers
-	// them as schema constants and execution rejects any other submitted value.
-	bind func(n playercontext.Selection, actorID string) map[string]map[string]any
-	read func(*Handler, context.Context, playercontext.Result) (any, error)
+	read                                  func(*Handler, context.Context, playercontext.Result) (any, error)
 	// present only adjusts display facts; it cannot admit commands.
 	present      func(*Handler, context.Context, playercontext.Result, any) scenePresentation
 	controlsOnly bool
@@ -174,18 +171,6 @@ func (h *Handler) registerScenes(service *playercontext.Service) {
 	}
 }
 
-// boundParams returns the command inputs the observed selection fixes.
-func (h *Handler) boundParams(result playercontext.Result) map[string]map[string]any {
-	if n := result.Navigation; n != nil && !n.Unavailable {
-		if bind := h.sceneAdapters[n.Selection.Destination].bind; bind != nil {
-			if bound := bind(n.Selection, result.Snapshot.Character.ID); bound != nil {
-				return bound
-			}
-		}
-	}
-	return map[string]map[string]any{}
-}
-
 func (h *Handler) townSceneData(ctx context.Context, result playercontext.Result) (any, error) {
 	rows := make([]SceneDestination, 0, len(h.sceneAdapters))
 	for id, adapter := range h.sceneAdapters {
@@ -254,7 +239,7 @@ func (h *Handler) composeSelectedScene(ctx context.Context, result playercontext
 	hide := func(ids ...string) {
 		choices = slices.DeleteFunc(choices, func(id string) bool { return slices.Contains(ids, id) })
 	}
-	templates := h.boundParams(result)
+	templates := playercontext.BoundParams(result)
 	if slices.Contains(choices, "scene_select") {
 		templates["scene_select"] = map[string]any{"target_kind": adapter.definition.SubjectKind}
 	}

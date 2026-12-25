@@ -104,10 +104,6 @@ func (h *Handler) townDistrictSceneData(ctx context.Context, r playercontext.Res
 
 func townDistrictFacility(name string) facility {
 	return facility{title: name, commands: []string{"house_build", "store_build"}, subjectCommands: storeVisitorCommands, ownedSubjectCommands: storeOwnerCommands,
-		bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
-			return map[string]map[string]any{"house_build": {"town_id": n.Destination}, "store_build": {"town_id": n.Destination},
-				"store_buy": {"store_id": n.Subject.ID}, "store_trade": {"store_id": n.Subject.ID}}
-		},
 		// A store keeps its own log and members, keyed by its owner's lasting
 		// store (store.cgi:1,18,26); the district keeps the town's (town1.cgi:11).
 		place: func(_ *Handler, _ context.Context, r playercontext.Result) (placelog.Place, error) {

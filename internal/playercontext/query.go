@@ -50,6 +50,7 @@ type Service struct {
 	publicActivities PublicActivityReader
 	waitWriter       ActionWaitWriter
 	waitDuration     time.Duration
+	sleepStatus      SleepStatusReader
 	forfeitGodVisit  func(ctx context.Context, characterID string) error
 }
 

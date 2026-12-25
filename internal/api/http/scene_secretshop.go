@@ -75,12 +75,6 @@ var secretShopFacility = facility{
 		}
 		return scenePresentation{}
 	},
-	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
-		if n.Subject == (playercontext.Subject{}) {
-			return nil
-		}
-		return map[string]map[string]any{"secretshop_purchase": {"item_id": n.Subject.ID}}
-	},
 	npc: &npcProfile{name: secretshop.NPCName, words: []string{
 		"見つかってしまったメェ〜。ここの場所は誰にも内緒だメェ〜。",
 		"お値段は張るメェ〜けど、他じゃ並ばない珍しい品ばかりだメェ〜。",

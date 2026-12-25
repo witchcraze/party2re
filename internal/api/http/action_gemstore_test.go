@@ -88,7 +88,7 @@ func (f *gemStoreGatewayFixture) SortGemBox(ctx context.Context, actor string) (
 
 func (f *gemStoreGatewayFixture) router(t *testing.T, timers timer.Service, options ...Option) http.Handler {
 	t.Helper()
-	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"),
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers, StandingIn("town"), WithTestSleepStatus(f.gatewayFixture),
 		playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return f.activities, nil }))
 	opts := []Option{WithGemStore(f), WithCharacterNames(fakeCharacterNames{"Friend": "friend"}), WithPlayerContext(pc), func(h *Handler) { h.homes = f.gatewayFixture }}
 	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{}, append(opts, options...)...)

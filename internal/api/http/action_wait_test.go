@@ -3,13 +3,20 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/bank"
+	"github.com/witchcraze/party2re/internal/character"
+	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreplayer "github.com/witchcraze/party2re/internal/core/player"
+	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -389,4 +396,154 @@ type stubRecordEntry struct{}
 
 func (stubRecordEntry) OpenOwnRecord(context.Context, string, string) (adventure.RecordEntryResult, error) {
 	return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
+}
+
+type failingWaitTimer struct {
+	timer.Service
+	tryOK  bool
+	tryErr error
+}
+
+func (t failingWaitTimer) TryLockWithToken(ctx context.Context, category, targetID, token string, duration time.Duration) (bool, error) {
+	if category == timer.CategoryActionWait {
+		if t.tryErr != nil {
+			return false, t.tryErr
+		}
+		return t.tryOK, nil
+	}
+	return t.Service.TryLockWithToken(ctx, category, targetID, token, duration)
+}
+
+func TestGatewayActionWaitUnknownOutcomeFailedClaimTokenOwnershipAndConcurrency(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("unknown execution error releases wait claim", func(t *testing.T) {
+		f, timers, router := actionWaitRouter(t, "bank")
+		f.repositoryErr = errors.New("unexpected bank write failure")
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil)
+		if status != http.StatusInternalServerError || actionErrorCode(t, raw) != "EXECUTION_FAILED" {
+			t.Fatalf("unexpected status=%d err=%s", status, raw["error"])
+		}
+		if rem, err := timers.GetRemainingLock(ctx, timer.CategoryActionWait, "hero"); err != nil || rem != 0 {
+			t.Fatalf("unknown outcome kept wait claim: rem=%v err=%v", rem, err)
+		}
+	})
+
+	t.Run("failed claim returns ACTION_WAIT and claim store error returns ACTION_PREFLIGHT_FAILED", func(t *testing.T) {
+		base := timertest.NewMemoryService()
+		f, _, router := actionWaitRouterWith(t, "bank", failingWaitTimer{Service: base, tryOK: false}, playercontext.DefaultActionWait)
+		status, raw := gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil)
+		if status != http.StatusConflict || actionErrorCode(t, raw) != "ACTION_WAIT" || f.depositCalls != 0 {
+			t.Fatalf("lost claim: status=%d calls=%d err=%s", status, f.depositCalls, raw["error"])
+		}
+
+		f2, _, router2 := actionWaitRouterWith(t, "bank", failingWaitTimer{Service: base, tryErr: errors.New("valkey down")}, playercontext.DefaultActionWait)
+		status, raw = gatewayRequest(t, router2, "hero", "session", "application/json", depositOne, nil)
+		if status != http.StatusInternalServerError || actionErrorCode(t, raw) != "ACTION_PREFLIGHT_FAILED" || f2.depositCalls != 0 {
+			t.Fatalf("claim error: status=%d calls=%d err=%s", status, f2.depositCalls, raw["error"])
+		}
+	})
+
+	t.Run("token ownership preserves superseding wait when failing command releases", func(t *testing.T) {
+		f, timers, router := actionWaitRouter(t, "bank")
+		f.repositoryErr = errors.New("boom")
+		f.afterExecute = func() {
+			imposer := playercontext.NewActionWaitImposer(timers, time.Minute)
+			if err := imposer.ImposeActionWaitUntil(ctx, "hero", time.Now().Add(time.Minute)); err != nil {
+				t.Errorf("impose: %v", err)
+			}
+		}
+		status, _ := gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil)
+		if status != http.StatusInternalServerError {
+			t.Fatalf("status=%d, want 500", status)
+		}
+		if rem, err := timers.GetRemainingLock(ctx, timer.CategoryActionWait, "hero"); err != nil || rem <= 0 {
+			t.Fatalf("failing command released superseding lock: rem=%v err=%v", rem, err)
+		}
+	})
+
+	t.Run("concurrent gateway commands race on atomic claim and admit one", func(t *testing.T) {
+		f := &concurrentWaitFixture{char: corecharacter.Character{ID: "hero", PlayerID: "owner", Name: "Hero", Money: 100, Stats: corecharacter.Stats{HP: 50}}}
+		timers := timertest.NewMemoryService()
+		pc := playercontext.NewService(f, f, timers,
+			playercontext.WithNavigation(f, playercontext.SceneDefinition{ID: "town"}, playercontext.SceneDefinition{ID: "bank", Parent: "town"}),
+			playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
+		h, err := NewTestHandler(f, f, &struct{ AdventureService }{}, &struct{ ShopService }{}, WithBank(f), WithPlayerContext(pc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		router := h.Router()
+		var wins, waits atomic.Int32
+		fns := make([]func() error, 12)
+		for i := range fns {
+			fns[i] = func() error {
+				r := httptest.NewRequest(http.MethodPost, "/api/v1/characters/hero/actions", strings.NewReader(depositOne))
+				r.Header.Set("Authorization", "Bearer session")
+				r.Header.Set("Content-Type", "application/json")
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, r)
+				switch w.Code {
+				case http.StatusOK:
+					wins.Add(1)
+				case http.StatusConflict:
+					var raw map[string]json.RawMessage
+					if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
+						return err
+					}
+					if actionErrorCode(t, raw) != "ACTION_WAIT" {
+						return errors.New("unexpected conflict code: " + actionErrorCode(t, raw))
+					}
+					waits.Add(1)
+				default:
+					return errors.New("unexpected status: " + http.StatusText(w.Code))
+				}
+				return nil
+			}
+		}
+		for _, err := range testutil.RunRace(fns...) {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if wins.Load() != 1 || waits.Load() != 11 || f.deposits.Load() != 1 {
+			t.Fatalf("wins=%d waits=%d depositCalls=%d, want 1/11/1", wins.Load(), waits.Load(), f.deposits.Load())
+		}
+	})
+}
+
+type concurrentWaitFixture struct {
+	PlayerService
+	CharacterService
+	BankService
+	char     corecharacter.Character
+	deposits atomic.Int32
+}
+
+func (f *concurrentWaitFixture) Authenticate(context.Context, string) (coreplayer.Player, error) {
+	return coreplayer.Player{ID: "owner"}, nil
+}
+func (f *concurrentWaitFixture) Get(context.Context, string) (corecharacter.Character, error) {
+	return f.char, nil
+}
+func (f *concurrentWaitFixture) FindByID(context.Context, string) (corecharacter.Character, error) {
+	return f.char, nil
+}
+func (f *concurrentWaitFixture) FindPendingByActorID(context.Context, string) ([]scheduling.ScheduledAction, error) {
+	return nil, nil
+}
+func (f *concurrentWaitFixture) GetProfile(context.Context, string) (character.ProfileView, error) {
+	return character.ProfileView{Character: f.char, Profile: character.Profile{AvatarURL: "avatar"}}, nil
+}
+func (f *concurrentWaitFixture) GetState(context.Context, string) (bank.State, error) {
+	return bank.State{}, nil
+}
+func (f *concurrentWaitFixture) Deposit(_ context.Context, actorID string, amount int64) (bank.DepositResult, error) {
+	f.deposits.Add(1)
+	return bank.DepositResult{CharacterID: actorID, Money: f.char.Money - int(amount), Deposit: amount, Amount: amount}, nil
+}
+func (*concurrentWaitFixture) Load(context.Context, string) (playercontext.Selection, error) {
+	return playercontext.Selection{Destination: "bank"}, nil
+}
+func (*concurrentWaitFixture) Save(context.Context, string, playercontext.Selection) error {
+	return nil
 }

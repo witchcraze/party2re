@@ -301,10 +301,7 @@ func (h *Handler) questOtherRooms(ctx context.Context, data *QuestSceneData) err
 var questFacility = facility{
 	title: "冒険中のパーティー", commands: []string{"adventure_start", "party_create", "challenge_create", "challenge_start", "dungeon_create", "dungeon_start", "pvp_create", "gvg_create", "pvp_join", "gvg_join", "run_spectate", "sealing_join"},
 	subjectCommands: []string{"party_join"},
-	bind: func(n playercontext.Selection, _ string) map[string]map[string]any {
-		return map[string]map[string]any{"party_join": {"party_id": n.Subject.ID}}
-	},
-	read: (*Handler).questSceneData, placeLog: true,
+	read:            (*Handler).questSceneData, placeLog: true,
 	present: func(_ *Handler, _ context.Context, _ playercontext.Result, data any) scenePresentation {
 		switch data := data.(type) {
 		case QuestSceneData:

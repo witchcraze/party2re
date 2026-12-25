@@ -111,7 +111,7 @@ func TestWaitingRoomScene(t *testing.T) {
 			}}
 			facts := []playercontext.Activity{{Kind: kind, ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
 			timers := timertest.NewMemoryService()
-			pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+			pc := playercontext.NewService(f, f, timers, StandingIn("town"), WithTestSleepStatus(f), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 			router := f.router("rescue_request", timers, WithPlayerContext(pc))
 
 			status, observed := navigationGET(t, router)
@@ -158,7 +158,7 @@ func TestWaitingRoomScene(t *testing.T) {
 				}}
 				facts := []playercontext.Activity{{Kind: "party", ID: "room", Role: "member", Phase: "recruiting", Actions: []string{}, MatchRoom: room}}
 				timers := timertest.NewMemoryService()
-				pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+				pc := playercontext.NewService(f, f, timers, StandingIn("town"), WithTestSleepStatus(f), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 				router := f.router("rescue_request", timers, WithPlayerContext(pc))
 
 				status, observed := navigationGET(t, router)
@@ -276,7 +276,7 @@ func TestSleepPreemptsLiveLobbyAndWakesBackIntoRoom(t *testing.T) {
 	if err := timers.SetLock(context.Background(), timer.CategorySleep, "hero", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	pc := playercontext.NewService(f, f, timers, StandingIn("town"), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
+	pc := playercontext.NewService(f, f, timers, StandingIn("town"), WithTestSleepStatus(f), playercontext.WithActivities(func(context.Context, string, string) ([]playercontext.Activity, error) { return facts, nil }))
 	type roomParams struct {
 		RoomID string `json:"room_id"`
 	}
