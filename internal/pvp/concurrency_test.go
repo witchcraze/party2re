@@ -205,7 +205,7 @@ func testConcurrentJoinRoomStress(t *testing.T, roomRepo pvp.RoomRepository) {
 	ctx := context.Background()
 
 	charRepo := newMockCharRepo()
-	svc, err := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := pvp.NewService(roomRepo, charRepo, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create pvp service: %v", err)
 	}

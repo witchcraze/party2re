@@ -28,7 +28,7 @@ func TestCreatePublicationRetryPreservesBet(t *testing.T) {
 	chars := newMockCharRepo()
 	chars.add(createTestCharacter("leader", "Leader", 1000))
 	rooms := &failingPublicationRooms{RoomRepository: newMemoryRoomRepository(), failSave: true}
-	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

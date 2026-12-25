@@ -13,6 +13,8 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 func registerPvPCharacterCleanup(t *testing.T, db *sql.DB, store *database.PvPTransitionRepository, baseRooms *pvp.ValkeyRoomRepository, chars ...corecharacter.Character) {
@@ -69,8 +71,11 @@ func TestPvPKickIntegration(t *testing.T) {
 
 	now := time.Unix(1_700_000_000, 0).UTC()
 	waits := &recordingActionWait{err: errors.New("injected wait failure")}
+	settler := &battletest.Settler{}
 	svc, err := pvp.NewService(
 		rooms, chars,
+		pvptest.WithStubs(),
+		pvp.WithPostBattleSettler(settler),
 		pvp.WithTransitionRepository(store),
 		pvp.WithClock(func() time.Time { return now }),
 		pvp.WithActionWait(waits),
@@ -121,8 +126,8 @@ func TestPvPKickIntegration(t *testing.T) {
 		t.Fatalf("expected claim released after recovery, got %q err=%v", claim, err)
 	}
 	gotC2, _ := chars.FindByID(ctx, c2.ID)
-	if gotC2.Money != 400 || gotC2.Tired != 0 {
-		t.Fatalf("kicked c2 money=%d tired=%d, want 400/0", gotC2.Money, gotC2.Tired)
+	if reqs := settler.Requests(); gotC2.Money != 400 || len(reqs) != 0 {
+		t.Fatalf("kicked c2 money=%d, want 400; settlements %+v, want none", gotC2.Money, reqs)
 	}
 	detail, err := rooms.GetRoom(ctx, room.Room.ID)
 	if err != nil || detail.Room.PrizePool != 200 || len(detail.Members) != 1 {

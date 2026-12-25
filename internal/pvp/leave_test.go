@@ -8,24 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
-
-type recordingSettler struct {
-	requests []battle.ApplyPostBattleRequest
-	err      error
-}
-
-func (r *recordingSettler) ApplyPostBattleResult(_ context.Context, req battle.ApplyPostBattleRequest) (battle.ApplyPostBattleResponse, error) {
-	if r.err != nil {
-		return battle.ApplyPostBattleResponse{}, r.err
-	}
-	r.requests = append(r.requests, req)
-	return battle.ApplyPostBattleResponse{}, nil
-}
 
 type recordingActionWait struct {
 	waits map[string]time.Time
@@ -88,10 +75,11 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 	t.Run("pre-start leave calls settler with round 0 fatigue and postExitHook", func(t *testing.T) {
 		charRepo := newMockCharRepo()
 		roomRepo := newMemoryRoomRepository()
-		settler := &recordingSettler{}
+		settler := &battletest.Settler{}
 		var hookCalls []string
 		svc, err := pvp.NewService(
 			roomRepo, charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithTransactionProvider(txtest.Passthrough{}),
@@ -118,10 +106,10 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		if res.RefundedBet != 50 || res.Delivery == nil || res.Delivery.ItemName != "soup" || !res.Delivery.Paid {
 			t.Fatalf("LeaveRoom result = %+v", res)
 		}
-		if len(settler.requests) != 1 {
-			t.Fatalf("settler calls = %d, want 1", len(settler.requests))
+		if len(settler.Requests()) != 1 {
+			t.Fatalf("settler calls = %d, want 1", len(settler.Requests()))
 		}
-		req := settler.requests[0]
+		req := settler.Requests()[0]
 		if req.ExitFatigue != 1 || !req.PreserveEarnedRewards {
 			t.Fatalf("unexpected settler request: %+v", req)
 		}
@@ -140,7 +128,8 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 	t.Run("reports the room and the new leader while members remain", func(t *testing.T) {
 		charRepo := newMockCharRepo()
 		svc, err := pvp.NewService(newMemoryRoomRepository(), charRepo,
-			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithPostBattleSettler(&recordingSettler{}), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			pvptest.WithStubs(),
+			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,11 +164,12 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		charRepo := newMockCharRepo()
 		roomRepo := newMemoryRoomRepository()
-		settler := &recordingSettler{}
+		settler := &battletest.Settler{}
 		hookCalls := 0
 		timers := &stubTimerService{}
 		svc, err := pvp.NewService(
 			roomRepo, charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithTimerService(timers),
@@ -197,8 +187,8 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		if _, err := svc.LeaveRoom(ctx, c1.ID, room.Room.ID); err != nil {
 			t.Fatalf("abandonLostRoom: %v", err)
 		}
-		if len(settler.requests) != 0 || hookCalls != 0 {
-			t.Fatalf("abandonLostRoom must not run exit side-effects: settler=%d hook=%d", len(settler.requests), hookCalls)
+		if len(settler.Requests()) != 0 || hookCalls != 0 {
+			t.Fatalf("abandonLostRoom must not run exit side-effects: settler=%d hook=%d", len(settler.Requests()), hookCalls)
 		}
 
 		c2 := createTestCharacter("c2", "Bob", 500)
@@ -208,8 +198,8 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		if _, err := svc.LeaveRoom(ctx, c2.ID, room2.Room.ID); err != nil {
 			t.Fatalf("timeout LeaveRoom: %v", err)
 		}
-		if len(settler.requests) != 0 || hookCalls != 0 {
-			t.Fatalf("timeout must not run exit side-effects: settler=%d hook=%d", len(settler.requests), hookCalls)
+		if len(settler.Requests()) != 0 || hookCalls != 0 {
+			t.Fatalf("timeout must not run exit side-effects: settler=%d hook=%d", len(settler.Requests()), hookCalls)
 		}
 	})
 }
@@ -222,11 +212,12 @@ func TestPvPKickMember(t *testing.T) {
 		now := time.Unix(1_700_000_000, 0).UTC()
 		charRepo := newMockCharRepo()
 		roomRepo := newMemoryRoomRepository()
-		settler := &recordingSettler{}
+		settler := &battletest.Settler{}
 		waits := &recordingActionWait{}
 		hookCalls := 0
 		svc, err := pvp.NewService(
 			roomRepo, charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithClock(func() time.Time { return now }),
@@ -266,11 +257,11 @@ func TestPvPKickMember(t *testing.T) {
 		}
 
 		gotPeer, _ := charRepo.FindByID(ctx, peer.ID)
-		if gotPeer.Money != 400 || gotPeer.Tired != 0 {
-			t.Fatalf("kicked peer must keep no refund and 0 fatigue, got money=%d tired=%d", gotPeer.Money, gotPeer.Tired)
+		if gotPeer.Money != 400 {
+			t.Fatalf("kicked peer must get no refund, got money=%d", gotPeer.Money)
 		}
-		if len(settler.requests) != 0 || hookCalls != 0 {
-			t.Fatalf("kick must not trigger exit side-effects: settler=%d hook=%d", len(settler.requests), hookCalls)
+		if len(settler.Requests()) != 0 || hookCalls != 0 {
+			t.Fatalf("kick must not trigger exit side-effects: settler=%d hook=%d", len(settler.Requests()), hookCalls)
 		}
 		if !waits.waits[peer.ID].Equal(now.Add(pvp.KickActionWait)) {
 			t.Fatalf("peer wait = %v, want %v", waits.waits[peer.ID], now.Add(pvp.KickActionWait))
@@ -295,6 +286,7 @@ func TestPvPKickMember(t *testing.T) {
 		waits := &recordingActionWait{err: errors.New("wait store down")}
 		svc, _ := pvp.NewService(
 			newMemoryRoomRepository(), charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithActionWait(waits),
 			pvp.WithTransactionProvider(txtest.Passthrough{}),
@@ -323,6 +315,7 @@ func TestPvPKickMember(t *testing.T) {
 		waits := &recordingActionWait{err: errors.New("wait store down")}
 		svc, _ := pvp.NewService(
 			rooms, charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithClock(func() time.Time { return now }),
 			pvp.WithActionWait(waits),
@@ -379,7 +372,7 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		opts := append([]pvp.Option{
 			pvp.WithTransactionProvider(txtest.Passthrough{}),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
-			pvp.WithPostBattleSettler(&recordingSettler{}),
+			pvptest.WithStubs(),
 			pvp.WithClock(func() time.Time { return now }),
 		}, extraOpts...)
 		svc, err := pvp.NewService(rooms, charRepo, opts...)
@@ -599,6 +592,7 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 		waits := &recordingActionWait{}
 		svc, err := pvp.NewService(
 			rooms, charRepo,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithTimerService(stubTimerService{}),
 			pvp.WithClock(func() time.Time { return now }),

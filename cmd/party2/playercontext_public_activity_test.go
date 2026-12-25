@@ -107,12 +107,12 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 			}
 			pvpRooms := pvptest.NewMemoryRoomRepository()
 			pvpTrans := pvptest.NewMemoryTransitionRepository()
-			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvpTrans), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(pvpTrans), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

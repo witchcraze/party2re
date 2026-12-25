@@ -122,12 +122,12 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 				t.Fatal(err)
 			}
 			pvpRooms := pvptest.NewMemoryRoomRepository()
-			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+			pvpSvc, err := pvp.NewService(pvpRooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			gvgRooms := gvgtest.NewMemoryRoomRepository()
-			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			gvgSvc, err := gvg.NewService(gvgRooms, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

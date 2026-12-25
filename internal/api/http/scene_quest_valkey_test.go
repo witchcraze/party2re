@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
@@ -68,11 +69,11 @@ func TestQuestValkeyRoomReadFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pvpService, err := pvp.NewService(arenas, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	pvpService, err := pvp.NewService(arenas, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gvgService, err := gvg.NewService(battles, &struct{ gvg.GuildRepository }{}, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	gvgService, err := gvg.NewService(battles, &struct{ gvg.GuildRepository }{}, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

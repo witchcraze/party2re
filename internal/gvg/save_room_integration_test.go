@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -80,11 +81,11 @@ func TestGvGPasswordVerifierRoundTripIntegration(t *testing.T) {
 		}
 	})
 
-	svc1, err := gvg.NewService(repo1, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc1, err := gvg.NewService(repo1, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc2, err := gvg.NewService(repo2, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc2, err := gvg.NewService(repo2, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

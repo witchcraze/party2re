@@ -11,8 +11,8 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
-	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type stubGvGActivity map[string]time.Time
@@ -90,14 +90,17 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 			cLonger:  t0.Add(-10 * time.Minute),
 		}
 
+		claims := gvgtest.NewMemoryExitClaims()
 		svc, err := gvg.NewService(
 			rooms,
 			guilds,
 			chars,
+			gvgtest.WithStubs(),
 			gvg.WithSleepTimer(timers),
 			gvg.WithActivityReader(activity),
 			gvg.WithClock(func() time.Time { return now }),
-			gvg.WithTransactionProvider(txtest.Passthrough{}),
+			gvg.WithExitClaimRepository(claims),
+			gvg.WithTransactionProvider(claims),
 		)
 		if err != nil {
 			t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 // ownedSweepStore keeps the sweep on this test's rooms; the shared DB may hold other tests' rooms.
@@ -54,6 +55,7 @@ func newSweepFixture(t *testing.T) (*transitionFixture, *atomic.Int64, *faultTim
 	clock := &atomic.Int64{}
 	clock.Store(now.UnixNano())
 	svc, err := pvp.NewService(f.rooms, f.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(ownedSweepStore{TransitionRepository: f.store, owned: f.roomIDs}),
 		pvp.WithTimerService(timers),
@@ -269,6 +271,7 @@ func TestPvPSweepInactiveRoomsContinuesPastContendedLockIntegration(t *testing.T
 	clock.Store(now.UnixNano())
 
 	svc, err := pvp.NewService(f.rooms, f.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)),
 		pvp.WithTransitionRepository(ownedSweepStore{TransitionRepository: f.store, owned: f.roomIDs}),
 		pvp.WithTimerService(timers),

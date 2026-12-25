@@ -68,7 +68,7 @@ func createTestCharacter(id, name string, money int) corecharacter.Character {
 func setupService() (*pvp.Service, *mockCharRepo, *memoryRoomRepository) {
 	charRepo := newMockCharRepo()
 	roomRepo := newMemoryRoomRepository()
-	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
+	svc, _ := pvp.NewService(roomRepo, charRepo, pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	return svc, charRepo, roomRepo
 }
 
@@ -492,9 +492,23 @@ func TestColosseum_PasswordVerifierContract(t *testing.T) {
 	}
 }
 
-func TestNewService_RequiresTransactionProvider(t *testing.T) {
-	svc, err := pvp.NewService(newMemoryRoomRepository(), newMockCharRepo(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
-	if !errors.Is(err, pvp.ErrInvalidDependencies) || svc != nil {
-		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
+func TestNewService_RequiresDependencies(t *testing.T) {
+	without := map[string]pvp.Option{
+		"":                      pvptest.WithStubs(),
+		"transaction provider":  pvp.WithTransactionProvider(nil),
+		"transition repository": pvp.WithTransitionRepository(nil),
+		"post-battle settler":   pvp.WithPostBattleSettler(nil),
+		"participant builder":   pvp.WithParticipantBuilder(nil),
+	}
+	for missing, remove := range without {
+		svc, err := pvp.NewService(newMemoryRoomRepository(), newMockCharRepo(),
+			pvptest.WithStubs(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}), remove)
+		if missing == "" {
+			if err != nil || svc == nil {
+				t.Fatalf("NewService with every dependency = %v, %v", svc, err)
+			}
+		} else if !errors.Is(err, pvp.ErrInvalidDependencies) || svc != nil {
+			t.Errorf("NewService without %s = %v, %v", missing, svc, err)
+		}
 	}
 }

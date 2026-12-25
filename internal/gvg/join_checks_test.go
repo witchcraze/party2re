@@ -8,6 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -70,7 +71,7 @@ func TestJoinRoomLegacyChecks(t *testing.T) {
 			if tc.applicantColor != "" {
 				guilds.guilds[newGuild.ID], guilds.charGuilds[applicantID] = newGuild, newGuild.ID
 			}
-			svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

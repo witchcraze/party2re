@@ -163,7 +163,7 @@ func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpt
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
 	opts := append([]gvg.Option{
-		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter),
+		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter), gvg.WithParticipantBuilder(adapter),
 	}, lobbyOpts...)
 	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars, opts...); err != nil {
 		t.Fatal(err)

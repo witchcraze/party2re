@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -76,7 +77,7 @@ func TestRunStartsALobbySavedWithoutGuildColors(t *testing.T) {
 	if stored, err := rooms.GetRoom(ctx, f.roomID); err != nil || stored.Room.GuildColors != nil {
 		t.Fatal("seeded room is not in the old format", stored.Room.GuildColors, err)
 	}
-	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvg.WithExitClaimRepository(f.gvgDB), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}

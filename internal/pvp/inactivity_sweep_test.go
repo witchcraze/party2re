@@ -68,6 +68,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 	}
 
 	svc, err := pvp.NewService(rooms, chars,
+		pvptest.WithStubs(),
 		pvp.WithTransitionRepository(trans),
 		pvp.WithTimerService(timers),
 		pvp.WithClock(func() time.Time { return now }),
@@ -147,6 +148,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 		trans := pvptest.NewMemoryTransitionRepository()
 		timers := timertest.NewMemoryService()
 		svc, err := pvp.NewService(rooms, chars,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
@@ -213,6 +215,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 			},
 		}
 		svc, err := pvp.NewService(rooms, chars,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
@@ -294,6 +297,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 			},
 		}
 		svc, err := pvp.NewService(rooms, chars,
+			pvptest.WithStubs(),
 			pvp.WithTransitionRepository(trans),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),

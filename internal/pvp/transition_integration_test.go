@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 var errPublication = errors.New("injected publication failure")
@@ -223,7 +224,7 @@ func (f *transitionFixture) restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := pvp.NewService(f.rooms, f.chars, pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(store))
+	svc, err := pvp.NewService(f.rooms, f.chars, pvptest.WithStubs(), pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(store))
 	if err != nil {
 		t.Fatal(err)
 	}

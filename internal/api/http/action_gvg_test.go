@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/witchcraze/party2re/internal/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/guild"
@@ -395,40 +394,6 @@ func (r *stubGvGGuildRepo) GetGuildByCharacter(_ context.Context, charID string)
 	return r.guilds[r.charGuilds[charID]], guild.Member{CharacterID: charID}, nil
 }
 
-type stubGvGExitClaimRepo struct {
-	claims map[string]gvg.ExitClaimState
-}
-
-func (r *stubGvGExitClaimRepo) FindRoomExitClaim(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
-	st, ok := r.claims[roomID+":"+charID+":"+joinID]
-	st.AlreadyClaimed = ok
-	return st, nil
-}
-
-func (r *stubGvGExitClaimRepo) ClaimRoomExitForUpdate(_ context.Context, roomID, charID, joinID string) (gvg.ExitClaimState, error) {
-	key := roomID + ":" + charID + ":" + joinID
-	if st, ok := r.claims[key]; ok {
-		st.AlreadyClaimed = true
-		return st, nil
-	}
-	r.claims[key] = gvg.ExitClaimState{}
-	return gvg.ExitClaimState{}, nil
-}
-
-func (r *stubGvGExitClaimRepo) MarkExitDeliveryDone(_ context.Context, roomID, charID, joinID string) error {
-	key := roomID + ":" + charID + ":" + joinID
-	st := r.claims[key]
-	st.DeliveryDone = true
-	r.claims[key] = st
-	return nil
-}
-
-type stubGvGSettler struct{}
-
-func (stubGvGSettler) ApplyPostBattleResult(context.Context, battle.ApplyPostBattleRequest) (battle.ApplyPostBattleResponse, error) {
-	return battle.ApplyPostBattleResponse{}, nil
-}
-
 func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -461,8 +426,7 @@ func TestGvGLeaveRecoveryPlaceLog(t *testing.T) {
 			}
 			svc, err := gvg.NewService(
 				rooms, guilds, store,
-				gvg.WithPostBattleSettler(stubGvGSettler{}),
-				gvg.WithExitClaimRepository(&stubGvGExitClaimRepo{claims: map[string]gvg.ExitClaimState{}}),
+				gvgtest.WithStubs(),
 				gvg.WithTransactionProvider(txtest.Passthrough{}),
 			)
 			if err != nil {

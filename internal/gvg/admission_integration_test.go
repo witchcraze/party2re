@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -100,7 +101,7 @@ func TestGvGAdmissionPublicationFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+			lobby, err := gvg.NewService(rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,7 +179,7 @@ func TestGvGRejectedJoinPublicationKeepsExpiry(t *testing.T) {
 	chars.characters[applicant] = createTestCharacter(applicant, "SameName", 100, 0)
 	guilds.guilds["old"] = guild.Guild{ID: "old", Color: reused}
 	guilds.charGuilds[leader], guilds.charGuilds[applicant] = "old", "new"
-	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +297,7 @@ func TestGvGCompetingAdmissionPublication(t *testing.T) {
 				chars.characters[charID] = createTestCharacter(charID, charID, 100, 0)
 				guilds.charGuilds[charID] = "red"
 			}
-			lobby, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
+			lobby, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -307,7 +308,7 @@ func TestGvGCompetingAdmissionPublication(t *testing.T) {
 			}
 			barrier := &admissionBarrier{ready: make(chan struct{})}
 			newName := "Competing-" + id.New()[:8]
-			contender, err := gvg.NewService(rooms, guilds, chars, gvg.WithParticipantBuilder(barrier), gvg.WithTransactionProvider(txtest.Passthrough{}))
+			contender, err := gvg.NewService(rooms, guilds, chars, gvgtest.WithStubs(), gvg.WithParticipantBuilder(barrier), gvg.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

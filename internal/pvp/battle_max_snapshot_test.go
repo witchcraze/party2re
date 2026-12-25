@@ -26,6 +26,7 @@ func TestColosseum_JoinSnapshotsBattleLineMaxHP(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	svc, err := pvp.NewService(newMemoryRoomRepository(), charRepo,
+		pvptest.WithStubs(),
 		pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithParticipantBuilder(boostedBuilder{}), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)

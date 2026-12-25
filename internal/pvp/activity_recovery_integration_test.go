@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 )
 
 type selectiveSetRooms struct {
@@ -64,6 +65,7 @@ func (af *activityFixture) restartActivity(t *testing.T) {
 	svc, err := pvp.NewService(
 		af.rooms,
 		af.chars,
+		pvptest.WithStubs(),
 		pvp.WithTransactionProvider(database.NewTransactionProvider(af.db)),
 		pvp.WithTransitionRepository(store),
 		pvp.WithTimerService(af.timers),

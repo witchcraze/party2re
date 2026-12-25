@@ -9,6 +9,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
 )
 
 type recordedWaits map[string]time.Time
@@ -23,7 +24,8 @@ func (w recordedWaits) ImposeActionWaitUntil(_ context.Context, id string, until
 func TestKickMember(t *testing.T) {
 	ctx := context.Background()
 	waits := recordedWaits{}
-	svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithActionWait(waits))
+	settler := &battletest.Settler{}
+	svc, rooms, _, roomID := setupTwoGuildRoom(t, gvg.WithActionWait(waits), gvg.WithPostBattleSettler(settler))
 	before, err := rooms.GetRoom(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
@@ -63,10 +65,9 @@ func TestKickMember(t *testing.T) {
 	if wait := waits["c3"].Sub(start); wait < gvg.KickActionWait || wait > gvg.KickActionWait+time.Minute {
 		t.Fatal("kick wait", wait)
 	}
-	if chars.characters["c3"].Tired != 0 {
-		t.Fatal("a kick settled an exit", chars.characters["c3"])
+	if reqs := settler.Requests(); len(reqs) != 0 {
+		t.Fatal("a kick settled an exit", reqs)
 	}
-
 }
 
 // Talk renews a waiting room for its members, and for visitors only where

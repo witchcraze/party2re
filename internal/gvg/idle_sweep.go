@@ -175,17 +175,14 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, detail RoomDetail) e
 		} else if err != nil {
 			return err
 		}
-		if s.exitClaims != nil {
-			member, _ := findMember(detail.Members, id)
-			claim, err := s.exitClaims.ClaimRoomExitForUpdate(ctx, detail.Room.ID, id, memberJoinKey(member))
-			if err != nil {
-				return err
-			}
-			if claim.AlreadyClaimed {
-				return nil
-			}
+		member, _ := findMember(detail.Members, id)
+		claim, err := s.exitClaims.ClaimRoomExitForUpdate(ctx, detail.Room.ID, id, memberJoinKey(member))
+		if err != nil {
+			return err
 		}
-		owed = append(owed, id)
+		if !claim.AlreadyClaimed {
+			owed = append(owed, id)
+		}
 		return nil
 	}); err != nil {
 		return err

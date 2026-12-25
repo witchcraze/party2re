@@ -16,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -261,7 +262,7 @@ func testConcurrentGvGJoinRoomStress(t *testing.T, roomRepo gvg.RoomRepository) 
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}
@@ -372,7 +373,7 @@ func testConcurrentGvGColorLimitStress(t *testing.T, roomRepo gvg.RoomRepository
 	guildRepo := newMockGuildRepo()
 	charRepo := newMockCharRepo()
 
-	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvg.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := gvg.NewService(roomRepo, guildRepo, charRepo, gvgtest.WithStubs(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create gvg service: %v", err)
 	}
