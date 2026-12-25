@@ -96,6 +96,14 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			if tc.status == StatusRecruiting && (got.MatchRoom == nil || got.MatchRoom.Name != "Quest" || len(got.MatchRoom.Actors) != 2) {
 				t.Fatalf("missing recruiting MatchRoom: %+v", got.MatchRoom)
 			}
+			if got.MatchRoom != nil {
+				for _, a := range got.MatchRoom.Actors {
+					// peer has no battle row, so its MP is unknown rather than zero.
+					if known := a.ID == "hero"; (a.MP != nil) != known || (a.MaxMP != nil) != known {
+						t.Fatalf("%s MP = %v/%v, want known %t", a.ID, a.MP, a.MaxMP, known)
+					}
+				}
+			}
 			if tc.status != StatusRecruiting && got.MatchRoom != nil {
 				t.Fatalf("unexpected MatchRoom for %s: %+v", tc.status, got.MatchRoom)
 			}
