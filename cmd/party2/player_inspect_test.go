@@ -82,6 +82,13 @@ func TestPlayerInspectAdapter(t *testing.T) {
 		t.Fatalf("inclusive boundary: %+v %v calls=%d", got, err, s.locationCalls)
 	}
 
+	// Online target with omitted public location leaves Location nil.
+	s = &inspectSources{state: character.PresenceState{SampledAt: now}}
+	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "相手")
+	if err != nil || !got.Online || got.Location != nil || s.locationCalls != 1 {
+		t.Fatalf("online without location: %+v %v calls=%d", got, err, s.locationCalls)
+	}
+
 	// No guild, skill, recent sample or known save are empty facts, not failures.
 	s = &inspectSources{state: character.PresenceState{SampledAt: now.Add(-time.Hour)}}
 	got, err = adapter(s).InspectPlayer(context.Background(), "hero", "相手")

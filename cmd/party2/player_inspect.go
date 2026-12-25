@@ -72,7 +72,9 @@ func (a playerInspectAdapter) InspectPlayer(ctx context.Context, actorID, target
 		if err != nil {
 			return http.PlayerInspection{}, err
 		}
-		out.Location = &http.PlayerInspectionLocation{PublicLocation: location}
+		if location.Kind != "" {
+			out.Location = &http.PlayerInspectionLocation{PublicLocation: location}
+		}
 	}
 	return out, nil
 }

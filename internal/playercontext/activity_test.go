@@ -327,16 +327,31 @@ func TestPublicActivitySourcesEvaluateEveryRequiredSource(t *testing.T) {
 			PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, want }),
 		},
 	}
-	if active, err := hub.HasPublicActivity(ctx, "hero"); active || !errors.Is(err, want) {
-		t.Fatalf("public error masked by earlier active source: active=%v err=%v", active, err)
+	if got, err := hub.PublicActivity(ctx, "hero"); got != PublicActivityNone || !errors.Is(err, want) {
+		t.Fatalf("public error masked by earlier active source: got=%q err=%v", got, err)
 	}
 
 	hub.Public = PublicActivitySources{
 		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, nil }),
 		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return true, nil }),
 	}
-	if active, err := hub.HasPublicActivity(ctx, "hero"); err != nil || !active {
-		t.Fatalf("active=%v err=%v", active, err)
+	hub.HiddenPublic = PublicActivitySources{
+		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return false, want }),
+	}
+	if got, err := hub.PublicActivity(ctx, "hero"); got != PublicActivityNone || !errors.Is(err, want) {
+		t.Fatalf("hidden error masked by active public source: got=%q err=%v", got, err)
+	}
+
+	hub.HiddenPublic = PublicActivitySources{
+		PublicActivitySourceFunc(func(context.Context, string) (bool, error) { return true, nil }),
+	}
+	if got, err := hub.PublicActivity(ctx, "hero"); err != nil || got != PublicActivityQuest {
+		t.Fatalf("quest precedence: got=%q err=%v", got, err)
+	}
+
+	hub.Public = nil
+	if got, err := hub.PublicActivity(ctx, "hero"); err != nil || got != PublicActivityHidden {
+		t.Fatalf("hidden only: got=%q err=%v", got, err)
 	}
 }
 

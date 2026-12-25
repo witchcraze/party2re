@@ -225,12 +225,14 @@ function depotWithdraw(r: Schemas["DepotWithdrawResult"], language: Language): L
 function playerInspection(r: Schemas["PlayerInspection"], language: Language): Line[] {
   const lines: Line[] = [];
   if (!r.self) {
-    if (!r.online || !r.location) {
+    if (!r.online) {
       lines.push(interpolatePlayers(t(language, "play.inspect.offline"), { name: r.name }));
-    } else if (r.location.kind === "quest") {
-      lines.push(interpolatePlayers(t(language, "play.inspect.quest"), { name: r.name }));
-    } else {
-      lines.push(interpolatePlayers(t(language, "play.inspect.at"), { name: r.name, place: r.location.title }));
+    } else if (r.location) {
+      if (r.location.kind === "quest") {
+        lines.push(interpolatePlayers(t(language, "play.inspect.quest"), { name: r.name }));
+      } else {
+        lines.push(interpolatePlayers(t(language, "play.inspect.at"), { name: r.name, place: r.location.title }));
+      }
     }
   }
   const job = (id: string, sp: number) => `${translate(language, `job.${id}`, id)}(SP ${sp})`;

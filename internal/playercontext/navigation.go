@@ -71,6 +71,8 @@ type SceneDefinition struct {
 	// (legacy ＠けんがく) and back alone leaves for Parent: while its subject is
 	// available, no other navigation is offered or admitted.
 	Confined bool
+	// HideLocation omits the scene from public player inspection (absent from legacy @places).
+	HideLocation bool
 	// AdmitSubject checks a confined subject's entry conditions and password
 	// without changing the subject. A confined scene requires it.
 	AdmitSubject func(ctx context.Context, targetID, password string) error

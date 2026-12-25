@@ -124,6 +124,8 @@ Legacy `player.cgi` publicly shows a character's milestone log (`write_memory`) 
 
 - **Finding:** legacy never shows another player's money, so the "落札金" that the Auction venue words say can be checked cannot be.
 - **Decision:** legacy prints armor only `if $p{wea}` (`system.cgi:373,402`), a copy of the weapon condition; armor is shown whenever equipped.
+- **Decision:** when a target's saved selection points to a visited Home whose owner was deleted, whereabouts is omitted rather than retaining a stale owner name string as legacy `$p{home}` did (`system.cgi:339`).
+- **Decision:** Home sub-scenes (`Parent: "home"`) continue to report the observed Home as whereabouts, whereas legacy `home.cgi` switched `$m{lib}` to module names outside `@places` (`home.cgi:148,157,166,175,593,599`).
 
 ### 2.16 Profile, Avatar & Image Departures
 

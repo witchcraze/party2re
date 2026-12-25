@@ -2,7 +2,10 @@ package playercontext
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/witchcraze/party2re/internal/core/character"
 )
 
 // PublicLocation contains only the coarse whereabouts visible to other players.
@@ -12,6 +15,16 @@ type PublicLocation struct {
 	HomeOwnerCharacterID string `json:"home_owner_character_id,omitempty"`
 	HomeOwnerName        string `json:"home_owner_name,omitempty"`
 }
+
+// PublicActivityKind describes a character's viewer-independent activity for
+// public whereabouts inspection.
+type PublicActivityKind string
+
+const (
+	PublicActivityNone   PublicActivityKind = ""
+	PublicActivityQuest  PublicActivityKind = "quest"
+	PublicActivityHidden PublicActivityKind = "hidden"
+)
 
 // PublicActivitySource reports whether a character has viewer-independent
 // public activity in one feature.
@@ -46,24 +59,31 @@ func (sources PublicActivitySources) HasPublicActivity(ctx context.Context, char
 	return active, nil
 }
 
-// PublicActivityReader reveals admission only, without an owner identity or run details.
-type PublicActivityReader func(context.Context, string) (bool, error)
+// PublicActivityReader reveals coarse activity admission only, without an owner identity or run details.
+type PublicActivityReader func(context.Context, string) (PublicActivityKind, error)
 
 func WithPublicActivities(read PublicActivityReader) func(*Service) {
 	return func(s *Service) { s.publicActivities = read }
 }
 
 // InspectLocation requires WithPublicActivities. It never queries owned context, validates selected products, or writes.
+// A zero PublicLocation means the character has no publicly named whereabouts.
 func (s *Service) InspectLocation(ctx context.Context, characterID string) (PublicLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return PublicLocation{}, err
 	}
-	active, err := s.publicActivities(ctx, characterID)
+	if s.publicActivities == nil {
+		return PublicLocation{}, errors.New("playercontext: public activities reader is required")
+	}
+	activity, err := s.publicActivities(ctx, characterID)
 	if err != nil {
 		return PublicLocation{}, fmt.Errorf("read public activity: %w", err)
 	}
-	if active {
+	switch activity {
+	case PublicActivityQuest:
 		return PublicLocation{Kind: "quest"}, nil
+	case PublicActivityHidden:
+		return PublicLocation{}, nil
 	}
 	n, err := s.selection(ctx, characterID)
 	if err != nil {
@@ -73,9 +93,17 @@ func (s *Service) InspectLocation(ctx context.Context, characterID string) (Publ
 	if !ok || (n.Subject != (Subject{}) && n.Subject.Kind != definition.SubjectKind) {
 		return PublicLocation{}, ErrInvalidSelection
 	}
+	// Watching a quest sets a vs_* module in legacy (quest.cgi:1142-1149).
+	if n.Destination == "spectate" {
+		return PublicLocation{Kind: "quest"}, nil
+	}
 	// A replay is a window over its place, not a place.
 	if n.Destination == "replay" {
 		n.Destination = definition.Parent
+		definition = s.scenes[n.Destination]
+	}
+	if definition.HideLocation {
+		return PublicLocation{}, nil
 	}
 	// Home sub-scenes are still inside the home being observed.
 	if n.Destination != "home" && definition.Parent != "home" {
@@ -87,7 +115,13 @@ func (s *Service) InspectLocation(ctx context.Context, characterID string) (Publ
 	}
 	owner, err := s.characters.FindByID(ctx, ownerID)
 	if err != nil {
+		if ownerID != characterID && errors.Is(err, character.ErrNotFound) {
+			return PublicLocation{}, nil
+		}
 		return PublicLocation{}, fmt.Errorf("read home owner: %w", err)
+	}
+	if _, visitingGod := godVisitScenes[owner.GodVisit]; ownerID == characterID && visitingGod {
+		return PublicLocation{}, nil
 	}
 	return PublicLocation{Kind: "home", HomeOwnerCharacterID: owner.ID, HomeOwnerName: owner.Name}, nil
 }

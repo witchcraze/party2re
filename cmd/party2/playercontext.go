@@ -92,7 +92,7 @@ func newPlayerContext(core *coreServices, soc *socServices, econ *econServices, 
 		),
 		playercontext.WithRunObserver(activities.ObserveRun),
 		playercontext.WithActivities(activities.ReadOther),
-		playercontext.WithPublicActivities(activities.HasPublicActivity),
+		playercontext.WithPublicActivities(activities.PublicActivity),
 	}
 	if soc.home != nil {
 		base = append(base, playercontext.WithSleepStatus(func(ctx context.Context, characterID string) (playercontext.SleepStatus, error) {
