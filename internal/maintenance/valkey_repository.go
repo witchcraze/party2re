@@ -18,6 +18,8 @@ const (
 
 	// DefaultValkeyCacheTTL bounds how long a cached Valkey entry lives before re-reading the fallback store.
 	DefaultValkeyCacheTTL = 30 * time.Second
+
+	defaultValkeyCleanupTimeout = 2 * time.Second
 )
 
 // ValkeyOption defines configuration options for ValkeyRepository.
@@ -137,8 +139,10 @@ func (r *ValkeyRepository) SetStatus(ctx context.Context, status Status) error {
 		cmd := r.client.B().Set().Key(r.key).Value(string(data)).Px(r.valkeyTTL).Build()
 		if err := r.client.Do(ctx, cmd).Error(); err != nil {
 			if r.fallback != nil {
+				delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), defaultValkeyCleanupTimeout)
 				delCmd := r.client.B().Del().Key(r.key).Build()
-				_ = r.client.Do(ctx, delCmd).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
+				_ = r.client.Do(delCtx, delCmd).Error() //lint:ignore error-swallow best-effort stale cache eviction before returning the SET error
+				cancel()
 			}
 			r.InvalidateMemoryCache()
 			return err

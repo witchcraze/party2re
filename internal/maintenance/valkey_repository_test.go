@@ -77,6 +77,9 @@ func newFakeValkeyStore(now time.Time) *fakeValkeyStore {
 
 func (s *fakeValkeyStore) client() *valkeytest.MockClient {
 	return valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {
+		if err := ctx.Err(); err != nil {
+			return valkeytest.MakeErrorResult(err)
+		}
 		args := cmd.Commands()
 		if len(args) == 0 {
 			return valkeytest.MakeErrorResult(errors.New("empty command"))
@@ -332,6 +335,49 @@ func TestValkeyRepository_SetStatus_ValkeyFailureEvictsAndPropagatesError(t *tes
 		if st.Enabled || st.Message != updated.Message {
 			t.Errorf("%s did not converge to fallback status: got=%+v want=%+v", name, st, updated)
 		}
+	}
+}
+
+func TestValkeyRepository_SetStatus_CancelledContextStillEvictsStaleValkeyEntry(t *testing.T) {
+	store := newFakeValkeyStore(time.Unix(1_700_000_000, 0))
+	fallback := &countingFallbackRepo{
+		status: maintenance.Status{
+			Enabled:   true,
+			Message:   "Initial maintenance",
+			UpdatedAt: time.Now().UTC(),
+		},
+	}
+
+	repo := maintenance.NewValkeyRepository(store.client(),
+		maintenance.WithFallback(fallback),
+		maintenance.WithMemoryCacheTTL(10*time.Second),
+	)
+
+	// Seed Valkey with Enabled=true.
+	if st, err := repo.GetStatus(context.Background()); err != nil || !st.Enabled {
+		t.Fatalf("initial GetStatus: st=%+v err=%v", st, err)
+	}
+
+	// Cancel caller ctx before SetStatus so Valkey SET fails with context.Canceled,
+	// while best-effort DEL runs on a detached bounded context and evicts the stale key.
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	updated := maintenance.Status{
+		Enabled:   false,
+		Message:   "System is operating normally.",
+		UpdatedAt: time.Now().UTC(),
+	}
+	if err := repo.SetStatus(canceledCtx, updated); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled from SetStatus, got: %v", err)
+	}
+
+	got, err := repo.GetStatus(context.Background())
+	if err != nil {
+		t.Fatalf("GetStatus after cancelled SetStatus failed: %v", err)
+	}
+	if got.Enabled || got.Message != updated.Message {
+		t.Errorf("expected stale Valkey entry to be evicted despite cancelled caller ctx: got=%+v want=%+v", got, updated)
 	}
 }
 
