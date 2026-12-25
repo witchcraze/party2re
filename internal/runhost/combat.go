@@ -45,23 +45,11 @@ func (s *Service[R, P]) responds(run *R) bool {
 
 // executeCombat runs one parsed submission through the source-ordered player
 // step, then at most one interval-ready NPC response, inside the requester's
-// asset session when one is configured. Any rejection or execution error is
-// returned so Command commits nothing.
+// asset session. Any rejection or execution error is returned so Command commits
+// nothing.
 // Transaction: delegated to Command. Lock Order: all party inventories(3)
 // before withJobAssets's requester depot(5), under Command's run and characters.
 func (s *Service[R, P]) executeCombat(ctx context.Context, run *R, cmd Command) (Effects, error) {
-	if s.cfg.JobAssetRunner == nil {
-		requester, err := s.cfg.Characters.FindByID(ctx, cmd.ActorID)
-		if err != nil {
-			return Effects{}, err
-		}
-		level := requester.Level
-		fx, err := s.execute(ctx, run, cmd, &requester, nil)
-		if err == nil && requester.Level != level {
-			err = s.cfg.Characters.Update(ctx, requester)
-		}
-		return fx, err
-	}
 	var fx Effects
 	err := s.withCombatAssets(ctx, P(run).Host(), cmd, func(assets *corebattle.JobAssets, requester *corecharacter.Character) error {
 		var err error
@@ -115,7 +103,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 	if err := r.Ready(cmd.ActorID, now); err != nil {
 		return fx, err
 	}
-	if assets != nil && parsed.First.EntryID == "job-50-entry-7" {
+	if parsed.First.EntryID == "job-50-entry-7" {
 		assets.StoredItem, assets.StoredTarget = parsed.First.TargetID, parsed.First.Input
 	}
 	bindRunAction(&parsed.First, callback, defs)
@@ -248,7 +236,7 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID, requesterIcon string, 
 	op := corebattle.NPCOperation{Damage: ports.damage, Defeat: ports.defeat, Field: corebattle.NamedFieldContext{DamageContext: ports.damage, Death: ports.defeat}, Assets: assets, ArithmeticDivisor: divisor}
 	saved := cloneBattle(r.Battle)
 	actor := findActor(saved.Actors, npc)
-	if assets != nil && actor.HeldToolID == nil && actor.Gear != nil {
+	if actor.HeldToolID == nil && actor.Gear != nil {
 		// Encounter payloads store the NPC's hand as its accessory, including an empty slot.
 		actor.HeldToolID = new(actor.Gear.AccessoryID)
 	}
@@ -273,10 +261,8 @@ func (s *Service[R, P]) respond(run *R, npc, requesterID, requesterIcon string, 
 		if callbacks.JobEncounters != nil {
 			p.bindEffectDamage(work, f.Damage, &callbacks.JobEncounters.EffectContext)
 		}
-		if f.Assets != nil {
-			callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: *f.Damage, DefeatContext: p.defeat, Roster: callbacks.Roster}
-			p.bindEffectDamage(work, f.Damage, &callbacks.JobAssets.EffectContext)
-		}
+		callbacks.JobAssets = &corebattle.JobAssetContext{DamageContext: *f.Damage, DefeatContext: p.defeat, Roster: callbacks.Roster}
+		p.bindEffectDamage(work, f.Damage, &callbacks.JobAssets.EffectContext)
 		d.RegisterNPCCallbacks(callbacks, f)
 		maps.Copy(d.Invocations.Entries, room.NPCEntries)
 	}

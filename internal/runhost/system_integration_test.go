@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type sysRun struct{ runhost.State }
@@ -247,11 +248,12 @@ func newSysFixture(t *testing.T, capacity int) *sysFixture {
 	}
 	room := sysRoom{capacity: capacity, retain: &f.retain}
 	f.cfg = runhost.Config[sysRun]{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Jobs: struct{ job.DefinitionProvider }{}, Penalty: sysPenalty{}, Clock: f.clock,
+			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Kind: "system-test", MaxMembers: 6, Store: lossyStore{Store: store, lose: &f.lose, failSave: &f.failSave, failRecoveryReceipt: &f.failRecoveryReceipt, failReceipt: &f.failReceipt, owned: f.owned, saved: &f.saved},
 		Room: room, SystemRoom: room,
 	}
@@ -339,7 +341,7 @@ func TestSoloHeldCopyRejectsSelfTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.cfg.Jobs = jobs
 	f.restart(t)
 	c := f.character(t)
 	if _, err := f.runner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: c.ID, Grant: economy.ResourceGrant{ItemDefinitionID: "item-214", ItemQuantity: 1}}, nil); err != nil {

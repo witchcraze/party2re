@@ -53,10 +53,8 @@ func (r *State) kick(cmd Command, result *roomOperation) error {
 // without settlement, back to the quest place (_skill.cgi:814–817). A wait
 // imposed by a command that does not commit outlives it, as in the lobby kick.
 func (s *Service[R, P]) removeKicked(ctx context.Context, r *State, id string, now time.Time) error {
-	if s.cfg.ActionWait != nil {
-		if err := s.cfg.ActionWait.ImposeActionWaitUntil(ctx, id, now.Add(kickWait)); err != nil {
-			return err
-		}
+	if err := s.cfg.ActionWait.ImposeActionWaitUntil(ctx, id, now.Add(kickWait)); err != nil {
+		return err
 	}
 	r.removeMembers([]string{id})
 	return nil

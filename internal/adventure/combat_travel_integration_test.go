@@ -17,13 +17,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// installTravel gives the requester an asset session for held travel tools.
-func installTravel(t *testing.T, f *normalFixture) {
-	t.Helper()
-	withAssetSession(t, f)
-	f.restart(t)
-}
-
 func addTravelTool(t *testing.T, f *normalFixture, actor int, definition string) coreitem.Instance {
 	t.Helper()
 	inv, err := f.invs.FindByCharacterID(context.Background(), f.actors[actor].ID)
@@ -57,7 +50,6 @@ func travelCommand(t *testing.T, f *normalFixture, run string, actor int, input 
 
 func TestCombatTravelSQLReceiptRollbackAndTryConversion(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installTravel(t, f)
 	tool := addTravelTool(t, f, 0, "item-107")
 	entry := f.enter(t, "try")
 	run := entry.Command.RunID
@@ -221,7 +213,6 @@ func TestCombatTravelSQLNPCSummonsFromCurrentStage(t *testing.T) {
 
 func TestCombatTravelSQL150KeepsGeneratedEncounter(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installTravel(t, f)
 	addTravelTool(t, f, 0, "item-150")
 	run := f.enter(t, "normal").Command.RunID
 	f.send(t, run, 0, "advance", "")
@@ -282,7 +273,6 @@ func TestCombatTravelSQLNoEffectSkipAndRejection(t *testing.T) {
 	for _, scenario := range []string{"no-effect", "skip", "invalid"} {
 		t.Run(scenario, func(t *testing.T) {
 			f := newNormalFixture(t, 1)
-			installTravel(t, f)
 			definition := "item-083"
 			if scenario == "invalid" {
 				definition = "item-150"
@@ -324,7 +314,6 @@ func TestCombatTravelSQLNoEffectSkipAndRejection(t *testing.T) {
 
 func TestCombatTravelSQLPairedTravelAndExit(t *testing.T) {
 	f := newNormalFixture(t, 2)
-	installTravel(t, f)
 	tools := []coreitem.Instance{addTravelTool(t, f, 0, "item-107"), addTravelTool(t, f, 1, "item-107")}
 	_, lobby := f.waitingParty(t, "normal")
 	leader := f.actors[0]
@@ -406,7 +395,6 @@ func TestCombatTravelSQLPairedTravelAndExit(t *testing.T) {
 
 func TestCombatTravelSQLTreasureEncounterSurvivesCoordinates(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installTravel(t, f)
 	addTravelTool(t, f, 0, "item-107")
 	run := f.enter(t, "normal").Command.RunID
 	f.stage(t, run, travel10)
@@ -466,7 +454,6 @@ func TestCombatTravelSQL150TemporaryFieldUsesOriginalEnemies(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newNormalFixture(t, 1)
-			installTravel(t, f)
 			addTravelTool(t, f, 0, "item-150")
 			run := f.enter(t, "normal").Command.RunID
 			if tc.empty {

@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -169,17 +170,18 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 	}
 	clock := &fixedClock{now: now}
 	svc, err := runhost.NewService[summaryRun](runhost.Config[summaryRun]{
-		Common: runhost.Common{
-			Characters:  chars,
-			Inventories: &noopSweepDeps{},
-			Builder:     battleSvc,
-			Settler:     chars,
-			Jobs:        jobs,
-			Penalty:     appearancePenalty{},
-			Clock:       clock,
-			Appearances: appearances,
+		Common: runhosttest.WithStubs(runhost.Common{
+			Characters:     chars,
+			Inventories:    runhost.EmptyInventories{},
+			Builder:        battleSvc,
+			Settler:        chars,
+			Jobs:           jobs,
+			Penalty:        appearancePenalty{},
+			Clock:          clock,
+			Appearances:    appearances,
+			JobAssetRunner: txtest.NewEconomy(t, chars, runhost.EmptyInventories{}, txtest.Passthrough{}), JobAssetDepots: runhost.EmptyDepots{}, JobAssetEquipment: runhost.EmptyEquipment{},
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Kind:       "appearance-test",
 		Store:      store,
 		Lobby:      appearanceLobby{},

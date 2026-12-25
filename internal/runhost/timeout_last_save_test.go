@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type stubRunActivity map[string]time.Time
@@ -105,7 +106,7 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 	room := sysRoom{capacity: 4, retain: &retain}
 
 	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:  chars,
 			Inventories: invs,
 			Builder:     adapter,
@@ -115,7 +116,7 @@ func TestRunHostTimeout_AnchoredToLastSaveAndFixedAcrossRetry(t *testing.T) {
 			Activity:    activity,
 			Clock:       clock,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Kind:       "timeout-last-save-test",
 		MaxMembers: 4,
 		Store:      wrappedStore,

@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
@@ -216,7 +217,7 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 		f.actors, ids = append(f.actors, c), append(ids, c.ID)
 	}
 	f.cfg = dungeon.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Jobs: jobs, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
 			ExitEffects:       func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
@@ -224,11 +225,26 @@ func newRunFixture(t *testing.T, count int) *runFixture {
 			JobAssetDepots:    depots,
 			JobAssetEquipment: equips,
 			JobAssetHelpers:   func(context.Context) ([]int, error) { return []int{}, nil },
-		},
+		}),
 		Store: f.store, Admission: runLobby{ids: ids}, Dungeons: []dungeon.Dungeon{testDungeon()},
+		Quota: timer.NewOnceQuota(timertest.NewMemoryService()), LoginMessage: noLoginMessage,
 	}
 	f.restart(t)
 	return f
+}
+
+func TestNewRunServiceRequiresDependencies(t *testing.T) {
+	f := newRunFixture(t, 1)
+	for name, drop := range map[string]func(*dungeon.RunConfig){
+		"quota":         func(c *dungeon.RunConfig) { c.Quota = nil },
+		"login message": func(c *dungeon.RunConfig) { c.LoginMessage = nil },
+	} {
+		cfg := f.cfg
+		drop(&cfg)
+		if _, err := dungeon.NewRunService(cfg); !errors.Is(err, runhost.ErrMissingDependency) {
+			t.Errorf("without %s: err = %v, want ErrMissingDependency", name, err)
+		}
+	}
 }
 
 // restart rebuilds the service; continuation comes only from saved state.

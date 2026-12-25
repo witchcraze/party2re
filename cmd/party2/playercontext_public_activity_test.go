@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
@@ -17,6 +18,8 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -78,7 +81,7 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			normalStore := &normalPublicRunStoreStub{}
 			normalSvc, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-				Common: runhost.Common{
+				Common: runhosttest.WithStubs(runhost.Common{
 					Characters:  chars,
 					Inventories: &struct{ runhost.Inventories }{},
 					Builder:     &struct{ runhost.ActorBuilder }{},
@@ -87,11 +90,12 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 					Clock:       adventure.RealClock{},
 					Jobs:        struct{ job.DefinitionProvider }{},
 					ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-				},
-				Store:    normalStore,
-				History:  &struct{ adventure.Repository }{},
-				Stages:   &adventure.StageCatalog{},
-				Monsters: &adventure.MonsterCatalog{},
+				}),
+				Store:     normalStore,
+				OnceQuota: timer.NewOnceQuota(timertest.NewMemoryService()),
+				History:   &struct{ adventure.Repository }{},
+				Stages:    &adventure.StageCatalog{},
+				Monsters:  &adventure.MonsterCatalog{},
 			})
 			if err != nil {
 				t.Fatal(err)

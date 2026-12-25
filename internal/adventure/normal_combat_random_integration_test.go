@@ -40,7 +40,6 @@ func randomFixture(t *testing.T, draws ...float64) *normalFixture {
 	t.Helper()
 	f := newNormalFixture(t, 1)
 	f.cfg.RNG = &scriptRNG{draws: draws}
-	withAssetSession(t, f)
 	f.restart(t)
 	return f
 }

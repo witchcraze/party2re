@@ -28,9 +28,6 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 		!slices.Contains(r.Roster, cmd.ActorID) || r.Recipients[cmd.ActorID].PlayerID != cmd.PlayerID {
 		return ErrForbidden
 	}
-	if s.cfg.JobAssetRunner == nil || apply == nil {
-		return corebattle.ErrInternal
-	}
 	_, err := s.cfg.JobAssetRunner.ExecuteTransaction(ctx, economy.TransactionRequest{CharacterID: cmd.ActorID, LockInventory: true}, func(tc *economy.TxContext) error {
 		if tc.Character.PlayerID != cmd.PlayerID {
 			return ErrForbidden
@@ -40,22 +37,15 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 			return err
 		}
 		heldBefore, _ := tc.Inventory.HeldTool()
-		var eq *coreequipment.Equipment
-		if s.cfg.JobAssetEquipment != nil {
-			value, err := s.cfg.JobAssetEquipment.FindByCharacterIDForUpdate(tc, cmd.ActorID)
-			if err != nil {
-				return err
-			}
-			eq = &value
+		eq, err := s.cfg.JobAssetEquipment.FindByCharacterIDForUpdate(tc, cmd.ActorID)
+		if err != nil {
+			return err
 		}
-		var stored *depot.Depot
-		if s.cfg.JobAssetDepots != nil {
-			value, err := depot.FindOrCreate(tc, s.cfg.JobAssetDepots, tc.Character)
-			if err != nil {
-				return err
-			}
-			stored, assets.StoredTools = &value, storedTools(value)
+		stored, err := depot.FindOrCreate(tc, s.cfg.JobAssetDepots, tc.Character)
+		if err != nil {
+			return err
 		}
+		assets.StoredTools = storedTools(stored)
 		previousHeld := ""
 		if assets.HeldToolID != nil {
 			previousHeld = *assets.HeldToolID
@@ -70,24 +60,21 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 			return nil
 		}
 		if len(assets.StoredOutcomes) > 0 {
-			if stored == nil {
-				return corebattle.ErrInternal
-			}
 			for _, o := range assets.StoredOutcomes {
 				var err error
 				switch o.Result {
 				case corebattle.StoredToolConsumed:
 					_, err = stored.ConsumeOne(o.InstanceID)
 				case corebattle.StoredToolExchanged:
-					previousHeld, err = exchangeStoredTool(tc, stored, o.InstanceID, previousHeld)
+					previousHeld, err = exchangeStoredTool(tc, &stored, o.InstanceID, previousHeld)
 				case corebattle.BookReturned:
-					previousHeld, err = returnHeldTool(tc, stored, previousHeld)
+					previousHeld, err = returnHeldTool(tc, &stored, previousHeld)
 				}
 				if err != nil {
 					return err
 				}
 			}
-			if err := s.cfg.JobAssetDepots.Save(tc, *stored); err != nil {
+			if err := s.cfg.JobAssetDepots.Save(tc, stored); err != nil {
 				return err
 			}
 		}
@@ -116,7 +103,7 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 				return corebattle.ErrInternal
 			}
 		}
-		return s.saveHeldGear(tc, eq, heldBefore.ID)
+		return s.saveHeldGear(tc, &eq, heldBefore.ID)
 	})
 	return err
 }
@@ -126,24 +113,18 @@ func (s *Service[R, P]) withJobAssets(ctx context.Context, r *State, cmd Command
 // tools from its own Depot read.
 func (s *Service[R, P]) jobAssets(ctx context.Context, cmd Command, wallet int, inv coreinventory.Inventory) (corebattle.JobAssets, error) {
 	assets := corebattle.JobAssets{RequesterID: cmd.ActorID, Wallet: wallet, AddWallet: economy.SafeAdd, HeldToolID: inv.HeldToolID()}
-	if s.cfg.JobAssetHelpers != nil {
-		tools, err := s.cfg.JobAssetHelpers(ctx)
-		if err != nil {
-			return corebattle.JobAssets{}, err
-		}
-		assets.HelperToolIDs = append([]int{}, tools...)
+	tools, err := s.cfg.JobAssetHelpers(ctx)
+	if err != nil {
+		return corebattle.JobAssets{}, err
 	}
+	assets.HelperToolIDs = append([]int{}, tools...)
 	assets.StoredItem, assets.StoredTarget = cmd.TargetID, cmd.Input
 	return assets, nil
 }
 
 // observedJobAssets reads the same view without locks or Depot creation, so
-// discovery admits what Command would; nil when Command has no asset session.
-// A missing Depot holds no stored tools.
+// discovery admits what Command would. A missing Depot holds no stored tools.
 func (s *Service[R, P]) observedJobAssets(ctx context.Context, actor string, requester corecharacter.Character) (*corebattle.JobAssets, error) {
-	if s.cfg.JobAssetRunner == nil {
-		return nil, nil
-	}
 	inv, err := s.cfg.Inventories.FindByCharacterID(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -152,15 +133,13 @@ func (s *Service[R, P]) observedJobAssets(ctx context.Context, actor string, req
 	if err != nil {
 		return nil, err
 	}
-	if s.cfg.JobAssetDepots != nil {
-		value, err := s.cfg.JobAssetDepots.FindByCharacterID(ctx, actor)
-		switch {
-		case errors.Is(err, depot.ErrNotFound):
-		case err != nil:
-			return nil, err
-		default:
-			assets.StoredTools = storedTools(value)
-		}
+	value, err := s.cfg.JobAssetDepots.FindByCharacterID(ctx, actor)
+	switch {
+	case errors.Is(err, depot.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		assets.StoredTools = storedTools(value)
 	}
 	return &assets, nil
 }
@@ -179,7 +158,7 @@ func takeHeld(tc *economy.TxContext) (item.Instance, error) {
 // the hand is equipped once its inventory row exists.
 func (s *Service[R, P]) saveHeldGear(tc *economy.TxContext, eq *coreequipment.Equipment, before string) error {
 	held, _ := tc.Inventory.HeldTool()
-	if eq == nil || held.ID == before {
+	if held.ID == before {
 		return nil
 	}
 	if before != "" {

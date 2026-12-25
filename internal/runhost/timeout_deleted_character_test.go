@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type failingRunCharacters struct {
@@ -84,7 +85,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 	wrappedStore := lossyStore{Store: store, lose: &atomic.Bool{}, failSave: &atomic.Bool{}, failRecoveryReceipt: &atomic.Bool{}, failReceipt: &atomic.Bool{}, saved: &atomic.Pointer[sysRun]{}, owned: owned}
 	room := sysRoom{capacity: 4, retain: &retain}
 	svc, err := runhost.NewService[sysRun](runhost.Config[sysRun]{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters:  chars,
 			Inventories: invs,
 			Builder:     adapter,
@@ -93,7 +94,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 			Penalty:     penalty,
 			Clock:       clock,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Kind:       "timeout-deleted-char-test",
 		MaxMembers: 4,
 		Store:      wrappedStore,

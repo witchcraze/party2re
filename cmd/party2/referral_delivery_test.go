@@ -16,6 +16,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/home"
@@ -23,6 +24,8 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -242,13 +245,13 @@ func activeReferralRun(t *testing.T, f referralFixture) (*database.RunRepository
 		t.Fatal(err)
 	}
 	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.core.charRepo, Inventories: f.core.invRepo,
 			Builder: referralRunBuilder{}, Settler: referralRunSettler{},
 			Jobs: f.core.jobCatalog, Clock: adventure.RealClock{}, Penalty: referralRunPenalty{},
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
-		Store: runRepo, History: history, Stages: stages, Monsters: monsters,
+		}),
+		Store: runRepo, History: history, Stages: stages, Monsters: monsters, OnceQuota: timer.NewOnceQuota(timertest.NewMemoryService()),
 	})
 	if err != nil {
 		t.Fatal(err)

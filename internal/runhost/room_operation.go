@@ -217,14 +217,9 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 	}
 	if turn.ResponseReached {
 		if npc := r.NextNPC(now); npc != "" {
-			if s.cfg.JobAssetRunner == nil {
-				err = s.answerNPC(run, npc, cmd, requester, su, nil, turn, now, &result.Effects)
-			} else {
-				err = s.withCombatAssets(ctx, r, cmd, func(assets *corebattle.JobAssets, current *corecharacter.Character) error {
-					return s.answerNPC(run, npc, cmd, current, su, assets, turn, now, &result.Effects)
-				})
-			}
-			if err != nil {
+			if err := s.withCombatAssets(ctx, r, cmd, func(assets *corebattle.JobAssets, current *corecharacter.Character) error {
+				return s.answerNPC(run, npc, cmd, current, su, assets, turn, now, &result.Effects)
+			}); err != nil {
 				return result, err
 			}
 		}

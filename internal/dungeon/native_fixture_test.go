@@ -100,7 +100,11 @@ func newNativeFixture(t *testing.T, hero corecharacter.Character, opts ...func(*
 		rng:   &scriptedRNG{},
 		items: map[string][]string{},
 	}
-	f.cfg = dungeon.RunConfig{Common: runhost.Common{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}}}
+	f.cfg = dungeon.RunConfig{
+		Common:       runhost.Common{Characters: f.chars, RNG: f.rng, Clock: fixtureClock{}},
+		Quota:        timer.NewOnceQuota(timertest.NewMemoryService()),
+		LoginMessage: noLoginMessage,
+	}
 	for _, o := range opts {
 		o(&f.cfg)
 	}
@@ -285,8 +289,7 @@ func (f *nativeFixture) setFloor(variant, x, y int) {
 	f.rng.intCalls, f.rng.floatCalls = 0, 0
 }
 
-// withQuota gives the room a fresh once quota, which map16 consumes.
-func withQuota(c *dungeon.RunConfig) { c.Quota = timer.NewOnceQuota(timertest.NewMemoryService()) }
+func noLoginMessage(context.Context, string) (string, error) { return "", nil }
 
 // openBoxes marks every chest opened.
 func (f *nativeFixture) openBoxes() {

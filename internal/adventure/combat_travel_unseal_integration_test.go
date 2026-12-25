@@ -30,7 +30,6 @@ func (s *unsealSettlement) ApplyPostBattleResult(ctx context.Context, req battle
 
 func TestCombatTravelUnsealNotOnAssignmentOrExit(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installTravel(t, f)
 	spy := &unsealSettlement{Settler: f.cfg.Settler}
 	f.cfg.Settler = spy
 	f.restart(t)
@@ -62,7 +61,6 @@ func TestCombatTravelUnsealTreasureReceiptSQL(t *testing.T) {
 	for _, count := range []int{1, 2} {
 		t.Run(map[int]string{1: "solo-runner", 2: "party-provider"}[count], func(t *testing.T) {
 			f := newNormalFixture(t, count)
-			installTravel(t, f)
 			spy := &unsealSettlement{Settler: f.cfg.Settler}
 			f.cfg.Settler = spy
 			var opened atomic.Int32
@@ -177,7 +175,6 @@ func TestNormalRunUnsealOpensRoomsOnceAfterCommit(t *testing.T) {
 			if err := f.chars.Update(ctx, a); err != nil {
 				t.Fatal(err)
 			}
-			installTravel(t, f)
 			var calls []unsealCall
 			f.cfg.Unsealed = func(_ context.Context, name string, unsealers []corebattle.LifetimeActor) {
 				calls = append(calls, unsealCall{name, unsealers})

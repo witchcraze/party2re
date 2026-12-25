@@ -263,7 +263,7 @@ func TestRunHostCommand_CombatAndStockLevelSkipDeletedMemberAndWatcher(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.cfg.Jobs = jobs
 	f.restart(t)
 
 	store, err := database.NewRunRepository[sysRun](f.db)
@@ -368,7 +368,7 @@ func TestRunHostCommand_CombatSkipsDeletedMemberHeldRevivalConsumption(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.cfg.Jobs = jobs
 	f.cfg.RNG = cmdFixedRNG{v: 0.4}
 	f.restart(t)
 
@@ -458,7 +458,7 @@ func TestRunHostCommand_BanishSkipsDeletedMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.Jobs, f.cfg.JobAssetRunner = jobs, f.runner
+	f.cfg.Jobs = jobs
 	f.restart(t)
 
 	store, err := database.NewRunRepository[sysRun](f.db)

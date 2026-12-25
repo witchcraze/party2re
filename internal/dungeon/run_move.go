@@ -185,12 +185,7 @@ func (s *RunService) nativeStep(ctx context.Context, r *Run, d Dungeon, floor Fl
 		run: r, actor: &actor, dungeon: d, floor: floor,
 		cell: cell, prevX: prevX, prevY: prevY, rng: s.cfg.RNG, now: s.cfg.Clock.Now().UTC(),
 		key: key, consumed: slices.Contains(r.ConsumedEvents, key),
-		loginMessage: func() (string, error) {
-			if s.cfg.LoginMessage == nil {
-				return "", nil
-			}
-			return s.cfg.LoginMessage(ctx, actor.ID)
-		},
+		loginMessage: func() (string, error) { return s.cfg.LoginMessage(ctx, actor.ID) },
 	}
 }
 

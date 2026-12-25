@@ -92,7 +92,7 @@ func TestNativeMap17_CatalogAndFloorLimits(t *testing.T) {
 	hero.JobLevel = 39
 	f := newNativeFixture(t, hero)
 	for _, level := range []int{39, 40} {
-		maps, err := f.room.ListDungeons(t.Context(), corecharacter.Character{JobLevel: level})
+		maps, err := f.room.ListDungeons(t.Context(), corecharacter.Character{ID: hero.ID, JobLevel: level})
 		if err != nil || slices.ContainsFunc(maps, func(d dungeon.Dungeon) bool { return d.ID == dungeon.NativeMap17ID }) != (level == 40) {
 			t.Fatalf("job level %d: got %d maps, err=%v", level, len(maps), err)
 		}

@@ -128,7 +128,7 @@ func TestNativeMap16_Seal(t *testing.T) {
 
 // Q heals HP and MP once with base 300 (__1.cgi:30).
 func TestNativeMap16_Circle(t *testing.T) {
-	f := newNativeFixture(t, map16Hero("lead"), withQuota)
+	f := newNativeFixture(t, map16Hero("lead"))
 	f.chars.chars["ally"] = map16Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 3, 6)
 	f.setFloor(4, 3, 8)
@@ -172,7 +172,7 @@ func TestNativeMap16_SealBoss(t *testing.T) {
 // v and 9 create chests once; 9 has one per roster member, the fallen
 // included (__2.cgi:38, __1.cgi:26).
 func TestNativeMap16_SealedTreasure(t *testing.T) {
-	f := newNativeFixture(t, map16Hero("lead"), withQuota)
+	f := newNativeFixture(t, map16Hero("lead"))
 	f.chars.chars["ally"] = map16Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 3, 6)
 	f.setFloor(3, 4, 7)

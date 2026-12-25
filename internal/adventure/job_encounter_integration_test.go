@@ -15,14 +15,6 @@ import (
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
-// installJobEncounter serves job78/79 room and order entries through the
-// host executor with the zero RNG (room draws succeed).
-func installJobEncounter(t *testing.T, f *normalFixture) {
-	t.Helper()
-	withAssetSession(t, f)
-	f.restart(t)
-}
-
 func setJobEncounterRoom(t *testing.T, f *normalFixture, run, action string) {
 	t.Helper()
 	if err := f.store.WithRunForUpdate(context.Background(), run, false, func(ctx context.Context) error {
@@ -59,7 +51,6 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 	for _, action := range []string{"job-78-entry-2", "job-78-entry-6"} {
 		t.Run(action, func(t *testing.T) {
 			f := newNormalFixture(t, 1)
-			installJobEncounter(t, f)
 			run := f.enter(t, "normal").Command.RunID
 			setJobEncounterRoom(t, f, run, action)
 			f.stage(t, run, func(r *adventure.NormalRun) {
@@ -135,7 +126,6 @@ func TestJobEncounterSQLRollbackReceiptAndUnseal(t *testing.T) {
 
 func TestJobEncounterSQLTreasureNoticeSkipsReadyNPC(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installJobEncounter(t, f)
 	addTravelTool(t, f, 0, "item-107")
 	run := f.enter(t, "normal").Command.RunID
 	setJobEncounterRoom(t, f, run, "job-78-entry-6")
@@ -169,7 +159,6 @@ func TestJobEncounterSQLTreasureNoticeSkipsReadyNPC(t *testing.T) {
 
 func TestJobEncounterSQLTimeRestoresHeadLastForNextRequest(t *testing.T) {
 	f := newNormalFixture(t, 1)
-	installJobEncounter(t, f)
 	run := f.enter(t, "normal").Command.RunID
 	f.send(t, run, 0, "advance", "")
 	cmd := runhost.Command{RunID: run, Version: readStockRoom(t, f, run).Version}
@@ -196,7 +185,6 @@ func TestJobEncounterSQLTimeRestoresHeadLastForNextRequest(t *testing.T) {
 
 func TestJobEncounterSQLPairedTreasureCommandsConserveCounterAndStock(t *testing.T) {
 	f := newNormalFixture(t, 2)
-	installJobEncounter(t, f)
 	_, lobby := f.waitingParty(t, "normal")
 	a := f.actors[0]
 	entry, err := f.svc.EnterParty(context.Background(), a.PlayerID, a.ID, lobby)
@@ -244,7 +232,6 @@ func TestJobEncounterSQLBypassItem206UsesOriginalEnemies(t *testing.T) {
 	for _, scenario := range []string{"non-colliding", "colliding"} {
 		t.Run(scenario, func(t *testing.T) {
 			f := newNormalFixture(t, 1)
-			installJobEncounter(t, f)
 			run := f.enter(t, "normal").Command.RunID
 			setJobEncounterRoom(t, f, run, "job-78-entry-2")
 			f.stage(t, run, func(r *adventure.NormalRun) {

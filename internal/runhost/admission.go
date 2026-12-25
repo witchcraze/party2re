@@ -234,16 +234,13 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 		if a.PartyID != "" {
 			// Legacy keeps one log from round 0 (_battle.cgi:20): the waiting
 			// room's rows, newest first, open the run's log before the first かいし.
-			var waiting []LogRow
-			if s.cfg.WaitingLog != nil {
-				rows, err := s.cfg.WaitingLog(ctx, a.PartyID)
-				if err != nil {
-					return err
-				}
-				waiting = make([]LogRow, 0, len(rows)+len(a.WaitingRows))
-				for i := len(rows) - 1; i >= 0; i-- {
-					waiting = append(waiting, LogRow{Entry: rows[i]})
-				}
+			rows, err := s.cfg.WaitingLog(ctx, a.PartyID)
+			if err != nil {
+				return err
+			}
+			waiting := make([]LogRow, 0, len(rows)+len(a.WaitingRows))
+			for i := len(rows) - 1; i >= 0; i-- {
+				waiting = append(waiting, LogRow{Entry: rows[i]})
 			}
 			if len(a.WaitingRows) > 0 {
 				waiting = append(waiting, a.WaitingRows...)
@@ -286,10 +283,8 @@ func (s *Service[R, P]) enter(ctx context.Context, player string, a Admission, a
 			if active != nil {
 				return ErrBusy
 			}
-			if s.cfg.CheckEntry != nil {
-				if err := s.cfg.CheckEntry(ctx, id); err != nil {
-					return err
-				}
+			if err := s.cfg.CheckEntry(ctx, id); err != nil {
+				return err
 			}
 			if err := s.cfg.Room.AdmitMember(ctx, &run, id); err != nil {
 				return err

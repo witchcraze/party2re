@@ -148,10 +148,8 @@ func (s *Service[R, P]) Join(ctx context.Context, player, actor, runID, key stri
 		if active != nil {
 			return ErrBusy
 		}
-		if s.cfg.CheckEntry != nil {
-			if err := s.cfg.CheckEntry(ctx, actor); err != nil {
-				return err
-			}
+		if err := s.cfg.CheckEntry(ctx, actor); err != nil {
+			return err
 		}
 		if err := s.cfg.SystemRoom.Join(run, &c); err != nil {
 			return err

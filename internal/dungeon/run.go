@@ -44,7 +44,7 @@ type RunConfig struct {
 	// Quota is the leader's once quota for a Once map (timer.CategoryDungeonOnce).
 	Quota *timer.OnceQuota
 	// LoginMessage reads a character's login message ($m{mes}), which opening a
-	// door or rock by job shows; without it none shows.
+	// door or rock by job shows.
 	LoginMessage func(ctx context.Context, characterID string) (string, error)
 	// Dungeons overrides the shipped catalog.
 	Dungeons []Dungeon
@@ -60,6 +60,9 @@ type RunService struct {
 }
 
 func NewRunService(cfg RunConfig) (*RunService, error) {
+	if cfg.Quota == nil || cfg.LoginMessage == nil {
+		return nil, runhost.ErrMissingDependency
+	}
 	if cfg.Dungeons == nil {
 		cfg.Dungeons = DefaultDungeonCatalog()
 	}

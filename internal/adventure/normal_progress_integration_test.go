@@ -12,11 +12,9 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
-	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type normalBlessings struct {
@@ -344,7 +342,6 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("stage-00 to stage-15 credits stage-15 only", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		installTravel(t, f)
 		addTravelTool(t, f, 0, "item-066")
 		runID := f.enter(t, "normal").Command.RunID
 		if _, err := f.svc.Command(context.Background(), travelCommand(t, f, runID, 0, `{}`)); err != nil {
@@ -369,8 +366,6 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("stage-26 to stage-15 does not attach stage-26 season", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		f.cfg.OnceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
-		installTravel(t, f)
 		addTravelTool(t, f, 0, "item-066")
 		c := f.actors[0]
 		entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily-travel", runhost.Admission{ActorID: c.ID, Name: "season-travel", StageID: "stage-26", Mode: "normal", Speed: 3})
@@ -391,8 +386,6 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("stage-26 without travel credits stage-26 season", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		f.cfg.OnceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
-		f.restart(t)
 		c := f.actors[0]
 		entry, err := f.svc.Enroll(context.Background(), c.PlayerID, "daily-clear", runhost.Admission{ActorID: c.ID, Name: "season-clear", StageID: "stage-26", Mode: "normal", Speed: 3})
 		if err != nil {
@@ -409,7 +402,6 @@ func TestNormalRunCombatTravelCreditsDestinationOnFloor11(t *testing.T) {
 
 	t.Run("multiple floor-11 clears in one run credit each stage", func(t *testing.T) {
 		f := newNormalFixture(t, 1)
-		installTravel(t, f)
 		addTravelTool(t, f, 0, "item-066")
 		runID := f.enter(t, "normal").Command.RunID
 		advanceAndClear(t, f, runID, 1)
