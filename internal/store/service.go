@@ -289,7 +289,7 @@ func (s *Service) HasStoreInTown(ctx context.Context, townID, storeID string) (b
 	if err != nil || !ok {
 		return false, err
 	}
-	return st.TownID == townID, nil
+	return townID != "" && st.TownID == townID, nil
 }
 
 // OwnsStore reports whether characterID owns active storeID.
@@ -298,7 +298,7 @@ func (s *Service) OwnsStore(ctx context.Context, characterID, storeID string) (b
 	if err != nil || !ok {
 		return false, err
 	}
-	return st.CharacterID == characterID, nil
+	return characterID != "" && st.CharacterID == characterID, nil
 }
 
 // GetStore retrieves full details of a store including its listings and interiors.

@@ -1455,12 +1455,16 @@ func TestService_HasStoreInTownAndOwnsStore(t *testing.T) {
 	now := time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC)
 	repo.stores["active"] = store.Store{ID: "active", CharacterID: "owner", TownID: "town1", ExpiresAt: now.Add(time.Hour)}
 	repo.stores["expired"] = store.Store{ID: "expired", CharacterID: "owner", TownID: "town1", ExpiresAt: now.Add(-time.Hour)}
+	repo.stores["blank"] = store.Store{ID: "blank", ExpiresAt: now.Add(time.Hour)}
 
 	if ok, err := svc.HasStoreInTown(ctx, "town1", "active"); err != nil || !ok {
 		t.Fatalf("matching town = (%t, %v), want (true, nil)", ok, err)
 	}
 	if ok, err := svc.HasStoreInTown(ctx, "town2", "active"); err != nil || ok {
 		t.Fatalf("wrong town = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.HasStoreInTown(ctx, "", "blank"); err != nil || ok {
+		t.Fatalf("empty town = (%t, %v), want (false, nil)", ok, err)
 	}
 	if ok, err := svc.HasStoreInTown(ctx, "town1", "expired"); err != nil || ok {
 		t.Fatalf("expired store = (%t, %v), want (false, nil)", ok, err)
@@ -1474,6 +1478,9 @@ func TestService_HasStoreInTownAndOwnsStore(t *testing.T) {
 	}
 	if ok, err := svc.OwnsStore(ctx, "visitor", "active"); err != nil || ok {
 		t.Fatalf("visitor = (%t, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := svc.OwnsStore(ctx, "", "blank"); err != nil || ok {
+		t.Fatalf("empty owner = (%t, %v), want (false, nil)", ok, err)
 	}
 	if ok, err := svc.OwnsStore(ctx, "owner", "expired"); err != nil || ok {
 		t.Fatalf("expired ownership = (%t, %v), want (false, nil)", ok, err)
