@@ -66,22 +66,23 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 			Apply:    func(string) (corebattle.TargetContext, error) { return e.TargetContext, nil },
 		}},
 		Resources: &damage, Status: status, Reset: reset,
-		Revival:           &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
-		Books:             &corebattle.BookContext{DamageContext: damage},
-		TimeMixedMagic:    &corebattle.TimeMixedMagicContext{DamageContext: damage},
-		ProtectiveMagic:   &corebattle.ProtectiveMagicContext{DamageContext: damage},
-		CounterReset:      &corebattle.CounterResetContext{DamageContext: damage, StatusDefeat: damage.Defeat},
-		HybridBreath:      &corebattle.HybridBreathContext{DamageContext: damage},
-		TreatmentChance:   &corebattle.TreatmentChanceContext{DamageContext: damage, Status: *status},
-		HighPower:         &corebattle.HighPowerContext{DamageContext: damage, EquipmentReset: reset},
-		TreatmentMischief: &corebattle.TreatmentMischiefContext{DamageContext: damage, Status: *status},
-		ControlClimax:     &corebattle.ControlClimaxContext{DamageContext: damage},
-		DuelCrown:         &corebattle.DuelCrownContext{DamageContext: damage},
-		RitualDance:       &corebattle.RitualDanceContext{DamageContext: damage},
-		DualAgility:       &corebattle.DualAgilityContext{DamageContext: damage, Status: status},
-		LateBreathSong:    &corebattle.LateBreathSongContext{DamageContext: damage, Death: status},
-		Fields:            &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
-		Arithmetic:        &corebattle.ArithmeticContext{Defeat: damage.Defeat},
+		EquippedExtensions: &corebattle.EquippedExtensionContext{DamageContext: damage, Death: damage.Defeat},
+		Revival:            &corebattle.RevivalContext{TargetContext: e.TargetContext, Defeat: damage.Defeat, Deaths: status},
+		Books:              &corebattle.BookContext{DamageContext: damage},
+		TimeMixedMagic:     &corebattle.TimeMixedMagicContext{DamageContext: damage},
+		ProtectiveMagic:    &corebattle.ProtectiveMagicContext{DamageContext: damage},
+		CounterReset:       &corebattle.CounterResetContext{DamageContext: damage, StatusDefeat: damage.Defeat},
+		HybridBreath:       &corebattle.HybridBreathContext{DamageContext: damage},
+		TreatmentChance:    &corebattle.TreatmentChanceContext{DamageContext: damage, Status: *status},
+		HighPower:          &corebattle.HighPowerContext{DamageContext: damage, EquipmentReset: reset},
+		TreatmentMischief:  &corebattle.TreatmentMischiefContext{DamageContext: damage, Status: *status},
+		ControlClimax:      &corebattle.ControlClimaxContext{DamageContext: damage},
+		DuelCrown:          &corebattle.DuelCrownContext{DamageContext: damage},
+		RitualDance:        &corebattle.RitualDanceContext{DamageContext: damage},
+		DualAgility:        &corebattle.DualAgilityContext{DamageContext: damage, Status: status},
+		LateBreathSong:     &corebattle.LateBreathSongContext{DamageContext: damage, Death: status},
+		Fields:             &corebattle.NamedFieldContext{DamageContext: damage, Death: damage.Defeat},
+		Arithmetic:         &corebattle.ArithmeticContext{Defeat: damage.Defeat},
 		Tools: &corebattle.OrdinaryToolContext{DamageContext: damage, EquipmentReset: reset, Death: damage.Defeat, OrdinaryToolInput: corebattle.OrdinaryToolInput{
 			RequesterMaxHP: &maxHP, Inspection: map[string]corebattle.InspectionContent{"self": {Empty: true}, "fallen": {Empty: true}, "ally": {Empty: true}, "enemy": {Empty: true}},
 		}},
@@ -102,7 +103,6 @@ func narrationFixtureFor(npc bool) (corebattle.LifetimeState, corebattle.Callbac
 		d.RegisterPlayerCallbacks(shared, 3)
 		d.RegisterGemCallbacks(shared, &damage)
 	}
-	d.RegisterEquippedExtensions(&corebattle.EquippedExtensionContext{DamageContext: damage, Death: damage.Defeat})
 	return s, frame, d
 }
 
@@ -362,6 +362,7 @@ var narrationRows = map[string]string{
 	"war_god":                           "extension-200",
 	"damage agility_reset":              "extension-201",
 	"interception":                      "extension-212",
+	"helper_joined":                     "extension-244",
 	"incense":                           "extension-247",
 	"back_to_life cursed":               "extension-261",
 	"angel_guard":                       "gem_auto_revive_sky",

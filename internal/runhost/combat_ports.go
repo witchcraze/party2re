@@ -182,6 +182,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		MachineFamiliar:     &corebattle.MachineFamiliarContext{DamageContext: d, RequesterGender: gender},
 		LateBreathSong:      &corebattle.LateBreathSongContext{DamageContext: d, BurnStrike: burn, Death: p.status},
 		Resources:           &resources,
+		EquippedExtensions:  &corebattle.EquippedExtensionContext{DamageContext: d, Death: p.defeat},
 		Revival: &corebattle.RevivalContext{
 			TargetContext: d.TargetContext, Defeat: p.defeat,
 			Deaths: p.status,
@@ -224,6 +225,7 @@ func (p *runPorts) callbacks(room RoomCombat, state *corebattle.LifetimeState, r
 		&cb.MachineFamiliar.EffectContext,
 		&cb.LateBreathSong.EffectContext,
 		&cb.Resources.EffectContext,
+		&cb.EquippedExtensions.EffectContext,
 		&cb.Status.EffectContext,
 		&cb.Fields.EffectContext,
 		&cb.Books.EffectContext,
