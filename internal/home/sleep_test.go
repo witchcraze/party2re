@@ -1790,6 +1790,9 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		if charRepo.chars["c1"].PendingWake {
 			t.Error("expected PendingWake rolled back to false on costume reset error")
 		}
+		if charRepo.chars["c1"].JobMemory != nil {
+			t.Errorf("expected temporary JobMemory revert to remain committed before costume reset error, got %+v", charRepo.chars["c1"].JobMemory)
+		}
 	})
 
 	t.Run("claim loss during costume reset returns ErrWakeInProgress and rolls back sleep", func(t *testing.T) {
@@ -1824,6 +1827,9 @@ func TestSleep_TemporaryJobMemoryResetsCostume(t *testing.T) {
 		}
 		if charRepo.chars["c1"].PendingWake {
 			t.Error("expected PendingWake rolled back to false on lost claim")
+		}
+		if charRepo.chars["c1"].JobMemory != nil {
+			t.Errorf("expected temporary JobMemory revert to remain committed before claim loss, got %+v", charRepo.chars["c1"].JobMemory)
 		}
 	})
 

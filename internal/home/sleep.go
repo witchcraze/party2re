@@ -221,6 +221,7 @@ func (s *Service) Sleep(ctx context.Context, characterID, targetHomeID string) (
 			return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
 		}
 		if s.costume != nil {
+			// Clear after revert commits so a DB failure preserves the costume; on reset failure, Wake clears it.
 			if err := s.resetCostume(ctx, claimCtx, characterID, sleepClaimToken, keeper); err != nil {
 				err = s.normalizeSleepClaimError(ctx, keeper, err)
 				return SleepResult{}, s.rollbackSleepStart(ctx, characterID, sleepClaimToken, keeper, err, true, true)
