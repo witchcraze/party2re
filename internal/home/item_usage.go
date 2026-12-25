@@ -44,7 +44,7 @@ func (a homeRNGAdapter) Intn(n int) (int, error) {
 	return a.gen.Intn(n), nil
 }
 
-func (s *Service) randomSource() corecharacter.RandomSource {
+func (s *Service) randomSource() random.Source {
 	if s == nil || s.rng == nil {
 		return nil
 	}

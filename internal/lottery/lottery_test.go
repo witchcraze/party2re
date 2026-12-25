@@ -1,9 +1,7 @@
 package lottery_test
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"testing"
@@ -14,6 +12,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -257,9 +256,6 @@ func TestTakarakujiCandidatePools(t *testing.T) {
 
 // #1249 intentionally keeps direct selection across every candidate slot.
 func TestRollNewRoundPrizes_AllCandidateSlots(t *testing.T) {
-	originalReader := rand.Reader
-	t.Cleanup(func() { rand.Reader = originalReader })
-
 	tests := []struct {
 		name         string
 		rollPosition int
@@ -272,18 +268,18 @@ func TestRollNewRoundPrizes_AllCandidateSlots(t *testing.T) {
 	for rank, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for index, want := range tt.prizes {
-				for _, amounts := range [][2]byte{{0, 0}, {1, 1}, {1, 2}} {
-					rolls := []byte{0, 0, amounts[0], 0, amounts[1]}
-					rolls[tt.rollPosition] = byte(index)
-					rand.Reader = bytes.NewReader(rolls)
-					p1, a1, p2, a2, p3, a3, err := lottery.RollNewRoundPrizes()
+				for _, amounts := range [][2]int{{0, 0}, {1, 1}, {1, 2}} {
+					rolls := []int{0, 0, amounts[0], 0, amounts[1]}
+					rolls[tt.rollPosition] = index
+					rng := &randomtest.Sequence{Draws: rolls}
+					p1, a1, p2, a2, p3, a3, err := lottery.RollNewRoundPrizes(rng)
 					if err != nil {
 						t.Fatal(err)
 					}
 					if got := []string{p1, p2, p3}[rank]; got != want {
 						t.Errorf("slot %d: got %s, want %s", index, got, want)
 					}
-					if a1 != 1 || a2 != int(amounts[0])+1 || a3 != int(amounts[1])+2 {
+					if a1 != 1 || a2 != amounts[0]+1 || a3 != amounts[1]+2 {
 						t.Errorf("amounts = %d/%d/%d, rolls = %v", a1, a2, a3, amounts)
 					}
 				}
@@ -839,6 +835,8 @@ func TestPlayRaffle(t *testing.T) {
 
 		svc, err := lottery.NewService(repo, append([]lottery.Option{
 			lottery.WithTransactionProvider(txtest.Passthrough{}),
+			// Roll 45 is the 5th prize, item-012.
+			lottery.WithRandomSource(&randomtest.Sequence{Draws: []int{45}}),
 		}, append(opts,
 			lottery.WithInventoryRepository(invRepo),
 			lottery.WithDepotRepository(depotRepo),
@@ -846,13 +844,6 @@ func TestPlayRaffle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-
-		origReader := rand.Reader
-		// Roll 45 (5th prize item-012, 祈りの指輪), subRoll 0, plus bytes for id.New().
-		randBuf := make([]byte, 64)
-		randBuf[1] = 45
-		rand.Reader = bytes.NewReader(randBuf)
-		defer func() { rand.Reader = origReader }()
 
 		res, _, _, err := svc.PlayRaffle(ctx, "char-1")
 		if err != nil {
@@ -984,10 +975,6 @@ func TestPlayRaffle(t *testing.T) {
 }
 
 func TestDrawTakarakuji_PropagatesCharacterLookupError(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
 	repo := &mockLotteryRepo{
@@ -1018,6 +1005,7 @@ func TestDrawTakarakuji_PropagatesCharacterLookupError(t *testing.T) {
 	txProv := &mockTxProvider{}
 
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithTransactionProvider(txProv),
@@ -1090,10 +1078,6 @@ func (m *mockDeliveryNotifier) AddDeliveryNotice(_ context.Context, characterID,
 }
 
 func TestDrawTakarakuji_CreatesDeliveryNoticesForRealWinnersOnly(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
 	// First 3 slots in the 20-slot pool are real winners because zero-roll rand always picks index 0.
@@ -1131,6 +1115,7 @@ func TestDrawTakarakuji_CreatesDeliveryNoticesForRealWinnersOnly(t *testing.T) {
 	}
 
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemDefs),
 		lottery.WithDeliveryNotifier(notifier),
@@ -1164,10 +1149,6 @@ func TestDrawTakarakuji_CreatesDeliveryNoticesForRealWinnersOnly(t *testing.T) {
 }
 
 func TestDrawTakarakuji_PropagatesDeliveryNoticeErrorAndRollsBack(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
 	repo := &mockLotteryRepo{
@@ -1190,6 +1171,7 @@ func TestDrawTakarakuji_PropagatesDeliveryNoticeErrorAndRollsBack(t *testing.T) 
 	itemDefs := &mockItemDefProvider{names: map[string]string{"item-129": "神の錬金レシピ"}}
 
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemDefs),
 		lottery.WithTransactionProvider(txProv),
@@ -1209,10 +1191,6 @@ func TestDrawTakarakuji_PropagatesDeliveryNoticeErrorAndRollsBack(t *testing.T) 
 }
 
 func TestDrawTakarakuji_PropagatesSettlementConflictAndRollsBack(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	drawTime := time.Date(2026, 9, 11, 0, 0, 0, 0, jst)
 	createCalled := false
@@ -1241,6 +1219,7 @@ func TestDrawTakarakuji_PropagatesSettlementConflictAndRollsBack(t *testing.T) {
 	itemDefs := &mockItemDefProvider{names: map[string]string{"item-129": "神の錬金レシピ"}}
 
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemDefs),
 		lottery.WithTransactionProvider(txProv),
@@ -1262,10 +1241,6 @@ func TestDrawTakarakuji_PropagatesSettlementConflictAndRollsBack(t *testing.T) {
 }
 
 func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	repo := &mockLotteryRepo{
 		getRaffleTicketsFn: func(context.Context, string) (int, error) { return 3, nil },
 		useRaffleTicketsFn: func(context.Context, string, int) (int, error) { return 0, nil },
@@ -1280,6 +1255,7 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 	notifier := &mockDeliveryNotifier{}
 
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithInventoryRepository(invRepo),
 		lottery.WithDepotRepository(depotRepo),
@@ -1379,10 +1355,6 @@ func TestNewService_RequiresTransactionProvider(t *testing.T) {
 }
 
 func TestRaffleUsesInjectedItemDefinitionProvider(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = bytes.NewReader(make([]byte, 1024))
-	defer func() { rand.Reader = origReader }()
-
 	jst := time.FixedZone("JST", 9*60*60)
 	sunday := time.Date(2026, time.October, 11, 12, 0, 0, 0, jst)
 	provider := &mockItemDefProvider{names: map[string]string{
@@ -1395,6 +1367,7 @@ func TestRaffleUsesInjectedItemDefinitionProvider(t *testing.T) {
 	}
 	charRepo := &mockCharacterRepo{characters: map[string]corecharacter.Character{"char-1": {ID: "char-1", JobLevel: 5}}}
 	svc, err := lottery.NewService(repo,
+		lottery.WithRandomSource(&randomtest.Sequence{}),
 		lottery.WithCharacterRepository(charRepo),
 		lottery.WithInventoryRepository(&mockInventoryRepo{}),
 		lottery.WithDepotRepository(&mockDepotRepo{depot: make(map[string]depot.Depot)}),

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func TestNewCreatesLevelOneCharacter(t *testing.T) {
@@ -25,21 +27,8 @@ func TestNewCreatesLevelOneCharacter(t *testing.T) {
 	}
 }
 
-type sequenceRandom struct {
-	values []int
-	index  int
-}
-
-func (r *sequenceRandom) Intn(_ int) (int, error) {
-	value := r.values[r.index]
-	r.index++
-	return value, nil
-}
-
 func TestNewWithOptionsUsesInitialValuesAndSelectedIdentity(t *testing.T) {
-	got, err := NewWithOptions("Alice", "job-02", "f", &sequenceRandom{
-		values: []int{2, 1, 0, 2, 1},
-	})
+	got, err := NewWithOptions("Alice", "job-02", "f", &randomtest.Sequence{Draws: []int{2, 1, 0, 2, 1}})
 	if err != nil {
 		t.Fatalf("NewWithOptions() error = %v", err)
 	}
@@ -49,6 +38,19 @@ func TestNewWithOptionsUsesInitialValuesAndSelectedIdentity(t *testing.T) {
 	wantStats := Stats{MaxHP: 32, MaxMP: 7, HP: 32, MP: 7, Attack: 6, Defense: 8, Agility: 7}
 	if got.Stats != wantStats {
 		t.Fatalf("NewWithOptions() stats = %#v, want %#v", got.Stats, wantStats)
+	}
+}
+
+func TestNewWithOptionsPropagatesEveryDrawFailure(t *testing.T) {
+	failure := errors.New("random source failure")
+	for draw := range 5 {
+		rng := &randomtest.Sequence{Draws: make([]int, draw), Err: failure}
+		if got, err := NewWithOptions("Alice", "job-01", "m", rng); !errors.Is(err, failure) || got.ID != "" {
+			t.Errorf("draw %d: character=%+v err=%v, want %v", draw, got, err, failure)
+		}
+		if len(rng.Bounds) != draw+1 || rng.Bounds[draw] != 3 {
+			t.Errorf("draw %d: bounds=%v, want 3 each", draw, rng.Bounds)
+		}
 	}
 }
 

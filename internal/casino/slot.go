@@ -1,11 +1,11 @@
 package casino
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 	"slices"
+
+	"github.com/witchcraze/party2re/internal/core/random"
 )
 
 type SlotSymbol string
@@ -107,19 +107,18 @@ func EvaluateSpin(bet int64, reels [3]SlotSymbol) SpinResult {
 }
 
 // SpinSlotMachine generates random reels and evaluates the spin outcome.
-func SpinSlotMachine(bet int64) (SpinResult, error) {
+func SpinSlotMachine(bet int64, rng random.Source) (SpinResult, error) {
 	if !ValidBetRates[bet] {
 		return SpinResult{}, ErrInvalidBetRate
 	}
 
 	var reels [3]SlotSymbol
-	numSymbols := big.NewInt(int64(len(AllSlotSymbols)))
 	for i := 0; i < 3; i++ {
-		idxBig, err := rand.Int(rand.Reader, numSymbols)
+		idx, err := rng.Intn(len(AllSlotSymbols))
 		if err != nil {
 			return SpinResult{}, fmt.Errorf("failed generating random reel: %w", err)
 		}
-		reels[i] = AllSlotSymbols[idxBig.Int64()]
+		reels[i] = AllSlotSymbols[idx]
 	}
 
 	return EvaluateSpin(bet, reels), nil

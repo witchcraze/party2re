@@ -101,7 +101,7 @@ type ApplyExperienceOptions struct {
 // ApplyExperienceWithJobFull is the canonical implementation: awards experience,
 // increments SP on each level-up (with 25% bonus for item 157), detects
 // SP-threshold skill learning, and applies job stat growth.
-func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng character.RandomSource, opts ApplyExperienceOptions) (LevelUpResult, error) {
+func ApplyExperienceWithJobFull(value *character.Character, amount int, definition job.Definition, rng random.Source, opts ApplyExperienceOptions) (LevelUpResult, error) {
 	var roll growthRoll
 	if rng != nil {
 		roll = func(bound float64) (int, error) {

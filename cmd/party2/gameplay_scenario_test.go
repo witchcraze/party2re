@@ -2,13 +2,11 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -940,25 +938,7 @@ func TestGameplayScenario_AccountLogoutBanDeletion(t *testing.T) {
 	}
 }
 
-type scenarioZeroRollReader struct {
-	orig io.Reader
-}
-
-func (r *scenarioZeroRollReader) Read(p []byte) (int, error) {
-	if len(p) < 16 {
-		for i := range p {
-			p[i] = 0
-		}
-		return len(p), nil
-	}
-	return r.orig.Read(p)
-}
-
 func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
-	origReader := rand.Reader
-	rand.Reader = &scenarioZeroRollReader{orig: origReader}
-	defer func() { rand.Reader = origReader }()
-
 	a := newIsolatedScenarioApp(t)
 	ctx := context.Background()
 
@@ -992,9 +972,9 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	if roundID <= 0 || tak.Purchased || len(tak.Prizes) != 3 {
 		t.Fatalf("unexpected initial takarakuji scene: %+v", tak)
 	}
-	wantPrizeID := lottery.IttoPrizeCandidates[0]
-	if tak.Prizes[0].ItemID != wantPrizeID {
-		t.Fatalf("1st prize item = %s, want %s under deterministic roll", tak.Prizes[0].ItemID, wantPrizeID)
+	wantPrizeID := tak.Prizes[0].ItemID
+	if !slices.Contains(lottery.IttoPrizeCandidates, wantPrizeID) {
+		t.Fatalf("1st prize item = %s, want one of %v", wantPrizeID, lottery.IttoPrizeCandidates)
 	}
 	wantPrizeName := tak.Prizes[0].ItemName
 	wantNoticeMsg := fmt.Sprintf("%sからの品物「%s」を預かり所で受け取れます。", lottery.TakarakujiNPCName, wantPrizeName)
@@ -1017,8 +997,9 @@ func TestGameplayScenario_TakarakujiDraw(t *testing.T) {
 	}
 
 	// Expire both the SQL round deadline and the scheduled Valkey action through their stores.
+	// One 1st prize per pool slot makes the hero win for every draw.
 	past := time.Now().UTC().Add(-2 * time.Minute)
-	if _, err := a.db.ExecContext(ctx, `UPDATE takarakuji_rounds SET draw_date = ? WHERE round_id = ?`, past, roundID); err != nil {
+	if _, err := a.db.ExecContext(ctx, `UPDATE takarakuji_rounds SET draw_date = ?, prize_1_amount = ? WHERE round_id = ?`, past, lottery.TakarakujiMaxTickets, roundID); err != nil {
 		t.Fatal(err)
 	}
 	schedRepo := scheduling.NewValkeyRepository(a.valkey)

@@ -1,7 +1,9 @@
 package gemstore
 
+import "github.com/witchcraze/party2re/internal/core/random"
+
 // WithRandomSource configures an explicit random source (useful for deterministic tests).
-func WithRandomSource(r RandomSource) Option {
+func WithRandomSource(r random.Source) Option {
 	return func(s *Service) {
 		s.randomSource = r
 	}

@@ -12,6 +12,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
@@ -427,34 +428,20 @@ func TestCasinoService_SpinSlot_AuthenticMechanics(t *testing.T) {
 			return hasWish5, nil
 		})
 
+		draws := []int{0, 3, 0} // Cherry, Star, Cherry
+		if isWin {
+			draws = []int{0, 0, 3, 3} // Cherry, Cherry, Star; blessing upper endpoint misses
+		}
+		if wish5Win {
+			draws[3] = 0
+		}
+
 		svc, _ := casino.NewService(
 			casinoRepo,
 			casino.WithTransactionProvider(txtest.Passthrough{}),
 			casino.WithCharacterRepository(charRepo),
 			casino.WithBlessingProvider(blessingProvider),
-			casino.WithReelRoller(func(bet int64) (casino.SpinResult, error) {
-				if isWin {
-					return casino.SpinResult{
-						BetCoins:    bet,
-						Reels:       [3]casino.SlotSymbol{casino.SymbolCherry, casino.SymbolCherry, casino.SymbolStar},
-						IsWin:       true,
-						Multiplier:  3,
-						PayoutCoins: bet * 3,
-						NetCoins:    bet * 2,
-					}, nil
-				}
-				return casino.SpinResult{
-					BetCoins:    bet,
-					Reels:       [3]casino.SlotSymbol{casino.SymbolCherry, casino.SymbolStar, casino.SymbolCherry},
-					IsWin:       false,
-					Multiplier:  0,
-					PayoutCoins: 0,
-					NetCoins:    -bet,
-				}, nil
-			}),
-			casino.WithWish5Roller(func() bool {
-				return wish5Win
-			}),
+			casino.WithRandomSource(&randomtest.Sequence{Draws: draws}),
 		)
 		return svc, charRepo, casinoRepo
 	}

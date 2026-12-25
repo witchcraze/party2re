@@ -89,7 +89,7 @@ type Service struct {
 	appearances        AppearanceProvider
 	txRunner           economy.TransactionRunner
 	txProvider         TransactionProvider
-	rng                corecharacter.RandomSource
+	rng                random.Source
 	monsterTamer       MonsterTamer
 	blessingProvider   BlessingProvider
 	monsterRecorder    MonsterDefeatRecorder
@@ -165,7 +165,7 @@ func WithTransactionProvider(provider TransactionProvider) Option {
 }
 
 // WithRandomSource sets the random number generator.
-func WithRandomSource(rng corecharacter.RandomSource) Option {
+func WithRandomSource(rng random.Source) Option {
 	return func(s *Service) {
 		s.rng = rng
 	}

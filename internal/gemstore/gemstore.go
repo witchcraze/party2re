@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -58,7 +59,7 @@ type Service struct {
 	items         ItemDefinitionProvider
 	txProvider    TransactionProvider
 	txRunner      economy.TransactionRunner
-	randomSource  RandomSource
+	randomSource  random.Source
 	notifier      DeliveryNotifier
 }
 
@@ -75,7 +76,7 @@ func NewService(
 	s := &Service{
 		catalog:      catalog,
 		characters:   characters,
-		randomSource: DefaultRandomSource(),
+		randomSource: random.Crypto(),
 	}
 
 	for _, opt := range opts {

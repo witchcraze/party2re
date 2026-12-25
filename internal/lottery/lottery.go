@@ -2,15 +2,14 @@ package lottery
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 )
@@ -98,6 +97,7 @@ type Service struct {
 	deliveryNotifier DeliveryNotifier
 	txProvider       TransactionProvider
 	clock            Clock
+	rng              random.Source
 }
 
 type Option func(*Service)
@@ -134,6 +134,7 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	s := &Service{
 		repo:  repo,
 		clock: realClock{},
+		rng:   random.Crypto(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -203,21 +204,19 @@ func (s *Service) PlayRaffle(ctx context.Context, characterID string) (RaffleRes
 			return ErrInsufficientTickets
 		}
 
-		var maxRoll int64
+		var maxRoll int
 		raffleType, cost, maxRoll = raffleMode(tickets)
 
 		// 3. Roll raffle prize
-		rollBig, err := rand.Int(rand.Reader, big.NewInt(maxRoll))
+		roll, err = s.rng.Intn(maxRoll)
 		if err != nil {
 			return fmt.Errorf("failed rolling raffle: %w", err)
 		}
-		roll = int(rollBig.Int64())
 
-		subRollBig, err := rand.Int(rand.Reader, big.NewInt(int64(len(raffleTables[RaffleSpecial].GrandPrizeIDs))))
+		subRoll, err := s.rng.Intn(len(raffleTables[RaffleSpecial].GrandPrizeIDs))
 		if err != nil {
 			return fmt.Errorf("failed rolling special prize: %w", err)
 		}
-		subRoll := int(subRollBig.Int64())
 
 		now := s.now()
 		wday := int(now.In(timer.JST).Weekday())

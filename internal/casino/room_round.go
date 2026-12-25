@@ -2,10 +2,8 @@ package casino
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 	"slices"
 	"time"
 )
@@ -61,11 +59,10 @@ func (s *Service) startCardGame(ctx context.Context, roomID string, leaderID str
 					continue
 				}
 				if dealDeck {
-					n, err := rand.Int(rand.Reader, big.NewInt(int64(len(cardDeck))))
+					idx, err := s.rng.Intn(len(cardDeck))
 					if err != nil {
 						return err
 					}
-					idx := int(n.Int64())
 					members[i].Card = cardDeck[idx]
 					cardDeck = append(cardDeck[:idx], cardDeck[idx+1:]...)
 				} else {

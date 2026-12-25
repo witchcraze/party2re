@@ -2,9 +2,8 @@ package casino
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
-	"math/big"
+	"fmt"
 	"slices"
 	"time"
 )
@@ -165,12 +164,11 @@ func (s *Service) evaluateDoppelRound(txCtx context.Context, room *Room, members
 		showdownWinners = matchedChildren
 
 		// Leadership changes to one of the winners chosen at random (party2/lib/casino_doppel.cgi:133)
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(matchedChildren))))
-		if err == nil {
-			room.LeaderCharacterID = matchedChildren[n.Int64()]
-		} else {
-			room.LeaderCharacterID = matchedChildren[0]
+		idx, err := s.rng.Intn(len(matchedChildren))
+		if err != nil {
+			return fmt.Errorf("draw doppel leader: %w", err)
 		}
+		room.LeaderCharacterID = matchedChildren[idx]
 		out.NewLeader = memberName(*members, room.LeaderCharacterID)
 		for _, childID := range matchedChildren {
 			out.Payouts = append(out.Payouts, Payout{Name: memberName(*members, childID), Coins: payout})

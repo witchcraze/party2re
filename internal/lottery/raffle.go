@@ -65,7 +65,7 @@ type RaffleResult struct {
 	TransferredToDepot bool        `json:"transferred_to_depot"`
 }
 
-func raffleMode(tickets int) (RaffleType, int, int64) {
+func raffleMode(tickets int) (RaffleType, int, int) {
 	if tickets >= SpecialRaffleCost {
 		return RaffleSpecial, SpecialRaffleCost, raffleTables[RaffleSpecial].rollRange()
 	}

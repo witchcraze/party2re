@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/testutil"
 )
 
@@ -149,7 +150,7 @@ func TestGenerateQuestRarityGuildQuantityAndDeadline(t *testing.T) {
 }
 
 type failingQuestRandom struct {
-	RandomSource
+	random.Source
 	remaining int
 	err       error
 }
@@ -159,13 +160,13 @@ func (r *failingQuestRandom) Intn(max int) (int, error) {
 		return 0, r.err
 	}
 	r.remaining--
-	return r.RandomSource.Intn(max)
+	return r.Source.Intn(max)
 }
 
 func TestGenerateQuestFailures(t *testing.T) {
 	failure := errors.New("random source failed")
 	for draw := 0; draw < 9; draw++ {
-		rng := &failingQuestRandom{RandomSource: &mockRandomSource{values: []int{3, 0, 1, 0, 79, 0, 0, 0, 0}}, remaining: draw, err: failure}
+		rng := &failingQuestRandom{Source: &mockRandomSource{values: []int{3, 0, 1, 0, 79, 0, 0, 0, 0}}, remaining: draw, err: failure}
 		q, err := GenerateQuest(rng, time.Time{}, testutil.MonsterNameLookup(t))
 		if !errors.Is(err, failure) || q != (Quest{}) {
 			t.Fatalf("draw %d: quest=%+v err=%v, want zero quest and RNG failure", draw, q, err)

@@ -2,13 +2,12 @@ package lottery
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
-	"math/big"
 	"strings"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
@@ -143,35 +142,35 @@ func NextDrawDateJST(t time.Time) time.Time {
 
 // RollNewRoundPrizes selects across all candidate slots, as approved in #1249.
 // Winner quotas match lib/takarakuzi.cgi; legacy label-to-index shifting is not preserved.
-func RollNewRoundPrizes() (prize1 string, amount1 int, prize2 string, amount2 int, prize3 string, amount3 int, err error) {
-	idx1, err := rand.Int(rand.Reader, big.NewInt(int64(len(IttoPrizeCandidates))))
+func RollNewRoundPrizes(rng random.Source) (prize1 string, amount1 int, prize2 string, amount2 int, prize3 string, amount3 int, err error) {
+	idx1, err := rng.Intn(len(IttoPrizeCandidates))
 	if err != nil {
 		return "", 0, "", 0, "", 0, err
 	}
-	prize1 = IttoPrizeCandidates[idx1.Int64()]
+	prize1 = IttoPrizeCandidates[idx1]
 	amount1 = 1
 
-	idx2, err := rand.Int(rand.Reader, big.NewInt(int64(len(NitoPrizeCandidates))))
+	idx2, err := rng.Intn(len(NitoPrizeCandidates))
 	if err != nil {
 		return "", 0, "", 0, "", 0, err
 	}
-	prize2 = NitoPrizeCandidates[idx2.Int64()]
-	amt2, err := rand.Int(rand.Reader, big.NewInt(2))
+	prize2 = NitoPrizeCandidates[idx2]
+	amt2, err := rng.Intn(2)
 	if err != nil {
 		return "", 0, "", 0, "", 0, err
 	}
-	amount2 = int(amt2.Int64()) + 1
+	amount2 = amt2 + 1
 
-	idx3, err := rand.Int(rand.Reader, big.NewInt(int64(len(SantoPrizeCandidates))))
+	idx3, err := rng.Intn(len(SantoPrizeCandidates))
 	if err != nil {
 		return "", 0, "", 0, "", 0, err
 	}
-	prize3 = SantoPrizeCandidates[idx3.Int64()]
-	amt3, err := rand.Int(rand.Reader, big.NewInt(3))
+	prize3 = SantoPrizeCandidates[idx3]
+	amt3, err := rng.Intn(3)
 	if err != nil {
 		return "", 0, "", 0, "", 0, err
 	}
-	amount3 = int(amt3.Int64()) + 2
+	amount3 = amt3 + 2
 
 	return prize1, amount1, prize2, amount2, prize3, amount3, nil
 }
@@ -185,7 +184,7 @@ func (s *Service) getOrCreateActiveRound(ctx context.Context, now time.Time) (Ta
 		return TakarakujiRound{}, err
 	}
 
-	p1, a1, p2, a2, p3, a3, err := RollNewRoundPrizes()
+	p1, a1, p2, a2, p3, a3, err := RollNewRoundPrizes(s.rng)
 	if err != nil {
 		return TakarakujiRound{}, err
 	}

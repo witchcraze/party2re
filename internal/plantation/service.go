@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/rand/v2"
 	"strings"
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
@@ -19,15 +19,6 @@ import (
 // RNG represents a random number generator for plantation outcomes.
 type RNG interface {
 	Intn(n int) int
-}
-
-type defaultRNG struct{}
-
-func (defaultRNG) Intn(n int) int {
-	if n <= 0 {
-		return 0
-	}
-	return rand.IntN(n)
 }
 
 // CharacterRepository defines required character operations.
@@ -122,7 +113,7 @@ func NewService(
 		plots:       plots,
 		items:       items,
 		now:         time.Now,
-		rng:         defaultRNG{},
+		rng:         random.Default(),
 	}
 
 	for _, opt := range opts {

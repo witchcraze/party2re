@@ -2,11 +2,9 @@ package lottery_test
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"sync"
 	"testing"
@@ -18,6 +16,7 @@ import (
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
 func takarakujiIsolatedDB(t *testing.T) *sql.DB {
@@ -623,6 +622,7 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		}
 
 		testSvc, err := lottery.NewService(lotteryRepo,
+			lottery.WithRandomSource(&randomtest.Sequence{}),
 			lottery.WithCharacterRepository(charRepo),
 			lottery.WithInventoryRepository(invRepo),
 			lottery.WithClock(fixedClock{now: time.Date(2026, time.October, 11, 12, 0, 0, 0, time.UTC)}),
@@ -633,10 +633,6 @@ func TestRaffleDatabaseIntegration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-
-		origReader := rand.Reader
-		rand.Reader = &zeroRollReader{orig: origReader}
-		defer func() { rand.Reader = origReader }()
 
 		// 1. Empty tool hand: prize lands in inventory without collection recording.
 		charHand, err := database.CreateTestCharacter(ctx, db, fmt.Sprintf("RaffleNoColHand_%d", time.Now().UnixNano()))
@@ -819,18 +815,4 @@ func TestTakarakujiDraw_SettlementConflictRollsBack_DatabaseIntegration(t *testi
 			t.Fatalf("%s = %d, want %d", check.query, got, check.want)
 		}
 	}
-}
-
-type zeroRollReader struct {
-	orig io.Reader
-}
-
-func (r *zeroRollReader) Read(p []byte) (n int, err error) {
-	if len(p) < 16 {
-		for i := range p {
-			p[i] = 0
-		}
-		return len(p), nil
-	}
-	return r.orig.Read(p)
 }

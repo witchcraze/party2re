@@ -14,6 +14,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/core/progression"
+	"github.com/witchcraze/party2re/internal/core/random"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/economy"
 )
@@ -535,7 +536,7 @@ func (r *scriptedFloatRNG) Float64() float64 {
 func setupOrbSettlementService(
 	t *testing.T,
 	useRunner bool,
-	rng corecharacter.RandomSource,
+	rng random.Source,
 	jobs mockJobProvider,
 ) (*battle.Service, *mockCharRepo, *mockInvRepo, *mockEquipRepo) {
 	t.Helper()
