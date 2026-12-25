@@ -29,14 +29,12 @@ func WithReplay(archive ReplayArchive) Option {
 // recordLobbyScene stages one Replay scene for a waiting Adventure party lobby
 // (party.cgi:21–26, system.cgi:1499–1521). Non-Adventure lobbies record nothing.
 func (h *Handler) recordLobbyScene(ctx context.Context, current playercontext.Result, partyID string, logPlace placelog.Place) error {
-	rows, err := h.placeLog.Read(ctx, logPlace, "")
-	if err != nil {
-		return err
-	}
-	return h.recordLobbySceneRows(ctx, current.Snapshot.Character, partyID, rows)
+	return h.recordLobbySceneWith(ctx, current.Snapshot.Character, partyID, func(ctx context.Context) ([]placelog.Entry, error) {
+		return h.placeLog.Read(ctx, logPlace, "")
+	})
 }
 
-func (h *Handler) recordLobbySceneRows(ctx context.Context, char corecharacter.Character, partyID string, rows []placelog.Entry) error {
+func (h *Handler) recordLobbySceneWith(ctx context.Context, char corecharacter.Character, partyID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
 	detail, err := h.parties.GetParty(ctx, partyID)
 	if errors.Is(err, party.ErrNotFound) {
 		return nil
@@ -46,6 +44,10 @@ func (h *Handler) recordLobbySceneRows(ctx context.Context, char corecharacter.C
 	}
 	if detail.Party.Kind != "" {
 		return nil
+	}
+	rows, err := readLog(ctx)
+	if err != nil {
+		return err
 	}
 	stageName := ""
 	if st, err := h.questStages.FindByID(detail.Party.StageID); err == nil {

@@ -298,7 +298,11 @@ func newTestSpeechService(h *Handler) *placelog.SpeechService {
 	if r, ok := h.runs.(interface {
 		RecordInvite(context.Context, runhost.Invite) error
 	}); ok {
-		recordRunInvite = func(ctx context.Context, actor corecharacter.Character, roomID string, lobby []placelog.Entry) error {
+		recordRunInvite = func(ctx context.Context, actor corecharacter.Character, roomID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
+			lobby, err := readLog(ctx)
+			if err != nil {
+				return err
+			}
 			return r.RecordInvite(ctx, runhost.Invite{
 				PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: roomID, Lobby: lobby,
 			})
@@ -324,12 +328,12 @@ func newTestSpeechService(h *Handler) *placelog.SpeechService {
 		CasinoRenew:            casinoRenew,
 		WaitingRooms:           waiting,
 		RunSpeak:               runSpeak,
-		RecordWaitingRoomScene: h.recordLobbySceneRows,
+		RecordWaitingRoomScene: h.recordLobbySceneWith,
 		Invites: map[placelog.InviteKind]placelog.InviteRoute{
 			placelog.InviteParty: {
 				Lobby:  placelog.QuestLobbyPlace,
 				Admit:  admit("party", party.ErrCharacterNotInParty),
-				Record: h.recordLobbySceneRows,
+				Record: h.recordLobbySceneWith,
 			},
 			placelog.InvitePvP: {
 				Lobby: placelog.QuestLobbyPlace,

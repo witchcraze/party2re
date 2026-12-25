@@ -109,8 +109,9 @@ const (
 // modifying or renewing the room.
 type InviteAdmission func(ctx context.Context, playerID, characterID, roomID string) error
 
-// LobbySceneRecorder stages a pre-run Replay scene using a public log snapshot.
-type LobbySceneRecorder func(ctx context.Context, actor corecharacter.Character, roomID string, log []Entry) error
+// LobbySceneRecorder stages a pre-run Replay scene, invoking readLog to fetch
+// the public log snapshot only when the room kind records scenes.
+type LobbySceneRecorder func(ctx context.Context, actor corecharacter.Character, roomID string, readLog func(context.Context) ([]Entry, error)) error
 
 // InviteRoute configures one room kind's lobby invitation workflow.
 type InviteRoute struct {
@@ -318,11 +319,9 @@ func (s *SpeechService) Invite(ctx context.Context, req InviteRequest) (InviteRe
 		return InviteResult{}, err
 	}
 	if route.Record != nil {
-		lobbyRows, recErr := s.log.Read(ctx, route.Lobby, "")
-		if recErr == nil {
-			recErr = route.Record(ctx, speaker, req.RoomID, lobbyRows)
-		}
-		if recErr != nil {
+		if recErr := route.Record(ctx, speaker, req.RoomID, func(ctx context.Context) ([]Entry, error) {
+			return s.log.Read(ctx, route.Lobby, "")
+		}); recErr != nil {
 			slog.WarnContext(ctx, "invite replay scene not recorded",
 				slog.String("kind", string(req.Kind)), slog.String("room_id", req.RoomID), slog.String("error", recErr.Error()))
 		}
@@ -369,14 +368,16 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 		if s.runSpeak == nil {
 			return SpeechResult{}, errors.New("placelog: run speech handler is required")
 		}
-		err := s.runSpeak(ctx, RunSpeech{
+		if err := s.runSpeak(ctx, RunSpeech{
 			PlayerID:    speaker.PlayerID,
 			ActorID:     speaker.ID,
 			RoomID:      place.ID,
 			Text:        text,
 			RecipientID: recipientID,
-		})
-		return SpeechResult{Text: text, Private: recipientID != ""}, err
+		}); err != nil {
+			return SpeechResult{}, err
+		}
+		return SpeechResult{Text: text, Private: recipientID != ""}, nil
 	}
 	row := Entry{
 		OccurredAt:           s.now().UTC(),
@@ -409,11 +410,9 @@ func (s *SpeechService) publish(ctx context.Context, speaker corecharacter.Chara
 			return SpeechResult{}, err
 		}
 		if s.recordWaitingRoomScene != nil {
-			rows, recErr := s.log.Read(ctx, place, "")
-			if recErr == nil {
-				recErr = s.recordWaitingRoomScene(ctx, speaker, place.ID, rows)
-			}
-			if recErr != nil {
+			if recErr := s.recordWaitingRoomScene(ctx, speaker, place.ID, func(ctx context.Context) ([]Entry, error) {
+				return s.log.Read(ctx, place, "")
+			}); recErr != nil {
 				slog.WarnContext(ctx, "lobby replay scene not recorded",
 					slog.String("party_id", place.ID), slog.String("error", recErr.Error()))
 			}

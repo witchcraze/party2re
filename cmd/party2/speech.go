@@ -19,7 +19,7 @@ import (
 
 func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, misc *miscServices) (*placelog.SpeechService, error) {
 	runHosts := cmbt.runHosts()
-	recordPartyScene := func(ctx context.Context, actor corecharacter.Character, partyID string, logRows []placelog.Entry) error {
+	recordPartyScene := func(ctx context.Context, actor corecharacter.Character, partyID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
 		detail, err := cmbt.party.GetParty(ctx, partyID)
 		if errors.Is(err, party.ErrNotFound) {
 			return nil
@@ -29,6 +29,10 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 		}
 		if detail.Party.Kind != "" {
 			return nil
+		}
+		logRows, err := readLog(ctx)
+		if err != nil {
+			return err
 		}
 		stageName := ""
 		if st, err := cmbt.stages.FindByID(detail.Party.StageID); err == nil {
@@ -111,7 +115,11 @@ func newSpeechService(core *coreServices, soc *socServices, cmbt *cmbtServices, 
 					}
 					return nil
 				},
-				Record: func(ctx context.Context, actor corecharacter.Character, roomID string, lobby []placelog.Entry) error {
+				Record: func(ctx context.Context, actor corecharacter.Character, roomID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
+					lobby, err := readLog(ctx)
+					if err != nil {
+						return err
+					}
 					return runHosts.RecordInvite(ctx, runhost.Invite{
 						PlayerID: actor.PlayerID, ActorID: actor.ID, RunID: roomID, Lobby: lobby,
 					})

@@ -21,6 +21,7 @@ type memoryLogStore struct {
 	err     error
 	readErr error
 	writes  int
+	reads   int
 }
 
 func newMemoryLogStore() *memoryLogStore {
@@ -43,6 +44,7 @@ func (s *memoryLogStore) Append(_ context.Context, p placelog.Place, entries ...
 func (s *memoryLogStore) Read(_ context.Context, p placelog.Place, viewerID string) ([]placelog.Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.reads++
 	if s.readErr != nil {
 		return nil, s.readErr
 	}
@@ -368,6 +370,7 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 		var calls []string
 		var recorded [][]placelog.Entry
 		recordErr := error(nil)
+		skipRecord := false
 		partyMode := "hit"
 		pvpMode := "miss"
 		gvgMode := "miss"
@@ -408,7 +411,14 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 				makeRenewer("pvp", &pvpMode, errPvPNotFound),
 				makeRenewer("gvg", &gvgMode, errGvGNotFound),
 			},
-			RecordWaitingRoomScene: func(_ context.Context, _ corecharacter.Character, _ string, rows []placelog.Entry) error {
+			RecordWaitingRoomScene: func(ctx context.Context, _ corecharacter.Character, _ string, readLog func(context.Context) ([]placelog.Entry, error)) error {
+				if skipRecord {
+					return nil
+				}
+				rows, err := readLog(ctx)
+				if err != nil {
+					return err
+				}
 				if recordErr != nil {
 					return recordErr
 				}
@@ -477,6 +487,16 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 		if len(log.rows(room)) != 4 {
 			t.Fatalf("rows after recording failure = %d, want 4", len(log.rows(room)))
 		}
+
+		// 7. Skipped recorder (e.g. non-Adventure waiting room) performs no extra place-log Read.
+		readsBefore := log.reads
+		recordErr, skipRecord = nil, true
+		if _, err := svc.Say(ctx, placelog.SayRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, Text: "no-read"}); err != nil {
+			t.Fatalf("skipped recorder say: %v", err)
+		}
+		if log.reads != readsBefore {
+			t.Fatalf("skipped recorder triggered %d log reads, want 0", log.reads-readsBefore)
+		}
 	})
 
 	t.Run("run room delegates to RunSpeak without touching place log", func(t *testing.T) {
@@ -508,8 +528,8 @@ func TestSpeechServiceRoomAdmissionPublishBeforeRenewAndNoDuplicate(t *testing.T
 			t.Fatalf("run speech = %+v, log writes = %d", got, log.writes)
 		}
 		runErr = errDenied
-		if _, err := svc.Say(ctx, placelog.SayRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, Text: "hi"}); !errors.Is(err, errDenied) {
-			t.Fatalf("denied run say = %v", err)
+		if res, err := svc.Say(ctx, placelog.SayRequest{PlayerID: "p-hero", ActorID: "hero", Place: room, Text: "hi"}); !errors.Is(err, errDenied) || res != (placelog.SpeechResult{}) {
+			t.Fatalf("denied run say = %+v, %v (want zero result + errDenied)", res, err)
 		}
 	})
 }
@@ -548,7 +568,11 @@ func TestSpeechServiceInviteWorkflowsAndRecording(t *testing.T) {
 					}
 					return nil
 				},
-				Record: func(_ context.Context, _ corecharacter.Character, roomID string, rows []placelog.Entry) error {
+				Record: func(ctx context.Context, _ corecharacter.Character, roomID string, readLog func(context.Context) ([]placelog.Entry, error)) error {
+					rows, err := readLog(ctx)
+					if err != nil {
+						return err
+					}
 					if recordErr != nil {
 						return recordErr
 					}
