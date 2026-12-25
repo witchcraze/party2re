@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -405,8 +406,11 @@ func (r *HomeRepository) MarkLetterAsRead(ctx context.Context, id, recipientID s
 	return nil
 }
 
-// DeleteLetter marks a letter as deleted for the given character (sender or recipient), and physically purges when deleted by both.
-func (r *HomeRepository) DeleteLetter(ctx context.Context, id, characterID string) error {
+// DeleteLetter marks a letter as deleted in the specified mailbox for characterID, and physically purges when deleted by both boxes.
+func (r *HomeRepository) DeleteLetter(ctx context.Context, id, characterID string, box home.LetterBox) error {
+	if box != home.LetterBoxInbox && box != home.LetterBoxOutbox {
+		return fmt.Errorf("invalid letter box: %q", box)
+	}
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		var senderID, recipientID string
 		var isDeletedSender, isDeletedRecipient bool
@@ -430,14 +434,18 @@ func (r *HomeRepository) DeleteLetter(ctx context.Context, id, characterID strin
 			return home.ErrForbidden
 		}
 
-		// A letter to oneself may remain in only one of the owner's boxes after eviction.
-		visibleToSender := characterID == senderID && !isDeletedSender
-		visibleToRecipient := characterID == recipientID && !isDeletedRecipient
-		if !visibleToSender && !visibleToRecipient {
-			return home.ErrLetterNotFound
+		switch box {
+		case home.LetterBoxInbox:
+			if characterID != recipientID || isDeletedRecipient {
+				return home.ErrLetterNotFound
+			}
+			isDeletedRecipient = true
+		case home.LetterBoxOutbox:
+			if characterID != senderID || isDeletedSender {
+				return home.ErrLetterNotFound
+			}
+			isDeletedSender = true
 		}
-		isDeletedSender = isDeletedSender || characterID == senderID
-		isDeletedRecipient = isDeletedRecipient || characterID == recipientID
 
 		if isDeletedSender && isDeletedRecipient {
 			_, err = executor.ExecContext(txCtx, `DELETE FROM character_letters WHERE id = ?`, id)

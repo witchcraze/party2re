@@ -116,6 +116,14 @@ func (h CharacterHome) IsActive(now time.Time) bool {
 	return h.TownID != "" && h.ExpiresAt != nil && h.ExpiresAt.After(now)
 }
 
+// LetterBox identifies which mailbox a letter operation targets.
+type LetterBox string
+
+const (
+	LetterBoxInbox  LetterBox = "inbox"
+	LetterBoxOutbox LetterBox = "outbox"
+)
+
 // Letter represents a player-to-player message.
 type Letter struct {
 	ID                   string     `json:"id"`

@@ -26,7 +26,7 @@ type LetterRepository interface {
 	ListOutboxLettersByCursor(ctx context.Context, senderID string, limit int, beforeTime time.Time, beforeID string) ([]Letter, error)
 	GetUnreadLetterCount(ctx context.Context, recipientID string) (int, error)
 	MarkLetterAsRead(ctx context.Context, id, recipientID string, readAt time.Time) error
-	DeleteLetter(ctx context.Context, id, characterID string) error
+	DeleteLetter(ctx context.Context, id, characterID string, box LetterBox) error
 }
 
 type PhraseRepository interface {

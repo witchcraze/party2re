@@ -316,13 +316,16 @@ func (s *Service) GetUnreadLetterCount(ctx context.Context, recipientID string) 
 	return s.repo.GetUnreadLetterCount(ctx, recipientID)
 }
 
-// DeleteLetter deletes a letter belonging to either recipient or sender.
-func (s *Service) DeleteLetter(ctx context.Context, letterID, characterID string) error {
+// DeleteLetter deletes a letter from the specified mailbox belonging to characterID.
+func (s *Service) DeleteLetter(ctx context.Context, letterID, characterID string, box LetterBox) error {
 	characterID = strings.TrimSpace(characterID)
 	if characterID == "" {
 		return ErrInvalidSender
 	}
-	return s.repo.DeleteLetter(ctx, letterID, characterID)
+	if box != LetterBoxInbox && box != LetterBoxOutbox {
+		return fmt.Errorf("invalid letter box: %q", box)
+	}
+	return s.repo.DeleteLetter(ctx, letterID, characterID, box)
 }
 
 // TeachCompanionPhrase teaches a new greeting phrase to the home companion.

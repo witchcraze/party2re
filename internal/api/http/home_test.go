@@ -77,7 +77,9 @@ func (m *mockHomeService) ListOutboxByCursor(context.Context, string, int, strin
 	return pagination.CursorPage[home.Letter]{}, nil
 }
 
-func (m *mockHomeService) DeleteLetter(context.Context, string, string) error { return nil }
+func (m *mockHomeService) DeleteLetter(context.Context, string, string, home.LetterBox) error {
+	return nil
+}
 
 func (m *mockHomeService) TeachCompanionPhrase(context.Context, string, string, int) (home.TaughtPhrase, error) {
 	return home.TaughtPhrase{}, nil

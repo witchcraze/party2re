@@ -17,8 +17,8 @@ func (f *homeSceneFixture) SendLetter(_ context.Context, actor, recipient, conte
 func (f *homeSceneFixture) ReadLetter(_ context.Context, letterID, actor string) error {
 	return f.record("read " + actor + " " + letterID)
 }
-func (f *homeSceneFixture) DeleteLetter(_ context.Context, letterID, actor string) error {
-	return f.record("delete " + actor + " " + letterID)
+func (f *homeSceneFixture) DeleteLetter(_ context.Context, letterID, actor string, box home.LetterBox) error {
+	return f.record("delete " + actor + " " + letterID + " " + string(box))
 }
 
 type letterNames map[string]string
@@ -78,8 +78,10 @@ func TestHomeLetterCommandsActForTheActor(t *testing.T) {
 	for _, tc := range []struct{ destination, action, params, call string }{
 		{"home", "home_letter_send", `{"recipient_name":"Mage","content":"やあ"}`, "send hero mage やあ"},
 		{"home_inbox", "home_letter_read", `{"letter_id":"letter-2"}`, "read hero letter-2"},
-		{"home_inbox", "home_letter_delete", `{"letter_id":"letter-2"}`, "delete hero letter-2"},
-		{"home_outbox", "home_letter_delete", `{"letter_id":"letter-1"}`, "delete hero letter-1"},
+		{"home_inbox", "home_letter_delete", `{"letter_id":"letter-2"}`, "delete hero letter-2 inbox"},
+		{"home_outbox", "home_letter_delete", `{"letter_id":"letter-1"}`, "delete hero letter-1 outbox"},
+		{"home_inbox", "home_letter_delete", `{"letter_id":"self-letter"}`, "delete hero self-letter inbox"},
+		{"home_outbox", "home_letter_delete", `{"letter_id":"self-letter"}`, "delete hero self-letter outbox"},
 	} {
 		store.selection = playercontext.Selection{Destination: tc.destination}
 		f.living = nil

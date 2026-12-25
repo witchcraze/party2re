@@ -28,7 +28,7 @@ type HomeMailboxService interface {
 	ListInboxByCursor(ctx context.Context, recipientID string, limit int, cursor string) (pagination.CursorPage[home.Letter], error)
 	ListOutbox(ctx context.Context, senderID string, limit, offset int) (home.LetterListResult, error)
 	ListOutboxByCursor(ctx context.Context, senderID string, limit int, cursor string) (pagination.CursorPage[home.Letter], error)
-	DeleteLetter(ctx context.Context, letterID, characterID string) error
+	DeleteLetter(ctx context.Context, letterID, characterID string, box home.LetterBox) error
 }
 
 // HomeCompanionService defines companion pet dialogue and phrase operations.

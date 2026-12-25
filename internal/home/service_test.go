@@ -244,7 +244,7 @@ func (m *mockHomeRepo) MarkLetterAsRead(ctx context.Context, id, recipientID str
 	return nil
 }
 
-func (m *mockHomeRepo) DeleteLetter(ctx context.Context, id, characterID string) error {
+func (m *mockHomeRepo) DeleteLetter(ctx context.Context, id, characterID string, box LetterBox) error {
 	l, ok := m.letters[id]
 	if !ok {
 		return ErrLetterNotFound
@@ -253,17 +253,19 @@ func (m *mockHomeRepo) DeleteLetter(ctx context.Context, id, characterID string)
 		return ErrForbidden
 	}
 
-	if l.SenderCharacterID == characterID {
-		if l.IsDeletedBySender && !l.IsDeletedByRecipient {
-			return ErrLetterNotFound
-		}
-		l.IsDeletedBySender = true
-	}
-	if l.RecipientCharacterID == characterID {
-		if l.IsDeletedByRecipient && !l.IsDeletedBySender {
+	switch box {
+	case LetterBoxInbox:
+		if l.RecipientCharacterID != characterID || l.IsDeletedByRecipient {
 			return ErrLetterNotFound
 		}
 		l.IsDeletedByRecipient = true
+	case LetterBoxOutbox:
+		if l.SenderCharacterID != characterID || l.IsDeletedBySender {
+			return ErrLetterNotFound
+		}
+		l.IsDeletedBySender = true
+	default:
+		return fmt.Errorf("invalid letter box: %q", box)
 	}
 
 	if l.IsDeletedBySender && l.IsDeletedByRecipient {
@@ -479,7 +481,7 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Delete letter by recipient -> recipient inbox is empty, but sender outbox still has it
-		err = service.DeleteLetter(ctx, letter.ID, "char-2")
+		err = service.DeleteLetter(ctx, letter.ID, "char-2", LetterBoxInbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter failed: %v", err)
 		}
@@ -495,7 +497,7 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Delete letter by sender -> sender outbox now empty as well
-		err = service.DeleteLetter(ctx, letter.ID, "char-1")
+		err = service.DeleteLetter(ctx, letter.ID, "char-1", LetterBoxOutbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter by sender failed: %v", err)
 		}
@@ -513,7 +515,7 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Sender deletes letter from outbox immediately
-		err = service.DeleteLetter(ctx, letter.ID, "char-1")
+		err = service.DeleteLetter(ctx, letter.ID, "char-1", LetterBoxOutbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter by sender failed: %v", err)
 		}
@@ -542,7 +544,7 @@ func TestHomeService(t *testing.T) {
 		}
 
 		// Recipient deletes letter
-		err = service.DeleteLetter(ctx, letter.ID, "char-2")
+		err = service.DeleteLetter(ctx, letter.ID, "char-2", LetterBoxInbox)
 		if err != nil {
 			t.Fatalf("DeleteLetter by recipient failed: %v", err)
 		}
@@ -550,6 +552,34 @@ func TestHomeService(t *testing.T) {
 		inbox, err = service.ListInbox(ctx, "char-2", 10, 0)
 		if err != nil || inbox.Total != 0 {
 			t.Errorf("expected 0 letters in recipient inbox, got total=%d", inbox.Total)
+		}
+	})
+
+	t.Run("self-letter deletes independently per mailbox and rejects invalid box", func(t *testing.T) {
+		letter, err := service.SendLetter(ctx, "char-1", "char-1", "Note to self")
+		if err != nil {
+			t.Fatalf("SendLetter failed: %v", err)
+		}
+		if err := service.DeleteLetter(ctx, letter.ID, "char-1", LetterBox("other")); err == nil {
+			t.Fatal("expected error for invalid letter box")
+		}
+		if err := service.DeleteLetter(ctx, letter.ID, "char-1", LetterBoxInbox); err != nil {
+			t.Fatalf("inbox delete failed: %v", err)
+		}
+		inbox, err := service.ListInbox(ctx, "char-1", 10, 0)
+		if err != nil || inbox.Total != 0 {
+			t.Fatalf("expected empty inbox, got total=%d, err=%v", inbox.Total, err)
+		}
+		outbox, err := service.ListOutbox(ctx, "char-1", 10, 0)
+		if err != nil || outbox.Total != 1 {
+			t.Fatalf("expected outbox copy retained, got total=%d, err=%v", outbox.Total, err)
+		}
+		if err := service.DeleteLetter(ctx, letter.ID, "char-1", LetterBoxOutbox); err != nil {
+			t.Fatalf("outbox delete failed: %v", err)
+		}
+		outbox, err = service.ListOutbox(ctx, "char-1", 10, 0)
+		if err != nil || outbox.Total != 0 {
+			t.Fatalf("expected empty outbox, got total=%d, err=%v", outbox.Total, err)
 		}
 	})
 

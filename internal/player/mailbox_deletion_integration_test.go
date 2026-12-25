@@ -118,14 +118,14 @@ func TestIdentityDeletionPreservesSurvivingMailboxCopies(t *testing.T) {
 		if err := homes.MarkLetterAsRead(ctx, unrelated.ID, b.ID, base); !errors.Is(err, home.ErrForbidden) && !errors.Is(err, home.ErrLetterNotFound) {
 			t.Fatalf("mark unrelated = %v, want denial", err)
 		}
-		if err := homes.DeleteLetter(ctx, unrelated.ID, b.ID); !errors.Is(err, home.ErrForbidden) {
+		if err := homes.DeleteLetter(ctx, unrelated.ID, b.ID, home.LetterBoxInbox); !errors.Is(err, home.ErrForbidden) {
 			t.Fatalf("delete unrelated = %v, want forbidden", err)
 		}
-		if err := homes.DeleteLetter(ctx, toB.ID, b.ID); err != nil {
+		if err := homes.DeleteLetter(ctx, toB.ID, b.ID, home.LetterBoxInbox); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, toB.ID)
-		if err := homes.DeleteLetter(ctx, fromB.ID, b.ID); err != nil {
+		if err := homes.DeleteLetter(ctx, fromB.ID, b.ID, home.LetterBoxOutbox); err != nil {
 			t.Fatal(err)
 		}
 		gone(t, fromB.ID)
