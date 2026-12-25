@@ -148,9 +148,9 @@ func TestInspect_ShowsTheHeldToolIndependentlyOfSlots(t *testing.T) {
 	}{
 		"empty hand":  {items: []coreitem.Instance{{ID: "sword-bob", DefinitionID: "weapon-1", Quantity: 1}}},
 		"consumable":  {items: []coreitem.Instance{tool("item-001", 1)}, want: "item-001"},
-		"shield":      {items: []coreitem.Instance{tool("item-140", 1)}, want: "item-140"},
-		"accessory":   {items: []coreitem.Instance{tool("item-150", 1)}, want: "item-150"},
-		"two tools":   {items: []coreitem.Instance{tool("item-001", 1), tool("item-150", 1)}},
+		"shield":      {items: []coreitem.Instance{tool("item-161", 1)}, want: "item-161"},
+		"accessory":   {items: []coreitem.Instance{tool("item-012", 1)}, want: "item-012"},
+		"two tools":   {items: []coreitem.Instance{tool("item-001", 1), tool("item-012", 1)}},
 		"stacked row": {items: []coreitem.Instance{tool("item-001", 2)}},
 	} {
 		t.Run(name, func(t *testing.T) {
