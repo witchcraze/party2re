@@ -792,12 +792,6 @@ func TestSendMoneyAndItem(t *testing.T) {
 		t.Errorf("sender %d, recipient %d, held %+v", upSender.Money, upRecipient.Money, held)
 	}
 
-	// Send money - self transfer rejected
-	_, err = service.SendMoney(ctx, sender.ID, sender.ID, 100)
-	if !errors.Is(err, ErrSelfTransferNotAllowed) {
-		t.Errorf("expected ErrSelfTransferNotAllowed, got %v", err)
-	}
-
 	// Send item
 	_, err = service.SendItem(ctx, sender.ID, recipient.ID, sword.ID)
 	if err != nil {

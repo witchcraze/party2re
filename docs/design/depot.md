@@ -38,7 +38,7 @@ Legacy `depot.cgi:105–164,420–519` sells individual stored rows; the reconst
 
 ### 5. Mailing Items and Money (`おくる`)
 
-Sending gold or an item rejects a full recipient Depot before any change, even when a matching stack exists ([delivery capacity](#delivery-capacity-by-caller)). Legacy `okuru` (`depot.cgi:17–21,371–405`) has configurable forbidden-item lists, all empty in the reference checkout; Go has no such configuration. For gold, see [held gold](#6-held-gold). Auction `okuru` (`auction.cgi`) is the same routine with the same empty lists and differs only in prompt text, so the `auction` scene offers the same `depot_send_item` and `depot_send_money` commands.
+Sending gold or an item rejects a full recipient Depot before any change, even when a matching stack exists ([delivery capacity](#delivery-capacity-by-caller)). Sending to oneself is allowed while the actor's own Depot is not full (#4570), matching legacy `okuru` (`depot.cgi:349–405`, `system.cgi:890–899`). Legacy `okuru` (`depot.cgi:17–21,371–405`) has configurable forbidden-item lists, all empty in the reference checkout; Go has no such configuration. For gold, see [held gold](#6-held-gold). Auction `okuru` (`auction.cgi`) is the same routine with the same empty lists and differs only in prompt text, so the `auction` scene offers the same `depot_send_item` and `depot_send_money` commands.
 
 ### 6. Held Gold
 

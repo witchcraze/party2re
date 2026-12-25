@@ -112,7 +112,6 @@ func TestDepotSendMoneyGatewayDelegatesExplicitIntent(t *testing.T) {
 		{`{"amount":0,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
 		{`{"amount":-1,"recipient_name":"Bob"}`, depot.ErrInvalidAmount, 400, "DEPOT_INVALID_AMOUNT"},
 		{`{"amount":999999999,"recipient_name":"Bob"}`, depot.ErrInsufficientFunds, 400, "DEPOT_INSUFFICIENT_FUNDS"},
-		{`{"amount":1,"recipient_name":"Hero"}`, depot.ErrSelfTransferNotAllowed, 400, "DEPOT_SELF_TRANSFER"},
 		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientNotFound, 404, "RECIPIENT_NOT_FOUND"},
 		{`{"amount":1,"recipient_name":"Bob"}`, depot.ErrRecipientDepotFull, 400, "DEPOT_RECIPIENT_FULL"},
 		{`{"amount":1,"recipient_name":"Bob"}`, errors.New("private storage"), 500, "EXECUTION_FAILED"},
@@ -267,4 +266,45 @@ func TestFullDepotRejectsDepositWithoutPublicReceipt(t *testing.T) {
 		t.Fatalf("deposit: %d %+v rows %+v", status, raw, log.rows)
 	}
 	assertGatewayError(t, raw, "DEPOT_FULL")
+}
+
+func TestDepotAndAuctionSelfTransfer(t *testing.T) {
+	for _, scene := range []string{"depot", "auction"} {
+		t.Run(scene+"_send_money_to_self", func(t *testing.T) {
+			f := depotSendMoneyRouter(t)
+			f.store.selection.Destination, f.char.Money = scene, 1000
+			status, got := f.send(`{"amount":150,"recipient_name":"Hero"}`)
+			if status != 200 || f.executions != 1 || f.recipient != "hero" || f.amount != 150 {
+				t.Fatalf("self money in %s: status=%d exec=%d recipient=%q amount=%d body=%s", scene, status, f.executions, f.recipient, f.amount, got)
+			}
+			var res struct {
+				RecipientCharacterID string `json:"recipient_character_id"`
+				Amount               int    `json:"amount"`
+			}
+			if err := json.Unmarshal(got["result"], &res); err != nil {
+				t.Fatalf("unmarshal self money result: %v", err)
+			}
+			if res.RecipientCharacterID != "hero" || res.Amount != 150 {
+				t.Fatalf("unexpected self money result: %+v", res)
+			}
+		})
+		t.Run(scene+"_send_item_to_self", func(t *testing.T) {
+			f := depotSendMoneyRouter(t)
+			f.store.selection.Destination = scene
+			status, got := gatewayRequest(t, f.router, "hero", "session", "application/json", saleGatewayBody("depot_send_item", `{"item_id":"item-1","recipient_name":"Hero"}`), nil)
+			if status != 200 || f.executions != 1 || f.recipient != "hero" || !reflect.DeepEqual(f.ids, []string{"item-1"}) {
+				t.Fatalf("self item in %s: status=%d exec=%d recipient=%q ids=%v body=%s", scene, status, f.executions, f.recipient, f.ids, got)
+			}
+			var res struct {
+				RecipientCharacterID string `json:"recipient_character_id"`
+				ItemID               string `json:"item_id"`
+			}
+			if err := json.Unmarshal(got["result"], &res); err != nil {
+				t.Fatalf("unmarshal self item result: %v", err)
+			}
+			if res.RecipientCharacterID != "hero" || res.ItemID != "item-1" {
+				t.Fatalf("unexpected self item result: %+v", res)
+			}
+		})
+	}
 }

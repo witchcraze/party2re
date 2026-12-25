@@ -7122,7 +7122,7 @@
                     },
                     "recipient_name": {
                       "type": "string",
-                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "description": "Exact name of an existing character (including the actor); an unknown name is rejected with 404 RECIPIENT_NOT_FOUND.",
                       "x-source": "player"
                     }
                   },
@@ -7167,7 +7167,7 @@
                     },
                     "recipient_name": {
                       "type": "string",
-                      "description": "Exact name of an existing character; an unknown name is rejected with 404 RECIPIENT_NOT_FOUND and the actor's own name as a self transfer.",
+                      "description": "Exact name of an existing character (including the actor); an unknown name is rejected with 404 RECIPIENT_NOT_FOUND.",
                       "x-source": "player"
                     }
                   },

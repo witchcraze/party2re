@@ -154,8 +154,6 @@ func depotActionRejection(err error) (int, ErrorDetail) {
 		return http.StatusNotFound, ErrorDetail{Code: "RECIPIENT_NOT_FOUND", Message: missing.name + "という名前のプレイヤーが見つかりません。"}
 	case errors.Is(err, depot.ErrRecipientDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_RECIPIENT_FULL", Message: "Recipient depot is full."}
-	case errors.Is(err, depot.ErrSelfTransferNotAllowed):
-		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_SELF_TRANSFER", Message: "Cannot send an item to yourself."}
 	case errors.Is(err, depot.ErrDepotFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "DEPOT_FULL", Message: "Depot is full."}
 	case errors.Is(err, depot.ErrInventoryFull):

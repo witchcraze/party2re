@@ -11,10 +11,12 @@ import (
 
 	"github.com/witchcraze/party2re/internal/collection"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -567,5 +569,206 @@ func TestDepotExpansionConcurrentPurchases_Integration(t *testing.T) {
 				t.Fatalf("lost gold/expansion/items: char=%+v dep=%+v", persisted, dep)
 			}
 		})
+	}
+}
+
+func TestSendMoneyAndItemToSelf_Integration(t *testing.T) {
+	db := database.OpenTestDB(t)
+	ctx := context.Background()
+
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invRepo, err := database.NewInventoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depotRepo, err := database.NewDepotRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equipRepo, err := database.NewEquipmentRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := item.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := id.New()[:8]
+	actor, err := database.CreateTestCharacterWithFunds(ctx, db, "SelfSender_"+suffix, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor.WeaponCustomName = "SelfBlade"
+	actor.WeaponSeal = 3
+	if err := charRepo.Update(ctx, actor); err != nil {
+		t.Fatal(err)
+	}
+
+	sword, err := item.NewInstance("weapon-01", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := invRepo.Save(ctx, coreinventory.Inventory{CharacterID: actor.ID, Items: []item.Instance{sword}}); err != nil {
+		t.Fatal(err)
+	}
+	eq, err := coreequipment.New(actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eq.Slots[item.SlotMainHand] = sword.ID
+	if err := equipRepo.Save(ctx, eq); err != nil {
+		t.Fatal(err)
+	}
+
+	svc, err := depot.NewService(
+		depotRepo, charRepo, invRepo,
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)),
+		depot.WithTransactionProvider(depotRepo),
+		depot.WithItemDefinitionProvider(catalog),
+		depot.WithEquipmentRepository(equipRepo),
+		depot.WithRemittanceRepository(depotRepo),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Send gold to oneself.
+	if _, err := svc.SendMoney(ctx, actor.ID, actor.ID, 300); err != nil {
+		t.Fatalf("SendMoney to self failed: %v", err)
+	}
+	// Send equipped customized weapon to oneself.
+	itemReceipt, err := svc.SendItem(ctx, actor.ID, actor.ID, sword.ID)
+	if err != nil {
+		t.Fatalf("SendItem to self failed: %v", err)
+	}
+
+	reloadedChar, err := charRepo.FindByID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloadedChar.Money != 700 || reloadedChar.WeaponCustomName != "" || reloadedChar.WeaponSeal != 0 {
+		t.Fatalf("reloaded char = %+v, want money=700 and cleared weapon customization", reloadedChar)
+	}
+	remittances, err := depotRepo.ListRemittances(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remittances) != 1 || remittances[0].Amount != 300 || remittances[0].SenderName != actor.Name {
+		t.Fatalf("reloaded remittances = %+v", remittances)
+	}
+	reloadedInv, err := invRepo.FindByCharacterID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reloadedInv.Items) != 0 {
+		t.Fatalf("reloaded inventory not empty: %+v", reloadedInv.Items)
+	}
+	reloadedEquip, err := equipRepo.FindByCharacterID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloadedEquip.Slots[item.SlotMainHand] != "" {
+		t.Fatalf("reloaded weapon slot still set: %q", reloadedEquip.Slots[item.SlotMainHand])
+	}
+	reloadedDep, err := depotRepo.FindByCharacterID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reloadedDep.Items) != 1 || reloadedDep.Items[0].ID != sword.ID {
+		t.Fatalf("reloaded depot = %+v, want sword %s", reloadedDep.Items, sword.ID)
+	}
+	if len(itemReceipt.Depot.Items) != 1 || itemReceipt.Depot.Items[0].ID != sword.ID {
+		t.Fatalf("receipt depot = %+v, want sword %s", itemReceipt.Depot.Items, sword.ID)
+	}
+
+	// Withdraw collects the held gold first without losing or duplicating gold.
+	_, collected, err := svc.WithdrawItem(ctx, actor.ID, sword.ID)
+	if err != nil {
+		t.Fatalf("WithdrawItem collecting self remittance failed: %v", err)
+	}
+	if len(collected) != 1 || collected[0].Amount != 300 {
+		t.Fatalf("collected = %+v, want 300G", collected)
+	}
+	finalChar, err := charRepo.FindByID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finalChar.Money != 1000 {
+		t.Fatalf("final wallet = %d, want 1000", finalChar.Money)
+	}
+}
+
+func TestSendToSelfConcurrentWithPeer_Integration(t *testing.T) {
+	db := database.OpenTestDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	charRepo, err := database.NewCharacterRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invRepo, err := database.NewInventoryRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	depotRepo, err := database.NewDepotRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := depot.NewService(
+		depotRepo, charRepo, invRepo,
+		depot.WithEconomy(txtest.NewEconomy(t, charRepo, invRepo, depotRepo)),
+		depot.WithTransactionProvider(depotRepo),
+		depot.WithRemittanceRepository(depotRepo),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := id.New()[:8]
+	const initialMoney = 10000
+	selfChar, err := database.CreateTestCharacterWithFunds(ctx, db, "SelfConc_"+suffix, initialMoney)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peerChar, err := database.CreateTestCharacterWithFunds(ctx, db, "PeerConc_"+suffix, initialMoney)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res := testutil.RunConcurrentStressTest(t, testutil.GetStressConfig(), func(workerID, _ int) error {
+		if workerID%2 == 0 {
+			_, err := svc.SendMoney(ctx, selfChar.ID, selfChar.ID, 10)
+			return err
+		}
+		_, err := svc.SendMoney(ctx, peerChar.ID, selfChar.ID, 10)
+		return err
+	})
+	if res.Failures != 0 || res.Deadlocks != 0 {
+		t.Fatalf("concurrent self+peer transfer failures/deadlocks: %+v", res)
+	}
+
+	cSelf, err := charRepo.FindByID(ctx, selfChar.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cPeer, err := charRepo.FindByID(ctx, peerChar.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rems, err := depotRepo.ListRemittances(ctx, selfChar.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	heldTotal := 0
+	for _, r := range rems {
+		heldTotal += r.Amount
+	}
+	if total := cSelf.Money + cPeer.Money + heldTotal; total != initialMoney*2 {
+		t.Fatalf("gold not conserved: self=%d peer=%d held=%d total=%d want=%d", cSelf.Money, cPeer.Money, heldTotal, total, initialMoney*2)
 	}
 }
