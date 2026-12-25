@@ -101,13 +101,16 @@ func newMiscServices(
 	if err != nil {
 		return nil, err
 	}
-	monsterService := monster.NewService(
+	monsterService, err := monster.NewService(
 		core.charRepo,
 		monsterRepo,
 		monster.WithTransactionProvider(core.txProvider),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 		monster.WithSpeciesCatalog(species),
 	)
+	if err != nil {
+		return nil, err
+	}
 
 	helperRepo, err := database.NewHelperRepository(db)
 	if err != nil {

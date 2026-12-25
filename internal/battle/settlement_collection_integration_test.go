@@ -109,7 +109,10 @@ func setupBattleCollectionIntegration(
 	if err != nil {
 		t.Fatalf("NewEconomyService failed: %v", err)
 	}
-	monSvc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
+	monSvc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
+	if err != nil {
+		t.Fatalf("monster.NewService failed: %v", err)
+	}
 
 	colSvc, err := collection.NewService(collectionRepo, totalMonsters, 100, collection.WithCharacterRepository(charRepo))
 	if err != nil {

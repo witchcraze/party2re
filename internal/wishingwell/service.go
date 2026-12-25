@@ -2,6 +2,7 @@ package wishingwell
 
 import (
 	"context"
+	"errors"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 )
@@ -32,6 +33,9 @@ func NewService(characters CharacterRepository, opts ...Option) (*Service, error
 	}
 	for _, opt := range opts {
 		opt(svc)
+	}
+	if svc.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
 	}
 	return svc, nil
 }
@@ -70,14 +74,8 @@ func (s *Service) Exchange(ctx context.Context, req ExchangeRequest) (ExchangeRe
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return ExchangeResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return ExchangeResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return ExchangeResult{}, err
 	}
 
 	return result, nil

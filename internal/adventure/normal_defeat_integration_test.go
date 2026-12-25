@@ -52,7 +52,10 @@ func TestNormalRunDefeatRewardsSettleAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tamer := monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	tamer, err := monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.cfg.Settler.(*battle.Service).SetMonsterTamer(explicitRunMonsterTamer{tamer})
 	f.restart(t)
 	_, lobby := f.waitingParty(t, "normal")

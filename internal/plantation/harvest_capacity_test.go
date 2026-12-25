@@ -10,6 +10,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/plantation"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type notFoundDepotRepo struct {
@@ -71,6 +72,7 @@ func TestHarvest_RefreshesDepotCapacityWithJobLevelAndOverDepot(t *testing.T) {
 	rng := &mockRNG{values: []int{50, 0, 50, 0}} // no wither, base yield
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -126,6 +128,7 @@ func TestHarvest_InitializesNewDepotWhenNotFound(t *testing.T) {
 	rng := &mockRNG{values: []int{50, 0, 50, 0}}
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -186,6 +189,7 @@ func TestHarvest_FullDepotWithRefreshedCapacityStillDelivers(t *testing.T) {
 	rng := &mockRNG{values: []int{50, 0, 50, 0}}
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
@@ -228,6 +232,7 @@ func TestFertilize_WithUninitializedDepot(t *testing.T) {
 
 	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 	)
 	if err != nil {

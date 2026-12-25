@@ -11,6 +11,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/fleamarket"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type failingListingRepo struct {
@@ -50,6 +51,7 @@ func newMarketFixture(t *testing.T) *marketFixture {
 	f := &marketFixture{listings: &failingListingRepo{mockFleaMarketRepo: newMockFleaMarketRepo()}, chars: &failingCharRepo{mockCharRepo: newMockCharRepo()}, depots: newMockDepotRepo()}
 	var err error
 	f.svc, err = fleamarket.NewService(f.listings, f.chars, f.depots,
+		fleamarket.WithTransactionProvider(txtest.Passthrough{}),
 		fleamarket.WithItemDefinitionProvider(&mockItemDefs{}),
 		fleamarket.WithPaymentHolder(&mockPaymentHolder{}),
 	)

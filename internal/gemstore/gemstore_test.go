@@ -12,7 +12,21 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/gemstore"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresDependencies(t *testing.T) {
+	catalog, err := gemstore.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gemstore.NewService(catalog, newMockCharacterRepo(), gemstore.WithGemBoxRepository(newMockGemBoxRepo())); !errors.Is(err, gemstore.ErrNilDependency) {
+		t.Fatalf("expected ErrNilDependency without TransactionProvider, got %v", err)
+	}
+	if _, err := gemstore.NewService(catalog, newMockCharacterRepo(), gemstore.WithTransactionProvider(txtest.Passthrough{})); !errors.Is(err, gemstore.ErrNilDependency) {
+		t.Fatalf("expected ErrNilDependency without GemBoxRepository, got %v", err)
+	}
+}
 
 // -------------------------------------------------------------------
 // Mock Repositories
@@ -163,7 +177,7 @@ func TestGemStore_BuyGem(t *testing.T) {
 	}
 	charRepo.characters[char.ID] = char
 
-	svc, err := gemstore.NewService(catalog, charRepo)
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -230,7 +244,7 @@ func TestGemStore_SellGem(t *testing.T) {
 	}
 	charRepo.characters[char.ID] = char
 
-	svc, err := gemstore.NewService(catalog, charRepo)
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -282,7 +296,7 @@ func TestGemStore_SendGem(t *testing.T) {
 	charRepo.characters[char1.ID] = char1
 	charRepo.characters[char2.ID] = char2
 
-	svc, err := gemstore.NewService(catalog, charRepo)
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -345,7 +359,7 @@ func TestGemStore_SynthesizeGem(t *testing.T) {
 	char := corecharacter.Character{ID: "char_1", PlayerID: "p1", Name: "Hero", JobLevel: 10, Money: 10000}
 	charRepo.characters[char.ID] = char
 
-	svc, err := gemstore.NewService(catalog, charRepo)
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -415,6 +429,8 @@ func TestGemStore_SynthesizeGem_Depot_StackedMaterial(t *testing.T) {
 	svc, err := gemstore.NewService(
 		catalog,
 		charRepo,
+		gemstore.WithTransactionProvider(txtest.Passthrough{}),
+		gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 		gemstore.WithDepotRepository(depotRepo),
 	)
 	if err != nil {
@@ -486,6 +502,8 @@ func TestGemStore_AppraiseItem_RequiresDepotItem(t *testing.T) {
 	svc, err := gemstore.NewService(
 		catalog,
 		charRepo,
+		gemstore.WithTransactionProvider(txtest.Passthrough{}),
+		gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 		gemstore.WithDepotRepository(newMockDepotRepo()),
 		gemstore.WithItemDefinitionProvider(itemProvider),
 		gemstore.WithRandomSource(fixedRandomSource{value: 0}),
@@ -533,6 +551,7 @@ func TestGemStore_AppraiseItem_FromDepot(t *testing.T) {
 	svc, err := gemstore.NewService(
 		catalog,
 		charRepo,
+		gemstore.WithTransactionProvider(txtest.Passthrough{}),
 		gemstore.WithGemBoxRepository(boxRepo),
 		gemstore.WithDepotRepository(depotRepo),
 		gemstore.WithItemDefinitionProvider(itemProvider),
@@ -696,6 +715,8 @@ func TestGemStore_AppraiseItem_AllOrbs_AllCandidateOutcomes(t *testing.T) {
 			svc, err := gemstore.NewService(
 				catalog,
 				charRepo,
+				gemstore.WithTransactionProvider(txtest.Passthrough{}),
+				gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 				gemstore.WithDepotRepository(depots),
 				gemstore.WithItemDefinitionProvider(itemProvider),
 				gemstore.WithRandomSource(fixedRandomSource{value: idx}),
@@ -741,6 +762,8 @@ func TestGemStore_AppraiseItem_RandomSourceError(t *testing.T) {
 	svc, err := gemstore.NewService(
 		catalog,
 		charRepo,
+		gemstore.WithTransactionProvider(txtest.Passthrough{}),
+		gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 		gemstore.WithDepotRepository(depots),
 		gemstore.WithItemDefinitionProvider(itemProvider),
 		gemstore.WithRandomSource(errRandomSource{}),
@@ -784,6 +807,8 @@ func TestGemStore_AppraiseItem_Concurrency(t *testing.T) {
 			svc, err := gemstore.NewService(
 				catalog,
 				charRepo,
+				gemstore.WithTransactionProvider(txtest.Passthrough{}),
+				gemstore.WithGemBoxRepository(newMockGemBoxRepo()),
 				gemstore.WithDepotRepository(depots),
 				gemstore.WithItemDefinitionProvider(itemProvider),
 				gemstore.WithRandomSource(gemstore.DefaultRandomSource()),
@@ -859,7 +884,7 @@ func TestGemStore_GetCatalogAndRecipes(t *testing.T) {
 
 	charRepo := newMockCharacterRepo()
 
-	svc, err := gemstore.NewService(catalog, charRepo)
+	svc, err := gemstore.NewService(catalog, charRepo, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithGemBoxRepository(newMockGemBoxRepo()))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}

@@ -250,7 +250,7 @@ func (s *Service) ViewRecipes(ctx context.Context, characterID string) (RecipeLi
 		return RecipeListResult{}, ErrInvalidCharacterID
 	}
 	var res RecipeListResult
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err

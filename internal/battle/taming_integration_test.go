@@ -68,7 +68,10 @@ func setupTamingIntegrationService(
 	}
 	txProv := database.NewTransactionProvider(db)
 
-	monSvc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
+	monSvc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(txProv))
+	if err != nil {
+		t.Fatalf("monster.NewService failed: %v", err)
+	}
 	opts := []battle.Option{
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),

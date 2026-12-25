@@ -20,6 +20,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 var blacksmithInputs = []struct{ action, params string }{
@@ -109,7 +110,7 @@ func TestBlacksmithGatewayInputs(t *testing.T) {
 
 func TestBlacksmithGatewayRejectsNameAliases(t *testing.T) {
 	// Invalid targets must be rejected before accessing a repository.
-	service, err := blacksmith.NewService(&struct{ blacksmith.CharacterRepository }{}, &struct{ blacksmith.InventoryRepository }{}, &coreitem.Catalog{})
+	service, err := blacksmith.NewService(&struct{ blacksmith.CharacterRepository }{}, &struct{ blacksmith.InventoryRepository }{}, &coreitem.Catalog{}, blacksmith.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

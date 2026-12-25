@@ -120,14 +120,10 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 // ApplySeal attaches one of the 12 authentic seals to the currently equipped weapon using crystals (party2/lib/blacksmith.cgi:110-140).
@@ -141,7 +137,7 @@ func (s *Service) ApplySeal(ctx context.Context, characterID string, sealID int)
 	}
 
 	var appliedSeal Seal
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -211,7 +207,7 @@ func (s *Service) NameEquipment(ctx context.Context, characterID string, target 
 		return err
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -257,7 +253,7 @@ func (s *Service) DepositWeapon(ctx context.Context, characterID string) (Stored
 	}
 
 	var result StoredWeapon
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err
@@ -374,7 +370,7 @@ func (s *Service) WithdrawWeapon(ctx context.Context, characterID string, slot i
 	}
 
 	var name string
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			return err

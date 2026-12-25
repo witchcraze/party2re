@@ -39,7 +39,11 @@ func TestNormalRunTameAndLevelUpShareTheNPCRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.cfg.Settler.(*battle.Service).SetMonsterTamer(explicitRunMonsterTamer{monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))})
+	tamer, err := monster.NewService(f.chars, repo, monster.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.Settler.(*battle.Service).SetMonsterTamer(explicitRunMonsterTamer{tamer})
 	f.restart(t)
 	c := f.actors[0]
 	c.Level, c.Experience, c.SP, c.JobID = 1, 8, 4, "job-01"

@@ -11,6 +11,7 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type failingStorage struct {
@@ -33,7 +34,7 @@ func TestObserve(t *testing.T) {
 	invRepo := &mockInvRepo{invs: map[string]coreinventory.Inventory{}}
 	equipRepo := &mockEquipRepo{equips: map[string]coreequipment.Equipment{}}
 	storage := newMockStorageRepo()
-	svc, err := blacksmith.NewService(charRepo, invRepo, setupTestCatalog(t), blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(storage))
+	svc, err := blacksmith.NewService(charRepo, invRepo, setupTestCatalog(t), blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(storage), blacksmith.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,13 +106,19 @@ func TestObserveSurfacesRequiredReadFailures(t *testing.T) {
 	catalog := setupTestCatalog(t)
 
 	want := errors.New("storage down")
-	svc, _ := blacksmith.NewService(charRepo, invRepo, catalog, blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(failingStorage{err: want}))
+	svc, err := blacksmith.NewService(charRepo, invRepo, catalog, blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(failingStorage{err: want}), blacksmith.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.Observe(ctx, char.ID); !errors.Is(err, want) {
 		t.Fatalf("storage failure: %v", err)
 	}
 
 	storage := newMockStorageRepo()
-	svc, _ = blacksmith.NewService(charRepo, invRepo, catalog, blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(storage))
+	svc, err = blacksmith.NewService(charRepo, invRepo, catalog, blacksmith.WithEquipmentRepository(equipRepo), blacksmith.WithStorageRepository(storage), blacksmith.WithTransactionProvider(txtest.Passthrough{}))
+	if err != nil {
+		t.Fatal(err)
+	}
 	equip, _ := equipRepo.FindByCharacterID(ctx, char.ID)
 	equip.Slots[item.SlotMainHand] = "dangling"
 	_ = equipRepo.Save(ctx, equip)

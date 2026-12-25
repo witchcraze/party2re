@@ -25,7 +25,7 @@ func (s *Service) PurchaseListing(
 
 	var result PurchaseResult
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock listing first (CAS / P2P shared entity lock, Rank 0)
 		listing, err := s.repo.GetListingByIDForUpdate(txCtx, listingID)
 		if err != nil {
@@ -137,7 +137,7 @@ func (s *Service) CancelListing(
 
 	var cancelled Listing
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock listing (Rank 0)
 		listing, err := s.repo.GetListingByIDForUpdate(txCtx, listingID)
 		if err != nil {

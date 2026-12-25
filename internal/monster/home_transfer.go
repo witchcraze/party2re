@@ -53,7 +53,7 @@ func (s *Service) ListHomeMonsters(ctx context.Context, characterID string) ([]M
 // BringToHome transfers a monster from Monster Grandpa's box into the player's home as a pet.
 func (s *Service) BringToHome(ctx context.Context, characterID, instanceID string) (MonsterInstance, error) {
 	var updated MonsterInstance
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -123,7 +123,7 @@ func (s *Service) BringToHome(ctx context.Context, characterID, instanceID strin
 // DepositToBox deposits a home pet back to Monster Grandpa storage box.
 func (s *Service) DepositToBox(ctx context.Context, characterID, instanceID string) (MonsterInstance, error) {
 	var updated MonsterInstance
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {

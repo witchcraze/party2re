@@ -29,7 +29,10 @@ func openMonsterTestDB(t *testing.T) (*sql.DB, *CharacterRepository, *MonsterRep
 	if err != nil {
 		t.Fatalf("NewMonsterRepository: %v", err)
 	}
-	svc := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(NewTransactionProvider(db)))
+	svc, err := monster.NewService(charRepo, monRepo, monster.WithTransactionProvider(NewTransactionProvider(db)))
+	if err != nil {
+		t.Fatalf("monster.NewService: %v", err)
+	}
 	return db, charRepo, monRepo, svc
 }
 
@@ -152,12 +155,15 @@ func TestMonsterService_SQL_BoxEntryOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHomeMemberRepository: %v", err)
 	}
-	svc = monster.NewService(
+	svc, err = monster.NewService(
 		charRepo,
 		monRepo,
 		monster.WithTransactionProvider(NewTransactionProvider(db)),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 	)
+	if err != nil {
+		t.Fatalf("monster.NewService: %v", err)
+	}
 
 	alice, err := CreateTestCharacter(ctx, db, "BoxOrdA")
 	if err != nil {
@@ -712,12 +718,15 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 	RegisterCharacterCleanup(t, db, c1, c2)
 
 	txProvider := NewTransactionProvider(db)
-	svc := monster.NewService(
+	svc, err := monster.NewService(
 		charRepo,
 		monRepo,
 		monster.WithTransactionProvider(txProvider),
 		monster.WithHomeCompanionStore(homeMemberRepo),
 	)
+	if err != nil {
+		t.Fatalf("monster.NewService: %v", err)
+	}
 
 	now := time.Now().UTC().Truncate(time.Second)
 	ortegaID := id.New()
@@ -839,7 +848,7 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 
 	// 5. Mid-transaction storage error after character_monsters.Save rolls back both stores
 	simulatedErr := errors.New("simulated home_members delete failure")
-	failingSvc := monster.NewService(
+	failingSvc, err := monster.NewService(
 		charRepo,
 		monRepo,
 		monster.WithTransactionProvider(txProvider),
@@ -848,6 +857,9 @@ func TestMonsterService_SQL_GodHomeCompanionsAndRollback(t *testing.T) {
 			err:                simulatedErr,
 		}),
 	)
+	if err != nil {
+		t.Fatalf("monster.NewService: %v", err)
+	}
 	if _, err := failingSvc.DepositToBox(ctx, c1.ID, ortegaID); !errors.Is(err, simulatedErr) {
 		t.Fatalf("DepositToBox with failing delete: got %v, want %v", err, simulatedErr)
 	}

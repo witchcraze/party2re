@@ -110,7 +110,10 @@ func WithSpeciesCatalog(catalog stagedata.SpeciesCatalog) Option {
 	}
 }
 
-func NewService(characters CharacterRepository, monsters MonsterRepository, opts ...Option) *Service {
+func NewService(characters CharacterRepository, monsters MonsterRepository, opts ...Option) (*Service, error) {
+	if characters == nil || monsters == nil {
+		return nil, errors.New("monster dependencies are required")
+	}
 	s := &Service{
 		characters: characters,
 		monsters:   monsters,
@@ -118,7 +121,10 @@ func NewService(characters CharacterRepository, monsters MonsterRepository, opts
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
+	}
+	return s, nil
 }
 
 // BoxCapacityForCharacter computes the monster box capacity from the JobLevel threshold and the OverMonster tier.
@@ -253,7 +259,7 @@ func (s *Service) TameMonster(ctx context.Context, characterID, monsterID, custo
 	}
 
 	var created MonsterInstance
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -300,7 +306,7 @@ func (s *Service) Rename(ctx context.Context, characterID, instanceID, newName s
 
 	var updated MonsterInstance
 	var former string
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		_, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -347,7 +353,7 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 		return MonsterInstance{}, errors.New("sender and recipient IDs cannot be empty")
 	}
 	var sent MonsterInstance
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Acquire character locks in deterministic order
 		firstID, secondID := id.Sort2(senderCharID, recipientCharID)
 
@@ -420,7 +426,7 @@ func (s *Service) SendMonster(ctx context.Context, senderCharID, recipientCharID
 // ReleaseMonster releases a boxed monster back into the wild and returns it.
 func (s *Service) ReleaseMonster(ctx context.Context, characterID, instanceID string) (MonsterInstance, error) {
 	var released MonsterInstance
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		_, err := s.characters.FindByIDForUpdate(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -450,11 +456,4 @@ func (s *Service) ReleaseMonster(ctx context.Context, characterID, instanceID st
 		return MonsterInstance{}, err
 	}
 	return released, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }

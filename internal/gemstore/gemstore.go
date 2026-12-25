@@ -5,41 +5,10 @@ import (
 	"errors"
 	"sort"
 	"strings"
-	"sync"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 )
-
-type inMemoryGemBoxRepo struct {
-	mu    sync.RWMutex
-	boxes map[string]GemBox
-}
-
-func newInMemoryGemBoxRepo() *inMemoryGemBoxRepo {
-	return &inMemoryGemBoxRepo{boxes: make(map[string]GemBox)}
-}
-
-func (r *inMemoryGemBoxRepo) FindByCharacterID(ctx context.Context, characterID string) (GemBox, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	b, ok := r.boxes[characterID]
-	if !ok {
-		return GemBox{}, ErrGemBoxNotFound
-	}
-	return b, nil
-}
-
-func (r *inMemoryGemBoxRepo) FindByCharacterIDForUpdate(ctx context.Context, characterID string) (GemBox, error) {
-	return r.FindByCharacterID(ctx, characterID)
-}
-
-func (r *inMemoryGemBoxRepo) Save(ctx context.Context, box GemBox) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.boxes[box.CharacterID] = box
-	return nil
-}
 
 type Option func(*Service)
 
@@ -97,12 +66,14 @@ func NewService(
 	s := &Service{
 		catalog:      catalog,
 		characters:   characters,
-		gemBoxes:     newInMemoryGemBoxRepo(),
 		randomSource: DefaultRandomSource(),
 	}
 
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.txProvider == nil || s.gemBoxes == nil {
+		return nil, ErrNilDependency
 	}
 
 	return s, nil
@@ -192,14 +163,8 @@ func (s *Service) SortGemBox(ctx context.Context, characterID string) (GemBox, e
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return GemBox{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return GemBox{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return GemBox{}, err
 	}
 
 	return sortedBox, nil

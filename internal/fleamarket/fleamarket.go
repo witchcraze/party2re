@@ -171,15 +171,11 @@ func NewService(
 	for _, opt := range opts {
 		opt(svc)
 	}
+	if svc.txProvider == nil {
+		return nil, ErrNilDependency
+	}
 
 	return svc, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 // lockCharacter reports only a true missing row as not found; other read
@@ -211,7 +207,7 @@ func (s *Service) CreateListing(
 
 	var created Listing
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Serialize creators so the server-wide count cannot go stale (Rank 0).
 		// Purchase and cancel only free slots, so they do not take this lock.
 		if err := s.repo.LockListingCapacityForUpdate(txCtx); err != nil {

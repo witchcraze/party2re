@@ -13,7 +13,18 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/plantation"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	itemDefs, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plantation.NewService(newMockCharRepo(), newMockInvRepo(), newMockDepotRepo(), newMockPlotRepo(), itemDefs); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+}
 
 type mockRNG struct {
 	values []int
@@ -157,6 +168,7 @@ func setupTestHarness(t *testing.T) (*plantation.Service, *mockCharRepo, *mockIn
 		depotRepo,
 		plotRepo,
 		itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return fixedNow }),
 	)
 	if err != nil {
@@ -597,11 +609,15 @@ func TestHarvest_Wither(t *testing.T) {
 
 	// RNG roll 5 < 35 -> triggers wither
 	rng := &mockRNG{values: []int{5}}
-	svc, _ := plantation.NewService(
+	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := svc.Harvest(context.Background(), charID)
 	if err != nil {
@@ -649,11 +665,15 @@ func TestHarvest_SuccessAndDepotDeposit(t *testing.T) {
 	// 5. high roll: 80 (>= 46 -> Low!)
 	// (Gold LowRand is 0, so item 1 / 薬草 / item-001)
 	rng := &mockRNG{values: []int{50, 1, 10, 1, 80}}
-	svc, _ := plantation.NewService(
+	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := svc.Harvest(context.Background(), charID)
 	if err != nil {
@@ -710,11 +730,15 @@ func TestHarvest_FullDepotDeliversAndClearsPlot(t *testing.T) {
 	_ = depotRepo.Save(context.Background(), dep)
 
 	rng := &mockRNG{values: []int{50, 0, 50, 0}}
-	svc, _ := plantation.NewService(
+	svc, err := plantation.NewService(
 		charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+		plantation.WithTransactionProvider(txtest.Passthrough{}),
 		plantation.WithNow(func() time.Time { return now }),
 		plantation.WithRNG(rng),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// The whole harvest is delivered and the plot cleared, so no retry reroll exists.
 	if _, err := svc.Harvest(context.Background(), charID); err != nil {
@@ -762,6 +786,7 @@ func TestHarvest_RedSeedYieldBoundsAndRateBoundary(t *testing.T) {
 			rng := &mockRNG{values: []int{10, tc.highRoll, tc.randPick}}
 			svc, err := plantation.NewService(
 				charRepo, invRepo, depotRepo, plotRepo, itemDefs,
+				plantation.WithTransactionProvider(txtest.Passthrough{}),
 				plantation.WithNow(func() time.Time { return now }),
 				plantation.WithRNG(rng),
 			)

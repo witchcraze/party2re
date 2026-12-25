@@ -12,6 +12,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type memoryCharRepo struct {
@@ -236,7 +237,7 @@ func setupTestService(t *testing.T, simTime *time.Time) (*Service, *memoryCharRe
 	r2, _ := NewRecipe("rec-dragon-grass", "Synthesize Dragon Grass", "item-041", 1, []Ingredient{{"item-001", 1}, {"item-042", 1}})
 	recipeCatalog, _ := NewRecipeCatalog([]Recipe{r1, r2})
 
-	opts := []Option{}
+	opts := []Option{WithTransactionProvider(txtest.Passthrough{})}
 	if simTime != nil {
 		opts = append(opts, WithNowFunc(func() time.Time {
 			return *simTime
@@ -310,7 +311,7 @@ func TestSynthesize_ConsumesEveryGearInstanceBeforeStarting(t *testing.T) {
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herb, blade, product})
 	recipe, _ := NewRecipe("rec-blade-fusion", "Fuse Blades", "item-002", 1, []Ingredient{{"weapon-06", 2}})
 	recipeCatalog, _ := NewRecipeCatalog([]Recipe{recipe})
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipeCatalog, itemCatalog, WithNowFunc(func() time.Time {
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipeCatalog, itemCatalog, WithTransactionProvider(txtest.Passthrough{}), WithNowFunc(func() time.Time {
 		return now
 	}))
 	if err != nil {
@@ -403,7 +404,7 @@ func newConsumptionTestService(t *testing.T, alchemyRepo Repository, depots Depo
 	product := coreitem.Definition{ID: "item-002", Name: "Super Herb", Price: 100}
 	itemCatalog, _ := coreitem.NewCatalog([]coreitem.Definition{herb, blade, product})
 	recipeCatalog, _ := NewRecipeCatalog(recipes)
-	svc, err := NewService(charRepo, depots, alchemyRepo, recipeCatalog, itemCatalog, WithNowFunc(func() time.Time {
+	svc, err := NewService(charRepo, depots, alchemyRepo, recipeCatalog, itemCatalog, WithTransactionProvider(txtest.Passthrough{}), WithNowFunc(func() time.Time {
 		return now
 	}))
 	if err != nil {

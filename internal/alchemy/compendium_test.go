@@ -8,6 +8,7 @@ import (
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestLearnRecipe_BaseIngredientOnly(t *testing.T) {
@@ -31,7 +32,7 @@ func TestLearnRecipe_BaseIngredientOnly(t *testing.T) {
 	r2, _ := NewRecipe("rec-2", "Stone + Herb", "item-D", 1, []Ingredient{{"item-B", 1}, {"item-A", 1}})
 	recipes, _ := NewRecipeCatalog([]Recipe{r1, r2})
 
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items)
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -70,7 +71,7 @@ func TestLearnRecipe_GodRecipeLeakagePrevented(t *testing.T) {
 		t.Fatalf("coreitem.InitialCatalog failed: %v", err)
 	}
 
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items)
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -167,7 +168,7 @@ func TestLearnRecipe_BasicRecipePool(t *testing.T) {
 		t.Fatalf("coreitem.InitialCatalog failed: %v", err)
 	}
 
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items)
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -275,7 +276,7 @@ func TestLearnRecipe_TwoStageRandomSelection(t *testing.T) {
 		intnRets: []int{0, 3, 1, 0, 0, 2},
 	}
 
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithRNG(rng))
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithTransactionProvider(txtest.Passthrough{}), WithRNG(rng))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -335,7 +336,7 @@ func TestLearnRecipe_TwoStageRandomDistribution(t *testing.T) {
 	charRepo := newMemoryCharRepo()
 	depotRepo := newMemoryDepotRepo()
 	alchemyRepo := newMemoryAlchemyRepo()
-	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items)
+	svc, err := NewService(charRepo, depotRepo, alchemyRepo, recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -384,7 +385,7 @@ func TestRecipeIngredientPair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), recipes, items)
+	svc, err := NewService(newMemoryCharRepo(), newMemoryDepotRepo(), newMemoryAlchemyRepo(), recipes, items, WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

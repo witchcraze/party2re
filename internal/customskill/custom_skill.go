@@ -81,18 +81,20 @@ type Service struct {
 	txProvider TransactionProvider
 }
 
-func NewService(repo Repository, charRepo CharacterProvider) (*Service, error) {
+func NewService(repo Repository, charRepo CharacterProvider, txProvider TransactionProvider) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("custom skill repository is required")
 	}
 	if charRepo == nil {
 		return nil, errors.New("character provider is required")
 	}
-	return &Service{repo: repo, charRepo: charRepo}, nil
+	if txProvider == nil {
+		return nil, errors.New("transaction provider is required")
+	}
+	return &Service{repo: repo, charRepo: charRepo, txProvider: txProvider}, nil
 }
 
-func (s *Service) ConfigureGemSynthesis(gems GemProvider, gemBox GemBoxProvider, txProvider TransactionProvider) {
+func (s *Service) ConfigureGemSynthesis(gems GemProvider, gemBox GemBoxProvider) {
 	s.gems = gems
 	s.gemBox = gemBox
-	s.txProvider = txProvider
 }

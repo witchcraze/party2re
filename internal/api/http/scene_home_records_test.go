@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gemstore"
 	jobapp "github.com/witchcraze/party2re/internal/job"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type testGemCatalogAdapter struct{ catalog *gemstore.Catalog }
@@ -77,11 +78,11 @@ func homeRecordRouter(t *testing.T) (*homeRecordStub, *gatewayNavigationStore, f
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillSvc, err := customskill.NewService(struct{ customskill.Repository }{}, struct{ customskill.CharacterProvider }{})
+	skillSvc, err := customskill.NewService(struct{ customskill.Repository }{}, struct{ customskill.CharacterProvider }{}, txtest.Passthrough{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillSvc.ConfigureGemSynthesis(testGemCatalogAdapter{catalog: gems}, nil, nil)
+	skillSvc.ConfigureGemSynthesis(testGemCatalogAdapter{catalog: gems}, nil)
 	stub := &homeRecordStub{skillSvc: skillSvc}
 	catalog, err := item.DefaultCatalog()
 	if err != nil {

@@ -11,7 +11,14 @@ import (
 	coreequipment "github.com/witchcraze/party2re/internal/core/equipment"
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
+
+func TestNewServiceRequiresTransactionProvider(t *testing.T) {
+	if _, err := blacksmith.NewService(&mockCharRepo{}, &mockInvRepo{}, setupTestCatalog(t)); err == nil {
+		t.Fatal("expected NewService without TransactionProvider to fail")
+	}
+}
 
 type mockCharRepo struct {
 	chars map[string]corecharacter.Character
@@ -314,6 +321,7 @@ func TestApplySeal(t *testing.T) {
 		catalog,
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
+		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -399,6 +407,7 @@ func TestNameEquipment(t *testing.T) {
 		catalog,
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
+		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -509,6 +518,7 @@ func TestStorageDepositAndWithdraw(t *testing.T) {
 		catalog,
 		blacksmith.WithEquipmentRepository(equipRepo),
 		blacksmith.WithStorageRepository(storageRepo),
+		blacksmith.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -760,6 +770,7 @@ func TestBlacksmith_LockOrderingHierarchy(t *testing.T) {
 			catalog,
 			blacksmith.WithEquipmentRepository(eRepo),
 			blacksmith.WithStorageRepository(sRepo),
+			blacksmith.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatalf("failed to create blacksmith service: %v", err)

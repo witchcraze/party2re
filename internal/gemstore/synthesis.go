@@ -92,14 +92,8 @@ func (s *Service) SynthesizeGem(ctx context.Context, characterID, recipeID strin
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return SynthesizeResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return SynthesizeResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return SynthesizeResult{}, err
 	}
 
 	return res, nil
@@ -203,14 +197,8 @@ func (s *Service) AppraiseItem(ctx context.Context, characterID, itemInstanceOrD
 		return nil
 	}
 
-	if s.txProvider != nil {
-		if err := s.txProvider.RunInTx(ctx, run); err != nil {
-			return AppraiseResult{}, err
-		}
-	} else {
-		if err := run(ctx); err != nil {
-			return AppraiseResult{}, err
-		}
+	if err := s.txProvider.RunInTx(ctx, run); err != nil {
+		return AppraiseResult{}, err
 	}
 
 	return res, nil
