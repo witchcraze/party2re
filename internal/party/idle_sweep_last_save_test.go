@@ -89,6 +89,7 @@ func TestSweepIdle_LastSaveDeadlinesAndRetry(t *testing.T) {
 			chars,
 			liveTestStageProvider{},
 			adventure.CalculateExitFatigue,
+			party.WithStubs(),
 			party.WithIdleSweep(idleStore, sleep),
 			party.WithActivityReader(activity),
 			party.WithClock(func() time.Time { return now }),
@@ -176,6 +177,7 @@ func TestSweepIdle_LastSavePreservesLongerSleep(t *testing.T) {
 	activity := stubPartyActivity{leader: now.Add(-10 * time.Minute)}
 	svc, err := party.NewService(
 		repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithIdleSweep(repo, timers),
 		party.WithActivityReader(activity),
 		party.WithClock(func() time.Time { return now }),

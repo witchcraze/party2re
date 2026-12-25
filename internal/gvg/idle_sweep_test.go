@@ -130,9 +130,6 @@ func TestSweepIdleSkipsAHandedOffRoom(t *testing.T) {
 	if err := f.rooms.SaveRoom(ctx, d.Room, d.Members); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.lobby.SweepIdle(ctx); !errors.Is(err, gvg.ErrInvalidDependencies) {
-		t.Fatalf("sweep without a sleep timer = %v", err)
-	}
 	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvgtest.WithStubs(), gvg.WithSleepTimer(recordedSleeps{}), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)

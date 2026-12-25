@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -35,6 +36,16 @@ func (r *stubPartyObservationRepo) GetParty(ctx context.Context, partyID string)
 		return Party{}, r.getErr
 	}
 	return r.MemoryRepository.GetParty(ctx, partyID)
+}
+
+func newObservationService(t *testing.T, repo Repository) *Service {
+	t.Helper()
+	svc, err := NewService(repo, newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue, WithStubs(),
+		WithTransactionProvider(&mockTransactionProvider{}), WithChallengeStages(&fakeChallengeStages{}), WithDungeonStages(&fakeDungeonStages{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
 }
 
 func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
@@ -69,7 +80,7 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			if err := repo.SaveParty(ctx, p, hero, peer); err != nil {
 				t.Fatal(err)
 			}
-			svc := &Service{repo: repo}
+			svc := newObservationService(t, repo)
 
 			got, err := svc.ReadActivity(ctx, "owner", "hero")
 			if err != nil || got == nil {
@@ -101,7 +112,7 @@ func TestReadActivityAndPublicActivityAbsentErrorsAndMismatch(t *testing.T) {
 	ctx := context.Background()
 
 	repo := &stubPartyObservationRepo{MemoryRepository: NewMemoryRepository()}
-	svc := &Service{repo: repo}
+	svc := newObservationService(t, repo)
 
 	if got, err := svc.ReadActivity(ctx, "owner", "hero"); err != nil || got != nil {
 		t.Fatalf("absent ReadActivity: %+v %v", got, err)

@@ -609,6 +609,9 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"post-battle settler":  gvg.WithPostBattleSettler(nil),
 		"exit claims":          gvg.WithExitClaimRepository(nil),
 		"participant builder":  gvg.WithParticipantBuilder(nil),
+		"sleep timer":          gvg.WithSleepTimer(nil),
+		"activity reader":      gvg.WithActivityReader(nil),
+		"action wait writer":   gvg.WithActionWait(nil),
 	}
 	for missing, remove := range without {
 		svc, err := gvg.NewService(gvg.NewMemoryRoomRepository(), newMockGuildRepo(), newMockCharRepo(),

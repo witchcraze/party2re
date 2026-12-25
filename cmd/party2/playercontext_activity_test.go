@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/partytest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
@@ -114,6 +115,7 @@ func TestWaitingRoomSceneShowsMembersWithoutVerifier(t *testing.T) {
 			chars := &casinoActivityCharStub{chars: map[string]corecharacter.Character{"hero": {ID: "hero", PlayerID: "owner", Name: "Hero", Stats: corecharacter.Stats{HP: 30, MaxHP: 40}}}}
 			partyRepo := &partyWiringRepoStub{}
 			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "はじまりの森"}, adventure.CalculateExitFatigue,
+				partytest.WithStubs(chars),
 				party.WithChallengeStages(challengeStageStub{name: "怒羊牧場"}),
 				party.WithDungeonStages(dungeonStageStub{name: "地下迷路", roundLimit: 20}),
 				party.WithTransactionProvider(txtest.Passthrough{}),

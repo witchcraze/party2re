@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/partytest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	vk "github.com/witchcraze/party2re/internal/valkey"
@@ -65,7 +66,7 @@ func TestQuestValkeyRoomReadFailures(t *testing.T) {
 		t.Fatal(err)
 	}
 	chars := &multiPartyGatewayFixture{}
-	partyService, err := party.NewService(parties, chars, partyTestStageCatalog{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+	partyService, err := party.NewService(parties, chars, partyTestStageCatalog{}, adventure.CalculateExitFatigue, partytest.WithStubs(chars), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

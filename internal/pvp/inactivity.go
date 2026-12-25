@@ -45,9 +45,6 @@ func (s *Service) isInactive(lastActivity, now time.Time) bool {
 }
 
 func (s *Service) isCharacterSleeping(ctx context.Context, characterID string) (bool, error) {
-	if s.timers == nil {
-		return false, nil
-	}
 	return s.timers.IsLocked(ctx, timer.CategorySleep, characterID)
 }
 
@@ -89,9 +86,6 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 	if last.Version == 0 || last.Detail.Room.Status == StatusDisbanded {
 		return Transition{}, ErrRoomNotFound
 	}
-	if s.timers == nil {
-		return Transition{}, ErrInvalidDependencies
-	}
 	memberIDs := make([]string, 0, len(last.Detail.Members))
 	for _, m := range last.Detail.Members {
 		memberIDs = append(memberIDs, m.CharacterID)
@@ -109,14 +103,12 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 	var penaltyUntil time.Time
 	for _, id := range lockIDs {
 		until := now.Add(InactivitySleepDuration)
-		if s.activity != nil {
-			lastSave, err := s.activity.LastSave(ctx, id)
-			if err != nil {
-				return Transition{}, err
-			}
-			if !lastSave.IsZero() {
-				until = lastSave.UTC().Add(InactivitySleepDuration)
-			}
+		lastSave, err := s.activity.LastSave(ctx, id)
+		if err != nil {
+			return Transition{}, err
+		}
+		if !lastSave.IsZero() {
+			until = lastSave.UTC().Add(InactivitySleepDuration)
 		}
 		penaltyUntils[id] = until
 		if until.After(penaltyUntil) {

@@ -10,8 +10,6 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-var errOnceQuotaUnavailable = errors.New("once quota is not configured")
-
 // CreateParty creates a new party with the creator as leader.
 func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req CreatePartyRequest) (PartyDetail, error) {
 	if err := ValidatePartyName(req.Name); err != nil {
@@ -29,7 +27,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		}
 	case KindChallenge:
 		// The stage file fixes the cap and join condition (quest.cgi:719–722).
-		cs, err := s.findChallengeStage(req.StageID)
+		cs, err := s.challengeStages.FindChallengeStage(req.StageID)
 		if err != nil {
 			return PartyDetail{}, err
 		}
@@ -37,7 +35,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		maxMembers, req.NeedJoin = cs.MaxMembers, cs.NeedJoin
 	case KindDungeon:
 		// The form chooses the map, cap and join condition (quest.cgi:532–541).
-		st, err := s.findDungeonStage(req.StageID)
+		st, err := s.dungeonStages.FindDungeonStage(req.StageID)
 		if err != nil {
 			return PartyDetail{}, err
 		}
@@ -122,9 +120,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			}
 		}
 		if once {
-			if s.onceQuota == nil {
-				return errOnceQuotaUnavailable
-			}
 			releaseQuota, err = s.onceQuota.Acquire(txCtx, leaderChar.ID, id.New())
 			if err != nil {
 				return err
@@ -150,10 +145,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 		battleActor, err := s.buildBattleActor(txCtx, leaderChar.ID)
 		if err != nil {
 			return err
-		}
-		maxHP := leaderChar.Stats.MaxHP
-		if battleActor != nil {
-			maxHP = battleActor.MaxHP
 		}
 
 		now := s.now()
@@ -189,7 +180,7 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			JobID:         leaderChar.JobID,
 			Level:         leaderChar.Level,
 			HP:            leaderChar.Stats.HP,
-			MaxHP:         maxHP,
+			MaxHP:         battleActor.MaxHP,
 			IsLeader:      true,
 			JoinedAt:      now,
 			BattleActor:   battleActor,

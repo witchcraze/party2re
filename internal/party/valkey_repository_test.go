@@ -781,7 +781,7 @@ func TestValkeyRepository_PasswordHash_LiveValkey(t *testing.T) {
 		},
 	}
 
-	svc, err := party.NewService(repo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+	svc, err := party.NewService(repo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithStubs(), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -929,7 +929,7 @@ func TestValkeyRepository_JoinPartyPreservesMembershipOnPostWriteReadFailure_Liv
 		},
 	}
 
-	healthySvc, err := party.NewService(healthyRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+	healthySvc, err := party.NewService(healthyRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithStubs(), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService(healthy) failed: %v", err)
 	}
@@ -945,7 +945,7 @@ func TestValkeyRepository_JoinPartyPreservesMembershipOnPostWriteReadFailure_Liv
 		Repository: healthyRepo,
 		readErr:    errors.New("injected post-write roster read failure"),
 	}
-	faultSvc, err := party.NewService(faultRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+	faultSvc, err := party.NewService(faultRepo, charRepo, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithStubs(), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService(fault) failed: %v", err)
 	}

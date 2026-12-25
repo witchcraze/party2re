@@ -104,12 +104,9 @@ func TestChallengeLobbyFixesStageFactsAndGatesMembers(t *testing.T) {
 	}
 }
 
-func TestChallengeLobbyNeedsTheStageCatalog(t *testing.T) {
+func TestCreatePartyRejectsAnUnknownKind(t *testing.T) {
 	svc, _, chars := setupTestService(t)
 	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
-	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Trial", Kind: KindChallenge, StageID: "3", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
-		t.Fatalf("without catalog: %v", err)
-	}
 	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Trial", Kind: "arena", StageID: "forest", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
 		t.Fatalf("unknown kind: %v", err)
 	}

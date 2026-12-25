@@ -86,8 +86,25 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil {
+	switch {
+	case s.txProvider == nil:
 		return nil, errors.New("transaction provider is nil")
+	case s.lifetimeActorBuilder == nil:
+		return nil, errors.New("lifetime actor builder is nil")
+	case s.onceQuota == nil:
+		return nil, errors.New("once quota is nil")
+	case s.idleStore == nil:
+		return nil, errors.New("lobby timeout repository is nil")
+	case s.sleep == nil:
+		return nil, errors.New("sleep timer is nil")
+	case s.activity == nil:
+		return nil, errors.New("activity reader is nil")
+	case s.challengeStages == nil:
+		return nil, errors.New("challenge stages are nil")
+	case s.dungeonStages == nil:
+		return nil, errors.New("dungeon stages are nil")
+	case s.actionWait == nil:
+		return nil, errors.New("action wait writer is nil")
 	}
 
 	return s, nil
@@ -137,9 +154,6 @@ func (s *Service) GetPartySummary(ctx context.Context, partyID string) (PartySum
 }
 
 func (s *Service) buildBattleActor(ctx context.Context, characterID string) (*battle.LifetimeActor, error) {
-	if s.lifetimeActorBuilder == nil {
-		return nil, nil
-	}
 	actor, err := s.lifetimeActorBuilder.BuildLifetimeActor(ctx, characterID, "")
 	if err != nil {
 		return nil, err
@@ -217,9 +231,6 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 		}
 	}
 	if p.Kind == KindChallenge {
-		if s.challengeStages == nil {
-			return nil, ErrStageNotFound
-		}
 		if err := s.challengeStages.AdmitChallengeMember(p.StageID, char, false); err != nil {
 			return nil, err
 		}
@@ -228,10 +239,6 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 	battleActor, err := s.buildBattleActor(txCtx, char.ID)
 	if err != nil {
 		return nil, err
-	}
-	maxHP := char.Stats.MaxHP
-	if battleActor != nil {
-		maxHP = battleActor.MaxHP
 	}
 
 	// Build the reply from the locked pre-write roster and accepted member so a
@@ -243,7 +250,7 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 		JobID:         char.JobID,
 		Level:         char.Level,
 		HP:            char.Stats.HP,
-		MaxHP:         maxHP,
+		MaxHP:         battleActor.MaxHP,
 		IsLeader:      false,
 		JoinedAt:      s.now(),
 		BattleActor:   battleActor,
@@ -451,10 +458,8 @@ func (s *Service) KickMember(ctx context.Context, partyID, leaderCharID, targetC
 		// Impose the 60s wait before removing the member (lib/_skill.cgi:815-817),
 		// so a wait write failure never removes the target without a wait or
 		// requires a compensatory AddMember that could overwrite another lobby.
-		if s.actionWait != nil {
-			if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, s.now().Add(KickActionWait)); err != nil {
-				return err
-			}
+		if err := s.actionWait.ImposeActionWaitUntil(txCtx, targetCharID, s.now().Add(KickActionWait)); err != nil {
+			return err
 		}
 		if err := s.repo.RemoveMember(txCtx, partyID, targetCharID); err != nil {
 			return err

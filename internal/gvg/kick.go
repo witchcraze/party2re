@@ -172,10 +172,8 @@ func (s *Service) finishKick(ctx context.Context, detail *RoomDetail, awaitingRe
 			return kickReceipt{}, false, err
 		}
 		if _, present := findMember(detail.Members, pending.TargetID); !present && (mapped == "" || mapped == roomID) {
-			if s.actionWait != nil {
-				if err := s.actionWait.ImposeActionWaitUntil(ctx, pending.TargetID, pending.Until); err != nil {
-					return kickReceipt{}, false, err
-				}
+			if err := s.actionWait.ImposeActionWaitUntil(ctx, pending.TargetID, pending.Until); err != nil {
+				return kickReceipt{}, false, err
 			}
 			if err := s.repo.DeleteCharacterRoom(ctx, pending.TargetID, roomID); err != nil {
 				return kickReceipt{}, false, err

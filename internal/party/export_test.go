@@ -3,7 +3,27 @@ package party
 import (
 	"context"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
+
+// WithStubs is partytest.WithStubs for this directory's tests: the tests in
+// package party cannot import partytest, which imports it.
+func WithStubs() Option {
+	return func(s *Service) {
+		s.lifetimeActorBuilder = battletest.CharacterRows{Characters: s.charRepo}
+		s.onceQuota = timer.NewOnceQuota(timertest.NewMemoryService())
+		s.idleStore = struct{ LobbyTimeoutRepository }{}
+		s.sleep = struct{ SleepTimer }{}
+		s.activity = runhosttest.Idle{}
+		s.challengeStages = struct{ ChallengeStages }{}
+		s.dungeonStages = struct{ DungeonStages }{}
+		s.actionWait = runhosttest.Idle{}
+	}
+}
 
 // WithClock overrides the clock used for lobby timeout and action wait deadlines in tests.
 func WithClock(clock func() time.Time) Option {

@@ -290,10 +290,30 @@ func (p *mockStageProvider) CanAccessStage(c corecharacter.Character, stageID st
 	return nil
 }
 
-func TestNewService_RequiresTransactionProvider(t *testing.T) {
-	svc, err := NewService(newMockPartyRepository(), newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue)
-	if err == nil || svc != nil {
-		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
+func TestNewService_RequiresDependencies(t *testing.T) {
+	idle, sleep := struct{ LobbyTimeoutRepository }{}, struct{ SleepTimer }{}
+	without := map[string]Option{
+		"":                         WithStubs(),
+		"transaction provider":     WithTransactionProvider(nil),
+		"lifetime actor builder":   WithLifetimeActorBuilder(nil),
+		"once quota":               WithOnceQuota(nil),
+		"lobby timeout repository": WithIdleSweep(nil, sleep),
+		"sleep timer":              WithIdleSweep(idle, nil),
+		"activity reader":          WithActivityReader(nil),
+		"challenge stages":         WithChallengeStages(nil),
+		"dungeon stages":           WithDungeonStages(nil),
+		"action wait writer":       WithActionWait(nil),
+	}
+	for missing, remove := range without {
+		svc, err := NewService(newMockPartyRepository(), newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue,
+			WithTransactionProvider(&mockTransactionProvider{}), WithStubs(), remove)
+		if missing == "" {
+			if err != nil || svc == nil {
+				t.Fatalf("NewService with every dependency = %v, %v", svc, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), missing) || svc != nil {
+			t.Errorf("NewService without %s = %v, %v", missing, svc, err)
+		}
 	}
 }
 
@@ -309,7 +329,7 @@ func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyReposit
 			},
 		},
 	}
-	serviceOpts := append([]Option{WithRNG(func(n int) int { return 0 }), WithTransactionProvider(&mockTransactionProvider{})}, opts...)
+	serviceOpts := append([]Option{WithStubs(), WithRNG(func(n int) int { return 0 }), WithTransactionProvider(&mockTransactionProvider{})}, opts...)
 	svc, err := NewService(partyRepo, charRepo, stages, adventure.CalculateExitFatigue, serviceOpts...)
 	if err != nil {
 		t.Fatal(err)
@@ -770,7 +790,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 		},
 	}
 
-	svc, err := NewService(repo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
+	svc, err := NewService(repo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -832,7 +852,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 
 	// Verify against ValkeyRepository (in-memory) that CreateParty failure leaves zero lobby or character keys.
 	valkeyRepo := NewMemoryRepository()
-	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
+	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithStubs(), WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService(ValkeyRepository) failed: %v", err)
 	}
@@ -1182,9 +1202,6 @@ func TestWaitingRoom_HeaderVitalityAndFrozenGuard(t *testing.T) {
 		room, err := svc.WaitingRoom(ctx, created.Party.ID)
 		if err != nil || room == nil || room.Room != (WaitingRoomHeader{Kind: KindChallenge, StageName: "試練の塔"}) {
 			t.Fatalf("challenge WaitingRoom = %+v, %v", room, err)
-		}
-		if len(room.Actors) != 1 || room.Actors[0].MP != nil || room.Actors[0].MaxMP != nil {
-			t.Fatalf("member without BattleActor should omit MP: %+v", room.Actors)
 		}
 	})
 }

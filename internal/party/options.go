@@ -8,7 +8,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-// Option configures optional parameters on Service.
+// Option configures Service dependencies.
 type Option func(*Service)
 
 // ActionWaitWriter extends a kicked member's action wait until an absolute deadline.

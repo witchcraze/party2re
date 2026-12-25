@@ -22,14 +22,7 @@ type DungeonStages interface {
 	FindDungeonStage(stageID string) (DungeonStage, error)
 }
 
-// WithDungeonStages enables Dungeon rooms.
+// WithDungeonStages configures the Dungeon maps.
 func WithDungeonStages(stages DungeonStages) Option {
 	return func(s *Service) { s.dungeonStages = stages }
-}
-
-func (s *Service) findDungeonStage(id string) (DungeonStage, error) {
-	if s.dungeonStages == nil {
-		return DungeonStage{}, ErrStageNotFound
-	}
-	return s.dungeonStages.FindDungeonStage(id)
 }

@@ -149,9 +149,6 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			}
 		}
 		if t.Kind == TransitionTimeout {
-			if s.timers == nil {
-				return Transition{}, ErrInvalidDependencies
-			}
 			now := s.now()
 			for _, characterID := range t.RemovedIDs {
 				until := t.penaltyUntilFor(characterID)
@@ -173,9 +170,6 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 	if s.isInactive(t.LastActivityAt, now) {
 		if _, roomErr := s.repo.GetRoom(ctx, t.Detail.Room.ID); roomErr != nil && !errors.Is(roomErr, ErrRoomNotFound) {
 			return Transition{}, roomErr
-		}
-		if s.timers == nil {
-			return Transition{}, ErrInvalidDependencies
 		}
 		for _, characterID := range t.RemovedIDs {
 			if err := s.repo.DeleteCharacterRoom(ctx, characterID, t.Detail.Room.ID); err != nil {
@@ -211,7 +205,7 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 			return Transition{}, err
 		}
 	}
-	if t.Kind == TransitionKick && !t.PenaltyUntil.IsZero() && s.actionWait != nil {
+	if t.Kind == TransitionKick && !t.PenaltyUntil.IsZero() {
 		for _, characterID := range t.RemovedIDs {
 			if err := s.actionWait.ImposeActionWaitUntil(ctx, characterID, t.PenaltyUntil); err != nil {
 				return Transition{}, err
