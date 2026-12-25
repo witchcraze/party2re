@@ -50,7 +50,7 @@ func (s *Service) MakeGorgeous(ctx context.Context, characterID string) error {
 	if characterID == "" {
 		return ErrCharacterNotFound
 	}
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.LockCharacterForUpdate(txCtx, characterID); err != nil {
 			return err
 		}

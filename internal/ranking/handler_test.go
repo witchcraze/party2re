@@ -10,6 +10,7 @@ import (
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestDailyRefreshActionIDUsesJSTDate(t *testing.T) {
@@ -41,7 +42,7 @@ func TestRefreshHandler_HandleAll(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
 	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC) // 15:00 JST
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -82,7 +83,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 	// Yesterday's snapshot was published at 2026-11-25 15:00 JST.
 	yesterday := time.Date(2026, 11, 25, 6, 0, 0, 0, time.UTC)
 	now := yesterday
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +172,7 @@ func TestRefreshHandler_ReconcileThenDueHandleDoesNotDoubleRefresh(t *testing.T)
 func TestRefreshHandler_HandleSingleType(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -200,7 +201,7 @@ func TestRefreshHandler_HandleSingleType(t *testing.T) {
 func TestRefreshHandler_HandleInvalidType(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
-	svc, _ := ranking.NewService(repo)
+	svc, _ := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	handler := ranking.NewRefreshHandler(svc)
 
 	action := core_scheduling.ScheduledAction{
@@ -220,7 +221,7 @@ func TestRefreshHandler_ReconcileLifecycle(t *testing.T) {
 	repo.monsterKillsRankings = []ranking.CharacterRankingEntry{{Rank: 1, CharacterID: "c1", CharacterName: "Initial", Score: 10}}
 
 	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC) // 15:00 JST
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +282,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 	ctx := context.Background()
 	repo := newMockRepo()
 	now := time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +337,7 @@ func TestRefreshHandler_ReconcilePreservesUncertainProcessingAndPropagatesErrors
 
 	// Steady-state RequeuePending failure propagates without hitting SQL snapshot reads.
 	countingRepo := &countingSnapshotSaveRepo{mockRankingRepository: newMockRepo()}
-	countingSvc, err := ranking.NewService(countingRepo, ranking.WithNowFunc(func() time.Time { return now }))
+	countingSvc, err := ranking.NewService(countingRepo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

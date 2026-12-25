@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestService_StatusOfferFlags(t *testing.T) {
@@ -35,7 +36,7 @@ func TestService_StatusOfferFlags(t *testing.T) {
 			}
 		},
 	}
-	svc, err := guild.NewService(repo)
+	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func TestService_StatusOfferFlags(t *testing.T) {
 			return guild.Guild{}, guild.Member{}, sentinel
 		},
 	}
-	errSvc, err := guild.NewService(errRepo)
+	errSvc, err := guild.NewService(errRepo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestService_FindByCharacter(t *testing.T) {
 					}
 					return knights, member, nil
 				},
-			})
+			}, guild.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

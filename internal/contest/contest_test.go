@@ -12,6 +12,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/contest"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -500,7 +501,7 @@ func TestOverview(t *testing.T) {
 	charRepo := newMockCharRepo()
 	contestRepo := newMockContestRepo()
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -522,7 +523,7 @@ func TestSaveAndListPhotos(t *testing.T) {
 	char := corecharacter.Character{ID: "char-1", Name: "Hero", Money: 1000}
 	charRepo.Update(context.Background(), char)
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -604,7 +605,7 @@ func TestCaptureScreenshot_NGThresholdAndFeedCap(t *testing.T) {
 	char := corecharacter.Character{ID: "char-ng", Name: "死殺呪しねシネ"}
 	_ = charRepo.Update(context.Background(), char)
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +672,7 @@ func TestContestEntryAndConsecutiveRules(t *testing.T) {
 	charRepo.Update(context.Background(), char1)
 	charRepo.Update(context.Background(), char2)
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -743,7 +744,7 @@ func TestVotingRules(t *testing.T) {
 	charRepo.Update(context.Background(), voter1)
 	charRepo.Update(context.Background(), voter2)
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -819,7 +820,7 @@ func TestVoting_AuthorVotingPermitted(t *testing.T) {
 	charRepo.Update(context.Background(), author1)
 	charRepo.Update(context.Background(), author2)
 
-	svc, err := contest.NewService(charRepo, contestRepo)
+	svc, err := contest.NewService(charRepo, contestRepo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("failed to create service: %v", err)
 	}
@@ -887,7 +888,7 @@ func TestSettlementPostponementWhenUnderMinEntries(t *testing.T) {
 	contestRepo := newMockContestRepo()
 
 	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
-	svc, _ := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }))
+	svc, _ := contest.NewService(charRepo, contestRepo, contest.WithNowFunc(func() time.Time { return now }), contest.WithTransactionProvider(txtest.Passthrough{}))
 
 	ctx := context.Background()
 
@@ -948,6 +949,7 @@ func TestSettlementAndPrizeDistribution(t *testing.T) {
 		contest.WithNewsPublisher(newsPub.PublishNews),
 		contest.WithPrizeDelivery(prizes),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	ctx := context.Background()
@@ -1091,6 +1093,7 @@ func TestSettlementFailsWhenNewsFails(t *testing.T) {
 		contest.WithNewsPublisher(newsPub.PublishNews),
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	contestRepo.SaveRound(ctx, contest.ContestRound{Round: 1, Status: contest.StatusActive, StartTime: now.Add(-11 * 24 * time.Hour), EndTime: now.Add(-time.Hour)})
 	for i := range 5 {
@@ -1160,6 +1163,7 @@ func TestContestEntry_CapturesGuildSnapshot(t *testing.T) {
 		charRepo,
 		contestRepo,
 		contest.WithGuildService(guildSvc),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -1206,6 +1210,7 @@ func TestSettlement_GuildPointAttribution_TransferredMember(t *testing.T) {
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithGuildService(guildSvc),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	// Round 1 active and expired
@@ -1293,6 +1298,7 @@ func TestSettlement_GuildPointAttribution_UnaffiliatedMemberJoinedLater(t *testi
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithGuildService(guildSvc),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	activeRound := contest.ContestRound{
@@ -1372,6 +1378,7 @@ func TestSettlement_GuildPointAttribution_DisbandedGuildNotMisdelivered(t *testi
 		contest.WithPrizeDelivery(&mockPrizes{}),
 		contest.WithGuildService(guildSvc),
 		contest.WithNowFunc(func() time.Time { return now }),
+		contest.WithTransactionProvider(txtest.Passthrough{}),
 	)
 
 	activeRound := contest.ContestRound{
@@ -1447,7 +1454,7 @@ func TestEnterContestMatchesLegacyEntryChecks(t *testing.T) {
 		charRepo := newMockCharRepo()
 		charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Hero"})
 		repo := newMockContestRepo()
-		svc, err := contest.NewService(charRepo, repo)
+		svc, err := contest.NewService(charRepo, repo, contest.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1532,7 +1539,7 @@ func TestValidateTitleAndComment(t *testing.T) {
 	_ = charRepo.Update(ctx, corecharacter.Character{ID: "author", Name: "Author"})
 	_ = charRepo.Update(ctx, corecharacter.Character{ID: "voter", Name: "Voter"})
 	repo := newMockContestRepo()
-	svc, err := contest.NewService(charRepo, repo)
+	svc, err := contest.NewService(charRepo, repo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1569,7 +1576,7 @@ func TestEnterContest_SpecificTitleErrors(t *testing.T) {
 	charRepo := newMockCharRepo()
 	_ = charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Hero"})
 	repo := newMockContestRepo()
-	svc, err := contest.NewService(charRepo, repo)
+	svc, err := contest.NewService(charRepo, repo, contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1616,7 +1623,7 @@ func TestCaptureScreenshot_Cooldown(t *testing.T) {
 	charRepo := newMockCharRepo()
 	_ = charRepo.Update(ctx, corecharacter.Character{ID: "char-1", Name: "Hero"})
 	repo := newMockContestRepo()
-	svc, err := contest.NewService(charRepo, repo, contest.WithNowFunc(func() time.Time { return now }))
+	svc, err := contest.NewService(charRepo, repo, contest.WithNowFunc(func() time.Time { return now }), contest.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1640,5 +1647,11 @@ func TestCaptureScreenshot_Cooldown(t *testing.T) {
 	}
 	if photo.ID == "" || len(repo.photos) != 1 {
 		t.Fatalf("expected saved photo at ReadyAt, got id=%q count=%d", photo.ID, len(repo.photos))
+	}
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	if _, err := contest.NewService(newMockCharRepo(), newMockContestRepo()); err == nil {
+		t.Fatal("expected error when transaction provider is omitted")
 	}
 }

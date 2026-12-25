@@ -40,14 +40,10 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 func (s *Service) Create(ctx context.Context, creatorCharID string, name string) (Guild, Member, corecharacter.Character, error) {
@@ -95,7 +91,7 @@ func (s *Service) Create(ctx context.Context, creatorCharID string, name string)
 		createdMember Member
 		updatedChar   corecharacter.Character
 	)
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.LockCharacterForUpdate(txCtx, creatorCharID); err != nil {
 			return err
 		}
@@ -243,7 +239,7 @@ func (s *Service) UpdateColor(ctx context.Context, guildID string, requesterChar
 		return ErrColorTaken
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		lockedGuild, members, err := s.repo.GetGuildForUpdate(txCtx, guildID)
 		if err != nil {
 			return err
@@ -287,7 +283,7 @@ func (s *Service) UpdateNotice(ctx context.Context, guildID string, requesterCha
 		return ErrInvalidNotice
 	}
 
-	return s.runInTx(ctx, func(txCtx context.Context) error {
+	return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		lockedGuild, members, err := s.repo.GetGuildForUpdate(txCtx, guildID)
 		if err != nil {
 			return err

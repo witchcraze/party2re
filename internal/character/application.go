@@ -143,19 +143,15 @@ func NewService(repository Repository, opts ...Option) (*Service, error) {
 			opt(s)
 		}
 	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
+	}
 	if s.jobProvider == nil {
 		if cat, err := corejob.InitialCatalog(); err == nil {
 			s.jobProvider = cat
 		}
 	}
 	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 func (s *Service) Create(ctx context.Context, playerID, name string) (corecharacter.Character, error) {
@@ -183,10 +179,10 @@ func (s *Service) CreateWithOptions(ctx context.Context, playerID, name string, 
 	}
 	value.PlayerID = playerID
 	referrerID := strings.TrimSpace(options.ReferrerCharacterID)
-	if referrerID != "" && (s.referralDelivery == nil || s.txProvider == nil) {
+	if referrerID != "" && s.referralDelivery == nil {
 		return corecharacter.Character{}, errors.New("transactional referral delivery is not configured")
 	}
-	if err := s.runInTx(ctx, func(txCtx context.Context) error {
+	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if referrerID != "" {
 			// Lock the existing recipient before creating any dependent records.
 			if _, err := s.lockReferrer(txCtx, referrerID); errors.Is(err, ErrNotFound) {
@@ -264,7 +260,7 @@ func (s *Service) ChangeName(ctx context.Context, characterID, newName string) (
 	var result corecharacter.Character
 	var oldName string
 
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// 1. Lock character
 		char, err := s.findForUpdate(txCtx, characterID)
 		if err != nil {
@@ -360,7 +356,7 @@ func (s *Service) ChangeGender(ctx context.Context, characterID string, newGende
 
 	var result corecharacter.Character
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.findForUpdate(txCtx, characterID)
 		if err != nil {
 			return err

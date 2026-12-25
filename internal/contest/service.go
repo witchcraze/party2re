@@ -93,14 +93,10 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 // GetOverview reads the current contest rounds and active submissions without
@@ -162,7 +158,7 @@ func (s *Service) EnterContest(
 
 	var entry ContestEntry
 	var prepRoundEndTime time.Time
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		char, err := s.characters.FindByID(txCtx, characterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {
@@ -282,7 +278,7 @@ func (s *Service) Vote(
 	comment = strings.TrimSpace(comment)
 
 	var vote ContestVote
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		voter, err := s.characters.FindByID(txCtx, voterCharacterID)
 		if err != nil {
 			if errors.Is(err, corecharacter.ErrNotFound) {

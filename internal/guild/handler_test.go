@@ -11,6 +11,7 @@ import (
 	core_scheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/guild"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockScheduler struct {
@@ -78,7 +79,7 @@ func TestInactivityCheckHandler(t *testing.T) {
 		},
 	}
 
-	svc, err := guild.NewService(repo)
+	svc, err := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatalf("NewService error: %v", err)
 	}
@@ -135,7 +136,7 @@ func TestGuildHandlers_RecoverAfterEnqueueFailureWithoutRepeatingSQL(t *testing.
 				return nil
 			},
 		}
-		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+		svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,7 +192,7 @@ func TestGuildHandlers_ReconcilePreservesExistingAndPropagatesErrors(t *testing.
 			return nil, nil
 		},
 	}
-	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }))
+	svc, err := guild.NewService(repo, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +276,7 @@ func TestGuildHandlers_ReconcileRequeuesOverduePending(t *testing.T) {
 	overdueAt := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
 	next := timer.NextMidnightJST(now)
 
-	svc, err := guild.NewService(&mockGuildRepo{}, guild.WithClock(func() time.Time { return now }))
+	svc, err := guild.NewService(&mockGuildRepo{}, guild.WithClock(func() time.Time { return now }), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -146,14 +146,10 @@ func NewService(players PlayerRepository, sessions SessionRepository, opts ...Op
 			opt(s)
 		}
 	}
-	return s, nil
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 func (s *Service) Register(ctx context.Context, username, password string, options corecharacter.CreationOptions) (coreplayer.Player, error) {
@@ -168,7 +164,7 @@ func (s *Service) Register(ctx context.Context, username, password string, optio
 		s.logger.Warn(ctx, "player.register", slog.String("username", name), slog.String("reason", "invalid_request"))
 		return coreplayer.Player{}, err
 	}
-	if s.characters == nil || s.txProvider == nil {
+	if s.characters == nil {
 		return coreplayer.Player{}, errors.New("registration requires transactional character creation")
 	}
 	value, err := coreplayer.New(name, password, s.now())
@@ -375,7 +371,7 @@ func (s *Service) DeletePlayer(ctx context.Context, playerID string) error {
 
 // ExpireAccount requires the worker to confirm eligibility for the locked character.
 func (s *Service) ExpireAccount(ctx context.Context, playerID string, confirm func(context.Context, string) error) error {
-	if s.txProvider == nil || s.characters == nil || confirm == nil {
+	if s.characters == nil || confirm == nil {
 		return errors.New("account expiry requires transactional character deletion and confirmation")
 	}
 	return s.deleteAccount(ctx, playerID, confirm)
@@ -386,7 +382,7 @@ func (s *Service) deleteAccount(ctx context.Context, playerID string, confirm fu
 		return coreplayer.ErrPlayerNotFound
 	}
 	var characterID string
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		// Rank 1 before characters, as BanPlayer does, so a concurrent ban serializes instead of deadlocking.
 		// Character deletion's Rank 0 rows follow; no Rank 0 holder waits on a player row.
 		if _, err := s.players.FindByIDForUpdate(txCtx, playerID); err != nil {
@@ -437,7 +433,7 @@ func (s *Service) BanPlayer(ctx context.Context, playerID string) error {
 
 	// The ban, token removal and guild departure (admin.cgi:109) commit together.
 	var characterID string
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.players.UpdateBannedAt(txCtx, playerID, &now); err != nil {
 			return err
 		}

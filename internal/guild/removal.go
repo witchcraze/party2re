@@ -55,7 +55,7 @@ func (s *Service) RemoveFromGuilds(ctx context.Context, characterIDs ...string) 
 // explicit Leave target; empty means each character's active guild.
 func (s *Service) depart(ctx context.Context, guildID string, ids []string) error {
 	return retryRosterChange(ctx, func() error {
-		return s.runInTx(ctx, func(txCtx context.Context) error {
+		return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 			return s.departLocked(txCtx, guildID, ids)
 		})
 	})

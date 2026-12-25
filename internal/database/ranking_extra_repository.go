@@ -115,11 +115,6 @@ func (r *RankingRepository) LockWeeklyJobChangesForUpdate(ctx context.Context) e
 	return err
 }
 
-// RunInTx executes the function within a database transaction.
-func (r *RankingRepository) RunInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return RunInTx(ctx, r.db, fn)
-}
-
 // RecordLegend records a character's completion in the permanent Hall of Fame.
 func (r *RankingRepository) RecordLegend(ctx context.Context, entry ranking.LegendEntry) (bool, error) {
 	if entry.CharacterName == "" || entry.Color == "" || entry.GuildName == "" || entry.Icon == "" || entry.Message == "" {

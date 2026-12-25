@@ -18,6 +18,7 @@ import (
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	coreplayer "github.com/witchcraze/party2re/internal/core/player"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockHTTPRankingService struct {
@@ -562,7 +563,7 @@ func TestRankingEndpoints_RealServiceSnapshotErrorsAndAbsence(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			svc, err := ranking.NewService(&snapshotReadTestRepo{getSnapshot: tc.get})
+			svc, err := ranking.NewService(&snapshotReadTestRepo{getSnapshot: tc.get}, ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatalf("ranking.NewService: %v", err)
 			}
@@ -658,7 +659,7 @@ func (unpublishedRankings) GetSnapshot(context.Context, ranking.RankingType) (ra
 
 // Every response column the original sorts is documented and accepted; anything else is refused.
 func TestPlayerListRoute_SortParameters(t *testing.T) {
-	svc, err := ranking.NewService(unpublishedRankings{})
+	svc, err := ranking.NewService(unpublishedRankings{}, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

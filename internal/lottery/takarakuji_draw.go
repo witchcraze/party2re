@@ -21,7 +21,7 @@ import (
 func (s *Service) DrawTakarakuji(ctx context.Context, now time.Time) (TakarakujiDrawResult, error) {
 	var result TakarakujiDrawResult
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		round, err := s.repo.GetActiveTakarakujiRoundForUpdate(txCtx)
 		if err != nil {
 			return err

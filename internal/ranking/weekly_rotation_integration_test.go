@@ -62,8 +62,8 @@ func TestWeeklyRotation_DatabaseIsolation_RealDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := weeklyIntegrationClock()
-	setWeeklyRotationDue(t, repoA, now)
-	setWeeklyRotationDue(t, repoB, now.AddDate(0, 0, 7))
+	setWeeklyRotationDue(t, dbA, repoA, now)
+	setWeeklyRotationDue(t, dbB, repoB, now.AddDate(0, 0, 7))
 	if err := repoB.IncrementJobChangeCount(ctx, charB.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestWeeklyRotation_DatabaseIsolation_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svcA, err := ranking.NewService(repoA, ranking.WithNowFunc(weeklyIntegrationClock))
+	svcA, err := ranking.NewService(repoA, ranking.WithTransactionProvider(database.NewTransactionProvider(dbA)), ranking.WithNowFunc(weeklyIntegrationClock))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := weeklyIntegrationClock()
-	setWeeklyRotationDue(t, repo, now)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	setWeeklyRotationDue(t, db, repo, now)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	failing, err := ranking.NewService(&failingWeeklyResetRepo{&interceptingRankingRepo{Repository: repo}}, ranking.WithNowFunc(func() time.Time { return now }))
+	failing, err := ranking.NewService(&failingWeeklyResetRepo{&interceptingRankingRepo{Repository: repo}}, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestWeeklyRotation_DurableProgress_RealDB(t *testing.T) {
 	if err != nil || !afterFailure.Equal(due) {
 		t.Fatalf("rollback changed progress: %v / %v", afterFailure, err)
 	}
-	fresh, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	fresh, err := ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,14 +200,14 @@ func TestWeeklyRotation_ConcurrentReconciliationConservesCounters_RealDB(t *test
 		t.Fatal(err)
 	}
 	now := weeklyIntegrationClock()
-	setWeeklyRotationDue(t, repo, now)
+	setWeeklyRotationDue(t, db, repo, now)
 	if err := repo.IncrementJobChangeCount(ctx, char.ID, "job-01"); err != nil {
 		t.Fatal(err)
 	}
 	cfg := testutil.GetStressConfig()
 	services := make([]*ranking.Service, cfg.Workers)
 	for i := range services {
-		services[i], err = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+		services[i], err = ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +277,7 @@ func (r *isolatedRankingSchedRepo) FindPendingByActorID(ctx context.Context, _ s
 func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	_, repo := weeklyRotationDB(t)
+	db, repo := weeklyRotationDB(t)
 	vkClient := testutil.OpenValkey(t)
 	baseRepo := scheduling.NewValkeyRepository(vkClient)
 
@@ -424,7 +424,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 			}
 		})
 		schedSvc := scheduling.NewService(isolated)
-		svc, err := ranking.NewService(dailyRepo, ranking.WithNowFunc(func() time.Time { return now }))
+		svc, err := ranking.NewService(dailyRepo, ranking.WithTransactionProvider(database.NewTransactionProvider(dailyDB)), ranking.WithNowFunc(func() time.Time { return now }))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -436,7 +436,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 
 	t.Run("weekly_rotation", func(t *testing.T) {
 		now := time.Date(2025, 1, 4, 15, 0, 0, 0, time.UTC) // Sunday 2025-01-05 00:00 JST
-		setWeeklyRotationDue(t, repo, now.AddDate(0, 0, 7))
+		setWeeklyRotationDue(t, db, repo, now.AddDate(0, 0, 7))
 		firstTarget := now.AddDate(0, 0, 7)
 		nextTarget := firstTarget.AddDate(0, 0, 7)
 		actor := "ranking-test-weekly:" + id.New()
@@ -447,7 +447,7 @@ func TestRankingReconcile_RealValkey_MissingQueueEntryRepair_Integration(t *test
 			}
 		})
 		schedSvc := scheduling.NewService(isolated)
-		svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+		svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(database.NewTransactionProvider(db)), ranking.WithNowFunc(func() time.Time { return now }))
 		if err != nil {
 			t.Fatal(err)
 		}

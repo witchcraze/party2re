@@ -25,7 +25,7 @@ func (s *Service) ApplyToJoin(ctx context.Context, guildID string, applicantID s
 	}
 
 	return retryRosterChange(ctx, func() error {
-		return s.runInTx(ctx, func(txCtx context.Context) error {
+		return s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 			return s.applyLocked(txCtx, guildID, applicantID)
 		})
 	})
@@ -161,7 +161,7 @@ func (s *Service) ChangeMark(ctx context.Context, guildID string, leaderID strin
 	}
 
 	var updatedChar corecharacter.Character
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.LockCharacterForUpdate(txCtx, leaderID); err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func (s *Service) ChangeWallpaper(ctx context.Context, guildID string, leaderID 
 	}
 
 	var updatedChar corecharacter.Character
-	err = s.runInTx(ctx, func(txCtx context.Context) error {
+	err = s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.LockCharacterForUpdate(txCtx, leaderID); err != nil {
 			return err
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/lottery"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type memScheduledRepo struct {
@@ -120,7 +121,7 @@ func TestDrawHandler_OverdueAndSameIDCollision(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo, lottery.WithClock(fixedClock{now: now}))
+	svc, err := lottery.NewService(repo, lottery.WithClock(fixedClock{now: now}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,7 @@ func TestDrawHandler_FutureExecuteAt(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo)
+	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +238,7 @@ func TestDrawHandler_PropagatesScheduleError(t *testing.T) {
 			}, nil
 		},
 	}
-	svc, err := lottery.NewService(repo)
+	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

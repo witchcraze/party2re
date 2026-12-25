@@ -9,7 +9,7 @@ import (
 // and a final eligibility check after all rows a concurrent save may hold.
 func (s *Service) DeleteByPlayerID(ctx context.Context, playerID string, confirm func(context.Context, string) error) (string, error) {
 	var id string
-	err := s.runInTx(ctx, func(ctx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(ctx context.Context) error {
 		char, err := s.GetForPlayer(ctx, playerID)
 		if confirm == nil && errors.Is(err, ErrNotFound) {
 			return nil

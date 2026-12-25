@@ -13,7 +13,7 @@ import (
 func (s *Service) SettleContest(ctx context.Context, force bool) (SettlementResult, error) {
 	var result SettlementResult
 
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		now := s.nowFunc()
 		activeRound, activeErr := s.contests.GetActiveRoundForUpdate(txCtx)
 		if activeErr != nil && !errors.Is(activeErr, ErrContestNotFound) {
@@ -317,7 +317,7 @@ func (s *Service) postponeActiveRound(ctx context.Context, activeRound, prepRoun
 // EnsurePreparingRound ensures a preparing round exists and returns it.
 func (s *Service) EnsurePreparingRound(ctx context.Context) (ContestRound, error) {
 	var prepRound ContestRound
-	err := s.runInTx(ctx, func(txCtx context.Context) error {
+	err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		p, err := s.ensurePreparingRoundInTx(txCtx)
 		if err != nil {
 			return err

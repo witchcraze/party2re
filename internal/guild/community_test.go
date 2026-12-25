@@ -13,6 +13,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/validation"
 )
 
@@ -119,6 +120,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 		svc, err := guild.NewService(repo,
 			guild.WithCharacterReader(charReader),
 			guild.WithLetterSender(letterSender),
+			guild.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatalf("NewService error: %v", err)
@@ -173,7 +175,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo, guild.WithCharacterReader(&mockCharReader{}), guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithCharacterReader(&mockCharReader{}), guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.ApplyToJoin(ctx, guildID, applicantID); err != nil {
 			t.Fatal(err)
 		}
@@ -194,7 +196,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 				return guild.Guild{ID: "other-guild"}, guild.Member{GuildID: "other-guild", IsPending: false}, nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.ApplyToJoin(ctx, guildID, applicantID)
 		if !errors.Is(err, guild.ErrCharacterAlreadyInGuild) {
 			t.Errorf("expected ErrCharacterAlreadyInGuild, got %v", err)
@@ -209,7 +211,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 				}, nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.ApplyToJoin(ctx, guildID, applicantID)
 		if !errors.Is(err, guild.ErrApplicationAlreadyPending) {
 			t.Errorf("expected ErrApplicationAlreadyPending, got %v", err)
@@ -232,7 +234,7 @@ func TestService_ApplyToJoin(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.ApplyToJoin(ctx, guildID, applicantID)
 		if err != nil {
 			t.Fatalf("expected nil error, got %v", err)
@@ -283,6 +285,7 @@ func TestService_AssignApprovesApplicant(t *testing.T) {
 		svc, _ := guild.NewService(repo,
 			guild.WithCharacterReader(charReader),
 			guild.WithLetterSender(letterSender),
+			guild.WithTransactionProvider(txtest.Passthrough{}),
 		)
 
 		err := assigned(svc.Assign(ctx, guildID, leaderID, applicantID, "突撃隊長"))
@@ -315,7 +318,7 @@ func TestService_AssignApprovesApplicant(t *testing.T) {
 				return guild.Guild{ID: guildID, LeaderCharacterID: leaderID}, nil, nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := assigned(svc.Assign(ctx, guildID, "stranger", applicantID, "隊長"))
 		if !errors.Is(err, guild.ErrUnauthorized) {
 			t.Errorf("expected ErrUnauthorized, got %v", err)
@@ -331,7 +334,7 @@ func TestService_AssignApprovesApplicant(t *testing.T) {
 				}, nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		outcome, err := svc.Assign(ctx, guildID, leaderID, applicantID, "隊長")
 		if err != nil || outcome != guild.AssignRetitled {
 			t.Errorf("Assign = %q, %v; want retitled", outcome, err)
@@ -357,7 +360,7 @@ func TestService_AssignApprovesApplicant(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := assigned(svc.Assign(ctx, guildID, leaderID, applicantID, decomposed))
 		if err != nil {
 			t.Fatalf("ApproveApplication error: %v", err)
@@ -404,6 +407,7 @@ func TestService_AssignRejectsApplicant(t *testing.T) {
 		svc, _ := guild.NewService(repo,
 			guild.WithCharacterReader(charReader),
 			guild.WithLetterSender(letterSender),
+			guild.WithTransactionProvider(txtest.Passthrough{}),
 		)
 
 		err := assigned(svc.Assign(ctx, guildID, leaderID, applicantID, guild.RemovalTitle))
@@ -467,6 +471,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 		svc, _ := guild.NewService(repo,
 			guild.WithCharacterReader(charReader),
 			guild.WithLetterSender(letterSender),
+			guild.WithTransactionProvider(txtest.Passthrough{}),
 		)
 
 		err := svc.BroadcastCallout(ctx, guildID, member1, "今夜ギルド戦に参加できる人集まって！")
@@ -510,7 +515,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, pendingMember, "こんにちは！")
 		if !errors.Is(err, guild.ErrUnauthorized) {
 			t.Errorf("expected ErrUnauthorized, got %v", err)
@@ -524,7 +529,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on empty message", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "   ")
 		if !errors.Is(err, guild.ErrEmptyCalloutMessage) {
 			t.Errorf("expected ErrEmptyCalloutMessage, got %v", err)
@@ -532,7 +537,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on message too long", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, strings.Repeat("あ", guild.MaxNoticeLength+1))
 		if !errors.Is(err, guild.ErrCalloutMessageTooLong) {
 			t.Errorf("expected ErrCalloutMessageTooLong, got %v", err)
@@ -540,7 +545,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on control character", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "Hello\x00World")
 		if !errors.Is(err, validation.ErrControlCharacter) {
 			t.Errorf("expected ErrControlCharacter, got %v", err)
@@ -548,7 +553,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on zero-width space", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "Hello\u200BWorld")
 		if !errors.Is(err, validation.ErrZeroWidth) {
 			t.Errorf("expected ErrZeroWidth, got %v", err)
@@ -556,7 +561,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on bidi override", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "Hello\u202EWorld")
 		if !errors.Is(err, validation.ErrBidiOverride) {
 			t.Errorf("expected ErrBidiOverride, got %v", err)
@@ -564,7 +569,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 	})
 
 	t.Run("fails on zalgo text", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "Z\u20D0\u20D1\u20D2algo")
 		if !errors.Is(err, validation.ErrZalgo) {
 			t.Errorf("expected ErrZalgo, got %v", err)
@@ -583,7 +588,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		// "か\u3099llout" normalizes to NFC "がllout"; decode_pt marks in "Ka\u0301" are stripped.
 		err := svc.BroadcastCallout(ctx, guildID, member1, "か\u3099Ka\u0301llout")
 		if err != nil {
@@ -623,7 +628,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "こんにちは")
 		if !errors.Is(err, deliveryErr) {
 			t.Fatalf("expected error %v, got %v", deliveryErr, err)
@@ -669,7 +674,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "こんにちは")
 		if !errors.Is(err, deliveryErr) {
 			t.Fatalf("expected error %v, got %v", deliveryErr, err)
@@ -718,7 +723,7 @@ func TestService_BroadcastCallout(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender))
+		svc, _ := guild.NewService(repo, guild.WithLetterSender(letterSender), guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.BroadcastCallout(ctx, guildID, member1, "こんにちは")
 		if !errors.Is(err, deliveryErr) {
 			t.Fatalf("expected error %v, got %v", deliveryErr, err)
@@ -760,7 +765,7 @@ func TestPostReviewBroadcastFailure(t *testing.T) {
 			return nil
 		},
 	}
-	svc, err := guild.NewService(repo, guild.WithLetterSender(postReviewFailLetter{}))
+	svc, err := guild.NewService(repo, guild.WithLetterSender(postReviewFailLetter{}), guild.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -794,7 +799,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		char, err := svc.ChangeMark(ctx, guildID, leaderID, "42")
 		if err != nil {
 			t.Fatalf("ChangeMark error: %v", err)
@@ -826,7 +831,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 			},
 		}
 
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		char, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "stage0")
 		if err != nil {
 			t.Fatalf("ChangeWallpaper error: %v", err)
@@ -843,7 +848,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 	})
 
 	t.Run("ChangeWallpaper fails on invalid catalog entry", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "nonexistent_wallpaper")
 		if !errors.Is(err, guild.ErrInvalidWallpaper) {
 			t.Errorf("expected ErrInvalidWallpaper, got %v", err)
@@ -856,7 +861,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 				return guild.ErrCharacterNotFound
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.ChangeMark(ctx, guildID, leaderID, "42")
 		if !errors.Is(err, guild.ErrCharacterNotFound) {
 			t.Errorf("expected ErrCharacterNotFound, got %v", err)
@@ -869,7 +874,7 @@ func TestService_Customization_MarkAndWallpaper(t *testing.T) {
 				return guild.ErrCharacterNotFound
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.ChangeWallpaper(ctx, guildID, leaderID, "stage0")
 		if !errors.Is(err, guild.ErrCharacterNotFound) {
 			t.Errorf("expected ErrCharacterNotFound, got %v", err)
@@ -881,7 +886,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("empty id", func(t *testing.T) {
-		svc, _ := guild.NewService(&mockGuildRepo{})
+		svc, _ := guild.NewService(&mockGuildRepo{}, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "  "); err != nil {
 			t.Errorf("expected nil error for empty ID, got %v", err)
 		}
@@ -893,7 +898,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return guild.Guild{}, guild.Member{}, guild.ErrCharacterNotInGuild
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "c1"); err != nil {
 			t.Errorf("expected nil error when character not in guild, got %v", err)
 		}
@@ -914,7 +919,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "c1"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -947,7 +952,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "c2"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -977,7 +982,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1006,7 +1011,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1043,7 +1048,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1084,7 +1089,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1118,7 +1123,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1148,7 +1153,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1178,7 +1183,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1209,7 +1214,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "applicant1"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1246,7 +1251,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.Leave(ctx, "g1", "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1278,7 +1283,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.Leave(ctx, "g1", "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1311,7 +1316,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		if err := svc.RemoveFromGuilds(ctx, "leader"); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -1341,7 +1346,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.Leave(ctx, "g1", "leader")
 		if !errors.Is(err, transferErr) {
 			t.Fatalf("expected error %v, got %v", transferErr, err)
@@ -1367,7 +1372,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return removeErr
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.Leave(ctx, "g1", "leader")
 		if !errors.Is(err, removeErr) {
 			t.Fatalf("expected error %v, got %v", removeErr, err)
@@ -1387,7 +1392,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 			},
 		}
 		news := &mockNewsPublisher{}
-		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+		svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 		err := svc.Leave(ctx, "g1", "leader")
 		if !errors.Is(err, disbandErr) {
 			t.Fatalf("expected error %v, got %v", disbandErr, err)
@@ -1412,7 +1417,7 @@ func TestService_RemoveFromGuilds(t *testing.T) {
 				return nil
 			},
 		}
-		svc, _ := guild.NewService(repo)
+		svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 		err1, err2 := testutil.RunRace2(
 			func() error {
 				return svc.Leave(ctx, "g1", "leader")
@@ -1462,7 +1467,7 @@ func TestService_DisbandInactiveGuilds(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)
@@ -1513,7 +1518,7 @@ func TestService_DisbandInactiveGuilds_ReactivatedGuildPreserved(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)
@@ -1554,7 +1559,7 @@ func TestService_DisbandInactiveGuilds_ConcurrentNotFound(t *testing.T) {
 	}
 
 	news := &mockNewsPublisher{}
-	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews))
+	svc, _ := guild.NewService(repo, guild.WithNewsPublisher(news.PublishNews), guild.WithTransactionProvider(txtest.Passthrough{}))
 	count, list, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if err != nil {
 		t.Fatalf("DisbandInactiveGuilds error: %v", err)
@@ -1592,7 +1597,7 @@ func TestService_DisbandInactiveGuilds_DisbandErrorPropagated(t *testing.T) {
 		},
 	}
 
-	svc, _ := guild.NewService(repo)
+	svc, _ := guild.NewService(repo, guild.WithTransactionProvider(txtest.Passthrough{}))
 	_, _, err := svc.DisbandInactiveGuilds(ctx, now, 50)
 	if !errors.Is(err, expectedErr) {
 		t.Fatalf("expected error %v, got %v", expectedErr, err)

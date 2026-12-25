@@ -65,16 +65,6 @@ func WithTransactionProvider(txProvider TransactionProvider) ServiceOption {
 	}
 }
 
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	if tp, ok := s.repo.(TransactionProvider); ok {
-		return tp.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
-}
-
 // NewService creates a new ranking Service instance.
 func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	if repo == nil {
@@ -89,6 +79,9 @@ func NewService(repo Repository, opts ...ServiceOption) (*Service, error) {
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is required")
 	}
 	return s, nil
 }

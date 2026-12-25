@@ -47,7 +47,7 @@ func TestCreateReferralUsesCreationTransaction(t *testing.T) {
 
 func TestCreateReferralErrors(t *testing.T) {
 	failure := errors.New("referral failure")
-	for _, stage := range []string{"lookup", "delivery", "unconfigured", "no_transaction"} {
+	for _, stage := range []string{"lookup", "delivery", "unconfigured"} {
 		t.Run(stage, func(t *testing.T) {
 			repo := newMockRepository()
 			repo.characters["referrer"] = corecharacter.Character{ID: "referrer"}
@@ -55,9 +55,6 @@ func TestCreateReferralErrors(t *testing.T) {
 				repo.err = failure
 			}
 			opts := []Option{WithTransactionProvider(&mockTransactionProvider{})}
-			if stage == "no_transaction" {
-				opts = nil
-			}
 			if stage != "unconfigured" {
 				opts = append(opts, WithReferralDelivery(func(context.Context, string, corecharacter.Character) error { return failure }))
 			}

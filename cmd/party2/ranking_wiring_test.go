@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/logging"
 	"github.com/witchcraze/party2re/internal/ranking"
 	"github.com/witchcraze/party2re/internal/scheduling"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestRankingProductionHTTPWiring(t *testing.T) {
@@ -222,7 +223,7 @@ func (m *threadSafeRankingSchedRepo) CancelByActorID(_ context.Context, actorID 
 
 func TestRankingWeeklyPeriodicReconciliationWired(t *testing.T) {
 	repo := &wiringWeeklyRankingRepo{due: ranking.NextSundayMidnightJST(time.Now().UTC().Add(time.Hour))}
-	svc, err := ranking.NewService(repo)
+	svc, err := ranking.NewService(repo, ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

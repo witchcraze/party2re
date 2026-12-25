@@ -9,6 +9,7 @@ import (
 
 	corescheduling "github.com/witchcraze/party2re/internal/core/scheduling"
 	"github.com/witchcraze/party2re/internal/ranking"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestWeeklyRotation_FirstStartPreservesCounters(t *testing.T) {
@@ -17,7 +18,7 @@ func TestWeeklyRotation_FirstStartPreservesCounters(t *testing.T) {
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{{CharacterID: "char-1", Score: 3}}
 	repo.weeklyJobChangeTotal = 1
 	now := time.Date(2026, 10, 11, 15, 0, 0, 0, time.UTC)
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestWeeklyRotation_RecurringRecoveryAndReplay(t *testing.T) {
 	ctx := context.Background()
 	repo := newMockRepo()
 	now := time.Date(2026, 10, 10, 15, 0, 0, 0, time.UTC) // Sunday 00:00 JST
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestWeeklyRotation_RecurringRecoveryAndReplay(t *testing.T) {
 	scheduler.actions = nil
 	repo.activeWeeklyJobChanges = map[string]int{"char-1": 9}
 	repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{{CharacterID: "char-1", Score: 9}}
-	svc, err = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +164,7 @@ func TestWeeklyRotation_PostCommitQueueFailure(t *testing.T) {
 			repo.activeWeeklyJobChanges["old"] = 2
 			repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{{CharacterID: "old", Score: 2}}
 			repo.weeklyJobChangeTotal = 1
-			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,7 +186,7 @@ func TestWeeklyRotation_PostCommitQueueFailure(t *testing.T) {
 			repo.activeWeeklyJobChanges["new"] = 1
 			scheduler.readErr, scheduler.enqueueErr = nil, nil
 			// A fresh service represents recovery after an uncertain worker outcome or restart.
-			svc, err = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+			svc, err = ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -222,7 +223,7 @@ func TestWeeklyRotation_ProgressFailuresRollback(t *testing.T) {
 				repo.resetWeeklyJobChangesErr = failure
 			}
 			cache := newMockSnapshotCache()
-			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithSnapshotCache(cache))
+			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithSnapshotCache(cache), ranking.WithTransactionProvider(repo))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -261,7 +262,7 @@ func TestWeeklyRotation_DelayedCutoff(t *testing.T) {
 			repo.activeWeeklyJobChanges["char"] = 4
 			repo.weeklyJobChangeRankings = []ranking.CharacterRankingEntry{{CharacterID: "char", Score: 4}}
 			repo.weeklyJobChangeTotal = 1
-			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+			svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -283,7 +284,7 @@ func TestWeeklyRotation_PreservesUncertainProcessing(t *testing.T) {
 	due := now.AddDate(0, 0, 7)
 	repo.weeklyRotationDue = due
 	repo.activeWeeklyJobChanges["new-week"] = 1
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +340,7 @@ func TestWeeklyRotation_ReconcileShortCircuitsOnSteadyStateAndRecoversLostReserv
 	ctx := context.Background()
 	repo := &countingWeeklyLockRepo{mockRankingRepository: newMockRepo()}
 	now := time.Date(2026, 10, 10, 15, 0, 0, 0, time.UTC) // Sunday 00:00 JST
-	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }))
+	svc, err := ranking.NewService(repo, ranking.WithNowFunc(func() time.Time { return now }), ranking.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

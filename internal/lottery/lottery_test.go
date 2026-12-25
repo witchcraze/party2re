@@ -14,6 +14,7 @@ import (
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/depot"
 	"github.com/witchcraze/party2re/internal/lottery"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockLotteryRepo struct {
@@ -380,6 +381,7 @@ func TestGetTakarakujiStatus(t *testing.T) {
 	svc, err := lottery.NewService(repo,
 		lottery.WithItemDefinitionProvider(itemProvider),
 		lottery.WithClock(fixedClock{now: fixedTime}),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +446,7 @@ func TestBuyTakarakujiTicket(t *testing.T) {
 			},
 		}
 
-		svc, err := lottery.NewService(repo, lottery.WithClock(fixedClock{now: fixedTime}))
+		svc, err := lottery.NewService(repo, lottery.WithClock(fixedClock{now: fixedTime}), lottery.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -473,7 +475,7 @@ func TestBuyTakarakujiTicket(t *testing.T) {
 				return lottery.TakarakujiTicket{}, corecharacter.Character{}, lottery.ErrInsufficientGold
 			},
 		}
-		svc, _ := lottery.NewService(repo)
+		svc, _ := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.BuyTakarakujiTicket(context.Background(), "poor-char")
 		if !errors.Is(err, lottery.ErrInsufficientGold) {
 			t.Errorf("expected ErrInsufficientGold, got %v", err)
@@ -489,7 +491,7 @@ func TestBuyTakarakujiTicket(t *testing.T) {
 				return lottery.TakarakujiTicket{}, corecharacter.Character{}, lottery.ErrSoldOut
 			},
 		}
-		svc, _ := lottery.NewService(repo)
+		svc, _ := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.BuyTakarakujiTicket(context.Background(), "char-late")
 		if !errors.Is(err, lottery.ErrSoldOut) {
 			t.Errorf("expected ErrSoldOut, got %v", err)
@@ -505,7 +507,7 @@ func TestBuyTakarakujiTicket(t *testing.T) {
 				return lottery.TakarakujiTicket{}, corecharacter.Character{}, lottery.ErrAlreadyPurchased
 			},
 		}
-		svc, _ := lottery.NewService(repo)
+		svc, _ := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 		_, err := svc.BuyTakarakujiTicket(context.Background(), "char-greedy")
 		if !errors.Is(err, lottery.ErrAlreadyPurchased) {
 			t.Errorf("expected ErrAlreadyPurchased, got %v", err)
@@ -562,6 +564,7 @@ func TestDrawTakarakuji(t *testing.T) {
 
 	svc, err := lottery.NewService(repo,
 		lottery.WithDepotRepository(depotRepo),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -649,7 +652,7 @@ func TestDrawTakarakuji_Premature(t *testing.T) {
 		},
 	}
 
-	svc, err := lottery.NewService(repo)
+	svc, err := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -780,6 +783,7 @@ func TestPlayRaffle(t *testing.T) {
 			lottery.WithCharacterRepository(charRepo),
 			lottery.WithInventoryRepository(invRepo),
 			lottery.WithDepotRepository(depotRepo),
+			lottery.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -833,10 +837,12 @@ func TestPlayRaffle(t *testing.T) {
 		}
 		depotRepo := &mockDepotRepo{depot: make(map[string]depot.Depot)}
 
-		svc, err := lottery.NewService(repo, append(opts,
+		svc, err := lottery.NewService(repo, append([]lottery.Option{
+			lottery.WithTransactionProvider(txtest.Passthrough{}),
+		}, append(opts,
 			lottery.WithInventoryRepository(invRepo),
 			lottery.WithDepotRepository(depotRepo),
-		)...)
+		)...)...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -891,7 +897,7 @@ func TestPlayRaffle(t *testing.T) {
 				return 0, lottery.ErrInsufficientTickets
 			},
 		}
-		svc, _ := lottery.NewService(repo)
+		svc, _ := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 		_, _, _, err := svc.PlayRaffle(ctx, "char-1")
 		if !errors.Is(err, lottery.ErrInsufficientTickets) {
 			t.Errorf("expected ErrInsufficientTickets, got %v", err)
@@ -950,6 +956,7 @@ func TestPlayRaffle(t *testing.T) {
 				svc, err := lottery.NewService(repo,
 					lottery.WithInventoryRepository(invRepo),
 					lottery.WithCharacterRepository(charRepo),
+					lottery.WithTransactionProvider(txtest.Passthrough{}),
 				)
 				if err != nil {
 					t.Fatal(err)
@@ -1050,7 +1057,7 @@ func TestHasPurchasedTakarakujiUsesTheCurrentRound(t *testing.T) {
 					return tc.bought, tc.err
 				},
 			}
-			svc, _ := lottery.NewService(repo)
+			svc, _ := lottery.NewService(repo, lottery.WithTransactionProvider(txtest.Passthrough{}))
 			got, err := svc.HasPurchasedTakarakuji(context.Background(), " hero ")
 			if got != tc.bought || !errors.Is(err, tc.err) {
 				t.Fatalf("got %v, %v", got, err)
@@ -1127,6 +1134,7 @@ func TestDrawTakarakuji_CreatesDeliveryNoticesForRealWinnersOnly(t *testing.T) {
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithItemDefinitionProvider(itemDefs),
 		lottery.WithDeliveryNotifier(notifier),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1276,6 +1284,7 @@ func TestPlayRaffle_DoesNotSendDeliveryNotice(t *testing.T) {
 		lottery.WithInventoryRepository(invRepo),
 		lottery.WithDepotRepository(depotRepo),
 		lottery.WithDeliveryNotifier(notifier),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1318,6 +1327,7 @@ func TestRaffleStatusShowsCatalogPrizes(t *testing.T) {
 		svc, err := lottery.NewService(repo,
 			lottery.WithItemDefinitionProvider(catalog),
 			lottery.WithClock(fixedClock{now: day}),
+			lottery.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -1346,6 +1356,7 @@ func TestRaffleStatusShowsCatalogPrizes(t *testing.T) {
 	specialSvc, err := lottery.NewService(specialRepo,
 		lottery.WithItemDefinitionProvider(catalog),
 		lottery.WithClock(fixedClock{now: baseSunday}),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -1358,6 +1369,12 @@ func TestRaffleStatusShowsCatalogPrizes(t *testing.T) {
 		specialStatus.Cost != lottery.SpecialRaffleCost || len(specialStatus.Prizes) != 1 ||
 		specialStatus.Prizes[0].Group != lottery.RafflePrizeGroupOrbs {
 		t.Fatalf("unexpected special status: %+v", specialStatus)
+	}
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	if _, err := lottery.NewService(&mockLotteryRepo{}); err == nil {
+		t.Fatal("expected error when transaction provider is omitted")
 	}
 }
 
@@ -1383,6 +1400,7 @@ func TestRaffleUsesInjectedItemDefinitionProvider(t *testing.T) {
 		lottery.WithDepotRepository(&mockDepotRepo{depot: make(map[string]depot.Depot)}),
 		lottery.WithItemDefinitionProvider(provider),
 		lottery.WithClock(fixedClock{now: sunday}),
+		lottery.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
