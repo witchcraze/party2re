@@ -49,22 +49,21 @@ func (s *Service) BuildHouse(ctx context.Context, characterID, townID, houseStyl
 		_, err := s.runner.ExecuteTransaction(txCtx, req, func(tc *economy.TxContext) error {
 			ownerName = tc.Character.Name
 
-			// 1-house rule globally: check existing home
-			existingHome, err := s.repo.GetHome(tc.Context, characterID)
-			if err != nil {
-				return err
-			}
-			if existingHome.IsActive(now) {
-				return ErrAlreadyOwnsHouse
-			}
-
-			// Max 10 houses in town
+			// Legacy rejection order: funds, town capacity, already-owned house.
 			count, err := s.repo.CountActiveTownHouses(tc.Context, townID, now)
 			if err != nil {
 				return err
 			}
 			if count >= t.MaxHouses {
 				return ErrTownMaxHousesReached
+			}
+
+			existingHome, err := s.repo.GetHome(tc.Context, characterID)
+			if err != nil {
+				return err
+			}
+			if existingHome.IsActive(now) {
+				return ErrAlreadyOwnsHouse
 			}
 
 			// Award guild points if applicable: cycle_days * 10
