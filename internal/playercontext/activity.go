@@ -94,9 +94,10 @@ func (sources ActivitySources) Read(ctx context.Context, playerID, characterID s
 // ActivityHub composes the run observer and feature activity sources for
 // PlayerContext queries, public inspection and rescue checks.
 type ActivityHub struct {
-	Runs    RunObserver
-	Sources ActivitySources
-	Public  PublicActivitySources
+	Runs         RunObserver
+	Sources      ActivitySources
+	Public       PublicActivitySources
+	HiddenPublic PublicActivitySources
 }
 
 // ObserveRun reads the character's active run of any routed kind.
@@ -146,9 +147,24 @@ func (h ActivityHub) ActivityKinds(ctx context.Context, playerID, characterID st
 	return kinds, nil
 }
 
-// HasPublicActivity evaluates every required public activity source.
-func (h ActivityHub) HasPublicActivity(ctx context.Context, characterID string) (bool, error) {
-	return h.Public.HasPublicActivity(ctx, characterID)
+// PublicActivity evaluates every required public activity source and reports
+// quest activity, hidden activity (such as a Casino game room), or none.
+func (h ActivityHub) PublicActivity(ctx context.Context, characterID string) (PublicActivityKind, error) {
+	quest, err := h.Public.HasPublicActivity(ctx, characterID)
+	if err != nil {
+		return PublicActivityNone, err
+	}
+	hidden, err := h.HiddenPublic.HasPublicActivity(ctx, characterID)
+	if err != nil {
+		return PublicActivityNone, err
+	}
+	if quest {
+		return PublicActivityQuest, nil
+	}
+	if hidden {
+		return PublicActivityHidden, nil
+	}
+	return PublicActivityNone, nil
 }
 
 // ObserveSpectatedRoom adapts a runhost.Spectating source to SceneDefinition.ObserveSubject.

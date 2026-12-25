@@ -54,7 +54,7 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 		{ID: "auction", Parent: LocationTown},
 		{ID: "bank", Parent: LocationTown},
 		// Reached only through the Oracle shop's ＠やみいちば (goods.cgi).
-		{ID: "blackmarket", Parent: "oracle", ParentOnly: true, Pageable: true, CanEnter: ByCharacter(p.BlackMarketEligible)},
+		{ID: "blackmarket", Parent: "oracle", ParentOnly: true, Pageable: true, HideLocation: true, CanEnter: ByCharacter(p.BlackMarketEligible)},
 		{ID: "blacksmith", Parent: LocationTown},
 		{ID: "chapel", Parent: LocationTown},
 		{ID: "depot", Parent: LocationTown, Pageable: true},
@@ -75,14 +75,14 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 		{ID: "naming_hall", Parent: LocationTown},
 		{ID: "eventplaza", Parent: LocationTown},
 		// Reached only by Home reins; the recorded visit, not navigation, admits.
-		{ID: "god", Parent: LocationTown, CanEnter: ByCharacter(p.GodHeavenEligible)},
-		{ID: "u_god", Parent: LocationTown, CanEnter: ByCharacter(p.GodUnderworldEligible)},
+		{ID: "god", Parent: LocationTown, HideLocation: true, CanEnter: ByCharacter(p.GodHeavenEligible)},
+		{ID: "u_god", Parent: LocationTown, HideLocation: true, CanEnter: ByCharacter(p.GodUnderworldEligible)},
 		// Reached only through the item shop's ＠ひみつのみせ (item.cgi).
-		{ID: "secretshop", Parent: "shop_item", ParentOnly: true, SubjectKind: "item", Pageable: true, CanEnter: ByCharacter(p.SecretShopEligible), SubjectAvailable: p.SecretShopAvailable},
+		{ID: "secretshop", Parent: "shop_item", ParentOnly: true, SubjectKind: "item", Pageable: true, HideLocation: true, CanEnter: ByCharacter(p.SecretShopEligible), SubjectAvailable: p.SecretShopAvailable},
 		{ID: "home", Parent: LocationTown, SubjectKind: "home", SubjectAvailable: p.HomeAvailable, SubjectOwned: p.HomeOwned},
 		{ID: "join_guild", Parent: LocationTown, SubjectKind: "guild", Pageable: true, SubjectAvailable: p.GuildAvailable},
 		// ＠ぎるど: only an active member enters its own guild's room (system.cgi set_action).
-		{ID: "guild", Parent: LocationTown, CanEnter: p.GuildCanEnter},
+		{ID: "guild", Parent: LocationTown, HideLocation: true, CanEnter: p.GuildCanEnter},
 		{ID: "home_inbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 		{ID: "home_outbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
 		{ID: "home_notices", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
@@ -103,7 +103,7 @@ func DefaultScenes(p SceneProviders) []SceneDefinition {
 
 	for _, townID := range p.TownIDs {
 		scenes = append(scenes, SceneDefinition{
-			ID: townID, Parent: LocationTown, SubjectKind: "store",
+			ID: townID, Parent: LocationTown, SubjectKind: "store", HideLocation: true,
 			SubjectAvailable: func(ctx context.Context, _, targetID string) (bool, error) {
 				return p.StoreAvailable(ctx, townID, targetID)
 			},

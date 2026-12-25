@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/party"
+	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
@@ -49,35 +50,35 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 	accounts := &casinoActivityAccountStub{accounts: map[string]casino.Account{"hero": {CharacterID: "hero", Coins: 500}}}
 
 	for _, tc := range []struct {
-		name   string
-		setup  func(*normalPublicRunStoreStub, *partyWiringRepoStub, *pvptest.MemoryRoomRepository, *pvptest.MemoryTransitionRepository, *gvgtest.MemoryRoomRepository, *casinotest.MemoryRoomRepository)
-		active bool
+		name  string
+		setup func(*normalPublicRunStoreStub, *partyWiringRepoStub, *pvptest.MemoryRoomRepository, *pvptest.MemoryTransitionRepository, *gvgtest.MemoryRoomRepository, *casinotest.MemoryRoomRepository)
+		want  playercontext.PublicActivityKind
 	}{
 		{"idle", func(*normalPublicRunStoreStub, *partyWiringRepoStub, *pvptest.MemoryRoomRepository, *pvptest.MemoryTransitionRepository, *gvgtest.MemoryRoomRepository, *casinotest.MemoryRoomRepository) {
-		}, false},
+		}, playercontext.PublicActivityNone},
 		{"run of any kind", func(nr *normalPublicRunStoreStub, _ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			nr.active = true
-		}, true},
+		}, playercontext.PublicActivityQuest},
 		{"party lobby", func(_ *normalPublicRunStoreStub, pr *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			pr.lobby = party.Party{ID: "p1", Status: party.StatusRecruiting}
 			pr.members = []party.Member{{PartyID: "p1", CharacterID: "hero"}}
-		}, true},
+		}, playercontext.PublicActivityQuest},
 		{"pvp room", func(_ *normalPublicRunStoreStub, _ *partyWiringRepoStub, pvr *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			_ = pvr.SaveRoom(ctx, pvp.ColosseumRoom{ID: "pv1", Status: pvp.StatusRecruiting, MaxMembers: 4}, []pvp.RoomMember{{RoomID: "pv1", CharacterID: "hero"}})
 			_ = pvr.SetCharacterRoom(ctx, "hero", "pv1")
-		}, true},
+		}, playercontext.PublicActivityQuest},
 		{"pvp claim after room loss", func(_ *normalPublicRunStoreStub, _ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, pvt *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			_ = pvt.CommitTransition(ctx, pvp.Transition{
 				Version: 1, Kind: pvp.TransitionCreate, ActorID: "hero", AddedID: "hero",
 				Detail: pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: "pv2", Status: pvp.StatusRecruiting}},
 			}, func(context.Context) error { return nil })
-		}, true},
+		}, playercontext.PublicActivityQuest},
 		{"gvg room", func(_ *normalPublicRunStoreStub, _ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, gvr *gvgtest.MemoryRoomRepository, _ *casinotest.MemoryRoomRepository) {
 			_ = gvr.SaveRoom(ctx, gvg.GvGRoom{ID: "gv1", Status: gvg.StatusRecruiting, MaxMembers: 8}, []gvg.GvGMember{{RoomID: "gv1", CharacterID: "hero"}})
-		}, true},
+		}, playercontext.PublicActivityQuest},
 		{"casino room", func(_ *normalPublicRunStoreStub, _ *partyWiringRepoStub, _ *pvptest.MemoryRoomRepository, _ *pvptest.MemoryTransitionRepository, _ *gvgtest.MemoryRoomRepository, cr *casinotest.MemoryRoomRepository) {
 			_ = cr.CreateRoom(ctx, casino.Room{ID: "c1", Status: casino.RoomStatusWaiting, GameType: casino.GameTypeIndian, UpdatedAt: time.Now()}, casino.RoomMember{RoomID: "c1", CharacterID: "hero"})
-		}, true},
+		}, playercontext.PublicActivityHidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			normalStore := &normalPublicRunStoreStub{}
@@ -125,15 +126,15 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 
 			tc.setup(normalStore, partyRepo, pvpRooms, pvpTrans, gvgRooms, casinoRooms)
 			hub := newContextActivities(&cmbtServices{normal: normalSvc, party: partySvc, pvp: pvpSvc, gvg: gvgSvc}, &miscServices{casino: casinoSvc})
-			if active, err := hub.HasPublicActivity(ctx, "hero"); err != nil || active != tc.active {
-				t.Fatalf("active=%v err=%v", active, err)
+			if got, err := hub.PublicActivity(ctx, "hero"); err != nil || got != tc.want {
+				t.Fatalf("got=%q want=%q err=%v", got, tc.want, err)
 			}
 
 			if tc.name == "run of any kind" {
 				wantErr := errors.New("run store down")
 				normalStore.err = wantErr
-				if active, err := hub.HasPublicActivity(ctx, "hero"); active || !errors.Is(err, wantErr) {
-					t.Fatalf("normal error: active=%v err=%v", active, err)
+				if got, err := hub.PublicActivity(ctx, "hero"); got != playercontext.PublicActivityNone || !errors.Is(err, wantErr) {
+					t.Fatalf("normal error: got=%q err=%v", got, err)
 				}
 			}
 		})

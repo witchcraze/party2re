@@ -19935,7 +19935,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null for offline targets. Actual activity overrides saved selection. Only coarse whereabouts are public; source failures fail inspection."
+            "description": "Null for offline targets or targets with no publicly named whereabouts (e.g. Casino game rooms, scenes outside legacy @places, or deleted visited homes). Actual activity overrides saved selection. Only coarse whereabouts are public; source failures fail inspection."
           },
           "login_message": {
             "type": "string"

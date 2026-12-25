@@ -8,7 +8,8 @@ func newContextActivities(cmbt *cmbtServices, misc *miscServices) playercontext.
 		Sources: playercontext.ActivitySources{cmbt.party, cmbt.pvp, cmbt.gvg, misc.casino},
 		Public: playercontext.PublicActivitySources{
 			playercontext.PublicActivitySourceFunc(cmbt.normal.HasActiveRun),
-			cmbt.party, cmbt.pvp, cmbt.gvg, misc.casino,
+			cmbt.party, cmbt.pvp, cmbt.gvg,
 		},
+		HiddenPublic: playercontext.PublicActivitySources{misc.casino},
 	}
 }

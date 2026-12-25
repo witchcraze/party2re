@@ -422,6 +422,46 @@ test.describe("Private results and offered actions", () => {
     expect(await page.evaluate(() => (window as { pwned?: unknown }).pwned)).toBeUndefined();
   });
 
+  test("player_inspect omits whereabouts for an online character without a public location", async ({ page }) => {
+    const scene = town({ available_actions: [inspectPlayer] });
+    const card: Schemas["PlayerInspection"] = {
+      character_id: "char-2",
+      name: "Alice",
+      gender: "f",
+      level: 5,
+      job_id: "job-01",
+      sp: 10,
+      old_job_id: "",
+      old_sp: 0,
+      tired: 0,
+      max_hp: 100,
+      max_mp: 50,
+      attack: 20,
+      defense: 15,
+      agility: 10,
+      weapon: null,
+      armor: null,
+      accessory: null,
+      self: false,
+      guild_id: "",
+      guild_name: "",
+      gems: [],
+      gem_names: [],
+      login_message: "",
+      online: true,
+      last_updated_at: null,
+      location: null,
+    };
+    await play(page, scene, { [actionKey]: { status: 200, json: { success: true, action: "player_inspect", result: card, context: scene } } });
+
+    await page.getByRole("button", { name: "Inspect player" }).click();
+    const lines = page.locator("#play-result li");
+    await expect(lines).toHaveText([
+      "Alice Female Lv5 Warrior(SP 10)",
+      "Fatigue 0%  Max HP 100  Max MP 50  Attack 20  Defense 15  Agility 10",
+    ]);
+  });
+
   test("unlogged slot, alchemy recipes, wake and letter-send replies render in the live region", async ({ page }) => {
     const scene = town({ scene: { data: { destinations: [], menu: { slot_bet_rates: [1, 10] } } }, available_actions: [slot, recipes, wake, letterSend, withdraw] });
     const replies: Reply[] = [
