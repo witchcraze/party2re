@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gemstore"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type failingGemBoxRepo struct {
@@ -123,11 +124,13 @@ func (f *gemStoreDBFixture) seedGemBox(t *testing.T, ctx context.Context, charac
 
 func (f *gemStoreDBFixture) service(t *testing.T) *gemstore.Service {
 	t.Helper()
+	txProvider := database.NewTransactionProvider(f.db)
 	svc, err := gemstore.NewService(
 		f.catalog,
 		f.chars,
 		gemstore.WithGemBoxRepository(f.boxes),
-		gemstore.WithTransactionProvider(database.NewTransactionProvider(f.db)),
+		gemstore.WithTransactionProvider(txProvider),
+		gemstore.WithTransactionRunner(txtest.NewEconomy(t, f.chars, f.inventories, txProvider)),
 		gemstore.WithItemDefinitionProvider(f.itemCatalog),
 		gemstore.WithDepotRepository(f.depots),
 	)
@@ -365,6 +368,24 @@ func TestGemStoreBuyPersistsAndRejectsWithoutFunds_Integration(t *testing.T) {
 	if err := f.chars.Update(ctx, funded); err != nil {
 		t.Fatal(err)
 	}
+
+	// Failed gem-box save must roll back the wallet deduction.
+	f.boxes.fail = true
+	if _, err := svc.BuyGem(ctx, actor.ID, "gem_atk_1"); err == nil {
+		t.Fatal("expected BuyGem failure on simulated gem-box save failure")
+	}
+	charAfterFail, err := f.chars.FindByID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxAfterFail, err := f.boxes.FindByCharacterID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charAfterFail.Money != 1000 || len(boxAfterFail.Items) != 2 {
+		t.Fatalf("BuyGem save failure mutated state: char=%+v box=%+v", charAfterFail, boxAfterFail)
+	}
+	f.boxes.fail = false
 
 	result, err := svc.BuyGem(ctx, actor.ID, "gem_atk_1")
 	if err != nil {

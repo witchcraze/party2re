@@ -125,6 +125,7 @@ func TestSynthesizeGem_ItemMaterials(t *testing.T) {
 
 			svc, err := gemstore.NewService(catalog, charRepo,
 				gemstore.WithTransactionProvider(txtest.Passthrough{}),
+				testGemStoreRunner(t, charRepo, txtest.Passthrough{}),
 				gemstore.WithDepotRepository(depotRepo),
 				gemstore.WithGemBoxRepository(boxRepo),
 				gemstore.WithItemDefinitionProvider(items),
@@ -168,7 +169,7 @@ func TestSynthesizeGem_RejectsNameAndInstanceIDMatches(t *testing.T) {
 			}
 			depots := depotHolding(char.ID, coreitem.Instance{ID: "item-008", DefinitionID: tc.depotItem, Quantity: 1})
 			provider := &mockItemProvider{items: map[string]coreitem.Definition{"decoy-item": {ID: "decoy-item", Name: "満月草"}}}
-			svc, err := gemstore.NewService(catalog, chars, gemstore.WithTransactionProvider(txtest.Passthrough{}), gemstore.WithDepotRepository(depots),
+			svc, err := gemstore.NewService(catalog, chars, gemstore.WithTransactionProvider(txtest.Passthrough{}), testGemStoreRunner(t, chars, txtest.Passthrough{}), gemstore.WithDepotRepository(depots),
 				gemstore.WithGemBoxRepository(boxes), gemstore.WithItemDefinitionProvider(provider))
 			if err != nil {
 				t.Fatal(err)

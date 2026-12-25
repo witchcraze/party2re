@@ -63,7 +63,7 @@ func newMiscServices(
 	econ *econServices,
 	valkeyClient valkeygo.Client,
 ) (*miscServices, error) {
-	medalService, err := medal.NewService(core.charRepo, econ.depotRepo, core.txProvider)
+	medalService, err := medal.NewService(econ.depotRepo, core.economy)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +336,6 @@ func newMiscServices(
 		return nil, err
 	}
 
-	medalService.SetMutationCheck(normalWriter(core).check)
 	monsterService.SetMutationCheck(normalWriter(core).check)
 	casinoService.SetMutationCheck(normalWriter(core).check)
 
