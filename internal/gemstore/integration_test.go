@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -443,6 +444,40 @@ func TestGemStoreConcurrentSendConservesGem_Integration(t *testing.T) {
 	if len(senderBox.Items) != 1 || senderBox.Items[0].ID != items[1].ID ||
 		len(recipientBox.Items) != 1 || recipientBox.Items[0].DefinitionID != "gem_atk_2" {
 		t.Fatalf("gem not conserved: sender=%+v recipient=%+v", senderBox, recipientBox)
+	}
+}
+
+func TestGemStoreSendToOneselfConservesGem_Integration(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	f := newGemStoreDBFixture(t)
+	actor := f.createCharacter(t, ctx, "GemSelf", 0)
+	peer := f.createCharacter(t, ctx, "GemPeer", 0)
+	own := f.seedGemBox(t, ctx, actor.ID, 5, "gem_atk_2", "gem_atk_1")
+	incoming := f.seedGemBox(t, ctx, peer.ID, 5, "gem_heal_1")
+	svc := f.service(t)
+
+	send := func(from, itemID string) func() error {
+		return func() error {
+			_, err := svc.SendGem(ctx, from, actor.ID, itemID)
+			return err
+		}
+	}
+	for _, err := range testutil.RunRace(send(actor.ID, own[0].ID), send(peer.ID, incoming[0].ID)) {
+		if err != nil {
+			t.Fatalf("self send racing a delivery: %v", err)
+		}
+	}
+
+	box, err := f.boxes.FindByCharacterID(ctx, actor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := definitionIDs(box)
+	slices.Sort(got)
+	if want := []string{"gem_atk_1", "gem_atk_2", "gem_heal_1"}; !slices.Equal(got, want) {
+		t.Fatalf("reloaded box = %q, want %q", got, want)
 	}
 }
 

@@ -129,11 +129,7 @@ func (s *Service) SellGem(ctx context.Context, characterID, itemInstanceOrDefID 
 
 		gem, ok = s.catalog.FindGemByID(targetInst.DefinitionID)
 		if !ok {
-			itemName := resolveItemName(targetInst.DefinitionID, s.catalog, s.items)
-			gem, ok = s.catalog.FindGemByName(itemName)
-			if !ok {
-				return ErrGemNotFound
-			}
+			return ErrGemNotFound
 		}
 
 		sellPrice = gem.SalePrice()

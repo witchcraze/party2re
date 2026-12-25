@@ -198,8 +198,6 @@ func gemStoreActionRejection(err error) (int, ErrorDetail) {
 		return http.StatusBadRequest, ErrorDetail{Code: "GEMSTORE_GEM_NOT_FOR_SALE", Message: "This gem is not on sale at your job level."}
 	case errors.Is(err, gemstore.ErrInsufficientFunds):
 		return http.StatusBadRequest, ErrorDetail{Code: "GEMSTORE_INSUFFICIENT_FUNDS", Message: "Insufficient wallet funds."}
-	case errors.Is(err, gemstore.ErrCannotSendToSelf):
-		return http.StatusBadRequest, ErrorDetail{Code: "GEMSTORE_SELF_TRANSFER", Message: "Cannot send a gem to yourself."}
 	case errors.Is(err, gemstore.ErrGemBoxFull):
 		return http.StatusBadRequest, ErrorDetail{Code: "GEMSTORE_BOX_FULL", Message: "Gem box is full."}
 	case errors.Is(err, gemstore.ErrRecipientGemBoxFull):

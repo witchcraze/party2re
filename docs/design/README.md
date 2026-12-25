@@ -96,7 +96,7 @@ graph TD
 - [`fleamarket.md`](fleamarket.md) — Player-to-player free market stalls, server-wide listing ceiling, and direct depot transfer.
 - [`bank.md`](bank.md) — Gold savings deposits, withdrawals, and wallet clamp behavior.
 - [`black-market.md`](black-market.md) — Oracle-only Black Market access and legacy departures.
-- [`gemstore.md`](gemstore.md) — Gem box capacity, sales tiers, synthesis and appraisal departures from legacy.
+- [`gemstore.md`](gemstore.md) — Sender-based gem box limit, sales-tier oddity and gems left out of the catalog.
 - [`medal.md`](medal.md) — Medal castle: Small Medal exchange and clean-room names.
 
 ### 5. Living, Towns & Crafting
