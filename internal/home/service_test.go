@@ -659,6 +659,23 @@ func TestHomeService(t *testing.T) {
 			t.Errorf("expected ErrZalgo, got %v", err)
 		}
 
+		// Legacy HTML-escaped 120-char boundary (21 '"' = 126 > 120; 20 '"' = 120 <= 120)
+		_, err = service.TeachCompanionPhrase(ctx, "char-1", strings.Repeat(`"`, 21), 1)
+		if !errors.Is(err, ErrPhraseTooLong) {
+			t.Errorf("expected ErrPhraseTooLong for 21 quotes, got %v", err)
+		}
+		maxQuotes := strings.Repeat(`"`, 20)
+		cpQuotes, err := service.TeachCompanionPhrase(ctx, "char-1", maxQuotes, 1)
+		if err != nil {
+			t.Fatalf("expected 20 quotes to succeed, got %v", err)
+		}
+		if cpQuotes.Phrase != maxQuotes {
+			t.Errorf("expected stored phrase %q, got %q", maxQuotes, cpQuotes.Phrase)
+		}
+		if _, err := service.ForgetCompanionPhrase(ctx, cpQuotes.ID, "char-1"); err != nil {
+			t.Fatalf("cleanup: %v", err)
+		}
+
 		// decode_pt strips CR/LF and U+0300-U+036F; non-stripped marks NFC normalize
 		cp, err := service.TeachCompanionPhrase(ctx, "char-1", "Cafe\u0301\nか\u3099", 1)
 		if err != nil {

@@ -117,11 +117,13 @@ func TestValidatePhrase(t *testing.T) {
 	tests := []struct {
 		name      string
 		phrase    string
+		want      string
 		expectErr error
 	}{
 		{
 			name:      "valid phrase",
 			phrase:    "おかえりなさい！ご主人様！",
+			want:      "おかえりなさい！ご主人様！",
 			expectErr: nil,
 		},
 		{
@@ -135,8 +137,31 @@ func TestValidatePhrase(t *testing.T) {
 			expectErr: ErrPhraseTooLong,
 		},
 		{
-			name:      "phrase with newline stripped as decode_pt does",
-			phrase:    "Hello\nWorld",
+			name:      "20 double quotes equals 120 escaped chars",
+			phrase:    strings.Repeat(`"`, 20),
+			want:      strings.Repeat(`"`, 20),
+			expectErr: nil,
+		},
+		{
+			name:      "21 double quotes exceeds 120 escaped chars",
+			phrase:    strings.Repeat(`"`, 21),
+			expectErr: ErrPhraseTooLong,
+		},
+		{
+			name:      "mixed legacy escaped symbols at 120 escaped chars",
+			phrase:    strings.Repeat("&;,<>", 5) + "aaaaa",
+			want:      strings.Repeat("&;,<>", 5) + "aaaaa",
+			expectErr: nil,
+		},
+		{
+			name:      "mixed legacy escaped symbols at 121 escaped chars",
+			phrase:    strings.Repeat("&;,<>", 5) + "aaaaaa",
+			expectErr: ErrPhraseTooLong,
+		},
+		{
+			name:      "phrase with newline stripped and trimmed as decode_pt does",
+			phrase:    "  Hello\nWorld  ",
+			want:      "HelloWorld",
 			expectErr: nil,
 		},
 		{
@@ -168,7 +193,7 @@ func TestValidatePhrase(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidatePhrase(tt.phrase)
+			got, err := ValidatePhrase(tt.phrase)
 			if tt.expectErr != nil {
 				if !errors.Is(err, tt.expectErr) {
 					t.Fatalf("expected error %v, got %v", tt.expectErr, err)
@@ -176,6 +201,9 @@ func TestValidatePhrase(t *testing.T) {
 			} else {
 				if err != nil {
 					t.Fatalf("expected no error, got %v", err)
+				}
+				if got != tt.want {
+					t.Fatalf("expected %q, got %q", tt.want, got)
 				}
 			}
 		})

@@ -295,16 +295,17 @@ func ValidateLetter(senderID, recipientID, content string, maxLength int) (strin
 	return normalized, nil
 }
 
-// ValidatePhrase validates companion phrase text.
-func ValidatePhrase(phrase string) error {
-	if _, err := validation.ValidateSingleLine(phrase, MaxPhraseLength); err != nil {
+// ValidatePhrase validates companion phrase text, returning the normalized phrase.
+func ValidatePhrase(phrase string) (string, error) {
+	normalized, err := validation.ValidateLegacyComment(phrase, MaxPhraseLength)
+	if err != nil {
 		if errors.Is(err, validation.ErrEmpty) {
-			return ErrEmptyPhrase
+			return "", ErrEmptyPhrase
 		}
 		if errors.Is(err, validation.ErrTooLong) {
-			return ErrPhraseTooLong
+			return "", ErrPhraseTooLong
 		}
-		return err
+		return "", err
 	}
-	return nil
+	return normalized, nil
 }
