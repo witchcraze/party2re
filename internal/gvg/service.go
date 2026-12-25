@@ -140,7 +140,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
-	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil {
+	if s.txProvider == nil || s.settler == nil || s.exitClaims == nil || s.participantBuilder == nil ||
+		s.sleep == nil || s.activity == nil || s.actionWait == nil {
 		return nil, ErrInvalidDependencies
 	}
 	return s, nil

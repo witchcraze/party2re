@@ -21,6 +21,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
@@ -115,7 +116,7 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 		t.Fatal(err)
 	}
 	prizes := newSQLPrizeRemitter(t, f.db)
-	if f.lobby, err = pvp.NewService(f.rooms, f.chars, pvp.WithParticipantBuilder(adapter), pvp.WithPostBattleSettler(adapter), pvp.WithTransactionProvider(tx), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
+	if f.lobby, err = pvp.NewService(f.rooms, f.chars, pvptest.WithStubs(), pvp.WithParticipantBuilder(adapter), pvp.WithPostBattleSettler(adapter), pvp.WithTransactionProvider(tx), pvp.WithTransitionRepository(f.claims), pvp.WithClock(f.clock.Now)); err != nil {
 		t.Fatal(err)
 	}
 	for range colors {

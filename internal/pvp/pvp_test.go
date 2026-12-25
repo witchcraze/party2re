@@ -499,6 +499,9 @@ func TestNewService_RequiresDependencies(t *testing.T) {
 		"transition repository": pvp.WithTransitionRepository(nil),
 		"post-battle settler":   pvp.WithPostBattleSettler(nil),
 		"participant builder":   pvp.WithParticipantBuilder(nil),
+		"timer service":         pvp.WithTimerService(nil),
+		"activity reader":       pvp.WithActivityReader(nil),
+		"action wait writer":    pvp.WithActionWait(nil),
 	}
 	for missing, remove := range without {
 		svc, err := pvp.NewService(newMemoryRoomRepository(), newMockCharRepo(),

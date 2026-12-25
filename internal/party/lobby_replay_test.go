@@ -294,7 +294,7 @@ func TestLeavePartyLobbyReplayLifecycle(t *testing.T) {
 				seedPartyCharacter(charRepo, "leader", "Leader")
 				svc, err := NewService(repo, charRepo, &mockStageProvider{
 					stages: map[string]LobbyStage{"forest": {ID: "forest", Name: "はじまりの森"}},
-				}, adventure.CalculateExitFatigue, WithTransactionProvider(&mockTransactionProvider{}))
+				}, adventure.CalculateExitFatigue, WithStubs(), WithTransactionProvider(&mockTransactionProvider{}))
 				if err != nil {
 					t.Fatal(err)
 				}

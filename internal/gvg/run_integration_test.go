@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
@@ -163,7 +164,7 @@ func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpt
 	}
 	f.hooks = &hookedRooms{RoomRepository: f.rooms}
 	opts := append([]gvg.Option{
-		gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter), gvg.WithParticipantBuilder(adapter),
+		gvgtest.WithStubs(), gvg.WithTransactionProvider(tx), gvg.WithExitClaimRepository(f.gvgDB), gvg.WithPostBattleSettler(adapter), gvg.WithParticipantBuilder(adapter),
 	}, lobbyOpts...)
 	if f.lobby, err = gvg.NewService(f.hooks, f.guilds, f.chars, opts...); err != nil {
 		t.Fatal(err)

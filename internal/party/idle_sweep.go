@@ -104,7 +104,7 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 		err = s.withWaitingLobbyTx(ctx, id, func(ctx context.Context) error {
 			now := s.now()
 			var memberDeadlines map[string]time.Time
-			if p.sleepUntil == 0 && s.activity != nil {
+			if p.sleepUntil == 0 {
 				currentMembers, err := s.repo.GetMembers(ctx, id)
 				if errors.Is(err, ErrNotFound) {
 					_, _, err := s.idleStore.BeginLobbyTimeout(ctx, id, now, nil)
@@ -191,9 +191,6 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, members []Member, de
 // committed publish, renewal retries once and falls back to a bounded warning
 // so callers do not blindly resubmit the same chat row.
 func (s *Service) RenewLobby(ctx context.Context, partyID, characterID string, publish func(context.Context) error) error {
-	if s.idleStore == nil {
-		return errors.New("party lobby idle store is not configured")
-	}
 	if _, err := s.repo.GetParty(ctx, partyID); err != nil {
 		return err
 	}

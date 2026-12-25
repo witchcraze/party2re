@@ -17,6 +17,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/partytest"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
@@ -101,7 +102,7 @@ func TestNewContextActivitiesPublicWiring(t *testing.T) {
 				t.Fatal(err)
 			}
 			partyRepo := &partyWiringRepoStub{}
-			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "s"}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+			partySvc, err := party.NewService(partyRepo, chars, partyStageStub{name: "s"}, adventure.CalculateExitFatigue, partytest.WithStubs(chars), party.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -12,17 +12,18 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-type idle struct{}
+// Idle is a stub whose reads find nothing and whose waits do nothing.
+type Idle struct{}
 
-func (idle) LastSave(context.Context, string) (time.Time, error) { return time.Time{}, nil }
+func (Idle) LastSave(context.Context, string) (time.Time, error) { return time.Time{}, nil }
 
-func (idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { return nil }
+func (Idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { return nil }
 
-func (idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+func (Idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
 	return battle.BlessingNone, nil
 }
 
-func (idle) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
+func (Idle) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
 
 // WithStubs returns c with a stub in each nil field that production sets for
 // every run kind. Entry checks admit, reads find nothing and waits do nothing.
@@ -30,10 +31,10 @@ func (idle) GetActiveAppearance(context.Context, string) (string, error) { retur
 // combat must set them.
 func WithStubs(c runhost.Common) runhost.Common {
 	if c.Activity == nil {
-		c.Activity = idle{}
+		c.Activity = Idle{}
 	}
 	if c.ActionWait == nil {
-		c.ActionWait = idle{}
+		c.ActionWait = Idle{}
 	}
 	if c.WaitingLog == nil {
 		c.WaitingLog = func(context.Context, string) ([]placelog.Entry, error) { return nil, nil }
@@ -42,10 +43,10 @@ func WithStubs(c runhost.Common) runhost.Common {
 		c.CheckEntry = func(context.Context, string) error { return nil }
 	}
 	if c.Blessings == nil {
-		c.Blessings = idle{}
+		c.Blessings = Idle{}
 	}
 	if c.Appearances == nil {
-		c.Appearances = idle{}
+		c.Appearances = Idle{}
 	}
 	if c.JobAssetHelpers == nil {
 		c.JobAssetHelpers = func(context.Context) ([]int, error) { return nil, nil }

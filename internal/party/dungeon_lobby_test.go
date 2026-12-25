@@ -131,31 +131,3 @@ func TestDungeonLobbyOnceMapClaimsCreatorQuota(t *testing.T) {
 		t.Fatalf("second room: err=%v used=%v", err, used("lead"))
 	}
 }
-
-func TestDungeonLobbyOnceMapFailsClosedWithoutQuota(t *testing.T) {
-	ctx := context.Background()
-	stages := &fakeDungeonStages{}
-	svc, repo, chars := setupTestService(t, WithDungeonStages(stages))
-	chars.chars["lead"] = corecharacter.Character{ID: "lead", Name: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
-
-	stages.once = true
-	if _, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, errOnceQuotaUnavailable) {
-		t.Fatalf("once map without quota: err=%v want %v", err, errOnceQuotaUnavailable)
-	}
-	if _, _, err := repo.GetActivePartyByCharacter(ctx, "lead"); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected no dungeon lobby persisted on fail-closed once creation, got: %v", err)
-	}
-
-	stages.once = false
-	if detail, err := svc.CreateParty(ctx, "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); err != nil || detail.Party.ID == "" {
-		t.Fatalf("ordinary map without quota: detail=%+v err=%v", detail, err)
-	}
-}
-
-func TestDungeonLobbyNeedsTheMapCatalog(t *testing.T) {
-	svc, _, chars := setupTestService(t)
-	chars.chars["lead"] = corecharacter.Character{ID: "lead", Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}
-	if _, err := svc.CreateParty(context.Background(), "lead", CreatePartyRequest{Name: "Delve", Kind: KindDungeon, StageID: "native-map-3", Speed: 3}); !errors.Is(err, ErrStageNotFound) {
-		t.Fatalf("without catalog: %v", err)
-	}
-}

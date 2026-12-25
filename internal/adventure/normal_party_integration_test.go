@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/partytest"
 )
 
 type normalPartyAdmission struct {
@@ -76,7 +77,7 @@ func (f *normalFixture) waitingParty(t *testing.T, mode string, edits ...func(*p
 	}
 	t.Cleanup(client.Close)
 	repo := party.NewValkeyRepository(client)
-	opts := []party.Option{party.WithTransactionProvider(database.NewTransactionProvider(f.db))}
+	opts := []party.Option{partytest.WithStubs(f.chars), party.WithTransactionProvider(database.NewTransactionProvider(f.db))}
 	if builder, ok := f.cfg.Builder.(*battle.Service); ok {
 		opts = append(opts, party.WithLifetimeActorBuilder(builder))
 	}
@@ -568,6 +569,7 @@ func setupCapturedPartyMembers(t *testing.T, f *normalFixture) (*normalPartyAdmi
 
 	repo := party.NewValkeyRepository(client)
 	svc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+		partytest.WithStubs(f.chars),
 		party.WithLifetimeActorBuilder(f.cfg.Builder.(*battle.Service)), party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
@@ -728,8 +730,7 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 	t.Cleanup(client.Close)
 
 	repo := party.NewValkeyRepository(client)
-	// Legacy party service without ParticipantBuilder simulates pre-cutover lobbies in Valkey without BattleActor.
-	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
+	legacySvc, err := party.NewService(repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue, partytest.WithStubs(f.chars), party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,9 +754,21 @@ func TestNormalRunPartyLegacyLobbyFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Verify stored lobby members have no BattleActor, and equip an item before EnterParty.
+	// Store the lobby as builds before battle rows did, and equip an item before EnterParty.
 	members, err := repo.GetMembers(ctx, p.Party.ID)
-	if err != nil || len(members) != 2 || members[0].BattleActor != nil || members[1].BattleActor != nil {
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range members {
+		members[i].BattleActor = nil
+	}
+	if err := repo.DeleteParty(ctx, p.Party.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveParty(ctx, p.Party, members...); err != nil {
+		t.Fatal(err)
+	}
+	if members, err = repo.GetMembers(ctx, p.Party.ID); err != nil || len(members) != 2 || members[0].BattleActor != nil || members[1].BattleActor != nil {
 		t.Fatalf("expected legacy lobby without BattleActor, got %+v err=%v", members, err)
 	}
 	inv, err := coreinventory.New(leader.ID)

@@ -7,15 +7,20 @@ import (
 
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil/battletest"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
-// WithStubs sets the exit and battle row dependencies a test does not exercise.
+// WithStubs sets the exit, battle row and timing dependencies a test does not exercise.
 // Options passed after it replace them.
 func WithStubs() gvg.Option {
 	return func(s *gvg.Service) {
 		gvg.WithParticipantBuilder(battletest.RowBuilder{})(s)
 		gvg.WithPostBattleSettler(&battletest.Settler{})(s)
 		gvg.WithExitClaimRepository(NewMemoryExitClaims())(s)
+		gvg.WithSleepTimer(timertest.NewMemoryService())(s)
+		gvg.WithActivityReader(runhosttest.Idle{})(s)
+		gvg.WithActionWait(runhosttest.Idle{})(s)
 	}
 }
 

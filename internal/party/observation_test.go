@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -35,6 +36,16 @@ func (r *stubPartyObservationRepo) GetParty(ctx context.Context, partyID string)
 		return Party{}, r.getErr
 	}
 	return r.MemoryRepository.GetParty(ctx, partyID)
+}
+
+func newObservationService(t *testing.T, repo Repository) *Service {
+	t.Helper()
+	svc, err := NewService(repo, newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue, WithStubs(),
+		WithTransactionProvider(&mockTransactionProvider{}), WithChallengeStages(&fakeChallengeStages{}), WithDungeonStages(&fakeDungeonStages{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
 }
 
 func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
@@ -69,7 +80,7 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			if err := repo.SaveParty(ctx, p, hero, peer); err != nil {
 				t.Fatal(err)
 			}
-			svc := &Service{repo: repo}
+			svc := newObservationService(t, repo)
 
 			got, err := svc.ReadActivity(ctx, "owner", "hero")
 			if err != nil || got == nil {
@@ -84,6 +95,14 @@ func TestReadActivityRolePhaseAndStartAction(t *testing.T) {
 			}
 			if tc.status == StatusRecruiting && (got.MatchRoom == nil || got.MatchRoom.Name != "Quest" || len(got.MatchRoom.Actors) != 2) {
 				t.Fatalf("missing recruiting MatchRoom: %+v", got.MatchRoom)
+			}
+			if got.MatchRoom != nil {
+				for _, a := range got.MatchRoom.Actors {
+					// peer has no battle row, so its MP is unknown rather than zero.
+					if known := a.ID == "hero"; (a.MP != nil) != known || (a.MaxMP != nil) != known {
+						t.Fatalf("%s MP = %v/%v, want known %t", a.ID, a.MP, a.MaxMP, known)
+					}
+				}
 			}
 			if tc.status != StatusRecruiting && got.MatchRoom != nil {
 				t.Fatalf("unexpected MatchRoom for %s: %+v", tc.status, got.MatchRoom)
@@ -101,7 +120,7 @@ func TestReadActivityAndPublicActivityAbsentErrorsAndMismatch(t *testing.T) {
 	ctx := context.Background()
 
 	repo := &stubPartyObservationRepo{MemoryRepository: NewMemoryRepository()}
-	svc := &Service{repo: repo}
+	svc := newObservationService(t, repo)
 
 	if got, err := svc.ReadActivity(ctx, "owner", "hero"); err != nil || got != nil {
 		t.Fatalf("absent ReadActivity: %+v %v", got, err)

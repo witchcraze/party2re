@@ -126,7 +126,8 @@ func NewService(
 	for _, opt := range opts {
 		opt(svc)
 	}
-	if svc.txProvider == nil || svc.transitions == nil || svc.settler == nil || svc.participantBuilder == nil {
+	if svc.txProvider == nil || svc.transitions == nil || svc.settler == nil || svc.participantBuilder == nil ||
+		svc.timers == nil || svc.activity == nil || svc.actionWait == nil {
 		return nil, ErrInvalidDependencies
 	}
 

@@ -49,9 +49,6 @@ func (s *Service) now() time.Time {
 // and puts their members to sleep for an hour (quest.cgi:86–91,172–184). It also
 // resumes interrupted sweeps.
 func (s *Service) SweepIdle(ctx context.Context) error {
-	if s.sleep == nil {
-		return ErrInvalidDependencies
-	}
 	idleRepo, ok := unwrapRepo[idleRepository](s.repo)
 	if !ok {
 		return ErrInvalidDependencies
@@ -142,14 +139,12 @@ func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail
 	sleepUntils := make(map[string]time.Time, len(detail.Members))
 	for _, m := range detail.Members {
 		until := detail.Room.sleepUntil
-		if s.activity != nil {
-			lastSave, err := s.activity.LastSave(ctx, m.CharacterID)
-			if err != nil {
-				return RoomDetail{}, err
-			}
-			if !lastSave.IsZero() {
-				until = lastSave.UTC().Add(lobbyIdleSleep)
-			}
+		lastSave, err := s.activity.LastSave(ctx, m.CharacterID)
+		if err != nil {
+			return RoomDetail{}, err
+		}
+		if !lastSave.IsZero() {
+			until = lastSave.UTC().Add(lobbyIdleSleep)
 		}
 		sleepUntils[m.CharacterID] = until
 	}

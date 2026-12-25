@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/partytest"
 )
 
 // replayScenes fails staging after its write, or publication before it.
@@ -657,6 +658,7 @@ func TestNormalRunReplayWaitingPartyLeaveCopiesScenes(t *testing.T) {
 	t.Cleanup(func() { _ = lobbyStore.Delete(context.Background(), lobbyID) })
 	// Build a party.Service wired with TransactionProvider matching cmd/party2 production setup.
 	partySvc, err := party.NewService(adm.repo, f.chars, normalPartyStages{f.cfg.Stages}, adventure.CalculateExitFatigue,
+		partytest.WithStubs(f.chars),
 		party.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)

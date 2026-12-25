@@ -28,36 +28,26 @@ type ChallengeStages interface {
 	ChallengeRecord(ctx context.Context, stageID string) (int, error)
 }
 
-// WithChallengeStages enables Challenge rooms.
+// WithChallengeStages configures the Challenge stage facts.
 func WithChallengeStages(stages ChallengeStages) Option {
 	return func(s *Service) { s.challengeStages = stages }
-}
-
-func (s *Service) findChallengeStage(id string) (ChallengeStage, error) {
-	if s.challengeStages == nil {
-		return ChallengeStage{}, ErrStageNotFound
-	}
-	return s.challengeStages.FindChallengeStage(id)
 }
 
 // stageName is the listed stage name of a lobby of kind.
 func (s *Service) stageName(kind, id string) string {
 	if kind == KindDungeon {
-		st, err := s.findDungeonStage(id)
+		st, err := s.dungeonStages.FindDungeonStage(id)
 		if err != nil {
 			return ""
 		}
 		return st.Name
 	}
 	if kind == KindChallenge {
-		st, err := s.findChallengeStage(id)
+		st, err := s.challengeStages.FindChallengeStage(id)
 		if err != nil {
 			return ""
 		}
 		return st.Name
-	}
-	if s.stages == nil {
-		return ""
 	}
 	st, err := s.stages.FindLobbyStage(id)
 	if err != nil {

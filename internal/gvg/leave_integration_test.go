@@ -19,6 +19,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/tavern"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
 	"github.com/witchcraze/party2re/internal/testutil/randomtest"
 )
 
@@ -139,6 +140,7 @@ func TestGvG_LeaveRoom_RejoinAfterPreStartExit_Integration(t *testing.T) {
 
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
+		gvgtest.WithStubs(),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -347,6 +349,7 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 	claimRepo := &faultExitClaimRepo{ExitClaimRepository: gvgRepo}
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
+		gvgtest.WithStubs(),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
@@ -722,6 +725,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 
 	svc, err := gvg.NewService(
 		roomRepo, guildRepo, charRepo,
+		gvgtest.WithStubs(),
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),

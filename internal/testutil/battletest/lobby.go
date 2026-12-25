@@ -18,6 +18,21 @@ func (RowBuilder) BuildLifetimeActorFromCharacter(_ context.Context, c corechara
 	return corebattle.LifetimeActor{Participant: corebattle.Participant{ID: c.ID, MaxHP: c.Stats.MaxHP, MaxMP: c.Stats.MaxMP}}, nil
 }
 
+// CharacterRows builds a battle row that holds only a stored character's HP and MP.
+type CharacterRows struct {
+	Characters interface {
+		FindByID(ctx context.Context, id string) (corecharacter.Character, error)
+	}
+}
+
+func (r CharacterRows) BuildLifetimeActor(ctx context.Context, id, _ string) (corebattle.LifetimeActor, error) {
+	c, err := r.Characters.FindByID(ctx, id)
+	if err != nil {
+		return corebattle.LifetimeActor{}, err
+	}
+	return corebattle.LifetimeActor{Participant: corebattle.Participant{ID: c.ID, HP: c.Stats.HP, MaxHP: c.Stats.MaxHP, MP: c.Stats.MP, MaxMP: c.Stats.MaxMP}}, nil
+}
+
 // Settler records settlement requests and changes no character.
 type Settler struct {
 	mu       sync.Mutex

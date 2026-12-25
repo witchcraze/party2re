@@ -146,6 +146,7 @@ func TestSweepIdleRacesWithJoin(t *testing.T) {
 	sleep := &sleepRecorder{deadlines: make(map[string][]time.Time)}
 	chars := &liveTestCharRepo{chars: map[string]corecharacter.Character{}}
 	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithClock(func() time.Time { return clockNow }), party.WithIdleSweep(repo, sleep), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
@@ -214,6 +215,7 @@ func TestJoinPreservesIdleDeadlineAndInRoomCommandsRenew(t *testing.T) {
 		"ally-b":   {ID: "ally-b", Name: "AllyB", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
 	svc, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithClock(clock), party.WithIdleSweep(repo, sleep), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
@@ -524,6 +526,7 @@ func TestJoinPreservesIdleDeadlineWithLiveValkey(t *testing.T) {
 		allyB:   {ID: allyB, Name: "AllyB", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
 	svc, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithClock(clock), party.WithIdleSweep(repo, timers), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
@@ -677,6 +680,7 @@ func TestSweepIdleRacesWithJoinLiveValkey(t *testing.T) {
 		joinerID: {ID: joinerID, Name: "Joiner", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
 	svc, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithClock(clock), party.WithIdleSweep(repo, timers), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
@@ -750,6 +754,7 @@ func (anyCharRepo) Update(context.Context, corecharacter.Character) error { retu
 func newIdleService(t *testing.T, repo party.Repository, idle party.LobbyTimeoutRepository, sleep party.SleepTimer, clock func() time.Time) *party.Service {
 	t.Helper()
 	svc, err := party.NewService(repo, anyCharRepo{}, liveTestStageProvider{}, adventure.CalculateExitFatigue,
+		party.WithStubs(),
 		party.WithClock(clock), party.WithIdleSweep(idle, sleep), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)

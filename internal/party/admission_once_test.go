@@ -219,11 +219,21 @@ func TestPartyCreation_DailyOnceLock_StorageFailurePropagates(t *testing.T) {
 	}
 }
 
+// serialTransactions runs one transaction at a time, as the character row lock
+// does for one character's admissions.
+type serialTransactions struct{ mu sync.Mutex }
+
+func (p *serialTransactions) RunInTx(ctx context.Context, fn func(context.Context) error) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return fn(ctx)
+}
+
 func TestPartyAdmission_ConcurrentSoloCrawlAndPartyCreation(t *testing.T) {
 	ctx := context.Background()
 	timerSvc := timertest.NewMemoryService()
 	quota := timer.NewOnceQuota(timerSvc)
-	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota))
+	partySvc, _, partyCharRepo := setupPartyAdventureTestService(t, WithOnceQuota(quota), WithTransactionProvider(&serialTransactions{}))
 
 	char, err := corecharacter.NewWithOptions("Racer", "job-01", "m", nil)
 	if err != nil {
@@ -452,38 +462,5 @@ func TestPartyCreation_DailyOnceLock_PublishedLobbyRemovedBeforeCleanupKeepsQuot
 	}
 	if !locked {
 		t.Fatal("expected a published lobby to keep the daily-once quota after it was removed")
-	}
-}
-
-func TestPartyCreation_DailyOnceLock_FailsClosedWithoutOnceQuota(t *testing.T) {
-	ctx := context.Background()
-	svc, partyRepo, charRepo := setupPartyAdventureTestService(t)
-
-	leader, err := corecharacter.NewWithOptions("NoQuota", "job-01", "m", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	leader.Level = 99
-	leader.Stats.HP = 500
-	leader.Stats.MaxHP = 500
-	charRepo.chars[leader.ID] = leader
-
-	if _, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-		Speed:   18,
-		Name:    "BlockedOnceParty",
-		StageID: "stage-26",
-	}); !errors.Is(err, errOnceQuotaUnavailable) {
-		t.Fatalf("expected errOnceQuotaUnavailable for stage-26 without OnceQuota, got: %v", err)
-	}
-	if _, _, err := partyRepo.GetActivePartyByCharacter(ctx, leader.ID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("expected no party persisted on fail-closed once creation, got: %v", err)
-	}
-
-	if detail, err := svc.CreateParty(ctx, leader.ID, CreatePartyRequest{
-		Speed:   18,
-		Name:    "OrdinaryParty",
-		StageID: "stage-00",
-	}); err != nil || detail.Party.ID == "" {
-		t.Fatalf("expected ordinary stage creation without OnceQuota to succeed, detail=%+v err=%v", detail, err)
 	}
 }

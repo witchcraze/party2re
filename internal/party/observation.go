@@ -89,22 +89,20 @@ type WaitingRoomHeader struct {
 func (s *Service) waitingRoomHeader(kind, stageID string) WaitingRoomHeader {
 	switch kind {
 	case KindDungeon:
-		st, err := s.findDungeonStage(stageID)
+		st, err := s.dungeonStages.FindDungeonStage(stageID)
 		if err == nil {
 			return WaitingRoomHeader{Kind: KindDungeon, StageName: cmp.Or(st.InitialFloorName, st.Name), RoundLimit: st.InitialRoundLimit}
 		}
 		return WaitingRoomHeader{Kind: KindDungeon}
 	case KindChallenge:
-		st, err := s.findChallengeStage(stageID)
+		st, err := s.challengeStages.FindChallengeStage(stageID)
 		if err == nil {
 			return WaitingRoomHeader{Kind: KindChallenge, StageName: st.Name}
 		}
 		return WaitingRoomHeader{Kind: KindChallenge}
 	default:
-		if s.stages != nil {
-			if st, err := s.stages.FindLobbyStage(stageID); err == nil {
-				return WaitingRoomHeader{Kind: "normal", StageName: st.Name}
-			}
+		if st, err := s.stages.FindLobbyStage(stageID); err == nil {
+			return WaitingRoomHeader{Kind: "normal", StageName: st.Name}
 		}
 		return WaitingRoomHeader{Kind: "normal"}
 	}

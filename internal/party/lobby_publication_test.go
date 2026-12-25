@@ -90,7 +90,7 @@ func TestLiveLobbyRenewalKeepsAllLookups(t *testing.T) {
 	chars := &liveTestCharRepo{chars: map[string]corecharacter.Character{
 		"leader": {ID: "leader", Stats: corecharacter.Stats{HP: 50, MaxHP: 50}},
 	}}
-	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
+	service, err := party.NewService(repo, chars, liveTestStageProvider{}, adventure.CalculateExitFatigue, party.WithStubs(), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
