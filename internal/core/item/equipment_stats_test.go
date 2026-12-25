@@ -94,3 +94,14 @@ func TestCalculateWeaponStats_CharacterScaling(t *testing.T) {
 		t.Errorf("weapon-33 stats = (%d, %d), want (60, 40)", atk, wt)
 	}
 }
+
+func TestCalculateArmorStats_IgnoresItemPrefix(t *testing.T) {
+	for _, id := range []string{"item-012", "item-036", "item-071", "item-214"} {
+		if def, wt := item.NominalArmorStats(id); def != 0 || wt != 0 {
+			t.Errorf("NominalArmorStats(%q) = (%d, %d), want (0, 0)", id, def, wt)
+		}
+		if def, wt := item.CalculateArmorStats(id, corecharacter.Character{}, nil); def != 0 || wt != 0 {
+			t.Errorf("CalculateArmorStats(%q) = (%d, %d), want (0, 0)", id, def, wt)
+		}
+	}
+}

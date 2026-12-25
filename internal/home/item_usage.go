@@ -102,13 +102,13 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 		return nil, err
 	}
 
-	kind := def.Kind()
+	kind := def.LegacyHandKind()
 
 	// Inspection of weapons
 	if kind == 1 {
 		power, weight := def.Power, def.Weight
 		if power == 0 && weight == 0 {
-			power, weight = item.CalculateWeaponStats(def.ID, char, s.randomSource(), false)
+			_, weight, power = item.CalculateWeaponStatsAndTable(def.ID, char, s.randomSource(), false)
 		}
 		return &UseHomeItemResult{
 			Action:     "inspect",
@@ -119,7 +119,7 @@ func (s *Service) UseHomeItem(ctx context.Context, characterID, instanceID strin
 		}, nil
 	}
 
-	// Inspection of armors/accessories
+	// Inspection of armors
 	if kind == 2 {
 		defense, weight := def.Power, def.Weight
 		if defense == 0 && weight == 0 {

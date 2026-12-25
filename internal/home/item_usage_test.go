@@ -6,6 +6,7 @@ import (
 	"iter"
 	"maps"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -479,87 +480,51 @@ func TestUseHomeItem_AuthenticCatalogMatrix(t *testing.T) {
 	charUpdater := &mockCharUpdater{chars: chars}
 	repo := newMockHomeRepo(chars)
 
-	// Verify all combat-only definitions are rejected with authentic message
-	consumableCombatCount := 0
-	equipmentCombatCount := 0
+	// Verify all combat-only @ites definitions (consumables, accessories, shields)
+	// are rejected with the held combat-only refusal without consuming them.
+	combatOnlyCount := 0
 	for _, def := range cat.Definitions() {
 		def := def
-		if def.UsageCategory == coreitem.UsageCategoryCombatOnly {
-			if def.Slot == coreitem.SlotNone {
-				consumableCombatCount++
-				t.Run("consumable_combat_only_"+def.ID, func(t *testing.T) {
-					inv, err := coreinventory.New(char.ID)
-					if err != nil {
-						t.Fatalf("New inventory failed: %v", err)
-					}
-					_ = inv.Add(coreitem.Instance{ID: "inst-" + def.ID, DefinitionID: def.ID, Quantity: 1})
-					invMgr := &mockInventoryManager{invs: map[string]coreinventory.Inventory{char.ID: inv}}
-					depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
-
-					svc, err := newHomeTestService(
-						repo,
-						charReader,
-						WithCharacterUpdater(charUpdater),
-						WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
-						WithInventoryManager(invMgr),
-						WithDepotManager(depotMgr),
-						WithItemCatalog(cat),
-					)
-					if err != nil {
-						t.Fatalf("NewService failed: %v", err)
-					}
-
-					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID)
-					if err != (ItemRefusal{ItemName: def.Name, CombatOnly: true}) {
-						t.Fatalf("[%s] expected held combat-only refusal, got res=%+v, err=%v", def.ID, res, err)
-					}
-					// Verify item was not consumed
-					currentInv, _ := invMgr.FindByCharacterID(ctx, char.ID)
-					if inst, found := currentInv.Find("inst-" + def.ID); !found || inst.Quantity != 1 {
-						t.Errorf("[%s] item should not have been consumed from inventory: found=%v, quantity=%d", def.ID, found, inst.Quantity)
-					}
-				})
-			} else {
-				equipmentCombatCount++
-				t.Run("equipment_combat_only_"+def.ID, func(t *testing.T) {
-					inv, err := coreinventory.New(char.ID)
-					if err != nil {
-						t.Fatalf("New inventory failed: %v", err)
-					}
-					_ = inv.Add(coreitem.Instance{ID: "inst-" + def.ID, DefinitionID: def.ID, Quantity: 1})
-					invMgr := &mockInventoryManager{invs: map[string]coreinventory.Inventory{char.ID: inv}}
-					depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
-
-					svc, err := newHomeTestService(
-						repo,
-						charReader,
-						WithCharacterUpdater(charUpdater),
-						WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
-						WithInventoryManager(invMgr),
-						WithDepotManager(depotMgr),
-						WithItemCatalog(cat),
-					)
-					if err != nil {
-						t.Fatalf("NewService failed: %v", err)
-					}
-
-					res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID)
-					if err != nil {
-						t.Fatalf("[%s] unexpected error inspecting equipment: %v", def.ID, err)
-					}
-					if res.Action != "inspect" || res.Consumed {
-						t.Errorf("[%s] expected inspect action without consumption, got %+v", def.ID, res)
-					}
-				})
-			}
+		if def.UsageCategory != coreitem.UsageCategoryCombatOnly {
+			continue
 		}
+		combatOnlyCount++
+		t.Run("combat_only_"+def.ID, func(t *testing.T) {
+			inv, err := coreinventory.New(char.ID)
+			if err != nil {
+				t.Fatalf("New inventory failed: %v", err)
+			}
+			_ = inv.Add(coreitem.Instance{ID: "inst-" + def.ID, DefinitionID: def.ID, Quantity: 1})
+			invMgr := &mockInventoryManager{invs: map[string]coreinventory.Inventory{char.ID: inv}}
+			depotMgr := &mockDepotManager{depots: make(map[string]depot.Depot)}
+
+			svc, err := newHomeTestService(
+				repo,
+				charReader,
+				WithCharacterUpdater(charUpdater),
+				WithTransactionRunner(&mockTransactionRunner{chars: charReader.chars, invs: invMgr.invs}),
+				WithInventoryManager(invMgr),
+				WithDepotManager(depotMgr),
+				WithItemCatalog(cat),
+			)
+			if err != nil {
+				t.Fatalf("NewService failed: %v", err)
+			}
+
+			res, err := svc.UseHomeItem(ctx, char.ID, "inst-"+def.ID)
+			if err != (ItemRefusal{ItemName: def.Name, CombatOnly: true}) {
+				t.Fatalf("[%s] expected held combat-only refusal, got res=%+v, err=%v", def.ID, res, err)
+			}
+			// Verify item was not consumed
+			currentInv, _ := invMgr.FindByCharacterID(ctx, char.ID)
+			if inst, found := currentInv.Find("inst-" + def.ID); !found || inst.Quantity != 1 {
+				t.Errorf("[%s] item should not have been consumed from inventory: found=%v, quantity=%d", def.ID, found, inst.Quantity)
+			}
+		})
 	}
 
-	if consumableCombatCount != 50 {
-		t.Fatalf("expected exactly 50 combat-only consumable items in authentic catalog, got %d", consumableCombatCount)
-	}
-	if equipmentCombatCount != 3 {
-		t.Fatalf("expected exactly 3 combat-only equipment items in authentic catalog, got %d", equipmentCombatCount)
+	if combatOnlyCount != 53 {
+		t.Fatalf("expected exactly 53 combat-only items in authentic catalog, got %d", combatOnlyCount)
 	}
 }
 
@@ -1577,6 +1542,248 @@ func TestHomeEffectIDs(t *testing.T) {
 			if _, ok := homeEffectFor(def); !ok {
 				t.Errorf("%s lost its effect after rename", id)
 			}
+		}
+	}
+}
+
+func TestHomeItemAccessoryAndShieldClassification(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	catalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatalf("InitialCatalog failed: %v", err)
+	}
+
+	cases := []struct {
+		defID              string
+		wantHeldCombatOnly bool
+	}{
+		{defID: "item-012", wantHeldCombatOnly: true},  // 祈りの指輪 (accessory, category 1)
+		{defID: "item-071", wantHeldCombatOnly: true},  // 天上の盾と兜 (shield, category 1)
+		{defID: "item-214", wantHeldCombatOnly: true},  // 見聞絵巻 (accessory, category 1)
+		{defID: "item-036", wantHeldCombatOnly: false}, // 闇のロザリオ (accessory, category 0)
+		{defID: "item-117", wantHeldCombatOnly: false}, // 金のロザリオ (passive accessory)
+		{defID: "item-161", wantHeldCombatOnly: false}, // 闘気の盾 (passive shield)
+	}
+
+	for _, tc := range cases {
+		for _, source := range []string{"inventory", "depot"} {
+			t.Run(tc.defID+"/"+source, func(t *testing.T) {
+				t.Parallel()
+				def, err := catalog.FindByID(tc.defID)
+				if err != nil {
+					t.Fatalf("catalog missing %s: %v", tc.defID, err)
+				}
+				chars := map[string]corecharacter.Character{
+					"char-1": {ID: "char-1", Name: "Hero", Level: 10},
+				}
+				inv, _ := coreinventory.New("char-1")
+				dp, _ := depot.NewDepotWithCapacity("char-1", 0, 0, 0)
+				inst := coreitem.Instance{ID: "inst-1", DefinitionID: tc.defID, Quantity: 1}
+				if source == "inventory" {
+					if err := inv.Add(inst); err != nil {
+						t.Fatalf("inv.Add failed: %v", err)
+					}
+				} else {
+					dp.Items = append(dp.Items, inst)
+				}
+
+				svc, err := newHomeTestService(
+					newMockHomeRepo(chars),
+					&mockCharReader{chars: chars},
+					WithInventoryManager(&mockInventoryManager{invs: map[string]coreinventory.Inventory{"char-1": inv}}),
+					WithDepotManager(&mockDepotManager{depots: map[string]depot.Depot{"char-1": dp}}),
+					WithItemCatalog(catalog),
+				)
+				if err != nil {
+					t.Fatalf("newHomeTestService failed: %v", err)
+				}
+
+				listed, err := svc.ListHomeItems(ctx, "char-1")
+				if err != nil {
+					t.Fatalf("ListHomeItems failed: %v", err)
+				}
+				if len(listed) != 1 {
+					t.Fatalf("ListHomeItems len = %d, want 1", len(listed))
+				}
+				if listed[0].Kind != 3 || listed[0].Defense != 0 || listed[0].Weight != 0 {
+					t.Errorf("ListHomeItems(%s/%s) = {Kind:%d Defense:%d Weight:%d}, want {Kind:3 Defense:0 Weight:0}",
+						tc.defID, source, listed[0].Kind, listed[0].Defense, listed[0].Weight)
+				}
+
+				res, err := svc.UseHomeItem(ctx, "char-1", "inst-1")
+				if res != nil {
+					t.Errorf("UseHomeItem(%s/%s) returned result %+v, want nil", tc.defID, source, res)
+				}
+				var refusal ItemRefusal
+				if !errors.As(err, &refusal) {
+					t.Fatalf("UseHomeItem(%s/%s) err = %v, want ItemRefusal", tc.defID, source, err)
+				}
+				wantCombatOnly := source == "inventory" && tc.wantHeldCombatOnly
+				if refusal.ItemName != def.Name || refusal.CombatOnly != wantCombatOnly {
+					t.Errorf("ItemRefusal = %+v, want {ItemName:%q CombatOnly:%v}", refusal, def.Name, wantCombatOnly)
+				}
+			})
+		}
+	}
+
+	t.Run("real armor still lists and inspects as kind 2", func(t *testing.T) {
+		t.Parallel()
+		chars := map[string]corecharacter.Character{
+			"char-1": {ID: "char-1", Name: "Hero", Level: 10},
+		}
+		inv, _ := coreinventory.New("char-1")
+		if err := inv.Add(coreitem.Instance{ID: "inst-arm-12", DefinitionID: "armor-12", Quantity: 1}); err != nil {
+			t.Fatalf("inv.Add failed: %v", err)
+		}
+		dp, _ := depot.NewDepotWithCapacity("char-1", 0, 0, 0)
+		dp.Items = append(dp.Items, coreitem.Instance{ID: "inst-arm-36", DefinitionID: "armor-36", Quantity: 1})
+
+		svc, err := newHomeTestService(
+			newMockHomeRepo(chars),
+			&mockCharReader{chars: chars},
+			WithInventoryManager(&mockInventoryManager{invs: map[string]coreinventory.Inventory{"char-1": inv}}),
+			WithDepotManager(&mockDepotManager{depots: map[string]depot.Depot{"char-1": dp}}),
+			WithItemCatalog(catalog),
+			WithRNG(randomtest.NewDeterministic(7)),
+		)
+		if err != nil {
+			t.Fatalf("newHomeTestService failed: %v", err)
+		}
+
+		listed, err := svc.ListHomeItems(ctx, "char-1")
+		if err != nil {
+			t.Fatalf("ListHomeItems failed: %v", err)
+		}
+		if len(listed) != 2 {
+			t.Fatalf("ListHomeItems len = %d, want 2", len(listed))
+		}
+		for _, it := range listed {
+			if it.Kind != 2 || it.Defense <= 0 {
+				t.Errorf("listed armor %s = {Kind:%d Defense:%d}, want Kind=2 Defense>0", it.DefinitionID, it.Kind, it.Defense)
+			}
+		}
+
+		for _, tc := range []struct {
+			instID  string
+			wantDef int
+		}{
+			{"inst-arm-12", 34},
+			{"inst-arm-36", 100},
+		} {
+			res, err := svc.UseHomeItem(ctx, "char-1", tc.instID)
+			if err != nil {
+				t.Fatalf("UseHomeItem(%s) failed: %v", tc.instID, err)
+			}
+			if res.Action != "inspect" || res.Kind != 2 || res.Inspection == nil || res.Inspection.Power != tc.wantDef {
+				t.Errorf("UseHomeItem(%s) = %+v (inspection=%+v), want inspect Kind=2 Power=%d", tc.instID, res, res.Inspection, tc.wantDef)
+			}
+		}
+	})
+}
+
+func TestUseHomeItem_WeaponInspectionUsesTableStatsWithoutRevision(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	catalog, err := coreitem.InitialCatalog()
+	if err != nil {
+		t.Fatalf("InitialCatalog failed: %v", err)
+	}
+
+	const attack = 200
+	const seed uint64 = 42
+
+	levelBands := []int{20, 60, 120}
+	weapons := []struct {
+		defID      string
+		wantPower  func(rng *homeRNGAdapter) int
+		wantWeight int
+	}{
+		{
+			defID: "weapon-69", // 竜神の剣: int(rand(at*1.2)), weight 40
+			wantPower: func(rng *homeRNGAdapter) int {
+				v, _ := rng.Intn(int(float64(attack) * 1.2))
+				return v
+			},
+			wantWeight: 40,
+		},
+		{
+			defID: "weapon-70", // 竜神王の剣: int(rand(at*1.6)), weight 50
+			wantPower: func(rng *homeRNGAdapter) int {
+				v, _ := rng.Intn(int(float64(attack) * 1.6))
+				return v
+			},
+			wantWeight: 50,
+		},
+		{
+			defID: "weapon-71", // 聖剣カリバーン: int(at*(0.75 + rand(0.5))), weight 60
+			wantPower: func(rng *homeRNGAdapter) int {
+				v, _ := rng.Intn(500)
+				return int(float64(attack) * (0.75 + float64(v)/1000.0))
+			},
+			wantWeight: 60,
+		},
+		{
+			defID: "weapon-33", // ガイアの剣 (dynamic, unrevised): int(rand(at*1.2)), weight 40
+			wantPower: func(rng *homeRNGAdapter) int {
+				v, _ := rng.Intn(int(float64(attack) * 1.2))
+				return v
+			},
+			wantWeight: 40,
+		},
+		{
+			defID: "weapon-08", // 銅の剣 (fixed stats): power 14, weight 9
+			wantPower: func(_ *homeRNGAdapter) int {
+				return 14
+			},
+			wantWeight: 9,
+		},
+	}
+
+	for _, w := range weapons {
+		for _, lv := range levelBands {
+			t.Run(w.defID+"/lv="+strconv.Itoa(lv), func(t *testing.T) {
+				t.Parallel()
+				chars := map[string]corecharacter.Character{
+					"char-1": {
+						ID:    "char-1",
+						Name:  "Hero",
+						Level: lv,
+						Stats: corecharacter.Stats{Attack: attack},
+					},
+				}
+				inv, _ := coreinventory.New("char-1")
+				if err := inv.Add(coreitem.Instance{ID: "inst-w", DefinitionID: w.defID, Quantity: 1}); err != nil {
+					t.Fatalf("inv.Add failed: %v", err)
+				}
+
+				svc, err := newHomeTestService(
+					newMockHomeRepo(chars),
+					&mockCharReader{chars: chars},
+					WithInventoryManager(&mockInventoryManager{invs: map[string]coreinventory.Inventory{"char-1": inv}}),
+					WithItemCatalog(catalog),
+					WithRNG(randomtest.NewDeterministic(seed)),
+				)
+				if err != nil {
+					t.Fatalf("newHomeTestService failed: %v", err)
+				}
+
+				res, err := svc.UseHomeItem(ctx, "char-1", "inst-w")
+				if err != nil {
+					t.Fatalf("UseHomeItem(%s, lv=%d) failed: %v", w.defID, lv, err)
+				}
+				expectedRNG := homeRNGAdapter{gen: randomtest.NewDeterministic(seed)}
+				wantPower := w.wantPower(&expectedRNG)
+				if res.Action != "inspect" || res.Kind != 1 || res.Inspection == nil {
+					t.Fatalf("UseHomeItem(%s, lv=%d) = %+v, want weapon inspect", w.defID, lv, res)
+				}
+				if res.Inspection.Power != wantPower || res.Inspection.Weight != w.wantWeight {
+					t.Errorf("UseHomeItem(%s, lv=%d) inspection = (Power:%d, Weight:%d), want (%d, %d)",
+						w.defID, lv, res.Inspection.Power, res.Inspection.Weight, wantPower, w.wantWeight)
+				}
+			})
 		}
 	}
 }
