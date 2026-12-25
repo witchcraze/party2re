@@ -12,11 +12,13 @@ async function ready(page: Page): Promise<void> {
 const options = (page: Page, input: string) => page.locator(`#actions select[name=${input}] option`).allTextContents();
 
 async function goTo(page: Page, facility: string): Promise<void> {
+  await ready(page);
   const destinations = page.getByRole("group", { name: "Go to" });
   // The Plaza lists its facilities over two pages.
   if (!(await destinations.getByRole("button", { name: facility, exact: true }).isVisible())) await page.getByRole("button", { name: "Next page" }).click();
   await destinations.getByRole("button", { name: facility, exact: true }).click();
   await expect(page.locator("#scene-title")).toHaveText(facility);
+  await ready(page);
 }
 
 test.afterAll(async ({ request }) => {
@@ -52,6 +54,7 @@ test("a new player registers, shops, fights a solo Adventure either way and logs
   await expect(weapon).toHaveText(item!);
   await expect(gold).toHaveText(`${before - parseInt(price!)}G`);
 
+  await ready(page);
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("#scene-title")).toHaveText("Plaza");
   await goTo(page, "Adventuring Parties");

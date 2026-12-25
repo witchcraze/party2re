@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/testutil"
@@ -79,13 +82,24 @@ func TestSuccessfulCommandStartsActionWaitThatBlocksEveryAction(t *testing.T) {
 	}
 }
 
-func TestRejectedCommandAndNavigationDoNotStartActionWait(t *testing.T) {
+func TestRejectedCommandAndMoveActionWait(t *testing.T) {
 	f, timers, router := actionWaitRouter(t, "town")
 	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil); status != 409 || actionErrorCode(t, raw) != "ACTION_UNAVAILABLE" || waitMS(t, raw) != 0 || f.depositCalls != 0 {
 		t.Fatalf("deposit from town: %d %s (calls %d)", status, raw["error"], f.depositCalls)
 	}
-	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"bank"}}`, nil); status != 200 || waitMS(t, raw) != 0 {
-		t.Fatalf("scene_enter: %d %s", status, raw["error"])
+	// Rejected move never starts the wait.
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"invented"}}`, nil); status != 400 || waitMS(t, raw) != 0 {
+		t.Fatalf("rejected scene_enter: %d %s", status, raw["error"])
+	}
+	// Successful move to bank starts the wait and blocks immediate deposit.
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_enter","params":{"destination":"bank"}}`, nil); status != 200 || waitMS(t, raw) <= 0 {
+		t.Fatalf("scene_enter bank must start wait: %d wait=%d %s", status, waitMS(t, raw), raw["error"])
+	}
+	if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil); status != http.StatusConflict || actionErrorCode(t, raw) != "ACTION_WAIT" || f.depositCalls != 0 {
+		t.Fatalf("deposit during move wait: %d %s (calls %d)", status, raw["error"], f.depositCalls)
+	}
+	if err := timers.ReleaseLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil {
+		t.Fatal(err)
 	}
 	status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"bank_deposit","params":{"amount":999999}}`, nil)
 	if status < 400 || status >= 500 || actionErrorCode(t, raw) == "ACTION_WAIT" {
@@ -97,6 +111,226 @@ func TestRejectedCommandAndNavigationDoNotStartActionWait(t *testing.T) {
 	if status, raw = gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil); status != 200 || f.depositCalls != 2 {
 		t.Fatalf("deposit after rejection: %d %s (calls %d)", status, raw["error"], f.depositCalls)
 	}
+}
+
+func TestNavigationActionWaitMatrix(t *testing.T) {
+	f := newBankGatewayFixture(t)
+	timers := timertest.NewMemoryService()
+	store := &gatewayNavigationStore{}
+	anyAvailable := func(context.Context, string, string) (bool, error) { return true, nil }
+	ownedHome := func(_ context.Context, actorID, target string) (bool, error) { return actorID == target, nil }
+	scenes := []playercontext.SceneDefinition{
+		{ID: "town", Pageable: true},
+		{ID: "bank", Parent: "town"},
+		{ID: "oracle", Parent: "town"},
+		{ID: "blackmarket", Parent: "oracle", ParentOnly: true, Pageable: true},
+		{ID: "shop_item", Parent: "town", SubjectKind: "item", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "secretshop", Parent: "shop_item", ParentOnly: true, SubjectKind: "item", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "shop_weapon", Parent: "town", SubjectKind: "item", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "join_guild", Parent: "town", SubjectKind: "guild", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "guild", Parent: "town"},
+		{ID: "quest", Parent: "town", SubjectKind: "party", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "spectate", Parent: "quest", SubjectKind: "room", Confined: true, ObserveSubject: func(context.Context, string, string) (any, error) { return struct{}{}, nil }},
+		{ID: "replay", Parent: "quest", Pageable: true},
+		{ID: "casino", Parent: "town", SubjectKind: "room", Pageable: true, SubjectAvailable: anyAvailable},
+		{ID: "town1", Parent: "town", SubjectKind: "store", SubjectAvailable: anyAvailable},
+		{ID: "home", Parent: "town", SubjectKind: "home", SubjectAvailable: anyAvailable, SubjectOwned: ownedHome},
+		{ID: "home_collection", Parent: "home", InheritsSubject: true},
+		{ID: "home_monster_book", Parent: "home", InheritsSubject: true},
+		{ID: "home_job_master", Parent: "home", InheritsSubject: true},
+		{ID: "home_profile", Parent: "home", InheritsSubject: true},
+		{ID: "home_adventure_record", Parent: "home", InheritsSubject: true},
+		{ID: "home_custom_skill", Parent: "home", OwnedParentOnly: true},
+		{ID: "home_image", Parent: "home", OwnedParentOnly: true},
+		{ID: "home_inbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
+		{ID: "home_outbox", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
+		{ID: "home_notices", Parent: "home", OwnedParentOnly: true, Pageable: true, CursorPageable: true},
+	}
+	pc := playercontext.NewService(f.gatewayFixture, f.gatewayFixture, timers,
+		playercontext.WithNavigation(store, scenes...),
+		playercontext.WithActionWait(timers, playercontext.DefaultActionWait))
+	h, err := NewTestHandler(f.gatewayFixture, f.gatewayFixture, &struct{ AdventureService }{}, &struct{ ShopService }{},
+		WithBank(&bankSceneService{BankService: f, service: f.service}),
+		WithPlayerContext(pc),
+		func(h *Handler) {
+			h.homes = f.gatewayFixture
+			h.recordEntry = stubRecordEntry{}
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, a := range h.sceneAdapters {
+		a.read = func(context.Context, playercontext.Result) (any, error) { return nil, nil }
+		a.present = nil
+		a.place = nil
+		h.sceneAdapters[id] = a
+	}
+	router := h.Router()
+	postAction := func(t *testing.T, body string) (int, map[string]json.RawMessage) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/characters/hero/actions", strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer session")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		var out map[string]json.RawMessage
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatalf("status=%d body=%s: %v", w.Code, w.Body.String(), err)
+		}
+		return w.Code, out
+	}
+
+	type navCase struct {
+		name     string
+		start    playercontext.Selection
+		body     string
+		wantWait bool
+	}
+	cases := []navCase{
+		// Facility, town, town hub, home, guild, hidden shops (auto_reload -> waits).
+		{"enter facility", playercontext.Selection{Destination: "town"}, `{"action":"scene_enter","params":{"destination":"bank"}}`, true},
+		{"enter town1", playercontext.Selection{Destination: "town"}, `{"action":"scene_enter","params":{"destination":"town1"}}`, true},
+		{"enter town hub", playercontext.Selection{Destination: "bank"}, `{"action":"scene_enter","params":{"destination":"town"}}`, true},
+		{"enter own home", playercontext.Selection{Destination: "town"}, `{"action":"scene_enter","params":{"destination":"home"}}`, true},
+		{"enter own home while already home", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home"}}`, true},
+		{"enter guild", playercontext.Selection{Destination: "town"}, `{"action":"scene_enter","params":{"destination":"guild"}}`, true},
+		{"enter guild while already in guild", playercontext.Selection{Destination: "guild"}, `{"action":"scene_enter","params":{"destination":"guild"}}`, true},
+		{"enter blackmarket from oracle", playercontext.Selection{Destination: "oracle"}, `{"action":"scene_enter","params":{"destination":"blackmarket"}}`, true},
+		{"enter secretshop from shop_item", playercontext.Selection{Destination: "shop_item"}, `{"action":"scene_enter","params":{"destination":"secretshop"}}`, true},
+		{"enter town1 from store inside town1", playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "s1"}}, `{"action":"scene_enter","params":{"destination":"town1"}}`, true},
+		{"scene_home own", playercontext.Selection{Destination: "town"}, `{"action":"scene_home","params":{"owner_name":"Hero"}}`, true},
+		{"scene_home visited", playercontext.Selection{Destination: "town"}, `{"action":"scene_home","params":{"owner_name":"Other"}}`, true},
+
+		// Home child views that call auto_reload -> waits.
+		{"enter home_collection", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_collection"}}`, true},
+		{"enter home_job_master", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_job_master"}}`, true},
+		{"enter home_profile", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_profile"}}`, true},
+		{"enter home_adventure_record", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_adventure_record"}}`, true},
+		{"enter home_custom_skill", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_custom_skill"}}`, true},
+		{"enter home_image", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_image"}}`, true},
+
+		// Home non-auto_reload views, Replay, same-place, paging -> no wait.
+		{"enter home_monster_book", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_monster_book"}}`, false},
+		{"enter home_inbox", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_inbox"}}`, false},
+		{"enter home_outbox", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_outbox"}}`, false},
+		{"enter home_notices", playercontext.Selection{Destination: "home"}, `{"action":"scene_enter","params":{"destination":"home_notices"}}`, false},
+		{"enter replay", playercontext.Selection{Destination: "quest"}, `{"action":"scene_enter","params":{"destination":"replay"}}`, false},
+		{"enter same facility", playercontext.Selection{Destination: "bank"}, `{"action":"scene_enter","params":{"destination":"bank"}}`, false},
+		{"enter same town", playercontext.Selection{Destination: "town1"}, `{"action":"scene_enter","params":{"destination":"town1"}}`, false},
+		{"enter same shop with item selected", playercontext.Selection{Destination: "shop_weapon", Subject: playercontext.Subject{Kind: "item", ID: "w1"}}, `{"action":"scene_enter","params":{"destination":"shop_weapon"}}`, false},
+		{"scene_page town", playercontext.Selection{Destination: "town"}, `{"action":"scene_page","params":{"destination":"town","offset":20,"limit":20}}`, false},
+		{"scene_page shop", playercontext.Selection{Destination: "shop_weapon"}, `{"action":"scene_page","params":{"destination":"shop_weapon","offset":20,"limit":20}}`, false},
+
+		// Every scene_select target_kind -> no wait.
+		{"select item in shop", playercontext.Selection{Destination: "shop_weapon"}, `{"action":"scene_select","params":{"target_kind":"item","target_id":"w1"}}`, false},
+		{"select item in secretshop", playercontext.Selection{Destination: "secretshop"}, `{"action":"scene_select","params":{"target_kind":"item","target_id":"s1"}}`, false},
+		{"select guild in join_guild", playercontext.Selection{Destination: "join_guild"}, `{"action":"scene_select","params":{"target_kind":"guild","target_id":"g1"}}`, false},
+		{"select party in quest", playercontext.Selection{Destination: "quest"}, `{"action":"scene_select","params":{"target_kind":"party","target_id":"p1"}}`, false},
+		{"select room in casino", playercontext.Selection{Destination: "casino"}, `{"action":"scene_select","params":{"target_kind":"room","target_id":"r1"}}`, false},
+		{"select store in town1 (＠はいる)", playercontext.Selection{Destination: "town1"}, `{"action":"scene_select","params":{"target_kind":"store","target_id":"st1"}}`, false},
+
+		// Every scene_back parent and subject deselection.
+		{"back facility to town", playercontext.Selection{Destination: "bank"}, `{"action":"scene_back","params":{}}`, true},
+		{"back town1 to town", playercontext.Selection{Destination: "town1"}, `{"action":"scene_back","params":{}}`, true},
+		{"back own home to town", playercontext.Selection{Destination: "home"}, `{"action":"scene_back","params":{}}`, true},
+		{"back guild to town", playercontext.Selection{Destination: "guild"}, `{"action":"scene_back","params":{}}`, true},
+		{"back blackmarket to oracle", playercontext.Selection{Destination: "blackmarket"}, `{"action":"scene_back","params":{}}`, true},
+		{"back secretshop to shop_item", playercontext.Selection{Destination: "secretshop"}, `{"action":"scene_back","params":{}}`, true},
+		{"back spectate to quest (＠にげる)", playercontext.Selection{Destination: "spectate", Subject: playercontext.Subject{Kind: "room", ID: "r1"}}, `{"action":"scene_back","params":{}}`, true},
+		{"back visited home to own home", playercontext.Selection{Destination: "home", Subject: playercontext.Subject{Kind: "home", ID: "other"}}, `{"action":"scene_back","params":{}}`, true},
+		{"back store to town1", playercontext.Selection{Destination: "town1", Subject: playercontext.Subject{Kind: "store", ID: "st1"}}, `{"action":"scene_back","params":{}}`, true},
+		{"back home_collection own to home", playercontext.Selection{Destination: "home_collection"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_collection visited to home", playercontext.Selection{Destination: "home_collection", Subject: playercontext.Subject{Kind: "home", ID: "other"}}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_job_master to home", playercontext.Selection{Destination: "home_job_master"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_profile to home", playercontext.Selection{Destination: "home_profile"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_adventure_record to home", playercontext.Selection{Destination: "home_adventure_record"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_custom_skill to home", playercontext.Selection{Destination: "home_custom_skill"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_image to home", playercontext.Selection{Destination: "home_image"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_monster_book to home", playercontext.Selection{Destination: "home_monster_book"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_inbox to home", playercontext.Selection{Destination: "home_inbox"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_outbox to home", playercontext.Selection{Destination: "home_outbox"}, `{"action":"scene_back","params":{}}`, false},
+		{"back home_notices to home", playercontext.Selection{Destination: "home_notices"}, `{"action":"scene_back","params":{}}`, false},
+		{"back replay to quest", playercontext.Selection{Destination: "replay"}, `{"action":"scene_back","params":{}}`, false},
+		{"back deselect shop item", playercontext.Selection{Destination: "shop_weapon", Subject: playercontext.Subject{Kind: "item", ID: "w1"}}, `{"action":"scene_back","params":{}}`, false},
+		{"back deselect secretshop item", playercontext.Selection{Destination: "secretshop", Subject: playercontext.Subject{Kind: "item", ID: "s1"}}, `{"action":"scene_back","params":{}}`, false},
+		{"back deselect guild", playercontext.Selection{Destination: "join_guild", Subject: playercontext.Subject{Kind: "guild", ID: "g1"}}, `{"action":"scene_back","params":{}}`, false},
+		{"back deselect party", playercontext.Selection{Destination: "quest", Subject: playercontext.Subject{Kind: "party", ID: "p1"}}, `{"action":"scene_back","params":{}}`, false},
+		{"back deselect casino room", playercontext.Selection{Destination: "casino", Subject: playercontext.Subject{Kind: "room", ID: "r1"}}, `{"action":"scene_back","params":{}}`, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := timers.ReleaseLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil {
+				t.Fatal(err)
+			}
+			store.selection = tc.start
+			status, raw := postAction(t, tc.body)
+			if status != http.StatusOK {
+				t.Fatalf("status=%d err=%s", status, raw["error"])
+			}
+			remaining, err := timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantWait && remaining <= 0 {
+				t.Fatalf("expected action wait to start, got remaining=%v", remaining)
+			}
+			if !tc.wantWait && remaining != 0 {
+				t.Fatalf("expected no action wait, got remaining=%v", remaining)
+			}
+			if tc.wantWait {
+				// While wait runs, every navigation move is rejected with ACTION_WAIT.
+				s2, raw2 := postAction(t, `{"action":"scene_enter","params":{"destination":"bank"}}`)
+				if s2 != http.StatusConflict || actionErrorCode(t, raw2) != "ACTION_WAIT" {
+					t.Fatalf("move during wait: %d %s", s2, raw2["error"])
+				}
+			}
+		})
+	}
+
+	t.Run("rejected moves never start wait", func(t *testing.T) {
+		rejected := []struct {
+			start playercontext.Selection
+			body  string
+		}{
+			{playercontext.Selection{Destination: "town"}, `{"action":"scene_enter","params":{"destination":"blackmarket"}}`},
+			{playercontext.Selection{Destination: "town"}, `{"action":"scene_home","params":{"owner_name":""}}`},
+			{playercontext.Selection{Destination: "town"}, `{"action":"scene_back","params":{}}`},
+			{playercontext.Selection{Destination: "shop_weapon"}, `{"action":"scene_select","params":{"target_kind":"store","target_id":"st1"}}`},
+		}
+		for _, tc := range rejected {
+			if err := timers.ReleaseLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil {
+				t.Fatal(err)
+			}
+			store.selection = tc.start
+			status, raw := postAction(t, tc.body)
+			if status < 400 || status >= 500 {
+				t.Fatalf("%s: expected 4xx, got %d %s", tc.body, status, raw["error"])
+			}
+			if remaining, err := timers.GetRemainingLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil || remaining != 0 {
+				t.Fatalf("%s started a wait: %v %v", tc.body, remaining, err)
+			}
+		}
+	})
+
+	t.Run("moves during active wait are rejected with ACTION_WAIT", func(t *testing.T) {
+		if err := timers.SetLock(context.Background(), timer.CategoryActionWait, "hero", time.Minute); err != nil {
+			t.Fatal(err)
+		}
+		store.selection = playercontext.Selection{Destination: "shop_weapon"}
+		for _, body := range []string{
+			`{"action":"scene_enter","params":{"destination":"bank"}}`,
+			`{"action":"scene_home","params":{"owner_name":"Hero"}}`,
+			`{"action":"scene_select","params":{"target_kind":"item","target_id":"w1"}}`,
+			`{"action":"scene_page","params":{"destination":"shop_weapon","offset":20,"limit":20}}`,
+			`{"action":"scene_back","params":{}}`,
+		} {
+			status, raw := postAction(t, body)
+			if status != http.StatusConflict || actionErrorCode(t, raw) != "ACTION_WAIT" {
+				t.Fatalf("%s during wait: %d %s", body, status, raw["error"])
+			}
+		}
+	})
 }
 
 func TestActionWaitIsReadOnlyForGET(t *testing.T) {
@@ -148,4 +382,10 @@ func TestActionWaitWithRealValkey(t *testing.T) {
 	if status, raw = gatewayRequest(t, router, "hero", "session", "application/json", depositOne, nil); status != 200 || f.depositCalls != 3 {
 		t.Fatalf("after expiry: %d %s (calls %d)", status, raw["error"], f.depositCalls)
 	}
+}
+
+type stubRecordEntry struct{}
+
+func (stubRecordEntry) OpenOwnRecord(context.Context, string, string) (adventure.RecordEntryResult, error) {
+	return adventure.RecordEntryResult{NewlyUnlocked: []string{}}, nil
 }

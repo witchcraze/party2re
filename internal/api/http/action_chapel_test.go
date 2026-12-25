@@ -135,7 +135,7 @@ func TestChapelGatewayObservationAndPrayer(t *testing.T) {
 }
 
 func TestChapelGatewayNavigationDoesNotPray(t *testing.T) {
-	f, store, _, router := chapelGatewayRouter(t)
+	f, store, timers, router := chapelGatewayRouter(t)
 	store.selection.Destination = "town"
 	status, observed := navigationGET(t, router)
 	town := decodeSceneData[TownSceneData](t, observed)
@@ -147,6 +147,9 @@ func TestChapelGatewayNavigationDoesNotPray(t *testing.T) {
 		t.Fatalf("navigation prayed: %d %s", status, got)
 	}
 	assertGatewayContext(t, got)
+	if err := timers.ReleaseLock(context.Background(), timer.CategoryActionWait, "hero"); err != nil {
+		t.Fatal(err)
+	}
 	status, got = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back"}`, nil)
 	if status != 200 || store.selection.Destination != "town" || store.writes != 2 || f.executions != 0 {
 		t.Fatalf("back changed gameplay: %d %s", status, got)

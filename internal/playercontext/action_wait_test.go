@@ -52,9 +52,9 @@ func TestCatalogWaitDispositions(t *testing.T) {
 			if def.WaitExempt != WaitActivityPacing && !(def.WaitExempt == WaitWhisper && def.LegacyVerb == "さそう") {
 				t.Errorf("%s: continuation pacing belongs to its activity owner", def.ID)
 			}
-		case def.Category == "navigation":
+		case def.ID == "scene_select" || def.ID == "scene_page":
 			if def.WaitExempt != WaitNavigation {
-				t.Errorf("%s: navigation must not start the wait", def.ID)
+				t.Errorf("%s: list selection and paging must not start the wait", def.ID)
 			}
 		case def.ID == "npc_inspect" || def.ID == "player_inspect":
 			if def.WaitExempt != WaitPrivate {
