@@ -17,3 +17,12 @@ func WithMemoryCacheTTL(ttl time.Duration) ValkeyOption {
 		r.ttl = ttl
 	}
 }
+
+// WithValkeyCacheTTL configures the Valkey cache TTL in tests.
+func WithValkeyCacheTTL(ttl time.Duration) ValkeyOption {
+	return func(r *ValkeyRepository) {
+		if ttl > 0 {
+			r.valkeyTTL = ttl
+		}
+	}
+}
