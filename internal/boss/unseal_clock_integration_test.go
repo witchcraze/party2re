@@ -15,10 +15,13 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 var errInjected = errors.New("injected failure")
@@ -140,7 +143,7 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 	}
 	noExitEffects := func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil }
 	bossSvc, err := boss.NewRunService(boss.RunConfig{
-		Common:      runhost.Common{Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobCatalog, Penalty: stubNormalPenalty{}, Clock: clock, ExitEffects: noExitEffects},
+		Common:      runhosttest.WithStubs(runhost.Common{Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobCatalog, Penalty: stubNormalPenalty{}, Clock: clock, ExitEffects: noExitEffects, JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips}),
 		Store:       bossStore,
 		UnsealClock: bossRepo,
 		// Unseal news fails after commit; the committed settlement must stand.
@@ -181,12 +184,13 @@ func TestUnsealClock_Stage19AllPaths_SQLIntegration(t *testing.T) {
 		return rooms
 	}
 	normalSvc, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Jobs: jobCatalog, Penalty: stubNormalPenalty{}, Clock: clock, RNG: fixedZeroRNG{},
-			ExitEffects: noExitEffects,
-		},
+			ExitEffects: noExitEffects, JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
+		}),
 		Store: normalStore, History: advRepo, Stages: stages, Monsters: monsters, Unsealed: unseal,
+		OnceQuota: timer.NewOnceQuota(timertest.NewMemoryService()),
 	})
 	if err != nil {
 		t.Fatal(err)

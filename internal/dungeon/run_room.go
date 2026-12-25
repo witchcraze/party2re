@@ -2,7 +2,6 @@ package dungeon
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,8 +9,6 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/validation"
 )
-
-var errOnceQuotaUnavailable = errors.New("once quota is not configured")
 
 // mapRoom is the Dungeon room library (vs_dungeon.cgi and the selected map
 // file) the run host consults inside its command transaction.
@@ -69,9 +66,6 @@ func (room mapRoom) Open(ctx context.Context, r *Run) (func(context.Context) err
 	r.Admission.StageName = d.Name
 	var release func(context.Context) error
 	if d.Once && r.Admission.PartyID == "" {
-		if s.cfg.Quota == nil {
-			return nil, errOnceQuotaUnavailable
-		}
 		// A failed earlier attempt may own this token but no committed receipt.
 		var err error
 		if release, err = s.cfg.Quota.Reacquire(ctx, r.Admission.ActorID, r.ID); err != nil {

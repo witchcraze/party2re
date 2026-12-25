@@ -338,7 +338,6 @@ func TestNormalRunTimeoutPendingRecoveryAndRetention(t *testing.T) {
 
 func TestNormalRunExitExcludesDepartedActorFromEncounterAndEXMarker(t *testing.T) {
 	f := newNormalFixture(t, 2)
-	installTravel(t, f)
 	addTravelTool(t, f, 1, "item-184")
 
 	// 1. Enroll A and B in a normal Party at floor 0.
@@ -388,7 +387,6 @@ func TestNormalRunExitExcludesDepartedActorFromEncounterAndEXMarker(t *testing.T
 
 	// 4. Healthy contrast: in a run where two active participants reach stage-23 floor 10, EX unlocks.
 	f2 := newNormalFixture(t, 2)
-	installTravel(t, f2)
 	addTravelTool(t, f2, 0, "item-184")
 	_, lobby2 := f2.waitingParty(t, "normal")
 	entry2, err := f2.svc.EnterParty(context.Background(), f2.actors[0].PlayerID, f2.actors[0].ID, lobby2)

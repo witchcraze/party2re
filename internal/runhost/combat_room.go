@@ -299,7 +299,7 @@ func (rooms *roomPorts) suppressed() bool {
 // only the stored-tool history it wrote.
 func (rooms *roomPorts) reportSelection(action *corebattle.PlayerAction, assets *corebattle.JobAssets) {
 	execute := action.Execute
-	if execute == nil || assets == nil {
+	if execute == nil {
 		return
 	}
 	action.Execute = func(s *corebattle.LifetimeState, rng random.Generator) (corebattle.PlayerActionFacts, error) {

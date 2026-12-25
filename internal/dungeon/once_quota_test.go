@@ -78,10 +78,4 @@ func TestOnceQuota_LeaderOnlyAndJoiners(t *testing.T) {
 	if used("lead") {
 		t.Fatal("expected lead quota to be released")
 	}
-
-	// Without a configured quota the map cannot open.
-	g := newNativeFixture(t, createTestChar("solo", 1, 100, 10, 10), func(c *dungeon.RunConfig) { c.Dungeons = []dungeon.Dungeon{quotaMap} })
-	if err := g.openRaw(quotaMap.ID, "solo"); err == nil {
-		t.Fatal("unconfigured quota admitted an opening")
-	}
 }

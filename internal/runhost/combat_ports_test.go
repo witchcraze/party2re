@@ -299,7 +299,7 @@ func TestRunHostCarriesRequestCursorToNPCResponse(t *testing.T) {
 			requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 100}}
 			cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
 
-			fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+			fx, err := svc.execute(context.Background(), run, cmd, requester, &corebattle.JobAssets{RequesterID: cmd.ActorID})
 			if err != nil {
 				t.Fatalf("execute failed: %v", err)
 			}
@@ -728,7 +728,7 @@ func TestRunHostNPCResponseStatAgilityItem201(t *testing.T) {
 	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
 	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
 
-	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	fx, err := svc.execute(context.Background(), run, cmd, requester, &corebattle.JobAssets{RequesterID: cmd.ActorID})
 	if err != nil {
 		t.Fatalf("execute failed: %v", err)
 	}
@@ -815,7 +815,7 @@ func TestRunHostNPCIdleTailSpecterPharaohItem201(t *testing.T) {
 	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
 	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "pharaoh"}
 
-	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	fx, err := svc.execute(context.Background(), run, cmd, requester, &corebattle.JobAssets{RequesterID: cmd.ActorID})
 	if err != nil {
 		t.Fatalf("execute failed: %v", err)
 	}
@@ -939,7 +939,7 @@ func TestRunHostNPCResponseEffectDamageDarknessAndCursor(t *testing.T) {
 	requester := &corecharacter.Character{ID: "player", PlayerID: "owner", Name: "Alice", JobID: "job-1", Level: 20, Stats: corecharacter.Stats{MaxHP: 500}}
 	cmd := Command{RunID: run.ID, PlayerID: "owner", ActorID: "player", Action: "attack", TargetID: "boss"}
 
-	fx, err := svc.execute(context.Background(), run, cmd, requester, nil)
+	fx, err := svc.execute(context.Background(), run, cmd, requester, &corebattle.JobAssets{RequesterID: cmd.ActorID})
 	if err != nil {
 		t.Fatalf("execute failed: %v", err)
 	}

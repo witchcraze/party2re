@@ -383,9 +383,8 @@ type Common struct {
 	Blessings   battle.BlessingProvider
 	Appearances battle.AppearanceProvider
 
-	// The requester's asset session for combat callbacks (job50/job78/job86);
-	// without a runner, combat runs without one. JobAssetEquipment keeps
-	// equipment_slots on a changed tool hand; explicit test adapters may omit it.
+	// The requester's asset session for combat callbacks (job50/job78/job86).
+	// JobAssetEquipment keeps equipment_slots on a changed tool hand.
 	JobAssetRunner    economy.TransactionRunner
 	JobAssetHelpers   func(context.Context) ([]int, error)
 	JobAssetDepots    JobAssetDepots
@@ -427,7 +426,9 @@ type Service[R any, P Snapshot[R]] struct {
 }
 
 func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
-	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil {
+	if cfg.Kind == "" || cfg.Store == nil || cfg.Characters == nil || cfg.Inventories == nil || cfg.Builder == nil || cfg.Settler == nil || cfg.Jobs == nil || cfg.ExitEffects == nil || cfg.Clock == nil || cfg.Penalty == nil || cfg.Room == nil ||
+		cfg.JobAssetRunner == nil || cfg.JobAssetHelpers == nil || cfg.JobAssetDepots == nil || cfg.JobAssetEquipment == nil ||
+		cfg.Activity == nil || cfg.ActionWait == nil || cfg.WaitingLog == nil || cfg.CheckEntry == nil || cfg.Blessings == nil || cfg.Appearances == nil {
 		return nil, ErrMissingDependency
 	}
 	if cfg.RNG == nil {

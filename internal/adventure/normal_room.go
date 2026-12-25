@@ -55,9 +55,6 @@ func (room stageRoom) Open(ctx context.Context, r *NormalRun) (func(context.Cont
 	}
 	var release func(context.Context) error
 	if stage.DailyOnce && a.PartyID == "" {
-		if s.cfg.OnceQuota == nil {
-			return nil, runhost.ErrMissingDependency
-		}
 		// A failed earlier attempt may own this token but no committed receipt.
 		// The admission lock and receipt check make only that token releasable.
 		if release, err = s.cfg.OnceQuota.Reacquire(ctx, a.ActorID, r.ID); err != nil {

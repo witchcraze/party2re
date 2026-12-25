@@ -24,6 +24,7 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/stagedata"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type sealClock struct{ nanos atomic.Int64 }
@@ -248,13 +249,12 @@ func newStageFixture(t *testing.T, rng random.Generator, stage boss.BossStage) *
 	stage.ID = "kt-" + id.New()[:12]
 	f.stage = stage
 	f.cfg = boss.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: f.invs, Builder: adapter, Settler: adapter,
 			Jobs: jobs, Penalty: sealPenalty{}, Clock: f.clock, RNG: rng,
-			// As in production, so job-asset bodies (ゆびをふる's ゴールドハンマー) are admissible.
-			JobAssetRunner: runner, JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil }, JobAssetDepots: depots, JobAssetEquipment: equips,
+			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Store: lossyStore{Store: store, lose: &f.lose, rollback: &f.rollback, owned: f.owned}, UnsealClock: sealUnsealClock{at: &t0},
 		News: func(context.Context, string, string) error {
 			f.news.Add(1)

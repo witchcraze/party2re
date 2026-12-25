@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type runClock struct{ nanos atomic.Int64 }
@@ -217,11 +218,12 @@ func newRoomFixtureWithOptions(t *testing.T, req gvg.CreateRoomRequest, lobbyOpt
 		_ = f.rooms.DeleteRoom(context.Background(), f.roomID)
 	})
 	f.cfg = gvg.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter, Jobs: jobs,
 			Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Store: f.runs, Lobby: f.lobby, Rewards: f.gvgDB,
 	}
 	f.restart(t)

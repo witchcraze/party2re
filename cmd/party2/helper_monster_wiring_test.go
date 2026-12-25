@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/adventure"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/dungeon"
 	"github.com/witchcraze/party2re/internal/helperquest"
@@ -14,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/monster"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 func TestCombinedSpeciesCatalogAndHelperGeneration(t *testing.T) {
@@ -179,13 +181,14 @@ func TestHelperCompletesWithCapturedStageMonster(t *testing.T) {
 	}
 	clock := &helperCaptureClock{now: time.Now().UTC()}
 	normal, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: core.charRepo, Inventories: core.invRepo,
 			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
 			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
-		Store: runs, History: history, Stages: combat.stages, Monsters: monsters,
+		}),
+		Store: runs, History: history, Stages: combat.stages, Monsters: monsters, OnceQuota: timer.NewOnceQuota(soc.timer),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -310,13 +313,15 @@ func TestHelperCompletesWithCapturedDungeonBombKing(t *testing.T) {
 	}
 	clock := &helperCaptureClock{now: time.Now().UTC()}
 	dng, err := dungeon.NewRunService(dungeon.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: core.charRepo, Inventories: core.invRepo,
 			Builder: combat.battle, Settler: combat.battle, Jobs: core.jobCatalog,
 			Clock: clock, Penalty: normalPenaltyAdapter{timers: soc.timer}, RNG: helperCaptureRolls{},
+			JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
-		Store: runs,
+		}),
+		Store: runs, Quota: timer.NewOnceQuota(soc.timer),
+		LoginMessage: func(context.Context, string) (string, error) { return "", nil },
 	})
 	if err != nil {
 		t.Fatal(err)

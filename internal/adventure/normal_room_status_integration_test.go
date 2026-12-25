@@ -192,8 +192,6 @@ func TestBlockedAdvanceRunsTailAndReplaysOnce(t *testing.T) {
 
 func TestBlockedExitRespondsFromCurrentEncounter(t *testing.T) {
 	f := combatFixture(t, 1)
-	withAssetSession(t, f)
-	f.restart(t)
 	cmd := combatRoom(t, f, f.actors[0], func(r *adventure.NormalRun) {
 		a := r.Actor(f.actors[0].ID)
 		a.Status, a.Temporary = corebattle.StatusDofuu, corebattle.TemporaryDefense

@@ -16,11 +16,14 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	coreitem "github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/timertest"
 )
 
 type normalClock struct{ nanos atomic.Int64 }
@@ -185,12 +188,14 @@ func newNormalFixture(t *testing.T, count int) *normalFixture {
 		t.Fatal(err)
 	}
 	f.cfg = adventure.NormalRunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Jobs: jobCatalog, Characters: chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Penalty: f.penalty, Clock: f.clock, RNG: f.rng,
+			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equipment,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Store: f.store, History: f.history, Stages: stages, Monsters: monsters,
+		OnceQuota: timer.NewOnceQuota(timertest.NewMemoryService()),
 	}
 	f.restart(t)
 	return f
@@ -260,6 +265,14 @@ func TestNormalRunListQuestRooms(t *testing.T) {
 		if r.ID == entry.Command.RunID {
 			t.Fatal("run listed under another kind")
 		}
+	}
+}
+
+func TestNormalRunRequiresOnceQuota(t *testing.T) {
+	f := newNormalFixture(t, 1)
+	f.cfg.OnceQuota = nil
+	if _, err := adventure.NewNormalRunService(f.cfg); !errors.Is(err, runhost.ErrMissingDependency) {
+		t.Fatalf("err = %v, want ErrMissingDependency", err)
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type runClock struct{ nanos atomic.Int64 }
@@ -157,11 +158,12 @@ func newRunFixtureAtStage(t *testing.T, db *sql.DB, count int, stage string) *ru
 		f.actors, ids = append(f.actors, c), append(ids, c.ID)
 	}
 	f.cfg = challenge.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: f.chars, Inventories: invs, Builder: adapter, Settler: adapter,
 			Jobs: jobs, Penalty: runPenalty{}, Clock: f.clock, RNG: zeroRNG{},
+			JobAssetRunner: runner, JobAssetDepots: depots, JobAssetEquipment: equips,
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { f.exits.Add(1); return nil, nil },
-		},
+		}),
 		Store: f.store, HallOfFame: f.repo, Admission: runLobby{ids: ids, tier: f.tier}, Tiers: weakTier(f.tier),
 	}
 	f.restart(t)

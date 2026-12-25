@@ -31,12 +31,8 @@ func (d *storedDepots) Save(ctx context.Context, value depot.Depot) error {
 func installStored(t *testing.T, f *normalFixture) (*assetCombat, *storedDepots) {
 	t.Helper()
 	c := installAssets(t, f)
-	repo, err := database.NewDepotRepository(f.db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	depots := &storedDepots{DepotRepository: repo}
-	f.cfg.JobAssetDepots, f.cfg.JobAssetEquipment = depots, f.equips
+	depots := &storedDepots{DepotRepository: f.depots}
+	f.cfg.JobAssetDepots = depots
 	f.restart(t)
 	return c, depots
 }

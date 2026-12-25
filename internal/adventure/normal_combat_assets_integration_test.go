@@ -1,7 +1,6 @@
 package adventure_test
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -13,8 +12,6 @@ import (
 	coreinventory "github.com/witchcraze/party2re/internal/core/inventory"
 	"github.com/witchcraze/party2re/internal/core/item"
 	"github.com/witchcraze/party2re/internal/core/progression"
-	"github.com/witchcraze/party2re/internal/database"
-	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
@@ -24,23 +21,10 @@ func assetRunCombat(t *testing.T, count int) (*normalFixture, *storedDepots) {
 	t.Helper()
 	f := newNormalFixture(t, count)
 	f.cfg.RNG = &midRNG{}
-	depots := withAssetSession(t, f)
+	depots := &storedDepots{DepotRepository: f.depots}
+	f.cfg.JobAssetDepots = depots
 	f.restart(t)
 	return f, depots
-}
-
-// withAssetSession configures the production asset session, as cmd/party2 does.
-func withAssetSession(t *testing.T, f *normalFixture) *storedDepots {
-	t.Helper()
-	runner, err := economy.NewService(f.chars, f.invs, economy.WithTransactionProvider(database.NewTransactionProvider(f.db)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	depots := &storedDepots{DepotRepository: f.depots}
-	f.cfg.JobAssetRunner, f.cfg.JobAssetDepots = runner, depots
-	f.cfg.JobAssetEquipment = f.equips
-	f.cfg.JobAssetHelpers = func(context.Context) ([]int, error) { return []int{}, nil }
-	return depots
 }
 
 // assertUnchanged checks that a rejected command left run, hands, depot and

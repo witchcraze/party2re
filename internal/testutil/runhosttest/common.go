@@ -1,0 +1,63 @@
+// Package runhosttest supplies run host dependencies a test does not exercise.
+package runhosttest
+
+import (
+	"context"
+	"time"
+
+	"github.com/witchcraze/party2re/internal/battle"
+	"github.com/witchcraze/party2re/internal/depot"
+	"github.com/witchcraze/party2re/internal/economy"
+	"github.com/witchcraze/party2re/internal/placelog"
+	"github.com/witchcraze/party2re/internal/runhost"
+)
+
+type idle struct{}
+
+func (idle) LastSave(context.Context, string) (time.Time, error) { return time.Time{}, nil }
+
+func (idle) ImposeActionWaitUntil(context.Context, string, time.Time) error { return nil }
+
+func (idle) GetActiveBlessing(context.Context, string) (battle.Blessing, error) {
+	return battle.BlessingNone, nil
+}
+
+func (idle) GetActiveAppearance(context.Context, string) (string, error) { return "", nil }
+
+// WithStubs returns c with a stub in each nil field that production sets for
+// every run kind. Entry checks admit, reads find nothing and waits do nothing.
+// The asset runner and its repositories panic when called, so a test that runs
+// combat must set them.
+func WithStubs(c runhost.Common) runhost.Common {
+	if c.Activity == nil {
+		c.Activity = idle{}
+	}
+	if c.ActionWait == nil {
+		c.ActionWait = idle{}
+	}
+	if c.WaitingLog == nil {
+		c.WaitingLog = func(context.Context, string) ([]placelog.Entry, error) { return nil, nil }
+	}
+	if c.CheckEntry == nil {
+		c.CheckEntry = func(context.Context, string) error { return nil }
+	}
+	if c.Blessings == nil {
+		c.Blessings = idle{}
+	}
+	if c.Appearances == nil {
+		c.Appearances = idle{}
+	}
+	if c.JobAssetHelpers == nil {
+		c.JobAssetHelpers = func(context.Context) ([]int, error) { return nil, nil }
+	}
+	if c.JobAssetRunner == nil {
+		c.JobAssetRunner = struct{ economy.TransactionRunner }{}
+	}
+	if c.JobAssetDepots == nil {
+		c.JobAssetDepots = struct{ runhost.JobAssetDepots }{}
+	}
+	if c.JobAssetEquipment == nil {
+		c.JobAssetEquipment = struct{ depot.EquipmentRepository }{}
+	}
+	return c
+}

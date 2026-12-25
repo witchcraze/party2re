@@ -360,7 +360,6 @@ func TestObserveRunAdmitsInputTravelTools(t *testing.T) {
 	} {
 		t.Run(tc.tool, func(t *testing.T) {
 			f := combatFixture(t, 1)
-			installTravel(t, f)
 			c := f.actors[0]
 			addTravelTool(t, f, 0, tc.tool)
 			entry := f.enter(t, adventure.CrawlModeNormal)

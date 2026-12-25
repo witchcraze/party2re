@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type routedHost struct {
@@ -203,11 +204,11 @@ type noopSweepDeps struct {
 // noopCommon supplies every required dependency for tests that reach none of them.
 func noopCommon(clock runhost.Clock) runhost.Common {
 	deps := &noopSweepDeps{}
-	return runhost.Common{
+	return runhosttest.WithStubs(runhost.Common{
 		Characters: deps, Inventories: deps, Builder: deps, Settler: deps, Clock: clock, Penalty: sysPenalty{},
 		Jobs:        struct{ job.DefinitionProvider }{},
 		ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-	}
+	})
 }
 
 func TestNewServiceRequiresDependencies(t *testing.T) {
@@ -223,6 +224,16 @@ func TestNewServiceRequiresDependencies(t *testing.T) {
 		"clock":        func(c *runhost.Config[sysRun]) { c.Clock = nil },
 		"penalty":      func(c *runhost.Config[sysRun]) { c.Penalty = nil },
 		"room":         func(c *runhost.Config[sysRun]) { c.Room = nil },
+		"asset runner": func(c *runhost.Config[sysRun]) { c.JobAssetRunner = nil },
+		"helpers":      func(c *runhost.Config[sysRun]) { c.JobAssetHelpers = nil },
+		"depots":       func(c *runhost.Config[sysRun]) { c.JobAssetDepots = nil },
+		"equipment":    func(c *runhost.Config[sysRun]) { c.JobAssetEquipment = nil },
+		"activity":     func(c *runhost.Config[sysRun]) { c.Activity = nil },
+		"action wait":  func(c *runhost.Config[sysRun]) { c.ActionWait = nil },
+		"waiting log":  func(c *runhost.Config[sysRun]) { c.WaitingLog = nil },
+		"check entry":  func(c *runhost.Config[sysRun]) { c.CheckEntry = nil },
+		"blessings":    func(c *runhost.Config[sysRun]) { c.Blessings = nil },
+		"appearances":  func(c *runhost.Config[sysRun]) { c.Appearances = nil },
 	} {
 		cfg := runhost.Config[sysRun]{Common: noopCommon(&sysClock{}), Kind: "normal", Store: &cancelSweepStore{}, Room: sysRoom{}}
 		if _, err := runhost.NewService[sysRun](cfg); err != nil {

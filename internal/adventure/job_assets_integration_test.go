@@ -56,7 +56,6 @@ func (r *assetRNG) Intn(n int) int   { r.calls.Add(1); return int(.15 * float64(
 
 func installAssets(t *testing.T, f *normalFixture) *assetCombat {
 	t.Helper()
-	withAssetSession(t, f)
 	c := &assetCombat{TransactionRunner: f.cfg.JobAssetRunner}
 	f.cfg.JobAssetRunner, f.cfg.RNG = c, &assetRNG{}
 	f.restart(t)

@@ -9,6 +9,7 @@ import (
 
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/placelog"
 )
 
 type testRun struct{ State }
@@ -411,6 +412,14 @@ func (waitingScenesRoom) Open(context.Context, *testRun) (func(context.Context) 
 	return nil, nil
 }
 
+func waitingScenesCommon(now time.Time) Common {
+	return Common{
+		Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now},
+		CheckEntry: func(context.Context, string) error { return nil },
+		WaitingLog: func(context.Context, string) ([]placelog.Entry, error) { return nil, nil },
+	}
+}
+
 func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -421,7 +430,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		var adoptedRunID string
 		var adoptedInTx bool
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events},
@@ -465,7 +474,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events},
@@ -485,7 +494,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		store := &waitingScenesStore{events: &events}
 		readErr := errors.New("valkey unavailable")
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events},
@@ -508,7 +517,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		store := &waitingScenesStore{events: &events}
 		preReadCalls := 0
 		svc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events},
@@ -538,7 +547,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		var events []string
 		store := &waitingScenesStore{events: &events}
 		seedSvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events},
@@ -553,7 +562,7 @@ func TestEnterPartyPreReadsWaitingScenesBeforeSQLTransaction(t *testing.T) {
 		store.admission = nil
 		adoptCalls := 0
 		recoverySvc := &Service[testRun, *testRun]{cfg: Config[testRun]{
-			Common: Common{Characters: waitingScenesChars{player: "p1"}, Clock: fixedClock{now: now}},
+			Common: waitingScenesCommon(now),
 			Kind:   "normal",
 			Store:  store,
 			Lobby:  waitingScenesLobby{events: &events, rosterErr: errors.New("lobby vanished")},

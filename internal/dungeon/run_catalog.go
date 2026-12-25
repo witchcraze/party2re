@@ -16,9 +16,6 @@ func (s *RunService) ListDungeons(ctx context.Context, viewer corecharacter.Char
 			continue
 		}
 		if d.Once {
-			if s.cfg.Quota == nil {
-				continue
-			}
 			used, err := s.cfg.Quota.Used(ctx, viewer.ID)
 			if err != nil {
 				return nil, err

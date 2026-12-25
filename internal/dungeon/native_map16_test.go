@@ -29,7 +29,7 @@ var map16Monday = time.Date(2026, 11, 30, 12, 0, 0, 0, timer.JST)
 // first advance, with the room clock at now and a fresh once quota.
 func newMap16Fixture(t *testing.T, id string, now time.Time) *nativeFixture {
 	t.Helper()
-	f := newNativeFixture(t, map16Hero(id), withQuota, func(c *dungeon.RunConfig) { c.Clock = clockAt(now) })
+	f := newNativeFixture(t, map16Hero(id), func(c *dungeon.RunConfig) { c.Clock = clockAt(now) })
 	if err := f.open(t, dungeon.NativeMap16ID, 1, id); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func (f *nativeFixture) setMap16State(t *testing.T, st map16State, round int) {
 // the transcription is 8×9 and the first two are fully reachable.
 func TestNativeMap16_ListedOnceAndLayout(t *testing.T) {
 	hero := map16Hero("lead")
-	f := newNativeFixture(t, hero, withQuota)
+	f := newNativeFixture(t, hero)
 	listed := func() bool {
 		t.Helper()
 		maps, err := f.room.ListDungeons(t.Context(), hero)
@@ -246,7 +246,7 @@ func TestNativeMap16_SpringFloorField(t *testing.T) {
 // One use empties all three springs; a _1 step landing on a multiple of 20
 // refills them before the spring check; a wall hit never refills.
 func TestNativeMap16_Springs(t *testing.T) {
-	f := newNativeFixture(t, map16Hero("lead"), withQuota)
+	f := newNativeFixture(t, map16Hero("lead"))
 	f.chars.chars["ally"] = map16Hero("ally")
 	f.startNativeParty(t, dungeon.NativeMap16ID, 1, 3, 6)
 	drink := func(round int, from [2]int, dir dungeon.Direction) (healed bool) {

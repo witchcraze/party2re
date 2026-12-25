@@ -13,6 +13,8 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type summaryRun struct {
@@ -171,17 +173,18 @@ func newSummaryFixture(t *testing.T, enabled, conditional bool, exitBonus runhos
 		receipts: map[string]runhost.Receipt{},
 	}
 	svc, err := runhost.NewService[summaryRun, *summaryRun](runhost.Config[summaryRun]{
-		Common: runhost.Common{
-			Characters:  chars,
-			Inventories: &noopSweepDeps{},
-			Builder:     chars,
-			Settler:     chars,
-			Jobs:        jobs,
-			Clock:       clock,
-			RNG:         fixedRNG{},
-			Penalty:     sysPenalty{},
+		Common: runhosttest.WithStubs(runhost.Common{
+			Characters:     chars,
+			Inventories:    runhost.EmptyInventories{},
+			Builder:        chars,
+			Settler:        chars,
+			Jobs:           jobs,
+			Clock:          clock,
+			RNG:            fixedRNG{},
+			Penalty:        sysPenalty{},
+			JobAssetRunner: txtest.NewEconomy(t, chars, runhost.EmptyInventories{}, txtest.Passthrough{}), JobAssetDepots: runhost.EmptyDepots{}, JobAssetEquipment: runhost.EmptyEquipment{},
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Kind:          "normal-adventure",
 		Store:         store,
 		Room:          summaryRoom{conditional: conditional, exitBonus: exitBonus},

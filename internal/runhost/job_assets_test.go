@@ -81,7 +81,10 @@ func TestWithJobAssetsPreservesKnownAndUnknownHands(t *testing.T) {
 				Inventory: inv,
 			}
 			runner := &mockJobAssetRunner{tc: tc}
-			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{JobAssetRunner: runner}}}
+			svc := &Service[testRun, *testRun]{cfg: Config[testRun]{Common: Common{
+				JobAssetRunner: runner, JobAssetDepots: EmptyDepots{}, JobAssetEquipment: EmptyEquipment{},
+				JobAssetHelpers: func(context.Context) ([]int, error) { return nil, nil },
+			}}}
 
 			r := &State{ID: runID, Roster: []string{charID}, Recipients: map[string]Recipient{charID: {PlayerID: playerID}}}
 			cmd := Command{

@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/runhosttest"
 )
 
 type sealingRow struct {
@@ -78,12 +79,12 @@ func (a *scenarioApp) openSealingRooms() {
 	}
 	// Opening builds no actor and settles nothing; the app's own service plays the rooms.
 	svc, err := boss.NewRunService(boss.RunConfig{
-		Common: runhost.Common{
+		Common: runhosttest.WithStubs(runhost.Common{
 			Characters: chars, Clock: adventure.RealClock{},
 			Inventories: struct{ runhost.Inventories }{}, Jobs: struct{ job.DefinitionProvider }{},
 			Builder: struct{ runhost.ActorBuilder }{}, Settler: struct{ runhost.Settler }{}, Penalty: struct{ runhost.Penalty }{},
 			ExitEffects: func(context.Context, string) (*runhost.DeliveryOutcome, error) { return nil, nil },
-		},
+		}),
 		Store: store, UnsealClock: clock,
 	})
 	if err != nil {

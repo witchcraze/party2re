@@ -11,8 +11,10 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 // combatFixture serves Command with an RNG that lands ordinary attacks.
@@ -412,7 +414,7 @@ func (c *failingRunCharacters) Update(ctx context.Context, v corecharacter.Chara
 func TestRunCombatExecutionFailureDiscardsOperation(t *testing.T) {
 	f := combatFixture(t, 1)
 	chars := &failingRunCharacters{Characters: f.cfg.Characters, fail: true}
-	f.cfg.Characters = chars
+	f.cfg.JobAssetRunner = txtest.NewEconomy(t, chars, f.invs, database.NewTransactionProvider(f.db))
 	f.restart(t)
 	c := f.actors[0]
 	c.Level, c.Experience = 1, 9
