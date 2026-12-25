@@ -327,7 +327,8 @@ func (s *Service) DeleteLetter(ctx context.Context, letterID, characterID string
 
 // TeachCompanionPhrase teaches a new greeting phrase to the home companion.
 func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase string, presentCharacters int) (TaughtPhrase, error) {
-	if err := ValidatePhrase(phrase); err != nil {
+	normalized, err := ValidatePhrase(phrase)
+	if err != nil {
 		return TaughtPhrase{}, err
 	}
 
@@ -346,7 +347,7 @@ func (s *Service) TeachCompanionPhrase(ctx context.Context, characterID, phrase 
 	cp := CompanionPhrase{
 		ID:          id.New(),
 		CharacterID: characterID,
-		Phrase:      validation.SanitizeText(validation.StripLegacyText(phrase)),
+		Phrase:      normalized,
 		CreatedAt:   now,
 	}
 
