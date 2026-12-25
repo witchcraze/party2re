@@ -12,7 +12,7 @@ import (
 
 func TestFinalizedRecipientRewardsDoNotRepeatModifiers(t *testing.T) {
 	for _, ids := range [][]string{{"a"}, {"a", "b"}} {
-		svc, chars, invs := setupRewardTestService(battle.BlessingGold, 0)
+		svc, chars, invs := setupRewardTestService(t, battle.BlessingGold, 0)
 		for _, id := range ids {
 			if err := chars.Update(context.Background(), corecharacter.Character{ID: id, Level: 1, Money: 100, Stats: corecharacter.Stats{HP: 10, MaxHP: 10}}); err != nil {
 				t.Fatal(err)

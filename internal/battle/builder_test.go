@@ -47,7 +47,7 @@ func TestBuildParticipant_ItemDefinitionIDs_StackExpansionLimits(t *testing.T) {
 	invs.inventories[char.ID] = invA
 	equips.equipments[char.ID] = coreequipment.Equipment{CharacterID: char.ID}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),

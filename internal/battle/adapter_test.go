@@ -222,7 +222,7 @@ func TestBuildParticipant(t *testing.T) {
 	}
 	_ = charRepo.Update(ctx, char)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -313,7 +313,7 @@ func TestBuildParticipant_EquipmentStats(t *testing.T) {
 	equip.Slots[coreitem.SlotAccessory] = ring.ID
 	_ = equipRepo.Save(ctx, equip)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -357,7 +357,7 @@ func TestBuildParticipantWithCurrentHP(t *testing.T) {
 	}
 	_ = charRepo.Update(ctx, char)
 
-	svc := battle.NewService(battle.WithCharacterRepository(charRepo))
+	svc := newService(t, battle.WithCharacterRepository(charRepo))
 	part, err := svc.BuildParticipantWithCurrentHP(ctx, "char-hp-test", 42)
 	if err != nil {
 		t.Fatalf("BuildParticipantWithCurrentHP failed: %v", err)
@@ -411,7 +411,7 @@ func TestApplyPostBattleResult_SingleCharacterWithRunner(t *testing.T) {
 	txProv := &mockTxProvider{}
 	txRunner, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -527,7 +527,7 @@ func TestApplyPostBattleResult_MultiCharacterPartyWithProvider(t *testing.T) {
 		_ = invRepo.Save(ctx, inv)
 	}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -644,7 +644,7 @@ func TestApplyPostBattleResult_DeadlockFreeConcurrency(t *testing.T) {
 		_ = invRepo.Save(ctx, inv)
 	}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -694,7 +694,7 @@ func TestApplyPostBattleResult_CrystalRewards(t *testing.T) {
 	ctx := context.Background()
 	charRepo := newMockCharRepo()
 	invRepo := newMockInvRepo()
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 	)

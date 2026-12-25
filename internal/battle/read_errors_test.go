@@ -64,7 +64,7 @@ func TestParticipantRepositoryReads(t *testing.T) {
 					}
 					opts = append(opts, battle.WithEquipmentRepository(failingEquipmentRead{equips, wantErr}))
 				}
-				svc := battle.NewService(opts...)
+				svc := newService(t, opts...)
 				ctx := context.Background()
 				var p corebattle.Participant
 				var err error
@@ -136,7 +136,7 @@ func TestPostBattleEquipmentReads(t *testing.T) {
 					}
 					opts = append(opts, battle.WithEquipmentRepository(failingEquipmentRead{equips, wantErr}))
 				}
-				_, err := battle.NewService(opts...).ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
+				_, err := newService(t, opts...).ApplyPostBattleResult(context.Background(), battle.ApplyPostBattleRequest{
 					CharacterIDs: ids, BattleResult: corebattle.PartyBattleResult{RemainingHP: map[string]int{"hero": 5, "member": 10}},
 				})
 				if !errors.Is(err, wantErr) {

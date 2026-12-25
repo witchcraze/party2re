@@ -19,7 +19,7 @@ func TestInvocationUsesAdapterRunJobsAndRealTransformationOwner(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 0, Gender: "m", Stats: corecharacter.Stats{HP: 100, MaxHP: 100, MP: 1, MaxMP: 100, Attack: 10, Defense: 20, Agility: 30}}
 	chars.characters[char.ID] = char
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil {
 		t.Fatal(err)

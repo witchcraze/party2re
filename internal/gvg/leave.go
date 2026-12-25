@@ -275,7 +275,7 @@ func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID strin
 
 	joinID := memberJoinKey(departing)
 	var delivery *DeliveryOutcome
-	if err := s.runInTx(ctx, func(txCtx context.Context) error {
+	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
 		var claim ExitClaimState
 		if s.exitClaims != nil {
 			var err error
@@ -336,13 +336,6 @@ func memberJoinKey(m GvGMember) string {
 		return m.JoinedAt.UTC().Format(time.RFC3339Nano)
 	}
 	return "legacy"
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
-	}
-	return fn(ctx)
 }
 
 func findMember(members []GvGMember, charID string) (GvGMember, bool) {

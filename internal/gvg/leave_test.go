@@ -12,6 +12,7 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type statefulMockBuilder struct {
@@ -129,7 +130,7 @@ func setupTwoGuildRoomWithRepo(t *testing.T, roomRepo gvg.RoomRepository, opts .
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"], guilds.charGuilds["c3"] = "g1", "g1", "g2"
 
-	svc, err := gvg.NewService(roomRepo, guilds, chars, opts...)
+	svc, err := gvg.NewService(roomRepo, guilds, chars, append([]gvg.Option{gvg.WithTransactionProvider(txtest.Passthrough{})}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,6 +297,7 @@ func TestLeaveRoom_PendingDeliveryLocksCharacterBeforeHook(t *testing.T) {
 		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
+		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -348,6 +350,7 @@ func TestLeaveRoom_RejoinSameRoomAppliesNewExitSideEffectsAndRetryIdempotency(t 
 		roomRepo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
+		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -458,7 +461,7 @@ func TestAdmissionAbortsOnGetCharacterRoomError(t *testing.T) {
 	guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 	guilds.charGuilds["c1"], guilds.charGuilds["c2"] = "g1", "g2"
 
-	svc, err := gvg.NewService(repo, guilds, chars)
+	svc, err := gvg.NewService(repo, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,6 +507,7 @@ func TestLeaveRoom_SaveFailurePreservesMappingAndBlocksSecondRoom(t *testing.T) 
 		repo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
+		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -571,6 +575,7 @@ func TestLeaveRoom_DeleteFailureAndMappingRetrySafety(t *testing.T) {
 		repo, guilds, chars,
 		gvg.WithPostBattleSettler(settler),
 		gvg.WithExitClaimRepository(claims),
+		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -670,6 +675,7 @@ func TestGvGLeaveRecoveryReporting(t *testing.T) {
 			gvg.WithPostBattleSettler(&stubPostBattleSettler{}),
 			gvg.WithExitClaimRepository(newMockExitClaimRepo()),
 			gvg.WithClock(func() time.Time { return now }),
+			gvg.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)

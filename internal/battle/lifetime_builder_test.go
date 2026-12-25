@@ -48,7 +48,7 @@ func TestLifetimeGearUsesEquippedIdentities(t *testing.T) {
 	if err := equipment.Save(context.Background(), equip); err != nil {
 		t.Fatal(err)
 	}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory), battle.WithEquipmentRepository(equipment), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithInventoryRepository(inventory), battle.WithEquipmentRepository(equipment), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil || !reflect.DeepEqual(a.ItemDefinitionIDs, []string{"item-143"}) || a.Gear == nil || a.Gear.WeaponID != "" || a.Gear.AccessoryID != "item-143" {
 		t.Fatal(a, err)
@@ -64,7 +64,7 @@ func TestBuildLifetimeActorSnapshotsRowRewards(t *testing.T) {
 	chars := newMockCharRepo()
 	char := corecharacter.Character{ID: "hero", JobID: "job-01", Level: 21, JobLevel: 2, Stats: corecharacter.Stats{HP: 100, MaxHP: 100}}
 	chars.characters[char.ID] = char
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}))
 	a, err := svc.BuildLifetimeActor(t.Context(), char.ID, "")
 	if err != nil || a.ExperienceReward != 23 || a.GoldReward != 10 {
 		t.Fatalf("row rewards = %d EXP / %d gold, error %v; want 23 EXP / 10 gold", a.ExperienceReward, a.GoldReward, err)
@@ -178,7 +178,7 @@ func TestLifetimeHeldToolPreservesKnownAndUnknownHands(t *testing.T) {
 			if err := equips.Save(context.Background(), equip); err != nil {
 				t.Fatal(err)
 			}
-			svc := battle.NewService(
+			svc := newService(t,
 				battle.WithCharacterRepository(chars),
 				battle.WithInventoryRepository(invs),
 				battle.WithEquipmentRepository(equips),
@@ -237,7 +237,7 @@ func TestLifetimeUnknownHeldToolRejectsScavengingAdmission(t *testing.T) {
 	}
 	_ = invs.Save(context.Background(), inv)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),
@@ -299,7 +299,7 @@ func TestBuildLifetimeActorHistoryIsReadOnly(t *testing.T) {
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 111, OldJobID: "job-36", OldSP: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 10, Defense: 10, Agility: 10}}
 	chars.characters[char.ID] = char
 	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, History: []corejob.Change{{FromJobID: "job-01", ToJobID: "job-02"}}, MasteredJobs: []string{"job-03"}, MasteredJobSP: map[string]int{"job-03": 80}, RecordedJobSP: map[string]int{"job-01": 17, "job-03": 20}}}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "native.svg")
 	if err != nil || a.Jobs.JobID != "job-82" || a.Jobs.SP != 111 || a.Jobs.OldSP != 100 || a.OriginalJobs != a.Jobs || a.Icon != "native.svg" || a.NPC || a.Hit != 95 || a.Tension != 1 || a.JobHistory["job-02"] != nil || *a.JobHistory["job-01"] != 17 || *a.JobHistory["job-03"] != 20 {
 		t.Fatal(a, err)
@@ -339,7 +339,7 @@ func TestLifetimeHistoryIgnoresMigratedPointsWithoutRecords(t *testing.T) {
 	char := corecharacter.Character{ID: "self", JobID: "job-82", SP: 111, OldJobID: "job-36", OldSP: 100, Stats: corecharacter.Stats{HP: 100, MaxHP: 100, Attack: 10, Defense: 10, Agility: 10}}
 	chars.characters[char.ID] = char
 	history := &historyReadStub{state: corejob.CharacterJob{CharacterID: char.ID, CurrentJobID: char.JobID, RecordedJobSP: map[string]int{"job-82": 111, "job-36": 100, "job-01": 0}, History: []corejob.Change{{FromJobID: "job-01", ToJobID: "job-82"}, {FromJobID: "job-02", ToJobID: "job-82"}}, MasteredJobs: []string{"job-03"}}}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(history))
 	a, err := svc.BuildLifetimeActor(context.Background(), char.ID, "")
 	if err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestBuildLifetimeActor_ResolvesWornAndJobAppearance(t *testing.T) {
 	chars.characters[noGender.ID] = noGender
 
 	appearances := &stubAppearanceProvider{icons: map[string]string{worn.ID: "chr_012"}}
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(chars),
 		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
 		battle.WithAppearanceProvider(appearances),

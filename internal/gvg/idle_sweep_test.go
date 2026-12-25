@@ -12,6 +12,7 @@ import (
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type recordedSleeps map[string]time.Time
@@ -66,7 +67,7 @@ func TestSweepIdleBoundary(t *testing.T) {
 					guilds.guilds["g2"] = guild.Guild{ID: "g2", Name: "Azure", Color: "#33CCFF"}
 					guilds.charGuilds["c4"] = "g2"
 					var err error
-					if svc, err = gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleeps)); err != nil {
+					if svc, err = gvg.NewService(rooms, guilds, chars, gvg.WithSleepTimer(sleeps), gvg.WithTransactionProvider(txtest.Passthrough{})); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -126,7 +127,7 @@ func TestSweepIdleSkipsAHandedOffRoom(t *testing.T) {
 	if err := f.lobby.SweepIdle(ctx); !errors.Is(err, gvg.ErrInvalidDependencies) {
 		t.Fatalf("sweep without a sleep timer = %v", err)
 	}
-	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithSleepTimer(recordedSleeps{}))
+	svc, err := gvg.NewService(f.rooms, f.guilds, f.chars, gvg.WithSleepTimer(recordedSleeps{}), gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +330,7 @@ func twoGuildLobby(t *testing.T, rooms gvg.RoomRepository) (svc *gvg.Service, ch
 		chars.characters[charID] = createTestCharacter(charID, charID, 100, 0)
 		guilds.charGuilds[charID] = guildID
 	}
-	svc, err := gvg.NewService(rooms, guilds, chars)
+	svc, err := gvg.NewService(rooms, guilds, chars, gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +366,7 @@ func TestGvGSweepIdleDefersDeadlineExhaustedRoom(t *testing.T) {
 		}
 		swept[actor] = true
 		return nil
-	})))
+	})), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +442,7 @@ func TestGvGSweepIdleSkipsDeferralOnParentCancel(t *testing.T) {
 			return callCtx.Err()
 		}
 		return nil
-	})))
+	})), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

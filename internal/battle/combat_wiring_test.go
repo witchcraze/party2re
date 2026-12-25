@@ -49,7 +49,7 @@ func TestCombatWiring_EquippedParticipantWithCurrentHP_AndGuild(t *testing.T) {
 
 	setupEquippedCharacter(ctx, charRepo, invRepo, equipRepo, "char-gvg", 30, 20, 25)
 
-	battleAdapter := battle.NewService(
+	battleAdapter := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -167,7 +167,7 @@ func TestCombatWiring_WeaponSealsSkillsAndAbilities(t *testing.T) {
 			_ = invRepo.Save(ctx, inv)
 			_ = equipRepo.Save(ctx, equip)
 
-			battleAdapter := battle.NewService(
+			battleAdapter := newService(t,
 				battle.WithCharacterRepository(charRepo),
 				battle.WithInventoryRepository(invRepo),
 				battle.WithEquipmentRepository(equipRepo),

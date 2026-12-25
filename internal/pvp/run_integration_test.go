@@ -105,7 +105,10 @@ func newRoomFixture(t *testing.T, req pvp.CreateRoomRequest, colors ...string) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	adapter, err := battle.NewService(battle.WithCharacterRepository(f.chars), battle.WithCustomSkillRepository(customs), battle.WithInventoryRepository(invs), battle.WithDepotRepository(depots), battle.WithEquipmentRepository(equips), battle.WithJobHistoryRepository(history), battle.WithTransactionProvider(tx), battle.WithTransactionRunner(runner))
+	if err != nil {
+		t.Fatal(err)
+	}
 	jobs, err := job.InitialCatalog()
 	if err != nil {
 		t.Fatal(err)

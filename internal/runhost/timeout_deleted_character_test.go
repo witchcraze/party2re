@@ -65,7 +65,7 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 	if err != nil {
 		t.Fatal(err)
 	}
-	adapter := battle.NewService(
+	adapter, err := battle.NewService(
 		battle.WithCharacterRepository(dbChars),
 		battle.WithCustomSkillRepository(customs),
 		battle.WithInventoryRepository(invs),
@@ -75,6 +75,9 @@ func newDeletedTimeoutService(t *testing.T, chars runhost.Characters, clock *sys
 		battle.WithTransactionProvider(tx),
 		battle.WithTransactionRunner(runner),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var retain atomic.Bool
 	retain.Store(true)
 	owned := map[string]bool{}

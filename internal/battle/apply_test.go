@@ -59,7 +59,7 @@ func TestApplyPostBattleResult_SingleCharacter_FullDepot_LostDrops(t *testing.T)
 	txProv := &mockTxProvider{}
 	txRunner, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -166,7 +166,7 @@ func TestApplyPostBattleResult_MultiCharacter_FullDepot_LostDrops(t *testing.T) 
 	_ = depotRepo.Save(ctx, dep2)
 
 	txProv := &mockTxProvider{}
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -244,7 +244,7 @@ func TestApplyPostBattleResult_NilDepotRepo_LostDrops(t *testing.T) {
 	txRunner, _ := economy.NewService(charRepo, invRepo, economy.WithTransactionProvider(txProv))
 
 	// Service WITHOUT DepotRepository
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -302,7 +302,7 @@ func TestApplyPostBattleResult_ProgressionError_Propagated(t *testing.T) {
 	_ = charRepo.Update(ctx, char)
 
 	txProv := &mockTxProvider{}
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -360,7 +360,7 @@ func TestApplyPostBattleResult_RecordMonsterDefeat(t *testing.T) {
 	tamer := &mockMonsterTamer{}
 	recorder := &mockMonsterDefeatRecorder{}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -448,7 +448,7 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Single_ErrorPropagated(t *tes
 	expectedErr := errors.New("monster book legend induction failed")
 	recorder := &mockMonsterDefeatRecorder{err: expectedErr}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -515,7 +515,7 @@ func TestApplyPostBattleResult_RecordMonsterDefeat_Multi_ErrorPropagated(t *test
 	expectedErr := errors.New("multi monster record failed")
 	recorder := &mockMonsterDefeatRecorder{err: expectedErr}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -561,7 +561,7 @@ func TestApplyPostBattleResult_ExplicitKillCounts(t *testing.T) {
 		_ = invRepo.Save(ctx, inv)
 	}
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -602,7 +602,7 @@ func TestApplyPostBattleResult_ExplicitKillCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	soloSvc := battle.NewService(
+	soloSvc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -662,7 +662,7 @@ func TestApplyPostBattleResult_MaoCount_Unseal(t *testing.T) {
 	_ = invRepo.Save(ctx, inv1)
 	_ = invRepo.Save(ctx, inv2)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),
@@ -757,7 +757,7 @@ func TestApplyPostBattleResult_UnsealClock(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		svc := battle.NewService(
+		svc := newService(t,
 			battle.WithCharacterRepository(charRepo),
 			battle.WithInventoryRepository(invRepo),
 			battle.WithEquipmentRepository(equipRepo),
@@ -815,7 +815,7 @@ func TestApplyPostBattleResult_UnsealClock(t *testing.T) {
 			inv, _ := coreinventory.New(id)
 			_ = invRepo.Save(ctx, inv)
 		}
-		svc := battle.NewService(
+		svc := newService(t,
 			battle.WithCharacterRepository(charRepo),
 			battle.WithInventoryRepository(invRepo),
 			battle.WithEquipmentRepository(equipRepo),

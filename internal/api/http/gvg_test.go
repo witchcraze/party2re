@@ -13,6 +13,7 @@ import (
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil/gvgtest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 func TestGvGEndpoints(t *testing.T) {
@@ -126,6 +127,7 @@ func TestGvGRoomListHidesVerifier(t *testing.T) {
 		gvgtest.NewMemoryRoomRepository(),
 		guildRepo,
 		gvgHTTPCharRepo{chars: chars},
+		gvg.WithTransactionProvider(txtest.Passthrough{}),
 	)
 	if err != nil {
 		t.Fatal(err)

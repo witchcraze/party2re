@@ -14,6 +14,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type mockCharRepo struct {
@@ -67,7 +68,7 @@ func createTestCharacter(id, name string, money int) corecharacter.Character {
 func setupService() (*pvp.Service, *mockCharRepo, *memoryRoomRepository) {
 	charRepo := newMockCharRepo()
 	roomRepo := newMemoryRoomRepository()
-	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+	svc, _ := pvp.NewService(roomRepo, charRepo, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	return svc, charRepo, roomRepo
 }
 
@@ -488,5 +489,12 @@ func TestColosseum_PasswordVerifierContract(t *testing.T) {
 	leaveRes, err := svc.LeaveRoom(ctx, c1.ID, created.Room.ID)
 	if err != nil || leaveRes.RefundedBet != 50 {
 		t.Fatalf("LeaveRoom with legacy verifier = (%+v, %v), want refund 50", leaveRes, err)
+	}
+}
+
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	svc, err := pvp.NewService(newMemoryRoomRepository(), newMockCharRepo(), pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+	if !errors.Is(err, pvp.ErrInvalidDependencies) || svc != nil {
+		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
 	}
 }

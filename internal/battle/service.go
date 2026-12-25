@@ -218,19 +218,15 @@ func (s *Service) SetMonsterDefeatRecorder(recorder MonsterDefeatRecorder) {
 }
 
 // NewService creates a new battle adapter Service.
-func NewService(opts ...Option) *Service {
+func NewService(opts ...Option) (*Service, error) {
 	s := &Service{}
 	for _, opt := range opts {
 		opt(s)
 	}
-	return s
-}
-
-func (s *Service) runInTx(ctx context.Context, fn func(txCtx context.Context) error) error {
-	if s.txProvider != nil {
-		return s.txProvider.RunInTx(ctx, fn)
+	if s.txProvider == nil {
+		return nil, errors.New("transaction provider is nil")
 	}
-	return fn(ctx)
+	return s, nil
 }
 
 func (s *Service) rollIntn(n int) int {

@@ -255,7 +255,7 @@ func TestBuildParticipant_ExcaliburAndExAmulet(t *testing.T) {
 	equip.Slots[coreitem.SlotAccessory] = amulet.ID
 	_ = equipRepo.Save(ctx, equip)
 
-	svc := battle.NewService(
+	svc := newService(t,
 		battle.WithCharacterRepository(charRepo),
 		battle.WithInventoryRepository(invRepo),
 		battle.WithEquipmentRepository(equipRepo),

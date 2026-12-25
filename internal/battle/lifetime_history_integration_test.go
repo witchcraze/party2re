@@ -25,7 +25,7 @@ func TestLifetimeRecordedJobPresenceDatabaseAndStateRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := battle.NewService(battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(jobs))
+	svc := newService(t, battle.WithCharacterRepository(chars), battle.WithJobHistoryRepository(jobs))
 	for _, tc := range []struct {
 		name, target                string
 		points                      map[string]int

@@ -13,8 +13,10 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/core/timer"
+	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/gvg"
 	"github.com/witchcraze/party2re/internal/testutil"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
 
@@ -111,7 +113,7 @@ func TestGvGKickRejoinedMemberAfterNoticeClaimFailure(t *testing.T) {
 	}
 	f := newMatchFixture(t, 1, 0, 0, 1)
 	leader, ally, target := f.actors[0].ID, f.actors[1].ID, f.actors[2].ID
-	svc, err := gvg.NewService(rooms, f.guilds, f.chars)
+	svc, err := gvg.NewService(rooms, f.guilds, f.chars, gvg.WithTransactionProvider(database.NewTransactionProvider(f.db)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,7 +384,7 @@ func TestGvGKickRecoversAfterRenewAndRoomDeletion(t *testing.T) {
 	if err := base.SaveRoom(ctx, room, members); err != nil {
 		t.Fatal(err)
 	}
-	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo())
+	svc, err := gvg.NewService(rooms, newMockGuildRepo(), newMockCharRepo(), gvg.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

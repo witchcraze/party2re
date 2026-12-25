@@ -10,6 +10,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type pvpObservationCharStub struct{ pvp.CharacterRepository }
@@ -43,7 +44,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 	ctx := context.Background()
 	rooms := &pvpObservationRepoStub{MemoryRoomRepository: pvptest.NewMemoryRoomRepository()}
 	transitions := &pvpObservationTransitionStub{MemoryTransitionRepository: pvptest.NewMemoryTransitionRepository()}
-	svc, err := pvp.NewService(rooms, pvpObservationCharStub{}, pvp.WithTransitionRepository(transitions))
+	svc, err := pvp.NewService(rooms, pvpObservationCharStub{}, pvp.WithTransitionRepository(transitions), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestLiveCharacterRoomAndActivityRules(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := pvptest.NewMemoryRoomRepository()
 			tr := pvptest.NewMemoryTransitionRepository()
-			s, err := pvp.NewService(r, pvpObservationCharStub{}, pvp.WithTransitionRepository(tr))
+			s, err := pvp.NewService(r, pvpObservationCharStub{}, pvp.WithTransitionRepository(tr), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

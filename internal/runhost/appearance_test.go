@@ -11,6 +11,7 @@ import (
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
 	corejob "github.com/witchcraze/party2re/internal/core/job"
 	"github.com/witchcraze/party2re/internal/runhost"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type stubAppearanceProvider struct {
@@ -134,12 +135,16 @@ func TestRunHost_WornAndUnwornAppearanceAndJob79Form(t *testing.T) {
 	appearances := &stubAppearanceProvider{icons: map[string]string{
 		wornChar.ID: "chr_012",
 	}}
-	battleSvc := battle.NewService(
+	battleSvc, err := battle.NewService(
 		battle.WithCharacterRepository(chars),
 		battle.WithJobDefinitionProvider(jobs),
 		battle.WithJobHistoryRepository(appearanceJobHistory{}),
 		battle.WithAppearanceProvider(appearances),
+		battle.WithTransactionProvider(txtest.Passthrough{}),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	store := &appearanceStore{
 		summaryStore: summaryStore{
 			runs:     make(map[string]summaryRun),

@@ -128,7 +128,7 @@ func (s *Service) commitSQL(ctx context.Context, t Transition, mutate func(conte
 		mutate = func(context.Context) error { return nil }
 	}
 	if err := s.transitions.CommitTransition(ctx, t, func(txCtx context.Context) error {
-		return s.runInTx(txCtx, mutate)
+		return s.txProvider.RunInTx(txCtx, mutate)
 	}); err != nil {
 		return Transition{}, err
 	}

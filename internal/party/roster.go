@@ -66,7 +66,7 @@ func (s *Service) withLobbyMutation(ctx context.Context, partyID string, fn func
 }
 
 func (s *Service) withWaitingLobbyTx(ctx context.Context, partyID string, fn func(context.Context) error) error {
-	return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error { return s.runInTx(ctx, fn) })
+	return s.withWaitingLobby(ctx, partyID, func(ctx context.Context) error { return s.txProvider.RunInTx(ctx, fn) })
 }
 
 type LobbyBoundary interface {

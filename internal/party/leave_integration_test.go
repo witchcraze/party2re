@@ -87,13 +87,16 @@ func TestLeavePartySQLAndValkeyIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx := database.NewTransactionProvider(db)
-	adapter := battle.NewService(
+	adapter, err := battle.NewService(
 		battle.WithCharacterRepository(chars),
 		battle.WithInventoryRepository(invs),
 		battle.WithEquipmentRepository(equips),
 		battle.WithJobHistoryRepository(jobs),
 		battle.WithTransactionProvider(tx),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	ns := id.New()
 	lobbyPrefix := "party2:test:leave:" + ns + ":lobby:"

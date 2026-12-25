@@ -290,6 +290,13 @@ func (p *mockStageProvider) CanAccessStage(c corecharacter.Character, stageID st
 	return nil
 }
 
+func TestNewService_RequiresTransactionProvider(t *testing.T) {
+	svc, err := NewService(newMockPartyRepository(), newMockCharacterRepository(), &mockStageProvider{}, adventure.CalculateExitFatigue)
+	if err == nil || svc != nil {
+		t.Fatalf("NewService without a transaction provider = %v, %v", svc, err)
+	}
+}
+
 func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyRepository, *mockCharacterRepository) {
 	t.Helper()
 	partyRepo := newMockPartyRepository()
@@ -302,7 +309,7 @@ func setupTestService(t *testing.T, opts ...Option) (*Service, *mockPartyReposit
 			},
 		},
 	}
-	serviceOpts := append([]Option{WithRNG(func(n int) int { return 0 })}, opts...)
+	serviceOpts := append([]Option{WithRNG(func(n int) int { return 0 }), WithTransactionProvider(&mockTransactionProvider{})}, opts...)
 	svc, err := NewService(partyRepo, charRepo, stages, adventure.CalculateExitFatigue, serviceOpts...)
 	if err != nil {
 		t.Fatal(err)
@@ -763,7 +770,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 		},
 	}
 
-	svc, err := NewService(repo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder))
+	svc, err := NewService(repo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
 	}
@@ -825,7 +832,7 @@ func TestCreateAndJoinPartyCaptureBattleRowAndPublicJSON(t *testing.T) {
 
 	// Verify against ValkeyRepository (in-memory) that CreateParty failure leaves zero lobby or character keys.
 	valkeyRepo := NewMemoryRepository()
-	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder))
+	valkeySvc, err := NewService(valkeyRepo, charRepo, testAdventureStages{stages}, adventure.CalculateExitFatigue, WithLifetimeActorBuilder(builder), WithTransactionProvider(&mockTransactionProvider{}))
 	if err != nil {
 		t.Fatalf("NewService(ValkeyRepository) failed: %v", err)
 	}

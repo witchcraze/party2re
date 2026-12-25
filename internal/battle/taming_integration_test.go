@@ -86,7 +86,7 @@ func setupTamingIntegrationService(
 		}
 		opts = append(opts, battle.WithTransactionRunner(runner))
 	}
-	svc := battle.NewService(opts...)
+	svc := newService(t, opts...)
 	svc.SetMonsterTamer(realDBMonsterTamerAdapter{svc: monSvc})
 	return svc
 }

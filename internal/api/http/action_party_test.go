@@ -26,6 +26,7 @@ import (
 	"github.com/witchcraze/party2re/internal/playercontext"
 	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type partyLobbyStub struct {
@@ -233,7 +234,7 @@ func TestPartyKickSetsActionWaitAndQuestPlaceLog(t *testing.T) {
 	waits := timertest.NewMemoryService()
 	repo := newMemoryPartyRepo()
 	partySvc, err := party.NewService(repo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue,
-		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)))
+		party.WithActionWait(playercontext.NewActionWaitImposer(waits, playercontext.DefaultActionWait)), party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +454,7 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 
 	baseRepo := newMemoryPartyRepo()
 	faultRepo := &gatewayJoinFaultRepo{Repository: baseRepo, readErr: errors.New("valkey roster read failure")}
-	partySvc, err := party.NewService(faultRepo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue)
+	partySvc, err := party.NewService(faultRepo, f, partyTestStageCatalog{}, adventure.CalculateExitFatigue, party.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}

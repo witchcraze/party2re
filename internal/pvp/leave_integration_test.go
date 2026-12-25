@@ -74,6 +74,7 @@ func TestPvPKickIntegration(t *testing.T) {
 		pvp.WithTransitionRepository(store),
 		pvp.WithClock(func() time.Time { return now }),
 		pvp.WithActionWait(waits),
+		pvp.WithTransactionProvider(database.NewTransactionProvider(db)),
 	)
 	if err != nil {
 		t.Fatal(err)

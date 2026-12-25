@@ -22,6 +22,7 @@ import (
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type pvpLeaveFixture struct {
@@ -88,7 +89,7 @@ func TestPvPRecoveryGateway(t *testing.T) {
 			f := &pvpLeaveFixture{gatewayFixture: newGatewayFixture(t)}
 			rooms := pvptest.NewMemoryRoomRepository()
 			var err error
-			f.service, err = pvp.NewService(rooms, f, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+			f.service, err = pvp.NewService(rooms, f, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -264,7 +265,7 @@ func TestPvPKickGateway(t *testing.T) {
 		waits:          make(map[string]time.Time),
 	}
 	rooms := pvptest.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, 4*time.Second)))
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, 4*time.Second)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestPvPPlayerInspectGateway(t *testing.T) {
 	peer.Stats.HP, peer.Stats.MaxHP = 100, 100
 	chars := &multiCharFixture{chars: map[string]corecharacter.Character{"hero": f.char, "peer": peer}}
 	rooms := pvptest.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+	svc, err := pvp.NewService(rooms, chars, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +428,7 @@ func TestPvPKickPlaceLog(t *testing.T) {
 		},
 	}
 	rooms := pvptest.NewMemoryRoomRepository()
-	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)))
+	svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -722,7 +723,7 @@ func TestPvPLeaveRecoveryPlaceLog(t *testing.T) {
 				},
 			}
 			rooms := &failingSavePvPRoomRepo{RoomRepository: pvptest.NewMemoryRoomRepository()}
-			svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()))
+			svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -842,7 +843,7 @@ func TestPvPKickRecoveryPlaceLog(t *testing.T) {
 				},
 			}
 			rooms := pvptest.NewMemoryRoomRepository()
-			svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)))
+			svc, err := pvp.NewService(rooms, store, pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithActionWait(playercontext.NewActionWaitImposer(store, playercontext.DefaultActionWait)), pvp.WithTransactionProvider(txtest.Passthrough{}))
 			if err != nil {
 				t.Fatal(err)
 			}

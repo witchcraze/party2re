@@ -140,6 +140,9 @@ func NewService(
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.txProvider == nil {
+		return nil, ErrInvalidDependencies
+	}
 	return s, nil
 }
 

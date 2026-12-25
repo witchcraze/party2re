@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/pvptest"
+	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
 
 type recordingSettler struct {
@@ -93,6 +94,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			roomRepo, charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(settler),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -138,7 +140,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 	t.Run("reports the room and the new leader while members remain", func(t *testing.T) {
 		charRepo := newMockCharRepo()
 		svc, err := pvp.NewService(newMemoryRoomRepository(), charRepo,
-			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithPostBattleSettler(&recordingSettler{}))
+			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()), pvp.WithPostBattleSettler(&recordingSettler{}), pvp.WithTransactionProvider(txtest.Passthrough{}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,6 +184,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithTimerService(timers),
 			pvp.WithClock(func() time.Time { return now }),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -228,6 +231,7 @@ func TestPvPKickMember(t *testing.T) {
 			pvp.WithPostBattleSettler(settler),
 			pvp.WithClock(func() time.Time { return now }),
 			pvp.WithActionWait(waits),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)
@@ -293,6 +297,7 @@ func TestPvPKickMember(t *testing.T) {
 			newMemoryRoomRepository(), charRepo,
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithActionWait(waits),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
@@ -321,6 +326,7 @@ func TestPvPKickMember(t *testing.T) {
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithClock(func() time.Time { return now }),
 			pvp.WithActionWait(waits),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		c1 := createTestCharacter("c1", "Alice", 500)
 		c2 := createTestCharacter("c2", "Bob", 500)
@@ -371,6 +377,7 @@ func TestPvPLeaveRecoveryReporting(t *testing.T) {
 		charRepo := newMockCharRepo()
 		rooms := &failingRoomRepo{RoomRepository: newMemoryRoomRepository()}
 		opts := append([]pvp.Option{
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 			pvp.WithTransitionRepository(pvptest.NewMemoryTransitionRepository()),
 			pvp.WithPostBattleSettler(&recordingSettler{}),
 			pvp.WithClock(func() time.Time { return now }),
@@ -596,6 +603,7 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 			pvp.WithTimerService(stubTimerService{}),
 			pvp.WithClock(func() time.Time { return now }),
 			pvp.WithActionWait(waits),
+			pvp.WithTransactionProvider(txtest.Passthrough{}),
 		)
 		if err != nil {
 			t.Fatal(err)

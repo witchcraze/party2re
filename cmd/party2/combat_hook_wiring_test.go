@@ -29,11 +29,15 @@ import (
 func TestMonsterTamerProductionHook(t *testing.T) {
 	f := newHookWiringFixture(t, testutil.OpenValkey(t))
 	// Leave Monster injection to wireHooks.
-	f.cmbt.battle = battle.NewService(
+	var err error
+	f.cmbt.battle, err = battle.NewService(
 		battle.WithCharacterRepository(f.core.charRepo),
 		battle.WithInventoryRepository(f.core.invRepo),
 		battle.WithEquipmentRepository(f.econ.equipRepo),
 		battle.WithTransactionProvider(f.core.txProvider))
+	if err != nil {
+		t.Fatal(err)
+	}
 	wireHooks(f.core, f.cmbt, f.econ, f.misc, f.soc)
 	ctx := context.Background()
 	if _, err := f.cmbt.battle.ApplyPostBattleResult(ctx, battle.ApplyPostBattleRequest{

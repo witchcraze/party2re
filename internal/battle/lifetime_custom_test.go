@@ -24,7 +24,7 @@ func TestLifetimeCustomFreezesSlotsCostAndInitialCMP(t *testing.T) {
 	chars.characters[char.ID] = char
 	custom := &customskill.CustomSkill{Name: "custom", CMP: 18, Gems: [3]string{"gem_metronome", "gem_metronome", "gem_metronome"}}
 	repo := mockCustomSkillRepo{char.ID: custom}
-	service := battle.NewService(
+	service := newService(t,
 		battle.WithCharacterRepository(chars),
 		battle.WithJobHistoryRepository(&historyReadStub{err: corejob.ErrCharacterJobNotFound}),
 		battle.WithJobDefinitionProvider(mockJobProvider{"job-01": {CMPTier: 4}, "job-02": {CMPTier: 2}}),
