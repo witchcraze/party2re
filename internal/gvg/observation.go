@@ -58,6 +58,15 @@ func (s *Service) LiveCharacterRoom(ctx context.Context, characterID string) (*R
 	return &detail, nil
 }
 
+// HasLiveRoom reports whether the character is currently in a non-disbanded GvG room.
+func (s *Service) HasLiveRoom(ctx context.Context, characterID string) (bool, error) {
+	gv, err := s.LiveCharacterRoom(ctx, characterID)
+	if err != nil {
+		return false, err
+	}
+	return gv != nil, nil
+}
+
 // ReadActivity observes the character's live GvG room or pending departure mapping.
 func (s *Service) ReadActivity(ctx context.Context, _, characterID string) (*playercontext.Activity, error) {
 	gv, err := s.LiveCharacterRoom(ctx, characterID)

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"log/slog"
 	"reflect"
-	"time"
 
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/adventure"
@@ -248,61 +247,20 @@ func newCmbtServices(
 	})
 
 	// Each match run's entry gate omits its own lobby, which the first かいし hands off.
-	pvpLobbyBusy := func(ctx context.Context, actor string) error {
-		pv, err := pvpService.LiveCharacterRoom(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if pv != nil {
-			return party.ErrMemberBusy
-		}
-		return nil
+	baseBusySources := []runhost.BusySource{
+		{Kind: "home", Busy: soc.home.HasActiveSleep},
+		{Kind: "scheduling", Busy: soc.sched.HasPendingByActorID},
+		{Kind: "gvg", Busy: gvgService.HasLiveRoom},
+		{Kind: "pvp", Busy: pvpService.HasLiveRoom},
 	}
-	gvgLobbyBusy := func(ctx context.Context, actor string) error {
-		gv, err := gvgService.LiveCharacterRoom(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if gv != nil {
-			return party.ErrMemberBusy
-		}
-		return nil
-	}
-	gates := func(checks ...func(context.Context, string) error) func(context.Context, string) error {
-		return func(ctx context.Context, actor string) error {
-			for _, check := range checks {
-				if err := check(ctx, actor); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-	}
-	activityBusy := func(ctx context.Context, actor string) error {
-		sleep, err := soc.home.GetSleepStatus(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if sleep.Sleeping || sleep.CanWake {
-			return party.ErrMemberBusy
-		}
-		pending, err := soc.sched.FindPendingByActorID(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if len(pending) > 0 {
-			return party.ErrMemberBusy
-		}
-		return nil
-	}
-	admission := combatAdmission{busy: gates(activityBusy, gvgLobbyBusy, pvpLobbyBusy)}
+	runAdmission := runhost.NewAdmissionGate(baseBusySources...)
 	normalRepo, err := database.NewRunRepository[adventure.NormalRun](db)
 	if err != nil {
 		return nil, err
 	}
 	shared := runhost.Common{
 		Characters: core.charRepo, Inventories: core.invRepo, Builder: battleAdapter, Settler: battleAdapter, Appearances: appearances,
-		Jobs: core.jobCatalog, Penalty: normalPenaltyAdapter{timers: soc.timer}, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
+		Jobs: core.jobCatalog, Penalty: soc.timer, Activity: core.activity, ActionWait: soc.actionWait, Clock: adventure.RealClock{},
 		JobAssetRunner: core.economy, JobAssetDepots: econ.depotRepo, JobAssetEquipment: econ.equipRepo,
 	}
 	// A waiting room's log opens its run's log (_battle.cgi:20).
@@ -321,7 +279,7 @@ func newCmbtServices(
 		return c
 	}
 	normalService, err := adventure.NewNormalRunService(adventure.NormalRunConfig{
-		Common: withEntry(admission.busy), Store: normalRepo, History: adventureRepo,
+		Common: withEntry(runAdmission.Check), Store: normalRepo, History: adventureRepo,
 		Stages: adventureStages, Monsters: adventureMonsters,
 		Admission:     lobbyAdmissionAdapter{service: partyService, store: partyRepo, onCleanup: replayArchive.DeleteLobbyScenes},
 		WaitingScenes: replayArchive.PrepareAdoptLobbyScenes,
@@ -330,65 +288,22 @@ func newCmbtServices(
 	if err != nil {
 		return nil, err
 	}
-	challengeRuns, err := newChallengeRuns(db, challengeHOF, withEntry(admission.busy), lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindChallenge}, challengeTiers)
+	challengeRuns, err := newChallengeRuns(db, challengeHOF, withEntry(runAdmission.Check), lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindChallenge}, challengeTiers)
 	if err != nil {
 		return nil, err
 	}
 	core.normalGuard = normalService.CheckMutation
 	core.economy.SetMutationCheck(normalService.CheckMutation)
-	baseBusy := admission.busy
-	normalAvailable := func(ctx context.Context, actor string) error {
-		c, err := core.charRepo.FindByID(ctx, actor)
-		if err != nil {
-			return err
-		}
-		run, err := normalService.GetActorRun(ctx, c.PlayerID, actor)
-		if err != nil {
-			return err
-		}
-		if run != nil {
-			return party.ErrMemberBusy
-		}
-		return nil
-	}
-	soc.home.SetSleepAdmissionCheck(normalAvailable)
-	admission.busy = func(ctx context.Context, actor string) error {
-		if err := normalAvailable(ctx, actor); err != nil {
-			return err
-		}
-		return baseBusy(ctx, actor)
-	}
-	soc.home.SetSleepPenaltyReader(func(ctx context.Context, actor string) (time.Time, bool, error) {
-		c, err := core.charRepo.FindByID(ctx, actor)
-		if err != nil {
-			return time.Time{}, false, err
-		}
-		var until time.Time
-		var pending bool
-		facts, err := normalService.GetActorPenalty(ctx, c.PlayerID, actor)
-		if err != nil {
-			return time.Time{}, false, err
-		}
-		if facts != nil {
-			until = facts.Recipient.PenaltyUntil
-			pending = facts.Recipient.TimerPending
-		}
-		pvpUntil, pvpPending, err := pvpService.GetPendingSleepPenalty(ctx, actor)
-		if err != nil {
-			return time.Time{}, false, err
-		}
-		if pvpUntil.After(until) {
-			until = pvpUntil
-		}
-		pending = pending || pvpPending
-		return until, pending, nil
-	})
+	runBusy := runhost.NewAdmissionGate(runhost.BusySource{Kind: "run", Busy: normalService.HasActiveRun})
+	partyAdmission := runhost.NewAdmissionGate(append([]runhost.BusySource{{Kind: "run", Busy: normalService.HasActiveRun}}, baseBusySources...)...)
+	soc.home.SetSleepAdmissionCheck(runBusy.Check)
+	soc.home.SetSleepPenaltyReaders(normalService.PendingSleepPenalty, pvpService.GetPendingSleepPenalty)
 	bossStore, err := database.NewRunRepository[boss.Run](db)
 	if err != nil {
 		return nil, err
 	}
 	bossService, err = boss.NewRunService(boss.RunConfig{
-		Common:      withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
+		Common:      withEntry(runAdmission.Check),
 		Store:       bossStore,
 		UnsealClock: bossRepo,
 		News:        soc.notification.PublishLine,
@@ -401,7 +316,7 @@ func newCmbtServices(
 		return nil, err
 	}
 	pvpRuns, err := pvp.NewRunService(pvp.RunConfig{
-		Common: withEntry(gates(activityBusy, gvgLobbyBusy)),
+		Common: withEntry(runAdmission.CheckExcept("pvp")),
 		Store:  pvpRunStore, Lobby: pvpService, Prizes: pvpPrizeRemitter{soc.delivery},
 	})
 	if err != nil {
@@ -412,26 +327,19 @@ func newCmbtServices(
 		return nil, err
 	}
 	gvgRuns, err := gvg.NewRunService(gvg.RunConfig{
-		Common: withEntry(gates(activityBusy, pvpLobbyBusy)),
+		Common: withEntry(runAdmission.CheckExcept("gvg")),
 		Store:  gvgRunStore, Lobby: gvgService, Rewards: gvgRepo,
 	})
 	if err != nil {
 		return nil, err
 	}
 	// Lobbies see run-host enrollment of every kind, including a handed-off match.
-	runEntry := func(ctx context.Context, actor string) error {
-		active, err := normalService.HasActiveRun(ctx, actor)
-		if err == nil && active {
-			err = runhost.ErrBusy
-		}
-		return err
-	}
-	pvpService.SetEntryCheck(runEntry)
-	gvgService.SetEntryCheck(runEntry)
-	partyService.SetMemberActivityCheck(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) })
+	pvpService.SetEntryCheck(runBusy.Check)
+	gvgService.SetEntryCheck(runBusy.Check)
+	partyService.SetMemberActivityCheck(partyAdmission.Check)
 	partyService.SetLobbyDisposeHook(replayArchive.DeleteLobbyScenes)
 	partyService.SetLobbyReplayCopier(replayArchive)
-	dungeonRuns, err := newDungeonRuns(db, withEntry(func(ctx context.Context, actor string) error { return admission.busy(ctx, actor) }),
+	dungeonRuns, err := newDungeonRuns(db, withEntry(runAdmission.Check),
 		lobbyAdmissionAdapter{service: partyService, store: partyRepo, kind: party.KindDungeon}, onceQuota, core.presence)
 	if err != nil {
 		return nil, err

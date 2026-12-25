@@ -204,10 +204,8 @@ func (s *Service) joinWaitingLobby(txCtx context.Context, p Party, characterID, 
 	if err := s.ensureCharacterNotInParty(txCtx, characterID); err != nil {
 		return nil, err
 	}
-	if s.activityCheck != nil {
-		if err := s.activityCheck(txCtx, characterID); err != nil {
-			return nil, err
-		}
+	if err := s.checkMemberActivity(txCtx, characterID); err != nil {
+		return nil, err
 	}
 	if char.Stats.HP <= 0 {
 		return nil, ErrCharacterUnconscious

@@ -588,13 +588,16 @@ func TestCasinoService_PurgeIdleRooms(t *testing.T) {
 		casino.WithRoomRepository(roomRepo),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
-		casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
+		casino.WithIdleRoomSleep(sleepTimerFunc(func(_ context.Context, category, actor string, until time.Time) error {
+			if category != "sleep" {
+				t.Errorf("unexpected sleep category %q", category)
+			}
 			if reject && actor == "peer" {
 				return failure
 			}
 			deadlines[actor] = until
 			return nil
-		}),
+		})),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
@@ -724,10 +727,13 @@ func TestCasinoService_PurgeIdleRooms_ActivityReader(t *testing.T) {
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
 		casino.WithActivityReader(activity),
-		casino.WithIdleRoomSleep(func(_ context.Context, actor string, until time.Time) error {
+		casino.WithIdleRoomSleep(sleepTimerFunc(func(_ context.Context, category, actor string, until time.Time) error {
+			if category != "sleep" {
+				t.Errorf("unexpected sleep category %q", category)
+			}
 			deadlines[actor] = until
 			return nil
-		}),
+		})),
 	)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)

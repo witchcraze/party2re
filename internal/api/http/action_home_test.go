@@ -15,6 +15,7 @@ import (
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/home"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 	"github.com/witchcraze/party2re/internal/testutil/timertest"
 	"github.com/witchcraze/party2re/internal/testutil/txtest"
 )
@@ -394,5 +395,24 @@ func TestHomeGatewayWakeHookFailure_ReportsExecutionFailed_AndDoesNotClearAsleep
 	obs := homeObservation(t, got)
 	if obs.Character.IsSleeping || hasHomeAction(obs, "home_wake") || !hasHomeAction(obs, "adventure_start") {
 		t.Fatalf("expected awake context, got: %+v", obs)
+	}
+}
+
+func TestHomeSleepActiveRunReturnsRunBusy(t *testing.T) {
+	f := newHomeGatewayFixture(t)
+	runGate := runhost.NewAdmissionGate(runhost.BusySource{
+		Kind: "run",
+		Busy: func(_ context.Context, actor string) (bool, error) { return actor == "hero", nil },
+	})
+	f.service.SetSleepAdmissionCheck(runGate.Check)
+
+	status, got := f.request(f.router(f.timers), "home_sleep", "")
+	if status != http.StatusConflict {
+		t.Fatalf("home_sleep in active run: status=%d body=%s", status, got)
+	}
+	assertGatewayError(t, got, runBusyCode)
+	assertGatewayContext(t, got)
+	if f.char.PendingWake {
+		t.Fatal("rejected home_sleep mutated PendingWake")
 	}
 }

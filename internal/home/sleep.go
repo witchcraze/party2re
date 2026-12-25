@@ -374,6 +374,15 @@ func (s *Service) GetSleepStatus(ctx context.Context, characterID string) (Sleep
 	return SleepStatus{CanWake: asleep}, nil
 }
 
+// HasActiveSleep reports whether the character is sleeping or waiting to wake.
+func (s *Service) HasActiveSleep(ctx context.Context, characterID string) (bool, error) {
+	status, err := s.GetSleepStatus(ctx, characterID)
+	if err != nil {
+		return false, err
+	}
+	return status.Sleeping || status.CanWake, nil
+}
+
 func (s *Service) checkNotSleeping(ctx context.Context, characterID string) error {
 	rem, pending, err := s.GetRemainingSleep(ctx, characterID)
 	if err != nil {

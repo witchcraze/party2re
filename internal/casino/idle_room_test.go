@@ -9,8 +9,15 @@ import (
 
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
 )
+
+type sleepTimerFunc func(ctx context.Context, category, actor string, until time.Time) error
+
+func (f sleepTimerFunc) ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error {
+	return f(ctx, category, actor, until)
+}
 
 func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 	t.Parallel()
@@ -62,7 +69,10 @@ func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 				casino.WithRoomRepository(repo),
 				casino.WithCharacterRepository(charRepo),
 				casino.WithTransactionProvider(txProvider),
-				casino.WithIdleRoomSleep(func(callCtx context.Context, actor string, _ time.Time) error {
+				casino.WithIdleRoomSleep(sleepTimerFunc(func(callCtx context.Context, category, actor string, _ time.Time) error {
+					if category != timer.CategorySleep {
+						return fmt.Errorf("unexpected sleep category %q", category)
+					}
 					attempted = append(attempted, actor)
 					if stallC1 && actor == "c1" {
 						<-callCtx.Done()
@@ -70,7 +80,7 @@ func TestPurgeIdleRoomsDefersDeadlineExhaustedRoom(t *testing.T) {
 					}
 					swept[actor] = true
 					return nil
-				}),
+				})),
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -149,10 +159,13 @@ func TestPurgeIdleRoomsSkipsDeferralOnParentCancel(t *testing.T) {
 		casino.WithRoomRepository(spy),
 		casino.WithCharacterRepository(charRepo),
 		casino.WithTransactionProvider(txProvider),
-		casino.WithIdleRoomSleep(func(callCtx context.Context, _ string, _ time.Time) error {
+		casino.WithIdleRoomSleep(sleepTimerFunc(func(callCtx context.Context, category, _ string, _ time.Time) error {
+			if category != timer.CategorySleep {
+				return fmt.Errorf("unexpected sleep category %q", category)
+			}
 			cancelParent()
 			return callCtx.Err()
-		}),
+		})),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -215,10 +228,13 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 				casino.WithRoomRepository(repo),
 				casino.WithCharacterRepository(charRepo),
 				casino.WithTransactionProvider(txProvider),
-				casino.WithIdleRoomSleep(func(context.Context, string, time.Time) error {
+				casino.WithIdleRoomSleep(sleepTimerFunc(func(_ context.Context, category, _ string, _ time.Time) error {
+					if category != timer.CategorySleep {
+						return fmt.Errorf("unexpected sleep category %q", category)
+					}
 					swept++
 					return nil
-				}),
+				})),
 			)
 			if err != nil {
 				t.Fatal(err)

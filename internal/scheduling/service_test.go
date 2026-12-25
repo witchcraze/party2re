@@ -127,3 +127,22 @@ func TestService_FindPendingByActorID(t *testing.T) {
 		t.Errorf("expected contest_settlement, got %s", actions[0].ActionType)
 	}
 }
+
+func TestService_HasPendingByActorID(t *testing.T) {
+	repo := newMockRepository()
+	service := NewService(repo)
+	ctx := context.Background()
+
+	if busy, err := service.HasPendingByActorID(ctx, "actor-1"); err != nil || busy {
+		t.Fatalf("empty HasPendingByActorID = (%v, %v), want (false, nil)", busy, err)
+	}
+	if _, err := service.Schedule(ctx, "rescue", "actor-1", nil, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if busy, err := service.HasPendingByActorID(ctx, "actor-1"); err != nil || !busy {
+		t.Fatalf("pending HasPendingByActorID = (%v, %v), want (true, nil)", busy, err)
+	}
+	if busy, err := service.HasPendingByActorID(ctx, "other"); err != nil || busy {
+		t.Fatalf("other actor HasPendingByActorID = (%v, %v), want (false, nil)", busy, err)
+	}
+}

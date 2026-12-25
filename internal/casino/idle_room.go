@@ -7,6 +7,7 @@ import (
 	"time"
 
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/economy"
 )
 
@@ -21,8 +22,14 @@ type ActivityReader interface {
 	LastSave(ctx context.Context, characterID string) (time.Time, error)
 }
 
-func WithIdleRoomSleep(apply func(context.Context, string, time.Time) error) Option {
-	return func(s *Service) { s.idleRoomSleep = apply }
+// SleepTimer publishes the idle penalty's sleep without shortening a longer one.
+type SleepTimer interface {
+	ExtendLockUntil(ctx context.Context, category, actor string, until time.Time) error
+}
+
+// WithIdleRoomSleep configures the idle sweep's sleep timer.
+func WithIdleRoomSleep(sleep SleepTimer) Option {
+	return func(s *Service) { s.idleRoomSleep = sleep }
 }
 
 // WithActivityReader configures the last-save clock for idle-room sleep deadlines.
@@ -147,7 +154,7 @@ func (s *Service) sleepIdleParticipants(ctx context.Context, members []RoomMembe
 				return nil
 			}
 			// Retries reuse the same absolute deadline; a longer sleep is preserved.
-			return s.idleRoomSleep(txCtx, id, until)
+			return s.idleRoomSleep.ExtendLockUntil(txCtx, timer.CategorySleep, id, until)
 		})
 	})
 }

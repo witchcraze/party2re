@@ -50,7 +50,7 @@ func (d *defeatRecorder) RecordMonsterDefeat(_ context.Context, _ string, record
 	return nil
 }
 
-func (sealPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (sealPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error { return nil }
 
 // sealUnsealClock is a fixed unseal timestamp.
 type sealUnsealClock struct{ at *time.Time }

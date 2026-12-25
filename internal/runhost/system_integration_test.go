@@ -64,7 +64,7 @@ func (c *sysClock) Now() time.Time { return time.Unix(0, c.nanos.Load()).UTC() }
 
 type sysPenalty struct{}
 
-func (sysPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (sysPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error { return nil }
 
 // lossyStore reports one committed run transaction as failed (a lost acknowledgement)
 // and can inject mid-transaction save or post-loss receipt-lookup failures in tests.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/witchcraze/party2re/internal/battle"
 	"github.com/witchcraze/party2re/internal/core/job"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/economy"
 	"github.com/witchcraze/party2re/internal/id"
@@ -24,15 +25,20 @@ func (a stubRunActivity) LastSave(_ context.Context, characterID string) (time.T
 }
 
 type recordingPenalty struct {
-	mu        sync.Mutex
-	failActor string
-	failErr   error
-	calls     map[string][]time.Time
+	mu         sync.Mutex
+	failActor  string
+	failErr    error
+	calls      map[string][]time.Time
+	categories []string
 }
 
-func (p *recordingPenalty) ProjectRunPenalty(_ context.Context, actor string, until time.Time) error {
+func (p *recordingPenalty) ExtendLockUntil(_ context.Context, category, actor string, until time.Time) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.categories = append(p.categories, category)
+	if category != timer.CategorySleep {
+		return errors.New("unexpected penalty category: " + category)
+	}
 	if p.failErr != nil && (p.failActor == "" || p.failActor == actor) {
 		return p.failErr
 	}

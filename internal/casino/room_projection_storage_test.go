@@ -55,7 +55,7 @@ func TestProjectionStorageFailures(t *testing.T) {
 					casino.WithRoomRepository(repo),
 					casino.WithCharacterRepository(charRepo),
 					casino.WithTransactionProvider(&rollbackCharTxProvider{repo: charRepo}),
-					casino.WithIdleRoomSleep(func(context.Context, string, time.Time) error { return nil }),
+					casino.WithIdleRoomSleep(sleepTimerFunc(func(context.Context, string, string, time.Time) error { return nil })),
 				)
 				if serviceErr != nil {
 					t.Fatal(serviceErr)

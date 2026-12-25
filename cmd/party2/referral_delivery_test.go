@@ -51,7 +51,9 @@ func (referralRunSettler) ApplyPostBattleResult(context.Context, battle.ApplyPos
 
 type referralRunPenalty struct{}
 
-func (referralRunPenalty) ProjectRunPenalty(context.Context, string, time.Time) error { return nil }
+func (referralRunPenalty) ExtendLockUntil(context.Context, string, string, time.Time) error {
+	return nil
+}
 
 func newReferralFixture(t *testing.T) referralFixture {
 	t.Helper()

@@ -145,7 +145,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if err := soc.timer.SetLock(ctx, timer.CategorySleep, mate.ID, time.Minute); err != nil {
 			t.Fatal(err)
 		}
-		if err := enter(lead); !errors.Is(err, party.ErrMemberBusy) {
+		if err := enter(lead); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatalf("sleeping member accepted: %v", err)
 		}
 		if err := soc.timer.ReleaseLock(ctx, timer.CategorySleep, mate.ID); err != nil {
@@ -162,7 +162,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.challenge.Enroll(ctx, mate.PlayerID, "busy", runhost.Admission{ActorID: mate.ID, Name: "busy", StageID: "0", Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatalf("busy member accepted: %v", err)
 		}
-		if _, err := soc.home.Sleep(ctx, mate.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
+		if _, err := soc.home.Sleep(ctx, mate.ID, ""); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("sleep bypassed Dungeon enrollment", err)
 		}
 	})
@@ -181,7 +181,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
+		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("sleep bypassed enrollment", err)
 		}
 		if _, err := combat.dungeon.Enroll(ctx, member.PlayerID, "dungeon-busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: dungeon.NativeMap0ID, Speed: 3}); !errors.Is(err, runhost.ErrBusy) {
@@ -235,7 +235,7 @@ func TestCombatAdmissionProduction(t *testing.T) {
 		if _, err := combat.challenge.Enroll(ctx, member.PlayerID, "gates", runhost.Admission{ActorID: member.ID, Name: "gates", StageID: "0", Speed: 3}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, party.ErrMemberBusy) {
+		if _, err := soc.home.Sleep(ctx, member.ID, ""); !errors.Is(err, runhost.ErrBusy) {
 			t.Fatal("sleep bypassed Challenge enrollment", err)
 		}
 		if _, err := combat.dungeon.Enroll(ctx, member.PlayerID, "dungeon-busy", runhost.Admission{ActorID: member.ID, Name: "busy", StageID: dungeon.NativeMap0ID, Speed: 3}); !errors.Is(err, runhost.ErrBusy) {

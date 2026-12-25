@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
 
-	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/party"
 	"github.com/witchcraze/party2re/internal/runhost"
 )
@@ -46,14 +44,4 @@ func (a lobbyAdmissionAdapter) CleanupLobby(ctx context.Context, snapshot runhos
 		}
 	}
 	return nil
-}
-
-type normalPenaltyAdapter struct {
-	timers interface {
-		ExtendLockUntil(context.Context, string, string, time.Time) error
-	}
-}
-
-func (a normalPenaltyAdapter) ProjectRunPenalty(ctx context.Context, actor string, until time.Time) error {
-	return a.timers.ExtendLockUntil(ctx, timer.CategorySleep, actor, until)
 }

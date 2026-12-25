@@ -10,6 +10,10 @@ govern use of the original game as a behavioral reference.
 
 ## Core Components
 
+Direct mutation of core currency, progression, job, inventory and equipment
+fields outside Core and database mappers is enforced by
+[`core_lint_test.go`](../../internal/core/core_lint_test.go).
+
 ### Player
 
 Owns account identity, credentials, and bans. MariaDB owns accounts and
@@ -20,12 +24,10 @@ after committing their MariaDB changes; a password change keeps the caller's.
 ### Character
 
 **Responsibility:** The player's in-game character identity, fundamental attributes, wallet, crystal currency, vitality, fatigue, customization, and public trajectory log (`corecharacter.MemoryRecorder`), linked to `Player` via `player_id`.
-Direct mutations on currency (`Money`, `SmallMedals`, `Crystal`), progression, and resource fields are mechanically prohibited outside Core and database mappers via Go AST static analysis.
 
 ### Progression
 
 **Responsibility:** Level, cumulative experience, stat growth, SP awards, skill learning, and celestial OverLevel limit breaks, consuming job growth definitions.
-Direct field mutation of `Experience`, `Level`, and `SP` is mechanically prohibited by AST linters.
 
 ### Job
 
@@ -38,7 +40,6 @@ Direct field mutation of `Experience`, `Level`, and `SP` is mechanically prohibi
 ### Inventory
 
 **Responsibility:** Ownership and storage of active character item instances with quantity validation.
-Direct mutations of `Inventory.Items` outside Core and database mapping are prohibited via AST static analysis.
 
 ### Equipment
 
@@ -74,8 +75,7 @@ query to observe unfinished actions. See the [scheduled work lifecycle](valkey-k
 
 **Responsibility:** Explicit combat operations and post-battle state application, independent of callers (adventures, arena, GvG, bosses, dungeons, challenges):
 - **Explicit operations (`internal/core/battle`, `internal/core/skill`)**: Core runs a single player submission or selected NPC response against serializable battle facts. The NPC operation returns ordered defeats, new item consumption and a response seed scoped to the current request. The consumer supplies fresh callback ports and owns actor selection, rotation, reward settlement and durable writes.
-- **Battle Adapter (`internal/battle`)**: Standardized integration service bridging Character/Party entities to combat models. Calculates equipment stats, binds passive triggers, and provides atomic `ApplyPostBattleResult` enforcing the [deterministic lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking), item consumption persistence, recipient-targeted drop distribution, milestone counter updates, progression error propagation, and depot overflow fallback.
-- **AST Guard**: Prohibits direct construction of un-adapted participants in feature modules (`battle_adapter_lint_test.go`).
+- **Battle Adapter (`internal/battle`)**: Bridges Character/Party entities to combat models and owns atomic post-battle state application under the [deterministic lock hierarchy](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking); direct un-adapted participant construction is blocked by [`battle_adapter_lint_test.go`](../../internal/architecture/battle_adapter_lint_test.go).
 - **Stage data (`internal/stagedata`)**: The legacy stage transcription (enemy templates with battle payloads, `@appears`, boss rosters, `@treasures`) and shared `add_monster` encounter roll used by Adventure, Challenge, and Dungeon, so no feature owns another's content.
 
 ### Run host
@@ -103,19 +103,21 @@ ports wired at startup. The run host owns durable execution after the
 
 ### Common Foundation Packages
 
-- **ID Generation (`internal/id`)**: Centralized cryptographically secure identifiers and deterministic pair sorting.
-- **Pagination (`internal/pagination`)**: Reusable offset and keyset cursor containers and token encoding/decoding.
-- **Validation (`internal/validation`)**: Legacy input normalization, field-agnostic text safety and prohibited-character profiles. The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
-- **Wallpaper catalog (`internal/wallpaper`)**: The legacy wallpaper prices that Guild and Store both charge from; each feature keeps its own stored form.
-- **Random Number Generation (`internal/core/random`)**: Centralized thread-safe pseudo-random generator and deterministic seeded generator for reproducible tests ([architecture rule §7](../../.agents/rules/03-architecture.md#7-shared-components)).
-- **Concurrency & Cancellation**: Cooperative context cancellation across services ([architecture rule §12](../../.agents/rules/03-architecture.md#12-cancellation)).
-- **Database Infrastructure (`internal/database`)**: Ambient transaction propagation and connection pool lifecycle management.
+Shared cross-cutting packages follow [architecture rule §7](../../.agents/rules/03-architecture.md#7-shared-components);
+the authoritative list of packages features may import is `sharedFoundationPackages`
+in [`package_boundary_lint_test.go`](../../internal/architecture/package_boundary_lint_test.go).
+Two cross-feature contracts live here:
+
+- **Validation (`internal/validation`)**: The Gateway normalizes and checks every string parameter before decoding; services choose each field's profile at their boundary ([security rule §6](../../.agents/rules/06-security.md#6-text-input-validation)).
+- **Wallpaper catalog (`internal/wallpaper`)**: Shared legacy wallpaper prices that Guild and Store both charge from; each feature keeps its own stored form.
 
 ---
 
 ## Feature Modules
 
-Each feature owns its specific domain logic and state. Cross-feature imports and direct `internal/database` imports from feature packages are mechanically prohibited by AST static analysis.
+Cross-feature imports and direct `internal/database` imports from feature
+packages follow [architecture rule §4](../../.agents/rules/03-architecture.md#4-feature-boundaries)
+and are enforced by [`package_boundary_lint_test.go`](../../internal/architecture/package_boundary_lint_test.go).
 
 A feature owns its rules, state, persistence and public application contract.
 Choose only the layers needed by that feature; feature modules do not imply a
@@ -131,23 +133,9 @@ These sources replace a manually maintained package/table inventory here.
 
 ---
 
-## Transaction Orchestration & Persistence Tiers
+## Composition Root
 
-Transactions, ambient context propagation, lock-ordering enforcement (`make lock-lint`), and cross-domain transaction boundaries follow [runtime primitives](../../.agents/rules/03-architecture.md#10-runtime-primitives), [transactions and locking](../../.agents/rules/05-database-and-caching.md#1-transactions-and-locking), and [cross-domain primitives](cross-domain-primitives.md).
-
-The [database rules](../../.agents/rules/05-database-and-caching.md#3-storage-authority)
-own persistence selection, storage-tier authority, and lock requirements;
-[Valkey keyspace and lifetimes](valkey-keyspace.md) indexes current Valkey keys
-and lifetimes. A queue or lease does not establish cross-store rollback,
-crash recovery or exactly-once settlement.
-
----
-
-## Component Configuration Lifecycle and Composition Root
-
-The composition root (`cmd/party2`) injects typed settings under the
-[configuration rules](../../.agents/rules/03-architecture.md#8-configuration)
-and satisfies the [startup and teardown rules](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown).
-
-Full application startup registers worker handlers and restores recurring
-reservations before starting the worker. Domain hooks can be wired independently.
+`cmd/party2` wires typed settings ([architecture rule §8](../../.agents/rules/03-architecture.md#8-configuration))
+and store lifecycle ([database rule §7](../../.agents/rules/05-database-and-caching.md#7-startup-and-teardown)).
+Full startup registers worker handlers and restores recurring reservations before
+starting the worker; domain hooks can be wired independently.
