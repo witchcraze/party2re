@@ -132,6 +132,22 @@ func TestEnterSceneKeepsTheDeliveryWhenTheLogFails(t *testing.T) {
 	}
 }
 
+func TestEnterSceneWithoutRowsKeepsTheDeliveryUnlogged(t *testing.T) {
+	for name, claimRows := range map[string]func(any) []placelog.Entry{
+		"no renderer": nil,
+		"no rows":     func(any) []placelog.Entry { return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newEntryFixture(t)
+			f.ready = 1
+			got, err := f.EnterScene(context.Background(), "owner", "hero", "alchemy", claimRows)
+			if err != nil || got.Delivered != "elixir" || len(f.log.places) != 0 {
+				t.Fatalf("got %+v %v, logged at %+v", got, err, f.log.places)
+			}
+		})
+	}
+}
+
 func TestEnterSceneOpensOnlyTheActorsRecord(t *testing.T) {
 	for owner, want := range map[string]any{"": "record", "hero": "record", "other": nil} {
 		f := newEntryFixture(t)

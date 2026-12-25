@@ -74,3 +74,31 @@ func TestQueryForCommandRecoversDepartures(t *testing.T) {
 		})
 	}
 }
+
+type renamedReader struct{ *queryReaders }
+
+func (r renamedReader) FindByID(ctx context.Context, id string) (character.Character, error) {
+	c, err := r.queryReaders.FindByID(ctx, id)
+	c.ID = "other"
+	return c, err
+}
+
+// With or without recoveries, QueryForCommand refuses the same viewers as Query.
+func TestQueryForCommandRejectsViewersLikeQuery(t *testing.T) {
+	recovery := WithDepartureRecovery(DepartureRecovery{Recover: func(context.Context, string) error {
+		t.Error("recovered for a refused viewer")
+		return nil
+	}})
+	r := &queryReaders{character: character.Character{ID: "hero", PlayerID: "owner"}, ctx: context.Background(), errAt: "character", err: errors.New("read failure")}
+	for _, s := range []*Service{NewService(r, r, r, inTown()), NewService(r, r, r, inTown(), recovery)} {
+		if _, err := s.QueryForCommand(r.ctx, "hero", ""); !errors.Is(err, ErrNavigationForbidden) || len(r.calls) != 0 {
+			t.Fatalf("no player: %v after %v", err, r.calls)
+		}
+	}
+	r.errAt = ""
+	for _, s := range []*Service{NewService(renamedReader{r}, r, r, inTown()), NewService(renamedReader{r}, r, r, inTown(), recovery)} {
+		if _, err := s.QueryForCommand(r.ctx, "hero", "owner"); !errors.Is(err, ErrNavigationForbidden) {
+			t.Fatalf("another character's row: %v", err)
+		}
+	}
+}

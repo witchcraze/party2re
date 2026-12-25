@@ -40,7 +40,8 @@ type SceneEntry struct {
 // EnterScene is scene_enter: it saves the selection, then runs the scene's
 // feature effect, so a rejected entry has none. The move stays committed when
 // the effect fails: the error then comes with the saved selection. claimRows
-// renders the log rows of a delivered synthesis; losing them is display-only.
+// renders the log rows of a delivered synthesis; a nil claimRows or no rows logs
+// nothing, and losing them is display-only.
 func (s *Service) EnterScene(ctx context.Context, playerID, actorID, destination string, claimRows func(delivered any) []placelog.Entry) (SceneEntry, error) {
 	selection, err := s.Enter(ctx, playerID, actorID, destination)
 	if err != nil {
@@ -55,13 +56,17 @@ func (s *Service) EnterScene(ctx context.Context, playerID, actorID, destination
 		}
 	case sceneAlchemy:
 		entry.Delivered, err = s.entryEffects.ClaimAlchemy(ctx, actorID)
-		if err != nil || entry.Delivered == nil {
+		if err != nil || entry.Delivered == nil || claimRows == nil {
+			break
+		}
+		rows := claimRows(entry.Delivered)
+		if len(rows) == 0 {
 			break
 		}
 		// finish replaces the input with an unregistered ＠ line, so legacy logs
 		// the delivery (alchemy.cgi:17,185; party.cgi:20-25).
 		place := placelog.Place{Kind: placelog.KindFacility, ID: sceneAlchemy}
-		if logErr := s.entryEffects.Log.Append(ctx, place, claimRows(entry.Delivered)...); logErr != nil {
+		if logErr := s.entryEffects.Log.Append(ctx, place, rows...); logErr != nil {
 			slog.WarnContext(ctx, "place log append failed", slog.String("place", place.Kind+":"+place.ID), slog.String("error", logErr.Error()))
 		}
 	}

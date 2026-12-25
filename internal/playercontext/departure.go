@@ -26,11 +26,14 @@ func (s *Service) QueryForCommand(ctx context.Context, charID, ownerID string) (
 	if len(s.departures) == 0 {
 		return s.Query(ctx, charID, ownerID)
 	}
+	if ownerID == "" {
+		return Result{}, ErrNavigationForbidden
+	}
 	char, err := s.characters.FindByID(ctx, charID)
 	if err != nil {
 		return Result{}, fmt.Errorf("load command character: %w", err)
 	}
-	if ownerID == "" || char.PlayerID != ownerID {
+	if char.PlayerID != ownerID || char.ID != charID {
 		return Result{}, ErrNavigationForbidden
 	}
 	for _, d := range s.departures {
