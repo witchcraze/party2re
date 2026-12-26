@@ -267,6 +267,7 @@ func newMiscServices(
 		casino.WithActivityReader(core.activity),
 		casino.WithIdleRoomSleep(soc.timer),
 		casino.WithBlessingProvider(chapelService),
+		casino.WithFullnessResetter(tavernService),
 	)
 	if err != nil {
 		return nil, err

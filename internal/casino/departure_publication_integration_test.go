@@ -594,3 +594,67 @@ func TestDepartureRecovery_SettlingDeparture(t *testing.T) {
 		})
 	}
 }
+
+func TestDeparture_FullnessResetTransaction(t *testing.T) {
+	t.Parallel()
+	db := database.OpenTestDB(t)
+	raw := openIsolatedTestValkey(t, 0)
+	t.Cleanup(raw.Close)
+	ctx := context.Background()
+
+	tavernRepo, err := database.NewTavernRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seedFull := func(t *testing.T, charID string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, `
+			INSERT INTO tavern_character_status (character_id, is_full, updated_at)
+			VALUES (?, TRUE, UTC_TIMESTAMP())
+			ON DUPLICATE KEY UPDATE is_full = TRUE, updated_at = VALUES(updated_at)
+		`, charID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = db.ExecContext(context.Background(), "DELETE FROM tavern_character_status WHERE character_id = ?", charID)
+		})
+	}
+	isFull := func(t *testing.T, charID string) bool {
+		t.Helper()
+		var full bool
+		if err := db.QueryRowContext(ctx, "SELECT is_full FROM tavern_character_status WHERE character_id = ?", charID).Scan(&full); err != nil {
+			t.Fatal(err)
+		}
+		return full
+	}
+
+	t.Run("active participant departure clears fullness in SQL transaction", func(t *testing.T) {
+		f := departureFixture(t, ctx, db, raw)
+		seedFull(t, f.actors[0])
+		svc := departureService(t, db, raw, nil, casino.WithFullnessResetter(tavernRepo))
+		if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); err != nil {
+			t.Fatalf("LeaveRoom: %v", err)
+		}
+		assertDeparture(t, ctx, f, 0, 1)
+		if isFull(t, f.actors[0]) {
+			t.Fatal("expected tavern fullness to be reset after active departure")
+		}
+	})
+
+	t.Run("rollback preserves both fatigue and fullness", func(t *testing.T) {
+		f := departureFixture(t, ctx, db, raw)
+		seedFull(t, f.actors[0])
+		evidence := departureEvidenceFault{DepartureRepository: f.accounts, commitMode: "rollback"}
+		svc := departureService(t, db, raw, evidence, casino.WithFullnessResetter(tavernRepo))
+		if _, err := svc.LeaveRoom(ctx, f.roomID, f.actors[0]); !errors.Is(err, errDepartureFault) {
+			t.Fatalf("expected rollback error, got %v", err)
+		}
+		if !isFull(t, f.actors[0]) {
+			t.Fatal("expected rollback to preserve tavern fullness")
+		}
+		if ch, err := f.characters.FindByID(ctx, f.actors[0]); err != nil || ch.Tired != 0 {
+			t.Fatalf("expected rollback to preserve tired=0, got %+v err=%v", ch, err)
+		}
+	})
+}
