@@ -64,12 +64,13 @@ where it is written: without it, Compose uses the original volumes.
    git -C party2re checkout --detach "$(cat backup-<time>/revision)"
    ```
 
-3. Save the account changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover),
-   and stop the old server:
+3. Stop the old server. Then save its project name, which you need to return to it, and the account
+   changes since the backup, which [you must repeat later](#what-a-restore-cannot-recover):
 
    ```sh
-   docker compose logs --no-log-prefix app | grep -E '"player\.(ban|delete|change_password)"' > account-changes.log
    docker compose stop
+   docker compose config | sed -n 's/^name: //p' > original-project
+   docker compose logs --no-log-prefix app | grep -E '"player\.(ban|delete|change_password)"' > account-changes.log
    ```
 
 4. Choose a project name that has no volumes yet, and fill its volumes:
@@ -106,11 +107,17 @@ where it is written: without it, Compose uses the original volumes.
    docker compose config | grep -x 'name: party2-restored' && docker compose up -d
    ```
 
-   If it prints nothing, a shell variable overrides `.env`: run `unset COMPOSE_PROJECT_NAME` and repeat the last line.
+   If it prints nothing, a shell variable overrides `.env`: run `unset COMPOSE_PROJECT_NAME`,
+   remove it where your shell sets it, and repeat the last line.
 
-To return to the original volumes, run `docker compose stop`, remove the line from
-`.env`, restore the previous `compose.yaml` and checkout, and run `docker compose up -d`.
-Play since the restore is then lost.
+To return to the original volumes, restore the previous `compose.yaml` and checkout, remove
+the added line from `.env`, set `COMPOSE_PROJECT_NAME` again if you removed it from your shell,
+and switch the servers. Play since the restore is then lost:
+
+```sh
+docker compose -p party2-restored stop
+docker compose -p "$(cat original-project)" up -d
+```
 
 ## When not to start the server
 
