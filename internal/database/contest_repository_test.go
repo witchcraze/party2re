@@ -380,3 +380,101 @@ func TestContestRepository_TransitionRound_Database(t *testing.T) {
 		})
 	}
 }
+
+func TestContestEntryTitleExactCollation(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		existing string
+		distinct string
+	}{
+		{"ascii_case", "ABC", "abc"},
+		{"kana_and_voicing", "ぱん屋", "ハン屋"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := database.CreateTestDatabase(t, "players", "characters", "character_depots", "contest_rounds", "contest_entries")
+			ctx := t.Context()
+
+			repo, err := database.NewContestRepository(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			char1, err := database.CreateTestCharacter(ctx, db, "Entrant1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			char2, err := database.CreateTestCharacter(ctx, db, "Entrant2")
+			if err != nil {
+				t.Fatal(err)
+			}
+			char3, err := database.CreateTestCharacter(ctx, db, "Entrant3")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			now := time.Now().UTC().Truncate(time.Second)
+			const roundNum = 1
+			if err := repo.SaveRound(ctx, contest.ContestRound{
+				Round:     roundNum,
+				Status:    contest.StatusPreparing,
+				StartTime: now,
+				EndTime:   now.Add(10 * 24 * time.Hour),
+				CreatedAt: now,
+				UpdatedAt: now,
+			}); err != nil {
+				t.Fatalf("SaveRound failed: %v", err)
+			}
+
+			entry1 := contest.ContestEntry{
+				ID:            id.New(),
+				Round:         roundNum,
+				CharacterID:   char1.ID,
+				CharacterName: char1.Name,
+				Title:         tc.existing,
+				PhotoID:       id.New(),
+				CreatedAt:     now,
+				UpdatedAt:     now,
+			}
+			if err := repo.SaveEntry(ctx, entry1); err != nil {
+				t.Fatalf("SaveEntry(%q) failed: %v", tc.existing, err)
+			}
+
+			if _, err := repo.FindEntryByRoundAndTitle(ctx, roundNum, tc.distinct); !errors.Is(err, contest.ErrEntryNotFound) {
+				t.Fatalf("FindEntryByRoundAndTitle(%q) = %v, want ErrEntryNotFound", tc.distinct, err)
+			}
+			gotExisting, err := repo.FindEntryByRoundAndTitle(ctx, roundNum, tc.existing)
+			if err != nil || gotExisting.ID != entry1.ID {
+				t.Fatalf("FindEntryByRoundAndTitle(%q) = (%+v, %v), want ID=%s", tc.existing, gotExisting, err, entry1.ID)
+			}
+
+			entry2 := contest.ContestEntry{
+				ID:            id.New(),
+				Round:         roundNum,
+				CharacterID:   char2.ID,
+				CharacterName: char2.Name,
+				Title:         tc.distinct,
+				PhotoID:       id.New(),
+				CreatedAt:     now,
+				UpdatedAt:     now,
+			}
+			if err := repo.SaveEntry(ctx, entry2); err != nil {
+				t.Fatalf("SaveEntry(%q) failed while %q exists: %v", tc.distinct, tc.existing, err)
+			}
+
+			gotDistinct, err := repo.FindEntryByRoundAndTitle(ctx, roundNum, tc.distinct)
+			if err != nil || gotDistinct.ID != entry2.ID {
+				t.Fatalf("FindEntryByRoundAndTitle(%q) = (%+v, %v), want ID=%s", tc.distinct, gotDistinct, err, entry2.ID)
+			}
+
+			// Identical title in the same round must still violate uq_contest_entries_round_title.
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO contest_entries (id, round, character_id, character_name, guild_id, guild_name, title, photo_id, capture_json, votes, ranking, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '', '', ?, ?, NULL, 0, 0, ?, ?)
+			`, id.New(), roundNum, char3.ID, char3.Name, tc.existing, id.New(), now, now)
+			var mysqlErr *mysql.MySQLError
+			if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1062 {
+				t.Fatalf("duplicate title insert err = %v, want MySQL 1062", err)
+			}
+		})
+	}
+}
