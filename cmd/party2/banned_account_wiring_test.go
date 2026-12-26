@@ -94,6 +94,8 @@ func TestSoftBannedAccounts_ProductionWiring_Integration(t *testing.T) {
 	}
 	cfg.Admin.APIKey = "test-admin-key"
 	cfg.ActionWait = 0
+	// Population cap is outside this test; keep registration independent of shared DB rows.
+	cfg.Player.MaxPlayers = 0
 	app, err := wireApp(db, valkeyClient, cfg, logging.Nop())
 	if err != nil {
 		t.Fatal(err)

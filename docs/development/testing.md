@@ -156,12 +156,10 @@ Cleanup such as `DELETE ... WHERE character_id = ?` is appropriate when the char
 ### 5.2 Dedicated Database Setup
 
 Use [`database.CreateTestDatabase`](../../internal/database/testing.go) with the
-required table names for a dedicated fixture. Preserve real worker/commit
-boundaries when those are the subject of the test.
-`PARTY2_TEST_DB_ADMIN_DSN` must permit database creation/deletion; Compose,
-`make test-integration` and `make check` provide it. For direct host tests use
-`root:root@tcp(127.0.0.1:3306)/?parseTime=true`. Missing admin configuration fails
-DB-enabled dedicated tests rather than falling back to the shared database.
+required table names for a dedicated fixture. `PARTY2_TEST_DB_ADMIN_DSN` must
+permit database creation/deletion (provided by Compose, `make test-integration`
+and `make check`; for direct host tests use
+`root:root@tcp(127.0.0.1:3306)/?parseTime=true`).
 
 ### 5.3 Battle Test Selection
 
