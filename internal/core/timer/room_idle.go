@@ -13,17 +13,18 @@ const (
 )
 
 // RoomIdle is how long a room or run survives without activity, and how long
-// its members then sleep. A non-positive field means its default.
+// its members then sleep. A field below one second, the unit of stored expiries,
+// means its default.
 type RoomIdle struct {
 	Timeout, Sleep time.Duration
 }
 
-// OrDefault fills unset fields.
+// OrDefault replaces fields below one second.
 func (r RoomIdle) OrDefault() RoomIdle {
-	if r.Timeout <= 0 {
+	if r.Timeout < time.Second {
 		r.Timeout = DefaultIdleTimeout
 	}
-	if r.Sleep <= 0 {
+	if r.Sleep < time.Second {
 		r.Sleep = DefaultIdleSleep
 	}
 	return r
