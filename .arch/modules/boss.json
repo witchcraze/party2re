@@ -1,7 +1,7 @@
 {
   "module": "boss",
   "tier": 2,
-  "description": "Sealing room library (vs_king) on the shared run host: unseal opens one system run per king stage; joining, explicit combat, ＠ふういん, chest inspection, Dejon removal and exit run in the host's per-command transaction (C1, C2 through runhost).",
+  "description": "Sealing room library (vs_king) on the shared run host: unseal opens one system run per king stage; joining, explicit combat, ＠ふういん, chest inspection, Dejon banishment and exit run in the host's per-command transaction (C1, C2 through runhost).",
   "package": "internal/boss",
   "dependencies": [
     {
@@ -43,7 +43,7 @@
       "source_ref": "internal/boss/run_room.go#sealingRoom.Banish",
       "transaction_type": "Delegated",
       "lock_sequence": [],
-      "note": "Dejon fatigue applied by runhost Command to an already-locked character after the Settler; the host releases the member's enrollment."
+      "note": "Dejon fatigue applied by runhost Command to an already-locked character after the Settler; the host releases a member's enrollment and keeps the battle line as a place."
     },
     {
       "method": "Rooms",

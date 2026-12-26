@@ -11,6 +11,7 @@ import (
 	"github.com/witchcraze/party2re/internal/adventure"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
+	"github.com/witchcraze/party2re/internal/runhost"
 )
 
 type sceneEnterParams struct {
@@ -131,15 +132,18 @@ func (h *Handler) registerNavigation(service *playercontext.Service) {
 
 func navigationRejection(err error) (int, ErrorDetail) {
 	switch {
+	case errors.Is(err, runhost.ErrRecovery):
+		// Unknown commits join ErrRecovery; never present them as rejections.
+		return 0, ErrorDetail{}
 	case errors.Is(err, playercontext.ErrInvalidSelection):
 		return http.StatusBadRequest, ErrorDetail{Code: "INVALID_SELECTION", Message: "Invalid scene, subject or page."}
 	case errors.Is(err, playercontext.ErrSelectionNotFound):
 		return http.StatusNotFound, ErrorDetail{Code: "SELECTION_NOT_FOUND", Message: "Selected subject is unavailable."}
 	case errors.Is(err, playercontext.ErrSceneAccessDenied):
 		return http.StatusForbidden, ErrorDetail{Code: "SCENE_ACCESS_DENIED", Message: "Character does not qualify for the selected scene."}
-	case errors.Is(err, playercontext.ErrNavigationForbidden), errors.Is(err, adventure.ErrRecordForbidden):
+	case errors.Is(err, playercontext.ErrNavigationForbidden), errors.Is(err, adventure.ErrRecordForbidden), errors.Is(err, runhost.ErrForbidden):
 		return http.StatusForbidden, ErrorDetail{Code: "NAVIGATION_FORBIDDEN", Message: "Character is not owned."}
-	case errors.Is(err, playercontext.ErrNavigationUnavailable):
+	case errors.Is(err, playercontext.ErrNavigationUnavailable), errors.Is(err, runhost.ErrBusy), errors.Is(err, runhost.ErrConflict):
 		return http.StatusConflict, ErrorDetail{Code: "ACTION_UNAVAILABLE", Message: "Navigation is unavailable during recovery or unfinished work."}
 	default:
 		return 0, ErrorDetail{}

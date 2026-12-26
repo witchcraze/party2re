@@ -211,9 +211,20 @@ func TestSpectateEntersConfinedRoomScene(t *testing.T) {
 		t.Fatalf("left by scene_enter: %d %+v", status, store.selection)
 	}
 	// にげる asks the room first: a failure keeps the actor watching.
-	runs.leaveErr = errors.New("store unavailable")
-	if status, _ := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status == 200 || store.selection.Destination != "spectate" {
-		t.Fatalf("failed leave moved the actor: %d %+v", status, store.selection)
+	for _, tc := range []struct {
+		err  error
+		want int
+	}{
+		{errors.New("store unavailable"), 500},
+		{errors.Join(runhost.ErrRecovery, runhost.ErrBusy), 500}, // unknown commit
+		{runhost.ErrBusy, 409},
+		{runhost.ErrConflict, 409},
+		{runhost.ErrForbidden, 403},
+	} {
+		runs.leaveErr = tc.err
+		if status, raw := gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil); status != tc.want || store.selection.Destination != "spectate" {
+			t.Fatalf("leave failed with %v: %d %s %+v", tc.err, status, raw, store.selection)
+		}
 	}
 	runs.left, runs.leaveErr, runs.delivery = nil, nil, &runhost.DeliveryOutcome{ItemName: "シチュー", Paid: true}
 	status, raw = gatewayRequest(t, router, "hero", "session", "application/json", `{"action":"scene_back","params":{}}`, nil)

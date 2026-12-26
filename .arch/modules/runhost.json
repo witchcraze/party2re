@@ -104,7 +104,7 @@
           "table": "characters",
           "tier": 2,
           "mode": "SELECT ... FOR UPDATE",
-          "note": "Complete active roster sorted by character ID; roster/leader order remains separate."
+          "note": "Complete active roster and players with a standing banished line, sorted by character ID; roster/leader order remains separate."
         },
         {
           "table": "inventory_items / equipment_slots",
@@ -125,7 +125,7 @@
           "note": "The Settler registers held hand items after a chest tool enters the empty hand; room records (Effects.Settled, e.g. GvG guild GP at tier 7) run after the Settler and before the retained-earnings claim; ExitEffects resets fullness and settles standing Tavern deliveries inside the exit transaction (characters at tier 2 is already locked); recipient history, disposition and immutable command result commit with state and assets."
         }
       ],
-      "note": "One bounded SQL transaction via WithRunForUpdate. Room actions (Room.Act) and treasure inspection reach the action tail; explicit operations run the host executor (player step and at most one NPC response) with the room library's CombatRoom seams. Members a room NPC banished (SystemRoom.Banish) leave after the Settler with a dejon disposition that releases their enrollment. No automatic combat fallback. Cleanup recovery projects a stored absolute timer deadline before releasing pending ownership."
+      "note": "One bounded SQL transaction via WithRunForUpdate. Room actions (Room.Act) and treasure inspection reach the action tail; explicit operations run the host executor (player step and at most one NPC response) with the room library's CombatRoom seams. Members a room NPC banished (SystemRoom.Banish) leave the roster after the Settler with a removed disposition that releases their enrollment; their battle line stays as an occupied place until the member list is rebuilt or the player exits through LeaveRoom. No automatic combat fallback. Cleanup recovery projects a stored absolute timer deadline before releasing pending ownership."
     },
     {
       "method": "Open",
@@ -162,7 +162,7 @@
           "table": "run_enrollments / run_recipients / run_receipts",
           "tier": 8,
           "mode": "INSERT / SELECT ... FOR UPDATE / UPSERT",
-          "note": "A left exit or dejon ledger row is locked and replaced, carrying its unreleased earnings."
+          "note": "An exit or removed ledger row is locked and replaced, carrying its unreleased earnings."
         }
       ],
       "note": "One SQL transaction via WithRunForUpdate on a system-opened run."

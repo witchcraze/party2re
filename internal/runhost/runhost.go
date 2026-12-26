@@ -207,6 +207,8 @@ type RetainedEarnings struct {
 type RetainedEarningsStore interface {
 	FindRetainedEarnings(context.Context, string) ([]RetainedEarnings, error)
 	SaveRetainedRecipient(context.Context, string, string, Earnings, Recipient) error
+	// FindRunRecipient reads actor's ledger row in run; a missing row is ErrRecovery.
+	FindRunRecipient(ctx context.Context, runID, actor string) (Recipient, error)
 }
 
 // SystemStore keeps system-opened runs. A slot is a run's unique live

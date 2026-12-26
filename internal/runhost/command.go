@@ -73,6 +73,9 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			return ErrConflict
 		}
 		if r.TimedOut {
+			if place {
+				return ErrNotFound // auto_delete_quest removed the room and its lines
+			}
 			return ErrRecovery
 		}
 		if r.Watching(cmd.ActorID) {
@@ -127,9 +130,16 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			if active != nil {
 				return ErrBusy
 			}
-			// The ledger, not this snapshot, owns a removed recipient's stock;
-			// the retained claim below pays it.
-			p := r.Recipients[cmd.ActorID]
+			// The ledger, not this snapshot, owns a removed recipient. Its
+			// claims hold the character lock, so this read is current; the
+			// retained claim below pays the stock counted as applied here.
+			p, err := s.cfg.Store.FindRunRecipient(ctx, r.ID, cmd.ActorID)
+			if err != nil {
+				return err
+			}
+			if p.Applied, err = AddEarnings(p.Applied, p.Pending); err != nil {
+				return err
+			}
 			p.Pending = Earnings{}
 			r.Recipients[cmd.ActorID] = p
 		}
@@ -240,15 +250,6 @@ func (s *Service[R, P]) Command(ctx context.Context, cmd Command) (Receipt, erro
 			}
 			if releaseStock {
 				recipient := r.Recipients[cmd.ActorID]
-				for _, own := range retained {
-					if own.RunID != r.ID {
-						continue
-					}
-					// Only a place's exit claims this run's own ledger row.
-					if recipient.Applied, err = AddEarnings(own.Recipient.Applied, own.Recipient.Pending); err != nil {
-						return err
-					}
-				}
 				recipient.Applied, err = AddEarnings(recipient.Applied, recipient.Pending)
 				if err != nil {
 					return err

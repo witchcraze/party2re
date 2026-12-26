@@ -2,6 +2,7 @@ package boss_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -283,5 +284,53 @@ func TestSealingBanishedPlaceFreedByRebuildingSkills(t *testing.T) {
 				t.Fatalf("place kept; last log row %+v", r.Log[len(r.Log)-1])
 			}
 		})
+	}
+}
+
+// A timed-out room is gone for its spectators, though its penalties are not
+// projected yet: the banished player just leaves (quest.cgi auto_delete_quest).
+func TestSealingBanishedPlayerLeavesTimedOutRoom(t *testing.T) {
+	f, _, runID, a, _ := banishedRoom(t, 2, 6)
+	f.editRun(t, runID, func(r *boss.Run) { r.TimedOut = true })
+	before := f.character(t, a.ID)
+	if delivery, err := f.svc.LeaveRoom(context.Background(), a.PlayerID, a.ID, runID); err != nil || delivery != nil {
+		t.Fatalf("leave a timed-out room: %+v, %v", delivery, err)
+	}
+	if after := f.character(t, a.ID); after.Tired != before.Tired || after.Stats != before.Stats || after.Money != before.Money {
+		t.Fatalf("a timed-out room settled an exit: %+v from %+v", after, before)
+	}
+}
+
+// Stock claimed elsewhere before the exit is neither paid again nor lost from
+// the ledger's applied total.
+func TestSealingBanishedExitKeepsClaimedLedger(t *testing.T) {
+	ctx := context.Background()
+	f, _, runID, a, _ := banishedRoom(t, 2, 6)
+	other := newSealFixture(t, fixedRNG{})
+	otherID := other.open(t)
+	other.join(t, a, otherID)
+	if _, err := other.command(a, otherID, "defend", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.command(a, otherID, "exit", ""); err != nil {
+		t.Fatal(err)
+	}
+	claimed := f.character(t, a.ID).Money
+	if claimed != a.Money+7 {
+		t.Fatalf("the other room paid money %d, want %d", claimed, a.Money+7)
+	}
+	if _, err := f.svc.LeaveRoom(ctx, a.PlayerID, a.ID, runID); err != nil {
+		t.Fatal(err)
+	}
+	var data []byte
+	if err := f.db.QueryRowContext(ctx, `SELECT recipient_json FROM run_recipients WHERE run_id=? AND character_id=?`, runID, a.ID).Scan(&data); err != nil {
+		t.Fatal(err)
+	}
+	var p runhost.Recipient
+	if err := json.Unmarshal(data, &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.Disposition != "exit" || p.Applied.Gold != 7 || p.Pending != (runhost.Earnings{}) || f.character(t, a.ID).Money != claimed {
+		t.Fatalf("ledger after the exit = %+v, money %d want %d", p, f.character(t, a.ID).Money, claimed)
 	}
 }
