@@ -795,13 +795,13 @@ func TestValkeyRoomRenewal_ConcurrentMembershipAndRenewalSafety(t *testing.T) {
 	now := time.Now().UTC()
 	if err := repo.CreateRoom(ctx, casino.Room{
 		ID: roomA, Name: "ConcA-" + prefix, GameType: casino.GameTypeIndian, LeaderCharacterID: leaderA,
-		Speed: casino.SpeedFast, MaxPlayers: 64, Rate: 10, AllowSpectators: true, Status: casino.RoomStatusWaiting, CreatedAt: now, UpdatedAt: now,
+		Speed: casino.SpeedFast, MaxPlayers: 8, Rate: 10, AllowSpectators: true, Status: casino.RoomStatusWaiting, CreatedAt: now, UpdatedAt: now,
 	}, casino.RoomMember{RoomID: roomA, CharacterID: leaderA, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.CreateRoom(ctx, casino.Room{
 		ID: roomB, Name: "ConcB-" + prefix, GameType: casino.GameTypeIndian, LeaderCharacterID: leaderB,
-		Speed: casino.SpeedFast, MaxPlayers: 64, Rate: 10, AllowSpectators: true, Status: casino.RoomStatusWaiting, CreatedAt: now, UpdatedAt: now,
+		Speed: casino.SpeedFast, MaxPlayers: 8, Rate: 10, AllowSpectators: true, Status: casino.RoomStatusWaiting, CreatedAt: now, UpdatedAt: now,
 	}, casino.RoomMember{RoomID: roomB, CharacterID: leaderB, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
@@ -1215,7 +1215,7 @@ func TestValkeyRoomRenewal_CreateRoomClaimConflictBlocksJoinAndPropagatesErrors(
 
 	// Seed a real winner; remove its mapping so the contender reaches publication.
 	now := time.Now().UTC()
-	if err := repo.CreateRoom(ctx, casino.Room{ID: wID, Name: "Winner-" + prefix, LeaderCharacterID: creatorC, Status: casino.RoomStatusWaiting, UpdatedAt: now}, casino.RoomMember{RoomID: wID, CharacterID: creatorC}); err != nil {
+	if err := repo.CreateRoom(ctx, casino.Room{ID: wID, Name: "Winner-" + prefix, GameType: casino.GameTypeIndian, LeaderCharacterID: creatorC, Speed: casino.SpeedFast, MaxPlayers: 4, Rate: 10, Status: casino.RoomStatusWaiting, CreatedAt: now, UpdatedAt: now}, casino.RoomMember{RoomID: wID, CharacterID: creatorC, JoinedAt: now, UpdatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	createdRooms = append(createdRooms, wID)
