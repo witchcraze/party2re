@@ -80,7 +80,7 @@ const shareMeta = `<title>{{.Heading}} | {{.Title}}</title>
 
 var characterCardTemplate = template.Must(template.New("character").Parse(shareHead + shareMeta + `<main data-character-id="{{.CharacterID}}">
 <div><section>{{.Name}}<br>Lv.{{.Level}} {{.GenderLabel}}<br><span data-job-id="{{.JobID}}">{{.JobName}}</span><br>
-<a href="{{.URL}}" target="_blank" rel="noopener"><img src="{{.Icon}}" alt="{{.Name}}" referrerpolicy="no-referrer"></a></section>
+<a href="{{.EntryURL}}" target="_blank" rel="noopener"><img src="{{.Icon}}" alt="{{.Name}}" referrerpolicy="no-referrer"></a></section>
 <section class="equipment">E: {{or .Weapon "なし"}}<br>E: {{or .Armor "なし"}}<br>E: {{or .Item "なし"}}</section>
 <section>{{if .Online}}<b class="online">ログイン中</b>{{else}}最終更新日<br>{{.LastSaved}}{{end}}</section></div>
 <table>
@@ -93,7 +93,7 @@ var characterCardTemplate = template.Must(template.New("character").Parse(shareH
 <tr><th scope="row">経験値</th><td>{{.Experience}}</td></tr>
 <tr><th scope="row">ゴールド</th><td>{{.Money}}</td></tr>
 </table>
-<a class="message" href="{{.URL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
+<a class="message" href="{{.EntryURL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
 </main></body></html>
 `))
 
@@ -102,7 +102,7 @@ var homeCardTemplate = template.Must(template.New("home").Parse(shareHead + shar
 <div class="roster">{{range .Members}}<div><font color="{{.Color}}">{{.Name}}</font><img src="{{.IconURL}}" alt="" referrerpolicy="no-referrer"></div>{{end}}</div>
 {{if .Phrase}}<p>{{.Phrase}}</p>
 {{end}}<p>{{if .Online}}<b class="online">ログイン中</b>{{else}}最終更新日: {{.LastSaved}}{{end}}</p>
-<a class="message" href="{{.URL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
+<a class="message" href="{{.EntryURL}}" target="_blank" rel="noopener">{{or .LoginMessage .Title}}</a>
 </main></body></html>
 `))
 
@@ -149,7 +149,7 @@ func (h *Handler) serveSharePage(w http.ResponseWriter, r *http.Request, render 
 }
 
 // shareView is the page frame both cards share.
-type shareView struct{ Title, Heading, Summary, URL, ImageURL, LastSaved string }
+type shareView struct{ Title, Heading, Summary, URL, EntryURL, ImageURL, LastSaved string }
 
 func (h *Handler) shareView(owner character.ShareOwner, path, heading, summary string) shareView {
 	saved := "不明"
@@ -157,7 +157,7 @@ func (h *Handler) shareView(owner character.ShareOwner, path, heading, summary s
 		saved = owner.LastSavedAt.In(timer.JST).Format("1/2 15:04")
 	}
 	return shareView{Title: gameTitle, Heading: heading, Summary: summary,
-		URL: h.publicBaseURL + path + url.PathEscape(owner.CharacterID), ImageURL: h.publicBaseURL + sharePreviewPath, LastSaved: saved}
+		URL: h.publicBaseURL + path + url.PathEscape(owner.CharacterID), EntryURL: h.publicBaseURL + "/", ImageURL: h.publicBaseURL + sharePreviewPath, LastSaved: saved}
 }
 
 func (h *Handler) characterCardPage(ctx context.Context, characterID string) ([]byte, error) {
