@@ -70,6 +70,8 @@ type Service struct {
 	departures       DepartureRepository
 	actionWait       ActionWaitWriter
 	kickWait         time.Duration
+	idle             timer.RoomIdle
+	speeds           map[RoomSpeed]time.Duration
 	publishKick      placelog.KickPublisher
 	fullness         FullnessResetter
 	idleRoomSleep    SleepTimer
@@ -126,7 +128,7 @@ func NewService(repo Repository, opts ...Option) (*Service, error) {
 	if repo == nil {
 		return nil, errors.New("casino repository is required")
 	}
-	s := &Service{repo: repo, rng: random.Crypto(), kickWait: timer.DefaultKickWait}
+	s := &Service{repo: repo, rng: random.Crypto(), kickWait: timer.DefaultKickWait, idle: timer.RoomIdle{}.OrDefault()}
 	for _, opt := range opts {
 		opt(s)
 	}

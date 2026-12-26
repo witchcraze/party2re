@@ -25,7 +25,7 @@ func (s *Service[R, P]) stockLevel(ctx context.Context, run *R, cmd Command, req
 	if err != nil {
 		return err
 	}
-	if err := r.Ready(cmd.ActorID, now); err != nil {
+	if err := s.ready(r, cmd.ActorID, now); err != nil {
 		return err
 	}
 	su, err := s.setupCombat(ctx, run, cmd.ActorID, &requester, nil, fx)

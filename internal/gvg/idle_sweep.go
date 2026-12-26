@@ -12,8 +12,6 @@ import (
 )
 
 const (
-	lobbyIdleTimeout   = 30 * time.Minute
-	lobbyIdleSleep     = time.Hour
 	lobbyIdleBatchSize = 50
 	idleDeferTimeout   = 5 * time.Second
 )
@@ -38,6 +36,11 @@ func WithActivityReader(reader ActivityReader) Option {
 	return func(s *Service) { s.activity = reader }
 }
 
+// WithRoomIdle overrides the idle timeout and sleep.
+func WithRoomIdle(idle timer.RoomIdle) Option {
+	return func(s *Service) { s.idle = idle.OrDefault() }
+}
+
 func (s *Service) now() time.Time {
 	if s.clock != nil {
 		return s.clock().UTC()
@@ -45,15 +48,15 @@ func (s *Service) now() time.Time {
 	return time.Now().UTC()
 }
 
-// SweepIdle removes waiting rooms without room-log activity for over 30 minutes
-// and puts their members to sleep for an hour (quest.cgi:86–91,172–184). It also
+// SweepIdle removes waiting rooms without room-log activity for longer
+// than the idle timeout and puts their members to sleep (quest.cgi:86–91,172–184). It also
 // resumes interrupted sweeps.
 func (s *Service) SweepIdle(ctx context.Context) error {
 	idleRepo, ok := unwrapRepo[idleRepository](s.repo)
 	if !ok {
 		return ErrInvalidDependencies
 	}
-	ids, err := idleRepo.dueRooms(ctx, s.now(), lobbyIdleBatchSize)
+	ids, err := idleRepo.dueRooms(ctx, s.idleCutoff(s.now()), lobbyIdleBatchSize)
 	if err != nil {
 		return err
 	}
@@ -83,7 +86,7 @@ func (s *Service) deferIdleRoom(ctx context.Context, roomID string, now time.Tim
 	if !ok {
 		return ErrInvalidDependencies
 	}
-	return idleRepo.deferRoom(deferCtx, roomID, now)
+	return idleRepo.deferRoom(deferCtx, roomID, s.idleCutoff(now))
 }
 
 func (s *Service) sweepRoom(ctx context.Context, roomID string) error {
@@ -122,7 +125,7 @@ func (s *Service) sweepRoom(ctx context.Context, roomID string) error {
 func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail, error) {
 	now := s.now()
 	detail, err := s.repo.GetRoom(ctx, roomID)
-	if err != nil || !detail.Room.sleepUntil.IsZero() || !detail.Room.idleAt(now) {
+	if err != nil || !detail.Room.sleepUntil.IsZero() || !s.isIdle(detail.Room, now) {
 		return detail, err
 	}
 	if _, err := s.recoverCommittedDepartures(ctx, &detail, ""); err != nil {
@@ -132,10 +135,10 @@ func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail
 		return detail, s.repo.DeleteRoom(ctx, roomID)
 	}
 	// Publishing a recovered departure renews the room like the departure itself.
-	if !detail.Room.idleAt(now) {
+	if !s.isIdle(detail.Room, now) {
 		return detail, nil
 	}
-	detail.Room.sleepUntil = now.Add(lobbyIdleSleep)
+	detail.Room.sleepUntil = now.Add(s.idle.Sleep)
 	sleepUntils := make(map[string]time.Time, len(detail.Members))
 	for _, m := range detail.Members {
 		until := detail.Room.sleepUntil
@@ -144,7 +147,7 @@ func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail
 			return RoomDetail{}, err
 		}
 		if !lastSave.IsZero() {
-			until = lastSave.UTC().Add(lobbyIdleSleep)
+			until = lastSave.UTC().Add(s.idle.Sleep)
 		}
 		sleepUntils[m.CharacterID] = until
 	}
@@ -152,7 +155,11 @@ func (s *Service) freezeIdleRoom(ctx context.Context, roomID string) (RoomDetail
 	return detail, s.repo.SaveRoom(ctx, detail.Room, detail.Members)
 }
 
-func (r GvGRoom) idleAt(now time.Time) bool { return now.Sub(r.UpdatedAt) > lobbyIdleTimeout }
+func (s *Service) isIdle(r GvGRoom, now time.Time) bool {
+	return now.Sub(r.UpdatedAt) > s.idle.Timeout
+}
+
+func (s *Service) idleCutoff(now time.Time) time.Time { return now.Add(-s.idle.Timeout) }
 
 // sleepTimedOutMembers records each member's wake obligation once per join and
 // publishes the sleep while the row lock still hides the obligation from an

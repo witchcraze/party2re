@@ -94,7 +94,7 @@ func TestPvPInactivity_SleepDeadlineAnchoredToLastSave(t *testing.T) {
 	timers.failOnID = bob.ID
 	timers.failErr = errors.New("valkey timeout")
 
-	cleanupAt := t0.Add(10*time.Minute + pvp.InactivityTimeout + time.Second)
+	cleanupAt := t0.Add(10*time.Minute + timer.DefaultIdleTimeout + time.Second)
 	now = cleanupAt
 	if err := svc.SweepInactiveRooms(ctx); !errors.Is(err, timers.failErr) {
 		t.Fatalf("SweepInactiveRooms err = %v, want %v", err, timers.failErr)

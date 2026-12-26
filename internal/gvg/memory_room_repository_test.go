@@ -8,6 +8,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 // MemoryRoomRepository is an in-memory thread-safe implementation of RoomRepository
@@ -200,13 +202,12 @@ func (m *MemoryRoomRepository) PublishAdmission(_ context.Context, detail RoomDe
 	return nil
 }
 
-func (m *MemoryRoomRepository) dueRooms(ctx context.Context, now time.Time, limit int) ([]string, error) {
+func (m *MemoryRoomRepository) dueRooms(ctx context.Context, cutoff time.Time, limit int) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	cutoff := idleCutoff(now)
 	scoreOf := func(id string) int64 {
 		if s, ok := m.idleScores[id]; ok {
 			return s
@@ -215,7 +216,7 @@ func (m *MemoryRoomRepository) dueRooms(ctx context.Context, now time.Time, limi
 	}
 	var ids []string
 	for id := range m.rooms {
-		if scoreOf(id) <= cutoff {
+		if scoreOf(id) <= cutoff.Unix() {
 			ids = append(ids, id)
 		}
 	}
@@ -231,7 +232,7 @@ func (m *MemoryRoomRepository) dueRooms(ctx context.Context, now time.Time, limi
 	return ids[:min(limit, len(ids))], nil
 }
 
-func (m *MemoryRoomRepository) deferRoom(ctx context.Context, roomID string, now time.Time) error {
+func (m *MemoryRoomRepository) deferRoom(ctx context.Context, roomID string, cutoff time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -248,7 +249,7 @@ func (m *MemoryRoomRepository) deferRoom(ctx context.Context, roomID string, now
 	if !ok {
 		cur = d.Room.UpdatedAt.Unix()
 	}
-	if target := idleCutoff(now); cur < target {
+	if target := cutoff.Unix(); cur < target {
 		m.idleScores[roomID] = target
 	}
 	return nil
@@ -258,7 +259,7 @@ func (m *MemoryRoomRepository) getKickReceipt(_ context.Context, roomID, targetI
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	receipt := m.kicks[[2]string{roomID, targetID}]
-	if !time.Now().Before(receipt.expiry()) {
+	if !time.Now().Before(receipt.expiry(timer.RoomIdle{}.SafetyTTL())) {
 		return kickReceipt{}, nil
 	}
 	return receipt, nil

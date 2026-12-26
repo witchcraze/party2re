@@ -141,7 +141,7 @@ func (r *PvPTransitionRepository) CommitTransition(ctx context.Context, t pvp.Tr
 		} else if effectiveLast.IsZero() {
 			effectiveLast = previous.Detail.Room.CreatedAt
 		}
-		if pvp.IsActivityTransitionKind(t.Kind) && !effectiveLast.IsZero() && t.LastActivityAt.After(effectiveLast.Add(pvp.InactivityTimeout)) {
+		if pvp.IsActivityTransitionKind(t.Kind) && !effectiveLast.IsZero() && t.LastActivityAt.After(effectiveLast.Add(t.IdleTimeout)) {
 			return pvp.ErrRoomInactive
 		}
 		if err := mutate(txCtx); err != nil {

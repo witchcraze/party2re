@@ -9,14 +9,13 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
 	DefaultRoomKeyPrefix       = "party2:casino:room:"
 	DefaultRoomsActiveIndexKey = "party2:casino:rooms:active"
 	DefaultCharacterKeyPrefix  = "party2:casino:character:"
-	DefaultLobbyTTL            = IdleRoomTimeout
-	roomRosterTTL              = IdleRoomTimeout + idleRoomSleepDuration
 )
 
 var (
@@ -36,6 +35,7 @@ type valkeyRoomDetailDTO struct {
 type ValkeyRoomRepository struct {
 	client   valkey.Client
 	charRepo CharacterRepository
+	idle     timer.RoomIdle
 }
 
 // ValkeyRoomRepositoryOption configures a ValkeyRoomRepository.
@@ -48,12 +48,17 @@ func WithValkeyCharacterRepository(charRepo CharacterRepository) ValkeyRoomRepos
 	}
 }
 
+// WithValkeyRoomIdle overrides the idle timeout that bounds room and mapping lifetimes.
+func WithValkeyRoomIdle(idle timer.RoomIdle) ValkeyRoomRepositoryOption {
+	return func(v *ValkeyRoomRepository) { v.idle = idle.OrDefault() }
+}
+
 // NewValkeyRoomRepository creates a new Valkey-backed casino room repository.
 func NewValkeyRoomRepository(client valkey.Client, opts ...ValkeyRoomRepositoryOption) (*ValkeyRoomRepository, error) {
 	if client == nil {
 		return nil, ErrNilValkeyClient
 	}
-	repo := &ValkeyRoomRepository{client: client}
+	repo := &ValkeyRoomRepository{client: client, idle: timer.RoomIdle{}.OrDefault()}
 	for _, opt := range opts {
 		opt(repo)
 	}
@@ -99,7 +104,7 @@ func (v *ValkeyRoomRepository) CreateRoom(ctx context.Context, room Room, leader
 		}
 
 		roomKey := DefaultRoomKeyPrefix + room.ID
-		setCmd := v.client.B().Set().Key(roomKey).Value(string(data)).Ex(roomRosterTTL).Build()
+		setCmd := v.client.B().Set().Key(roomKey).Value(string(data)).Ex(v.idle.SafetyTTL()).Build()
 		if err := v.client.Do(lockedCtx, setCmd).Error(); err != nil {
 			return err
 		}
@@ -156,7 +161,7 @@ func (v *ValkeyRoomRepository) saveRoomDetail(ctx context.Context, dto *valkeyRo
 }
 
 func (v *ValkeyRoomRepository) saveRoomDetailExcluding(ctx context.Context, dto *valkeyRoomDetailDTO, skipCharacterID string) error {
-	return v.saveRoomDetailWithTTL(ctx, dto, skipCharacterID, roomRosterTTL)
+	return v.saveRoomDetailWithTTL(ctx, dto, skipCharacterID, v.idle.SafetyTTL())
 }
 
 func (v *ValkeyRoomRepository) saveRoomDetailWithTTL(ctx context.Context, dto *valkeyRoomDetailDTO, skipCharacterID string, ttl time.Duration) error {
@@ -192,7 +197,7 @@ func (v *ValkeyRoomRepository) saveRoomDetailWithTTL(ctx context.Context, dto *v
 	if err := v.client.Do(ctx, zaddCmd).Error(); err != nil {
 		syncErr = errors.Join(syncErr, &SecondarySyncError{Err: err})
 	}
-	if !dto.Room.UpdatedAt.Before(time.Now().UTC().Add(-DefaultLobbyTTL)) {
+	if !dto.Room.UpdatedAt.Before(time.Now().UTC().Add(-v.idle.Timeout)) {
 		for _, m := range dto.Members {
 			if m.CharacterID == skipCharacterID {
 				continue
@@ -211,7 +216,7 @@ func (v *ValkeyRoomRepository) GetRoom(ctx context.Context, roomID string) (*Roo
 	if err != nil {
 		return nil, err
 	}
-	if dto.Room.UpdatedAt.Before(time.Now().Add(-IdleRoomTimeout)) {
+	if dto.Room.UpdatedAt.Before(time.Now().Add(-v.idle.Timeout)) {
 		return nil, ErrRoomNotFound
 	}
 	return &dto.Room, nil

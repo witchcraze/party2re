@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/playercontext"
 )
@@ -161,7 +162,7 @@ func TestCasinoRoomSpeechRejectsEndedRoomsAndFormerMembers(t *testing.T) {
 			t.Fatalf("%s: %d %s", room, status, code)
 		}
 	}
-	ageRoom(t, f, "left", casino.IdleRoomTimeout+time.Minute)
+	ageRoom(t, f, "left", timer.DefaultIdleTimeout+time.Minute)
 	if err := f.rooms.AddMember(context.Background(), casino.RoomMember{RoomID: "left", CharacterID: "hero"}); err != nil {
 		t.Fatal(err)
 	}

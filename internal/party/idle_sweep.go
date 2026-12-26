@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	lobbyIdleTimeout   = 30 * time.Minute
-	lobbyIdleSleep     = time.Hour
 	lobbyIdleBatchSize = 50
 	idleDeferTimeout   = 5 * time.Second
 )
@@ -49,6 +47,11 @@ func WithActivityReader(reader ActivityReader) Option {
 	return func(s *Service) {
 		s.activity = reader
 	}
+}
+
+// WithRoomIdle overrides the idle timeout and sleep.
+func WithRoomIdle(idle timer.RoomIdle) Option {
+	return func(s *Service) { s.idle = idle.OrDefault() }
 }
 
 // SweepIdle handles waiting lobbies on the existing worker tick, including
@@ -120,7 +123,7 @@ func (s *Service) sweepLobby(ctx context.Context, id string) error {
 						return err
 					}
 					if !lastSave.IsZero() {
-						memberDeadlines[m.CharacterID] = lastSave.UTC().Add(lobbyIdleSleep)
+						memberDeadlines[m.CharacterID] = lastSave.UTC().Add(s.idle.Sleep)
 					}
 				}
 			}

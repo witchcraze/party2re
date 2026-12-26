@@ -196,7 +196,7 @@ func TestPvPLeaveSideEffects(t *testing.T) {
 		c2 := createTestCharacter("c2", "Bob", 500)
 		charRepo.add(c2)
 		room2, _ := svc.CreateRoom(ctx, c2.ID, pvp.CreateRoomRequest{Name: "Timeout", Bet: 50})
-		now = now.Add(pvp.InactivityTimeout + time.Second)
+		now = now.Add(timer.DefaultIdleTimeout + time.Second)
 		if _, err := svc.LeaveRoom(ctx, c2.ID, room2.Room.ID); err != nil {
 			t.Fatalf("timeout LeaveRoom: %v", err)
 		}
@@ -747,7 +747,7 @@ func TestPvPKickRecoveryReporting(t *testing.T) {
 		}
 		waits.err = nil
 
-		*now = start.Add(pvp.InactivityTimeout + time.Second)
+		*now = start.Add(timer.DefaultIdleTimeout + time.Second)
 		if err := svc.RecoverCharacterDeparture(ctx, "c2"); err != nil {
 			t.Fatalf("RecoverCharacterDeparture after timeout: %v", err)
 		}

@@ -110,7 +110,7 @@ func TestNormalRunTreasureProjectCombatStatsAndReconcile(t *testing.T) {
 	if len(r.Battle.Actors) != 1 || len(r.Enemies) != 0 || r.Boxes[0].Combat == nil || r.Boxes[0].Combat.HP != 700 || r.Boxes[0].Defeated || r.Boxes[2].Combat != nil {
 		t.Fatalf("reconcile failed: actors=%+v boxes=%+v", r.Battle.Actors, r.Boxes)
 	}
-	if r.NextNPC(time.Unix(1000, 0)) != "" {
+	if r.NextNPC(time.Unix(1000, 0), time.Duration(r.Admission.Speed)*time.Second) != "" {
 		t.Fatal("treasure room must disable NPC response")
 	}
 

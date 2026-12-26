@@ -12,12 +12,11 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
-	// DefaultLobbySceneTTL matches the waiting party lobby's 2-hour safety expiry.
-	DefaultLobbySceneTTL = 2 * time.Hour
-
 	lobbySceneKeyPrefix = "party2:party:replay:"
 )
 
@@ -47,12 +46,9 @@ type ValkeyLobbySceneStore struct {
 	ttl    time.Duration
 }
 
-// NewValkeyLobbySceneStore constructs a ValkeyLobbySceneStore; non-positive ttl uses DefaultLobbySceneTTL.
-func NewValkeyLobbySceneStore(client valkey.Client, ttl time.Duration) *ValkeyLobbySceneStore {
-	if ttl < time.Second {
-		ttl = DefaultLobbySceneTTL
-	}
-	return &ValkeyLobbySceneStore{client: client, ttl: ttl}
+// NewValkeyLobbySceneStore constructs a ValkeyLobbySceneStore whose scenes live as long as the waiting lobby.
+func NewValkeyLobbySceneStore(client valkey.Client, idle timer.RoomIdle) *ValkeyLobbySceneStore {
+	return &ValkeyLobbySceneStore{client: client, ttl: idle.SafetyTTL()}
 }
 
 func lobbySceneKeys(partyID string) (scenesKey, bytesKey string, err error) {

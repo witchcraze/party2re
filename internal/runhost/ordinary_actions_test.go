@@ -71,8 +71,8 @@ func TestOrdinaryFormationUsesMemberScanAndSurvivesReload(t *testing.T) {
 	if err != nil || !result.Accepted || !result.ResponseReached || r.Battle.SkillBans["unrelated"] != 1 {
 		t.Fatalf("formation did not reach the ordinary tail: %+v %v", result, err)
 	}
-	if !slices.Equal(r.Roster, []string{"d", "a", "b"}) || !slices.Equal(r.Enemies, []string{"fallen", "e", "c"}) || r.NextNPC(now) != "c" {
-		t.Fatalf("first formation: party %v enemies %v next %s", r.Roster, r.Enemies, r.NextNPC(now))
+	if !slices.Equal(r.Roster, []string{"d", "a", "b"}) || !slices.Equal(r.Enemies, []string{"fallen", "e", "c"}) || r.NextNPC(now, time.Duration(r.Admission.Speed)*time.Second) != "c" {
+		t.Fatalf("first formation: party %v enemies %v next %s", r.Roster, r.Enemies, r.NextNPC(now, time.Duration(r.Admission.Speed)*time.Second))
 	}
 	if err := r.RecordNPCResponse("c", now); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestOrdinaryFormationUsesMemberScanAndSurvivesReload(t *testing.T) {
 		!slices.Equal(members, []string{"d", "b", "a", "e", "c", "fallen"}) || loaded.LeaderID != "a" {
 		t.Fatalf("second formation: party %v members %v result %+v error %v", loaded.Roster, members, result, err)
 	}
-	if !slices.Equal(loaded.Enemies, []string{"e", "c", "fallen"}) || loaded.NextNPC(now.Add(10*time.Second)) != "e" {
+	if !slices.Equal(loaded.Enemies, []string{"e", "c", "fallen"}) || loaded.NextNPC(now.Add(10*time.Second), time.Duration(loaded.Admission.Speed)*time.Second) != "e" {
 		t.Fatalf("reloaded NPC order: %v", loaded.Enemies)
 	}
 }

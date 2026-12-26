@@ -14,6 +14,7 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 	"github.com/witchcraze/party2re/internal/casino"
 	corecharacter "github.com/witchcraze/party2re/internal/core/character"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/id"
 	"github.com/witchcraze/party2re/internal/testutil"
 	"github.com/witchcraze/party2re/internal/testutil/casinotest"
@@ -731,7 +732,7 @@ func TestValkeyRoomRenewal_LifecycleCleanupAndCrossRoomIsolation(t *testing.T) {
 	}
 
 	// 5. Unreadable mapping (blank value or WRONGTYPE) is not absence.
-	if err := rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+specA).Value("   ").Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil {
+	if err := rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+specA).Value("   ").Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repo.GetCharacterRoom(ctx, specA); !errors.Is(err, casino.ErrInvalidRoomMapping) {
@@ -1189,7 +1190,7 @@ func TestValkeyRoomRenewal_CreateRoomClaimConflictBlocksJoinAndPropagatesErrors(
 				case <-ctx.Done():
 					return ctx.Err()
 				}
-				return rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+creatorC).Value(wID).Ex(casino.DefaultLobbyTTL).Build()).Error()
+				return rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+creatorC).Value(wID).Ex(timer.DefaultIdleTimeout).Build()).Error()
 			}
 			if len(cmds) > 2 && cmds[0] == "SET" {
 				if lID, ok := loserRoomID.Load().(string); ok && cmds[1] == casino.DefaultRoomLockKeyPrefix+lID {
@@ -1296,7 +1297,7 @@ func TestValkeyRoomRenewal_CreateRoomClaimConflictBlocksJoinAndPropagatesErrors(
 	hookClient.beforeDo = func(cmds []string) error {
 		if len(cmds) == 7 && (cmds[0] == "EVAL" || cmds[0] == "EVALSHA") && cmds[3] == casino.DefaultCharacterKeyPrefix+joinerD {
 			// Concurrent admission into wID won the race right before claim_character_room.lua:
-			if err := rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+joinerD).Value(wID).Ex(casino.DefaultLobbyTTL).Build()).Error(); err != nil && hookSeedErr == nil {
+			if err := rawClient.Do(ctx, rawClient.B().Set().Key(casino.DefaultCharacterKeyPrefix+joinerD).Value(wID).Ex(timer.DefaultIdleTimeout).Build()).Error(); err != nil && hookSeedErr == nil {
 				hookSeedErr = err
 			}
 			injectRollbackErr.Store(true)

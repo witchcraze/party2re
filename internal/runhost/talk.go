@@ -58,7 +58,7 @@ func (s *Service[R, P]) Speak(ctx context.Context, speech Speech) error {
 		}
 		now := s.cfg.Clock.Now()
 		if speech.RecipientID != "" {
-			if err := r.Ready(speaker.ID, now); err != nil {
+			if err := s.ready(r, speaker.ID, now); err != nil {
 				return err
 			}
 		}

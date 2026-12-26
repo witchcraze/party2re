@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/pvp"
 	"github.com/witchcraze/party2re/internal/testutil/valkeytest"
 )
@@ -270,7 +271,7 @@ func TestValkeyRoomRepository_ListRooms(t *testing.T) {
 	r2JSON, _ := json.Marshal(r2InBattle)
 	r3JSON, _ := json.Marshal(r3)
 	idleJSON := fmt.Sprintf(`{"room":{"id":"room-idle","status":"recruiting"},"last_activity_at":%q}`,
-		time.Now().UTC().Add(-pvp.DefaultLobbyTTL-time.Minute).Format(time.RFC3339))
+		time.Now().UTC().Add(-timer.DefaultIdleTimeout-time.Minute).Format(time.RFC3339))
 
 	// 1. Success with filtering
 	client := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(ctx context.Context, cmd valkey.Completed) valkey.ValkeyResult {

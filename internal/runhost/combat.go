@@ -100,7 +100,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		return fx, ErrUnavailable
 	}
 	now := s.cfg.Clock.Now()
-	if err := r.Ready(cmd.ActorID, now); err != nil {
+	if err := s.ready(r, cmd.ActorID, now); err != nil {
 		return fx, err
 	}
 	if parsed.First.EntryID == "job-50-entry-7" {
@@ -178,7 +178,7 @@ func (s *Service[R, P]) execute(ctx context.Context, run *R, cmd Command, reques
 		}
 	}
 	if result.ResponseReached && !result.Suppressed {
-		if npc := r.NextNPC(now); npc != "" {
+		if npc := r.NextNPC(now, s.pace(r)); npc != "" {
 			if err := s.answerNPC(run, npc, cmd, requester, su, assets, result, now, &fx); err != nil {
 				return fx, err
 			}

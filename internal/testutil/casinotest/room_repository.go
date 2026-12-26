@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
-const roomRosterTTL = casino.IdleRoomTimeout + time.Hour
+var roomRosterTTL = timer.RoomIdle{}.SafetyTTL()
 
 type roomLockContextKey struct{}
 
@@ -42,7 +43,7 @@ func NewMemoryRoomRepository() *MemoryRoomRepository {
 
 func (m *MemoryRoomRepository) isCharacterAdmittedInLiveRoomLocked(roomID, characterID string) bool {
 	r, ok := m.rooms[roomID]
-	if !ok || r.Status == casino.RoomStatusDisbanded || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().UTC().Add(-casino.DefaultLobbyTTL))) {
+	if !ok || r.Status == casino.RoomStatusDisbanded || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().UTC().Add(-timer.DefaultIdleTimeout))) {
 		return false
 	}
 	return m.memberIndexLocked(roomID, characterID) >= 0
@@ -94,7 +95,7 @@ func (m *MemoryRoomRepository) GetRoom(_ context.Context, roomID string) (*casin
 	defer m.mu.RUnlock()
 
 	r, ok := m.rooms[roomID]
-	if !ok || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().Add(-casino.IdleRoomTimeout))) {
+	if !ok || (!r.UpdatedAt.IsZero() && r.UpdatedAt.Before(time.Now().Add(-timer.DefaultIdleTimeout))) {
 		return nil, casino.ErrRoomNotFound
 	}
 	cpy := r
@@ -105,7 +106,7 @@ func (m *MemoryRoomRepository) GetRoomByName(_ context.Context, name string) (*c
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	cutoff := time.Now().Add(-casino.IdleRoomTimeout)
+	cutoff := time.Now().Add(-timer.DefaultIdleTimeout)
 	for _, r := range m.rooms {
 		if r.Name == name && r.Status != casino.RoomStatusDisbanded && !r.UpdatedAt.Before(cutoff) {
 			cpy := r
@@ -124,7 +125,7 @@ func (m *MemoryRoomRepository) ListActiveRooms(_ context.Context) ([]casino.Room
 	defer m.mu.RUnlock()
 
 	var list []casino.RoomDetail
-	cutoff := time.Now().Add(-casino.IdleRoomTimeout)
+	cutoff := time.Now().Add(-timer.DefaultIdleTimeout)
 	for _, r := range m.rooms {
 		if r.Status != casino.RoomStatusDisbanded && !r.UpdatedAt.Before(cutoff) {
 			list = append(list, casino.RoomDetail{Room: r, Members: slices.Clone(m.members[r.ID])})
@@ -174,7 +175,7 @@ func (m *MemoryRoomRepository) PublishDeparture(ctx context.Context, d casino.De
 	d.Detail.Room.PasswordHash = d.PasswordHash
 	d.Detail.Room.DepartureVersion = d.Version
 	elapsed := time.Since(d.Detail.Room.UpdatedAt)
-	live := elapsed <= casino.IdleRoomTimeout
+	live := elapsed <= timer.DefaultIdleTimeout
 	if elapsed >= roomRosterTTL || (!live && d.Detail.Room.Status == casino.RoomStatusDisbanded) {
 		if err := m.DeleteRoom(ctx, d.Detail.Room.ID); err != nil {
 			return err

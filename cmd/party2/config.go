@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/witchcraze/party2re/internal/api/http"
+	"github.com/witchcraze/party2re/internal/casino"
 	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/exile"
@@ -59,6 +60,11 @@ type Config struct {
 	ActionWait time.Duration
 	// KickWait is the action wait a kick imposes.
 	KickWait time.Duration
+	// RoomIdle bounds idle rooms and runs.
+	RoomIdle timer.RoomIdle
+	// BattleSpeeds and CasinoSpeeds are the waits of the legacy %speeds options, keyed by option.
+	BattleSpeeds map[int]time.Duration
+	CasinoSpeeds map[casino.RoomSpeed]time.Duration
 	// RescuePenalty is the sleep a rescue adds.
 	RescuePenalty time.Duration
 	// InactivityRetention is the legacy $auto_delete_day; zero disables inactivity deletion.
@@ -154,6 +160,12 @@ func ConfigFromEnv() (Config, error) {
 		},
 		ActionWait: resolvePeriod("PARTY2_ACTION_WAIT_SECONDS", os.Getenv("PARTY2_ACTION_WAIT_SECONDS"), playercontext.DefaultActionWait, time.Second),
 		KickWait:   resolvePeriod("PARTY2_KICK_WAIT_SECONDS", os.Getenv("PARTY2_KICK_WAIT_SECONDS"), timer.DefaultKickWait, time.Second),
+		RoomIdle: timer.RoomIdle{
+			Timeout: resolvePeriod("PARTY2_ROOM_IDLE_SECONDS", os.Getenv("PARTY2_ROOM_IDLE_SECONDS"), timer.DefaultIdleTimeout, time.Second),
+			Sleep:   resolvePeriod("PARTY2_ROOM_IDLE_SLEEP_SECONDS", os.Getenv("PARTY2_ROOM_IDLE_SLEEP_SECONDS"), timer.DefaultIdleSleep, time.Second),
+		},
+		BattleSpeeds: resolveSpeeds("PARTY2_BATTLE_SPEED_SECONDS", os.Getenv("PARTY2_BATTLE_SPEED_SECONDS"), [3]int{3, 18, 25}),
+		CasinoSpeeds: resolveSpeeds("PARTY2_CASINO_SPEED_SECONDS", os.Getenv("PARTY2_CASINO_SPEED_SECONDS"), [3]casino.RoomSpeed{casino.SpeedFast, casino.SpeedNormal, casino.SpeedSlow}),
 		PlaceLog: placelog.Config{
 			Limit: resolvePositiveInt("PARTY2_PLACE_LOG_LIMIT", os.Getenv("PARTY2_PLACE_LOG_LIMIT"), placelog.DefaultLimit),
 			TTL:   resolvePeriod("PARTY2_PLACE_LOG_TTL_HOURS", os.Getenv("PARTY2_PLACE_LOG_TTL_HOURS"), placelog.DefaultTTL, time.Hour),
@@ -243,6 +255,26 @@ func resolvePeriod(name, raw string, def, unit time.Duration) time.Duration {
 		return def
 	}
 	return time.Duration(n) * unit
+}
+
+// resolveSpeeds reads the seconds of the three speed options in order. It returns
+// nil, which makes each option wait its own number of seconds, unless every value is valid.
+func resolveSpeeds[K ~int](name, raw string, options [3]K) map[K]time.Duration {
+	val := strings.TrimSpace(raw)
+	if val == "" {
+		return nil
+	}
+	fields := strings.Split(val, ",")
+	speeds := make(map[K]time.Duration, len(options))
+	for i, field := range fields {
+		n, err := strconv.Atoi(strings.TrimSpace(field))
+		if err != nil || n <= 0 || n > int(maxPeriod/time.Second) || len(fields) != len(options) {
+			slog.Warn("invalid "+name+"; using default", slog.String("value", val), slog.Any("default", options))
+			return nil
+		}
+		speeds[options[i]] = time.Duration(n) * time.Second
+	}
+	return speeds
 }
 
 func configureLogging(w io.Writer, rawLevel string) logging.Logger {

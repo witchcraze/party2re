@@ -65,7 +65,7 @@ func (r *MemoryTransitionRepository) CommitTransition(ctx context.Context, t pvp
 	if last.IsZero() {
 		last = previous.Detail.Room.CreatedAt
 	}
-	if pvp.IsActivityTransitionKind(t.Kind) && !last.IsZero() && t.LastActivityAt.After(last.Add(pvp.InactivityTimeout)) {
+	if pvp.IsActivityTransitionKind(t.Kind) && !last.IsZero() && t.LastActivityAt.After(last.Add(t.IdleTimeout)) {
 		return pvp.ErrRoomInactive
 	}
 	if t.AddedID != "" && r.claims[t.AddedID] != "" {

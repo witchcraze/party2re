@@ -10,6 +10,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/placelog"
 	"github.com/witchcraze/party2re/internal/replay"
 	"github.com/witchcraze/party2re/internal/runhost"
@@ -30,7 +31,7 @@ func TestLobbySceneStoreBehavior(t *testing.T) {
 			t.Fatalf("valkey client: %v", err)
 		}
 		defer client.Close()
-		store := replay.NewValkeyLobbySceneStore(client, 30*time.Second)
+		store := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{})
 		partyID := "test-lobby-" + time.Now().Format("150405.000000000")
 		t.Cleanup(func() { _ = store.Delete(context.Background(), partyID) })
 		runLobbySceneStoreContract(t, store, partyID)

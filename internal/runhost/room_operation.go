@@ -216,7 +216,7 @@ func (s *Service[R, P]) executeRoomOperation(ctx context.Context, run *R, cmd Co
 		return result, err
 	}
 	if turn.ResponseReached {
-		if npc := r.NextNPC(now); npc != "" {
+		if npc := r.NextNPC(now, s.pace(r)); npc != "" {
 			if err := s.withCombatAssets(ctx, r, cmd, func(assets *corebattle.JobAssets, current *corecharacter.Character) error {
 				return s.answerNPC(run, npc, cmd, current, su, assets, turn, now, &result.Effects)
 			}); err != nil {

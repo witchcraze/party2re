@@ -3561,7 +3561,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "command_id": {
                       "type": "string",
@@ -3638,7 +3638,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "max_members": {
                       "type": "integer",
@@ -3734,7 +3734,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "password": {
                       "type": "string",
@@ -3804,7 +3804,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "command_id": {
                       "type": "string",
@@ -3882,7 +3882,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "max_members": {
                       "type": "integer",
@@ -3976,7 +3976,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "command_id": {
                       "type": "string",
@@ -5776,7 +5776,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "stage": {
                       "type": "integer",
@@ -6361,7 +6361,7 @@
                         18,
                         25
                       ],
-                      "description": "Per-actor action interval in seconds."
+                      "description": "Pace option. The instance sets how many seconds each option makes an actor wait."
                     },
                     "stage": {
                       "type": "integer",

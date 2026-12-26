@@ -11,8 +11,8 @@ func (v *ValkeyRoomRepository) PublishDeparture(ctx context.Context, d Departure
 	return v.WithRoomLock(ctx, d.Detail.Room.ID, func(ctx context.Context) error {
 		d.Detail.Room.PasswordHash = d.PasswordHash
 		d.Detail.Room.DepartureVersion = d.Version
-		live := time.Since(d.Detail.Room.UpdatedAt) <= IdleRoomTimeout
-		ttl := time.Until(d.Detail.Room.UpdatedAt.Add(roomRosterTTL))
+		live := time.Since(d.Detail.Room.UpdatedAt) <= v.idle.Timeout
+		ttl := time.Until(d.Detail.Room.UpdatedAt.Add(v.idle.SafetyTTL()))
 		var publishErr error
 		if ttl <= 0 || (!live && d.Detail.Room.Status == RoomStatusDisbanded) {
 			publishErr = v.DeleteRoom(ctx, d.Detail.Room.ID)

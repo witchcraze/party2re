@@ -10,6 +10,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
+	"github.com/witchcraze/party2re/internal/core/timer"
 )
 
 const (
@@ -35,6 +36,16 @@ type RoomRepository interface {
 // ValkeyRoomRepository persists GvG waiting rooms in Valkey.
 type ValkeyRoomRepository struct {
 	client valkey.Client
+	// safetyTTL is the expiry, measured from the last activity, if the idle sweep cannot run.
+	safetyTTL time.Duration
+}
+
+// RepositoryOption configures a ValkeyRoomRepository.
+type RepositoryOption func(*ValkeyRoomRepository)
+
+// WithRepositoryIdle derives stored lifetimes from the idle timeout.
+func WithRepositoryIdle(idle timer.RoomIdle) RepositoryOption {
+	return func(v *ValkeyRoomRepository) { v.safetyTTL = idle.SafetyTTL() }
 }
 
 var _ RoomRepository = (*ValkeyRoomRepository)(nil)
@@ -66,11 +77,15 @@ type storedRoomDetail struct {
 }
 
 // NewValkeyRoomRepository creates a new Valkey-backed room repository.
-func NewValkeyRoomRepository(client valkey.Client) (*ValkeyRoomRepository, error) {
+func NewValkeyRoomRepository(client valkey.Client, opts ...RepositoryOption) (*ValkeyRoomRepository, error) {
 	if client == nil {
 		return nil, ErrInvalidDependencies
 	}
-	return &ValkeyRoomRepository{client: client}, nil
+	v := &ValkeyRoomRepository{client: client, safetyTTL: timer.RoomIdle{}.SafetyTTL()}
+	for _, opt := range opts {
+		opt(v)
+	}
+	return v, nil
 }
 
 func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, members []GvGMember) error {
@@ -91,7 +106,7 @@ func (v *ValkeyRoomRepository) SaveRoom(ctx context.Context, room GvGRoom, membe
 		return err
 	}
 
-	keys, args := publishRoomInput(room, members, data)
+	keys, args := v.publishRoomInput(room, members, data)
 	return publishRoomScript.Exec(ctx, v.client, keys, args).Error()
 }
 
@@ -101,20 +116,20 @@ var publishRoomLua string
 var publishRoomScript = valkey.NewLuaScript(publishRoomLua)
 
 // publishRoomInput returns lua/publish_room.lua's KEYS and ARGV.
-func publishRoomInput(room GvGRoom, members []GvGMember, body []byte) (keys, args []string) {
+func (v *ValkeyRoomRepository) publishRoomInput(room GvGRoom, members []GvGMember, body []byte) (keys, args []string) {
 	keys = []string{DefaultRoomKeyPrefix + room.ID}
 	for _, m := range members {
 		keys = append(keys, DefaultCharacterKeyPrefix+m.CharacterID)
 	}
-	return keys, []string{string(body), room.ID, strconv.FormatInt(lobbyExpiry(room).UnixMilli(), 10)}
+	return keys, []string{string(body), room.ID, strconv.FormatInt(v.lobbyExpiry(room).UnixMilli(), 10)}
 }
 
 // lobbyExpiry is shared by a room and its members' mappings.
-func lobbyExpiry(room GvGRoom) time.Time {
+func (v *ValkeyRoomRepository) lobbyExpiry(room GvGRoom) time.Time {
 	if !room.sleepUntil.IsZero() {
-		return room.sleepUntil.Add(DefaultLobbyTTL)
+		return room.sleepUntil.Add(v.safetyTTL)
 	}
-	return room.UpdatedAt.Add(DefaultLobbyTTL)
+	return room.UpdatedAt.Add(v.safetyTTL)
 }
 
 func marshalRoom(detail RoomDetail) ([]byte, error) {

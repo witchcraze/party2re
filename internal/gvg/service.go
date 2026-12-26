@@ -108,6 +108,7 @@ type Service struct {
 	entryCheck         func(context.Context, string) error
 	actionWait         ActionWaitWriter
 	kickWait           time.Duration
+	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	sleep              SleepTimer
@@ -141,6 +142,7 @@ func NewService(
 		guilds:     guilds,
 		characters: characters,
 		kickWait:   timer.DefaultKickWait,
+		idle:       timer.RoomIdle{}.OrDefault(),
 	}
 	for _, opt := range opts {
 		opt(s)

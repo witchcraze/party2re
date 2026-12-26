@@ -132,7 +132,7 @@ func TestPartyKickProductionWiring(t *testing.T) {
 		t.Fatalf("kick wait %v, %v, want the configured wait", wait, err)
 	}
 	assertKickRows(t, f, placelog.QuestLobbyPlace, placelog.Place{Kind: placelog.KindQuestRoom, ID: created.Party.ID}, peer, 1)
-	scenes, err := replay.NewValkeyLobbySceneStore(client, party.DefaultLobbyTTL).Read(ctx, created.Party.ID)
+	scenes, err := replay.NewValkeyLobbySceneStore(client, timer.RoomIdle{}).Read(ctx, created.Party.ID)
 	if err != nil || len(scenes) != 1 {
 		t.Fatalf("staged scenes %+v, %v, want one", scenes, err)
 	}

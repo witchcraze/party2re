@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/witchcraze/party2re/internal/core/timer"
 	"github.com/witchcraze/party2re/internal/database"
 	"github.com/witchcraze/party2re/internal/guild"
 	"github.com/witchcraze/party2re/internal/gvg"
@@ -46,8 +47,11 @@ func TestSweepIdleBoundary(t *testing.T) {
 		age   time.Duration
 		act   func(context.Context, *gvg.Service, string) error
 		swept bool
+		idle  timer.RoomIdle
 	}{
 		{name: "within 30 minutes", age: 29 * time.Minute},
+		{name: "within a configured timeout", age: 3*time.Hour - time.Minute, idle: timer.RoomIdle{Timeout: 3 * time.Hour}},
+		{name: "over a configured timeout", age: 3*time.Hour + time.Minute, idle: timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}, swept: true},
 		{name: "over 30 minutes", age: 31 * time.Minute, swept: true},
 		{name: "renewed", age: 31 * time.Minute, act: func(ctx context.Context, s *gvg.Service, id string) error { return s.RenewRoom(ctx, id, "c2", nil) }},
 		{name: "joined", age: 31 * time.Minute, swept: true, act: func(ctx context.Context, s *gvg.Service, id string) error {
@@ -59,7 +63,7 @@ func TestSweepIdleBoundary(t *testing.T) {
 			ctx := t.Context()
 			sleeps := recordedSleeps{}
 			settler := &battletest.Settler{}
-			svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithSleepTimer(sleeps), gvg.WithPostBattleSettler(settler))
+			svc, rooms, chars, roomID := setupTwoGuildRoom(t, gvg.WithSleepTimer(sleeps), gvg.WithPostBattleSettler(settler), gvg.WithRoomIdle(tc.idle))
 			c4 := createTestCharacter("c4", "Late", 100, 0)
 			chars.characters["c4"] = c4
 			ageRoom(t, rooms, roomID, tc.age)
@@ -100,7 +104,7 @@ func TestSweepIdleBoundary(t *testing.T) {
 				t.Fatalf("timeout settled an exit: %+v", reqs)
 			}
 			for _, m := range before.Members {
-				if until := sleeps[m.CharacterID]; until.Before(start.Add(time.Hour)) || until.After(time.Now().Add(time.Hour)) {
+				if until := sleeps[m.CharacterID]; until.Before(start.Add(tc.idle.OrDefault().Sleep)) || until.After(time.Now().Add(tc.idle.OrDefault().Sleep)) {
 					t.Fatalf("%s sleeps until %v", m.CharacterID, until)
 				}
 				if c := chars.characters[m.CharacterID]; !c.PendingWake {
@@ -218,7 +222,7 @@ func TestGvGRoomAndMappingsShareOneLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := expiry()
-	if want := aged.Room.UpdatedAt.Add(gvg.DefaultLobbyTTL).UnixMilli(); joined != want {
+	if want := aged.Room.UpdatedAt.Add(timer.RoomIdle{}.SafetyTTL()).UnixMilli(); joined != want {
 		t.Fatalf("join moved the deadline to %d, want %d", joined, want)
 	}
 	// Observation never renews.

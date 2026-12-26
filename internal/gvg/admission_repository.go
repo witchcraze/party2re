@@ -80,7 +80,7 @@ func (v *ValkeyRoomRepository) PublishAdmission(ctx context.Context, detail Room
 	roomKey := DefaultRoomKeyPrefix + roomID
 	charKey := DefaultCharacterKeyPrefix + member.CharacterID
 	lockKey := DefaultRoomLockKeyPrefix + roomID
-	keys, args := publishRoomInput(detail.Room, detail.Members, data)
+	keys, args := v.publishRoomInput(detail.Room, detail.Members, data)
 	unknownCommit := false
 
 	err = v.client.Dedicated(func(client valkey.DedicatedClient) error {

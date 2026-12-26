@@ -13,9 +13,6 @@ import (
 	"github.com/witchcraze/party2re/internal/id"
 )
 
-// idleTimeout is legacy $auto_delete_quest_time (quest.cgi:86–90).
-const idleTimeout = 1800 * time.Second
-
 // Open opens a system-owned run with no members and no character leader
 // (vs_monster.cgi make_vs_king): init sets the room's own state, such as its
 // enemies. While a live run holds slot, Open returns that run instead.
@@ -201,7 +198,7 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 			return err
 		}
 		r := P(run).Host()
-		if len(r.Roster) > 0 || !s.cfg.Clock.Now().After(r.LastActivity.Add(idleTimeout)) {
+		if len(r.Roster) > 0 || !s.cfg.Clock.Now().After(r.LastActivity.Add(s.cfg.Idle.Timeout)) {
 			return ErrConflict
 		}
 		version := r.Version
@@ -218,7 +215,7 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 const sweepBatchLimit = 50
 
 // retention keeps a disposed run's receipts for late acknowledgement recovery
-// (decision #2891): past the 2-hour lobby safety TTL, so a stale lobby cannot
+// (decision #2891), and at least for the lobby safety TTL, so a stale lobby cannot
 // re-admit into a retired run identity, and long enough for overnight retries.
 const retention = 24 * time.Hour
 
@@ -246,7 +243,7 @@ func (s *Service[R, P]) setSweepAfter(id string) {
 // projection failed, then retires one batch of runs disposed past retention. Each
 // room is re-checked under its run lock, so racing commands and repeated sweeps are safe.
 func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
-	cutoff := s.cfg.Clock.Now().Add(-idleTimeout)
+	cutoff := s.cfg.Clock.Now().Add(-s.cfg.Idle.Timeout)
 	after := s.getSweepAfter()
 	candidates, err := s.cfg.Store.ListIdleCandidates(ctx, s.cfg.Kind, cutoff, after, sweepBatchLimit)
 	if err == nil && len(candidates) == 0 && after != "" {
@@ -302,7 +299,7 @@ func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 		s.setSweepAfter(lastCursor)
 	}
 	if ctx.Err() == nil {
-		if err := s.cfg.Store.RetireDisposedRuns(ctx, retention, retireBatchLimit); err != nil {
+		if err := s.cfg.Store.RetireDisposedRuns(ctx, max(retention, s.cfg.Idle.SafetyTTL()), retireBatchLimit); err != nil {
 			errs = append(errs, fmt.Errorf("retire disposed runs: %w", err))
 		}
 	}
@@ -323,7 +320,7 @@ func (s *Service[R, P]) timeoutIdle(ctx context.Context, runID string) error {
 			return nil
 		}
 		now := s.cfg.Clock.Now()
-		if !now.After(r.LastActivity.Add(idleTimeout)) {
+		if !now.After(r.LastActivity.Add(s.cfg.Idle.Timeout)) {
 			return ErrConflict
 		}
 		ctx = commandContext(ctx, r.ID)

@@ -59,7 +59,7 @@ func (v *ValkeyRoomRepository) isCharacterAdmittedInLiveRoom(ctx context.Context
 	if err != nil {
 		return false, err
 	}
-	if dto.Room.Status == RoomStatusDisbanded || dto.Room.UpdatedAt.Before(time.Now().UTC().Add(-DefaultLobbyTTL)) {
+	if dto.Room.Status == RoomStatusDisbanded || dto.Room.UpdatedAt.Before(time.Now().UTC().Add(-v.idle.Timeout)) {
 		return false, nil
 	}
 	return slices.ContainsFunc(dto.Members, func(m RoomMember) bool {
@@ -90,14 +90,14 @@ func (v *ValkeyRoomRepository) checkCharacterAdmissionAvailable(ctx context.Cont
 
 func (v *ValkeyRoomRepository) claimAdmittedMemberMapping(ctx context.Context, roomID, characterID, expectedPrevRoomID string) error {
 	charKey := DefaultCharacterKeyPrefix + characterID
-	ttlSeconds := strconv.FormatInt(int64(DefaultLobbyTTL/time.Second), 10)
+	ttlSeconds := strconv.FormatInt(int64(v.idle.Timeout/time.Second), 10)
 	err := claimCharacterRoomScript.Exec(ctx, v.client, []string{charKey}, []string{roomID, expectedPrevRoomID, ttlSeconds}).Error()
 	return mapCharacterScriptError(err)
 }
 
 func (v *ValkeyRoomRepository) renewMemberMapping(ctx context.Context, roomID, characterID string) error {
 	charKey := DefaultCharacterKeyPrefix + characterID
-	ttlSeconds := strconv.FormatInt(int64(DefaultLobbyTTL/time.Second), 10)
+	ttlSeconds := strconv.FormatInt(int64(v.idle.Timeout/time.Second), 10)
 	err := renewCharacterRoomScript.Exec(ctx, v.client, []string{charKey}, []string{roomID, ttlSeconds}).Error()
 	return mapCharacterScriptError(err)
 }

@@ -51,6 +51,7 @@ type scenarioApp struct {
 	placeLogLimit int
 	rescuePenalty time.Duration
 	kickWait      time.Duration
+	configure     func(*Config)
 	remoteAddr    string
 }
 
@@ -268,6 +269,9 @@ func (a *scenarioApp) restart() {
 	}
 	if a.kickWait > 0 {
 		cfg.KickWait = a.kickWait
+	}
+	if a.configure != nil {
+		a.configure(&cfg)
 	}
 	app, err := wireApp(a.db, a.valkey, cfg, logging.Nop())
 	if err != nil {

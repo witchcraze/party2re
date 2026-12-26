@@ -153,10 +153,10 @@ func (s *Service[R, P]) ObserveRun(ctx context.Context, player, actor string) (*
 	}
 	now := s.cfg.Clock.Now()
 	obs := &Observation{
-		ActorRun: *actorRun(r, actor, now),
+		ActorRun: *s.actorRun(r, actor, now),
 		Speed:    r.Admission.Speed,
-		ReadyAt:  r.LastActions[actor].Add(time.Duration(r.Admission.Speed) * time.Second),
-		IdleAt:   r.LastActivity.Add(idleTimeout),
+		ReadyAt:  r.LastActions[actor].Add(s.pace(r)),
+		IdleAt:   r.LastActivity.Add(s.cfg.Idle.Timeout),
 		Now:      now,
 		Mode:     r.Admission.Mode,
 		Field:    observedField(r.Battle.Fields),

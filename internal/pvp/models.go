@@ -53,13 +53,10 @@ const (
 	StatusRecruiting = "recruiting"
 	StatusDisbanded  = "disbanded"
 
-	DefaultSpeed            = 18
-	MinMembers              = 2
-	MaxMembers              = 8
-	MinBet                  = 10
-	DefaultLobbyTTL         = 30 * time.Minute
-	InactivityTimeout       = 1800 * time.Second
-	InactivitySleepDuration = 3600 * time.Second
+	DefaultSpeed = 18
+	MinMembers   = 2
+	MaxMembers   = 8
+	MinBet       = 10
 )
 
 // Domain Errors.

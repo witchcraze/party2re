@@ -251,3 +251,38 @@ func TestPurgeIdleRoomsBoundsBatchSize(t *testing.T) {
 		})
 	}
 }
+
+func TestPurgeIdleRoomsUsesConfiguredIdle(t *testing.T) {
+	t.Parallel()
+	idle := timer.RoomIdle{Timeout: 3 * time.Hour, Sleep: 5 * time.Hour}
+	repo, err := casino.NewValkeyRoomRepository(newInMemoryValkeyClient(), casino.WithValkeyRoomIdle(idle))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	room := casino.Room{ID: "room", Status: casino.RoomStatusWaiting, UpdatedAt: last}
+	if err := repo.CreateRoom(t.Context(), room, casino.RoomMember{RoomID: room.ID, CharacterID: "c1", JoinedAt: last, LastActionAt: last}); err != nil {
+		t.Fatal(err)
+	}
+	chars := &inMemoryCharRepo{chars: map[string]corecharacter.Character{"c1": {ID: "c1"}}}
+	var slept []time.Time
+	svc, err := casino.NewService(newMockPrizeCasinoRepo(), casino.WithRoomRepository(repo), casino.WithCharacterRepository(chars),
+		casino.WithTransactionProvider(&rollbackCharTxProvider{repo: chars}), casino.WithRoomIdle(idle),
+		casino.WithIdleRoomSleep(sleepTimerFunc(func(_ context.Context, _, _ string, until time.Time) error {
+			slept = append(slept, until)
+			return nil
+		})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An hour old, the room is past the default timeout but still live.
+	if rooms, err := svc.ListRooms(t.Context()); err != nil || len(rooms) != 1 {
+		t.Fatalf("live rooms %+v, %v", rooms, err)
+	}
+	if err := casino.PurgeIdleRoomsAtForTest(svc, t.Context(), last.Add(idle.Timeout)); err != nil || len(slept) != 0 {
+		t.Fatalf("at the timeout: slept %v, %v", slept, err)
+	}
+	if err := casino.PurgeIdleRoomsAtForTest(svc, t.Context(), last.Add(idle.Timeout+time.Second)); err != nil || len(slept) != 1 || !slept[0].Equal(last.Add(idle.Sleep)) {
+		t.Fatalf("past the timeout: slept %v, %v; want until %v", slept, err, last.Add(idle.Sleep))
+	}
+}

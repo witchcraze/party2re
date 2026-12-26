@@ -46,9 +46,9 @@ publications under the room lock without repeating financial effects or
 resurrecting expired rooms. Removed claims remain reserved until room,
 reverse-mapping, and timeout sleep writes succeed. Valkey connectivity failures
 propagate without settling or penalizing. A published room missing before
-1800 seconds settles on leave as missing-room abandonment without refunding bets
-or adding sleep; when `now > last_activity_at + 1800s`, cleanup commits
-forfeiture, the SQL wake obligation, and each member's fixed `last_gameplay_at + 3600s` sleep deadline
+the idle timeout settles on leave as missing-room abandonment without refunding bets
+or adding sleep; when `now` is past `last_activity_at` plus the timeout, cleanup commits
+forfeiture, the SQL wake obligation, and each member's fixed sleep deadline from `last_gameplay_at`
 before deleting Valkey keys and extending unexpired sleep locks (preserving longer sleep).
 Home observes unacknowledged PvP timeout obligations so timer publication
 failure cannot allow premature wake. Multi-instance room-lease guarantees remain
@@ -90,10 +90,10 @@ remains tracked in [#1574](https://github.com/witchcraze/party2re/issues/1574).
 
 **Casino inactivity** belongs to the scheduled worker. Before deleting an idle
 room, the sweep computes each non-spectator participant's sleep deadline from
-`character_activity.last_gameplay_at + 3600s`, matching quest/match rooms
+`character_activity.last_gameplay_at`, matching quest/match rooms
 (falling back to room action/join time when no gameplay save exists), locks them in
 ascending character ID order inside a SQL transaction, records
-`characters.pending_wake = true` (including participants whose one-hour sleep
+`characters.pending_wake = true` (including participants whose sleep
 has already elapsed), publishes any unexpired `CategorySleep` timer via
 `ExtendLockUntil` while holding the row locks so a longer sleep wins and early
 Wake stays blocked, and commits before removing the room. Failures before commit roll back `pending_wake` and retain the roster for
@@ -157,8 +157,8 @@ to their executing actor.
 Room-log-equivalent activity follows the
 [gameplay matrix](../design/adventure.md#room-activity-contract); GET, rejected
 commands and receipt retries do not renew it. Idle cleanup is due strictly after
-1800 seconds, preserves outstanding entitlements, and records each member's fixed one-hour
-sleep deadline anchored to their persisted last gameplay save (`last_gameplay_at + 3600s`, skipping timer projection when already elapsed and preserving longer sleep). Pending timer projection keeps
+the idle timeout, preserves outstanding entitlements, and records each member's fixed
+sleep deadline anchored to their persisted last gameplay save (`last_gameplay_at`, skipping timer projection when already elapsed and preserving longer sleep). Pending timer projection keeps
 enrollment discoverable and entry-blocking until projected, and Home enforces SQL
 sleep state before Wake.
 
@@ -205,7 +205,7 @@ without character write-back.
 **Decision:** Dungeon is a run-host room library, matching Challenge (#1866)
 and legacy `vs_dungeon` (`quest.cgi:655,1052`), so defeat earnings, chests and
 map6 wallet changes share one command transaction with no separate publication or
-recovery protocol and follow the host's 30-minute idle cleanup
+recovery protocol and follow the host's idle cleanup
 (`quest.cgi#auto_delete_quest`). Rejected: Valkey authority with a mid-run SQL
 boundary or re-keying Valkey by run ID (no SQL bottleneck has been measured;
 local serial runs measured ~0.7 ms per Valkey `Move` and 14–20 ms per host

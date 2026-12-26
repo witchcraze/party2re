@@ -95,7 +95,7 @@ func TestRunCombatEnhancedItem87NoticeSkipsReadyNPC(t *testing.T) {
 		r.Battle.Fields.AntiTurns = 3
 		r.Battle.SkillBans = map[string]int{"job-79-entry-2": 2}
 	}, foe)
-	if before := readStockRoom(t, f, cmd.RunID); before.NextNPC(f.clock.Now()) != foe.ID {
+	if before := readStockRoom(t, f, cmd.RunID); before.NextNPC(f.clock.Now(), time.Duration(before.Admission.Speed)*time.Second) != foe.ID {
 		t.Fatal("fixture needs a ready NPC")
 	}
 

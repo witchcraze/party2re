@@ -40,7 +40,7 @@ func (r *MemoryRepository) BeginLobbyTimeout(_ context.Context, id string, now t
 	}
 	starting := p.sleepUntil == 0
 	if starting {
-		p.sleepUntil = now.Add(lobbyIdleSleep).UnixMilli()
+		p.sleepUntil = now.Add(r.idle.Sleep).UnixMilli()
 		if len(memberDeadlines) > 0 {
 			r.memSleepUntils[id] = make(map[string]int64, len(memberDeadlines))
 			for charID, until := range memberDeadlines {
@@ -99,7 +99,7 @@ func (r *MemoryRepository) RenewLobby(_ context.Context, id, characterID string,
 	if _, member := r.memMembers[id][characterID]; !member && !p.AllowSpectators {
 		return ErrCharacterNotInParty
 	}
-	r.memIdleAt[id] = now.Add(lobbyIdleTimeout).UnixMilli()
+	r.memIdleAt[id] = now.Add(r.idle.Timeout).UnixMilli()
 	r.touchLocked(p, false)
 	return nil
 }

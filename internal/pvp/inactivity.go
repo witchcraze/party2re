@@ -33,6 +33,11 @@ func WithActivityReader(reader ActivityReader) Option {
 	return func(s *Service) { s.activity = reader }
 }
 
+// WithRoomIdle overrides the idle timeout and sleep.
+func WithRoomIdle(idle timer.RoomIdle) Option {
+	return func(s *Service) { s.idle = idle.OrDefault() }
+}
+
 func (s *Service) now() time.Time {
 	if s.clock != nil {
 		return s.clock().UTC()
@@ -41,7 +46,7 @@ func (s *Service) now() time.Time {
 }
 
 func (s *Service) isInactive(lastActivity, now time.Time) bool {
-	return !lastActivity.IsZero() && now.After(lastActivity.Add(InactivityTimeout))
+	return !lastActivity.IsZero() && now.After(lastActivity.Add(s.idle.Timeout))
 }
 
 func (s *Service) isCharacterSleeping(ctx context.Context, characterID string) (bool, error) {
@@ -81,7 +86,7 @@ func (s *Service) commitActivityTransition(lockedCtx context.Context, last Trans
 
 // cleanupInactiveRoom executes legacy auto_delete_quest cleanup (quest.cgi:86-91,172-184):
 // closes remaining escrow without refund, marks pending_wake for remaining members,
-// publishes the 3600s sleep penalty, and releases room/claim state.
+// publishes the sleep penalty, and releases room/claim state.
 func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now time.Time) (Transition, error) {
 	if last.Version == 0 || last.Detail.Room.Status == StatusDisbanded {
 		return Transition{}, ErrRoomNotFound
@@ -102,13 +107,13 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 	penaltyUntils := make(map[string]time.Time, len(lockIDs))
 	var penaltyUntil time.Time
 	for _, id := range lockIDs {
-		until := now.Add(InactivitySleepDuration)
+		until := now.Add(s.idle.Sleep)
 		lastSave, err := s.activity.LastSave(ctx, id)
 		if err != nil {
 			return Transition{}, err
 		}
 		if !lastSave.IsZero() {
-			until = lastSave.UTC().Add(InactivitySleepDuration)
+			until = lastSave.UTC().Add(s.idle.Sleep)
 		}
 		penaltyUntils[id] = until
 		if until.After(penaltyUntil) {
@@ -116,7 +121,7 @@ func (s *Service) cleanupInactiveRoom(ctx context.Context, last Transition, now 
 		}
 	}
 	if penaltyUntil.IsZero() {
-		penaltyUntil = now.Add(InactivitySleepDuration)
+		penaltyUntil = now.Add(s.idle.Sleep)
 	}
 	actorID := last.ActorID
 	if len(memberIDs) > 0 {
@@ -266,7 +271,7 @@ func (s *Service) setSweepAfter(c OverdueCursor) {
 // later candidates and remains eligible for the next sweep. It also prunes the index, where a
 // publisher delayed past its room lock can leave an entry that no SQL claim leads back to.
 func (s *Service) SweepInactiveRooms(ctx context.Context) error {
-	cutoff := s.now().Add(-InactivityTimeout)
+	cutoff := s.now().Add(-s.idle.Timeout)
 	after := s.getSweepAfter()
 	candidates, err := s.transitions.ListOverdueRooms(ctx, cutoff, after, sweepBatchLimit)
 	if err == nil && len(candidates) == 0 && after.RoomID != "" {

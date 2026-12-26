@@ -69,7 +69,7 @@ func (r *MemoryRepository) hasOtherLobbyLocked(id, actor string) bool {
 func (r *MemoryRepository) touchLocked(p Party, renewIdle bool) {
 	now := r.clock()
 	if renewIdle || r.memIdleAt[p.ID] == 0 {
-		r.memIdleAt[p.ID] = now.Add(lobbyIdleTimeout).UnixMilli()
+		r.memIdleAt[p.ID] = now.Add(r.idle.Timeout).UnixMilli()
 	}
 	r.memLobbies[p.ID] = p
 	r.memLobbyExp[p.ID] = now.Add(r.lobbyTTL)

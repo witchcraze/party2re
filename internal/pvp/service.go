@@ -97,6 +97,7 @@ type Service struct {
 	activity           ActivityReader
 	actionWait         ActionWaitWriter
 	kickWait           time.Duration
+	idle               timer.RoomIdle
 	publishKick        placelog.KickPublisher
 	onRecoveredLeave   func(context.Context, RecoveredLeave)
 	entryCheck         func(context.Context, string) error
@@ -135,6 +136,7 @@ func NewService(
 		repo:       repo,
 		characters: characters,
 		kickWait:   timer.DefaultKickWait,
+		idle:       timer.RoomIdle{}.OrDefault(),
 	}
 
 	for _, opt := range opts {

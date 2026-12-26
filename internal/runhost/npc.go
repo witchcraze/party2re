@@ -7,12 +7,13 @@ import (
 	corebattle "github.com/witchcraze/party2re/internal/core/battle"
 )
 
-// NextNPC selects in semantic order, including skipped heads. It is a read:
+// NextNPC selects the next enemy that has waited pace, in semantic order,
+// including skipped heads. It is a read:
 // rejected/ineligible operations and GET never change order or timestamps.
-func (r *State) NextNPC(now time.Time) string {
+func (r *State) NextNPC(now time.Time, pace time.Duration) string {
 	for _, id := range r.Enemies {
 		a := r.Actor(id)
-		if a != nil && a.NPC && a.HP > 0 && now.Sub(r.LastActions[id]) >= time.Duration(r.Admission.Speed)*time.Second {
+		if a != nil && a.NPC && a.HP > 0 && now.Sub(r.LastActions[id]) >= pace {
 			return id
 		}
 	}

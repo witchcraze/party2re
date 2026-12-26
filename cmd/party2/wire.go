@@ -62,6 +62,8 @@ func wireApp(
 	soc.placeMembers = placelog.NewMembers(valkeyClient, cfg.PlaceMemberTTL)
 	soc.actionWait = playercontext.NewActionWaitImposer(soc.timer, cfg.ActionWait)
 	soc.kickWait = cfg.KickWait
+	soc.roomIdle = cfg.RoomIdle
+	soc.battleSpeeds, soc.casinoSpeeds = cfg.BattleSpeeds, cfg.CasinoSpeeds
 	adventureRecords, err := database.NewAdventureRepository(db)
 	if err != nil {
 		return nil, err

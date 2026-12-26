@@ -378,7 +378,12 @@ type Common struct {
 	Activity   ActivityReader
 	ActionWait ActionWait
 	// KickWait is a kicked member's action wait; non-positive uses timer.DefaultKickWait.
-	KickWait    time.Duration
+	KickWait time.Duration
+	// Idle is the room's idle timeout and sleep; unset fields use their defaults.
+	Idle timer.RoomIdle
+	// Speeds is the interval each speed option waits; a missing option waits its
+	// own number of seconds.
+	Speeds      map[int]time.Duration
 	PublishKick placelog.KickPublisher
 	Clock       Clock
 	RNG         random.Generator
@@ -441,7 +446,16 @@ func NewService[R any, P Snapshot[R]](cfg Config[R]) (*Service[R, P], error) {
 	if cfg.KickWait <= 0 {
 		cfg.KickWait = timer.DefaultKickWait
 	}
+	cfg.Idle = cfg.Idle.OrDefault()
 	return &Service[R, P]{cfg: cfg}, nil
+}
+
+// pace is the action interval of the run's speed option.
+func (s *Service[R, P]) pace(r *State) time.Duration {
+	if d := s.cfg.Speeds[r.Admission.Speed]; d > 0 {
+		return d
+	}
+	return time.Duration(r.Admission.Speed) * time.Second
 }
 
 func (s *Service[R, P]) maxMembers() int {
