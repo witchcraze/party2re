@@ -184,8 +184,6 @@ func (s *Service) CreateParty(ctx context.Context, leaderCharID string, req Crea
 			CharacterName: leaderChar.Name,
 			JobID:         leaderChar.JobID,
 			Level:         leaderChar.Level,
-			HP:            leaderChar.Stats.HP,
-			MaxHP:         battleActor.MaxHP,
 			IsLeader:      true,
 			JoinedAt:      now,
 			BattleActor:   battleActor,

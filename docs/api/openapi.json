@@ -19221,9 +19221,6 @@
                 "character_name": {
                   "type": "string"
                 },
-                "hp": {
-                  "type": "integer"
-                },
                 "is_leader": {
                   "type": "boolean"
                 },
@@ -19237,9 +19234,6 @@
                 "level": {
                   "type": "integer"
                 },
-                "max_hp": {
-                  "type": "integer"
-                },
                 "party_id": {
                   "type": "string"
                 }
@@ -19250,8 +19244,6 @@
                 "character_name",
                 "job_id",
                 "level",
-                "hp",
-                "max_hp",
                 "is_leader",
                 "joined_at"
               ],

@@ -121,8 +121,6 @@ type RoomMember struct {
 	CharacterName string    `json:"character_name"`
 	JobID         string    `json:"job_id"`
 	Level         int       `json:"level"`
-	HP            int       `json:"hp"`
-	MaxHP         int       `json:"max_hp"`
 	TeamColor     string    `json:"team_color"`
 	IsLeader      bool      `json:"is_leader"`
 	ReadyState    bool      `json:"ready_state"`

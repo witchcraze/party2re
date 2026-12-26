@@ -584,7 +584,7 @@ type repeatedPvPJoinStub struct{ PvPService }
 
 func (repeatedPvPJoinStub) JoinRoom(_ context.Context, actor, room, _ string) (pvp.RoomDetail, error) {
 	return pvp.RoomDetail{Room: pvp.ColosseumRoom{ID: room}, Members: []pvp.RoomMember{
-		{RoomID: room, CharacterID: actor, CharacterName: "Hero", HP: 1234, MaxHP: 2000, BattleActor: corebattle.LifetimeActor{MP: 37, MaxMP: 42}},
+		{RoomID: room, CharacterID: actor, CharacterName: "Hero", BattleActor: corebattle.LifetimeActor{HP: 1234, MaxHP: 2000, MP: 37, MaxMP: 42}},
 	}}, nil
 }
 

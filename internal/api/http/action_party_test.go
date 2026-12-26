@@ -532,6 +532,11 @@ func TestPartyJoinPreservesAppliedMembershipWhenRosterRefreshFails(t *testing.T)
 	if healthyResult.Party.ID != created.Party.ID || len(healthyResult.Members) != 2 || healthyResult.Members[1].CharacterID != "ally" {
 		t.Fatalf("unexpected healthy join result: %+v", healthyResult)
 	}
+	for _, forbidden := range []string{`"hp"`, `"max_hp"`, `"mp"`, `"max_mp"`} {
+		if strings.Contains(string(raw["result"]), forbidden) {
+			t.Fatalf("party_join result exposed %s: %s", forbidden, raw["result"])
+		}
+	}
 	var healthyCtx PlayerContextResponse
 	if err := json.Unmarshal(raw["context"], &healthyCtx); err != nil {
 		t.Fatalf("unmarshal healthy context: %v", err)

@@ -15,7 +15,7 @@ func (d RoomDetail) Actors() []runhost.ObservedActor {
 	actors := make([]runhost.ObservedActor, 0, len(d.Members))
 	for _, m := range d.Members {
 		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: m.TeamColor,
-			HP: m.HP, MaxHP: m.MaxHP, MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == d.Room.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
+			HP: m.BattleActor.HP, MaxHP: m.BattleActor.MaxHP, MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == d.Room.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
 	}
 	return actors
 }

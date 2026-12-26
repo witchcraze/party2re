@@ -42,7 +42,7 @@ func TestColosseum_JoinSnapshotsBattleLineMaxHP(t *testing.T) {
 		t.Fatal(err)
 	}
 	leader, joiner := detail.Members[0], detail.Members[1]
-	if leader.MaxHP != 200 || leader.BattleActor.MaxMP != 20 || joiner.MaxHP != 100 || joiner.BattleActor.MaxMP != 120 {
+	if leader.BattleActor.MaxHP != 200 || leader.BattleActor.MaxMP != 20 || joiner.BattleActor.MaxHP != 100 || joiner.BattleActor.MaxMP != 120 {
 		t.Fatalf("roster did not keep battle maxima: leader %+v, joiner %+v", leader, joiner)
 	}
 }

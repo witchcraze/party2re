@@ -121,7 +121,7 @@ func (s *Service) WaitingRoom(ctx context.Context, lobbyID string) (*runhost.Wai
 	p := d.Party
 	actors := make([]runhost.ObservedActor, 0, len(d.Members))
 	for _, m := range d.Members {
-		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: "allies", HP: m.HP, MaxHP: m.MaxHP,
+		actors = append(actors, runhost.ObservedActor{ID: m.CharacterID, Name: m.CharacterName, TeamID: "allies", HP: m.BattleActor.HP, MaxHP: m.BattleActor.MaxHP,
 			MP: m.BattleActor.MP, MaxMP: m.BattleActor.MaxMP, Leader: m.CharacterID == p.LeaderCharacterID, Header: runhost.ObserveHeader(&m.BattleActor)})
 	}
 	return &runhost.WaitingRoom{
