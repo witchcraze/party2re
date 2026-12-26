@@ -21,6 +21,11 @@ type ActionWaitWriter interface {
 	ImposeActionWaitUntil(ctx context.Context, characterID string, until time.Time) error
 }
 
+// FullnessResetter resets tavern fullness when an active participant leaves a room.
+type FullnessResetter interface {
+	ResetFullness(ctx context.Context, characterID string) error
+}
+
 // Departure retains the latest admission outcome, independently of live room TTL.
 type Departure struct {
 	Version      int
@@ -63,6 +68,13 @@ func WithActionWait(writer ActionWaitWriter) Option {
 func WithKickLog(publish placelog.KickPublisher) Option {
 	return func(s *Service) {
 		s.publishKick = publish
+	}
+}
+
+// WithFullnessResetter configures the tavern fullness resetter called on fatigued departure.
+func WithFullnessResetter(resetter FullnessResetter) Option {
+	return func(s *Service) {
+		s.fullness = resetter
 	}
 }
 
@@ -337,6 +349,11 @@ func (s *Service) commitDeparture(ctx context.Context, d *Departure, addFatigue 
 			slices.Sort(dirtyIDs)
 			for _, id := range dirtyIDs {
 				if err := s.charRepo.Update(txCtx, lockedChars[id]); err != nil {
+					return err
+				}
+			}
+			if addFatigue && s.fullness != nil {
+				if err := s.fullness.ResetFullness(txCtx, characterID); err != nil {
 					return err
 				}
 			}

@@ -771,3 +771,116 @@ func TestJoinRoom_FatigueGate(t *testing.T) {
 		}
 	})
 }
+
+type stubFullnessResetter struct {
+	calls []string
+	err   error
+}
+
+func (s *stubFullnessResetter) ResetFullness(_ context.Context, characterID string) error {
+	s.calls = append(s.calls, characterID)
+	return s.err
+}
+
+func TestLeaveRoom_FullnessReset(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	newFixture := func(t *testing.T, resetter casino.FullnessResetter) (*casino.Service, *casinotest.MemoryRoomRepository, *inMemoryCharRepo, string) {
+		t.Helper()
+		casinoRepo := newMockPrizeCasinoRepo()
+		casinoRepo.accounts["leader"] = casino.Account{CharacterID: "leader", Coins: 500}
+		casinoRepo.accounts["guest"] = casino.Account{CharacterID: "guest", Coins: 500}
+		rooms := casinotest.NewMemoryRoomRepository()
+		chars := newInMemoryCharRepo("leader", "guest", "spectator")
+		svc, err := casino.NewService(
+			casinoRepo,
+			casino.WithTransactionProvider(txtest.Passthrough{}),
+			casino.WithDepartureRepository(casinotest.NewMemoryDepartureRepository()),
+			casino.WithRoomRepository(rooms),
+			casino.WithCharacterRepository(chars),
+			casino.WithFullnessResetter(resetter),
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		room, err := svc.CreateRoom(ctx, "leader", casino.CreateRoomRequest{
+			Name:            "FullnessRoom",
+			GameType:        casino.GameTypeIndian,
+			Speed:           casino.SpeedNormal,
+			MaxPlayers:      4,
+			Rate:            10,
+			AllowSpectators: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return svc, rooms, chars, room.Room.ID
+	}
+
+	t.Run("active participant departure resets fullness alongside fatigue", func(t *testing.T) {
+		resetter := &stubFullnessResetter{}
+		svc, _, chars, roomID := newFixture(t, resetter)
+		if _, err := svc.JoinRoom(ctx, roomID, "guest", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.LeaveRoom(ctx, roomID, "guest"); err != nil {
+			t.Fatalf("LeaveRoom: %v", err)
+		}
+		if len(resetter.calls) != 1 || resetter.calls[0] != "guest" {
+			t.Fatalf("ResetFullness calls = %v, want [guest]", resetter.calls)
+		}
+		if ch, _ := chars.FindByID(ctx, "guest"); ch.Tired != 1 {
+			t.Fatalf("guest tired = %d, want 1", ch.Tired)
+		}
+	})
+
+	t.Run("spectator departure does not reset fullness or add fatigue", func(t *testing.T) {
+		resetter := &stubFullnessResetter{}
+		svc, _, chars, roomID := newFixture(t, resetter)
+		if _, err := svc.SpectateRoom(ctx, roomID, "spectator", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.LeaveRoom(ctx, roomID, "spectator"); err != nil {
+			t.Fatalf("LeaveRoom spectator: %v", err)
+		}
+		if len(resetter.calls) != 0 {
+			t.Fatalf("ResetFullness calls = %v, want none", resetter.calls)
+		}
+		if ch, _ := chars.FindByID(ctx, "spectator"); ch.Tired != 0 {
+			t.Fatalf("spectator tired = %d, want 0", ch.Tired)
+		}
+	})
+
+	t.Run("kicked member does not reset fullness or add fatigue", func(t *testing.T) {
+		resetter := &stubFullnessResetter{}
+		svc, _, chars, roomID := newFixture(t, resetter)
+		if _, err := svc.JoinRoom(ctx, roomID, "guest", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := svc.KickMember(ctx, roomID, "leader", "guest"); err != nil {
+			t.Fatalf("KickMember: %v", err)
+		}
+		if len(resetter.calls) != 0 {
+			t.Fatalf("ResetFullness calls = %v, want none", resetter.calls)
+		}
+		if ch, _ := chars.FindByID(ctx, "guest"); ch.Tired != 0 {
+			t.Fatalf("kicked guest tired = %d, want 0", ch.Tired)
+		}
+	})
+
+	t.Run("fullness reset failure aborts departure before room publication", func(t *testing.T) {
+		sentinel := errors.New("tavern fullness reset failed")
+		resetter := &stubFullnessResetter{err: sentinel}
+		svc, rooms, _, roomID := newFixture(t, resetter)
+		if _, err := svc.JoinRoom(ctx, roomID, "guest", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.LeaveRoom(ctx, roomID, "guest"); !errors.Is(err, sentinel) || !errors.Is(err, casino.ErrDepartureRecovery) {
+			t.Fatalf("LeaveRoom error = %v, want ErrDepartureRecovery wrapping sentinel", err)
+		}
+		if m, err := rooms.GetMember(ctx, roomID, "guest"); err != nil || m == nil {
+			t.Fatalf("expected guest to remain in room on reset failure, member=%+v err=%v", m, err)
+		}
+	})
+}

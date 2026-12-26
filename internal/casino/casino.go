@@ -69,6 +69,7 @@ type Service struct {
 	departures       DepartureRepository
 	actionWait       ActionWaitWriter
 	publishKick      placelog.KickPublisher
+	fullness         FullnessResetter
 	idleRoomSleep    SleepTimer
 	activity         ActivityReader
 	depotRepo        DepotRepository
