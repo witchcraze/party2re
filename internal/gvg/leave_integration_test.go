@@ -546,23 +546,14 @@ func TestGvG_LeaveRoom_PartialPublicationRecoveryAndAdmissionGuard_Integration(t
 
 type faultExitClaimRepo struct {
 	gvg.ExitClaimRepository
-	findErr      error
-	failMarkDone atomic.Bool
-	markDoneErr  error
+	findErr error
 }
 
-func (r *faultExitClaimRepo) FindRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (gvg.ExitClaimState, error) {
+func (r *faultExitClaimRepo) HasRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (bool, error) {
 	if r.findErr != nil {
-		return gvg.ExitClaimState{}, r.findErr
+		return false, r.findErr
 	}
-	return r.ExitClaimRepository.FindRoomExitClaim(ctx, roomID, characterID, joinID)
-}
-
-func (r *faultExitClaimRepo) MarkExitDeliveryDone(ctx context.Context, roomID, characterID, joinID string) error {
-	if r.failMarkDone.CompareAndSwap(true, false) {
-		return r.markDoneErr
-	}
-	return r.ExitClaimRepository.MarkExitDeliveryDone(ctx, roomID, characterID, joinID)
+	return r.ExitClaimRepository.HasRoomExitClaim(ctx, roomID, characterID, joinID)
 }
 
 func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
@@ -582,10 +573,6 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	gvgRepo, err := database.NewGvGRepository(db)
 	if err != nil {
 		t.Fatal(err)
-	}
-	claimRepo := &faultExitClaimRepo{
-		ExitClaimRepository: gvgRepo,
-		markDoneErr:         errors.New("mark exit delivery done failure"),
 	}
 	guildRepo, err := database.NewGuildRepository(db)
 	if err != nil {
@@ -729,13 +716,18 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		gvg.WithParticipantBuilder(battleSvc),
 		gvg.WithPostBattleSettler(battleSvc),
 		gvg.WithTransactionProvider(txProv),
-		gvg.WithExitClaimRepository(claimRepo),
+		gvg.WithExitClaimRepository(gvgRepo),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	deliveryErr := errors.New("failure after the delivery")
+	var failDelivery atomic.Bool
 	svc.SetPostExitHook(func(ctx context.Context, characterID string) (*gvg.DeliveryOutcome, error) {
 		res, err := tavernSvc.SettleExit(ctx, characterID)
+		if failDelivery.CompareAndSwap(true, false) {
+			return nil, errors.Join(err, deliveryErr)
+		}
 		if err != nil || res == nil {
 			return nil, err
 		}
@@ -767,24 +759,24 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 1. Fail MarkExitDeliveryDone for c1 -> whole SQL exit + delivery must roll back.
-	claimRepo.failMarkDone.Store(true)
-	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); !errors.Is(err, claimRepo.markDoneErr) {
-		t.Fatalf("c1 LeaveRoom expected MarkExitDeliveryDone error, got %v", err)
+	// 1. A failure after c1's delivery rolls back the claim, the exit and the delivery.
+	failDelivery.Store(true)
+	if _, err := svc.LeaveRoom(ctx, c1.ID, detail.Room.ID); !errors.Is(err, deliveryErr) {
+		t.Fatalf("c1 LeaveRoom expected the delivery error, got %v", err)
 	}
 	c1AfterFail, err := charRepo.FindByID(ctx, c1.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c1AfterFail.Money != c1Before.Money || c1AfterFail.Stats.HP != c1Before.Stats.HP || c1AfterFail.Tired != c1Before.Tired {
-		t.Fatalf("c1 character mutated on MarkExitDeliveryDone failure: got=%+v before=%+v", c1AfterFail, c1Before)
+		t.Fatalf("c1 character mutated on delivery failure: got=%+v before=%+v", c1AfterFail, c1Before)
 	}
 	c1StatusAfterFail, err := tavernRepo.GetCharacterStatus(ctx, c1.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !c1StatusAfterFail.IsFull || c1StatusAfterFail.TotalMealsEaten != c1StatusBefore.TotalMealsEaten || c1StatusAfterFail.TotalGoldSpent != c1StatusBefore.TotalGoldSpent {
-		t.Fatalf("c1 tavern status mutated on MarkExitDeliveryDone failure: got=%+v before=%+v", c1StatusAfterFail, c1StatusBefore)
+		t.Fatalf("c1 tavern status mutated on delivery failure: got=%+v before=%+v", c1StatusAfterFail, c1StatusBefore)
 	}
 	var claimCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM gvg_exit_claims WHERE room_id = ? AND character_id = ?`, detail.Room.ID, c1.ID).Scan(&claimCount); err != nil {
@@ -824,15 +816,8 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 	if c1StatusAfterRetry.IsFull || c1StatusAfterRetry.TotalMealsEaten != c1StatusBefore.TotalMealsEaten+1 || c1StatusAfterRetry.TotalGoldSpent != c1StatusBefore.TotalGoldSpent+20 {
 		t.Fatalf("c1 tavern status after retry = %+v (before=%+v)", c1StatusAfterRetry, c1StatusBefore)
 	}
-	var c1DeliveryDone bool
-	if err := db.QueryRowContext(ctx, `SELECT delivery_done FROM gvg_exit_claims WHERE room_id = ? AND character_id = ? AND join_id = ?`, detail.Room.ID, c1.ID, detail.Members[0].JoinID).Scan(&c1DeliveryDone); err != nil {
-		t.Fatal(err)
-	}
-	if !c1DeliveryDone {
-		t.Fatal("expected c1 delivery_done = true")
-	}
 
-	// 2. Unaffordable delivery for c2 + Valkey failure -> marks delivery_done=true, so funding before retry does NOT charge.
+	// 2. Unaffordable delivery for c2 + Valkey failure -> the exit is settled, so funding before retry does NOT charge.
 	roomRepo.failDeleteChar.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c2.ID, detail.Room.ID); !errors.Is(err, roomRepo.deleteCharRoomErr) {
 		t.Fatalf("c2 LeaveRoom expected Valkey failure, got %v", err)
@@ -862,7 +847,7 @@ func TestGvG_LeaveRoom_AtomicDeliveryClaimAndRetry_Integration(t *testing.T) {
 		t.Fatalf("expected c2 standing delivery preserved, got %v", err)
 	}
 
-	// 3. No active delivery for c3 + Valkey failure -> marks delivery_done=true and resets fullness.
+	// 3. No active delivery for c3 + Valkey failure -> the exit is settled and resets fullness.
 	roomRepo.failDeleteChar.Store(true)
 	if _, err := svc.LeaveRoom(ctx, c3.ID, detail.Room.ID); !errors.Is(err, roomRepo.deleteCharRoomErr) {
 		t.Fatalf("c3 LeaveRoom expected Valkey failure, got %v", err)

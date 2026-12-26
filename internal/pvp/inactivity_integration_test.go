@@ -110,7 +110,7 @@ func TestPvPActivityTTLsAndEvictionProtectionIntegration(t *testing.T) {
 	if _, err := svc.LeaveRoom(ctx, f.leader.ID, room.Room.ID); err != nil {
 		t.Fatalf("LeaveRoom after eviction: %v", err)
 	}
-	tr, err := f.store.FindTransition(ctx, room.Room.ID)
+	tr, err := f.store.LastTransition(ctx, room.Room.ID)
 	if err != nil || tr.Kind != pvp.TransitionAbandon {
 		t.Fatalf("expected abandon (not timeout) because StartMatch updated SQL last_activity_at: %+v %v", tr, err)
 	}
@@ -171,6 +171,9 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 			actor = f.member.ID
 		}
 		_, err := f.service.LeaveRoom(ctx, actor, room.Room.ID)
+		if errors.Is(err, pvp.ErrRoomNotFound) {
+			return nil // another call ended the room
+		}
 		return err
 	})
 	if result.Failures != 0 || result.Successes == 0 {
@@ -178,7 +181,7 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 	}
 
 	assertPvPForfeited(t, f)
-	tr, err := f.store.FindTransition(ctx, room.Room.ID)
+	tr, err := f.store.LastTransition(ctx, room.Room.ID)
 	wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 	if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(wantUntil) {
 		t.Fatalf("unexpected timeout transition: %+v %v", tr, err)
@@ -209,8 +212,8 @@ func TestPvPInactivityCleanupConcurrentIntegration(t *testing.T) {
 		t.Fatalf("CreateRoom after wakeup: %v", err)
 	}
 	f.roomIDs[newRoom.Room.ID] = true
-	if _, err := f.service.LeaveRoom(ctx, f.leader.ID, room.Room.ID); err != nil {
-		t.Fatalf("delayed old LeaveRoom retry: %v", err)
+	if _, err := f.service.LeaveRoom(ctx, f.leader.ID, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+		t.Fatalf("delayed old LeaveRoom retry = %v, want ErrRoomNotFound", err)
 	}
 	if cur, err := f.service.GetCharacterRoom(ctx, f.leader.ID); err != nil || cur.Room.ID != newRoom.Room.ID {
 		t.Fatalf("old retry erased newer membership: %+v %v", cur, err)
@@ -368,7 +371,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 				if mapped, err := f.rooms.GetCharacterRoom(ctx, f.member.ID); err != nil || mapped != room.Room.ID {
 					t.Fatalf("GetCharacterRoom(member) = %q, err=%v", mapped, err)
 				}
-				tr, err := f.store.FindTransition(ctx, room.Room.ID)
+				tr, err := f.store.LastTransition(ctx, room.Room.ID)
 				if err != nil || tr.Pending || !tr.LastActivityAt.Equal(t0) {
 					t.Fatalf("JoinRoom altered activity or left pending: %+v err=%v", tr, err)
 				}
@@ -434,7 +437,7 @@ func TestPvPJoinDeadlineBoundariesIntegration(t *testing.T) {
 		if _, err := f.service.JoinRoom(ctx, f.member.ID, room.Room.ID, ""); !errors.Is(err, storageErr) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
-		tr, err := f.store.FindTransition(ctx, room.Room.ID)
+		tr, err := f.store.LastTransition(ctx, room.Room.ID)
 		if err != nil || tr.Kind != pvp.TransitionCreate || tr.Pending || tr.ForfeitedPool != 0 {
 			t.Fatalf("connectivity failure mutated transition: %+v err=%v", tr, err)
 		}
@@ -477,7 +480,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 		if err != nil || len(joined.Members) != 2 {
 			t.Fatalf("healthy join failed: %+v err=%v", joined, err)
 		}
-		tr, err := f.store.FindTransition(ctx, room.Room.ID)
+		tr, err := f.store.LastTransition(ctx, room.Room.ID)
 		if err != nil || tr.Pending || !tr.LastActivityAt.Equal(t0) {
 			t.Fatalf("healthy join must stay activity-neutral: %+v err=%v", tr, err)
 		}
@@ -529,7 +532,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			t.Fatalf("expected ErrRoomInactive when publication crosses deadline, got %v", err)
 		}
 
-		tr, err := f.store.FindTransition(ctx, room.Room.ID)
+		tr, err := f.store.LastTransition(ctx, room.Room.ID)
 		if err != nil || tr.Pending || tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || !tr.PenaltyUntil.Equal(timeoutAt.Add(timer.DefaultIdleSleep)) {
 			t.Fatalf("expected explicit timeout transition, got %+v err=%v", tr, err)
 		}
@@ -596,7 +599,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			}
 
 			// Before recovery: SQL holds pending join, claims for both, full escrow, no sleep penalty.
-			beforeTr, err := f.store.FindTransition(ctx, room.Room.ID)
+			beforeTr, err := f.store.LastTransition(ctx, room.Room.ID)
 			if err != nil || !beforeTr.Pending || beforeTr.Kind != pvp.TransitionJoin || !beforeTr.LastActivityAt.Equal(t0) || len(beforeTr.Detail.Members) != 2 {
 				t.Fatalf("unexpected pending join before recovery: %+v err=%v", beforeTr, err)
 			}
@@ -617,7 +620,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 			if _, err := svc.LeaveRoom(ctx, f.member.ID, room.Room.ID); !errors.Is(err, timerErr) {
 				t.Fatalf("expected timerErr during timeout recovery, got %v", err)
 			}
-			midTr, err := f.store.FindTransition(ctx, room.Room.ID)
+			midTr, err := f.store.LastTransition(ctx, room.Room.ID)
 			wantUntil := timeoutAt.Add(timer.DefaultIdleSleep)
 			if err != nil || !midTr.Pending || midTr.Kind != pvp.TransitionTimeout || midTr.Detail.Room.Status != pvp.StatusDisbanded || midTr.ForfeitedPool != 200 || !midTr.PenaltyUntil.Equal(wantUntil) {
 				t.Fatalf("unexpected pending timeout transition: %+v err=%v", midTr, err)
@@ -636,7 +639,7 @@ func TestPvPJoinCrossingDeadlineAndRecoveryIntegration(t *testing.T) {
 				t.Fatalf("expected ErrCharacterSleeping on recovery retry, got %v", err)
 			}
 
-			afterTr, err := f.store.FindTransition(ctx, room.Room.ID)
+			afterTr, err := f.store.LastTransition(ctx, room.Room.ID)
 			if err != nil || afterTr.Pending || afterTr.Kind != pvp.TransitionTimeout || !afterTr.PenaltyUntil.Equal(wantUntil) {
 				t.Fatalf("unexpected final transition: %+v err=%v", afterTr, err)
 			}

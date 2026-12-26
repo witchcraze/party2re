@@ -14,6 +14,7 @@ import (
 const (
 	lobbyIdleBatchSize = 50
 	idleDeferTimeout   = 5 * time.Second
+	retireBatchSize    = 500
 )
 
 // SleepTimer publishes the idle penalty's sleep without shortening a longer one.
@@ -50,7 +51,7 @@ func (s *Service) now() time.Time {
 
 // SweepIdle removes waiting rooms without room-log activity for longer
 // than the idle timeout and puts their members to sleep (quest.cgi:86–91,172–184). It also
-// resumes interrupted sweeps.
+// resumes interrupted sweeps and retires exit claims no roster can name any more.
 func (s *Service) SweepIdle(ctx context.Context) error {
 	idleRepo, ok := unwrapRepo[idleRepository](s.repo)
 	if !ok {
@@ -67,6 +68,11 @@ func (s *Service) SweepIdle(ctx context.Context) error {
 		}
 		if err := s.sweepRoom(ctx, id); err != nil && !errors.Is(err, errHandedOff) {
 			errs = append(errs, fmt.Errorf("gvg room %s: %w", id, err), s.deferIdleRoom(ctx, id, s.now()))
+		}
+	}
+	if ctx.Err() == nil {
+		if err := s.exitClaims.RetireExitClaims(ctx, s.idle.Retention(), retireBatchSize); err != nil {
+			errs = append(errs, fmt.Errorf("retire gvg exit claims: %w", err))
 		}
 	}
 	return errors.Join(errs...)
@@ -178,11 +184,11 @@ func (s *Service) sleepTimedOutMembers(ctx context.Context, detail RoomDetail) e
 			return err
 		}
 		member, _ := findMember(detail.Members, id)
-		claim, err := s.exitClaims.ClaimRoomExitForUpdate(ctx, detail.Room.ID, id, member.JoinID)
+		claimed, err := s.exitClaims.ClaimRoomExit(ctx, detail.Room.ID, id, member.JoinID)
 		if err != nil {
 			return err
 		}
-		if !claim.AlreadyClaimed {
+		if claimed {
 			owed = append(owed, id)
 		}
 		return nil

@@ -150,18 +150,12 @@ func (s *Service) recoverCommittedDepartures(ctx context.Context, detail *RoomDe
 		if member.CharacterID == leavingID {
 			continue
 		}
-		claim, err := s.exitClaims.FindRoomExitClaim(ctx, roomID, member.CharacterID, member.JoinID)
+		claimed, err := s.exitClaims.HasRoomExitClaim(ctx, roomID, member.CharacterID, member.JoinID)
 		if err != nil {
 			return "", err
 		}
-		if !claim.AlreadyClaimed {
+		if !claimed {
 			continue
-		}
-		if !claim.DeliveryDone && s.postExitHook != nil {
-			// Older claims can have committed settlement before delivery was made atomic with it.
-			if _, err := s.applyExitSideEffects(ctx, roomID, member.CharacterID, member); err != nil {
-				return "", err
-			}
 		}
 		left, err := s.publishDeparture(ctx, detail, member)
 		if left != nil {
@@ -242,42 +236,29 @@ func (s *Service) cleanupPendingCharacterRoom(ctx context.Context, charID, roomI
 // _battle.cgi:1184–1375; item-105/106 bonuses are 0 at round 0).
 func (s *Service) applyExitSideEffects(ctx context.Context, roomID, charID string, departing GvGMember) (*DeliveryOutcome, error) {
 	const exitFatigue = 1
-	joinID := departing.JoinID
 	var delivery *DeliveryOutcome
 	if err := s.txProvider.RunInTx(ctx, func(txCtx context.Context) error {
-		claim, err := s.exitClaims.ClaimRoomExitForUpdate(txCtx, roomID, charID, joinID)
-		if err != nil {
+		claimed, err := s.exitClaims.ClaimRoomExit(txCtx, roomID, charID, departing.JoinID)
+		if err != nil || !claimed {
 			return err
 		}
-		if !claim.AlreadyClaimed {
-			req := battle.ApplyPostBattleRequest{
-				CharacterIDs:          []string{charID},
-				PreserveEarnedRewards: true,
-				RecipientRewards:      map[string]corebattle.Reward{charID: {}},
-				ExitFatigue:           exitFatigue,
-				BattleResult: corebattle.PartyBattleResult{
-					RemainingHP: map[string]int{charID: departing.HP},
-					RemainingMP: map[string]int{charID: departing.BattleActor.MP},
-				},
-			}
-			if _, err := s.settler.ApplyPostBattleResult(txCtx, req); err != nil {
-				return err
-			}
+		req := battle.ApplyPostBattleRequest{
+			CharacterIDs:          []string{charID},
+			PreserveEarnedRewards: true,
+			RecipientRewards:      map[string]corebattle.Reward{charID: {}},
+			ExitFatigue:           exitFatigue,
+			BattleResult: corebattle.PartyBattleResult{
+				RemainingHP: map[string]int{charID: departing.HP},
+				RemainingMP: map[string]int{charID: departing.BattleActor.MP},
+			},
 		}
-		if s.postExitHook != nil && !claim.DeliveryDone {
-			// Acquire the Rank 2 character lock before ResetFullness writes Rank 8 tavern_character_status
-			// when post-battle settlement was already claimed in an earlier transaction.
-			if claim.AlreadyClaimed {
-				if _, err := s.characters.FindByIDForUpdate(txCtx, charID); err != nil {
-					return err
-				}
-			}
-			if delivery, err = s.postExitHook(txCtx, charID); err != nil {
-				return err
-			}
-			return s.exitClaims.MarkExitDeliveryDone(txCtx, roomID, charID, joinID)
+		if _, err := s.settler.ApplyPostBattleResult(txCtx, req); err != nil {
+			return err
 		}
-		return nil
+		if s.postExitHook != nil {
+			delivery, err = s.postExitHook(txCtx, charID)
+		}
+		return err
 	}); err != nil {
 		return nil, err
 	}

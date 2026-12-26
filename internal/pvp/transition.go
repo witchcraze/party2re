@@ -21,7 +21,6 @@ const (
 	TransitionSelect  TransitionKind = "select"
 	TransitionLeave   TransitionKind = "leave"
 	TransitionDisband TransitionKind = "disband"
-	TransitionForfeit TransitionKind = "forfeit" // persisted before run-host cutover; still matched on replay
 	TransitionKick    TransitionKind = "kick"
 	TransitionHost    TransitionKind = "host"
 	TransitionRenew   TransitionKind = "renew"
@@ -71,9 +70,11 @@ type TransitionRepository interface {
 	FindCharacterClaim(context.Context, string) (string, error)
 	CommitTransition(context.Context, Transition, func(context.Context) error) error
 	// AcknowledgeTransition reports whether this call settled the pending
-	// transition; false without an error means another call already had.
+	// transition; false without an error means another call already had. Settling a
+	// disbanded room deletes its record, after which every version conflicts: room
+	// IDs are never reused, so no late writer can continue it.
 	AcknowledgeTransition(context.Context, string, int) (bool, error)
-	// ListOverdueRooms returns up to limit claimed rooms after cursor that are pending or whose activity predates cutoff, ordered by (last_activity_at, room_id).
+	// ListOverdueRooms returns up to limit rooms after cursor that are pending or whose activity predates cutoff, ordered by (last_activity_at, room_id).
 	ListOverdueRooms(ctx context.Context, cutoff time.Time, after OverdueCursor, limit int) ([]OverdueCursor, error)
 }
 
@@ -167,7 +168,8 @@ func (s *Service) publishTransition(ctx context.Context, t Transition) (Transiti
 				}
 			}
 		}
-		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil {
+		// Nothing follows a disbanded room, so a conflict means another call settled it.
+		if _, err := s.transitions.AcknowledgeTransition(ctx, t.Detail.Room.ID, t.Version); err != nil && !errors.Is(err, ErrTransitionConflict) {
 			return Transition{}, err
 		}
 		return t, nil
@@ -325,9 +327,4 @@ func (s *Service) recoverRoom(ctx context.Context, roomID, characterID string) (
 		return nil
 	})
 	return recovered, err
-}
-
-// CanTransitionFrom checks whether a transition kind is allowed from the prior room status.
-func CanTransitionFrom(prevStatus string, kind TransitionKind) bool {
-	return prevStatus != StatusDisbanded
 }

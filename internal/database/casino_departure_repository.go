@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/witchcraze/party2re/internal/casino"
 )
@@ -52,8 +53,9 @@ func (r *CasinoRepository) CommitDeparture(ctx context.Context, d *casino.Depart
 	}
 	return RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		exec := ExecutorFromContext(txCtx, r.db)
-		if _, err := exec.ExecContext(txCtx, `INSERT INTO casino_departures (room_id) VALUES (?)
-			ON DUPLICATE KEY UPDATE room_id = room_id`, d.Detail.Room.ID); err != nil {
+		// The first receipt, or the first after RetireDepartures, continues the room's own version.
+		if _, err := exec.ExecContext(txCtx, `INSERT INTO casino_departures (room_id, version) VALUES (?, ?)
+			ON DUPLICATE KEY UPDATE room_id = room_id`, d.Detail.Room.ID, d.Version-1); err != nil {
 			return err
 		}
 		var version int
@@ -83,7 +85,7 @@ func (r *CasinoRepository) CommitDeparture(ctx context.Context, d *casino.Depart
 	})
 }
 
-// AcknowledgeDeparture drops only pending claims; the latest receipt remains until replaced.
+// AcknowledgeDeparture drops only pending claims; the latest receipt remains until replaced or retired.
 // It reports whether this call settled the departure.
 // Transaction: RunInTx
 // Lock Order: casino_departures(0) -> casino_departure_claims(8)
@@ -111,4 +113,15 @@ func (r *CasinoRepository) AcknowledgeDeparture(ctx context.Context, roomID stri
 		return err
 	})
 	return pending && err == nil, err
+}
+
+// RetireDepartures deletes up to limit published receipts unchanged for longer than retention.
+func (r *CasinoRepository) RetireDepartures(ctx context.Context, retention time.Duration, limit int) error {
+	_, err := ExecutorFromContext(ctx, r.db).ExecContext(ctx, `
+		DELETE FROM casino_departures
+		WHERE pending = FALSE AND updated_at < CURRENT_TIMESTAMP(6) - INTERVAL ? MICROSECOND
+		ORDER BY updated_at
+		LIMIT ?
+	`, retention.Microseconds(), limit)
+	return err
 }

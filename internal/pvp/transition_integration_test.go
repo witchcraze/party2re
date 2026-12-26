@@ -70,7 +70,7 @@ type transitionFixture struct {
 	client         valkey.Client
 	rooms          *transitionRooms
 	chars          *transitionCharacters
-	store          *database.PvPTransitionRepository
+	store          *pvptest.Recorder
 	service        *pvp.Service
 	leader, member corecharacter.Character
 	room           pvp.RoomDetail
@@ -97,7 +97,7 @@ func newTransitionFixture(t *testing.T) *transitionFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &transitionFixture{db: db, client: client, rooms: &transitionRooms{RoomRepository: rooms}, chars: &transitionCharacters{CharacterRepository: chars}, store: store, roomIDs: map[string]bool{}}
+	f := &transitionFixture{db: db, client: client, rooms: &transitionRooms{RoomRepository: rooms}, chars: &transitionCharacters{CharacterRepository: chars}, store: pvptest.NewRecorder(store), roomIDs: map[string]bool{}}
 	f.leader, err = database.CreateTestCharacterWithFunds(ctx, db, "P"+id.New()[:7], 1000)
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +224,8 @@ func (f *transitionFixture) restart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := pvp.NewService(f.rooms, f.chars, pvptest.WithStubs(), pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(store))
+	f.store.Restart(store)
+	svc, err := pvp.NewService(f.rooms, f.chars, pvptest.WithStubs(), pvp.WithTransactionProvider(database.NewTransactionProvider(f.db)), pvp.WithTransitionRepository(f.store))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +297,7 @@ func (f *transitionFixture) assertConservedFunds(t *testing.T, leaderMoney, memb
 			t.Fatal(err)
 		}
 	}
-	state, err := f.store.FindTransition(ctx, roomID)
+	state, err := f.store.LastTransition(ctx, roomID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +393,7 @@ func TestPvPFinancialRollbackIntegration(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			f := newTransitionFixture(t)
 			f.prepare(t, kind)
-			before, err := f.store.FindTransition(context.Background(), f.room.Room.ID)
+			before, err := f.store.LastTransition(context.Background(), f.room.Room.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -408,7 +409,7 @@ func TestPvPFinancialRollbackIntegration(t *testing.T) {
 			default:
 				f.assertFunds(t, 900, 900, 0, 200)
 			}
-			after, err := f.store.FindTransition(context.Background(), f.room.Room.ID)
+			after, err := f.store.LastTransition(context.Background(), f.room.Room.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

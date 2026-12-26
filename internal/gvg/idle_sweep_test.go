@@ -172,7 +172,7 @@ func TestSweepIdleRecoversACommittedDeparture(t *testing.T) {
 	}
 	d := ageRoom(t, f.rooms, f.roomID, 31*time.Minute)
 	gone := d.Members[1]
-	if _, err := f.gvgDB.ClaimRoomExitForUpdate(ctx, f.roomID, gone.CharacterID, gone.JoinID); err != nil {
+	if _, err := f.gvgDB.ClaimRoomExit(ctx, f.roomID, gone.CharacterID, gone.JoinID); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.SweepIdle(ctx); err != nil {

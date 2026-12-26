@@ -218,11 +218,6 @@ func (s *Service[R, P]) disposeIdle(ctx context.Context, runID string) error {
 // sweepBatchLimit bounds the rooms one scheduled sweep tick cleans up.
 const sweepBatchLimit = 50
 
-// retention keeps a disposed run's receipts for late acknowledgement recovery
-// (decision #2891), and at least for the lobby safety TTL, so a stale lobby cannot
-// re-admit into a retired run identity, and long enough for overnight retries.
-const retention = 24 * time.Hour
-
 // retireBatchLimit bounds the runs and receipts one sweep tick retires.
 const retireBatchLimit = 500
 
@@ -303,7 +298,7 @@ func (s *Service[R, P]) SweepIdle(ctx context.Context) error {
 		s.setSweepAfter(lastCursor)
 	}
 	if ctx.Err() == nil {
-		if err := s.cfg.Store.RetireDisposedRuns(ctx, max(retention, s.cfg.Idle.SafetyTTL()), retireBatchLimit); err != nil {
+		if err := s.cfg.Store.RetireDisposedRuns(ctx, s.cfg.Idle.Retention(), retireBatchLimit); err != nil {
 			errs = append(errs, fmt.Errorf("retire disposed runs: %w", err))
 		}
 	}

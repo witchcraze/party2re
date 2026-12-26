@@ -59,25 +59,24 @@ func (r *PvPTransitionRepository) FindCharacterClaim(ctx context.Context, charac
 	return roomID, err
 }
 
-// ListOverdueRooms also returns pending rooms so failed publication converges. It drives from claims, which only live rooms and unacknowledged departures hold,
-// so the scan stays bounded by participants rather than retained disbanded rows.
+// ListOverdueRooms also returns pending rooms so failed publication converges.
 func (r *PvPTransitionRepository) ListOverdueRooms(ctx context.Context, cutoff time.Time, after pvp.OverdueCursor, limit int) ([]pvp.OverdueCursor, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
-	query := `SELECT t.room_id, t.last_activity_at FROM pvp_room_transitions t
-		WHERE (t.last_activity_at < ? OR t.pending) AND t.room_id IN (SELECT room_id FROM pvp_character_claims)`
+	query := `SELECT room_id, last_activity_at FROM pvp_room_transitions
+		WHERE (last_activity_at < ? OR pending)`
 	args := []any{cutoff.UTC()}
 	if after.RoomID != "" {
 		if after.LastActivityAt.IsZero() {
-			query += ` AND ((t.last_activity_at IS NULL AND t.room_id > ?) OR t.last_activity_at IS NOT NULL)`
+			query += ` AND ((last_activity_at IS NULL AND room_id > ?) OR last_activity_at IS NOT NULL)`
 			args = append(args, after.RoomID)
 		} else {
-			query += ` AND (t.last_activity_at, t.room_id) > (?, ?)`
+			query += ` AND (last_activity_at, room_id) > (?, ?)`
 			args = append(args, after.LastActivityAt.UTC(), after.RoomID)
 		}
 	}
-	query += ` ORDER BY t.last_activity_at, t.room_id LIMIT ?`
+	query += ` ORDER BY last_activity_at, room_id LIMIT ?`
 	args = append(args, limit)
 	rows, err := ExecutorFromContext(ctx, r.db).QueryContext(ctx, query, args...)
 	if err != nil {
@@ -132,7 +131,7 @@ func (r *PvPTransitionRepository) CommitTransition(ctx context.Context, t pvp.Tr
 				return err
 			}
 		}
-		if version+1 != t.Version || pending || !pvp.CanTransitionFrom(previous.Detail.Room.Status, t.Kind) {
+		if version+1 != t.Version || pending {
 			return pvp.ErrTransitionConflict
 		}
 		effectiveLast := previous.LastActivityAt
@@ -163,8 +162,8 @@ func (r *PvPTransitionRepository) CommitTransition(ctx context.Context, t pvp.Tr
 	})
 }
 
-// AcknowledgeTransition releases departed claims only after every cache write succeeded.
-// It reports whether this call settled the transition.
+// AcknowledgeTransition releases departed claims only after every cache write succeeded,
+// and deletes an ended room's row. It reports whether this call settled the transition.
 // Transaction: RunInTx
 // Lock Order: pvp_room_transitions(0) -> pvp_character_claims(8)
 func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roomID string, version int) (bool, error) {
@@ -172,7 +171,9 @@ func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roo
 	err := RunInTx(ctx, r.db, func(txCtx context.Context) error {
 		executor := ExecutorFromContext(txCtx, r.db)
 		var current int
-		if err := executor.QueryRowContext(txCtx, "SELECT version, pending FROM pvp_room_transitions WHERE room_id = ? FOR UPDATE", roomID).Scan(&current, &pending); err != nil {
+		if err := executor.QueryRowContext(txCtx, "SELECT version, pending FROM pvp_room_transitions WHERE room_id = ? FOR UPDATE", roomID).Scan(&current, &pending); errors.Is(err, sql.ErrNoRows) {
+			return pvp.ErrTransitionConflict
+		} else if err != nil {
 			return err
 		}
 		if current != version {
@@ -189,6 +190,10 @@ func (r *PvPTransitionRepository) AcknowledgeTransition(ctx context.Context, roo
 			if _, err := executor.ExecContext(txCtx, "DELETE FROM pvp_character_claims WHERE character_id = ? AND room_id = ?", characterID, roomID); err != nil {
 				return err
 			}
+		}
+		if t.Detail.Room.Status == pvp.StatusDisbanded {
+			_, err = executor.ExecContext(txCtx, "DELETE FROM pvp_room_transitions WHERE room_id = ?", roomID)
+			return err
 		}
 		_, err = executor.ExecContext(txCtx, "UPDATE pvp_room_transitions SET pending = FALSE WHERE room_id = ?", roomID)
 		return err

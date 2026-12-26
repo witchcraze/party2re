@@ -19,7 +19,7 @@ func (s *Service) LeaveRoom(ctx context.Context, characterID string, roomID stri
 			result = LeaveResult{RoomName: last.Leave.RoomName, NewLeader: last.Leave.NewLeader}
 			return nil
 		}
-		if (last.Kind == TransitionDisband || last.Kind == TransitionForfeit) && last.ActorID == characterID {
+		if last.Kind == TransitionDisband && last.ActorID == characterID {
 			return nil
 		}
 		if (last.Kind == TransitionAbandon || last.Kind == TransitionTimeout) && slices.Contains(last.RemovedIDs, characterID) {

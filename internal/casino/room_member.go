@@ -207,7 +207,7 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			}
 			return ErrMemberNotFound
 		}
-		if room.DepartureVersion != previous.Version {
+		if previous.Version != 0 && room.DepartureVersion != previous.Version {
 			return ErrDepartureRecovery
 		}
 		member := members[index]
@@ -233,7 +233,7 @@ func (s *Service) KickMember(ctx context.Context, roomID string, leaderID string
 			}
 		}
 		room.UpdatedAt = now
-		room.DepartureVersion = previous.Version + 1
+		room.DepartureVersion++
 		d := Departure{
 			Version:      room.DepartureVersion,
 			Member:       member,

@@ -28,7 +28,7 @@ func assertPvPForfeited(t *testing.T, f *transitionFixture) {
 		}
 		wallets += char.Money
 	}
-	last, err := f.store.FindTransition(ctx, f.room.Room.ID)
+	last, err := f.store.LastTransition(ctx, f.room.Room.ID)
 	if err != nil || last.Detail.Room.PrizePool != 0 || last.ForfeitedPool+wallets != 2000 || last.Detail.Room.Bet*len(last.Detail.Members)+wallets != 2000 {
 		t.Fatalf("wallets plus forfeiture do not conserve assets: %+v %v", last, err)
 	}
@@ -45,7 +45,7 @@ func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
 			}
 			f.prepare(t, kind)
 			ctx := context.Background()
-			before, err := f.store.FindTransition(ctx, f.room.Room.ID)
+			before, err := f.store.LastTransition(ctx, f.room.Room.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,13 +57,16 @@ func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
 					actor = f.member.ID
 				}
 				_, err := f.service.LeaveRoom(ctx, actor, f.room.Room.ID)
+				if errors.Is(err, pvp.ErrRoomNotFound) {
+					return nil // another call ended the room
+				}
 				return err
 			})
 			if result.Failures != 0 || result.Successes == 0 {
 				t.Fatalf("recovery: %+v", result)
 			}
 			assertPvPForfeited(t, f)
-			after, err := f.store.FindTransition(ctx, f.room.Room.ID)
+			after, err := f.store.LastTransition(ctx, f.room.Room.ID)
 			if err != nil || after.Pending || after.Version != before.Version+1 || after.Kind != pvp.TransitionAbandon || after.Detail.Room.Status != pvp.StatusDisbanded || len(after.RemovedIDs) != 2 {
 				t.Fatalf("terminal recovery evidence: %+v %v", after, err)
 			}
@@ -83,8 +86,8 @@ func TestPvPLostRoomRecoveryConcurrentIntegration(t *testing.T) {
 			if err := f.create(t); err != nil {
 				t.Fatalf("re-entry: %v", err)
 			}
-			if _, err := f.service.LeaveRoom(ctx, f.leader.ID, oldRoom); err != nil {
-				t.Fatal(err)
+			if _, err := f.service.LeaveRoom(ctx, f.leader.ID, oldRoom); !errors.Is(err, pvp.ErrRoomNotFound) {
+				t.Fatalf("old retry = %v, want ErrRoomNotFound", err)
 			}
 			if room, err := f.service.GetCharacterRoom(ctx, f.leader.ID); err != nil || room.Room.ID != f.room.Room.ID {
 				t.Fatalf("old retry erased new membership: %+v %v", room, err)
@@ -134,7 +137,7 @@ func TestPvPLostRoomRecoversPendingPublicationBeforeAbandoningIntegration(t *tes
 		t.Fatal(err)
 	}
 	f.assertFunds(t, 1000, 1000, 0, 0)
-	last, err := f.store.FindTransition(ctx, f.room.Room.ID)
+	last, err := f.store.LastTransition(ctx, f.room.Room.ID)
 	if err != nil || last.Kind != pvp.TransitionDisband {
 		t.Fatalf("pending publication mistaken for room loss: %+v %v", last, err)
 	}
@@ -160,7 +163,7 @@ func TestPvPLostRoomRecoveryRejectsUnownedAndUnavailableIntegration(t *testing.T
 	if _, err := f.service.LeaveRoom(ctx, f.member.ID, f.room.Room.ID); !errors.Is(err, pvp.ErrCharacterNotInRoom) {
 		t.Fatalf("unowned recovery: %v", err)
 	}
-	before, err := f.store.FindTransition(ctx, f.room.Room.ID)
+	before, err := f.store.LastTransition(ctx, f.room.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +172,7 @@ func TestPvPLostRoomRecoveryRejectsUnownedAndUnavailableIntegration(t *testing.T
 	if _, err := f.service.LeaveRoom(ctx, f.leader.ID, f.room.Room.ID); !errors.Is(err, storageErr) {
 		t.Fatalf("storage failure treated as loss: %v", err)
 	}
-	after, err := f.store.FindTransition(ctx, f.room.Room.ID)
+	after, err := f.store.LastTransition(ctx, f.room.Room.ID)
 	if err != nil || after.Version != before.Version || after.Pending {
 		t.Fatalf("rejected recovery changed claim: %+v %v", after, err)
 	}

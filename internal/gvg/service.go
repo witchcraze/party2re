@@ -48,17 +48,12 @@ type TransactionProvider interface {
 	RunInTx(ctx context.Context, fn func(ctx context.Context) error) error
 }
 
-// ExitClaimState tracks idempotent exit settlement per character within a room.
-type ExitClaimState struct {
-	AlreadyClaimed bool
-	DeliveryDone   bool
-}
-
 // ExitClaimRepository records durable per-join GvG exit claims for retry safety.
 type ExitClaimRepository interface {
-	FindRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (ExitClaimState, error)
-	ClaimRoomExitForUpdate(ctx context.Context, roomID, characterID, joinID string) (ExitClaimState, error)
-	MarkExitDeliveryDone(ctx context.Context, roomID, characterID, joinID string) error
+	HasRoomExitClaim(ctx context.Context, roomID, characterID, joinID string) (bool, error)
+	// ClaimRoomExit reports whether this call claimed the exit; false means it already committed.
+	ClaimRoomExit(ctx context.Context, roomID, characterID, joinID string) (bool, error)
+	RetireExitClaims(ctx context.Context, retention time.Duration, limit int) error
 }
 
 // PostExitHook resets meal fullness and settles any standing Tavern delivery upon room exit.

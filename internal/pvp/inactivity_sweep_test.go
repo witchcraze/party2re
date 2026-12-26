@@ -53,7 +53,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 
 	chars := newMockCharRepo()
 	baseRooms := pvptest.NewMemoryRoomRepository()
-	trans := pvptest.NewMemoryTransitionRepository()
+	trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 	timers := timertest.NewMemoryService()
 
 	failing := make(map[string]bool)
@@ -104,7 +104,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 		t.Fatal("tick 1 unexpectedly succeeded on failing batch")
 	}
 	for _, id := range roomIDs[50:] {
-		if tr, _ := trans.FindTransition(ctx, id); tr.Kind == pvp.TransitionTimeout {
+		if tr, _ := trans.LastTransition(ctx, id); tr.Kind == pvp.TransitionTimeout {
 			t.Fatalf("tail room %s swept during tick 1", id)
 		}
 	}
@@ -114,7 +114,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 		t.Fatalf("tick 2 error = %v", err)
 	}
 	for _, id := range roomIDs[50:] {
-		if tr, _ := trans.FindTransition(ctx, id); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+		if tr, _ := trans.LastTransition(ctx, id); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			t.Fatalf("tail room %s not swept on tick 2: %+v", id, tr)
 		}
 	}
@@ -129,7 +129,7 @@ func TestPvPSweepInactiveRooms_CursorProgressesPastFailingBatch(t *testing.T) {
 	if err := svc.SweepInactiveRooms(ctx); err == nil {
 		t.Fatal("tick 4 should still report remaining 49 failing rooms")
 	}
-	if tr, _ := trans.FindTransition(ctx, roomIDs[0]); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+	if tr, _ := trans.LastTransition(ctx, roomIDs[0]); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 		t.Fatalf("recovered head room %s not swept on wraparound tick: %+v", roomIDs[0], tr)
 	}
 }
@@ -145,7 +145,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 
 		chars := newMockCharRepo()
 		rooms := &sweepSpyRooms{RoomRepository: pvptest.NewMemoryRoomRepository()}
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 		svc, err := pvp.NewService(rooms, chars,
 			pvptest.WithStubs(),
@@ -185,7 +185,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 		if err := svc.SweepInactiveRooms(ctx); err != nil {
 			t.Fatalf("healthy tick error = %v", err)
 		}
-		if tr, _ := trans.FindTransition(ctx, r1.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+		if tr, _ := trans.LastTransition(ctx, r1.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			t.Fatalf("r1 not swept on healthy tick: %+v", tr)
 		}
 		if rooms.pruneCalls != 1 || rooms.pruneCtxErr != nil {
@@ -200,7 +200,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 		now := t0
 
 		chars := newMockCharRepo()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 		var slowRoomID string
 		var cancelTick context.CancelCauseFunc
@@ -267,7 +267,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 		if !slices.Equal(rooms.attempted, []string{r2.Room.ID}) {
 			t.Fatalf("tick 2 attempted = %v, want [%s]", rooms.attempted, r2.Room.ID)
 		}
-		if tr, _ := trans.FindTransition(ctx, r2.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+		if tr, _ := trans.LastTransition(ctx, r2.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			t.Fatalf("r2 not swept on tick 2: %+v", tr)
 		}
 		if rooms.pruneCalls != 1 {
@@ -282,7 +282,7 @@ func TestPvPSweepInactiveRooms_DeadlineAndCanceledContext(t *testing.T) {
 		now := t0
 
 		chars := newMockCharRepo()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 		var cancelRoomID string
 		var cancelParent context.CancelFunc

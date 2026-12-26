@@ -45,12 +45,12 @@ func (r failingReadRooms) GetRoom(context.Context, string) (pvp.RoomDetail, erro
 	return pvp.RoomDetail{}, r.err
 }
 
-func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time) (*pvp.Service, *mockCharRepo, *memoryRoomRepository, *pvptest.MemoryTransitionRepository, timer.Service, *time.Time) {
+func newClockedService(t *testing.T, outcome corebattle.Outcome, start time.Time) (*pvp.Service, *mockCharRepo, *memoryRoomRepository, *pvptest.Recorder, timer.Service, *time.Time) {
 	t.Helper()
 	now := start
 	charRepo := newMockCharRepo()
 	roomRepo := newMemoryRoomRepository()
-	transRepo := pvptest.NewMemoryTransitionRepository()
+	transRepo := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 	timers := timertest.NewMemoryService()
 	svc, err := pvp.NewService(
 		roomRepo,
@@ -88,7 +88,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	if _, err := svc.JoinRoom(ctx, bob.ID, room.Room.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := trans.FindTransition(ctx, room.Room.ID)
+	tr, err := trans.LastTransition(ctx, room.Room.ID)
 	if err != nil || !tr.LastActivityAt.Equal(t0) {
 		t.Fatalf("JoinRoom changed LastActivityAt: %s want %s (err=%v)", tr.LastActivityAt, t0, err)
 	}
@@ -107,7 +107,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	if _, err := svc.GetCharacterClaim(ctx, alice.ID); err != nil {
 		t.Fatal(err)
 	}
-	tr, _ = trans.FindTransition(ctx, room.Room.ID)
+	tr, _ = trans.LastTransition(ctx, room.Room.ID)
 	if !tr.LastActivityAt.Equal(t0) {
 		t.Fatalf("GET refreshed LastActivityAt: %s want %s", tr.LastActivityAt, t0)
 	}
@@ -117,7 +117,7 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	if _, err := svc.SelectTeam(ctx, alice.ID, room.Room.ID, pvp.ColorRed); err != nil {
 		t.Fatal(err)
 	}
-	tr, _ = trans.FindTransition(ctx, room.Room.ID)
+	tr, _ = trans.LastTransition(ctx, room.Room.ID)
 	if !tr.LastActivityAt.Equal(*now) {
 		t.Fatalf("SelectTeam did not refresh LastActivityAt: %s want %s", tr.LastActivityAt, *now)
 	}
@@ -135,12 +135,12 @@ func TestPvPInactivity_ClockBoundariesAndRefreshingEvents(t *testing.T) {
 	if _, err := svc.LeaveRoom(ctx, bob.ID, room.Room.ID); err != nil {
 		t.Fatalf("LeaveRoom timeout cleanup: %v", err)
 	}
-	// Idempotent second LeaveRoom does not error or re-penalize.
-	if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); err != nil {
-		t.Fatalf("second LeaveRoom after timeout: %v", err)
+	// The room is gone for the other member too, without a second penalty.
+	if _, err := svc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, pvp.ErrRoomNotFound) {
+		t.Fatalf("second LeaveRoom after timeout = %v, want ErrRoomNotFound", err)
 	}
 
-	tr, _ = trans.FindTransition(ctx, room.Room.ID)
+	tr, _ = trans.LastTransition(ctx, room.Room.ID)
 	if tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded || tr.ForfeitedPool != 200 || tr.Pending {
 		t.Fatalf("unexpected timeout transition: %+v", tr)
 	}
@@ -169,7 +169,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		alice := createTestCharacter("char-1", "Alice", 500)
 		chars.add(alice)
 		rooms := newMemoryRoomRepository()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 		storageErr := errors.New("valkey unavailable")
 
@@ -181,7 +181,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		if _, err := downSvc.LeaveRoom(ctx, alice.ID, room.Room.ID); !errors.Is(err, storageErr) {
 			t.Fatalf("expected storageErr, got %v", err)
 		}
-		tr, _ := trans.FindTransition(ctx, room.Room.ID)
+		tr, _ := trans.LastTransition(ctx, room.Room.ID)
 		if tr.Kind != pvp.TransitionCreate || tr.Pending {
 			t.Fatalf("connectivity failure mutated transition: %+v", tr)
 		}
@@ -199,7 +199,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		chars.add(alice)
 		chars.add(bob)
 		rooms := newMemoryRoomRepository()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		baseTimer := timertest.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failOnID: bob.ID, failErr: timerErr}
@@ -228,7 +228,7 @@ func TestPvPInactivity_ConnectivityErrorAndInterruptedRetry(t *testing.T) {
 		if err != nil || pendingAfter {
 			t.Fatalf("expected pending cleared after retry, got %v %v", pendingAfter, err)
 		}
-		tr, _ := trans.FindTransition(ctx, room.Room.ID)
+		tr, _ := trans.LastTransition(ctx, room.Room.ID)
 		if !tr.PenaltyUntil.Equal(wantUntil) || tr.Pending {
 			t.Fatalf("transition after retry: %+v", tr)
 		}
@@ -273,7 +273,7 @@ func TestPvPInactivity_LazyCleanupOnOtherMutations(t *testing.T) {
 			if !errors.Is(err, wantErr) {
 				t.Fatalf("%s err=%v, want %v", op, err, wantErr)
 			}
-			tr, _ := trans.FindTransition(ctx, room.Room.ID)
+			tr, _ := trans.LastTransition(ctx, room.Room.ID)
 			if tr.Kind != pvp.TransitionTimeout || tr.Detail.Room.Status != pvp.StatusDisbanded {
 				t.Fatalf("expected timeout transition, got %+v", tr)
 			}
@@ -324,7 +324,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		chars.add(alice)
 		chars.add(bob)
 		rooms := newMemoryRoomRepository()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 
 		svc, _ := pvp.NewService(rooms, chars, pvptest.WithStubs(), pvp.WithTransitionRepository(trans), pvp.WithTimerService(timers), pvp.WithClock(func() time.Time { return now }), pvp.WithTransactionProvider(txtest.Passthrough{}))
@@ -368,7 +368,7 @@ func TestPvPInactivity_LongerSleepAndPendingLeaveBeforeTimeout(t *testing.T) {
 		alice := createTestCharacter("char-1", "Alice", 500)
 		chars.add(alice)
 		rooms := newMemoryRoomRepository()
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		baseTimer := timertest.NewMemoryService()
 		timerErr := errors.New("timer down")
 		ft := &failingTimer{Service: baseTimer, failErr: timerErr}
@@ -426,13 +426,13 @@ func TestPvPSweepInactiveRooms_OnlyOverdueRooms(t *testing.T) {
 	if err := svc.SweepInactiveRooms(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tr, _ := trans.FindTransition(ctx, old.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+	if tr, _ := trans.LastTransition(ctx, old.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 		t.Fatalf("overdue room not swept: %+v", tr)
 	}
 	if locked, err := timers.IsLocked(ctx, timer.CategorySleep, alice.ID); err != nil || !locked {
 		t.Fatalf("swept member not sleeping: %v %v", locked, err)
 	}
-	if tr, _ := trans.FindTransition(ctx, fresh.Room.ID); tr.Kind == pvp.TransitionTimeout {
+	if tr, _ := trans.LastTransition(ctx, fresh.Room.ID); tr.Kind == pvp.TransitionTimeout {
 		t.Fatalf("fresh room swept early: %+v", tr)
 	}
 	if claim, _ := svc.GetCharacterClaim(ctx, bob.ID); claim != fresh.Room.ID {
@@ -485,7 +485,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			t.Fatalf("SweepInactiveRooms failed on busy room: %v", err)
 		}
 
-		if tr, _ := trans.FindTransition(ctx, second.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+		if tr, _ := trans.LastTransition(ctx, second.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			close(release)
 			<-holderDone
 			t.Fatalf("free overdue room not swept: %+v", tr)
@@ -495,7 +495,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 			<-holderDone
 			t.Fatalf("swept member not sleeping: %v %v", locked, err)
 		}
-		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionCreate {
+		if tr, _ := trans.LastTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionCreate {
 			close(release)
 			<-holderDone
 			t.Fatalf("busy room changed unexpectedly: %+v", tr)
@@ -508,7 +508,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		if err := svc.SweepInactiveRooms(ctx); err != nil {
 			t.Fatalf("recovery sweep failed: %v", err)
 		}
-		if tr, _ := trans.FindTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
+		if tr, _ := trans.LastTransition(ctx, first.Room.ID); tr.Kind != pvp.TransitionTimeout || tr.Pending {
 			t.Fatalf("previously busy room not recovered: %+v", tr)
 		}
 	})
@@ -544,7 +544,7 @@ func TestPvPSweepInactiveRooms_SkipsContendedRoomAndSurfacesStorageErrors(t *tes
 		chars := newMockCharRepo()
 		alice := createTestCharacter("char-err", "Alice", 500)
 		chars.add(alice)
-		trans := pvptest.NewMemoryTransitionRepository()
+		trans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
 		timers := timertest.NewMemoryService()
 		var failLocks atomic.Bool
 		sweepClient := valkeytest.NewMockClient(valkeytest.WithDoHandler(func(c context.Context, cmd valkey.Completed) valkey.ValkeyResult {
@@ -606,7 +606,7 @@ func TestPvPRenewRoom(t *testing.T) {
 		if err := svc.RenewRoom(ctx, tc.room, tc.actor, nil); err != nil {
 			t.Fatalf("renew %s by %s: %v", tc.room, tc.actor, err)
 		}
-		if tr, err := trans.FindTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {
+		if tr, err := trans.LastTransition(ctx, tc.room); err != nil || !tr.LastActivityAt.Equal(*now) {
 			t.Fatalf("renew %s left LastActivityAt %s (err=%v)", tc.room, tr.LastActivityAt, err)
 		}
 	}
@@ -674,7 +674,7 @@ func (f *failingSaveRoomRepo) SaveRoom(ctx context.Context, room pvp.ColosseumRo
 }
 
 type failingCommitTransitionRepo struct {
-	pvp.TransitionRepository
+	*pvptest.Recorder
 	failCommitRemaining int
 	commitCalls         int
 	commitErr           error
@@ -686,7 +686,7 @@ func (f *failingCommitTransitionRepo) CommitTransition(ctx context.Context, t pv
 		f.failCommitRemaining--
 		return f.commitErr
 	}
-	return f.TransitionRepository.CommitTransition(ctx, t, mutate)
+	return f.Recorder.CommitTransition(ctx, t, mutate)
 }
 
 func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
@@ -696,8 +696,8 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	now := t0
 	baseRooms := newMemoryRoomRepository()
 	rooms := &failingSaveRoomRepo{RoomRepository: baseRooms}
-	baseTrans := pvptest.NewMemoryTransitionRepository()
-	trans := &failingCommitTransitionRepo{TransitionRepository: baseTrans}
+	baseTrans := pvptest.NewRecorder(pvptest.NewMemoryTransitionRepository())
+	trans := &failingCommitTransitionRepo{Recorder: baseTrans}
 	chars := newMockCharRepo()
 	alice := createTestCharacter("char-pvp-speech-1", "Alice", 500)
 	chars.add(alice)
@@ -716,7 +716,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	trBefore, err := trans.FindTransition(ctx, created.Room.ID)
+	trBefore, err := trans.LastTransition(ctx, created.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -736,7 +736,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return appendErr }); !errors.Is(err, appendErr) {
 		t.Fatalf("publish failure = %v, want %v", err, appendErr)
 	}
-	trAfterFail, err := trans.FindTransition(ctx, created.Room.ID)
+	trAfterFail, err := trans.LastTransition(ctx, created.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -755,7 +755,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	if rooms.saveCalls != 2 {
 		t.Fatalf("publication retry count = %d, want 2", rooms.saveCalls)
 	}
-	trPending, err := trans.FindTransition(ctx, created.Room.ID)
+	trPending, err := trans.LastTransition(ctx, created.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -768,7 +768,7 @@ func TestPvPRenewRoomSpeechPublishAndBoundedRecovery(t *testing.T) {
 	if err := svc.RenewRoom(ctx, created.Room.ID, alice.ID, func(context.Context) error { pubCalls++; return nil }); err != nil {
 		t.Fatalf("recovered renew = %v", err)
 	}
-	trHealed, err := trans.FindTransition(ctx, created.Room.ID)
+	trHealed, err := trans.LastTransition(ctx, created.Room.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

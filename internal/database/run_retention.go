@@ -11,16 +11,19 @@ import (
 	"github.com/witchcraze/party2re/internal/runhost"
 )
 
-// retirable matches an empty coordination row or disposed run past retention with no enrollment.
-const retirable = `state_json IS NULL AND disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id)`
+// retirable matches an empty coordination row or disposed run past retention with no
+// enrollment and no penalty in effect: a recipient row that outlived its run for a
+// penalty would have no sweep to remove it.
+const retirable = `state_json IS NULL AND disposed_at < UTC_TIMESTAMP(6) - INTERVAL ? MICROSECOND AND NOT EXISTS (SELECT 1 FROM run_enrollments e WHERE e.run_id=runs.run_id)
+AND NOT EXISTS (SELECT 1 FROM run_recipients p WHERE p.run_id=runs.run_id AND p.penalty_until > UTC_TIMESTAMP(6))`
 
 // claimableEarnings matches a recipient row FindRetainedEarnings could still pay.
 const claimableEarnings = `(COALESCE(JSON_EXTRACT(recipient_json,'$.pending.experience'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.gold'),0)>0 OR COALESCE(JSON_EXTRACT(recipient_json,'$.pending.crystals'),0)>0)`
 
 // RetireDisposedRuns removes the oldest empty coordination rows and runs disposed
-// more than retention ago that keep no enrollment. One call deletes at most limit
-// receipts; once a batch has none left it deletes the batch's recipient rows without
-// claimable earnings or a penalty in effect, then the run rows. Surviving recipient
+// more than retention ago that keep no enrollment or penalty. One call deletes at most
+// limit receipts; once a batch has none left it deletes the batch's recipient rows
+// without claimable earnings, then the run rows. Surviving recipient
 // rows are deleted by the claim that pays them. The tables are shared, so any kind's
 // sweep retires any kind's run and prunes retired Replay data.
 // Transaction: RunInTx for runs, then separate Replay cleanup. Lock Order: runs(0, ascending) -> recipients(8).
@@ -55,8 +58,7 @@ func (r *RunRepository[R, P]) retireRunRows(ctx context.Context, retention time.
 		if _, err := r.runIDs(ctx, `SELECT run_id FROM run_recipients WHERE run_id IN (`+in+`) FOR UPDATE`, ids...); err != nil {
 			return err
 		}
-		if _, err := e.ExecContext(ctx, `DELETE FROM run_recipients WHERE run_id IN (`+in+`)
-AND (penalty_until IS NULL OR penalty_until <= UTC_TIMESTAMP(6)) AND NOT `+claimableEarnings, ids...); err != nil {
+		if _, err := e.ExecContext(ctx, `DELETE FROM run_recipients WHERE run_id IN (`+in+`) AND NOT `+claimableEarnings, ids...); err != nil {
 			return err
 		}
 		_, err = e.ExecContext(ctx, `DELETE FROM runs WHERE run_id IN (`+in+`)`, ids...)
